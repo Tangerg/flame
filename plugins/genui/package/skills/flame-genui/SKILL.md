@@ -18,8 +18,8 @@ scripts, URLs as actions, and tool calls for rendering.
 root = Column([title, choice, send])
 title = Text("Which region should I compare?")
 $/draft/region = "North"
-choice = TextField("Region", $/draft/region)
-send = Button(caption, "primary", Event("followup", {message: "Compare this region", payload: {region: $/draft/region}}))
+choice = TextField("Region", $/draft/region, ?required($/draft/region, "Enter a region."))
+send = Button(caption, "primary", Event("followup", {message: "Compare this region", payload: {region: $/draft/region}}), ?areComponentsValid(["choice"], "Check the region."))
 caption = Text("Compare")
 ```
 
@@ -35,11 +35,14 @@ caption = Text("Compare")
   Supply static fields literally. Bind live values with `$/path/to/field`.
 - Initialize values before their controls. Keep display values under `$/data/`
   and edits under `$/draft/`. Use strings for identifiers and exact quantities.
-  Use relative paths only in a list template.
+  Use relative paths only in a list template. A number TextField edits a
+  string such as `"12"`. A Slider edits a number such as `12`.
 - To validate an input, append a check such as
   `?length($/draft/note, 6, _, "Enter at least six characters.")`. On its
   submit button use `?areComponentsValid(["note"], "Check the note.")`
-  with the input component ID. An error on a hidden field still counts.
+  with the input component ID. List all fields the action depends on in
+  its own scope. A named hidden field counts. Unrelated fields do not block
+  the button. Keep each field check independent of group checks.
 - Use `Event("followup", {message: "...", payload: {...}})` for a new user
   message and `Event("resetDraft")` for a local reset. Include only intended
   fields. Never invent an event, simulate a successful action or include secrets.
@@ -100,7 +103,7 @@ Use these exact positional signatures to instantiate components. Do not output p
   - label: The text label for the input field.
   - value: The value of the text field.
   - placeholder: The placeholder text for the input field.
-  - variant: The type of input field to display. Must be one of: 'longText', 'number', 'shortText', 'obscured'
+  - variant: Number inputs edit strings. Never request secrets. Must be one of: 'longText', 'number', 'shortText'
   - disabled: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
   - checks: A list of validation check rules to perform on the component.
 
@@ -108,7 +111,7 @@ Use these exact positional signatures to instantiate components. Do not output p
 
 Use these exact positional signatures to instantiate check rules or logic functions:
 • areComponentsValid(componentIds)
-  - Description: Check the named inputs in the current data scope. Use their IDs as strings.
+  - Description: Check the named inputs in the current data scope, including unfinished edits. Use their IDs as strings.
 • formatNumber(value, decimals?, grouping?)
   - Description: Formats a number with the specified grouping and decimal precision.
   - value: The number to format.

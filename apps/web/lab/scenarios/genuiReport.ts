@@ -41,7 +41,7 @@ line = LineChart("Monthly trend", "month", "change", $/data/months, "month", $/d
 summary = Sparkline("Full period", "month", "change", $/data/months)
 source = Evidence("January activity log", "Revision 1 · page 2 · line 4", $/data/excerpt)
 parameter = Slider("Alert threshold (records)", 0, 20000, $/draft/threshold, 20000)
-submit = Button(caption, _, Event("followup", {message: "Review this threshold", payload: {threshold: $/draft/threshold, month: $/draft/month}}))
+submit = Button(caption, _, Event("followup", {message: "Review this threshold", payload: {threshold: $/draft/threshold, month: $/draft/month}}), ?areComponentsValid(["parameter"], "Check the alert threshold."))
 caption = Text("Review threshold")
 `;
 
@@ -76,7 +76,7 @@ totals = Grid([estimate, progress])
 estimate = Metric("Estimate", multiply(multiply($/draft/seats, $/data/rate), select($/draft/annual, 12, 1)), "USD")
 progress = ProgressIndicator("Seat allocation", $/draft/seats, 20)
 actions = ButtonGroup([add, preset, toggle, reset], "Change seats")
-add = Button(more, _, adjustValue("/draft/seats", 1, 1, 20), disabled=compare($/draft/seats, 20, "gte"))
+add = Button(more, _, adjustValue("/draft/seats", 1, 1, 20), _, compare($/draft/seats, 20, "gte"))
 more = Text("Add one")
 preset = Button(ten, _, setValue("/draft/seats", 10))
 ten = Text("Ten seats")
@@ -84,13 +84,13 @@ toggle = Button(open, _, toggleValue("/draft/detail"))
 open = Text("Checklist")
 reset = Button(clear, _, Event("resetDraft"))
 clear = Text("Reset")
-notice = Banner("Review the team plan.", "warning", visible=compare($/draft/seats, 10, "gte"))
-details = Disclosure("Before purchasing", tasks, true, visible=$/draft/detail)
+notice = Banner("Review the team plan.", "warning", _, compare($/draft/seats, 10, "gte"))
+details = Disclosure("Before purchasing", tasks, true, $/draft/detail)
 tasks = Column([items, count])
 items = List(_template($/draft/tasks, task))
 task = CheckBox($label, $done)
 count = Metric("Completed", aggregate($/draft/tasks, "count", "done"))
-submit = Button(send, "primary", Event("followup", {message:"Review plan", payload:{seats:$/draft/seats, annual:$/draft/annual}}))
+submit = Button(send, "primary", Event("followup", {message:"Review plan", payload:{seats:$/draft/seats, annual:$/draft/annual}}), ?areComponentsValid(["seats", "annual"], "Check the plan."))
 send = Text("Review plan")
 `;
 
@@ -101,10 +101,45 @@ $/draft/start = "2026-06-01"
 $/draft/end = "2026-06-08"
 region = ChoicePicker("Region", "mutuallyExclusive", [{label:"North",value:"north"},{label:"South",value:"south"}], $/draft/region)
 services = ChoicePicker("Services", "multipleSelection", [{label:"Shipping",value:"shipping"},{label:"Insurance",value:"insurance"},{label:"Returns",value:"returns"}], $/draft/services, "chips", true)
-startDate = DateTimeInput($/draft/start, true, false, label="Start")
+startDate = DateTimeInput($/draft/start, true, false, "2026-05-01", "2026-10-31", "Start")
 endDate = DateTimeInput($/draft/end, true, false, _, _, "End", ?dateIsBeforeOrEqual($/draft/start, $/draft/end,"Select an end date on or after the start."))
-send = Button(label, "primary", Event("followup", {message:"Review services", payload:{region:$/draft/region, services:$/draft/services, start:$/draft/start, end:$/draft/end}}), ?areComponentsValid(["endDate"],"Check the date range."))
+send = Button(label, "primary", Event("followup", {message:"Review services", payload:{region:$/draft/region, services:$/draft/services, start:$/draft/start, end:$/draft/end}}), ?areComponentsValid(["region", "services", "startDate", "endDate"],"Check the date range."))
 label = Text("Review services")
+`;
+
+export const numbers = `root = Column([units, controls, ratio, total, average, zero, exact, submit])
+$/draft/units = "12"
+$/data/empty = []
+units = TextField("Units", $/draft/units, _, "number", ?required($/draft/units, "Enter the unit count."))
+controls = ButtonGroup([add, reset], "Edit units")
+add = Button(addLabel, _, adjustValue("/draft/units", 1), ?areComponentsValid(["units"], "Enter the unit count."))
+addLabel = Text("Add one")
+reset = Button(resetLabel, _, Event("resetDraft"))
+resetLabel = Text("Reset")
+ratio = Metric("Cost per unit", divide(120, $/draft/units), "USD")
+total = Metric("Twice the count", multiply($/draft/units, 2))
+average = Metric("Average of empty list", aggregate($/data/empty, "avg"))
+zero = Metric("Count of empty list", aggregate($/data/empty, "count"))
+exact = Metric("Larger exact reading", select(compare("9007199254740993", "9007199254740992", "gt"), "9007199254740993", "9007199254740992"))
+submit = Button(label, "primary", Event("followup", {message:"Review units", payload:{units:$/draft/units}}), ?areComponentsValid(["units"], "Check the unit count."))
+label = Text("Review units")
+`;
+
+export const scopes = `root = Column([settings, submit, items, reset])
+$/draft/note = ""
+$/draft/lines = [{name:"North", quantity:3}, {name:"South", quantity:7}]
+settings = Tabs([{title:"Summary",child:summary}, {title:"Notes",child:note}])
+summary = Text("Add a note on the Notes tab before submitting.")
+note = TextField("Shared note", $/draft/note, _, "longText", ?required($/draft/note, "Enter a note."))
+submit = Button(send, "primary", Event("followup", {message:"Review note", payload:{note:$/draft/note}}), ?areComponentsValid(["note"], "Check the note."))
+send = Text("Send note")
+items = List(_template($/draft/lines, line))
+line = Row([quantity, review])
+quantity = Slider($name, 0, 10, $quantity, 10, ?numeric($quantity, 2, _, "Choose at least two."))
+review = Button(region, _, Event("followup", {message:"Review quantity", payload:{name:$name, quantity:$quantity}}), ?areComponentsValid(["quantity"], "Check the quantity."))
+region = Text($name)
+reset = Button(clear, _, Event("resetDraft"))
+clear = Text("Reset")
 `;
 
 export const GENUI_REPORT = [

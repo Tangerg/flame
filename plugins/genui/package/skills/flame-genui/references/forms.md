@@ -3,7 +3,7 @@
 Bind ChoicePicker to an array of stable strings even for a single choice.
 Labels may be localized. Enable filtering for long lists. Use local ISO
 date, time or combined values for DateTimeInput. Supply a label and enable
-at least one of date and time. Use calendar comparisons on dates only.
+at least one of date and time. Supply both flags explicitly. Use calendar comparisons on dates only.
 Reference the input IDs in a button check. `disabled` prevents editing and
 `visible` controls presentation. Both can be dynamic booleans. See
 `references/calculations.md` for conditional expressions.
@@ -15,8 +15,8 @@ $/draft/reminders = true
 $/draft/date = "2026-08-14"
 regions = ChoicePicker("Regions", "multipleSelection", [{label:"North", value:"north"}, {label:"South", value:"south"}], $/draft/regions, "chips", true)
 reminders = Switch("Send reminders", $/draft/reminders)
-deadline = DateTimeInput($/draft/date, true, false, label="Deadline", disabled=not($/draft/reminders))
-send = Button(caption, "primary", Event("followup", {message:"Plan this review", payload:{regions:$/draft/regions, reminders:$/draft/reminders, date:$/draft/date}}))
+deadline = DateTimeInput($/draft/date, true, false, _, _, "Deadline", _, not($/draft/reminders))
+send = Button(caption, "primary", Event("followup", {message:"Plan this review", payload:{regions:$/draft/regions, reminders:$/draft/reminders, date:$/draft/date}}), ?areComponentsValid(["regions", "reminders", "deadline"], "Check review settings."))
 caption = Text("Plan review")
 ```
 
@@ -43,10 +43,10 @@ Use these exact positional signatures to instantiate components. Do not output p
   - value: The list of currently selected values. This should be bound to a string array in the data model.
   - displayStyle: The display style of the component. Must be one of: 'checkbox', 'chips'
   - filterable: If true, displays a search input to filter the options.
-• DateTimeInput(value, enableDate? (static), enableTime? (static), min?, max?, label?, weight? (static), disabled?, visible?, checks? (static))
+• DateTimeInput(value, enableDate (static), enableTime (static), min?, max?, label?, weight? (static), disabled?, visible?, checks? (static))
   - value: The selected date and/or time value in ISO 8601 format. If not yet set, initialize with an empty string.
-  - enableDate: If true, allows the user to select a date.
-  - enableTime: If true, allows the user to select a time.
+  - enableDate: Enable a date. At least one of enableDate and enableTime must be true.
+  - enableTime: Enable a local time.
   - min: The minimum allowed date/time in ISO 8601 format.
   - max: The maximum allowed date/time in ISO 8601 format.
   - label: The text label for the input field.

@@ -1,9 +1,8 @@
-import { DataModel } from "@a2ui/web_core";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import type { Signal } from "@a2ui/web_core";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "@flame/icons/react";
 import {
   compareJSONNumbers,
-  ExactNumber,
   isJSONObject,
   isJSONNumber,
 } from "@frame/sdk/json";
@@ -17,19 +16,22 @@ import {
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import type { TableColumnKind } from "../contracts/catalog";
+import { quantity } from "../contracts/quantities";
+import { rowFields } from "../contracts/surfaceData";
 import { useDisplay } from "./display";
 
-type DataRow = { index: number; value: Record<string, unknown> };
+type DataRow = { index: number; id?: string; get(field: string): unknown };
+type Projection = { search: string; rows?: DataRow[] };
 
-export function dataRecords(rows: unknown): DataRow[] {
-  const records: DataRow[] = [];
-  if (Array.isArray(rows)) {
-    rows.forEach((value, index) => {
-      if (isJSONObject(value)) records.push({ value, index });
-    });
+// The SDK publishes a new array snapshot on every nested write. Keep just
+// the latest filter per key field and never retain older snapshots.
+const snapshots = new WeakMap<
+  unknown[],
+  {
+    read: ReturnType<typeof rowFields>;
+    projections: Map<string | undefined, Projection>;
   }
-  return records;
-}
+>();
 
 function valueText(value: unknown): string | undefined {
   if (
@@ -45,24 +47,20 @@ function quantityText(value: unknown): string | undefined {
   return text?.trim() ? text : undefined;
 }
 
-const decimal = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
-
-function isQuantity(value: unknown): boolean {
-  return (
-    isJSONNumber(value) || (typeof value === "string" && decimal.test(value))
-  );
-}
-
-interface LinkedRows {
-  label: string;
-  rows: DataRow[];
-  indexLabel?: string;
+export interface LinkedRows {
+  rows?: unknown;
   keyField?: string;
   selected?: string;
-  onSelect: (key: string) => void;
+  selection?: Signal<unknown>;
+  setSelected: (key: string) => void;
   filter?: string;
-  empty: string;
-  missing: string;
+}
+
+export interface RowView {
+  rows: DataRow[];
+  indexLabel?: string;
+  selected?: string;
+  onSelect: (key: string) => void;
 }
 
 function matches(value: unknown, search: string): boolean {
@@ -73,25 +71,111 @@ function matches(value: unknown, search: string): boolean {
   return !!valueText(value)?.toLocaleLowerCase().includes(search);
 }
 
-function visibleRows({ rows, keyField, filter }: LinkedRows) {
-  const keys = new Set<string>();
-  const search = filter?.trim().toLocaleLowerCase();
-  const records = [];
-  for (const { value, index } of rows) {
-    const data = new DataModel(value);
-    const key = keyField ? data.get<unknown>(keyField) : undefined;
-    if (keyField) {
-      if (typeof key !== "string" || !key || keys.has(key)) return;
-      keys.add(key);
-    }
-    if (!search || matches(value, search))
-      records.push({
-        data,
-        index,
-        id: typeof key === "string" ? key : undefined,
-      });
+function projectRows(
+  items: unknown[],
+  keyField: string | undefined,
+  search: string,
+) {
+  let snapshot = snapshots.get(items);
+  if (!snapshot) {
+    snapshot = { read: rowFields(items), projections: new Map() };
+    snapshots.set(items, snapshot);
   }
-  return records;
+  const { read, projections } = snapshot;
+  const previous = projections.get(keyField);
+  if (previous?.search === search) return previous.rows;
+  const keys = new Set<string>();
+  const rows: DataRow[] = [];
+  for (const [index, value] of items.entries()) {
+    if (!isJSONObject(value)) continue;
+    const get = (field: string) => read(index, field);
+    let id: string | undefined;
+    if (keyField) {
+      const key = get(keyField);
+      if (typeof key !== "string" || !key.trim() || keys.has(key)) {
+        projections.set(keyField, { search });
+        return;
+      }
+      keys.add(key);
+      id = key;
+    }
+    if (!search || matches(value, search)) rows.push({ get, index, id });
+  }
+  projections.set(keyField, { search, rows });
+  return rows;
+}
+
+// Linked charts and tables share the SDK signal for one selection. Announce
+// it once, transferring the notice when a tab or disclosure unmounts.
+const notices = new WeakMap<Signal<unknown>, Set<(first: boolean) => void>>();
+
+function HiddenSelection({
+  selection,
+  selected,
+  clear,
+}: {
+  selection: Signal<unknown>;
+  selected: string;
+  clear(): void;
+}) {
+  const { t } = useDisplay();
+  const [first, setFirst] = useState(false);
+  useLayoutEffect(() => {
+    let views = notices.get(selection);
+    if (!views) {
+      views = new Set();
+      notices.set(selection, views);
+    }
+    views.add(setFirst);
+    setFirst(views.size === 1);
+    return () => {
+      views.delete(setFirst);
+      views.values().next().value?.(true);
+    };
+  }, [selection]);
+  if (!first) return null;
+  return (
+    <div role="status" style={{ overflowWrap: "anywhere" }}>
+      <Metadata>{t("data.hiddenSelection", { key: selected })}</Metadata>{" "}
+      <Button size="sm" variant="ghost" onClick={clear}>
+        {t("data.clearSelection")}
+      </Button>
+    </div>
+  );
+}
+
+export function RowResults({
+  data,
+  options: { filter, keyField, selected, selection, setSelected },
+  indexLabel,
+  render,
+}: {
+  data: unknown;
+  options: LinkedRows;
+  indexLabel?: string;
+  render: (view: RowView) => React.ReactNode;
+}) {
+  const { t } = useDisplay();
+  const rows = Array.isArray(data)
+    ? projectRows(data, keyField, filter?.trim().toLocaleLowerCase() ?? "")
+    : [];
+  const hidden = selected && !rows?.some((row) => row.id === selected);
+  return (
+    <>
+      {hidden && selection && (
+        <HiddenSelection
+          selection={selection}
+          selected={selected}
+          clear={() => setSelected("")}
+        />
+      )}
+      {!rows ? (
+        <Metadata>{t("data.invalidKeys")}</Metadata>
+      ) : (
+        render({ rows, selected, onSelect: setSelected, indexLabel })
+      )}
+    </>
+  );
 }
 
 function compare(
@@ -104,19 +188,19 @@ function compare(
   const right = numeric ? quantityText(b) : valueText(b);
   if (left === undefined || right === undefined)
     return Number(left === undefined) - Number(right === undefined);
-  if (numeric && isQuantity(a) !== isQuantity(b)) return isQuantity(a) ? -1 : 1;
+  const x = numeric ? quantity(a) : undefined;
+  const y = numeric ? quantity(b) : undefined;
+  if ((x === undefined) !== (y === undefined)) return x === undefined ? 1 : -1;
   const order =
-    numeric && isQuantity(a)
-      ? compareJSONNumbers(
-          isJSONNumber(a) ? a : new ExactNumber(left),
-          isJSONNumber(b) ? b : new ExactNumber(right),
-        )
+    x !== undefined && y !== undefined
+      ? compareJSONNumbers(x, y)
       : left.localeCompare(right);
   return descending ? -order : order;
 }
 
 export function DataTable(
-  props: LinkedRows & {
+  props: RowView & {
+    label: string;
     columns: ReadonlyArray<{
       field: string;
       label: string;
@@ -125,16 +209,21 @@ export function DataTable(
   },
 ) {
   const { t } = useDisplay();
-  const { label, columns, indexLabel, empty, missing, selected, onSelect } =
-    props;
+  const missing = t("data.missing");
+  const {
+    label,
+    rows: records,
+    columns,
+    indexLabel,
+    selected,
+    onSelect,
+  } = props;
   const [sort, setSort] = useState<{ column: number; descending: boolean }>();
-  const records = visibleRows(props);
-  if (!records) return <Metadata>{t("data.invalidKeys")}</Metadata>;
-  if (!records.length) return <Metadata>{empty}</Metadata>;
-  const rows = records.map(({ data, id, index }) => ({
+  if (!records.length) return <Metadata>{t("data.empty")}</Metadata>;
+  const rows = records.map(({ get, id, index }) => ({
     id,
     index,
-    values: columns.map(({ field }) => data.get<unknown>(field)),
+    values: columns.map(({ field }) => get(field)),
   }));
   const numericColumns = columns.map(({ kind }, index) => {
     if (kind !== undefined) return kind === "quantity";
@@ -222,7 +311,7 @@ export function DataTable(
                   scope={rowHeader ? "row" : undefined}
                   numeric={
                     numericColumns[j] &&
-                    (content === undefined || isQuantity(value))
+                    (content === undefined || quantity(value) !== undefined)
                   }
                   leading={rowHeader && j === 0}
                 >
@@ -368,11 +457,12 @@ function Bar({ point, limit }: { point: Point; limit: number }) {
 }
 
 export function Chart(
-  props: LinkedRows & {
+  props: RowView & {
+    label: string;
     kind: ChartKind;
     categoryField: string;
     valueField: string;
-    threshold?: number;
+    threshold?: number | string;
   },
 ) {
   const { t } = useDisplay();
@@ -384,19 +474,22 @@ export function Chart(
     indexLabel,
     selected,
     onSelect,
-    threshold,
-    empty,
-    missing,
+    threshold: bound,
+    rows: records,
   } = props;
-  const records = visibleRows(props);
-  if (!records) return <Metadata>{t("data.invalidKeys")}</Metadata>;
-  if (!records.length) return <Metadata>{empty}</Metadata>;
-  const points = records.map(({ data, index, id }): Point => {
-    const category = valueText(data.get<unknown>(categoryField)) ?? missing;
-    const raw = data.get<unknown>(valueField);
+  const missing = t("data.missing");
+  if (!records.length) return <Metadata>{t("data.empty")}</Metadata>;
+  const threshold = quantity(bound);
+  const line = Number(threshold);
+  const points = records.map(({ get, index, id }): Point => {
+    const category = valueText(get(categoryField)) ?? missing;
+    const raw = get(valueField);
     const value = quantityText(raw) ?? missing;
+    const exact = quantity(raw);
     const magnitude =
-      isQuantity(raw) && Number.isFinite(Number(raw)) ? Number(raw) : undefined;
+      exact !== undefined && Number.isFinite(Number(exact))
+        ? Number(exact)
+        : undefined;
     return {
       category,
       value,
@@ -406,8 +499,8 @@ export function Chart(
       active: !!id && id === selected,
       above:
         threshold !== undefined &&
-        magnitude !== undefined &&
-        magnitude >= threshold,
+        exact !== undefined &&
+        compareJSONNumbers(exact, threshold) >= 0,
     };
   });
   const limit =
@@ -420,7 +513,7 @@ export function Chart(
     <figure aria-label={label} style={{ margin: 0, minWidth: 0 }}>
       <figcaption>
         {label}
-        {threshold !== undefined && <Metadata> ≥ {threshold}</Metadata>}
+        {threshold !== undefined && <Metadata> ≥ {String(bound)}</Metadata>}
       </figcaption>
       {indexLabel && (
         <Metadata>
@@ -432,12 +525,14 @@ export function Chart(
           points={points}
           compact={compact}
           limit={limit}
-          threshold={threshold}
+          threshold={Number.isFinite(line) ? line : undefined}
         />
       )}
       <ul
         className={
-          compact && !indexLabel && !props.keyField ? "sr-only" : undefined
+          compact && !indexLabel && !points.some((point) => point.id)
+            ? "sr-only"
+            : undefined
         }
         style={{
           margin: 0,
@@ -453,7 +548,7 @@ export function Chart(
           const content = (
             <>
               {category} · {value}
-              {above && " ≥ " + threshold}
+              {above && " ≥ " + String(bound)}
               {indexLabel && " · " + indexLabel + " " + index}
             </>
           );

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { A2uiSurface } from "@a2ui/react";
 import {
   defineComponent,
@@ -9,7 +9,7 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import { CodeBlock, DocumentBody, RecordGroup } from "@flame/ui";
-import { ExpressSurface } from "./expressSurface";
+import { ExpressSurface, type BlockEdits } from "./expressSurface";
 import { InteractionController } from "./interactionController";
 import { InteractionFeedback } from "./interaction";
 import { CatalogDisplay } from "./display";
@@ -25,37 +25,49 @@ import { de } from "./locales/de";
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 export const GenUIBlock = defineComponent<AssistantBlockInput>((source) => {
-  const entries = new Map<string, ExpressSurface>();
-  source.signal.addEventListener(
-    "abort",
-    () => {
-      entries.forEach((entry) => entry.dispose());
-      entries.clear();
-    },
-    { once: true },
-  );
+  const snapshots = new WeakMap<object, BlockEdits>();
   return function GenUIBlock({
     context,
     input,
     locale,
   }: PluginComponentProps<AssistantBlockInput>) {
     const t = useTranslator(CATALOGS, locale);
+    const active = useRef<ExpressSurface | undefined>(undefined);
     const [view, setView] = useState<{
       entry: ExpressSurface;
       input: AssistantBlockInput;
     }>();
+    const identity = input?.identity;
+    useLayoutEffect(() => {
+      if (!identity || source.signal.aborted) return;
+      const release = () => {
+        const entry = active.current;
+        if (!entry) return;
+        active.current = undefined;
+        const saved = !source.signal.aborted && entry.edits();
+        if (saved) snapshots.set(identity, saved);
+        entry.dispose();
+      };
+      source.signal.addEventListener("abort", release, { once: true });
+      return () => {
+        source.signal.removeEventListener("abort", release);
+        release();
+      };
+    }, [identity]);
     useLayoutEffect(() => {
       if (!input || source.signal.aborted) return;
-      let entry = entries.get(input.id);
+      let entry = active.current;
       if (!entry?.accepts(input)) {
         entry?.dispose();
         entry = new ExpressSurface();
-        entries.set(input.id, entry);
+        active.current = entry;
       }
-      entry.update(input);
+      const saved = snapshots.get(input.identity);
+      if (saved) snapshots.delete(input.identity);
+      entry.update(input, saved);
       setView({ entry, input });
     }, [input]);
-    if (!input || !view) return null;
+    if (!input || view?.input.identity !== input.identity) return null;
     const visible = view.entry;
     if (
       visible.invalid ||
@@ -80,55 +92,55 @@ export const GenUIBlock = defineComponent<AssistantBlockInput>((source) => {
           </CodeBlock>
         </RecordGroup>
       );
+    const surface = visible.surface;
+    if (!surface?.componentsModel.has(surface.rootId)) return null;
     return (
       <DisplaySurface
-        entry={visible}
+        surface={surface}
         context={context}
         t={t}
         closed={view.input.closed}
-        settled={view.input.closed && view.input.status === "complete"}
+        operations={
+          view.input.status === "complete" ? visible.operationIds : undefined
+        }
       />
     );
   };
 });
 
-function DisplaySurface({
-  entry,
+const DisplaySurface = memo(function DisplaySurface({
+  surface,
   context,
   closed,
-  settled,
+  operations,
   t,
 }: {
-  entry: ExpressSurface;
+  surface: NonNullable<ExpressSurface["surface"]>;
   context: ComponentContext;
   closed: boolean;
-  settled: boolean;
+  operations?: ReadonlySet<string>;
   t: Translate;
 }) {
-  const [inputs] = useState(
-    () => new Map<HTMLInputElement, (() => void) | undefined>(),
-  );
-  const controller = useMemo(
-    () => new InteractionController(context, entry),
-    [context, entry],
-  );
-  useEffect(() => {
-    if (!settled) return;
-    const unmount = entry.mount(controller);
-    const disconnect = controller.connect();
-    return () => {
-      disconnect();
-      unmount();
-    };
-  }, [entry, controller, settled]);
-  const surface = entry.surface;
-  if (!surface?.componentsModel.has(surface.rootId)) return null;
+  const [controller, setController] = useState<InteractionController>();
+  useLayoutEffect(() => {
+    if (!operations || surface.disposed || context.signal.aborted) {
+      setController(undefined);
+      return;
+    }
+    const interactions = new InteractionController(
+      context,
+      surface,
+      operations,
+    );
+    setController(interactions);
+    return () => interactions.dispose();
+  }, [context, surface, operations]);
   return (
     <DocumentBody>
       <RecordGroup>
-        {settled && <InteractionFeedback controller={controller} t={t} />}
+        {controller && <InteractionFeedback controller={controller} t={t} />}
         <div inert={!closed} aria-busy={!closed}>
-          <CatalogDisplay value={{ controller, t, inputs }}>
+          <CatalogDisplay value={{ controller, t }}>
             {/* Resolve forward references in checks once the graph is complete. */}
             <A2uiSurface
               key={closed ? "closed" : "preview"}
@@ -139,4 +151,4 @@ function DisplaySurface({
       </RecordGroup>
     </DocumentBody>
   );
-}
+});

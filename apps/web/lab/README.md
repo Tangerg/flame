@@ -20,17 +20,28 @@ captured link:
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
-  Choose **Show interface** and **Next chunk**. Before **Close block**, the
+  Select **Show interface** and **Next chunk**. Before **Close block**, the
   preview must stay inert. Close it, change seats and check a task. Only
   **Finish** enables submission. Values must survive completion, scrolling,
   and reflow. **Replay** restores the original source.
 - Use `scenario=local` for billing, visibility, relative edits and reset,
   `forms` for filters, choices and calendar checks, and `validation` for a
-  submit button gated by multiple fields. In `data`, select a month and
+  submit button gated by multiple fields. With no scenario, an invalid
+  threshold must leave **Send review** usable. In `validation` it must
+  disable submission until corrected or reset. In `scopes`, check a hidden
+  tab's required note and edit each row independently.
+- In `numbers`, add one and check that submission captures a string.
+  Empty input and division by zero must show a dash. Zero and the empty
+  count remain visible. Check the larger of two adjacent exact integers.
+- In `data`, select a month and
   compare table, bars and trend. Sort, filter and inspect original indices.
   Move the threshold and look for a gap in April. In `sources` check exact
-  decimals. The `invalid`, `invalid-action`, `invalid-template` and
-  `interrupted` scenarios should show the source.
+  decimals. When filtering hides a selected month, clear it and check the
+  submitted month. The `invalid`, `invalid-action`, `invalid-template`,
+  `invalid-secret`, `invalid-date` and `interrupted` scenarios show source.
+- In `genui-report&stream-arrival`, edit the first note before starting a
+  second reply. Reset and submit one report. The other report must retain
+  its own draft and receive no feedback from the first.
 - `/lab/fixture.html?fixture=agent&state=long-content&stream-arrival&motion=full&stream-reveal=smooth&sidebar=open`
 
 Use the Agent or Workspace sidebar to switch scenarios. In the inspector,

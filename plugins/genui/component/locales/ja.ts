@@ -5,6 +5,8 @@ export const ja: Record<string, string> = {
   "choice.label": "選択肢",
   "choice.filter": "選択肢を絞り込む",
   "date.label": "日付または時刻",
+  "data.hiddenSelection": "選択した「{{key}}」は現在の表示範囲外です。",
+  "data.clearSelection": "選択を解除",
   "data.invalidKeys":
     "選択するには各行に空でない一意のテキストキーが必要です。",
   "image.view": "画像を表示",

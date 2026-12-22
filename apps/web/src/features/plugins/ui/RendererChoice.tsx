@@ -1,5 +1,6 @@
 import { Select, ListBox } from "@flame/ui";
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
+import { SkeletonText } from "@/ui/index";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useLocale, useT, labelText, type Label } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
@@ -42,6 +43,16 @@ export function useRendererChoice<T extends Renderer>(
         />
       ) : undefined,
   };
+}
+
+export function RendererFallback({ children }: { children: ReactNode }) {
+  const packages = useInstalledPlugins();
+  const operations = packages.useOperations();
+  const settlement = packages.useSettlement();
+  const t = useT();
+  // Until the registry settles, an empty choice does not mean the renderer is missing.
+  if (operations && !settlement) return <SkeletonText label={t("packages.module.loading")} />;
+  return children;
 }
 
 export function useRendererResolver(kind: RendererKind) {

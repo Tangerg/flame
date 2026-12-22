@@ -26,3 +26,9 @@ export const fieldPath = z
       throw error;
     }
   }, "The field must be a valid A2UI data path.");
+
+export function rowFields(items: readonly unknown[]) {
+  const rows = new DataModel({ items });
+  return (index: number, field: string) =>
+    rows.get<unknown>(`/items/${index}/${field}`);
+}

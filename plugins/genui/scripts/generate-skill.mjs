@@ -1,21 +1,39 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { ExpressFormat, SkillGenerator } from "@a2ui/agent";
 import {
+  ExpressFormat,
+  ExpressParser,
+  RendererState,
+  SkillGenerator,
+} from "@a2ui/agent";
+import { MessageProcessor, STRICT_VALIDATION } from "@a2ui/web_core";
+import { admitSurface } from "../contracts/policy.ts";
+import {
+  A2UI_VERSION,
+  catalog,
   createCatalog,
   functions,
   trustedComponentApis as components,
 } from "../contracts/catalog.ts";
 
 const root = new URL("../package/skills/flame-genui/", import.meta.url);
-const remaining = new Set(Object.values(components));
-const remainingFunctions = new Set(functions);
+const parser = new ExpressParser(catalog);
+const remaining = new Map(Object.entries(components));
+const remainingFunctions = new Map(functions.map((fn) => [fn.name, fn]));
+if (remainingFunctions.size !== functions.length)
+  throw new Error("genui: duplicate function name");
+
+function take(entries, name) {
+  const entry = entries.get(name);
+  if (!entries.delete(name))
+    throw new Error(`genui: unknown or repeated Skill entry ${name}`);
+  return entry;
+}
 
 function section(names, calls) {
-  const entries = names.map((name) => components[name]);
-  const selected = functions.filter((fn) => calls.includes(fn.name));
-  for (const entry of entries) remaining.delete(entry);
-  for (const fn of selected) remainingFunctions.delete(fn);
-  return createCatalog(entries, selected);
+  return createCatalog(
+    names.map((name) => take(remaining, name)),
+    calls.map((name) => take(remainingFunctions, name)),
+  );
 }
 
 function generate(catalog) {
@@ -28,9 +46,29 @@ function generate(catalog) {
 }
 
 async function instructions(name) {
-  return (
+  const prose = (
     await readFile(new URL(`./${name}.md`, import.meta.url), "utf8")
   ).trim();
+  for (const [, source] of prose.matchAll(
+    /^```a2ui render\n([\s\S]*?)^```$/gm,
+  )) {
+    const processor = new MessageProcessor([catalog], undefined, {
+      version: A2UI_VERSION,
+      validationConfig: STRICT_VALIDATION,
+    });
+    try {
+      parser.parseResponse(source, {
+        wrapped: false,
+        state: RendererState.of(processor),
+      });
+      admitSurface(processor.model.surfacesMap, true);
+    } catch (cause) {
+      throw new Error(`genui: invalid example in ${name}.md`, { cause });
+    } finally {
+      processor.dispose();
+    }
+  }
+  return prose;
 }
 
 const core = generate(
@@ -55,8 +93,6 @@ const core = generate(
     ],
   ),
 );
-core.content = `${await instructions("instructions")}\n\n${core.content}`;
-await writeFile(new URL("SKILL.md", root), core.toMarkdown());
 
 const pages = {
   forms: section(
@@ -82,12 +118,40 @@ const pages = {
     ],
     ["@index", "pluralize"],
   ),
-  calculations: createCatalog([...remaining], [...remainingFunctions]),
+  calculations: section(
+    ["metric", "progressIndicator"],
+    [
+      "add",
+      "subtract",
+      "multiply",
+      "divide",
+      "round",
+      "clamp",
+      "aggregate",
+      "compare",
+      "equals",
+      "select",
+      "and",
+      "or",
+      "not",
+      "setValue",
+      "adjustValue",
+      "toggleValue",
+    ],
+  ),
 };
-for (const [name, catalog] of Object.entries(pages)) {
-  const page = generate(catalog);
-  await writeFile(
-    new URL(`references/${name}.md`, root),
+const missing = [...remaining.keys(), ...remainingFunctions.keys()];
+if (missing.length)
+  throw new Error(`genui: missing Skill entries ${missing.join(", ")}`);
+
+core.content = `${await instructions("instructions")}\n\n${core.content}`;
+const files = new Map([["SKILL.md", core.toMarkdown()]]);
+for (const [name, section] of Object.entries(pages)) {
+  const page = generate(section);
+  files.set(
+    `references/${name}.md`,
     `${await instructions(name)}\n\n${page.content}`,
   );
 }
+for (const [name, content] of files)
+  await writeFile(new URL(name, root), content);

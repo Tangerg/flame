@@ -26,7 +26,9 @@ action can populate `$/data/operations`.
 Give each row a unique nonempty string key. Use the same key field,
 selection binding and filter for all linked views. Selection is optional.
 Table sort leaves source order and original row indices intact. The filter
-matches any text or scalar value in a row. Chart thresholds highlight
+matches any text or scalar value in a row. Filtering preserves selection.
+A hidden selection remains in the draft until the user changes or clears it.
+Include the selection in an action only if the user expects to send it. Chart thresholds highlight
 values at or above the supplied number. Use LineChart for ordered points,
 Sparkline for a compact trend, and BarChart for signed comparisons.
 
@@ -39,7 +41,7 @@ Properties shared across components (listed in component signatures below when s
   - label: Represents a string
   - rows: Ordered records. Missing values leave gaps.
   - selected: Selected row key bound below /draft. Requires keyField.
-  - threshold: Highlight values at or above this number.
+  - threshold: Highlight values at or above this number or exact decimal string.
   - valueField: A JSON Pointer within each row, such as measurement/value.
   - visible: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
 

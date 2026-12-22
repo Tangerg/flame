@@ -29,7 +29,7 @@ import {
 import { expressions, localActions } from "./functions.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v2";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v3";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -93,9 +93,12 @@ const chart = z
       "Ordered records. Missing values leave gaps.",
     ),
     ...linkedRows,
-    threshold: DynamicNumberSchema.optional().describe(
-      "Highlight values at or above this number.",
-    ),
+    threshold: z
+      .union([DynamicNumberSchema, z.string()])
+      .optional()
+      .describe(
+        "Highlight values at or above this number or exact decimal string.",
+      ),
   })
   .strict();
 
@@ -154,12 +157,36 @@ const iconNames = z.enum([
   "star",
 ]);
 const inputs = {
-  textField: control(TextFieldApi),
+  textField: control({
+    name: TextFieldApi.name,
+    schema: TextFieldApi.schema.extend({
+      variant: TextFieldApi.schema.shape.variant
+        .unwrap()
+        .removeDefault()
+        .exclude(["obscured"])
+        .describe("Number inputs edit strings. Never request secrets.")
+        .optional(),
+    }),
+  }),
   checkbox: control(CheckBoxApi),
   slider: control(SliderApi),
   switch: control({ name: "Switch", schema: CheckBoxApi.schema }),
   choicePicker: control(ChoicePickerApi),
-  dateTimeInput: control(DateTimeInputApi),
+  dateTimeInput: control({
+    name: DateTimeInputApi.name,
+    schema: DateTimeInputApi.schema.extend({
+      enableDate: DateTimeInputApi.schema.shape.enableDate
+        .unwrap()
+        .removeDefault()
+        .describe(
+          "Enable a date. At least one of enableDate and enableTime must be true.",
+        ),
+      enableTime: DateTimeInputApi.schema.shape.enableTime
+        .unwrap()
+        .removeDefault()
+        .describe("Enable a local time."),
+    }),
+  }),
   search: control({
     name: "Search",
     schema: TextFieldApi.schema.pick({

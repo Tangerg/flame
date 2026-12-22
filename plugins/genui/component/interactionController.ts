@@ -3,27 +3,17 @@ import type {
   InteractionSubmission,
 } from "@flame/component-sdk";
 import { type PluginCommand } from "@flame/runtime-client";
-import { stringifyJSON } from "@frame/sdk/json";
+import { captureJSONInput, isJSONObject, stringifyJSON } from "@frame/sdk/json";
 import type { InvocationTarget } from "@flame/runtime-client/wire";
-import type { ActionPayload } from "@a2ui/web_core";
+import type { ActionPayload, SurfaceModel } from "@a2ui/web_core";
 import { operationResultPath } from "../contracts/surfaceData";
-import { BUILTIN_ACTIONS, limits, validateContentCapacity } from "./policy";
+import {
+  BUILTIN_ACTIONS,
+  limits,
+  validateContentCapacity,
+} from "../contracts/policy";
 import type { Operation } from "../contracts/operations";
 import { recordedOperations } from "./recordedOperations";
-
-export interface InteractionState {
-  beginOperation(id: string, signal: AbortSignal): OperationObservation;
-  readonly operationIds: ReadonlySet<string>;
-  readonly surfaceId: string;
-}
-
-type OperationResult =
-  { status: "success"; data: unknown } | { status: "error"; error: string };
-
-export interface OperationObservation {
-  progress(chunk: unknown): void;
-  finish(result?: OperationResult): void;
-}
 
 type Review = {
   binding: InvocationTarget;
@@ -66,18 +56,34 @@ class CanceledReview extends Error {}
 
 export class InteractionController {
   readonly #context: ComponentContext;
-  #operations = new Map<string, Operation>();
-  #ready = false;
-  readonly #state: InteractionState;
+  readonly #lifetime = new AbortController();
+  readonly #signal: AbortSignal;
+  #operations?: Map<string, Operation>;
+  readonly #surface: SurfaceModel;
   readonly #listeners = new Set<() => void>();
   #foreground: Foreground = initializing;
   #view: InteractionView = initializing;
   #commandIntents = new Map<string, string>();
-  #initialization?: Promise<void>;
-
-  constructor(context: ComponentContext, state: InteractionState) {
+  constructor(
+    context: ComponentContext,
+    surface: SurfaceModel,
+    ids: ReadonlySet<string>,
+  ) {
     this.#context = context;
-    this.#state = state;
+    this.#surface = surface;
+    this.#signal = AbortSignal.any([this.#lifetime.signal, context.signal]);
+    const events = surface.onAction.subscribe((action) => {
+      if (action.name !== BUILTIN_ACTIONS.resetDraft)
+        return this.#execute(action);
+    });
+    this.#signal.addEventListener("abort", () => events.unsubscribe(), {
+      once: true,
+    });
+    if (ids.size) void this.#initialize(ids);
+    else {
+      this.#operations = new Map();
+      this.#publish({ status: "idle" });
+    }
   }
 
   readonly snapshot = (): InteractionView => this.#view;
@@ -89,6 +95,7 @@ export class InteractionController {
   };
 
   sourceOf(path: string) {
+    if (!this.#operations) return;
     return [...this.#operations.values()].find(({ id }) =>
       path.startsWith(operationResultPath(id) + "/"),
     )?.binding;
@@ -96,7 +103,8 @@ export class InteractionController {
 
   get blocked(): boolean {
     return (
-      !this.#ready ||
+      !this.#operations ||
+      this.#signal.aborted ||
       this.#view.status === "running" ||
       this.#view.status === "review" ||
       this.#view.status === "unknown"
@@ -109,7 +117,7 @@ export class InteractionController {
   }
 
   #project = (): void => {
-    if (this.#context.signal.aborted) return;
+    if (this.#signal.aborted) return;
     const foreground = this.#foreground;
     let view: InteractionView;
     if (foreground.status === "followupUnconfirmed") {
@@ -143,17 +151,15 @@ export class InteractionController {
     for (const listener of this.#listeners) listener();
   };
 
-  connect(): () => void {
-    const stop = this.#context.runtime.plugins.subscribeCommands(this.#project);
-    this.#initialization ??= this.#initialize();
-    this.#project();
-    return stop;
+  dispose() {
+    this.#lifetime.abort();
   }
 
-  async #initialize(): Promise<void> {
+  async #initialize(ids: ReadonlySet<string>): Promise<void> {
+    const signal = this.#signal;
     try {
       const operations = await this.#context.track(() =>
-        recordedOperations(this.#context, this.#state.operationIds),
+        recordedOperations(this.#context, ids, signal),
       );
       const commands = [...operations.values()].filter(
         ({ kind }) => kind === "command",
@@ -161,13 +167,18 @@ export class InteractionController {
       const intents = await Promise.all(
         commands.map(async ({ id }) => [id, await this.#intent(id)] as const),
       );
-      if (this.#context.signal.aborted) return;
+      if (signal.aborted) return;
       this.#operations = operations;
       this.#commandIntents = new Map(intents);
-      this.#ready = true;
+      if (intents.length) {
+        const unsubscribe = this.#context.runtime.plugins.subscribeCommands(
+          this.#project,
+        );
+        signal.addEventListener("abort", unsubscribe, { once: true });
+      }
       this.#publish({ status: "idle" });
     } catch (error) {
-      this.#publish({ status: "failed", error });
+      if (!signal.aborted) this.#publish({ status: "failed", error });
     }
   }
 
@@ -180,43 +191,45 @@ export class InteractionController {
     });
   }
 
-  async execute(action: ActionPayload): Promise<void> {
+  async #execute({ name, surfaceId, context }: ActionPayload): Promise<void> {
     if (this.blocked) return;
-    const captured = structuredClone(action);
     await this.#guard(async () => {
-      if (captured.surfaceId !== this.#state.surfaceId)
+      if (surfaceId !== this.#surface.id)
         throw new Error("genui: action belongs to another surface");
-      validateContentCapacity(captured.context);
-      if (captured.name === BUILTIN_ACTIONS.followup) {
-        if (!this.#context.interaction?.source.blockId)
-          throw new Error(
-            "genui: original conversation interaction is unavailable",
-          );
-        const { message, payload } = captured.context;
-        if (
-          typeof message !== "string" ||
-          !message.trim() ||
-          payload === undefined
-        )
-          throw new Error(
-            "genui: followup requires explicit message and payload",
-          );
-        const payloadJSON = stringifyJSON(payload);
-        if (
-          new TextEncoder().encode(message + payloadJSON).byteLength >
-          limits.followupBytes
-        )
-          throw new Error("genui: followup exceeds model context capacity");
-        await this.#followup(
-          await this.#context.interaction.submit({
-            action: message,
-            payloadJSON,
-          }),
-          captured.name,
-        );
-      } else {
-        return this.#operation(captured.name, captured.context);
+      validateContentCapacity(context);
+      if (name !== BUILTIN_ACTIONS.followup) {
+        // Snapshot the input before confirmation without stripping Frame's exact numbers.
+        const input = captureJSONInput(context);
+        if (!isJSONObject(input))
+          throw new Error("genui: an operation requires an input object");
+        return this.#operation(name, input);
       }
+      if (!this.#context.interaction?.source.blockId)
+        throw new Error(
+          "genui: original conversation interaction is unavailable",
+        );
+      const { message, payload } = context;
+      if (
+        typeof message !== "string" ||
+        !message.trim() ||
+        payload === undefined
+      )
+        throw new Error(
+          "genui: followup requires explicit message and payload",
+        );
+      const payloadJSON = stringifyJSON(payload);
+      if (
+        new TextEncoder().encode(message + payloadJSON).byteLength >
+        limits.followupBytes
+      )
+        throw new Error("genui: followup exceeds model context capacity");
+      await this.#followup(
+        await this.#context.interaction.submit({
+          action: message,
+          payloadJSON,
+        }),
+        name,
+      );
       return "complete";
     });
   }
@@ -224,10 +237,10 @@ export class InteractionController {
   async #guard(run: () => Promise<Outcome>): Promise<void> {
     this.#publish({ status: "running" });
     try {
-      this.#context.signal.throwIfAborted();
+      this.#signal.throwIfAborted();
       this.#publish({ status: await run() });
     } catch (error) {
-      if (this.#context.signal.aborted) return;
+      if (this.#signal.aborted) return;
       if (error instanceof UnconfirmedFollowup)
         this.#publish({
           status: "followupUnconfirmed",
@@ -255,15 +268,15 @@ export class InteractionController {
       if (original?.command.state !== "recoverable") return "idle";
       const { id, command } = original;
       return this.#observeOperation(id, () =>
-        this.#context.track((signal) =>
-          command.recover((value) => value, signal),
+        this.#context.track(() =>
+          command.recover((value) => value, this.#signal),
         ),
       );
     });
   }
 
   async #followup(result: InteractionSubmission, label: string): Promise<void> {
-    this.#context.signal.throwIfAborted();
+    this.#signal.throwIfAborted();
     if (result.status === "unknown") {
       const recovery: FollowupRecovery = {
         label,
@@ -313,9 +326,9 @@ export class InteractionController {
   async #review(binding: InvocationTarget, input: string): Promise<void> {
     const approved = await new Promise<boolean>((resolve) => {
       const abort = () => resolve(false);
-      this.#context.signal.addEventListener("abort", abort, { once: true });
+      this.#signal.addEventListener("abort", abort, { once: true });
       const decide = (approved: boolean) => {
-        this.#context.signal.removeEventListener("abort", abort);
+        this.#signal.removeEventListener("abort", abort);
         resolve(approved);
       };
       this.#publish({
@@ -328,7 +341,7 @@ export class InteractionController {
         },
       });
     });
-    this.#context.signal.throwIfAborted();
+    this.#signal.throwIfAborted();
     if (!approved) throw new CanceledReview();
     this.#publish({ status: "running" });
   }
@@ -337,8 +350,9 @@ export class InteractionController {
     id: string,
     input: Record<string, unknown>,
   ): Promise<Outcome> {
-    this.#context.signal.throwIfAborted();
-    const method = this.#operations.get(id);
+    this.#signal.throwIfAborted();
+    const signal = this.#signal;
+    const method = this.#operations?.get(id);
     if (!method) throw new Error("genui: unknown action");
     const route = method.binding;
     const streaming = method.delivery === "stream";
@@ -351,7 +365,7 @@ export class InteractionController {
       const { operation, ...binding } = route;
       const command = { operation, input };
       return this.#observeOperation(id, (consume) =>
-        this.#context.track((signal) =>
+        this.#context.track(() =>
           streaming
             ? this.#context.runtime.plugins.stream(
                 intent,
@@ -372,7 +386,7 @@ export class InteractionController {
       );
     }
     return this.#observeOperation(id, (consume) =>
-      this.#context.track(async (signal) => {
+      this.#context.track(async () => {
         if (streaming)
           return this.#context.runtime.plugins.queryStream(
             { ...route, input },
@@ -393,15 +407,17 @@ export class InteractionController {
     id: string,
     attempt: (consume: (chunk: unknown) => void) => Promise<unknown>,
   ): Promise<Outcome> {
-    const signal = this.#context.signal;
-    const observation = this.#state.beginOperation(id, signal);
+    const signal = this.#signal;
+    const path = operationResultPath(id);
+    const model = this.#surface.dataModel;
+    model.set(path, { status: "loading" });
     try {
       const data = await attempt((chunk) => {
         signal.throwIfAborted();
-        observation.progress(chunk);
+        model.set(path, { status: "loading", chunk });
       });
       signal.throwIfAborted();
-      observation.finish({ status: "success", data });
+      model.set(path, { status: "success", data });
       return "complete";
     } catch (cause) {
       signal.throwIfAborted();
@@ -409,10 +425,10 @@ export class InteractionController {
         this.#commandIntents.has(id) &&
         this.#commands().some((entry) => entry.id === id)
       ) {
-        observation.finish();
+        model.delete(path);
         return "idle";
       }
-      observation.finish({
+      model.set(path, {
         status: "error",
         error: cause instanceof Error ? cause.message : String(cause),
       });

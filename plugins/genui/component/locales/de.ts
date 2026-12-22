@@ -6,6 +6,9 @@ export const de: Record<string, string> = {
   "choice.label": "Optionen",
   "choice.filter": "Optionen filtern",
   "date.label": "Datum oder Uhrzeit",
+  "data.hiddenSelection":
+    "Die ausgewählte Zeile „{{key}}“ ist in dieser Ansicht nicht sichtbar.",
+  "data.clearSelection": "Auswahl aufheben",
   "data.invalidKeys":
     "Jede Zeile benötigt für die Auswahl einen eindeutigen, nicht leeren Textschlüssel.",
   "image.view": "Bild anzeigen",

@@ -6,6 +6,8 @@ export const en: Record<string, string> = {
   "choice.label": "Options",
   "choice.filter": "Filter options",
   "date.label": "Date or time",
+  "data.hiddenSelection": "Selected row {{key}} is outside this view.",
+  "data.clearSelection": "Clear selection",
   "data.invalidKeys":
     "Selection needs a unique, nonempty text key for each row.",
   "image.view": "View image",

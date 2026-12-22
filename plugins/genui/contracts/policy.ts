@@ -1,10 +1,15 @@
 import type { SurfaceModel } from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
-import { canonicalJSON, isJSONObject, projectNumbers } from "@frame/sdk/json";
-import { CATALOG_ID, fieldNames, catalog } from "../contracts/catalog";
-import { actionPattern } from "../contracts/operations";
-import { localActions } from "../contracts/functions";
-import { isDraftPath, OPERATION_RESULTS_PATH } from "../contracts/surfaceData";
+import { isJSONObject, stringifyJSON } from "@frame/sdk/json";
+import {
+  CATALOG_ID,
+  fieldNames,
+  catalog,
+  trustedComponentApis,
+} from "./catalog.ts";
+import { actionPattern } from "./operations.ts";
+import { localActions } from "./functions.ts";
+import { isDraftPath, OPERATION_RESULTS_PATH } from "./surfaceData.ts";
 
 export class InvalidInterface extends Error {
   constructor(message: string, cause?: unknown) {
@@ -16,9 +21,6 @@ export const BUILTIN_ACTIONS = {
   followup: "followup",
   resetDraft: "resetDraft",
 } as const;
-const builtinActionNames: ReadonlySet<string> = new Set(
-  Object.values(BUILTIN_ACTIONS),
-);
 
 export const limits = {
   bytes: 512 * 1024,
@@ -28,7 +30,7 @@ export const limits = {
   followupBytes: 16 * 1024,
 };
 
-export function validateContentCapacity(value: unknown): void {
+function validateStructure(value: unknown): void {
   let nodes = 0;
   function visit(item: unknown, depth: number) {
     if (++nodes > limits.jsonNodes || depth > limits.jsonDepth)
@@ -38,37 +40,40 @@ export function validateContentCapacity(value: unknown): void {
       Object.values(item).forEach((child) => visit(child, depth + 1));
   }
   visit(value, 0);
-  if (
-    new TextEncoder().encode(canonicalJSON(projectNumbers(value))).byteLength >
-    limits.bytes
-  )
+}
+
+export function validateContentCapacity(value: unknown): void {
+  validateStructure(value);
+  let content: string;
+  try {
+    content = stringifyJSON(value);
+  } catch (cause) {
+    if (cause instanceof TypeError || cause instanceof SyntaxError)
+      throw new InvalidInterface("interface requires exact JSON values", cause);
+    throw cause;
+  }
+  if (new TextEncoder().encode(content).byteLength > limits.bytes)
     throw new InvalidInterface("interface exceeds content capacity");
 }
 
 const writes = new Set(localActions.map((action) => action.name));
 
-export function buttonAction(action: unknown) {
-  if (isJSONObject(action)) {
-    if ("functionCall" in action) return "write";
-    if (
-      isJSONObject(action.event) &&
-      action.event.name === BUILTIN_ACTIONS.resetDraft
-    )
-      return "reset";
-  }
-  return "external";
+export function externalAction(action: unknown) {
+  if (!isJSONObject(action) || !isJSONObject(action.event)) return;
+  const { name } = action.event;
+  if (typeof name === "string" && name !== BUILTIN_ACTIONS.resetDraft)
+    return name;
 }
 
 function admitExpressions(
   value: unknown,
   surface: SurfaceModel,
   write: unknown,
-  closed: boolean,
   groupAllowed = true,
 ): void {
   if (Array.isArray(value)) {
     for (const item of value)
-      admitExpressions(item, surface, write, closed, groupAllowed);
+      admitExpressions(item, surface, write, groupAllowed);
     return;
   }
   if (!isJSONObject(value)) return;
@@ -90,14 +95,14 @@ function admitExpressions(
         ids.some((id) => {
           const target =
             typeof id === "string" && surface.componentsModel.get(id);
-          return target ? !fieldNames.has(target.type) : closed;
+          return !target || !fieldNames.has(target.type);
         })
       )
         throw new InvalidInterface("validation must reference input fields");
     }
   }
   for (const item of Object.values(value))
-    admitExpressions(item, surface, write, closed, groupAllowed);
+    admitExpressions(item, surface, write, groupAllowed);
 }
 
 // Templates can be shared by read-only and editable lists. Verify each reachable
@@ -135,12 +140,16 @@ function admitBindings(surface: SurfaceModel) {
   visit(surface.rootId, false);
 }
 
-// Check the processor's current graph. Provisional Express updates can replace
-// a component many times, so limits and actions must not depend on chunking.
+// Only a sealed graph can authorize edits and actions. Previews have the
+// same resource limits but can still contain forward references.
 export function admitSurface(
-  surface: SurfaceModel,
+  surfaces: ReadonlyMap<string, SurfaceModel>,
   closed: boolean,
-): ReadonlySet<string> {
+) {
+  const surface = surfaces.values().next().value;
+  if (surfaces.size > 1 || (closed && !surface))
+    throw new InvalidInterface("expected one surface per block");
+  if (!surface) return;
   if (surface.defaultCatalog?.id !== CATALOG_ID || surface.sendDataModel)
     throw new InvalidInterface("invalid surface admission");
   const model: unknown = surface.dataModel.get("/");
@@ -156,21 +165,31 @@ export function admitSurface(
       `${OPERATION_RESULTS_PATH} holds Runtime results`,
     );
   const components = [...surface.componentsModel.values];
-  validateContentCapacity([
+  const contents = [
     model,
     ...components.map((component) => component.properties),
-  ]);
+  ];
+  if (!closed) {
+    validateStructure(contents);
+    return;
+  }
+  validateContentCapacity(contents);
   const operations = new Set<string>();
+  let followup = false;
   for (const { type, properties } of components) {
+    if (
+      type === trustedComponentApis.dateTimeInput.name &&
+      !properties.enableDate &&
+      !properties.enableTime
+    )
+      throw new InvalidInterface("date or time must be enabled");
     if (properties.action !== undefined) {
       const action = ActionSchema.safeParse(properties.action);
       if (!action.success)
         throw new InvalidInterface("invalid component action", action.error);
-      if (
-        "event" in action.data &&
-        !builtinActionNames.has(action.data.event.name)
-      ) {
-        const id = action.data.event.name;
+      const id = externalAction(action.data);
+      if (id === BUILTIN_ACTIONS.followup) followup = true;
+      else if (id !== undefined) {
         if (!actionPattern.test(id))
           throw new InvalidInterface("unknown interface action");
         operations.add(id);
@@ -182,7 +201,6 @@ export function admitSurface(
         value,
         surface,
         properties.action?.functionCall,
-        closed,
         key !== "@checks" || !fieldNames.has(type),
       );
     }
@@ -190,5 +208,5 @@ export function admitSurface(
   admitBindings(surface);
   if (operations.size > limits.operations)
     throw new InvalidInterface("too many operations");
-  return operations;
+  return followup || operations.size ? operations : undefined;
 }

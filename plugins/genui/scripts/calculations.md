@@ -17,13 +17,20 @@ more = Button(addLabel, _, adjustValue("/draft/seats", 1, 1, 20))
 addLabel = Text("Add one")
 reset = Button(resetLabel, _, Event("resetDraft"))
 resetLabel = Text("Reset")
-high = Banner("Review the team plan", "warning", visible=compare($/draft/seats, 10, "gte"))
+high = Banner("Review the team plan", "warning", _, compare($/draft/seats, 10, "gte"))
 ```
 
 Use `select(condition, then, else)` for a derived value and `equals` for
 string or structural equality. Numeric comparisons accept `gt`, `gte`,
 `lt`, `lte`, `eq` and `neq`. Use `sum`, `count`, `avg`, `min` or `max`
-with an array and optional field path. Arithmetic uses floating point estimates.
-Division by zero and aggregations without usable observations return zero.
-Keep authoritative decimals as strings. For a weighted sum use
+with an array and optional field path. Arithmetic makes floating point
+estimates. Missing inputs, division by zero, unrepresentable values and
+reductions without any usable observations yield no estimate. Count on
+an empty list returns zero. Show estimates with Metric, which displays
+a dash when unavailable. Compare and sort exact decimals as strings.
+
+Initialize each adjustment target. Use a number for a Slider and a numeric
+string for a number TextField. `adjustValue` preserves that type. Guard
+adjustments with input checks and never adjust identifiers or exact amounts.
+For a weighted sum use
 `aggregate($/draft/items, "sum", "price", "quantity")`.

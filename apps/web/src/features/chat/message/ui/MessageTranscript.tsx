@@ -26,7 +26,7 @@ import {
   resultsByMessage,
   type TurnResults,
 } from "@/features/chat/message/application/turnResults";
-import { markdownStreamId, TranscriptStreams } from "./markdown/MarkdownMessage";
+import { markdownStreamId, TranscriptReaders } from "./markdown/MarkdownMessage";
 import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
 const styles = stylex.create({ dayPad: { paddingBlock: space.s1 } });
@@ -213,8 +213,12 @@ export function MessageTranscript({
     // An offscreen row can finish without mounting its final text reader.
     if (!isRunning) streams.clear();
   }, [isRunning, streams]);
+  const readers = useMemo(
+    () => ({ streams, fences: new Map<string, object>() }),
+    [sessionId, session?.historyId, streams],
+  );
   return (
-    <TranscriptStreams value={streams}>
+    <TranscriptReaders value={readers}>
       <ToolPathRoot value={workspacePath}>
         <ReadingList
           role="group"
@@ -233,6 +237,6 @@ export function MessageTranscript({
           renderItem={renderItem}
         />
       </ToolPathRoot>
-    </TranscriptStreams>
+    </TranscriptReaders>
   );
 }

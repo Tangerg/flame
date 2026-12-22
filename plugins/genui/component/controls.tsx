@@ -1,4 +1,11 @@
-import { useCallback, useId, useLayoutEffect, useState } from "react";
+import {
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import type { ComponentContext } from "@a2ui/web_core";
 import {
   Button,
   Checkbox,
@@ -17,8 +24,9 @@ import {
   ToggleButtonGroup,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
-import { text, useDisplay, type Renderers } from "./display";
-import { buttonAction } from "./policy";
+import { rejectEdit } from "../contracts/validation";
+import { text, useDisplay, useInteractions, type Renderers } from "./display";
+import { BUILTIN_ACTIONS, externalAction } from "../contracts/policy";
 
 const fieldLayout = {
   display: "grid",
@@ -88,50 +96,59 @@ function Filter({
   );
 }
 
-// Inputs in a dialog may live outside the surface's DOM subtree.
-function useNativeInput(discardEdit?: () => void) {
-  const { inputs } = useDisplay();
-  return useCallback(
-    (input: HTMLInputElement | null) => {
-      if (!input) return;
-      inputs.set(input, discardEdit);
-      return () => {
-        inputs.delete(input);
-      };
-    },
-    [inputs, discardEdit],
-  );
+function useInputValidity(
+  context: ComponentContext,
+  describe = (input: HTMLInputElement) => input.validationMessage,
+  discard?: () => void,
+) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [issue, setIssue] = useState<string>();
+  const invalid = issue !== undefined;
+  const reset = useEffectEvent(() => {
+    // Reset also drops incomplete native input when the accepted value did not change.
+    if (ref.current?.validity.badInput) ref.current.value = "";
+    discard?.();
+    setIssue(undefined);
+  });
+  function check(input: HTMLInputElement) {
+    const valid = input.validity.valid;
+    setIssue(valid ? undefined : describe(input));
+    return valid;
+  }
+  // Bounds and disabled state can change through bindings without an input event.
+  useLayoutEffect(() => {
+    if (ref.current) check(ref.current);
+  });
+  useLayoutEffect(() => {
+    if (!invalid) return;
+    const clear = rejectEdit(context);
+    const subscription = context.dataContext.surface?.onAction.subscribe(
+      (action) => {
+        if (action.name === BUILTIN_ACTIONS.resetDraft) reset();
+      },
+    );
+    return () => {
+      subscription?.unsubscribe();
+      clear();
+    };
+  }, [context, invalid]);
+  return { ref, issue, check };
 }
 
 export const controls = {
   button: ({ props, buildChild, context }) => {
-    const { controller, inputs } = useDisplay();
-    const action = buttonAction(context.componentModel.properties.action);
+    const external =
+      externalAction(context.componentModel.properties.action) !== undefined;
+    const controller = useInteractions(external);
     return (
       <Button
         disabled={
           props.disabled ||
-          (action === "external" && controller.blocked) ||
+          (external && (!controller || controller.blocked)) ||
           props.isValid === false
         }
         style={{ flexGrow: props.weight }}
-        onClick={() => {
-          if (action === "reset") {
-            for (const discard of inputs.values()) discard?.();
-          } else if (action === "external") {
-            for (const input of inputs.keys()) {
-              if (
-                !input.validity.valid &&
-                input.getClientRects().length &&
-                !input.closest("[inert], [aria-hidden=true]")
-              ) {
-                input.reportValidity();
-                return;
-              }
-            }
-          }
-          void props.action();
-        }}
+        onClick={() => void props.action()}
         variant={
           props.variant === "primary"
             ? "primary"
@@ -144,15 +161,18 @@ export const controls = {
       </Button>
     );
   },
-  textField: ({ props }) => {
+  textField: ({ props, context }) => {
     const id = useId();
+    const value = text(props.value ?? "");
+    const { ref, issue, check } = useInputValidity(context);
+    const errors = issue ? [issue] : props.validationErrors;
     const field = {
-      value: text(props.value ?? ""),
+      value,
       placeholder:
         props.placeholder === undefined ? undefined : text(props.placeholder),
-      "aria-invalid": props.isValid === false || undefined,
+      "aria-invalid": props.isValid === false || !!issue || undefined,
       disabled: props.disabled,
-      "aria-describedby": props.validationErrors?.length ? id : undefined,
+      "aria-describedby": errors?.length ? id : undefined,
     };
     return (
       <div style={{ ...fieldLayout, flexGrow: props.weight }}>
@@ -165,18 +185,17 @@ export const controls = {
           ) : (
             <Input
               {...field}
-              type={
-                props.variant === "obscured"
-                  ? "password"
-                  : props.variant === "number"
-                    ? "number"
-                    : "text"
-              }
-              onChange={(event) => props.setValue(event.target.value)}
+              ref={ref}
+              type={props.variant === "number" ? "number" : "text"}
+              step={props.variant === "number" ? "any" : undefined}
+              onChange={(event) => {
+                check(event.currentTarget);
+                props.setValue(event.currentTarget.value);
+              }}
             />
           )}
         </FormField>
-        <FieldErrors id={id} errors={props.validationErrors} />
+        <FieldErrors id={id} errors={errors} />
       </div>
     );
   },
@@ -243,10 +262,12 @@ export const controls = {
       </div>
     );
   },
-  dateTimeInput: ({ props }) => {
+  dateTimeInput: ({ props, context }) => {
     const { t } = useDisplay();
     const id = useId();
-    const register = useNativeInput();
+    const value = text(props.value ?? "");
+    const { ref, issue, check } = useInputValidity(context);
+    const errors = issue ? [issue] : props.validationErrors;
     const type = props.enableTime
       ? props.enableDate
         ? "datetime-local"
@@ -256,18 +277,21 @@ export const controls = {
       <div style={{ ...fieldLayout, flexGrow: props.weight }}>
         <FormField label={props.label ?? t("date.label")}>
           <Input
-            ref={register}
+            ref={ref}
             type={type}
-            value={text(props.value ?? "")}
-            onChange={(event) => props.setValue(event.target.value)}
+            value={value}
+            onChange={(event) => {
+              check(event.currentTarget);
+              props.setValue(event.currentTarget.value);
+            }}
             min={props.min}
             max={props.max}
             disabled={props.disabled}
-            aria-invalid={props.isValid === false || undefined}
-            aria-describedby={props.validationErrors?.length ? id : undefined}
+            aria-invalid={props.isValid === false || !!issue || undefined}
+            aria-describedby={errors?.length ? id : undefined}
           />
         </FormField>
-        <FieldErrors id={id} errors={props.validationErrors} />
+        <FieldErrors id={id} errors={errors} />
       </div>
     );
   },
@@ -342,7 +366,7 @@ export const controls = {
       </div>
     );
   },
-  slider: ({ props }) => {
+  slider: ({ props, context }) => {
     const { t } = useDisplay();
     const id = useId();
     const min = props.min ?? 0;
@@ -350,30 +374,30 @@ export const controls = {
     const step = props.steps ? (props.max - min) / props.steps : "any";
     const label =
       props.label === undefined ? t("slider.label") : text(props.label);
-    const [edit, setEdit] = useState<{
-      text: string;
-      error: "range" | "step";
-    }>();
-    const discardEdit = useCallback(() => setEdit(undefined), []);
-    const register = useNativeInput(discardEdit);
-    useLayoutEffect(discardEdit, [discardEdit, value]);
-    const apply = (input: HTMLInputElement) => {
-      if (!input.validity.valid || !Number.isFinite(input.valueAsNumber))
-        return false;
-      props.setValue(input.valueAsNumber);
-      setEdit(undefined);
-      return true;
-    };
-    const issue = (input: HTMLInputElement) =>
-      input.validity.stepMismatch ? "step" : "range";
-    const invalid = props.isValid === false;
-    const errors = props.validationErrors ?? [];
-    const describedBy =
-      [errors.length ? id : undefined, edit?.error ? `${id}-exact` : undefined]
-        .filter(Boolean)
-        .join(" ") || undefined;
+    const [edit, setEdit] = useState<string>();
+    useLayoutEffect(() => setEdit(undefined), [value]);
+    const { ref, issue, check } = useInputValidity(
+      context,
+      (input) =>
+        t(
+          input.validity.stepMismatch
+            ? "slider.invalid.step"
+            : "slider.invalid.range",
+          { min, max: props.max },
+        ),
+      () => setEdit(undefined),
+    );
+    const invalid = props.isValid === false || !!issue;
+    const errors = issue ? [issue] : props.validationErrors;
+    const describedBy = errors?.length ? id : undefined;
     return (
-      <div style={{ ...fieldLayout, maxWidth: "24rem" }}>
+      <div
+        style={{
+          ...fieldLayout,
+          width: "min(100%, 24rem)",
+          flexGrow: props.weight,
+        }}
+      >
         <FormGroup label={label}>
           <div
             style={{
@@ -399,12 +423,12 @@ export const controls = {
                 <Slider.Thumb
                   aria-label={label}
                   aria-invalid={invalid || undefined}
-                  aria-describedby={errors.length ? id : undefined}
+                  aria-describedby={describedBy}
                 />
               </Slider.Track>
             </Slider>
             <Input
-              ref={register}
+              ref={ref}
               disabled={props.disabled}
               type="number"
               aria-label={t("slider.exact", { label })}
@@ -413,16 +437,20 @@ export const controls = {
               max={props.max}
               step={step}
               required
-              value={edit?.text ?? value}
+              value={edit ?? value}
               style={{ width: "100%", textAlign: "end" }}
               onChange={(event) => {
                 const input = event.currentTarget;
-                if (apply(input)) return;
-                setEdit({ text: input.value, error: issue(input) });
+                if (!check(input)) {
+                  setEdit(input.value);
+                  return;
+                }
+                props.setValue(input.valueAsNumber);
+                setEdit(undefined);
               }}
               onKeyDown={(event) => {
                 if (
-                  !edit ||
+                  edit === undefined ||
                   event.key !== "Escape" ||
                   isImeKey(event.nativeEvent)
                 )
@@ -431,19 +459,11 @@ export const controls = {
                 event.stopPropagation();
                 setEdit(undefined);
               }}
-              aria-invalid={invalid || edit?.error !== undefined || undefined}
+              aria-invalid={invalid || undefined}
             />
           </div>
         </FormGroup>
         <FieldErrors id={id} errors={errors} />
-        {edit?.error && (
-          <FieldErrors
-            id={`${id}-exact`}
-            errors={[
-              t(`slider.invalid.${edit.error}`, { min, max: props.max }),
-            ]}
-          />
-        )}
       </div>
     );
   },

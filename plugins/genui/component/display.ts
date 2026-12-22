@@ -6,19 +6,27 @@ import type { trustedComponentApis } from "../contracts/catalog";
 import type { InteractionController } from "./interactionController";
 
 export const CatalogDisplay = createContext<{
-  controller: InteractionController;
-  inputs: Map<HTMLInputElement, (() => void) | undefined>;
+  controller?: InteractionController;
   t: Translate;
 } | null>(null);
 export function useDisplay() {
   const value = useContext(CatalogDisplay);
   if (!value) throw new Error("genui: missing captured interface");
-  useSyncExternalStore(
-    value.controller.subscribe,
-    value.controller.snapshot,
-    value.controller.snapshot,
-  );
   return value;
+}
+
+const offline = () => undefined;
+const disconnected = () => offline;
+
+export function useInteractions(external = true) {
+  const { controller } = useDisplay();
+  const current = external ? controller : undefined;
+  useSyncExternalStore(
+    current?.subscribe ?? disconnected,
+    current?.snapshot ?? offline,
+    current?.snapshot ?? offline,
+  );
+  return current;
 }
 export function text(value: unknown): string {
   if (typeof value !== "string")

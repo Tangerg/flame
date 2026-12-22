@@ -5,6 +5,9 @@ export const fr: Record<string, string> = {
   "choice.label": "Options",
   "choice.filter": "Filtrer les options",
   "date.label": "Date ou heure",
+  "data.hiddenSelection":
+    "La ligne sélectionnée « {{key}} » est masquée dans cette vue.",
+  "data.clearSelection": "Effacer la sélection",
   "data.invalidKeys":
     "Chaque ligne doit avoir une clé de texte unique et non vide pour la sélection.",
   "image.view": "Afficher l’image",

@@ -26,6 +26,8 @@ action can populate `$/data/operations`.
 Give each row a unique nonempty string key. Use the same key field,
 selection binding and filter for all linked views. Selection is optional.
 Table sort leaves source order and original row indices intact. The filter
-matches any text or scalar value in a row. Chart thresholds highlight
+matches any text or scalar value in a row. Filtering preserves selection.
+A hidden selection remains in the draft until the user changes or clears it.
+Include the selection in an action only if the user expects to send it. Chart thresholds highlight
 values at or above the supplied number. Use LineChart for ordered points,
 Sparkline for a compact trend, and BarChart for signed comparisons.

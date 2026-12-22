@@ -1,11 +1,7 @@
 import {
   A2uiExpressionError,
-  computed,
   createFunctionImplementation,
-  DataModel,
-  getValue,
   type DataContext,
-  type Signal,
 } from "@a2ui/web_core";
 import {
   DynamicBooleanSchema,
@@ -13,36 +9,38 @@ import {
   DynamicStringSchema,
   DynamicValueSchema,
 } from "@a2ui/web_core/v1_0";
-import { equalJSON, isJSONObject } from "@frame/sdk/json";
+import { compareJSONNumbers, equalJSON } from "@frame/sdk/json";
 import { z } from "zod3";
-import { fieldPath, isDraftPath } from "./surfaceData.ts";
+import { fieldPath, isDraftPath, rowFields } from "./surfaceData.ts";
+import { groupValidation } from "./validation.ts";
+import { numeric, quantity } from "./quantities.ts";
 
-// A number TextField edits a string, including an empty string while typing.
-const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/;
-const operand = z.union([DynamicNumberSchema, z.string()]);
+const operand = z.union([DynamicNumberSchema, z.string(), z.null()]);
 const pair = z.object({ a: operand, b: operand }).strict();
 const bounds = { min: operand.optional(), max: operand.optional() };
 
 function bounded(value: number, min: unknown, max: unknown) {
-  return Math.min(
-    numeric(max) ?? Infinity,
-    Math.max(numeric(min) ?? -Infinity, value),
-  );
-}
-
-function numeric(value: unknown) {
-  if (typeof value === "string" && decimal.test(value.trim()))
-    value = Number(value);
-  if (typeof value === "boolean") return Number(value);
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
+  const lower = min === undefined ? -Infinity : numeric(min);
+  const upper = max === undefined ? Infinity : numeric(max);
+  if (lower === undefined || upper === undefined || lower > upper) return null;
+  return Math.min(upper, Math.max(lower, value));
 }
 
 function arithmetic(name: string, calculate: (a: number, b: number) => number) {
   return createFunctionImplementation(
-    { name, schema: pair, returnType: "number" },
-    ({ a, b }) => calculate(numeric(a) ?? 0, numeric(b) ?? 0),
+    {
+      name,
+      schema: pair,
+      returnType: "any",
+      description: "A numeric estimate or null when unavailable.",
+    },
+    ({ a, b }) => {
+      const x = numeric(a);
+      const y = numeric(b);
+      return x === undefined || y === undefined
+        ? null
+        : (numeric(calculate(x, y)) ?? null);
+    },
   );
 }
 
@@ -75,7 +73,7 @@ function dateComparison(
 const aggregate = createFunctionImplementation(
   {
     name: "aggregate",
-    returnType: "number",
+    returnType: "any",
     description:
       "Reduce items by row-relative field. Count truthy fields or multiply numeric values by weightField. Booleans count as 1 or 0.",
     schema: z
@@ -88,21 +86,23 @@ const aggregate = createFunctionImplementation(
       .strict(),
   },
   ({ items, op, field, weightField }) => {
-    if (!Array.isArray(items)) return 0;
+    if (!Array.isArray(items)) return null;
     let result = 0;
     let weights = 0;
     let found = false;
-    for (const item of items) {
-      const row = isJSONObject(item) ? new DataModel(item) : undefined;
-      const value = field ? row?.get<unknown>(field) : item;
-      const weight = weightField ? row?.get<unknown>(weightField) : 1;
+    const read = field || weightField ? rowFields(items) : undefined;
+    for (const [index, item] of items.entries()) {
+      const value = field ? read?.(index, field) : item;
+      const weight = weightField ? read?.(index, weightField) : 1;
       if (op === "count") {
         if ((!field || value) && weight) result++;
         continue;
       }
-      const amount = numeric(value);
-      const factor = numeric(weight);
-      if (amount === undefined || !factor) continue;
+      const amount =
+        typeof value === "boolean" ? Number(value) : numeric(value);
+      const factor =
+        typeof weight === "boolean" ? Number(weight) : numeric(weight);
+      if (amount === undefined || factor === undefined) continue;
       const term = amount * factor;
       if (op === "min") result = found ? Math.min(result, term) : term;
       else if (op === "max") result = found ? Math.max(result, term) : term;
@@ -110,38 +110,9 @@ const aggregate = createFunctionImplementation(
       found = true;
       weights += factor;
     }
-    return op === "avg" ? (weights ? result / weights : 0) : result;
-  },
-);
-
-const groupValidation = createFunctionImplementation(
-  {
-    name: "areComponentsValid",
-    returnType: "boolean",
-    description:
-      "Check the named inputs in the current data scope. Use their IDs as strings.",
-    schema: z.object({ componentIds: z.array(z.string()).min(1) }).strict(),
-  },
-  ({ componentIds }, context) => {
-    const fields = componentIds.map((id) =>
-      context.surface?.componentsModel.get(id),
-    );
-    if (fields.some((field) => !field)) return false;
-    const rules: Signal<unknown>[] = [];
-    for (const field of fields) {
-      const checks = field?.properties["@checks"];
-      if (!Array.isArray(checks)) continue;
-      for (const check of checks)
-        rules.push(context.resolveSignal(check.condition));
-    }
-    const result = computed(() =>
-      rules.every((rule) => {
-        const value = getValue(rule);
-        return value === true || (isJSONObject(value) && value.valid === true);
-      }),
-    );
-    result.unsubscribe = () => rules.forEach((rule) => rule.unsubscribe?.());
-    return result;
+    if (op === "count") return result;
+    if (!found) return null;
+    return numeric(op === "avg" ? result / weights : result) ?? null;
   },
 );
 
@@ -166,8 +137,7 @@ export const localActions = [
       schema: z.object({ path: fieldPath, value: DynamicValueSchema }).strict(),
     },
     ({ path, value }, context) => {
-      // Never share a mutable reference with a read-only source or operation result.
-      context.set(target(context, path), structuredClone(value));
+      context.set(target(context, path), value);
     },
   ),
   createFunctionImplementation(
@@ -196,11 +166,19 @@ export const localActions = [
     ({ path, delta, min, max }, context) => {
       const key = target(context, path);
       const current = context.dataModel.get<unknown>(key);
+      const value = numeric(current);
+      const step = numeric(delta);
       const next =
-        (typeof current === "number" && Number.isFinite(current)
-          ? current
-          : 0) + (numeric(delta) ?? 0);
-      context.set(key, bounded(next, min, max));
+        value !== undefined && step !== undefined
+          ? numeric(value + step)
+          : undefined;
+      const result = next === undefined ? null : bounded(next, min, max);
+      if (result === null)
+        throw new A2uiExpressionError(
+          "cannot adjust an unavailable number",
+          "adjustValue",
+        );
+      context.set(key, typeof current === "string" ? String(result) : result);
     },
   ),
 ];
@@ -209,11 +187,11 @@ export const expressions = [
   arithmetic("add", (a, b) => a + b),
   arithmetic("subtract", (a, b) => a - b),
   arithmetic("multiply", (a, b) => a * b),
-  arithmetic("divide", (a, b) => (b === 0 ? 0 : a / b)),
+  arithmetic("divide", (a, b) => a / b),
   createFunctionImplementation(
     {
       name: "round",
-      returnType: "number",
+      returnType: "any",
       schema: z
         .object({
           value: operand,
@@ -222,19 +200,22 @@ export const expressions = [
         .strict(),
     },
     ({ value, decimals = 0 }) => {
-      const factor = 10 ** bounded(Math.trunc(numeric(decimals) ?? 0), 0, 15);
-      return Math.round((numeric(value) ?? 0) * factor) / factor;
+      const amount = numeric(value);
+      const digits = numeric(decimals);
+      if (amount === undefined || digits === undefined) return null;
+      const factor = 10 ** Math.min(15, Math.max(0, Math.trunc(digits)));
+      return numeric(Math.round(amount * factor) / factor) ?? null;
     },
   ),
   createFunctionImplementation(
     {
       name: "clamp",
-      returnType: "number",
+      returnType: "any",
       schema: z.object({ value: operand, ...bounds }).strict(),
     },
     ({ value, min, max }) => {
       const number = numeric(value);
-      return number === undefined ? 0 : bounded(number, min, max);
+      return number === undefined ? null : bounded(number, min, max);
     },
   ),
   aggregate,
@@ -247,16 +228,17 @@ export const expressions = [
       }),
     },
     ({ a, b, op }) => {
-      const x = numeric(a),
-        y = numeric(b);
+      const x = quantity(a);
+      const y = quantity(b);
       if (x === undefined || y === undefined) return false;
+      const order = compareJSONNumbers(x, y);
       return {
-        gt: x > y,
-        gte: x >= y,
-        lt: x < y,
-        lte: x <= y,
-        eq: x === y,
-        neq: x !== y,
+        gt: order > 0,
+        gte: order >= 0,
+        lt: order < 0,
+        lte: order <= 0,
+        eq: order === 0,
+        neq: order !== 0,
       }[op];
     },
   ),

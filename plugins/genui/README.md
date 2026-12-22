@@ -10,7 +10,7 @@ Choose how many results to review.
 root = Column([count, send])
 $/draft/count = 5
 count = Slider("Results", 1, 10, $/draft/count, 9)
-send = Button(label, "primary", Event("followup", {message: "Review these results", payload: {count: $/draft/count}}))
+send = Button(label, "primary", Event("followup", {message: "Review these results", payload: {count: $/draft/count}}), ?areComponentsValid(["count"], "Check the result count."))
 label = Text("Review results")
 ```
 
@@ -29,7 +29,9 @@ The main Skill carries the common signatures. Each task page adds its own
 signatures with the SDK's Express prompt generator. The action guide is
 maintained directly in [references](package/skills/flame-genui/references/actions.md).
 Run `make generate` to refresh the Skill from the same component and function
-schemas used by the renderer. In an exported author kit, run
+schemas used by the renderer. The generator assigns each entry to one
+page, parses the examples with the SDK and applies the renderer's admission
+policy before writing the files. In an exported author kit, run
 `node scripts/generate-skill.mjs` after changing the catalog.
 
 ## Rendering and interaction
@@ -37,24 +39,36 @@ schemas used by the renderer. In an exported author kit, run
 The Runtime streams and stores the original text. Web and Desktop dispatch
 the fence to [GenUIBlock](component/component.tsx). The [Express stream](component/expressSurface.ts)
 feeds appended text into the SDK parser and shares the processor with React.
-Replacing a prefix starts a new surface. An unchanged block keeps its local
-draft while scrolling. Reopening the application reconstructs the initial
-view from the answer. Incomplete or invalid blocks expose their source.
+Each mount owns one processor. The Host supplies an opaque identity scoped
+to the transcript, Session, history, Run, Item, text block and fence.
+The message-local ID still identifies actions on the wire.
 
-The [policy](component/policy.ts) admits a single catalog and one root.
-Controls write under `/draft`. Data, including exact quantities represented
-as strings, lives under `/data`. While a fence is open its preview is inert. Closing it captures the initial
-draft and enables local interaction. The same surface stays mounted as the
-rest of the message arrives. The action controller connects only after the
-answer completes. Rendering and replay never invoke an action.
+Unmounting releases the processor, event subscriptions and captured Runtime
+access. A weakly keyed snapshot retains edited draft values and completed
+operation results for an unchanged block while scrolling. A new transcript
+or a replacement source starts fresh. Incomplete or invalid blocks show
+their original source.
+
+The [policy](contracts/policy.ts) admits one surface from a single catalog.
+The preview is inert and has source and structural limits even when forward
+references remain unresolved. On close, the plugin checks the complete
+graph, records the initial draft and enables local interactions. Controls
+write under `/draft`. Source data lives under `/data`. Display-only and
+local blocks never connect to the Runtime. External actions connect only
+after the answer completes. Only recorded command references require a
+command subscription. Rendering and replay never invoke actions.
 
 - `resetDraft` restores the initial draft. `setValue`, `adjustValue` and
   `toggleValue` are renderer-only button actions with SDK user activation.
   Template-relative edits require a list in the draft. All editable paths
   are checked against the component graph, including empty templates.
-- Validation uses A2UI checks. `areComponentsValid` observes the checks on
-  named fields in the same data scope. Groups cannot recursively validate
-  themselves. Hidden fields still participate in explicit group checks.
+- [Group checks](contracts/validation.ts) use A2UI's resolved field validity
+  and the browser's unfinished edits. Each group names only the inputs it
+  needs in the same data scope. A hidden field's declared checks still apply.
+  Groups cannot recursively validate themselves. Reset clears unfinished edits.
+- A number TextField holds a string. A Slider holds a number. `adjustValue`
+  preserves this distinction. For DateTimeInput specify both flags and enable
+  at least one. Generated controls cannot request passwords.
 - `followup` sends only the specified message and payload as ordinary Agent
   input for the captured Session, Run, Item and block. Recover an uncertain
   submission through its original receipt.
@@ -82,23 +96,28 @@ replacement must retain draft isolation and user activation.
 The renderer composes `@flame/ui` controls and uses a fixed icon vocabulary.
 The Image component accepts inline raster data only. Data views share
 row-relative pointers, filtering and selection by a unique string field.
-Sorting never reorders source data. Inspecting a view shows original indices
-and captured operation provenance. Numeric sorting uses Frame exact numbers.
-Chart geometry and calculations use finite floating point estimates.
+Sorting never reorders source data. Filtering preserves the selection and
+offers a way to clear a hidden key. Inspecting a view shows original indices
+and captured operation provenance. Comparisons, thresholds and numeric
+sorting use Frame exact numbers. Chart geometry uses finite estimates.
+Arithmetic rejects inputs that cannot be projected safely. Missing inputs,
+division by zero and reductions without observations yield no estimate.
+Counting an empty list yields zero.
 Only the chart renderer emits geometry. Generated text cannot run script.
 
 ## Migration and verification
 
-Version 5 publishes catalog v2. Rebuild the plugin and refresh its Skill
-together. New signatures and write constraints apply to newly rendered
-blocks. Historical text stays unchanged. Blocks rejected by the current
-catalog show source. No previous catalog, action aliases or storage
-migration are included.
+Version 6 publishes catalog v3 and requires the Host's new assistant
+block identity. Update the Host, plugin and Skill together. New signatures
+and write constraints apply to newly rendered blocks. Historical text stays
+unchanged. Blocks rejected by the current catalog show source. No previous
+catalog, action aliases or storage migration are included.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
 covers Skill discovery, operation binding and replay after restart. Inspect
 the `genui-report` conversation and `/lab/a2ui.html` in the
 [UI lab](../../apps/web/lab/README.md). The latter accepts `scenario=stream`,
-`local`, `forms`, `validation`, `data`, `sources`, `interrupted`, `invalid`,
-`invalid-action` or `invalid-template`. Check native
+`local`, `forms`, `validation`, `numbers`, `scopes`, `data`, `sources`,
+`interrupted`, `invalid`, `invalid-action`, `invalid-template`, `invalid-date`
+or `invalid-secret`. Check native
 selection, IME and focus in the actual Host under production CSP.

@@ -5,6 +5,8 @@ export const ko: Record<string, string> = {
   "choice.label": "선택 항목",
   "choice.filter": "선택 항목 필터링",
   "date.label": "날짜 또는 시간",
+  "data.hiddenSelection": "선택한 ‘{{key}}’ 행이 현재 보기에 없습니다.",
+  "data.clearSelection": "선택 해제",
   "data.invalidKeys":
     "선택하려면 각 행에 비어 있지 않은 고유한 텍스트 키가 필요합니다.",
   "image.view": "이미지 보기",

@@ -3,7 +3,7 @@ import {
   ASSISTANT_BLOCK_RENDERER,
   type AssistantBlockProps,
 } from "@/features/chat/public/assistantBlocks";
-import { useRendererChoice } from "@/features/plugins/public/renderers";
+import { RendererFallback, useRendererChoice } from "@/features/plugins/public/renderers";
 import type { BlockStatus, AssistantTextSource } from "@/features/agent/public/contentBlock";
 import type { renderFences } from "./streamMarkdown";
 import { type Components, type ExtraProps } from "react-markdown";
@@ -78,11 +78,18 @@ function AssistantFence(props: AssistantBlockProps) {
   const { language } = props.input;
   const candidates = renderers.filter((item) => item.language === language);
   const { renderer, control } = useRendererChoice("assistantBlock", language, candidates);
-  const Block = renderer?.component;
+  if (!renderer)
+    return (
+      <RendererFallback>
+        {control}
+        {props.fallback}
+      </RendererFallback>
+    );
+  const Block = renderer.component;
   return (
     <>
       {control}
-      {Block && renderer ? <Block key={renderer.id} {...props} /> : props.fallback}
+      <Block key={renderer.id} {...props} />
     </>
   );
 }

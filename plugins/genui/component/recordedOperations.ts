@@ -11,10 +11,10 @@ import {
 export async function recordedOperations(
   context: ComponentContext,
   ids: ReadonlySet<string>,
+  signal: AbortSignal,
 ): Promise<Map<string, Operation>> {
   const found = new Map<string, Operation>();
-  if (!ids.size) return found;
-  const { message, runtime, signal } = context;
+  const { message, runtime } = context;
   if (message?.role !== "assistant" || !message.runId)
     throw new Error("genui: an assistant message is required");
   const { sessionId, historyId, runId, itemId } = message;

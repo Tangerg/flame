@@ -1,9 +1,10 @@
 import * as token from "@flame/ui/tokens.stylex";
 import ReactMarkdown from "react-markdown";
-import { createElement, Fragment, useMemo, useState } from "react";
+import { createElement, Fragment, useLayoutEffect, useState } from "react";
 import {
   createComponentImplementation,
   useSignalValue,
+  useA2uiSurface,
   type ReactCatalogComponent,
 } from "@a2ui/react";
 import {
@@ -48,9 +49,17 @@ import {
   ToggleButton,
 } from "@flame/ui";
 import { createCatalog, trustedComponentApis } from "../contracts/catalog";
-import { text, useDisplay, type Renderers } from "./display";
+import { bindFields } from "../contracts/validation";
+import { text, useDisplay, useInteractions, type Renderers } from "./display";
 import { controls } from "./controls";
-import { Chart, DataTable, dataRecords, type ChartKind } from "./dataViews";
+import {
+  Chart,
+  DataTable,
+  RowResults,
+  type ChartKind,
+  type LinkedRows,
+  type RowView,
+} from "./dataViews";
 
 const icons = {
   add: Plus,
@@ -104,52 +113,61 @@ function createReactCatalog<Components extends Record<string, ComponentApi>>(
   const implementations: ReactCatalogComponent[] = [];
   for (const name in components) {
     const Render = renderers[name];
-    implementations.push(
-      createComponentImplementation(components[name], (options) => {
-        const { props, context } = options;
-        if (
-          context.componentModel.properties.visible !== undefined &&
-          (!("visible" in props) || props.visible !== true)
-        )
-          return null;
-        return createElement(Render, options);
-      }),
-    );
+    const entry = createComponentImplementation(components[name], (options) => {
+      const { props, context } = options;
+      if (
+        context.componentModel.properties.visible !== undefined &&
+        (!("visible" in props) || props.visible !== true)
+      )
+        return null;
+      return createElement(Render, options);
+    });
+    const View = entry.view;
+    if (!View) throw new Error("genui: a resolved component view is required");
+    implementations.push({
+      ...entry,
+      view(options) {
+        const { node } = options;
+        const surface = useA2uiSurface();
+        useLayoutEffect(() => {
+          if (surface && node.componentId === surface.rootId)
+            return bindFields(surface.dataModel, node);
+        }, [node, surface]);
+        return <View {...options} />;
+      },
+    });
   }
   return createCatalog(implementations);
 }
 
-type RenderRows = (
-  rows: ReturnType<typeof dataRecords>,
-  indexLabel?: string,
-) => React.ReactNode;
+type RenderRows = (view: RowView) => React.ReactNode;
 
 function DirectRows({
   data,
   path,
+  options,
   render,
 }: {
   data: A2uiContext["dataContext"];
   path: string;
+  options: LinkedRows;
   render: RenderRows;
 }) {
   // A nested draft write may mutate a record shared by two binding snapshots.
-  // The data signal still publishes the collection change even when those snapshots compare equal.
-  const signal = useMemo(
-    () => data.resolveSignal({ "@path": path }),
-    [data, path],
-  );
-  const rows = dataRecords(useSignalValue(signal));
-  const [inspecting, inspect] = useState(false);
-  const { controller, t } = useDisplay();
+  // Read the collection signal so that nested writes still refresh every view.
   const resolved = data.resolvePath(path);
-  const binding = useMemo(
-    () => (inspecting ? controller.sourceOf(resolved) : undefined),
-    [controller, inspecting, resolved],
-  );
+  const rows = useSignalValue(data.dataModel.getSignal(resolved));
+  const [inspecting, inspect] = useState(false);
+  const { t } = useDisplay();
+  const binding = useInteractions(inspecting)?.sourceOf(resolved);
   return (
     <>
-      {render(rows, inspecting ? t("data.index") : undefined)}
+      <RowResults
+        data={rows}
+        options={options}
+        render={render}
+        indexLabel={inspecting ? t("data.index") : undefined}
+      />
       <ToggleButton
         size="sm"
         variant="ghost"
@@ -182,42 +200,45 @@ function DirectRows({
 }
 
 function displayRows(
-  context: A2uiContext,
-  resolved: unknown,
+  { componentModel, dataContext }: A2uiContext,
+  props: LinkedRows,
   render: RenderRows,
 ) {
-  const binding = DataBindingSchema.safeParse(
-    context.componentModel.properties.rows,
-  );
+  const selection = componentModel.properties.selected?.["@path"];
+  const options = {
+    ...props,
+    selection:
+      typeof selection === "string"
+        ? dataContext.dataModel.getSignal(dataContext.resolvePath(selection))
+        : undefined,
+  };
+  const binding = DataBindingSchema.safeParse(componentModel.properties.rows);
   if (binding.success) {
     const path = binding.data["@path"] ?? binding.data.path;
     if (path !== undefined) {
       return (
-        <DirectRows data={context.dataContext} path={path} render={render} />
+        <DirectRows
+          data={dataContext}
+          path={path}
+          options={options}
+          render={render}
+        />
       );
     }
   }
-  return render(dataRecords(resolved));
+  return <RowResults data={options.rows} options={options} render={render} />;
 }
 
 function chartRenderer(kind: ChartKind): Renderers["barChart"] {
   return function ChartView({ props, context }) {
-    const { t } = useDisplay();
-    return displayRows(context, props.rows, (rows, indexLabel) => (
+    return displayRows(context, props, (view) => (
       <Chart
+        {...view}
         kind={kind}
         label={text(props.label)}
         categoryField={props.categoryField}
         valueField={props.valueField}
-        rows={rows}
-        indexLabel={indexLabel}
-        selected={props.selected}
-        keyField={props.keyField}
-        filter={props.filter}
         threshold={props.threshold}
-        onSelect={props.setSelected}
-        empty={t("data.empty")}
-        missing={t("data.missing")}
       />
     ));
   };
@@ -433,7 +454,11 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     const [value, setValue] = useState(0);
     const { t } = useDisplay();
     return (
-      <Tabs value={value} onValueChange={setValue}>
+      <Tabs
+        style={{ flexGrow: props.weight }}
+        value={value}
+        onValueChange={setValue}
+      >
         <Tabs.ListContainer>
           <Tabs.List aria-label={t("tabs.label")}>
             {props.tabs.map((tab, index) => (
@@ -479,23 +504,15 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
   },
 
   dataTable: ({ props, context }) => {
-    const { t } = useDisplay();
-    return displayRows(context, props.rows, (rows, indexLabel) => (
+    return displayRows(context, props, (view) => (
       <DataTable
+        {...view}
         label={text(props.label)}
         columns={props.columns.map(({ field, label, kind }) => ({
           field,
           label: text(label),
           kind,
         }))}
-        rows={rows}
-        keyField={props.keyField}
-        selected={props.selected}
-        onSelect={props.setSelected}
-        filter={props.filter}
-        indexLabel={indexLabel}
-        empty={t("data.empty")}
-        missing={t("data.missing")}
       />
     ));
   },

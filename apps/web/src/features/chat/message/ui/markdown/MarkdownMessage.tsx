@@ -30,11 +30,20 @@ function PendingMarkdown() {
 }
 
 // An Item can move from a commentary row to its own final answer at completion.
-export const TranscriptStreams = createContext<Map<string, StreamPacer> | null>(null);
+export const TranscriptReaders = createContext<{
+  streams: Map<string, StreamPacer>;
+  fences: Map<string, object>;
+} | null>(null);
 
 export function markdownStreamId(itemId: string | undefined, assistant?: AssistantTextSource) {
   return assistant
-    ? JSON.stringify([assistant.historyId, assistant.itemId, assistant.block])
+    ? JSON.stringify([
+        assistant.sessionId,
+        assistant.historyId,
+        assistant.runId,
+        assistant.itemId,
+        assistant.block,
+      ])
     : itemId;
 }
 
@@ -53,17 +62,27 @@ export function MarkdownMessage({
   itemId?: string;
   assistant?: AssistantTextSource;
 }) {
-  const streams = use(TranscriptStreams);
+  const readers = use(TranscriptReaders);
+  const streams = readers?.streams;
+  const fences = useMemo(() => readers?.fences ?? new Map<string, object>(), [readers]);
   const streaming = status === "running";
   const streamId = markdownStreamId(itemId, assistant);
   const render = useMemo(
     () =>
       assistant && {
         source: assistant,
-        ...renderFences(text),
+        ...renderFences(text, (start, language) => {
+          const key = JSON.stringify([streamId, start, language]);
+          let identity = fences.get(key);
+          if (!identity) {
+            identity = Object.freeze({});
+            fences.set(key, identity);
+          }
+          return identity;
+        }),
         status,
       },
-    [assistant, text, status],
+    [assistant, text, status, streamId, fences],
   );
   const mode = useAppearance((settings) => settings.streamReveal);
   const [pacer] = useState(() => {

@@ -5,6 +5,8 @@ export const zhTW: Record<string, string> = {
   "choice.label": "選項",
   "choice.filter": "篩選選項",
   "date.label": "日期或時間",
+  "data.hiddenSelection": "已選取的「{{key}}」不在目前的檢視中。",
+  "data.clearSelection": "清除選取",
   "data.invalidKeys": "每列需要一個唯一且非空的文字識別碼才能選取。",
   "image.view": "檢視圖片",
   "image.zoomIn": "放大",

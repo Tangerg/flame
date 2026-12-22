@@ -190,6 +190,8 @@ export interface CapturedToolResult {
 }
 
 export interface AssistantBlockInput {
+  /** Opaque weak key for this fence across mounts in the same transcript. */
+  readonly identity: object;
   /** Stable within the originating message, including the transition from preview to history. */
   readonly id: string;
   readonly language: string;

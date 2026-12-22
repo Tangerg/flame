@@ -5,6 +5,8 @@ export const zh: Record<string, string> = {
   "choice.label": "选项",
   "choice.filter": "筛选选项",
   "date.label": "日期或时间",
+  "data.hiddenSelection": "已选中的「{{key}}」不在当前视图中。",
+  "data.clearSelection": "清除选择",
   "data.invalidKeys": "每行需要一个唯一且非空的文本标识才能选择。",
   "image.view": "查看图片",
   "image.zoomIn": "放大",

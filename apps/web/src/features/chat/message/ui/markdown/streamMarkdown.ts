@@ -87,13 +87,24 @@ export function rehypeAssistantFences() {
   };
 }
 
-export function renderFences(source: string) {
-  const blocks = new Map<number, { language: string; text: string; closed: boolean }>();
+export function renderFences(
+  source: string,
+  identity: (start: number, language: string) => object,
+) {
+  const blocks = new Map<
+    number,
+    { identity: object; language: string; text: string; closed: boolean }
+  >();
   let through = 0;
   for (const { language, marker, start, body, close } of markdownFences(source)) {
     if (!language || body > source.length) continue;
     const end = close?.start ?? openBodyEnd(source, marker);
-    blocks.set(start, { language, text: source.slice(body, end), closed: !!close });
+    blocks.set(start, {
+      identity: identity(start, language),
+      language,
+      text: source.slice(body, end),
+      closed: !!close,
+    });
     through = close?.end ?? source.length;
   }
   return { blocks, through };

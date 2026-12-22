@@ -72,14 +72,17 @@ creates a distinct command identity even for the same release and component.
 Use a selector such as `{"type":"markdownFence","name":"widget"}`. Only an
 assistant text block with a top-level `widget render` fence selects it.
 Ordinary code examples, user messages, reasoning, excerpts and Tool output
-continue through their normal readers. The client shows source when the
-renderer is missing, ambiguous or unavailable.
+continue through their normal readers. While the plugin registry loads,
+an unresolved fence shows a loading indicator. Once discovery settles,
+the client shows source if the renderer is missing, ambiguous or unavailable.
 
 Receive `PluginComponentProps<AssistantBlockInput>`. The Host supplies the
 full body so far as `input.text`, the language, a stable block ID, a `closed`
-flag and a message status of `running`, `complete` or `incomplete`. A new
-snapshot can replace a previous prefix. Associate local state with the
-captured source and block ID. Never treat a remount or replay as user input.
+flag and a message status of `running`, `complete` or `incomplete`. The ID
+is local to the message. Use `input.identity` as a WeakMap key for drafts
+across virtualized mounts. The Host scopes it to the transcript, Session,
+history, Run, Item, text block and fence. A replacement prefix starts fresh.
+Never retain a mount's capabilities with a draft or treat replay as user input.
 Wait for a closed, complete block and a user gesture before submitting
 through `context.interaction`. Use `context.message` for the original message.
 

@@ -6,6 +6,9 @@ export const es: Record<string, string> = {
   "choice.label": "Opciones",
   "choice.filter": "Filtrar opciones",
   "date.label": "Fecha u hora",
+  "data.hiddenSelection":
+    "La fila seleccionada «{{key}}» no aparece en esta vista.",
+  "data.clearSelection": "Borrar selección",
   "data.invalidKeys":
     "Cada fila requiere una clave de texto única y no vacía para la selección.",
   "image.view": "Ver imagen",

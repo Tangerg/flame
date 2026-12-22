@@ -1,13 +1,13 @@
 import { createHighlighter, disposeHighlighter } from "@pierre/diffs";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
 import workerSource from "@pierre/diffs/worker/worker-portable.js?raw";
-import { Activity, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createFlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
 import { type ComponentContext, type ComponentDefinition } from "@flame/component-sdk";
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
-import { review, monthly, sources, local, forms } from "./scenarios/genuiReport";
+import { review, monthly, sources, local, forms, numbers, scopes } from "./scenarios/genuiReport";
 import { createLabEnvironment } from "./environment";
 import { failureSelection } from "./selection";
 import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
@@ -37,7 +37,11 @@ const examples: Record<string, string> = {
   data: monthly,
   local,
   forms,
+  numbers,
+  scopes,
   stream: local,
+  "invalid-date": "root = DateTimeInput($/draft/start, false, false)",
+  "invalid-secret": 'root = TextField("Invalid field", $/draft/value, _, "obscured")',
   invalid: 'root = TextField("Forbidden", $/data/title)',
   "invalid-action":
     'root = Button(label, _, setValue("/data/operations", "forbidden"))\nlabel = Text("Invalid action")',
@@ -49,6 +53,7 @@ const text =
     ? examples[scenario]!
     : review(scenario === "validation");
 const blockId = "original-block";
+const identity = Object.freeze({});
 const appearance = failureSelection(query, "fixture");
 const environment = await createLabEnvironment(appearance);
 type Arrival = number | "complete";
@@ -62,10 +67,11 @@ function Document({
   const complete = arrival === "complete";
   const length = complete ? text.length : arrival;
   const closed = length === text.length;
-  const owner = useMemo(() => new AbortController(), []);
-  useEffect(() => () => owner.abort(), [owner]);
-  const context = useMemo<ComponentContext>(
-    () => ({
+  const [context, setContext] = useState<ComponentContext>();
+  useLayoutEffect(() => {
+    // Each Activity activation captures fresh capabilities, just like an installed component.
+    const owner = new AbortController();
+    setContext({
       component,
       runtime,
       runtimeIdentity: runtime,
@@ -106,9 +112,10 @@ function Document({
         throw new Error("unexpected text selection action registration");
       },
       compose: () => null,
-    }),
-    [owner],
-  );
+    });
+    return () => owner.abort();
+  }, []);
+  if (!context || context.signal.aborted) return null;
   return (
     <>
       {scenario === "stream" && (
@@ -130,6 +137,7 @@ function Document({
         locale={appearance.locale}
         input={{
           id: blockId,
+          identity,
           language: "a2ui",
           text: text.slice(0, length),
           status: scenario === "interrupted" ? "incomplete" : complete ? "complete" : "running",
