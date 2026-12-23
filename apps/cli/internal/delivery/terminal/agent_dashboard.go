@@ -51,6 +51,7 @@ type agentDashboard struct {
 	previewWorkspace string
 	activeRunID      string
 	waiting          []conversation.Interrupt
+	waitingRuns      transcriptHistory
 }
 
 func (a *app) showDashboard() {
@@ -58,8 +59,8 @@ func (a *app) showDashboard() {
 	d := &agentDashboard{
 		currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: modelLabel(a.options),
 		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
-		openingLabels: make(map[string]string),
-		queue:         a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
+		openingLabels: make(map[string]string), waitingRuns: newTranscriptHistory(),
+		queue: a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
 		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities, Editor: kit.NewEditor(kit.EditorConfig{
 			Behavior: base.EditorConfig{Session: b.agentEdits, MaxRows: 5, Clipboard: b.clipboard, Keys: a.keys.editor},
@@ -281,13 +282,10 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 	add := func(value string, style grid.Style) {
 		preview.attention = append(preview.attention, text.Of(statusLineText(value), style))
 	}
+	history := newTranscriptHistory()
+	history.ReplaceRuns(snapshot.Runs)
 	for _, interrupt := range snapshot.Interrupts {
-		switch item := interrupt.(type) {
-		case conversation.Question:
-			add("Question · "+item.Title, theme.Warning)
-		case conversation.Approval:
-			add("Approval · "+item.Title, theme.Warning)
-		}
+		add(history.requestTitle(interrupt, presentation.Glyphs), theme.Warning)
 	}
 	if goal := snapshot.Goal; goal != nil {
 		add("Goal · "+string(goal.Status)+" · "+goal.Objective, theme.Accent)

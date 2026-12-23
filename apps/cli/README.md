@@ -287,6 +287,10 @@ rows after wrapping. Expand the entry to read from the start.
 Reasoning folds on completion unless you are reading, searching or have
 chosen the fold state. The full reader and copy action include the entire entry.
 
+A subagent's work sits one step in, below the call that started it or below
+its task name when several run at once. Its longer replies stream like
+reasoning and then fold to their first line, so the main reply stays in view.
+
 Shell calls show up to five recent lines while running and three after
 settlement. The preview combines stdout and stderr, keeps terminal colors
 and updates progress in place, including tools that move up to redraw
@@ -464,8 +468,9 @@ conversation ends above it, and the mouse wheel still scrolls it there. Press
 use the arrows, `j` / `k` or the displayed numbers `1` through `9`. Numbers
 select one choice or toggle a check. Press `z`, or `Enter` on Other, to write
 your own answer when offered. Writing one selects Other. Text fields accept
-these keys as text. Press `Enter` to submit the step. Groups still require a
-final review.
+these keys as text. Press `Enter` to submit the step. When several requests
+wait together, a last step pairs each request with your answer and sends
+nothing until you submit it. A request from a subagent names its task.
 
 A plan review lists the steps above the decision. To request changes, select
 that choice and describe them. A reason is optional when you reject the plan.

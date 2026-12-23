@@ -28,6 +28,7 @@ type interruptPrompts struct {
 	editContext func(contextEditorRequest) *contextEditorSession
 	remember    func() settings.RememberPreference
 	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
+	runs        func() *transcriptHistory
 
 	stack     *workspaceScene
 	theme     kit.Theme
@@ -50,7 +51,7 @@ type interruptPrompts struct {
 	approvalDialog   decisionSheet
 
 	questionnaire *questionnaire
-	reviewDialog  *base.Dialog
+	summary       *reviewSummary
 	sheetTop      int
 }
 
@@ -59,6 +60,7 @@ type interruptPromptsConfig struct {
 	editContext func(contextEditorRequest) *contextEditorSession
 	remember    func() settings.RememberPreference
 	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
+	runs        func() *transcriptHistory
 	stack       *workspaceScene
 	theme       kit.Theme
 	glyphs      kit.Glyphs
@@ -71,7 +73,7 @@ type interruptPromptsConfig struct {
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
-		run: cfg.run, preview: cfg.preview, editContext: cfg.editContext, remember: cfg.remember,
+		run: cfg.run, preview: cfg.preview, runs: cfg.runs, editContext: cfg.editContext, remember: cfg.remember,
 		shell: cfg.shell, reader: cfg.reader, leaveReview: cfg.leaveReview, keys: base.DefaultFormKeys(),
 		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
@@ -248,9 +250,9 @@ func (p *interruptPrompts) closeForm() {
 		p.questionnaire = nil
 		review.dismissField()
 	}
-	if dialog := p.reviewDialog; dialog != nil {
-		p.reviewDialog = nil
-		dialog.Dismiss()
+	if summary := p.summary; summary != nil {
+		p.summary = nil
+		summary.sheet.Dismiss()
 	}
 }
 

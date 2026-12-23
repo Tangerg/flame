@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -40,7 +41,7 @@ func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 		return
 	}
 	entry := t.entries[g.Block]
-	row := g.Row - entry.gap
+	row := g.Row - entry.lead.rows()
 	reply, prose := entry.content.(*markdownBlock)
 	prose = prose && !reply.headed(t.content.Layout().Width())
 	if row == 0 && !prose && t.selectedDisclosure() != disclosureFixed {
@@ -247,6 +248,18 @@ func (t *transcriptView) copy(value string) {
 	}
 }
 
+// title names what is read outside its place in the conversation.
+func (entry *transcriptEntry) title(speaker string) string {
+	switch {
+	case entry.subagent.task == "":
+		return speaker
+	case speaker == assistantSpeaker:
+		return entry.subagent.task
+	default:
+		return speaker + format.Separator + entry.subagent.task
+	}
+}
+
 func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTarget {
 	if entry == nil || entry.content == nil {
 		return nil
@@ -262,14 +275,14 @@ func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTar
 	case *markdownBlock:
 		if mode == readerSource {
 			return readerDocument{
-				Title:    block.speaker + " · Markdown",
+				Title:    entry.title(block.speaker) + " · Markdown",
 				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
 				live:     block.streaming, alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: block.speaker, body: block.body(), prose: true, live: block.streaming, alternate: "source"}
+		return readerDocument{Title: entry.title(block.speaker), body: block.body(), prose: true, live: block.streaming, alternate: "source"}
 	case *userMessageBlock:
-		return readerDocument{Title: block.speaker, Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
+		return readerDocument{Title: entry.title(block.speaker), Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}
 	return readerTargetForBlock(entry.content, width)
 }

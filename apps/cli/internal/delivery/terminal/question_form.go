@@ -39,22 +39,15 @@ type questionForm struct {
 func (p *interruptPrompts) newQuestionForm(review *questionnaire) (*questionForm, error) {
 	form, response := &questionForm{}, review.Current()
 	options := review.options()
-	choices := make([]base.Option[questionChoice], len(options))
-	for index, option := range options {
-		choices[index] = base.Option[questionChoice]{Label: numberedLabel(index, option.label), Value: option.value}
-	}
 	placeholder, words := "", ""
 	switch response.field.Kind {
 	case conversation.QuestionText:
 		placeholder, words = "Leave empty to skip", response.text
 	case conversation.QuestionSingle:
-		form.single = base.NewSelect(base.SelectConfig[questionChoice]{
-			Initial: response.single, Options: choices, Same: base.Equal[questionChoice],
-			Keys: reviewListKeys(base.DefaultListKeys()), Row: p.questionRow(options, p.glyphs.Free, p.glyphs.Taken),
-		})
+		form.single = p.singleChoice(options, response.single)
 	case conversation.QuestionMulti:
 		form.multiple = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{
-			Initial: response.multiple, Options: choices, Same: base.Equal[questionChoice],
+			Initial: response.multiple, Options: numberedChoices(options), Same: base.Equal[questionChoice],
 			Keys: reviewListKeys(base.DefaultMultiSelectKeys()), Row: p.questionRow(options, "[ ]", "[x]"),
 		})
 	default:
@@ -74,6 +67,21 @@ func (p *interruptPrompts) newQuestionForm(review *questionnaire) (*questionForm
 		form.read = form.words.Revision()
 	}
 	return form, nil
+}
+
+func (p *interruptPrompts) singleChoice(options []questionOption, initial questionChoice) *base.Select[questionChoice] {
+	return base.NewSelect(base.SelectConfig[questionChoice]{
+		Initial: initial, Options: numberedChoices(options), Same: base.Equal[questionChoice],
+		Keys: reviewListKeys(base.DefaultListKeys()), Row: p.questionRow(options, p.glyphs.Free, p.glyphs.Taken),
+	})
+}
+
+func numberedChoices(options []questionOption) []base.Option[questionChoice] {
+	choices := make([]base.Option[questionChoice], len(options))
+	for index, option := range options {
+		choices[index] = base.Option[questionChoice]{Label: numberedLabel(index, option.label), Value: option.value}
+	}
+	return choices
 }
 
 func (f *questionForm) fields() []base.Field {

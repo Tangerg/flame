@@ -39,6 +39,8 @@ const (
 	selfSpeaker      = "You"
 	assistantSpeaker = "Flame"
 	reasoningSpeaker = "Thinking"
+	// instructionSpeaker heads what a subagent was asked to do.
+	instructionSpeaker = "Instructions"
 )
 
 func promptSource(block conversation.Block) string {
@@ -160,6 +162,7 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 
 var (
 	assistantBlocks = parser.NewParser(parser.WithBlockParsers(parser.DefaultBlockParsers()...))
+	headingMark     = regexp.MustCompile(`^#{1,6}[ \t]+`)
 	renderInfo      = regexp.MustCompile(`^([a-z0-9][a-z0-9_+-]*)[ \t]+render$`)
 )
 
@@ -204,12 +207,7 @@ func assistantMarkdown(source string) string {
 
 func (m *markdownBlock) heading() text.Line {
 	if m.details == disclosureCollapsed {
-		label := m.speaker
-		if m.speaker == assistantSpeaker {
-			first, _, _ := strings.Cut(strings.TrimSpace(m.source), "\n")
-			label = statusLineText(first)
-		}
-		line := text.Of(m.glyphs.Collapsed+" "+label, m.theme.Muted)
+		line := text.Of(m.glyphs.Collapsed+" "+m.label(), m.theme.Muted)
 		if lines := strings.Count(strings.TrimSpace(m.source), "\n") + 1; m.source != "" {
 			line = append(line, text.Of("  "+countedNoun(lines, "line"), m.theme.Subtle)...)
 		}
@@ -223,6 +221,23 @@ func (m *markdownBlock) heading() text.Line {
 		mark = m.glyphs.Marker
 	}
 	return append(text.Of(mark+" ", m.theme.Accent), text.Of(m.speaker, m.theme.Heading)...)
+}
+
+// label stands for the message while its body is out of view.
+func (m *markdownBlock) label() string {
+	if m.speaker != assistantSpeaker {
+		return m.speaker
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(m.source), "\n")
+	return statusLineText(headingMark.ReplaceAllString(first, ""))
+}
+
+// foldReport leaves one line of a long reply that was written for another
+// agent. The conversation continues with what that agent made of it.
+func (m *markdownBlock) foldReport() {
+	if m.assistant && strings.Count(strings.TrimSpace(m.source), "\n") >= messagePreviewRows {
+		m.details = disclosureCollapsed
+	}
 }
 
 func (m *markdownBlock) report(err error) {
@@ -254,7 +269,7 @@ func (m *markdownBlock) view(width int) kit.Stack {
 		return kit.Stack{heading}
 	}
 	if rows := m.previewRows(width); rows > 0 {
-		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.glyphs.Collapsed, m.speaker, messagePreviewRows, rows)
+		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.glyphs.Collapsed, m.label(), messagePreviewRows, rows)
 		heading.Start = text.Of(label, m.theme.Muted)
 		return kit.Stack{heading, messageTail{body: m.insetBody(), rows: rows}}
 	}

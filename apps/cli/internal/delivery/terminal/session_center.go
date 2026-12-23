@@ -278,6 +278,7 @@ func (b *sessionBrowser) loadPreview(sessionID string) {
 				if run, ok := snapshot.ActiveRun(); ok {
 					d.activeRunID = run.ID
 					d.waiting = snapshot.Interrupts
+					d.waitingRuns.ReplaceRuns(snapshot.Runs)
 				}
 			}
 		}

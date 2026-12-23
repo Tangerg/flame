@@ -438,7 +438,7 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 		p.approvalOverride = answer.ArgumentOverride
 	}
 	p.setApprovalForm(initial, feedback)
-	p.approvalPane.title = approval.Title
+	p.approvalPane.title = p.runs().requestTitle(approval, p.glyphs)
 	if index, total := p.review.Position(); total > 1 {
 		p.approvalPane.title += fmt.Sprintf(" · %d/%d", index, total)
 	}

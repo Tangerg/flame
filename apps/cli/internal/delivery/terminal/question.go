@@ -285,6 +285,7 @@ func (q *questionResponse) customValue() (string, error) {
 }
 
 func (p *interruptPrompts) prepareQuestion(question conversation.Question, previous conversation.Answer) {
+	question.Title = p.runs().requestTitle(question, p.glyphs)
 	review, err := newQuestionnaire(question, previous)
 	if err != nil {
 		p.run.fail(err)

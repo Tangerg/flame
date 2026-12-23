@@ -35,7 +35,7 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 		if isPendingQuestion {
 			state = liveEntry
 		}
-		id := t.place(&transcriptEntry{content: item, origin: entryOrigin{run: block.RunID, block: block.ID, part: part}}, state)
+		id := t.place(t.newEntry(item, entryOrigin{run: block.RunID, block: block.ID, part: part}), state)
 		if isPendingQuestion {
 			t.pendingQuestions[key] = trackedQuestion{runID: block.RunID, id: id, block: question}
 		}
@@ -46,7 +46,7 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 func (t *transcriptView) endTurn(run conversation.Run, sealed bool) {
 	if block := newOutcomeBlock(t.blockPresentation(), run, sealed); block != nil {
 		t.sealToolGroup()
-		t.place(&transcriptEntry{content: block, origin: entryOrigin{run: run.ID, block: outcomeOrigin}}, settledEntry)
+		t.place(t.newEntry(block, entryOrigin{run: run.ID, block: outcomeOrigin}), settledEntry)
 	}
 }
 
@@ -85,7 +85,7 @@ func (t *transcriptView) placeTool(block conversation.Block, state transcriptEnt
 		state = liveEntry
 		t.activeToolGroup = entry
 	}
-	entry.id = t.place(&transcriptEntry{content: tool, origin: entryOrigin{run: block.RunID, block: block.ID}}, state)
+	entry.id = t.place(t.newEntry(tool, entryOrigin{run: block.RunID, block: block.ID}), state)
 	return liveTool{toolEntry: entry}, nil
 }
 
@@ -176,7 +176,15 @@ func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, err
 	presentation := t.blockPresentation()
 	presentation.Speaker = t.history.Speaker(block)
 	presentation.Image = t.presentImage
-	return presentation.present(block)
+	rendered, err := presentation.present(block)
+	if !t.history.root(block.RunID) && block.Status != conversation.BlockStatusIncomplete {
+		for _, item := range rendered {
+			if message, ok := item.(*markdownBlock); ok {
+				message.foldReport()
+			}
+		}
+	}
+	return rendered, err
 }
 
 func (t *transcriptView) blockPresentation() blockPresentation {

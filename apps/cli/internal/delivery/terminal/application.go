@@ -367,9 +367,9 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 	})
 }
 
-func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyphs, leave func()) *interruptPrompts {
+func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyphs, history func() *transcriptHistory, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
-		run: run, preview: a.previewApproval, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
+		run: run, runs: history, preview: a.previewApproval, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.appearance.syntax,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
@@ -414,7 +414,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.reader = newReaderSurface(readerConfig)
 	a.reviewReader = newReaderSurface(readerConfig)
 	a.activity.reader = a.reader
-	a.prompts = a.interruptForms(a.runs, theme, glyphs, nil)
+	a.prompts = a.interruptForms(a.runs, theme, glyphs, func() *transcriptHistory { return &a.transcript.history }, nil)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)

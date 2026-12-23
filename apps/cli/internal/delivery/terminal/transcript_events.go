@@ -135,7 +135,7 @@ func (t *transcriptView) begin(block conversation.Block) error {
 		return err
 	}
 	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.glyphs, t.look, speaker, block.Kind)}
-	if block.Kind == conversation.BlockReasoning {
+	if block.Kind == conversation.BlockReasoning || !t.history.root(block.RunID) {
 		live.block.details = disclosureStreaming
 		if t.search.Query() != "" {
 			live.block.details = disclosureStreamingSearch
@@ -144,8 +144,9 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
 	}
-	live.entry = &transcriptEntry{content: live.block, stream: live, origin: entryOrigin{run: block.RunID, block: block.ID}}
-	live.entry.gap = t.leadingGap(live.entry, t.content.Len())
+	live.entry = t.newEntry(live.block, entryOrigin{run: block.RunID, block: block.ID})
+	live.entry.stream = live
+	live.entry.lead = t.leadAt(live.entry, t.content.Len())
 	if err := live.prepare(live.document.Snapshot()); err != nil {
 		return err
 	}
@@ -161,7 +162,7 @@ func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
 	next.streaming = !snapshot.Final()
 	prepared := snapshot.Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		next.setSource(ctx, source)
-		return &transcriptEntry{content: &next, gap: live.entry.gap}, next.diagnostic
+		return live.entry.showing(&next), next.diagnostic
 	})
 	if err := live.document.Accept(prepared); err != nil {
 		return err

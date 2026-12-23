@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -211,7 +212,7 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 		style = t.theme.Accent
 	}
 	top, _, _ := window.Content.Extent(id)
-	first := max(visible.Min.Y, top+t.entries[id].gap-window.BodyFrom)
+	first := max(visible.Min.Y, top+t.entries[id].lead.rows()-window.BodyFrom)
 	for row := first; row < visible.Max.Y; row++ {
 		window.Body.Text(0, row, t.glyphs.Vertical.String(), style)
 	}
@@ -399,7 +400,7 @@ func (t *transcriptView) Append(block grid.Drawable) {
 }
 
 func (t *transcriptView) append(block grid.Drawable) base.BlockID {
-	return t.place(&transcriptEntry{content: block}, settledEntry)
+	return t.place(t.newEntry(block, entryOrigin{}), settledEntry)
 }
 
 type transcriptEntryState uint8
@@ -418,7 +419,7 @@ func (t *transcriptView) place(entry *transcriptEntry, state transcriptEntryStat
 	} else {
 		t.content.ClearCurrent()
 	}
-	entry.gap = t.leadingGap(entry, t.content.Len())
+	entry.lead = t.leadAt(entry, t.content.Len())
 	image, isImage := entry.content.(*inlineImage)
 	message, isMessage := entry.content.(*markdownBlock)
 	var item *base.TranscriptItem
@@ -451,23 +452,43 @@ func (t *transcriptView) projectEntry(id base.BlockID) {
 		return
 	}
 	index := t.content.BlockIndex(id)
-	entry.gap = t.leadingGap(entry, index)
+	entry.lead = t.leadAt(entry, index)
 	t.publishEntry(id, entry)
 	// Opening or folding this entry also changes the space under it.
-	if index+1 < t.content.Len() {
-		nextID := t.content.ItemAt(index + 1).ID()
-		if next := t.entries[nextID]; next.gap != entryGap(entry, next) {
-			next.gap = entryGap(entry, next)
+	for index++; index < t.content.Len(); index++ {
+		nextID := t.content.ItemAt(index).ID()
+		next := t.entries[nextID]
+		if next.hidden() {
+			continue
+		}
+		if lead := leadAfter(entry, next); lead != next.lead {
+			next.lead = lead
 			t.publishEntry(nextID, next)
 		}
+		return
 	}
 }
 
-func (t *transcriptView) leadingGap(entry *transcriptEntry, index int) int {
-	if index <= 0 {
-		return 0
+func (t *transcriptView) leadAt(entry *transcriptEntry, index int) entryLead {
+	for index--; index >= 0; index-- {
+		if previous := t.entries[t.content.ItemAt(index).ID()]; !previous.hidden() {
+			return leadAfter(previous, entry)
+		}
 	}
-	return entryGap(t.entries[t.content.ItemAt(index-1).ID()], entry)
+	return leadAfter(nil, entry)
+}
+
+func (t *transcriptView) newEntry(content grid.Drawable, origin entryOrigin) *transcriptEntry {
+	entry := &transcriptEntry{content: content, origin: origin}
+	if depth := t.history.depth(origin.run); depth > 0 {
+		task := t.history.task(origin.run)
+		heading := append(text.Of(t.glyphs.Taken+" ", t.theme.Muted), text.Of(task, t.theme.Heading)...)
+		entry.subagent = subagent{
+			depth: depth, task: task, caller: t.history.lineages[origin.run].SpawnedByBlockID(),
+			heading: kit.Split{Start: heading, Ellipsis: t.glyphs.Ellipsis},
+		}
+	}
+	return entry
 }
 
 func (t *transcriptView) publishEntry(id base.BlockID, entry *transcriptEntry) {

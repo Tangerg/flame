@@ -28,14 +28,14 @@ func (a *app) showSavedRunTranscript(run conversation.Run) {
 // and complete results stay one key away.
 func savedRunDocument(run conversation.Run, blocks []conversation.Block, presentation blockPresentation, width int) (readerDocument, error) {
 	facts := joinStatusLabels(cmp.Or(string(run.Outcome.Kind), string(run.Status)), run.Model)
+	history := newTranscriptHistory()
+	history.Observe(run)
 	document := readerDocument{
-		Title:  "Saved run",
+		Title:  cmp.Or(history.task(run.ID), "Saved run"),
 		Detail: joinStatusLabels(facts, compactRelativeAge(run.CreatedAt)),
 		prose:  true, alternate: "details",
 	}
 	details := readerDocument{Title: document.Title, Detail: joinStatusLabels(facts, run.ID), alternate: "conversation"}
-	history := newTranscriptHistory()
-	history.Observe(run)
 	for _, block := range blocks {
 		presentation.Speaker = history.Speaker(block)
 		rendered, err := presentation.present(block)
@@ -49,14 +49,14 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 				entry.setDisclosure(disclosureExpanded)
 			}
 			if last := len(document.entries) - 1; last >= 0 {
-				entry.gap = entryGap(document.entries[last], entry)
+				entry.lead = leadAfter(document.entries[last], entry)
 			}
 			document.entries = append(document.entries, entry)
 		}
 	}
 	if outcome := newOutcomeBlock(presentation, run, false); outcome != nil {
 		details.Sections = append(details.Sections, savedRunDetails(outcome, width)...)
-		document.entries = append(document.entries, &transcriptEntry{content: outcome, gap: min(1, len(document.entries))})
+		document.entries = append(document.entries, &transcriptEntry{content: outcome, lead: entryLead{gap: min(1, len(document.entries))}})
 	}
 	document.details = &details
 	return document, nil

@@ -1531,7 +1531,7 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	writeTerminalInput(t, session, "\x0eexercise interrupt review\r")
 	waitForVisibleTerminalText(t, session, "1 waiting")
 	writeTerminalInput(t, session, "\t\x1b[H")
-	waitForVisibleTerminalText(t, session, "tab review", "Approval ·", "Question ·")
+	waitForVisibleTerminalText(t, session, "tab review", "Approve shell for Review command", "Question from Review questions")
 	writeTerminalInput(t, session, "\t")
 	form := waitForVisibleTerminalText(t, session, "enter submit", "esc dashboard")
 	if strings.Contains(strings.Join(form.Rows(), "\n"), "tab review") {
@@ -1958,25 +1958,25 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if err := session.Resize(restored); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "╭─Review interrupts", "Submit all decisions")
+	waitForVisibleTerminalText(t, session, "╭─Review decisions", "Submit all decisions")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	_, lastIsQuestion := pending[len(pending)-1].(conversation.Question)
 	if !lastIsQuestion {
-		waitForVisibleTerminalText(t, session, "╭─Approve shell")
+		waitForVisibleTerminalText(t, session, "╭─Approve shell for Review command")
 		writeTerminalInput(t, session, "\x1b")
 	}
-	waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "Describe intent", "ship safely")
+	waitForVisibleTerminalText(t, session, "╭─Question from Review questions · 1/3", "Describe intent", "ship safely")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "Darwin")
+	waitForVisibleTerminalText(t, session, "╭─Question from Review questions · 2/3", "Choose platform", "Darwin")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "╭─Question · 3/3", "Choose checks", "Unit", "Integration")
+	waitForVisibleTerminalText(t, session, "╭─Question from Review questions · 3/3", "Choose checks", "Unit", "Integration")
 	writeTerminalInput(t, session, "\x1b[B \r")
 	if !lastIsQuestion {
-		waitForVisibleTerminalText(t, session, "╭─Approve shell")
+		waitForVisibleTerminalText(t, session, "╭─Approve shell for Review command")
 		writeTerminalInput(t, session, "\r")
 		confirmEditedApproval(t, session)
 	}
-	waitForVisibleTerminalText(t, session, "╭─Review interrupts")
+	waitForVisibleTerminalText(t, session, "╭─Review decisions")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "review completed", "tab read")
 	snapshot := readPTYSession(t, connection)
@@ -2113,7 +2113,7 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 	for _, interrupt := range pending {
 		switch interrupt.(type) {
 		case conversation.Approval:
-			waitForVisibleTerminalText(t, session, "╭─Approve shell", "Allow once")
+			waitForVisibleTerminalText(t, session, "╭─Approve shell for Review command", "Allow once")
 			if edit {
 				writeTerminalInput(t, session, "9")
 				waitForVisibleTerminalText(t, session, "9. Edit arguments before deciding", "enter submit")
@@ -2132,21 +2132,21 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 				confirmEditedApproval(t, session)
 			}
 		case conversation.Question:
-			waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "Describe intent")
+			waitForVisibleTerminalText(t, session, "╭─Question from Review questions · 1/3", "Describe intent")
 			writeTerminalInput(t, session, "ship safely\r")
-			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "Linux")
+			waitForVisibleTerminalText(t, session, "╭─Question from Review questions · 2/3", "Choose platform", "Linux")
 			writeTerminalInput(t, session, "2\x06")
 			waitForVisibleTerminalText(t, session, "esc close", "Choose platform", "2. Darwin")
 			writeTerminalInput(t, session, "\x1b")
-			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "enter submit")
+			waitForVisibleTerminalText(t, session, "╭─Question from Review questions · 2/3", "Choose platform", "enter submit")
 			writeTerminalInput(t, session, "\r")
-			waitForVisibleTerminalText(t, session, "╭─Question · 3/3", "Choose checks", "Unit", "Integration")
+			waitForVisibleTerminalText(t, session, "╭─Question from Review questions · 3/3", "Choose checks", "Unit", "Integration")
 			writeTerminalInput(t, session, "1\r")
 		default:
 			t.Fatalf("unexpected interrupt %T", interrupt)
 		}
 	}
-	waitForVisibleTerminalText(t, session, "╭─Review interrupts", "Submit all decisions")
+	waitForVisibleTerminalText(t, session, "╭─Review decisions", "Submit all decisions")
 }
 
 func requirePTY(t *testing.T) {

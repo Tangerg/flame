@@ -6,148 +6,156 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const (
-	interruptReviewDialogHeight       = 22
-	interruptReviewCancellationReason = "interrupts canceled during terminal review"
+const interruptReviewCancellationReason = "interrupts canceled during terminal review"
+
+var (
+	submitReview = offeredQuestionChoice("submit")
+	editReview   = offeredQuestionChoice("edit")
+	cancelReview = offeredQuestionChoice("cancel")
 )
 
-type interruptReviewDecision uint8
-
-const (
-	interruptReviewSubmit interruptReviewDecision = iota + 1
-	interruptReviewBack
-	interruptReviewCancel
-)
+// reviewSummary asks for the last confirmation before a group of decisions is
+// sent together.
+type reviewSummary struct {
+	sheet decisionSheet
+	form  *questionForm
+}
 
 func (p *interruptPrompts) openInterruptSummary() {
 	review := p.review
 	if review == nil || !review.Reviewing() {
 		return
 	}
-	options := []base.Option[interruptReviewDecision]{
-		{Label: "Submit all decisions", Value: interruptReviewSubmit},
-		{Label: "Go back and edit", Value: interruptReviewBack},
-		{Label: "Cancel the run", Value: interruptReviewCancel},
-	}
-	choice := base.NewSelect(base.SelectConfig[interruptReviewDecision]{
-		Same:  base.Equal[interruptReviewDecision],
-		Label: "Review complete", Initial: interruptReviewSubmit, Rows: len(options), Options: options,
-	})
-	summary := &interruptSummaryDialog{prompts: p, review: review, choice: choice}
-	form := kit.FormConfig{
+	summary := &reviewSummary{form: &questionForm{}}
+	current := func() bool { return p.review == review && p.summary == summary }
+	form := summary.form
+	form.single = p.singleChoice([]questionOption{
+		{label: "Submit all decisions", value: submitReview},
+		{label: "Go back and edit", value: editReview},
+		{label: "Cancel the run", value: cancelReview},
+	}, submitReview)
+	form.Form = kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Fields: []base.Field{choice},
-			Submit: summary.submit,
+			Keys: p.keys, Fields: form.fields(),
+			Submit: func(base.SubmissionID) (scene.ActionState, error) {
+				if !current() {
+					return scene.Unchanged, nil
+				}
+				chosen, _ := form.single.Chosen()
+				return scene.Applied, p.settleReview(chosen.Value)
+			},
 		},
-		Scope:  p.theme.Scope(),
-		Glyphs: p.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
-	}
-	form.Behavior.Keys = base.DefaultFormKeys()
-	dressed := kit.NewForm(form)
-	paragraph := kit.NewParagraph(interruptSummary(review), p.theme.Text)
-	pane := newConfirmationContent(p.theme, paragraph, dressed)
-	summary.dialog = p.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   "Review interrupts",
-			Content: pane.Element(), CloseRequest: summary.leave,
-		},
-		Scope:  p.theme.Scope(),
-		Glyphs: p.glyphs,
-		Where:  layout.Placement{Width: standardDialogWidth, Height: interruptReviewDialogHeight},
+		Scope: hintTheme(p.theme).Scope(), Glyphs: p.glyphs, Hints: []keymap.Action{base.Submit, "back"},
 	})
-	p.reviewDialog = summary.dialog
-	summary.dialog.Show()
+	form.pane = newConfirmationContent(p.theme, p.reviewContent(review), form.Form)
+	summary.sheet = p.newDecisionSheet(base.DialogConfig{
+		Title: "Review decisions", Content: form.pane.Element(),
+		CloseRequest: func() {
+			if current() {
+				p.backInterrupt()
+			}
+		},
+		Preview: func(event scene.Event) scene.EventResult {
+			return event.Result(p.reviewInput(form.Controller(), event.Input(), form))
+		},
+	})
+	p.summary = summary
+	p.returnToForm(summary.sheet.Dialog)
 }
 
-type interruptSummaryDialog struct {
-	prompts *interruptPrompts
-	review  *interruptReview
-	choice  *base.Select[interruptReviewDecision]
-	dialog  *base.Dialog
-}
-
-func (d *interruptSummaryDialog) current() bool {
-	return d.prompts.review == d.review && d.prompts.reviewDialog == d.dialog
-}
-
-func (d *interruptSummaryDialog) submit(base.SubmissionID) (scene.ActionState, error) {
-	if !d.current() {
-		return scene.Unchanged, nil
-	}
-	selected, chosen := d.choice.Chosen()
-	if !chosen {
-		return scene.Unchanged, fmt.Errorf("review decision is required")
-	}
-	switch selected.Value {
-	case interruptReviewSubmit:
-		d.prompts.closeForm()
-		d.prompts.run.resumeInterrupts(d.review)
-	case interruptReviewBack:
-		d.prompts.backInterrupt()
-	case interruptReviewCancel:
-		d.prompts.abort(interruptReviewCancellationReason)
+func (p *interruptPrompts) settleReview(choice questionChoice) error {
+	switch choice {
+	case submitReview:
+		review := p.review
+		p.closeForm()
+		p.run.resumeInterrupts(review)
+	case editReview:
+		p.backInterrupt()
+	case cancelReview:
+		p.abort(interruptReviewCancellationReason)
 	default:
-		return scene.Unchanged, fmt.Errorf("interrupt review decision %d is invalid", selected.Value)
+		return fmt.Errorf("interrupt review choice %q is invalid", choice.value)
 	}
-	return scene.Applied, nil
+	return nil
 }
 
-func (d *interruptSummaryDialog) leave() {
-	if !d.current() {
-		return
-	}
-	d.prompts.backInterrupt()
-}
-
-func interruptSummary(review *interruptReview) string {
-	lines := make([]string, 0, len(review.decisions)+2)
+// reviewContent pairs each request with the answer it will receive.
+func (p *interruptPrompts) reviewContent(review *interruptReview) kit.Stack {
+	var content kit.Stack
 	if failure := review.SubmissionFailure(); failure != "" {
-		lines = append(lines, failure)
+		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger)}
 	}
-	lines = append(lines, "Nothing is sent to the runtime until you submit this review.")
-	for index, decision := range review.decisions {
-		lines = append(lines, fmt.Sprintf("%d. %s", index+1, summarizeInterrupt(decision.Interrupt, decision.Answer)))
+	for _, decision := range review.decisions {
+		if len(content) > 0 {
+			content = append(content, kit.Gap(1))
+		}
+		switch request := decision.Interrupt.(type) {
+		case conversation.Approval:
+			answer, _ := decision.Answer.(conversation.ApprovalAnswer)
+			content = append(content, p.reviewedApproval(request, answer)...)
+		case conversation.Question:
+			answer, _ := decision.Answer.(conversation.QuestionAnswer)
+			content = append(content, p.reviewedQuestion(request, answer)...)
+		}
 	}
-	return strings.Join(lines, "\n\n")
+	return content
 }
 
-func summarizeInterrupt(item conversation.Interrupt, answer conversation.Answer) string {
-	switch interrupt := item.(type) {
-	case conversation.Approval:
-		provided, _ := answer.(conversation.ApprovalAnswer)
-		decision := "allow once"
-		if provided.Decision == protocol.DecisionDeny {
-			decision = "deny once"
-			if provided.Remember != "" {
-				decision = "deny for " + string(provided.Remember)
-			}
-			if strings.TrimSpace(provided.Reason) != "" {
-				decision += " — " + strings.TrimSpace(provided.Reason)
-			}
-		} else if provided.Remember != "" {
-			decision = "allow for " + string(provided.Remember)
-		}
-		if provided.ArgumentOverride != nil {
-			decision += " with edited arguments: " + string(provided.ArgumentOverride.JSON())
-		}
-		return interrupt.Title + " — " + decision
-	case conversation.Question:
-		provided, _ := answer.(conversation.QuestionAnswer)
-		values := make([]string, 0, len(provided.Values))
-		for _, field := range provided.Values {
-			values = append(values, strings.Join(field, ", "))
-		}
-		return interrupt.Title + " — " + strings.Join(values, format.Separator)
-	default:
-		return "Unknown interrupt"
+func (p *interruptPrompts) reviewedApproval(request conversation.Approval, answer conversation.ApprovalAnswer) kit.Stack {
+	label, edited := request.Title, answer.ArgumentOverride != nil
+	var arguments string
+	if request.Tool != nil && request.Tool.Command != "" {
+		label = toolLabel(*request.Tool)
 	}
+	if edited {
+		arguments = string(answer.ArgumentOverride.JSON())
+		if request.Tool != nil {
+			if command := invocationPreview(request.Tool.Builtin(), answer.ArgumentOverride.JSON()); command.Language == codeLanguageBash {
+				label, arguments = shellCommandLabel(command.Text), ""
+			}
+		}
+	}
+	verdict := approvalAction{decision: answer.Decision, remember: answer.Remember}.heading(p.theme, edited)
+	content := kit.Stack{p.reviewedRequest(label), reviewedAnswer(text.NewBlock(text.BlockConfig{Lines: []text.Line{verdict}, Wrap: true}))}
+	for _, detail := range []string{arguments, strings.TrimSpace(answer.Reason)} {
+		if detail != "" {
+			content = append(content, reviewedAnswer(kit.NewParagraph(detail, p.theme.Text)))
+		}
+	}
+	return content
+}
+
+func (p *interruptPrompts) reviewedQuestion(request conversation.Question, answer conversation.QuestionAnswer) kit.Stack {
+	if request.Plan != nil {
+		var given []string
+		for _, values := range answer.Values {
+			given = append(given, values...)
+		}
+		return kit.Stack{p.reviewedRequest(request.Title), reviewedAnswer(kit.NewParagraph(strings.Join(given, format.Separator), p.theme.Text))}
+	}
+	content := make(kit.Stack, 0, 2*len(request.Fields))
+	for index, field := range request.Fields {
+		given, style := "Skipped", p.theme.Muted
+		if index < len(answer.Values) && len(answer.Values[index]) > 0 {
+			given, style = strings.Join(answer.Values[index], ", "), p.theme.Text
+		}
+		content = append(content, p.reviewedRequest(field.Prompt), reviewedAnswer(kit.NewParagraph(given, style)))
+	}
+	return content
+}
+
+func (p *interruptPrompts) reviewedRequest(label string) grid.Drawable {
+	return kit.Label{Text: statusLineText(label), Style: p.theme.Muted, Ellipsis: p.glyphs.Ellipsis}
+}
+
+func reviewedAnswer(body grid.Drawable) grid.Drawable {
+	return kit.Indent{Body: body, Left: 2}
 }

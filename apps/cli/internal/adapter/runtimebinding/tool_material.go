@@ -60,6 +60,13 @@ func builtinArgumentSummary(name builtin.Name, encoded []byte, target string) (a
 		return summarized(encoded, func(input builtin.ScriptArguments) argumentSummary {
 			return argumentSummary{text: input.Summary}
 		})
+	case builtin.DelegateTask:
+		return summarized(encoded, func(input delegatedTask) argumentSummary {
+			if task := strings.TrimSpace(input.Summary); task != "" {
+				return argumentSummary{text: "Delegate " + task}
+			}
+			return argumentSummary{}
+		})
 	case builtin.SetPlan:
 		return summarized(encoded, func(input planworkflow.Proposal) argumentSummary {
 			return argumentSummary{text: planProgress(input.Steps)}
@@ -67,6 +74,11 @@ func builtinArgumentSummary(name builtin.Name, encoded []byte, target string) (a
 	default:
 		return argumentSummary{}, false
 	}
+}
+
+// Scope owns this contract and does not export its arguments.
+type delegatedTask struct {
+	Summary string `json:"summary"`
 }
 
 func planProgress(steps []planworkflow.Step) string {

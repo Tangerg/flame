@@ -59,6 +59,9 @@ func (p *interruptPrompts) fitDecision(width, height int) int {
 	case p.questionnaire != nil && p.questionnaire.sheet.Dialog != nil && p.questionnaire.sheet.Open():
 		sheet = p.questionnaire.sheet
 		p.questionnaire.form.fit(columns, rows)
+	case p.summary != nil && p.summary.sheet.Open():
+		sheet = p.summary.sheet
+		p.summary.form.fit(columns, rows)
 	default:
 		return 0
 	}
