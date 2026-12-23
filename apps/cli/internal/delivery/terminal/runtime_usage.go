@@ -18,8 +18,6 @@ type usageScreens struct {
 	service Usage
 }
 
-const costUnavailable = "cost unavailable"
-
 func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 	request := protocol.UsageReportRequest{GroupBy: []protocol.UsageDimension{protocol.UsageDay, protocol.UsageProvider, protocol.UsageModel, protocol.UsageOrigin, protocol.UsageProject}}
 	argument = strings.TrimSpace(argument)

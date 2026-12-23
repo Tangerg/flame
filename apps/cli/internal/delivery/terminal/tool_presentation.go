@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/scope/tools/fs"
@@ -60,6 +62,8 @@ const (
 	toolSectionCode toolSectionStyle = iota
 	toolSectionDiffRows
 	toolSectionParagraph
+	toolSectionSteps
+	toolSectionMarkdown
 )
 
 type toolSection struct {
@@ -68,9 +72,12 @@ type toolSection struct {
 	Language  string
 	Text      string
 	Rows      []protocol.DiffRow
+	Steps     []protocol.PlanStep
 	FirstLine int
 	Links     bool
 }
+
+func (s toolSection) empty() bool { return s.Text == "" && len(s.Steps) == 0 }
 
 func groupableTool(call conversation.ToolCall) bool {
 	category := call.Builtin().Category()
@@ -159,6 +166,29 @@ func invocationPreview(name builtin.Name, arguments []byte) toolSection {
 				Text: replacementText(request.OldString, request.NewString),
 			}
 		}
+	case builtin.SetPlan:
+		var proposal planworkflow.Proposal
+		if json.Unmarshal(arguments, &proposal) == nil && len(proposal.Steps) > 0 {
+			steps := make([]protocol.PlanStep, len(proposal.Steps))
+			for i, step := range proposal.Steps {
+				steps[i] = protocol.PlanStep{ID: step.ID, Description: step.Description, Status: protocol.PlanStatus(step.Status)}
+			}
+			return toolSection{Title: "Plan", Style: toolSectionSteps, Steps: steps}
+		}
+	case builtin.DelegateTask:
+		var task struct {
+			Instructions string `json:"instructions"`
+		}
+		if json.Unmarshal(arguments, &task) == nil {
+			return toolSection{Title: instructionSpeaker, Style: toolSectionParagraph, Text: task.Instructions}
+		}
+	case builtin.ReportGoalOutcome:
+		var outcome struct {
+			Reason string `json:"reason"`
+		}
+		if json.Unmarshal(arguments, &outcome) == nil {
+			return toolSection{Title: "Reason", Style: toolSectionParagraph, Text: outcome.Reason}
+		}
 	}
 	return toolSection{}
 }
@@ -201,6 +231,8 @@ func toolOutputSection(call conversation.ToolCall) toolSection {
 			}
 			return toolSection{Title: "Changed files", Text: strings.Join(lines, "\n")}
 		}
+	case builtin.DelegateTask, builtin.LoadSkill:
+		return toolSection{Title: resultSection, Style: toolSectionMarkdown, Text: call.Output}
 	}
 	switch call.Builtin().Category() {
 	case builtin.CategoryRead:
@@ -278,16 +310,22 @@ func outputPageMetadata(page builtin.CommandOutputPage) []string {
 	return metadata
 }
 
+// toolProblem leaves the error code to the details; the row says it failed.
+func toolProblem(call conversation.ToolCall) string {
+	return cmp.Or(strings.TrimSpace(call.Problem.Message), call.Problem.Code)
+}
+
 func toolRejected(call conversation.ToolCall) bool {
 	return call.Problem != nil && call.Problem.Code == protocol.ProblemToolRejected
 }
 
 func rejectionSection(call conversation.ToolCall) toolSection {
 	title := "Reason"
+	text := call.Problem.Message
 	if call.Status == conversation.ToolCanceled {
-		title = "Feedback"
+		title, text = "Feedback", call.Feedback
 	}
-	return toolSection{Title: title, Style: toolSectionParagraph, Text: call.Problem.Message}
+	return toolSection{Title: title, Style: toolSectionParagraph, Text: text}
 }
 
 func hasCommandOutput(call conversation.ToolCall) bool {
@@ -295,25 +333,39 @@ func hasCommandOutput(call conversation.ToolCall) bool {
 	return !toolRejected(call) && call.Builtin().ResultShape() == extension.ResultShapeCommand
 }
 
+// repeatsKnownResult reports a result the reader has already seen: the steps
+// just written, or a reply that the subagent's own entries hold.
+func repeatsKnownResult(call conversation.ToolCall, detail toolDetail) bool {
+	switch {
+	case call.Status != conversation.ToolOK:
+		return false
+	case call.Builtin() == builtin.SetPlan:
+		return detail != fullToolDetail
+	default:
+		return call.Builtin() == builtin.DelegateTask && detail == inlineToolDetail
+	}
+}
+
 func toolSections(call conversation.ToolCall, preview toolSection, detail toolDetail) []toolSection {
 	var sections []toolSection
-	if preview.Text != "" {
+	if !preview.empty() {
 		sections = append(sections, preview)
 	}
 	rejected := toolRejected(call)
 	hasOutput := !rejected && strings.TrimSpace(call.Output) != ""
 	var output toolSection
-	if hasOutput && !hasCommandOutput(call) {
+	// A failed call carries its problem as output too.
+	if hasOutput && call.Problem == nil && !hasCommandOutput(call) && (preview.empty() || !repeatsKnownResult(call, detail)) {
 		output = toolOutputSection(call)
 		sections = append(sections, output)
 	}
 	switch {
-	case rejected && detail == inlineToolDetail:
+	case rejected && detail != fullToolDetail:
 		if reason := rejectionSection(call); strings.TrimSpace(reason.Text) != "" {
 			sections = append(sections, reason)
 		}
-	case call.Problem != nil && detail == inlineToolDetail:
-		sections = append(sections, toolSection{Title: problemSection, Style: toolSectionParagraph, Text: failure.String(call.Problem)})
+	case call.Problem != nil && detail != fullToolDetail:
+		sections = append(sections, toolSection{Title: problemSection, Style: toolSectionParagraph, Text: toolProblem(call)})
 	case call.Problem != nil:
 		encoded, err := json.Marshal(call.Problem, json.Deterministic(true))
 		if err != nil {
@@ -321,7 +373,7 @@ func toolSections(call conversation.ToolCall, preview toolSection, detail toolDe
 		}
 		sections = append(sections, jsonSection(problemSection, prettyJSON(encoded)))
 	}
-	if detail == fullToolDetail || (preview.Text == "" && !hasOutput) {
+	if detail == fullToolDetail || (preview.empty() && !hasOutput) {
 		if call.ArgumentsText != "" {
 			sections = append(sections, toolSection{Title: argumentsSection, Style: toolSectionCode, Text: call.ArgumentsText})
 		} else if len(call.ArgumentsJSON) != 0 {

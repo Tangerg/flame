@@ -331,6 +331,11 @@ func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 		}
 		tool.Output = strings.Join(text, "\n")
 	}
+	for _, decision := range body.Decisions {
+		if decision.Decision == string(protocol.DecisionDeny) {
+			tool.Feedback = decision.Reason
+		}
+	}
 	if problem := body.Problem; problem != nil {
 		tool.Problem = problem.Clone()
 		tool.Output, tool.FirstLine = problem.Message, 0

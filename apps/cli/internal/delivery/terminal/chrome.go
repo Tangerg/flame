@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
@@ -82,14 +83,15 @@ type headerFrame struct {
 }
 
 // column is the width of the transcript below. A pinned prompt keeps the look
-// and the column it has there, so it never reads as the reply's first line.
-func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int) (shown headerFrame) {
+// and the column it has there, so it never reads as the reply's first line. While
+// a Run waits for a decision, only that decision lets the Goal go on.
+func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, deciding bool) (shown headerFrame) {
 	width, height := view.Size()
 	if width < headerMinWidth || height <= 0 {
 		return
 	}
 	if height > 1 {
-		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)))
+		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)), deciding)
 	}
 	theme := s.theme
 	if turn.id != 0 {
@@ -134,7 +136,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int) (shown
 	return shown
 }
 
-func (s *sessionHeader) drawGoal(view grid.View) {
+func (s *sessionHeader) drawGoal(view grid.View, deciding bool) {
 	if s.goal == nil {
 		return
 	}
@@ -149,6 +151,9 @@ func (s *sessionHeader) drawGoal(view grid.View) {
 	}
 	prefix = append(prefix, text.Of("  "+string(s.goal.Status), style)...)
 	right := goalUsageLabel(s.goal.Used, format.Cost)
+	if s.goal.Actions.Resume && !deciding {
+		right = "/goal-resume to continue"
+	}
 	rightWidth := text.Width(right)
 	available := width
 	if rightWidth > 0 && rightWidth < width {
@@ -158,10 +163,14 @@ func (s *sessionHeader) drawGoal(view grid.View) {
 	if available <= 0 {
 		return
 	}
+	subject := text.Of(statusLineText(s.goal.Objective), s.theme.Muted)
+	if reason := s.goal.Reason; reason != nil && reason.Code != goalworkflow.GoalReasonStoppedByUser {
+		subject = text.Of(statusLineText(goalReason(*reason)), s.theme.Text)
+	}
 	x := prefix.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
 	remaining := available - x
 	if remaining > 2 {
-		text.Of(s.goal.Objective, s.theme.Muted).Truncate(remaining-2, s.glyphs.Ellipsis).Draw(view, x+2, 0)
+		subject.Truncate(remaining-2, s.glyphs.Ellipsis).Draw(view, x+2, 0)
 	}
 }
 
@@ -179,8 +188,6 @@ func goalUsageLabel(used protocol.GoalUsage, amount func(protocol.Money) string)
 	}
 	if cost := used.Usage.Cost; cost != nil {
 		parts = append(parts, amount(*cost))
-	} else if used.Runs != "0" {
-		parts = append(parts, costUnavailable)
 	}
 	return strings.Join(parts, "  ")
 }

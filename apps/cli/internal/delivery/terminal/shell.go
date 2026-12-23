@@ -162,7 +162,7 @@ func (a *app) headerPanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.header.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			header := a.header.draw(frame.View, a.transcript.headerTurn, a.transcript.content.Layout().Width())
+			header := a.header.draw(frame.View, a.transcript.headerTurn, a.transcript.content.Layout().Width(), a.prompts.review != nil)
 			header.session = a.lifecycle.state.context
 			shown.Stage(frame, header)
 		},

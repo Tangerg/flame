@@ -4,10 +4,13 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type goalScreens struct {
@@ -58,16 +61,41 @@ func goalDocument(slot protocol.GoalSlot) readerDocument {
 	}
 	lines = append(lines, "model      "+model)
 	if current.Reason != nil {
-		reason := string(current.Reason.Code)
-		if current.Reason.RunOutcome != "" {
-			reason += " · run " + string(current.Reason.RunOutcome)
-		}
-		if current.Reason.Explanation != "" {
-			reason += format.Separator + current.Reason.Explanation
-		}
-		lines = append(lines, "reason     "+reason)
+		lines = append(lines, "reason     "+goalReason(*current.Reason))
 	}
 	return paragraphDocument("Session goal", string(current.Status), lines)
+}
+
+func goalReason(reason protocol.GoalReason) string {
+	if explanation := strings.TrimSpace(reason.Explanation); explanation != "" {
+		return explanation
+	}
+	switch reason.Code {
+	case goalworkflow.GoalReasonStoppedByUser:
+		return "Stopped at your request"
+	case goalworkflow.GoalReasonPursuitInterrupted:
+		return "Flame was interrupted while working on it"
+	case goalworkflow.GoalReasonRunStartFailed:
+		return "A new run could not start"
+	case goalworkflow.GoalReasonAwaitingInput:
+		// The Goal stays paused after the answer, until the user resumes it.
+		return "It needed your answer or approval"
+	case goalworkflow.GoalReasonTerminalOutcomeMissing:
+		return "The last run has no recorded outcome"
+	case goalworkflow.GoalReasonBlockedByModel:
+		return "The agent reported that it can't continue"
+	case goalworkflow.GoalReasonRunNotCompleted:
+		switch reason.RunOutcome {
+		case runoutcome.Canceled:
+			return "The last run was stopped"
+		case runoutcome.TimedOut:
+			return "The last run ran out of time"
+		case runoutcome.Lost:
+			return "The last run was interrupted and could not continue"
+		}
+		return "The last run failed"
+	}
+	return string(reason.Code)
 }
 
 func (g *goalScreens) StartGoal(objective string) error {
@@ -81,7 +109,7 @@ func (g *goalScreens) StartGoal(objective string) error {
 	if selected, ok := g.selectedGoal(); ok {
 		start.Replace = &selected
 	}
-	return g.changeGoal("starting session goal", "goal · start accepted", func(ctx context.Context) error {
+	return g.changeGoal("starting session goal", "Goal started", func(ctx context.Context) error {
 		slot, err := g.service.GetGoal(ctx, start.SessionKey)
 		if err != nil {
 			return err
@@ -97,17 +125,17 @@ func (g *goalScreens) UpdateGoal(objective string) error {
 		return errNoDisplayedGoal
 	}
 	update := protocol.ReviseGoalRequest{GoalTarget: target, Objective: objective}
-	return g.changeGoal("updating session goal", "goal · update accepted", func(ctx context.Context) error {
+	return g.changeGoal("updating session goal", "Goal updated", func(ctx context.Context) error {
 		return g.service.ReviseGoal(ctx, update)
 	})
 }
 
 func (g *goalScreens) ClearGoal() error {
-	return g.acknowledgeGoalChange("clearing session goal", "goal · cleared", g.service.ClearGoal)
+	return g.acknowledgeGoalChange("clearing session goal", "Goal cleared", g.service.ClearGoal)
 }
 
 func (g *goalScreens) StopGoal() error {
-	return g.acknowledgeGoalChange("stopping session goal", "goal · stop accepted", g.service.StopGoal)
+	return g.acknowledgeGoalChange("stopping session goal", "Goal stopped", g.service.StopGoal)
 }
 
 var errNoDisplayedGoal = errors.New("no Goal is displayed for the current session")
@@ -129,11 +157,10 @@ func (g *goalScreens) acknowledgeGoalChange(label, accepted string, change func(
 }
 
 func (g *goalScreens) ResumeGoal() error {
-	return g.acknowledgeGoalChange("resuming session goal", "goal · resume accepted", g.service.ResumeGoal)
+	return g.acknowledgeGoalChange("resuming session goal", "Goal resumed", g.service.ResumeGoal)
 }
 
 func (g *goalScreens) changeGoal(label, accepted string, change func(context.Context) error) error {
-	presentation := g.session.context
 	g.status.notify(label)
 	started := g.tasks.admissionMutation(goalOperation, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, change(ctx)
@@ -141,9 +168,6 @@ func (g *goalScreens) changeGoal(label, accepted string, change func(context.Con
 		if err != nil {
 			g.message(label + " failed: " + err.Error())
 			return
-		}
-		if g.session.context.current(presentation) {
-			g.ShowGoal()
 		}
 		g.status.notify(accepted)
 	})

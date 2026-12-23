@@ -22,6 +22,8 @@ const forkRun keymap.Action = "fork-run"
 
 const timelineDialogHeight = 20
 
+const goalRoundLabel = "Goal round"
+
 type timelineEntry struct {
 	Run    conversation.Run
 	Prompt string
@@ -37,7 +39,7 @@ func (e timelineEntry) label(glyphs kit.Glyphs) string {
 		return prompt
 	}
 	if e.Run.GoalID != "" {
-		return "Goal round"
+		return goalRoundLabel
 	}
 	return "Run " + shortIdentity(e.Run.ID)
 }

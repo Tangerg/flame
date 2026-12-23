@@ -28,15 +28,18 @@ type transcriptEntry struct {
 	images   *program.ImageSet
 	origin   entryOrigin
 	subagent subagent
-	lead     entryLead
+	// heading names work that no prompt above it introduces: a subagent's, or a
+	// round that a Goal started itself.
+	heading grid.Drawable
+	root    string
+	lead    entryLead
 }
 
 // subagent describes the child Run that produced an entry. Its depth is zero
 // for the conversation's own entries.
 type subagent struct {
-	depth   int
-	task    string
-	heading grid.Drawable
+	depth int
+	task  string
 	// caller is the block of the tool call that started it.
 	caller string
 }
@@ -46,7 +49,7 @@ type subagent struct {
 // with that drop a selection in progress there.
 type entryLead struct {
 	gap int
-	// headed names the subagent once for its consecutive entries.
+	// headed shows the heading once for consecutive entries.
 	headed bool
 }
 
@@ -60,12 +63,17 @@ func (l entryLead) rows() int {
 func leadAfter(previous, next *transcriptEntry) entryLead {
 	nested := next.subagent.depth > 0
 	if previous == nil {
-		return entryLead{headed: nested}
+		return entryLead{headed: next.heading != nil}
 	}
 	// The call that started a subagent already names it.
 	called := next.subagent.caller != "" && previous.origin.block == next.subagent.caller
-	if !called && previous.origin.run != next.origin.run && (nested || previous.subagent.depth > 0) {
-		return entryLead{gap: 1, headed: nested}
+	if !called && previous.origin.run != next.origin.run {
+		if previous.root != next.root {
+			return entryLead{gap: 1, headed: next.heading != nil}
+		}
+		if nested || previous.subagent.depth > 0 {
+			return entryLead{gap: 1, headed: nested}
+		}
 	}
 	// One-line rows read as a list, so only longer entries stand apart.
 	if previous.compact() && next.compact() {
@@ -82,7 +90,7 @@ func (e *transcriptEntry) hidden() bool {
 
 // showing is the entry as published: the same place with frozen content.
 func (e *transcriptEntry) showing(content grid.Drawable) *transcriptEntry {
-	return &transcriptEntry{content: content, subagent: e.subagent, lead: e.lead}
+	return &transcriptEntry{content: content, subagent: e.subagent, heading: e.heading, lead: e.lead}
 }
 
 func (e *transcriptEntry) compact() bool {
@@ -159,7 +167,11 @@ func (t *transcriptEntry) view(width int) kit.Stack {
 	if !t.lead.headed {
 		return kit.Stack{kit.Gap(t.lead.gap), body}
 	}
-	heading := kit.Indent{Body: t.subagent.heading, Left: max(body.Left-subagentInset, 0)}
+	left := body.Left
+	if t.subagent.depth > 0 {
+		left = max(left-subagentInset, 0)
+	}
+	heading := kit.Indent{Body: t.heading, Left: left}
 	return kit.Stack{kit.Gap(t.lead.gap), heading, body}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/base"
@@ -289,6 +290,9 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 	}
 	if goal := snapshot.Goal; goal != nil {
 		add("Goal · "+string(goal.Status)+" · "+goal.Objective, theme.Accent)
+		if reason := goal.Reason; reason != nil && reason.Code != goalworkflow.GoalReasonStoppedByUser {
+			add(goalReason(*reason), theme.Text)
+		}
 	}
 	latest, ok := snapshot.LatestRun()
 	if !ok {

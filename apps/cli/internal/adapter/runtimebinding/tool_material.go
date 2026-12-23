@@ -62,23 +62,121 @@ func builtinArgumentSummary(name builtin.Name, encoded []byte, target string) (a
 		})
 	case builtin.DelegateTask:
 		return summarized(encoded, func(input delegatedTask) argumentSummary {
-			if task := strings.TrimSpace(input.Summary); task != "" {
-				return argumentSummary{text: "Delegate " + task}
-			}
-			return argumentSummary{}
+			return namedAction("Delegate", input.Summary)
 		})
 	case builtin.SetPlan:
 		return summarized(encoded, func(input planworkflow.Proposal) argumentSummary {
 			return argumentSummary{text: planProgress(input.Steps)}
+		})
+	case builtin.CreateGoal:
+		return summarized(encoded, func(input goalArguments) argumentSummary {
+			return namedAction("Create goal", input.Objective)
+		})
+	case builtin.ReportGoalOutcome:
+		return summarized(encoded, func(input goalArguments) argumentSummary {
+			return namedAction("Report goal", input.Outcome)
+		})
+	case builtin.LoadSkill:
+		return summarized(encoded, func(input skillArguments) argumentSummary {
+			return namedAction("Load skill", input.Name)
+		})
+	case builtin.ProposeSkill:
+		return summarized(encoded, func(input skillArguments) argumentSummary {
+			return namedAction("Propose skill", input.Name)
+		})
+	case builtin.ReadSkillResource:
+		return summarized(encoded, func(input skillArguments) argumentSummary {
+			summary := namedAction("Read skill "+input.Name, input.Path)
+			summary.path = input.Path
+			return summary
 		})
 	default:
 		return argumentSummary{}, false
 	}
 }
 
-// Scope owns this contract and does not export its arguments.
+// namedAction leaves the row to the tool's own title when nothing names the object.
+func namedAction(action, object string) argumentSummary {
+	if object = strings.TrimSpace(object); object == "" {
+		return argumentSummary{}
+	}
+	return argumentSummary{text: action + " " + object}
+}
+
+// Runtime and Scope own these tool contracts. The types below name only what a
+// person reads.
 type delegatedTask struct {
 	Summary string `json:"summary"`
+}
+
+type goalArguments struct {
+	Objective string `json:"objective"`
+	Outcome   string `json:"outcome"`
+}
+
+type goalReply struct {
+	Goal *struct {
+		Objective string `json:"objective"`
+		Status    string `json:"status"`
+		Reason    string `json:"reason"`
+	} `json:"goal"`
+	Message string `json:"message"`
+}
+
+func (r goalReply) text() string {
+	if r.Goal == nil || r.Message != "" {
+		return r.Message
+	}
+	state := r.Goal.Status
+	if r.Goal.Reason != "" {
+		state += " · " + r.Goal.Reason
+	}
+	return r.Goal.Objective + "\n" + state
+}
+
+type skillArguments struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+}
+
+type skillDirectory struct {
+	Skills []struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	} `json:"skills"`
+}
+
+func (d skillDirectory) text() string {
+	entries := make([]string, len(d.Skills))
+	for i, skill := range d.Skills {
+		entries[i] = skill.Name + "\n" + skill.Description
+	}
+	return strings.Join(entries, "\n\n")
+}
+
+type skillPage struct {
+	Content string `json:"content"`
+}
+
+type delegatedReply struct {
+	ModelResponse struct {
+		Message struct {
+			Parts []struct {
+				Kind string `json:"kind"`
+				Text string `json:"text"`
+			} `json:"parts"`
+		} `json:"message"`
+	} `json:"model_response"`
+}
+
+func (r delegatedReply) text() string {
+	var reply []string
+	for _, part := range r.ModelResponse.Message.Parts {
+		if part.Kind == "text" && part.Text != "" {
+			reply = append(reply, part.Text)
+		}
+	}
+	return strings.Join(reply, "\n\n")
 }
 
 func planProgress(steps []planworkflow.Step) string {
@@ -138,6 +236,26 @@ func projectToolResult(call *conversation.ToolCall) error {
 	case builtin.SearchTools:
 		if result, ok := decodeBuiltin[builtin.SearchToolsResult](call.ResultJSON); ok && result.Message != "" {
 			call.Output = result.Message
+			return nil
+		}
+	case builtin.DelegateTask:
+		if reply, ok := decodeBuiltin[delegatedReply](call.ResultJSON); ok && reply.text() != "" {
+			call.Output = reply.text()
+			return nil
+		}
+	case builtin.GetGoal, builtin.CreateGoal:
+		if reply, ok := decodeBuiltin[goalReply](call.ResultJSON); ok && reply.text() != "" {
+			call.Output = reply.text()
+			return nil
+		}
+	case builtin.ListSkills:
+		if directory, ok := decodeBuiltin[skillDirectory](call.ResultJSON); ok && len(directory.Skills) > 0 {
+			call.Output = directory.text()
+			return nil
+		}
+	case builtin.LoadSkill, builtin.ReadSkillResource:
+		if page, ok := decodeBuiltin[skillPage](call.ResultJSON); ok && page.Content != "" {
+			call.Output = page.Content
 			return nil
 		}
 	case builtin.RunScript:

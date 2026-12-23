@@ -196,6 +196,8 @@ type ToolCall struct {
 	ExitCode      *int                       `json:"exitCode"`
 	OutputPage    *builtin.CommandOutputPage `json:"outputPage"`
 	Duration      time.Duration              `json:"duration"`
+	// Feedback is what the user wrote when they denied the call.
+	Feedback string `json:"feedback,omitzero"`
 }
 
 func (t ToolCall) Builtin() builtin.Name {

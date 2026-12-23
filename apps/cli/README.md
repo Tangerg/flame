@@ -291,6 +291,11 @@ A subagent's work sits one step in, below the call that started it or below
 its task name when several run at once. Its longer replies stream like
 reasoning and then fold to their first line, so the main reply stays in view.
 
+A goal keeps working after your turn ends. Each turn it starts opens with
+`Goal round`. While it runs, the row under the header shows its objective and
+usage. When it pauses or is blocked, that row gives the reason and
+`/goal-resume` continues it.
+
 Shell calls show up to five recent lines while running and three after
 settlement. The preview combines stdout and stderr, keeps terminal colors
 and updates progress in place, including tools that move up to redraw
@@ -301,17 +306,19 @@ preview line to open the output reader. On a folded command with output,
 `Alt+C` and `Alt+Q` copy or quote the decoded output available in the
 transcript, including hidden lines. A text selection takes precedence.
 
-Expand a tool to inspect its command, requested changes,
-search hits with source locations or the requested lines of a file. Adjacent
-reads and searches share a fold that names their targets, or counts them when
-the list is long. Press `v` for the full reader. It opens on what the call
-returned. A running or retained command opens at its output. Press `r` to
-switch to the arguments, times and complete result. If you edited a shell
-command before approving it, the reader shows the reviewed command above the
-original proposal. The request total includes any time spent waiting for
-approval. Pressing `F9` just after approval follows the output as soon as the
-command starts. If Runtime moves the command to the background, the open
-reader keeps following the same process.
+Expand a tool to inspect its command, requested changes, search hits with
+source locations or the requested lines of a file. An expanded plan lists
+its steps, a delegation shows its instructions, and a failed call states the
+problem once. Adjacent reads and searches share a fold that names their
+targets, or counts them when the list is long. Press `v` for the full
+reader. It opens on what the call returned. A running or retained command
+opens at its output. Press `r` to switch to the arguments, times and
+complete result. If you edited a shell command before approving it, the
+reader shows the reviewed command above the original proposal. The request
+total includes any time spent waiting for approval. Pressing `F9` just after
+approval follows the output as soon as the command starts. If Runtime moves
+the command to the background, the open reader keeps following the same
+process.
 
 Click the running shell count in the status bar or use `/shells` to find
 background commands and retained logs in the attached session. Running

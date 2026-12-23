@@ -12,18 +12,21 @@ import (
 type transcriptHistory struct {
 	lineages map[string]conversation.RunLineage
 	tasks    map[string]string
+	goals    map[string]bool
 }
 
 func newTranscriptHistory() transcriptHistory {
 	return transcriptHistory{
 		lineages: make(map[string]conversation.RunLineage),
 		tasks:    make(map[string]string),
+		goals:    make(map[string]bool),
 	}
 }
 
 func (h *transcriptHistory) Reset() {
 	clear(h.lineages)
 	clear(h.tasks)
+	clear(h.goals)
 }
 
 func (h *transcriptHistory) ReplaceRuns(runs []conversation.Run) {
@@ -36,6 +39,15 @@ func (h *transcriptHistory) ReplaceRuns(runs []conversation.Run) {
 func (h *transcriptHistory) Observe(run conversation.Run) {
 	h.lineages[run.ID] = run.Lineage
 	h.tasks[run.ID] = statusLineText(run.TaskLabel)
+	h.goals[run.ID] = run.GoalID != ""
+}
+
+// rootOf is the conversation's own Run that a Run works for.
+func (h *transcriptHistory) rootOf(runID string) string {
+	if h.root(runID) {
+		return runID
+	}
+	return h.lineages[runID].RootRunID()
 }
 
 func (h *transcriptHistory) root(runID string) bool {

@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"slices"
 	"strconv"
@@ -9,9 +10,9 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/oolong/extensions/highlight"
+	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -41,6 +42,7 @@ type toolBlock struct {
 	theme    kit.Theme
 	glyphs   kit.Glyphs
 	syntax   highlight.Renderer
+	look     markdown.Look
 	rows     []toolRow
 	expanded bool
 	onChange func()
@@ -53,7 +55,7 @@ var (
 )
 
 func newToolBlock(p blockPresentation, call conversation.ToolCall) *toolBlock {
-	t := &toolBlock{theme: p.Theme, glyphs: p.Glyphs, syntax: p.Syntax}
+	t := &toolBlock{theme: p.Theme, glyphs: p.Glyphs, syntax: p.Syntax, look: p.Look}
 	t.add(call)
 	return t
 }
@@ -193,7 +195,7 @@ func (t *toolBlock) compact() bool {
 
 func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 	if open && row.expandable() && row.body == nil {
-		row.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Syntax: t.syntax}, row.sections, inlineToolDetail)
+		row.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Look: t.look, Syntax: t.syntax}, row.sections, inlineToolDetail)
 		if lines := row.log.snapshot(); len(lines) > 0 {
 			lines = truncateLines(lines, func(label string) text.Line { return text.Of(label, t.theme.Subtle) })
 			row.body = append(row.body, kit.Label{Text: outputSectionTitle, Style: t.theme.Muted, Ellipsis: t.glyphs.Ellipsis}, kit.NewCode(lines))
@@ -224,7 +226,7 @@ func (t *toolBlock) preview(row *toolRow) kit.Stack {
 		return kit.Stack{kit.Label{Text: reason.Title + format.Separator + statusLineText(reason.Text), Style: t.theme.Warning, Ellipsis: t.glyphs.Ellipsis}}
 	}
 	if call.Problem != nil {
-		return kit.Stack{kit.Label{Text: statusLineText(failure.String(call.Problem)), Style: t.theme.Danger, Ellipsis: t.glyphs.Ellipsis}}
+		return kit.Stack{kit.Label{Text: statusLineText(toolProblem(call)), Style: t.theme.Danger, Ellipsis: t.glyphs.Ellipsis}}
 	}
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
 		return nil
@@ -500,7 +502,7 @@ func (t *toolBlock) resultDocument() readerDocument {
 	}
 	for index := range t.rows {
 		row := &t.rows[index]
-		sections := slices.Clone(row.sections)
+		sections := toolSections(row.call, row.invocation, resultToolDetail)
 		if len(sections) == 0 {
 			sections = []toolSection{{Style: toolSectionParagraph, Text: t.rowHeader(row).status}}
 		}
@@ -519,19 +521,25 @@ func (t *toolBlock) resultDocument() readerDocument {
 	return document
 }
 
-// The transcript shows a bounded inline detail; the reader and approval dialog show all of it.
+// The transcript shows a bounded inline detail and the reader opens on the
+// whole result. Its details and the approval dialog add the exact request.
 type toolDetail int
 
 const (
 	fullToolDetail toolDetail = iota
+	resultToolDetail
 	inlineToolDetail
 )
 
 func renderToolSections(p blockPresentation, sections []toolSection, detail toolDetail) []grid.Drawable {
 	blocks := make([]grid.Drawable, 0, len(sections))
 	for _, section := range sections {
-		if section.Style == toolSectionDiffRows {
+		switch section.Style {
+		case toolSectionDiffRows:
 			blocks = append(blocks, renderDiffRows(p.Theme, section.Rows))
+			continue
+		case toolSectionSteps:
+			blocks = append(blocks, planSteps(p.Theme, p.Glyphs, section.Steps)...)
 			continue
 		}
 		value := section.Text
@@ -542,7 +550,15 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 		if strings.TrimSpace(value) == "" {
 			continue
 		}
-		if detail == inlineToolDetail && section.Title != contentSectionTitle && section.Language != codeLanguageBash {
+		untitled := section.Language == codeLanguageBash
+		switch section.Title {
+		case contentSectionTitle, instructionSpeaker:
+			untitled = true
+		case resultSection, problemSection:
+			// The row above already introduces the only thing it holds.
+			untitled = len(sections) == 1
+		}
+		if detail == inlineToolDetail && !untitled {
 			blocks = append(blocks, kit.Label{Text: section.Title, Style: p.Theme.Muted, Ellipsis: p.Glyphs.Ellipsis})
 		}
 		switch section.Style {
@@ -550,13 +566,16 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 			paragraph := kit.NewParagraph(value, p.Theme.Text)
 			paragraph.SetLinks(kit.LinkConfig{Enabled: section.Links})
 			blocks = append(blocks, paragraph)
+		case toolSectionMarkdown:
+			message := newMarkdownBlock(p.Theme, p.Glyphs, p.Look, assistantSpeaker, conversation.BlockAssistant)
+			message.setSource(context.Background(), value)
+			blocks = append(blocks, message.body())
 		case toolSectionCode:
 			code := kit.NewCode(sectionLines(p, section, detail, value))
 			if section.FirstLine > 0 && !truncated {
 				code.Gutter = kit.LineNumbers{First: section.FirstLine, Style: p.Theme.Subtle, Separator: p.Glyphs.Vertical.String()}
 			}
 			blocks = append(blocks, code)
-		case toolSectionDiffRows:
 		}
 	}
 	return blocks

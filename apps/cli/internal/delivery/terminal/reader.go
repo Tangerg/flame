@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/oolong/extensions/highlight"
+	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -49,6 +50,7 @@ type readerPane struct {
 	theme     kit.Theme
 	glyphs    kit.Glyphs
 	syntax    highlight.Renderer
+	look      markdown.Look
 	clipboard base.Clipboard
 	keys      *keymap.Map
 
@@ -89,9 +91,9 @@ type readerFooter struct {
 	controls   []footerControl
 }
 
-func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer, clipboard base.Clipboard) *readerPane {
+func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer, look markdown.Look, clipboard base.Clipboard) *readerPane {
 	r := &readerPane{
-		theme: theme, glyphs: glyphs, syntax: syntax, clipboard: clipboard,
+		theme: theme, glyphs: glyphs, syntax: syntax, look: look, clipboard: clipboard,
 		keys: readerKeys(),
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
@@ -153,7 +155,7 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: index + 1}, body: entry})
 	}
 	counts := make(map[readerSectionKey]int)
-	presentation := blockPresentation{Theme: r.theme, Glyphs: r.glyphs, Syntax: r.syntax}
+	presentation := blockPresentation{Theme: r.theme, Glyphs: r.glyphs, Look: r.look, Syntax: r.syntax}
 	for _, section := range document.Sections {
 		rendered := renderToolSections(presentation, []toolSection{section}, fullToolDetail)
 		for _, block := range rendered {

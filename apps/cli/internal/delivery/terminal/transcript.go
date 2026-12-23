@@ -479,16 +479,21 @@ func (t *transcriptView) leadAt(entry *transcriptEntry, index int) entryLead {
 }
 
 func (t *transcriptView) newEntry(content grid.Drawable, origin entryOrigin) *transcriptEntry {
-	entry := &transcriptEntry{content: content, origin: origin}
-	if depth := t.history.depth(origin.run); depth > 0 {
+	entry := &transcriptEntry{content: content, origin: origin, root: t.history.rootOf(origin.run)}
+	switch depth := t.history.depth(origin.run); {
+	case depth > 0:
 		task := t.history.task(origin.run)
-		heading := append(text.Of(t.glyphs.Taken+" ", t.theme.Muted), text.Of(task, t.theme.Heading)...)
-		entry.subagent = subagent{
-			depth: depth, task: task, caller: t.history.lineages[origin.run].SpawnedByBlockID(),
-			heading: kit.Split{Start: heading, Ellipsis: t.glyphs.Ellipsis},
-		}
+		entry.heading = t.workHeading(task)
+		entry.subagent = subagent{depth: depth, task: task, caller: t.history.lineages[origin.run].SpawnedByBlockID()}
+	case t.history.goals[origin.run]:
+		entry.heading = t.workHeading(goalRoundLabel)
 	}
 	return entry
+}
+
+func (t *transcriptView) workHeading(name string) grid.Drawable {
+	heading := append(text.Of(t.glyphs.Taken+" ", t.theme.Muted), text.Of(name, t.theme.Heading)...)
+	return kit.Split{Start: heading, Ellipsis: t.glyphs.Ellipsis}
 }
 
 func (t *transcriptView) publishEntry(id base.BlockID, entry *transcriptEntry) {

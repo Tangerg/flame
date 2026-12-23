@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
+	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -60,6 +61,7 @@ type readerSurfaceConfig struct {
 	theme        kit.Theme
 	glyphs       kit.Glyphs
 	syntax       highlight.Renderer
+	look         markdown.Look
 	stack        *workspaceScene
 	loop         *program.Runtime
 	followShell  func(string, string)
@@ -71,7 +73,7 @@ type readerSurfaceConfig struct {
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell, documentOperation: latestSlot(), watchOperation: latestSlot(), catalog: cfg.catalog}
-	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
+	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.look, cfg.loop.Clipboard())
 	r.pane.confirmShell = cfg.confirmShell
 	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element()})
 	// Keep rendered prose, search and pointer targets in one reading column.

@@ -61,9 +61,6 @@ func (action approvalAction) answer(reason string, override *conversation.ToolAr
 	decision := conversation.ApprovalAnswer{Decision: action.decision, Remember: action.remember}
 	if decision.Decision == protocol.DecisionDeny {
 		decision.Reason = strings.TrimSpace(reason)
-		if decision.Reason == "" {
-			decision.Reason = "denied by the user in the terminal"
-		}
 	} else {
 		decision.ArgumentOverride = override
 	}

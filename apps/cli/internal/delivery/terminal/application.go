@@ -407,7 +407,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	})
 	a.contextEditors = &contextEditing{stack: &a.stack, theme: theme, glyphs: glyphs, clipboard: a.loop.Clipboard(), notify: a.message}
 	readerConfig := readerSurfaceConfig{catalog: a.runtime,
-		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, stack: &a.stack, loop: a.loop,
+		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, look: a.transcript.look, stack: &a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
 		followShell: a.followShell, confirmShell: a.confirmShell,
 	}
