@@ -148,7 +148,7 @@ export function projectHistory(
       id: `turn:${item.id}`,
       evidence:
         item.kind === "assistant"
-          ? { id: item.id, historyId: item.historyId, feedback: item.feedback }
+          ? { id: item.id, historyId: item.historyId, evidenceDigest: item.evidenceDigest }
           : undefined,
       runId: item.runId,
       role: "assistant",

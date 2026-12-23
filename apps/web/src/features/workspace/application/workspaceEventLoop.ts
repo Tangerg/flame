@@ -60,7 +60,7 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
       };
       signal.addEventListener("abort", close, { once: true });
       const receive = (event: WorkspaceInvalidationEvent) => {
-        if (event.topics.includes("plugins")) generation.invalidatePlugins();
+        generation.invalidateCatalog(event.topics);
         deps.handleEvent(event);
         return true;
       };

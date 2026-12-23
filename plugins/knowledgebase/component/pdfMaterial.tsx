@@ -2,7 +2,7 @@ import { useState } from "react";
 import { projectNumber } from "@frame/sdk/json";
 import {
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
 import {
@@ -144,7 +144,7 @@ export function PDFPageActions({
   onSave,
   onError,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   project: string;
   document: Document | undefined;
   page: number;

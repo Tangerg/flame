@@ -1,6 +1,9 @@
 import * as token from "@flame/ui/tokens.stylex";
 import { useMemo } from "react";
-import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
+import {
+  type ToolResultComponentProps,
+  useTranslator,
+} from "@flame/component-sdk";
 import { Metadata } from "@flame/ui";
 import {
   RecordedOutput,
@@ -25,7 +28,7 @@ const CHANGE_VERB = {
   deleted: "change.deleted",
 } as const;
 
-export function RecordedResult({ context, locale }: PluginComponentProps) {
+export function RecordedResult({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const tool = context.toolResult;
   const content = useMemo(() => {

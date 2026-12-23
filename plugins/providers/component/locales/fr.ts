@@ -1,4 +1,5 @@
 export const fr: Record<string, string> = {
+  "providers.unavailable": "Fournisseur indisponible",
   "providers.connection.remove": "Supprimer la connexion enregistrée",
   "providers.connection.remove.title": "Supprimer la connexion enregistrée ?",
   "providers.connection.remove.body":

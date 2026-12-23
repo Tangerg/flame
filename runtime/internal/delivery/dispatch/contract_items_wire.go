@@ -65,7 +65,14 @@ func registerItemConditions(s *Shapes) {
 		rules = append(rules, rule)
 	}
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Item](), Rules: rules})
-	nonEmpty[protocol.Item](s, "historyId", "revision", "ordinal")
+	digest := FieldConstraint{Field: "evidenceDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Item](), Constraints: []FieldConstraint{
+		{Field: "historyId", Kind: ConstraintNonEmpty},
+		{Field: "revision", Kind: ConstraintNonEmpty},
+		{Field: "ordinal", Kind: ConstraintNonEmpty},
+		digest,
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Trace](), Constraints: []FieldConstraint{digest}})
 }
 
 func registerFeedbackValues(s *Shapes) {
@@ -77,7 +84,6 @@ func registerToolValues(s *Shapes) {
 	nonEmpty[protocol.InspectToolRequest](s, "workspaceId")
 	s.union(UnionSpec{Discriminator: "origin", GoType: typeOf[protocol.ToolID](), Variants: []VariantSpec{
 		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "version", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
-		{Tag: string(protocol.ToolPlugin), Required: []string{"name", "version", "fingerprint", "source"}},
 		{Tag: string(protocol.ToolMCP), Required: []string{"name", "version", "fingerprint", "serverId"}},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ToolID](), Constraints: []FieldConstraint{

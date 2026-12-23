@@ -1,7 +1,7 @@
 import {
   type ClientCommand,
   type ClientCommandInput,
-  type ComponentContext,
+  type WorkbenchContext,
   type ComponentReference,
   type TextSelectionAction,
 } from "@flame/component-sdk";
@@ -27,7 +27,7 @@ export function createTextSelectionActionRegistration(
   component: ComponentReference,
   captureAddReference: ComposerAccess["captureAddReference"],
   notifications: NotificationFeed,
-): ComponentContext["registerTextSelectionAction"] {
+): WorkbenchContext["registerTextSelectionAction"] {
   const source = packageId(component.installationId);
   return (action) => {
     signal.throwIfAborted();
@@ -88,7 +88,7 @@ export function createTextSelectionActionRegistration(
 export function createComposerSlashHintRegistration(
   lifetime: ContributionScope,
   signal: AbortSignal,
-): ComponentContext["registerComposerSlashHint"] {
+): WorkbenchContext["registerComposerSlashHint"] {
   return ({ command, description, starter }) => {
     signal.throwIfAborted();
     if (!/^\/[a-z][a-z0-9-]*$/.test(command) || !description.trim())
@@ -117,7 +117,7 @@ export function createClientCommandRegistration(
   component: ComponentReference,
   captureSessionId: () => string | undefined,
   notifications: NotificationFeed,
-): ComponentContext["registerCommand"] {
+): WorkbenchContext["registerCommand"] {
   const registered = new Map<string, symbol>();
   const source = packageId(component.installationId);
   return (command: ClientCommand) => {

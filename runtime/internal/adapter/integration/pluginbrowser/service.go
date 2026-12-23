@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framebrowser "github.com/Tangerg/frame/runtime/browser"
 	framehost "github.com/Tangerg/frame/runtime/host"
@@ -103,20 +103,22 @@ func (s *Service) Authenticate(ctx context.Context, realm framehost.RealmID) err
 	return consumerError(err)
 }
 
-func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRequest) (framebrowser.UseGrant, error) {
-	var empty framebrowser.UseGrant
-	if request.ParentUseID != "" {
-		parent, err := s.Use(ctx, request.ParentUseID)
-		if err != nil || parent.Grant.Realm != request.Realm || !parent.Effective.Allows(request.Context) {
-			return empty, pluginbrowser.ErrComponent
-		}
-	}
+func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRequest, parent *pluginbrowser.Binding) (pluginbrowser.Binding, error) {
+	var empty pluginbrowser.Binding
 	plan, entry, err := s.config.Registry.ComponentPlan(ctx, request.Realm, request.Installation, request.Digest, request.Component, request.Context.Scope)
 	if err != nil {
 		return empty, consumerError(err)
 	}
+	binding, err := request.Bind(entry, parent)
+	if err != nil {
+		return empty, err
+	}
+	var parentID string
+	if parent != nil {
+		parentID = parent.Grant.ID
+	}
 	token := pluginbrowser.FromContext(ctx).Realm
-	grant, err := s.config.Bridge.AcquirePlan(ctx, token, request.OperationID, plan, request.ParentUseID)
+	grant, err := s.config.Bridge.AcquirePlan(ctx, token, request.OperationID, plan, parentID)
 	if err != nil {
 		return empty, consumerError(err)
 	}
@@ -125,16 +127,16 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 		s.mu.Unlock()
 		return empty, consumerError(err)
 	}
-	s.bindings[grant.ID] = pluginbrowser.Binding{ComponentRequest: request, Contribution: entry.Contribution, TaskCatalog: entry.TaskCatalog, Grant: grant}
+	binding.Grant = grant
+	s.bindings[grant.ID] = binding
 	s.mu.Unlock()
 	s.changed()
-	return grant, nil
+	return binding, nil
 }
 
 func (s *Service) Use(ctx context.Context, id string) (pluginbrowser.Binding, error) {
 	token := pluginbrowser.FromContext(ctx).Realm
 	var binding pluginbrowser.Binding
-	var lineage []string
 	for id != "" {
 		s.mu.Lock()
 		current, found := s.bindings[id]
@@ -147,22 +149,13 @@ func (s *Service) Use(ctx context.Context, id string) (pluginbrowser.Binding, er
 		}
 		if binding.Grant.ID == "" {
 			binding = current
-		} else if current.Realm != binding.Realm || !current.Context.Allows(binding.Effective) {
-			return pluginbrowser.Binding{}, plugin.ErrStale
+			binding.Resources = slices.Clone(current.Resources)
 		}
-		lineage = append(lineage, current.Installation.String(), current.Digest.String(), current.Component.String())
-		// A child export runs under the root's access profile, never its own wider one.
-		binding.Effective = current.Context
-		binding.TaskCatalog = current.TaskCatalog
-		id = current.ParentUseID
+		id = current.Grant.ParentUseID
 	}
 	if binding.Grant.ID == "" {
 		return pluginbrowser.Binding{}, plugin.ErrStale
 	}
-	// A document and its grants are replaceable. A different parent,
-	// file, workspace, history or tool result cannot inherit their receipts.
-	target := binding.Effective
-	binding.ContextDigest = identity.DigestStrings(append(lineage, string(target.Scope), target.WorkspaceID, target.SessionID, target.HistoryID, target.ItemID, target.Path, target.Version)...).String()
 	return binding, nil
 }
 

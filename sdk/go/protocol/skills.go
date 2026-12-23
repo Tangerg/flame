@@ -30,9 +30,12 @@ const (
 )
 
 type ManagedSkill struct {
-	Skill
-	State    SkillState `json:"state"`
-	Provider Source     `json:"provider"`
+	ID          string     `json:"id"`
+	RootID      string     `json:"rootId"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Version     string     `json:"version"`
+	State       SkillState `json:"state"`
 }
 type SkillIssue struct {
 	Name   string `json:"name"`
@@ -62,8 +65,7 @@ type ListManagedSkillsRequest struct {
 	State SkillState `json:"state,omitzero"`
 }
 type SetSkillStateRequest struct {
-	SkillID  string     `json:"skillId"`
-	Version  string     `json:"version"`
-	Provider Source     `json:"provider"`
-	State    SkillState `json:"state"`
+	SkillID string     `json:"skillId"`
+	Version string     `json:"version"`
+	State   SkillState `json:"state"`
 }

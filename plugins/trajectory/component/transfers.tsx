@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import {
-  type ComponentContext,
+  type WorkbenchContext,
   type PluginComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
@@ -25,7 +25,7 @@ type Review = {
 };
 
 async function saveSessionExport(
-  context: ComponentContext,
+  context: WorkbenchContext,
   sessionId: string,
   format: ExportFormat,
   signal: AbortSignal,

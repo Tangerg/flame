@@ -4,7 +4,7 @@ import {
   useContextState,
   useTranslator,
   watchRuntimeTopics,
-  type ComponentContext,
+  type WorkbenchContext,
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import {
@@ -78,7 +78,7 @@ function BackgroundWork({
   locale,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   projectId: string;
   locale: string;
   t: Translation;

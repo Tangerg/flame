@@ -72,7 +72,5 @@ export function describeApprovalRuleTool(tool: Rule["tool"]): string | undefined
       return undefined;
     case "mcp":
       return tool.serverId;
-    case "plugin":
-      return tool.source.installationId;
   }
 }

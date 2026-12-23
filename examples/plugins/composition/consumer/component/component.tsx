@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { canonicalJSON } from "@frame/sdk/json";
 import {
   useContextState,
-  type ComponentContext,
+  type WorkbenchContext,
   type PluginComponent,
 } from "@flame/component-sdk";
 import type { Source } from "@flame/runtime-client/wire";
@@ -13,7 +13,7 @@ type Board =
   | { error: string }
   | { frames: Source[]; summaries: Source[]; selected: Source | undefined };
 
-export function CompositionBoard({ context }: { context: ComponentContext }) {
+export function CompositionBoard({ context }: { context: WorkbenchContext }) {
   const [board, setBoard] = useContextState<Board>(context);
   const { installationId, release } = context.component;
   useEffect(() => {

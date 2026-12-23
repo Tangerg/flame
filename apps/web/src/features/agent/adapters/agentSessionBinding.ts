@@ -10,7 +10,12 @@ import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
 import { type FlameClient } from "@flame/runtime-client";
 import { t } from "@/lib/i18n/index";
 import { type RuntimeRunOpenings, type RunStartRecovery } from "./runtimeRunOpenings";
-import { applySessionChange, isErrorType, RpcConnectionError } from "@flame/runtime-client";
+import {
+  applySessionChange,
+  isErrorType,
+  RpcConnectionError,
+  RpcStreamError,
+} from "@flame/runtime-client";
 import {
   settleAgentInput,
   type AgentInputSettlement,
@@ -45,7 +50,11 @@ export function bindAgentSession(
   let disposed = false;
 
   const reportSynchronizationFailure = (error: unknown) => {
-    if (error instanceof RpcConnectionError || isRuntimeAuthenticationFailure(error)) {
+    if (
+      error instanceof RpcConnectionError ||
+      (error instanceof RpcStreamError && error.reconnect) ||
+      isRuntimeAuthenticationFailure(error)
+    ) {
       reportConnectionLoss();
       return;
     }

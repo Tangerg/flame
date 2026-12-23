@@ -102,7 +102,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
         observeRuntimeSnapshot(
           { runtime, track, signal },
           {
-            topics: [{ name: "hooks", workspaceId: id }, { name: "plugins" }],
+            topics: [{ name: "hooks", workspaceId: id }],
           },
           () => void refresh(id),
           (error) => setObservationError(failureText(error)),

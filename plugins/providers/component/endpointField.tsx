@@ -8,7 +8,7 @@ import { FormField, Input, vocab } from "@flame/ui";
 import type { ProviderCredentialsDraft } from "./draft";
 
 function pathHint(
-  endpoint: Provider["endpointPolicy"],
+  endpoint: NonNullable<Provider["profile"]>["endpointPolicy"],
   path: string | undefined,
   t: Translate,
 ) {
@@ -41,7 +41,7 @@ export function EndpointField({
   const hintId = useId();
   const errorId = useId();
   const hint = pathHint(
-    provider.endpointPolicy,
+    provider.profile?.endpointPolicy,
     draft.endpointPath(provider),
     t,
   );
@@ -54,14 +54,14 @@ export function EndpointField({
   return (
     <FormField
       label={t(
-        provider.endpoint === "required"
+        provider.profile?.endpoint === "required"
           ? "providers.baseUrl.labelRequired"
           : "providers.baseUrl.label",
       )}
     >
       <Input
         type="text"
-        required={provider.endpoint === "required"}
+        required={provider.profile?.endpoint === "required"}
         aria-label={t("providers.baseUrl.aria", {
           provider: providerDisplayName(provider.id),
         })}
@@ -72,7 +72,7 @@ export function EndpointField({
         }
         value={draft.baseURL(provider)}
         onChange={(event) => change(draft.withBaseURL(event.target.value))}
-        placeholder={provider.endpointPolicy?.example}
+        placeholder={provider.profile?.endpointPolicy?.example}
         aria-invalid={error !== undefined || undefined}
         spellCheck={false}
         autoCorrect="off"

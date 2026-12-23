@@ -51,19 +51,19 @@ type wireComponent struct {
 	ToolCategory builtin.ToolCategory `json:"toolCategory,omitzero"`
 	TargetView   string               `json:"targetView,omitzero"`
 
-	Selector        *wireRendererSelector        `json:"selector,omitzero"`
-	ID              plugin.ContributionID        `json:"id"`
-	Title           string                       `json:"title"`
-	LocalizedTitles map[string]string            `json:"localizedTitles,omitzero"`
-	Scope           extension.ComponentScope     `json:"scope"`
-	Placement       extension.ComponentPlacement `json:"placement"`
-	Entry           string                       `json:"entry"`
-	Export          string                       `json:"export"`
-	Contribution    *plugin.ContributionID       `json:"contribution,omitzero"`
-	Material        *string                      `json:"material,omitzero"`
-	SettingsIntent  *string                      `json:"settingsIntent,omitzero"`
-	TaskCatalog     bool                         `json:"taskCatalog,omitzero"`
-	InlineResult    bool                         `json:"inlineResult,omitzero"`
+	Selector        *wireRendererSelector         `json:"selector,omitzero"`
+	ID              plugin.ContributionID         `json:"id"`
+	Title           string                        `json:"title"`
+	LocalizedTitles map[string]string             `json:"localizedTitles,omitzero"`
+	Scope           extension.ComponentScope      `json:"scope"`
+	Placement       extension.ComponentPlacement  `json:"placement"`
+	Entry           string                        `json:"entry"`
+	Export          string                        `json:"export"`
+	Contribution    *plugin.ContributionID        `json:"contribution,omitzero"`
+	Material        *string                       `json:"material,omitzero"`
+	SettingsIntent  *string                       `json:"settingsIntent,omitzero"`
+	Resources       []extension.ComponentResource `json:"resources,omitzero"`
+	InlineResult    bool                          `json:"inlineResult,omitzero"`
 }
 
 type wireInput struct {

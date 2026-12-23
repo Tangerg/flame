@@ -12,7 +12,7 @@ import (
 func main() { plugincontract.Publish(define) }
 
 func define() (*plugincontract.Capability, error) {
-	execute, err := frame.NewTypedMethod[wire.ExecuteInput, sandbox.Result](frame.MethodConfig{Name: "flame.sandbox/execute.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute a bounded /bin/sh script in a new private native sandbox workspace. Writes stay in that workspace, the configured home is hidden, network is denied and child environment is scrubbed. No CPU or memory quota is promised. Replaying the original command returns its saved outcome; unknown work is never re-executed."})
+	execute, err := frame.NewTypedMethod[wire.ExecuteInput, sandbox.Result](frame.MethodConfig{Name: extension.SandboxExecute, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute a bounded /bin/sh script in a new private native sandbox workspace. Writes stay in that workspace, the configured home is hidden, network is denied and child environment is scrubbed. No CPU or memory quota is promised. Replaying the original command returns its saved outcome; unknown work is never re-executed."})
 	if err != nil {
 		return nil, err
 	}
@@ -20,5 +20,5 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.sandbox.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, execute.Method(), limits.Method())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: extension.SandboxContract, Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, execute.Method(), limits.Method())
 }

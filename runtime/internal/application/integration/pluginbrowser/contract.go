@@ -3,6 +3,7 @@ package pluginbrowser
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -35,7 +36,6 @@ type OpenRequest struct {
 type ComponentRequest struct {
 	Context      ComponentContext
 	OperationID  string
-	ParentUseID  string
 	Realm        framehost.RealmID
 	Installation identity.InstallationID
 	Digest       framevalue.Digest
@@ -48,7 +48,7 @@ type Service interface {
 	Use(context.Context, string) (Binding, error)
 	AuthorizeModule(context.Context, Asset) error
 	Open(context.Context, OpenRequest) (Session, error)
-	Acquire(context.Context, ComponentRequest) (framebrowser.UseGrant, error)
+	Acquire(context.Context, ComponentRequest, *Binding) (Binding, error)
 	Seal(context.Context, framehost.RealmID) (int, error)
 }
 
@@ -86,12 +86,44 @@ func (parent ComponentContext) Allows(child ComponentContext) bool {
 
 type Binding struct {
 	ComponentRequest
-	// Effective is derived by validating the entire chain of live grants.
+	// Captures are immutable. Every use still requires the entire live grant chain.
 	Effective     ComponentContext
-	TaskCatalog   bool
+	Resources     []extension.ComponentResource
 	ContextDigest string
 	Contribution  plugin.ContributionID
 	Grant         framebrowser.UseGrant
+}
+
+func (b Binding) Has(resource extension.ComponentResource) bool {
+	return slices.Contains(b.Resources, resource)
+}
+
+// Bind the capture once against the parent's effective authority. An
+// installation-scoped export is presented in its caller's context. Other
+// children can only narrow the resources granted to that context.
+func (r ComponentRequest) Bind(declaration plugin.ClientComponent, parent *Binding) (Binding, error) {
+	b := Binding{ComponentRequest: r, Effective: r.Context, Contribution: declaration.Contribution, Resources: slices.Clone(declaration.Resources)}
+	var lineage string
+	if parent != nil {
+		if parent.Grant.ID == "" || parent.Grant.Realm != r.Realm || !parent.Effective.Allows(r.Context) {
+			return Binding{}, ErrComponent
+		}
+		b.Effective = parent.Effective
+		lineage = parent.ContextDigest
+		if r.Context.Scope == extension.ComponentScopeInstallation {
+			b.Resources = slices.Clone(parent.Resources)
+		} else {
+			b.Resources = slices.DeleteFunc(b.Resources, func(resource extension.ComponentResource) bool {
+				return !parent.Has(resource)
+			})
+		}
+	}
+	// A document and its grants are replaceable. A different parent, file,
+	// workspace, history or tool result cannot inherit their receipts.
+	target := b.Effective
+	b.ContextDigest = identity.DigestStrings(lineage, r.Installation.String(), r.Digest.String(), r.Component.String(),
+		string(target.Scope), target.WorkspaceID, target.SessionID, target.HistoryID, target.ItemID, target.Path, target.Version).String()
+	return b, nil
 }
 
 type Retention struct {

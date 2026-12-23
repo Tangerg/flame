@@ -88,9 +88,17 @@ func (i *interactionSession) observeUnresolvedEffect(pending scoperun.PendingEff
 		return observation, nil
 	}
 	intent, err := interaction.DecodeDispatchIntent(pending.Request.Effect())
-	_, observation.modelCall = intent.(interaction.ModelCallIntent)
-	if err != nil || !observation.modelCall || interrupted || !pending.Outcome.Valid() {
+	call, isModel := intent.(interaction.ModelCallIntent)
+	if err != nil || !isModel {
 		return observation, err
+	}
+	id, err := modelInvocationID(modelSource(pending.Request, call.Sequence))
+	if err != nil {
+		return observation, err
+	}
+	observation.modelCallID = id.String()
+	if interrupted || !pending.Outcome.Valid() {
+		return observation, nil
 	}
 	settlement, err := interaction.DecodeModelSettlement(pending.Outcome)
 	if err != nil {
@@ -136,8 +144,8 @@ type unresolvedCause struct {
 }
 
 type unresolvedExecutionEffect struct {
-	id        scoperun.EffectID
-	modelCall bool
+	id          scoperun.EffectID
+	modelCallID string
 }
 
 func (i *interactionSession) unresolvedEvidence(owner scoperun.ProcessID, unknown []unresolvedExecutionEffect, why unresolvedCause) ([]run.UnresolvedEffect, run.LossReason, error) {
@@ -150,7 +158,7 @@ func (i *interactionSession) unresolvedEvidence(owner scoperun.ProcessID, unknow
 		}
 		source, owned := i.memberOwner(id.Process)
 		// A delegated Run retains its own model evidence while its parent sees subtree uncertainty.
-		if !pending.modelCall || !owned || source != owner {
+		if pending.modelCallID == "" || !owned || source != owner {
 			loss = run.LossUnresolvedEffects
 		} else if loss == "" {
 			loss = run.LossUnresolvedModelCall
@@ -162,10 +170,16 @@ func (i *interactionSession) unresolvedEvidence(owner scoperun.ProcessID, unknow
 		if observation.Detail == "" {
 			observation.Detail = why.fallbackDetail
 		}
-		effect, err := run.NewUnresolvedEffect(run.UnresolvedEffectConfig{
-			ProcessID: id.Process.String(), EffectID: id.String(), Cause: why.cause,
+		config := run.UnresolvedEffectConfig{
+			EffectID: id.String(), Cause: why.cause,
 			Reason: why.reason, Detail: observation.Detail, Output: observation.Output,
-		})
+		}
+		if pending.modelCallID != "" {
+			config.ModelCallID = pending.modelCallID
+		} else {
+			config.ProcessID = id.Process.String()
+		}
+		effect, err := run.NewUnresolvedEffect(config)
 		if err != nil {
 			return nil, "", err
 		}

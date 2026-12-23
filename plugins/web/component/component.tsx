@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import {
-  type PluginComponentProps,
+  type ToolResultComponentProps,
   type Translate,
   useTranslator,
 } from "@flame/component-sdk";
@@ -256,7 +256,7 @@ function readResponse(
   }
 }
 
-export function WebResult({ context, locale }: PluginComponentProps) {
+export function WebResult({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const source = context.toolResult?.result;
   const component = context.component.componentId;

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
@@ -72,6 +73,7 @@ func (c requirementCatalog) roles() (map[string]Role, error) {
 }
 
 func (b *Bindings) Choose(ctx context.Context, role, version string, selected plugin.ContributionSource, reply operation.Reply[Role]) error {
+	var changes catalogChanges
 	commit := func(ctx context.Context) (bool, error) {
 		changed := false
 		err := reply(ctx, func(tx context.Context) (Role, error) {
@@ -108,7 +110,11 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 			if err := b.selections.Save(tx, choice); err != nil {
 				return Role{}, err
 			}
+			changes.add(invalidation.Bindings)
 			changed = current.Selected != selected
+			if changed {
+				changes.add(b.selectionResources(role)...)
+			}
 			current.Selected = selected
 			current.Version = catalog.bindingVersion(role, record.Revision, current.Candidates)
 			return current, nil
@@ -122,7 +128,7 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 		_, err = commit(ctx)
 	}
 	if err == nil {
-		b.bindingsChanged()
+		changes.publish(b.publish)
 	}
 	return err
 }

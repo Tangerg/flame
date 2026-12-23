@@ -40,22 +40,12 @@ func (s *Server) handleLiveness(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleReadiness(w http.ResponseWriter, r *http.Request) {
-	// Cleanup stays reachable after the endpoint has stopped admitting new work.
-	if !s.endpoint.AcceptsInvocations() {
-		writeSidecar(w, http.StatusServiceUnavailable, ReadinessStatus{State: draining})
-		return
-	}
-	overall := runHealthProbes(r.Context(), s.healthProbes)
-	switch {
-	case !s.endpoint.AcceptsInvocations():
-		writeSidecar(w, http.StatusServiceUnavailable, ReadinessStatus{State: draining})
-		return
-	case overall != HealthOK:
-		status := ReadinessStatus{State: blocked}
-		if overall == HealthDegraded {
-			status.RetryAfterMs = healthBudget.Milliseconds()
+	if err := s.endpoint.CheckAdmission(r.Context()); err != nil {
+		state := blocked
+		if s.endpoint.Draining() {
+			state = draining
 		}
-		writeSidecar(w, http.StatusServiceUnavailable, status)
+		writeSidecar(w, http.StatusServiceUnavailable, ReadinessStatus{State: state})
 		return
 	}
 	writeSidecar(w, http.StatusOK, ReadinessStatus{Ready: true, State: ready})

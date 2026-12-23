@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import {
   failureText,
   useContextState,
-  type ComponentContext,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import { stringifyJSON } from "@frame/sdk/json";
 import type { MethodInputs, MethodOutputs } from "./methods.generated";
@@ -29,7 +29,7 @@ const PER_DOCUMENT = new Set<ViewMethod>([
 ]);
 
 export function useProjections(
-  context: ComponentContext,
+  context: WorkbenchContext,
   operations: DeliverableOperations,
   signal: AbortSignal,
 ) {

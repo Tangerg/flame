@@ -939,7 +939,6 @@ func (StartTargetKind) wireEnumValues() []string {
 func (ToolOrigin) wireEnumValues() []string {
 	return []string{
 		string(ToolBuiltin),
-		string(ToolPlugin),
 		string(ToolMCP),
 	}
 }

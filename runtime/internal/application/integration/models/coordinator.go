@@ -18,8 +18,9 @@ import (
 const defaultProviderProbeTimeout = 10 * time.Second
 
 type providerCatalog interface {
-	Profiles(context.Context) ([]ProviderProfile, error)
-	Profile(context.Context, string) (ProviderProfile, error)
+	// A nil profile is a known identity without a usable implementation.
+	Profiles(context.Context, string) (map[string]*ProviderProfile, error)
+	CheckSource(context.Context, string, extension.ContributionSource) error
 }
 
 type ProviderProfile struct {

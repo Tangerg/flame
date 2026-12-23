@@ -19,7 +19,7 @@ it("reports older failed runs by session title and distinguishes an incomplete s
   const title = "Older session needing attention";
   const session = await runtime.sessions.create({ title, workspaceId: fixture.workspaceId });
   const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", {
-    failureStatus: unavailableProviderStatus,
+    failure: unavailableProviderStatus,
   });
   fixture.providerGate = gate;
   const failed = await runtime.runs.start({

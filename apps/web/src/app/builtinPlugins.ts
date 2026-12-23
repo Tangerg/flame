@@ -165,15 +165,7 @@ export function createBuiltinPlugins(
     windowTitle(agentAccess),
     shortcuts(workspaceAccess),
     commandMenu,
-    createGoalPlugin(
-      agentAccess,
-      composerAccess,
-      runtimeAccess,
-      runtimeClient,
-      goals,
-      installedPlugins.access.workflows,
-      messages,
-    ),
+    createGoalPlugin(agentAccess, composerAccess, runtimeAccess, runtimeClient, goals, messages),
     providerSetup,
     contextUsage,
   ];

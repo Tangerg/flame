@@ -20,12 +20,8 @@ func (b *Bundle) SkillMoves(encode func(error) ([]byte, error)) *SkillMoveStore 
 	return &SkillMoveStore{db: b.db, receipts: b.Idempotency, encode: encode}
 }
 
-func (s *SkillMoveStore) Prepare(ctx context.Context, move skillauthoring.LifecycleMove, validateProvider func(context.Context) error) error {
+func (s *SkillMoveStore) Prepare(ctx context.Context, move skillauthoring.LifecycleMove) error {
 	return s.db.independent(ctx, func(tx context.Context) error {
-		// Check the selected release in the same transaction that authorizes the rename.
-		if err := validateProvider(tx); err != nil {
-			return err
-		}
 		_, claimed, err := s.receipts.Claim(tx, move.Receipt, operation.WorkflowSettlement)
 		if err != nil {
 			return err

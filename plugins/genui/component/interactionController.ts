@@ -1,5 +1,5 @@
 import type {
-  ComponentContext,
+  SessionComponentContext,
   InteractionSubmission,
 } from "@flame/component-sdk";
 import { type PluginCommand } from "@flame/runtime-client";
@@ -52,7 +52,7 @@ class UnconfirmedFollowup extends Error {
 class CanceledReview extends Error {}
 
 export class InteractionController {
-  readonly #context: ComponentContext;
+  readonly #context: SessionComponentContext;
   readonly #lifetime = new AbortController();
   readonly #signal: AbortSignal;
   #operations?: Map<string, Operation>;
@@ -62,7 +62,7 @@ export class InteractionController {
   #view: InteractionView = initializing;
   #commandIntents = new Map<string, string>();
   constructor(
-    context: ComponentContext,
+    context: SessionComponentContext,
     surface: SurfaceModel,
     ids: ReadonlySet<string>,
   ) {

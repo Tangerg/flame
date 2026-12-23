@@ -11,7 +11,10 @@ Multiple installed matches without an override produce a diagnostic. A Run
 keeps its original discovery decision and admitted readers across recovery.
 New choices apply to new Runs.
 
-**Personal library** supports Archive and Restore without a workspace.
+**Personal library** supports Archive and Restore independently of the
+selected provider. The host binds these operations to the personal root,
+directory, reviewed document and lifecycle state. Switching proposal
+queues does not reassign an existing file or change its version.
 **Proposals** shows provenance, target and instructions. Inspect the complete
 proposal before approving or rejecting it. Its revision is the originating
 command ID. A fork preserves the original proposal and source Session.

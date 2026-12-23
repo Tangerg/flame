@@ -1,5 +1,5 @@
 import { useRef, useState, useTransition, type ReactNode } from "react";
-import { failureText, type ComponentContext } from "@flame/component-sdk";
+import { failureText, type WorkbenchContext } from "@flame/component-sdk";
 import { Ellipsis } from "@flame/icons/react";
 import {
   Button,
@@ -119,7 +119,7 @@ export function ScheduleRow({
   | "confirmDeletion"
 > & {
   item: Schedule;
-  openSession: ComponentContext["openSession"];
+  openSession: WorkbenchContext["openSession"];
   signal: AbortSignal;
 }) {
   const title = item.title || t("untitled");
@@ -259,7 +259,7 @@ export function ScheduleFeedback({
 }: Pick<
   ScheduleState,
   "t" | "notice" | "feedbackElement" | "command" | "pending" | "reconcile"
-> & { openSession: ComponentContext["openSession"]; signal: AbortSignal }) {
+> & { openSession: WorkbenchContext["openSession"]; signal: AbortSignal }) {
   return (
     <section
       ref={feedbackElement}
@@ -321,7 +321,7 @@ function OpenScheduledConversation({
   size,
 }: {
   sessionId: string;
-  open: NonNullable<ComponentContext["openSession"]>;
+  open: NonNullable<WorkbenchContext["openSession"]>;
   signal: AbortSignal;
   t: ScheduleState["t"];
   label?: string;

@@ -60,10 +60,7 @@ export function composeAgent(
     navigation,
     sessionDependencies,
     client,
-    () => {
-      const generation = stream.connectionGeneration();
-      if (generation) stream.reportConnectionLoss(generation);
-    },
+    stream.reportConnectionLoss,
   );
   let dependencies: AgentDependencies = {
     notifications,

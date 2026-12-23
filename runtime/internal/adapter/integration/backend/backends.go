@@ -62,7 +62,7 @@ type Backends struct {
 	config   Config
 	mu       sync.Mutex
 	entries  map[mcpserver.ID]*entry
-	sink     func([]Tool)
+	sink     func([]Tool) bool
 	prepare  ToolPreparation
 	closed   bool
 	attempts sync.WaitGroup
@@ -98,8 +98,8 @@ func NewBackends(config Config) (*Backends, error) {
 }
 
 // SetToolSink publishes every live backend's Tools. The sink runs under the
-// Backends lock, so it must only store the snapshot.
-func (b *Backends) SetToolSink(sink func([]Tool), prepare ToolPreparation) error {
+// Backends lock, so it can only replace the snapshot and report visible changes.
+func (b *Backends) SetToolSink(sink func([]Tool) bool, prepare ToolPreparation) error {
 	if sink == nil || prepare == nil {
 		return errors.New("backend: tool sink and preparation are required")
 	}
@@ -270,7 +270,9 @@ func (b *Backends) publishLocked(changed ...mcpserver.ID) {
 				catalog = append(catalog, current.live.tools...)
 			}
 		}
-		b.sink(catalog)
+		if b.sink(catalog) {
+			b.config.Publish.Notify(invalidation.Notice{Resource: invalidation.Tools})
+		}
 	}
 	if len(changed) > 0 {
 		b.config.Publish.Notify(invalidation.ForMCP(changed...))

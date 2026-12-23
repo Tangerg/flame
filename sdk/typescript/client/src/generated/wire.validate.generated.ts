@@ -80,6 +80,7 @@ export type WireTypeName =
   | "ComponentContext"
   | "ComponentPlacement"
   | "ComponentRef"
+  | "ComponentResource"
   | "ComponentScope"
   | "ComposeRequest"
   | "Composition"
@@ -122,7 +123,6 @@ export type WireTypeName =
   | "FailureData"
   | "FailurePolicy"
   | "FeedbackRequest"
-  | "FeedbackTarget"
   | "Field"
   | "FieldKind"
   | "FileChange"
@@ -149,6 +149,7 @@ export type WireTypeName =
   | "GetSessionRequest"
   | "GetSessionSnapshotRequest"
   | "Goal"
+  | "GoalActions"
   | "GoalEnd"
   | "GoalEndCause"
   | "GoalReason"
@@ -374,6 +375,7 @@ export type WireTypeName =
   | "Provider"
   | "ProviderEndpoint"
   | "ProviderKeySource"
+  | "ProviderProfile"
   | "Publication"
   | "PublicationDecision"
   | "PublicationState"
@@ -692,7 +694,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     items: array(ref(() => CHECKS.ArchiveItem)),
     messages: array(ref(() => CHECKS.ModelMessage)),
     plan: ref(() => CHECKS.Plan),
-    revision: allOf([text(), pattern("^flame\\.archive\\.1$")]),
+    revision: allOf([text(), pattern("^flame\\.archive\\.2$")]),
     runs: array(ref(() => CHECKS.ArchiveRun)),
     session: ref(() => CHECKS.ArchiveSession),
     toolResults: array(ref(() => CHECKS.ArchiveResult)),
@@ -1331,6 +1333,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
   }, ["componentId", "contextDigest", "installationId", "release"]),
+  ComponentResource: enumOf(["files", "changes", "repositories", "tasks", "taskSessions"]),
   ComponentScope: enumOf(["installation", "workspace", "session", "client", "file", "toolResult"]),
   ComposeRequest: object({
     contract: allOf([text(), minLength(1)]),
@@ -1583,11 +1586,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     supersedesId: text(),
     target: ref(() => CHECKS.Ref),
   }, ["digest", "historyId", "payload", "sessionId", "source", "target"]),
-  FeedbackTarget: object({
-    digest: text(),
-    ref: ref(() => CHECKS.Ref),
-    sources: array(ref(() => CHECKS.Source)),
-  }, ["digest", "ref", "sources"]),
   Field: object({
     allowCustom: flag(),
     choices: array(ref(() => CHECKS.Choice)),
@@ -1771,6 +1769,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["sessionId"]),
   Goal: allOf([
     object({
+      actions: ref(() => CHECKS.GoalActions),
       author: ref(() => CHECKS.Source),
       createdAt: text(),
       currentRunId: text(),
@@ -1785,7 +1784,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       updatedAt: text(),
       used: ref(() => CHECKS.GoalUsage),
       version: allOf([text(), minLength(1)]),
-    }, ["author", "createdAt", "goalId", "historyId", "objective", "sessionId", "status", "updatedAt", "used", "version"]),
+    }, ["actions", "author", "createdAt", "goalId", "historyId", "objective", "sessionId", "status", "updatedAt", "used", "version"]),
     ifThen(
       fields({
         status: literal("active"),
@@ -1823,6 +1822,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["reason"]),
     ),
   ]),
+  GoalActions: object({
+    clear: flag(),
+    replace: flag(),
+    resume: flag(),
+    revise: flag(),
+    stop: flag(),
+  }, ["clear", "replace", "resume", "revise", "stop"]),
   GoalEnd: object({
     author: ref(() => CHECKS.Source),
     cause: ref(() => CHECKS.GoalEndCause),
@@ -2207,7 +2213,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       body: ref(() => CHECKS.ItemBody),
       createdAt: text(),
-      feedback: ref(() => CHECKS.FeedbackTarget),
+      evidenceDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
       finishedAt: text(),
       historyId: allOf([text(), minLength(1)]),
       id: text(),
@@ -2917,67 +2923,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     state: ref(() => CHECKS.MaintenanceState),
   }, ["effects", "id", "priorHistoryId", "sessionId", "state"]),
   MaintenanceState: enumOf(["prepared", "restoring", "committed", "failed", "needsReconciliation"]),
-  ManagedSkill: allOf([
-    object({
-      description: text(),
-      id: allOf([text(), minLength(1)]),
-      name: allOf([text(), minLength(1)]),
-      provider: ref(() => CHECKS.Source),
-      release: ref(() => CHECKS.ReleaseID),
-      rootId: text(),
-      scope: ref(() => CHECKS.SkillScope),
-      state: ref(() => CHECKS.SkillState),
-      version: allOf([text(), minLength(1)]),
-    }, ["description", "id", "name", "provider", "scope", "state", "version"]),
-    ifThen(
-      fields({
-        scope: literal("installation"),
-      }, ["scope"]),
-      fields({
-        rootId: absent(),
-      }, ["release"]),
-    ),
-    ifThen(
-      fields({
-        scope: literal("user"),
-      }, ["scope"]),
-      fields({
-        release: absent(),
-      }, ["rootId"]),
-    ),
-    ifThen(
-      fields({
-        scope: literal("repository"),
-      }, ["scope"]),
-      fields({
-        release: absent(),
-      }, ["rootId"]),
-    ),
-    ifThen(
-      fields({
-        scope: literal("installation"),
-      }, ["scope"]),
-      fields({
-        rootId: absent(),
-      }, ["release"]),
-    ),
-    ifThen(
-      fields({
-        scope: literal("user"),
-      }, ["scope"]),
-      fields({
-        release: absent(),
-      }, ["rootId"]),
-    ),
-    ifThen(
-      fields({
-        scope: literal("repository"),
-      }, ["scope"]),
-      fields({
-        release: absent(),
-      }, ["rootId"]),
-    ),
-  ]),
+  ManagedSkill: object({
+    description: text(),
+    id: allOf([text(), minLength(1)]),
+    name: allOf([text(), minLength(1)]),
+    rootId: allOf([text(), minLength(1)]),
+    state: ref(() => CHECKS.SkillState),
+    version: allOf([text(), minLength(1)]),
+  }, ["description", "id", "name", "rootId", "state", "version"]),
   Match: object({
     excerpt: text(),
     path: allOf([text(), minLength(1)]),
@@ -3414,14 +3367,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     localizedTitles: record(text()),
     material: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     placement: ref(() => CHECKS.ComponentPlacement),
+    resources: array(ref(() => CHECKS.ComponentResource)),
     scope: ref(() => CHECKS.ComponentScope),
     selector: ref(() => CHECKS.PluginRendererSelector),
     settingsIntent: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     targetView: text(),
-    taskCatalog: flag(),
     title: text(),
     toolCategory: ref(() => CHECKS.ToolCategory),
-  }, ["entry", "export", "id", "inlineResult", "localizedTitles", "placement", "scope", "taskCatalog", "title"]),
+  }, ["entry", "export", "id", "inlineResult", "localizedTitles", "placement", "resources", "scope", "title"]),
   PluginComponentType: enumOf(["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"]),
   PluginContribution: object({
     afterRun: flag(),
@@ -3912,20 +3865,23 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     baseUrl: text(),
     configured: flag(),
     credential: ref(() => CHECKS.SecretState),
-    credentialRequired: flag(),
     credentialSource: ref(() => CHECKS.ProviderKeySource),
-    defaultEmbeddingModel: text(),
-    embeddingCapable: flag(),
     enabled: flag(),
-    endpoint: ref(() => CHECKS.ProviderEndpoint),
-    endpointPolicy: ref(() => CHECKS.EndpointPolicy),
     id: allOf([text(), minLength(1)]),
     name: allOf([text(), minLength(1)]),
-    source: ref(() => CHECKS.Source),
+    profile: anyOf([ref(() => CHECKS.ProviderProfile), literal(null)]),
     version: allOf([text(), minLength(1)]),
-  }, ["configured", "credential", "credentialRequired", "embeddingCapable", "enabled", "endpoint", "id", "name", "source", "version"]),
+  }, ["configured", "credential", "enabled", "id", "name", "profile", "version"]),
   ProviderEndpoint: enumOf(["fixed", "configurable", "required"]),
   ProviderKeySource: enumOf(["stored", "env", "managed"]),
+  ProviderProfile: object({
+    credentialRequired: flag(),
+    defaultEmbeddingModel: text(),
+    embeddingCapable: flag(),
+    endpoint: ref(() => CHECKS.ProviderEndpoint),
+    endpointPolicy: ref(() => CHECKS.EndpointPolicy),
+    source: ref(() => CHECKS.Source),
+  }, ["credentialRequired", "embeddingCapable", "endpoint", "source"]),
   Publication: allOf([
     object({
       decision: ref(() => CHECKS.PublicationDecision),
@@ -4870,11 +4826,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
   }, ["sessionId", "version"]),
   SetSkillStateRequest: object({
-    provider: ref(() => CHECKS.Source),
     skillId: allOf([text(), minLength(1)]),
     state: ref(() => CHECKS.SkillState),
     version: allOf([text(), minLength(1)]),
-  }, ["provider", "skillId", "state", "version"]),
+  }, ["skillId", "state", "version"]),
   Setup: object({
     command: text(),
     exitCode: integer(),
@@ -5245,7 +5200,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       name: allOf([text(), minLength(1)]),
       origin: ref(() => CHECKS.ToolOrigin),
       serverId: allOf([text(), minLength(1)]),
-      source: ref(() => CHECKS.Source),
       version: allOf([text(), minLength(1)]),
     }, []),
     oneOf([
@@ -5253,19 +5207,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         name: enumOf(["apply_patch", "ask_user", "create_goal", "delegate_task", "edit", "enter_plan_mode", "exit_plan_mode", "get_goal", "glob", "grep", "list_skills", "load_skill", "propose_skill", "read", "read_shell_output", "read_skill_resource", "read_tool_result", "release_shell", "report_goal_outcome", "run_script", "search_tools", "set_plan", "shell", "stop_shell"]),
         origin: literal("builtin"),
         serverId: absent(),
-        source: absent(),
       }, ["fingerprint", "name", "origin", "version"]),
       fields({
-        origin: literal("plugin"),
-        serverId: absent(),
-      }, ["fingerprint", "name", "origin", "source", "version"]),
-      fields({
         origin: literal("mcp"),
-        source: absent(),
       }, ["fingerprint", "name", "origin", "serverId", "version"]),
     ]),
   ]),
-  ToolOrigin: enumOf(["builtin", "plugin", "mcp"]),
+  ToolOrigin: enumOf(["builtin", "mcp"]),
   ToolSafety: enumOf(["read", "edit", "exec", "network", "external"]),
   Topic: object({
     name: ref(() => CHECKS.TopicName),
@@ -5283,7 +5231,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     callId: text(),
     effects: array(ref(() => CHECKS.Effect)),
     evidence: array(ref(() => CHECKS.Ref)),
-    feedback: ref(() => CHECKS.FeedbackTarget),
+    evidenceDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     id: text(),
     itemId: text(),
     kind: text(),
@@ -5301,7 +5249,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     historyId: text(),
     items: array(ref(() => CHECKS.Item)),
     observedAt: text(),
-    revision: allOf([text(), pattern("^flame\\.trajectory\\.2$")]),
+    revision: allOf([text(), pattern("^flame\\.trajectory\\.3$")]),
     runs: array(ref(() => CHECKS.Run)),
     sessionId: text(),
   }, ["attempts", "blobs", "calls", "entries", "format", "historyId", "items", "observedAt", "revision", "runs", "sessionId"]),

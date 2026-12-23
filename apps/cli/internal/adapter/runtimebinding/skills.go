@@ -67,7 +67,7 @@ func (r *Connection) SetSkillState(ctx context.Context, name string, state proto
 		if row.Name != name {
 			continue
 		}
-		_, err := r.submit(ctx, "skills.setState", protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, Provider: row.Provider, State: state}, r.client.SetSkillState)
+		_, err := r.submit(ctx, "skills.setState", protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, State: state}, r.client.SetSkillState)
 		return classifyError(err)
 	}
 	return fmt.Errorf("managed skill %q not found", name)

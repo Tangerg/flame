@@ -1236,7 +1236,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     await selectCompaction();
     const openingCall = createProviderGate(compactionCutpointMarker, { requiredTool: "get_goal" });
     const failedCall = createProviderGate(compactionSummaryMarker, {
-      failureStatus: 401,
+      failure: 401,
       requiredTool: "get_goal",
     });
     let recoveryCall: ProviderGate | undefined;

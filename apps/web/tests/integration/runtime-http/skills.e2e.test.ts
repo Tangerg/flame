@@ -1,3 +1,4 @@
+import { installationTarget } from "@/features/plugins/adapters/packages";
 import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,6 +11,81 @@ import {
   runKey,
 } from "./observation";
 import { managedSkillName, useRuntimeFixture } from "./fixture";
+
+describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
+  const fixture = useRuntimeFixture("managed-skills", { packages: ["providers", "skills"] });
+
+  it("keeps published files after changing the proposal author, disabling both installations and restarting", async () => {
+    const { bindings, skills, sessions, runs, plugins } = fixture.client;
+    const { workspaceId } = fixture;
+    const first = await fixture.packageNamed("flame.skills");
+    const { card } = await sessions.create({ workspaceId, title: "Managed skill" });
+    const run = await runs.start({
+      target: await fixture.startTarget(asSessionId(card.session.id)),
+      input: [{ kind: "text", text: "E2E_SKILL_PROPOSAL_USER save this workflow." }],
+    });
+    await awaitRun(fixture.client, run);
+    const [proposal] = await skills.proposals({ workspaceId, status: "open" }).autoPagingToArray();
+    if (!proposal || proposal.author.installationId !== first.id)
+      throw new Error("Missing original user proposal");
+    const { author, name, version, digest, id: proposalId } = proposal;
+    const publication = await skills.review({
+      workspaceId,
+      proposalId,
+      author,
+      version,
+      digest,
+      decision: "approve",
+    });
+    expect(publication).toMatchObject({
+      state: "published",
+      effects: [{ state: "confirmed", source: author }],
+    });
+    const original = await skills.library().autoPagingToArray();
+    const target = await managedSkillTarget(fixture.client, name);
+
+    const role = "flame.skill-learning.v2";
+    const catalog = await plugins.catalog({ catalogId: "distribution" }).autoPagingToArray();
+    const entry = catalog.find((candidate) => candidate.name === first.selected.name);
+    if (!entry?.trusted) throw new Error("Missing trusted skill release");
+    await plugins.setEnabled({ ...installationTarget(first), enabled: false });
+    const { catalogId, entryId, sha256 } = entry;
+    const second = await plugins.install({
+      source: { kind: "catalog", catalogId, entryId, sha256 },
+    });
+    const enabled = await plugins.setEnabled({ ...installationTarget(second), enabled: true });
+    const [choice] = await bindings.roles({ role }).autoPagingToArray();
+    const next = choice?.candidates.find((candidate) => candidate.installationId === second.id);
+    if (!choice || !next) throw new Error("Missing second proposal author");
+    const selected = await bindings.choose({ role, version: choice.version, selected: next });
+    expect(selected.selected).toEqual(next);
+    await expect(skills.proposals({ workspaceId, status: "approved" })).resolves.toMatchObject({
+      items: [],
+    });
+    await expect(skills.library().autoPagingToArray()).resolves.toEqual(original);
+
+    await bindings.choose({ role, version: selected.version, selected: null });
+    await plugins.setEnabled({ ...installationTarget(enabled), enabled: false });
+    await expect(skills.library().autoPagingToArray()).resolves.toEqual(original);
+    await expect(skills.setState({ ...target, state: "active" })).rejects.toMatchObject({
+      data: { code: "invalid_params" },
+    });
+    await skills.setState({ ...target, state: "archived" });
+    const archived = await managedSkillTarget(fixture.client, name);
+    expect(archived.skillId).toBe(target.skillId);
+    expect(archived.version).not.toBe(target.version);
+
+    await fixture.stopRuntimeProcess();
+    await fixture.startRuntimeProcess();
+    const client = fixture.client;
+    await expect(client.bindings.roles({ role })).resolves.toMatchObject({
+      items: [{ selected: null }],
+    });
+    expect(await managedSkillTarget(client, name)).toEqual(archived);
+    await client.skills.setState({ ...archived, state: "active" });
+    await expect(client.skills.library().autoPagingToArray()).resolves.toEqual(original);
+  }, 30_000);
+});
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
   const fixture = useRuntimeFixture("skills", { packages: ["filewatch", "providers", "skills"] });

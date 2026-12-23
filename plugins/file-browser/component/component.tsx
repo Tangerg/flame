@@ -1,4 +1,7 @@
-import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
+import {
+  type WorkspaceComponentProps,
+  useTranslator,
+} from "@flame/component-sdk";
 import { type CSSProperties } from "react";
 import { layout } from "@flame/ui/tokens.stylex";
 import { FileTree } from "./tree";
@@ -19,7 +22,10 @@ const view: CSSProperties = {
   minHeight: 0,
 };
 
-export function FileBrowser({ context, locale }: PluginComponentProps) {
+export function FileBrowser({
+  context,
+  locale,
+}: WorkspaceComponentProps<"files" | "changes">) {
   const t = useTranslator(catalogs, locale);
   if (!context.workspaceFiles) {
     return (

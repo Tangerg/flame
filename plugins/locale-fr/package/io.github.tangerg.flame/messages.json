@@ -708,6 +708,8 @@
   "agent.runTree.status.canceled": "Annulé",
   "agent.unresolved.summary": "Cette exécution est terminée. Les résultats de ces opérations externes restent non confirmés.",
   "agent.unresolved.operation": "Opération non confirmée {{index}}",
+  "agent.unresolved.invocationId": "ID d’appel",
+  "agent.unresolved.modelCheck": "Vérifiez les tentatives et l’activité du fournisseur avant de réessayer. Cette session reste bloquée tant que le résultat est inconnu.",
   "agent.unresolved.processId": "ID du processus",
   "agent.unresolved.effectId": "ID de l’effet",
   "agent.unresolved.cause": "Resté non confirmé",

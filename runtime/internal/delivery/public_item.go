@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -178,7 +179,64 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 			body.Decisions = append(body.Decisions, presentResolution(row.Item))
 		}
 	}
+	if err == nil {
+		out.EvidenceDigest, err = itemEvidenceDigest(out)
+	}
 	return out, err
+}
+
+func itemEvidenceDigest(item protocol.Item) (string, error) {
+	if item.State == protocol.ItemOpen {
+		return "", nil
+	}
+	// References may rotate. The underlying digest, not the access token,
+	// identifies the observed bytes across restarts and disclosure scopes.
+	body := protocol.ItemBody{Type: item.Body.Type}
+	stable := func(value *protocol.Content) *protocol.Content {
+		if value == nil {
+			return nil
+		}
+		copy := *value
+		copy.Ref = ""
+		copy.ExpiresAt = time.Time{}
+		return &copy
+	}
+	blocks := func(parts []protocol.Block) []protocol.Block {
+		out := append([]protocol.Block(nil), parts...)
+		for i, part := range out {
+			out[i].Content = stable(part.Content)
+		}
+		return out
+	}
+	// An observation may only bind settled evidence. Delivery, effect
+	// resolution, the set of child runs and presentation fields evolve
+	// independently and cannot change the identity of an annotation.
+	b := item.Body
+	switch b.Type {
+	case protocol.BodyMessage:
+		body.Blocks, body.Phase = blocks(b.Blocks), b.Phase
+	case protocol.BodyTool:
+		body.Tool, body.Arguments, body.Decisions = b.Tool, b.Arguments, b.Decisions
+		body.Result, body.Structured, body.ResultRef = blocks(b.Result), b.Structured, stable(b.ResultRef)
+		body.Problem = b.Problem
+	case protocol.BodyPrompt:
+		body.Prompt, body.Plan, body.Decisions, body.Result = b.Prompt, b.Plan, b.Decisions, blocks(b.Result)
+	case protocol.BodyCompaction:
+		body.ThroughItemID, body.Summary = b.ThroughItemID, b.Summary
+	default:
+		return "", nil
+	}
+	evidence := struct {
+		SessionID, RunID, ItemID string
+		Kind                     protocol.ItemKind
+		State                    protocol.ItemState
+		Body                     protocol.ItemBody
+	}{item.SessionID, item.RunID, item.ID, item.Kind, item.State, body}
+	data, err := json.Marshal(evidence, json.Deterministic(true))
+	if err != nil {
+		return "", err
+	}
+	return protocol.ContentDigest(data), nil
 }
 
 func toolTarget(ref tool.Ref, name string, args tool.Arguments) string {

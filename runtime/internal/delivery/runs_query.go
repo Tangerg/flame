@@ -94,9 +94,13 @@ func itemEffects(effects []run.UnresolvedEffect, at time.Time) []protocol.Effect
 		if message == "" {
 			message = "the external effect could not be confirmed"
 		}
+		kind, subject := "process", protocol.Ref{Type: "process", ID: effect.ProcessID()}
+		if id := effect.ModelCallID(); id != "" {
+			kind, subject = "modelCall", protocol.Ref{Type: "Invocation", ID: id}
+		}
 		out = append(out, protocol.Effect{
-			ID: effect.EffectID(), Kind: "process", State: protocol.EffectUnknown,
-			Subject: &protocol.Ref{Type: "process", ID: effect.ProcessID()}, UpdatedAt: at,
+			ID: effect.EffectID(), Kind: kind, State: protocol.EffectUnknown,
+			Subject: &subject, UpdatedAt: at,
 			Problem: &protocol.FailureData{Code: string(unresolvedCauses.mustWire(effect.Cause())), Message: message, Recovery: protocol.RecoverLookup},
 		})
 	}

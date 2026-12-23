@@ -12,7 +12,7 @@ import {
   useContextState,
   contributionTopic,
   observeRuntimeSnapshot,
-  type ComponentContext,
+  type WorkbenchContext,
   type PageDirection,
 } from "@flame/component-sdk";
 import { METHODS } from "../contracts/methods";
@@ -41,7 +41,7 @@ function commandNotice(
   return { kind: "command", method };
 }
 
-export function useDeliverables(context: ComponentContext) {
+export function useDeliverables(context: WorkbenchContext) {
   const operations = useMemo(
     () => bindDeliverableOperations(context),
     [context],

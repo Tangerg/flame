@@ -9,6 +9,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestDataDirectoryLeaseProcess(t *testing.T) {
@@ -119,6 +122,25 @@ func TestDataDirectoryRejectsAReplacementWhileLeased(t *testing.T) {
 			t.Error(err)
 		}
 	}()
+	cfg := testRuntimeConfig(t)
+	host := assembleTestRuntime(t, cfg)
+	defer func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	api, err := pluginProtocolHandler(host, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, owner.validate); err != nil {
+		t.Fatal(err)
+	}
+	endpoint := host.Endpoint()
+	ctx := t.Context()
+	if err := endpoint.CheckAdmission(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Rename(directory, filepath.Join(root, "moved-data")); err != nil {
 		t.Fatal(err)
 	}
@@ -130,5 +152,26 @@ func TestDataDirectoryRejectsAReplacementWhileLeased(t *testing.T) {
 	}
 	if err := owner.validate(); err == nil {
 		t.Fatal("replacement directory passed the original owner's validation")
+	}
+	if err := endpoint.CheckAdmission(ctx); !errors.Is(err, protocol.ErrUnavailable) {
+		t.Fatalf("readiness after replacement: %v", err)
+	}
+	if result := endpoint.Invoke(ctx, delivery.RuntimeDescribe, struct{}{}, protocol.CommandOptions{}); !errors.Is(result.Failure, protocol.ErrUnavailable) {
+		t.Fatalf("local discovery after replacement: %v", result.Failure)
+	}
+	if _, err := endpoint.ReadContent(ctx, "missing"); !errors.Is(err, protocol.ErrUnavailable) {
+		t.Fatalf("content admission after replacement: %v", err)
+	}
+	if _, _, err := endpoint.StageContent(ctx, protocol.Upload{}, "", ""); !errors.Is(err, protocol.ErrUnavailable) {
+		t.Fatalf("upload admission after replacement: %v", err)
+	}
+	if err := os.Remove(directory); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(root, "moved-data"), directory); err != nil {
+		t.Fatal(err)
+	}
+	if result := endpoint.Invoke(ctx, delivery.RuntimeDescribe, struct{}{}, protocol.CommandOptions{}); result.Failure != nil {
+		t.Fatalf("local discovery after restoration: %v", result.Failure)
 	}
 }

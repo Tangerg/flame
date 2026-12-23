@@ -2,7 +2,7 @@ import {
   type SlashCommandContext,
   type SlashCommandHandler,
 } from "@/features/composer/public/types";
-import { goalCanResume, type GoalMaterial } from "@/features/goal/application/goalReadModel";
+import { type GoalMaterial } from "@/features/goal/application/goalReadModel";
 import type { StartObjective } from "@/features/goal/application/ports/goalCommandsGateway";
 import {
   type CompleteGoalSubmission,
@@ -11,7 +11,7 @@ import {
 interface GoalComposerCommandDependencies {
   getActiveSessionId(): string | null;
   readGoal(sessionId: string): GoalMaterial | undefined;
-  canStart(existing: GoalMaterial["current"]): boolean;
+  canStart(): boolean;
   captureStart(): (input: StartObjective) => Promise<void>;
   prepareObjective(): void;
   reportUnavailable(): void;
@@ -33,7 +33,7 @@ function admitGoalSubmission(
 ) {
   const sessionId = dependencies.getActiveSessionId();
   const material = sessionId ? dependencies.readGoal(sessionId) : undefined;
-  if (!sessionId || !material || !dependencies.canStart(material.current)) {
+  if (!sessionId || !material || !dependencies.canStart()) {
     dependencies.reportUnavailable();
     return undefined;
   }
@@ -42,7 +42,7 @@ function admitGoalSubmission(
     return undefined;
   }
   const existing = material.current;
-  if (existing && !goalCanResume(existing)) {
+  if (existing && !existing.actions.replace) {
     dependencies.reportUnavailable();
     return undefined;
   }
@@ -67,9 +67,7 @@ function submitGoalCommand(
     sessionId,
     historyId,
     objective,
-    ...(existing
-      ? { replace: { sessionId, historyId, goalId: existing.goalId, version: existing.version } }
-      : {}),
+    ...(existing ? { replace: existing } : {}),
   };
   const startCommand = dependencies.captureStart();
   const start = (complete: CompleteGoalSubmission) => {

@@ -25,7 +25,8 @@ type BoundProfile struct {
 
 // Profile lookups return validated catalog data for exactly the selected roles.
 type ProviderCapabilities interface {
-	Profiles(context.Context) ([]BoundProfile, error)
+	Profiles(context.Context, string) (map[string]*BoundProfile, error)
+	CheckSource(context.Context, string, extension.ContributionSource) error
 	Profile(context.Context, string) (BoundProfile, error)
 	RemoteModels(context.Context, extension.ContributionSource, provider.Provider) ([]string, error)
 	Verify(context.Context, extension.ContributionSource, provider.Provider) error
@@ -43,28 +44,28 @@ func NewCapabilities(adapters ProviderCapabilities, providers credentialLookup) 
 	return &Capabilities{adapters: adapters, providers: providers}, nil
 }
 
-func (c *Capabilities) Profiles(ctx context.Context) ([]modelapp.ProviderProfile, error) {
-	profiles, err := c.adapters.Profiles(ctx)
+func (c *Capabilities) Profiles(ctx context.Context, filter string) (map[string]*modelapp.ProviderProfile, error) {
+	profiles, err := c.adapters.Profiles(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
-	result := make([]modelapp.ProviderProfile, 0, len(profiles))
-	for _, profile := range profiles {
-		converted, err := projectProviderProfile(profile)
+	result := make(map[string]*modelapp.ProviderProfile, len(profiles))
+	for id, profile := range profiles {
+		if profile == nil {
+			result[id] = nil
+			continue
+		}
+		converted, err := projectProviderProfile(*profile)
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, converted)
+		result[id] = &converted
 	}
 	return result, nil
 }
 
-func (c *Capabilities) Profile(ctx context.Context, id string) (modelapp.ProviderProfile, error) {
-	profile, err := c.adapters.Profile(ctx, id)
-	if err != nil {
-		return modelapp.ProviderProfile{}, err
-	}
-	return projectProviderProfile(profile)
+func (c *Capabilities) CheckSource(ctx context.Context, id string, source extension.ContributionSource) error {
+	return c.adapters.CheckSource(ctx, id, source)
 }
 
 func projectProviderProfile(profile BoundProfile) (modelapp.ProviderProfile, error) {

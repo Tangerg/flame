@@ -99,32 +99,22 @@ func skillProvider(source extension.ContributionSource) (protocol.Source, error)
 }
 
 func (s *Handler) ListManagedSkills(ctx context.Context, in protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
-	source, err := s.workspaceSkills.LibraryProvider(ctx)
-	if err != nil {
-		return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
-	}
-	provider, err := skillProvider(source)
+	entries, err := s.workspaceSkills.Managed(ctx)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := s.workspaceSkills.Managed(ctx)
-	if err != nil {
-		return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
-	}
 	out := make([]protocol.ManagedSkill, 0, len(entries))
 	for _, entry := range entries {
-		row := presentManagedSkill(entry, provider)
+		row := presentManagedSkill(entry)
 		if in.State == "" || row.State == in.State {
 			out = append(out, row)
 		}
 	}
-	return catalogPage(ctx, s, out, SkillsLibraryList, in.PageQuery, []any{provider, in.State}, func(v protocol.ManagedSkill) string { return v.Skill.ID })
+	return catalogPage(ctx, s, out, SkillsLibraryList, in.PageQuery, in.State, func(v protocol.ManagedSkill) string { return v.ID })
 }
 
-func presentManagedSkill(entry skills.Entry, provider protocol.Source) protocol.ManagedSkill {
-	id := skillIdentity(entry.RootID, entry.Name, protocol.SkillScopeUser, nil)
-	version := protocol.ContentDigest(fmt.Appendf(nil, "%q", []string{id, entry.Revision, entry.DirectoryID, string(entry.Lifecycle), provider.InstallationID, provider.Release, provider.ContributionID}))
-	return protocol.ManagedSkill{Skill: protocol.Skill{ID: id, RootID: entry.RootID, Name: entry.Name, Description: entry.Description, Scope: protocol.SkillScopeUser, Version: version}, Provider: provider, State: protocol.SkillState(entry.Lifecycle)}
+func presentManagedSkill(entry skills.Entry) protocol.ManagedSkill {
+	return protocol.ManagedSkill{ID: entry.ID(), RootID: entry.RootID, Name: entry.Name, Description: entry.Description, Version: entry.Version(), State: protocol.SkillState(entry.Lifecycle)}
 }
 
 func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillProposalsRequest) (*protocol.Page[protocol.SkillProposal], error) {

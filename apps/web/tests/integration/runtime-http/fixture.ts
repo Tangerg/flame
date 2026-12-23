@@ -657,13 +657,12 @@ export function useRuntimeFixture(
     createRuntimeClient: (fetch?: typeof globalThis.fetch, browser?: BrowserUse) =>
       current().connect(fetch, browser),
     async openBrowserClient(
-      browser?: BrowserUse,
-      source?: Parameters<typeof connectComponentClient>[2],
+      browser: BrowserUse,
+      source: Parameters<typeof connectComponentClient>[2],
       signal?: AbortSignal,
       options?: { mutationStorage?: MutationJournalStorage; fetch?: typeof globalThis.fetch },
     ) {
-      const { baseUrl, localToken, discovery, connect } = current();
-      if (!source) return connect(undefined, browser);
+      const { baseUrl, localToken, discovery } = current();
       return connectComponentClient(
         createHttpTransport({ baseUrl, localToken, browser, fetch: options?.fetch }),
         discovery,

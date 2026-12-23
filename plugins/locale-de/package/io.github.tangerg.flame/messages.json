@@ -698,6 +698,8 @@
   "agent.runTree.status.canceled": "Abgebrochen",
   "agent.unresolved.summary": "Dieser Lauf ist beendet. Die Ergebnisse dieser externen Vorgänge sind weiterhin unbestätigt.",
   "agent.unresolved.operation": "Unbestätigter Vorgang {{index}}",
+  "agent.unresolved.invocationId": "Aufruf-ID",
+  "agent.unresolved.modelCheck": "Prüfe vor einem erneuten Versuch die Aufrufe und die Aktivitäten beim Anbieter. Solange das Ergebnis unklar ist, bleibt diese Sitzung gesperrt.",
   "agent.unresolved.processId": "Prozess-ID",
   "agent.unresolved.effectId": "Effect-ID",
   "agent.unresolved.cause": "Unbestätigt geblieben",

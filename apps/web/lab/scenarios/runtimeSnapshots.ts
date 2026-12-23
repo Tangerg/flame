@@ -49,21 +49,20 @@ export const VISUAL_MODELS: ModelInfo[] = [
   },
 ];
 
-const providerFacts = {
-  enabled: true,
+const profileFacts = {
   endpoint: "configurable",
   credentialRequired: true,
   source: {
     installationId: "providers",
     release: "b".repeat(64),
     contributionId: "model-provider",
-    contract: "flame.model-provider",
+    contract: "flame.model-provider.v1",
     contractDigest: "c".repeat(64),
   },
 } as const;
 const VISUAL_PROVIDERS: Provider[] = [
   {
-    ...providerFacts,
+    enabled: true,
     id: "openai",
     version: "openai",
     name: "OpenAI",
@@ -72,11 +71,14 @@ const VISUAL_PROVIDERS: Provider[] = [
     credentialSource: "stored",
 
     configured: true,
-    embeddingCapable: true,
-    defaultEmbeddingModel: "text-embedding-3-large",
+    profile: {
+      ...profileFacts,
+      embeddingCapable: true,
+      defaultEmbeddingModel: "text-embedding-3-large",
+    },
   },
   {
-    ...providerFacts,
+    enabled: true,
     id: "anthropic",
     version: "anthropic",
     name: "Anthropic",
@@ -84,7 +86,7 @@ const VISUAL_PROVIDERS: Provider[] = [
     baseUrl: "https://api.anthropic.com",
 
     configured: false,
-    embeddingCapable: false,
+    profile: { ...profileFacts, embeddingCapable: false },
   },
 ];
 
@@ -125,8 +127,11 @@ export const LONG_MODEL_FACTS: VisualModelFacts = {
   providers: VISUAL_PROVIDERS.map((provider) => ({
     ...provider,
     configured: true,
-    embeddingCapable: true,
-    defaultEmbeddingModel: `${provider.id}-embedding-default`,
+    profile: {
+      ...profileFacts,
+      embeddingCapable: true,
+      defaultEmbeddingModel: `${provider.id}-embedding-default`,
+    },
   })),
   models: [
     { ...catalogEntry, provider: "openai", model: LONG_MODEL_ID, name: LONG_MODEL_NAME },

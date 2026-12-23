@@ -1,7 +1,7 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { JSONRPC_VERSION } from "@flame/runtime-client";
-import { HTTP_HEADERS, type TaskTree } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, type Handoff, type TaskTree } from "@flame/runtime-client/wire";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
 import { crashAfterGit, gitIn, taskOpening, taskKey } from "./gitCrash";
@@ -17,6 +17,7 @@ describe.each(operations)("Git worktree %s receipt after Runtime exit", (operati
   const proposed = "handed off\n";
   let task: TaskTree;
   let taskPath: string;
+  let preview: Handoff | undefined;
 
   beforeAll(async () => {
     await mkdir(source);
@@ -26,12 +27,13 @@ describe.each(operations)("Git worktree %s receipt after Runtime exit", (operati
     await git("commit", "--quiet", "-m", "baseline");
     task = await fixture.client.tasks.create(await taskOpening(fixture, source));
     taskPath = await fixture.workspacePath(task.workspaceId);
-    if (operation === "apply") await writeFile(join(taskPath, file), proposed);
+    if (operation === "apply") {
+      await writeFile(join(taskPath, file), proposed);
+      preview = await fixture.client.tasks.previewHandoff(taskKey(task));
+    }
   }, defaultTestDeadlineMilliseconds);
 
   it("retains the original receipt", async () => {
-    const preview =
-      operation === "apply" ? await fixture.client.tasks.previewHandoff(taskKey(task)) : null;
     const method = preview ? "tasks.handoff" : "tasks.release";
     const params = preview ? { preview: preview.preview, digest: preview.digest } : taskKey(task);
     const namespace = fixture.discovery.scope;

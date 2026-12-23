@@ -1,11 +1,10 @@
 package pluginservices
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"slices"
+	"log/slog"
 	"sync"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -17,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -141,19 +141,31 @@ func (p *ModelProviders) acquire(ctx context.Context, binding plugins.Contributi
 	return use, err
 }
 
-func (p *ModelProviders) Profiles(ctx context.Context) ([]modeladapter.BoundProfile, error) {
+func (p *ModelProviders) Profiles(ctx context.Context, filter string) (map[string]*modeladapter.BoundProfile, error) {
 	bySource := make(map[plugins.ContributionBinding][]string)
+	result := make(map[string]*modeladapter.BoundProfile)
 	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
-		selected, err := p.config.Selections.List(ctx)
-		if err != nil {
-			return err
+		var selections []plugin.ProviderSelection
+		if filter == "" {
+			all, err := p.config.Selections.List(ctx)
+			if err != nil {
+				return err
+			}
+			selections = all
+		} else {
+			choice, found, err := p.config.Selections.Get(ctx, extension.ModelProviderRole(filter))
+			if err != nil || !found {
+				return err
+			}
+			selections = append(selections, choice)
 		}
-		for _, selection := range selected {
+		for _, selection := range selections {
 			role := selection.Snapshot().Role
 			id, ok := extension.ProviderFromRole(role)
 			if !ok {
 				continue
 			}
+			result[id] = nil
 			binding, state, err := p.selectedBinding(ctx, role)
 			if errors.Is(err, plugin.ErrUnavailable) {
 				continue
@@ -170,24 +182,46 @@ func (p *ModelProviders) Profiles(ctx context.Context) ([]modeladapter.BoundProf
 	if err != nil {
 		return nil, err
 	}
-	var result []modeladapter.BoundProfile
 	for source, ids := range bySource {
 		profiles, err := p.selectedProfiles(ctx, source, ids)
-		if errors.Is(err, plugin.ErrUnavailable) {
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			// An independent adapter's failure is a catalog result, never
+			// permission to use a different implementation for the same ID.
+			slog.WarnContext(ctx, "models: provider profiles unavailable", telemetry.InstallationID(source.InstallationID()), telemetry.Error(err))
 			continue
 		}
-		if err != nil {
-			return nil, err
-		}
 		for _, profile := range profiles {
-			result = append(result, modeladapter.BoundProfile{Source: source.ContributionSource(), Profile: profile})
+			result[profile.ID] = &modeladapter.BoundProfile{Source: source.ContributionSource(), Profile: profile}
 		}
-	}
-	slices.SortFunc(result, func(a, b modeladapter.BoundProfile) int { return cmp.Compare(a.ID, b.ID) })
-	if len(result) == 0 {
-		return nil, plugin.ErrUnavailable
 	}
 	return result, nil
+}
+
+// Recheck the captured source in the credential write transaction, without
+// starting the adapter or acquiring the framework admission lock inside it.
+func (p *ModelProviders) CheckSource(ctx context.Context, id string, source extension.ContributionSource) error {
+	choice, found, err := p.config.Selections.Get(ctx, extension.ModelProviderRole(id))
+	if err != nil {
+		return err
+	}
+	record := choice.Snapshot()
+	if !found || record.Installation.String() != source.InstallationID || record.Release.String() != source.Release || record.Contribution.String() != source.Contribution {
+		return modelapp.ErrProviderChanged
+	}
+	installation, found, err := p.config.Installations.Get(ctx, record.Installation)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return modelapp.ErrProviderChanged
+	}
+	if _, err := record.Active(installation); err != nil {
+		return errors.Join(modelapp.ErrProviderChanged, err)
+	}
+	return nil
 }
 
 func (p *ModelProviders) selectedProfiles(ctx context.Context, source plugins.ContributionBinding, ids []string) (_ []modelprovider.Profile, returned error) {

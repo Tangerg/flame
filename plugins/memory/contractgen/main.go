@@ -41,7 +41,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	contracts.Capability, err = plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "memory", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, contracts.List.Method(), contracts.Add.Method(), contracts.Update.Method(), contracts.Delete.Method(), contracts.Review.Method(), contracts.Context.Method(), contracts.Maintain.Method())
+	contracts.Capability, err = plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: extension.MemoryContract, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, contracts.List.Method(), contracts.Add.Method(), contracts.Update.Method(), contracts.Delete.Method(), contracts.Review.Method(), contracts.Context.Method(), contracts.Maintain.Method())
 	if err != nil {
 		return nil, err
 	}

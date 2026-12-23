@@ -1,8 +1,8 @@
-import type { ComponentContext } from "@flame/component-sdk";
+import type { WorkbenchContext } from "@flame/component-sdk";
 import type { MutationPromise } from "@flame/runtime-client";
 
 export type SettingsContext = Pick<
-  ComponentContext,
+  WorkbenchContext,
   "component" | "runtime" | "runtimeIdentity" | "signal" | "track"
 >;
 

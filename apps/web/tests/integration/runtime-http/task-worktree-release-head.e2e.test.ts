@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, readFile, rename, stat, watch, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
-import { gitIn, holdGitWrite, shellWord, taskOpening, taskKey } from "./gitCrash";
+import { gitIn, holdGitWrite, holdTaskWriter, taskOpening, taskKey } from "./gitCrash";
 import { defaultTestDeadlineMilliseconds, within } from "./observation";
 
 describe("task worktree release", () => {
@@ -26,8 +26,6 @@ describe("task worktree release", () => {
 
   it("keeps a commit made after preflight and records the refusal under the original key", async () => {
     const { task, taskPath, checkout } = worktree;
-    const control = join(fixture.root, "release-control");
-    await mkdir(control);
     const namespace = fixture.discovery.scope;
     const call = () =>
       fixture
@@ -37,71 +35,46 @@ describe("task worktree release", () => {
         })
         .then((response) => response.json());
 
-    const writer = fixture.worktreeWriterExecutable;
-    const actualWriter = `${writer}.actual`;
-    const marker = "writer-entered";
-    const resume = join(control, "continue");
-    await rename(writer, actualWriter);
+    const boundary = await holdTaskWriter(fixture);
+    const release = call();
+    const name = "retained.txt";
+    const contents = "committed before the writer started\n";
+    let head: string;
     try {
-      await writeFile(
-        writer,
-        `#!/bin/sh
-: > ${shellWord(join(control, marker))} || exit
-while [ ! -f ${shellWord(resume)} ]; do sleep 0.02 || exit; done
-exec ${shellWord(actualWriter)} "$@"
-`,
-        { mode: 0o700 },
+      await within(
+        Promise.race([
+          boundary.entered,
+          release.then((outcome) => {
+            throw new Error(
+              `release answered before reaching its writer: ${JSON.stringify(outcome)}`,
+            );
+          }),
+        ]),
+        "the release writer after preflight",
       );
-      const cut = new AbortController();
-      const entering = (async () => {
-        for await (const event of watch(control, { signal: cut.signal })) {
-          if (event.filename === marker) return;
-        }
-        throw new Error("the admitted release did not enter its writer");
-      })();
-      const release = call();
-      const name = "retained.txt";
-      const contents = "committed before the writer started\n";
-      let head: string;
-      try {
-        await within(
-          Promise.race([
-            entering,
-            release.then((outcome) => {
-              throw new Error(
-                `release answered before reaching its writer: ${JSON.stringify(outcome)}`,
-              );
-            }),
-          ]),
-          "the release writer after preflight",
-        );
-        await writeFile(join(taskPath, name), contents);
-        await checkout("add", "--", name);
-        await checkout("commit", "--quiet", "-m", "preserve the new commit");
-        head = (await checkout("rev-parse", "HEAD")).stdout.trim();
-        expect(head).not.toBe(task.baseCommit);
-        expect((await checkout("status", "--porcelain")).stdout).toBe("");
-      } finally {
-        cut.abort();
-        await writeFile(resume, "");
-      }
-
-      const receipt = await within(release, "the release response after the external commit");
-      expect(receipt).toMatchObject({
-        result: {
-          state: "failed",
-          failure: { code: "workspace_changed", recorded: true, recovery: "refresh" },
-          receipt: { method: "tasks.release", key: "release-after-checkout-advanced" },
-        },
-      });
-      await expect(call()).resolves.toEqual(receipt);
-      expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(head);
-      await expect(readFile(join(taskPath, name), "utf8")).resolves.toBe(contents);
-      const listed = await fixture.client.tasks.list({});
-      expect(listed.items).toContainEqual(task);
+      await writeFile(join(taskPath, name), contents);
+      await checkout("add", "--", name);
+      await checkout("commit", "--quiet", "-m", "preserve the new commit");
+      head = (await checkout("rev-parse", "HEAD")).stdout.trim();
+      expect(head).not.toBe(task.baseCommit);
+      expect((await checkout("status", "--porcelain")).stdout).toBe("");
     } finally {
-      await rename(actualWriter, writer);
+      await boundary.resume();
     }
+
+    const receipt = await within(release, "the release response after the external commit");
+    expect(receipt).toMatchObject({
+      result: {
+        state: "failed",
+        failure: { code: "workspace_changed", recorded: true, recovery: "refresh" },
+        receipt: { method: "tasks.release", key: "release-after-checkout-advanced" },
+      },
+    });
+    await expect(call()).resolves.toEqual(receipt);
+    expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(head);
+    await expect(readFile(join(taskPath, name), "utf8")).resolves.toBe(contents);
+    const listed = await fixture.client.tasks.list({});
+    expect(listed.items).toContainEqual(task);
   });
 
   it("keeps HEAD and its attached branch locked through native removal", async () => {

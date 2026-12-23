@@ -3,6 +3,12 @@
 Use one `@flame/runtime-client` client per connection. Discover capabilities
 before issuing commands and close the client when its owner retires.
 
+The browser host uses `connectComponentClient` with a live Use. Pass that
+client and the returned `host.acquire` context to `componentRuntime`. Only
+the projected runtime and matching local interactions go to the component.
+The connection, control methods and command journal stay with their owner.
+See [component scopes](../component/README.md#choose-a-placement).
+
 ```ts
 import {
   createFlameClient,

@@ -1,4 +1,5 @@
-import type { OperationContext } from "./operations";
+import type { ComponentLifetime } from "./operations";
+export type { ComponentLifetime, OperationContext } from "./operations";
 import type { ClientTelemetry } from "./telemetry";
 export { OperationFailure } from "@flame/runtime-client";
 import {
@@ -12,6 +13,10 @@ import {
 import type {
   FlameClient,
   FileComponentRuntime,
+  SessionRuntime,
+  ToolResultRuntime,
+  WorkbenchRuntime,
+  WorkspaceRuntime,
   CatalogEvent,
 } from "@flame/runtime-client";
 import type { IconGlyph, QuoteSource } from "@flame/ui";
@@ -25,9 +30,9 @@ import type {
   Target,
   Checkout,
   FileChange,
-  FeedbackTarget,
   Source,
   ComponentRef,
+  ComponentResource,
   WatchRuntimeRequest,
   Topic,
 } from "@flame/runtime-client/wire";
@@ -203,7 +208,7 @@ export interface AssistantBlockInput {
 
 export interface CapturedMessage {
   readonly historyId: string;
-  readonly feedback?: FeedbackTarget;
+  readonly evidenceDigest?: string;
   readonly sessionId: string;
   readonly itemId: string;
   readonly runId?: string;
@@ -449,15 +454,20 @@ export interface SessionReview {
   readonly target: string;
 }
 
-export interface ComponentContext extends OperationContext {
-  readonly runtimeIdentity: object;
-  readonly historyId?: string;
+export type ComponentContext = ComponentLifetime & {
   readonly component: Readonly<ComponentReference>;
+};
+
+type Presentation = ComponentContext & {
+  readonly runtimeIdentity: object;
+  readonly binding?: Readonly<Source>;
+  readonly views?: ComponentViews;
+};
+
+export type WorkbenchContext = Presentation & {
+  readonly runtime: WorkbenchRuntime;
   readonly runtimeLabel?: string;
-  readonly file?: Readonly<CapturedFile>;
-  readonly toolResult?: Readonly<CapturedToolResult>;
-  readonly message?: CapturedMessage;
-  readonly interaction?: CapturedInteraction;
+  readonly historyId?: string;
   readonly composer?: CapturedComposer;
   readonly telemetry: ClientTelemetry;
   readonly workspace?: Readonly<WorkspaceContext>;
@@ -469,7 +479,6 @@ export interface ComponentContext extends OperationContext {
     sessionId: string,
     options?: ComponentSessionOpenOptions,
   ) => Promise<ComponentSessionOpenOutcome>;
-  readonly views?: ComponentViews;
   // Client effects supply the pending versions their own reader can open.
   registerSessionReviews?(reviews: readonly SessionReview[]): () => void;
   readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
@@ -492,7 +501,58 @@ export interface ComponentContext extends OperationContext {
   // plugin delivery, revision or approval fact; the host only owns file transfer.
   saveFile(request: SaveFileRequest): Promise<FileSaveResult>;
   compose(composition: ComponentComposition): ReactNode;
-}
+};
+
+export type SessionComponentContext = Presentation & {
+  readonly runtime: SessionRuntime;
+  readonly sessionId: string;
+  readonly historyId: string;
+  readonly sessionTarget?: CapturedSession;
+  readonly message?: CapturedMessage;
+  readonly interaction?: CapturedInteraction;
+  readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
+  registerCommand(command: ClientCommand): () => void;
+  saveFile(request: SaveFileRequest): Promise<FileSaveResult>;
+  compose(composition: ComponentComposition): ReactNode;
+};
+
+export type ToolResultComponentContext = Presentation & {
+  readonly runtime: ToolResultRuntime;
+  readonly toolResult: Readonly<CapturedToolResult>;
+  readonly interaction?: CapturedInteraction;
+};
+
+export type WorkspaceComponentContext<Resources extends ComponentResource> =
+  Presentation & {
+    readonly workspace: Readonly<WorkspaceContext>;
+    readonly sessionId?: string;
+    readonly runtime: WorkspaceRuntime<Resources>;
+  } & ("files" extends Resources
+      ? {
+          readonly workspaceFiles?: Omit<
+            CapturedWorkspaceFiles,
+            "refreshChanges" | "useChanges" | "openTerminal"
+          >;
+        }
+      : {}) &
+    ("changes" extends Resources
+      ? {
+          readonly composer?: CapturedComposer;
+          readonly workspaceFiles?: Pick<
+            CapturedWorkspaceFiles,
+            "refreshChanges" | "useChanges" | "openTerminal"
+          >;
+        }
+      : {}) &
+    ("taskSessions" extends Resources
+      ? {
+          readonly project?: Readonly<CapturedProject>;
+          readonly openTaskSession?: (
+            workspaceId: string,
+            sessionId: string,
+          ) => Promise<ComponentSessionOpenOutcome>;
+        }
+      : {});
 
 // A plugin opens and links its own workspace views. A target addresses an
 // object inside a view in terms only that view's component interprets; the
@@ -536,24 +596,46 @@ export interface ComponentValue<Props = unknown> {
 }
 
 export interface FileComponentProps {
-  readonly context: Pick<ComponentContext, "component" | "signal" | "track"> & {
+  readonly context: ComponentContext & {
     readonly file: Readonly<CapturedFile>;
     readonly runtime: FileComponentRuntime;
   };
   readonly locale: string;
 }
 
-export interface PluginComponentProps<Input = unknown, Props = unknown> {
-  context: ComponentContext;
+export interface PluginComponentProps<
+  Input = unknown,
+  Props = unknown,
+  Context = WorkbenchContext,
+> {
+  context: Context;
   locale: string;
   input?: Input;
   contribution?: Props;
   children?: ReactNode;
 }
 
-export type PluginComponent<Input = unknown, Props = unknown> = ComponentType<
-  PluginComponentProps<Input, Props>
+export type SessionComponentProps<
+  Input = unknown,
+  Props = unknown,
+> = PluginComponentProps<Input, Props, SessionComponentContext>;
+
+export type ToolResultComponentProps = PluginComponentProps<
+  unknown,
+  unknown,
+  ToolResultComponentContext
 >;
+
+export type WorkspaceComponentProps<
+  Resources extends ComponentResource,
+  Input = unknown,
+> = PluginComponentProps<Input, unknown, WorkspaceComponentContext<Resources>>;
+
+export type PluginComponent<
+  Input = unknown,
+  Props = unknown,
+  Context = WorkbenchContext,
+> = ComponentType<PluginComponentProps<Input, Props, Context>>;
 
 export interface ComponentSource {
   readonly runtimeIdentity: object;
@@ -561,14 +643,22 @@ export interface ComponentSource {
   readonly signal: AbortSignal;
 }
 
-export interface ComponentDefinition<Input = unknown, Props = unknown> {
+export interface ComponentDefinition<
+  Input = unknown,
+  Props = unknown,
+  Context = WorkbenchContext,
+> {
   readonly kind: "flame.component.source";
-  create(source: ComponentSource): PluginComponent<Input, Props>;
+  create(source: ComponentSource): PluginComponent<Input, Props, Context>;
 }
 
-export function defineComponent<Input = unknown, Props = unknown>(
-  create: ComponentDefinition<Input, Props>["create"],
-): ComponentDefinition<Input, Props> {
+export function defineComponent<
+  Input = unknown,
+  Props = unknown,
+  Context = WorkbenchContext,
+>(
+  create: ComponentDefinition<Input, Props, Context>["create"],
+): ComponentDefinition<Input, Props, Context> {
   return Object.freeze({ kind: "flame.component.source", create });
 }
 
@@ -641,7 +731,7 @@ export function useTranslator(
 
 // A retired callback must not overwrite state already produced by the next capture.
 export function useContextState<T>(
-  context: ComponentContext,
+  context: Pick<ComponentLifetime, "signal">,
 ): readonly [T | undefined, (next: SetStateAction<T | undefined>) => void] {
   const { signal } = context;
   const [state, setState] = useState({
@@ -672,7 +762,7 @@ export function useContextState<T>(
 }
 
 export function contributionTopic(
-  context: Pick<OperationContext, "binding">,
+  context: Pick<Presentation, "binding">,
 ): Topic {
   if (!context.binding)
     throw new Error("Contribution observation requires a bound source");
@@ -707,7 +797,9 @@ export async function watchRuntimeTopics(
 // A readable catalog can still show a snapshot when live updates are unavailable.
 // Subscribe before the first read so a change during that read cannot be missed.
 export function observeRuntimeSnapshot(
-  context: Pick<OperationContext, "runtime" | "signal" | "track">,
+  context: ComponentLifetime & {
+    readonly runtime: Parameters<typeof watchRuntimeTopics>[0];
+  },
   request: WatchRuntimeRequest,
   read: (signal: AbortSignal, event?: CatalogEvent) => void,
   failed: (error: unknown) => void,

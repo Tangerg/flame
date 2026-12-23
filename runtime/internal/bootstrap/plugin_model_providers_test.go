@@ -122,7 +122,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 	}
 	configure(replacement.URL, "replacement-key", "change-current-provider")
 	r = reopenPluginRuntime(t, r, &cfg)
-	if _, err := r.application.delivery.Models.ListProviders(t.Context()); err != nil {
+	if _, err := r.application.delivery.Models.ListProviders(t.Context(), ""); err != nil {
 		t.Fatal(err)
 	}
 	pending := r.pendingRequest(runID, protocol.RequestQuestion)
@@ -144,7 +144,15 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	r.must(delivery.BindingsChoose, r.choose(extension.ModelProviderRole("openai"), other.ID, "model-provider"), fixtureCommandKey("other-openai"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), fixtureCommandKey("withdraw-first"))
 	result := r.must("providers.list", protocol.ListProvidersRequest{}, "").(*protocol.Page[protocol.Provider])
-	if len(result.Data) != 1 || result.Data[0].ID != "openai" || result.Data[0].Source.InstallationID != other.ID {
+	var available []protocol.Provider
+	for _, entry := range result.Data {
+		if entry.Profile != nil {
+			available = append(available, entry)
+		} else if entry.Configured {
+			t.Fatalf("withdrawn provider reported ready: %s", entry.ID)
+		}
+	}
+	if len(available) != 1 || available[0].ID != "openai" || available[0].Profile.Source.InstallationID != other.ID {
 		t.Fatalf("available providers after withdrawal = %+v", result.Data)
 	}
 	upstream := httptest.NewServer(http.HandlerFunc(serveCompletedResponses))

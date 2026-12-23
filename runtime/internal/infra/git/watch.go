@@ -301,6 +301,10 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		inputs, err := discoveryInputs(root, "")
 		return comparisonObservation{inputs: inputs}, err
 	}
+	upstream, err := w.Upstream(ctx, checkout.Root, checkout.Reference, checkout.Head)
+	if err != nil {
+		return comparisonObservation{}, err
+	}
 	inputs, err := discoveryInputs(root, checkout.Root)
 	if err != nil {
 		return comparisonObservation{}, err
@@ -314,13 +318,13 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		return comparisonObservation{}, err
 	}
 
-	if err := w.addReferenceInputs(ctx, root, checkout.gitDir, checkout.commonDir, append(base.referenceRoots, "HEAD"), inputs); err != nil {
+	if err := w.addReferenceInputs(ctx, root, checkout.Refs.GitDir, checkout.Refs.CommonDir, append(base.referenceRoots, "HEAD"), inputs); err != nil {
 		return comparisonObservation{}, err
 	}
 	return comparisonObservation{
 		state: comparisonState{
-			gitDir: checkout.gitDir, head: checkout.Head, headRef: checkout.Reference, baseTip: base.tip, staged: sha256.Sum256(index),
-			upstreamBranch: checkout.UpstreamBranch, upstreamURL: checkout.UpstreamURL,
+			gitDir: checkout.Refs.GitDir, head: checkout.Head, headRef: checkout.Reference, baseTip: base.tip, staged: sha256.Sum256(index),
+			upstreamBranch: upstream.Branch, upstreamURL: upstream.URL,
 		},
 		inputs: inputs,
 	}, nil

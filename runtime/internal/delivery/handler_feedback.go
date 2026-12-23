@@ -5,11 +5,9 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/feedback"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -29,22 +27,11 @@ func (s *Handler) commitFeedback(ctx context.Context, in protocol.FeedbackReques
 	if err != nil {
 		return err
 	}
-	if s.feedback == nil {
-		return protocol.ErrWorkflowUnavailable
-	}
 	err = s.feedback.Record(ctx, cmd, func(ctx context.Context, write func(context.Context) (annotation.Entry, error)) error {
 		return complete(ctx, func(tx context.Context) (annotation.Entry, error) {
-			// Preparation is external. Verify that the same committed item and
-			// publication still authorize this write in the receipt transaction.
+			// The item may have changed during external preparation.
 			if _, err := s.feedbackCommand(tx, in); err != nil {
 				return annotation.Entry{}, err
-			}
-			current, err := s.feedbackProvider(tx)
-			if err != nil {
-				return annotation.Entry{}, err
-			}
-			if current == nil || *current != in.Source {
-				return annotation.Entry{}, protocol.ErrSourceChanged
 			}
 			return write(tx)
 		})
@@ -67,84 +54,6 @@ func feedbackProvider(source extension.AnnotationSource) protocol.Source {
 
 func annotationSource(source protocol.Source) extension.AnnotationSource {
 	return extension.AnnotationSource{ContributionSource: extension.ContributionSource{InstallationID: source.InstallationID, Contribution: source.ContributionID, Release: source.Release}, ContractReference: source.Contract, ContractDigest: source.ContractDigest}
-}
-
-func (s *Handler) feedbackProvider(ctx context.Context) (*protocol.Source, error) {
-	if _, delegated := operation.ActorFrom(ctx); delegated || s.feedback == nil {
-		return nil, nil
-	}
-	source, active, err := s.feedback.Source(ctx)
-	if err != nil || !active {
-		return nil, err
-	}
-	return new(feedbackProvider(source)), nil
-}
-
-func itemEvidence(item protocol.Item) (*protocol.FeedbackTarget, error) {
-	if item.State == protocol.ItemOpen {
-		return nil, nil
-	}
-	// References may rotate. The underlying digest, not the access token,
-	// identifies the observed bytes across restarts and disclosure scopes.
-	body := protocol.ItemBody{Type: item.Body.Type}
-	stable := func(value *protocol.Content) *protocol.Content {
-		if value == nil {
-			return nil
-		}
-		copy := *value
-		copy.Ref = ""
-		copy.ExpiresAt = time.Time{}
-		return &copy
-	}
-	blocks := func(parts []protocol.Block) []protocol.Block {
-		out := append([]protocol.Block(nil), parts...)
-		for i, part := range out {
-			out[i].Content = stable(part.Content)
-		}
-		return out
-	}
-	// An observation may only bind settled evidence. Delivery, effect
-	// resolution, the set of child runs and presentation fields evolve
-	// independently and cannot change the identity of an annotation.
-	b := item.Body
-	switch b.Type {
-	case protocol.BodyMessage:
-		body.Blocks, body.Phase = blocks(b.Blocks), b.Phase
-	case protocol.BodyTool:
-		body.Tool, body.Arguments, body.Decisions = b.Tool, b.Arguments, b.Decisions
-		body.Result, body.Structured, body.ResultRef = blocks(b.Result), b.Structured, stable(b.ResultRef)
-		body.Problem = b.Problem
-	case protocol.BodyPrompt:
-		body.Prompt, body.Plan, body.Decisions, body.Result = b.Prompt, b.Plan, b.Decisions, blocks(b.Result)
-	case protocol.BodyCompaction:
-		body.ThroughItemID, body.Summary = b.ThroughItemID, b.Summary
-	default:
-		return nil, nil
-	}
-	evidence := struct {
-		SessionID, RunID, ItemID string
-		Kind                     protocol.ItemKind
-		State                    protocol.ItemState
-		Body                     protocol.ItemBody
-	}{item.SessionID, item.RunID, item.ID, item.Kind, item.State, body}
-	data, err := json.Marshal(evidence, json.Deterministic(true))
-	if err != nil {
-		return nil, err
-	}
-	return &protocol.FeedbackTarget{Ref: protocol.Ref{Type: "Item", ID: item.ID}, Digest: protocol.ContentDigest(data)}, nil
-}
-
-func offerFeedback(item *protocol.Item, source *protocol.Source) error {
-	if source == nil {
-		return nil
-	}
-	target, err := itemEvidence(*item)
-	if err != nil || target == nil {
-		return err
-	}
-	target.Sources = []protocol.Source{*source}
-	item.Feedback = target
-	return nil
 }
 
 type observationPosition struct {
@@ -186,14 +95,10 @@ func (s *Handler) feedbackCommand(ctx context.Context, in protocol.FeedbackReque
 	if err != nil {
 		return zero, err
 	}
-	target, err := itemEvidence(item)
-	if err != nil {
-		return zero, err
-	}
-	if target == nil {
+	if item.EvidenceDigest == "" {
 		return zero, protocol.ErrSourceUnsettled
 	}
-	if target.Digest != in.Digest {
+	if item.EvidenceDigest != in.Digest {
 		return zero, protocol.ErrSourceChanged
 	}
 	if (in.Block == nil) != (in.Span == nil) || in.Location != nil && in.Block != nil {
@@ -236,7 +141,7 @@ func (s *Handler) feedbackCommand(ctx context.Context, in protocol.FeedbackReque
 	default:
 		return zero, protocol.ErrWorkflowUnavailable
 	}
-	return feedback.Command{Subject: annotation.Subject{SessionID: row.SessionID(), RunID: row.RunID(), ItemID: row.ID(), HistoryID: row.HistoryID, Digest: target.Digest}, Author: author, Source: source, Payload: payload, Position: position, SupersedesID: in.SupersedesID}, nil
+	return feedback.Command{Subject: annotation.Subject{SessionID: row.SessionID(), RunID: row.RunID(), ItemID: row.ID(), HistoryID: row.HistoryID, Digest: item.EvidenceDigest}, Author: author, Source: source, Payload: payload, Position: position, SupersedesID: in.SupersedesID}, nil
 }
 
 func presentAnnotation(note annotation.Entry) (*protocol.Annotation, error) {

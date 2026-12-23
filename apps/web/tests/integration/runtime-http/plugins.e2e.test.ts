@@ -2,6 +2,7 @@ import { MemoryMutationStorage } from "./mutationStorage";
 import { installTestPackage } from "./transfer";
 import {
   watchCatalog,
+  catalogBeforeSessionChange,
   nextInvalidation,
   within,
   sessionKey,
@@ -28,6 +29,7 @@ import {
 import {
   HTTP_HEADERS,
   type RealmOpened,
+  type TopicName,
   type Use,
   type PackageSource,
 } from "@flame/runtime-client/wire";
@@ -44,6 +46,84 @@ import {
 } from "@/features/plugins/adapters/packages";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 
+describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
+  const fixture = useRuntimeFixture("role-changes", {
+    packages: ["skills", "hooks", "feedback", "providers", "goals", "plans", "code-mode"],
+  });
+
+  it.each([
+    [
+      "flame.skill-learning.v2",
+      ["bindings", "skills", "tools"],
+      ["list_skills", "load_skill", "read_skill_resource"],
+    ],
+    ["flame.goal-workflow.v2", ["bindings", "tools"], ["create_goal"]],
+    [
+      "flame.plan-workflow.v1",
+      ["bindings", "tools"],
+      ["enter_plan_mode", "exit_plan_mode", "set_plan"],
+    ],
+    ["flame.code-mode.v1", ["bindings", "tools"], ["run_script"]],
+    ["flame.hooks.v1", ["bindings", "hooks"], []],
+    ["flame.feedback.v2", ["bindings"], []],
+    ["flame.model-provider.v1/anthropic", ["bindings", "models"], []],
+  ] as const)(
+    "publishes only changed catalogs for %s, including replay and same-value writes",
+    async (role, expected, removed: readonly string[]) => {
+      const { bindings, sessions, tools } = fixture.client;
+      const published = async () =>
+        (await tools.list({ workspaceId: fixture.workspaceId }).autoPagingToArray()).map(
+          (entry) => entry.name,
+        );
+      const before = await published();
+      expect(before).toEqual(expect.arrayContaining([...removed]));
+      const [initial] = await bindings.roles({ role }).autoPagingToArray();
+      if (!initial?.selected) throw new Error("missing selected role " + role);
+      const { card, preferences } = await sessions.create({ workspaceId: fixture.workspaceId });
+      const names: TopicName[] = [
+        "bindings",
+        "plugins",
+        "components",
+        "models",
+        "settings",
+        "tools",
+        "policy",
+        "skills",
+        "hooks",
+        "feedback",
+        "trajectory",
+        "sessions",
+      ];
+      const { events, close } = await watchCatalog(fixture.client, {
+        topics: names.map((name) => ({ name })),
+      });
+      const input = { role, version: initial.version, selected: null };
+      const command = bindings.choose(input);
+      const cleared = await command;
+      try {
+        const replay = await fixture.postRPC("bindings.choose", input, {
+          commandKey: command.idempotencyKey,
+        });
+        expect(await replay.json()).toMatchObject({ result: { state: "done" } });
+        await expect(bindings.choose({ ...input, version: cleared.version })).resolves.toEqual(
+          cleared,
+        );
+        await sessions.setFavorite({
+          sessionId: card.session.id,
+          version: preferences.version,
+          favorite: true,
+        });
+        const observed = await catalogBeforeSessionChange(events, card.session.id);
+        expect(observed.toSorted()).toEqual(expected.toSorted());
+        expect(await published()).toEqual(before.filter((name) => !removed.includes(name)));
+      } finally {
+        await close();
+        await bindings.choose({ role, version: cleared.version, selected: initial.selected });
+      }
+    },
+  );
+});
+
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
   const fixture = useRuntimeFixture("plugins", { packages: "all" });
 
@@ -53,6 +133,52 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       { capabilities: () => fixture.discovery, mutationStorage: storage },
     );
   }
+
+  it("keeps the original capture and intersects resource grants through a composed export", async () => {
+    const asset = async (name: string, componentId: string) => {
+      const installed = await fixture.packageNamed(name);
+      const component = installed.release.components.find((entry) => entry.id === componentId);
+      if (!component) throw new Error("Missing component " + componentId);
+      return { ...releaseID(installed), componentId, path: component.entry };
+    };
+    const target = { scope: "workspace", workspaceId: fixture.workspaceId } as const;
+    const diagnostics = await asset("flame.diagnostics", "diagnostics");
+    const files = await asset("flame.file-browser", "files");
+    const panel = await openComponentRealm(
+      fixture,
+      await asset("flame.task-worktrees", "tasks"),
+      target,
+    );
+    try {
+      const child = await panel.acquireChild(panel.use, diagnostics, {
+        scope: "installation",
+        installationId: diagnostics.installationId,
+      });
+      try {
+        expect(child.context).toEqual(target);
+        expect(child.access.runtime).toHaveProperty("tasks.list");
+        expect(child.access.runtime).not.toHaveProperty("files");
+        const leaf = await panel.acquireChild(child.use, files, target);
+        try {
+          expect(leaf.context).toEqual(target);
+          expect(leaf.access.runtime).not.toHaveProperty("files");
+          expect(leaf.access.runtime).not.toHaveProperty("tasks");
+          const { methods } = await leaf.client.runtime.describe();
+          expect(methods).not.toContain("files.list");
+          expect(methods).not.toContain("tasks.list");
+          await expect(leaf.client.tasks.list({})).rejects.toMatchObject({
+            data: { code: "audience_forbidden" },
+          });
+        } finally {
+          await leaf.close();
+        }
+      } finally {
+        await child.close();
+      }
+    } finally {
+      await panel.close();
+    }
+  });
 
   it("revalidates catalog membership, projection and operations when a package is disabled", async () => {
     const { plugins } = fixture.client;
@@ -276,9 +402,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     const workspaceViews = releases
       .flatMap((item) => item.components)
       .filter((entry) => entry.placement === "workspaceView");
-    for (const role of ["files", "worktrees", "diff"]) {
+    for (const [role, resources] of Object.entries({
+      files: ["files", "changes"],
+      worktrees: ["repositories", "tasks", "taskSessions"],
+      diff: ["changes"],
+    })) {
       expect(workspaceViews.filter((view) => view.material === role)).toMatchObject([
-        { scope: "workspace", taskCatalog: role === "worktrees" },
+        { scope: "workspace", resources },
       ]);
     }
     const defaultTrajectory = packages.find((item) => item.selected.name === "flame.trajectory")!;
@@ -465,7 +595,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     const context = { scope: "file" as const, workspaceId, path, version: owner.version };
     const file = await openComponentRealm(fixture, asset, context);
     try {
-      const { delegated, client } = file;
+      const { delegated, client, access } = file;
+      expect(Object.keys(access.runtime).sort()).toEqual(["content", "files"]);
+      if (access.scope !== "file") throw new Error("Expected a file grant");
+      expect(await access.runtime.files.read({ mode: "raw" })).toMatchObject({
+        version: owner.version,
+      });
       expect(delegated.actor.contextDigest).toBeTruthy();
       expect([...delegated.methods].sort()).toEqual(["files.read", "runtime.describe"]);
       const headers = {
@@ -509,12 +644,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     });
     await awaitRun(client, started);
     const item = (await client.items.list({ ...runKey(started), kind: ["assistant"] })).items[0]!;
-    const feedback = item.feedback!;
+    const [role] = await client.bindings.roles({ role: "flame.feedback.v2" }).autoPagingToArray();
+    if (!item.evidenceDigest || !role?.selected)
+      throw new Error("Missing evidence or selected source");
     const target = {
       ...sessionKey(started),
-      target: feedback.ref,
-      digest: feedback.digest,
-      source: feedback.sources[0]!,
+      target: { type: "Item", id: item.id },
+      digest: item.evidenceDigest,
+      source: role.selected,
     };
     const request = { ...target, payload: { rating: "positive", text: "retained by source" } };
     const storage = new MemoryMutationStorage();
@@ -530,10 +667,28 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         throw new Error("lost the delegated reply after commit");
       },
     });
+    const window = { sessionId: started.sessionId };
+    const watch = await client.sessions.watch({ ...window, previews: false });
+    const events = watch.events[Symbol.asyncIterator]();
     const command = author.client.feedback.record(request);
     try {
       await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+      const change = await within(
+        (async () => {
+          for (;;) {
+            const event = await events.next();
+            if (event.done || event.value.reset) throw new Error("Missing feedback change");
+            if (event.value.change?.invalidate?.includes("feedback")) return event.value.change;
+          }
+        })(),
+        "the annotation count advancing independently",
+      );
+      expect(change.info?.annotationCount).toBe("1");
+      expect(change.invalidate).toEqual(["feedback"]);
+      expect(change.items ?? []).toEqual([]);
+      expect(change.invalidItems ?? []).toEqual([]);
     } finally {
+      await events.return?.();
       await author.close();
     }
     const trace = await client.trajectory.list({
@@ -566,12 +721,25 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     } finally {
       await unrelated.close();
     }
+    const before = await client.sessions.snapshot(window);
+    const page = await client.items.list({ ...runKey(started), kind: ["assistant"] });
+    expect(page.items).toContainEqual(item);
     const disabled = await client.plugins.setEnabled({
       ...installationTarget(installed),
       enabled: false,
     });
     const host = reopenHost(storage);
     try {
+      expect(await client.sessions.snapshot(window)).toEqual(before);
+      expect(await client.items.list({ ...runKey(started), kind: ["assistant"] })).toEqual(page);
+      expect(await client.items.get({ ...sessionKey(started), itemId: item.id })).toEqual(item);
+      expect(
+        await client.trajectory.list({
+          ...sessionKey(started),
+          kind: "item",
+          itemId: item.id,
+        }),
+      ).toEqual(trace);
       const pending = host.componentCommands.pending();
       expect(pending).toHaveLength(1);
       const original = pending[0]!;

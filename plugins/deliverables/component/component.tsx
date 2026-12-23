@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  type ComponentContext,
+  type WorkbenchContext,
   type PluginComponentProps,
   failureText,
   useTranslator,
@@ -430,7 +430,7 @@ function useStudioDocument(state: DeliverablesState): DocumentRead | undefined {
 }
 
 function useDocumentDraft<Format extends DraftFormat>(
-  context: ComponentContext,
+  context: WorkbenchContext,
   format: Format,
   document: DocumentRead | undefined,
 ) {

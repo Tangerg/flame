@@ -14,6 +14,8 @@ import {
   awaitRun,
   deleteUserMCPServers,
   nextUserMCPChange,
+  nextInvalidation,
+  catalogBeforeSessionChange,
   readMCPServerTarget,
   waitForUserMCPConnection,
   watchCatalog,
@@ -671,10 +673,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         }),
       ]),
     });
+    const exposureWatch = await watchCatalog(fixture.client, {
+      topics: [{ name: "mcp" }, { name: "tools" }, { name: "policy" }, { name: "sessions" }],
+    });
     const disable = { serverId, toolId: ping.id, version: ping.exposure.version, enabled: false };
     const hidden = await fixture.client.mcp.setExposure(disable);
     expect(hidden).toMatchObject({ serverId, toolId: ping.id, enabled: false, effective: false });
     await expect(fixture.client.mcp.exposure({ serverId })).resolves.toEqual({ items: [hidden] });
+    await expect(
+      fixture.client.mcp.setExposure({ ...disable, version: hidden.version }),
+    ).resolves.toEqual(hidden);
     await expect(fixture.client.mcp.setExposure(disable)).rejects.toMatchObject({
       data: { code: "source_changed" },
     });
@@ -702,6 +710,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       workspaceId: fixture.workspaceId,
       title: "HTTP live MCP tool",
     });
+    const topics = await catalogBeforeSessionChange(
+      exposureWatch.events,
+      runSession.card.session.id,
+    );
+    expect(topics.toSorted()).toEqual(["mcp", "mcp", "tools", "tools"]);
+    await exposureWatch.close();
     const mcpRun = await fixture.client.runs.start({
       target: await fixture.startTarget(asSessionId(runSession.card.session.id)),
       input: [{ kind: "text", text: "E2E_MCP_TOOL invoke the live ping capability." }],
@@ -744,12 +758,25 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       items: [expect.objectContaining({ serverId, name: "ping" })],
     });
 
+    const policy = await watchCatalog(fixture.client, { topics: [{ name: "policy" }] });
+    const beforeDeletion = await fixture.client.rules.list();
+    expect(beforeDeletion.items).toContainEqual(
+      expect.objectContaining({ tool: identity, stale: false }),
+    );
     const deletion = await watchCatalog(fixture.client, { topics: [{ name: "mcp" }] });
     await fixture.client.mcp.delete(await readMCPServerTarget(fixture.client, server));
     await expect(nextUserMCPChange(deletion.events, serverId)).resolves.toMatchObject({
       ref: { type: "Server", id: serverId },
     });
     await expect(fixture.client.mcp.tools({ serverId })).resolves.toMatchObject({ items: [] });
+    await nextInvalidation(policy.events, "policy");
+    const afterDeletion = await fixture.client.rules.list();
+    expect(afterDeletion.version).not.toBe(beforeDeletion.version);
+    expect(afterDeletion.items).toEqual(
+      beforeDeletion.items.filter(
+        (rule) => rule.tool.origin !== "mcp" || rule.tool.serverId !== serverId,
+      ),
+    );
   }, 30_000);
 
   it("keeps the current tool visibility when an older acknowledgement arrives", async () => {

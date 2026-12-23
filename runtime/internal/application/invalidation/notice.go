@@ -16,6 +16,7 @@ type Resource string
 const (
 	Resync         Resource = "resync"
 	Plugins        Resource = "plugins"
+	Bindings       Resource = "bindings"
 	Sessions       Resource = "sessions"
 	View           Resource = "view"
 	Runs           Resource = "runs"
@@ -26,6 +27,7 @@ const (
 	Hooks          Resource = "hooks"
 	Skills         Resource = "skills"
 	MCP            Resource = "mcp"
+	Tools          Resource = "tools"
 	Models         Resource = "models"
 	Approvals      Resource = "approvals"
 	Projects       Resource = "projects"
@@ -42,8 +44,8 @@ const (
 // Resources lists data changes. Resync is a gap in observation, independent
 // of which of these resources changed.
 func Resources() []Resource {
-	return []Resource{Plugins, Sessions, View, Runs, Interrupts, Goals, Plan,
-		PluginData, Hooks, Skills, MCP, Models, Approvals, Projects, TaskWorktrees,
+	return []Resource{Plugins, Bindings, Sessions, View, Runs, Interrupts, Goals, Plan,
+		PluginData, Hooks, Skills, MCP, Tools, Models, Approvals, Projects, TaskWorktrees,
 		Settings, Usage, Feedback, Background, Components, Shells, WorkspaceFiles}
 }
 

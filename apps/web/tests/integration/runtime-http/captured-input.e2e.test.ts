@@ -66,6 +66,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         }),
         { mutationStorage: storage, capabilities: () => fixture.discovery },
       );
+    const { events } = await watchCatalog(fixture.client, { topics: [{ name: "sessions" }] });
     const first = connect();
     const web = openWebSession(first, "");
     const composer = openWebComposer(web, "");
@@ -102,6 +103,33 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       web.dispose();
       await first.close();
     }
+    const sessionId = await observeInvalidation(
+      events,
+      "the new session in another window",
+      ({ ref }) => (ref?.type === "Session" ? asSessionId(ref.id) : undefined),
+    );
+    const session = await fixture.client.sessions.get(sessionId);
+    expect(session.card.session.workspaceId).toBe(fixture.workspaceId);
+    const runs = await fixture.client.runs.list({ sessionId });
+    expect(runs.items).toHaveLength(1);
+    const opening = {
+      sessionId,
+      historyId: session.card.session.historyId,
+      runId: asRunId(runs.items[0]!.id),
+    };
+    expect(await awaitRun(fixture.client, opening)).toMatchObject({
+      outcome: { kind: "completed" },
+    });
+    const users = await fixture.client.items
+      .list({ ...opening, kind: ["user"] })
+      .autoPagingToArray();
+    expect(users).toHaveLength(1);
+    const user = users[0]!;
+    if (user.body.type !== "message") throw new Error("missing opening message");
+    expect(await openingDraft(fixture.client, user.body.blocks)).toMatchObject([
+      { kind: "text", text },
+      { kind: "image", data: pixel.data },
+    ]);
     lost = false;
     const cold = connect();
     const reopened = openWebSession(cold, "");
@@ -111,24 +139,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const pending = reopened.agent.access.pendingStarts();
       expect(pending).toMatchObject([{ workspaceId: fixture.workspaceId, summary: text }]);
       await pending[0]!.recover();
-      const sessionId = asSessionId(reopened.agent.access.getActiveSessionId());
+      expect(reopened.agent.access.getActiveSessionId()).toBe(sessionId);
       expect(sessionId).not.toEqual(other.card.session.id);
-      const session = await fixture.client.sessions.get(sessionId);
-      expect(session.card.session.workspaceId).toBe(fixture.workspaceId);
-      const runs = await fixture.client.runs.list({ sessionId });
-      expect(runs.items).toHaveLength(1);
-      const opening = {
-        sessionId,
-        historyId: session.card.session.historyId,
-        runId: asRunId(runs.items[0]!.id),
-      };
-      await awaitRun(fixture.client, opening);
-      const user = (await fixture.client.items.list({ ...opening, kind: ["user"] })).items[0]!;
-      if (user.body.type !== "message") throw new Error("missing opening message");
-      expect(await openingDraft(fixture.client, user.body.blocks)).toMatchObject([
-        { kind: "text", text },
-        { kind: "image", data: pixel.data },
-      ]);
       expect(sent).toEqual(["runs.start"]);
       expect(reopened.agent.access.pendingStarts()).toEqual([]);
       expect(storage.size).toBe(0);

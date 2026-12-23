@@ -4,8 +4,8 @@ import {
   defineComponent,
   useTranslator,
   type AssistantBlockInput,
-  type ComponentContext,
-  type PluginComponentProps,
+  type SessionComponentContext,
+  type SessionComponentProps,
   type Translate,
 } from "@flame/component-sdk";
 import { CodeBlock, DocumentBody, RecordGroup } from "@flame/ui";
@@ -24,13 +24,17 @@ import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
-export const GenUIBlock = defineComponent<AssistantBlockInput>((source) => {
+export const GenUIBlock = defineComponent<
+  AssistantBlockInput,
+  unknown,
+  SessionComponentContext
+>((source) => {
   const snapshots = new WeakMap<object, BlockEdits>();
   return function GenUIBlock({
     context,
     input,
     locale,
-  }: PluginComponentProps<AssistantBlockInput>) {
+  }: SessionComponentProps<AssistantBlockInput>) {
     const t = useTranslator(CATALOGS, locale);
     const active = useRef<ExpressSurface | undefined>(undefined);
     const [view, setView] = useState<{
@@ -114,7 +118,7 @@ const DisplaySurface = memo(function DisplaySurface({
   t,
 }: {
   surface: NonNullable<ExpressSurface["surface"]>;
-  context: ComponentContext;
+  context: SessionComponentContext;
   bindings: ExpressSurface["bindings"];
   complete: boolean;
   t: Translate;

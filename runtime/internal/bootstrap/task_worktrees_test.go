@@ -107,7 +107,14 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	}
 	adapter := filepath.Join(t.TempDir(), "workspace-git")
 	calls := filepath.Join(t.TempDir(), "git-calls")
-	program := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\nexec %q \"$@\"\n", calls, gitProgram)
+	offline := filepath.Join(t.TempDir(), "upstream-unavailable")
+	program := fmt.Sprintf(`#!/bin/sh
+printf '%%s\n' "$*" >> %q
+for argument do
+	if [ "$argument" = for-each-ref ] && [ -f %q ]; then exit 1; fi
+done
+exec %q "$@"
+`, calls, offline, gitProgram)
 	if err := os.WriteFile(adapter, []byte(program), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -234,8 +241,16 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	}
 	requireContents(source, "shared.txt", []byte("base\n"))
 	chosen = preview(b)
+	// Losing access to remote tracking metadata cannot invalidate an
+	// already reviewed local handoff.
+	if err := os.WriteFile(offline, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
 	r.must(delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: chosen.Preview, Digest: chosen.Digest}, "apply-worktree-handoff")
 	r.must(delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: chosen.Preview, Digest: chosen.Digest}, "apply-worktree-handoff")
+	if err := os.Remove(offline); err != nil {
+		t.Fatal(err)
+	}
 	requireContents(source, "shared.txt", []byte("second task updated\n"))
 	requireContents(source, "attachment.bin", binary)
 	requireContents(testWorkspace(t, r.api, a.WorkspaceID).Root.HostPath, "shared.txt", []byte("first task\n"))

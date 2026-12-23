@@ -2,7 +2,7 @@ import * as token from "@flame/ui/tokens.stylex";
 import { useState, useSyncExternalStore } from "react";
 import {
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
 import { Alert, Button, Metadata, RecordBody } from "@flame/ui";
@@ -58,7 +58,7 @@ export function CommandFeedback({
   t,
   onSettled,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: MCPSettings;
   resource: string;
   t: Translate;

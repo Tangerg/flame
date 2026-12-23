@@ -5,7 +5,7 @@ import {
   useContextState,
   contributionTopic,
   watchRuntimeTopics,
-  type ComponentContext,
+  type WorkbenchContext,
   type SessionSummaryInput,
   type useTranslator,
 } from "@flame/component-sdk";
@@ -47,7 +47,7 @@ export function CheckoutReview({
   checkout,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   checkout: SessionSummaryInput["checkout"];
   t: Translation;
 }) {
@@ -78,7 +78,7 @@ function MatchedReview({
   target,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   target: Target;
   t: Translation;
 }) {

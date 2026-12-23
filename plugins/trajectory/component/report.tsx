@@ -2,7 +2,7 @@ import type { ObservationRow } from "./evidence";
 
 import { useEffect, useMemo, useState } from "react";
 import type { Ref } from "react";
-import type { Translate, ComponentContext } from "@flame/component-sdk";
+import type { Translate, SessionComponentContext } from "@flame/component-sdk";
 import { Activity } from "@flame/icons/react";
 import type { Page } from "@flame/runtime-client/wire";
 import {
@@ -51,7 +51,7 @@ export function TrajectoryReport({
   locale,
 }: {
   page: Page<ObservationRow>;
-  context: ComponentContext;
+  context: SessionComponentContext;
   pageNumber: number;
   kind: KindFilter;
   run: string;

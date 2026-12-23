@@ -1,6 +1,7 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect } from "react";
 import { type FlameClient } from "@flame/runtime-client";
 import { useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
+import type { RuntimeStream } from "@/features/connection/public/services";
 import { type Navigator } from "@/lib/navigation";
 import {
   bindAgentSession,
@@ -11,20 +12,19 @@ export function createActiveSessionObservation(
   navigation: Navigator,
   dependencies: () => AgentSessionDependencies,
   runtimeClient: () => FlameClient,
-  onConnectionLost: () => void,
+  onConnectionLost: RuntimeStream["reportConnectionLoss"],
 ) {
   return function useObserveActiveSession(): void {
     const generation = useRuntimeCatalogGeneration();
     const sessionId = navigation.use((location) => location.session);
     const { agentAccess, projection, runOpenings } = dependencies();
-    const reportConnectionLoss = useEffectEvent(onConnectionLost);
     useEffect(() => {
       if (!generation || !sessionId) return;
       return bindAgentSession(
         { agentAccess, projection, runOpenings },
         runtimeClient,
         sessionId,
-        reportConnectionLoss,
+        () => onConnectionLost(generation),
       );
     }, [generation, runtimeClient, sessionId, agentAccess, projection, runOpenings]);
   };

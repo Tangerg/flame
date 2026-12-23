@@ -1,3 +1,4 @@
+import type { HostContext, HostComponent } from "./componentContext";
 import { createElement, type ComponentType, type ReactNode } from "react";
 import { Lifetime, Service, defineUnit, sameContract } from "@frame/sdk";
 import { parseJSON } from "@frame/sdk/json";
@@ -13,7 +14,7 @@ import {
   isErrorType,
   type BrowserUse,
   componentRuntime,
-  fileComponentRuntime,
+  type ComponentClient,
   type FlameClient,
 } from "@flame/runtime-client";
 import {
@@ -27,7 +28,6 @@ import {
   isComponentDefinition,
   type ComponentDefinition,
   type ComponentReference,
-  type ComponentContext,
   type PluginComponent,
 } from "@flame/component-sdk";
 import {
@@ -46,7 +46,7 @@ import { acquireComponent, releaseComponent } from "./componentLifetime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 export interface LoadedComponent {
-  component: PluginComponent;
+  component: HostComponent;
   signal: AbortSignal;
   reload(): Promise<void>;
 }
@@ -56,7 +56,7 @@ export type OpenBrowserRealmClient = (
   browser?: BrowserUse,
   source?: ComponentReference,
   signal?: AbortSignal,
-) => Promise<FlameClient>;
+) => Promise<FlameClient | ComponentClient>;
 
 interface RealmRPC {
   readonly generation: RuntimeConnectionGeneration;
@@ -387,7 +387,7 @@ export class ComponentModules {
     }
   }
 
-  #context(scope: WireContext["scope"], context: ComponentContext): WireContext {
+  #context(scope: WireContext["scope"], context: HostContext): WireContext {
     switch (scope) {
       case "client":
         return { scope, clientId: this.#clientId };
@@ -439,10 +439,7 @@ export class ComponentModules {
     const rpc = this.#rpc!;
     const runtime = this.#runtime!;
     const { realm: session, credential } = this.#session!;
-    const acquire = async (
-      context: ComponentContext,
-      parent?: Use,
-    ): Promise<ComponentAcquisition> => {
+    const acquire = async (context: HostContext, parent?: Use): Promise<ComponentAcquisition> => {
       context.signal.throwIfAborted();
       scope.abortSignal.throwIfAborted();
       const captured = this.#context(entry.scope, context);
@@ -452,6 +449,7 @@ export class ComponentModules {
         context: captured,
         ...(parent ? { parentUseId: parent.id } : {}),
       });
+      let effective: WireContext | undefined;
       const use = await this.#bootstrap
         .run((owner) =>
           runtime.acquireFrom(async (signal) => {
@@ -474,6 +472,7 @@ export class ComponentModules {
               credential,
               signal,
             );
+            effective = admitted.context;
             return admitted.grant;
           }, owner),
         )
@@ -515,14 +514,11 @@ export class ComponentModules {
           AbortSignal.any([context.signal, scope.abortSignal, use.lifetime.signal]),
         );
         use.lifetime.cleanup(() => delegate.close());
+        if (!effective || !("componentMethods" in delegate))
+          throw new RealmError("contract_mismatch", "component grant has no delegated discovery");
         return {
           use,
-          ...(captured.scope === "file"
-            ? {
-                file: context.file!.source,
-                runtime: fileComponentRuntime(delegate, context.file!.source),
-              }
-            : { runtime: componentRuntime(delegate) }),
+          ...componentRuntime(delegate, effective),
           reference: objects[0]!,
           contract,
           flush: () => runtime.flushProofs(),
@@ -584,7 +580,7 @@ export class ComponentModules {
         );
       return constructed.component;
     };
-    const component: PluginComponent = (props) =>
+    const component: HostComponent = (props) =>
       createElement(NativeComponentMount, {
         ...props,
         key: JSON.stringify([

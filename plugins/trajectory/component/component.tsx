@@ -20,7 +20,7 @@ import {
   failureText,
   isErrorType,
   mutationSettlementIsUnknown,
-  type PluginComponentProps,
+  type SessionComponentProps,
   type SessionActionInput,
   useTranslator,
 } from "@flame/component-sdk";
@@ -55,7 +55,7 @@ type Read = {
   error?: { cause: unknown };
 };
 
-export function Trajectory({ context, locale }: PluginComponentProps) {
+export function Trajectory({ context, locale }: SessionComponentProps) {
   const { runtime, track, signal: componentSignal, sessionId } = context;
   if (!sessionId)
     throw new Error("Session trajectory requires a Session context");
@@ -318,7 +318,7 @@ export function RenameSession({
   context,
   locale,
   input: action,
-}: PluginComponentProps<SessionActionInput>) {
+}: SessionComponentProps<SessionActionInput>) {
   const session = context.sessionTarget;
   if (!session || !action)
     throw new Error("A captured Session action is required");

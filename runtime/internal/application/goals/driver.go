@@ -30,7 +30,6 @@ import (
 var (
 	ErrGoalExists      = errors.New("goals: the session already has a goal")
 	ErrGoalLocked      = errors.New("goals: this goal is still settling")
-	ErrBudgetExceeded  = errors.New("goals: model call limit reached")
 	ErrWorkflowRefused = errors.New("goals: workflow refused the change")
 	ErrNoSession       = errors.New("goals: session does not exist")
 	ErrClosed          = errors.New("goals: driver closed")
@@ -150,7 +149,7 @@ func (d *Driver) Start(ctx context.Context, command StartCommand, complete opera
 		if !present || !matchesTarget(existing, slot.HistoryID, *replacement) {
 			return goal.ErrStale
 		}
-		if existing.Status() == goal.StatusComplete {
+		if !existing.CanChangeObjective() {
 			return ErrGoalLocked
 		}
 	}
@@ -194,11 +193,8 @@ func (d *Driver) Resume(ctx context.Context, target goalref.Target, caller run.C
 	if missing := g.Capabilities().MissingFrom(caller); !missing.IsEmpty() {
 		return fmt.Errorf("goals: session %q: %w", sessionID, &run.InsufficientCapabilitiesError{Missing: missing})
 	}
-	if g.Status() != goal.StatusPaused && g.Status() != goal.StatusBlocked {
-		return goal.ErrNotResumable
-	}
-	if remaining, limited := g.RemainingCalls(); limited && remaining == 0 {
-		return ErrBudgetExceeded
+	if err := g.CheckResume(); err != nil {
+		return err
 	}
 	replacement, err := transition(ctx, d.workflow, g, goalworkflow.Request{Signal: goalworkflow.Resume}, g.IncarnationID(), d.now())
 	if err != nil {
@@ -221,7 +217,7 @@ func (d *Driver) Stop(ctx context.Context, target goalref.Target, complete opera
 	if current.Status() == goal.StatusComplete {
 		return ErrGoalLocked
 	}
-	if current.Status() != goal.StatusActive {
+	if !current.CanStop() {
 		return complete(ctx, func(tx context.Context) (goal.Goal, error) { return d.loadTarget(tx, target) })
 	}
 	paused, err := transition(ctx, d.workflow, current, goalworkflow.Request{Signal: goalworkflow.Stop}, current.IncarnationID(), d.now())
@@ -258,7 +254,7 @@ func (d *Driver) UpdateObjective(
 	if err != nil {
 		return err
 	}
-	if current.Status() == goal.StatusComplete {
+	if !current.CanChangeObjective() {
 		return goal.ErrNotEditable
 	}
 	if current.Status() == goal.StatusActive {
@@ -341,7 +337,7 @@ func (d *Driver) Clear(ctx context.Context, target goalref.Target, complete oper
 		if err != nil {
 			return goal.Slot{}, err
 		}
-		if (current.Status() != goal.StatusPaused && current.Status() != goal.StatusBlocked) || !current.Snapshot().CurrentRunID.IsZero() {
+		if !current.CanClear() {
 			return goal.Slot{}, ErrGoalLocked
 		}
 		applied, err := d.goals.ClearIf(tx, target.SessionID, current.Version(), goal.Cleared, d.now())

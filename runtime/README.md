@@ -151,8 +151,10 @@ Workspace paths name locations on the serving Runtime's filesystem.
 
 The HTTP endpoint registry generates the [route and operation index](contract/API_REFERENCE.md).
 `GET /info` reports product, revision and build. The public liveness and readiness
-checks are `GET /health/live` and `GET /health/ready`. Private diagnostics stay
-with the host. Use `POST /frame` only for Frame calls with a realm credential.
+checks are `GET /health/live` and `GET /health/ready`. Readiness uses the same
+lifetime and storage ownership admission as RPC and content. A busy transaction
+or a recovering plugin does not withdraw unrelated operations. Each dependent
+operation checks its own source before use. Private diagnostics stay with the host. Use `POST /frame` only for Frame calls with a realm credential.
 
 Send a JSON-RPC call to `POST /rpc` with the compiled `Flame-Revision`,
 a nonempty string ID of at most 256 UTF-8 bytes, named parameters and `Accept: application/json`.
@@ -227,7 +229,9 @@ Replaying an expired upload returns `content_gone`. Use
 `commands.get` with the original key to confirm the decision and see the
 expired body state. A new upload requires a new intent.
 
-This development revision changes both the wire and the database schema.
+This development revision changes the wire, the database schema and the
+persisted encoding of component resource grants and execution effects.
+The database no longer advances an Item revision for a new annotation.
 Stop the old process and preserve its directory. Start with a fresh isolated
 Runtime home and matching clients and plugin builds. Resolve unconfirmed work
 against its original store before switching. Never copy its journal into a
@@ -266,7 +270,10 @@ independent identities. Never reinterpret an old artifact as a new format.
   the outcome for `alreadyEnded` or read the settled Run with `runs.get`.
 - `goals.start` compares `slotVersion` and requires the observed `GoalTarget`
   in `replace` when replacing a Goal. Subsequent Goal commands target its
-  ID and version under the same history. Plan edits compare the Plan version.
+  ID and version under the same history. `Goal.actions` reports transitions
+  allowed by the observed Goal state. The command rechecks authority and
+  the original author when needed. A stopped Goal without an attached Run
+  can be cleared independently of its author. Plan edits compare the Plan version.
 
 Use the machine-readable contract for request shapes and limits. Transport
 problems are separate from operation failures. For recovery, use structured
@@ -274,6 +281,12 @@ error data and the original command identity. See
 [protocol and bindings](docs/ARCHITECTURE.md#protocol-and-bindings).
 
 ## Managed credentials
+
+`providers.list` reports saved configurations and known provider roles. A null
+`profile` means the Runtime could not obtain an active implementation for that
+provider. Saved configuration remains visible and can be disabled or cleared.
+`models.list` reports `catalog_unavailable` for such a provider. An unknown
+identifier instead has no matching provider and is invalid for model lookup.
 
 Provider and MCP credential edits accept `set` with a value, `clear` without
 one, or `reference` with a grant ID. Reads expose state only.
@@ -329,6 +342,14 @@ An idle Session can reject work with `effect_unresolved`. Never infer permission
 from the absence of an active Run. An empty `projects.update` is invalid
 before admission, while an explicit unchanged field is a valid intent.
 
+For an unconfirmed model dispatch, `runs.get` reports a `modelCall` effect
+with an `Invocation` subject. Use its ID as `invocations.attempts.callId`
+and check the provider's records before considering another request.
+A `process` subject identifies an execution process. Process termination
+alone cannot settle a model exchange. Restart and observation never replay
+a request or clear uncertainty. An adapter that proves the request never
+left the client can settle it without a physical attempt or a Session hold.
+
 `runs.get.localCallsUsed` counts the physical model attempts admitted in this
 store for the Run. Archive restore keeps historical steps, active time and
 token evidence. It imports no provider charges. Read `usage.report` for the
@@ -380,7 +401,16 @@ Moving a Session invalidates both previous and current project or workspace
 membership. An observer that only matched the old binding receives no object
 reference. OpenRPC's `x-flame-invalidationTopics` on `runtime.watch` lists the
 same committed change sources used by delivery. Replaying a receipt alone
-does not imply another change.
+does not imply another change. `plugins` concerns installations, `bindings`
+concerns candidate and selection changes, and each domain publishes its own
+catalog changes. MCP lifecycle and exposure changes invalidate `mcp`. Published
+tool definitions, effective exposure and changes to the workflow or skill
+sources that supply built-in tools invalidate `tools`. Listing the tools
+queries skill discovery without recording a Run capture. Changes to approval
+rules and the authority those rules describe invalidate `policy`. A feedback
+role change leaves the Item evidence digest,
+recorded annotations, history and trajectory unchanged. Components discover
+the active role for new feedback separately.
 A contribution watch requires the exact selected, enabled source. Retaining
 a release for a previous receipt does not grant a live subscription.
 Session, shell and catalog observers also lose access when their use ends.
@@ -413,9 +443,10 @@ Run, Item, and model evidence without maintaining another history store. The
 cursor belongs to the Session and descendant filter. Use the trajectory export
 for a consistent complete document across source records. An annotation
 binds the evidence digest, author and selected provider independently.
-`supersedesId` requires the original author and subject. A vote advances the
-annotation count and the affected Item projection without changing the
-digest of its underlying response. `info.annotationCount` and the `feedback`
+`supersedesId` requires the original author and subject. A settled Item carries an `evidenceDigest`
+independent of current bindings. Select the authorized source separately
+through `bindings.roles`. A vote advances the annotation ledger and count
+without changing the Item or its evidence digest. `info.annotationCount` and the `feedback`
 invalidation cover changes outside the watched Item page as well.
 
 `invocations.list` reports logical model attempts. A settled unknown is
@@ -451,7 +482,7 @@ through the original command receipt. A restored input is never sent
 automatically. Uncertain file effects block further writes until reconciled.
 
 `history.export` freezes an idle session and returns a content reference.
-The `archive` format (`flame.session`, revision `flame.archive.1`) contains
+The `archive` format (`flame.session`, revision `flame.archive.2`) contains
 the complete continuation graph. It retains item-specific fields, proposals,
 citations and usage evidence needed by the original owners. Portable model
 messages omit private reasoning text without changing the local conversation,
@@ -602,6 +633,11 @@ Agent guidance includes the complete admitted `AGENTS.md` cascade under its
 repository or configured home. A rendered cascade over 32 KiB fails preparation
 with `prompt_source_too_large`. Shorten its source files before retrying.
 
+`skills.library` reads the host-managed files. Their IDs identify a name
+in a captured library. `skills.setState` requires the current content and
+directory version and a different destination state. Proposal review and
+discovery use their own author contracts.
+
 Installed Tools, role providers and component exports come from enabled
 releases. An admitted call retains its exact route and release. Plugin
 business effects and receipts belong to their backend. Runtime owns launch
@@ -618,6 +654,11 @@ Use separate command keys for `host.openRealm`, `host.acquire` and
 `Flame-Realm-Credential` and the acquired `Flame-Use`. Resolve lost
 command replies with their original keys. Sealing ends access to that
 realm. An acquired component cannot retarget its captured source.
+`host.acquire` returns the effective context after parent restrictions.
+Observe `runtime.describe` on that Use to discover its method set.
+Workspace resources are combined at declaration time and authorized from
+the installed release. An acquisition cannot request additional grants.
+See [component scopes and resources](../sdk/typescript/component/README.md#choose-a-placement).
 The host records the installation, exact release, component and issued
 `contextDigest`. This digest binds the delegated source chain to its business
 target, including file versions and session history. Document, realm, grant

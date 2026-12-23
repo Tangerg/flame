@@ -1,4 +1,4 @@
-import type { ComponentContext } from "@flame/component-sdk";
+import type { SessionComponentContext } from "@flame/component-sdk";
 import { isJSONObject } from "@frame/sdk/json";
 import {
   OPERATIONS_TOOL,
@@ -9,7 +9,7 @@ import {
 // An event name is only a reference. Its route comes from this installation's
 // committed Tool output before the originating message, never the model.
 export async function recordedOperations(
-  context: ComponentContext,
+  context: SessionComponentContext,
   ids: ReadonlySet<string>,
   signal: AbortSignal,
 ): Promise<Map<string, Operation>> {

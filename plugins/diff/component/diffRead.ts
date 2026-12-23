@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import {
-  type ComponentContext,
+  type WorkspaceComponentContext,
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import type { Comparison, FileChange } from "@flame/runtime-client/wire";
@@ -84,7 +84,9 @@ export function worktreeReviewProgress(
 }
 
 // Paths are addressed relative to the workspace root the diff reads.
-export function diffWorkspace(captured: ComponentContext["workspace"]) {
+export function diffWorkspace(
+  captured: WorkspaceComponentContext<"changes">["workspace"],
+) {
   if (!captured?.workspaceId || !captured.focus)
     throw new Error("Workspace diff requires a workspace context");
   const prefix = captured.hostPath.endsWith("/")
@@ -166,9 +168,9 @@ export function useDiffRead({
   onAccepted,
   onFailed,
 }: {
-  runtime: ComponentContext["runtime"];
+  runtime: WorkspaceComponentContext<"changes">["runtime"];
   signal: AbortSignal;
-  track: ComponentContext["track"];
+  track: WorkspaceComponentContext<"changes">["track"];
   workspace: Pick<ReturnType<typeof diffWorkspace>, "workspaceId">;
   query: Query;
   visible: boolean;

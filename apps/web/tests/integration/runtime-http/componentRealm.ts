@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { componentRuntime } from "@flame/runtime-client";
 import { componentExport } from "@flame/component-sdk/runtime-profile";
 import { defineUnit, FrameError, Service } from "@frame/sdk";
 import { connectRealm } from "@frame/runtime/browser";
@@ -50,10 +51,23 @@ export async function openComponentRealm(
       );
     },
     load: async ({ unit, approvalToken }) => {
-      configurations.push(JSON.parse(unit.configurationJson));
+      const configuration = JSON.parse(unit.configurationJson);
+      if (
+        !configuration ||
+        typeof configuration !== "object" ||
+        !("componentId" in configuration) ||
+        typeof configuration.componentId !== "string"
+      )
+        throw new Error("Missing planned component identity");
+      configurations.push(configuration);
       const loader = delegate(`plan.${approvalToken}`);
       try {
-        const module = await loader.plugins.asset(asset);
+        const module = await loader.plugins.asset({
+          installationId: unit.source.installationId,
+          release: unit.source.release,
+          componentId: configuration.componentId,
+          path: unit.module.path,
+        });
         expect(module).toMatchObject({ purpose: "module", sha256: unit.module.digest });
         expect((await loader.content.read(module)).length).toBeGreaterThan(0);
         await expect(fixture.client.content.read(module)).rejects.toMatchObject({ status: 410 });
@@ -90,7 +104,9 @@ export async function openComponentRealm(
       undefined,
       options,
     );
+    const access = componentRuntime(client, admitted.context);
     const delegated = await client.runtime.describe();
+    expect(client.componentMethods).toEqual(delegated.methods);
     expect(delegated.scope).not.toEqual(fixture.discovery.scope);
     expect(delegated.actor).toMatchObject({
       kind: "component",
@@ -102,6 +118,7 @@ export async function openComponentRealm(
     const releaseUse = () => releaseComponent(use, () => realm.flushProofs());
     return {
       client,
+      access,
       delegated,
       use: use.id,
       session,
@@ -109,6 +126,41 @@ export async function openComponentRealm(
       grant,
       credential,
       releaseUse,
+      async acquireChild(
+        parentUseId: string,
+        asset: PluginAssetRequest,
+        context: ComponentContext,
+      ) {
+        const { installationId, release, componentId } = asset;
+        const admitted = await acquireComponent(
+          () => fixture.client,
+          fixture.discovery.scope,
+          { realmId: session.id, installationId, release, componentId, context, parentUseId },
+          credential,
+          lifetime.signal,
+        );
+        const child = await realm.accept(admitted.grant);
+        const releaseChild = () => releaseComponent(child, () => realm.flushProofs());
+        try {
+          const client = await fixture.openBrowserClient({ credential, use: child.id }, asset);
+          return {
+            use: child.id,
+            client,
+            context: admitted.context,
+            access: componentRuntime(client, admitted.context),
+            async close() {
+              try {
+                await releaseChild();
+              } finally {
+                await client.close();
+              }
+            },
+          };
+        } catch (error) {
+          await releaseChild();
+          throw error;
+        }
+      },
       async close() {
         try {
           await releaseUse();

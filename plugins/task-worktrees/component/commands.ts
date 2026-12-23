@@ -1,4 +1,4 @@
-import type { ComponentContext } from "@flame/component-sdk";
+import type { WorkspaceComponentContext } from "@flame/component-sdk";
 import {
   type FlameClient,
   type MutationPromise,
@@ -26,7 +26,7 @@ export class TaskWorktreeCommands {
 
   constructor(
     private readonly context: Pick<
-      ComponentContext,
+      WorkspaceComponentContext<"repositories" | "tasks">,
       "runtime" | "track" | "signal"
     >,
   ) {}

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import {
-  type ComponentContext,
+  type WorkbenchContext,
   type PluginComponentProps,
   type SessionReview,
   contributionTopic,
@@ -21,7 +21,7 @@ import { subscribeViewedRevisions, viewedRevision } from "./viewed-revision";
 type Review = SessionReview & { needsAction: boolean };
 
 async function readReviews(
-  context: ComponentContext,
+  context: WorkbenchContext,
   includeChildren: boolean,
   t: Translate,
   signal: AbortSignal,

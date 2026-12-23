@@ -12,7 +12,7 @@ import {
 import { MessageText, X } from "@flame/icons/react";
 import {
   failureText,
-  type ComponentContext,
+  type WorkspaceComponentContext,
   type Translate,
 } from "@flame/component-sdk";
 import {
@@ -77,7 +77,7 @@ export function DiffReview({
   onRetire,
 }: {
   ref: Ref<(lines: DiffLineRange) => void>;
-  context: ComponentContext;
+  context: WorkspaceComponentContext<"changes">;
   t: Translate;
   workspace: { workspaceId: string; hostPath: string };
   source?: ReviewSource;

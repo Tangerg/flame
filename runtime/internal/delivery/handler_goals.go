@@ -151,7 +151,7 @@ func mapGoalErr(err error) error {
 		return protocol.ErrGoalLocked
 	case errors.Is(err, goal.ErrNotResumable):
 		return protocol.ErrNotResumable
-	case errors.Is(err, goals.ErrBudgetExceeded):
+	case errors.Is(err, goal.ErrBudgetExceeded):
 		return protocol.ErrBudgetExceeded
 	case errors.Is(err, goals.ErrWorkflowRefused), errors.Is(err, goal.ErrInvalid):
 		return protocol.ErrWorkflowRefused
@@ -215,6 +215,10 @@ func presentGoal(g goal.Goal, historyID string) (*protocol.Goal, error) {
 		return nil, err
 	}
 	result := &protocol.Goal{
+		Actions: protocol.GoalActions{
+			Stop: g.CanStop(), Resume: g.CheckResume() == nil, Clear: g.CanClear(),
+			Revise: g.CanChangeObjective(), Replace: g.CanChangeObjective(),
+		},
 		GoalTarget: protocol.GoalTarget{SessionKey: protocol.SessionKey{SessionID: g.SessionID().String(), HistoryID: historyID}, GoalID: g.IncarnationID().String(), Version: g.DecisionTag()},
 		Author:     author, Objective: g.Objective(), Status: status, Reason: presentGoalReason(g.Reason()), Used: presentGoalUsage(g.Used()),
 		MaxModelCalls: snapshot.MaxModelCalls, CurrentRunID: snapshot.CurrentRunID.String(), CreatedAt: g.CreatedAt(), UpdatedAt: g.UpdatedAt(),

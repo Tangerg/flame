@@ -78,7 +78,22 @@ func (s *Handler) checkout(ctx context.Context, in protocol.WorkspaceRequest) (*
 	if err != nil || state == nil {
 		return nil, err
 	}
-	return &protocol.Checkout{WorkspaceID: in.WorkspaceID, RepositoryID: state.RepositoryID, Revision: comparison.Revision, Branch: state.Branch, Head: state.Head, Detached: state.Branch == "" && state.Head != "", Linked: state.Linked, Dirty: len(state.Files) > 0, UpstreamBranch: state.UpstreamBranch, UpstreamURL: state.UpstreamURL, ObservedAt: time.Now().UTC()}, nil
+	branch, url, err := s.workspaceVCS.Upstream(ctx, state.Checkout)
+	if err != nil {
+		return nil, comparisonError(err)
+	}
+	return &protocol.Checkout{WorkspaceID: in.WorkspaceID, RepositoryID: state.RepositoryID, Revision: comparison.Revision, Branch: state.Branch, Head: state.Head, Detached: state.Branch == "" && state.Head != "", Linked: state.Linked, Dirty: len(state.Files) > 0, UpstreamBranch: branch, UpstreamURL: url, ObservedAt: time.Now().UTC()}, nil
+}
+
+func (s *Handler) checkCheckoutRevision(ctx context.Context, workspaceID, revision string) error {
+	comparison, state, err := s.comparison(ctx, workspaceID, protocol.CompareAll)
+	if err != nil {
+		return err
+	}
+	if state == nil || comparison.Revision != revision {
+		return protocol.ErrWorkspaceChanged
+	}
+	return nil
 }
 
 func presentChange(comparison protocol.Comparison, value diff.Change) protocol.FileChange {

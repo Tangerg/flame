@@ -3,7 +3,7 @@ import {
   failureText,
   contributionTopic,
   watchRuntimeTopics,
-  type ComponentContext,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import type { TopicName } from "@flame/runtime-client/wire";
 
@@ -14,7 +14,7 @@ export const researchTopics: Topics = ["contribution", "projects"];
 export const projectRunTopics: Topics = ["runs", "projects"];
 
 export function useInboxRead<T>(
-  context: ComponentContext,
+  context: WorkbenchContext,
   topics: Topics,
   read: (signal: AbortSignal) => PromiseLike<T>,
 ) {

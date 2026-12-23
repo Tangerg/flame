@@ -4,7 +4,7 @@ import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useId, useSyncExternalStore, type CSSProperties } from "react";
 import {
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
 import type { ModelInfo } from "@flame/runtime-client/wire";
@@ -65,19 +65,14 @@ const ROLES = {
 function roleChoices(kind: RoleKind, state: Snapshot): Choice[] {
   if (kind === "utility")
     return (state.models.data?.models ?? []).map(modelChoice);
-  return (state.providers.data ?? [])
-    .filter(
-      (provider) =>
-        provider.enabled &&
-        provider.configured &&
-        provider.embeddingCapable &&
-        provider.defaultEmbeddingModel,
-    )
-    .map((provider) => ({
-      provider: provider.id,
-      model: provider.defaultEmbeddingModel!,
-      label: provider.defaultEmbeddingModel!,
-    }));
+  return (state.providers.data ?? []).flatMap(
+    ({ id, enabled, configured, profile }) => {
+      const model = profile?.defaultEmbeddingModel;
+      return enabled && configured && profile?.embeddingCapable && model
+        ? [{ provider: id, model, label: model }]
+        : [];
+    },
+  );
 }
 
 const DEFAULT_ROLE = "default";
@@ -199,7 +194,7 @@ export function RoleSection({
   t,
 }: {
   kind: RoleKind;
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: ProviderSettings;
   t: Translate;
 }) {
@@ -216,7 +211,7 @@ export function RoleSection({
       (provider) => provider.enabled && provider.configured,
     ) ?? [];
   const embeddingProviders = configured.filter(
-    (provider) => provider.embeddingCapable,
+    (provider) => provider.profile?.embeddingCapable,
   );
   const choices = roleChoices(kind, state);
   const value = saved ? choiceKey(saved) : DEFAULT_ROLE;

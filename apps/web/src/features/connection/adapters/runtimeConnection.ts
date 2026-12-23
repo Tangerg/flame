@@ -21,6 +21,7 @@ import {
   createHttpTransport,
   createFlameClient,
   connectComponentClient,
+  type ComponentClient,
   createSidecarClient,
 } from "@flame/runtime-client";
 export function createRuntimeConnection(host: ClientHost, storage: MutationJournalStorage) {
@@ -145,7 +146,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
       browser?: BrowserUse,
       source?: import("@flame/component-sdk").ComponentReference,
       signal?: AbortSignal,
-    ): Promise<FlameClient> {
+    ): Promise<FlameClient | ComponentClient> {
       const { endpoint, localToken } = target();
       const capabilities = projection.capabilities.current();
       if (

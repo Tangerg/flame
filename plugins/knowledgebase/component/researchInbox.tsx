@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import {
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type ComponentSessionOpenOptions,
   type Translate,
 } from "@flame/component-sdk";
@@ -63,7 +63,7 @@ export function ResearchNoticeRows({
   context,
   notices,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   notices: ResearchNotice[];
 }) {
   return (
@@ -91,7 +91,7 @@ export function InboxSessionLink({
   request,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   sessionId: string;
   label: string;
   description?: string;
@@ -141,7 +141,7 @@ export function ResearchInbox({
   materials,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   project: string;
   claims: Claims;
   materials: Materials;

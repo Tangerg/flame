@@ -3,7 +3,7 @@ import { type ThemeAccess } from "@/features/theme/public/theme";
 import { asyncDisposeSymbol, disposeSymbol } from "dougong";
 import { observe } from "@dougongjs/reactive";
 import { type FlameClient } from "@flame/runtime-client";
-import { type ComponentContext } from "@flame/component-sdk";
+import { type WorkbenchContext } from "@flame/component-sdk";
 import { type PluginContext } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { type RuntimeStream, followRuntimeGeneration } from "@/features/connection/public/services";
@@ -28,7 +28,7 @@ export function createInstalledPlugins(
   connection: InstalledPluginConnection,
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
-  saveFile: ComponentContext["saveFile"],
+  saveFile: WorkbenchContext["saveFile"],
   wrap: (children: ReactNode) => ReactNode = (children) => children,
 ) {
   const access = createInstalledPackageState(connection.useStoreNamespace);

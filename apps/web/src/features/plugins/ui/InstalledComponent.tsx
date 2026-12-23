@@ -1,3 +1,4 @@
+import type { HostContext, HostComponent } from "@/features/plugins/adapters/componentContext";
 import type { AssistantBlockProps } from "@/features/chat/public/assistantBlocks";
 import type { Source } from "@flame/runtime-client/wire";
 
@@ -30,13 +31,11 @@ import {
   type CapturedSession,
   type CapturedToolResult,
   type CapturedMessage,
-  type ComponentContext,
   type WorkspaceContext,
   type ComponentComposition,
   type ComponentReference,
   type ComponentViews,
   type ComposerStatusInput,
-  type PluginComponent,
   type SaveFileRequest,
 } from "@flame/component-sdk";
 import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
@@ -355,17 +354,17 @@ function captureViews(
 class ComponentInstance {
   private controller = new AbortController();
   private listeners = new Set<() => void>();
-  private context: ComponentContext;
+  private context: HostContext;
   constructor(private readonly sources: ComponentSources) {
     this.context = this.capture();
   }
-  private capture(): ComponentContext {
+  private capture(): HostContext {
     const signal = AbortSignal.any([
       this.controller.signal,
       this.sources.lifetime.abortSignal,
       this.sources.resources,
     ]);
-    const track: ComponentContext["track"] = (operation) =>
+    const track: HostContext["track"] = (operation) =>
       this.sources.lifetime.lifetime.track(() => operation(signal));
     const { captureFocusReturn, captureSessionId, openSession, openRequest } = this.sources;
     const component = Object.freeze({ ...this.sources.component });
@@ -388,7 +387,7 @@ class ComponentInstance {
             blockId,
           }
         : undefined;
-    const context: ComponentContext = Object.freeze({
+    const context: HostContext = Object.freeze({
       runtime,
       runtimeIdentity: this.sources.generation,
       historyId: this.sources.historyId,
@@ -491,15 +490,15 @@ class ComponentInstance {
         signal.throwIfAborted();
         return this.sources.compose(context, composition);
       },
-    } satisfies ComponentContext);
+    } satisfies HostContext);
     return context;
   }
   // Only client effects register commands and observe root Run settlements.
   private effectCapabilities(
     signal: AbortSignal,
-    component: ComponentContext["component"],
+    component: HostContext["component"],
   ): Pick<
-    ComponentContext,
+    HostContext,
     | "registerCommand"
     | "registerComposerSlashHint"
     | "registerTextSelectionAction"
@@ -762,11 +761,11 @@ export type InstalledComponentProps = {
   placement?: PluginClientComponent["placement"];
   reload?: () => Promise<void>;
   fallback?: ReactNode;
-  entry: PluginComponent;
+  entry: HostComponent;
   component: ComponentReference;
   generation: RuntimeConnectionGeneration;
-  compose: (context: ComponentContext, composition: ComponentComposition) => ReactNode;
-  saveFile: ComponentContext["saveFile"];
+  compose: (context: HostContext, composition: ComponentComposition) => ReactNode;
+  saveFile: HostContext["saveFile"];
   input?: unknown;
   contribution?: unknown;
   children?: ReactNode;

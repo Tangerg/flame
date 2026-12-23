@@ -24,32 +24,34 @@ type CompositionStore interface {
 }
 
 type BindingsConfig struct {
-	Connector     connectorSelection
-	Host          framehost.Host
-	Selections    SelectionStore
-	Store         CompositionStore
-	Installations Store
-	ReadSnapshot  func(context.Context, func(context.Context) error) error
-	Publish       invalidation.Publish
+	Connector          connectorSelection
+	SelectionResources func(string) []invalidation.Resource
+	Host               framehost.Host
+	Selections         SelectionStore
+	Store              CompositionStore
+	Installations      Store
+	ReadSnapshot       func(context.Context, func(context.Context) error) error
+	Publish            invalidation.Publish
 }
 
 type Bindings struct {
-	connector     connectorSelection
-	host          framehost.Host
-	selections    SelectionStore
-	store         CompositionStore
-	installations Store
-	readSnapshot  func(context.Context, func(context.Context) error) error
-	publish       invalidation.Publish
+	connector          connectorSelection
+	selectionResources func(string) []invalidation.Resource
+	host               framehost.Host
+	selections         SelectionStore
+	store              CompositionStore
+	installations      Store
+	readSnapshot       func(context.Context, func(context.Context) error) error
+	publish            invalidation.Publish
 }
 
 func NewBindings(cfg BindingsConfig) (*Bindings, error) {
-	if lo.IsNil(cfg.Connector) || !cfg.Host.Valid() || lo.IsNil(cfg.Selections) || lo.IsNil(cfg.Store) || lo.IsNil(cfg.Installations) || cfg.ReadSnapshot == nil || cfg.Publish == nil {
+	if lo.IsNil(cfg.Connector) || !cfg.Host.Valid() || lo.IsNil(cfg.Selections) || lo.IsNil(cfg.Store) || lo.IsNil(cfg.Installations) || cfg.ReadSnapshot == nil || cfg.Publish == nil || cfg.SelectionResources == nil {
 		return nil, errors.New("plugins: host, selections, compositions, installations, transactions and invalidation are required")
 	}
 	return &Bindings{connector: cfg.Connector, host: cfg.Host, selections: cfg.Selections,
 		store: cfg.Store, installations: cfg.Installations, readSnapshot: cfg.ReadSnapshot,
-		publish: cfg.Publish,
+		publish: cfg.Publish, selectionResources: cfg.SelectionResources,
 	}, nil
 }
 
@@ -119,6 +121,7 @@ func (b *Bindings) ResolveComposition(ctx context.Context, ref string) (Composit
 }
 
 func (b *Bindings) Compose(ctx context.Context, ref, version string, members []plugin.ContributionSource, reply operation.Reply[Composition]) error {
+	var changed bool
 	err := reply(ctx, func(tx context.Context) (Composition, error) {
 		catalog, err := readRequirementCatalog(tx, b.installations, b.selections, b.store)
 		if err != nil {
@@ -154,12 +157,13 @@ func (b *Bindings) Compose(ctx context.Context, ref, version string, members []p
 		if err := b.store.Save(tx, value); err != nil {
 			return Composition{}, err
 		}
+		changed = true
 		current.Members = value.Members()
 		current.Version = catalog.bindingVersion(ref, value.Revision(), current.Candidates)
 		return current, nil
 	})
-	if err == nil {
-		b.bindingsChanged()
+	if err == nil && changed {
+		b.publish(invalidation.Notice{Resource: invalidation.Bindings})
 	}
 	return err
 }

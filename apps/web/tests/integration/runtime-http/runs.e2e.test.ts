@@ -14,7 +14,7 @@ import {
   RpcStreamError,
 } from "@flame/runtime-client";
 import { wireMethodRequiresIdempotency, type WireMethodName } from "@flame/runtime-client/methods";
-import { HTTP_HEADERS, RPC_HTTP } from "@flame/runtime-client/wire";
+import { ARCHIVE_REVISION, HTTP_HEADERS, RPC_HTTP } from "@flame/runtime-client/wire";
 import { createProviderGate } from "./fakeProvider";
 import {
   initialView,
@@ -43,7 +43,7 @@ function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): str
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
   const fixture = useRuntimeFixture("runs", {
-    packages: ["feedback", "plans", "providers", "trajectory"],
+    packages: ["feedback", "plans", "providers", "trajectory", "tool-results"],
   });
 
   async function launchShell(text: string, edits?: { command: string; description: string }) {
@@ -71,7 +71,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       await client.runs.respond(response(set, answer));
     }
     await awaitRun(client, started);
-    await nextSingleSessionChange(events, "shells", sessionId);
     return { sessionId, started, events };
   }
 
@@ -81,6 +80,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       command: "printf '%0262143d中文' 0",
       description: "Print the build log",
     });
+    await nextSingleSessionChange(events, "shells", sessionId);
     const { shells } = fixture.client;
     const [shell] = (await shells.list({ sessionId, runId: started.runId, state: "exited" })).items;
     if (!shell || shell.exitCode !== 0) throw new Error("missing completed command log");
@@ -123,21 +123,69 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     await expect(shells.watch(ref)).rejects.toMatchObject({ data: { code: "output_released" } });
   }, 30_000);
 
+  it("projects only the captured result and refuses to retarget its reads", async () => {
+    const installed = await fixture.packageNamed("flame.tool-results");
+    const entry = installed.release.components.find((value) => value.id === "shell")!;
+    const { started } = await launchShell("E2E_APPROVAL print a short tool result.");
+    const items = await fixture.client.items.list(runKey(started)).autoPagingToArray();
+    const result = items.find((item) => item.kind === "tool" && !!item.finishedAt);
+    const message = items.find((item) => item.kind === "user");
+    if (!result || !message) throw new Error("Expected a message and finished tool result");
+    const key = { ...sessionKey(started), itemId: result.id };
+    const reader = await openComponentRealm(
+      fixture,
+      { ...releaseID(installed), componentId: entry.id, path: entry.entry },
+      { scope: "toolResult", ...key },
+    );
+    try {
+      const { access } = reader;
+      if (access.scope !== "toolResult") throw new Error("Unexpected capture");
+      expect(Object.keys(access.runtime).sort()).toEqual(["content", "items", "runtime"]);
+      expect(Object.keys(access.runtime.items).sort()).toEqual(["get", "result"]);
+      expect(Object.keys(access.runtime.content)).toEqual(["read"]);
+      expect((await access.runtime.items.get(key)).id).toBe(result.id);
+      await expect(access.runtime.items.get({ ...key, itemId: message.id })).rejects.toMatchObject({
+        data: { code: "audience_forbidden" },
+      });
+      await expect(reader.client.items.list(sessionKey(started))).rejects.toMatchObject({
+        data: { code: "audience_forbidden" },
+      });
+    } finally {
+      await reader.close();
+    }
+  }, 30_000);
+
   it("revokes idle session and shell streams when the granting host releases its use", async () => {
     const installed = await fixture.packageNamed("flame.trajectory");
     const component = installed.release.components.find((entry) => entry.id === "trajectory")!;
     const asset = { ...releaseID(installed), componentId: component.id, path: component.entry };
-    const { sessionId, started } = await launchShell("E2E_BACKGROUND_SHELL");
+    const { sessionId, started, events } = await launchShell("E2E_BACKGROUND_SHELL");
+    await nextSingleSessionChange(events, "shells", sessionId);
     const { shells } = fixture.client;
     const query = { sessionId, runId: started.runId, state: "running" as const };
     const [shell] = (await shells.list(query)).items;
     if (!shell) throw new Error("missing live shell");
     const ref = { sessionId, shellId: shell.id };
+    const bytes = Buffer.from("中文");
+    const owner = (await shells.watch(ref)).events[Symbol.asyncIterator]();
     try {
+      let received = 0;
+      while (received < bytes.length) {
+        const page = await within(owner.next(), "the owner's shell output");
+        if (page.done || !page.value.data) throw new Error("shell ended before its marker");
+        const { offset, next, bytes: chunk } = page.value.data;
+        expect(offset).toBe(String(received));
+        expect(Buffer.from(chunk, "base64")).toEqual(bytes.subarray(received, Number(next)));
+        received = Number(next);
+      }
       const live = await openComponentRealm(fixture, asset, {
         scope: "session",
         ...sessionKey(started),
       });
+      expect(live.access.runtime).not.toHaveProperty("sessions.create");
+      expect(live.access.runtime).not.toHaveProperty("tasks");
+      expect(live.access.runtime).not.toHaveProperty("content.stage");
+      expect(live.access.runtime).toHaveProperty("shells.watch");
       // Keep transport cancellation separate from retirement of the Use.
       const observe = async () => {
         try {
@@ -147,10 +195,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
           );
           onTestFinished(() => observer.close());
           const session = await observer.sessions.watch({ sessionId, previews: false });
-          const log = await observer.shells.watch(ref);
+          const log = await observer.shells.watch({ ...ref, offset: "1" });
           const pages = log.events[Symbol.asyncIterator]();
-          expect(await within(pages.next(), "the current shell tail")).toMatchObject({
-            value: { data: { shellId: shell.id, hasMore: false } },
+          expect(await within(pages.next(), "the independent shell tail")).toMatchObject({
+            value: {
+              data: {
+                shellId: shell.id,
+                offset: "1",
+                bytes: bytes.subarray(1).toString("base64"),
+                hasMore: false,
+              },
+            },
           });
           return [session.events[Symbol.asyncIterator](), pages] as const;
         } finally {
@@ -172,6 +227,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     } finally {
       await shells.stop(ref);
     }
+    expect(
+      await within(owner.next(), "the owner's shell exit after component revocation"),
+    ).toMatchObject({
+      value: { exit: { shellId: shell.id, state: "exited", next: String(bytes.length) } },
+    });
+    expect((await within(owner.next(), "the end of the shell stream")).done).toBe(true);
+    const tail = await shells.watch({ ...ref, offset: "1" });
+    const replay = await Array.fromAsync(tail.events);
+    expect(replay).toMatchObject([
+      { data: { offset: "1", bytes: bytes.subarray(1).toString("base64") } },
+      { exit: { state: "exited", next: String(bytes.length) } },
+    ]);
+    await shells.release({ ...ref, version: tail.result.shell.version });
+    await expect(shells.watch(ref)).rejects.toMatchObject({ data: { code: "output_released" } });
   }, 30_000);
 
   it("returns the original acceptance without opening another observation", async () => {
@@ -868,14 +937,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       const key = sessionKey(started);
       const read = async () => client.items.get({ ...key, itemId: started.userItemId });
       const item = await read();
-      const feedback = item.feedback;
-      if (!feedback?.sources.length)
-        throw new Error("missing feedback target for the opening input");
+      const { evidenceDigest } = item;
+      const [role] = await client.bindings.roles({ role: "flame.feedback.v2" }).autoPagingToArray();
+      if (!evidenceDigest || !role?.selected)
+        throw new Error("missing settled evidence or feedback selection");
       const evidence = {
         ...key,
-        target: feedback.ref,
-        digest: feedback.digest,
-        source: feedback.sources[0]!,
+        target: { type: "Item", id: item.id },
+        digest: evidenceDigest,
+        source: role.selected,
       };
       const record = client.feedback.record({
         ...evidence,
@@ -899,9 +969,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       await awaitRun(client, started);
       const settled = await read();
       expect(settled.revision).not.toBe(item.revision);
-      expect(settled.feedback?.digest).toBe(feedback.digest);
+      expect(settled.evidenceDigest).toBe(evidenceDigest);
       const trace = await client.trajectory.list({ ...key, itemId: item.id, kind: "item" });
-      expect(trace.items).toMatchObject([{ feedback, annotations: [note] }]);
+      expect(trace.items).toMatchObject([{ evidenceDigest, annotations: [note] }]);
       expect((await client.sessions.get(asSessionId(started.sessionId))).annotationCount).toBe("1");
     } finally {
       gate.release.resolve();
@@ -1023,7 +1093,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     const archive = await readArchive(fixture.client, source.card.session.id);
     expect(archive).toMatchObject({
       format: "flame.session",
-      revision: "flame.archive.1",
+      revision: ARCHIVE_REVISION,
       session: { id: source.card.session.id, title: "HTTP transfer lifecycle" },
       runs: [{ id: first.runId }, { id: second.runId }],
       plan: {
@@ -1039,6 +1109,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     );
     if (archivedPlan?.body.type !== "tool") throw new Error("missing plan tool call");
     expect(archivedPlan.body.tool).not.toHaveProperty("category");
+    await expect(
+      reviewRestore(fixture.client, fixture.workspaceId, {
+        ...archive,
+        revision: "flame.archive.1",
+      }),
+    ).rejects.toMatchObject({ data: { code: "archive_revision" } });
     const invalid = structuredClone(archive);
     const invalidPlan = invalid.items.find((item) => item.id === archivedPlan.id);
     if (invalidPlan?.body.type !== "tool") throw new Error("missing plan tool call");
@@ -1200,13 +1276,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       criteria: { completeness: "partiallyMet", traceability: "met" },
       text: " HTTP feedback marker ",
     };
-    const { feedback } = agentItem;
-    if (!feedback?.sources.length) throw new Error("Missing feedback offer");
+    const { evidenceDigest } = agentItem;
+    const [role] = await fixture.client.bindings
+      .roles({ role: "flame.feedback.v2" })
+      .autoPagingToArray();
+    if (!evidenceDigest || !role?.selected) throw new Error("Missing evidence or selected source");
     const evidence = {
       ...sessionKey(started),
-      target: feedback.ref,
-      digest: feedback.digest,
-      source: feedback.sources[0]!,
+      target: { type: "Item", id: agentItem.id },
+      digest: evidenceDigest,
+      source: role.selected,
     };
     const original = await fixture.client.feedback.record({ ...evidence, payload: assessment });
     await nextSingleSessionChange(events, "feedback", session.card.session.id);
@@ -1228,7 +1307,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       kind: "item",
     });
     expect(traces.items).toMatchObject([
-      { itemId: agentItem.id, runId: started.runId, feedback, annotations: [original, correction] },
+      {
+        itemId: agentItem.id,
+        runId: started.runId,
+        evidenceDigest,
+        annotations: [original, correction],
+      },
     ]);
     const calls = await fixture.client.invocations.list(runKey(started)).autoPagingToArray();
     expect(calls).toMatchObject([{ state: "completed", runId: started.runId }]);

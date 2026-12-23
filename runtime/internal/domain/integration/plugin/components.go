@@ -38,7 +38,7 @@ type ClientComponent struct {
 	Contribution    ContributionID
 	Material        string
 	SettingsIntent  string
-	TaskCatalog     bool
+	Resources       []extension.ComponentResource
 	InlineResult    bool
 }
 
@@ -143,8 +143,22 @@ func (c ClientComponent) validate() error {
 			return err
 		}
 	}
-	if c.TaskCatalog && (c.Scope != extension.ComponentScopeWorkspace || c.Placement != extension.ComponentPlacementWorkspaceView) {
-		return refuse(DiagnosticInvalidDeclaration, "task catalog access requires a workspace view with a workspace context")
+	if (c.Scope == extension.ComponentScopeWorkspace) != (len(c.Resources) > 0) {
+		return refuse(DiagnosticInvalidDeclaration, "only workspace components require resource grants")
+	}
+	for index, resource := range c.Resources {
+		if slices.Contains(c.Resources[:index], resource) {
+			return refuse(DiagnosticInvalidDeclaration, "duplicate component resource %q", resource)
+		}
+		switch resource {
+		case extension.ResourceChanges:
+		case extension.ResourceFiles, extension.ResourceRepositories, extension.ResourceTasks, extension.ResourceTaskSessions:
+			if c.Placement != extension.ComponentPlacementWorkspaceView {
+				return refuse(DiagnosticInvalidDeclaration, "resource %q requires a workspace view", resource)
+			}
+		default:
+			return refuse(DiagnosticInvalidDeclaration, "unsupported component resource %q", resource)
+		}
 	}
 	if err := c.validatePresentation(); err != nil {
 		return err
@@ -202,6 +216,7 @@ func validComponentTitle(title string) bool {
 
 func (c ClientComponent) clone() ClientComponent {
 	c.LocalizedTitles = maps.Clone(c.LocalizedTitles)
+	c.Resources = slices.Clone(c.Resources)
 	c.Module.Local = slices.Clone(c.Module.Local)
 	c.Module.Shared = slices.Clone(c.Module.Shared)
 	if c.Selector != nil {

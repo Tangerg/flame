@@ -5,9 +5,9 @@ import {
   isErrorType,
   useContextState,
   useTranslator,
-  type ComponentContext,
+  type SessionComponentContext,
   type GoalEditorInput,
-  type PluginComponentProps,
+  type SessionComponentProps,
 } from "@flame/component-sdk";
 import {
   Metadata,
@@ -35,7 +35,7 @@ export function GoalEditor({
   context,
   input,
   locale,
-}: PluginComponentProps<GoalEditorInput>) {
+}: SessionComponentProps<GoalEditorInput>) {
   return input ? (
     <ObjectiveEditor context={context} input={input} locale={locale} />
   ) : null;
@@ -46,7 +46,7 @@ function ObjectiveEditor({
   input,
   locale,
 }: {
-  context: ComponentContext;
+  context: SessionComponentContext;
   input: GoalEditorInput;
   locale: string;
 }) {

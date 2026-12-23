@@ -87,11 +87,14 @@ func (e *Endpoint) InvokeWire(ctx context.Context, name Name, encoded []byte, op
 func (e *Endpoint) admit(ctx context.Context) (context.Context, func(), error) {
 	ctx, release, err := e.invocations.attach(ctx)
 	if err != nil {
+		if e.Draining() {
+			return nil, nil, protocol.NewFailure(protocol.ErrUnavailable, errRuntimeStopping.Error(), err)
+		}
 		return nil, nil, err
 	}
 	if err := e.validateStorage(); err != nil {
 		release()
-		return nil, nil, err
+		return nil, nil, protocol.NewFailure(protocol.ErrUnavailable, "runtime storage ownership is unavailable", err)
 	}
 	return ctx, release, nil
 }

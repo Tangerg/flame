@@ -1,7 +1,7 @@
 # Feedback
 
 The installed Web message action prepares a reaction and captures the Session,
-Run, Item and selected release before dispatch. The Feedback provider also
+settled Item digest and selected release before dispatch. The Feedback provider also
 accepts assessments for named criteria. Each criterion can be `met`,
 `partiallyMet` or `unmet`. The provider validates the observation and
 preserves authored text and the original decision.
@@ -13,7 +13,7 @@ together with the contributing release. For example, enter
 
 Existing installations need the current `flame.feedback` release and an
 explicit provider selection for `flame.feedback.v2`. Programmatic clients send
-the provider's JSON value directly in `feedback.record.payload`. Runtime records the
+the selected source from `bindings.roles`, the Item’s `evidenceDigest` as `digest`, and the provider’s JSON value in `feedback.record.payload`. Runtime records the
 submitting owner or exact component separately from the selected provider.
 
 Both the first submission and an original retry enter `ComponentContext.track`

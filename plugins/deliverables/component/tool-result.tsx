@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import {
-  type PluginComponentProps,
+  type ToolResultComponentProps,
   useContextState,
   useTranslator,
 } from "@flame/component-sdk";
@@ -19,7 +19,10 @@ import { useViewedRevision } from "./viewed-revision";
 import { producedRevision } from "./produced-revision";
 
 // A result this card cannot read is left to the host's default rendering.
-export function DeliverableResult({ context, locale }: PluginComponentProps) {
+export function DeliverableResult({
+  context,
+  locale,
+}: ToolResultComponentProps) {
   const t = useTranslator(catalogs, locale);
   const visible = useContentVisible();
   const result = context.toolResult?.result;

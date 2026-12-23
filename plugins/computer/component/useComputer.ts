@@ -11,7 +11,7 @@ import {
   bindOperations,
   CursorPager,
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type PageDirection,
 } from "@flame/component-sdk";
 import {
@@ -31,7 +31,7 @@ type Read<T> = {
   error?: string;
 };
 
-export function useComputer(context: ComponentContext) {
+export function useComputer(context: WorkbenchContext) {
   const operations = useMemo(() => {
     if (!context.binding)
       throw new Error("computer component requires its callable contribution");

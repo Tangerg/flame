@@ -34,7 +34,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 	r := poMCPOpen(t, cfg)
 	activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	activateModelProviders(r)
-	if _, err := r.application.delivery.Models.ListProviders(t.Context()); err != nil {
+	if _, err := r.application.delivery.Models.ListProviders(t.Context(), ""); err != nil {
 		t.Fatal(err)
 	}
 	base, key := server.URL+"/v1", "isolated-comparison"

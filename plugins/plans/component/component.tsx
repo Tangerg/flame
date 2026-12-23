@@ -7,7 +7,7 @@ import {
 } from "@flame/icons/react";
 import {
   type ComposerStatusInput,
-  type PluginComponentProps,
+  type SessionComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
 import { Button, Icon, Popover, ProgressBar, ScrollRegion } from "@flame/ui";
@@ -30,7 +30,7 @@ const marks = {
 export function PlanProgress({
   input,
   locale,
-}: PluginComponentProps<ComposerStatusInput>) {
+}: SessionComponentProps<ComposerStatusInput>) {
   const t = useTranslator(catalogs, locale);
   const steps = input?.steps;
   if (!steps?.length) return null;

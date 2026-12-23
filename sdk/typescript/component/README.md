@@ -60,6 +60,35 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 | A background registration | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench |
 | A component supplied to another package | `export` through a declared point value |
 
+Choose the props for the capture. `SessionComponentProps` exposes the
+captured history, session reads and authorized commands. A
+`ToolResultComponentProps` renderer receives the original result and can
+read only that Item. A declared contribution can additionally supply bound
+operations. `PluginComponentProps` defaults to the workbench context for
+client and installation components. A component never receives the host's
+transport or permission to manage its installation.
+
+Workspace declarations list distinct `resources`. Use
+`WorkspaceComponentProps<"changes">` for a diff viewer. Compose independent
+resources for a wider workflow. For example, a task view can use
+`WorkspaceComponentProps<"repositories" | "tasks" | "taskSessions">`.
+The host resolves the exact enabled release
+and restricts each nested use to its ancestors. The SDK projects the
+delegated `runtime.describe` methods. The Runtime checks the captured
+target again on every request.
+
+| Resource | Granted operations |
+| --- | --- |
+| `files` | List, search and read files of the captured workspace |
+| `changes` | Read changes and diffs of that workspace |
+| `repositories` | Resolve an explicit host path, inspect a checkout and look up one workspace |
+| `tasks` | Read, create, preview, hand off, release and observe tasks |
+| `taskSessions` | List or start sessions only in ready task workspaces |
+
+Only a workspace view can request cross-workspace resources. A changes
+action receives `changes`. Workspace navigation for a task session checks
+the selected task and Session again before opening the view.
+
 File renderers receive `FileComponentProps`. The host captures the workspace,
 path and file version. `context.runtime.files.read` takes only the remaining
 read options, and `content.read` requires an authorized file reference.
@@ -76,7 +105,7 @@ continue through their normal readers. While the plugin registry loads,
 an unresolved fence shows a loading indicator. Once discovery settles,
 the client shows source if the renderer is missing, ambiguous or unavailable.
 
-Receive `PluginComponentProps<AssistantBlockInput>`. The Host supplies the
+Receive `SessionComponentProps<AssistantBlockInput>`. The Host supplies the
 full body so far as `input.text`, the language, a stable block ID, a `closed`
 flag and a message status of `running`, `complete` or `incomplete`. The ID
 is local to the message. Use `input.identity` as a WeakMap key for drafts
@@ -121,10 +150,10 @@ the descriptor unchanged. For an installation-scoped contract with generated
 method maps, use the installation ID from the binding.
 
 ```ts
-import { bindOperations, type ComponentContext } from "@flame/component-sdk";
+import { bindOperations, type OperationContext } from "@flame/component-sdk";
 import { CAPABILITY_JSON, type MethodInputs, type MethodOutputs } from "./methods.generated";
 
-export function operations(context: ComponentContext) {
+export function operations(context: OperationContext) {
   if (!context.binding) throw new Error("missing contribution binding");
   return bindOperations<MethodInputs, MethodOutputs>(context, CAPABILITY_JSON, {
     scope: "installation",

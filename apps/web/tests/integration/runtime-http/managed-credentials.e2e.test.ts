@@ -11,7 +11,9 @@ describe("Runtime managed credentials", () => {
   it("keeps references bound to one source, recipient and purpose across restarts", async () => {
     const readProvider = async () =>
       (await fixture.client.providers.list({ provider: "openai-compatible" })).items[0]!;
-    const { source, baseUrl, id: provider } = await readProvider();
+    const { profile, baseUrl, id: provider } = await readProvider();
+    if (!profile) throw new Error("provider profile unavailable");
+    const { source } = profile;
     const { installationId, release, contributionId } = source;
     const connector = releaseID(await fixture.packageNamed("flame.mcp"));
     const evidence = join(fixture.root, "managed-launch.json");

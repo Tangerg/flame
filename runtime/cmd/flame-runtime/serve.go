@@ -78,34 +78,8 @@ func configureHTTPServer(instance *bootstrap.Instance, srv config.Server, data l
 		CORSOrigins:    srv.CORSOrigins,
 		WorkspaceRoots: srv.WorkspaceRoots,
 		WebApplication: web,
-		HealthProbes:   []runtimehttp.HealthProbe{storageHealthProbe(instance.CheckStorage), pluginHealthProbe(instance.CheckPlugins)},
 	})
 	return httpServer, token, err
-}
-
-// Storage opens before the server listens, so a probe that loses the race for the
-// single pooled connection means busy, not broken.
-func storageHealthProbe(check func(context.Context) error) runtimehttp.HealthProbe {
-	return runtimehttp.HealthProbe{
-		Name: "storage",
-		Probe: func(ctx context.Context) runtimehttp.HealthCheck {
-			err := check(ctx)
-			switch {
-			case err == nil:
-				return runtimehttp.HealthCheck{Status: runtimehttp.HealthOK}
-			case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
-				return runtimehttp.HealthCheck{
-					Status: runtimehttp.HealthDegraded,
-					Detail: "storage did not answer within the health budget",
-				}
-			default:
-				return runtimehttp.HealthCheck{
-					Status: runtimehttp.HealthUnhealthy,
-					Detail: err.Error(),
-				}
-			}
-		},
-	}
 }
 
 func resolvedVersion() string {
@@ -169,13 +143,4 @@ func normalizeHTTPServerError(err error) error {
 		return nil
 	}
 	return err
-}
-
-func pluginHealthProbe(check func(context.Context) error) runtimehttp.HealthProbe {
-	return runtimehttp.HealthProbe{Name: "plugins", Probe: func(ctx context.Context) runtimehttp.HealthCheck {
-		if err := check(ctx); err != nil {
-			return runtimehttp.HealthCheck{Status: runtimehttp.HealthDegraded, Detail: "original plugin execution protection is awaiting recovery"}
-		}
-		return runtimehttp.HealthCheck{Status: runtimehttp.HealthOK}
-	}}
 }

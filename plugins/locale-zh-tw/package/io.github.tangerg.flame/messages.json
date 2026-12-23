@@ -707,6 +707,8 @@
   "agent.runTree.status.canceled": "已取消",
   "agent.unresolved.summary": "本次執行已結束，以下外部操作的結果仍未確認。",
   "agent.unresolved.operation": "未確認的操作 {{index}}",
+  "agent.unresolved.invocationId": "呼叫 ID",
+  "agent.unresolved.modelCheck": "請先核對呼叫紀錄和服務商端的請求狀態，再決定是否重試。結果未確認前，此工作階段無法繼續執行。",
   "agent.unresolved.processId": "處理程序 ID",
   "agent.unresolved.effectId": "Effect ID",
   "agent.unresolved.cause": "未確認的時機",

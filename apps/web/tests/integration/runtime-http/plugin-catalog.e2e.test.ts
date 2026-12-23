@@ -16,7 +16,13 @@ import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeS
 import { RUNTIME_SERVER_SCOPE, RUNTIME_STREAM } from "@/features/connection/public/services";
 import { createInstalledPluginLoader } from "@/features/plugins";
 import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlugins";
-import { PACKAGES_KEY, installationTarget } from "@/features/plugins/adapters/packages";
+import {
+  PACKAGES_KEY,
+  PROVIDERS_KEY,
+  installationTarget,
+  packageScopedId,
+} from "@/features/plugins/adapters/packages";
+import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { ProviderSelectionCommands } from "@/features/plugins/adapters/providerSelectionCommands";
 import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
@@ -48,8 +54,10 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       {
         client,
         useStoreNamespace: () => namespace,
-        openBrowserRealmClient: (_generation, browser, source, signal) =>
-          fixture.openBrowserClient(browser, source, signal),
+        openBrowserRealmClient: async (_generation, browser, source, signal) =>
+          browser && source
+            ? fixture.openBrowserClient(browser, source, signal)
+            : fixture.createRuntimeClient(undefined, browser),
       },
       workspace.access,
       {
@@ -308,6 +316,91 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     } finally {
       releaseCheck.resolve();
       owner.abort();
+      await client.close();
+    }
+  }, 30_000);
+
+  it("keeps healthy views live when one release and the role catalog fail independently", async () => {
+    const failed = await fixture.packageNamed("flame.project-background");
+    const healthy = await fixture.packageNamed("flame.trajectory");
+    const memory = await fixture.packageNamed("flame.memory");
+    const healthyID = packageScopedId(healthy.id, "trajectory");
+    const failedID = packageScopedId(failed.id, "background");
+    let roles = 0;
+    let failRelease = true;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "bindings.roles") {
+        roles++;
+        return new Response(null, { status: 503 });
+      }
+      if (
+        method === "plugins.release" &&
+        failRelease &&
+        (JSON.parse(String(init?.body)) as { params: { installationId: string } }).params
+          .installationId === failed.id
+      )
+        return new Response(null, { status: 503 });
+      return fetch(url, init);
+    });
+    const web = openWebSession(client, "");
+    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+    web.connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
+    const { installed, workspace } = createCatalog(() => client);
+    const view = (id: string) => contributionsTo(WORKSPACE_VIEW).find((row) => row.value.id === id);
+    const admitted = Promise.withResolvers<void>();
+    const recovered = Promise.withResolvers<void>();
+    const observe = () => {
+      if (view(healthyID)) admitted.resolve();
+      if (view(failedID)) recovered.resolve();
+    };
+    const stop = subscribeContributions(observe);
+    const host = await startKernel([
+      definePlugin({
+        name: "flame.test.isolated-catalog",
+        provides: { stream: RUNTIME_STREAM, scope: RUNTIME_SERVER_SCOPE },
+        setup: () => ({ stream: web.connection.stream, scope: web.connection.scope }),
+      }),
+      createWorkspaceEventsPlugin(web.agent.access, web.connection.capabilities, () => client),
+      createInstalledPluginLoader(installed),
+    ]);
+    try {
+      observe();
+      await within(admitted.promise, "the unaffected view being installed");
+      expect(view(failedID)).toBeUndefined();
+      expect(roles).toBe(0);
+      const original = view(healthyID)!.entry;
+      const providers = contributionsTo(DATA_PROVIDER).find(
+        ({ entry }) => entry.key === PROVIDERS_KEY,
+      );
+      if (!providers) throw new Error("missing independent role reader");
+      await expect(providers.value.fetcher()).rejects.toThrow();
+      expect(roles).toBe(1);
+      expect(view(healthyID)?.entry).toBe(original);
+      failRelease = false;
+      const disabled = await fixture.client.plugins.setEnabled({
+        ...installationTarget(memory),
+        enabled: false,
+      });
+      try {
+        await within(
+          recovered.promise,
+          "the unavailable release being admitted on a catalog change",
+        );
+        expect(view(healthyID)?.entry).toBe(original);
+        expect(roles).toBe(1);
+      } finally {
+        await fixture.client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
+      }
+    } finally {
+      stop();
+      await stopKernel(host);
+      queryClient.removeQueries({ queryKey: [PACKAGES_KEY] });
+      await installed.dispose();
+      workspace.dispose();
+      web.dispose();
       await client.close();
     }
   }, 30_000);

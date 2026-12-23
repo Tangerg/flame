@@ -122,11 +122,11 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	info := testsupport.Must(rt.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID.String()}))
 	key := info.Key()
 	item := testsupport.Must(rt.GetItem(ctx, protocol.GetItemRequest{SessionKey: key, ItemID: childItemID.ItemID.String()}))
-	target := item.Feedback
-	if target == nil || len(target.Sources) != 1 {
-		t.Fatalf("child feedback target = %+v", target)
+	roles := testsupport.Must(rt.ListRoles(ctx, protocol.ListRolesRequest{Role: pluginsdk.FeedbackReference}))
+	if item.EvidenceDigest == "" || len(roles.Data) != 1 || roles.Data[0].Selected == nil {
+		t.Fatalf("child evidence or selected source missing: %+v, %+v", item, roles)
 	}
-	vote := protocol.FeedbackRequest{SessionKey: key, Observation: protocol.Observation{Target: target.Ref, Source: target.Sources[0], Digest: target.Digest, Payload: jsontext.Value(`{"rating":"negative","text":"  misses the requested behavior  "}`)}}
+	vote := protocol.FeedbackRequest{SessionKey: key, Observation: protocol.Observation{Target: protocol.Ref{Type: "Item", ID: item.ID}, Source: *roles.Data[0].Selected, Digest: item.EvidenceDigest, Payload: jsontext.Value(`{"rating":"negative","text":"  misses the requested behavior  "}`)}}
 	var notes []string
 	for range 5 {
 		accepted, err := rt.RecordFeedback(ctx, vote, protocol.CommandOptions{IdempotencyKey: rand.Text()})
@@ -204,7 +204,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			attempts = append(attempts, entry)
 		}
 		for _, note := range entry.Annotations {
-			if entry.ItemID != item.ID || note.Digest != target.Digest || note.CreatedAt.After(trajectory.ObservedAt) || note.Source.Contract != pluginsdk.FeedbackReference {
+			if entry.ItemID != item.ID || note.Digest != item.EvidenceDigest || note.CreatedAt.After(trajectory.ObservedAt) || note.Source.Contract != pluginsdk.FeedbackReference {
 				t.Fatalf("feedback detached from observed child: %+v", note)
 			}
 			var signal map[string]string

@@ -1,4 +1,4 @@
-import { sourceKey } from "../application/workflowProviders";
+import { sourceKey } from "../application/sourceKey";
 import { useState, useSyncExternalStore } from "react";
 import { type PluginInstallation, type Role, type Source } from "@flame/runtime-client/wire";
 import { Button, PanelSection, Select, Toolbar, Alert, Icon, ListBox } from "@flame/ui";
@@ -47,6 +47,7 @@ export function ProviderSelections({
               <ProviderRole
                 key={current.role}
                 current={current}
+                stale={providers.isFetching || providers.error !== null}
                 installations={installations}
                 operations={operations}
               />
@@ -70,10 +71,12 @@ export function ProviderSelections({
 
 function ProviderRole({
   current,
+  stale,
   installations,
   operations,
 }: {
   current: Role;
+  stale: boolean;
   installations: PluginInstallation[];
   operations: PackageOperations;
 }) {
@@ -105,7 +108,7 @@ function ProviderRole({
   const chosenKey = selected ? sourceKey(selected) : clear;
   const available = !selected || candidates.some((value) => sourceKey(value) === chosenKey);
   async function select() {
-    if (candidate === undefined) return;
+    if (stale || candidate === undefined) return;
     if (await commands.select({ role, version, selected: candidate })) clearDraft();
   }
   return (
@@ -125,7 +128,7 @@ function ProviderRole({
           placeholder={t("packages.providers.choose")}
           value={draft ?? (available ? chosenKey : null)}
           onValueChange={(value) => setDraftChoice({ source: commands, version, value })}
-          disabled={busy || !!unconfirmed || operations.signal.aborted}
+          disabled={stale || busy || !!unconfirmed || operations.signal.aborted}
           items={[
             { value: clear, label: t("packages.providers.unselected") },
             ...candidates.map((source) => ({
@@ -151,7 +154,7 @@ function ProviderRole({
         </Select>
         {candidate !== undefined && draft !== chosenKey && (
           <Button
-            disabled={!!unconfirmed || operations.signal.aborted}
+            disabled={stale || !!unconfirmed || operations.signal.aborted}
             onClick={() => void select()}
             variant="tertiary"
             isPending={busy && !unconfirmed}

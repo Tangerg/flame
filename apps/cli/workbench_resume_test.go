@@ -32,7 +32,7 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 			{
 				Interrupt: conversation.Approval{
 					ReviewTarget: target("run_child", approvalItem), Title: "Continue?",
-					Tool:    &conversation.ToolCall{Origin: protocol.ToolPlugin, Name: "verify", Status: conversation.ToolRunning},
+					Tool:    &conversation.ToolCall{Origin: protocol.ToolMCP, Name: "verify", Status: conversation.ToolRunning},
 					Reasons: []string{"externalTool"}, Risk: protocol.RiskHigh,
 				},
 				Answer: conversation.ApprovalAnswer{Decision: protocol.DecisionAllow},

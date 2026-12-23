@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
@@ -328,7 +329,8 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 	}
 	lifetime.mcpCoordinator = mcpCoordinator
 	pluginBindings, err := plugins.NewBindings(plugins.BindingsConfig{Connector: mcpCoordinator,
-		Host: policy.framework.host, Selections: cfg.stores.ProviderSelections,
+		SelectionResources: pluginservices.SelectionResources,
+		Host:               policy.framework.host, Selections: cfg.stores.ProviderSelections,
 		Store: cfg.stores.PluginCompositions, Installations: cfg.stores.Installations,
 		ReadSnapshot: cfg.stores.ReadSnapshot,
 		Publish:      policy.invalidations.publish,
@@ -365,7 +367,7 @@ func assembleBootRecovery(cfg assemblyConfig, execution executionComposition, ca
 	// source change may settle or lose them.
 	policy.invalidations.follow(func(notice invalidation.Notice) {
 		switch notice.Resource {
-		case invalidation.MCP, invalidation.Plugins, invalidation.Models, invalidation.Resync:
+		case invalidation.MCP, invalidation.Plugins, invalidation.Bindings, invalidation.Models, invalidation.Resync:
 			ownershipRecovery.Wake()
 		}
 	})

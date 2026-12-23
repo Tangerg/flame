@@ -123,6 +123,10 @@ func (c *Coordinator) SetToolExposure(ctx context.Context, ref tool.Ref, version
 		return ErrDirectoryRevisionConflict
 	}
 	exposure := views[index].Exposure
+	before := exposure.Effective()
+	if exposure.Choice.Enabled == enabled && exposure.Choice.Revision != "" {
+		return complete(write.requestCtx, func(context.Context) (Exposure, error) { return exposure, nil })
+	}
 	if err := complete(write.requestCtx, func(tx context.Context) (Exposure, error) {
 		previous := exposure.Choice.Revision
 		exposure.Choice = tool.ExposureChoice{Enabled: enabled, Revision: rand.Text()}
@@ -132,5 +136,8 @@ func (c *Coordinator) SetToolExposure(ctx context.Context, ref tool.Ref, version
 	}
 	write.unlock()
 	c.invalidations.Notify(invalidation.ForMCP(server))
+	if before != exposure.Effective() {
+		c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Tools})
+	}
 	return nil
 }

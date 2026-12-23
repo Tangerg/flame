@@ -2368,19 +2368,12 @@ func (t ToolID) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("origin", "builtin"), "name", object),
 		requiredWhen(object.equals("origin", "builtin"), "version", object),
 		requiredWhen(object.equals("origin", "builtin"), "fingerprint", object),
-		forbiddenWhen(object.equals("origin", "builtin"), "source", object),
 		forbiddenWhen(object.equals("origin", "builtin"), "serverId", object),
 		allowedValuesWhen(object.equals("origin", "builtin"), "name", object, []string{"apply_patch", "ask_user", "create_goal", "delegate_task", "edit", "enter_plan_mode", "exit_plan_mode", "get_goal", "glob", "grep", "list_skills", "load_skill", "propose_skill", "read", "read_shell_output", "read_skill_resource", "read_tool_result", "release_shell", "report_goal_outcome", "run_script", "search_tools", "set_plan", "shell", "stop_shell"}),
-		requiredWhen(object.equals("origin", "plugin"), "name", object),
-		requiredWhen(object.equals("origin", "plugin"), "version", object),
-		requiredWhen(object.equals("origin", "plugin"), "fingerprint", object),
-		requiredWhen(object.equals("origin", "plugin"), "source", object),
-		forbiddenWhen(object.equals("origin", "plugin"), "serverId", object),
 		requiredWhen(object.equals("origin", "mcp"), "name", object),
 		requiredWhen(object.equals("origin", "mcp"), "version", object),
 		requiredWhen(object.equals("origin", "mcp"), "fingerprint", object),
 		requiredWhen(object.equals("origin", "mcp"), "serverId", object),
-		forbiddenWhen(object.equals("origin", "mcp"), "source", object),
 	)
 	return violations
 }
@@ -2794,6 +2787,13 @@ func (i Item) validateWire(object wireObject) []FieldError {
 		nonEmptyText("historyId", i.HistoryID),
 		nonEmptyText("revision", i.Revision),
 		nonEmptyText("ordinal", i.Ordinal),
+	)
+	if object.present("evidenceDigest") {
+		violations.add(
+			textPattern("evidenceDigest", i.EvidenceDigest, "^[0-9a-f]{64}$"),
+		)
+	}
+	violations.add(
 		forbiddenWhen(object.equals("state", "open"), "finishedAt", object),
 		requiredWhen(object.equals("state", "settled"), "finishedAt", object),
 		requiredWhen(object.equals("state", "failed"), "finishedAt", object),
@@ -2916,28 +2916,6 @@ func (s SkillDetail) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (m ManagedSkill) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("id", m.ID),
-		nonEmptyText("name", m.Name),
-		nonEmptyText("version", m.Version),
-		requiredWhen(object.equals("scope", "installation"), "release", object),
-		forbiddenWhen(object.equals("scope", "installation"), "rootId", object),
-		requiredWhen(object.equals("scope", "user"), "rootId", object),
-		forbiddenWhen(object.equals("scope", "user"), "release", object),
-		requiredWhen(object.equals("scope", "repository"), "rootId", object),
-		forbiddenWhen(object.equals("scope", "repository"), "release", object),
-		requiredWhen(object.equals("scope", "installation"), "release", object),
-		forbiddenWhen(object.equals("scope", "installation"), "rootId", object),
-		requiredWhen(object.equals("scope", "user"), "rootId", object),
-		forbiddenWhen(object.equals("scope", "user"), "release", object),
-		requiredWhen(object.equals("scope", "repository"), "rootId", object),
-		forbiddenWhen(object.equals("scope", "repository"), "release", object),
-	)
-	return violations
-}
-
 func (p Publication) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3022,6 +3000,16 @@ func (i ItemReadWindow) validateWire(object wireObject) []FieldError {
 	if object.present("itemBytes") {
 		violations.add(
 			positiveNumber("itemBytes", *i.ItemBytes),
+		)
+	}
+	return violations
+}
+
+func (t Trace) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("evidenceDigest") {
+		violations.add(
+			textPattern("evidenceDigest", t.EvidenceDigest, "^[0-9a-f]{64}$"),
 		)
 	}
 	return violations
@@ -3178,7 +3166,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("format", a.Format, "^flame\\.session$"),
-		textPattern("revision", a.Revision, "^flame\\.archive\\.1$"),
+		textPattern("revision", a.Revision, "^flame\\.archive\\.2$"),
 	)
 	return violations
 }
@@ -3186,7 +3174,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 func (t Trajectory) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("revision", t.Revision, "^flame\\.trajectory\\.2$"),
+		textPattern("revision", t.Revision, "^flame\\.trajectory\\.3$"),
 	)
 	return violations
 }
@@ -3493,6 +3481,17 @@ func (a Annotation) validateWire(object wireObject) []FieldError {
 		nonEmptyText("id", a.ID),
 		nonEmptyText("sessionId", a.SessionID),
 		nonEmptyText("digest", a.Digest),
+	)
+	return violations
+}
+
+func (m ManagedSkill) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", m.ID),
+		nonEmptyText("rootId", m.RootID),
+		nonEmptyText("name", m.Name),
+		nonEmptyText("version", m.Version),
 	)
 	return violations
 }

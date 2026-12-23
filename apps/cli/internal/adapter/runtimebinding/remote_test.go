@@ -118,7 +118,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := func(prompt string) *protocol.FeedbackTarget {
+	run := func(prompt string) string {
 		t.Helper()
 		stream, err := connection.StartRun(ctx, testStartRequest(t, connection, created.ID, prompt))
 		if err != nil {
@@ -129,16 +129,20 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			if reply.Feedback == nil || len(reply.Feedback.Sources) == 0 {
-				t.Fatal("the reply has no feedback source")
+			if reply.EvidenceDigest == "" {
+				t.Fatal("the reply has no settled evidence")
 			}
-			return reply.Feedback
+			return reply.ID
 		}
 		t.Fatal("the model did not reply")
-		return nil
+		return ""
 	}
 	original := run("First reply")
-	source := original.Sources[0]
+	roles, err := connection.client.ListRoles(ctx, protocol.ListRolesRequest{Role: "flame.feedback.v2"})
+	if err != nil || len(roles.Data) != 1 || roles.Data[0].Selected == nil {
+		t.Fatalf("feedback source: %+v, %v", roles, err)
+	}
+	source := *roles.Data[0].Selected
 	path := filepath.Join(workspace, "note.txt")
 	const content = "Attached to the original submission"
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
@@ -169,12 +173,12 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	if pending, err := store.PendingWrites(); err != nil || len(pending) != 2 {
 		t.Fatalf("pending after reopening = %+v, %v", pending, err)
 	}
-	if latest := run("Newer reply"); latest.Ref == original.Ref {
+	if latest := run("Newer reply"); latest == original {
 		t.Fatal("expected a new target")
 	}
 	id, err := connection.RecordLatestFeedback(ctx, created.Key(), source, []byte(`{"text":"original","rating":"positive"}`))
-	if err != nil || id != original.Ref.ID || votes.Load() != 1 {
-		t.Fatalf("resumed feedback targeted %q, want %q in one submission, got %d submissions, %v", id, original.Ref.ID, votes.Load(), err)
+	if err != nil || id != original || votes.Load() != 1 {
+		t.Fatalf("resumed feedback targeted %q, want %q in one submission, got %d submissions, %v", id, original, votes.Load(), err)
 	}
 	blocks, err := connection.CaptureAttachments(ctx, message)
 	if err != nil || len(blocks) != 1 || blocks[0].Ref == "" || uploads.Load() != 1 {

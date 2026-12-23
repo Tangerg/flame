@@ -228,7 +228,7 @@ export function createRuntimeConnectionProjection() {
       runtimeConnectionPublication.current()?.connectionGeneration() ?? null,
     subscribeConnection: (onChange: () => void) => current().subscribeConnection(onChange),
     reportConnectionLoss: (expected: RuntimeConnectionGeneration) =>
-      current().reportConnectionLoss(expected),
+      runtimeConnectionPublication.current()?.reportConnectionLoss(expected),
   };
   const scope: RuntimeServerScope = {
     followStore: (onStore) => current().followStore(onStore),

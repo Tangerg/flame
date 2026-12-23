@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { asRunId, asSessionId, RpcError } from "@flame/runtime-client";
 import { createProviderGate, unavailableProviderStatus } from "./fakeProvider";
 import { awaitRun, watchGoal, within, sessionKey, answerText } from "./observation";
+import { installationTarget } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
@@ -14,7 +15,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     const address = { sessionId, historyId: card.session.historyId };
     const { version: slotVersion } = await client.goals.get(address);
     const gate = createProviderGate("E2E_GOAL_QUEUED_BEFORE_FAILURE", {
-      failureStatus: unavailableProviderStatus,
+      failure: unavailableProviderStatus,
     });
     fixture.providerGate = gate;
     try {
@@ -149,7 +150,24 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       await expect(fixture.client.goals.resume(stopped)).rejects.toMatchObject({
         data: { code: "budget_exceeded" },
       });
-      await fixture.client.goals.clear(stopped);
+      const author = await fixture.packageNamed("flame.goals");
+      const disabled = await fixture.client.plugins.setEnabled({
+        ...installationTarget(author),
+        enabled: false,
+      });
+      try {
+        const { current } = await fixture.client.goals.get(key);
+        expect(current).toMatchObject({
+          goalId: active.goalId,
+          actions: { stop: false, clear: true, resume: false, revise: true, replace: true },
+        });
+        await expect(fixture.client.goals.clear(stopped)).resolves.toMatchObject({
+          current: null,
+          last: { goalId: active.goalId, cause: "cleared" },
+        });
+      } finally {
+        await fixture.client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
+      }
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;
@@ -183,6 +201,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       expect(completing).toMatchObject({
         sessionId: session.card.session.id,
         status: "completing",
+        actions: { stop: false, resume: false, clear: false, revise: false, replace: false },
       });
       expect(completing).not.toHaveProperty("reason");
 

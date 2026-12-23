@@ -738,6 +738,8 @@
   "agent.runTree.status.canceled": "已取消",
   "agent.unresolved.summary": "以下外部操作的结果尚未确认。",
   "agent.unresolved.operation": "未确认的操作 {{index}}",
+  "agent.unresolved.invocationId": "调用 ID",
+  "agent.unresolved.modelCheck": "请先核对调用记录和服务商侧的请求情况，再决定是否重试。结果未确认前，此会话无法继续运行。",
   "agent.unresolved.processId": "进程 ID",
   "agent.unresolved.effectId": "Effect ID",
   "agent.unresolved.cause": "未确认的时机",

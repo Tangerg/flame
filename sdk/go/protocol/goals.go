@@ -9,6 +9,7 @@ import (
 
 type Goal struct {
 	GoalTarget
+	Actions       GoalActions   `json:"actions"`
 	Author        Source        `json:"author"`
 	Objective     string        `json:"objective"`
 	Status        GoalStatus    `json:"status"`
@@ -19,6 +20,16 @@ type Goal struct {
 	CurrentRunID  string        `json:"currentRunId,omitempty"`
 	CreatedAt     time.Time     `json:"createdAt"`
 	UpdatedAt     time.Time     `json:"updatedAt"`
+}
+
+// GoalActions describes transitions from this version. Each command still
+// checks caller access and resolves any required workflow at execution.
+type GoalActions struct {
+	Stop    bool `json:"stop"`
+	Resume  bool `json:"resume"`
+	Clear   bool `json:"clear"`
+	Revise  bool `json:"revise"`
+	Replace bool `json:"replace"`
 }
 
 //flame:enum

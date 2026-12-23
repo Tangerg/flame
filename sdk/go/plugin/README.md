@@ -35,6 +35,12 @@ The supported names are `model-context`, `model-input`, `model-selection` and
 same public descriptor. The selected provider retains document bytes and
 checks access to the requested Project and revision.
 
+`plugins.contract` describes each operation's audience, callable state and
+budget. The host reserves whole contracts or individual methods during
+assembly. Call-scoped methods always require their captured host invocation.
+A published method describes the wire format. It cannot grant the right to
+invoke it, even if a different package republishes the same reference.
+
 ## Backend unit
 
 ```go

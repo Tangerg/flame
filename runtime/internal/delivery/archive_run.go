@@ -75,7 +75,16 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (ru
 		if !ok {
 			return empty, errors.New("invalid unresolved effect cause")
 		}
-		effect, err := run.NewUnresolvedEffect(run.UnresolvedEffectConfig{EffectID: record.ID, ProcessID: record.Subject.ID, Cause: cause, Detail: record.Problem.Message})
+		config := run.UnresolvedEffectConfig{EffectID: record.ID, Cause: cause, Detail: record.Problem.Message}
+		switch {
+		case record.Kind == "process" && record.Subject.Type == "process":
+			config.ProcessID = record.Subject.ID
+		case record.Kind == "modelCall" && record.Subject.Type == "Invocation":
+			config.ModelCallID = record.Subject.ID
+		default:
+			return empty, errors.New("invalid unresolved effect subject")
+		}
+		effect, err := run.NewUnresolvedEffect(config)
 		if err != nil {
 			return empty, err
 		}

@@ -1,6 +1,6 @@
 import {
   createTranslator,
-  type ComponentContext,
+  type WorkbenchContext,
   type RootRunSettlement,
 } from "@flame/component-sdk";
 import { catalogs } from "./catalogs";
@@ -19,7 +19,7 @@ const copy = {
 >;
 
 export async function announceSettlement(
-  context: ComponentContext,
+  context: WorkbenchContext,
   settlement: RootRunSettlement,
   locale: string,
   signal: AbortSignal,

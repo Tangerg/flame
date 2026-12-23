@@ -56,7 +56,7 @@ func (i *interactionSession) terminalFacts(tree *executionTree, records []scoper
 func (i *interactionSession) terminalFact(processID scoperun.ProcessID, termination scoperun.Termination, unknown []unresolvedExecutionEffect, duration time.Duration) (runs.SegmentEnded, error) {
 	cancellation, canceled := cancellationFromTermination(termination)
 	unresolvedBeyondModel := slices.ContainsFunc(unknown, func(pending unresolvedExecutionEffect) bool {
-		return processID.Contains(pending.id.Process) && !pending.modelCall
+		return processID.Contains(pending.id.Process) && pending.modelCallID == ""
 	})
 	if canceled && !unresolvedBeyondModel {
 		return runs.NewCancellationEnded(cancellation, duration), nil

@@ -11,7 +11,7 @@ import {
 } from "react";
 import {
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
 import * as token from "@flame/ui/tokens.stylex";
@@ -57,7 +57,7 @@ export function JsonImport({
   settings,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: MCPSettings;
   t: Translate;
 }) {

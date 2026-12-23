@@ -8,6 +8,7 @@ import (
 func registerSkillValues(s *Shapes) {
 	nonEmpty[protocol.DiscoverSkillsRequest](s, "workspaceId")
 	nonEmpty[protocol.SkillDetailRequest](s, "workspaceId", "skillId", "version")
+	nonEmpty[protocol.ManagedSkill](s, "id", "rootId", "name", "version")
 	nonEmpty[protocol.SetSkillStateRequest](s, "skillId", "version")
 	nonEmpty[protocol.SkillIssue](s, "name", "detail")
 	nonEmpty[protocol.ListSkillProposalsRequest](s, "workspaceId")
@@ -21,7 +22,7 @@ func registerSkillValues(s *Shapes) {
 		return result
 	}
 	for _, v := range []ObjectConstraintSpec{
-		{GoType: typeOf[protocol.Skill]()}, {GoType: typeOf[protocol.SkillDetail]()}, {GoType: typeOf[protocol.ManagedSkill]()},
+		{GoType: typeOf[protocol.Skill]()}, {GoType: typeOf[protocol.SkillDetail]()},
 	} {
 		v.Rules = []ConditionalRule{
 			{When: whenEquals("scope", string(protocol.SkillScopeInstallation)), Required: []string{"release"}, Forbidden: []string{"rootId"}},

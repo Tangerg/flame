@@ -11,21 +11,7 @@ import {
 } from "@flame/runtime-client";
 import { type GoalCommandsGateway } from "@/features/goal/application/ports/goalCommandsGateway";
 import { type GoalCommandOwner } from "@/features/goal/application/goalCommands";
-import { GOAL_MATERIAL, type GoalReadModel } from "@/features/goal/application/goalReadModel";
-function toGoalReadModel(goal: Goal): GoalReadModel {
-  return {
-    sessionId: goal.sessionId,
-    historyId: goal.historyId,
-    goalId: goal.goalId,
-    version: goal.version,
-    currentRunId: goal.currentRunId,
-    author: goal.author,
-    objective: goal.objective,
-    status: goal.status,
-    ...(goal.reason ? { reason: { ...goal.reason } } : {}),
-    createdAt: goal.createdAt,
-  };
-}
+import { GOAL_MATERIAL } from "@/features/goal/application/goalReadModel";
 
 function assertGoalSession(context: SessionKey, goal: Goal) {
   if (goal.sessionId !== context.sessionId || goal.historyId !== context.historyId) {
@@ -94,7 +80,7 @@ export function bindGoalRuntime(
     GOAL_MATERIAL,
     (_sessionId, snapshot) => ({
       historyId: snapshot.info.card.session.historyId,
-      current: snapshot.info.current.goal ? toGoalReadModel(snapshot.info.current.goal) : null,
+      current: snapshot.info.current.goal ?? null,
     }),
   );
   return () => {

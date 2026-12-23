@@ -1,4 +1,5 @@
 export const ko: Record<string, string> = {
+  "providers.unavailable": "제공업체를 사용할 수 없음",
   "providers.connection.remove": "저장된 연결 삭제",
   "providers.connection.remove.title": "저장된 연결을 삭제할까요?",
   "providers.connection.remove.body":

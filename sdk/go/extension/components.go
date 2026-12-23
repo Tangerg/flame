@@ -19,6 +19,22 @@ func (ComponentScope) Values() []string {
 
 func (s ComponentScope) Valid() bool { return slices.Contains(s.Values(), string(s)) }
 
+// A resource identifies a host-defined family of operations. A component
+// supplies only its captured target when requesting a Use.
+type ComponentResource string
+
+const (
+	ResourceFiles        ComponentResource = "files"
+	ResourceChanges      ComponentResource = "changes"
+	ResourceRepositories ComponentResource = "repositories"
+	ResourceTasks        ComponentResource = "tasks"
+	ResourceTaskSessions ComponentResource = "taskSessions"
+)
+
+func (ComponentResource) Values() []string {
+	return []string{string(ResourceFiles), string(ResourceChanges), string(ResourceRepositories), string(ResourceTasks), string(ResourceTaskSessions)}
+}
+
 type ComponentPlacement string
 
 const (

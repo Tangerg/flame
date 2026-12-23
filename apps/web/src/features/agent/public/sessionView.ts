@@ -34,7 +34,7 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
 };
 
 export interface Message {
-  evidence?: Pick<Item, "id" | "historyId" | "feedback">;
+  evidence?: Pick<Item, "id" | "historyId" | "evidenceDigest">;
   id: string;
   role: MessageRole;
   phase?: AgentMessagePhase;

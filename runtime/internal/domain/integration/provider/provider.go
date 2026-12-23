@@ -258,6 +258,11 @@ type Patch struct {
 
 func (p Patch) Empty() bool { return p.Enabled == nil && p.APIKey.Empty() && p.BaseURL.Empty() }
 
+// Removing a saved destination or disabling it needs no live adapter.
+func (p Patch) RequiresProfile() bool {
+	return p.APIKey.kind == changeSet || p.BaseURL.kind == changeSet || p.Enabled != nil && *p.Enabled
+}
+
 func (p Patch) ClearsConnection() bool {
 	return p.APIKey.kind == changeClear && p.BaseURL.kind == changeClear
 }

@@ -106,6 +106,8 @@ func (c *Coordinator) withdrawExternal() error {
 func (c *Coordinator) reconcileExternal(ctx context.Context) error {
 	definitions, err := c.external.List(ctx)
 	if err != nil {
+		// Readers must discard the withdrawn directory even if its replacement is unavailable.
+		c.invalidations.Notify(invalidation.ForMCP())
 		return err
 	}
 	ids := make([]mcpserver.ID, 0, len(definitions))

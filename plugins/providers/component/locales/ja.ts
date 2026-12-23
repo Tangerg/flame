@@ -1,4 +1,5 @@
 export const ja: Record<string, string> = {
+  "providers.unavailable": "プロバイダーを利用できません",
   "providers.connection.remove": "保存済みの接続を削除",
   "providers.connection.remove.title": "保存済みの接続を削除しますか？",
   "providers.connection.remove.body":

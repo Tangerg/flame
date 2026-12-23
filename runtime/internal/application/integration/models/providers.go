@@ -1,12 +1,11 @@
 package models
 
 import (
-	"cmp"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -14,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	"github.com/Tangerg/scope/models/catalog"
@@ -21,18 +21,13 @@ import (
 )
 
 type ProviderSummary struct {
-	Version               string
-	Source                extension.ContributionSource
-	Enabled               bool
-	ID                    string
-	BaseURL               *string
-	CredentialSource      provider.KeySource
-	Configured            bool
-	RequiresAPIKey        bool
-	Endpoint              flamemodel.EndpointPolicy
-	RequiresBaseURL       bool
-	EmbeddingCapable      bool
-	DefaultEmbeddingModel *string
+	ID               string
+	Version          string
+	Enabled          bool
+	BaseURL          *string
+	CredentialSource provider.KeySource
+	Configured       bool
+	Profile          *ProviderProfile
 }
 
 var (
@@ -54,31 +49,77 @@ var ErrProviderCredentialsRejected = errors.New("models: provider credentials re
 
 var ErrModelDiscoveryFailed = errors.New("models: model discovery failed")
 
-func (c *Coordinator) ListProviders(ctx context.Context) ([]ProviderSummary, error) {
+func (c *Coordinator) ListProviders(ctx context.Context, filter string) ([]ProviderSummary, error) {
+	if filter != "" {
+		entry, profile, err := c.provider(ctx, filter)
+		if errors.Is(err, ErrProviderUnsupported) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return []ProviderSummary{providerSummary(filter, profile, entry)}, nil
+	}
 	entries, err := c.providers.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	profiles, err := c.catalog.Profiles(ctx, "")
 	if err != nil {
 		return nil, err
 	}
 	byID := make(map[string]provider.Provider, len(entries))
 	for _, entry := range entries {
 		byID[entry.ID()] = entry
+		if _, known := profiles[entry.ID()]; !known {
+			profiles[entry.ID()] = nil
+		}
 	}
-	metadata, err := c.catalog.Profiles(ctx)
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(metadata, func(first, second ProviderProfile) int { return cmp.Compare(first.Metadata.ID(), second.Metadata.ID()) })
-	out := make([]ProviderSummary, 0, len(metadata))
-	for _, meta := range metadata {
-		out = append(out, providerSummary(meta, byID[meta.Metadata.ID()]))
+	out := make([]ProviderSummary, 0, len(profiles))
+	for _, id := range slices.Sorted(maps.Keys(profiles)) {
+		out = append(out, providerSummary(id, profiles[id], byID[id]))
 	}
 	return out, nil
 }
 
+// Configuration survives the absence or failure of its selected adapter.
+func (c *Coordinator) provider(ctx context.Context, id string) (provider.Provider, *ProviderProfile, error) {
+	entry, found, err := c.providers.Get(ctx, id)
+	if err != nil {
+		return provider.Provider{}, nil, err
+	}
+	profiles, err := c.catalog.Profiles(ctx, id)
+	if err != nil {
+		return provider.Provider{}, nil, err
+	}
+	profile, known := profiles[id]
+	if !found {
+		if !known {
+			return provider.Provider{}, nil, ErrProviderUnsupported
+		}
+		entry, err = provider.New(id)
+	}
+	return entry, profile, err
+}
+
+func (c *Coordinator) activeProvider(ctx context.Context, id string) (provider.Provider, ProviderProfile, error) {
+	entry, profile, err := c.provider(ctx, id)
+	if err != nil {
+		return provider.Provider{}, ProviderProfile{}, err
+	}
+	if profile == nil {
+		return provider.Provider{}, ProviderProfile{}, ErrModelDiscoveryFailed
+	}
+	return entry, *profile, nil
+}
+
 func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, patch provider.Patch, complete operation.Reply[ProviderSummary]) error {
-	profile, err := c.catalog.Profile(ctx, id)
+	_, profile, err := c.provider(ctx, id)
 	if err != nil {
 		return err
+	}
+	if profile == nil && patch.RequiresProfile() {
+		return ErrModelDiscoveryFailed
 	}
 	if patch.Empty() {
 		return fmt.Errorf("%w: provider %q has no changes", ErrProviderUpdateRequired, id)
@@ -88,10 +129,18 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 		if err != nil {
 			return ProviderSummary{}, err
 		}
-		if version != providerSummary(profile, previous).Version {
+		if version != providerSummary(id, profile, previous).Version {
 			return ProviderSummary{}, ErrProviderChanged
 		}
+		if profile != nil {
+			if err := c.catalog.CheckSource(tx, id, profile.Source); err != nil {
+				return ProviderSummary{}, err
+			}
+		}
 		entry, err := c.providers.Update(tx, id, patch, func(entry provider.Provider) error {
+			if profile == nil {
+				return nil
+			}
 			if !patch.APIKey.Empty() {
 				if _, err := entry.KeyFor(profile.Source); err != nil {
 					return err
@@ -102,7 +151,7 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 		if err != nil {
 			return ProviderSummary{}, err
 		}
-		return providerSummary(profile, entry), nil
+		return providerSummary(id, profile, entry), nil
 	}); err != nil {
 		return err
 	}
@@ -122,15 +171,11 @@ func (p ProviderProfile) validateEndpoint(entry provider.Provider, patch provide
 }
 
 func (c *Coordinator) TestProvider(ctx context.Context, id, version, model string) (ProviderTestOutcome, error) {
-	profile, err := c.catalog.Profile(ctx, id)
+	entry, profile, err := c.activeProvider(ctx, id)
 	if err != nil {
 		return "", err
 	}
-	entry, err := c.entry(ctx, id)
-	if err != nil {
-		return "", err
-	}
-	if providerSummary(profile, entry).Version != version {
+	if providerSummary(id, &profile, entry).Version != version {
 		return "", ErrProviderChanged
 	}
 	if !entry.Enabled() || !profile.configurationSatisfied(entry) {
@@ -139,7 +184,6 @@ func (c *Coordinator) TestProvider(ctx context.Context, id, version, model strin
 	probeContext, cancelProbe := context.WithTimeout(ctx, c.probeTimeout)
 	defer cancelProbe()
 	probeErr := c.checkConnection(probeContext, profile, entry, model)
-	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Models})
 	if errors.Is(probeErr, ErrProviderChanged) {
 		return "", ErrProviderChanged
 	}
@@ -183,11 +227,7 @@ type Catalog struct {
 }
 
 func (c *Coordinator) ListModels(ctx context.Context, providerID string) (Catalog, error) {
-	profile, err := c.catalog.Profile(ctx, providerID)
-	if err != nil {
-		return Catalog{}, err
-	}
-	entry, err := c.entry(ctx, providerID)
+	entry, profile, err := c.activeProvider(ctx, providerID)
 	if err != nil {
 		return Catalog{}, err
 	}
@@ -220,20 +260,8 @@ func (c *Coordinator) ListModels(ctx context.Context, providerID string) (Catalo
 	return Catalog{Models: out, Enabled: enabled}, nil
 }
 
-func (c *Coordinator) entry(ctx context.Context, id string) (provider.Provider, error) {
-	entry, ok, err := c.providers.Get(ctx, id)
-	if err != nil || ok {
-		return entry, err
-	}
-	return provider.New(id)
-}
-
 func (c *Coordinator) configuredProvider(ctx context.Context, id string) (ProviderMetadata, provider.Provider, error) {
-	profile, err := c.catalog.Profile(ctx, id)
-	if err != nil {
-		return ProviderMetadata{}, provider.Provider{}, err
-	}
-	entry, err := c.entry(ctx, id)
+	entry, profile, err := c.activeProvider(ctx, id)
 	if err != nil {
 		return ProviderMetadata{}, provider.Provider{}, err
 	}
@@ -246,33 +274,20 @@ func (c *Coordinator) configuredProvider(ctx context.Context, id string) (Provid
 	return profile.Metadata, entry, nil
 }
 
-func providerSummary(profile ProviderProfile, entry provider.Provider) ProviderSummary {
-	meta := profile.Metadata
-	var baseURL *string
-	if configuredBaseURL, present := entry.BaseURL(); present {
-		value := configuredBaseURL.String()
-		baseURL = &value
-	}
+func providerSummary(id string, profile *ProviderProfile, entry provider.Provider) ProviderSummary {
+	endpoint, present := entry.BaseURL()
 	credential, _ := entry.Credential()
 	keySource, _ := credential.Source()
-	source := profile.Source
-	endpoint, _ := entry.BaseURL()
-	// Rotate the revision on every write, including a credential-only edit. Never fingerprint a secret into a public tag.
-	version := sha256.Sum256(fmt.Appendf(nil, "%q", []string{meta.ID(), entry.Revision(), source.InstallationID, source.Release, source.Contribution, endpoint.String(), string(keySource)}))
-	var defaultEmbeddingModel *string
-	if value, present := meta.Embedding().DefaultModel(); present {
-		defaultEmbeddingModel = &value
+	summary := ProviderSummary{ID: id, Profile: profile, Enabled: entry.Enabled(), CredentialSource: keySource}
+	if present {
+		summary.BaseURL = new(endpoint.String())
 	}
-	return ProviderSummary{
-		ID:               meta.ID(),
-		BaseURL:          baseURL,
-		CredentialSource: keySource,
-		Version:          fmt.Sprintf("%x", version), Source: source, Enabled: entry.Enabled(),
-		Configured:            profile.configurationSatisfied(entry),
-		RequiresAPIKey:        meta.RequiresAPIKey(),
-		Endpoint:              profile.Endpoint,
-		RequiresBaseURL:       meta.RequiresConfiguredEndpoint(),
-		EmbeddingCapable:      meta.Embedding().Supported(),
-		DefaultEmbeddingModel: defaultEmbeddingModel,
+	var source extension.ContributionSource
+	if profile != nil {
+		source = profile.Source
+		summary.Configured = profile.configurationSatisfied(entry)
 	}
+	// Revision rotates on credential edits. Never fingerprint a secret into a public tag.
+	summary.Version = identity.DigestStrings("provider", id, entry.Revision(), source.InstallationID, source.Release, source.Contribution, endpoint.String(), string(keySource)).String()
+	return summary
 }

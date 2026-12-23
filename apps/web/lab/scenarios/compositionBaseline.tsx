@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
-import { type ComponentContext } from "@flame/component-sdk";
+import { type WorkbenchContext } from "@flame/component-sdk";
 import { type PluginClientComponent } from "@flame/runtime-client/wire";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { loadPluginsForTest } from "@/test/kernel";
@@ -97,7 +97,7 @@ export async function createCompositionFixture(
     location.origin,
   );
   const compositions = new ComponentCompositions(runtime, modules, generation, lifetime);
-  function Board({ context }: { context: ComponentContext }) {
+  function Board({ context }: { context: WorkbenchContext }) {
     return context.compose({
       pointId: "frames",
       target: { scope: "installation", reference: reference.installationId },

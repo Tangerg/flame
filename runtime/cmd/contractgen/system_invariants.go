@@ -19,6 +19,30 @@ func systemInvariants() []invariantEntry {
 		Why:        "Manual and automatic openings must check the same history within admission. An optional caller condition can only narrow this permission.",
 		Boundaries: []string{boundaryRunsAdmission, boundaryGoalsLifecycle},
 	}, {
+		Key:        "readiness_matches_global_admission",
+		Why:        "New RPC and content operations require a live Runtime and the original storage lease. Recovery of one provider can only restrict work that requires it.",
+		Boundaries: []string{"health.ready", "runtime.describe", "content.stage", "content.read"},
+	}, {
+		Key:        "history_evidence_survives_author_changes",
+		Why:        "Item evidence and recorded annotations retain their identity when a role changes. A new observation must verify its subject and active source at commit.",
+		Boundaries: []string{"sessions.watch", "items.list", "trajectory.list", "feedback.record"},
+	}, {
+		Key:        "selection_changes_invalidate_dependent_resources",
+		Why:        "A changed selection invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.",
+		Boundaries: []string{"bindings.choose", "runtime.watch"},
+	}, {
+		Key:        "host_managed_resources_survive_author_withdrawal",
+		Why:        "A missing adapter cannot hide a saved configuration, reassign a proposal, prevent a personal library move or forbid clearing an eligible Goal. Actions requiring an original author keep that authority.",
+		Boundaries: []string{"providers.list", "skills.library", "skills.setState", "goals.clear", boundaryGoalsLifecycle},
+	}, {
+		Key:        "component_access_is_composed_by_the_host",
+		Why:        "An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.",
+		Boundaries: []string{"host.acquire", "runtime.describe", "plugins.contract", "plugins.call", "plugins.stream"},
+	}, {
+		Key:        "model_dispatch_requires_transport_evidence",
+		Why:        "A proven unsent request consumes no physical attempt. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.",
+		Boundaries: []string{"invocations.attempts", "runs.get", boundaryRunsRecovery, boundaryRunsAdmission},
+	}, {
 		Key:        "moves_invalidate_previous_and_current_membership",
 		Why:        "A project or workspace losing a Session must refresh even after the move or deletion. Only a currently matching scope may receive a reference.",
 		Boundaries: []string{"runtime.watch", "sessions.update", boundarySessionsDelete, boundarySessionsImport},

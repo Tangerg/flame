@@ -12,13 +12,13 @@ import (
 )
 
 func (s *Handler) ListProviders(ctx context.Context, in protocol.ListProvidersRequest) (*protocol.Page[protocol.Provider], error) {
-	providers, err := s.models.ListProviders(ctx)
+	providers, err := s.models.ListProviders(ctx, in.Provider)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]protocol.Provider, 0, len(providers))
 	for _, provider := range providers {
-		if in.Provider != "" && provider.ID != in.Provider || in.Enabled != nil && *in.Enabled != provider.Enabled {
+		if in.Enabled != nil && *in.Enabled != provider.Enabled {
 			continue
 		}
 		wire, err := presentProvider(provider)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/destructive"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
 	skillspec "github.com/Tangerg/scope/skills"
@@ -18,6 +19,7 @@ var (
 	ErrPublicationRefused     = errors.New("skills: original file publication was refused")
 	ErrUnsafeProposal         = errors.New("skills: dangerous instruction")
 	ErrInvalidName            = errors.New("skills: invalid name")
+	ErrUnchanged              = errors.New("skills: entry already has the requested state")
 	ErrConflict               = errors.New("skills: destination already exists")
 	ErrProposalChanged        = errors.New("skills: proposal content changed")
 	ErrProposalQueueFull      = errors.New("skills: proposal review queue is full")
@@ -100,6 +102,30 @@ type Entry struct {
 	Name                          string
 	Description                   string
 	Lifecycle                     Lifecycle
+}
+
+// The logical entry survives a move. A replacement at the same path must
+// never satisfy a review of the previous directory or document.
+func (e Entry) ID() string {
+	return identity.DigestStrings("managed-skill", e.RootID, e.Name).String()
+}
+
+func (e Entry) Version() string {
+	return identity.DigestStrings(e.ID(), e.Revision, e.DirectoryID, string(e.Lifecycle)).String()
+}
+
+func (e Entry) Move(version string, to Lifecycle) (Entry, error) {
+	if version != e.Version() {
+		return Entry{}, ErrConflict
+	}
+	if err := to.Validate(); err != nil {
+		return Entry{}, err
+	}
+	if e.Lifecycle == to {
+		return Entry{}, ErrUnchanged
+	}
+	e.Lifecycle = to
+	return e, nil
 }
 
 func (e Entry) Validate() error {

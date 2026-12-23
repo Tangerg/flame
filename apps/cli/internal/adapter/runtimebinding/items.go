@@ -127,7 +127,7 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 		return conversation.Block{}, err
 	}
 	body := item.Body
-	b := conversation.Block{Feedback: item.Feedback, ID: item.ID, RunID: item.RunID, CreatedAt: item.CreatedAt, Status: conversation.BlockStatusCompleted}
+	b := conversation.Block{EvidenceDigest: item.EvidenceDigest, ID: item.ID, RunID: item.RunID, CreatedAt: item.CreatedAt, Status: conversation.BlockStatusCompleted}
 	switch body.Type {
 	case protocol.BodyMessage:
 		switch item.State {

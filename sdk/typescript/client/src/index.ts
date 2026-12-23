@@ -39,18 +39,17 @@ export type { PendingComponentCommand } from "./componentJournal";
 export type { StreamingResult } from "./stream";
 export { applySessionChange } from "./stream";
 export type { RunCommandRecovery } from "./runCommands";
-export {
-  createFlameClient,
-  connectComponentClient,
-  componentRuntime,
-  fileComponentRuntime,
-} from "./sdk";
+export { createFlameClient, connectComponentClient } from "./sdk";
+export type { FlameClient, FlameClientOptions, ComponentClient } from "./sdk";
+export { componentRuntime, fileComponentRuntime } from "./componentRuntime";
 export type {
-  FlameClient,
-  FlameClientOptions,
-  ComponentRuntime,
+  ComponentAccess,
+  WorkbenchRuntime,
+  SessionRuntime,
+  ToolResultRuntime,
+  WorkspaceRuntime,
   FileComponentRuntime,
-} from "./sdk";
+} from "./componentRuntime";
 export { HTTP_ENDPOINTS, PROTOCOL_VERSION } from "@flame/runtime-client/wire";
 export type {
   ServerCapabilities,
@@ -126,7 +125,6 @@ export type {
   Attempt,
   AttemptState,
   Annotation,
-  FeedbackTarget,
   FeedbackRequest,
   Actor,
   Span,

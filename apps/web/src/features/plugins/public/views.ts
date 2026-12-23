@@ -31,6 +31,11 @@ export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | u
     if (!id.startsWith(PACKAGE_ID_PREFIX)) return undefined;
     if (!settlement || settlement.generation !== generation) return { kind: "checking" };
     if (settlement.failure) return { kind: "failed", failure: settlement.failure };
+    for (const [installationId, failure] of settlement.failures) {
+      if (id.startsWith(packageScopedId(installationId, ""))) {
+        return { kind: "failed", failure, settingsTarget: packageId(installationId) };
+      }
+    }
     const installation = settlement.installations.find((item) =>
       id.startsWith(packageScopedId(item.id, "")),
     );

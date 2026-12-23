@@ -10,8 +10,9 @@ import { type FlameClient } from "@flame/runtime-client";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
-import { type ComponentContext } from "@flame/component-sdk";
+import { type WorkbenchContext } from "@flame/component-sdk";
 import { replaceCachedRead } from "@/lib/queryClient";
+import { settleBeforeAbort } from "@/lib/asyncOwnership";
 import { failureMessage } from "@/lib/diagnostics";
 import { retainThemeSelection } from "@/features/theme/public/appearance";
 import { reportPluginError } from "@/extensions/errors";
@@ -43,8 +44,8 @@ function createPackageReconciler(
   moduleScope: ContributionScope,
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
-  saveFile: ComponentContext["saveFile"],
-): (installations: InstalledPackage[]) => Promise<void> {
+  saveFile: WorkbenchContext["saveFile"],
+) {
   const compositions = new ComponentCompositions(client, modules, generation, moduleScope);
   const resources = new Map<string, { signature: string; lifetime: AsyncDisposable }>();
   const reconcileLocales = createLocaleReconciler(scope, (error) =>
@@ -90,7 +91,7 @@ function createPackageReconciler(
     }
     contributeThemes(themeAccess, lifetime, installation);
   };
-  return async (installations: InstalledPackage[]) => {
+  return async (installations: InstalledPackage[], failures: Map<string, unknown>) => {
     const admitted = installations.filter((item) => item.presentation === "admitted");
     // Withholding an enabled package leaves its language eligible for the
     // dictionary the window already has.
@@ -125,8 +126,13 @@ function createPackageReconciler(
       }
       if (scope.lifetime.signal.aborted) return;
       const lifetime = scope.child(installation.id);
-      resources.set(installation.id, { signature, lifetime });
-      contributeInstallation(lifetime, installation);
+      try {
+        contributeInstallation(lifetime, installation);
+        resources.set(installation.id, { signature, lifetime });
+      } catch (error) {
+        await lifetime[asyncDisposeSymbol]();
+        failures.set(installation.id, error);
+      }
     }
   };
 }
@@ -139,7 +145,7 @@ export function registerPackageContributions(
   generation: RuntimeConnectionGeneration,
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
-  saveFile: ComponentContext["saveFile"],
+  saveFile: WorkbenchContext["saveFile"],
 ): void {
   contributeLayout(scope, "chat.search", {
     id: "pending-transcript-find",
@@ -174,12 +180,12 @@ export function registerPackageContributions(
     }),
   );
   const releases = new Map<string, Promise<InstalledPackage["release"]>>();
-  const fetcher = (_params?: unknown, caller?: AbortSignal) =>
+  const readPackages = (caller?: AbortSignal) =>
     track(async (owned) => {
       const rows = await client.plugins.list({}, owned).autoPagingToArray();
       const keep = new Set(rows.map((item) => JSON.stringify(releaseID(item))));
       for (const id of releases.keys()) if (!keep.has(id)) releases.delete(id);
-      return Promise.all(
+      const results = await Promise.allSettled(
         rows.map(async (item) => {
           const target = releaseID(item);
           const key = JSON.stringify(target);
@@ -195,11 +201,38 @@ export function registerPackageContributions(
           return { ...item, release: await release };
         }),
       );
+      owned.throwIfAborted();
+      const installations: InstalledPackage[] = [];
+      const failures = new Map<string, unknown>();
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") installations.push(result.value);
+        else failures.set(rows[index]!.id, result.reason);
+      });
+      return { installations, failures };
     }, caller);
-  scope.add(DATA_PROVIDER, { key: PACKAGES_KEY, fetcher });
+  scope.add(DATA_PROVIDER, {
+    key: PACKAGES_KEY,
+    fetcher: async (_params?: unknown, caller?: AbortSignal) => {
+      const { installations, failures } = await readPackages(caller);
+      for (const [id, error] of failures)
+        reportPluginError(packageScopedId(id, "release"), "setup", error);
+      return installations;
+    },
+  });
   const fetchProviders = (_params?: unknown, caller?: AbortSignal) =>
     track((owned) => client.bindings.roles({}, owned).autoPagingToArray(), caller);
   scope.add(DATA_PROVIDER, { key: PROVIDERS_KEY, fetcher: fetchProviders });
+
+  let pending = Promise.withResolvers<void>();
+  const requestRefresh = () => pending.resolve();
+  lifetime.defer(generation.subscribeCatalogReady(requestRefresh));
+  lifetime.defer(
+    generation.subscribeCatalogChanges((topics) => {
+      if (topics.includes("bindings")) void replaceCachedRead({ queryKey: [PROVIDERS_KEY] });
+      if (topics.includes("plugins")) requestRefresh();
+    }),
+  );
+  if (generation.catalogReady) requestRefresh();
 
   let settlement: PackageRealizationSettlement | null = null;
   const publishSettlement = (outcome: PackageRealizationOutcome) => {
@@ -215,7 +248,6 @@ export function registerPackageContributions(
   const realize = () => {
     withdrawSettlement();
     const contributions = scope.child("package-realization");
-    contributions.lifetime.defer(() => packages.workflows.publish([]));
     const reconcile = createPackageReconciler(
       contributions,
       client,
@@ -228,24 +260,23 @@ export function registerPackageContributions(
     );
     // The generation owns the task so it can join its contribution scope on failure.
     lifetime.spawn(async () => {
-      const refresh = async () => {
-        // Cache cancellation cannot retire the generation's presentation resources.
-        const rows = await fetcher();
-        if (signal.aborted) return;
-        // Missing views must be explained by the release used to settle the registry.
-        withdrawSettlement();
-        await reconcile(rows);
-        if (signal.aborted) return;
-        publishSettlement({ installations: rows, failure: null });
-        const choices = await fetchProviders();
-        if (!signal.aborted) packages.workflows.publish(choices);
-      };
       try {
-        for await (const _ of generation.pluginChanges(signal)) {
-          void replaceCachedRead({
-            predicate: ({ queryKey: [key] }) => key === PACKAGES_KEY || key === PROVIDERS_KEY,
-          });
-          await refresh();
+        while (!signal.aborted) {
+          await settleBeforeAbort(pending.promise, signal);
+          if (signal.aborted) return;
+          // Capture changes during the read before yielding to the transport.
+          pending = Promise.withResolvers<void>();
+          void replaceCachedRead({ queryKey: [PACKAGES_KEY] });
+          const { installations, failures } = await readPackages();
+          if (signal.aborted) return;
+          withdrawSettlement();
+          await reconcile(installations, failures);
+          if (signal.aborted) return;
+          const issues = new Map<string, PackageRealizationFailure>();
+          for (const [id, error] of failures) {
+            issues.set(id, { reason: id + " · " + failureMessage(error), retry: requestRefresh });
+          }
+          publishSettlement({ installations, failures: issues, failure: null });
         }
       } catch (error) {
         const reasons = [error];
@@ -269,7 +300,9 @@ export function registerPackageContributions(
           reason: reasons.map(failureMessage).join("; "),
           retry: released
             ? () => {
-                if (settlement?.failure === failed && !lifetime.signal.aborted) realize();
+                if (settlement?.failure !== failed || lifetime.signal.aborted) return;
+                requestRefresh();
+                realize();
               }
             : undefined,
         };

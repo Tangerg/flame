@@ -146,6 +146,44 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     expect(await providerTarget(fixture.client, "openai-compatible")).toEqual(target);
   });
 
+  it("retains saved configuration and isolates catalog failures across provider selections", async () => {
+    const { providers, bindings, models } = fixture.client;
+    const provider = "openai-compatible";
+    const role = "flame.model-provider.v1/" + provider;
+    const [choice] = await bindings.roles({ role }).autoPagingToArray();
+    if (!choice?.selected) throw new Error("missing model adapter");
+    const read = async () => (await providers.list({ provider })).items[0]!;
+    const original = await read();
+    expect(original.configured).toBe(true);
+    const cleared = await bindings.choose({ role, version: choice.version, selected: null });
+    try {
+      const unavailable = await read();
+      expect(unavailable).toMatchObject({
+        id: provider,
+        profile: null,
+        baseUrl: original.baseUrl,
+        credential: original.credential,
+        configured: false,
+        enabled: original.enabled,
+      });
+      expect(unavailable.version).not.toBe(original.version);
+      await expect(models.list({ provider })).rejects.toMatchObject({
+        data: { code: "catalog_unavailable" },
+      });
+      await expect(models.list({ provider: "missing-provider" })).rejects.toMatchObject({
+        data: { code: "invalid_params" },
+      });
+      const other = (await providers.list({ provider: "anthropic" })).items[0]!;
+      expect(other.profile).not.toBeNull();
+      await expect(models.list({ provider: other.id })).resolves.toMatchObject({
+        items: expect.arrayContaining([expect.objectContaining({ provider: other.id })]),
+      });
+    } finally {
+      await bindings.choose({ role, version: cleared.version, selected: choice.selected });
+    }
+    await expect(read()).resolves.toEqual(original);
+  });
+
   it("pins the catalog filters and replays a probe without contacting the provider twice", async () => {
     const { providers, models } = fixture.client;
     const first = await providers.list({ enabled: true, limit: 1 });
@@ -205,7 +243,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       items: expect.arrayContaining([
         expect.objectContaining({
           id: providerId,
-          endpoint: "required",
+          profile: expect.objectContaining({ endpoint: "required" }),
         }),
       ]),
     });

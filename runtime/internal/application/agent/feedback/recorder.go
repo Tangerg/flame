@@ -53,10 +53,6 @@ func NewRecorder(source preparer, annotations ledger, now func() time.Time, publ
 	return &Recorder{publish: publish, source: source, ledger: annotations, now: now}, nil
 }
 
-func (r *Recorder) Source(ctx context.Context) (extension.AnnotationSource, bool, error) {
-	return r.source.FeedbackSource(ctx)
-}
-
 func (r *Recorder) Record(ctx context.Context, in Command, complete operation.Reply[annotation.Entry]) error {
 	if operation.Identity(ctx) == "" {
 		ctx = operation.Bind(ctx, "feedback.record", "")
@@ -70,6 +66,14 @@ func (r *Recorder) Record(ctx context.Context, in Command, complete operation.Re
 	}
 	note := annotation.Entry{CommandID: operation.Identity(ctx), Source: source, Subject: in.Subject, Content: content, CreatedAt: r.now().UTC(), Author: in.Author, Position: in.Position, SupersedesID: in.SupersedesID}
 	if err := complete(ctx, func(tx context.Context) (annotation.Entry, error) {
+		// Preparation can outlive its selection. Recheck it in the append transaction.
+		current, active, err := r.source.FeedbackSource(tx)
+		if err != nil {
+			return annotation.Entry{}, err
+		}
+		if !active || current != source {
+			return annotation.Entry{}, annotation.ErrConflict
+		}
 		return note, r.ledger.Append(tx, note)
 	}); err != nil {
 		return err

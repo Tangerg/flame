@@ -770,6 +770,9 @@ export const en = {
   "agent.runTree.status.canceled": "Canceled",
   "agent.unresolved.summary": "The results of these external actions are still unconfirmed.",
   "agent.unresolved.operation": "Unconfirmed operation {{index}}",
+  "agent.unresolved.invocationId": "Invocation ID",
+  "agent.unresolved.modelCheck":
+    "Check the recorded attempts and provider activity before retrying. This session is blocked while the outcome is unknown.",
   "agent.unresolved.processId": "Process ID",
   "agent.unresolved.effectId": "Effect ID",
   "agent.unresolved.cause": "Left unconfirmed",

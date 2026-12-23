@@ -28,6 +28,12 @@ type Tool struct {
 	SafetyClass SafetyClass
 }
 
+func SameDefinition(original, current toolcontract.Definition) bool {
+	left, leftErr := framevalue.EncodeJSON(original)
+	right, rightErr := framevalue.EncodeJSON(current)
+	return leftErr == nil && rightErr == nil && left == right
+}
+
 func (t Tool) Validate() error {
 	if err := t.Reference.ValidateFingerprint(t.Authority); err != nil {
 		return fmt.Errorf("%w: %w", errInvalidDefinition, err)

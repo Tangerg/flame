@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.838b0bb2faf57139975a2a8836f03ff5a0cb215372b34d07739f91d53881abe1` · 133 methods
+Protocol `flame.rpc.8926f09ef698dd393d507fcca378e5a7106795ae4992e9c4094e4f70f4b12a23` · 133 methods
 
 ## Methods
 
@@ -77,9 +77,9 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `runtime.watch` | subscription | stream | none | none | — | — | `topic_invalid`, `path_forbidden` |
 | `skills.discover` | query | unary | none | cursor | — | `skills` | `workspace_unavailable`, `workflow_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `skills.get` | query | unary | none | none | — | `skills` | `source_changed`, `path_forbidden`, `capability_unavailable` |
-| `skills.library` | query | unary | none | cursor | — | `skills` | `workflow_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `skills.library` | query | unary | none | cursor | — | `skills` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `skills.proposals` | query | unary | none | cursor | — | `skills` | `not_found`, `workflow_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `skills.setState` | command | unary | ownerRuntime | none | — | `skills` | `source_changed`, `workflow_refused`, `effect_unresolved`, `capability_unavailable`, `version_conflict` |
+| `skills.setState` | command | unary | ownerRuntime | none | — | `skills` | `source_changed`, `effect_unresolved`, `capability_unavailable`, `version_conflict` |
 | `skills.review` | command | unary | ownerRuntime | none | — | `skills` | `proposal_changed`, `workflow_refused`, `path_forbidden`, `effect_unresolved`, `capability_unavailable`, `version_conflict` |
 | `guidance.list` | query | unary | none | cursor | — | — | `path_forbidden`, `not_found`, `prompt_source_too_large`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `host.executables` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
@@ -312,7 +312,7 @@ Subscribe with `runtime.watch` before reading the scope. Changes invalidate the 
 | `sessions` | `projects`, `sessions` |  |
 | `runs` | `runs` |  |
 | `requests` | `interrupts` |  |
-| `settings` | `models`, `settings` |  |
+| `settings` | `settings` |  |
 | `goals` | `goals` |  |
 | `plan` | `plan` |  |
 | `projects` | `projects` |  |
@@ -321,18 +321,18 @@ Subscribe with `runtime.watch` before reading the scope. Changes invalidate the 
 | `workspace` | `workspaceFiles` | fileWatch |
 | `tasks` | `taskWorktrees` |  |
 | `shells` | `shells` |  |
-| `models` | `models`, `plugins` |  |
+| `models` | `models` |  |
 | `usage` | `usage` |  |
 | `trajectory` | `feedback`, `runs`, `usage`, `view` |  |
 | `feedback` | `feedback` |  |
-| `policy` | `approvals`, `mcp`, `plugins` |  |
-| `tools` | `mcp`, `plugins` |  |
+| `policy` | `approvals` |  |
+| `tools` | `tools` |  |
 | `hooks` | `hooks` |  |
 | `skills` | `skills` |  |
 | `mcp` | `mcp` |  |
 | `plugins` | `plugins` |  |
-| `components` | `components`, `plugins` |  |
-| `bindings` | `plugins` |  |
+| `components` | `components` |  |
+| `bindings` | `bindings` |  |
 | `contribution` | `pluginData` |  |
 
 
@@ -519,7 +519,6 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | tag | required | optional |
 | --- | --- | --- |
 | `builtin` | `name`, `version`, `fingerprint` | — |
-| `plugin` | `name`, `version`, `fingerprint`, `source` | — |
 | `mcp` | `name`, `version`, `fingerprint`, `serverId` | — |
 
 ## Value constraints
@@ -574,6 +573,8 @@ TypeScript validator from this single registry projection.
 | `Item` | `historyId` | `nonEmpty` |
 | `Item` | `revision` | `nonEmpty` |
 | `Item` | `ordinal` | `nonEmpty` |
+| `Item` | `evidenceDigest` | `pattern("^[0-9a-f]{64}$")` |
+| `Trace` | `evidenceDigest` | `pattern("^[0-9a-f]{64}$")` |
 | `PageContinuation` | `next` | `maxLength(65536)` |
 | `PageQuery` | `limit` | `positive` |
 | `PageQuery` | `limit` | `maximum(500)` |
@@ -669,8 +670,8 @@ TypeScript validator from this single registry projection.
 | `GetBackgroundRequest` | `projectId` | `maxLength(256)` |
 | `BackgroundPolicy` | `version` | `nonEmpty` |
 | `Archive` | `format` | `pattern("^flame\\.session$")` |
-| `Archive` | `revision` | `pattern("^flame\\.archive\\.1$")` |
-| `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.2$")` |
+| `Archive` | `revision` | `pattern("^flame\\.archive\\.2$")` |
+| `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.3$")` |
 | `ArchiveSession` | `id` | `nonEmpty` |
 | `ArchiveItem` | `id` | `nonEmpty` |
 | `ArchiveItem` | `runId` | `nonEmpty` |
@@ -863,6 +864,10 @@ TypeScript validator from this single registry projection.
 | `SkillDetailRequest` | `workspaceId` | `nonEmpty` |
 | `SkillDetailRequest` | `skillId` | `nonEmpty` |
 | `SkillDetailRequest` | `version` | `nonEmpty` |
+| `ManagedSkill` | `id` | `nonEmpty` |
+| `ManagedSkill` | `rootId` | `nonEmpty` |
+| `ManagedSkill` | `name` | `nonEmpty` |
+| `ManagedSkill` | `version` | `nonEmpty` |
 | `SetSkillStateRequest` | `skillId` | `nonEmpty` |
 | `SetSkillStateRequest` | `version` | `nonEmpty` |
 | `SkillIssue` | `name` | `nonEmpty` |
@@ -878,9 +883,6 @@ TypeScript validator from this single registry projection.
 | `SkillDetail` | `version` | `nonEmpty` |
 | `SkillDetail` | `digest` | `pattern("^[0-9a-f]{64}$")` |
 | `SkillDetail` | `path` | `nonEmpty` |
-| `ManagedSkill` | `id` | `nonEmpty` |
-| `ManagedSkill` | `name` | `nonEmpty` |
-| `ManagedSkill` | `version` | `nonEmpty` |
 | `SkillProposal` | `id` | `nonEmpty` |
 | `SkillProposal` | `version` | `nonEmpty` |
 | `SkillProposal` | `name` | `nonEmpty` |
@@ -1296,6 +1298,18 @@ enforced by a validator — a frame-local check cannot see the whole system.
 
 - **`unresolved_history_blocks_every_new_root`** — Manual and automatic openings must check the same history within admission. An optional caller condition can only narrow this permission.
   - maintained by: `runs.admission`, `goals.lifecycle`
+- **`readiness_matches_global_admission`** — New RPC and content operations require a live Runtime and the original storage lease. Recovery of one provider can only restrict work that requires it.
+  - maintained by: `health.ready`, `runtime.describe`, `content.stage`, `content.read`
+- **`history_evidence_survives_author_changes`** — Item evidence and recorded annotations retain their identity when a role changes. A new observation must verify its subject and active source at commit.
+  - maintained by: `sessions.watch`, `items.list`, `trajectory.list`, `feedback.record`
+- **`selection_changes_invalidate_dependent_resources`** — A changed selection invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.
+  - maintained by: `bindings.choose`, `runtime.watch`
+- **`host_managed_resources_survive_author_withdrawal`** — A missing adapter cannot hide a saved configuration, reassign a proposal, prevent a personal library move or forbid clearing an eligible Goal. Actions requiring an original author keep that authority.
+  - maintained by: `providers.list`, `skills.library`, `skills.setState`, `goals.clear`, `goals.lifecycle`
+- **`component_access_is_composed_by_the_host`** — An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.
+  - maintained by: `host.acquire`, `runtime.describe`, `plugins.contract`, `plugins.call`, `plugins.stream`
+- **`model_dispatch_requires_transport_evidence`** — A proven unsent request consumes no physical attempt. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.
+  - maintained by: `invocations.attempts`, `runs.get`, `runs.recovery`, `runs.admission`
 - **`moves_invalidate_previous_and_current_membership`** — A project or workspace losing a Session must refresh even after the move or deletion. Only a currently matching scope may receive a reference.
   - maintained by: `runtime.watch`, `sessions.update`, `sessions.delete`, `history.restore`
 - **`command_registration_and_delivery_are_distinct`** — A recorded refusal settles the key. An unrecorded refusal only describes this attempt. A processing timeout or lost acknowledgement leaves the original command unresolved.

@@ -8,7 +8,7 @@ import {
 import {
   bindOperations,
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type useTranslator,
 } from "@flame/component-sdk";
 import { compareJSONNumbers } from "@frame/sdk/json";
@@ -56,7 +56,7 @@ export function ProjectReviewLinks({
   openReview,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   projectId: string;
   openReview(reference: Reference): void;
   t: Translation;

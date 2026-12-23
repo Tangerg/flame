@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import {
   failureText,
   useContextState,
-  type ComponentContext,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import { METHODS } from "../contracts/methods";
 import type { Asset, Notice } from "./types";
@@ -10,7 +10,7 @@ import type { DeliverableOperations } from "./operations";
 import { downloadAsset } from "./transfer";
 
 export function useAssetSave(
-  context: ComponentContext,
+  context: WorkbenchContext,
   operations: DeliverableOperations,
   signal: AbortSignal,
   tell: (notice: Notice) => void,

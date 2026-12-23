@@ -15,7 +15,11 @@ import fileBrowserDeclaration from "../../../../plugins/file-browser/package/io.
 import { WorkspaceChangesAction } from "@/features/plugins/ui/WorkspaceChangesAction";
 import { Schedules } from "../../../../plugins/schedules/component/component";
 import { Hooks } from "../../../../plugins/hooks/component/component";
-import { type ComponentDefinition, type PluginComponent } from "@flame/component-sdk";
+import {
+  type ComponentDefinition,
+  type PluginComponent,
+  type WorkspaceComponentContext,
+} from "@flame/component-sdk";
 import brandDeclaration from "../../../../plugins/brand/package/io.github.tangerg.flame/declaration.json";
 import mcpDeclaration from "../../../../plugins/mcp/package/io.github.tangerg.flame/declaration.json";
 import providersDeclaration from "../../../../plugins/providers/package/io.github.tangerg.flame/declaration.json";
@@ -350,8 +354,18 @@ function reviewComparison(
     : { ...captured, comparison: BRANCH_REVIEW_DIFF.comparison };
 }
 
-function visualEntry(
-  definition: ComponentDefinition,
+function visualWorkspaceEntry<Resources extends "files" | "changes">(
+  Entry: PluginComponent<unknown, unknown, WorkspaceComponentContext<Resources>>,
+): PluginComponent {
+  return function VisualWorkspaceEntry({ context, ...props }) {
+    const { workspace } = context;
+    if (!workspace) return null;
+    return createElement(Entry, { ...props, context: { ...context, workspace } });
+  };
+}
+
+function visualEntry<Context>(
+  definition: ComponentDefinition<unknown, unknown, Context>,
   sources: ReturnType<typeof visualComponentProps>,
 ) {
   return definition.create({
@@ -484,7 +498,7 @@ function workspaceDataPlugin(
       function addView(
         declaration: Parameters<typeof publishedComponent>[0],
         id: string,
-        component: PluginComponent | ComponentDefinition,
+        create: (sources: ReturnType<typeof visualComponentProps>) => PluginComponent,
         binding?: Source,
       ) {
         const view = publishedComponent(declaration, id);
@@ -493,7 +507,7 @@ function workspaceDataPlugin(
           throw new Error(`Invalid workspace fixture view: ${id}`);
         const lifetime = ctx.contributions.child(`visual-${id}`);
         const sources = visualComponentProps(runtimeClient(), lifetime, id, binding);
-        const entry = "create" in component ? visualEntry(component, sources) : component;
+        const entry = create(sources);
         const placement = view.placement;
         lifetime.add(WORKSPACE_VIEW, {
           id: `package:visual:${id}`,
@@ -506,16 +520,20 @@ function workspaceDataPlugin(
         return lifetime;
       }
 
-      addView(diagnosticsDeclaration, "diagnostics", Diagnostics);
-      addView(galleryDeclaration, "icon-gallery", Gallery);
-      addView(trajectoryDeclaration, "trajectory", Trajectory);
-      addView(fileBrowserDeclaration, "files", FileBrowser);
-      const diffLifetime = addView(diffDeclaration, "diff", WorkspaceDiff);
+      addView(diagnosticsDeclaration, "diagnostics", () => Diagnostics);
+      addView(galleryDeclaration, "icon-gallery", () => Gallery);
+      addView(trajectoryDeclaration, "trajectory", () => Trajectory);
+      addView(fileBrowserDeclaration, "files", () =>
+        visualWorkspaceEntry<"files" | "changes">(FileBrowser),
+      );
+      const diffLifetime = addView(diffDeclaration, "diff", (sources) =>
+        visualWorkspaceEntry(visualEntry(WorkspaceDiff, sources)),
+      );
       const action = publishedComponent(diffDeclaration, "worktree-changes");
       if (!action.targetView) throw new Error("The changes action requires its workspace view");
       const targetView = `package:visual:${action.targetView}`;
       const worktreeSources = visualComponentProps(runtimeClient(), diffLifetime, action.id);
-      const ChangesAction = visualEntry(WorktreeChanges, worktreeSources);
+      const ChangesAction = visualWorkspaceEntry(visualEntry(WorktreeChanges, worktreeSources));
       contributeLayout(diffLifetime, "chat.header.meta", {
         id: "visual-worktree-changes",
         component: () =>
@@ -525,11 +543,26 @@ function workspaceDataPlugin(
             entry: ChangesAction,
           }),
       });
-      addView(usageDeclaration, "usage", Usage);
-      addView(usageReportsDeclaration, "usage-reports", UsageReports, VISUAL_USAGE_REPORTS_BINDING);
-      addView(memoryDeclaration, "memory", Memory, VISUAL_MEMORY_BINDING);
-      addView(schedulesDeclaration, "schedules", Schedules, VISUAL_SCHEDULES_BINDING);
-      addView(skillsDeclaration, "skills", Skills);
+      addView(usageDeclaration, "usage", () => Usage);
+      addView(
+        usageReportsDeclaration,
+        "usage-reports",
+        () => UsageReports,
+        VISUAL_USAGE_REPORTS_BINDING,
+      );
+      addView(
+        memoryDeclaration,
+        "memory",
+        (sources) => visualEntry(Memory, sources),
+        VISUAL_MEMORY_BINDING,
+      );
+      addView(
+        schedulesDeclaration,
+        "schedules",
+        (sources) => visualEntry(Schedules, sources),
+        VISUAL_SCHEDULES_BINDING,
+      );
+      addView(skillsDeclaration, "skills", () => Skills);
 
       ctx.contributions.add(DATA_PROVIDER, {
         key: WORKSPACE_FILES_CHANGED_KEY,

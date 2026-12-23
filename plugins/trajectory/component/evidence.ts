@@ -1,4 +1,4 @@
-import { asSessionId, type ComponentRuntime } from "@flame/runtime-client";
+import { asSessionId, type SessionRuntime } from "@flame/runtime-client";
 import type {
   Trace,
   Run,
@@ -26,7 +26,7 @@ export interface RecordedPage {
 // A Trace and its annotations are frozen. Related entities are independent
 // reads and must never replace that evidence or determine page membership.
 export async function recordedPage(
-  runtime: ComponentRuntime,
+  runtime: SessionRuntime,
   sessionId: string,
   signal: AbortSignal,
   previous?: RecordedPage,

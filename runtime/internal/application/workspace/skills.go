@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
 	"github.com/samber/lo"
@@ -30,13 +29,12 @@ type SkillCatalog interface {
 
 type SkillCurator interface {
 	List(ctx context.Context) ([]skills.Entry, error)
-	Move(ctx context.Context, entry skills.Entry, destination skills.Lifecycle, submission operation.WorkflowSubmission, result []byte, validateProvider func(context.Context) error) error
+	Move(ctx context.Context, entry skills.Entry, destination skills.Lifecycle, submission operation.WorkflowSubmission, result []byte) error
 	ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error
 	RecoverPendingMove(ctx context.Context) error
 }
 
 type SkillProposals interface {
-	LibraryProvider(context.Context) (extension.ContributionSource, error)
 	SubmitProposal(ctx context.Context, repositoryRoot string, proposal skills.Proposal) (skills.ProposalRef, error)
 	ListProposals(ctx context.Context, repositoryRoot string) ([]skills.ProposalReview, error)
 	ApproveProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) error
@@ -139,20 +137,26 @@ func (s *Skills) Managed(ctx context.Context) ([]skills.Entry, error) {
 	return entries, nil
 }
 
-func (s *Skills) LibraryProvider(ctx context.Context) (extension.ContributionSource, error) {
-	return s.proposals.LibraryProvider(ctx)
-}
-func (s *Skills) Move(ctx context.Context, provider extension.ContributionSource, entry skills.Entry, destination skills.Lifecycle, submission operation.WorkflowSubmission, result []byte) error {
-	return s.curator.Move(ctx, entry, destination, submission, result, func(tx context.Context) error {
-		current, err := s.proposals.LibraryProvider(tx)
+func (s *Skills) Move(ctx context.Context, id, version string, destination skills.Lifecycle, submission operation.WorkflowSubmission, encode func(skills.Entry) ([]byte, error)) error {
+	entries, err := s.Managed(ctx)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.ID() != id {
+			continue
+		}
+		next, err := entry.Move(version, destination)
 		if err != nil {
 			return err
 		}
-		if current != provider {
-			return plugin.ErrStale
+		result, err := encode(next)
+		if err != nil {
+			return err
 		}
-		return nil
-	})
+		return s.curator.Move(ctx, entry, destination, submission, result)
+	}
+	return skills.ErrNotFound
 }
 
 func (s *Skills) ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error {

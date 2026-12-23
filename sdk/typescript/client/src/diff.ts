@@ -3,7 +3,10 @@ import type { DiffFile, GetDiffRequest } from "./generated/wire.generated";
 import { validateWire } from "./generated/wire.validate.generated";
 
 export async function readDiff(
-  client: Pick<FlameClient, "changes" | "content">,
+  client: {
+    changes: Pick<FlameClient["changes"], "diff">;
+    content: Pick<FlameClient["content"], "read">;
+  },
   request: GetDiffRequest,
   signal?: AbortSignal,
 ) {

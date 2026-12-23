@@ -21,6 +21,7 @@ import (
 )
 
 type pluginCallUseCases interface {
+	Audience(string, frame.Method) plugins.Audience
 	RenderSessionMarkdown(context.Context, identity.SessionID, []byte) (string, error)
 	Receipt(context.Context, *plugin.Command, bool) (plugins.CommandReceipt, error)
 	RetireCommand(context.Context, string, operation.Reply[struct{}]) error
@@ -83,18 +84,17 @@ func (s *Handler) describePluginOperations(ctx context.Context, source protocol.
 		}
 	}
 	return presentAllOrError(contract.Methods(), func(method frame.Method) (protocol.PluginOperation, error) {
-		return describePluginOperation(source, contract, method, reason)
+		return describePluginOperation(s.pluginCalls.Audience(contract.Config().Reference, method), source, contract, method, reason)
 	})
 }
 
-func describePluginOperation(source protocol.Source, contract *plugincontract.Capability, method frame.Method, reason string) (protocol.PluginOperation, error) {
+func describePluginOperation(audience plugins.Audience, source protocol.Source, contract *plugincontract.Capability, method frame.Method, reason string) (protocol.PluginOperation, error) {
 	op := protocol.PluginOperation{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none"}
 	if method.Streaming() {
 		op.Delivery = "stream"
 	}
-	op.Audience = "professional"
-	if plugins.HostOperation(source.Contract, method) {
-		op.Audience = "host"
+	op.Audience = string(audience)
+	if audience == plugins.Host {
 		reason = protocol.ErrAudienceForbidden.Code()
 	}
 	if contract.SnapshotStream(method.Name()) {
@@ -126,7 +126,7 @@ func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginReque
 	if !ok {
 		return nil, protocol.ErrOperationUnknown
 	}
-	if !plugins.HostOperation(source.Contract, method) {
+	if s.pluginCalls.Audience(contract.Config().Reference, method) == plugins.Professional {
 		budget, err := pluginBudget(in.Source, method)
 		if err != nil {
 			return nil, err

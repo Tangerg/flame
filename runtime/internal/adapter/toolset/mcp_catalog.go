@@ -3,10 +3,12 @@ package toolset
 import (
 	"context"
 	"slices"
+	"sync/atomic"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -55,17 +57,31 @@ func (r *Resolver) exposedMCPTools(ctx context.Context) ([]toolcontract.Tool, er
 	return selected, nil
 }
 
-func (r *Resolver) SetExternalTools(tools []mcp.Tool) {
-	snapshot := slices.Clone(tools)
-	r.externalTools.Store(&snapshot)
+// A new connection must replace the executable handles even when its public
+// tool definitions are identical. Only a changed catalog invalidates readers.
+func replaceTools(current *atomic.Pointer[[]mcp.Tool], next []mcp.Tool) bool {
+	previous := current.Swap(&next)
+	if previous == nil {
+		return len(next) != 0
+	}
+	return !slices.EqualFunc(*previous, next, func(before, after mcp.Tool) bool {
+		return before.ToolRef() == after.ToolRef() &&
+			before.MCPSource() == after.MCPSource() &&
+			before.SourceFingerprint() == after.SourceFingerprint() &&
+			tool.SameDefinition(before.Definition(), after.Definition())
+	})
 }
 
-func (r *Resolver) SetBackendTools(tools []backend.Tool) {
+func (r *Resolver) SetExternalTools(tools []mcp.Tool) bool {
+	return replaceTools(&r.externalTools, slices.Clone(tools))
+}
+
+func (r *Resolver) SetBackendTools(tools []backend.Tool) bool {
 	snapshot := make([]mcp.Tool, len(tools))
 	for index, tool := range tools {
 		snapshot[index] = tool
 	}
-	r.backendTools.Store(&snapshot)
+	return replaceTools(&r.backendTools, snapshot)
 }
 
 func (r *Resolver) MCPTools() []mcpapp.ToolView {

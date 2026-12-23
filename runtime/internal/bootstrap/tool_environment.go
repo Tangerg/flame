@@ -148,7 +148,15 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	environment.validatePluginSources = func(ctx context.Context, bindings []plugin.Activation, resources []plugin.Dependency) error {
 		return plugins.ValidateExecutionSourcesUnder(ctx, deps.framework.host, deps.framework.backends.ValidateCapturedBindingUnder, bindings, resources)
 	}
-	commandCalls, err := pluginservices.NewCommandCalls(deps.framework.host, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions, deps.framework.backends, commands, deps.publish)
+	reserved, err := hostOperations()
+	if err != nil {
+		return environment, err
+	}
+	commandCalls, err := pluginservices.NewCommandCalls(pluginservices.CommandCallsConfig{
+		Host: deps.framework.host, HostOperations: reserved, Installations: cfg.stores.Installations,
+		Selections: cfg.stores.ProviderSelections, Compositions: cfg.stores.PluginCompositions,
+		Backends: deps.framework.backends, Routing: commands, Publish: deps.publish,
+	})
 	if err != nil {
 		return environment, err
 	}

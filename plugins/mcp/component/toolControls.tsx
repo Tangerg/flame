@@ -1,6 +1,6 @@
 import * as token from "@flame/ui/tokens.stylex";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
-import type { ComponentContext, Translate } from "@flame/component-sdk";
+import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import type { ToolID } from "@flame/runtime-client/wire";
 import { Wrench } from "@flame/icons/react";
 import {
@@ -38,8 +38,6 @@ function toolSource(ref: ToolID) {
   switch (ref.origin) {
     case "builtin":
       return `builtin/${ref.name}`;
-    case "plugin":
-      return `${ref.source.installationId}/${ref.source.contributionId}/${ref.name}`;
     case "mcp":
       return `${ref.serverId}/${ref.name}`;
   }
@@ -50,7 +48,7 @@ export function ToolControls({
   server,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: MCPSettings;
   server: string;
   t: Translate;

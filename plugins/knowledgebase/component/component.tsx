@@ -12,7 +12,7 @@ import {
   useTranslator,
   contributionTopic,
   watchRuntimeTopics,
-  type ComponentContext,
+  type WorkbenchContext,
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import { projectNumber, type JSONNumber } from "@frame/sdk/json";
@@ -159,7 +159,7 @@ function CopySourceLink({
   target,
   label,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   target: string;
   label: string;
 }) {
@@ -253,7 +253,7 @@ function Research({
   arrival,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   locale: string;
   project: Project;
   arrival: ResearchArrival;
@@ -1044,7 +1044,7 @@ function MoveMaterial({
   onMove,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   project: string;
   disabled: boolean;
   onMove(target: string): void;

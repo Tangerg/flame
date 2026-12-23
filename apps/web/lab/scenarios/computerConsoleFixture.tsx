@@ -1,7 +1,7 @@
 import { VISUAL_CAPABILITIES } from "./agentFixtureFacts";
 import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
 import { useLocale } from "@/lib/i18n/index";
-import type { PluginComponent, ComponentContext } from "@flame/component-sdk";
+import type { PluginComponent, WorkbenchContext } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
@@ -42,7 +42,7 @@ function ConsoleFixture({
   context,
 }: {
   Computer: PluginComponent;
-  context: ComponentContext;
+  context: WorkbenchContext;
 }) {
   return <Computer context={context} locale={useLocale()} />;
 }
@@ -513,7 +513,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
     },
     capabilities: () => ({ ...VISUAL_CAPABILITIES, features: ["plugins"], scope }),
   });
-  const context: ComponentContext = {
+  const context: WorkbenchContext = {
     component: { installationId, release: digest, componentId: "computer" },
     binding: source,
     signal: owner.signal,

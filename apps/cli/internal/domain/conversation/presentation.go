@@ -54,7 +54,7 @@ const (
 )
 
 type Block struct {
-	Feedback        *protocol.FeedbackTarget
+	EvidenceDigest  string
 	ID              string
 	RunID           string
 	Status          BlockStatus
@@ -245,7 +245,7 @@ func (t ToolCall) validateVocabulary() error {
 		if !t.Builtin().Valid() {
 			problems = append(problems, fmt.Errorf("invalid built-in tool %q", t.Name))
 		}
-	case protocol.ToolMCP, protocol.ToolPlugin:
+	case protocol.ToolMCP:
 		if strings.TrimSpace(t.Name) == "" {
 			problems = append(problems, errors.New("tool has no provider name"))
 		}
@@ -328,6 +328,11 @@ func (o Outcome) Explanation() string {
 		return detail
 	}
 	warning := fmt.Sprintf("unresolved effects: %d", len(o.Unresolved))
+	for _, effect := range o.Unresolved {
+		if ref := effect.Subject; ref != nil && ref.Type == "Invocation" {
+			warning += fmt.Sprintf(" · check invocation %s and provider activity before retrying", ref.ID)
+		}
+	}
 	if detail == "" {
 		return warning
 	}
@@ -372,13 +377,8 @@ func ApprovalSubject(subject protocol.MatchSubject) string {
 }
 
 func RuleToolLabel(tool protocol.ToolID) string {
-	switch tool.Origin {
-	case protocol.ToolMCP:
+	if tool.Origin == protocol.ToolMCP {
 		return "mcp/" + tool.ServerID + "/" + tool.Name
-	case protocol.ToolPlugin:
-		if tool.Source != nil {
-			return "plugin/" + tool.Source.InstallationID + "/" + tool.Name
-		}
 	}
 	return string(tool.Origin) + "/" + tool.Name
 }

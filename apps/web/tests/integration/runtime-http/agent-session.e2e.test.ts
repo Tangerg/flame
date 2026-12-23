@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { stageInput } from "@/features/agent/adapters/runtimeContent";
 import { describe, expect, it } from "vitest";
 import {
@@ -24,6 +26,7 @@ import { MemoryMutationStorage } from "./mutationStorage";
 import {
   awaitRun,
   observeInvalidation,
+  providerTarget,
   watchCatalog,
   within,
   runKey,
@@ -38,111 +41,172 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     packages: ["providers", "trajectory", "goals"],
   });
 
-  it("keeps a provider's unresolved effects across restart, Web, CLI and automatic roots", async () => {
-    const {
-      card: { session },
-    } = await fixture.client.sessions.create({
-      workspaceId: fixture.workspaceId,
-    });
-    const sessionId = asSessionId(session.id);
-    const key = { sessionId, historyId: session.historyId };
-    const gate = createProviderGate("E2E_UNCONFIRMED_DISPATCH", {
-      failureStatus: unavailableProviderStatus,
-    });
-    fixture.providerGate = gate;
-    const target = await fixture.startTarget(sessionId);
-    const input = [{ kind: "text" as const, text: gate.marker }];
-    const started = await fixture.client.runs.start({ target, input });
-    try {
-      await within(gate.arrived.promise, "the provider receiving the model call");
-      gate.release.resolve();
-      const terminal = await awaitRun(fixture.client, started);
-      expect(terminal.outcome).toMatchObject({
-        kind: "failed",
-        unresolved: [expect.objectContaining({ state: "unknown" })],
-      });
-      await fixture.killRuntimeProcess();
-    } finally {
-      gate.release.resolve();
-      fixture.providerGate = undefined;
-    }
-    await fixture.startRuntimeProcess();
-    const client = fixture.client;
-    const detail = await client.runs.get(runKey(started));
-    const { run } = detail;
-    expect(run.outcome).toMatchObject({
-      kind: "failed",
-      unresolved: [expect.objectContaining({ state: "unknown" })],
-    });
-    expect(detail.usage).toEqual({ completeness: "unknown" });
-    const { current } = await client.sessions.get(sessionId);
-    expect(current.active).toBeUndefined();
-    expect(current.start).toEqual({ allowed: false, reason: "effect_unresolved" });
-    await expect(client.runs.start({ target, input })).rejects.toMatchObject({
-      data: { code: "effect_unresolved", recorded: false },
-    });
-    const slot = await client.goals.get(key);
-    await expect(
-      client.goals.start({
-        ...key,
-        slotVersion: slot.version,
-        objective: "Continue with a new root",
-      }),
-    ).rejects.toMatchObject({ data: { code: "effect_unresolved", recorded: false } });
-    await expect(client.goals.get(key)).resolves.toEqual(slot);
-
-    const web = openWebSession(client, sessionId);
-    const unbind = bindAgentSession(
-      web.agent.sessionDependencies(),
-      () => client,
-      sessionId,
-      () => {},
+  it("does not hold the session or charge a physical attempt after a proven failed dial", async () => {
+    const socket = createServer().listen(0, "127.0.0.1");
+    await once(socket, "listening");
+    const address = socket.address();
+    await new Promise<void>((resolve, reject) =>
+      socket.close((error) => (error ? reject(error) : resolve())),
     );
-    try {
-      const { view } = web.agent.dependencies;
-      const synchronize = view.getSession(sessionId)?.synchronize;
-      if (!synchronize) throw new Error("Session is not bound");
-      expect(await within(synchronize("after-live"), "the recovered Web Session")).toBe(true);
-      const entry = view.getSession(sessionId);
-      if (!entry?.actions) throw new Error("Session observation did not start");
-      expect(selectInputTarget(entry)).toEqual({ kind: "blocked", reason: "effect_unresolved" });
-      expect(submitAgentInput(web.agent.dependencies, sessionId, input)).toBeNull();
-      expect(entry.actions.send(input)).toBeNull();
-      expect((await client.runs.list({ sessionId })).items.map(({ id }) => id)).toEqual([run.id]);
-    } finally {
-      unbind();
-      web.dispose();
-    }
-
-    const readCLI = async (args: string[]): Promise<unknown> => {
-      const command = fixture.startCLI([...args, "--json"]);
-      try {
-        const result = await within(command.done, "reading the interrupted Run from the CLI");
-        expect(result.code, result.stderr).toBe(0);
-        return JSON.parse(result.stdout);
-      } finally {
-        if (command.child.exitCode === null) command.child.kill("SIGKILL");
-        await command.done;
-      }
-    };
-    const expected = {
-      id: run.id,
-      status: run.status,
-      outcome: run.outcome,
-      stopping: run.stopping,
-      recovering: run.recovering,
-    };
-    const summary = await readCLI(["runs", "ls", "--session", sessionId]);
-    expect(summary).toMatchObject({ items: [expected] });
-    expect(summary).not.toHaveProperty("items.0.usage");
-    const snapshot = await readCLI(["sessions", "show", sessionId]);
-    expect(snapshot).toMatchObject({ runs: [expected] });
-    expect(snapshot).toHaveProperty("runs.0.usage", {
-      ...detail.usage,
-      steps: detail.steps,
-      activeMs: detail.activeMs,
+    if (!address || typeof address === "string") throw new Error("Expected a TCP endpoint");
+    const provider = "openai-compatible";
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const input = [{ kind: "text" as const, text: "Reply briefly." }];
+    await fixture.client.providers.update({
+      ...(await providerTarget(fixture.client, provider)),
+      baseUrl: "http://127.0.0.1:" + address.port,
+      credential: { op: "set", value: "local-dial-only" },
     });
+    try {
+      const started = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input,
+      });
+      const terminal = await awaitRun(fixture.client, started);
+      expect(terminal.outcome).toMatchObject({ kind: "failed", unresolved: [] });
+      const run = runKey(started);
+      expect(await fixture.client.runs.get(run)).toMatchObject({ steps: 0, localCallsUsed: 0 });
+      expect((await fixture.client.sessions.get(sessionId)).current.start.allowed).toBe(true);
+      await fixture.killRuntimeProcess();
+      await fixture.startRuntimeProcess();
+      const calls = await fixture.client.invocations.list(run).autoPagingToArray();
+      expect(calls).toMatchObject([{ state: "failed" }]);
+      const attempts = await fixture.client.invocations
+        .attempts({ callId: calls[0]!.id })
+        .autoPagingToArray();
+      expect(attempts).toEqual([]);
+      expect((await fixture.client.sessions.get(sessionId)).current.start.allowed).toBe(true);
+    } finally {
+      await fixture.client.providers.update({
+        ...(await providerTarget(fixture.client, provider)),
+        baseUrl: fixture.providerBaseUrl,
+        credential: { op: "clear" },
+      });
+    }
+    const retried = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input,
+    });
+    expect((await awaitRun(fixture.client, retried)).outcome).toMatchObject({ kind: "completed" });
   }, 30_000);
+
+  it.each([unavailableProviderStatus, "lostReply"] as const)(
+    "keeps a provider's unresolved effects after %s across restart, Web, CLI and automatic roots",
+    async (failure) => {
+      const {
+        card: { session },
+      } = await fixture.client.sessions.create({
+        workspaceId: fixture.workspaceId,
+      });
+      const sessionId = asSessionId(session.id);
+      const key = { sessionId, historyId: session.historyId };
+      const gate = createProviderGate("E2E_UNCONFIRMED_DISPATCH", { failure });
+      fixture.providerGate = gate;
+      const target = await fixture.startTarget(sessionId);
+      const input = [{ kind: "text" as const, text: gate.marker }];
+      const started = await fixture.client.runs.start({ target, input });
+      try {
+        await within(gate.arrived.promise, "the provider receiving the model call");
+        gate.release.resolve();
+        const terminal = await awaitRun(fixture.client, started);
+        expect(terminal.outcome).toMatchObject({
+          kind: "failed",
+          unresolved: [expect.objectContaining({ state: "unknown" })],
+        });
+        await fixture.killRuntimeProcess();
+      } finally {
+        gate.release.resolve();
+        fixture.providerGate = undefined;
+      }
+      await fixture.startRuntimeProcess();
+      const client = fixture.client;
+      const detail = await client.runs.get(runKey(started));
+      const { run } = detail;
+      expect(gate.received).toBe(1);
+      expect(detail.localCallsUsed).toBe(1);
+      const calls = await client.invocations.list(runKey(started)).autoPagingToArray();
+      expect(calls).toMatchObject([{ state: "failed" }]);
+      const callId = calls[0]!.id;
+      expect(run.outcome).toMatchObject({
+        kind: "failed",
+        unresolved: [
+          { kind: "modelCall", state: "unknown", subject: { type: "Invocation", id: callId } },
+        ],
+      });
+      const attempts = await client.invocations.attempts({ callId }).autoPagingToArray();
+      expect(attempts).toMatchObject([{ state: "unknown", callId }]);
+      expect(detail.usage).toEqual({ completeness: "unknown" });
+      const { current } = await client.sessions.get(sessionId);
+      expect(current.active).toBeUndefined();
+      expect(current.start).toEqual({ allowed: false, reason: "effect_unresolved" });
+      await expect(client.runs.start({ target, input })).rejects.toMatchObject({
+        data: { code: "effect_unresolved", recorded: false },
+      });
+      const slot = await client.goals.get(key);
+      await expect(
+        client.goals.start({
+          ...key,
+          slotVersion: slot.version,
+          objective: "Continue with a new root",
+        }),
+      ).rejects.toMatchObject({ data: { code: "effect_unresolved", recorded: false } });
+      await expect(client.goals.get(key)).resolves.toEqual(slot);
+
+      const web = openWebSession(client, sessionId);
+      const unbind = bindAgentSession(
+        web.agent.sessionDependencies(),
+        () => client,
+        sessionId,
+        () => {},
+      );
+      try {
+        const { view } = web.agent.dependencies;
+        const synchronize = view.getSession(sessionId)?.synchronize;
+        if (!synchronize) throw new Error("Session is not bound");
+        expect(await within(synchronize("after-live"), "the recovered Web Session")).toBe(true);
+        const entry = view.getSession(sessionId);
+        if (!entry?.actions) throw new Error("Session observation did not start");
+        expect(selectInputTarget(entry)).toEqual({ kind: "blocked", reason: "effect_unresolved" });
+        expect(submitAgentInput(web.agent.dependencies, sessionId, input)).toBeNull();
+        expect(entry.actions.send(input)).toBeNull();
+        expect((await client.runs.list({ sessionId })).items.map(({ id }) => id)).toEqual([run.id]);
+      } finally {
+        unbind();
+        web.dispose();
+      }
+
+      const readCLI = async (args: string[]): Promise<unknown> => {
+        const command = fixture.startCLI([...args, "--json"]);
+        try {
+          const result = await within(command.done, "reading the interrupted Run from the CLI");
+          expect(result.code, result.stderr).toBe(0);
+          return JSON.parse(result.stdout);
+        } finally {
+          if (command.child.exitCode === null) command.child.kill("SIGKILL");
+          await command.done;
+        }
+      };
+      const expected = {
+        id: run.id,
+        status: run.status,
+        outcome: run.outcome,
+        stopping: run.stopping,
+        recovering: run.recovering,
+      };
+      const summary = await readCLI(["runs", "ls", "--session", sessionId]);
+      expect(summary).toMatchObject({ items: [expected] });
+      expect(summary).not.toHaveProperty("items.0.usage");
+      const snapshot = await readCLI(["sessions", "show", sessionId]);
+      expect(snapshot).toMatchObject({ runs: [expected] });
+      expect(snapshot).toHaveProperty("runs.0.usage", {
+        ...detail.usage,
+        steps: detail.steps,
+        activeMs: detail.activeMs,
+      });
+    },
+    30_000,
+  );
 
   it("stops a remote stream without a paint and preserves the interrupted reply across clients", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
@@ -596,7 +660,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
     const original = "E2E_TRANSCRIPT_FAILURE answer this before the follow-up.";
-    const gate = createProviderGate("E2E_TRANSCRIPT_FAILURE", { failureStatus: 401 });
+    const gate = createProviderGate("E2E_TRANSCRIPT_FAILURE", { failure: 401 });
     const followUp = createProviderGate("E2E_LATER_REPLY");
     fixture.providerGate = gate;
     const web = openWebSession(fixture.client, session.card.session.id);

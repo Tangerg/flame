@@ -1,6 +1,6 @@
 import {
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
 import { type ScrollPosition } from "@flame/component-sdk";
@@ -11,8 +11,8 @@ import { type MethodInputs, type MethodOutputs } from "./methods.generated";
 export type Header = MethodOutputs[typeof METHODS.list]["reports"][number];
 export type Report = MethodOutputs[typeof METHODS.get];
 export type Period = MethodInputs[typeof METHODS.capture]["period"];
-export type BoundContext = ComponentContext & {
-  readonly binding: NonNullable<ComponentContext["binding"]>;
+export type BoundContext = WorkbenchContext & {
+  readonly binding: NonNullable<WorkbenchContext["binding"]>;
 };
 export type ArchiveRead = {
   loading: boolean;

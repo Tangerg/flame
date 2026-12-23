@@ -91,6 +91,7 @@ var (
 	ErrObjectiveRequired        = errors.New("goal: objective is required")
 	ErrStale                    = errors.New("goal: decision no longer current")
 	ErrInvalid                  = errors.New("goal: invalid Goal")
+	ErrBudgetExceeded           = errors.New("goal: model call limit reached")
 	ErrNotResumable             = errors.New("goal: status is not resumable")
 	ErrNotEditable              = errors.New("goal: status is not editable")
 	errRunIdentityConflict      = errors.New("goal: Run identity conflict")
@@ -304,6 +305,28 @@ func (v Version) String() string {
 func validateSessionIdentity(value identity.SessionID) error {
 	if value.IsZero() {
 		return errSessionRequired
+	}
+	return nil
+}
+
+func (g Goal) CanChangeObjective() bool { return g.status != StatusComplete }
+
+func (g Goal) CanStop() bool { return g.status == StatusActive }
+
+func (g Goal) suspended() bool { return g.status == StatusPaused || g.status == StatusBlocked }
+
+func (g Goal) CanClear() bool { return g.suspended() && g.currentRunID.IsZero() }
+
+func (g Goal) CheckResume() error {
+	if !g.suspended() {
+		return ErrNotResumable
+	}
+	return g.CheckBudget()
+}
+
+func (g Goal) CheckBudget() error {
+	if remaining, limited := g.RemainingCalls(); limited && remaining == 0 {
+		return ErrBudgetExceeded
 	}
 	return nil
 }

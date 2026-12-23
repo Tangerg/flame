@@ -1,23 +1,33 @@
-import { mkdir, readFile, rename, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { HTTP_HEADERS, type TaskTree } from "@flame/runtime-client/wire";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
 import { crashAfterGit, gitIn, taskOpening } from "./gitCrash";
+import { defaultTestDeadlineMilliseconds } from "./observation";
 
 describe("task worktree creation after Runtime exit", () => {
   const fixture = useRuntimeFixture("creation-crash", { packages: [] });
 
-  it("uses the admitted base when the writer could not launch", async () => {
-    const source = join(fixture.root, "pending-source");
-    await mkdir(source);
+  async function createSource() {
+    const source = await mkdtemp(join(fixture.root, "source-"));
     const git = gitIn(source);
     await git("init", "--quiet", "--template=");
     await git("commit", "--quiet", "--allow-empty", "-m", "original base");
     const base = (await git("rev-parse", "HEAD")).stdout.trim();
+    const opening = await taskOpening(fixture, source);
+    return { git, base, opening };
+  }
+
+  let repository: Awaited<ReturnType<typeof createSource>>;
+  beforeEach(async () => {
+    repository = await createSource();
+  }, defaultTestDeadlineMilliseconds);
+
+  it("uses the admitted base when the writer could not launch", async () => {
+    const { git, base, opening } = repository;
     const registered = (await git("worktree", "list", "--porcelain")).stdout;
     const capabilities = fixture.discovery;
-    const opening = await taskOpening(fixture, source);
     const call = () =>
       fixture
         .postRPC("tasks.create", opening, {
@@ -60,16 +70,10 @@ describe("task worktree creation after Runtime exit", () => {
   });
 
   it("keeps the original Git registration and runs its setup once", async () => {
-    const source = join(fixture.root, "source");
-    await mkdir(source);
-    const git = gitIn(source);
-    await git("init", "--quiet", "--template=");
-    await git("commit", "--quiet", "--allow-empty", "-m", "baseline");
-    const base = (await git("rev-parse", "HEAD")).stdout.trim();
+    const { git, base, opening } = repository;
     const capabilities = fixture.discovery;
     const setupFile = "setup-count";
     const setup = `printf 'once\\n' >> ${setupFile} && printf 'setup finished\\n'`;
-    const opening = await taskOpening(fixture, source);
     const sandboxed = capabilities.features.includes("isolation");
     if (!sandboxed) {
       await expect(fixture.client.tasks.create({ ...opening, setup })).rejects.toMatchObject({

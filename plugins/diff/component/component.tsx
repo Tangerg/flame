@@ -11,7 +11,8 @@ import { isErrorType } from "@flame/runtime-client";
 import { Copy, FileDiff } from "@flame/icons/react";
 import {
   defineComponent,
-  type PluginComponentProps,
+  type WorkspaceComponentProps,
+  type WorkspaceComponentContext,
   type WorkspaceChangesActionInput,
   failureText,
   useTranslator,
@@ -96,7 +97,11 @@ interface DiffBookmark {
   position: DiffPosition | undefined;
 }
 
-export const WorkspaceDiff = defineComponent((source) => {
+export const WorkspaceDiff = defineComponent<
+  unknown,
+  unknown,
+  WorkspaceComponentContext<"changes">
+>((source) => {
   const bookmarks = new Map<string, DiffBookmark>();
   const reviews = new Map<string, ReviewDraft>();
   const viewedFiles = captureViewedFiles(source);
@@ -144,7 +149,7 @@ function DiffPane({
   viewedFiles,
   scope,
   sourceSignal,
-}: PluginComponentProps & {
+}: WorkspaceComponentProps<"changes"> & {
   workspace: Workspace;
   bookmarks: Map<string, DiffBookmark>;
   reviews: Map<string, ReviewDraft>;
@@ -675,7 +680,11 @@ function DiffPane({
   );
 }
 
-export const WorktreeChanges = defineComponent((source) => {
+export const WorktreeChanges = defineComponent<
+  unknown,
+  unknown,
+  WorkspaceComponentContext<"changes">
+>((source) => {
   const viewedFiles = captureViewedFiles(source);
   return (props) => (
     <WorktreeChangesRow
@@ -691,7 +700,7 @@ function WorktreeChangesRow({
   locale,
   input,
   viewedFiles,
-}: PluginComponentProps<WorkspaceChangesActionInput> & {
+}: WorkspaceComponentProps<"changes", WorkspaceChangesActionInput> & {
   viewedFiles: ViewedFileStore;
 }) {
   const t = useTranslator(CATALOGS, locale);
@@ -740,7 +749,7 @@ function WorktreeReviewStatus({
   t,
   fileCount,
 }: {
-  context: PluginComponentProps["context"];
+  context: WorkspaceComponentProps<"changes">["context"];
   workspaceId: string;
   viewedFiles: ViewedFileStore;
   t: ReturnType<typeof useTranslator>;

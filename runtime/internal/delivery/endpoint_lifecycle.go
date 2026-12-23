@@ -14,7 +14,18 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 )
 
-func (e *Endpoint) AcceptsInvocations() bool { return e.invocations.lifetime.Err() == nil }
+func (e *Endpoint) Draining() bool { return e.invocations.lifetime.Err() != nil }
+
+// Exercise the same admission as RPC and content without allocating an
+// operation. Individual adapter availability is checked by its consumer.
+func (e *Endpoint) CheckAdmission(ctx context.Context) error {
+	_, release, err := e.admit(ctx)
+	if err != nil {
+		return err
+	}
+	release()
+	return nil
+}
 
 func (e *Endpoint) AwaitShutdown(ctx context.Context) error {
 	return completion.Wait(ctx, e.invocations.done)

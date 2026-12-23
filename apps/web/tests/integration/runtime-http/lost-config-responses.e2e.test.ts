@@ -145,8 +145,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       );
       expect(moved).toMatchObject({
         id: target.skillId,
+        name: managedSkillName,
         state: "archived",
-        provider: target.provider,
       });
       await expect(nextInvalidation(events, "skills")).resolves.toMatchObject({
         topic: { name: "skills" },
@@ -162,7 +162,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
         client.skills.setState({
           skillId: moved.id,
           version: moved.version,
-          provider: moved.provider,
           state: "active",
         }),
       );

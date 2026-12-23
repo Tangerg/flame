@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
-	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -34,13 +33,10 @@ func (r *Connection) RecordLatestFeedback(ctx context.Context, key protocol.Sess
 			if reply.Status == conversation.BlockStatusRunning {
 				continue
 			}
-			if reply.Feedback == nil {
+			if reply.EvidenceDigest == "" {
 				return "", protocol.ErrSourceUnsettled
 			}
-			if !slices.Contains(reply.Feedback.Sources, source) {
-				return "", protocol.ErrSourceChanged
-			}
-			write.Selection.Feedback = &workbench.FeedbackSelection{Target: reply.Feedback.Ref, Digest: reply.Feedback.Digest}
+			write.Selection.Feedback = &workbench.FeedbackSelection{Target: protocol.Ref{Type: "Item", ID: reply.ID}, Digest: reply.EvidenceDigest}
 			break
 		}
 	}

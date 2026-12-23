@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   failureText,
   mutationSettlementIsUnknown,
-  type ComponentContext,
+  type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
 import { projectNumber } from "@frame/sdk/json";
@@ -116,7 +116,7 @@ export function WorkReview({
   selection,
 }: {
   operations: ResearchOperations;
-  context: ComponentContext;
+  context: WorkbenchContext;
   locale: string;
   translate: Translate;
   project: string;

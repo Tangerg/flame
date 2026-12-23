@@ -125,7 +125,7 @@ export class MCPSettings {
         signal: AbortSignal.any([context.signal, this.#source.signal]),
         track: context.track,
       },
-      { topics: [{ name: "mcp" }, { name: "plugins" }, { name: "policy" }] },
+      { topics: [{ name: "mcp" }, { name: "policy" }] },
       (signal) => this.refresh(context, signal),
       (error) => {
         this.#snapshot = { ...this.#snapshot, observationFailure: { error } };

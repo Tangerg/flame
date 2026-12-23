@@ -59,7 +59,7 @@ func (v *sessionViews) subscribe(ctx context.Context, id string) (<-chan *sessio
 
 func (v *sessionViews) changed(notice invalidation.Notice) {
 	switch notice.Resource {
-	case invalidation.Approvals, invalidation.View, invalidation.Sessions, invalidation.Runs, invalidation.Interrupts, invalidation.Goals, invalidation.Plan, invalidation.Feedback, invalidation.Plugins, invalidation.Projects, invalidation.Resync:
+	case invalidation.Approvals, invalidation.View, invalidation.Sessions, invalidation.Runs, invalidation.Interrupts, invalidation.Goals, invalidation.Plan, invalidation.Feedback, invalidation.Projects, invalidation.Resync:
 	default:
 		return
 	}

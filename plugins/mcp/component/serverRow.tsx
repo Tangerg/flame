@@ -1,6 +1,6 @@
 import * as token from "@flame/ui/tokens.stylex";
 import { useId, useState, useSyncExternalStore } from "react";
-import type { ComponentContext, Translate } from "@flame/component-sdk";
+import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import { Pencil } from "@flame/icons/react";
 import {
   Button,
@@ -32,7 +32,7 @@ const below = {
   paddingInline: token.rowInset.inline,
 } as const;
 interface ServerRowProps {
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: MCPSettings;
   server: MCPServer;
   t: Translate;

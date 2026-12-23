@@ -1,4 +1,5 @@
 export const zhTW: Record<string, string> = {
+  "providers.unavailable": "供應商無法使用",
   "providers.connection.remove": "清除已儲存的連線",
   "providers.connection.remove.title": "清除已儲存的連線？",
   "providers.connection.remove.body":

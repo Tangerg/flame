@@ -117,7 +117,11 @@ func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, 
 	ownerCtx, finish := c.realizationContext(ctx)
 	defer finish()
 	withdrawErr := c.connections.WithdrawInstallation(ownerCtx, servers)
-	c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins}, invalidation.Notice{Resource: invalidation.Skills})
+	changes := presenceChanges(before.Selected)
+	if len(servers) != 0 {
+		changes.add(invalidation.Approvals)
+	}
+	changes.publish(c.publish)
 	reconcileErr := c.connections.ReconcileInstallation(ownerCtx, servers)
 	if err := errors.Join(commitErr, withdrawErr, reconcileErr, c.packages.Reclaim(ownerCtx, released...)); err != nil {
 		slog.WarnContext(ownerCtx, "committed plugin removal could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))

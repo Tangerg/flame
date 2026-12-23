@@ -151,21 +151,6 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 	return bundle, nil
 }
 
-// The pool serializes on one connection, so a busy bundle returns ctx's error
-// rather than a storage failure.
-func (b *Bundle) Ping(ctx context.Context) error {
-	if b == nil || b.db == nil {
-		return errors.New("persistence: storage is closed")
-	}
-	if err := b.ValidateDirectory(); err != nil {
-		return err
-	}
-	return b.db.read(ctx, func(ctx context.Context) error {
-		var one int
-		return b.db.connection(ctx).QueryRowContext(ctx, "SELECT 1").Scan(&one)
-	})
-}
-
 func (b *Bundle) ValidateDirectory() error { return b.validateDirectory() }
 
 func (b *Bundle) Close() error {

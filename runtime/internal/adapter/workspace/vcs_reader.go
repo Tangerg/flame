@@ -25,8 +25,20 @@ func (v VCS) Checkout(ctx context.Context, root string) (*workspaceapp.Checkout,
 	}
 	return &workspaceapp.Checkout{
 		RepositoryID: id, Head: checkout.Head, Branch: strings.TrimPrefix(checkout.Reference, process.BranchRefPrefix),
-		UpstreamBranch: checkout.UpstreamBranch, UpstreamURL: checkout.UpstreamURL, Linked: checkout.Linked(),
+		Root: checkout.Root, Linked: checkout.Linked(),
 	}, nil
+}
+
+func (v VCS) Upstream(ctx context.Context, checkout workspaceapp.Checkout) (branch, url string, err error) {
+	id, err := repository.DirectoryID(checkout.Root)
+	if err != nil {
+		return "", "", err
+	}
+	if id != checkout.RepositoryID {
+		return "", "", workspaceapp.ErrWorkspaceChanged
+	}
+	upstream, err := v.Git.Upstream(ctx, checkout.Root, process.BranchRefPrefix+checkout.Branch, checkout.Head)
+	return upstream.Branch, upstream.URL, vcsError(err)
 }
 
 func (v VCS) Compare(ctx context.Context, root string, mode diff.Mode, budget diff.Budget) (diff.Result, error) {

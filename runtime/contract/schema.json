@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.838b0bb2faf57139975a2a8836f03ff5a0cb215372b34d07739f91d53881abe1",
+  "protocolVersion": "flame.rpc.8926f09ef698dd393d507fcca378e5a7106795ae4992e9c4094e4f70f4b12a23",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -441,7 +441,7 @@
         },
         "revision": {
           "type": "string",
-          "pattern": "^flame\\.archive\\.1$"
+          "pattern": "^flame\\.archive\\.2$"
         },
         "runs": {
           "type": "array",
@@ -2436,6 +2436,16 @@
         "release"
       ]
     },
+    "ComponentResource": {
+      "type": "string",
+      "enum": [
+        "files",
+        "changes",
+        "repositories",
+        "tasks",
+        "taskSessions"
+      ]
+    },
     "ComponentScope": {
       "type": "string",
       "enum": [
@@ -3544,29 +3554,6 @@
         "target"
       ]
     },
-    "FeedbackTarget": {
-      "type": "object",
-      "properties": {
-        "digest": {
-          "type": "string"
-        },
-        "ref": {
-          "$ref": "#/$defs/Ref"
-        },
-        "sources": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Source"
-          }
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "digest",
-        "ref",
-        "sources"
-      ]
-    },
     "Field": {
       "type": "object",
       "properties": {
@@ -4258,6 +4245,9 @@
     "Goal": {
       "type": "object",
       "properties": {
+        "actions": {
+          "$ref": "#/$defs/GoalActions"
+        },
         "author": {
           "$ref": "#/$defs/Source"
         },
@@ -4311,6 +4301,7 @@
       },
       "unevaluatedProperties": false,
       "required": [
+        "actions",
         "author",
         "createdAt",
         "goalId",
@@ -4418,6 +4409,34 @@
             ]
           }
         }
+      ]
+    },
+    "GoalActions": {
+      "type": "object",
+      "properties": {
+        "clear": {
+          "type": "boolean"
+        },
+        "replace": {
+          "type": "boolean"
+        },
+        "resume": {
+          "type": "boolean"
+        },
+        "revise": {
+          "type": "boolean"
+        },
+        "stop": {
+          "type": "boolean"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "clear",
+        "replace",
+        "resume",
+        "revise",
+        "stop"
       ]
     },
     "GoalEnd": {
@@ -5596,8 +5615,9 @@
           "type": "string",
           "format": "date-time"
         },
-        "feedback": {
-          "$ref": "#/$defs/FeedbackTarget"
+        "evidenceDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         },
         "finishedAt": {
           "type": "string",
@@ -7764,17 +7784,9 @@
           "type": "string",
           "minLength": 1
         },
-        "provider": {
-          "$ref": "#/$defs/Source"
-        },
-        "release": {
-          "$ref": "#/$defs/ReleaseID"
-        },
         "rootId": {
-          "type": "string"
-        },
-        "scope": {
-          "$ref": "#/$defs/SkillScope"
+          "type": "string",
+          "minLength": 1
         },
         "state": {
           "$ref": "#/$defs/SkillState"
@@ -7789,132 +7801,9 @@
         "description",
         "id",
         "name",
-        "provider",
-        "scope",
+        "rootId",
         "state",
         "version"
-      ],
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "scope": {
-                "const": "installation"
-              }
-            },
-            "required": [
-              "scope"
-            ]
-          },
-          "then": {
-            "properties": {
-              "rootId": false
-            },
-            "required": [
-              "release"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "scope": {
-                "const": "user"
-              }
-            },
-            "required": [
-              "scope"
-            ]
-          },
-          "then": {
-            "properties": {
-              "release": false
-            },
-            "required": [
-              "rootId"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "scope": {
-                "const": "repository"
-              }
-            },
-            "required": [
-              "scope"
-            ]
-          },
-          "then": {
-            "properties": {
-              "release": false
-            },
-            "required": [
-              "rootId"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "scope": {
-                "const": "installation"
-              }
-            },
-            "required": [
-              "scope"
-            ]
-          },
-          "then": {
-            "properties": {
-              "rootId": false
-            },
-            "required": [
-              "release"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "scope": {
-                "const": "user"
-              }
-            },
-            "required": [
-              "scope"
-            ]
-          },
-          "then": {
-            "properties": {
-              "release": false
-            },
-            "required": [
-              "rootId"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "scope": {
-                "const": "repository"
-              }
-            },
-            "required": [
-              "scope"
-            ]
-          },
-          "then": {
-            "properties": {
-              "release": false
-            },
-            "required": [
-              "rootId"
-            ]
-          }
-        }
       ]
     },
     "Match": {
@@ -9435,6 +9324,12 @@
         "placement": {
           "$ref": "#/$defs/ComponentPlacement"
         },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ComponentResource"
+          }
+        },
         "scope": {
           "$ref": "#/$defs/ComponentScope"
         },
@@ -9447,9 +9342,6 @@
         },
         "targetView": {
           "type": "string"
-        },
-        "taskCatalog": {
-          "type": "boolean"
         },
         "title": {
           "type": "string"
@@ -9466,8 +9358,8 @@
         "inlineResult",
         "localizedTitles",
         "placement",
+        "resources",
         "scope",
-        "taskCatalog",
         "title"
       ]
     },
@@ -11218,26 +11110,11 @@
         "credential": {
           "$ref": "#/$defs/SecretState"
         },
-        "credentialRequired": {
-          "type": "boolean"
-        },
         "credentialSource": {
           "$ref": "#/$defs/ProviderKeySource"
         },
-        "defaultEmbeddingModel": {
-          "type": "string"
-        },
-        "embeddingCapable": {
-          "type": "boolean"
-        },
         "enabled": {
           "type": "boolean"
-        },
-        "endpoint": {
-          "$ref": "#/$defs/ProviderEndpoint"
-        },
-        "endpointPolicy": {
-          "$ref": "#/$defs/EndpointPolicy"
         },
         "id": {
           "type": "string",
@@ -11247,8 +11124,15 @@
           "type": "string",
           "minLength": 1
         },
-        "source": {
-          "$ref": "#/$defs/Source"
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProviderProfile"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "version": {
           "type": "string",
@@ -11259,13 +11143,10 @@
       "required": [
         "configured",
         "credential",
-        "credentialRequired",
-        "embeddingCapable",
         "enabled",
-        "endpoint",
         "id",
         "name",
-        "source",
+        "profile",
         "version"
       ]
     },
@@ -11283,6 +11164,36 @@
         "stored",
         "env",
         "managed"
+      ]
+    },
+    "ProviderProfile": {
+      "type": "object",
+      "properties": {
+        "credentialRequired": {
+          "type": "boolean"
+        },
+        "defaultEmbeddingModel": {
+          "type": "string"
+        },
+        "embeddingCapable": {
+          "type": "boolean"
+        },
+        "endpoint": {
+          "$ref": "#/$defs/ProviderEndpoint"
+        },
+        "endpointPolicy": {
+          "$ref": "#/$defs/EndpointPolicy"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "credentialRequired",
+        "embeddingCapable",
+        "endpoint",
+        "source"
       ]
     },
     "Publication": {
@@ -14823,9 +14734,6 @@
     "SetSkillStateRequest": {
       "type": "object",
       "properties": {
-        "provider": {
-          "$ref": "#/$defs/Source"
-        },
         "skillId": {
           "type": "string",
           "minLength": 1
@@ -14840,7 +14748,6 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "provider",
         "skillId",
         "state",
         "version"
@@ -16224,9 +16131,6 @@
           "type": "string",
           "minLength": 1
         },
-        "source": {
-          "$ref": "#/$defs/Source"
-        },
         "version": {
           "type": "string",
           "minLength": 1
@@ -16267,28 +16171,12 @@
             "origin": {
               "const": "builtin"
             },
-            "serverId": false,
-            "source": false
-          },
-          "required": [
-            "fingerprint",
-            "name",
-            "origin",
-            "version"
-          ]
-        },
-        {
-          "properties": {
-            "origin": {
-              "const": "plugin"
-            },
             "serverId": false
           },
           "required": [
             "fingerprint",
             "name",
             "origin",
-            "source",
             "version"
           ]
         },
@@ -16296,8 +16184,7 @@
           "properties": {
             "origin": {
               "const": "mcp"
-            },
-            "source": false
+            }
           },
           "required": [
             "fingerprint",
@@ -16313,7 +16200,6 @@
       "type": "string",
       "enum": [
         "builtin",
-        "plugin",
         "mcp"
       ]
     },
@@ -16419,8 +16305,9 @@
             "$ref": "#/$defs/Ref"
           }
         },
-        "feedback": {
-          "$ref": "#/$defs/FeedbackTarget"
+        "evidenceDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         },
         "id": {
           "type": "string"
@@ -16502,7 +16389,7 @@
         },
         "revision": {
           "type": "string",
-          "pattern": "^flame\\.trajectory\\.2$"
+          "pattern": "^flame\\.trajectory\\.3$"
         },
         "runs": {
           "type": "array",

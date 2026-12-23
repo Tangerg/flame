@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/scope/core/content"
 )
 
-const ArchiveRevision = "flame.archive.1"
+const ArchiveRevision = "flame.archive.2"
 const ArchiveFormat = "flame.session"
 
 type Archive struct {

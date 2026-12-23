@@ -11,7 +11,8 @@ import { Ellipsis } from "@flame/icons/react";
 import {
   defineComponent,
   failureText,
-  type PluginComponentProps,
+  type WorkspaceComponentProps,
+  type WorkspaceComponentContext,
   useContextState,
   useTranslator,
   watchRuntimeTopics,
@@ -67,7 +68,11 @@ type Opening = { phase: "opening" } | { phase: "failed"; error: unknown };
 const ALL_WORKTREES = "";
 const CURRENT_REPOSITORY = "current";
 
-export const TaskWorktrees = defineComponent((source) => {
+export const TaskWorktrees = defineComponent<
+  unknown,
+  unknown,
+  WorkspaceComponentContext<"repositories" | "tasks" | "taskSessions">
+>((source) => {
   const bookmarks = new Map<string, HandoffBookmark>();
   source.signal.addEventListener("abort", () => bookmarks.clear(), {
     once: true,
@@ -103,7 +108,7 @@ function TaskWorktreePane({
   locale,
   bookmark,
   remember,
-}: PluginComponentProps & {
+}: WorkspaceComponentProps<"repositories" | "tasks" | "taskSessions"> & {
   bookmark: HandoffBookmark | undefined;
   remember(bookmark: HandoffBookmark | undefined): void;
 }) {
@@ -375,7 +380,7 @@ function TaskWorktreePane({
   };
 
   const open = async (task: TaskTree) => {
-    if (!context.openSession) return;
+    if (!context.openTaskSession) return;
     setOpening({ phase: "opening" });
     try {
       const workspaceId = task.workspaceId;
@@ -394,7 +399,7 @@ function TaskWorktreePane({
           )
         ).card;
       if (signal.aborted) return;
-      await context.openSession(session.session.id);
+      await context.openTaskSession(workspaceId, session.session.id);
       setOpening(undefined);
     } catch (error) {
       setOpening({ phase: "failed", error });
@@ -588,7 +593,9 @@ function TaskWorktreePane({
               )}
               <FormActions label={t("taskActions")}>
                 <Button
-                  disabled={disabled || !task.available || !context.openSession}
+                  disabled={
+                    disabled || !task.available || !context.openTaskSession
+                  }
                   onClick={() => void open(task)}
                   variant="tertiary"
                   size="sm"

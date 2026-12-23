@@ -41,22 +41,25 @@ func (s *Handler) acquireComponent(ctx context.Context, in protocol.AcquireCompo
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
+	var parent *pluginbrowser.Binding
 	if in.ParentUseID != "" {
-		if _, err := s.componentUse(ctx, in.ParentUseID); err != nil {
+		binding, err := s.componentUse(ctx, in.ParentUseID)
+		if err != nil {
 			return nil, browserError(err)
 		}
+		parent = &binding
 	}
 	target := pluginbrowser.ComponentContext(in.Context)
 	if err := s.verifyComponentContext(ctx, in.InstallationID, target); err != nil {
 		return nil, err
 	}
 	value, err := s.pluginBrowser.Acquire(ctx, pluginbrowser.ComponentRequest{
-		OperationID: operation.Identity(ctx), ParentUseID: in.ParentUseID, Realm: framehost.RealmID(in.RealmID),
-		Installation: installation, Digest: digest, Component: component, Context: target})
+		OperationID: operation.Identity(ctx), Realm: framehost.RealmID(in.RealmID),
+		Installation: installation, Digest: digest, Component: component, Context: target}, parent)
 	if err != nil {
 		return nil, browserError(err)
 	}
-	return &protocol.Use{RealmID: in.RealmID, ReleaseID: in.ReleaseID, ComponentID: in.ComponentID, Context: in.Context, Grant: wireBrowserUse(value)}, nil
+	return &protocol.Use{RealmID: in.RealmID, ReleaseID: in.ReleaseID, ComponentID: in.ComponentID, Context: protocol.ComponentContext(value.Effective), Grant: wireBrowserUse(value.Grant)}, nil
 }
 
 func (s *Handler) verifyComponentContext(ctx context.Context, installation string, target pluginbrowser.ComponentContext) error {

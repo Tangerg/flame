@@ -30,7 +30,7 @@ func (c *Coordinator) CreateServer(ctx context.Context, input ServerInput, submi
 	if err != nil {
 		return err
 	}
-	return c.saveServer(write, srv, submission)
+	return c.saveServer(write, nil, srv, submission)
 }
 
 type DirectoryTarget struct {
@@ -55,10 +55,10 @@ func (c *Coordinator) UpdateServer(ctx context.Context, target DirectoryTarget, 
 	if err != nil {
 		return err
 	}
-	return c.saveServer(write, updated, submission)
+	return c.saveServer(write, &current, updated, submission)
 }
 
-func (c *Coordinator) saveServer(write *mutationScope, accepted mcpserver.Server, submission operation.WorkflowSubmission) error {
+func (c *Coordinator) saveServer(write *mutationScope, previous *mcpserver.Server, accepted mcpserver.Server, submission operation.WorkflowSubmission) error {
 	if accepted.Enabled {
 		if err := c.connections.CheckLaunch(write.requestCtx, accepted); err != nil {
 			return err
@@ -71,7 +71,8 @@ func (c *Coordinator) saveServer(write *mutationScope, accepted mcpserver.Server
 	start := make(chan struct{})
 	defer close(start)
 	accepted.Source = settlement.Source
-	return c.completeDirectoryChange(write, settlement, func(ctx context.Context) error {
+	authorityChanged := previous == nil || previous.AuthorityFingerprint() != accepted.AuthorityFingerprint()
+	return c.completeDirectoryChange(write, settlement, authorityChanged, func(ctx context.Context) error {
 		return c.realizeServer(ctx, accepted, start)
 	})
 }
@@ -95,7 +96,7 @@ func (c *Coordinator) DeleteServer(ctx context.Context, target DirectoryTarget, 
 	if err != nil {
 		return err
 	}
-	return c.completeDirectoryChange(write, settlement, func(context.Context) error {
+	return c.completeDirectoryChange(write, settlement, true, func(context.Context) error {
 		return c.connections.Detach(target.Server)
 	})
 }
@@ -136,7 +137,7 @@ func (c *Coordinator) RecoverDirectoryChange(ctx context.Context, receipt operat
 func (c *Coordinator) completeRecoveredDirectoryChange(write *mutationScope, settlement *DirectorySettlement) error {
 	start := make(chan struct{})
 	defer close(start)
-	return c.completeDirectoryChange(write, settlement, func(ctx context.Context) error {
+	return c.completeDirectoryChange(write, settlement, true, func(ctx context.Context) error {
 		name := settlement.ServerID()
 		current, found, err := c.registry.Definition(ctx, name)
 		if err != nil {
@@ -149,7 +150,7 @@ func (c *Coordinator) completeRecoveredDirectoryChange(write *mutationScope, set
 	})
 }
 
-func (c *Coordinator) completeDirectoryChange(write *mutationScope, settlement *DirectorySettlement, project func(context.Context) error) error {
+func (c *Coordinator) completeDirectoryChange(write *mutationScope, settlement *DirectorySettlement, authorityChanged bool, project func(context.Context) error) error {
 	if settlement.Refusal != nil {
 		if err := settlement.Complete(write.ownerCtx); err != nil {
 			return err
@@ -162,5 +163,8 @@ func (c *Coordinator) completeDirectoryChange(write *mutationScope, settlement *
 	err := settlement.Complete(write.ownerCtx)
 	write.unlock()
 	c.invalidations.Notify(invalidation.ForMCP(settlement.ServerID()))
+	if authorityChanged {
+		c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+	}
 	return err
 }

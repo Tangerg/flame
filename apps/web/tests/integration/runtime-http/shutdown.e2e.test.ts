@@ -9,14 +9,19 @@ import {
   RPC_HTTP,
 } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
+import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import { useRuntimeFixture } from "./fixture";
 import { watchCatalog, within } from "./observation";
+import { openWebSession } from "./webSessionFixture";
 
 describe("Runtime process shutdown over HTTP", () => {
   const fixture = useRuntimeFixture("http-drain", { packages: [] });
 
-  it("drains subscriptions and incomplete HTTP requests", async () => {
-    const { events } = await watchCatalog(fixture.client, {
+  it("drains HTTP requests and returns active session observation to connection recovery", async () => {
+    const client = fixture.client;
+    const { card } = await client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = card.session.id;
+    const { events } = await watchCatalog(client, {
       topics: [{ name: "tasks" }],
     });
     const url = new URL(fixture.baseUrl);
@@ -46,8 +51,22 @@ describe("Runtime process shutdown over HTTP", () => {
     });
     void uploadClosed.catch(() => {});
     upload.on("response", (response) => response.resume());
+    const web = openWebSession(client, sessionId);
+    const { store } = web.agent.projection;
+    const ready = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<void>();
+    const unsubscribe = store.subscribe(({ sessions }) => {
+      if (sessions[sessionId]?.actions) ready.resolve();
+    });
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      disconnected.resolve,
+    );
     try {
       await within(once(socket, "connect"), "a TCP connection with no request headers");
+      await within(ready.promise, "the active session subscription");
       upload.flushHeaders();
       await within(awaitingBody, "the Runtime starting to read the request body");
       await fixture.stopRuntimeProcess();
@@ -61,7 +80,15 @@ describe("Runtime process shutdown over HTTP", () => {
         reconnect: true,
       });
       await expect(ending).rejects.not.toHaveProperty("data.recorded");
+      await within(disconnected.promise, "session recovery without a manual reopen");
+      expect(store.getState().sessions[sessionId]?.actions).toBeNull();
+      expect(web.notifications.snapshot().filter((entry) => entry.plugin === "session")).toEqual(
+        [],
+      );
     } finally {
+      unbind();
+      unsubscribe();
+      web.dispose();
       socket.destroy();
       upload.destroy();
     }

@@ -33,7 +33,6 @@ type Instance struct {
 	application *runtimeApplication
 	serverInfo  protocol.ServerInfo
 	lifetime    *runtimeLifetime
-	stores      *persistence.Bundle
 }
 
 func OpenInstance(ctx context.Context, cfg InstanceConfig) (*Instance, config.Settings, error) {
@@ -53,7 +52,6 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (*Instance, config.Se
 	if err := host.start(ctx, cfg.serverInfo(), assembly.stores.ValidateDirectory); err != nil {
 		return nil, config.Settings{}, errors.Join(err, host.Close())
 	}
-	host.stores = assembly.stores
 	return host, settings, nil
 }
 
@@ -216,11 +214,7 @@ func (i *Instance) Endpoint() *delivery.Endpoint {
 
 func (i *Instance) ServerInfo() protocol.ServerInfo { return i.serverInfo }
 
-func (i *Instance) CheckStorage(ctx context.Context) error { return i.stores.Ping(ctx) }
-
 func (i *Instance) PluginControl() http.Handler { return i.application.pluginControl }
-
-func (i *Instance) CheckPlugins(context.Context) error { return i.stores.Admission.RecoveryError() }
 
 func startupRecoveryDeferred(err error) bool {
 	return errors.Is(err, framehost.ErrRecoveryRequired) || errors.Is(err, ownership.ErrRecoveryPending)

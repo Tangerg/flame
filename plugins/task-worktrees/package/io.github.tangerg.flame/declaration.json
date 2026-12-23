@@ -14,7 +14,7 @@
         "de": "Aufgaben-Worktrees"
       },
       "scope": "workspace",
-      "taskCatalog": true,
+      "resources": ["repositories", "tasks", "taskSessions"],
       "placement": "workspaceView",
       "material": "worktrees",
       "entry": "io.github.tangerg.flame/components/component.js",

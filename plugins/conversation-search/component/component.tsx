@@ -2,8 +2,8 @@ import { ChevronDown, ChevronUp, X } from "@flame/icons/react";
 import {
   useTranslator,
   type ClientCommandInput,
-  type ComponentContext,
-  type PluginComponentProps,
+  type SessionComponentContext,
+  type SessionComponentProps,
   type TranscriptSearchInput,
 } from "@flame/component-sdk";
 import {
@@ -65,7 +65,7 @@ const styles = {
 } satisfies Record<string, CSSProperties>;
 
 export function ConversationSearch(
-  props: PluginComponentProps<TranscriptSearchInput>,
+  props: SessionComponentProps<TranscriptSearchInput>,
 ) {
   if (!props.input) return null;
   return (
@@ -95,7 +95,7 @@ function Search({
   locale,
 }: {
   reader: TranscriptSearchInput;
-  context: ComponentContext;
+  context: SessionComponentContext;
   locale: string;
 }) {
   const t = useTranslator(catalogs, locale);
@@ -437,7 +437,7 @@ function owningRegion(bar: HTMLElement | null): HTMLElement | null {
 }
 
 function captureFocusReturn(
-  captureEditorFocus: ComponentContext["captureFocusReturn"],
+  captureEditorFocus: SessionComponentContext["captureFocusReturn"],
 ): (() => boolean) | null {
   const element = document.activeElement;
   if (!(element instanceof HTMLElement) || element === document.body)

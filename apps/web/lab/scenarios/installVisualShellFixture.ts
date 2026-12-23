@@ -3,7 +3,7 @@ import { type VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
 import { type FlameClient, type SessionCard } from "@flame/runtime-client";
 import { createElement, useMemo, useRef } from "react";
-import type { ClientCommand, PluginComponent, PluginComponentProps } from "@flame/component-sdk";
+import type { ClientCommand, PluginComponentProps } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SessionSearch } from "../../../../plugins/session-search/component/component";
 import searchDeclaration from "../../../../plugins/session-search/package/io.github.tangerg.flame/declaration.json";
@@ -220,7 +220,17 @@ function sessionActionsPlugin(runtimeClient: () => FlameClient, longTitle: boole
         component: ({ session, input }) =>
           createElement(InstalledSessionActionComponent, {
             ...sources,
-            entry: RenameSession as PluginComponent,
+            entry: ({ context, locale }) =>
+              createElement(RenameSession, {
+                context: {
+                  ...context,
+                  runtime: runtimeClient(),
+                  sessionId: session.id,
+                  historyId: session.historyId,
+                },
+                locale,
+                input,
+              }),
             session,
             input,
           }),

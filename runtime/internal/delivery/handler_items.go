@@ -35,17 +35,10 @@ func (s *Handler) itemWindow(ctx context.Context, count, bytes *int) (*itemWindo
 		}
 		remaining = min(remaining, *bytes)
 	}
-	source, err := s.feedbackProvider(ctx)
-	if err != nil {
-		return nil, err
-	}
 	window := &itemWindow{limit: limit, items: make([]protocol.Item, 0, limit)}
 	window.consume = func(row sessions.ItemRecord) (bool, error) {
 		item, err := s.items().publicItem(ctx, row)
 		if err != nil {
-			return false, err
-		}
-		if err := offerFeedback(&item, source); err != nil {
 			return false, err
 		}
 		encoded, err := json.Marshal(item)

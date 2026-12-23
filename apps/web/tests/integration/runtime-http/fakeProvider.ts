@@ -45,7 +45,7 @@ interface Deferred {
 }
 
 interface ProviderGateOptions {
-  failureStatus?: number;
+  failure?: number | "lostReply";
   minimumToolResults?: number;
   requiredTool?: string;
   textChunks?: readonly string[];
@@ -58,6 +58,7 @@ export interface ProviderGate extends ProviderGateOptions {
   marker: string;
   minimumToolResults: number;
   request?: FakeChatRequest;
+  received: number;
   release: Deferred;
 }
 
@@ -77,6 +78,7 @@ export function createProviderGate(
     ...options,
     arrived: deferred(),
     closed: deferred(),
+    received: 0,
     marker,
     minimumToolResults: options.minimumToolResults ?? 0,
     release: deferred(),
@@ -236,7 +238,7 @@ const SCRIPT: readonly ScriptRule[] = [
       said(turn, "E2E_BACKGROUND_SHELL") && turn.tools.has("shell") && turn.toolResults === 0,
     reply: () =>
       call("shell", {
-        command: "mkfifo stream-gate && read -r line < stream-gate",
+        command: "mkfifo stream-gate && printf '中文' && read -r line < stream-gate",
         description: "Wait for an explicit stop",
         run_in_background: true,
       }),
@@ -511,7 +513,11 @@ async function writeEmbeddings(request: IncomingMessage, response: ServerRespons
   );
 }
 
-function writeInjectedFailure(response: ServerResponse, status: number) {
+function writeInjectedFailure(response: ServerResponse, status: number | "lostReply") {
+  if (status === "lostReply") {
+    response.destroy();
+    return;
+  }
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify({ error: { message: "injected provider failure" } }));
 }
@@ -533,13 +539,14 @@ function gateCaptures(gate: ProviderGate | undefined, body: FakeChatRequest): ga
 // Holds the captured request until the test releases it; reports whether the
 // request was settled there, by its client leaving or by an injected failure.
 async function holdAtGate(gate: ProviderGate, body: FakeChatRequest, response: ServerResponse) {
+  gate.received++;
   gate.request = body;
   response.once("close", gate.closed.resolve);
   gate.arrived.resolve();
   await gate.release.promise;
   if (response.destroyed) return true;
-  if (gate.failureStatus === undefined) return false;
-  writeInjectedFailure(response, gate.failureStatus);
+  if (gate.failure === undefined) return false;
+  writeInjectedFailure(response, gate.failure);
   return true;
 }
 
@@ -556,10 +563,11 @@ export async function startFakeProvider(
     // Once captured, a failing gate keeps failing every request in its scenario.
     if (
       gate?.request !== undefined &&
-      gate.failureStatus !== undefined &&
+      gate.failure !== undefined &&
       JSON.stringify(body.messages ?? []).includes(gate.marker)
     ) {
-      writeInjectedFailure(response, gate.failureStatus);
+      gate.received++;
+      writeInjectedFailure(response, gate.failure);
       return;
     }
     await writeChatCompletion(response, body, ++providerCalls, captured);

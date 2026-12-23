@@ -1,5 +1,4 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { useGoalAuthorAvailable } from "@/features/plugins/public/workflows";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { tupleKey } from "@/lib/tupleKey";
@@ -31,13 +30,7 @@ import {
   goalReasonLabel,
   goalCreatedAtMillis,
 } from "@/features/goal/ui/goalStatusPresentation";
-import {
-  goalCanChangeStatus,
-  goalCanEdit,
-  goalCanResume,
-  goalIsActive,
-  type GoalReadModel,
-} from "@/features/goal/application/goalReadModel";
+import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
 import { GOAL_RUNTIME_FEATURE } from "@/features/goal/application/goalCommands";
 import {
   runtimeCommandsAvailable,
@@ -113,11 +106,9 @@ const gs = stylex.create({
 export function GoalStatusSurface() {
   const material = useActiveGoalMaterial();
   const goal = material.value?.current;
-  const authorAvailable = useGoalAuthorAvailable(goal?.author);
-  const capability = useRuntimeCapability(GOAL_RUNTIME_FEATURE);
+  const writable = useRuntimeCapability(GOAL_RUNTIME_FEATURE);
 
   if (!goal) return null;
-  const writable = authorAvailable && capability;
   return (
     <GoalRow
       key={tupleKey(
@@ -159,21 +150,20 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
     return () => setOpenEditor((current) => (current === open ? null : current));
   }, []);
   const runtimeAvailable = useRuntimeCommandsAvailable();
-  const active = goalIsActive(goal);
-  const canChangeStatus = goalCanChangeStatus(goal);
-  const canEdit = writable && goalCanEdit(goal);
+  const { stop: canStop, resume: canResume, clear: canClear, revise } = goal.actions;
+  const canChangeStatus = canStop || canResume;
+  const canEdit = writable && revise;
   const clearAction = useCommandAction({
     wasRetired: wasGenerationRetired,
     fallback: t("goal.error.clear"),
   });
-  const statusFallback = t(active ? "goal.error.pause" : "goal.error.resume");
+  const statusFallback = t(canStop ? "goal.error.pause" : "goal.error.resume");
   const statusAction = useCommandAction({
     wasRetired: wasGenerationRetired,
     fallback: statusFallback,
   });
   const busy = clearAction.busy || statusAction.busy;
   const controlsDisabled = busy || !runtimeAvailable;
-  const canClear = goalCanResume(goal) && !goal.currentRunId;
   const confirmingCurrentGoal = canClear && confirmingVersion === goal.version;
   const createdAt = goalCreatedAtMillis(goal.createdAt);
 
@@ -185,7 +175,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
 
   const changeStatus = () => {
     if (!canChangeStatus || !admitted(statusFallback)) return;
-    statusAction.run(() => (active ? stopGoal(goal) : resumeGoal(goal)));
+    statusAction.run(() => (canStop ? stopGoal(goal) : resumeGoal(goal)));
   };
 
   const clear = () => {
@@ -238,46 +228,50 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
                 size="sm"
                 isPending={statusAction.busy}
               >
-                {t(active ? "goal.action.pause" : "goal.action.resume")}
+                {t(canStop ? "goal.action.pause" : "goal.action.resume")}
               </Button>
             )}
-            <Dropdown>
-              <Button
-                ref={actionsTrigger}
-                aria-label={t("goal.action.more")}
-                disabled={!runtimeAvailable}
-                variant="ghost"
-                isIconOnly
-              >
-                <Icon name="more" />
-              </Button>
-              <Dropdown.Popover placement="bottom end" aria-label={t("goal.action.more")}>
-                <Dropdown.Menu>
-                  {canEdit && (
-                    <Dropdown.Item
-                      disabled={busy || !openEditor}
-                      onClick={() => {
-                        actionsTrigger.current?.focus();
-                        openEditor?.();
-                      }}
-                    >
-                      {t("goal.action.edit")}
-                    </Dropdown.Item>
-                  )}
-                  <Dropdown.Item
-                    variant="danger"
-                    disabled={busy || !canClear}
-                    onClick={() => setConfirmingVersion(goal.version)}
-                  >
-                    {t("goal.action.clear")}
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
+            {(canClear || (canEdit && openEditor)) && (
+              <Dropdown>
+                <Button
+                  ref={actionsTrigger}
+                  aria-label={t("goal.action.more")}
+                  disabled={!runtimeAvailable}
+                  variant="ghost"
+                  isIconOnly
+                >
+                  <Icon name="more" />
+                </Button>
+                <Dropdown.Popover placement="bottom end" aria-label={t("goal.action.more")}>
+                  <Dropdown.Menu>
+                    {canEdit && openEditor && (
+                      <Dropdown.Item
+                        disabled={busy}
+                        onClick={() => {
+                          actionsTrigger.current?.focus();
+                          openEditor();
+                        }}
+                      >
+                        {t("goal.action.edit")}
+                      </Dropdown.Item>
+                    )}
+                    {canClear && (
+                      <Dropdown.Item
+                        variant="danger"
+                        disabled={busy}
+                        onClick={() => setConfirmingVersion(goal.version)}
+                      >
+                        {t("goal.action.clear")}
+                      </Dropdown.Item>
+                    )}
+                  </Dropdown.Menu>
+                </Dropdown.Popover>
+              </Dropdown>
+            )}
           </div>
         )}
       </div>
-      {canEdit && goal.author && (
+      {canEdit && (
         // Installed editors can still render their own button; the menu uses
         // their existing opener while their portaled dialog stays visible.
         <div hidden>

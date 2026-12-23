@@ -1,4 +1,5 @@
 import { watch } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -11,8 +12,8 @@ describe("Runtime HTTP MCP crash recovery", () => {
 
   it("marks an in-flight Tool incomplete and its Run lost after SIGKILL", async () => {
     const server = "http-e2e-kill";
-    const markerName = "sigkill-tool-call-arrived";
-    const toolCallMarker = join(fixture.root, markerName);
+    const toolCallMarker = join(fixture.root, "sigkill-tool-call-arrived");
+    await writeFile(toolCallMarker, "");
     const connection = await watchCatalog(fixture.client, { topics: [{ name: "mcp" }] });
     const { id: serverId } = await fixture.client.mcp.create({
       connection: await fixture.stdio([
@@ -48,9 +49,7 @@ describe("Runtime HTTP MCP crash recovery", () => {
       title: "HTTP SIGKILL active Tool recovery",
     });
     const arrival = Promise.withResolvers<void>();
-    const watcher = watch(fixture.root, (_change, name) => {
-      if (name === markerName) arrival.resolve();
-    });
+    const watcher = watch(toolCallMarker, () => arrival.resolve());
     watcher.on("error", arrival.reject);
     onTestFinished(() => watcher.close());
     const started = await fixture.client.runs.start({

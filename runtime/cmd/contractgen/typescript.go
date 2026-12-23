@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/wiregen"
 
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
-	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -212,7 +211,6 @@ func (t *tsEmitter) protocolVersion(revision string) {
 	t.line("export const ARCHIVE_REVISION = %s;", wiregen.Literal(protocol.ArchiveRevision))
 	t.line("export const TRAJECTORY_REVISION = %s;", wiregen.Literal(protocol.TrajectoryRevision))
 	t.line("")
-	t.line("export const GOAL_WORKFLOW = %s;", wiregen.Literal(goalworkflow.Reference))
 	t.line("// The maximum length of one opaque pagination cursor on the public wire.")
 	t.line("export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = %d;", protocol.MaximumPaginationCursorCharacters)
 	t.line("")

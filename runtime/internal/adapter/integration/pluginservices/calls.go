@@ -33,7 +33,7 @@ func (c *CommandCalls) Prepare(ctx context.Context, request plugins.CallRequest,
 	if err := admitCaller(ctx); err != nil {
 		return nil, err
 	}
-	method, err := admitCallRequest(request, delivery)
+	method, err := c.admitCallRequest(request, delivery)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,14 @@ func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQ
 	return ctx, openedQuery{location: location, lease: lease}, nil
 }
 
-func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (frame.Method, error) {
+func (c *CommandCalls) Audience(reference string, method frame.Method) plugins.Audience {
+	if method.Target() == extension.ScopeCall || c.hostOperations.Reserved(reference, method.Name()) {
+		return plugins.Host
+	}
+	return plugins.Professional
+}
+
+func (c *CommandCalls) admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (frame.Method, error) {
 	if request.Contract == nil {
 		return frame.Method{}, plugin.ErrInvalid
 	}
@@ -169,7 +176,7 @@ func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (f
 	if !found {
 		return frame.Method{}, plugins.ErrUnknownOperation
 	}
-	if plugins.HostOperation(request.Contract.Config().Reference, method) {
+	if c.Audience(request.Contract.Config().Reference, method) == plugins.Host {
 		return frame.Method{}, plugins.ErrAudienceForbidden
 	}
 	if err := request.Target.Validate(); err != nil {

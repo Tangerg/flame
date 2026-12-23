@@ -23,20 +23,36 @@ import (
 )
 
 type CommandCalls struct {
-	framework     framehost.Host
-	publish       invalidation.Publish
-	installations plugins.Store
-	selections    plugins.SelectionStore
-	compositions  plugins.CompositionStore
-	backends      *backend.Backends
-	routing       *plugins.Commands
+	hostOperations *plugins.HostOperations
+	framework      framehost.Host
+	publish        invalidation.Publish
+	installations  plugins.Store
+	selections     plugins.SelectionStore
+	compositions   plugins.CompositionStore
+	backends       *backend.Backends
+	routing        *plugins.Commands
 }
 
-func NewCommandCalls(host framehost.Host, store plugins.Store, selections plugins.SelectionStore, compositions plugins.CompositionStore, backends *backend.Backends, routing *plugins.Commands, publish invalidation.Publish) (*CommandCalls, error) {
-	if !host.Valid() || lo.IsNil(store) || lo.IsNil(selections) || lo.IsNil(compositions) || backends == nil || routing == nil || publish == nil {
-		return nil, errors.New("managed plugin: command routing, installation store and backends are required")
+type CommandCallsConfig struct {
+	Host           framehost.Host
+	HostOperations *plugins.HostOperations
+	Installations  plugins.Store
+	Selections     plugins.SelectionStore
+	Compositions   plugins.CompositionStore
+	Backends       *backend.Backends
+	Routing        *plugins.Commands
+	Publish        invalidation.Publish
+}
+
+func NewCommandCalls(cfg CommandCallsConfig) (*CommandCalls, error) {
+	if !cfg.Host.Valid() || cfg.HostOperations == nil || lo.IsNil(cfg.Installations) || lo.IsNil(cfg.Selections) || lo.IsNil(cfg.Compositions) || cfg.Backends == nil || cfg.Routing == nil || cfg.Publish == nil {
+		return nil, errors.New("managed plugin: host operations, command routing, installation store and backends are required")
 	}
-	return &CommandCalls{framework: host, publish: publish, installations: store, selections: selections, compositions: compositions, backends: backends, routing: routing}, nil
+	return &CommandCalls{
+		framework: cfg.Host, hostOperations: cfg.HostOperations, publish: cfg.Publish,
+		installations: cfg.Installations, selections: cfg.Selections, compositions: cfg.Compositions,
+		backends: cfg.Backends, routing: cfg.Routing,
+	}, nil
 }
 
 type commandReply[T any] struct {

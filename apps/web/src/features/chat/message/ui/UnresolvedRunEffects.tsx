@@ -48,7 +48,12 @@ export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | 
                 <Disclosure.Body>
                   <Facts
                     values={[
-                      [t("agent.unresolved.processId"), effect.subject?.id],
+                      [
+                        effect.subject?.type === "Invocation"
+                          ? t("agent.unresolved.invocationId")
+                          : t("agent.unresolved.processId"),
+                        effect.subject?.id,
+                      ],
                       [t("agent.unresolved.effectId"), effect.id],
                       [
                         t("agent.unresolved.cause"),
@@ -59,6 +64,9 @@ export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | 
                       ],
                     ]}
                   />
+                  {effect.subject?.type === "Invocation" && (
+                    <RecordBody>{t("agent.unresolved.modelCheck")}</RecordBody>
+                  )}
                   {effect.problem?.message && <RecordBody>{effect.problem.message}</RecordBody>}
                 </Disclosure.Body>
               </Disclosure.Content>

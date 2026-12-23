@@ -200,6 +200,10 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	if err != nil {
 		return fmt.Errorf("plugins: admit installation: %w", err)
 	}
+	servers, err := release.InstallationServerIDs(id)
+	if err != nil {
+		return err
+	}
 	accept, err := c.prepareReceipt(ctx, installation, release, reply)
 	if err != nil {
 		return err
@@ -214,7 +218,10 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
 		return FrameworkError(commitErr)
 	}
-	c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})
+	presenceChanges(release).publish(c.publish)
+	if len(servers) != 0 {
+		c.publish(invalidation.ForMCP(servers...))
+	}
 	if commitErr != nil {
 		slog.WarnContext(ctx, "committed plugin installation could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(commitErr))
 	}
@@ -252,42 +259,38 @@ func changedServerIDs(installation plugin.Installation, before plugin.Snapshot, 
 	return ids, nil
 }
 
-func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, after plugin.Release, intent InstallationIntent) ([]mcpserver.ID, error) {
+func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, after plugin.Release, intent InstallationIntent) error {
 	expected, err := c.currentFrameworkInstallation(before)
 	if err != nil {
-		return nil, err
-	}
-	reconcile, err := changedServerIDs(installation, before, after)
-	if err != nil {
-		return nil, err
+		return err
 	}
 	config, err := c.framework.installationConfig(installation, after)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	intent.ExpectedVersion = before.Version
 	config.Intent = intent
 	// The acknowledgement belongs to the committed installation. Each new backend acquisition
 	// joins prior instances before opening a session, so existing Uses can drain independently.
 	_, err = c.framework.host.Update(ctx, expected, config)
-	return reconcile, FrameworkError(err)
+	return FrameworkError(err)
 }
 
-func (c *Coordinator) reconcileCommittedInstallation(ctx context.Context, id identity.InstallationID, servers []mcpserver.ID, commitErr error, released ...framevalue.Digest) {
+func (c *Coordinator) reconcileCommittedInstallation(ctx context.Context, id identity.InstallationID, servers []mcpserver.ID, changes catalogChanges, commitErr error, released ...framevalue.Digest) {
 	ownerCtx, finish := c.realizationContext(ctx)
 	defer finish()
-	realizationErr := c.realizeInstallationChange(ownerCtx, servers)
+	realizationErr := c.realizeInstallationChange(ownerCtx, servers, changes)
 	if err := errors.Join(commitErr, realizationErr, c.packages.Reclaim(ownerCtx, released...)); err != nil {
 		slog.WarnContext(ownerCtx, "committed plugin update could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
 	}
 }
 
-func (c *Coordinator) realizeInstallationChange(ctx context.Context, servers []mcpserver.ID) error {
+func (c *Coordinator) realizeInstallationChange(ctx context.Context, servers []mcpserver.ID, changes catalogChanges) error {
 	var withdrawErr error
 	if len(servers) > 0 {
 		withdrawErr = c.connections.WithdrawInstallation(ctx, servers)
 	}
-	c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins}, invalidation.Notice{Resource: invalidation.Skills})
+	changes.publish(c.publish)
 	if len(servers) == 0 {
 		return nil
 	}

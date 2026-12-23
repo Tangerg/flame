@@ -121,12 +121,14 @@ func (p *Pool) Detach(name mcpserver.ID) error {
 	return p.inner.detach(name)
 }
 
-func (p *Pool) SetToolSink(sink func([]Tool)) error {
+func (p *Pool) SetToolSink(sink func([]Tool) bool) error {
 	if sink == nil {
 		return errors.New("mcp: tool sink is required")
 	}
 	p.inner.setToolSink(func(catalog []Executable, changed []mcpserver.ID) {
-		sink(p.authorizedTools(catalog))
+		if sink(p.authorizedTools(catalog)) {
+			p.publish.Notify(invalidation.Notice{Resource: invalidation.Tools})
+		}
 		if len(changed) > 0 {
 			p.publish.Notify(invalidation.ForMCP(changed...))
 		}

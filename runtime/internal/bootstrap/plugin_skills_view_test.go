@@ -178,7 +178,7 @@ func skillMoveQuery(r *poMCPRuntime, name string, to protocol.SkillState) protoc
 	found := r.must(delivery.SkillsLibraryList, protocol.ListManagedSkillsRequest{}, "").(*protocol.Page[protocol.ManagedSkill])
 	for _, skill := range found.Data {
 		if skill.Name == name {
-			return protocol.SetSkillStateRequest{SkillID: skill.ID, Provider: skill.Provider, Version: skill.Version, State: to}
+			return protocol.SetSkillStateRequest{SkillID: skill.ID, Version: skill.Version, State: to}
 		}
 	}
 	r.t.Fatalf("missing managed Skill %s in %+v", name, found)

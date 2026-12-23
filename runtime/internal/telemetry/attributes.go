@@ -45,7 +45,6 @@ const (
 	callerIDKey          = "caller.id"
 	toolNameKey          = "tool.name"
 	toolCallIDKey        = "call.id"
-	healthProbeKey       = "probe"
 	projectionKey        = "projection"
 	errorKey             = "error"
 	panicKey             = "panic"
@@ -89,8 +88,6 @@ func ToolCallID(id string) slog.Attr { return slog.String(toolCallIDKey, id) }
 func ProcessID(id string) slog.Attr { return slog.String(string(ProcessIDKey), id) }
 
 func MCPServer(name string) slog.Attr { return slog.String(string(MCPServerKey), name) }
-
-func HealthProbe(name string) slog.Attr { return slog.String(healthProbeKey, name) }
 
 func RPCMethod(method string) slog.Attr { return slog.String(string(RPCMethodKey), method) }
 

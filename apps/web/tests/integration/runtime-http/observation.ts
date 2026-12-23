@@ -117,6 +117,18 @@ function affectsSession(event: Invalidation, sessionId: string) {
   );
 }
 
+// A committed session change marks the end of earlier catalog writes on the same stream.
+export function catalogBeforeSessionChange(
+  iterator: AsyncIterator<CatalogEvent>,
+  sessionId: string,
+) {
+  const topics: TopicName[] = [];
+  return observeInvalidation(iterator, `session marker for ${sessionId}`, (event) => {
+    if (event.topic.name === "sessions" && affectsSession(event, sessionId)) return topics;
+    topics.push(event.topic.name);
+  });
+}
+
 export function nextSingleSessionChange(
   iterator: AsyncIterator<CatalogEvent>,
   type: TopicName,
@@ -309,5 +321,5 @@ export async function managedSkillTarget(client: FlameClient, name: string) {
     (skill) => skill.name === name,
   );
   if (!found) throw new Error(`No managed Skill ${name}`);
-  return { skillId: found.id, version: found.version, provider: found.provider };
+  return { skillId: found.id, version: found.version };
 }

@@ -10,7 +10,6 @@ type ToolOrigin string
 
 const (
 	ToolBuiltin ToolOrigin = "builtin"
-	ToolPlugin  ToolOrigin = "plugin"
 	ToolMCP     ToolOrigin = "mcp"
 )
 
@@ -19,7 +18,6 @@ type ToolID struct {
 	Origin      ToolOrigin `json:"origin"`
 	Version     string     `json:"version"`
 	Fingerprint string     `json:"fingerprint"`
-	Source      *Source    `json:"source,omitzero"`
 	ServerID    string     `json:"serverId,omitempty"`
 }
 

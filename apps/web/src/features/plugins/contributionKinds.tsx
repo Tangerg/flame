@@ -5,7 +5,10 @@ import {
 import type { PluginClientComponent } from "@flame/runtime-client/wire";
 
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
-import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAction";
+import {
+  InstalledMessageAction,
+  SelectedMessageAction,
+} from "@/features/plugins/ui/InstalledMessageAction";
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
 import { InstalledCustomThemeEditor } from "@/features/plugins/ui/InstalledCustomThemeEditor";
@@ -270,8 +273,14 @@ function contributePlacedComponent(
     switch (placement) {
       case "composerStatus":
         return { default: () => <InstalledComposerStatus {...rendering} /> };
-      case "messageAction":
-        return { default: () => <InstalledMessageAction {...rendering} /> };
+      case "messageAction": {
+        const roles = installation.release.contributions.find(
+          (value) => value.id === entry.contributionId,
+        )?.roles;
+        return roles?.length
+          ? { default: () => <SelectedMessageAction {...rendering} roles={roles} /> }
+          : { default: () => <InstalledMessageAction {...rendering} /> };
+      }
       case "transcriptRail":
         return { default: () => <InstalledTranscriptRail {...rendering} /> };
       case "transcriptSearch":

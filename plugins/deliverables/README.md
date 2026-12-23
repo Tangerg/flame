@@ -131,7 +131,7 @@ backend is quiescent. Activation never downloads or repairs tools.
 Uploads check offsets, total bytes and SHA-256. Export the native file, rendered
 PDF or a ZIP with available derivatives and an evidence manifest. A browser
 download request, a confirmed native save and user cancellation are distinct
-results of `ComponentContext.saveFile`.
+results of `WorkbenchContext.saveFile`.
 
 The [archive](backend/archive.ts) in `PLUGIN_DATA/deliverables.db` publishes
 the revision, head and command receipt in one transaction. Look up the original

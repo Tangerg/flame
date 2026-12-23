@@ -15,7 +15,7 @@ import {
   failureText,
   mutationSettlementIsUnknown,
   type CommandActivity,
-  type ComponentContext,
+  type WorkbenchContext,
   useTranslator,
   contributionTopic,
   observeRuntimeSnapshot,
@@ -49,7 +49,7 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 type Attempt = { kind: "submit"; editor?: Edit } | { kind: "check" };
 
 export function useMemory(
-  context: ComponentContext,
+  context: WorkbenchContext,
   locale: string,
   filters: MemoryFilterState,
   activity: CommandActivity<CommandPresentation>,

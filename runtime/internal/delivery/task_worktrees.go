@@ -105,12 +105,8 @@ func (s *Handler) replayCreateTask(ctx context.Context, in protocol.CreateTaskRe
 			if err != nil {
 				return nil, err
 			}
-			checkout, err := s.checkout(ctx, protocol.WorkspaceRequest{WorkspaceID: in.SourceID})
-			if err != nil {
+			if err := s.checkCheckoutRevision(ctx, in.SourceID, in.Revision); err != nil {
 				return nil, err
-			}
-			if checkout == nil || checkout.Revision != in.Revision {
-				return nil, protocol.ErrWorkspaceChanged
 			}
 			return plan, nil
 		}, EncodeTaskWriteRefusal)
@@ -216,15 +212,12 @@ func (s *Handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffR
 	if intent.Digest != in.Digest {
 		return protocol.ErrPreviewChanged
 	}
-	checkout, err := s.checkout(ctx, intent.Target)
+	err := s.checkCheckoutRevision(ctx, intent.Target.WorkspaceID, intent.Revision)
 	if errors.Is(err, protocol.ErrVcsUnavailable) {
 		return protocol.ErrWorkspaceChanged
 	}
 	if err != nil {
 		return err
-	}
-	if checkout == nil || checkout.Revision != intent.Revision {
-		return protocol.ErrWorkspaceChanged
 	}
 	return s.taskWorktrees.ApplyHandoff(ctx, intent.Key.TaskID, intent.Key.Version, in.Digest, complete)
 }

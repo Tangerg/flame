@@ -688,6 +688,8 @@
   "agent.runTree.status.canceled": "취소됨",
   "agent.unresolved.summary": "이 실행은 종료되었습니다. 이러한 외부 작업의 결과는 아직 확인되지 않았습니다.",
   "agent.unresolved.operation": "확인되지 않은 작업 {{index}}",
+  "agent.unresolved.invocationId": "호출 ID",
+  "agent.unresolved.modelCheck": "다시 시도하기 전에 호출 기록과 공급자 활동을 확인하세요. 결과가 확인될 때까지 이 세션은 차단됩니다.",
   "agent.unresolved.processId": "프로세스 ID",
   "agent.unresolved.effectId": "Effect ID",
   "agent.unresolved.cause": "미확인으로 남은 시점",

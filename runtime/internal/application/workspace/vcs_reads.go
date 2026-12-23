@@ -31,15 +31,15 @@ func NewVCS(scope *Scope, git gitReader) (*VCS, error) {
 
 type gitReader interface {
 	Checkout(context.Context, string) (*Checkout, error)
+	Upstream(context.Context, Checkout) (branch, url string, err error)
 	Compare(context.Context, string, diff.Mode, diff.Budget) (diff.Result, error)
 }
 type Checkout struct {
-	RepositoryID   string
-	Head           string
-	Branch         string
-	UpstreamBranch string
-	UpstreamURL    string
-	Linked         bool
+	RepositoryID string
+	Head         string
+	Branch       string
+	Root         string
+	Linked       bool
 }
 
 type Comparison struct {
@@ -48,6 +48,20 @@ type Comparison struct {
 }
 
 var ErrWorkspaceChanged = errors.New("workspace: comparison sources changed")
+
+func (v *VCS) Upstream(ctx context.Context, checkout Checkout) (branch, url string, err error) {
+	if checkout.Branch == "" || checkout.Head == "" {
+		return "", "", nil
+	}
+	root, err := v.scope.ResolveRoot(checkout.Root)
+	if err != nil {
+		return "", "", err
+	}
+	if root != checkout.Root {
+		return "", "", ErrWorkspaceChanged
+	}
+	return v.git.Upstream(ctx, checkout)
+}
 
 func (v *VCS) Compare(ctx context.Context, cwd string, mode diff.Mode) (*Comparison, error) {
 	root, err := v.scope.ResolveRoot(cwd)

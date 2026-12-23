@@ -188,7 +188,7 @@ func (s *Handler) catalogWatchers(ctx context.Context, subscription *runtimeSubs
 				paths = []string{"."}
 			}
 			scopes = append(scopes, workspaceapp.WatchScope{Key: key, Root: interest.root, Paths: paths})
-		case protocol.TopicHooks, protocol.TopicSkills:
+		case protocol.TopicHooks, protocol.TopicSkills, protocol.TopicTools:
 			var roots []string
 			if interest.root != "" {
 				roots = []string{interest.root}

@@ -12,7 +12,7 @@ import {
   type MCPServerTarget,
   type MCPTransport,
 } from "@flame/runtime-client/wire";
-import type { ComponentContext, Translate } from "@flame/component-sdk";
+import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import {
   Button,
   FormActions,
@@ -41,7 +41,7 @@ import {
 } from "./transportFields";
 
 interface Props {
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: MCPSettings;
   t: Translate;
   server?: MCPServer;

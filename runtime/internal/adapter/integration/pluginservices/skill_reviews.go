@@ -436,14 +436,6 @@ func reviewError(err error) error {
 	return err
 }
 
-func (s *SkillGovernance) LibraryProvider(ctx context.Context) (extension.ContributionSource, error) {
-	binding, err := s.selected(ctx)
-	if err != nil {
-		return extension.ContributionSource{}, err
-	}
-	return binding.ContributionSource(), nil
-}
-
 // The provider owns the open queue. Confirmed review commands outlive those slots,
 // including approvals whose separate file publication failed.
 func (s *SkillGovernance) decided(ctx context.Context, root string) (map[string]skills.ProposalReview, error) {

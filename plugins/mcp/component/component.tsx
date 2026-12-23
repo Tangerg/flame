@@ -8,7 +8,7 @@ import {
 } from "react";
 import {
   defineComponent,
-  type ComponentContext,
+  type WorkbenchContext,
   useTranslator,
 } from "@flame/component-sdk";
 import * as token from "@flame/ui/tokens.stylex";
@@ -56,7 +56,7 @@ function McpServersPane({
   locale,
   settings,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   locale: string;
   settings: MCPSettings;
 }) {

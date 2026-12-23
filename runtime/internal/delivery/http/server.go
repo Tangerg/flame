@@ -22,10 +22,9 @@ const serverReadHeaderTimeout = 10 * time.Second
 type Server struct {
 	info protocol.RuntimeInfo
 
-	localToken   string
-	grant        *operation.ReadGrant
-	corsOrigins  []string
-	healthProbes []*healthProbeRunner
+	localToken  string
+	grant       *operation.ReadGrant
+	corsOrigins []string
 
 	endpoint      *delivery.Endpoint
 	rpc           http.Handler
@@ -53,8 +52,6 @@ type Config struct {
 	WorkspaceRoots []string
 
 	WebApplication http.Handler
-
-	HealthProbes []HealthProbe
 }
 
 func NewServer(cfg Config) (*Server, error) {
@@ -78,19 +75,6 @@ func NewServer(cfg Config) (*Server, error) {
 	if err := delivery.ValidateInstanceID(cfg.ServerInfo.InstanceID); err != nil {
 		return nil, fmt.Errorf("http: ServerInfo.InstanceID: %w", err)
 	}
-	seenProbes := make(map[string]struct{}, len(cfg.HealthProbes))
-	for _, probe := range cfg.HealthProbes {
-		if probe.Name == "" {
-			return nil, errors.New("http: health probe name is required")
-		}
-		if probe.Probe == nil {
-			return nil, errors.New("http: health probe " + probe.Name + " has no function")
-		}
-		if _, exists := seenProbes[probe.Name]; exists {
-			return nil, errors.New("http: duplicate health probe name: " + probe.Name)
-		}
-		seenProbes[probe.Name] = struct{}{}
-	}
 	rpc, err := NewRPCHandler(cfg.Endpoint)
 	if err != nil {
 		return nil, err
@@ -110,7 +94,6 @@ func NewServer(cfg Config) (*Server, error) {
 		localToken:    cfg.LocalToken,
 		grant:         grant,
 		corsOrigins:   slices.Clone(cfg.CORSOrigins),
-		healthProbes:  newHealthProbeRunners(cfg.HealthProbes),
 		endpoint:      cfg.Endpoint,
 		rpc:           rpc,
 		pluginControl: cfg.PluginControl,

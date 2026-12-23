@@ -85,7 +85,7 @@ func (t Tool) CallActivation(ctx context.Context, activation plugin.Activation, 
 	if index < 0 {
 		return toolcontract.Result{}, ErrUnavailable
 	}
-	if !sameContract(t.definition, tools[index].definition) {
+	if !domaintool.SameDefinition(t.definition, tools[index].definition) {
 		return toolcontract.Result{}, plugin.ErrStale
 	}
 	original := tools[index]
@@ -231,12 +231,6 @@ func (l *Lease) tools(ctx context.Context, server mcpserver.Server) ([]Tool, err
 		result = append(result, Tool{definition: definition, reference: reference, server: server.Clone(), summary: summary, backends: l.backends})
 	}
 	return result, nil
-}
-
-func sameContract(original, current toolcontract.Definition) bool {
-	left, leftErr := framevalue.EncodeJSON(original)
-	right, rightErr := framevalue.EncodeJSON(current)
-	return leftErr == nil && rightErr == nil && left == right
 }
 
 const maxSummaryBytes = 160

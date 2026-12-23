@@ -311,7 +311,7 @@ func (p *approvalScreens) ShowApprovalRules() {
 func (p *approvalScreens) approvalRulesReaderQuery() *readerQuery {
 	sessionID := p.session.current.ID
 	return &readerQuery{
-		status: "loading approval rules", follows: followsTopic(protocol.TopicPolicy, protocol.TopicMCP),
+		status: "loading approval rules", follows: followsTopic(protocol.TopicPolicy),
 		read: func(ctx context.Context) (readerDocument, error) {
 			rules, err := p.service.ListRules(ctx, sessionID)
 			if err != nil {

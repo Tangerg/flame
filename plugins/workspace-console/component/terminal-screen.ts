@@ -1,5 +1,5 @@
 import type { ILink, IMarker, Terminal } from "@xterm/xterm";
-import type { ComponentContext } from "@flame/component-sdk";
+import type { WorkbenchContext } from "@flame/component-sdk";
 
 export function screenText(
   term: Terminal,
@@ -59,7 +59,7 @@ function workspacePath(root: string, cwd: string, file: string) {
 
 export function integrate(
   term: Terminal,
-  context: ComponentContext,
+  context: WorkbenchContext,
   root: string,
   origin: HTMLElement,
   directory: (value: string) => void,

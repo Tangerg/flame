@@ -134,46 +134,43 @@ func componentSession(ctx context.Context, sessionID string) bool {
 	return !ok || b.Effective.Scope != extension.ComponentScopeFile && b.Effective.Scope != extension.ComponentScopeWorkspace && (b.Effective.SessionID == "" || b.Effective.SessionID == sessionID)
 }
 
-// Byte reads have no RPC method. For a file Use only staged bytes published
-// by that Use are addressable. Module preparation has its own Frame proof.
+// Discovery and execution both ask this predicate. The capture limits the
+// target of an admitted method, independently of the resource that grants it.
 func componentMethod(binding pluginbrowser.Binding, name Name) bool {
 	scope := binding.Effective.Scope
-	if binding.TaskCatalog {
-		switch name {
-		case "", RuntimeDescribe, RuntimeWatch, CommandsGet, CommandsRetire, PluginsAsset, PluginsReadLocale,
-			TaskWorktreesList, TaskWorktreesCreate, TaskWorktreesPreview, TaskWorktreesApply, TaskWorktreesRelease,
-			WorkspacesResolve, workspacesList, WorkspaceCheckoutGet, SessionsList, SessionsCreate:
-			return true
-		}
-		return false
-	}
-	if scope == extension.ComponentScopeFile {
-		return name == RuntimeDescribe || name == workspaceFilesRead || name == ""
-	}
 	switch scope {
-	case extension.ComponentScopeSession:
-		switch name {
-		case "", RuntimeDescribe, RuntimeWatch, CommandsGet, CommandsRetire, PluginsAsset, PluginsReadLocale, PluginsContract, PluginsCall, PluginsStream, BindingsResolve, BindingsPoint,
-			SessionsGet, sessionsSnapshot, SessionsWatch, SessionsUpdate, historyExport, RunsGet, RunsList, ItemsList, ItemsGet, ItemsResult, InvocationsList, InvocationsAttempts, TrajectoryList, feedbackCreate,
-			goalsGet, goalsStart, goalsRevise, goalsClear, goalsStop, goalsResume, planGet, sessionShellsList, sessionShellsSubscribe:
-			return true
-		}
-		return false
-	case extension.ComponentScopeToolResult:
-		switch name {
-		case "", RuntimeDescribe, RuntimeWatch, CommandsGet, CommandsRetire, PluginsAsset, PluginsReadLocale, PluginsContract, PluginsCall, PluginsStream, BindingsResolve, BindingsPoint, ItemsGet, ItemsResult:
-			return true
-		}
-		return false
-	case extension.ComponentScopeWorkspace:
-		switch name {
-		case "", RuntimeDescribe, RuntimeWatch, CommandsGet, CommandsRetire, PluginsAsset, PluginsReadLocale, PluginsContract, PluginsCall, PluginsStream, BindingsResolve, BindingsPoint,
-			WorkspaceCheckoutGet, WorkspaceChangesList, WorkspaceDiffGet, workspaceFilesSearch, workspaceFilesList, workspaceFilesRead:
-			return true
-		}
-		return false
 	case extension.ComponentScopeClient, extension.ComponentScopeInstallation:
 		return true
+	case extension.ComponentScopeFile:
+		return name == RuntimeDescribe || name == workspaceFilesRead || name == ""
+	case extension.ComponentScopeSession, extension.ComponentScopeToolResult, extension.ComponentScopeWorkspace:
+	default:
+		return false
+	}
+	switch name {
+	case "", RuntimeDescribe, RuntimeWatch, PluginsAsset, PluginsReadLocale:
+		return true
+	case CommandsGet, CommandsRetire:
+		return scope == extension.ComponentScopeSession || binding.Contribution != "" ||
+			binding.Has(extension.ResourceTasks) || binding.Has(extension.ResourceTaskSessions)
+	case PluginsContract, PluginsCall, PluginsStream, BindingsResolve, BindingsPoint:
+		return scope == extension.ComponentScopeSession || binding.Contribution != ""
+	case ItemsGet, ItemsResult:
+		return scope == extension.ComponentScopeSession || scope == extension.ComponentScopeToolResult
+	case SessionsGet, sessionsSnapshot, SessionsWatch, SessionsUpdate, historyExport, RunsGet, RunsList, ItemsList,
+		InvocationsList, InvocationsAttempts, TrajectoryList, feedbackCreate, goalsGet, goalsStart, goalsRevise,
+		goalsClear, goalsStop, goalsResume, planGet, sessionShellsList, sessionShellsSubscribe:
+		return scope == extension.ComponentScopeSession
+	case WorkspaceChangesList, WorkspaceDiffGet:
+		return binding.Has(extension.ResourceChanges)
+	case workspaceFilesSearch, workspaceFilesList, workspaceFilesRead:
+		return binding.Has(extension.ResourceFiles)
+	case WorkspacesResolve, workspacesList, WorkspaceCheckoutGet:
+		return binding.Has(extension.ResourceRepositories)
+	case TaskWorktreesList, TaskWorktreesCreate, TaskWorktreesPreview, TaskWorktreesApply, TaskWorktreesRelease:
+		return binding.Has(extension.ResourceTasks)
+	case SessionsList, SessionsCreate:
+		return binding.Has(extension.ResourceTaskSessions)
 	}
 	return false
 }
@@ -183,12 +180,18 @@ func allowsComponentTopic(ctx context.Context, topic protocol.Topic) bool {
 	if !ok {
 		return true
 	}
-	if b.TaskCatalog {
-		return topic.Name == protocol.TopicTasks && topic.ProjectID == "" && topic.SessionID == "" && topic.WorkspaceID == "" && topic.Source == nil
-	}
 	target := b.Effective
 	if target.WorkspaceID != "" {
-		return topic.Name == protocol.TopicWorkspace && topic.WorkspaceID == target.WorkspaceID && topic.ProjectID == "" && topic.SessionID == ""
+		if topic.ProjectID != "" || topic.SessionID != "" || topic.Source != nil {
+			return false
+		}
+		switch topic.Name {
+		case protocol.TopicTasks:
+			return b.Has(extension.ResourceTasks) && topic.WorkspaceID == ""
+		case protocol.TopicWorkspace:
+			return (b.Has(extension.ResourceChanges) || b.Has(extension.ResourceFiles)) && topic.WorkspaceID == target.WorkspaceID
+		}
+		return false
 	}
 	if target.SessionID != "" {
 		if topic.WorkspaceID != "" || topic.ProjectID != "" || topic.SessionID != "" && topic.SessionID != target.SessionID {
@@ -207,10 +210,26 @@ func (s *Handler) checkComponentTarget(ctx context.Context, name Name, members p
 	if !ok {
 		return nil
 	}
-	if b.TaskCatalog {
-		return s.checkTaskCatalogTarget(ctx, params)
-	}
 	target := b.Effective
+	if target.Scope == extension.ComponentScopeWorkspace {
+		switch in := params.(type) {
+		case protocol.ListSessionsRequest:
+			return s.requireTaskWorkspace(ctx, in.WorkspaceID)
+		case protocol.CreateSessionRequest:
+			if in.Model != nil || in.Isolated != nil {
+				return protocol.ErrAudienceForbidden
+			}
+			return s.requireTaskWorkspace(ctx, in.WorkspaceID)
+		case protocol.ListWorkspacesRequest:
+			if in.WorkspaceID == "" || in.ProjectID != "" {
+				return protocol.ErrAudienceForbidden
+			}
+		case protocol.ResolveWorkspaceRequest:
+			if in.Locator.Kind != protocol.LocatorHostPath {
+				return protocol.ErrAudienceForbidden
+			}
+		}
+	}
 	if name == RunsList && target.SessionID != "" && !members.StringEquals("/sessionId", target.SessionID) {
 		return protocol.ErrAudienceForbidden
 	}
@@ -222,7 +241,7 @@ func (s *Handler) checkComponentTarget(ctx context.Context, name Name, members p
 		if target.WorkspaceID != "" && !members.StringEquals("/comparison/workspaceId", target.WorkspaceID) {
 			return protocol.ErrPathForbidden
 		}
-	case WorkspaceCheckoutGet, WorkspaceChangesList, workspaceFilesSearch, workspaceFilesList, workspaceFilesRead:
+	case WorkspaceChangesList, workspaceFilesSearch, workspaceFilesList, workspaceFilesRead:
 		if target.Scope == extension.ComponentScopeFile && (!members.StringEquals("/path", target.Path) || !members.StringEquals("/version", target.Version)) {
 			return protocol.ErrPathForbidden
 		}
@@ -233,31 +252,8 @@ func (s *Handler) checkComponentTarget(ctx context.Context, name Name, members p
 	return nil
 }
 
-// Task discovery can span checkouts. Only a live, registered task may be
-// used to look up a Session or start a new one from the catalog.
-func (s *Handler) checkTaskCatalogTarget(ctx context.Context, params any) error {
-	var workspaceID string
-	switch in := params.(type) {
-	case protocol.ListSessionsRequest:
-		workspaceID = in.WorkspaceID
-	case protocol.CreateSessionRequest:
-		if in.Model != nil || in.Isolated != nil {
-			return protocol.ErrAudienceForbidden
-		}
-		workspaceID = in.WorkspaceID
-	case protocol.ListWorkspacesRequest:
-		if in.WorkspaceID == "" || in.ProjectID != "" {
-			return protocol.ErrAudienceForbidden
-		}
-		return nil
-	case protocol.ResolveWorkspaceRequest:
-		if in.Locator.Kind != protocol.LocatorHostPath {
-			return protocol.ErrAudienceForbidden
-		}
-		return nil
-	default:
-		return nil
-	}
+// Cross-checkout Session access requires a ready task on every request.
+func (s *Handler) requireTaskWorkspace(ctx context.Context, workspaceID string) error {
 	if workspaceID == "" {
 		return protocol.ErrAudienceForbidden
 	}

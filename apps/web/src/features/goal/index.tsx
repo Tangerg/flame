@@ -1,5 +1,3 @@
-import { disposeSymbol } from "dougong";
-import { GOAL_WORKFLOW, type WorkflowProviders } from "@/features/plugins/public/workflows";
 import { type AgentAccess } from "@/features/agent/public/agent";
 import { type ComposerAccess } from "@/features/composer/public/composer";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
@@ -43,7 +41,6 @@ export function createGoalPlugin(
   runtimeAccess: RuntimeAccess,
   runtimeClient: () => FlameClient,
   goals: Goals,
-  providers: WorkflowProviders,
   notifications: NotificationFeed,
 ) {
   return definePlugin({
@@ -73,23 +70,13 @@ export function createGoalPlugin(
       const run = createGoalComposerCommand(submissions, {
         getActiveSessionId: agentAccess.getActiveSessionId,
         readGoal,
-        canStart: (existing) =>
+        canStart: () =>
           runtimeCapability(runtimeAccess, GOAL_RUNTIME_FEATURE) &&
-          runtimeCommandsAvailable(runtimeAccess) &&
-          providers.selected(GOAL_WORKFLOW) !== undefined &&
-          (existing === null || providers.admits(GOAL_WORKFLOW, existing.author)),
+          runtimeCommandsAvailable(runtimeAccess),
         captureStart: () => {
-          const source = providers.selected(GOAL_WORKFLOW);
           const commands = goals.commands.capture();
           return (input) => {
-            const current = readGoal(input.sessionId)?.current;
-            if (
-              !commands ||
-              source === undefined ||
-              providers.selected(GOAL_WORKFLOW) !== source ||
-              (current && !providers.admits(GOAL_WORKFLOW, current.author))
-            )
-              throw new GenerationRetiredError(GOAL_COMMAND_SCOPE);
+            if (!commands) throw new GenerationRetiredError(GOAL_COMMAND_SCOPE);
             return commands.start(input);
           };
         },
@@ -104,23 +91,11 @@ export function createGoalPlugin(
           notifications.notify("error", rpcErrorText(error) ?? t("goal.error.start")),
         retired: wasGenerationRetired,
       });
-      let previous: boolean | undefined;
-      let unregister: (() => void) | undefined;
-      const refresh = () => {
-        const available = providers.selected(GOAL_WORKFLOW) !== undefined;
-        if (available === previous) return;
-        previous = available;
-        unregister?.();
-        // Saved Goal drafts still resolve this command while its provider is unavailable.
-        const slash = ctx.contributions.add(
-          SLASH_COMMAND,
-          { description: available ? "slash.goal" : undefined, run, starter: available },
-          { key: GOAL_SLASH_COMMAND },
-        );
-        unregister = () => slash[disposeSymbol]();
-      };
-      ctx.lifetime.defer(providers.subscribe(refresh));
-      refresh();
+      ctx.contributions.add(
+        SLASH_COMMAND,
+        { description: "slash.goal", run, starter: true },
+        { key: GOAL_SLASH_COMMAND },
+      );
     },
   });
 }

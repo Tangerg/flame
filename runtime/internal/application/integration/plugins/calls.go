@@ -5,17 +5,8 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
-	"github.com/Tangerg/flame/sdk/go/planworkflow"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
-	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -29,25 +20,43 @@ var (
 )
 var ErrAudienceForbidden = errors.New("plugin operation requires a trusted host")
 
-// Discovery and invocation use the same authorization boundary. Some
-// contracts contain both public operations and host-owned effects.
-func HostOperation(reference string, method frame.Method) bool {
-	if method.Target() == extension.ScopeCall {
-		return true
-	}
-	switch reference {
-	case runmaintenance.Reference, mcpconnector.Reference, skilllearning.Reference, hookprovider.Reference,
-		extension.ModelProviderContract, planworkflow.Reference, goalworkflow.Reference, codemode.Reference,
-		pluginsdk.CompactionReference, pluginsdk.SessionMarkdownReference, pluginsdk.SessionTitleReference, pluginsdk.FeedbackReference,
-		"flame.web.v1":
-		return true
-	case "memory":
-		return method.Name() == "flame.memory/context.v1"
-	case "flame.sandbox.v1":
-		return method.Name() == "flame.sandbox/execute.v1"
-	}
-	return false
+// Reservations are assembled from trusted host integrations, never installed
+// descriptors. An empty method reserves every operation of that contract.
+type Reservation struct {
+	Contract string
+	Method   string
 }
+
+type HostOperations struct {
+	reserved map[Reservation]struct{}
+}
+
+func NewHostOperations(reservations ...Reservation) (*HostOperations, error) {
+	reserved := make(map[Reservation]struct{}, len(reservations))
+	for _, entry := range reservations {
+		if entry.Contract == "" {
+			return nil, errors.New("plugin: host reservation requires a contract")
+		}
+		if _, duplicate := reserved[entry]; duplicate {
+			return nil, errors.New("plugin: duplicate host reservation")
+		}
+		reserved[entry] = struct{}{}
+	}
+	return &HostOperations{reserved: reserved}, nil
+}
+
+func (h *HostOperations) Reserved(reference, name string) bool {
+	_, all := h.reserved[Reservation{Contract: reference}]
+	_, one := h.reserved[Reservation{Contract: reference, Method: name}]
+	return all || one
+}
+
+type Audience string
+
+const (
+	Host         Audience = "host"
+	Professional Audience = "professional"
+)
 
 func (c *Coordinator) Contract(ctx context.Context, source plugin.ContributionSource) (*plugincontract.Capability, error) {
 	release, err := c.Release(ctx, plugin.Dependency{InstallationID: source.Installation, Digest: source.Release})

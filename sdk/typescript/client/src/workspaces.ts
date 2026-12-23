@@ -2,7 +2,7 @@ import type { FlameClient } from "./sdk";
 import type { Workspace, TaskTree } from "./generated/wire.generated";
 
 export async function getWorkspace(
-  client: Pick<FlameClient, "workspaces">,
+  client: { workspaces: Pick<FlameClient["workspaces"], "list"> },
   workspaceId: string,
   signal?: AbortSignal,
 ): Promise<Workspace> {
@@ -12,7 +12,10 @@ export async function getWorkspace(
   return value;
 }
 
-type TaskClient = Pick<FlameClient, "workspaces" | "tasks">;
+type TaskClient = {
+  workspaces: Pick<FlameClient["workspaces"], "list">;
+  tasks: Pick<FlameClient["tasks"], "list">;
+};
 
 export interface TaskListing {
   current?: Workspace;

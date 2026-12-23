@@ -479,19 +479,19 @@ type PluginClientComponent struct {
 	ToolCategory builtin.ToolCategory `json:"toolCategory,omitzero"`
 	TargetView   string               `json:"targetView,omitzero"`
 
-	Selector        *PluginRendererSelector      `json:"selector,omitzero"`
-	ID              string                       `json:"id"`
-	Title           string                       `json:"title"`
-	LocalizedTitles map[string]string            `json:"localizedTitles"`
-	Scope           extension.ComponentScope     `json:"scope"`
-	Placement       extension.ComponentPlacement `json:"placement"`
-	Entry           string                       `json:"entry"`
-	Export          string                       `json:"export"`
-	ContributionID  string                       `json:"contributionId,omitzero"`
-	Material        string                       `json:"material,omitzero"`
-	SettingsIntent  string                       `json:"settingsIntent,omitzero"`
-	TaskCatalog     bool                         `json:"taskCatalog"`
-	InlineResult    bool                         `json:"inlineResult"`
+	Selector        *PluginRendererSelector       `json:"selector,omitzero"`
+	ID              string                        `json:"id"`
+	Title           string                        `json:"title"`
+	LocalizedTitles map[string]string             `json:"localizedTitles"`
+	Scope           extension.ComponentScope      `json:"scope"`
+	Placement       extension.ComponentPlacement  `json:"placement"`
+	Entry           string                        `json:"entry"`
+	Export          string                        `json:"export"`
+	ContributionID  string                        `json:"contributionId,omitzero"`
+	Material        string                        `json:"material,omitzero"`
+	SettingsIntent  string                        `json:"settingsIntent,omitzero"`
+	Resources       []extension.ComponentResource `json:"resources"`
+	InlineResult    bool                          `json:"inlineResult"`
 }
 
 type PluginTerminalView struct {

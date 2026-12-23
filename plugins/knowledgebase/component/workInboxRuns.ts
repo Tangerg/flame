@@ -1,4 +1,4 @@
-import { failureText, type ComponentContext } from "@flame/component-sdk";
+import { failureText, type WorkbenchContext } from "@flame/component-sdk";
 import { asSessionId, RpcError } from "@flame/runtime-client";
 import type { Request, Run } from "@flame/runtime-client/wire";
 
@@ -21,7 +21,7 @@ export function workInboxAttention(run: Run) {
 }
 
 export async function readWorkInboxRuns(
-  runtime: Pick<ComponentContext["runtime"], "requests" | "runs" | "sessions">,
+  runtime: Pick<WorkbenchContext["runtime"], "requests" | "runs" | "sessions">,
   signal: AbortSignal,
 ) {
   const pending: Request[] = [];

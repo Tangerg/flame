@@ -14,10 +14,14 @@ import type { Service } from "@frame/sdk";
 import type { ObjectRef } from "@frame/runtime/protocol";
 import { type Use } from "@frame/runtime/browser";
 import { releaseComponent, trackComponentWork } from "./componentLifetime";
+import type { ComponentAccess } from "@flame/runtime-client";
+import type { HostComponent, HostContext } from "./componentContext";
 import type {
   ComponentContext,
   ComponentDefinition,
-  FileComponentProps,
+  PluginComponentProps,
+  SessionComponentContext,
+  ToolResultComponentContext,
   PluginComponent,
   SaveFileRequest,
 } from "@flame/component-sdk";
@@ -27,13 +31,7 @@ import { Placed, useContentVisible, usePlacement, type Placement, isConcealed } 
 const styles = stylex.create({ container: { display: "contents" } });
 const ComponentUse = createContext<Use | undefined>(undefined);
 
-export type ComponentAcquisition = (
-  | {
-      readonly file: FileComponentProps["context"]["file"]["source"];
-      readonly runtime: FileComponentProps["context"]["runtime"];
-    }
-  | { readonly runtime: ComponentContext["runtime"] }
-) & {
+export type ComponentAcquisition = ComponentAccess & {
   readonly use: Use;
   readonly reference: ObjectRef;
   readonly contract: Service<SourceComponent>;
@@ -43,19 +41,19 @@ export type ComponentAcquisition = (
 type Instantiation = {
   instantiate(definition: ComponentDefinition, resources: AbortSignal): PluginComponent;
 };
-type HostInput = ComponentProps<PluginComponent> & Instantiation;
+type HostInput = ComponentProps<HostComponent> & Instantiation;
 export type SourceComponent = ComponentType<
-  (ComponentProps<PluginComponent> | FileComponentProps) & Instantiation
+  PluginComponentProps<unknown, unknown, ComponentContext> & Instantiation
 >;
 
 type Props = HostInput & {
-  acquire(context: ComponentContext, parent?: Use): Promise<ComponentAcquisition>;
+  acquire(context: HostContext, parent?: Use): Promise<ComponentAcquisition>;
   wrap(children: ReactNode): ReactNode;
   report(error: unknown): void;
 };
 type ComponentInput = ComponentProps<SourceComponent>;
 interface ContextProjection {
-  source?: ComponentContext;
+  source?: HostContext;
   value?: ComponentContext;
 }
 
@@ -69,28 +67,104 @@ function ownedInput(
   const signal = AbortSignal.any([input.context.signal, lifetime.signal]);
   const track: ComponentContext["track"] = (operation) =>
     trackComponentWork(lifetime, signal, operation);
-  if ("file" in acquisition) {
-    const { component, file } = input.context;
-    if (
-      !file ||
-      file.source.workspaceId !== acquisition.file.workspaceId ||
-      file.source.path !== acquisition.file.path ||
-      file.source.version !== acquisition.file.version
-    )
-      throw new Error("File renderer lost its captured source");
-    return {
-      instantiate: input.instantiate,
-      locale: input.locale,
-      context: Object.freeze({ component, file, runtime: acquisition.runtime, signal, track }),
-    };
+  const host = input.context;
+  const { component, runtimeIdentity, binding, views } = host;
+  const lifetimeContext = { component, signal, track };
+  const presentation = { ...lifetimeContext, runtimeIdentity, binding, views };
+  const saveFile = (request: SaveFileRequest) => track(() => host.saveFile(request));
+  let context: ComponentContext;
+  switch (acquisition.scope) {
+    case "file": {
+      const { file } = host;
+      if (
+        !file ||
+        file.source.workspaceId !== acquisition.file.workspaceId ||
+        file.source.path !== acquisition.file.path ||
+        file.source.version !== acquisition.file.version
+      )
+        throw new Error("File renderer lost its captured source");
+      context = Object.freeze({ ...lifetimeContext, file, runtime: acquisition.runtime });
+      break;
+    }
+    case "toolResult": {
+      if (!host.toolResult) throw new Error("Missing captured tool result");
+      context = Object.freeze({
+        ...presentation,
+        runtime: acquisition.runtime,
+        toolResult: host.toolResult,
+        interaction: host.interaction,
+      } satisfies ToolResultComponentContext);
+      break;
+    }
+    case "session": {
+      if (!host.sessionId || !host.historyId) throw new Error("Missing captured session");
+      context = Object.freeze({
+        ...presentation,
+        runtime: acquisition.runtime,
+        sessionId: host.sessionId,
+        historyId: host.historyId,
+        sessionTarget: host.sessionTarget,
+        message: host.message,
+        interaction: host.interaction,
+        captureFocusReturn: host.captureFocusReturn,
+        registerCommand: host.registerCommand,
+        compose: host.compose,
+        saveFile,
+      } satisfies SessionComponentContext);
+      break;
+    }
+    case "workspace": {
+      if (!host.workspace) throw new Error("Missing captured workspace");
+      const { runtime } = acquisition;
+      const { workspaceFiles, openSession } = host;
+      const sessions = runtime.sessions;
+      const openTaskSession =
+        sessions && openSession
+          ? (workspaceId: string, sessionId: string) =>
+              track(async (reading) => {
+                const page = await sessions.list(
+                  { workspaceId, idPrefix: sessionId, limit: 1 },
+                  reading,
+                );
+                if (page.items[0]?.session.id !== sessionId)
+                  throw new Error("Session does not belong to the selected task");
+                reading.throwIfAborted();
+                return openSession(sessionId);
+              })
+          : undefined;
+      context = Object.freeze({
+        ...presentation,
+        runtime,
+        workspace: host.workspace,
+        sessionId: host.sessionId,
+        ...(sessions && { project: host.project, openTaskSession }),
+        ...(runtime.changes && { composer: host.composer }),
+        ...(workspaceFiles &&
+          (runtime.changes || runtime.files) && {
+            workspaceFiles: Object.freeze({
+              ...(runtime.files && {
+                useDirectory: workspaceFiles.useDirectory,
+                useNavigation: workspaceFiles.useNavigation,
+                setExpandedDirs: workspaceFiles.setExpandedDirs,
+                open: workspaceFiles.open,
+                reveal: workspaceFiles.reveal,
+                openBrowserPreview: workspaceFiles.openBrowserPreview,
+              }),
+              ...(runtime.changes && {
+                useChanges: workspaceFiles.useChanges,
+                refreshChanges: workspaceFiles.refreshChanges,
+                openTerminal: workspaceFiles.openTerminal,
+              }),
+            }),
+          }),
+      });
+      break;
+    }
+    case "client":
+    case "installation":
+      context = Object.freeze({ ...host, runtime: acquisition.runtime, signal, track, saveFile });
+      break;
   }
-  const context: ComponentContext = Object.freeze({
-    ...input.context,
-    runtime: acquisition.runtime,
-    signal,
-    track,
-    saveFile: (request: SaveFileRequest) => track(() => input.context.saveFile(request)),
-  });
   projection.source = input.context;
   projection.value = context;
   return { ...input, context };

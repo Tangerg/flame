@@ -27,18 +27,22 @@ const (
 )
 
 type Provider struct {
-	ID                    string                     `json:"id"`
-	Version               string                     `json:"version"`
-	Name                  string                     `json:"name"`
+	ID               string            `json:"id"`
+	Version          string            `json:"version"`
+	Name             string            `json:"name"`
+	Enabled          bool              `json:"enabled"`
+	BaseURL          *string           `json:"baseUrl,omitzero"`
+	Credential       SecretState       `json:"credential"`
+	CredentialSource ProviderKeySource `json:"credentialSource,omitzero"`
+	Configured       bool              `json:"configured"`
+	Profile          *ProviderProfile  `json:"profile" wire:"nullable"`
+}
+
+type ProviderProfile struct {
 	Source                Source                     `json:"source"`
-	Enabled               bool                       `json:"enabled"`
-	BaseURL               *string                    `json:"baseUrl,omitzero"`
 	Endpoint              ProviderEndpoint           `json:"endpoint"`
 	EndpointPolicy        *flamemodel.EndpointPolicy `json:"endpointPolicy,omitzero"`
-	Credential            SecretState                `json:"credential"`
-	CredentialSource      ProviderKeySource          `json:"credentialSource,omitzero"`
 	CredentialRequired    bool                       `json:"credentialRequired"`
-	Configured            bool                       `json:"configured"`
 	EmbeddingCapable      bool                       `json:"embeddingCapable"`
 	DefaultEmbeddingModel *string                    `json:"defaultEmbeddingModel,omitzero"`
 }

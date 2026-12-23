@@ -1,5 +1,5 @@
 import { processFile, type FileDiffMetadata } from "@pierre/diffs";
-import { readDiff, type ComponentRuntime } from "@flame/runtime-client";
+import { readDiff, type WorkspaceRuntime } from "@flame/runtime-client";
 import type { ComparisonMode } from "@flame/runtime-client/wire";
 
 export type Query = {
@@ -15,7 +15,7 @@ type RenderedFile = {
 let nextRead = 0;
 
 export async function readVisualDiff(
-  runtime: ComponentRuntime,
+  runtime: Pick<WorkspaceRuntime<"changes">, "content" | "changes">,
   workspaceId: string,
   { mode, path }: Query,
   signal: AbortSignal,

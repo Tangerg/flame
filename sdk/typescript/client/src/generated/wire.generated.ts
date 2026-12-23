@@ -9,12 +9,11 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.838b0bb2faf57139975a2a8836f03ff5a0cb215372b34d07739f91d53881abe1";
+export const PROTOCOL_VERSION = "flame.rpc.8926f09ef698dd393d507fcca378e5a7106795ae4992e9c4094e4f70f4b12a23";
 
-export const ARCHIVE_REVISION = "flame.archive.1";
-export const TRAJECTORY_REVISION = "flame.trajectory.2";
+export const ARCHIVE_REVISION = "flame.archive.2";
+export const TRAJECTORY_REVISION = "flame.trajectory.3";
 
-export const GOAL_WORKFLOW = "flame.goal-workflow.v2";
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
 
@@ -856,6 +855,8 @@ export interface ComponentRef {
   release: string;
 }
 
+export type ComponentResource = "files" | "changes" | "repositories" | "tasks" | "taskSessions";
+
 export type ComponentScope = "installation" | "workspace" | "session" | "client" | "file" | "toolResult";
 
 export interface ComposeRequest {
@@ -1117,12 +1118,6 @@ export interface FeedbackRequest {
   target: Ref;
 }
 
-export interface FeedbackTarget {
-  digest: string;
-  ref: Ref;
-  sources: Source[];
-}
-
 export interface Field {
   allowCustom?: boolean;
   choices?: Choice[];
@@ -1288,6 +1283,7 @@ export interface GetSessionSnapshotRequest {
 }
 
 export interface Goal {
+  actions: GoalActions;
   author: Source;
   createdAt: string;
   currentRunId?: string;
@@ -1302,6 +1298,14 @@ export interface Goal {
   updatedAt: string;
   used: GoalUsage;
   version: string;
+}
+
+export interface GoalActions {
+  clear: boolean;
+  replace: boolean;
+  resume: boolean;
+  revise: boolean;
+  stop: boolean;
 }
 
 export interface GoalEnd {
@@ -1501,7 +1505,7 @@ export interface InvocationTarget {
 export interface Item {
   body: ItemBody;
   createdAt: string;
-  feedback?: FeedbackTarget;
+  evidenceDigest?: string;
   finishedAt?: string;
   historyId: string;
   id: string;
@@ -1897,10 +1901,7 @@ export interface ManagedSkill {
   description: string;
   id: string;
   name: string;
-  provider: Source;
-  release?: ReleaseID;
-  rootId?: string;
-  scope: SkillScope;
+  rootId: string;
   state: SkillState;
   version: string;
 }
@@ -2202,11 +2203,11 @@ export interface PluginClientComponent {
   localizedTitles: Record<string, string>;
   material?: string;
   placement: ComponentPlacement;
+  resources: ComponentResource[];
   scope: ComponentScope;
   selector?: PluginRendererSelector;
   settingsIntent?: string;
   targetView?: string;
-  taskCatalog: boolean;
   title: string;
   toolCategory?: ToolCategory;
 }
@@ -2555,22 +2556,26 @@ export interface Provider {
   baseUrl?: string;
   configured: boolean;
   credential: SecretState;
-  credentialRequired: boolean;
   credentialSource?: ProviderKeySource;
-  defaultEmbeddingModel?: string;
-  embeddingCapable: boolean;
   enabled: boolean;
-  endpoint: ProviderEndpoint;
-  endpointPolicy?: EndpointPolicy;
   id: string;
   name: string;
-  source: Source;
+  profile: ProviderProfile | null;
   version: string;
 }
 
 export type ProviderEndpoint = "fixed" | "configurable" | "required";
 
 export type ProviderKeySource = "stored" | "env" | "managed";
+
+export interface ProviderProfile {
+  credentialRequired: boolean;
+  defaultEmbeddingModel?: string;
+  embeddingCapable: boolean;
+  endpoint: ProviderEndpoint;
+  endpointPolicy?: EndpointPolicy;
+  source: Source;
+}
 
 export interface Publication {
   decision: PublicationDecision;
@@ -3327,7 +3332,6 @@ export interface SetSessionDefaultsRequest {
 }
 
 export interface SetSkillStateRequest {
-  provider: Source;
   skillId: string;
   state: SkillState;
   version: string;
@@ -3617,10 +3621,9 @@ export type ToolCategory = "shell" | "edit" | "read" | "search" | "task";
 
 export type ToolID =
   | { origin: "builtin"; fingerprint: string; name: "apply_patch" | "ask_user" | "create_goal" | "delegate_task" | "edit" | "enter_plan_mode" | "exit_plan_mode" | "get_goal" | "glob" | "grep" | "list_skills" | "load_skill" | "propose_skill" | "read" | "read_shell_output" | "read_skill_resource" | "read_tool_result" | "release_shell" | "report_goal_outcome" | "run_script" | "search_tools" | "set_plan" | "shell" | "stop_shell"; version: string }
-  | { origin: "plugin"; fingerprint: string; name: string; source: Source; version: string }
   | { origin: "mcp"; fingerprint: string; name: string; serverId: string; version: string };
 
-export type ToolOrigin = "builtin" | "plugin" | "mcp";
+export type ToolOrigin = "builtin" | "mcp";
 
 export type ToolSafety = "read" | "edit" | "exec" | "network" | "external";
 
@@ -3642,7 +3645,7 @@ export interface Trace {
   callId?: string;
   effects: Effect[];
   evidence: Ref[];
-  feedback?: FeedbackTarget;
+  evidenceDigest?: string;
   id: string;
   itemId?: string;
   kind: string;
@@ -3899,6 +3902,7 @@ export const WIRE_ENUMS = {
   ComparisonBefore: ["empty", "head", "index", "mergeBase"],
   ComparisonMode: ["all", "staged", "unstaged", "base"],
   ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"],
+  ComponentResource: ["files", "changes", "repositories", "tasks", "taskSessions"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
   ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "asset", "module", "file", "result", "draft", "contract"],
   DecisionState: ["done", "pending", "failed", "unconfirmed", "retired"],
@@ -4003,7 +4007,7 @@ export const WIRE_ENUMS = {
   TerminalFormKind: ["text", "integer", "number", "boolean", "choice"],
   TerminalHostAction: ["recordFeedback", "importSession", "exportSession"],
   ToolCategory: ["shell", "edit", "read", "search", "task"],
-  ToolOrigin: ["builtin", "plugin", "mcp"],
+  ToolOrigin: ["builtin", "mcp"],
   ToolSafety: ["read", "edit", "exec", "network", "external"],
   TopicName: ["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "components", "bindings", "contribution"],
   TreeState: ["preparing", "ready", "handingOff", "releasing", "released", "failed", "needsReconciliation"],

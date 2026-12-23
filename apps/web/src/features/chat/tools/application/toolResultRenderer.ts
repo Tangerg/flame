@@ -20,7 +20,6 @@ export function toolRenderers(
       ),
     };
   }
-  if (ref.origin !== "builtin") return;
   const exact = renderers.filter(
     ({ selector }) => selector.kind === "builtInTool" && selector.name === ref.name,
   );

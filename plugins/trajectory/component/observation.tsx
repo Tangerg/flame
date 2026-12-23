@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import type { Translate, ComponentContext } from "@flame/component-sdk";
+import type { Translate, SessionComponentContext } from "@flame/component-sdk";
 import { Activity, Cpu, FileText, Server, Wrench } from "@flame/icons/react";
 import type { Content } from "@flame/runtime-client/wire";
 import { prettyJSON } from "@frame/sdk/json";
@@ -78,7 +78,7 @@ function RecordedImage({
   content,
   t,
 }: {
-  context: ComponentContext;
+  context: SessionComponentContext;
   content: Content;
   t: Translate;
 }) {
@@ -177,7 +177,7 @@ function useEvidenceScrollRestoration(
 function recordedBody(
   row: ObservationRow,
   t: Translate,
-  context: ComponentContext,
+  context: SessionComponentContext,
 ): ReactNode[] {
   if (row.kind !== "item") return [];
   const body = row.item.body;
@@ -226,7 +226,7 @@ export function Observation({
   onEvidenceOpenChange,
 }: {
   row: ObservationRow;
-  context: ComponentContext;
+  context: SessionComponentContext;
   t: Translate;
   occurred: Intl.DateTimeFormat;
   expansion?: ExpandedRecord;

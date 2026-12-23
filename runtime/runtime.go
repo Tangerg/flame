@@ -65,7 +65,7 @@ func (r *Runtime) endpoint(ctx context.Context) (*delivery.Endpoint, error) {
 		return nil, ErrClosed
 	}
 	endpoint := r.instance.Endpoint()
-	if !endpoint.AcceptsInvocations() {
+	if endpoint == nil || endpoint.Draining() {
 		return nil, ErrClosed
 	}
 	if err := frame.ContextError(ctx); err != nil {

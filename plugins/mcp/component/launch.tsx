@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { ComponentContext, Translate } from "@flame/component-sdk";
+import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import {
   FormField,
   FormRow,
@@ -71,7 +71,7 @@ export function LaunchPicker({
   busy,
   onChange,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: MCPSettings;
   t: Translate;
   selection: LaunchSelection;

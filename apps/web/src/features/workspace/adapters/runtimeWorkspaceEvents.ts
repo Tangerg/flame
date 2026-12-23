@@ -32,6 +32,7 @@ export async function subscribeRuntimeWorkspaceEvents(
   const topics = [
     ...workspaceCatalogTopics.map((name) => ({ name })),
     { name: "plugins" as const },
+    { name: "bindings" as const },
     ...reads.map(({ workspaceId, paths }) => ({
       name: "workspace" as const,
       workspaceId,

@@ -59,6 +59,9 @@ Restart reconstructs that snapshot. Rotating a credential cannot retarget
 an open handle. Embedding space identity uses the exact provider, model
 and endpoint and excludes credential rotation.
 
+The transport can prove a failed dial never sent a request when it observed
+one connection acquisition and obtained no connection. A response from
+the provider or a lost receipt after dispatch cannot establish this.
 An interrupted exchange remains unconfirmed. The backend refuses a second
 dispatch under its key, including redirects on POST. The stream receipt
 binds the final response digest and any observed failure. Runtime verifies

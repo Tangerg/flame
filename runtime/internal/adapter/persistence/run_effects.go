@@ -9,18 +9,19 @@ import (
 )
 
 type unresolvedEffectRow struct {
-	ProcessID string `json:"processId"`
-	EffectID  string `json:"effectId"`
-	Cause     string `json:"cause"`
-	Reason    string `json:"reason,omitempty"`
-	Detail    string `json:"detail,omitempty"`
-	Output    string `json:"output,omitempty"`
+	ProcessID   string `json:"processId,omitempty"`
+	ModelCallID string `json:"modelCallId,omitempty"`
+	EffectID    string `json:"effectId"`
+	Cause       string `json:"cause"`
+	Reason      string `json:"reason,omitempty"`
+	Detail      string `json:"detail,omitempty"`
+	Output      string `json:"output,omitempty"`
 }
 
 func encodeUnresolvedEffects(effects []run.UnresolvedEffect) (string, error) {
 	rows := make([]unresolvedEffectRow, 0, len(effects))
 	for _, e := range effects {
-		rows = append(rows, unresolvedEffectRow{ProcessID: e.ProcessID(), EffectID: e.EffectID(), Cause: string(e.Cause()), Reason: e.Reason(), Detail: e.Detail(), Output: e.Output()})
+		rows = append(rows, unresolvedEffectRow{ProcessID: e.ProcessID(), ModelCallID: e.ModelCallID(), EffectID: e.EffectID(), Cause: string(e.Cause()), Reason: e.Reason(), Detail: e.Detail(), Output: e.Output()})
 	}
 	encoded, err := encodeStoredJSON(rows)
 	return string(encoded), err
@@ -41,7 +42,7 @@ func decodeUnresolvedEffects(encoded string) ([]run.UnresolvedEffect, error) {
 			}
 		}
 		effect, err := run.NewUnresolvedEffect(run.UnresolvedEffectConfig{
-			ProcessID: row.ProcessID, EffectID: row.EffectID, Cause: run.UnresolvedCause(row.Cause), Reason: row.Reason, Detail: row.Detail, Output: output,
+			ProcessID: row.ProcessID, ModelCallID: row.ModelCallID, EffectID: row.EffectID, Cause: run.UnresolvedCause(row.Cause), Reason: row.Reason, Detail: row.Detail, Output: output,
 		})
 		if err != nil {
 			return nil, err

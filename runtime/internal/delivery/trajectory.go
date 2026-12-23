@@ -60,10 +60,6 @@ func (s *Handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectory
 }
 
 func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, export bool) (*protocol.Trajectory, error) {
-	provider, err := s.feedbackProvider(ctx)
-	if err != nil {
-		return nil, err
-	}
 	out := &protocol.Trajectory{Format: "flame.trajectory", Revision: protocol.TrajectoryRevision, SessionKey: protocol.SessionKey{SessionID: f.SessionID.String(), HistoryID: f.HistoryID}}
 	_, delegated := operation.ActorFrom(ctx)
 	notes := make(map[string][]annotation.Entry)
@@ -73,7 +69,7 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 	if export {
 		projection.reference = blobs.reference
 	}
-	err = s.queries.WalkTrajectory(ctx, f, export, func(tx context.Context, batch sessions.TrajectoryBatch) error {
+	err := s.queries.WalkTrajectory(ctx, f, export, func(tx context.Context, batch sessions.TrajectoryBatch) error {
 		if out.ObservedAt.IsZero() {
 			out.ObservedAt = time.Now().UTC()
 		}
@@ -133,10 +129,7 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				row.Summary = string(item.Kind) + " · " + string(item.State)
 				row.Evidence = []protocol.Ref{{Type: "Item", ID: item.ID}}
 				row.Effects = item.Body.Effects
-				if err := offerFeedback(&item, provider); err != nil {
-					return err
-				}
-				row.Feedback = item.Feedback
+				row.EvidenceDigest = item.EvidenceDigest
 				// The ledger is linked to the retained item. An old observation
 				// names its own evidence, even after its provider is withdrawn.
 				if item.Body.Type != protocol.BodyRestricted {

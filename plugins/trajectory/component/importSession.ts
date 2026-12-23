@@ -1,6 +1,6 @@
 import {
   type ClientCommandInvocation,
-  type ComponentContext,
+  type WorkbenchContext,
   type useTranslator,
 } from "@flame/component-sdk";
 import {
@@ -15,7 +15,7 @@ import {
 import { parseJSON, isJSONObject } from "@frame/sdk/json";
 
 type ImportContext = Pick<
-  ComponentContext,
+  WorkbenchContext,
   "runtime" | "track" | "openSession" | "workspace"
 >;
 type Translate = ReturnType<typeof useTranslator>;

@@ -220,7 +220,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const catalogLabel = t("packages.installedTitle");
   const filterLabel = t("packages.filter.label");
   const retained = catalog.data !== undefined && catalog.data.length > 0;
-  const realization = packages.useFailure();
+  const realization = packages.useSettlement();
   const operations = packages.useOperations();
   const target = workspace.navigation.useViewTarget(WORKSPACE_SETTINGS_VIEW);
   const targetId = target?.startsWith(PACKAGE_ID_PREFIX)
@@ -349,7 +349,12 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
             />
           }
         >
-          {realization && <RealizationFailure failure={realization} />}
+          {realization?.failure && <RealizationFailure failure={realization.failure} />}
+          {realization &&
+            !realization.failure &&
+            Array.from(realization.failures, ([id, failure]) => (
+              <RealizationFailure key={id} failure={failure} />
+            ))}
           {targetId && catalog.isSuccess && !targetRelease && (
             <Alert status="warning">
               <Alert.Indicator />

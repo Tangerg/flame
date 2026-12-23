@@ -2379,13 +2379,14 @@ export const VISUAL_LIVE_ITEMS: Partial<Record<VisualAgentState, Item[]>> = {
   steer: [RUNNING_REASONING, RUNNING_READ, RUNNING_TOOL, RUNNING_RESPONSE],
   waves: [WAVE_LIVE_REASONING, WAVE_LIVE_TOOL],
 };
-export const VISUAL_GOALS: Partial<Record<VisualAgentState, GoalReadModel>> = {
+export const VISUAL_GOALS: Partial<Record<VisualAgentState, Omit<GoalReadModel, "author">>> = {
   running: {
     ...SCOPE,
     version: "1",
     goalId: "goal-visual-running",
     objective: "Get the desktop suite green on Linux without loosening any gate or skipping a test",
     status: "active",
+    actions: { stop: true, resume: false, clear: false, revise: true, replace: true },
     createdAt: "2026-08-12T08:00:00Z",
   },
   terminal: {
@@ -2394,6 +2395,7 @@ export const VISUAL_GOALS: Partial<Record<VisualAgentState, GoalReadModel>> = {
     goalId: "goal-visual-terminal",
     objective: "Get the desktop suite green on Linux",
     status: "paused",
+    actions: { stop: false, resume: true, clear: true, revise: true, replace: true },
     createdAt: "2026-08-12T08:00:00Z",
   },
   canceled: {
@@ -2402,6 +2404,7 @@ export const VISUAL_GOALS: Partial<Record<VisualAgentState, GoalReadModel>> = {
     goalId: "goal-visual-canceled",
     objective: "Get the desktop suite green on Linux",
     status: "blocked",
+    actions: { stop: false, resume: true, clear: true, revise: true, replace: true },
     createdAt: "2026-08-12T08:00:00Z",
   },
   steer: {
@@ -2410,6 +2413,7 @@ export const VISUAL_GOALS: Partial<Record<VisualAgentState, GoalReadModel>> = {
     goalId: "goal-visual-steer",
     objective: "Get the desktop suite green on Linux",
     status: "completing",
+    actions: { stop: false, resume: false, clear: false, revise: false, replace: false },
     createdAt: "2026-08-12T08:00:00Z",
   },
 };

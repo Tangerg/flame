@@ -11,7 +11,7 @@ import {
   mutationSettlementIsUnknown,
   isErrorType,
   failureText as failure,
-  type ComponentContext,
+  type WorkbenchContext,
   useTranslator,
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
@@ -50,7 +50,7 @@ export const SECTION_VALUES = [
   "review",
   "library",
 ] as const satisfies readonly Target[];
-export function useSkills(context: ComponentContext, locale: string) {
+export function useSkills(context: WorkbenchContext, locale: string) {
   const t = useTranslator(CATALOGS, locale);
   const {
     runtime,
@@ -245,7 +245,6 @@ export function useSkills(context: ComponentContext, locale: string) {
               ? { workspaceId: workspace.workspaceId }
               : {}),
           },
-          { name: "plugins" },
         ],
       },
       refreshOwners,
@@ -382,7 +381,6 @@ export function useSkills(context: ComponentContext, locale: string) {
         runtime.skills.setState({
           skillId: skill.id,
           version: skill.version,
-          provider: skill.provider,
           state: restore ? "active" : "archived",
         }),
       { action: restore ? "restore" : "archive", name: skill.name },

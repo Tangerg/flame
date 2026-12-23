@@ -80,6 +80,16 @@ func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
 	request := makeRequest(testsupport.SandboxExecuteV1Method, testsupport.SandboxExecuteV1Input{
 		Script: "printf native-typed-result; exit 5", TimeoutMillis: generatedNumber(t, "3000"),
 	})
+	doc := r.must(delivery.PluginsContract, protocol.GetPluginContractRequest{Source: request.Source}, "").(*protocol.ContractDoc)
+	operations := make(map[string]protocol.PluginOperation)
+	for _, signature := range doc.Signatures {
+		operations[signature.Operation.Name] = signature.Operation
+	}
+	reserved := operations[request.Operation]
+	public := operations[testsupport.SandboxLimitsV2Method]
+	if reserved.Audience != "host" || reserved.Callable || reserved.Budget.Reason != protocol.ErrAudienceForbidden.Code() || public.Audience != "professional" || !public.Callable {
+		t.Fatalf("discovery disagrees with sandbox operation access: %+v", operations)
+	}
 	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("native-typed"), protocol.ErrAudienceForbidden)
 	limits := pluginOutput[testsupport.SandboxLimitsV2Output](r, makeRequest(testsupport.SandboxLimitsV2Method, testsupport.SandboxLimitsV2Input{}), "")
 	if !limits.Available || generatedInteger(t, limits.MaxTimeoutMillis) < 3000 {

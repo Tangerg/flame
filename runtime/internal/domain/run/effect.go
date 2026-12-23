@@ -1,6 +1,7 @@
 package run
 
 import (
+	"cmp"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -10,12 +11,13 @@ import (
 )
 
 type UnresolvedEffect struct {
-	processID string
-	effectID  string
-	cause     UnresolvedCause
-	reason    string
-	detail    string
-	output    string
+	processID   string
+	modelCallID string
+	effectID    string
+	cause       UnresolvedCause
+	reason      string
+	detail      string
+	output      string
 }
 
 type UnresolvedCause string
@@ -32,16 +34,20 @@ func (c UnresolvedCause) Valid() bool {
 const maximumEffectIdentityBytes = 512
 
 type UnresolvedEffectConfig struct {
-	ProcessID string
-	EffectID  string
-	Cause     UnresolvedCause
-	Reason    string
-	Detail    string
-	Output    *toolcontract.Output
+	ProcessID   string
+	ModelCallID string
+	EffectID    string
+	Cause       UnresolvedCause
+	Reason      string
+	Detail      string
+	Output      *toolcontract.Output
 }
 
 func NewUnresolvedEffect(config UnresolvedEffectConfig) (UnresolvedEffect, error) {
-	for _, identity := range []string{config.ProcessID, config.EffectID} {
+	if (config.ProcessID == "") == (config.ModelCallID == "") {
+		return UnresolvedEffect{}, errors.New("run: exactly one unresolved effect subject is required")
+	}
+	for _, identity := range []string{cmp.Or(config.ProcessID, config.ModelCallID), config.EffectID} {
 		if strings.TrimSpace(identity) != identity || identity == "" || len(identity) > maximumEffectIdentityBytes {
 			return UnresolvedEffect{}, errors.New("run: invalid unresolved effect identity")
 		}
@@ -60,9 +66,10 @@ func NewUnresolvedEffect(config UnresolvedEffectConfig) (UnresolvedEffect, error
 		}
 		output = string(encoded)
 	}
-	return UnresolvedEffect{processID: config.ProcessID, effectID: config.EffectID, cause: config.Cause, reason: config.Reason, detail: config.Detail, output: output}, nil
+	return UnresolvedEffect{processID: config.ProcessID, modelCallID: config.ModelCallID, effectID: config.EffectID, cause: config.Cause, reason: config.Reason, detail: config.Detail, output: output}, nil
 }
 
+func (e UnresolvedEffect) ModelCallID() string    { return e.modelCallID }
 func (e UnresolvedEffect) ProcessID() string      { return e.processID }
 func (e UnresolvedEffect) EffectID() string       { return e.effectID }
 func (e UnresolvedEffect) Cause() UnresolvedCause { return e.cause }

@@ -18,7 +18,7 @@ import {
   OperationFailure,
   scrollPositions,
   failureText as failure,
-  type ComponentContext,
+  type WorkbenchContext,
   useTranslator,
   contributionTopic,
   observeRuntimeSnapshot,
@@ -96,7 +96,7 @@ function targetsExistingSchedule(task: ScheduleTask): boolean {
 }
 
 export function useSchedules(
-  context: ComponentContext,
+  context: WorkbenchContext,
   locale: string,
   observation: CommandActivity<Command>,
   projectId?: string,

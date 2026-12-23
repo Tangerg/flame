@@ -9,7 +9,7 @@ import {
 } from "react";
 import {
   useTranslator,
-  type PluginComponentProps,
+  type SessionComponentProps,
   type TranscriptRailInput,
   type TranscriptRailMessage,
 } from "@flame/component-sdk";
@@ -199,7 +199,7 @@ function navigateMarkers(event: KeyboardEvent<HTMLDivElement>) {
 export function TurnNavigation({
   input,
   locale,
-}: PluginComponentProps<TranscriptRailInput>) {
+}: SessionComponentProps<TranscriptRailInput>) {
   if (!input) return null;
   return <TurnRail transcript={input} locale={locale} />;
 }

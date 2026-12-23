@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.838b0bb2faf57139975a2a8836f03ff5a0cb215372b34d07739f91d53881abe1",
+    "version": "flame.rpc.8926f09ef698dd393d507fcca378e5a7106795ae4992e9c4094e4f70f4b12a23",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures."
   },
   "methods": [
@@ -7078,7 +7078,6 @@
         {
           "type": "settings",
           "sources": [
-            "models",
             "settings"
           ]
         },
@@ -7137,8 +7136,7 @@
         {
           "type": "models",
           "sources": [
-            "models",
-            "plugins"
+            "models"
           ]
         },
         {
@@ -7165,16 +7163,13 @@
         {
           "type": "policy",
           "sources": [
-            "approvals",
-            "mcp",
-            "plugins"
+            "approvals"
           ]
         },
         {
           "type": "tools",
           "sources": [
-            "mcp",
-            "plugins"
+            "tools"
           ]
         },
         {
@@ -7204,14 +7199,13 @@
         {
           "type": "components",
           "sources": [
-            "components",
-            "plugins"
+            "components"
           ]
         },
         {
           "type": "bindings",
           "sources": [
-            "plugins"
+            "bindings"
           ]
         },
         {
@@ -7464,11 +7458,6 @@
       },
       "errors": [
         {
-          "code": -32010,
-          "message": "workflow_unavailable",
-          "x-flame-recovery": "wait"
-        },
-        {
           "code": -32002,
           "message": "capability_unavailable",
           "x-flame-recovery": "review"
@@ -7655,13 +7644,6 @@
           }
         },
         {
-          "name": "provider",
-          "required": true,
-          "schema": {
-            "$ref": "schema.json#/$defs/Source"
-          }
-        },
-        {
           "name": "state",
           "required": true,
           "schema": {
@@ -7699,11 +7681,6 @@
         },
         {
           "code": -32010,
-          "message": "workflow_refused",
-          "x-flame-recovery": "review"
-        },
-        {
-          "code": -32010,
           "message": "effect_unresolved",
           "x-flame-recovery": "lookup"
         },
@@ -7738,9 +7715,6 @@
           "_command": {
             "$ref": "schema.json#/$defs/CommandIn"
           },
-          "provider": {
-            "$ref": "schema.json#/$defs/Source"
-          },
           "skillId": {
             "type": "string",
             "minLength": 1
@@ -7755,7 +7729,6 @@
         },
         "unevaluatedProperties": false,
         "required": [
-          "provider",
           "skillId",
           "state",
           "version",

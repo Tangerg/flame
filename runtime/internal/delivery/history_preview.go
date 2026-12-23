@@ -134,14 +134,7 @@ func (s *Handler) checkReviewedWorkspace(ctx context.Context, intent historyInte
 	if intent.CheckoutRevision == "" {
 		return nil
 	}
-	checkout, err := s.checkout(ctx, protocol.WorkspaceRequest{WorkspaceID: intent.WorkspaceID})
-	if err != nil {
-		return historyError(err)
-	}
-	if checkout == nil || checkout.Revision != intent.CheckoutRevision {
-		return protocol.ErrWorkspaceChanged
-	}
-	return nil
+	return historyError(s.checkCheckoutRevision(ctx, intent.WorkspaceID, intent.CheckoutRevision))
 }
 
 func historyError(err error) error {

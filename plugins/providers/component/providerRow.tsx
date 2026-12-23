@@ -1,7 +1,7 @@
 import * as token from "@flame/ui/tokens.stylex";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
-import type { ComponentContext, Translate } from "@flame/component-sdk";
+import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
 import {
   Button,
@@ -42,7 +42,7 @@ export function ProviderRow({
   provider,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: ProviderSettings;
   provider: Provider;
   t: Translate;
@@ -82,7 +82,7 @@ export function ProviderRow({
     !busy &&
     feedback === undefined;
   const error = draft.endpointError(provider);
-  const valid = error === undefined;
+  const valid = provider.profile !== null && error === undefined;
   const describedBy =
     feedback?.kind === "error" || command?.phase === "unknown"
       ? feedbackId
@@ -110,10 +110,14 @@ export function ProviderRow({
         </Disclosure.Heading>
         <Disclosure.Content>
           <Disclosure.Body>
+            {!provider.profile && (
+              <p role="status">{t("providers.unavailable")}</p>
+            )}
             <FormRow>
               <FormField label={t("providers.apiKey.label")}>
                 <Input
                   ref={keyField}
+                  disabled={!provider.profile}
                   type="password"
                   autoComplete="off"
                   aria-label={t("providers.apiKey.aria", {
@@ -139,7 +143,7 @@ export function ProviderRow({
                   </span>
                 )}
               </FormField>
-              {provider.endpoint !== "fixed" && (
+              {provider.profile && provider.profile.endpoint !== "fixed" && (
                 <EndpointField
                   provider={provider}
                   draft={draft}

@@ -13,7 +13,7 @@ import {
   useTranslator,
   contributionTopic,
   observeRuntimeSnapshot,
-  type ComponentContext,
+  type WorkbenchContext,
   type PluginComponentProps,
   type SessionSummaryInput,
 } from "@flame/component-sdk";
@@ -109,7 +109,7 @@ function ProjectReviews({
   t,
 }: {
   project: string;
-  context: ComponentContext;
+  context: WorkbenchContext;
   t: Translation;
 }) {
   const [address, setAddress] = useState("");
@@ -166,7 +166,7 @@ function Review({
   t,
 }: {
   target: Target;
-  context: ComponentContext;
+  context: WorkbenchContext;
   t: Translation;
 }) {
   const operations = useMemo(() => {

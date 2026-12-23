@@ -31,9 +31,9 @@ function skillFacts(
   const installation =
     "author" in item
       ? item.author
-      : "provider" in item
-        ? item.provider
-        : item.release;
+      : "release" in item
+        ? item.release
+        : undefined;
   return [
     [t("fact.scope"), "scope" in item ? t(`scope.${item.scope}`) : undefined],
     [t("fact.revision"), item.version],

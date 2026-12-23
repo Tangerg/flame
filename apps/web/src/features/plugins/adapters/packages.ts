@@ -1,4 +1,3 @@
-import { WorkflowProviders } from "../application/workflowProviders";
 import { type ProviderSelectionCommands } from "./providerSelectionCommands";
 import { type PendingPluginCommands } from "./pendingPluginCommands";
 import { createPresentationPreferences } from "./presentationPreferences";
@@ -88,7 +87,11 @@ export interface PackageRealizationFailure {
 }
 
 export type PackageRealizationOutcome =
-  | { readonly installations: readonly InstalledPackage[]; readonly failure: null }
+  | {
+      readonly installations: readonly InstalledPackage[];
+      readonly failures: ReadonlyMap<string, PackageRealizationFailure>;
+      readonly failure: null;
+    }
   | { readonly installations?: undefined; readonly failure: PackageRealizationFailure };
 
 export type PackageRealizationSettlement = PackageRealizationOutcome & {
@@ -100,12 +103,9 @@ export function createInstalledPackageState(useStoreNamespace: () => string | nu
     operations: PackageOperations | null;
     settlement: PackageRealizationSettlement | null;
   }>(() => ({ operations: null, settlement: null }));
-  const workflows = new WorkflowProviders();
   return {
-    workflows,
     presentationPreferences: createPresentationPreferences(useStoreNamespace),
     useOperations: () => useState((state) => state.operations),
-    useFailure: () => useState((state) => state.settlement?.failure ?? null),
     useSettlement: () => useState((state) => state.settlement),
     captureOperations: () => useState.getState().operations,
     publishOperations(operations: PackageOperations) {
@@ -121,7 +121,6 @@ export function createInstalledPackageState(useStoreNamespace: () => string | nu
       if (useState.getState().settlement === settlement) useState.setState({ settlement: null });
     },
     clear() {
-      workflows.publish([]);
       useState.setState({ operations: null, settlement: null });
     },
   };

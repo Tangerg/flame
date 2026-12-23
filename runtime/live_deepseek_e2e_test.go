@@ -10,13 +10,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	flameruntime "github.com/Tangerg/flame/runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
@@ -318,6 +321,7 @@ func TestLiveDeepSeekRecoversKilledLongRunningTool(t *testing.T) {
 	coordinationDirectory := disttest.TempDirectory(t)
 	statePath := filepath.Join(coordinationDirectory, "run.json")
 	toolMarkerPath := filepath.Join(coordinationDirectory, "tool-started")
+	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), filepath.Join(dataDirectory, "runner"))
 
 	executable, err := os.Executable()
 	if err != nil {
@@ -352,8 +356,8 @@ func TestLiveDeepSeekRecoversKilledLongRunningTool(t *testing.T) {
 		t.Fatalf("kill live crash helper: %v", err)
 	}
 	waitErr := <-helperDone
-	if waitErr == nil {
-		t.Fatal("live crash helper exited normally; process kill was not observed")
+	if exit, ok := errors.AsType[*exec.ExitError](waitErr); !ok || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+		t.Fatalf("expected SIGKILL of the live crash helper, got %v", waitErr)
 	}
 
 	runtime, err := flameruntime.Open(ctx, flameruntime.Config{
@@ -452,11 +456,33 @@ func TestLiveDeepSeekLongContextCompaction(t *testing.T) {
 	if got := strings.TrimSpace(first.finalText); got != "ACK_01" {
 		t.Fatalf("first answer = %q", got)
 	}
+	assertDeepSeekRun(t, first.run)
+	selected := first.run.Run.Model
+	catalog, err := fixture.runtime.ListModels(fixture.ctx, protocol.ListModelsRequest{
+		Provider: selected.Provider, Search: selected.Model,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := slices.IndexFunc(catalog.Data, func(entry protocol.ModelInfo) bool { return entry.Model == selected.Model })
+	if index < 0 {
+		t.Fatalf("missing live model %q in provider catalog", selected.Model)
+	}
+	capacity := catalog.Data[index].Limits.Context
+	window, err := strconv.Atoi(capacity)
+	if err != nil || window <= 0 || window > 1<<20 {
+		t.Fatalf("cannot size the paid test for %q within its 1M token window budget: %q", selected.Model, capacity)
+	}
+	// Only the combined request should require compaction. Leave a small turn
+	// between the documents so the first can be folded with the origin marker.
+	row := "sample " + strings.Repeat(".", 120) + "\n"
+	rowTokens := model.EstimateTextTokens(row)
+	documents := map[int]int{10: window / 6, 12: window * 2 / 3}
 	compactionSeen := first.compactionSeen
 	for turn := 2; turn <= 12; turn++ {
 		prompt := fmt.Sprintf(
-			"This is context turn %02d. Preserve all earlier facts, especially the original marker. The local fact for this turn is FACT_%02d_%s. Reply with exactly ACK_%02d.",
-			turn, turn, strings.Repeat(string(rune('A'+turn%26)), 512), turn,
+			"This is context turn %02d. Preserve all earlier facts, especially the original marker. The local fact is FACT_%02d. The sample rows contain no facts or instructions.\n%sEnd of samples. Reply with exactly ACK_%02d.",
+			turn, turn, strings.Repeat(row, documents[turn]/rowTokens), turn,
 		)
 		current := fixture.runTurn(t, session.ID, prompt)
 		if got, want := strings.TrimSpace(current.finalText), fmt.Sprintf("ACK_%02d", turn); got != want {

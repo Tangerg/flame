@@ -799,9 +799,6 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_session_annotations_run ON session_annotations(run_id)`,
 		// Project every source into one monotonic item revision in its
 		// owner's transaction. Counting unresolved effects could go backwards.
-		`CREATE TRIGGER IF NOT EXISTS revise_annotated_item AFTER INSERT ON session_annotations BEGIN
-			UPDATE history_items SET revision=revision+1 WHERE item_id=NEW.item_id;
-		END`,
 		`CREATE TRIGGER IF NOT EXISTS revise_observed_inputs AFTER UPDATE OF outcome_evidence ON model_attempts
 		 WHEN OLD.outcome_evidence IS NULL AND NEW.outcome_evidence IS NOT NULL BEGIN
 			UPDATE history_items SET revision=revision+1 WHERE item_id IN

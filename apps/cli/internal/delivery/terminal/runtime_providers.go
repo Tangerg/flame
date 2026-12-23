@@ -125,10 +125,14 @@ func (m *modelConfigScreens) openProviderConfig(provider protocol.Provider) {
 		return scene.Applied, nil
 	}
 
+	title := "Configure provider · " + provider.ID
+	if provider.Profile == nil {
+		title += " · unavailable"
+	}
 	dressed := kit.NewForm(form)
 	dialog = m.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:   "Configure provider · " + provider.ID,
+			Title:   title,
 			Content: dressed.Element(), CloseRequest: dismiss,
 		},
 		Scope:  m.theme.Scope(),
@@ -146,18 +150,21 @@ func providerEndpointFields(provider protocol.Provider) (*base.Select[formChange
 		baseURL = *provider.BaseURL
 	}
 	baseMode := formChangeKeep
-	if provider.Endpoint == protocol.EndpointRequired && provider.BaseURL == nil {
+	if provider.Profile != nil && provider.Profile.Endpoint == protocol.EndpointRequired && provider.BaseURL == nil {
 		baseMode = formChangeSet
 	}
-	baseChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "Endpoint change", Initial: baseMode, Rows: providerChangeRows, Options: []base.Option[formChange]{
-		{Label: "Keep current endpoint", Value: formChangeKeep},
-		{Label: "Set endpoint", Value: formChangeSet},
-		{Label: "Clear endpoint", Value: formChangeClear},
-	}})
+	options := []base.Option[formChange]{{Label: "Keep current endpoint", Value: formChangeKeep}}
 	var policy flamemodel.EndpointPolicy
-	if provider.EndpointPolicy != nil {
-		policy = *provider.EndpointPolicy
+	if profile := provider.Profile; profile != nil && profile.Endpoint != protocol.EndpointFixed {
+		options = append(options, base.Option[formChange]{Label: "Set endpoint", Value: formChangeSet})
+		if profile.EndpointPolicy != nil {
+			policy = *profile.EndpointPolicy
+		}
 	}
+	if provider.BaseURL != nil {
+		options = append(options, base.Option[formChange]{Label: "Clear endpoint", Value: formChangeClear})
+	}
+	baseChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "Endpoint change", Initial: baseMode, Rows: providerChangeRows, Options: options})
 	baseField := base.NewText(base.TextConfig{
 		Label: providerEndpointLabel(policy, baseURL), Placeholder: policy.Example, Initial: baseURL,
 		Check: func(value string) error {
@@ -176,7 +183,9 @@ func providerEndpointFields(provider protocol.Provider) (*base.Select[formChange
 func providerKeyFields(provider protocol.Provider) (*base.Select[formChange], *base.Text) {
 	keyOptions := []base.Option[formChange]{
 		{Label: "Keep current key", Value: formChangeKeep},
-		{Label: "Set a stored key", Value: formChangeSet},
+	}
+	if provider.Profile != nil {
+		keyOptions = append(keyOptions, base.Option[formChange]{Label: "Set a stored key", Value: formChangeSet})
 	}
 	switch provider.CredentialSource {
 	case protocol.ProviderKeySourceStored:

@@ -203,8 +203,8 @@ func (d *Driver) startGoalRun(ctx context.Context, g *goal.Goal, span trace.Span
 		if err != nil || !owned || !current.continues() {
 			return runs.StartResult{}, runSettlement{}, false, err
 		}
-		if remaining, limited := g.RemainingCalls(); limited && remaining == 0 {
-			settlement, err := d.resolveGoalRunStartError(ctx, g, span, ErrBudgetExceeded)
+		if err := g.CheckBudget(); err != nil {
+			settlement, err := d.resolveGoalRunStartError(ctx, g, span, err)
 			return runs.StartResult{}, settlement, false, err
 		}
 		command, err := d.command(ctx, *g)

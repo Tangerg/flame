@@ -24,14 +24,14 @@ type LifecycleMove struct {
 }
 
 type MoveJournal interface {
-	Prepare(context.Context, LifecycleMove, func(context.Context) error) error
+	Prepare(context.Context, LifecycleMove) error
 	Pending(context.Context) (LifecycleMove, bool, error)
 	Complete(context.Context, LifecycleMove, error) error
 }
 
 var errUserLifecycleRequired = errors.New("skillauthoring: lifecycle commands require the personal library")
 
-func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycle, submission operation.WorkflowSubmission, result []byte, validateProvider func(context.Context) error) error {
+func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycle, submission operation.WorkflowSubmission, result []byte) error {
 	name := entry.Name
 	if s.moves == nil {
 		return errUserLifecycleRequired
@@ -69,7 +69,7 @@ func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycl
 		return err
 	}
 	move := LifecycleMove{Result: result, Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision, Receipt: submission.Receipt}
-	if err := s.moves.Prepare(ctx, move, validateProvider); err != nil {
+	if err := s.moves.Prepare(ctx, move); err != nil {
 		return err
 	}
 	refusal, err := s.completeMove(submission.Dispatch(), root, move, usage)

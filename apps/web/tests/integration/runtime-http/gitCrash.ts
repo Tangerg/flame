@@ -1,7 +1,9 @@
 import type { TaskTree } from "@flame/runtime-client/wire";
 
 import { execFile } from "node:child_process";
-import { mkdir, rename, watch, writeFile } from "node:fs/promises";
+import { once } from "node:events";
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import { createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { useRuntimeFixture } from "./fixture";
@@ -28,25 +30,80 @@ export function gitIn(cwd: string) {
     );
 }
 
-export function shellWord(value: string) {
+function shellWord(value: string) {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 type GitWrite = "add" | "apply" | "remove" | "read-tree";
 
-export async function holdGitWrite(
+async function interceptWriter(
+  fixture: ReturnType<typeof useRuntimeFixture>,
+  wrap: (native: string, pause: string) => Promise<string> | string,
+) {
+  const writer = fixture.worktreeWriterExecutable;
+  const native = writer + ".native";
+  const path = writer + ".sock";
+  const arrival = Promise.withResolvers<void>();
+  let peer: Socket | undefined;
+  const server = createServer((socket) => {
+    if (peer) return socket.destroy();
+    peer = socket;
+    arrival.resolve();
+  });
+  await once(server.listen(path), "listening");
+
+  // The writer must remain blocked until the test observes the exact side effect.
+  // Filesystem notifications can be coalesced or lost on a busy host.
+  const wait = `const socket = require("node:net").createConnection(process.argv[1]);
+process.exitCode = 1;
+socket.once("data", () => { process.exitCode = 0; socket.end(); });`;
+  const pause = `${shellWord(process.execPath)} -e ${shellWord(wait)} ${shellWord(path)} || exit`;
+  try {
+    const script = await wrap(native, pause);
+    await rename(writer, native);
+    try {
+      await writeFile(writer, `#!/bin/sh\n${script}\n`, { mode: 0o700 });
+    } catch (cause) {
+      await rename(native, writer);
+      throw cause;
+    }
+  } catch (cause) {
+    server.close();
+    throw cause;
+  }
+
+  return {
+    entered: arrival.promise,
+    async resume() {
+      server.close();
+      try {
+        await rename(native, writer);
+        peer?.end("resume");
+      } catch (cause) {
+        peer?.destroy();
+        throw cause;
+      }
+    },
+  };
+}
+
+export function holdTaskWriter(fixture: ReturnType<typeof useRuntimeFixture>) {
+  return interceptWriter(fixture, (_native, pause) => `${pause}\nexec "$0" "$@"`);
+}
+
+export function holdGitWrite(
   fixture: ReturnType<typeof useRuntimeFixture>,
   command: GitWrite,
   phase: "before" | "after",
 ) {
-  const control = join(fixture.root, `${command}-git`);
-  await mkdir(control);
-  const git = (await exec("/bin/sh", ["-c", "command -v git"])).stdout.trim();
-  const continued = join(control, "continue");
-  const marker = "git-write-boundary";
-  await writeFile(
-    join(control, "git"),
-    `#!/bin/sh
+  return interceptWriter(fixture, async (native, pause) => {
+    const control = join(fixture.root, `${command}-git`);
+    await mkdir(control);
+    const git = (await exec("/bin/sh", ["-c", "command -v git"])).stdout.trim();
+    const intercepted = join(control, "git");
+    await writeFile(
+      intercepted,
+      `#!/bin/sh
 previous=
 selected=
 for argument do
@@ -61,49 +118,12 @@ done
 if [ "$selected" != ${shellWord(command)} ]; then
   exec ${shellWord(git)} "$@"
 fi
-if [ ${shellWord(phase)} = after ]; then
-  ${shellWord(git)} "$@" || exit
-fi
-: > ${shellWord(join(control, marker))} || exit
-while [ ! -f ${shellWord(continued)} ]; do sleep 0.02 || exit; done
-if [ ${shellWord(phase)} = before ]; then
-  exec ${shellWord(git)} "$@"
-fi
-`,
-    { mode: 0o700 },
-  );
-  const writer = fixture.worktreeWriterExecutable;
-  const native = writer + ".native";
-  await rename(writer, native);
-  try {
-    await writeFile(
-      writer,
-      `#!/bin/sh
-exec ${shellWord(native)} "$1" ${shellWord(join(control, "git"))}
+${phase === "before" ? `${pause}\nexec ${shellWord(git)} "$@"` : `${shellWord(git)} "$@" || exit\n${pause}`}
 `,
       { mode: 0o700 },
     );
-    const cut = new AbortController();
-    const events = watch(control, { signal: cut.signal });
-    const entered = (async () => {
-      for await (const event of events) if (event.filename === marker) return;
-      throw new Error("native Git did not reach the write boundary");
-    })();
-    return {
-      entered,
-      async resume() {
-        cut.abort();
-        try {
-          await writeFile(continued, "");
-        } finally {
-          await rename(native, writer);
-        }
-      },
-    };
-  } catch (error) {
-    await rename(native, writer);
-    throw error;
-  }
+    return `exec ${shellWord(native)} "$1" ${shellWord(intercepted)}`;
+  });
 }
 
 export async function crashAfterGit(

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -60,10 +59,6 @@ func (c requirementCatalog) invalidCandidate(source plugin.ContributionSource) e
 		return plugin.ErrStale
 	}
 	return plugin.ErrInvalid
-}
-
-func (b *Bindings) bindingsChanged() {
-	b.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins}, invalidation.Notice{Resource: invalidation.Models})
 }
 
 func (c requirementCatalog) checkBindings(ref string) error {

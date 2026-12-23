@@ -1,16 +1,8 @@
 {
+  "id": "managedSkill",
+  "rootId": "user-skills",
   "name": "git-bisect-helper",
   "description": "Walk a git bisect to find a regression.",
-  "id": "managedSkill",
   "version": "version",
-  "scope": "user",
-  "rootId": "user-skills",
-  "state": "active",
-  "provider": {
-    "installationId": "59dd92e8-b248-425c-ba9e-761e93c3fca4",
-    "release": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "contributionId": "skill-learning",
-    "contract": "flame.skill-learning.v2",
-    "contractDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-  }
+  "state": "active"
 }

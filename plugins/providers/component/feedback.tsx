@@ -2,7 +2,7 @@ import * as token from "@flame/ui/tokens.stylex";
 import { useState } from "react";
 import {
   failureText,
-  type ComponentContext,
+  type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
 import { Alert, Button, Metadata, RecordBody } from "@flame/ui";
@@ -42,7 +42,7 @@ export function CommandFeedback({
   feedback,
   t,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   settings: ProviderSettings;
   resource: string;
   command?: Command;

@@ -1,3 +1,4 @@
+import type { HostContext } from "@/features/plugins/adapters/componentContext";
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { asyncDisposeSymbol } from "dougong";
@@ -6,7 +7,6 @@ import { checkRequest, type FlameClient } from "@flame/runtime-client";
 import { type ComponentScope, type ResolvePluginPointRequest } from "@flame/runtime-client/wire";
 import {
   type ComponentComposition,
-  type ComponentContext,
   type ComponentReference,
   type ComponentValue,
 } from "@flame/component-sdk";
@@ -31,7 +31,7 @@ interface LoadedContribution extends LoadedComponent {
   key: string;
   reference: ComponentReference;
   value: ComponentValue;
-  binding: ComponentContext["binding"];
+  binding: HostContext["binding"];
 }
 
 interface ResolvedComponent extends LoadedContribution {
@@ -39,12 +39,12 @@ interface ResolvedComponent extends LoadedContribution {
 }
 
 type ComponentContextRenderer = (
-  context: ComponentContext,
+  context: HostContext,
   composition: ComponentComposition,
 ) => ReactNode;
 
 type CompositionContext = Pick<
-  ComponentContext,
+  HostContext,
   "component" | "signal" | "workspace" | "sessionId" | "historyId" | "file" | "toolResult"
 >;
 
@@ -166,7 +166,7 @@ interface CompositionProps {
   host: ComponentCompositions;
   lifetime: ContributionScope;
   ancestry: readonly ComponentReference[];
-  context: ComponentContext;
+  context: HostContext;
   composition: ComponentComposition;
 }
 

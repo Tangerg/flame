@@ -95,6 +95,11 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Sna
 	if err != nil {
 		return err
 	}
+	reconcile, err := changedServerIDs(installation, before, selected)
+	if err != nil {
+		return err
+	}
+	var changes catalogChanges
 	var released []framevalue.Digest
 	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Release != digest || change.After.Enabled != installation.Enabled() {
@@ -105,14 +110,19 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Sna
 				return err
 			}
 		}
-		released = removed
+		next := plugin.Snapshot{Installation: installation, Selected: selected}
+		affected, err := c.bindings.installationChanges(tx, before, next, reconcile)
+		if err != nil {
+			return err
+		}
+		changes, released = affected, removed
 		return accept(tx)
 	}}
-	reconcile, err := c.commitInstallationChange(ctx, before, installation, selected, intent)
+	err = c.commitInstallationChange(ctx, before, installation, selected, intent)
 	if framehost.InstallationConclusion(err) != framehost.Committed {
 		return err
 	}
-	c.reconcileCommittedInstallation(ctx, id, reconcile, err, released...)
+	c.reconcileCommittedInstallation(ctx, id, reconcile, changes, err, released...)
 	return nil
 }
 

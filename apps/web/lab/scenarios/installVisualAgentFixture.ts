@@ -11,7 +11,7 @@ import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTransc
 import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
 import { visualComponentProps } from "./installedComponentProps";
 import { visualFilePage } from "./filePage";
-import { GOAL_WORKFLOW, type WorkflowAuthor } from "@/features/plugins/public/workflows";
+import type { Source } from "@flame/runtime-client/wire";
 import { mutationResult } from "@/test/runtimeClient";
 import { type VisualClient } from "./client";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
@@ -132,7 +132,7 @@ const GoalEditor = Object.values(
 
 function visualConversationExtensions(
   client: FlameClient,
-  goalAuthor: WorkflowAuthor,
+  goalAuthor: Source,
   withoutPlugins: ReadonlySet<string>,
 ) {
   return definePlugin({
@@ -600,15 +600,10 @@ export async function installVisualAgentFixture(
     installationId: "ed7c6993-768d-454d-adf8-34fbdb263c87",
     release: "f".repeat(64),
     contributionId: "goal-workflow",
-    contract: GOAL_WORKFLOW,
+    contract: "flame.goal-workflow.v2",
     contractDigest: "a".repeat(64),
   };
   const goal = VISUAL_GOALS[state];
-  visual.installedPlugins.access.workflows.publish(
-    state === "runtime-down" || withoutPlugins.has("goals")
-      ? []
-      : [{ role: GOAL_WORKFLOW, candidates: [goalAuthor], selected: goalAuthor }],
-  );
   queryClient.clear();
   visual.projection.store.setState({ capabilities });
   installVisualRuntimeServiceStatusPort(visual, state === "runtime-down" ? "unavailable" : "ready");
@@ -662,7 +657,6 @@ export async function installVisualAgentFixture(
       visual.runtime,
       runtimeClient,
       visual.goals,
-      visual.installedPlugins.access.workflows,
       visual.messages,
     ),
     visualPlanProgress(runtimeClient()),

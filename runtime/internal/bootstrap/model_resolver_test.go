@@ -116,14 +116,17 @@ func (r staticTestChatResolver) RestoreChat(ctx context.Context, selection flame
 	return r.OpenChat(ctx, selection, provider.Provider{})
 }
 
-func (r staticTestChatResolver) Profiles(context.Context) ([]modeladapter.BoundProfile, error) {
-	var result []modeladapter.BoundProfile
+func (r staticTestChatResolver) Profiles(_ context.Context, filter string) (map[string]*modeladapter.BoundProfile, error) {
+	result := map[string]*modeladapter.BoundProfile{}
 	for _, id := range []string{"anthropic", "openai", "deepseek", "alibaba"} {
+		if filter != "" && filter != id {
+			continue
+		}
 		entries := catalog.Models(id)
 		if len(entries) == 0 {
 			continue
 		}
-		result = append(result, modeladapter.BoundProfile{Source: extension.ContributionSource{InstallationID: "offline", Release: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Contribution: "providers"}, Profile: modelprovider.Profile{ID: id, Authentication: modelprovider.KeyOptional, ModelSource: modelprovider.BundledModels, DefaultModel: entries[0].ID, Models: entries}})
+		result[id] = &modeladapter.BoundProfile{Source: extension.ContributionSource{InstallationID: "offline", Release: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Contribution: "providers"}, Profile: modelprovider.Profile{ID: id, Authentication: modelprovider.KeyOptional, ModelSource: modelprovider.BundledModels, DefaultModel: entries[0].ID, Models: entries}}
 	}
 	return result, nil
 }
@@ -141,14 +144,23 @@ func (staticTestChatResolver) OpenEmbedding(context.Context, flamemodel.Selectio
 }
 
 func (r staticTestChatResolver) Profile(ctx context.Context, id string) (modeladapter.BoundProfile, error) {
-	profiles, err := r.Profiles(ctx)
+	profiles, err := r.Profiles(ctx, id)
 	if err != nil {
 		return modeladapter.BoundProfile{}, err
 	}
-	for _, profile := range profiles {
-		if profile.ID == id {
-			return profile, nil
-		}
+	if profile := profiles[id]; profile != nil {
+		return *profile, nil
 	}
 	return modeladapter.BoundProfile{}, errors.New("unsupported test provider")
+}
+
+func (r staticTestChatResolver) CheckSource(ctx context.Context, id string, source extension.ContributionSource) error {
+	profile, err := r.Profile(ctx, id)
+	if err != nil {
+		return err
+	}
+	if profile.Source != source {
+		return errors.New("test provider source changed")
+	}
+	return nil
 }

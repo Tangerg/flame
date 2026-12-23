@@ -1,9 +1,9 @@
 import { service } from "dougong/contracts";
-import { settleBeforeAbort } from "@/lib/asyncOwnership";
+import type { TopicName } from "@flame/runtime-client/wire";
 
 export class RuntimeConnectionGeneration {
   #awaitingCatalog: Set<() => void> | null = new Set();
-  #pluginChange = Promise.withResolvers<void>();
+  #listeners = new Set<(topics: readonly TopicName[]) => void>();
 
   get catalogReady(): boolean {
     return this.#awaitingCatalog === null;
@@ -17,27 +17,16 @@ export class RuntimeConnectionGeneration {
   openCatalog() {
     const waiting = this.#awaitingCatalog;
     this.#awaitingCatalog = null;
-    this.invalidatePlugins();
     waiting?.forEach((notify) => notify());
   }
 
-  // Capture the next wakeup before a read. Changes during that read then
-  // coalesce into one refresh of this generation's installed contributions.
-  async *pluginChanges(signal: AbortSignal): AsyncIterable<void> {
-    let next = this.#pluginChange.promise;
-    if (this.catalogReady && !signal.aborted) yield;
-    while (!signal.aborted) {
-      await settleBeforeAbort(next, signal);
-      if (signal.aborted) return;
-      next = this.#pluginChange.promise;
-      yield;
-    }
+  subscribeCatalogChanges(listener: (topics: readonly TopicName[]) => void) {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
   }
 
-  invalidatePlugins() {
-    const pending = this.#pluginChange;
-    this.#pluginChange = Promise.withResolvers<void>();
-    pending.resolve();
+  invalidateCatalog(topics: readonly TopicName[]) {
+    for (const listener of this.#listeners) listener(topics);
   }
 
   private constructor(

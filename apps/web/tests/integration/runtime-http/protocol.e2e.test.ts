@@ -1,5 +1,6 @@
 import { installationTarget } from "@/features/plugins/adapters/packages";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rename } from "node:fs/promises";
+import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createCancellation, isCancellationReason } from "dougong";
@@ -46,6 +47,52 @@ import {
 import { faultUnaryResponse } from "./transportFaults";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
+
+describe("Go Runtime ↔ HTTP ↔ clients: store admission", () => {
+  // Moving the store also withdraws the runner socket. Keep provider process
+  // recovery outside this comparison of the shared admission boundary.
+  const fixture = useRuntimeFixture("store-admission", { packages: [] });
+
+  it("agrees on global admission across readiness, Web, SDK and CLI when the store moves", async () => {
+    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+    const inspector = runtimeServiceInspector(() => ({
+      endpoint: fixture.baseUrl,
+      client: fixture.client,
+      sidecar,
+    }));
+    const signal = new AbortController().signal;
+    const original = await inspector.inspect(signal);
+    const moved = join(fixture.suiteRoot, "displaced-store");
+    await rename(fixture.runtimeStore, moved);
+    try {
+      expect(await sidecar.liveness()).toEqual({ live: true });
+      expect(await sidecar.readiness()).toEqual({ ready: false, state: "blocked" });
+      const refusal = { data: { code: "unavailable" } };
+      await expect(inspector.inspect(signal)).rejects.toMatchObject(refusal);
+      await expect(fixture.client.sessions.list()).rejects.toMatchObject(refusal);
+      await expect(fixture.client.sessions.create({ title: "must not run" })).rejects.toMatchObject(
+        {
+          data: { code: "unavailable", recorded: false },
+        },
+      );
+      const command = fixture.startCLI(["sessions", "ls", "--json"]);
+      try {
+        const result = await within(command.done, "CLI admission refusal");
+        expect(result.code).not.toBe(0);
+        expect(result.stderr + result.stdout).toMatch(/unavailable/i);
+      } finally {
+        if (command.child.exitCode === null) command.child.kill("SIGKILL");
+        await command.done;
+      }
+    } finally {
+      await rename(moved, fixture.runtimeStore);
+    }
+    const restored = await inspector.inspect(signal);
+    expect(restored.processGeneration).toBe(original.processGeneration);
+    expect(restored.service.health).toBe("ready");
+    expect((await fixture.client.sessions.list({ search: "must not run" })).items).toEqual([]);
+  });
+});
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   const fixture = useRuntimeFixture("protocol", { packages: ["providers", "schedules"] });

@@ -1,4 +1,4 @@
-import { sourceKey } from "../application/workflowProviders";
+import { sourceKey } from "../application/sourceKey";
 import { useContext } from "react";
 import type { GoalEditorInput } from "@flame/component-sdk";
 import { GoalEditorTarget } from "@/features/goal/public/editorTarget";

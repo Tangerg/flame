@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { bindOperations, type ComponentContext } from "@flame/component-sdk";
+import { bindOperations, type WorkbenchContext } from "@flame/component-sdk";
 import {
   CAPABILITY_JSON,
   type MethodInputs,
@@ -9,7 +9,7 @@ import {
 export const researchArtifacts = "research-artifacts";
 
 export function openResearchDocument(
-  context: ComponentContext,
+  context: WorkbenchContext,
   source: { installationId: string; id: string; revision: string },
   origin: HTMLElement,
   render?: { id: string; page: number },
@@ -34,7 +34,7 @@ export const maxMaterialCodePoints: number =
     importSchema.properties.content.$ref.slice("#/$defs/".length)
   ].properties.text.maxLength;
 
-export function useResearchOperations(context: ComponentContext) {
+export function useResearchOperations(context: WorkbenchContext) {
   return useMemo(() => {
     if (!context.binding)
       throw new Error("Project Research requires its own contribution");

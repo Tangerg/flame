@@ -5,7 +5,7 @@ original checkout and worktree release. Open a task to continue the newest
 session in its folder or start one there.
 
 The panel binds to its captured workspace. Its declaration requests the
-task catalog access profile. This replaces the usual workspace methods.
+`repositories`, `tasks` and `taskSessions` resources independently.
 The Runtime permits task discovery across authorized checkouts, explicit
 source resolution, checkout metadata and task operations. Session listing
 and creation require a ready, registered task workspace. The grant cannot

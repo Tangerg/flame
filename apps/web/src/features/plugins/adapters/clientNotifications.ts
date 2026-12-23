@@ -1,5 +1,5 @@
 import {
-  type ComponentContext,
+  type WorkbenchContext,
   type ComponentNotification,
   type ComponentReference,
   type SystemNotificationChannel,
@@ -76,7 +76,7 @@ export function createComponentSettlementSubscription(
   signal: AbortSignal,
   component: ComponentReference,
   subscribe: AgentAccess["subscribeRootRunSettlements"],
-): ComponentContext["subscribeRootRunSettlements"] {
+): WorkbenchContext["subscribeRootRunSettlements"] {
   return (listener) =>
     ownSubscription(signal, (active) =>
       subscribe((settlement) => {

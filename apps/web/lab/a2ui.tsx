@@ -5,7 +5,7 @@ import { Activity, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createFlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
-import { type ComponentContext, type ComponentDefinition } from "@flame/component-sdk";
+import { type SessionComponentContext, type ComponentDefinition } from "@flame/component-sdk";
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
 import {
   review,
@@ -20,14 +20,13 @@ import {
 } from "./scenarios/genuiReport";
 import { createLabEnvironment } from "./environment";
 import { failureSelection } from "./selection";
-import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
 import { PierreFile } from "@/lib/highlight/PierreFile";
 import { disposeOnHmr } from "@/lib/hmr";
 import "@flame/ui/styles.css";
 import "@/styles/globals.css";
 import "@/styles/markdown.css";
 const definition = Object.values(
-  import.meta.glob<{ GenUIBlock: ComponentDefinition }>(
+  import.meta.glob<{ GenUIBlock: ComponentDefinition<unknown, unknown, SessionComponentContext> }>(
     "../../../plugins/genui/package/io.github.tangerg.flame/components/component.js",
     { eager: true },
   ),
@@ -83,7 +82,7 @@ function Document({
   const complete = arrival === "complete";
   const length = complete ? text.length : arrival;
   const closed = length === text.length;
-  const [context, setContext] = useState<ComponentContext>();
+  const [context, setContext] = useState<SessionComponentContext>();
   useLayoutEffect(() => {
     // Each Activity activation captures fresh capabilities, just like an installed component.
     const owner = new AbortController();
@@ -92,7 +91,8 @@ function Document({
       runtime,
       runtimeIdentity: runtime,
       signal: owner.signal,
-      telemetry: { read: () => ({ spans: [], metrics: [], logs: [] }), clear() {} },
+      sessionId: "original-session",
+      historyId: "original-history",
       message: {
         sessionId: "original-session",
         historyId: "original-history",
@@ -114,18 +114,8 @@ function Document({
       },
       track: (operation) => operation(owner.signal),
       saveFile: async () => "requested",
-      notifications: unavailableComponentNotifications,
-      subscribeRootRunSettlements() {
-        throw new Error("unexpected settlement observation");
-      },
       registerCommand() {
         throw new Error("unexpected command registration");
-      },
-      registerComposerSlashHint() {
-        throw new Error("unexpected composer hint registration");
-      },
-      registerTextSelectionAction() {
-        throw new Error("unexpected text selection action registration");
       },
       compose: () => null,
     });

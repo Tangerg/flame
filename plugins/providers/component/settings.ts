@@ -1,12 +1,12 @@
 import {
   mutationSettlementIsUnknown,
-  type ComponentContext,
+  type WorkbenchContext,
   type ComponentSource,
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import {
   readConfiguredModelCatalog,
-  type ComponentRuntime,
+  type WorkbenchRuntime,
   type ModelCatalog,
   type MutationPromise,
 } from "@flame/runtime-client";
@@ -14,7 +14,7 @@ import type { Provider, Probe, RoleModel } from "@flame/runtime-client/wire";
 import { ProviderCredentialsDraft } from "./draft";
 
 type SettingsContext = Pick<
-  ComponentContext,
+  WorkbenchContext,
   "component" | "runtime" | "runtimeIdentity" | "signal" | "track"
 >;
 
@@ -131,7 +131,7 @@ export class ProviderSettings {
         signal: AbortSignal.any([context.signal, this.#signal]),
         track: context.track,
       },
-      { topics: [{ name: "models" }, { name: "plugins" }] },
+      { topics: [{ name: "models" }] },
       (signal) => this.refresh(context, signal),
       (error) => {
         this.#snapshot = { ...this.#snapshot, observationFailure: { error } };
@@ -170,11 +170,31 @@ export class ProviderSettings {
     void context.track(async () => {
       try {
         const data = await readers[key](context.runtime, signal);
-        if (!signal.aborted)
-          this.#snapshot = {
-            ...this.#snapshot,
-            [key]: { phase: "ready", data },
-          };
+        if (signal.aborted) return;
+        const previous = this.#snapshot.providers.data;
+        this.#snapshot = {
+          ...this.#snapshot,
+          [key]: { phase: "ready", data },
+        };
+        if (key === "providers" && previous) {
+          const next = this.#snapshot.providers.data;
+          const drafts = new Map(this.#snapshot.drafts);
+          for (const row of previous) {
+            const current = next?.find(({ id }) => id === row.id);
+            const source = row.profile?.source;
+            const selected = current?.profile?.source;
+            if (
+              !selected ||
+              selected.installationId !== source?.installationId ||
+              selected.release !== source.release ||
+              selected.contributionId !== source.contributionId
+            ) {
+              drafts.delete(row.id);
+              this.#feedback(providerResource(row.id));
+            }
+          }
+          this.#snapshot = { ...this.#snapshot, drafts };
+        }
       } catch (error) {
         if (!signal.aborted)
           this.#snapshot = {
@@ -462,7 +482,7 @@ export class ProviderSettings {
 
 const readers: {
   [K in ReadKey]: (
-    client: ComponentRuntime,
+    client: WorkbenchRuntime,
     signal: AbortSignal,
   ) => Promise<Results[K]>;
 } = {

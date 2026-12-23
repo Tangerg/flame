@@ -65,7 +65,9 @@ func CatalogTopics(resource invalidation.Resource) []protocol.TopicName {
 	case invalidation.Shells:
 		return []protocol.TopicName{protocol.TopicShells}
 	case invalidation.Plugins:
-		return []protocol.TopicName{protocol.TopicPlugins, protocol.TopicComponents, protocol.TopicBindings, protocol.TopicTools, protocol.TopicPolicy, protocol.TopicModels}
+		return []protocol.TopicName{protocol.TopicPlugins}
+	case invalidation.Bindings:
+		return []protocol.TopicName{protocol.TopicBindings}
 	case invalidation.Sessions:
 		return []protocol.TopicName{protocol.TopicSessions, protocol.TopicWorkspaces}
 	case invalidation.View:
@@ -85,9 +87,11 @@ func CatalogTopics(resource invalidation.Resource) []protocol.TopicName {
 	case invalidation.Skills:
 		return []protocol.TopicName{protocol.TopicSkills}
 	case invalidation.MCP:
-		return []protocol.TopicName{protocol.TopicMCP, protocol.TopicTools, protocol.TopicPolicy}
+		return []protocol.TopicName{protocol.TopicMCP}
+	case invalidation.Tools:
+		return []protocol.TopicName{protocol.TopicTools}
 	case invalidation.Models:
-		return []protocol.TopicName{protocol.TopicModels, protocol.TopicSettings}
+		return []protocol.TopicName{protocol.TopicModels}
 	case invalidation.Approvals:
 		return []protocol.TopicName{protocol.TopicPolicy}
 	case invalidation.Usage:

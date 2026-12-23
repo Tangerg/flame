@@ -122,7 +122,7 @@ func (r *Connection) StartAuthorization(ctx context.Context, commandID authoring
 func (r *Connection) WaitForAuthorization(ctx context.Context, reference mcp.AuthorizationReference, observed string) (protocol.MCPAuthDetail, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stream, err := r.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicMCP}, {Name: protocol.TopicPlugins}}})
+	stream, err := r.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicMCP}}})
 	if err != nil {
 		return protocol.MCPAuthDetail{}, err
 	}

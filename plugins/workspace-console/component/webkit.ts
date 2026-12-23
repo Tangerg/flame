@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type BrowserPreview,
   type BrowserPreviewState,
-  type ComponentContext,
+  type WorkbenchContext,
   failureText,
   useContextState,
 } from "@flame/component-sdk";
 
 export function useWebKit(
-  context: ComponentContext,
+  context: WorkbenchContext,
   unavailable: string,
   received: (page: BrowserPreviewState) => void,
 ) {

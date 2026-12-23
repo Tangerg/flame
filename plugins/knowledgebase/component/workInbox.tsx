@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ComponentContext, Translate } from "@flame/component-sdk";
+import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import { asSessionId } from "@flame/runtime-client";
 import type { Outcome } from "@flame/runtime-client/wire";
 import {
@@ -30,7 +30,7 @@ import { readWorkInboxRuns, workInboxAttention } from "./workInboxRuns";
 import { researchTarget } from "./researchTarget";
 import { listWork, readWork } from "./work";
 
-type InboxProps = { context: ComponentContext; t: Translate };
+type InboxProps = { context: WorkbenchContext; t: Translate };
 
 function outcomeDetail(outcome?: Outcome) {
   switch (outcome?.kind) {

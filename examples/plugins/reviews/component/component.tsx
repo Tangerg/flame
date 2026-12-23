@@ -23,7 +23,7 @@ import {
   useContextState,
   contributionTopic,
   watchRuntimeTopics,
-  type ComponentContext,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
   analyzerPoint,
@@ -53,8 +53,8 @@ type Analysis = MethodOutputs[typeof analyzeMethod];
 type AnalyzerRead =
   { type: "ready"; available: boolean } | { type: "failed"; message: string };
 
-type BoundContext = ComponentContext & {
-  readonly binding: NonNullable<ComponentContext["binding"]>;
+type BoundContext = WorkbenchContext & {
+  readonly binding: NonNullable<WorkbenchContext["binding"]>;
 };
 type Inspection = {
   pending: boolean;
@@ -62,7 +62,7 @@ type Inspection = {
   analyzers: AnalyzerRead;
 };
 
-export function Board({ context }: { context: ComponentContext }) {
+export function Board({ context }: { context: WorkbenchContext }) {
   const bound = useMemo(() => {
     if (!context.binding)
       throw new Error("Reviews requires its declared callable contribution");

@@ -67,6 +67,10 @@ export function createFlameClient(
   });
 }
 
+export type ComponentClient = FlameClient & {
+  readonly componentMethods: readonly string[];
+};
+
 // A grant inherits the Runtime store, never the host's command scope.
 // Verify its exact source before exposing methods or opening its journal.
 export async function connectComponentClient(
@@ -74,7 +78,7 @@ export async function connectComponentClient(
   host: ServerCapabilities,
   component: Pick<AcquireComponentRequest, "installationId" | "release" | "componentId">,
   options: { mutationStorage?: MutationJournalStorage; signal?: AbortSignal } = {},
-): Promise<FlameClient> {
+): Promise<ComponentClient> {
   let capabilities: ServerCapabilities | undefined;
   let contextDigest: string | undefined;
   const client = createFlameClient(transport, {
@@ -110,86 +114,9 @@ export async function connectComponentClient(
     }
     contextDigest = actor.contextDigest;
     capabilities = discovery;
-    return client;
+    return Object.assign(client, { componentMethods: Object.freeze(discovery.methods) });
   } catch (error) {
     await client.close();
     throw error;
   }
 }
-
-// A component receives only the delegated transport. Opening control
-// domains, managing installations and closing the connection stay private.
-export function componentRuntime(client: FlameClient) {
-  const { plugins, runtime, host, bindings } = client;
-  return Object.freeze({
-    runtime: Object.freeze({
-      describe: runtime.describe,
-      watch: runtime.watch,
-      pendingCommands: runtime.pendingCommands,
-      retryCommand: runtime.retryCommand,
-    }),
-    commands: Object.freeze({ get: client.commands.get }),
-    host: Object.freeze({ executables: host.executables }),
-    bindings: Object.freeze({ resolve: bindings.resolve, point: bindings.point }),
-    plugins: Object.freeze({
-      commands: plugins.commands,
-      commandsVersion: plugins.commandsVersion,
-      subscribeCommands: plugins.subscribeCommands,
-      observeRecovery: plugins.observeRecovery,
-      queryStream: plugins.queryStream,
-      stream: plugins.stream,
-      command: plugins.command,
-      contract: plugins.contract,
-      call: plugins.call,
-      invoke: plugins.invoke,
-      asset: plugins.asset,
-      readLocale: plugins.readLocale,
-    }),
-    content: client.content,
-    sessions: client.sessions,
-    history: client.history,
-    projects: client.projects,
-    trajectory: client.trajectory,
-    changes: client.changes,
-    invocations: client.invocations,
-    runs: Object.freeze({ get: client.runs.get, list: client.runs.list }),
-    plans: client.plans,
-    requests: client.requests,
-    tools: client.tools,
-    items: client.items,
-    workspaces: client.workspaces,
-    files: client.files,
-    tasks: client.tasks,
-    hooks: client.hooks,
-    guidance: client.guidance,
-    skills: client.skills,
-    mcp: client.mcp,
-    rules: client.rules,
-    providers: client.providers,
-    models: client.models,
-    usage: client.usage,
-    goals: client.goals,
-    feedback: client.feedback,
-  });
-}
-export type ComponentRuntime = ReturnType<typeof componentRuntime>;
-
-export function fileComponentRuntime(
-  client: FlameClient,
-  source: { readonly workspaceId: string; readonly path: string; readonly version: string },
-) {
-  const { workspaceId, path, version } = source;
-  return Object.freeze({
-    files: Object.freeze({
-      read: (
-        request: Omit<
-          Parameters<FlameClient["files"]["read"]>[0],
-          "workspaceId" | "path" | "version"
-        >,
-        signal?: AbortSignal,
-      ) => client.files.read({ ...request, workspaceId, path, version }, signal),
-    }),
-    content: Object.freeze({ read: client.content.read }),
-  });
-}
-export type FileComponentRuntime = ReturnType<typeof fileComponentRuntime>;

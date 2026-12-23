@@ -489,7 +489,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       workspaceId: fixture.workspaceId,
     });
     try {
-      const { client, delegated } = panel;
+      const { client, delegated, access } = panel;
+      expect(access.scope).toBe("workspace");
+      expect(access.runtime).not.toHaveProperty("files");
+      expect(access.runtime).not.toHaveProperty("plugins");
+      expect(access.runtime).not.toHaveProperty("sessions.get");
+      expect(access.runtime).not.toHaveProperty("changes");
+      expect(access.runtime).toHaveProperty("sessions.list");
+      expect(access.runtime).toHaveProperty("tasks.create");
       expect(delegated.methods).not.toContain("providers.update");
       expect(delegated.methods).not.toContain("files.read");
       expect(delegated.methods).not.toContain("sessions.get");

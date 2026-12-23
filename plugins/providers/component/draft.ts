@@ -64,7 +64,7 @@ export class ProviderCredentialsDraft {
   }
 
   endpointPath(
-    provider: Pick<Provider, "baseUrl" | "endpointPolicy">,
+    provider: Pick<Provider, "baseUrl" | "profile">,
   ): string | undefined {
     const raw = this.baseURL(provider).trim();
     if (!/^https?:\/\//i.test(raw) || /[\s\\]/u.test(raw)) return undefined;
@@ -80,7 +80,7 @@ export class ProviderCredentialsDraft {
         return undefined;
       return (
         url.pathname.replace(/\/+$/, "") +
-          (provider.endpointPolicy?.appendsPath ?? "") || "/"
+          (provider.profile?.endpointPolicy?.appendsPath ?? "") || "/"
       );
     } catch {
       return undefined;
@@ -88,13 +88,14 @@ export class ProviderCredentialsDraft {
   }
 
   endpointError(
-    provider: Pick<Provider, "baseUrl" | "endpointPolicy" | "endpoint">,
+    provider: Pick<Provider, "baseUrl" | "profile">,
   ): "required" | "invalid" | "suffix" | undefined {
     const raw = this.baseURL(provider).trim();
-    if (!raw) return provider.endpoint === "required" ? "required" : undefined;
+    if (!raw)
+      return provider.profile?.endpoint === "required" ? "required" : undefined;
     const pathname = this.endpointPath(provider);
     if (pathname === undefined) return "invalid";
-    const suffix = provider.endpointPolicy?.requiredSuffix;
+    const suffix = provider.profile?.endpointPolicy?.requiredSuffix;
     if (!suffix) return undefined;
     try {
       return decodeURIComponent(pathname).endsWith(suffix)
@@ -105,10 +106,10 @@ export class ProviderCredentialsDraft {
     }
   }
 
-  valid(
-    provider: Pick<Provider, "baseUrl" | "endpointPolicy" | "endpoint">,
-  ): boolean {
-    return this.endpointError(provider) === undefined;
+  valid(provider: Pick<Provider, "baseUrl" | "profile">): boolean {
+    return (
+      provider.profile !== null && this.endpointError(provider) === undefined
+    );
   }
 
   toUpdate(

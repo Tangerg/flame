@@ -68,22 +68,16 @@ const (
 
 type Item struct {
 	SessionKey
-	ID         string          `json:"id"`
-	RunID      string          `json:"runId"`
-	Ordinal    string          `json:"ordinal"`
-	Revision   string          `json:"revision"`
-	Kind       ItemKind        `json:"kind"`
-	State      ItemState       `json:"state"`
-	CreatedAt  time.Time       `json:"createdAt"`
-	FinishedAt time.Time       `json:"finishedAt,omitzero"`
-	Body       ItemBody        `json:"body"`
-	Feedback   *FeedbackTarget `json:"feedback,omitzero"`
-}
-
-type FeedbackTarget struct {
-	Ref     Ref      `json:"ref"`
-	Digest  string   `json:"digest"`
-	Sources []Source `json:"sources"`
+	ID             string    `json:"id"`
+	RunID          string    `json:"runId"`
+	Ordinal        string    `json:"ordinal"`
+	Revision       string    `json:"revision"`
+	Kind           ItemKind  `json:"kind"`
+	State          ItemState `json:"state"`
+	CreatedAt      time.Time `json:"createdAt"`
+	FinishedAt     time.Time `json:"finishedAt,omitzero"`
+	Body           ItemBody  `json:"body"`
+	EvidenceDigest string    `json:"evidenceDigest,omitempty"`
 }
 
 //flame:enum

@@ -190,7 +190,7 @@ func presentClientComponent(origin mcpserver.Origin, value plugin.ClientComponen
 			selector.ServerID = server.Key()
 		}
 	}
-	return protocol.PluginClientComponent{Selector: selector, ID: value.ID.String(), Title: value.Title, LocalizedTitles: value.LocalizedTitles, ToolCategory: value.ToolCategory, TargetView: value.TargetView, Scope: value.Scope, Placement: value.Placement, Entry: value.Entry, Export: value.Export, ContributionID: value.Contribution.String(), Material: value.Material, SettingsIntent: value.SettingsIntent, TaskCatalog: value.TaskCatalog, InlineResult: value.InlineResult}, nil
+	return protocol.PluginClientComponent{Selector: selector, ID: value.ID.String(), Title: value.Title, LocalizedTitles: value.LocalizedTitles, ToolCategory: value.ToolCategory, TargetView: value.TargetView, Scope: value.Scope, Placement: value.Placement, Entry: value.Entry, Export: value.Export, ContributionID: value.Contribution.String(), Material: value.Material, SettingsIntent: value.SettingsIntent, Resources: value.Resources, InlineResult: value.InlineResult}, nil
 }
 
 func (s *Handler) presentContribution(ctx context.Context, id protocol.ReleaseID, value plugin.Contribution) (protocol.PluginContribution, error) {

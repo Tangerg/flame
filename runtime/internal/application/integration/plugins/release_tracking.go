@@ -42,7 +42,7 @@ func (c *Coordinator) SetReleaseTracking(ctx context.Context, target Installatio
 		}
 		return accept(tx)
 	})
-	if err == nil {
+	if err == nil && before.FollowCatalog != catalog {
 		c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})
 		if catalog != "" {
 			select {

@@ -4,7 +4,7 @@ import {
   bindOperations,
   failureText,
   useContextState,
-  type ComponentContext,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
   CAPABILITY_JSON,
@@ -175,7 +175,7 @@ function origin() {
 }
 
 export function useConsoleChannel(
-  context: ComponentContext,
+  context: WorkbenchContext,
   surface: Surface,
   receive: (message: ConsoleEvent) => void,
   labels: {

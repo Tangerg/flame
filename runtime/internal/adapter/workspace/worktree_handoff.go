@@ -53,18 +53,11 @@ func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, erro
 	if err != nil || sourceID != t.record.SourceID {
 		return reviewedHandoff{}, work.ErrTaskWorktreeChanged
 	}
-	head, err := t.git.handoffHead(ctx, source)
+	head, err := t.git.handoffHead(ctx, source, t.record.CommonDir)
 	if err != nil {
 		return reviewedHandoff{}, err
 	}
 	if head.Commit != t.record.Base {
-		return reviewedHandoff{}, work.ErrTaskWorktreeChanged
-	}
-	current, err := t.git.commonDirectory(ctx, source)
-	if err != nil {
-		return reviewedHandoff{}, err
-	}
-	if current != t.record.CommonDir {
 		return reviewedHandoff{}, work.ErrTaskWorktreeChanged
 	}
 	status, err := t.git.output(ctx, source, "status", "--porcelain=v1", "-z", "--untracked-files=all")
@@ -80,7 +73,7 @@ func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, erro
 	}
 	return reviewedHandoff{
 		worktree: t.view(registration),
-		write:    handoffWrite{SourceID: sourceID, Destination: source, CommonDir: current, Head: head, Patch: string(patch)},
+		write:    handoffWrite{SourceID: sourceID, Destination: source, CommonDir: t.record.CommonDir, Head: head, Patch: string(patch)},
 	}, nil
 }
 
@@ -108,12 +101,12 @@ func (h handoffHead) branch() *string {
 }
 
 // Switching branches can keep the current commit, so both come from one Git worktree entry.
-func (g taskGit) handoffHead(ctx context.Context, checkout string) (handoffHead, error) {
+func (g taskGit) handoffHead(ctx context.Context, checkout, common string) (handoffHead, error) {
 	worktree, err := g.Checkout(ctx, checkout)
 	if err != nil {
 		return handoffHead{}, err
 	}
-	if worktree == nil || worktree.Root != checkout {
+	if worktree == nil || worktree.Root != checkout || worktree.Refs.CommonDir != common {
 		return handoffHead{}, work.ErrTaskWorktreeChanged
 	}
 	return handoffHead{Commit: worktree.Head, Reference: worktree.Reference}, nil
@@ -164,7 +157,7 @@ func (w handoffWrite) run(ctx context.Context, git taskGit) error {
 	refs := process.WorktreeRefs{GitDir: directory, CommonDir: common}
 	applied := false
 	err = refs.WithHead(ctx, git.Command, w.Destination, w.Head.Commit, func(write process.WorktreeWrite) error {
-		head, err := git.handoffHead(ctx, w.Destination)
+		head, err := git.handoffHead(ctx, w.Destination, common)
 		if err != nil {
 			return err
 		}

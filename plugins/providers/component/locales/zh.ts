@@ -1,4 +1,5 @@
 export const zh: Record<string, string> = {
+  "providers.unavailable": "提供方不可用",
   "providers.connection.remove": "清除已保存连接",
   "providers.connection.remove.title": "清除已保存的连接？",
   "providers.connection.remove.body":

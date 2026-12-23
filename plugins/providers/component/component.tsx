@@ -6,7 +6,7 @@ import {
 } from "react";
 import {
   defineComponent,
-  type ComponentContext,
+  type WorkbenchContext,
   useTranslator,
 } from "@flame/component-sdk";
 import * as token from "@flame/ui/tokens.stylex";
@@ -68,7 +68,7 @@ function ProvidersPane({
   locale,
   settings,
 }: {
-  context: ComponentContext;
+  context: WorkbenchContext;
   locale: string;
   settings: ProviderSettings;
 }) {
@@ -88,7 +88,10 @@ function ProvidersPane({
       providerDisplayName(provider.id).toLowerCase().includes(needle),
   }));
   const configured = rows.filter(({ provider }) => provider.configured);
-  const available = rows.filter(({ provider }) => !provider.configured);
+  const available = rows.filter(
+    ({ provider }) => provider.profile && !provider.configured,
+  );
+  const unavailable = rows.filter(({ provider }) => !provider.profile);
   const hasMatches = rows.some(({ matches }) => matches);
   const hasConfigured = configured.length > 0;
   const unset = providers !== undefined && !hasConfigured;
@@ -216,6 +219,14 @@ function ProvidersPane({
             {t("providers.available")}
           </h2>,
           ...available.map(renderProvider),
+          <h2
+            key="unavailable"
+            style={groupHeading}
+            hidden={!unavailable.some(({ matches }) => matches)}
+          >
+            {t("providers.unavailable")}
+          </h2>,
+          ...unavailable.map(renderProvider),
           !hasConfigured && modelRoles,
         ]}
       </RecordGroup>

@@ -2,7 +2,7 @@ import { canonicalJSON } from "@frame/sdk/json";
 import {
   pluginContract,
   pluginMethod,
-  type ComponentRuntime,
+  type WorkbenchRuntime,
   type MutationPromise,
   type PluginRecoveryResolution,
 } from "@flame/runtime-client";
@@ -12,13 +12,16 @@ function output<R>(reply: PluginOutput): R {
   return reply.output as R;
 }
 
-export interface OperationContext {
-  readonly runtime: ComponentRuntime;
-  readonly binding?: Readonly<Source>;
+export interface ComponentLifetime {
   readonly signal: AbortSignal;
   // Admission happens synchronously and preserves the original command's retry identity.
   track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P;
 }
+
+export type OperationContext = ComponentLifetime & {
+  readonly runtime: { readonly plugins?: WorkbenchRuntime["plugins"] };
+  readonly binding?: Readonly<Source>;
+};
 
 type BoundCommand<K extends string, O> = {
   readonly method: K;
@@ -64,7 +67,7 @@ export function bindOperations<
   Outputs extends { [K in keyof Inputs]: unknown },
   Chunks extends { [K in keyof Inputs]?: unknown } = {},
 >(context: OperationContext, contract: string, target: Target) {
-  if (!context.binding)
+  if (!context.binding || !context.runtime.plugins)
     throw new Error("component has no declared callable contribution");
   const binding = structuredClone(context.binding);
   if (pluginContract(contract).reference !== binding.contract)
@@ -203,7 +206,7 @@ export function bindOperations<
           const invocation = request(method, input, "command", "plugins.call");
           const { operation, input: payload, ...binding } = invocation;
           return context.track((signal) =>
-            context.runtime.plugins.command(
+            journal.command(
               intent,
               { operation, input: payload },
               async () => binding,
@@ -221,7 +224,7 @@ export function bindOperations<
       signal: AbortSignal = context.signal,
     ): Promise<Outputs[K]> =>
       context.track(() =>
-        context.runtime.plugins.queryStream(
+        journal.queryStream(
           request(method, input, "query", "plugins.stream"),
           (chunk, signal) => consume(chunk as Chunks[K], signal),
           (value) => value as Outputs[K],
@@ -238,7 +241,7 @@ export function bindOperations<
       const invocation = request(method, input, "command", "plugins.stream");
       const { operation, input: payload, ...binding } = invocation;
       return context.track(() =>
-        context.runtime.plugins.stream(
+        journal.stream(
           intent,
           { operation, input: payload },
           async () => binding,
@@ -254,7 +257,7 @@ export function bindOperations<
       signal: AbortSignal = context.signal,
     ): Promise<Outputs[K]> =>
       context.track<Promise<Outputs[K]>>(() =>
-        context.runtime.plugins
+        journal
           .call(request(method, input, "query", "plugins.call"), {
             signal: AbortSignal.any([context.signal, signal]),
           })
@@ -265,7 +268,7 @@ export function bindOperations<
       input: Inputs[K],
     ): MutationPromise<Outputs[K]> =>
       context.track(() => {
-        const mutation = context.runtime.plugins.invoke(
+        const mutation = journal.invoke(
           request(method, input, "command", "plugins.call"),
           { signal: context.signal },
         );

@@ -57,12 +57,14 @@ func (r DiagnosticRegistry) List(ctx context.Context, sessionID identity.Session
 	}
 
 	scope := executionctx.WithSessionScope(ctx, sessionID, root)
-	manifest, err := r.resolver.Manifest(scope, tool.GroupRoot, nil, nil)
+	// A listing resolves the same names as a Run without capturing a durable
+	// discovery command or retaining executable bindings.
+	catalog, err := r.resolver.resolve(scope, tool.GroupRoot, resolution{})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, manifest.Close()) }()
-	for _, group := range [][]toolcontract.Tool{manifest.Visible, manifest.Deferred} {
+	defer func() { err = errors.Join(err, catalog.close()) }()
+	for _, group := range [][]toolcontract.Tool{catalog.visible, catalog.deferred} {
 		for _, executable := range group {
 			ref, err := Identify(executable)
 			if err != nil {

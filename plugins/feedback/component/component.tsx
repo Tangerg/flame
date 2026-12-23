@@ -5,8 +5,8 @@ import {
   defineComponent,
   failureText,
   useTranslator,
-  type ComponentContext,
-  type PluginComponentProps,
+  type SessionComponentContext,
+  type SessionComponentProps,
 } from "@flame/component-sdk";
 import {
   mutationSettlementIsUnknown,
@@ -70,7 +70,7 @@ class MessageRatings {
   async submit(
     key: string,
     rating: FeedbackRating,
-    track: ComponentContext["track"],
+    track: SessionComponentContext["track"],
     load: (signal: AbortSignal) => Promise<Annotation | undefined>,
     create: (previous?: Annotation) => MutationPromise<Annotation>,
   ) {
@@ -105,32 +105,38 @@ class MessageRatings {
   }
 }
 
-export const RateResponse = defineComponent((source) => {
+export const RateResponse = defineComponent<
+  unknown,
+  unknown,
+  SessionComponentContext
+>((source) => {
   const ratings = new MessageRatings(source.signal);
-  return function FeedbackAction({ context, locale }: PluginComponentProps) {
+  return function FeedbackAction({ context, locale }: SessionComponentProps) {
     const message = context.message;
     const binding = context.binding;
     const t = useTranslator(catalogs, locale);
     const key = JSON.stringify([
       message?.sessionId,
       message?.historyId,
-      message?.feedback?.digest,
+      message?.evidenceDigest,
       binding?.release,
       message?.itemId,
     ]);
     const state = useSyncExternalStore(ratings.subscribe, () =>
       ratings.read(key),
     );
-    if (!message?.feedback || message.role !== "assistant" || !binding)
+    if (!message?.evidenceDigest || message.role !== "assistant" || !binding)
       return null;
-    const { sessionId, historyId, itemId, feedback } = message;
-    const source = feedback.sources.find((value) => sameSource(value, binding));
-    if (!source) return null;
+    const { sessionId, historyId, itemId, evidenceDigest } = message;
+    const source = binding;
     const load = async (signal: AbortSignal) => {
-      const { items } = await context.runtime.trajectory.list(
-        { sessionId, historyId, itemId, kind: "item" },
-        signal,
-      );
+      const [{ actor }, { items }] = await Promise.all([
+        context.runtime.runtime.describe(signal),
+        context.runtime.trajectory.list(
+          { sessionId, historyId, itemId, kind: "item" },
+          signal,
+        ),
+      ]);
       const annotations =
         items.find((entry) => entry.itemId === itemId)?.annotations ?? [];
       const superseded = new Set(
@@ -138,9 +144,14 @@ export const RateResponse = defineComponent((source) => {
       );
       return annotations.findLast(
         (entry) =>
-          entry.digest === feedback.digest &&
+          entry.digest === evidenceDigest &&
           !superseded.has(entry.id) &&
-          entry.author.kind === "owner" &&
+          entry.author.kind === actor.kind &&
+          entry.author.id === actor.id &&
+          entry.author.contextDigest === actor.contextDigest &&
+          actor.source &&
+          entry.author.source &&
+          sameSource(actor.source, entry.author.source) &&
           sameSource(source, entry.source) &&
           recordedRating(entry) !== undefined,
       );
@@ -167,8 +178,8 @@ export const RateResponse = defineComponent((source) => {
                       sessionId,
                       historyId,
                       source,
-                      target: feedback.ref,
-                      digest: feedback.digest,
+                      target: { type: "Item", id: itemId },
+                      digest: evidenceDigest,
                       payload: { rating },
                       supersedesId: previous?.id,
                     }),
