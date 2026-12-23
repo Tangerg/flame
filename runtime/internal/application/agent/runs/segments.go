@@ -19,6 +19,7 @@ type Segments struct {
 	tasks        taskgroup.Group
 	observations ExecutionObserver
 	releases     ExecutionReleaser
+	namer        SessionNamer
 	finalizer    SegmentFinalizer
 	childStarts  ChildRunStartCommitter
 	runs         Projection
@@ -41,6 +42,7 @@ type SegmentDependencies struct {
 	Releases      ExecutionReleaser
 	Publication   PublicationPorts
 	ChildStarts   ChildRunStartCommitter
+	Namer         SessionNamer
 	Finalizer     SegmentFinalizer
 	Runs          Projection
 	ToolAttempts  openToolInvocationReader
@@ -67,6 +69,7 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		{"tree barrier committer", deps.Publication.Barriers},
 		{"workspace change publisher", deps.Publication.FileChanges},
 		{"child run start committer", deps.ChildStarts},
+		{"session namer", deps.Namer},
 		{"segment finalizer", deps.Finalizer},
 		{"run projection", deps.Runs},
 		{"open Tool invocation reader", deps.ToolAttempts},
@@ -84,6 +87,7 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		registry:     registry{runs: make(map[identity.RunID]liveSegment)},
 		observations: deps.Observations,
 		releases:     deps.Releases,
+		namer:        deps.Namer,
 		finalizer:    deps.Finalizer,
 		childStarts:  deps.ChildStarts,
 		runs:         deps.Runs,

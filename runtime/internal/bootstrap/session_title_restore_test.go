@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -29,9 +31,9 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 		wantTitle = "Title From Original History"
 	)
 	type titleAttempt struct {
-		started   chan struct{}
-		proceed   chan struct{}
-		exchanges atomic.Int32
+		started chan struct{}
+		proceed chan struct{}
+		titles  atomic.Int32
 	}
 	var active atomic.Pointer[titleAttempt]
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -46,10 +48,21 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 				http.Error(w, "unexpected call", http.StatusBadRequest)
 				return
 			}
+			var request struct {
+				Tools []jsontext.Value `json:"tools"`
+			}
+			if err := json.UnmarshalRead(r.Body, &request); err != nil {
+				t.Error(err)
+				http.Error(w, "unreadable request", http.StatusBadRequest)
+				return
+			}
 			text := "Original work completed"
-			switch attempt.exchanges.Add(1) {
-			case 1:
-			case 2:
+			if len(request.Tools) == 0 {
+				if attempt.titles.Add(1) != 1 {
+					t.Error("unexpected additional title call")
+					http.Error(w, "unexpected call", http.StatusBadRequest)
+					return
+				}
 				close(attempt.started)
 				select {
 				case <-attempt.proceed:
@@ -57,10 +70,6 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 					return
 				}
 				text = wantTitle
-			default:
-				t.Error("unexpected additional generation call")
-				http.Error(w, "unexpected call", http.StatusBadRequest)
-				return
 			}
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", fmt.Sprintf(`{"type":"response.output_text.delta","item_id":"message","output_index":0,"content_index":0,"delta":%q}`, text))
@@ -182,8 +191,8 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 				t.Fatal(err)
 			}
 			titled, err := runtime.api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
-			if err != nil || titled.Title != wantTitle || attempt.exchanges.Load() != 2 {
-				t.Fatalf("Session = %+v, %v, generations = %d, want original title %q", titled, err, attempt.exchanges.Load(), wantTitle)
+			if err != nil || titled.Title != wantTitle {
+				t.Fatalf("Session = %+v, %v, want original title %q", titled, err, wantTitle)
 			}
 		}) {
 			break

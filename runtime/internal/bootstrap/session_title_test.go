@@ -18,6 +18,48 @@ func activateSessionTitles(runtime *poMCPRuntime) {
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "session-title", pluginsdk.SessionTitleReference, "session-title")
 }
 
+func TestSessionIsNamedWhileItsFirstRunStillWorks(t *testing.T) {
+	const generatedTitle = "Parser Average Bug"
+	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
+	finishWork := make(chan struct{})
+	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+		if len(request.Tools) == 0 {
+			return completedTextResponse(generatedTitle), nil
+		}
+		select {
+		case <-finishWork:
+			return completedTextResponse("Fixed the average."), nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	})}
+	host, api, _ := openProtocolRuntime(t, model)
+	activateSessionTitles(&poMCPRuntime{t: t, Instance: host, api: api})
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, events, err := api.startObserved(ctx, created.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Why is the average NaN?"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := host.lifetime.runEffectTasks.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	named, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: created.ID})
+	if err != nil || named.Title != generatedTitle {
+		t.Fatalf("Session during its first Run = %+v, %v, want title %q", named, err, generatedTitle)
+	}
+	working, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: created.Key(), RunID: started.RunID})
+	if err != nil || working.Run.Outcome != nil {
+		t.Fatalf("Run while its Session is named = %+v, %v, want unfinished", working, err)
+	}
+	close(finishWork)
+	awaitBoundary(t, events, "first Run to finish")
+}
+
 func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 	const generatedTitle = "Title From Original History"
 	const manualTitle = "My chosen title"

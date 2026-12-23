@@ -84,15 +84,19 @@ func assembleRuns(
 		Checkpoints:   workspaceServices.checkpoints,
 		Notifications: execution.workingContexts,
 		Tasks:         runEffectTasks,
-		Titles: segment.TitleMaintenance{
-			Sessions: foundation.sessions,
-			Generate: func(ctx context.Context, sessionID identity.SessionID, opening string) (string, error) {
-				return execution.tools.pluginCalls.GenerateSessionTitle(ctx, sessionID, opening, execution.models.utilityModel)
-			},
-		},
 	})
 	if err != nil {
 		return composedRuns{}, fmt.Errorf("runtime: construct Run finalizer: %w", err)
+	}
+	sessionNamer, err := segment.NewSessionNamer(segment.SessionNamerConfig{
+		Titles: foundation.sessions,
+		Generate: func(ctx context.Context, sessionID identity.SessionID, opening string) (string, error) {
+			return execution.tools.pluginCalls.GenerateSessionTitle(ctx, sessionID, opening, execution.models.utilityModel)
+		},
+		Tasks: runEffectTasks,
+	})
+	if err != nil {
+		return composedRuns{}, fmt.Errorf("runtime: construct Session namer: %w", err)
 	}
 	runSegmentDependencies := runs.SegmentDependencies{
 		Observations: execution.executor,
@@ -101,6 +105,7 @@ func assembleRuns(
 			Openings: runSegmentEffects, Events: runSegmentEffects, Barriers: runSegmentEffects, FileChanges: foundation.fileChanges,
 		},
 		ChildStarts:   runSegmentEffects,
+		Namer:         sessionNamer,
 		Finalizer:     runFinalizer,
 		Runs:          cfg.stores.Runs,
 		ToolAttempts:  cfg.stores.ToolInvocations,

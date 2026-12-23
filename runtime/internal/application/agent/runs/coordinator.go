@@ -190,6 +190,11 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 	if spec.restoresSegments() {
 		s.segments.publications.publishRunMoved(spec.SessionID, spec.RunID)
 	}
+	if root, opened := spec.Opening.(rootOpening); opened {
+		s.segments.namer.NameSession(s.taskContext, Opened{
+			SessionID: spec.SessionID, RunID: spec.RunID, WorkspaceCWD: spec.WorkspaceCWD, UserText: root.OpeningUserText,
+		})
+	}
 	// Activation can wait for a fact receipt from the pump.
 	go s.beginExecution()
 	go func() {

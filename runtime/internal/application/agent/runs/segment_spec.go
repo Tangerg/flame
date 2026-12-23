@@ -93,11 +93,6 @@ func (s segmentSpec) liveContinuationStage() (func(context.Context) error, bool)
 	return resumption.StageLiveContinuation, true
 }
 
-func (s segmentSpec) openingUserText() string {
-	root, _ := s.Opening.(rootOpening)
-	return root.OpeningUserText
-}
-
 func (s segmentSpec) executorRef() ExecutorRef {
 	return ExecutorRef{SessionID: s.SessionID, ExecutorID: s.ExecutorID}
 }

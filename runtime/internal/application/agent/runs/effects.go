@@ -33,16 +33,28 @@ type WaitingSubtreeCancellationCommitter interface {
 	) (WaitingSubtreeCancellationResult, error)
 }
 
+// SessionNamer works beside the Run it is called for. The caller still holds
+// Session admission, so the history cannot change before the name is claimed.
+type SessionNamer interface {
+	NameSession(ctx context.Context, opened Opened)
+}
+
+type Opened struct {
+	SessionID    identity.SessionID
+	RunID        identity.RunID
+	WorkspaceCWD string
+	UserText     string
+}
+
 type SegmentFinalizer interface {
 	Finish(ctx context.Context, fin Finish) error
 }
 
 type Finish struct {
-	SessionID       identity.SessionID
-	RunID           identity.RunID
-	WorkspaceCWD    string
-	OpeningUserText string
-	ending          run.Ending
+	SessionID    identity.SessionID
+	RunID        identity.RunID
+	WorkspaceCWD string
+	ending       run.Ending
 }
 
 func (f Finish) Parked() bool { return f.ending == nil }

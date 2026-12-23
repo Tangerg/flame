@@ -11,7 +11,8 @@ const SessionTitleReference = "flame.session-title.v1"
 const (
 	SessionTitleOpeningRunes = 4000
 	SessionTitleModelBytes   = 20 << 10
-	SessionTitleModelTokens  = int64(64)
+	// A reasoning model spends this allowance before it writes the title.
+	SessionTitleModelTokens = int64(2048)
 )
 
 var sessionTitleMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[string, string], frame.MethodConfig{
