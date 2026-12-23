@@ -410,15 +410,17 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	}
 	waitForVisibleTerminalText(t, session, "retained", "2 queued")
 	writeTerminalInput(t, session, "\x15\x1b[A")
-	list := waitForVisibleTerminalText(t, session, "enter edit", "[edit]", "first draft", "second draft")
-	clickTerminalLabel(t, session, list, "[edit]")
+	list := waitForVisibleTerminalText(t, session, "enter edit", "first draft", "❯ 2. second draft")
+	hoverTerminalLabel(t, session, list, "second draft")
+	list = waitForVisibleTerminalText(t, session, "send now  edit  remove")
+	clickTerminalLabel(t, session, list, "edit  remove")
 	waitForVisibleTerminalText(t, session, "enter save", "Editing queued prompt", "second draft")
 	writeTerminalInput(t, session, " discarded")
 	waitForVisibleTerminalText(t, session, "second draft discarded")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "edit discarded", "first draft", "second draft")
 	writeTerminalInput(t, session, "\x1b[120;1:2uk")
-	waitForVisibleTerminalText(t, session, "Queue · 2 prompts · 1/2", "❯ 1. first draft", "second draft")
+	waitForVisibleTerminalText(t, session, "Queue · 2", "❯ 1. first draft", "second draft")
 	writeTerminalInput(t, session, "e")
 	waitForVisibleTerminalText(t, session, "enter save", "Editing queued prompt", "first draft")
 	writeTerminalInput(t, session, "\x1f\x1f checked")
@@ -761,7 +763,7 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	if strings.Count(strings.Join(live.Rows(), "\n"), "Reviewing") < 3 {
 		t.Fatal("the streaming reply hid earlier steps that fit above the newest one")
 	}
-	waitForVisibleTerminalText(t, session, "↑ You  "+prompt, "Inspecting")
+	waitForVisibleTerminalText(t, session, "↑ "+prompt, "Inspecting")
 	writeTerminalInput(t, session, "draft\x1b\r第二行\x1b\r保留!\x1b[D")
 	screen := waitForVisibleTerminalText(t, session, "第二行", "保留!", "f9 live")
 	clickTerminalLabel(t, session, screen, "f9 live")
@@ -769,14 +771,14 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence")
 	writeTerminalInput(t, session, "q")
-	waitForVisibleTerminalText(t, session, "↑ You  "+prompt, "Inspecting", "draft", "enter queue")
+	waitForVisibleTerminalText(t, session, "↑ "+prompt, "Inspecting", "draft", "enter queue")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	writeTerminalInput(t, session, "evidence")
 	waitForVisibleTerminalText(t, session, "Initial evidence", "1/1")
 	writeTerminalInput(t, session, "\x1b[27u")
-	live = waitForVisibleTerminalText(t, session, "↑ You  "+prompt, "Inspecting", "draft")
-	clickTerminalLabel(t, session, live, "↑ You")
+	live = waitForVisibleTerminalText(t, session, "↑ "+prompt, "Inspecting", "draft")
+	clickTerminalLabel(t, session, live, "↑ "+prompt)
 	earlier := waitForVisibleTerminalText(t, session, "Initial evidence", "Reuse text", "draft", "below")
 	clickTerminalLabel(t, session, earlier, "below")
 	waitForVisibleTerminalText(t, session, "Inspecting", "left collapse")
@@ -1632,14 +1634,25 @@ func dictationEnvironment(t *testing.T) map[string]string {
 
 func clickTerminalLabel(t *testing.T, session *ptytest.Session, screen *ptytest.Screen, label string) {
 	t.Helper()
+	x, y := terminalLabelCell(t, screen, label)
+	writeTerminalInput(t, session, fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y, x, y))
+}
+
+func hoverTerminalLabel(t *testing.T, session *ptytest.Session, screen *ptytest.Screen, label string) {
+	t.Helper()
+	x, y := terminalLabelCell(t, screen, label)
+	writeTerminalInput(t, session, fmt.Sprintf("\x1b[<35;%d;%dM", x, y))
+}
+
+func terminalLabelCell(t *testing.T, screen *ptytest.Screen, label string) (x, y int) {
+	t.Helper()
 	for y, row := range screen.Rows() {
 		if before, _, found := strings.Cut(row, label); found {
-			x := text.Width(before) + 1
-			writeTerminalInput(t, session, fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y+1, x, y+1))
-			return
+			return text.Width(before) + 1, y + 1
 		}
 	}
 	t.Fatalf("no visible cell for %q", label)
+	return 0, 0
 }
 
 func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
@@ -1793,7 +1806,7 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	writeTerminalInput(t, session, "status")
 	waitForVisibleTerminalText(t, session, "❯ status", "❯ /status", "show errors, model and approvals")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Reader", "Runtime status", "Last run · failed", protocol.ProblemProviderRejected, "session approval mode", "esc close")
+	waitForVisibleTerminalText(t, session, "Reader", "Status", "Last run · failed", protocol.ProblemProviderRejected, "session approval mode", "esc close")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Follow up!", "model call failed", "enter send")
 	writeTerminalInput(t, session, " here")

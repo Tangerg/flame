@@ -159,7 +159,7 @@ func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {
 	o.tasks.session(pickerCatalogOperation,
 		func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, o.service, sessionID) },
 		func(result approvalModes, err error) {
-			document := readerDocument{Title: "Runtime status"}
+			document := readerDocument{Title: "Status", Sections: []toolSection{{Title: "Session", Style: toolSectionParagraph, Text: sessionID}}}
 			if warning := outcomeWarning(outcome); warning != "" {
 				document.Sections = append(document.Sections, toolSection{
 					Title: "Last run · " + string(outcome.Kind), Style: toolSectionParagraph, Text: warning,

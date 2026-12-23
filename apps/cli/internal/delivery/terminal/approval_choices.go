@@ -103,6 +103,11 @@ func (c *approvalChoices) fit(options int) {
 // needs no hint for reaching the others.
 func (c *approvalChoices) complete() bool { return c.rows >= c.Len() }
 
+func (c *approvalChoices) shows(index int) bool {
+	top := c.Scroll().Offset()
+	return index >= top && index < top+c.rows-c.hintRows()
+}
+
 func (c *approvalChoices) hintRows() int {
 	if c.rows > 1 && (c.edited || !c.complete()) {
 		return 1

@@ -127,7 +127,7 @@ waits for your next edit or cursor movement before following it again.
 | Add files | Type `@`, press `Alt+O` or run `/attach` to search local files. Choose one to insert at the caret, or run `/attach <path>`. |
 | Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to restore a copy. Both restore the caret and selection, even after a restart. |
-| Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
+| Review queued follow-ups | `Ctrl+;` opens the queue. Point at a prompt to send, edit or remove it with the mouse. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
 | Review the Runtime approval mode | `Alt+P`, `/mode` or `/approval` |
 | Start a new Session | Press `Ctrl+N` twice |
@@ -186,7 +186,8 @@ context size and, once a turn settles, its rounded cost. Click either one or
 run `/usage` for exact session and Runtime totals, including token and cache
 usage.
 
-Open `/status` to read the model, approval policy and Runtime information.
+Open `/status` to read the session ID, model, approval policy and Runtime
+information.
 If the latest run failed or was lost, its diagnostic appears first.
 With a draft in progress, press `Ctrl+P`, select `/status`, then press
 `Esc` to return to the same draft. The report stays out of the transcript.
@@ -470,9 +471,10 @@ arguments that the preview already shows. Press `Ctrl+F` or click the preview
 to inspect the full request and pending choice. Press `Esc` to return.
 Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
 without moving the choice. Press `1`–`4` to select Allow or `5`–`8` to select
-Deny. If the window is too short to list every choice, the heading shows the
-selected decision and scope. Click the opposite decision there to select it
-for this request only, even from a global choice. Press `Enter` to submit.
+Deny. If the window is too short to list the selected decision, the heading
+shows it with its scope. When the opposite decision is out of sight, click it
+in the heading to select it for this request only, even from a global choice.
+Press `Enter` to submit.
 On an approval choice, `Left` and `Right` narrow or widen the scope within
 the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
 compare the replacement with the original. The heading identifies which

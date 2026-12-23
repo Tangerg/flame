@@ -208,7 +208,9 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 14}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "Deny original once", "Edited · Command · Review replacement", "printf replacement", "Original · $ printf original")
+	denied := waitForVisibleTerminalText(t, session, "Deny original once", "Edited · Command · Review replacement", "printf replacement", "Original · $ printf original", "[1 allow edited once]")
+	clickTerminalLabel(t, session, denied, "[1 allow edited once]")
+	waitForVisibleTerminalText(t, session, "Allow edited once", "[5 deny original once]")
 	writeTerminalInput(t, session, "8")
 	waitForVisibleTerminalText(t, session, "Deny original · global", "Matches across workspaces")
 	if err := session.Resize(ptytest.Size{Cols: 40, Rows: 12}); err != nil {
@@ -233,11 +235,11 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "Reader", "Pending · Allow edited · global", "esc close")
 	writeTerminalInput(t, session, "\x1b[27u")
-	global = waitForVisibleTerminalText(t, session, "Allow edited · global", "Matches across workspaces", "[5 deny original once]")
-	clickTerminalLabel(t, session, global, "[5 deny original once]")
-	denied := waitForVisibleTerminalText(t, session, "Deny original once", "[1 allow edited once]")
-	clickTerminalLabel(t, session, denied, "[1 allow edited once]")
-	waitForVisibleTerminalText(t, session, "Allow edited once", "[5 deny original once]")
+	global = waitForVisibleTerminalText(t, session, "Allow edited · global", "Matches across workspaces", "5. Deny once")
+	clickTerminalLabel(t, session, global, "5. Deny once")
+	denied = waitForVisibleTerminalText(t, session, "Deny original once", "1. Allow once")
+	clickTerminalLabel(t, session, denied, "1. Allow once")
+	waitForVisibleTerminalText(t, session, "Allow edited once", "● 1. Allow once")
 	writeTerminalInput(t, session, "\x12\x06")
 	restored := waitForVisibleTerminalText(t, session, "Reader", "Command · Run contract checks", "printf original")
 	if strings.Contains(strings.Join(restored.Rows(), "\n"), "printf replacement") {

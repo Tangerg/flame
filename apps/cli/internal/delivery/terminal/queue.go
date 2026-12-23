@@ -60,6 +60,10 @@ func (a *app) queuePanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.queueView.HeightForWidth),
 		Paint: func(frame scene.Frame) {
+			// The open drawer lists the same prompts just below.
+			if a.queueEditor.dialog.Open() {
+				return
+			}
 			var shortcut string
 			if !a.prompts.parked() {
 				shortcut = firstKey(a.keys.application, manageQueue)
@@ -110,11 +114,11 @@ func (q *queueView) draw(view grid.View, shortcut string) []authoring.QueueEntry
 		entry := waiting[index]
 		rows[index] = entry.ID
 		label := fmt.Sprintf("%d. %s", index+1, statusLineText(queueEntryLabel(entry)))
-		text.Of(label, q.theme.Muted).Truncate(max(width-activityGutter, 1), q.glyphs.Ellipsis).Draw(view, activityGutter, index+1)
+		text.Of(label, q.theme.Muted).Truncate(max(width-contentGutter, 1), q.glyphs.Ellipsis).Draw(view, contentGutter, index+1)
 	}
 	if visible < capacity && visible < len(waiting) {
 		remaining := len(waiting) - visible
-		view.Text(activityGutter, visible+1, fmt.Sprintf("%s %d more", q.glyphs.Ellipsis, remaining), q.theme.Subtle)
+		view.Text(contentGutter, visible+1, fmt.Sprintf("%s %d more", q.glyphs.Ellipsis, remaining), q.theme.Subtle)
 	}
 	return rows
 }
@@ -133,6 +137,14 @@ func queueEntryLabel(entry authoring.QueueEntry) string {
 		label += format.Separator + countedNoun(attachments, attachmentNoun)
 	}
 	return label
+}
+
+// A multi-line prompt looks like any other row, so it names what the row hides.
+func queueEntryRest(entry authoring.QueueEntry) string {
+	if more := strings.Count(strings.TrimSpace(entry.Message.Text), "\n"); more > 0 {
+		return "+" + countedNoun(more, "line")
+	}
+	return ""
 }
 
 func countedNoun(count int, noun string) string {

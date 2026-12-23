@@ -58,14 +58,7 @@ func newQueueDrawer(theme kit.Theme, glyphs kit.Glyphs, keys queueKeys, clipboar
 		Element: scene.ElementConfig{Paint: drawer.Draw},
 		Items:   []scene.Item{{Element: drawer.list.Element()}},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
-			inner := drawer.box().InnerRect(space)
-			if drawer.Editing() {
-				inner.Min.Y = min(inner.Max.Y, inner.Min.Y+1)
-			} else {
-				inner.Min.Y += drawer.previewHeight(inner.Dy())
-				inner.Max.Y = min(inner.Max.Y, inner.Min.Y+queueDrawerVisibleRows)
-			}
-			return []image.Rectangle{inner}
+			return []image.Rectangle{drawer.box().InnerRect(space)}
 		},
 	})
 	return drawer

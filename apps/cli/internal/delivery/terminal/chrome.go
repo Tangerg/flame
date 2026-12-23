@@ -28,7 +28,7 @@ const (
 	fractionalThousandsLimit = 10 * tokensPerThousand
 	narrowActivityWidth      = 60
 	narrowActivityMaxRows    = 4
-	activityGutter           = 2
+	contentGutter            = 2
 )
 
 const (
@@ -81,7 +81,9 @@ type headerFrame struct {
 	changes image.Rectangle
 }
 
-func (s *sessionHeader) draw(view grid.View, turn turnChoice) (shown headerFrame) {
+// column is the width of the transcript below. A pinned prompt keeps the look
+// and the column it has there, so it never reads as the reply's first line.
+func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int) (shown headerFrame) {
 	width, height := view.Size()
 	if width < headerMinWidth || height <= 0 {
 		return
@@ -89,29 +91,29 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice) (shown headerFrame
 	if height > 1 {
 		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)))
 	}
-	identity := shortIdentity(s.session.ID)
-	var changes string
-	if len(s.changes) > 0 {
-		changes = countedNoun(len(s.changes), "change")
+	theme := s.theme
+	if turn.id != 0 {
+		width = min(column, width) - contentGutter
+		view = view.Sub(grid.Area(contentGutter, 0, width, 1))
+		view.Fill(view.Bounds(), theme.Sunken)
+		theme.Accent.BG, theme.Text.BG, theme.Muted.BG = theme.Sunken.BG, theme.Sunken.BG, theme.Sunken.BG
 	}
 	available := width
-	if used := text.Width(joinStatusLabels(changes, identity)); identity != "" && used+headerMinWidth <= width {
-		available -= text.Width(identity)
-		view.Text(available, 0, identity, s.theme.Subtle)
-		available -= 2
-	}
-	if used := text.Width(changes); used > 0 && used+headerMinWidth <= available {
-		available -= used
-		view.Text(available, 0, changes, s.theme.Muted)
-		shown.changes = grid.Area(available, 0, used, 1)
-		available -= 2
+	if len(s.changes) > 0 {
+		changes := countedNoun(len(s.changes), "change")
+		if used := text.Width(changes); used+headerMinWidth <= width {
+			available -= used
+			view.Text(available, 0, changes, theme.Muted)
+			shown.changes = grid.Area(available, 0, used, 1)
+			available -= 2
+		}
 	}
 	if turn.id != 0 {
 		first, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
-		label := text.Of(s.glyphs.Ascending+" You  ", s.theme.Accent)
-		label = append(label, text.Of(statusLineText(first), s.theme.Strong)...)
-		used := label.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
-		shown.pin = grid.Area(0, 0, used, 1)
+		label := append(text.Of(s.glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
+		label.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+		pinned := image.Pt(contentGutter, 0)
+		shown.pin, shown.changes = grid.Area(0, 0, available, 1).Add(pinned), shown.changes.Add(pinned)
 		shown.origin = turn.origin
 		return
 	}
@@ -145,9 +147,7 @@ func (s *sessionHeader) drawGoal(view grid.View) {
 		return
 	}
 	width, _ := view.Size()
-	state := string(s.goal.Status)
-	prefix := "[Goal: " + state + "]"
-	style := s.theme.Accent
+	prefix, style := text.Of("Goal", s.theme.Strong), s.theme.Accent
 	switch s.goal.Status {
 	case protocol.GoalPaused:
 		style = s.theme.Warning
@@ -155,6 +155,7 @@ func (s *sessionHeader) drawGoal(view grid.View) {
 		style = s.theme.Danger
 	case protocol.GoalActive, protocol.GoalCompleting:
 	}
+	prefix = append(prefix, text.Of("  "+string(s.goal.Status), style)...)
 	right := goalUsageLabel(s.goal.Used, format.Cost)
 	rightWidth := text.Width(right)
 	available := width
@@ -165,7 +166,7 @@ func (s *sessionHeader) drawGoal(view grid.View) {
 	if available <= 0 {
 		return
 	}
-	x := text.Of(prefix, style).Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+	x := prefix.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
 	remaining := available - x
 	if remaining > 2 {
 		text.Of(s.goal.Objective, s.theme.Muted).Truncate(remaining-2, s.glyphs.Ellipsis).Draw(view, x+2, 0)
@@ -333,7 +334,7 @@ func (a *activityView) Draw(view grid.View) {
 		if index == active {
 			style = a.theme.Text
 		}
-		x := activityGutter + view.Text(activityGutter, row, mark+" ", markStyle)
+		x := contentGutter + view.Text(contentGutter, row, mark+" ", markStyle)
 		text.Of(item.Description, style).Truncate(max(width-x, 1), a.glyphs.Ellipsis).Draw(view, x, row)
 	}
 }

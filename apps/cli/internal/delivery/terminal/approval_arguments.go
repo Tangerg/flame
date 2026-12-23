@@ -3,7 +3,9 @@ package terminal
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -56,9 +58,9 @@ type approvalPreview struct {
 	command, replacement string
 }
 
-// An argument the preview does not name, such as a background launch, keeps the
-// raw request in the dialog.
-func previewsEveryArgument(name builtin.Name, arguments []byte) bool {
+// unpreviewedArguments keeps in the dialog what the preview does not say, such
+// as a background launch. Without a preview that is the whole request.
+func unpreviewedArguments(name builtin.Name, arguments []byte, request toolSection) []toolSection {
 	var named []string
 	switch name {
 	case builtin.Shell:
@@ -70,14 +72,18 @@ func previewsEveryArgument(name builtin.Name, arguments []byte) bool {
 	}
 	var fields map[string]jsontext.Value
 	if len(named) == 0 || invocationPreview(name, arguments).Text == "" || json.Unmarshal(arguments, &fields) != nil {
-		return false
+		return []toolSection{request}
 	}
-	for field := range fields {
+	var lines []string
+	for _, field := range slices.Sorted(maps.Keys(fields)) {
 		if !slices.Contains(named, field) {
-			return false
+			lines = append(lines, printableSource(field+": "+string(fields[field])))
 		}
 	}
-	return true
+	if len(lines) == 0 {
+		return nil
+	}
+	return []toolSection{{Title: "Other arguments", Style: toolSectionParagraph, Text: strings.Join(lines, "\n")}}
 }
 
 func (p *interruptPrompts) approvalPreview() approvalPreview {
@@ -87,13 +93,11 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 	for _, section := range view.sections {
 		switch section.Title {
 		case requestSection:
-			continue
 		case argumentsSection:
-			if previewsEveryArgument(call.Builtin(), call.ArgumentsJSON) {
-				continue
-			}
+			view.shown = append(view.shown, unpreviewedArguments(call.Builtin(), call.ArgumentsJSON, section)...)
+		default:
+			view.shown = append(view.shown, section)
 		}
-		view.shown = append(view.shown, section)
 	}
 	if call.Command != "" {
 		view.command = shellCommandLabel(call.Command)
@@ -122,11 +126,15 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 		preview.Title = "Edited" + format.Separator + preview.Title
 		edited = append(edited, preview)
 	}
-	arguments := append(slices.Clone(edited), jsonSection("Edited arguments", p.editableApprovalArguments()))
-	if !previewsEveryArgument(call.Builtin(), replacement) {
-		edited = arguments
+	arguments := jsonSection("Edited arguments", p.editableApprovalArguments())
+	view.sections = slices.Concat(edited, []toolSection{arguments}, view.sections)
+	for _, section := range unpreviewedArguments(call.Builtin(), replacement, arguments) {
+		if section.Title != arguments.Title {
+			section.Title = "Edited" + format.Separator + section.Title
+		}
+		edited = append(edited, section)
 	}
-	view.sections, view.shown = append(arguments, view.sections...), slices.Concat(edited, view.shown)
+	view.shown = append(edited, view.shown...)
 	return view
 }
 

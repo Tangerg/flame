@@ -5,6 +5,7 @@ import (
 	"image"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -15,10 +16,7 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const (
-	queuePreviewLines    = 3
-	queueButtonMinColumn = 8
-)
+const queueButtonMinColumn = 8
 
 func (q *queueDrawer) Place(space image.Point) layout.Placement {
 	if space.X <= 0 || space.Y <= 0 {
@@ -27,9 +25,7 @@ func (q *queueDrawer) Place(space image.Point) layout.Placement {
 	overhead := q.box().Overhead().Y
 	innerRows := min(max(q.list.Len(), 1), queueDrawerVisibleRows)
 	if q.Editing() {
-		innerRows = 6
-	} else {
-		innerRows += q.previewHeight(space.Y - overhead)
+		innerRows = queueEditorMaxRows
 	}
 	return layout.Placement{Anchor: layout.Bottom, Height: min(innerRows+overhead, space.Y)}
 }
@@ -41,23 +37,19 @@ func (q *queueDrawer) box() kit.Box {
 	}
 }
 
-func (q *queueDrawer) Draw(frame scene.Frame) {
-	box := q.box()
-	inner := box.InnerRect(frame.Bounds().Size())
-	view := box.Draw(frame.View)
-	if q.Editing() {
-		q.drawEditor(frame, inner)
-		return
-	}
-	if rows := q.previewHeight(inner.Dy()); rows > 0 {
-		q.drawSelectedPreview(view, rows)
-	}
-}
+func (q *queueDrawer) Draw(frame scene.Frame) { q.box().Draw(frame.View) }
 
 func (q *queueDrawer) title() string {
-	title := "Queue · " + countedNoun(q.list.Len(), promptNoun)
-	if !q.Editing() && q.list.Len() > 1 {
-		title += fmt.Sprintf(" · %d/%d", q.list.Selected()+1, q.list.Len())
+	if q.Editing() {
+		title := "Editing queued prompt"
+		if attachments := len(q.editor.Controller().Elements()); attachments > 0 {
+			title += format.Separator + countedNoun(attachments, attachmentNoun)
+		}
+		return title
+	}
+	title := fmt.Sprintf("Queue · %d", q.list.Len())
+	if q.list.Len() > queueDrawerVisibleRows {
+		title = fmt.Sprintf("Queue · %d of %d", q.list.Selected()+1, q.list.Len())
 	}
 	return title
 }
@@ -86,46 +78,13 @@ func (q *queueDrawer) footer() string {
 		add("send now", queueSend)
 		add("discard", base.Cancel)
 	} else {
-		add("move", base.SelectNext, base.SelectPrev)
 		add("edit", queueEdit)
+		add("send now", queueSend)
 		add("remove", queueRemove)
 		add("reorder", queueLater, queueEarlier)
-		add("send now", queueSend)
 		add("close", base.Close)
 	}
 	return strings.Join(labels, " · ")
-}
-
-func (q *queueDrawer) drawEditor(frame scene.Frame, inner image.Rectangle) {
-	if !q.Editing() || inner.Empty() {
-		return
-	}
-	label := "Editing queued prompt"
-	if attachments := len(q.editor.Controller().Elements()); attachments > 0 {
-		label += " · " + countedNoun(attachments, attachmentNoun)
-	}
-	text.Of(label, q.theme.Heading).Truncate(inner.Dx(), q.glyphs.Ellipsis).Draw(frame.View, inner.Min.X, inner.Min.Y)
-}
-
-func (q *queueDrawer) previewHeight(height int) int {
-	selected, ok := q.list.Current()
-	if !ok || height < 4 {
-		return 0
-	}
-	lines := strings.Count(selected.Message.Text, "\n") + 1
-	if lines == 1 {
-		return 0
-	}
-	return min(lines+1, queuePreviewLines+1, height-1)
-}
-
-func (q *queueDrawer) drawSelectedPreview(view grid.View, rows int) {
-	selected, _ := q.list.Current()
-	width, _ := view.Size()
-	view.Text(0, 0, "Preview · full queued prompt", q.theme.Subtle.Merge(grid.Style{Attr: grid.Bold}))
-	for i, line := range strings.SplitN(selected.Message.Text, "\n", rows)[:rows-1] {
-		text.Of(cleanQueueText(line), q.theme.Accent).Truncate(max(width-2, 1), q.glyphs.Ellipsis).Draw(view, 2, i+1)
-	}
 }
 
 func (q *queueDrawer) drawEntry(view grid.View, index int, entry authoring.QueueEntry, state base.RowState) []base.RowTarget {
@@ -145,12 +104,16 @@ func (q *queueDrawer) drawEntry(view grid.View, index int, entry authoring.Queue
 	}
 	prefix := fmt.Sprintf("%s %d. ", marker, index+1)
 	right := width
-	if width >= 40 && (state.Selected || state.Hovered || state.Pressed) {
+	// The keys are in the footer. A pointer over the row gets its buttons.
+	if width >= 40 && (state.Hovered || state.Pressed) {
 		right, hits = q.drawActions(view, state, right, style)
 	}
 	view.Text(0, 0, prefix, style.Merge(q.theme.Muted))
 	left := text.Width(prefix)
-	text.Of(queueEntryLabel(entry), style).Truncate(max(right-left, 1), q.glyphs.Ellipsis).Draw(view, left, 0)
+	kit.Split{
+		Start: text.Of(cleanQueueText(queueEntryLabel(entry)), style), End: text.Of(queueEntryRest(entry), style.Merge(q.theme.Muted)),
+		Gap: 2, Ellipsis: q.glyphs.Ellipsis,
+	}.Draw(view.Sub(grid.Area(left, 0, max(right-left, 1), 1)))
 	return hits
 }
 
@@ -161,9 +124,9 @@ func (q *queueDrawer) drawActions(view grid.View, state base.RowState, right int
 		target keymap.Action
 		style  grid.Style
 	}{
-		{label: "[remove]", target: queueRemove, style: q.theme.Danger},
-		{label: "[edit]", target: queueEdit, style: q.theme.Accent},
-		{label: "[send now]", target: queueSend, style: q.theme.Success},
+		{label: "remove", target: queueRemove, style: q.theme.Danger},
+		{label: "edit", target: queueEdit, style: q.theme.Accent},
+		{label: "send now", target: queueSend, style: q.theme.Success},
 	}
 	for _, button := range buttons {
 		buttonWidth := text.Width(button.label)
@@ -181,7 +144,7 @@ func (q *queueDrawer) drawActions(view grid.View, state base.RowState, right int
 		view.Text(x, 0, button.label, style)
 		area := grid.Area(x, 0, buttonWidth, 1)
 		hits = append(hits, base.RowTarget{Area: area, Action: button.target})
-		right = x
+		right = x - 2
 	}
 	return right, hits
 }

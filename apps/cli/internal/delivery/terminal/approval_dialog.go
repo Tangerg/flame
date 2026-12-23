@@ -161,9 +161,9 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 func (a *approvalPane) drawHeading(frame scene.Frame) {
 	title := text.Of(a.title, a.theme.Strong)
 	var decision text.Line
-	// The options already say this while all of them are visible. None of them
-	// says that it now applies to edited arguments.
-	if a.choice != nil && (a.edited || !a.choice.complete()) {
+	// The visible options already say this. None of them says that it now
+	// applies to edited arguments.
+	if a.choice != nil && (a.edited || !a.choice.shows(a.choice.Selected())) {
 		decision = a.decision()
 	}
 	width, height := frame.Size()
@@ -184,7 +184,7 @@ func (a *approvalPane) drawHeading(frame scene.Frame) {
 }
 
 func (a *approvalPane) oppositeOnce() (int, text.Line) {
-	if a.choice == nil || a.choice.complete() {
+	if a.choice == nil {
 		return 0, nil
 	}
 	chosen, ok := a.choice.Current()
@@ -195,6 +195,9 @@ func (a *approvalPane) oppositeOnce() (int, text.Line) {
 		option, _ := a.choice.At(i)
 		other := option.Value
 		if other.decision != "" && other.decision != chosen.Value.decision && other.remember == "" {
+			if a.choice.shows(i) {
+				return 0, nil
+			}
 			label := strings.ToLower(other.heading(a.theme, a.edited).String())
 			return i, text.Of(fmt.Sprintf("[%d %s]", i+1, label), a.theme.Accent)
 		}
@@ -327,6 +330,8 @@ func (p *interruptPrompts) fitApproval(width, height int) {
 	case spare > request+choices:
 	case spare > min(request, approvalPreviewRows)+bothVerdictChoices:
 		choices = min(choices, bothVerdictChoices)
+	case spare+gapRows > request+bothVerdictChoices:
+		gap, choices = 0, min(choices, bothVerdictChoices)
 	default:
 		gap, choices = 0, min(height-fixed-1, compactApprovalChoices)
 	}
