@@ -276,23 +276,22 @@ func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, st
 	}
 }
 
+// The program under test sees only the terminal that its case describes. A host
+// terminal announces itself in variables that no list of exclusions can complete.
 func terminalTestEnvironment(t *testing.T, overrides map[string]string) []string {
 	t.Helper()
-	values := map[string]string{
-		"COLORTERM": "", "LANG": "", "LC_ALL": "", "TERM_PROGRAM": "",
-		"VSCODE_INJECTION": "", "WSL_INTEROP": "", "WSL_DISTRO_NAME": "",
-		"FLAME_RUNTIME_CONFIG_DIR": "", "XDG_CONFIG_HOME": "",
-		"FLAME_HOME": disttest.TempDirectory(t),
+	values := map[string]string{"TERM": "xterm-256color", "FLAME_HOME": disttest.TempDirectory(t)}
+	for _, name := range []string{
+		"PATH", "SHELL", "USER", "TMPDIR", "TMP", "TEMP", "SystemRoot", "ComSpec", "PATHEXT",
+		disttest.DirectoryVariable,
+	} {
+		if value, ok := os.LookupEnv(name); ok {
+			values[name] = value
+		}
 	}
 	maps.Copy(values, overrides)
 	values["HOME"], values["USERPROFILE"] = t.TempDir(), t.TempDir()
-	environment := make([]string, 0, len(os.Environ())+len(values))
-	for _, entry := range os.Environ() {
-		name, _, _ := strings.Cut(entry, "=")
-		if _, replaced := values[name]; !replaced {
-			environment = append(environment, entry)
-		}
-	}
+	environment := make([]string, 0, len(values))
 	for name, value := range values {
 		environment = append(environment, name+"="+value)
 	}
