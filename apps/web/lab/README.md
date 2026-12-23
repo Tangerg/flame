@@ -39,6 +39,24 @@ captured link:
   unavailable until March is visible again or May is selected. Clear the
   hidden selection. Check an empty search result, a gap in April on the
   full trend, and exact decimals in `sources`.
+- In `plot` the first two January releases must be closer than the next
+  pair. P95 has a gap on Jan 12. Move the threshold and select a release
+  with the mouse and arrow keys plus Enter. Confirm the exact values, trend
+  and details follow. Inspect original indices in the expanded data. Inspect
+  overlapping hours, negative estimates and uneven numeric positions in
+  `intervals`. In `precision`, the line must show both subnormal values. The
+  bars have the same estimated height but only B meets the exact threshold.
+  Check `invalid-axis` retains the raw values without a graph.
+- In `diagram` drag the radius. The circle, arc, line and area must agree.
+  Select the API and Storage nodes by mouse and keyboard. In
+  `invalid-diagram` a selection outside the draft must show the source.
+  In `comparison` switch among Chinese prose, both revisions and the code
+  patch. Verify the exact text copied in each mode.
+- In `images` switch between a landscape and portrait image, open the small
+  tool capture, zoom, then close it. Mislabeled, missing, later and external images
+  remain unavailable. Add `&stream` to any scenario to review an inert
+  preview, local edits after closing, then completion and replay. Images
+  should only load on completion.
 - In `budget` edit monthly costs and durations, add an item and compare
   each share with the weighted total. Set all costs to zero and check for
   missing percentages. Check the top two monthly costs. Try moving a row during an

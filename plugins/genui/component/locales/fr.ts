@@ -15,6 +15,21 @@ export const fr: Record<string, string> = {
   "data.clearSelection": "Effacer la sélection",
   "data.invalidKeys":
     "Chaque ligne doit avoir une clé de texte unique et non vide pour la sélection.",
+  "plot.data": "Voir les données",
+  "plot.invalid":
+    "Coordonnées ou limites non valides. Vérifiez les valeurs ci-dessous.",
+  "plot.capacity": "Trop de valeurs à afficher. Filtrez les données.",
+  "diagram.unavailable": "Dimensions ou coordonnées du schéma non valides.",
+  "diff.changes": "Modifications",
+  "diff.original": "Original",
+  "diff.revised": "Révision",
+  "diff.copyOriginal": "Copier l’original",
+  "diff.copyRevised": "Copier la révision",
+  "diff.copied": "Copié",
+  "diff.unchanged": "Les versions sont identiques.",
+  "diff.tooLarge":
+    "Trop de modifications à surligner. Ouvrez chaque version pour la lire.",
+  "image.loading": "Chargement de l’image…",
   "image.view": "Afficher l’image",
   "image.zoomIn": "Agrandir",
   "image.zoomOut": "Réduire",

@@ -35,10 +35,9 @@ import {
   ButtonGroup,
   Chip,
   Disclosure,
-  EvidenceImage,
+  TextDiff,
   Facts,
   Icon,
-  imageSizeFromBase64,
   Label,
   Metadata,
   MetricValue,
@@ -54,11 +53,12 @@ import { createCatalog, trustedComponentApis } from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
 import { text, useDisplay, useInteractions, type Renderers } from "./display";
 import { controls } from "./controls";
+import { diagram } from "./diagram";
+import { RecordPlot } from "./plot";
+import { RecordedImage } from "./recordedImage";
 import {
-  Chart,
   DataTable,
   RowResults,
-  type ChartKind,
   type LinkedRows,
   type RowView,
 } from "./dataViews";
@@ -278,21 +278,6 @@ function displayRows(
   );
 }
 
-function chartRenderer(kind: ChartKind): Renderers["barChart"] {
-  return function ChartView({ props, context }) {
-    return displayRows(context, props, (view) => (
-      <Chart
-        {...view}
-        kind={kind}
-        label={text(props.label)}
-        categoryField={props.categoryField}
-        valueField={props.valueField}
-        threshold={props.threshold}
-      />
-    ));
-  };
-}
-
 export const displayCatalog = createReactCatalog(trustedComponentApis, {
   ...controls,
   grid: ({ props, buildChild }) => (
@@ -328,34 +313,30 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       <Icon glyph={icons[props.name]} />
     </span>
   ),
-  image: ({ props }) => {
-    const { t } = useDisplay();
-    const data =
-      /^data:image\/(?:png|jpeg|webp);base64,([a-zA-Z0-9+/]+=*)$/.exec(
-        props.url ?? "",
-      );
-    const size = data?.[1] && imageSizeFromBase64(data[1]);
-    const alt = text(props.description ?? "");
-    if (!size)
-      return (
-        <Metadata>
-          {alt} · {t("image.unavailable")}
-        </Metadata>
-      );
+  image: ({ props }) => (
+    <RecordedImage source={props.source} description={props.description} />
+  ),
+  diagram,
+  diff: ({ props }) => {
+    const { t, locale } = useDisplay();
+    if (typeof props.original !== "string" || typeof props.revised !== "string")
+      return <Metadata>{t("data.missing")}</Metadata>;
     return (
-      <EvidenceImage
-        {...size}
-        src={props.url}
-        alt={alt}
-        loading="lazy"
-        decoding="async"
+      <TextDiff
+        label={text(props.label)}
+        original={props.original}
+        revised={props.revised}
+        language={props.language}
+        locale={locale}
         labels={{
-          view: t("image.view"),
-          description: alt,
-          close: t("dialog.close"),
-          zoomIn: t("image.zoomIn"),
-          zoomOut: t("image.zoomOut"),
-          fit: t("image.fit"),
+          changes: t("diff.changes"),
+          original: t("diff.original"),
+          revised: t("diff.revised"),
+          copyOriginal: t("diff.copyOriginal"),
+          copyRevised: t("diff.copyRevised"),
+          copied: t("diff.copied"),
+          unchanged: t("diff.unchanged"),
+          tooLarge: t("diff.tooLarge"),
         }}
       />
     );
@@ -564,9 +545,42 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     ));
   },
 
-  barChart: chartRenderer("bar"),
-  lineChart: chartRenderer("line"),
-  sparkline: chartRenderer("sparkline"),
+  plot: ({ props, context }) =>
+    displayRows(context, props, (view) => (
+      <RecordPlot
+        {...view}
+        label={text(props.label)}
+        xField={props.xField}
+        axis={props.axis}
+        series={props.series.map((series) => ({
+          kind: series.kind,
+          field: series.field,
+          endField: series.kind === "range" ? series.endField : undefined,
+          label: text(series.label),
+        }))}
+        threshold={props.threshold}
+        band={
+          props.band && {
+            from: props.band.from,
+            to: props.band.to,
+            label: text(props.band.label),
+          }
+        }
+      />
+    )),
+  sparkline: ({ props, context }) =>
+    displayRows(context, props, (view) => (
+      <RecordPlot
+        {...view}
+        label={text(props.label)}
+        xField={props.xField}
+        series={[
+          { kind: "line", label: props.valueField, field: props.valueField },
+        ]}
+        threshold={props.threshold}
+        compact
+      />
+    )),
   facts: ({ props }) => (
     <Facts
       values={props.entries.map(({ label, value }) => [

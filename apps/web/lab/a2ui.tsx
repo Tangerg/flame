@@ -9,6 +9,12 @@ import { type SessionComponentContext, type ComponentDefinition } from "@flame/c
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
 import {
   review,
+  plot,
+  intervals,
+  precision,
+  diagram,
+  comparison,
+  images,
   monthly,
   sources,
   budget,
@@ -18,6 +24,7 @@ import {
   numbers,
   scopes,
 } from "./scenarios/genuiReport";
+import { recordedImageTransport } from "./scenarios/genuiImages";
 import { createLabEnvironment } from "./environment";
 import { failureSelection } from "./selection";
 import { PierreFile } from "@/lib/highlight/PierreFile";
@@ -32,17 +39,31 @@ const definition = Object.values(
   ),
 )[0]!.GenUIBlock;
 const lifetime = new AbortController();
-const runtime = createFlameClient(createMemoryTransport());
+
+const query = new URLSearchParams(window.location.search);
+const scenario = query.get("scenario");
+const streaming = scenario === "stream" || query.has("stream");
+const runtime = createFlameClient(
+  scenario === "images" ? await recordedImageTransport() : createMemoryTransport(),
+);
 const component = {
   installationId: "fixture-genui",
   release: "a".repeat(64),
   componentId: "express",
 };
 const GenUI = definition.create({ runtimeIdentity: runtime, component, signal: lifetime.signal });
-const query = new URLSearchParams(window.location.search);
-const scenario = query.get("scenario");
 const examples: Record<string, string> = {
   sources,
+  plot,
+  intervals,
+  precision,
+  comparison,
+  diagram,
+  images,
+  "invalid-diagram":
+    'root = Diagram("Locked", 100, 80, [{kind:"point",x:10,y:10,key:"a",label:"A"}], {value:$/data/key})',
+  "invalid-axis":
+    'root = Plot("Bad date", "day", [{kind:"line",field:"v",label:"Value"}], [{day:"2026-02-30",v:3}], "time")',
   data: monthly,
   budget,
   tasks,
@@ -124,7 +145,7 @@ function Document({
   if (!context || context.signal.aborted) return null;
   return (
     <>
-      {scenario === "stream" && (
+      {streaming && (
         <>
           <Button onClick={() => setArrival(Math.min(length + 100, text.length))} disabled={closed}>
             Next chunk
@@ -194,7 +215,7 @@ async function highlightsProbe(worker: boolean): Promise<string> {
   }
 }
 function Fixture() {
-  const [arrival, setArrival] = useState<Arrival>(scenario === "stream" ? 0 : "complete");
+  const [arrival, setArrival] = useState<Arrival>(streaming ? 0 : "complete");
   const ref = useRef<ReadingListHandle>(null);
   const [growth, setGrowth] = useState(0);
   const [visible, setVisible] = useState(true);

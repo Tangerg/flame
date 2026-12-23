@@ -1,6 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { createComponentImplementation } from "@a2ui/react";
 import type { ComponentApi } from "@a2ui/web_core";
+import type { imageReader } from "./imageReader";
 import type { Translate } from "@flame/component-sdk";
 import type { trustedComponentApis } from "../contracts/catalog";
 import type { InteractionController } from "./interactionController";
@@ -9,6 +10,8 @@ export const CatalogDisplay = createContext<{
   controller?: InteractionController;
   keyedLists?: ReadonlySet<string>;
   t: Translate;
+  locale: string;
+  readImage?: ReturnType<typeof imageReader>;
 } | null>(null);
 export function useDisplay() {
   const value = useContext(CatalogDisplay);

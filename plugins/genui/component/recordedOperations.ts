@@ -1,4 +1,5 @@
 import type { SessionComponentContext } from "@flame/component-sdk";
+import { earlierItems, toolDetails } from "./recordedItems";
 import { isJSONObject } from "@frame/sdk/json";
 import {
   OPERATIONS_TOOL,
@@ -14,35 +15,8 @@ export async function recordedOperations(
   signal: AbortSignal,
 ): Promise<Map<string, Operation>> {
   const found = new Map<string, Operation>();
-  const { message, runtime } = context;
-  if (message?.role !== "assistant" || !message.runId)
-    throw new Error("genui: an assistant message is required");
-  const { sessionId, historyId, runId, itemId } = message;
-  const history = { sessionId, historyId };
-  const origin = await runtime.items.get({ ...history, itemId }, signal);
-  if (
-    origin.runId !== runId ||
-    origin.kind !== "assistant" ||
-    origin.state !== "settled"
-  )
-    throw new Error("genui: the originating message is unavailable");
-
   const serverId = `installation:${context.component.installationId}:genui`;
-  for await (const item of runtime.items.list(
-    { ...history, runId, kind: ["tool"], order: "desc" },
-    signal,
-  )) {
-    if (
-      item.runId !== runId ||
-      item.state !== "settled" ||
-      BigInt(item.ordinal) >= BigInt(origin.ordinal)
-    )
-      continue;
-    const key = { ...history, itemId: item.id };
-    const { body } =
-      item.body.type === "deferred"
-        ? await runtime.items.get(key, signal)
-        : item;
+  for await (const body of earlierItems(context, "tool", signal)) {
     if (
       body.type !== "tool" ||
       body.problem ||
@@ -52,11 +26,7 @@ export async function recordedOperations(
       body.tool.name !== OPERATIONS_TOOL
     )
       continue;
-    const details =
-      body.structured ??
-      (body.resultRef
-        ? (await runtime.items.result(key, signal)).structured
-        : undefined);
+    const details = await toolDetails(context, body, signal);
     if (!isJSONObject(details) || !Object.hasOwn(details, "operation"))
       continue;
     const operation = operationRecord.parse(details.operation);

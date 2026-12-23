@@ -204,6 +204,19 @@ export function admitSurface(
       !properties.enableTime
     )
       throw new InvalidInterface("date or time must be enabled");
+    if (type === trustedComponentApis.diagram.name) {
+      const keys = new Set<string>();
+      for (const shape of properties.shapes) {
+        if (shape.key === undefined) continue;
+        if (!properties.selection || keys.has(shape.key) || !shape.label)
+          throw new InvalidInterface(
+            "selectable shapes need a selection, a label and a unique key",
+          );
+        keys.add(shape.key);
+      }
+      if (properties.selection && !keys.size)
+        throw new InvalidInterface("diagram selection needs a keyed shape");
+    }
     if (properties.action !== undefined) {
       const action = ActionSchema.safeParse(properties.action);
       if (!action.success)

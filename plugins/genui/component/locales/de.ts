@@ -16,6 +16,21 @@ export const de: Record<string, string> = {
   "data.clearSelection": "Auswahl aufheben",
   "data.invalidKeys":
     "Jede Zeile benötigt für die Auswahl einen eindeutigen, nicht leeren Textschlüssel.",
+  "plot.data": "Daten anzeigen",
+  "plot.invalid": "Koordinaten oder Grenzen ungültig. Prüfe die Werte unten.",
+  "plot.capacity": "Zu viele Werte im Diagramm. Filtere zuerst die Daten.",
+  "diagram.unavailable":
+    "Abmessungen oder Koordinaten der Grafik sind ungültig.",
+  "diff.changes": "Änderungen",
+  "diff.original": "Original",
+  "diff.revised": "Überarbeitet",
+  "diff.copyOriginal": "Original kopieren",
+  "diff.copyRevised": "Überarbeitung kopieren",
+  "diff.copied": "Kopiert",
+  "diff.unchanged": "Beide Fassungen sind identisch.",
+  "diff.tooLarge":
+    "Zu viele Änderungen zum Hervorheben. Öffne die einzelnen Fassungen zum Lesen.",
+  "image.loading": "Bild wird geladen…",
   "image.view": "Bild anzeigen",
   "image.zoomIn": "Vergrößern",
   "image.zoomOut": "Verkleinern",
