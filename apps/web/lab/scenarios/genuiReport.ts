@@ -72,12 +72,14 @@ slots = Plot("Working hours (UTC)", "office", [{kind:"range",field:"start",endFi
 observations = Plot("Residuals by distance (m)", "x", [{kind:"area",field:"v",label:"Estimate"},{kind:"point",field:"b",label:"Observation"}], $/data/series, "number")
 `;
 
-export const diagram = `root = Column([radius, circle, area, request, note])
+export const diagram = `root = Column([radius, circle, measurements, request, note])
 $/draft/r = 54
 $/draft/node = "api"
 radius = Slider("Radius", 10, 68, $/draft/r, 58)
 edge = add(150, $/draft/r)
 circle = Diagram("Radius and area", 300, 160, [{kind:"circle",x:150,y:80,r:$/draft/r,tone:"accent"},{kind:"line",x:150,y:80,x2:edge,y2:80},{kind:"point",x:150,y:80},{kind:"arc",x:150,y:80,r:$/draft/r,start:270,end:360,tone:"danger",emphasis:true},{kind:"label",x:add(150,divide($/draft/r,2)),y:69,text:"r"}])
+measurements = Row([diameter, area], "center")
+diameter = Metric("Diameter", multiply(2,$/draft/r), "units")
 area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2), "units²")
 request = Diagram("Select a request stage", 340, 92, [{kind:"rect",x:10,y:16,width:108,height:54,key:"api",label:"API"},{kind:"label",x:64,y:43,text:"API"},{kind:"arrow",x:126,y:43,x2:214,y2:43,emphasis:equals($/draft/node,"db")},{kind:"rect",x:222,y:16,width:108,height:54,key:"db",label:"Storage"},{kind:"label",x:276,y:43,text:"Storage"},{kind:"polyline",points:[{x:276,y:72},{x:276,y:84},{x:64,y:84},{x:64,y:72}]}], {value:$/draft/node})
 note = Text(select(equals($/draft/node,"db"),"Read the record.","Validate the request."), _, _, required($/draft/node))

@@ -125,6 +125,7 @@ function InlineParagraph({ children }: { children?: React.ReactNode }) {
   return <>{children}</>;
 }
 const inlineComponents = { p: InlineParagraph };
+const tileInlineSize = "12em";
 const justification = {
   start: "flex-start",
   end: "flex-end",
@@ -288,8 +289,8 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         minWidth: 0,
         alignItems: "start",
         gridTemplateColumns: props.columns
-          ? `repeat(auto-fit,minmax(min(100%,max(12em,calc((100% - ${props.columns - 1} * ${token.space.s3}) / ${props.columns}))),1fr))`
-          : "repeat(auto-fit,minmax(min(100%,12em),1fr))",
+          ? `repeat(auto-fit,minmax(min(100%,max(${tileInlineSize},calc((100% - ${props.columns - 1} * ${token.space.s3}) / ${props.columns}))),1fr))`
+          : `repeat(auto-fit,minmax(min(100%,${tileInlineSize}),1fr))`,
         gap: token.space.s3,
       }}
     >
@@ -388,7 +389,12 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       >
         <Stats
           values={[[text(props.label), (valueText(props.value) ?? "—") + unit]]}
-          style={{ paddingBlock: 0 }}
+          style={{
+            paddingBlock: 0,
+            // Stats uses inline-size containment. Give a wrapping Row a
+            // preferred width for this metric even without a baseline.
+            containIntrinsicInlineSize: tileInlineSize,
+          }}
         />
         {props.baseline && (
           <Metadata>

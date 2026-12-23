@@ -64,7 +64,9 @@ captured link:
   `intervals`. In `precision`, the line must show both subnormal values. The
   bars have the same estimated height but only B meets the exact threshold.
   Check `invalid-axis` retains the raw values without a graph.
-- In `diagram` drag the radius. The circle, arc, line and area must agree.
+- In `diagram` drag the radius. Check the circle, arc, diameter and area.
+  The two metrics should sit side by side on wide screens and wrap as
+  whole values on narrow screens.
   Select the API and Storage nodes by mouse and keyboard. In
   `invalid-diagram` a selection outside the draft must be rejected.
   In `comparison` switch among Chinese prose, both revisions and the code
