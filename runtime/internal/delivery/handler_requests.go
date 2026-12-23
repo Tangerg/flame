@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -196,14 +195,7 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 		return protocol.Request{}, fmt.Errorf("delivery: request item %q has no interactive prompt", item.ID())
 	}
 	if review := prompt.Review; review != nil {
-		state, err := plan.Restore(review.Proposal)
-		if err != nil {
-			return protocol.Request{}, err
-		}
-		proposed, err := presentPlan(out.SessionID, state)
-		if err != nil {
-			return protocol.Request{}, err
-		}
+		proposed := presentPlan(out.SessionID, review.Proposal)
 		data, err := json.Marshal(proposed, json.Deterministic(true))
 		if err != nil {
 			return protocol.Request{}, err

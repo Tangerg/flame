@@ -3,8 +3,6 @@ package goals
 import (
 	"context"
 	"errors"
-	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -25,16 +23,8 @@ const (
 	OutcomeBlocked   Outcome = "blocked"
 )
 
-var outcomes = [...]Outcome{OutcomeCompleted, OutcomeBlocked}
-
-func (o Outcome) Valid() bool { return slices.Contains(outcomes[:], o) }
-
 func (Outcome) JSONSchemaEnum() []string {
-	values := make([]string, len(outcomes))
-	for index, outcome := range outcomes {
-		values[index] = string(outcome)
-	}
-	return values
+	return []string{string(OutcomeCompleted), string(OutcomeBlocked)}
 }
 
 type ReportCommand struct {
@@ -44,18 +34,15 @@ type ReportCommand struct {
 	Reason        string
 }
 
-type ReportResult string
-
-const (
-	ReportApplied         ReportResult = "applied"
-	ReportNoActiveGoal    ReportResult = "noActiveGoal"
-	ReportSuperseded      ReportResult = "superseded"
-	ReportConflict        ReportResult = "conflict"
-	ReportReasonRequired  ReportResult = "reasonRequired"
-	ReportReasonForbidden ReportResult = "reasonForbidden"
-	ReportInvalidOutcome  ReportResult = "invalidOutcome"
+var (
+	ErrInvalidOutcome    = errors.New("goals: outcome must be completed or blocked")
+	ErrOutcomeReason     = errors.New("goals: a completed outcome has no reason")
+	ErrNoActiveGoal      = errors.New("goals: the session has no active goal")
+	ErrOutcomeSuperseded = errors.New("goals: the reporting Run pursued a replaced goal")
 )
 
+// OutcomeReporter separates what the Goal's author decides from the write that
+// makes it so: until Commit, a failed report has changed nothing.
 type OutcomeReporter struct {
 	workflow      Workflow
 	goals         Store
@@ -70,51 +57,43 @@ func NewOutcomeReporter(store Store, workflow Workflow, invalidations invalidati
 	return &OutcomeReporter{workflow: workflow, goals: store, invalidations: invalidations, now: time.Now}, nil
 }
 
-func (o *OutcomeReporter) Report(ctx context.Context, cmd ReportCommand) (ReportResult, error) {
-	if err := cmd.IncarnationID.Validate(); err != nil {
-		return "", fmt.Errorf("goals: report: %w", err)
-	}
-	reason := strings.TrimSpace(cmd.Reason)
-	if !cmd.Outcome.Valid() {
-		return ReportInvalidOutcome, nil
-	}
-	if cmd.Outcome == OutcomeCompleted && reason != "" {
-		return ReportReasonForbidden, nil
-	}
-	g, ok, err := loadGoal(ctx, o.goals, cmd.SessionID)
-	if err != nil {
-		return "", err
-	}
-	if !ok || g.Status() != goal.StatusActive {
-		return ReportNoActiveGoal, nil
-	}
-	if cmd.IncarnationID != g.IncarnationID() {
-		return ReportSuperseded, nil
-	}
-	expected := g.Version()
-	var replacement goal.Goal
-	if cmd.Outcome == OutcomeCompleted {
-		replacement, err = transition(ctx, o.workflow, g, goalworkflow.Request{Signal: goalworkflow.Complete}, g.IncarnationID(), o.now())
-	} else {
-		replacement, err = transition(ctx, o.workflow, g, goalworkflow.Request{Signal: goalworkflow.Block, Explanation: reason}, g.IncarnationID(), o.now())
-		if errors.Is(err, goal.ErrBlockExplanationRequired) {
-			return ReportReasonRequired, nil
+func (o *OutcomeReporter) Decide(ctx context.Context, cmd ReportCommand) (goal.Replacement, error) {
+	request := goalworkflow.Request{Signal: goalworkflow.Complete}
+	switch reason := strings.TrimSpace(cmd.Reason); cmd.Outcome {
+	case OutcomeCompleted:
+		if reason != "" {
+			return goal.Replacement{}, ErrOutcomeReason
 		}
+	case OutcomeBlocked:
+		request = goalworkflow.Request{Signal: goalworkflow.Block, Explanation: reason}
+	default:
+		return goal.Replacement{}, ErrInvalidOutcome
 	}
+	current, found, err := loadGoal(ctx, o.goals, cmd.SessionID)
 	if err != nil {
-		return "", err
+		return goal.Replacement{}, err
 	}
-	change, err := goal.NewReplacement(expected, replacement)
-	if err != nil {
-		return "", err
+	if !found || current.Status() != goal.StatusActive {
+		return goal.Replacement{}, ErrNoActiveGoal
 	}
-	applied, err := o.goals.Save(ctx, change)
+	if cmd.IncarnationID != current.IncarnationID() {
+		return goal.Replacement{}, ErrOutcomeSuperseded
+	}
+	next, err := transition(ctx, o.workflow, current, request, current.IncarnationID(), o.now())
 	if err != nil {
-		return "", err
+		return goal.Replacement{}, err
+	}
+	return goal.NewReplacement(current.Version(), next)
+}
+
+func (o *OutcomeReporter) Commit(ctx context.Context, decided goal.Replacement) error {
+	applied, err := o.goals.Save(ctx, decided)
+	if err != nil {
+		return err
 	}
 	if !applied {
-		return ReportConflict, nil
+		return goal.ErrStale
 	}
-	o.invalidations.Notify(invalidation.InSession(invalidation.Goals, cmd.SessionID))
-	return ReportApplied, nil
+	o.invalidations.Notify(invalidation.InSession(invalidation.Goals, decided.State().SessionID()))
+	return nil
 }

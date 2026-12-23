@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -19,14 +18,7 @@ func (state Snapshot) WorkflowValue() goalworkflow.Value {
 	return goalworkflow.Value{Objective: state.Objective, Status: status, Reason: state.ReasonCode, Outcome: state.ReasonRunOutcome, Explanation: state.ReasonExplanation}
 }
 
-func (state Snapshot) Publish(value goalworkflow.Value, author extension.ContributionSource, incarnation goalref.IncarnationID, now time.Time) (Goal, error) {
-	if state.Author != (extension.ContributionSource{}) && state.Author != author {
-		return Goal{}, errors.New("goal: author differs from captured incarnation")
-	}
-	if err := author.Validate(); err != nil {
-		return Goal{}, err
-	}
-	state.Author = author
+func (state Snapshot) Publish(value goalworkflow.Value, incarnation goalref.IncarnationID, now time.Time) (Goal, error) {
 	if now.Before(state.UpdatedAt) {
 		return Goal{}, errors.New("goal: decision predates captured state")
 	}

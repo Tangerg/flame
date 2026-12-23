@@ -9,12 +9,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (s Snapshot) Validate() error {
-	if err := plan.ValidateSteps(s.Plan); err != nil {
+	if err := s.Plan.Validate(); err != nil {
 		return fmt.Errorf("sessions: snapshot Plan: %w", err)
 	}
 	return s.validateHistory()

@@ -3176,7 +3176,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("format", a.Format, "^flame\\.session$"),
-		textPattern("revision", a.Revision, "^flame\\.archive\\.2$"),
+		textPattern("revision", a.Revision, "^flame\\.archive\\.3$"),
 	)
 	return violations
 }

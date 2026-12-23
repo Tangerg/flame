@@ -46,6 +46,10 @@ func (b ContributionBinding) InstallationID() identity.InstallationID {
 	return id
 }
 
+func (b ContributionBinding) Choice() plugin.BindingChoice {
+	return plugin.BindingChoice{Installation: b.InstallationID(), Contribution: b.ContributionID, ContractDigest: b.Contract.Digest()}
+}
+
 func (b ContributionBinding) Dependency() plugin.Dependency {
 	return plugin.Dependency{InstallationID: b.InstallationID(), Digest: b.Digest}
 }
@@ -82,30 +86,52 @@ func ResolveRole(ctx context.Context, host framehost.Host, store Store, selectio
 		if err != nil || !found || !selection.Snapshot().Selected() {
 			return err
 		}
-		record := selection.Snapshot()
-		snapshot, _, err := store.Get(tx, record.Choice.Installation)
-		if err != nil {
-			return err
-		}
-		declaration, state := record.Resolve(snapshot)
-		if state == plugin.Incompatible || state == plugin.Available && declaration.Contract != required.Identity() {
-			return plugin.ErrUnavailable
-		}
-		resolved.Availability = state
-		if state != plugin.Available {
-			return nil
-		}
-		resolved.Distributed = snapshot.Installation.DistributionEntry() != ""
-		resolved.Binding, err = BindContribution(snapshot, declaration)
+		resolved, err = resolveSelection(tx, store, required, selection.Snapshot())
 		return err
 	})
 	if err != nil {
 		return RoleResolution{}, err
 	}
-	if resolved.Availability == plugin.Available && !ReleaseEnabled(host, resolved.Binding.Dependency()) {
+	return resolved.admitted(host)
+}
+
+// ResolveChoice finds the release that now serves a recorded choice. The role
+// may name another provider by then. It never stands in for the recorded one.
+func ResolveChoice(ctx context.Context, host framehost.Host, store Store, required *plugincontract.Capability, choice plugin.BindingChoice) (RoleResolution, error) {
+	if !host.Valid() || required == nil || required.Config().Composition != plugincontract.Selection {
+		return RoleResolution{}, plugin.ErrInvalid
+	}
+	if err := choice.Validate(); err != nil {
+		return RoleResolution{}, err
+	}
+	resolved, err := resolveSelection(ctx, store, required, plugin.SelectionRecord{Role: required.Config().Reference, Choice: choice})
+	if err != nil {
+		return RoleResolution{}, err
+	}
+	return resolved.admitted(host)
+}
+
+func resolveSelection(ctx context.Context, store Store, required *plugincontract.Capability, record plugin.SelectionRecord) (RoleResolution, error) {
+	snapshot, _, err := store.Get(ctx, record.Choice.Installation)
+	if err != nil {
+		return RoleResolution{}, err
+	}
+	declaration, state := record.Resolve(snapshot)
+	if state == plugin.Incompatible || state == plugin.Available && declaration.Contract != required.Identity() {
 		return RoleResolution{}, plugin.ErrUnavailable
 	}
-	return resolved, nil
+	if state != plugin.Available {
+		return RoleResolution{Availability: state}, nil
+	}
+	binding, err := BindContribution(snapshot, declaration)
+	return RoleResolution{Binding: binding, Availability: state, Distributed: snapshot.Installation.DistributionEntry() != ""}, err
+}
+
+func (r RoleResolution) admitted(host framehost.Host) (RoleResolution, error) {
+	if r.Availability == plugin.Available && !ReleaseEnabled(host, r.Binding.Dependency()) {
+		return RoleResolution{}, plugin.ErrUnavailable
+	}
+	return r, nil
 }
 
 // Captured calls never consult the current role choice, including after a

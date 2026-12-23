@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -37,12 +36,8 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 	art := &protocol.Archive{Format: protocol.ArchiveFormat, Revision: protocol.ArchiveRevision, ExportedAt: time.Now().UTC(), Session: protocol.ArchiveSession{
 		ID: session.ID().String(), Title: session.Title(), CreatedAt: session.CreatedAt(), UpdatedAt: session.UpdatedAt(), Isolated: session.Isolated(), Favorite: snapshot.Info.Preferences.Favorite, WorkspaceLabel: filepath.Base(session.Workspace().Path()), Model: presentDefaults(session.Defaults()).Model,
 	}}
-	if state, ok := snapshot.Info.Plan.State(); ok && state.Authored() {
-		value, err := presentPlan(art.Session.ID, state)
-		if err != nil {
-			return nil, err
-		}
-		art.Plan = value
+	if current, authored := snapshot.Info.Plan.Authored(); authored {
+		art.Plan = presentPlan(art.Session.ID, current.Snapshot())
 	}
 	blobs := archiveBlobs{}
 	projection := itemProjection{reference: blobs.reference, children: includeChildren}
@@ -115,14 +110,7 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 			}
 		case transcript.QuestionBody:
 			if review := body.Question.Review; review != nil {
-				state, err := plan.Restore(review.Proposal)
-				if err != nil {
-					return nil, err
-				}
-				value.Proposal, err = presentPlan(item.SessionID, state)
-				if err != nil {
-					return nil, err
-				}
+				value.Proposal = presentPlan(item.SessionID, review.Proposal)
 			} else {
 				value.Fields = archivedFields(body.Question)
 			}

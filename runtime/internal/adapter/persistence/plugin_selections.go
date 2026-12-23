@@ -57,15 +57,9 @@ func (s *providerSelectionStore) List(ctx context.Context) ([]plugin.ProviderSel
 func restoreProviderSelection(role, revision string, selected sql.NullString) (plugin.ProviderSelection, error) {
 	record := plugin.SelectionRecord{Role: role, Revision: revision}
 	if selected.Valid {
-		var stored storedBindingChoice
-		if err := decodeStoredJSON([]byte(selected.String), &stored); err != nil {
+		if err := decodeStoredJSON([]byte(selected.String), &record.Choice); err != nil {
 			return plugin.ProviderSelection{}, err
 		}
-		source, err := stored.choice()
-		if err != nil {
-			return plugin.ProviderSelection{}, err
-		}
-		record.Choice = source
 	}
 	return plugin.NewProviderSelection(record)
 }
@@ -77,7 +71,7 @@ func (s *providerSelectionStore) Save(ctx context.Context, selection plugin.Prov
 	record := selection.Snapshot()
 	var selected sql.NullString
 	if record.Selected() {
-		data, err := encodeStoredJSON(storeChoice(record.Choice))
+		data, err := encodeStoredJSON(record.Choice)
 		if err != nil {
 			return err
 		}

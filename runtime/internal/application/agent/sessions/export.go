@@ -56,9 +56,7 @@ func (i Info) RestoreBasis() (RestoreBasis, error) {
 	if i.LastRoot != nil {
 		b.LastRoot = i.LastRoot.ID().String()
 	}
-	if state, ok := i.Plan.State(); ok {
-		b.Plan = state.Revision()
-	}
+	b.Plan, _ = i.Plan.Version().Revision()
 	return b, nil
 }
 

@@ -14,9 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	goalcontract "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -142,7 +140,7 @@ func mapGoalErr(err error) error {
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
 	case errors.Is(err, plugin.ErrUnavailable):
-		return protocol.NewFailure(protocol.ErrWorkflowUnavailable, "the original goal workflow is unavailable", err)
+		return protocol.NewFailure(protocol.ErrWorkflowUnavailable, "the goal workflow is unavailable", err)
 	case errors.Is(err, goals.ErrGoalExists):
 		return protocol.ErrGoalExists
 	case errors.Is(err, goal.ErrStale):
@@ -160,14 +158,6 @@ func mapGoalErr(err error) error {
 	default:
 		return mapModelError(err)
 	}
-}
-
-func presentGoalAuthor(source extension.ContributionSource) (protocol.Source, error) {
-	contract, err := goalcontract.Contract()
-	if err != nil {
-		return protocol.Source{}, err
-	}
-	return protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}, nil
 }
 
 func presentGoalUsage(used goal.Usage) protocol.GoalUsage {
@@ -195,11 +185,7 @@ func presentGoalSlot(slot goal.Slot) (*protocol.GoalSlot, error) {
 		view.Current = current
 	}
 	if last := slot.Last; last != nil {
-		source, err := presentGoalAuthor(last.Author)
-		if err != nil {
-			return nil, err
-		}
-		view.Last = &protocol.GoalEnd{GoalID: last.IncarnationID.String(), Author: source, EndedAt: last.EndedAt, Cause: protocol.GoalEndCause(last.Cause), Used: presentGoalUsage(last.Used)}
+		view.Last = &protocol.GoalEnd{GoalID: last.IncarnationID.String(), Author: presentChoice(last.Author), EndedAt: last.EndedAt, Cause: protocol.GoalEndCause(last.Cause), Used: presentGoalUsage(last.Used)}
 	}
 	return view, nil
 }
@@ -210,17 +196,13 @@ func presentGoal(g goal.Goal, historyID string) (*protocol.Goal, error) {
 		return nil, fmt.Errorf("goals: unsupported status %q", g.Status())
 	}
 	snapshot := g.Snapshot()
-	author, err := presentGoalAuthor(snapshot.Author)
-	if err != nil {
-		return nil, err
-	}
 	result := &protocol.Goal{
 		Actions: protocol.GoalActions{
 			Stop: g.CanStop(), Resume: g.CheckResume() == nil, Clear: g.CanClear(),
 			Revise: g.CanChangeObjective(), Replace: g.CanChangeObjective(),
 		},
 		GoalTarget: protocol.GoalTarget{SessionKey: protocol.SessionKey{SessionID: g.SessionID().String(), HistoryID: historyID}, GoalID: g.IncarnationID().String(), Version: g.DecisionTag()},
-		Author:     author, Objective: g.Objective(), Status: status, Reason: presentGoalReason(g.Reason()), Used: presentGoalUsage(g.Used()),
+		Author:     presentChoice(snapshot.Author), Objective: g.Objective(), Status: status, Reason: presentGoalReason(g.Reason()), Used: presentGoalUsage(g.Used()),
 		MaxModelCalls: snapshot.MaxModelCalls, CurrentRunID: snapshot.CurrentRunID.String(), CreatedAt: g.CreatedAt(), UpdatedAt: g.UpdatedAt(),
 	}
 	if snapshot.ModelSelection.Configured() {

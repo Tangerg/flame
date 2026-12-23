@@ -604,13 +604,12 @@ func currentSchema() []string {
 			ON messages(session_id, seq)`,
 		`CREATE TABLE IF NOT EXISTS plan_documents (
 			digest TEXT PRIMARY KEY NOT NULL,
-			steps TEXT NOT NULL
+			content TEXT NOT NULL CHECK(json_valid(content))
 		)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plan_revisions (
             session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
             history_id TEXT NOT NULL,
-            document TEXT NOT NULL REFERENCES plan_documents(digest),
-            source TEXT NOT NULL,
+            document TEXT REFERENCES plan_documents(digest),
             revision INTEGER NOT NULL CHECK (revision BETWEEN %d AND %d),
             updated_at INTEGER NOT NULL,
             PRIMARY KEY (session_id, revision)
@@ -622,8 +621,7 @@ func currentSchema() []string {
 		`INSERT OR IGNORE INTO approval_policy(id) VALUES (1)`,
 		`CREATE TABLE IF NOT EXISTS plan_boundaries (
 			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,
-			document TEXT REFERENCES plan_documents(digest),
-			source TEXT NOT NULL DEFAULT '{}'
+			document TEXT REFERENCES plan_documents(digest)
 		)`,
 		`CREATE TABLE IF NOT EXISTS goal_run_receipts (
 			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,

@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -134,15 +133,7 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		out.Kind, body.Type = protocol.ItemQuestion, protocol.BodyPrompt
 		if review := prompt.Review; review != nil {
 			out.Kind, body.Prompt = protocol.ItemPlanReview, review.Prompt
-			state, restoreErr := plan.Restore(review.Proposal)
-			if restoreErr != nil {
-				return out, restoreErr
-			}
-			ref, refErr := presentPlanRef(out.SessionID, state)
-			if refErr != nil {
-				return out, refErr
-			}
-			body.Plan = &ref
+			body.Plan = new(presentPlanRef(out.SessionID, review.Proposal))
 		} else {
 			prompts := make([]string, len(prompt.Fields))
 			for i, field := range prompt.Fields {

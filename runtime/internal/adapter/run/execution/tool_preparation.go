@@ -97,7 +97,7 @@ func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID,
 }
 
 func (o *observedInteractionTool) resumePreparedTool(ctx context.Context, callID string, continued toolcontract.Continuation, admission toolcontract.Admission) (preparedCall, error) {
-	interrupt, err := runinput.DecodePrompt(continued.State())
+	interrupt, resolution, err := runinput.Resolve(continued)
 	if err != nil {
 		return preparedCall{}, err
 	}
@@ -112,10 +112,6 @@ func (o *observedInteractionTool) resumePreparedTool(ctx context.Context, callID
 	case runs.ApprovalPrompt:
 		if err := validateToolApprovalPrompt(o.authorizationRequest(callID, arguments), prompt); err != nil {
 			return preparedCall{}, hostFailure(err)
-		}
-		resolution, err := runinput.Resolve(ctx, continued, prompt)
-		if err != nil {
-			return preparedCall{}, err
 		}
 		return o.resolveToolApproval(arguments, resolution, admission)
 	default:

@@ -206,22 +206,11 @@ func (i Item) AnswerQuestion(answer run.QuestionAnswer, stamp DecisionStamp) (Re
 	if !ok {
 		return Replacement{}, errors.New("transcript: only a Question can be answered")
 	}
-	if prompt.Question.Answered() {
-		return Replacement{}, errors.New("transcript: Question is already answered")
+	answered, err := prompt.Question.Answer(answer)
+	if err != nil {
+		return Replacement{}, err
 	}
-	if prompt.Question.Review != nil {
-		decision := answer.Review()
-		if decision == nil {
-			return Replacement{}, errors.New("transcript: plan review decision is required")
-		}
-		prompt.Question.Review = prompt.Question.Review.Clone()
-		prompt.Question.Review.Decision = decision
-	} else {
-		if answer.Review() != nil {
-			return Replacement{}, errors.New("transcript: question fields are required")
-		}
-		prompt.Question.Answers = answer.Answers()
-	}
+	prompt.Question = answered
 	return i.decided(prompt, stamp)
 }
 

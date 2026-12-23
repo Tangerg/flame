@@ -4,50 +4,51 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
-	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
-
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
+	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
 )
 
-func (c *CommandCalls) PlanAvailable(ctx context.Context) (bool, error) {
+func (c *CommandCalls) PlanAuthor(ctx context.Context) (plugin.BindingChoice, bool, error) {
 	contract, err := planmcp.Contract()
 	if err != nil {
-		return false, err
+		return plugin.BindingChoice{}, false, err
 	}
-	_, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
+	return c.selectedAuthor(ctx, contract)
+}
+
+func (c *CommandCalls) PlanAvailable(ctx context.Context) (bool, error) {
+	_, found, err := c.PlanAuthor(ctx)
 	return found, err
 }
 
-func (c *CommandCalls) AuthorPlan(ctx context.Context, source extension.ContributionSource, proposal planworkflow.Proposal) (_ planworkflow.AuthoredDocument, returned error) {
+func (c *CommandCalls) AuthorPlan(ctx context.Context, author plugin.BindingChoice, proposal planworkflow.Proposal) (_ planworkflow.Document, returned error) {
 	contract, err := planmcp.Contract()
 	if err != nil {
-		return planworkflow.AuthoredDocument{}, err
+		return planworkflow.Document{}, err
 	}
-	location, borrow, err := workflowSession(ctx, c, contract, source)
+	location, borrow, err := c.authorSession(ctx, contract, author)
 	if err != nil {
-		return planworkflow.AuthoredDocument{}, err
+		return planworkflow.Document{}, err
 	}
 	defer func() { returned = errors.Join(returned, borrow.Close()) }()
 	method, err := planmcp.AuthorMethod()
 	if err != nil {
-		return planworkflow.AuthoredDocument{}, err
+		return planworkflow.Document{}, err
 	}
 	decision, err := query(ctx, location, borrow, method, proposal)
 	if err != nil {
-		return planworkflow.AuthoredDocument{}, err
+		return planworkflow.Document{}, err
 	}
-	document, err := decision.Open()
-	return planworkflow.AuthoredDocument{Document: document, Source: location.ContributionSource()}, err
+	return decision.Open()
 }
 
-func (c *CommandCalls) ReviewPlan(ctx context.Context, source extension.ContributionSource, document planworkflow.Document) (_ string, returned error) {
+func (c *CommandCalls) ReviewPlan(ctx context.Context, author plugin.BindingChoice, document planworkflow.Document) (_ string, returned error) {
 	contract, err := planmcp.Contract()
 	if err != nil {
 		return "", err
 	}
-	location, borrow, err := workflowSession(ctx, c, contract, source)
+	location, borrow, err := c.authorSession(ctx, contract, author)
 	if err != nil {
 		return "", err
 	}
@@ -56,6 +57,5 @@ func (c *CommandCalls) ReviewPlan(ctx context.Context, source extension.Contribu
 	if err != nil {
 		return "", err
 	}
-	text, err := query(ctx, location, borrow, method, document)
-	return text, err
+	return query(ctx, location, borrow, method, document)
 }

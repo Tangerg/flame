@@ -70,8 +70,8 @@ func ownForkPlanBoundaries(runs []run.Run, captures []RunPlanBoundary) ([]RunPla
 		if _, matched := roots[capture.RunID]; !matched {
 			return nil, fmt.Errorf("sessions: fork Plan capture refers to a missing or repeated root Run %q", capture.RunID)
 		}
-		if capture.Document.Steps == nil {
-			return nil, fmt.Errorf("sessions: fork Plan capture for Run %q is missing its document", capture.RunID)
+		if err := capture.Document.Validate(); err != nil {
+			return nil, fmt.Errorf("sessions: fork Plan capture for Run %q: %w", capture.RunID, err)
 		}
 		delete(roots, capture.RunID)
 	}
@@ -101,7 +101,7 @@ func (f ForkPlan) PlanReplacement() *plan.Replacement {
 func clonePlanBoundaries(captures []RunPlanBoundary) []RunPlanBoundary {
 	owned := slices.Clone(captures)
 	for index := range owned {
-		owned[index].Document.Steps = slices.Clone(owned[index].Document.Steps)
+		owned[index].Document = owned[index].Document.Clone()
 	}
 	return owned
 }

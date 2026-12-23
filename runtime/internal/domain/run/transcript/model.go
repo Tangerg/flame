@@ -379,6 +379,23 @@ func (q Question) AnswerContract() (questioncontract.Contract, error) {
 	return questioncontract.New(fields)
 }
 
+func (q Question) Answer(answer run.QuestionAnswer) (Question, error) {
+	if q.Answered() {
+		return Question{}, errors.New("transcript: question is already answered")
+	}
+	decision := answer.Review()
+	if (q.Review == nil) != (decision == nil) {
+		return Question{}, errors.New("transcript: answer differs from the requested question")
+	}
+	answered := q.Clone()
+	if decision != nil {
+		answered.Review.Decision = decision
+	} else {
+		answered.Answers = answer.Answers()
+	}
+	return answered, answered.Validate()
+}
+
 func (q Question) Answered() bool {
 	return q.Answers != nil || q.Review != nil && q.Review.Decision != nil
 }

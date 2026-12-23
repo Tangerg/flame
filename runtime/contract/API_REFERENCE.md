@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.fe9c58e2b0df48e512269de9d16c33cd3a9045f71c68dc8b7c81cfdf1d1afd6e` · 134 methods
+Protocol `flame.rpc.6358c3d93b7688fc3d14612255875b09e9bce31c824e4fd00a75b71ae5069703` · 134 methods
 
 ## Methods
 
@@ -673,7 +673,7 @@ TypeScript validator from this single registry projection.
 | `GetBackgroundRequest` | `projectId` | `maxLength(256)` |
 | `BackgroundPolicy` | `version` | `nonEmpty` |
 | `Archive` | `format` | `pattern("^flame\\.session$")` |
-| `Archive` | `revision` | `pattern("^flame\\.archive\\.2$")` |
+| `Archive` | `revision` | `pattern("^flame\\.archive\\.3$")` |
 | `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.3$")` |
 | `ArchiveSession` | `id` | `nonEmpty` |
 | `ArchiveItem` | `id` | `nonEmpty` |
@@ -1317,6 +1317,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `plugins.list`, `plugins.setManagement`, `plugins.select`, `plugins.stage`, `plugins.track`, `plugins.uninstall`
 - **`binding_choices_outlive_releases`** — Roles and ordered members choose an installation, contribution and accepted contract digest. A new call captures the resolved source. Disappearance or changed authority never selects a substitute or redirects an earlier capture.
   - maintained by: `bindings.roles`, `bindings.choose`, `bindings.compositions`, `bindings.compose`, `bindings.resolve`, `plugins.call`, `commands.get`
+- **`authors_outlive_releases`** — A Goal and each Plan version name their author by installation, contribution and contract. Another release of that installation continues the work. No other installation decides for a Goal or presents a Plan version it did not write. The selected provider writes the next Plan version. Restoring, copying or rolling back a recorded Plan needs no provider.
+  - maintained by: `goals.start`, `goals.resume`, `plans.get`, `runs.respond`, `history.restore`, `history.fork`, `history.rollback`
 - **`selection_changes_invalidate_dependent_resources`** — A changed effective source invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.
   - maintained by: `bindings.choose`, `plugins.select`, `plugins.setEnabled`, `runtime.watch`
 - **`host_managed_resources_survive_author_withdrawal`** — A missing adapter cannot hide a saved configuration, reassign a proposal, prevent a personal library move or forbid clearing an eligible Goal. Actions requiring an original author keep that authority.

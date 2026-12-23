@@ -57,6 +57,18 @@ func (p *ModeStore) Policy(ctx context.Context, id identity.SessionID) (approval
 	})
 }
 
+// InPlanMode is false for a Session that is not recorded yet: one that opens
+// with its first Run resolves its Tools before both are committed.
+func (p *ModeStore) InPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
+	return scopedValue(ctx, p.db.read, func(ctx context.Context) (held bool, err error) {
+		err = p.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND plan_only)`, id).Scan(&held)
+		if err != nil {
+			return false, fmt.Errorf("sqlite: read session Plan mode: %w", err)
+		}
+		return held, nil
+	})
+}
+
 func (p *ModeStore) SetDefaultMode(ctx context.Context, mode approval.Mode) error {
 	return p.db.write(ctx, func(ctx context.Context) error {
 		_, err := p.db.connection(ctx).ExecContext(ctx, `UPDATE approval_policy
@@ -98,9 +110,8 @@ func (p *ModeStore) EndPlanMode(ctx context.Context, id identity.SessionID, revi
 	return p.setPlanMode(ctx, id, false, &revision)
 }
 
-func (p *ModeStore) ClearPlanMode(ctx context.Context, id identity.SessionID) error {
-	_, err := p.setPlanMode(ctx, id, false, nil)
-	return err
+func (p *ModeStore) ClearPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
+	return p.setPlanMode(ctx, id, false, nil)
 }
 
 func rowChanged(result sql.Result, operation string) (bool, error) {

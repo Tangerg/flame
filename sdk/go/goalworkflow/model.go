@@ -3,7 +3,6 @@ package goalworkflow
 import (
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
@@ -53,10 +52,6 @@ const (
 	BlockedReasonRequired Refusal = "blockedReasonRequired"
 )
 
-type AuthoredDecision struct {
-	Source extension.ContributionSource
-	Decision
-}
 type Decision struct {
 	Instructions string  `json:"instructions,omitzero"`
 	Next         *Value  `json:"next,omitzero"`

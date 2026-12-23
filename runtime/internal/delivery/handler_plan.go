@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	plancontract "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -33,37 +32,27 @@ func (s *Handler) GetPlan(ctx context.Context, in protocol.GetPlanRequest) (*pro
 	if err != nil {
 		return nil, wireSessionErr(err)
 	}
-	state, ok := current.State()
-	if !ok || !state.Authored() {
+	state, authored := current.Authored()
+	if !authored {
 		if in.Version != "" {
 			return nil, protocol.ErrPlanUnavailable
 		}
 		return nil, nil
 	}
-	return presentPlan(in.SessionID, state)
+	return presentPlan(in.SessionID, state.Snapshot()), nil
 }
 
 func planID(sessionID string) string {
 	return identity.DigestStrings("plan", sessionID).String()
 }
 
-func presentPlanRef(sessionID string, state plan.State) (protocol.PlanRef, error) {
-	contract, err := plancontract.Contract()
-	if err != nil {
-		return protocol.PlanRef{}, err
-	}
-	source := state.Document().Source
-	author := protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}
+func presentPlanRef(sessionID string, value plan.Snapshot) protocol.PlanRef {
 	id := planID(sessionID)
-	return protocol.PlanRef{ID: id, Version: id + "." + strconv.FormatUint(state.Revision(), 10), Author: author}, nil
+	return protocol.PlanRef{ID: id, Version: id + "." + strconv.FormatUint(value.Revision, 10), Author: presentChoice(value.Author)}
 }
 
-func presentPlan(sessionID string, state plan.State) (*protocol.Plan, error) {
-	ref, err := presentPlanRef(sessionID, state)
-	if err != nil {
-		return nil, err
-	}
-	return &protocol.Plan{SessionID: sessionID, PlanRef: ref, Steps: presentPlanStepList(state.Steps()), UpdatedAt: state.UpdatedAt()}, nil
+func presentPlan(sessionID string, value plan.Snapshot) *protocol.Plan {
+	return &protocol.Plan{SessionID: sessionID, PlanRef: presentPlanRef(sessionID, value), Steps: presentPlanStepList(value.Steps), UpdatedAt: value.UpdatedAt}
 }
 
 func presentPlanStepList(steps []plan.Step) []protocol.PlanStep {

@@ -161,3 +161,18 @@ func (i InstallationID) String() string  { return i.text }
 func (i InstallationID) Validate() error { return requireConstructed("installation", i.text) }
 
 func (i InstallationID) Host() frame.InstallationID { return frame.InstallationID(i.text) }
+
+func (i InstallationID) MarshalText() ([]byte, error) { return []byte(i.text), nil }
+
+func (i *InstallationID) UnmarshalText(text []byte) error {
+	if len(text) == 0 {
+		*i = InstallationID{}
+		return nil
+	}
+	parsed, err := ParseInstallation(string(text))
+	if err != nil {
+		return err
+	}
+	*i = parsed
+	return nil
+}

@@ -36,18 +36,14 @@ func newEnter(modes planEnterPolicy, available func(context.Context) (bool, erro
 }
 
 func (e *enterer) enter(ctx context.Context, _ enterArgs) (string, error) {
-	sessionID := executionctx.SessionID(ctx)
-	if sessionID.IsZero() {
-		return "", fmt.Errorf("%s: no active session", builtincontract.EnterPlanMode)
-	}
 	ready, err := e.available(ctx)
+	if err == nil && !ready {
+		err = plugin.ErrUnavailable
+	}
 	if err != nil {
-		return "", err
+		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.EnterPlanMode, err))
 	}
-	if !ready {
-		return "", pluginsdk.DefiniteToolFailure(plugin.ErrUnavailable)
-	}
-	changed, err := e.modes.EnterPlanMode(ctx, sessionID)
+	changed, err := e.modes.EnterPlanMode(ctx, executionctx.SessionID(ctx))
 	if err != nil {
 		return "", err
 	}

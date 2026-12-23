@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -245,11 +244,15 @@ func openRuntimeWithActiveGoal(t *testing.T, cfg assemblyConfig, sessionID, inca
 	producer := poMCPOpen(t, cfg)
 	poMCPActivate(producer, filepath.Join(firstPartyPackages, "goals"))
 	calls := producer.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
-	decision, err := calls.DecideGoal(ctx, extension.ContributionSource{}, goalworkflow.Request{Signal: goalworkflow.Start, Objective: "drive until done"})
+	author, _, err := calls.GoalAuthor(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision, err := calls.DecideGoal(ctx, author, goalworkflow.Request{Signal: goalworkflow.Start, Objective: "drive until done"})
 	if err != nil || decision.Next == nil {
 		t.Fatalf("original author did not issue the objective: %v", err)
 	}
-	active, err := (goal.Snapshot{SessionID: sid, CreatedAt: createdAt, ModelSelection: selection}).Publish(*decision.Next, decision.Source, testsupport.MustIncarnation(incarnationID), createdAt)
+	active, err := (goal.Snapshot{Author: author, SessionID: sid, CreatedAt: createdAt, ModelSelection: selection}).Publish(*decision.Next, testsupport.MustIncarnation(incarnationID), createdAt)
 	if err != nil {
 		t.Fatal(err)
 	}

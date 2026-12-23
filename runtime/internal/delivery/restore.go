@@ -110,12 +110,8 @@ func (s *Handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 	reply := atomicReply(outcome.complete, func(info sessions.Info) ([]byte, error) {
 		result := &protocol.Restored{Session: presentSession(info.CatalogEntry), Items: len(snapshot.Items)}
 		result.Roots, result.Unresolved = archiveOverview(snapshot)
-		if state, ok := info.Plan.State(); ok && state.Authored() {
-			ref, err := presentPlanRef(result.Session.ID, state)
-			if err != nil {
-				return nil, err
-			}
-			result.Plan = &ref
+		if state, authored := info.Plan.Authored(); authored {
+			result.Plan = new(presentPlanRef(result.Session.ID, state.Snapshot()))
 		}
 		return encodeAtomicResult(outcome.method, result)
 	})

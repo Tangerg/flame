@@ -14,9 +14,9 @@ import (
 // BindingChoice records consent to a contribution and its contract. Only the
 // installation selects a release. Executions capture a ContributionSource.
 type BindingChoice struct {
-	Installation   identity.InstallationID
-	Contribution   ContributionID
-	ContractDigest framevalue.Digest
+	Installation   identity.InstallationID `json:"installation"`
+	Contribution   ContributionID          `json:"contribution"`
+	ContractDigest framevalue.Digest       `json:"contractDigest"`
 }
 
 func (c BindingChoice) Validate() error {

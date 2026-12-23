@@ -46,8 +46,8 @@ func bootstrapCheckpoint(rootMemberID, sessionID string) runsapp.ExecutorCheckpo
 const bootstrapCheckpointBuildID = testsupport.BuildID
 
 func mustPlanCoordinator(deps sessions.PlanDependencies) *sessions.PlanCoordinator {
-	if deps.Author == nil {
-		deps.Author = testsupport.PlanAuthor{}
+	if deps.Workflow == nil {
+		deps.Workflow = testsupport.PlanWorkflow{}
 	}
 	if deps.Invalidations == nil {
 		deps.Invalidations = func(invalidation.Notice) {}

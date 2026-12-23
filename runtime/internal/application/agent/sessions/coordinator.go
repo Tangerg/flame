@@ -7,8 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -101,8 +99,7 @@ type HistorySnapshot struct {
 type Snapshot struct {
 	Favorite bool
 	HistorySnapshot
-	Plan       []plan.Step
-	PlanSource extension.ContributionSource
+	Plan plan.Document
 }
 
 type WorkspaceCheckpoints interface {

@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
@@ -38,7 +38,7 @@ func (s Status) Valid() bool {
 }
 
 type Snapshot struct {
-	Author            extension.ContributionSource
+	Author            plugin.BindingChoice
 	SessionID         identity.SessionID
 	Objective         string
 	Status            Status
@@ -57,7 +57,7 @@ type Snapshot struct {
 }
 
 type Goal struct {
-	author        extension.ContributionSource
+	author        plugin.BindingChoice
 	sessionID     identity.SessionID
 	objective     string
 	status        Status
@@ -79,7 +79,7 @@ type Current struct {
 }
 
 type Version struct {
-	author        extension.ContributionSource
+	author        plugin.BindingChoice
 	sessionID     identity.SessionID
 	incarnationID goalref.IncarnationID
 	revision      exactint.Counter

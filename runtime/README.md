@@ -302,8 +302,12 @@ independent identities. Never reinterpret an old artifact as a new format.
   in `replace` when replacing a Goal. Subsequent Goal commands target its
   ID and version under the same history. `Goal.actions` reports transitions
   allowed by the observed Goal state. The command rechecks authority and
-  the original author when needed. A stopped Goal without an attached Run
+  the Goal's author when needed. A stopped Goal without an attached Run
   can be cleared independently of its author. Plan edits compare the Plan version.
+- The `author` of a Goal or Plan version names an installation, contribution
+  and contract digest. Another release of that installation continues the
+  work. Another installation never takes over a Goal. The selected provider
+  writes the next Plan version, whoever wrote the last one.
 
 Use the machine-readable contract for request shapes and limits. Transport
 problems are separate from operation failures. For recovery, use structured
@@ -528,9 +532,10 @@ through the original command receipt. A restored input is never sent
 automatically. Uncertain file effects block further writes until reconciled.
 
 `history.export` freezes an idle session and returns a content reference.
-The `archive` format (`flame.session`, revision `flame.archive.2`) contains
+The `archive` format (`flame.session`, revision `flame.archive.3`) contains
 the complete continuation graph. It retains item-specific fields, proposals,
-citations and usage evidence needed by the original owners. Portable model
+citations and usage evidence needed by the original owners. A Plan keeps its
+recorded author, which the destination need not have installed. Portable model
 messages omit private reasoning text without changing the local conversation,
 message positions or tool exchanges. Export rejects opaque reasoning state and
 messages with no remaining portable part. Import rejects private reasoning.
@@ -578,7 +583,8 @@ An idle session can enter read-only Plan before any steps exist. Manual
 exit removes the restriction without accepting a proposal, editing the
 steps or starting work. Agent-initiated exit still requires approval of
 the current revision. Skipping review keeps Plan mode active and leaves the
-proposal undecided. Both exit paths resume the latest Runtime default.
+proposal undecided. In a session whose Plan no provider can write, the agent
+asks the user directly instead. Every exit resumes the latest Runtime default.
 Both policy commands compare the version of the state they change. Refresh
 the default and effective mode on the `policy` topic of `runtime.watch`.
 

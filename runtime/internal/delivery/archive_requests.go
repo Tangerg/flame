@@ -42,7 +42,7 @@ func restoreArchivePrompt(snap *transcript.ItemSnapshot, item protocol.ArchiveIt
 		if err != nil {
 			return err
 		}
-		review := &plan.Review{Prompt: item.Body.Prompt, Proposal: proposed.Snapshot()}
+		review := &plan.Review{Prompt: item.Body.Prompt, Proposal: proposed}
 		if decision.ResolvedBy == protocol.ResolvedByOwner {
 			review.Decision = &plan.Decision{Verdict: plan.ReviewVerdict(decision.Decision), Reason: decision.Reason}
 		}

@@ -150,7 +150,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		return environment, err
 	}
 	environment.plans, err = sessions.NewPlanCoordinator(sessions.PlanDependencies{
-		Store: cfg.stores.Plan, Now: time.Now, Invalidations: deps.publish, Author: commandCalls,
+		Store: cfg.stores.Plan, Workflow: commandCalls, Now: time.Now, Invalidations: deps.publish,
 	})
 	if err != nil {
 		return environment, err

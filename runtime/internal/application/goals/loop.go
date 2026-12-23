@@ -353,8 +353,8 @@ func (d *Driver) command(ctx context.Context, g goal.Goal) (runs.StartCommand, e
 	if err != nil {
 		return runs.StartCommand{}, err
 	}
-	if issued.Next != nil || issued.Refusal != "" || issued.Source != state.Author || strings.TrimSpace(issued.Instructions) == "" {
-		return runs.StartCommand{}, errors.New("goals: workflow did not admit this round for its original owner")
+	if issued.Next != nil || issued.Refusal != "" || strings.TrimSpace(issued.Instructions) == "" {
+		return runs.StartCommand{}, errors.New("goals: workflow did not admit this round")
 	}
 	remaining, _ := g.RemainingCalls()
 	return runs.StartCommand{

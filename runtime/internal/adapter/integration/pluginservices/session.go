@@ -37,25 +37,25 @@ func contributionSession(ctx context.Context, host framehost.Host, store plugins
 	return awaitContributionSession(ctx, backends, binding)
 }
 
-func workflowSession(ctx context.Context, c *CommandCalls, contract *plugincontract.Capability, source extension.ContributionSource) (plugins.ContributionBinding, *backend.Lease, error) {
-	var binding plugins.ContributionBinding
-	var found bool
-	var err error
-	if source == (extension.ContributionSource{}) {
-		binding, found, err = plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
-	} else {
-		binding, found, err = plugins.CapturedContribution(ctx, c.framework, c.installations, contract, source)
-		if err == nil && !found {
-			return binding, nil, fmt.Errorf("%w: original %s contributor %s from installation %s at release %s", plugin.ErrUnavailable, contract.Config().Reference, source.Contribution, source.InstallationID, source.Release)
-		}
+func (c *CommandCalls) selectedAuthor(ctx context.Context, contract *plugincontract.Capability) (plugin.BindingChoice, bool, error) {
+	binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
+	if err != nil || !found {
+		return plugin.BindingChoice{}, false, err
 	}
+	return binding.Choice(), true, nil
+}
+
+// authorSession reaches the provider that issued an existing document or
+// decision, through whichever release its installation runs now.
+func (c *CommandCalls) authorSession(ctx context.Context, contract *plugincontract.Capability, author plugin.BindingChoice) (plugins.ContributionBinding, *backend.Lease, error) {
+	resolved, err := plugins.ResolveChoice(ctx, c.framework, c.installations, contract, author)
 	if err != nil {
-		return binding, nil, err
+		return plugins.ContributionBinding{}, nil, err
 	}
-	if !found {
-		return binding, nil, plugin.ErrUnavailable
+	if resolved.Availability != plugin.Available {
+		return plugins.ContributionBinding{}, nil, fmt.Errorf("%w: %s contribution %s of installation %s is %s", plugin.ErrUnavailable, contract.Config().Reference, author.Contribution, author.Installation, resolved.Availability)
 	}
-	return awaitContributionSession(ctx, c.backends, binding)
+	return awaitContributionSession(ctx, c.backends, resolved.Binding)
 }
 
 func awaitContributionSession(ctx context.Context, backends *backend.Backends, binding plugins.ContributionBinding) (plugins.ContributionBinding, *backend.Lease, error) {

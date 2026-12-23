@@ -166,8 +166,15 @@ func (d *Driver) Start(ctx context.Context, command StartCommand, complete opera
 }
 
 func (d *Driver) beginGoal(ctx context.Context, command StartCommand) (goal.Goal, error) {
+	author, selected, err := d.workflow.GoalAuthor(ctx)
+	if err != nil {
+		return goal.Goal{}, err
+	}
+	if !selected {
+		return goal.Goal{}, plugin.ErrUnavailable
+	}
 	now := d.now()
-	state := goal.Snapshot{SessionID: command.SessionID, ModelSelection: command.Selection, Capabilities: command.Capabilities.Normalized(), CreatedAt: now, MaxModelCalls: command.MaxModelCalls}
+	state := goal.Snapshot{Author: author, SessionID: command.SessionID, ModelSelection: command.Selection, Capabilities: command.Capabilities.Normalized(), CreatedAt: now, MaxModelCalls: command.MaxModelCalls}
 	incarnation, err := d.newIncarnation()
 	if err != nil {
 		return goal.Goal{}, err

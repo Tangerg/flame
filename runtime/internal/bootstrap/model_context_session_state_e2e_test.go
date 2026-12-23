@@ -157,9 +157,8 @@ func TestActiveGoalAndPlanStayCurrentAcrossLongRunCompaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	steps := planState.Steps()
-	committedPlan, committed := planState.State()
-	if !committed || committedPlan.Revision() != 2 || len(steps) != 1 || steps[0].Description != currentPlanText {
+	steps := planState.Document().Steps
+	if revision, _ := planState.Version().Revision(); revision != 2 || len(steps) != 1 || steps[0].Description != currentPlanText {
 		t.Fatalf("durable Plan state = version:%s steps:%+v", planState.Version(), steps)
 	}
 }
@@ -199,11 +198,12 @@ func createSessionWithInitialPlan(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mustPlanCoordinator(sessions.PlanDependencies{Store: stores.Plan, Author: runtime.application.delivery.PluginCalls.(sessions.PlanAuthor), Now: time.Now}).Replace(
-		ctx,
-		testsupport.MustSessionID(session.ID),
-		[]plandomain.Step{{ID: "initial", Description: stalePlanText, Status: plandomain.StatusInProgress}},
-	); err != nil {
+	plan := mustPlanCoordinator(sessions.PlanDependencies{Store: stores.Plan, Workflow: runtime.application.delivery.PluginCalls.(sessions.PlanWorkflow), Now: time.Now})
+	initial, err := plan.Author(ctx, testsupport.MustSessionID(session.ID), []plandomain.Step{{ID: "initial", Description: stalePlanText, Status: plandomain.StatusInProgress}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plan.Commit(ctx, testsupport.MustSessionID(session.ID), initial); err != nil {
 		t.Fatal(err)
 	}
 	return session.ID

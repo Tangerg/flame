@@ -695,7 +695,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     items: array(ref(() => CHECKS.ArchiveItem)),
     messages: array(ref(() => CHECKS.ModelMessage)),
     plan: ref(() => CHECKS.Plan),
-    revision: allOf([text(), pattern("^flame\\.archive\\.2$")]),
+    revision: allOf([text(), pattern("^flame\\.archive\\.3$")]),
     runs: array(ref(() => CHECKS.ArchiveRun)),
     session: ref(() => CHECKS.ArchiveSession),
     toolResults: array(ref(() => CHECKS.ArchiveResult)),
@@ -1782,7 +1782,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Goal: allOf([
     object({
       actions: ref(() => CHECKS.GoalActions),
-      author: ref(() => CHECKS.Source),
+      author: ref(() => CHECKS.BindingChoice),
       createdAt: text(),
       currentRunId: text(),
       goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -1842,7 +1842,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     stop: flag(),
   }, ["clear", "replace", "resume", "revise", "stop"]),
   GoalEnd: object({
-    author: ref(() => CHECKS.Source),
+    author: ref(() => CHECKS.BindingChoice),
     cause: ref(() => CHECKS.GoalEndCause),
     endedAt: text(),
     goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -3291,7 +3291,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     changes: array(ref(() => CHECKS.AppliedChange)),
   }, ["changes"]),
   Plan: object({
-    author: ref(() => CHECKS.Source),
+    author: ref(() => CHECKS.BindingChoice),
     id: text(),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     steps: array(ref(() => CHECKS.PlanStep)),
@@ -3299,7 +3299,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: text(),
   }, ["author", "id", "sessionId", "steps", "updatedAt", "version"]),
   PlanRef: object({
-    author: ref(() => CHECKS.Source),
+    author: ref(() => CHECKS.BindingChoice),
     id: text(),
     version: text(),
   }, ["author", "id", "version"]),

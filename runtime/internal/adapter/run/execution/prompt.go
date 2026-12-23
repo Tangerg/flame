@@ -132,7 +132,7 @@ func (w *WorkingContextComposer) currentSessionPlan(
 	}
 	var sections []string
 	if mode == approval.ModePlan {
-		sections = append(sections, "## Read-only Plan mode\n\nInvestigate with read-only tools. Writes, commands and network access are blocked. Propose a plan. If available, use set_plan and request approval with exit_plan_mode before implementing it.")
+		sections = append(sections, "## Read-only Plan mode\n\nInvestigate with read-only tools. Writes, commands and network access are blocked. Propose a plan, with set_plan if it is available, and ask for approval with exit_plan_mode before implementing it.")
 	}
 	if len(steps) > 0 {
 		sections = append(sections, "## Current plan\n\n"+planpresentation.Render(steps))

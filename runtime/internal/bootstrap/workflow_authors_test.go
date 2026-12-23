@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -58,42 +57,50 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	calls := r.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
 	ctx := t.Context()
-	var unbound extension.ContributionSource
+	selectedAuthor := func(t *testing.T, author func(context.Context) (plugin.BindingChoice, bool, error), want *installedFixture) plugin.BindingChoice {
+		t.Helper()
+		choice, selected, err := author(ctx)
+		if err != nil || !selected || choice.Installation.String() != want.ID {
+			t.Fatalf("selected author = %+v, %t, %v", choice, selected, err)
+		}
+		return choice
+	}
 	t.Run("plan", func(t *testing.T) {
 		first, chooseSecond := installWorkflowAuthors(t, r, "plans", planworkflow.Reference, "plan-workflow")
 		proposal := planworkflow.Proposal{Steps: []planworkflow.Step{{Description: "check originally proposed steps", Status: planworkflow.PlanStatusPending}}}
-		issued, err := calls.AuthorPlan(ctx, unbound, proposal)
-		if err != nil || issued.Source.InstallationID != first.ID {
-			t.Fatalf("first author=%v, %v", issued.Source, err)
+		author := selectedAuthor(t, calls.PlanAuthor, first)
+		issued, err := calls.AuthorPlan(ctx, author, proposal)
+		if err != nil {
+			t.Fatal(err)
 		}
 		second := chooseSecond()
-		if _, err := calls.ReviewPlan(ctx, issued.Source, issued.Document); err != nil {
+		if _, err := calls.ReviewPlan(ctx, author, issued); err != nil {
 			t.Fatalf("selection change withdrew the still-admitted original: %v", err)
 		}
 		r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), "withdraw-original-plan")
-		if _, err := calls.ReviewPlan(ctx, issued.Source, issued.Document); !errors.Is(err, plugin.ErrUnavailable) {
+		if _, err := calls.ReviewPlan(ctx, author, issued); !errors.Is(err, plugin.ErrUnavailable) {
 			t.Fatalf("replacement reviewed original: %v", err)
 		}
-		newDocument, err := calls.AuthorPlan(ctx, unbound, proposal)
-		if err != nil || newDocument.Source.InstallationID != second.ID {
-			t.Fatalf("new plan attributed to %v, %v", newDocument.Source, err)
+		if _, err := calls.AuthorPlan(ctx, selectedAuthor(t, calls.PlanAuthor, second), proposal); err != nil {
+			t.Fatalf("the selected provider could not author a new plan: %v", err)
 		}
 	})
 	t.Run("goal", func(t *testing.T) {
 		first, chooseSecond := installWorkflowAuthors(t, r, "goals", goalworkflow.Reference, "goal-workflow")
 		create := goalworkflow.Request{Signal: goalworkflow.Start, Objective: "capture the original owner"}
-		issued, err := calls.DecideGoal(ctx, unbound, create)
-		if err != nil || issued.Next == nil || issued.Source.InstallationID != first.ID {
-			t.Fatalf("first author=%v, %v", issued.Source, err)
+		author := selectedAuthor(t, calls.GoalAuthor, first)
+		issued, err := calls.DecideGoal(ctx, author, create)
+		if err != nil || issued.Next == nil {
+			t.Fatalf("first author issued %+v, %v", issued, err)
 		}
 		next := goalworkflow.Request{Signal: goalworkflow.NextRun, Current: issued.Next, Ordinal: 1}
 		second := chooseSecond()
-		round, err := calls.DecideGoal(ctx, issued.Source, next)
-		if err != nil || round.Source != issued.Source || round.Instructions == "" {
-			t.Fatalf("existing goal used %v, %v", round.Source, err)
+		round, err := calls.DecideGoal(ctx, author, next)
+		if err != nil || round.Instructions == "" {
+			t.Fatalf("the original author did not continue its goal: %+v, %v", round, err)
 		}
 		r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), "withdraw-original-goal")
-		if _, err := calls.DecideGoal(ctx, issued.Source, next); !errors.Is(err, plugin.ErrUnavailable) {
+		if _, err := calls.DecideGoal(ctx, author, next); !errors.Is(err, plugin.ErrUnavailable) {
 			t.Fatalf("replacement advanced original goal: %v", err)
 		}
 		session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, r.api, t.TempDir())}})
@@ -101,7 +108,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 			t.Fatal(err)
 		}
 		now := time.Now().UTC()
-		original, err := (goal.Snapshot{SessionID: testsupport.MustSessionID(session.ID), CreatedAt: now}).Publish(*issued.Next, issued.Source, testsupport.MustIncarnation("original-goal"), now)
+		original, err := (goal.Snapshot{Author: author, SessionID: testsupport.MustSessionID(session.ID), CreatedAt: now}).Publish(*issued.Next, testsupport.MustIncarnation("original-goal"), now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -153,9 +160,8 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		if p, found, err := store.PendingGoalRun(ctx, original.SessionID()); err != nil || !found || !p.Owns(original.Version()) {
 			t.Fatalf("lost original receipt: %+v %t %v", p, found, err)
 		}
-		created, err := calls.DecideGoal(ctx, unbound, create)
-		if err != nil || created.Source.InstallationID != second.ID {
-			t.Fatalf("new goal attributed to %v, %v", created.Source, err)
+		if created, err := calls.DecideGoal(ctx, selectedAuthor(t, calls.GoalAuthor, second), create); err != nil || created.Next == nil {
+			t.Fatalf("the selected provider could not start a new goal: %+v, %v", created, err)
 		}
 		r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, true), fixtureCommandKey("restore-original-goal"))
 		if err := settler.Drain(ctx, store, calls, testsupport.MustSessionID(session.ID)); err != nil {
@@ -176,17 +182,17 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 			t.Fatalf("the same receipt was payable twice: %t %v", pending, err)
 		}
 		terminal := goalworkflow.Request{Signal: goalworkflow.TerminalRun, Current: issued.Next, Outcome: runoutcome.Failed}
-		settled, err := calls.DecideGoal(ctx, issued.Source, terminal)
-		if err != nil || settled.Source != issued.Source || settled.Next == nil || settled.Next.Reason != goalworkflow.GoalReasonRunNotCompleted {
+		settled, err := calls.DecideGoal(ctx, author, terminal)
+		if err != nil || settled.Next == nil || settled.Next.Reason != goalworkflow.GoalReasonRunNotCompleted {
 			t.Fatalf("original author did not resume its receipt: %+v %v", settled, err)
 		}
 		for _, invalid := range []goalworkflow.Request{
 			{Signal: goalworkflow.TerminalRun, Current: issued.Next},
 			{Signal: goalworkflow.Pause, Current: issued.Next, Reason: goalworkflow.GoalReasonRunNotCompleted},
 		} {
-			d, err := calls.DecideGoal(ctx, issued.Source, invalid)
+			d, err := calls.DecideGoal(ctx, author, invalid)
 			if err != nil || d.Refusal != goalworkflow.Invalid || d.Next != nil {
-				t.Errorf("%s without supporting evidence produced %+v (%v)", invalid.Signal, d.Decision, err)
+				t.Errorf("%s without supporting evidence produced %+v (%v)", invalid.Signal, d, err)
 			}
 		}
 

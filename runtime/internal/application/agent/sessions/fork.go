@@ -81,9 +81,6 @@ type ForkMaterial struct {
 }
 
 func (m ForkMaterial) planAt(runID identity.RunID) plan.Document {
-	if runID.IsZero() {
-		return plan.Document{Steps: []plan.Step{}}
-	}
 	for _, boundary := range m.PlanBoundaries {
 		if boundary.RunID == runID {
 			return boundary.Document
@@ -153,7 +150,7 @@ func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec, basis fork
 	if spec.Basis != source.Basis {
 		return ForkPlan{}, session.ErrRevisionConflict
 	}
-	planReplacement, err := c.prepareInitialPlanReplacement(source.planAt(boundary.RunID))
+	planReplacement, err := c.plan.Replacements.recorded(plan.Current{}, source.planAt(boundary.RunID))
 	if err != nil {
 		return ForkPlan{}, err
 	}

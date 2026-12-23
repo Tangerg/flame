@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
@@ -49,7 +50,8 @@ type GoalReader interface {
 }
 
 type GoalOutcomeReporter interface {
-	Report(ctx context.Context, command goals.ReportCommand) (goals.ReportResult, error)
+	Decide(ctx context.Context, command goals.ReportCommand) (goal.Replacement, error)
+	Commit(ctx context.Context, decided goal.Replacement) error
 }
 
 type goalStarter interface {
@@ -126,36 +128,38 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 	if strings.TrimSpace(args.Objective) == "" {
 		return goalResult{Message: "The objective is empty. Describe the end state to reach."}, nil
 	}
-	capabilities := executionctx.RunCapabilities(ctx)
-	// Nobody chose a model for this Goal, so its Runs follow the Session's
-	// selection rather than a copy of the model this Run happens to use.
-	var g goal.Goal
 	slot, err := c.goals.Slot(ctx, sessionID)
-	if err != nil {
+	var created goal.Goal
+	committing := false
+	if err == nil {
+		// Nobody chose a model for this Goal, so its Runs follow the Session's
+		// selection rather than a copy of the model this Run happens to use.
+		err = c.goals.Start(ctx, goals.StartCommand{HistoryID: slot.HistoryID, SlotVersion: slot.Tag(),
+			SessionID: sessionID, Objective: args.Objective, Capabilities: executionctx.RunCapabilities(ctx),
+		}, func(ctx context.Context, write func(context.Context) (goal.Goal, error)) error {
+			committing = true
+			return operation.DirectReply(&created)(ctx, write)
+		})
+	}
+	switch {
+	case err == nil:
+		view := viewOf(created)
+		return goalResult{Goal: &view, Message: "Goal created. It starts working after this turn ends."}, nil
+	case errors.Is(err, goals.ErrGoalExists):
+		return goalResult{Message: "This session already has a goal. Check it with get_goal."}, nil
+	case errors.Is(err, goals.ErrNoSession):
+		return goalResult{Message: "The session no longer exists, so no goal was created."}, nil
+	case errors.Is(err, goals.ErrClosed):
+		return goalResult{Message: "Flame is shutting down, so no goal was created."}, nil
+	case errors.Is(err, project.ErrArchived):
+		return goalResult{Message: "The project is archived, so no goal was created."}, nil
+	case errors.Is(err, goal.ErrStale):
+		return goalResult{Message: "The goal changed at the same time. Check it with get_goal before trying again."}, nil
+	case !committing:
+		return goalResult{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.CreateGoal, err))
+	default:
 		return goalResult{}, err
 	}
-	err = c.goals.Start(ctx, goals.StartCommand{HistoryID: slot.HistoryID, SlotVersion: slot.Tag(),
-		SessionID: sessionID, Objective: args.Objective, Capabilities: capabilities,
-	}, operation.DirectReply(&g))
-	if err != nil {
-		switch {
-		case errors.Is(err, goals.ErrGoalExists):
-			return goalResult{Message: "This session already has a goal. Check it with get_goal."}, nil
-		case errors.Is(err, goals.ErrNoSession):
-			return goalResult{Message: "The session no longer exists, so no goal was created."}, nil
-		case errors.Is(err, goals.ErrClosed):
-			return goalResult{Message: "Flame is shutting down, so no goal was created."}, nil
-		case errors.Is(err, goal.ErrStale):
-			return goalResult{Message: "The goal changed at the same time. Check it with get_goal before trying again."}, nil
-		default:
-			return goalResult{}, err
-		}
-	}
-	view := viewOf(g)
-	return goalResult{
-		Goal:    &view,
-		Message: "Goal created. It starts working after this turn ends.",
-	}, nil
 }
 
 func (g *getter) get(ctx context.Context, _ getArgs) (goalResult, error) {
@@ -175,47 +179,38 @@ func (g *getter) get(ctx context.Context, _ getArgs) (goalResult, error) {
 }
 
 func (o *outcomeReporter) report(ctx context.Context, args reportArgs) (string, error) {
-	sessionID := executionctx.SessionID(ctx)
-	if sessionID.IsZero() {
-		return "There is no active session, so no outcome was reported.", nil
-	}
 	incarnationID, goalRun := executionctx.GoalIncarnationID(ctx)
 	if !goalRun {
 		return "This turn is not working on a goal, so no outcome was reported.", nil
 	}
-	reason := ""
-	if args.Reason != nil {
-		reason = *args.Reason
-	}
-	result, err := o.goals.Report(ctx, goals.ReportCommand{
-		SessionID:     sessionID,
+	decided, err := o.goals.Decide(ctx, goals.ReportCommand{
+		SessionID:     executionctx.SessionID(ctx),
 		IncarnationID: incarnationID,
 		Outcome:       args.Outcome,
-		Reason:        reason,
+		Reason:        lo.FromPtr(args.Reason),
 	})
-	if err != nil {
-		return "", err
-	}
-	switch result {
-	case goals.ReportApplied:
-		if args.Outcome == goals.OutcomeCompleted {
-			return "Reported the goal as completed. It stops after this turn.", nil
-		}
-		return "Reported the goal as blocked. It stops after this turn and shows the user your reason.", nil
-	case goals.ReportNoActiveGoal:
+	switch {
+	case err == nil:
+	case errors.Is(err, goals.ErrNoActiveGoal):
 		return "This session has no active goal, so no outcome was reported.", nil
-	case goals.ReportSuperseded:
+	case errors.Is(err, goals.ErrOutcomeSuperseded):
 		return "This turn belongs to a goal that was replaced, so no outcome was reported.", nil
-	case goals.ReportConflict:
-		return "The goal changed at the same time. Check it with get_goal before reporting again.", nil
-	case goals.ReportReasonRequired:
+	case errors.Is(err, goal.ErrBlockExplanationRequired):
 		return "Give a reason when reporting blocked.", nil
-	case goals.ReportReasonForbidden:
+	case errors.Is(err, goals.ErrOutcomeReason):
 		return "Omit reason when reporting completed.", nil
-	case goals.ReportInvalidOutcome:
-		return "Use completed or blocked as the outcome.", nil
 	default:
-		return "", errors.New("goal tool report result has no presentation")
+		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ReportGoalOutcome, err))
+	}
+	switch err := o.goals.Commit(ctx, decided); {
+	case errors.Is(err, goal.ErrStale):
+		return "The goal changed at the same time. Check it with get_goal before reporting again.", nil
+	case err != nil:
+		return "", err
+	case args.Outcome == goals.OutcomeCompleted:
+		return "Reported the goal as completed. It stops after this turn.", nil
+	default:
+		return "Reported the goal as blocked. It stops after this turn and shows the user your reason.", nil
 	}
 }
 

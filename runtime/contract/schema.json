@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.fe9c58e2b0df48e512269de9d16c33cd3a9045f71c68dc8b7c81cfdf1d1afd6e",
+  "protocolVersion": "flame.rpc.6358c3d93b7688fc3d14612255875b09e9bce31c824e4fd00a75b71ae5069703",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -441,7 +441,7 @@
         },
         "revision": {
           "type": "string",
-          "pattern": "^flame\\.archive\\.2$"
+          "pattern": "^flame\\.archive\\.3$"
         },
         "runs": {
           "type": "array",
@@ -4309,7 +4309,7 @@
           "$ref": "#/$defs/GoalActions"
         },
         "author": {
-          "$ref": "#/$defs/Source"
+          "$ref": "#/$defs/BindingChoice"
         },
         "createdAt": {
           "type": "string",
@@ -4503,7 +4503,7 @@
       "type": "object",
       "properties": {
         "author": {
-          "$ref": "#/$defs/Source"
+          "$ref": "#/$defs/BindingChoice"
         },
         "cause": {
           "$ref": "#/$defs/GoalEndCause"
@@ -9056,7 +9056,7 @@
       "type": "object",
       "properties": {
         "author": {
-          "$ref": "#/$defs/Source"
+          "$ref": "#/$defs/BindingChoice"
         },
         "id": {
           "type": "string"
@@ -9095,7 +9095,7 @@
       "type": "object",
       "properties": {
         "author": {
-          "$ref": "#/$defs/Source"
+          "$ref": "#/$defs/BindingChoice"
         },
         "id": {
           "type": "string"

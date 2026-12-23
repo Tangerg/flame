@@ -13,7 +13,7 @@ original command. A stream can end before either result reaches the caller.
 | What did the user see? | [Transcript](../internal/domain/run/transcript) retains Items and result references. Deltas preview work in flight. A reconnect reads the committed history and resumes observation from its cursor. |
 | What will the model see? | [Conversation](../internal/domain/run/conversation) supplies history. Execution prepares the working context for the selected model. Compaction can change that context without rewriting the transcript. |
 | Who authorized a Tool? | [Tool identity and policy](../../docs/decisions/tool-identity-and-policy-ownership.md) bind the proposal, source and effective arguments to the applicable approval. A rejection alone says nothing about a user's decision. |
-| Who advanced a Goal or Plan? | The captured provider decides the transition. Runtime checks the Goal incarnation or Plan version and commits the authored decision with its source. A report from a replaced Goal cannot update its successor. |
+| Who advanced a Goal or Plan? | The author of a Goal decides each of its transitions. The selected provider writes the next Plan version. Runtime checks the Goal incarnation or Plan version and commits the decision with its author: an installation, contribution and contract, never a release. A report from a replaced Goal cannot update its successor. |
 
 ## Dependency direction
 

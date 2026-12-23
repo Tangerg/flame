@@ -64,7 +64,7 @@ func (a ApprovalPrompt) Review() ApprovalReview {
 func (a ApprovalPrompt) clone() Interrupt { return a }
 
 func (q QuestionPrompt) clone() Interrupt {
-	cloned := q.question().Clone()
+	cloned := q.Question().Clone()
 	q.Fields, q.Review = cloned.Fields, cloned.Review
 	return q
 }
@@ -95,13 +95,13 @@ func (q QuestionPrompt) Validate() error {
 	if q.Review != nil && q.Review.Decision != nil {
 		return errors.New("runs: question prompt is already resolved")
 	}
-	if err := q.question().Validate(); err != nil {
+	if err := q.Question().Validate(); err != nil {
 		return fmt.Errorf("runs: question: %w", err)
 	}
 	return nil
 }
 
-func (q QuestionPrompt) question() transcript.Question {
+func (q QuestionPrompt) Question() transcript.Question {
 	return transcript.Question{Fields: q.Fields, Review: q.Review}
 }
 

@@ -9,12 +9,13 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 )
 
 type Workflow interface {
-	DecideGoal(context.Context, extension.ContributionSource, goalworkflow.Request) (goalworkflow.AuthoredDecision, error)
+	GoalAuthor(context.Context) (author plugin.BindingChoice, selected bool, err error)
+	DecideGoal(context.Context, plugin.BindingChoice, goalworkflow.Request) (goalworkflow.Decision, error)
 }
 
 func decideGoal(ctx context.Context, workflow Workflow, state goal.Snapshot, input goalworkflow.Request, incarnation goalref.IncarnationID, now time.Time) (goal.Goal, bool, error) {
@@ -29,13 +30,13 @@ func decideGoal(ctx context.Context, workflow Workflow, state goal.Snapshot, inp
 	if err != nil {
 		return goal.Goal{}, false, err
 	}
-	if err := decisionError(decision.Decision); err != nil {
+	if err := decisionError(decision); err != nil {
 		return goal.Goal{}, false, err
 	}
 	if decision.Next == nil {
 		return goal.Goal{}, false, nil
 	}
-	next, err := state.Publish(*decision.Next, decision.Source, incarnation, now)
+	next, err := state.Publish(*decision.Next, incarnation, now)
 	return next, true, err
 }
 

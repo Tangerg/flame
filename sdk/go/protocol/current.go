@@ -24,9 +24,9 @@ type Current struct {
 }
 
 type PlanRef struct {
-	ID      string `json:"id"`
-	Version string `json:"version"`
-	Author  Source `json:"author"`
+	ID      string        `json:"id"`
+	Version string        `json:"version"`
+	Author  BindingChoice `json:"author"`
 }
 
 type TriggerRef struct {

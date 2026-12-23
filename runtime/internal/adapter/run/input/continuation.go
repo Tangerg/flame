@@ -1,9 +1,7 @@
 package input
 
 import (
-	"bytes"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"slices"
@@ -28,7 +26,14 @@ func WithCapabilities(ctx context.Context, allowed []run.InterruptType) context.
 }
 
 func Request(ctx context.Context, prompt runs.Interrupt) (*toolcontract.InputRequest, error) {
-	body, err := admitRequirement(ctx, prompt)
+	policy, ok := capabilityPolicyFrom(ctx)
+	if !ok {
+		return nil, errors.New("run input: Run capabilities are unavailable")
+	}
+	if !slices.Contains(policy.allowed, prompt.Type()) {
+		return nil, fmt.Errorf("run input: %s is outside the Run capability set", prompt.Type())
+	}
+	body, err := encodePrompt(prompt)
 	if err != nil {
 		return nil, err
 	}
@@ -36,8 +41,6 @@ func Request(ctx context.Context, prompt runs.Interrupt) (*toolcontract.InputReq
 	if err != nil {
 		return nil, fmt.Errorf("run input: derive resolution schema: %w", err)
 	}
-	// Scope returns the frozen state and answer on re-entry. The canonical
-	// prompt itself carries all the information needed to resume this call.
 	request, err := toolcontract.NewInputRequest(toolcontract.InputRequestConfig{
 		Prompt: body, ResponseSchema: schema, ContinuationState: body,
 	})
@@ -47,40 +50,21 @@ func Request(ctx context.Context, prompt runs.Interrupt) (*toolcontract.InputReq
 	return &request, nil
 }
 
-func Resolve(ctx context.Context, continued toolcontract.Continuation, prompt runs.Interrupt) (run.InterruptResolution, error) {
-	body, err := admitRequirement(ctx, prompt)
+// Resolve reads the prompt the user answered from the frozen call. Asking again
+// could describe something else, or need a provider that is gone.
+func Resolve(continued toolcontract.Continuation) (runs.Interrupt, run.InterruptResolution, error) {
+	prompt, err := DecodePrompt(continued.State())
 	if err != nil {
-		return run.InterruptResolution{}, err
-	}
-	if !bytes.Equal(continued.State(), body) {
-		return run.InterruptResolution{}, errors.New("run input: prompt changed during continuation")
+		return nil, run.InterruptResolution{}, err
 	}
 	resolution, err := decodeResolution(continued.Response())
 	if err != nil {
-		return run.InterruptResolution{}, err
+		return nil, run.InterruptResolution{}, err
 	}
 	if resolution.Type() != prompt.Type() {
-		return run.InterruptResolution{}, errors.New("run input: answer kind differs from the persisted prompt")
+		return nil, run.InterruptResolution{}, errors.New("run input: answer kind differs from the persisted prompt")
 	}
-	return resolution, nil
-}
-
-func admitRequirement(ctx context.Context, prompt runs.Interrupt) (jsontext.Value, error) {
-	promptJSON, err := encodePrompt(prompt)
-	if err != nil {
-		return nil, err
-	}
-	policy, ok := capabilityPolicyFrom(ctx)
-	if !ok {
-		return nil, errors.New("run input: Run capabilities are unavailable")
-	}
-	if !slices.Contains(policy.allowed, prompt.Type()) {
-		return nil, fmt.Errorf(
-			"run input: %s is outside the Run capability set",
-			prompt.Type(),
-		)
-	}
-	return promptJSON, nil
+	return prompt, resolution, nil
 }
 
 func capabilityPolicyFrom(ctx context.Context) (capabilityPolicy, bool) {

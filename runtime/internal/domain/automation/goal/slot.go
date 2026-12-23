@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -18,7 +18,7 @@ const (
 
 type End struct {
 	IncarnationID goalref.IncarnationID
-	Author        extension.ContributionSource
+	Author        plugin.BindingChoice
 	EndedAt       time.Time
 	Cause         EndCause
 	Used          Usage

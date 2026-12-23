@@ -2,6 +2,7 @@ package builtin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
@@ -82,7 +84,11 @@ func (p *proposer) run(ctx context.Context, input proposalArgs) (proposalResult,
 	}
 	ref, err := p.proposals.SubmitProposal(ctx, cwd, proposal)
 	if err != nil {
-		return proposalResult{}, fmt.Errorf("%s: submit proposal: %w", builtincontract.ProposeSkill, err)
+		err = fmt.Errorf("%s: submit proposal: %w", builtincontract.ProposeSkill, err)
+		if !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+			err = pluginsdk.DefiniteToolFailure(err)
+		}
+		return proposalResult{}, err
 	}
 	return proposalResult{
 		Status:   proposalStatusPendingReview,

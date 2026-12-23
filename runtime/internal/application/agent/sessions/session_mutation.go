@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -79,7 +78,7 @@ func (c *Coordinator) RestoreSession(ctx context.Context, snapshot Snapshot, exp
 	if current != expected {
 		return ErrRestoreChanged
 	}
-	planReplacement, err := c.prepareRestoredPlanReplacement(ctx, sessionID, plan.Document{Steps: snapshot.Plan, Source: snapshot.PlanSource})
+	planReplacement, err := c.recordedPlanReplacement(ctx, sessionID, snapshot.Plan)
 	if err != nil {
 		return err
 	}

@@ -10,7 +10,7 @@ import (
 type Goal struct {
 	GoalTarget
 	Actions       GoalActions   `json:"actions"`
-	Author        Source        `json:"author"`
+	Author        BindingChoice `json:"author"`
 	Objective     string        `json:"objective"`
 	Status        GoalStatus    `json:"status"`
 	Reason        *GoalReason   `json:"reason,omitzero"`
@@ -76,11 +76,11 @@ type GoalSlot struct {
 	Last    *GoalEnd `json:"last,omitzero"`
 }
 type GoalEnd struct {
-	GoalID  string       `json:"goalId"`
-	Author  Source       `json:"author"`
-	EndedAt time.Time    `json:"endedAt"`
-	Cause   GoalEndCause `json:"cause"`
-	Used    GoalUsage    `json:"used"`
+	GoalID  string        `json:"goalId"`
+	Author  BindingChoice `json:"author"`
+	EndedAt time.Time     `json:"endedAt"`
+	Cause   GoalEndCause  `json:"cause"`
+	Used    GoalUsage     `json:"used"`
 }
 
 //flame:enum

@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/samber/lo"
 
@@ -39,9 +38,9 @@ func (s setArgs) steps() []plandomain.Step {
 	return steps
 }
 
-type setter struct{ plans planReplacer }
+type setter struct{ plans planWriter }
 
-func newSet(plans planReplacer) (toolcontract.Tool, error) {
+func newSet(plans planWriter) (toolcontract.Tool, error) {
 	if lo.IsNil(plans) {
 		return nil, fmt.Errorf("%s: Plan use cases are required", builtincontract.SetPlan)
 	}
@@ -53,19 +52,18 @@ func newSet(plans planReplacer) (toolcontract.Tool, error) {
 
 func (s *setter) set(ctx context.Context, args setArgs) (string, error) {
 	sessionID := executionctx.SessionID(ctx)
-	if sessionID.IsZero() {
-		return "", fmt.Errorf("%s: no active session", builtincontract.SetPlan)
-	}
-	steps := args.steps()
-	state, err := s.plans.Replace(ctx, sessionID, steps)
-	if errors.Is(err, planworkflow.ErrRefused) {
-		return "", pluginsdk.DefiniteToolFailure(err)
-	}
+	next, err := s.plans.Author(ctx, sessionID, args.steps())
 	if err != nil {
+		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.SetPlan, err))
+	}
+	if err := s.plans.Commit(ctx, sessionID, next); err != nil {
+		if errors.Is(err, plandomain.ErrRevisionConflict) {
+			err = pluginsdk.DefiniteToolFailure(err)
+		}
 		return "", err
 	}
-	steps = state.Steps()
-	if rendered := planpresentation.Render(steps); rendered != "" {
+	state := next.State()
+	if rendered := planpresentation.Render(state.Document().Steps); rendered != "" {
 		return fmt.Sprintf("Plan revision %d:\n%s", state.Revision(), rendered), nil
 	}
 	return fmt.Sprintf("Plan cleared at revision %d.", state.Revision()), nil

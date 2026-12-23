@@ -168,10 +168,7 @@ func (s *SessionStores) ReadSnapshot(ctx context.Context, sessionID identity.Ses
 			return err
 		}
 		snapshot.HistorySnapshot = history
-		if p, ok := planHead.State(); ok {
-			doc := p.Document()
-			snapshot.Plan, snapshot.PlanSource = doc.Steps, doc.Source
-		}
+		snapshot.Plan = planHead.Document()
 		return nil
 	})
 	return snapshot, err
@@ -448,7 +445,7 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 	if err := s.approvalRules.DeleteSession(ctx, sessionID); err != nil {
 		return err
 	}
-	if err := s.modes.ClearPlanMode(ctx, sessionID); err != nil {
+	if _, err := s.modes.ClearPlanMode(ctx, sessionID); err != nil {
 		return err
 	}
 	if err := s.goals.Clear(ctx, sessionID); err != nil {

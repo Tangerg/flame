@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
@@ -57,8 +56,10 @@ func (a askUserArgs) toFields() []transcript.QuestionField {
 	return fields
 }
 
+type userQuestioner struct{}
+
 func NewAskUser() (toolcontract.Tool, error) {
-	return newQuestionTool(
+	return newQuestionTool[askUserArgs](
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.AskUser),
 			Description: fmt.Sprintf("Ask the user up to %d questions and wait for the answers.\n\n"+
@@ -66,29 +67,21 @@ func NewAskUser() (toolcontract.Tool, error) {
 				"For a multiple-choice question give %d to %d options with your recommended option first; the user can still type their own answer. Omit options for a free-text question.",
 				questioncontract.MaximumFields, questioncontract.MinimumOptions, questioncontract.MaximumOptions),
 		},
-		askUserPlan,
+		userQuestioner{},
 	)
 }
 
-func askUserPlan(_ context.Context, args askUserArgs) (questionPlan, error) {
-	fields := args.toFields()
-	question := transcript.Question{Fields: fields}
-	return questionPlan{question: question, answer: func(answer run.QuestionAnswer) (string, error) {
-		answered := question
-		answered.Answers = answer.Answers()
-		if err := answered.Validate(); err != nil {
-			return "", fmt.Errorf("%s: restored answer: %w", builtincontract.AskUser, err)
-		}
-		return answerText(fields, answered.Answers), nil
-	}}, nil
+func (userQuestioner) ask(_ context.Context, args askUserArgs) (transcript.Question, error) {
+	return transcript.Question{Fields: args.toFields()}, nil
 }
 
-func answerText(fields []transcript.QuestionField, answers [][]string) string {
+func (userQuestioner) answered(_ context.Context, question transcript.Question) (string, error) {
+	fields, answers := question.Fields, question.Answers
 	if len(fields) == 1 {
 		if len(answers[0]) == 0 {
-			return "The user skipped this question."
+			return "The user skipped this question.", nil
 		}
-		return strings.Join(answers[0], "\n")
+		return strings.Join(answers[0], "\n"), nil
 	}
 	var b strings.Builder
 	for i, q := range fields {
@@ -102,5 +95,5 @@ func answerText(fields []transcript.QuestionField, answers [][]string) string {
 		}
 		fmt.Fprintf(&b, "%s: %s\n", label, strings.Join(answers[i], ", "))
 	}
-	return strings.TrimSpace(b.String())
+	return strings.TrimSpace(b.String()), nil
 }

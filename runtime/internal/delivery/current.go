@@ -82,12 +82,8 @@ func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protoc
 		}
 		current.Goal = goal
 	}
-	if state, ok := entry.Plan.State(); ok && state.Authored() {
-		ref, err := presentPlanRef(card.ID, state)
-		if err != nil {
-			return nil, err
-		}
-		current.Plan = &ref
+	if state, authored := entry.Plan.Authored(); authored {
+		current.Plan = new(presentPlanRef(card.ID, state.Snapshot()))
 	}
 	if entry.Maintenance != nil {
 		current.Maintenance = new(presentMaintenance(*entry.Maintenance))

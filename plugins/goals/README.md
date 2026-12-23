@@ -8,8 +8,8 @@ consumption against the current Session state.
 Install and enable the package, then select its `goal-workflow` contribution
 under `flame.goal-workflow.v2`. Starting a Goal requires an available selected
 provider. Existing Goals and their history remain readable. Decisions for an
-existing Goal use its captured author, while a new Goal uses the current
-selection.
+existing Goal use its captured author, in the release that installation runs
+now, while a new Goal uses the current selection.
 The backend activates when Runtime first requests a Goal decision.
 
 The package also supplies the objective editor in the graphical workbench.

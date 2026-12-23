@@ -3,7 +3,6 @@ package sessions
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -63,8 +62,8 @@ func (r RestorePlan) Retirement() (ResourceRetirement, bool) {
 	return *r.retirement, true
 }
 
-func ownRestorePlanReplacement(steps []plan.Step, replacement *plan.Replacement) (*plan.Replacement, error) {
-	if err := validateRestorePlanReplacement(steps, replacement); err != nil {
+func ownRestorePlanReplacement(document plan.Document, replacement *plan.Replacement) (*plan.Replacement, error) {
+	if err := validateRestorePlanReplacement(document, replacement); err != nil {
 		return nil, err
 	}
 	if replacement == nil {
@@ -74,18 +73,18 @@ func ownRestorePlanReplacement(steps []plan.Step, replacement *plan.Replacement)
 	return &owned, nil
 }
 
-func validateRestorePlanReplacement(steps []plan.Step, replacement *plan.Replacement) error {
+func validateRestorePlanReplacement(document plan.Document, replacement *plan.Replacement) error {
 	if replacement == nil {
-		if len(steps) > 0 {
-			return errors.New("sessions: restore plan has steps without a Plan replacement")
+		if document.Authored() {
+			return errors.New("sessions: restore plan has a document without a Plan replacement")
 		}
 		return nil
 	}
 	if err := replacement.Validate(); err != nil {
 		return fmt.Errorf("sessions: restore plan Plan replacement: %w", err)
 	}
-	if !slices.Equal(replacement.State().Steps(), steps) {
-		return errors.New("sessions: restore plan Plan replacement differs from restored steps")
+	if !replacement.State().Document().Equal(document) {
+		return errors.New("sessions: restore plan Plan replacement differs from the restored document")
 	}
 	return nil
 }

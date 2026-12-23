@@ -11,18 +11,19 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-type planStateReader interface {
+type planReviewer interface {
 	State(ctx context.Context, sessionID identity.SessionID) (plandomain.Current, error)
-	Review(context.Context, plandomain.State) (string, error)
+	Review(ctx context.Context, proposed plandomain.Document) (string, error)
 }
 
-type planReplacer interface {
-	Replace(ctx context.Context, sessionID identity.SessionID, steps []plandomain.Step) (plandomain.State, error)
+type planWriter interface {
+	Author(ctx context.Context, sessionID identity.SessionID, steps []plandomain.Step) (plandomain.Replacement, error)
+	Commit(ctx context.Context, sessionID identity.SessionID, next plandomain.Replacement) error
 }
 
 type PlanUseCases interface {
-	planStateReader
-	planReplacer
+	planReviewer
+	planWriter
 }
 
 type planEnterPolicy interface {
@@ -30,8 +31,9 @@ type planEnterPolicy interface {
 }
 
 type planExitPolicy interface {
-	Mode(ctx context.Context, sessionID identity.SessionID) (approval.Mode, error)
+	InPlanMode(ctx context.Context, sessionID identity.SessionID) (bool, error)
 	ExitPlanMode(ctx context.Context, sessionID identity.SessionID, revision uint64) (restored approval.Mode, changed bool, err error)
+	LeavePlanMode(ctx context.Context, sessionID identity.SessionID) (restored approval.Mode, changed bool, err error)
 }
 
 type PlanModePolicy interface {
@@ -43,6 +45,9 @@ type PlanTools struct {
 	Enter toolcontract.Tool
 	Set   toolcontract.Tool
 	Exit  toolcontract.Tool
+	// UnplannedExit carries the name of Exit: it takes its place in a Session
+	// whose Plan no provider can write.
+	UnplannedExit toolcontract.Tool
 }
 
 func BuildPlan(modes PlanModePolicy, plans PlanUseCases, available func(context.Context) (bool, error)) (PlanTools, error) {
@@ -58,5 +63,9 @@ func BuildPlan(modes PlanModePolicy, plans PlanUseCases, available func(context.
 	if err != nil {
 		return PlanTools{}, fmt.Errorf("plan: build exit_plan_mode: %w", err)
 	}
-	return PlanTools{Enter: enter, Set: set, Exit: exit}, nil
+	unplanned, err := newUnplannedExit(modes)
+	if err != nil {
+		return PlanTools{}, fmt.Errorf("plan: build exit_plan_mode without a plan: %w", err)
+	}
+	return PlanTools{Enter: enter, Set: set, Exit: exit, UnplannedExit: unplanned}, nil
 }

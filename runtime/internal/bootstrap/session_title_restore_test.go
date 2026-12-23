@@ -16,8 +16,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	sqlite3 "modernc.org/sqlite"
@@ -101,38 +99,25 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	for _, test := range []struct {
-		name        string
-		refuseWrite bool
-		want        error
-		mutate      func(context.Context, protocol.Archive) error
+		name   string
+		mutate func(context.Context, protocol.Archive) error
 	}{
 		{
-			name: "Plan author refused restore", want: protocol.ErrUnavailable,
-			mutate: func(ctx context.Context, artifact protocol.Archive) error {
-				id := identity.DigestStrings("plan", artifact.Session.ID).String()
-				contract := testsupport.Must(planworkflow.Contract())
-				author := protocol.Source{InstallationID: "f630f241-28b4-4fba-89bb-ddac2710a683", Release: identity.DigestStrings("withdrawn").String(), ContributionID: "plan", Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}
-				artifact.Plan = &protocol.Plan{SessionID: artifact.Session.ID, UpdatedAt: artifact.Session.UpdatedAt, PlanRef: protocol.PlanRef{ID: id, Version: id + ".1", Author: author}, Steps: []protocol.PlanStep{{ID: "step-1", Description: "Review restored checklist", Status: protocol.PlanStatusPending}}}
-				_, err := restoreArchive(ctx, runtime.Endpoint(), artifact)
-				return err
-			},
-		},
-		{
-			name: "restore transaction failed", refuseWrite: true,
+			name: "restore transaction failed",
 			mutate: func(ctx context.Context, artifact protocol.Archive) error {
 				_, err := restoreArchive(ctx, runtime.Endpoint(), artifact)
 				return err
 			},
 		},
 		{
-			name: "delete transaction failed", refuseWrite: true,
+			name: "delete transaction failed",
 			mutate: func(ctx context.Context, artifact protocol.Archive) error {
 				_, err := runtime.api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, runtime.api, artifact.Session.ID))
 				return err
 			},
 		},
 		{
-			name: "rollback transaction failed", refuseWrite: true,
+			name: "rollback transaction failed",
 			mutate: func(ctx context.Context, artifact protocol.Archive) error {
 				_, err := callSessionRollback(ctx, runtime.Endpoint(), reviewRollback(t, runtime.Endpoint(), artifact.Session.ID, "", protocol.RollbackHistory), "discard-stale-title-history")
 				return err
@@ -164,24 +149,17 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 				t.Fatal("utility provider did not begin the original title call")
 			}
 
-			if test.refuseWrite {
-				if _, err := db.ExecContext(ctx, `CREATE TRIGGER refuse_title_history BEFORE DELETE ON runs BEGIN SELECT RAISE(ABORT, 'title history write refused'); END`); err != nil {
-					t.Fatal(err)
-				}
-				defer func() {
-					if _, err := db.Exec("DROP TRIGGER refuse_title_history"); err != nil {
-						t.Error(err)
-					}
-				}()
+			if _, err := db.ExecContext(ctx, `CREATE TRIGGER refuse_title_history BEFORE DELETE ON runs BEGIN SELECT RAISE(ABORT, 'title history write refused'); END`); err != nil {
+				t.Fatal(err)
 			}
-			err = test.mutate(ctx, *empty)
-			if test.refuseWrite {
-				refusal, ok := errors.AsType[*sqlite3.Error](err)
-				if !ok || refusal.Code() != sqlite3lib.SQLITE_CONSTRAINT_TRIGGER {
-					t.Fatalf("expected storage to refuse the history write, got %v", err)
+			defer func() {
+				if _, err := db.Exec("DROP TRIGGER refuse_title_history"); err != nil {
+					t.Error(err)
 				}
-			} else if !errors.Is(err, test.want) {
-				t.Fatalf("history mutation = %v, want %v", err, test.want)
+			}()
+			err = test.mutate(ctx, *empty)
+			if refusal, ok := errors.AsType[*sqlite3.Error](err); !ok || refusal.Code() != sqlite3lib.SQLITE_CONSTRAINT_TRIGGER {
+				t.Fatalf("expected storage to refuse the history write, got %v", err)
 			}
 			if _, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, runtime.api, run.RunID)); err != nil {
 				t.Fatalf("refused mutation changed the original Run: %v", err)

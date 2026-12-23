@@ -6,8 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
-
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
@@ -76,16 +75,45 @@ func ValidateSteps(steps []Step) error {
 	return nil
 }
 
+// Document is what one author decided. A Session whose history holds no Plan
+// has the zero Document.
+type Document struct {
+	Author plugin.BindingChoice
+	Steps  []Step
+}
+
+func (d Document) Authored() bool { return d.Author != (plugin.BindingChoice{}) }
+
+func (d Document) Validate() error {
+	if !d.Authored() {
+		if len(d.Steps) > 0 {
+			return fmt.Errorf("%w: steps have no author", ErrInvalid)
+		}
+		return nil
+	}
+	if err := d.Author.Validate(); err != nil {
+		return fmt.Errorf("%w: author: %w", ErrInvalid, err)
+	}
+	return ValidateSteps(d.Steps)
+}
+
+func (d Document) Equal(other Document) bool {
+	return d.Author == other.Author && slices.Equal(d.Steps, other.Steps)
+}
+
+func (d Document) Clone() Document {
+	d.Steps = append([]Step{}, d.Steps...)
+	return d
+}
+
 type Snapshot struct {
-	Source    extension.ContributionSource
-	Steps     []Step
+	Document
 	Revision  uint64
 	UpdatedAt time.Time
 }
 
 type State struct {
-	source    extension.ContributionSource
-	steps     []Step
+	document  Document
 	revision  exactint.Counter
 	updatedAt time.Time
 }
@@ -102,38 +130,11 @@ func Restore(snapshot Snapshot) (State, error) {
 	if err != nil {
 		return State{}, fmt.Errorf("%w: revision: %w", ErrInvalid, err)
 	}
-	state := State{source: snapshot.Source,
-		steps:     cloneSteps(snapshot.Steps),
-		revision:  revision,
-		updatedAt: snapshot.UpdatedAt.UTC(),
-	}
+	state := State{document: snapshot.Document.Clone(), revision: revision, updatedAt: snapshot.UpdatedAt.UTC()}
 	if err := state.Validate(); err != nil {
 		return State{}, err
 	}
 	return state, nil
-}
-
-type Document struct {
-	Steps  []Step
-	Source extension.ContributionSource
-}
-
-func (s State) Authored() bool { return s.source != (extension.ContributionSource{}) }
-
-func (s State) Document() Document { return Document{Source: s.source, Steps: s.Steps()} }
-
-func (c Current) Reference(doc Document, now time.Time) (State, error) {
-	if doc.Source != (extension.ContributionSource{}) {
-		if err := doc.Source.Validate(); err != nil {
-			return State{}, err
-		}
-	}
-	next, err := c.Replace(doc.Steps, now)
-	if err != nil {
-		return State{}, err
-	}
-	next.source = doc.Source
-	return next, nil
 }
 
 func CurrentOf(state State) (Current, error) {
@@ -143,18 +144,19 @@ func CurrentOf(state State) (Current, error) {
 	return Current{state: &state}, nil
 }
 
-func (c Current) State() (State, bool) {
-	if c.state == nil {
+// Authored returns the current version while it holds a Plan.
+func (c Current) Authored() (State, bool) {
+	if c.state == nil || !c.state.document.Authored() {
 		return State{}, false
 	}
 	return *c.state, true
 }
 
-func (c Current) Steps() []Step {
+func (c Current) Document() Document {
 	if c.state == nil {
-		return nil
+		return Document{}
 	}
-	return c.state.Steps()
+	return c.state.Document()
 }
 
 func (c Current) Version() Version {
@@ -164,57 +166,23 @@ func (c Current) Version() Version {
 	return Version{revision: c.state.revision, committed: true}
 }
 
-func (c Current) Replace(steps []Step, updatedAt time.Time) (State, error) {
-	if c.state == nil {
-		return create(steps, updatedAt)
+func (c Current) Replace(document Document, at time.Time) (State, error) {
+	revision := exactint.First()
+	if c.state != nil {
+		if at.Before(c.state.updatedAt) {
+			return State{}, fmt.Errorf("%w: replacement time precedes current state", ErrInvalid)
+		}
+		next, err := c.state.revision.Next()
+		if err != nil {
+			return State{}, fmt.Errorf("%w: revision: %w", ErrInvalid, err)
+		}
+		revision = next
 	}
-	return c.state.Replace(steps, updatedAt)
-}
-
-func (s State) Replace(steps []Step, updatedAt time.Time) (State, error) {
-	if s.revision.IsZero() {
-		return State{}, fmt.Errorf("%w: replaced Plan state was never written", ErrInvalid)
-	}
-	if err := ValidateSteps(steps); err != nil {
-		return State{}, err
-	}
-	updatedAt = updatedAt.UTC()
-	if updatedAt.IsZero() {
-		return State{}, fmt.Errorf("%w: replacement time is required", ErrInvalid)
-	}
-	if err := instant.Validate(updatedAt); err != nil {
-		return State{}, fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-	if !s.updatedAt.IsZero() && updatedAt.Before(s.updatedAt) {
-		return State{}, fmt.Errorf("%w: replacement time precedes current state", ErrInvalid)
-	}
-	revision, err := s.revision.Next()
-	if err != nil {
-		return State{}, fmt.Errorf("%w: revision: %w", ErrInvalid, err)
-	}
-	return State{
-		steps:     cloneSteps(steps),
-		revision:  revision,
-		updatedAt: updatedAt,
-	}, nil
-}
-
-func create(steps []Step, updatedAt time.Time) (State, error) {
-	state := State{steps: cloneSteps(steps), revision: exactint.First(), updatedAt: updatedAt.UTC()}
-	if err := state.Validate(); err != nil {
-		return State{}, err
-	}
-	return state, nil
+	return Restore(Snapshot{Document: document, Revision: revision.Value(), UpdatedAt: at})
 }
 
 func (s State) Validate() error {
-	if s.Authored() {
-		if err := s.source.Validate(); err != nil {
-			return fmt.Errorf("%w: author: %w", ErrInvalid, err)
-		}
-	}
-
-	if err := ValidateSteps(s.steps); err != nil {
+	if err := s.document.Validate(); err != nil {
 		return err
 	}
 	if s.revision.IsZero() {
@@ -229,14 +197,14 @@ func (s State) Validate() error {
 	return nil
 }
 
-func (s State) Steps() []Step { return cloneSteps(s.steps) }
+func (s State) Document() Document { return s.document.Clone() }
 
 func (s State) Revision() uint64 { return s.revision.Value() }
 
 func (s State) UpdatedAt() time.Time { return s.updatedAt }
 
 func (s State) Snapshot() Snapshot {
-	return Snapshot{Source: s.source, Steps: cloneSteps(s.steps), Revision: s.revision.Value(), UpdatedAt: s.updatedAt}
+	return Snapshot{Document: s.Document(), Revision: s.revision.Value(), UpdatedAt: s.updatedAt}
 }
 
 func (v Version) IsUnwritten() bool { return !v.committed }
@@ -263,11 +231,4 @@ func (v Version) String() string {
 		return "unwritten"
 	}
 	return fmt.Sprintf("revision %d", v.revision.Value())
-}
-
-func cloneSteps(steps []Step) []Step {
-	if len(steps) == 0 {
-		return []Step{}
-	}
-	return append([]Step(nil), steps...)
 }

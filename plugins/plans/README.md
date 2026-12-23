@@ -1,8 +1,8 @@
 # Session planning
 
 The selected `plan-workflow` contribution authors immutable Plan revisions.
-Runtime captures the original author and commits accepted changes to the
-Session's Plan.
+Runtime records the author of each revision and commits accepted changes to
+the Session's Plan.
 
 An enabled release contributes Plan progress above the composer. The host
 supplies the current steps from the same captured Session history used by
@@ -18,8 +18,9 @@ package withdraws both views. Plan history remains accessible from Runtime and
 the conversation.
 
 Install and enable `flame.plans`, then select its `plan-workflow` contribution
-under `flame.plan-workflow.v1`. A new Plan requires an available selected
-provider. Review and revisions of an existing Plan use its captured author.
+under `flame.plan-workflow.v1`. Every new revision requires an available
+selected provider, whoever wrote the previous one. A revision is presented
+for review by its own author, in the release that installation runs now.
 Existing entries and active review evidence remain readable through Runtime.
 
 Select `plan-compaction` for `flame.compaction.v1` to summarize long Runs around

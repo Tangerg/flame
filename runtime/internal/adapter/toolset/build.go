@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
@@ -111,15 +112,19 @@ func Build(config BuildConfig) (_ Built, err error) {
 	resolver, err := newResolver(resolverDeps{
 		SkillUsage:    config.SkillUsage,
 		SkillsUserDir: config.SkillsUserDir, SkillSources: config.SkillSources,
-		Shell:               shellTools,
-		ShellBackend:        config.ShellBackend,
-		Files:               config.Files,
-		AskUser:             askUserTool,
-		GoalAvailable:       config.GoalAvailable,
-		PlanAvailable:       config.PlanAvailable,
+		Shell:         shellTools,
+		ShellBackend:  config.ShellBackend,
+		Files:         config.Files,
+		AskUser:       askUserTool,
+		GoalAvailable: config.GoalAvailable,
+		PlanAvailable: config.PlanAvailable,
+		InPlanMode: func(ctx context.Context) (bool, error) {
+			return config.PlanMode.InPlanMode(ctx, executionctx.SessionID(ctx))
+		},
 		ProposalAvailable:   config.ProposalAvailable,
 		EnterPlan:           planFamily.Enter,
 		ExitPlan:            planFamily.Exit,
+		UnplannedExit:       planFamily.UnplannedExit,
 		Plan:                planFamily.Set,
 		ToolResult:          toolResultTool,
 		ResolveScript:       config.ResolveScript,

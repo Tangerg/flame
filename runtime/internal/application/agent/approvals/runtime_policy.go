@@ -54,9 +54,10 @@ func NewRuntimePolicy(
 
 type modeStore interface {
 	Policy(context.Context, identity.SessionID) (Policy, error)
+	InPlanMode(ctx context.Context, sessionID identity.SessionID) (bool, error)
 	SetDefaultMode(ctx context.Context, mode approval.Mode) error
 	StartPlanMode(ctx context.Context, sessionID identity.SessionID) (changed bool, err error)
-	ClearPlanMode(context.Context, identity.SessionID) error
+	ClearPlanMode(ctx context.Context, sessionID identity.SessionID) (changed bool, err error)
 	EndPlanMode(ctx context.Context, sessionID identity.SessionID, revision uint64) (changed bool, err error)
 }
 
@@ -117,6 +118,10 @@ func (r *RuntimePolicy) Mode(ctx context.Context, id identity.SessionID) (approv
 	return policy.EffectiveMode(), nil
 }
 
+func (r *RuntimePolicy) InPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
+	return r.modeStore.InPlanMode(ctx, id)
+}
+
 func (r *RuntimePolicy) SetDefaultMode(ctx context.Context, version string, mode approval.Mode, complete operation.Reply[Policy]) error {
 	if !mode.ValidDefault() {
 		return fmt.Errorf("%w: %q", approval.ErrInvalidMode, mode)
@@ -133,11 +138,12 @@ func (r *RuntimePolicy) SetPlanMode(ctx context.Context, id identity.SessionID, 
 		return err
 	}
 	defer release()
+	change := r.modeStore.ClearPlanMode
+	if enabled {
+		change = r.modeStore.StartPlanMode
+	}
 	return r.changeMode(ctx, id, version, complete, func(tx context.Context) error {
-		if !enabled {
-			return r.modeStore.ClearPlanMode(tx, id)
-		}
-		_, err := r.modeStore.StartPlanMode(tx, id)
+		_, err := change(tx, id)
 		return err
 	})
 }
@@ -190,11 +196,24 @@ func (r *RuntimePolicy) EnterPlanMode(ctx context.Context, sessionID identity.Se
 	return changed, err
 }
 
+// ExitPlanMode releases the read-only gate for the Plan revision the user
+// approved, and for no later one.
 func (r *RuntimePolicy) ExitPlanMode(ctx context.Context, sessionID identity.SessionID, revision uint64) (restored approval.Mode, changed bool, err error) {
+	return r.releasePlanMode(ctx, sessionID, func(ctx context.Context, id identity.SessionID) (bool, error) {
+		return r.modeStore.EndPlanMode(ctx, id, revision)
+	})
+}
+
+// LeavePlanMode releases the gate on the user's word alone.
+func (r *RuntimePolicy) LeavePlanMode(ctx context.Context, sessionID identity.SessionID) (restored approval.Mode, changed bool, err error) {
+	return r.releasePlanMode(ctx, sessionID, r.modeStore.ClearPlanMode)
+}
+
+func (r *RuntimePolicy) releasePlanMode(ctx context.Context, sessionID identity.SessionID, release func(context.Context, identity.SessionID) (bool, error)) (restored approval.Mode, changed bool, err error) {
 	if parseErr := sessionID.Validate(); parseErr != nil {
 		return "", false, fmt.Errorf("%w: %w", approval.ErrInvalidSessionMode, parseErr)
 	}
-	changed, err = r.modeStore.EndPlanMode(ctx, sessionID, revision)
+	changed, err = release(ctx, sessionID)
 	if err != nil {
 		return "", false, err
 	}

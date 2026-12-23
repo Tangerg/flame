@@ -38,6 +38,7 @@ type Resolver struct {
 	shellBackend      string
 	files             workspace.FileBrowser
 	planAvailable     func(context.Context) (bool, error)
+	inPlanMode        func(context.Context) (bool, error)
 	proposalAvailable func(context.Context) (bool, error)
 	staticSpecs       []staticSpec
 	resolveScript     ScriptResolver
@@ -79,6 +80,7 @@ type availability uint8
 const (
 	alwaysAvailable availability = iota
 	whenPlanAvailable
+	whenExitUnplanned
 	whenProposalAvailable
 	goalRunsOnly
 )
@@ -87,6 +89,8 @@ func (a availability) admits(ctx context.Context, offers workflowOffers) bool {
 	switch a {
 	case whenPlanAvailable:
 		return offers.Plan
+	case whenExitUnplanned:
+		return offers.UnplannedExit
 	case whenProposalAvailable:
 		return offers.ProposeSkill
 	case goalRunsOnly:
@@ -108,6 +112,7 @@ type staticSpec struct {
 type resolverDeps struct {
 	GoalAvailable       func(context.Context) (bool, error)
 	PlanAvailable       func(context.Context) (bool, error)
+	InPlanMode          func(context.Context) (bool, error)
 	ProposalAvailable   func(context.Context) (bool, error)
 	SkillSources        promptsource.SkillSources
 	SkillsUserDir       string
@@ -118,6 +123,7 @@ type resolverDeps struct {
 	AskUser             toolcontract.Tool
 	EnterPlan           toolcontract.Tool
 	ExitPlan            toolcontract.Tool
+	UnplannedExit       toolcontract.Tool
 	Plan                toolcontract.Tool
 	ToolResult          toolcontract.Tool
 	ResolveScript       ScriptResolver
@@ -138,9 +144,9 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		value any
 	}{
 		{"read tracker", d.ReadTracker}, {"code intelligence", d.CodeIntel}, {"Skill usage recorder", d.SkillUsage},
-		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable}, {"Skill proposal availability", d.ProposalAvailable},
+		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable}, {"Plan mode", d.InPlanMode}, {"Skill proposal availability", d.ProposalAvailable},
 		{"MCP exposure policy", d.ListMCPExposure}, {"installed MCP restoration", d.RestoreInstalledMCP},
-		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"set_plan", d.Plan},
+		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"exit_plan_mode without a plan", d.UnplannedExit}, {"set_plan", d.Plan},
 		{"read_tool_result", d.ToolResult}, {"script engine resolver", d.ResolveScript}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
 	} {
 		if lo.IsNil(required.value) {
@@ -164,11 +170,13 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		goalAvailable:     d.GoalAvailable,
 		resolveScript:     d.ResolveScript,
 		planAvailable:     d.PlanAvailable,
+		inPlanMode:        d.InPlanMode,
 		proposalAvailable: d.ProposalAvailable,
 		staticSpecs: []staticSpec{
 			{tool: d.AskUser, audience: audienceBoth, placement: interactionTail},
 			{tool: d.EnterPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
 			{tool: d.ExitPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
+			{tool: d.UnplannedExit, audience: audienceRoot, placement: interactionTail, availability: whenExitUnplanned},
 			{tool: d.Plan, audience: audienceRoot, placement: afterSkill, availability: whenPlanAvailable},
 			{tool: d.ToolResult, audience: audienceBoth, placement: afterSkill},
 			{tool: d.ProposeSkill, audience: audienceRoot, placement: afterSkill, availability: whenProposalAvailable, deferred: true},
@@ -260,6 +268,14 @@ func (r *Resolver) workflowOffers(ctx context.Context, restrictions *domaintool.
 			return workflowOffers{}, err
 		}
 		offers.Plan = available
+	}
+	if restrictions == nil && !offers.Plan {
+		// A withdrawn Plan provider must not leave the Session read-only forever.
+		inPlanMode, err := r.inPlanMode(ctx)
+		if err != nil {
+			return workflowOffers{}, err
+		}
+		offers.UnplannedExit = inPlanMode
 	}
 	if restrictions == nil || restrictions.Allows(builtincontract.ProposeSkill) {
 		available, err := r.proposalAvailable(ctx)

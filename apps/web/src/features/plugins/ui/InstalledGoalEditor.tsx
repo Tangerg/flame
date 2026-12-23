@@ -1,4 +1,4 @@
-import { sourceKey } from "../application/sourceKey";
+import { choiceKey } from "../application/sourceKey";
 import { useContext } from "react";
 import type { GoalEditorInput } from "@flame/component-sdk";
 import { GoalEditorTarget } from "@/features/goal/public/editorTarget";
@@ -12,7 +12,7 @@ export function InstalledGoalEditor(props: InstalledComponentProps) {
   const t = useT();
   const author = target?.goal.author;
   const binding = props.binding;
-  if (!target || !author || !binding || sourceKey(author) !== sourceKey(binding)) return null;
+  if (!target || !author || !binding || choiceKey(author) !== choiceKey(binding)) return null;
 
   const { goalId, version, historyId, objective, sessionId } = target.goal;
   const input: GoalEditorInput = {

@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -82,12 +81,11 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 	}
 	out.Favorite = value.Favorite
 	if art.Plan != nil {
-		state, err := restoreArchivePlan(value.ID, *art.Plan)
+		archived, err := restoreArchivePlan(value.ID, *art.Plan)
 		if err != nil {
 			return out, err
 		}
-		doc := state.Document()
-		out.Plan, out.PlanSource = doc.Steps, doc.Source
+		out.Plan = archived.Document
 	}
 	roots, err := messageOwners(art.Runs, len(art.Messages))
 	if err != nil {
@@ -130,30 +128,31 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 	return out, out.Validate()
 }
 
-func restoreArchivePlan(sessionID string, document protocol.Plan) (plan.State, error) {
-	id := planID(sessionID)
-	revision, err := archiveNumber(strings.TrimPrefix(document.Version, id+"."))
-	if err != nil || document.SessionID != sessionID || document.ID != id || revision == 0 {
-		return plan.State{}, errors.New("plan identity or revision is invalid")
-	}
-	source := extension.ContributionSource{InstallationID: document.Author.InstallationID, Release: document.Author.Release, Contribution: document.Author.ContributionID}
-	if err := source.Validate(); err != nil {
-		return plan.State{}, err
-	}
-	steps, err := restoreArchiveSteps(document.Steps)
+func restoreArchivePlan(sessionID string, archived protocol.Plan) (plan.Snapshot, error) {
+	_, number, _ := strings.Cut(archived.Version, ".")
+	revision, err := archiveNumber(number)
 	if err != nil {
-		return plan.State{}, err
+		return plan.Snapshot{}, fmt.Errorf("plan revision: %w", err)
 	}
-	restored, err := plan.Restore(plan.Snapshot{Source: source, Steps: steps, Revision: uint64(revision), UpdatedAt: document.UpdatedAt})
+	author, err := parseChoice(archived.Author)
 	if err != nil {
-		return plan.State{}, err
+		return plan.Snapshot{}, fmt.Errorf("plan author: %w", err)
 	}
-	ref, err := presentPlanRef(sessionID, restored)
-	if err != nil || ref != document.PlanRef {
-		return plan.State{}, errors.New("invalid plan source")
+	steps, err := restoreArchiveSteps(archived.Steps)
+	if err != nil {
+		return plan.Snapshot{}, err
 	}
-	return restored, nil
+	restored, err := plan.Restore(plan.Snapshot{Document: plan.Document{Author: author, Steps: steps}, Revision: uint64(revision), UpdatedAt: archived.UpdatedAt})
+	if err != nil {
+		return plan.Snapshot{}, err
+	}
+	snapshot := restored.Snapshot()
+	if archived.SessionID != sessionID || archived.PlanRef != presentPlanRef(sessionID, snapshot) {
+		return plan.Snapshot{}, errors.New("plan belongs to another session or revision")
+	}
+	return snapshot, nil
 }
+
 func restoreArchiveSteps(entries []protocol.PlanStep) ([]plan.Step, error) {
 	if entries == nil {
 		return nil, nil

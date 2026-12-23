@@ -9,9 +9,9 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.fe9c58e2b0df48e512269de9d16c33cd3a9045f71c68dc8b7c81cfdf1d1afd6e";
+export const PROTOCOL_VERSION = "flame.rpc.6358c3d93b7688fc3d14612255875b09e9bce31c824e4fd00a75b71ae5069703";
 
-export const ARCHIVE_REVISION = "flame.archive.2";
+export const ARCHIVE_REVISION = "flame.archive.3";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
 
 // The maximum length of one opaque pagination cursor on the public wire.
@@ -1298,7 +1298,7 @@ export interface GetSessionSnapshotRequest {
 
 export interface Goal {
   actions: GoalActions;
-  author: Source;
+  author: BindingChoice;
   createdAt: string;
   currentRunId?: string;
   goalId: string;
@@ -1323,7 +1323,7 @@ export interface GoalActions {
 }
 
 export interface GoalEnd {
-  author: Source;
+  author: BindingChoice;
   cause: GoalEndCause;
   endedAt: string;
   goalId: string;
@@ -2111,7 +2111,7 @@ export interface PatchResult {
 }
 
 export interface Plan {
-  author: Source;
+  author: BindingChoice;
   id: string;
   sessionId: string;
   steps: PlanStep[];
@@ -2120,7 +2120,7 @@ export interface Plan {
 }
 
 export interface PlanRef {
-  author: Source;
+  author: BindingChoice;
   id: string;
   version: string;
 }

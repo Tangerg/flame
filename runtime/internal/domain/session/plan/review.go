@@ -2,7 +2,6 @@ package plan
 
 import (
 	"errors"
-	"slices"
 	"strings"
 )
 
@@ -51,8 +50,8 @@ func (r Review) Validate() error {
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(r.Prompt) == "" || !proposed.Authored() || len(r.Proposal.Steps) == 0 {
-		return errors.New("plan: review requires a prompt and an authored proposal")
+	if strings.TrimSpace(r.Prompt) == "" || len(proposed.document.Steps) == 0 {
+		return errors.New("plan: review requires a prompt and proposed steps")
 	}
 	if r.Decision != nil {
 		return r.Decision.Validate()
@@ -65,7 +64,7 @@ func (r *Review) Clone() *Review {
 		return nil
 	}
 	cloned := *r
-	cloned.Proposal.Steps = slices.Clone(r.Proposal.Steps)
+	cloned.Proposal.Document = r.Proposal.Document.Clone()
 	if r.Decision != nil {
 		cloned.Decision = new(*r.Decision)
 	}
@@ -77,7 +76,7 @@ func (r *Review) Equal(other *Review) bool {
 		return r == other
 	}
 	a, b := r.Proposal, other.Proposal
-	return r.Prompt == other.Prompt && a.Source == b.Source && a.Revision == b.Revision &&
-		a.UpdatedAt.Equal(b.UpdatedAt) && slices.Equal(a.Steps, b.Steps) &&
+	return r.Prompt == other.Prompt && a.Document.Equal(b.Document) && a.Revision == b.Revision &&
+		a.UpdatedAt.Equal(b.UpdatedAt) &&
 		(r.Decision == other.Decision || r.Decision != nil && other.Decision != nil && *r.Decision == *other.Decision)
 }

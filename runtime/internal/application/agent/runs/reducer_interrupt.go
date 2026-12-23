@@ -73,7 +73,7 @@ func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) err
 		if err != nil {
 			return err
 		}
-		item, err = transcript.NewQuestion(r.itemIdentity(id, r.now()), prompt.question())
+		item, err = transcript.NewQuestion(r.itemIdentity(id, r.now()), prompt.Question())
 		if err != nil {
 			return err
 		}

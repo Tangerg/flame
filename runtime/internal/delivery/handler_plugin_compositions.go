@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -29,6 +30,16 @@ func parseContributionSource(in protocol.Source) (plugin.ContributionSource, err
 		return plugin.ContributionSource{}, protocol.InvalidParameters(err)
 	}
 	return plugin.ContributionSource{Installation: installation, Release: release, Contribution: contribution, Contract: in.Contract, ContractDigest: digest}, nil
+}
+
+func parseChoice(in protocol.BindingChoice) (plugin.BindingChoice, error) {
+	installation, installationErr := identity.ParseInstallation(in.InstallationID)
+	contribution, contributionErr := plugin.ParseContributionID(in.ContributionID)
+	digest, digestErr := framevalue.ParseDigest(in.ContractDigest)
+	if err := errors.Join(installationErr, contributionErr, digestErr); err != nil {
+		return plugin.BindingChoice{}, protocol.InvalidParameters(err)
+	}
+	return plugin.BindingChoice{Installation: installation, Contribution: contribution, ContractDigest: digest}, nil
 }
 
 func (s *Handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindingsRequest) (*protocol.Resolved, error) {

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -32,11 +30,6 @@ func (s Step) Validate() error {
 	default:
 		return errors.New("plan: unknown step status")
 	}
-}
-
-type AuthoredDocument struct {
-	Document
-	Source extension.ContributionSource
 }
 
 type Proposal struct {
