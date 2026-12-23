@@ -1,52 +1,77 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useLayoutEffect, useRef } from "react";
-import { formatClock, formatDay, isConcealed, Tooltip, vocab } from "@flame/ui";
+import { motion } from "motion/react";
+import { formatClock, formatDay, formatRelative, isConcealed, Tooltip } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
-import { StatusDot } from "@/ui/atoms/status-dot";
-import { useLocale, useT, type Translate } from "@/lib/i18n/index";
-import { type WorkSession } from "@/features/navigation/public/workIndex";
+import { Icon, type IconName } from "@/ui/index";
+import { useMotion } from "@/lib/motion";
+import { useLocale, useT } from "@/lib/i18n/index";
+import { sessionSignal, type WorkSession } from "@/features/navigation/public/workIndex";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
-import { sessionIsRunning, sessionIsWaiting } from "@/features/navigation/public/workIndex";
-import { color, leading, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, leading, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { SIGNAL_LABEL, WorkMark } from "./WorkMark";
+
+// Base UI marks the row for its context menu, and the More button for its own.
+const MENU_OPEN = ":is([data-popup-open], :has([aria-haspopup][aria-expanded=true]))" as const;
+
 const sr = stylex.create({
-  host: { position: "relative", userSelect: "none" },
-  labeledTitle: {
-    display: "flex",
-    alignItems: "baseline",
-    justifyContent: "space-between",
+  host: {
+    position: "relative",
+    userSelect: "none",
+    "--row-ink": { default: null, [MENU_OPEN]: color.foreground },
+    "--row-fill": { default: null, [MENU_OPEN]: surface.navHover },
+  },
+  card: {
+    display: "grid",
+    inlineSize: "calc(var(--spacing) * 64)",
+    maxInlineSize: "100%",
+    gap: space.s1,
+    paddingBlock: space.s0_5,
+    lineHeight: leading.body,
+  },
+  heading: { display: "flex", alignItems: "baseline", gap: space.s3 },
+  title: {
+    display: "-webkit-box",
+    flex: 1,
     minInlineSize: 0,
-    gap: space.s1_5,
+    overflow: "hidden",
+    fontWeight: weight.medium,
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 3,
   },
-  qualifier: {
-    maxInlineSize: "min(38%, 14ch)",
-    flexShrink: 0,
-    fontVariantNumeric: "tabular-nums",
-  },
-  status: { color: color.muted },
-  preview: { display: "grid", gap: space.s1, lineHeight: leading.body },
-  previewTitle: { fontWeight: weight.medium },
-  metadata: { color: color.muted },
+  time: { flexShrink: 0, color: color.foregroundFaint },
+  fact: { display: "flex", alignItems: "center", gap: space.s1_5, color: color.muted },
+  text: { minInlineSize: 0, overflowWrap: "anywhere" },
 });
+
+function Fact({ icon, children }: { icon: IconName; children: string }) {
+  return (
+    <span {...stylex.props(sr.fact, typeStep.uiXs)}>
+      <Icon name={icon} size="xs" />
+      <bdi {...stylex.props(sr.text)}>{children}</bdi>
+    </span>
+  );
+}
 
 interface Props {
   session: WorkSession;
   qualifier?: string;
   active: boolean;
   indented?: boolean;
+  /** Identifies the order of the list, so a row slides only when activity moves it. */
+  order: string;
   onSelect: (id: string) => void;
 }
 
-function sessionAttention(t: Translate, session: WorkSession): string | undefined {
-  if (sessionIsWaiting(session)) return t("session.status.waiting");
-  if (session.unreadOutcome?.kind === "failure") return t("session.status.failure");
-  if (session.childFailures?.length) return t("session.status.childFailure");
-  if (session.pendingReviews) return t("session.status.review");
-  if (session.unreadOutcome?.kind === "result") return t("session.status.newResult");
-  return undefined;
-}
-
-export function SessionRow({ session, qualifier, active, indented = false, onSelect }: Props) {
+export function SessionRow({
+  session,
+  qualifier,
+  active,
+  indented = false,
+  order,
+  onSelect,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -68,20 +93,28 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
   }, [session.id]);
   const t = useT();
   const locale = useLocale();
+  const { disclosureTransition } = useMotion();
   const description = useId();
-  const attentionLabel = sessionAttention(t, session);
-  const running = sessionIsRunning(session);
+  const signal = sessionSignal(session);
+  const status = signal && t(SIGNAL_LABEL[signal]);
   const title = sessionDisplayTitle(t, session.title);
   const project = session.projectName ?? (session.projectId ? t("projects.unknown") : undefined);
-  const clock = formatClock(locale, session.time, qualifier ? "second" : "minute");
-  const time = `${formatDay(locale, session.time)} ${clock}`.trim();
+  const time = `${formatDay(locale, session.time)} ${formatClock(locale, session.time)}`.trim();
 
   return (
     <SessionActionsMenu
       session={session}
       finalFocus={rowRef}
       renderTarget={(more) => (
-        <div ref={hostRef} {...stylex.props(sr.host)}>
+        <motion.div
+          ref={hostRef}
+          layout="position"
+          layoutDependency={order}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={disclosureTransition}
+          {...stylex.props(sr.host)}
+        >
           <AgentRow
             ref={rowRef}
             data-work-session={indented ? undefined : session.id}
@@ -92,7 +125,7 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
               title,
               qualifier,
               session.favorite ? t("session.status.pinned") : undefined,
-              attentionLabel || (running ? t("session.status.running") : undefined),
+              status,
             ]
               .filter((part) => part !== undefined)
               .join(" — ")}
@@ -102,53 +135,31 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
               <Tooltip delay={500}>
                 <button {...buttonProps} />
                 <Tooltip.Content placement="right start" offset={8}>
-                  <span {...stylex.props(sr.preview)}>
-                    <bdi aria-hidden="true" {...stylex.props(sr.previewTitle)}>
-                      {title}
-                    </bdi>
-                    <span {...stylex.props(sr.metadata, typeStep.uiXs)}>
-                      {project && <bdi>{project}</bdi>}
-                      {project && time && " · "}
-                      {time && <time dateTime={session.time}>{time}</time>}
+                  <span {...stylex.props(sr.card)}>
+                    <span {...stylex.props(sr.heading)}>
+                      <bdi aria-hidden="true" {...stylex.props(sr.title)}>
+                        {title}
+                      </bdi>
+                      <time dateTime={session.time} {...stylex.props(sr.time, typeStep.uiXs)}>
+                        {formatRelative(locale, session.time)}
+                      </time>
                     </span>
-                    <bdi dir="ltr" {...stylex.props(sr.metadata, typeStep.uiXs)}>
-                      {session.workspacePath}
-                    </bdi>
+                    {project && <Fact icon="blocks">{project}</Fact>}
+                    {session.workspacePath && <Fact icon="folder">{session.workspacePath}</Fact>}
                   </span>
                 </Tooltip.Content>
               </Tooltip>
             )}
-            look="quiet"
+            note={qualifier}
             action={more}
-            keepTrailing
-            trailing={
-              attentionLabel ? (
-                <span {...stylex.props(sr.status, typeStep.uiXs)}>{attentionLabel}</span>
-              ) : (
-                running && <StatusDot tone="running" ring label={t("session.status.running")} />
-              )
-            }
+            trailing={signal && <WorkMark signal={signal} />}
           >
-            {qualifier ? (
-              <span {...stylex.props(sr.labeledTitle)}>
-                <bdi dir="auto" {...stylex.props(vocab.truncate)}>
-                  {title}
-                </bdi>
-                <span
-                  dir="rtl"
-                  {...stylex.props(sr.qualifier, sr.metadata, typeStep.uiXs, vocab.truncate)}
-                >
-                  <bdi dir="auto">{qualifier}</bdi>
-                </span>
-              </span>
-            ) : (
-              title
-            )}
+            {title}
           </AgentRow>
           <span id={description} hidden>
             {[project, session.workspacePath, time].filter(Boolean).join(" — ")}
           </span>
-        </div>
+        </motion.div>
       )}
     />
   );

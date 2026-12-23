@@ -1,12 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { createRef, type Ref, useId } from "react";
 import { create } from "zustand";
-import { DataView } from "@/ui/index";
-import { TextButton } from "@/ui/index";
+import { SkeletonList } from "@/ui/index";
 import { Disclosure, vocab } from "@flame/ui";
-import { AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
+import { AgentRow, AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
 import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
+import { FailureRow } from "@/features/sidebar/ui/FailureRow";
 import { ProjectRow } from "@/features/sidebar/ui/ProjectRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
@@ -16,7 +16,7 @@ import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
 import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
-import { workGroupHasRunning, workGroupPendingCount } from "@/features/navigation/public/workIndex";
+import { groupSignal } from "@/features/navigation/public/workIndex";
 import {
   ProjectNameDialog,
   useProjects,
@@ -24,10 +24,6 @@ import {
 } from "@/features/projects/public/projects";
 import { definePlugin } from "@/extensions/definePlugin";
 import { contributeLayout } from "@/extensions/contributeHelpers";
-import { space } from "@flame/ui/tokens.stylex";
-const pj = stylex.create({
-  archived: { paddingInline: space.s2, paddingBlock: space.s1 },
-});
 
 function ProjectGroupNode({
   group,
@@ -51,10 +47,9 @@ function ProjectGroupNode({
         project={group.project}
         active={shown}
         open={open}
-        count={group.sessions.length}
+        hasSessions={group.sessions.length > 0}
         sessionsId={sessionsId}
-        pending={workGroupPendingCount(group)}
-        running={workGroupHasRunning(group)}
+        signal={open ? undefined : groupSignal(group)}
         onOpen={() => access.openHome(group.project.id)}
         onToggle={() => toggle(key)}
         onNewSession={() => actions.createSession(group.project.id)}
@@ -110,32 +105,22 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
         run: onCreate,
       }}
     >
-      {hasProjects && (
-        <DataView
-          items={active}
-          isLoading={projects.isPending && groups === undefined}
-          failure={projects.isError && groups === undefined ? projects.error : undefined}
-          onRetry={() => void projects.refetch()}
-          skeletonCount={2}
-          skeletonVariant="compact"
-          loadingLabel={t("common.loading")}
-          error={{ title: t("projects.error.title"), size: "compact" }}
-        >
-          {render}
-        </DataView>
-      )}
+      {hasProjects &&
+        (active ? (
+          render(active)
+        ) : projects.isPending ? (
+          <SkeletonList count={2} variant="compact" label={t("common.loading")} />
+        ) : (
+          <FailureRow
+            failure={projects.error}
+            title={t("projects.error.title")}
+            onRetry={() => void projects.refetch()}
+          />
+        ))}
       {archived.length > 0 && (
-        <TextButton
-          type="button"
-          shape="row"
-          size="xs"
-          tone="faint"
-          aria-expanded={showArchived}
-          onClick={() => toggle("archived")}
-          className={stylex.props(pj.archived).className}
-        >
+        <AgentRow tone="faint" aria-expanded={showArchived} onClick={() => toggle("archived")}>
           {t("projects.archived", { count: archived.length })}
-        </TextButton>
+        </AgentRow>
       )}
       {showArchived && archived.length > 0 && render(archived)}
     </CollectionSection>

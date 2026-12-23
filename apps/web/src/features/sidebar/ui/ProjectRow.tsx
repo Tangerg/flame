@@ -1,25 +1,18 @@
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { AgentRow } from "@/ui/agent/index";
-import { StatusDot } from "@/ui/atoms/status-dot";
-import { Button, Tooltip, Icon } from "@flame/ui";
+import { chevron, Icon } from "@/ui/index";
+import { Button, Tooltip } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { type WorkProject } from "@/features/navigation/public/workIndex";
-import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-const pr = stylex.create({
-  count: { fontVariantNumeric: "tabular-nums", lineHeight: 1, color: color.foregroundFaint },
-  pending: { flexShrink: 0, fontWeight: weight.medium, color: color.warningSoftForeground },
-  trailing: { display: "inline-flex", alignItems: "center", gap: space.s1_5 },
-});
+import { type WorkProject, type WorkSignal } from "@/features/navigation/public/workIndex";
+import { WorkMark } from "./WorkMark";
 
 export function ProjectRow({
   project,
   active,
   open,
-  count,
+  hasSessions,
   sessionsId,
-  pending,
-  running,
+  signal,
   onOpen,
   onToggle,
   onNewSession,
@@ -28,10 +21,9 @@ export function ProjectRow({
   project: WorkProject;
   active: boolean;
   open: boolean;
-  count: number;
+  hasSessions: boolean;
   sessionsId: string;
-  pending: number;
-  running: boolean;
+  signal: WorkSignal | undefined;
   onOpen: () => void;
   onToggle: () => void;
   onNewSession: () => void;
@@ -46,20 +38,23 @@ export function ProjectRow({
       icon="blocks"
       revealOverflow
       leadingAction={
-        count > 0 && (
+        hasSessions && (
           <Tooltip>
             <Button
               data-chrome-focus=""
               aria-label={t("workIndex.row.projectSessions", { name: project.name })}
               aria-controls={sessionsId}
-              data-sidebar-chevron=""
               aria-expanded={open}
               onClick={onToggle}
               variant="ghost"
               isIconOnly
               size="sm"
             >
-              <Icon glyph={iconGlyph("chevron-right")} size="sm" />
+              <Icon
+                name="chevron-down"
+                size="md"
+                {...stylex.props(chevron.base, !open && chevron.shut)}
+              />
             </Button>
             <Tooltip.Content>
               {t("workIndex.row.projectSessions", { name: project.name })}
@@ -67,22 +62,7 @@ export function ProjectRow({
           </Tooltip>
         )
       }
-      trailing={
-        !open &&
-        count > 0 && (
-          <span {...stylex.props(pr.trailing)}>
-            {pending > 0 && (
-              <span {...stylex.props(pr.pending, typeStep.uiXs)}>
-                {t("workIndex.row.pending", { count: pending })}
-              </span>
-            )}
-            {pending === 0 && running && (
-              <StatusDot tone="running" ring label={t("session.status.running")} />
-            )}
-            <span {...stylex.props(pr.count, typeStep.uiSm)}>{count}</span>
-          </span>
-        )
-      }
+      trailing={signal && <WorkMark signal={signal} />}
       action={
         canCreateSession && (
           <Tooltip>
@@ -94,7 +74,7 @@ export function ProjectRow({
               isIconOnly
               size="sm"
             >
-              <Icon glyph={iconGlyph("plus")} size="sm" />
+              <Icon name="compose" size="sm" />
             </Button>
             <Tooltip.Content>
               {t("workIndex.row.newSession", { name: project.name })}

@@ -50,7 +50,6 @@ export function NavigationExample({ variant, locale, observe }: LabExampleProps)
           <AgentRow
             key={row.id}
             icon={row.icon}
-            look={scenario.look}
             active={selected === row.id}
             disabled={scenario.disabled}
             detail={scenario.detail ? localize(messages.samples.rowDetail, locale) : undefined}

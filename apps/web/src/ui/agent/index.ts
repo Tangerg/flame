@@ -35,5 +35,6 @@ export {
   AgentWorkIndexBody,
   AgentWorkIndexFooter,
   AgentWorkIndexGroupList,
+  AgentWorkIndexHeading,
   AgentWorkIndexSection,
 } from "@/ui/agent/work-index";

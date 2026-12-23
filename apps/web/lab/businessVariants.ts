@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import type { AgentActivityDisclosure, AgentRow } from "@/ui/agent/index";
+import type { AgentActivityDisclosure } from "@/ui/agent/index";
 import type { ReasoningBlock } from "@/features/chat/message/ui/cards/ReasoningBlock";
 import type { ComposerImageAttachment } from "@/features/composer/public/attachments";
 import type { DotTone } from "@/lib/tone";
@@ -21,7 +21,6 @@ export const statusVariants = [
 ] as const;
 
 type NavigationVariant = LabVariant & {
-  readonly look: ComponentProps<typeof AgentRow>["look"];
   readonly detail: boolean;
   readonly longLabel: boolean;
   readonly disabled: boolean;
@@ -31,7 +30,6 @@ export const navigationVariants = [
   {
     id: "default",
     title: messages.variants.default,
-    look: "row",
     detail: false,
     longLabel: false,
     disabled: false,
@@ -39,7 +37,6 @@ export const navigationVariants = [
   {
     id: "details",
     title: messages.variants.details,
-    look: "row",
     detail: true,
     longLabel: false,
     disabled: false,
@@ -47,7 +44,6 @@ export const navigationVariants = [
   {
     id: "long",
     title: messages.variants.long,
-    look: "row",
     detail: true,
     longLabel: true,
     disabled: false,
@@ -55,7 +51,6 @@ export const navigationVariants = [
   {
     id: "disabled",
     title: messages.variants.disabled,
-    look: "row",
     detail: false,
     longLabel: false,
     disabled: true,

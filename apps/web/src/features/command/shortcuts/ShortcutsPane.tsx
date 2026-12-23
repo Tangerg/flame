@@ -28,6 +28,7 @@ import {
   type ShortcutConflict,
   type ShortcutEdit,
   type ShortcutReplacement,
+  shortcutLabel,
   useEffectiveCommands,
   useShortcutOverrides,
 } from "@/features/command/public/shortcutOverrides";
@@ -232,7 +233,7 @@ function ShortcutRow({
               autoFocus
               aria-label={t("shortcuts.editAria", { action: row.label })}
               aria-describedby={statusId}
-              value={displayedCombo ? formatForDisplay(normalizeHotkey(displayedCombo)) : ""}
+              value={displayedCombo ? shortcutLabel(displayedCombo) : ""}
               readOnly
               {...stylex.props(sc.recorder)}
             />

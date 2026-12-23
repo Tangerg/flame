@@ -1,10 +1,10 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
-import { normalizeHotkey, formatForDisplay, formatHotkey, parseHotkey } from "@tanstack/hotkeys";
+import { formatHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { AgentRow } from "@/ui/agent/index";
-import { Icon, Kbd } from "@/ui/index";
+import { Icon, Kbd, reveal } from "@/ui/index";
 import { HoverTrack, vocab, Dropdown } from "@flame/ui";
 import { labelText, useLocale, useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
@@ -12,7 +12,10 @@ import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigatio
 import { describeWorkspaceViews, useWorkspaceViews } from "@/features/workspace/public/views";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
-import { useCommandCombo } from "@/features/command/public/shortcutOverrides";
+import {
+  useCommandCombo,
+  useCommandShortcutLabel,
+} from "@/features/command/public/shortcutOverrides";
 import {
   openWorkbenchSearch,
   WORKBENCH_SEARCH_COMMAND,
@@ -41,7 +44,11 @@ function ResourcesMenu() {
         if (open) openedFrom.current = workspace.navigation.activeViewId();
       }}
     >
-      <AgentRow icon="library" trailing={<Icon name="chevron-down" size="xs" />} ref={trigger}>
+      <AgentRow
+        icon="library"
+        trailing={<Icon name="chevron-down" size="xs" {...stylex.props(reveal.shown)} />}
+        ref={trigger}
+      >
         {t("sidebar.action.resources")}
       </AgentRow>
       <Dropdown.Popover
@@ -84,7 +91,8 @@ function SidebarActions() {
   const t = useT();
   const actions = useWorkIndexActions();
   const combo = useCommandCombo(WORKBENCH_SEARCH_COMMAND);
-  const shortcut = combo ? parseHotkey(combo) : undefined;
+  const hotkey = combo ? parseHotkey(combo) : undefined;
+  const shortcut = useCommandShortcutLabel(WORKBENCH_SEARCH_COMMAND);
 
   return (
     <HoverTrack styles={sb.stack}>
@@ -95,13 +103,16 @@ function SidebarActions() {
           openWorkbenchSearch();
         }}
         aria-haspopup="dialog"
-        aria-keyshortcuts={shortcut && !("code" in shortcut) ? formatHotkey(shortcut) : undefined}
-        revealOverflow
+        aria-keyshortcuts={hotkey && !("code" in hotkey) ? formatHotkey(hotkey) : undefined}
         trailing={
-          combo ? <Kbd variant="inline">{formatForDisplay(normalizeHotkey(combo))}</Kbd> : undefined
+          shortcut && (
+            <Kbd variant="inline" {...stylex.props(reveal.shown)}>
+              {shortcut}
+            </Kbd>
+          )
         }
       >
-        {t("workbenchSearch.title")}
+        {t("sidebar.action.search")}
       </AgentRow>
       <div {...stylex.props(vocab.column)}>
         <AgentRow

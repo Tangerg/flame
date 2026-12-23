@@ -1,25 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
-import { Icon, TextButton } from "@/ui/index";
-import { formatClock, formatDay, vocab } from "@flame/ui";
+import { AnimatePresence } from "motion/react";
+import { dayKey, formatClock, formatDay, vocab } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { AgentRow } from "@/ui/agent/index";
 import { SessionRow } from "@/features/sidebar/ui/SessionRow";
 import { useSidebar } from "./SidebarProvider";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { type WorkSession } from "@/features/navigation/public/workIndex";
-import { space } from "@flame/ui/tokens.stylex";
-const sl = stylex.create({
-  more: {
-    justifyContent: "space-between",
-    marginBlock: space.s0_5,
-    paddingInline: space.s2,
-    paddingBlock: space.s1,
-    textAlign: "start",
-  },
-  moreNested: { paddingInlineStart: "var(--nested-row-indent)" },
-});
 
 const VISIBLE_CAP = 5;
 
@@ -37,20 +27,10 @@ function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | unde
   return parts.map((path) => path.join("/"));
 }
 
-function activityLabels(sessions: readonly WorkSession[], locale: string): string[] {
-  const days = sessions.map((session) => formatDay(locale, session.time));
-  const distinct = (labels: string[]) => new Set(labels).size === sessions.length;
-  if (distinct(days)) return days;
-
-  const clocks = (precision: "minute" | "second" | "millisecond") =>
-    sessions.map((session) => formatClock(locale, session.time, precision));
-  for (const precision of ["minute", "second"] as const) {
-    const labels = clocks(precision);
-    if (distinct(labels)) return labels;
-  }
-  const precise = clocks("millisecond");
-  if (distinct(precise) || new Set(days).size === 1) return precise;
-  return precise.map((time, index) => `${days[index]} ${time}`.trim());
+function activityLabel(session: WorkSession, locale: string): string {
+  return dayKey(session.time) === dayKey(Date.now())
+    ? formatClock(locale, session.time)
+    : formatDay(locale, session.time);
 }
 
 function repeatedTitleQualifiers(
@@ -73,7 +53,8 @@ function repeatedTitleQualifiers(
     const distinctProjects =
       projects.every(Boolean) && new Set(projects).size === matches.length ? projects : undefined;
     const folders = distinctProjects ? undefined : distinctFolderLabels(matches);
-    const labels = distinctProjects ?? folders ?? activityLabels(matches, locale);
+    const labels =
+      distinctProjects ?? folders ?? matches.map((session) => activityLabel(session, locale));
     matches.forEach((session, index) => {
       const label = labels[index];
       if (label) qualifiers.set(session.id, label);
@@ -102,6 +83,8 @@ export function SessionList({
   const activeOlder = older.filter((session) => session.id === activeSessionId);
   const extraCount = older.length - activeOlder.length;
   const visibleOlder = showAll ? older : activeOlder;
+  const visible = [...recent, ...visibleOlder];
+  const order = visible.map((session) => session.id).join();
   const qualifiers = repeatedTitleQualifiers(sessions, t, locale);
   const renderRow = (session: WorkSession) => (
     <SessionRow
@@ -110,25 +93,26 @@ export function SessionList({
       qualifier={qualifiers.get(session.id)}
       active={session.id === activeSessionId && !(indented && session.favorite && pinnedVisible)}
       indented={indented}
+      order={order}
       onSelect={actions.selectSession}
     />
   );
 
   const disclosure = extraCount > 0 && (
-    <TextButton
-      key="show-more"
-      type="button"
+    <AgentRow
+      tone="faint"
+      indent={indented ? "nested" : "none"}
       aria-expanded={showAll}
       onClick={() => setShowAll((open) => !open)}
-      shape="row"
-      size="xs"
-      className={stylex.props(sl.more, indented && sl.moreNested).className}
     >
-      {showAll ? t("workIndex.showLess") : t("workIndex.showMore", { count: extraCount })}
-      <Icon name={showAll ? "chevron-up" : "chevron-down"} size="xs" />
-    </TextButton>
+      {t(showAll ? "workIndex.showLess" : "workIndex.showMore")}
+    </AgentRow>
   );
-  // Keep the row and its menu mounted when live activity moves it past Show more.
-  const rows = [...recent.map(renderRow), disclosure, ...visibleOlder.map(renderRow)];
-  return <div {...stylex.props(vocab.column)}>{rows}</div>;
+  return (
+    <div {...stylex.props(vocab.column)}>
+      {/* One keyed list keeps a row and its open menu mounted when activity moves it past the cap. */}
+      <AnimatePresence initial={false}>{visible.map(renderRow)}</AnimatePresence>
+      {disclosure}
+    </div>
+  );
 }

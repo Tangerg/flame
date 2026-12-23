@@ -3,10 +3,9 @@ import { useComposer } from "@/features/composer/public/composer";
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { useT, labelText, type Label } from "@/lib/i18n/index";
-import { normalizeHotkey, formatForDisplay } from "@tanstack/hotkeys";
 import { Kbd } from "@/ui/index";
 import { EmptyState, SearchOverlay } from "@flame/ui";
-import { useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
+import { shortcutLabel, useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
 import { COMMAND } from "@/features/command/public/commands";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
@@ -105,7 +104,7 @@ export function CommandMenu() {
               <span {...stylex.props(cmd.label)}>{choice.label}</span>
               {choice.combo && (
                 <Kbd variant="inline" {...stylex.props(cmd.keys)}>
-                  {formatForDisplay(normalizeHotkey(choice.combo))}
+                  {shortcutLabel(choice.combo)}
                 </Kbd>
               )}
             </>

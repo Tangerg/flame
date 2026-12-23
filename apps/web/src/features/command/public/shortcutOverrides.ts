@@ -2,7 +2,12 @@ import { useMemo } from "react";
 import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { formatForDisplay, normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
+import {
+  detectPlatform,
+  formatForDisplay,
+  normalizeHotkey,
+  validateHotkey,
+} from "@tanstack/hotkeys";
 import { rehydrateOrDefault } from "@/lib/persistedStore";
 import { type Paired } from "@/lib/persistedStore";
 import { type Label } from "@/lib/i18n/index";
@@ -151,7 +156,14 @@ export function useCommandCombo(commandId: string): string | undefined {
   return useEffectiveCommands().find((command) => command.id === commandId)?.combo;
 }
 
+// macOS writes a shortcut as one run of symbols; the library separates them with spaces.
+export function shortcutLabel(combo: string): string {
+  return formatForDisplay(normalizeHotkey(combo), {
+    separatorToken: detectPlatform() === "mac" ? "" : undefined,
+  });
+}
+
 export function useCommandShortcutLabel(commandId: string): string | undefined {
   const combo = useCommandCombo(commandId);
-  return combo && formatForDisplay(normalizeHotkey(combo));
+  return combo && shortcutLabel(combo);
 }

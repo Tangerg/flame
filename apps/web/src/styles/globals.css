@@ -381,14 +381,7 @@ body,
   flex-direction: column;
   contain: layout paint;
   background: var(--app-drawer-surface);
-}
-
-[data-sidebar-chevron] > svg {
-  transition: rotate var(--polish-fast);
-}
-
-[data-sidebar-chevron][aria-expanded="true"] > svg {
-  rotate: 90deg;
+  --row-ink: var(--muted);
 }
 
 .agent-seam-rail,
@@ -870,25 +863,18 @@ body,
   display: none;
 }
 
-.truncate-fade {
-  --truncate-fade-width: calc(var(--spacing) * 4);
-  display: block;
-  width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: clip;
-  white-space: nowrap;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    #000 calc(100% - var(--truncate-fade-width)),
-    transparent
-  );
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--truncate-fade-width)), transparent);
-}
-
 .agent-index-scroll {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+
+.agent-index-section:not(:empty) ~ .agent-index-section {
+  margin-block-start: var(--density-navigation-section-gap);
+}
+
+/* Sections that are still a single action read as one list. */
+.agent-index-section:not(:empty, :has(h2)) + .agent-index-section:not(:has(h2)) {
+  margin-block-start: 0;
 }
 
 /* Reserve the selection fill for the current history row while its list is expanded. */

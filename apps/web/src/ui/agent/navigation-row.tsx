@@ -1,16 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 import { clsx } from "clsx";
-import { Icon, type IconName } from "@/ui/index";
-import { reveal } from "@/ui/index";
+import { chevron, Icon, type IconName, reveal } from "@/ui/index";
+import { rowControl } from "@/ui/agent/row-control";
 import {
   ButtonPrimitive,
   type ButtonPrimitiveProps,
+  GlyphSwap,
+  ItemHighlight,
   Tooltip,
   type TooltipActions,
   useClampedText,
+  useHoverTrackItem,
+  vocab,
 } from "@flame/ui";
-import { ItemHighlight, useHoverTrackItem, vocab } from "@flame/ui";
 import {
   color,
   leading,
@@ -34,12 +37,19 @@ const rowStyles = stylex.create({
     paddingInline: space.s2,
     borderWidth: 0,
     textAlign: "start",
+    // A dense index rests its rows on quieter ink; the row in use reads at full strength.
     color: {
-      default: color.foreground,
+      default: `var(--row-ink, ${color.foreground})`,
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
+      ":is([data-active])": color.foreground,
+    },
+    "--row-glyph-ink": {
+      default: color.muted,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
+      ":is([data-active])": color.foreground,
     },
     backgroundColor: {
-      default: "transparent",
+      default: "var(--row-fill, transparent)",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.navHover,
       ":focus-visible": surface.navHover,
       ":is([data-active])": "var(--wash-nav-current)",
@@ -52,7 +62,8 @@ const rowStyles = stylex.create({
   },
   tracked: {
     backgroundColor: {
-      default: "transparent",
+      default: "var(--row-fill, transparent)",
+      ":not([data-active]):has(> [data-slot=item-highlight])": "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": "transparent",
       ":focus-visible": surface.navHover,
       ":is([data-active])": "var(--wash-nav-current)",
@@ -68,26 +79,65 @@ const rowStyles = stylex.create({
     paddingBlock: space.s2,
   },
   nested: { paddingInlineStart: "var(--nested-row-indent)" },
-  actioned: {
-    paddingInlineEnd: {
-      default: "calc(var(--spacing) * (2 + 6 * var(--reveal, 1)))",
-      "@media (hover: none)": space.s8,
+  faint: {
+    color: {
+      default: color.foregroundFaint,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
     },
   },
-  actionInset: { paddingInlineEnd: space.s8 },
+  failed: { "--row-glyph-ink": color.dangerSoftForeground },
   fade: {
     transitionProperty: "opacity",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },
-  glyph: { flexShrink: 0, color: color.muted },
+  glyph: {
+    display: "flex",
+    flexShrink: 0,
+    color: "var(--row-glyph-ink)",
+    transitionProperty: "color, opacity",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
   glyphStacked: { marginTop: "1px" },
   stack: { display: "flex", minWidth: 0, flex: 1, flexDirection: "column", gap: "1px" },
-  line: { display: "flex", minWidth: 0, alignItems: "center", gap: space.s2 },
+  line: { display: "flex", minWidth: 0, alignItems: "center" },
   lineStacked: { lineHeight: leading.body },
   lineAlone: { lineHeight: leading.snug },
   label: { minWidth: 0, flex: 1 },
-  trailing: { flexShrink: 0 },
+  clip: { overflow: "hidden", whiteSpace: "nowrap" },
+  clipped: {
+    maskImage: {
+      default: "linear-gradient(to right, #000 calc(100% - 20px), transparent)",
+      ":dir(rtl)": "linear-gradient(to left, #000 calc(100% - 20px), transparent)",
+    },
+  },
+  // The action takes the place of everything here, so approaching a row moves nothing in it.
+  trailing: {
+    display: "inline-flex",
+    flexShrink: 0,
+    alignItems: "center",
+    gap: space.s2,
+    marginInlineStart: space.s2,
+  },
+  // As wide as the leading icon, to put every mark in one column.
+  mark: {
+    display: "inline-flex",
+    justifyContent: "center",
+    minInlineSize: "var(--icon-md)",
+  },
+  actionColumn: {
+    flexShrink: 0,
+    inlineSize: {
+      default: "calc(var(--spacing) * 6 * var(--reveal, 1))",
+      "@media (hover: none)": space.s6,
+    },
+  },
+  note: {
+    maxInlineSize: "14ch",
+    fontVariantNumeric: "tabular-nums",
+    color: color.foregroundFaint,
+  },
   detail: { minWidth: 0, lineHeight: leading.body, color: color.foregroundFaint },
   host: { position: "relative", userSelect: "none" },
   leadingActionSlot: {
@@ -107,90 +157,117 @@ const rowStyles = stylex.create({
     display: "grid",
     placeItems: "center",
   },
-  quiet: {
-    color: {
-      default: color.muted,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
-      ":is([data-active])": color.foreground,
-    },
-  },
 });
 
-const ROW_GROUP = [reveal.host] as const;
+const AT_REST = [reveal.displaced, rowStyles.fade] as const;
 
-const RESTING_GLYPH = [reveal.displaced, rowStyles.fade] as const;
-
-const HOVER_ACTION = [reveal.shown, rowStyles.fade] as const;
+const ON_APPROACH = [reveal.shown, rowStyles.fade] as const;
 
 interface AgentRowProps extends Omit<ButtonPrimitiveProps, "children" | "className"> {
   className?: string;
   styles?: stylex.StyleXStyles;
   active?: boolean;
   icon?: IconName;
+  /** Set on a row that folds its own list: approaching it turns the icon into a chevron. */
+  expanded?: boolean;
+  /** Tells apart rows that share a label. */
+  note?: string;
   detail?: ReactNode;
   trailing?: ReactNode;
-  keepTrailing?: boolean;
+  /** A control that takes the icon's place on approach. */
   leadingAction?: ReactNode;
+  /** A control that takes the trailing content's place on approach. */
   action?: ReactNode;
   indent?: "none" | "nested";
-  look?: "row" | "quiet";
+  tone?: "row" | "faint" | "failed";
   revealOverflow?: boolean;
   children?: ReactNode;
 }
 
-function rowSkin({
+function AgentRowGlyph({
+  icon,
+  expanded,
+  displaced,
   stacked,
-  indent,
-  actioned,
-  look,
 }: {
+  icon: IconName;
+  expanded: boolean | undefined;
+  displaced: boolean;
   stacked: boolean;
-  indent: NonNullable<AgentRowProps["indent"]>;
-  actioned: boolean;
-  look: NonNullable<AgentRowProps["look"]>;
 }) {
-  return [
-    rowStyles.base,
-    typeStep.uiMd,
-    stacked && rowStyles.stacked,
-    indent === "nested" && rowStyles.nested,
-    actioned && rowStyles.actioned,
-    look === "quiet" && rowStyles.quiet,
-  ];
+  const glyph = <Icon name={icon} size="md" />;
+  return (
+    <span
+      {...stylex.props(
+        rowStyles.glyph,
+        stacked && rowStyles.glyphStacked,
+        displaced && reveal.displaced,
+      )}
+    >
+      {expanded === undefined ? (
+        glyph
+      ) : (
+        <GlyphSwap
+          rest={glyph}
+          hover={
+            <Icon
+              name="chevron-down"
+              size="md"
+              {...stylex.props(chevron.base, !expanded && chevron.shut)}
+            />
+          }
+        />
+      )}
+    </span>
+  );
 }
 
 function AgentRowLabel({
   labelRef,
+  clipped,
+  note,
   trailing,
-  displaceTrailing,
+  hasAction,
   detail,
   children,
 }: {
-  labelRef?: Ref<HTMLSpanElement>;
+  labelRef: Ref<HTMLSpanElement>;
+  clipped: boolean;
+  note: string | undefined;
   trailing: ReactNode;
-  displaceTrailing: boolean;
+  hasAction: boolean;
   detail: ReactNode;
   children: ReactNode;
 }) {
+  const plain = typeof children === "string";
   return (
     <span {...stylex.props(rowStyles.stack)}>
       <span {...stylex.props(rowStyles.line, detail ? rowStyles.lineStacked : rowStyles.lineAlone)}>
         <span
           ref={labelRef}
-          dir={typeof children === "string" ? "auto" : undefined}
-          {...stylex.props(rowStyles.label, vocab.truncate)}
+          dir={plain ? "auto" : undefined}
+          {...stylex.props(
+            rowStyles.label,
+            plain ? rowStyles.clip : vocab.truncate,
+            clipped && rowStyles.clipped,
+          )}
         >
           {children}
         </span>{" "}
-        {trailing && (
+        {note || trailing ? (
           <span
-            data-reveal={displaceTrailing ? "rest" : undefined}
-            className={
-              stylex.props(rowStyles.trailing, displaceTrailing && RESTING_GLYPH).className
-            }
+            data-reveal={hasAction ? "rest" : undefined}
+            {...stylex.props(rowStyles.trailing, hasAction && AT_REST)}
           >
-            {trailing}
+            {note && (
+              <span dir="rtl" {...stylex.props(rowStyles.note, typeStep.uiXs, vocab.truncate)}>
+                <bdi dir="auto">{note}</bdi>
+              </span>
+            )}
+            {trailing && <span {...stylex.props(rowStyles.mark)}>{trailing}</span>}
           </span>
+        ) : (
+          hasAction && <span aria-hidden {...stylex.props(rowStyles.actionColumn)} />
         )}
       </span>{" "}
       {detail != null && (
@@ -203,13 +280,14 @@ function AgentRowLabel({
 export function AgentRow({
   active,
   icon,
+  expanded,
+  note,
   detail,
   trailing,
-  keepTrailing = false,
   leadingAction,
   action,
   indent = "none",
-  look = "row",
+  tone = "row",
   revealOverflow = false,
   className,
   styles: callerStyles,
@@ -218,31 +296,32 @@ export function AgentRow({
   ...props
 }: AgentRowProps) {
   const track = useHoverTrackItem();
-  const revealsAction = Boolean(action);
-  const keepActionInset = revealsAction && keepTrailing && Boolean(trailing);
-  const overflowText = revealOverflow && typeof children === "string" ? children : undefined;
+  const text = typeof children === "string" ? children : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const tooltipActions = useRef<TooltipActions>(null);
-  const clipped = useClampedText(labelRef, overflowText ?? "");
+  const clipped = useClampedText(labelRef, text);
   useLayoutEffect(() => {
     // Leaving the row can restore its width while the pointer moves into the tooltip.
     if (!clipped && labelRef.current?.closest(".agent-row")?.matches(":hover, :focus-visible"))
       tooltipActions.current?.close();
-  }, [clipped, overflowText]);
+  }, [clipped, text]);
+  const stacked = Boolean(detail);
+  const wrapped = Boolean(action || leadingAction);
   const skin = stylex.props(
-    rowSkin({
-      stacked: Boolean(detail),
-      indent: leadingAction ? "nested" : indent,
-      actioned: revealsAction,
-      look,
-    }),
+    rowStyles.base,
+    typeStep.uiMd,
+    stacked && rowStyles.stacked,
+    indent === "nested" && rowStyles.nested,
+    tone === "faint" && rowStyles.faint,
+    tone === "failed" && rowStyles.failed,
     track ? rowStyles.tracked : null,
-    keepActionInset && rowStyles.actionInset,
+    !wrapped && reveal.host,
     callerStyles,
   );
   const button = (
     <ButtonPrimitive
       data-focus-inset=""
+      aria-expanded={expanded}
       {...props}
       type={type}
       data-active={active ? "" : undefined}
@@ -254,54 +333,62 @@ export function AgentRow({
       className={clsx("agent-row", skin.className, className)}
     >
       {track?.hovered && <ItemHighlight layoutId={track.layoutId} />}
-      {icon && !leadingAction && (
-        <Icon
-          name={icon}
-          size="md"
-          {...stylex.props(rowStyles.glyph, detail ? rowStyles.glyphStacked : null)}
+      {icon && (
+        <AgentRowGlyph
+          icon={icon}
+          expanded={expanded}
+          displaced={Boolean(leadingAction)}
+          stacked={stacked}
         />
       )}
       <AgentRowLabel
-        labelRef={overflowText ? labelRef : undefined}
+        labelRef={labelRef}
+        clipped={clipped}
+        note={note}
         trailing={trailing}
-        displaceTrailing={revealsAction && !keepActionInset}
+        hasAction={Boolean(action)}
         detail={detail}
       >
         {children}
       </AgentRowLabel>
     </ButtonPrimitive>
   );
-  const row = overflowText ? (
-    <Tooltip
-      canOpen={() => {
-        // Revealing More can narrow the title on the first hover or focus.
-        const label = labelRef.current;
-        return label !== null && label.scrollWidth > label.clientWidth;
-      }}
-      actionsRef={tooltipActions}
-      delay={500}
-    >
-      {button}
-      <Tooltip.Content placement="right" offset={8}>
-        <span aria-hidden="true" dir="auto">
-          {overflowText}
-        </span>
-      </Tooltip.Content>
-    </Tooltip>
-  ) : (
-    button
-  );
+  const row =
+    revealOverflow && text !== undefined ? (
+      <Tooltip
+        canOpen={() => {
+          // Revealing More can narrow the title on the first hover or focus.
+          const label = labelRef.current;
+          return label !== null && label.scrollWidth > label.clientWidth;
+        }}
+        actionsRef={tooltipActions}
+        delay={500}
+      >
+        {button}
+        <Tooltip.Content placement="right" offset={8}>
+          <span aria-hidden="true" dir="auto">
+            {text}
+          </span>
+        </Tooltip.Content>
+      </Tooltip>
+    ) : (
+      button
+    );
 
-  if (!action && !leadingAction) return row;
+  if (!wrapped) return row;
 
   return (
-    <div className={stylex.props(rowStyles.host, ROW_GROUP).className}>
-      {leadingAction && <span {...stylex.props(rowStyles.leadingActionSlot)}>{leadingAction}</span>}
+    <div {...stylex.props(rowStyles.host, reveal.host)}>
+      {leadingAction && (
+        <span data-reveal="hover" {...stylex.props(rowStyles.leadingActionSlot, ON_APPROACH)}>
+          {leadingAction}
+        </span>
+      )}
       {row}
       {action && (
         <span
           data-reveal="hover"
-          className={stylex.props(rowStyles.actionSlot, HOVER_ACTION).className}
+          {...stylex.props(rowStyles.actionSlot, rowControl.slot, ON_APPROACH)}
         >
           {action}
         </span>

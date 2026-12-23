@@ -27,13 +27,13 @@ export type {
   WorkProject,
   WorkProjectGroup,
   WorkSession,
+  WorkSignal,
 } from "@/features/navigation/domain/workIndex";
 export {
+  groupSignal,
   sessionIsRunning,
   sessionIsWaiting,
-  sessionNeedsAttention,
-  workGroupHasRunning,
-  workGroupPendingCount,
+  sessionSignal,
 } from "@/features/navigation/domain/workIndex";
 
 export function contributeWorkIndexItem(ctx: Contributor, item: WorkIndexItemSpec): void {

@@ -3,31 +3,8 @@ import { Children, type ReactNode, type Ref, useId } from "react";
 import { useT } from "@/lib/i18n/index";
 import { type Section, useSidebar } from "./SidebarProvider";
 import { Button, ContentVisibility, Disclosure, Tooltip } from "@flame/ui";
-import { color, font, space, type, weight } from "@flame/ui/tokens.stylex";
 import { Icon, reveal } from "@/ui/index";
-import { AgentRow } from "@/ui/agent/index";
-
-const styles = stylex.create({
-  header: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.s1,
-    minHeight: "max(var(--density-row-height), var(--control-target-min))",
-    paddingInlineEnd: space.s1,
-  },
-  heading: {
-    minWidth: 0,
-    flex: 1,
-    margin: 0,
-    fontFamily: font.sans,
-    fontWeight: weight.medium,
-    color: color.muted,
-  },
-  trigger: { fontWeight: weight.medium },
-  count: { fontVariantNumeric: "tabular-nums", flexShrink: 0 },
-  content: { paddingBlockStart: space.s1 },
-});
+import { AgentRow, AgentWorkIndexHeading } from "@/ui/agent/index";
 
 export function CollectionSection({
   section,
@@ -52,13 +29,7 @@ export function CollectionSection({
   const hasContent = Children.toArray(children).length > 0;
   if (!hasContent && action) {
     return (
-      <AgentRow
-        ref={action.ref}
-        icon="plus"
-        look="quiet"
-        disabled={action.disabled}
-        onClick={action.run}
-      >
+      <AgentRow ref={action.ref} icon="plus" disabled={action.disabled} onClick={action.run}>
         {action.label}
       </AgentRow>
     );
@@ -67,47 +38,36 @@ export function CollectionSection({
 
   return (
     <Disclosure open={open}>
-      <div {...stylex.props(styles.header, reveal.host)}>
-        <h2 {...stylex.props(styles.heading, type.uiSm)}>
-          <AgentRow
-            icon="chevron-right"
-            data-sidebar-chevron=""
-            look="quiet"
-            styles={[styles.trigger, type.uiSm]}
-            aria-expanded={open}
-            aria-controls={contentId}
-            onClick={() => toggle(section)}
-            trailing={
-              !open &&
-              collapsedCount > 0 && <span {...stylex.props(styles.count)}>{collapsedCount}</span>
-            }
-          >
-            {t(`workIndex.section.${section}`)}
-          </AgentRow>
-        </h2>
-        {action && (
-          <Tooltip disabled={action.disabled}>
-            <Button
-              ref={action.ref}
-              aria-label={action.label}
-              disabled={action.disabled}
-              onClick={action.run}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              data-reveal="hover"
-              {...stylex.props(reveal.shown)}
-            >
-              <Icon name="plus" size="sm" />
-            </Button>
-            <Tooltip.Content>{action.label}</Tooltip.Content>
-          </Tooltip>
-        )}
-      </div>
+      <AgentWorkIndexHeading
+        open={open}
+        controls={contentId}
+        count={!open && collapsedCount > 0 ? collapsedCount : undefined}
+        onToggle={() => toggle(section)}
+        action={
+          action && (
+            <Tooltip disabled={action.disabled}>
+              <Button
+                ref={action.ref}
+                aria-label={action.label}
+                disabled={action.disabled}
+                onClick={action.run}
+                variant="ghost"
+                size="sm"
+                isIconOnly
+                data-reveal="hover"
+                {...stylex.props(reveal.shown)}
+              >
+                <Icon name="plus" size="sm" />
+              </Button>
+              <Tooltip.Content>{action.label}</Tooltip.Content>
+            </Tooltip>
+          )
+        }
+      >
+        {t(`workIndex.section.${section}`)}
+      </AgentWorkIndexHeading>
       <Disclosure.Content id={contentId} keepMounted inert={!open}>
-        <ContentVisibility visible={open}>
-          <div {...stylex.props(styles.content)}>{children}</div>
-        </ContentVisibility>
+        <ContentVisibility visible={open}>{children}</ContentVisibility>
       </Disclosure.Content>
     </Disclosure>
   );

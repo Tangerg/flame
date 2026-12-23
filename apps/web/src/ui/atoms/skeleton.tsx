@@ -18,9 +18,9 @@ const styles = stylex.create({
   rowStacked: { display: "flex", flexDirection: "column", gap: space.s1_5, paddingBlock: space.s2 },
   rowCompact: {
     display: "flex",
-    height: "calc(var(--spacing) * 7)",
+    height: "max(var(--density-row-height), var(--control-target-min))",
     alignItems: "center",
-    gap: space.s2,
+    gap: "var(--density-row-gap)",
     paddingInline: space.s2,
   },
   listStacked: {
@@ -29,12 +29,7 @@ const styles = stylex.create({
     gap: space.s2,
     paddingBlock: space.s2,
   },
-  listCompact: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s0_5,
-    paddingBlock: space.s1,
-  },
+  listCompact: { display: "flex", flexDirection: "column" },
   text: {
     display: "flex",
     flexDirection: "column",
@@ -70,12 +65,15 @@ export function SkeletonText({ label = "Loading…" }: { label?: string }) {
   );
 }
 
-function SkeletonRow({ variant }: { variant: SkeletonListVariant }) {
-  if (variant === "compact") {
+// Uneven widths read as titles; equal bars read as a control.
+const LABEL_WIDTHS = ["72%", "54%", "64%", "46%"] as const;
+
+function SkeletonRow({ variant, index }: { variant: SkeletonListVariant; index: number }) {
+  if (variant !== "stacked") {
     return (
       <div {...stylex.props(styles.rowCompact)}>
-        <SkeletonLine width="14px" height={14} />
-        <SkeletonLine width="62%" height={8} />
+        {variant === "compact" && <SkeletonLine width="var(--icon-md)" height="var(--icon-md)" />}
+        <SkeletonLine width={LABEL_WIDTHS[index % LABEL_WIDTHS.length]} height={8} />
       </div>
     );
   }
@@ -87,7 +85,8 @@ function SkeletonRow({ variant }: { variant: SkeletonListVariant }) {
   );
 }
 
-export type SkeletonListVariant = "stacked" | "compact";
+/** `compact` stands in for icon rows and `label` for rows of text alone. */
+export type SkeletonListVariant = "stacked" | "compact" | "label";
 
 export function SkeletonList({
   count = 4,
@@ -102,13 +101,13 @@ export function SkeletonList({
   const Container = announcesLoading ? "output" : "div";
   return (
     <Container
-      {...stylex.props(variant === "compact" ? styles.listCompact : styles.listStacked)}
+      {...stylex.props(variant === "stacked" ? styles.listStacked : styles.listCompact)}
       aria-busy="true"
       aria-live={announcesLoading ? "polite" : undefined}
     >
       {announcesLoading && <span className="sr-only">{label}</span>}
       {Array.from({ length: count }, (_, i) => (
-        <SkeletonRow key={i} variant={variant} />
+        <SkeletonRow key={i} variant={variant} index={i} />
       ))}
     </Container>
   );

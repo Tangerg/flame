@@ -46,6 +46,12 @@ measure. An icon-only action needs an accessible name on its control.
   choices across resize. A compact drawer must return focus when dismissed.
   Slide the desktop sidebar at its open width. Keep labels on one line and
   remove a closing section from keyboard navigation as soon as it folds.
+- Start section names, icons and session titles on one leading edge. Give a
+  row's state a single mark in one trailing column: running, waiting, failed
+  or unread. Leave words and counts to its hover card and accessible name. On
+  approach the row's action replaces the mark, and a folder's chevron its
+  icon, in the same place. A folded group shows the most pressing mark inside
+  it. Show a failed load as one row that retries.
 - The Session title and sidebar row expose the same actions. Keep the title
   visible while its details load. Show the welcome layout only for a draft or
   a confirmed empty Session. Let the dialog finish closing before releasing

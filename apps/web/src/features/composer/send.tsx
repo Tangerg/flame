@@ -2,8 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { use, useCallback } from "react";
 import { motion } from "motion/react";
-import { formatForDisplay, normalizeHotkey } from "@tanstack/hotkeys";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import { shortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { COMPOSER_KEY_BINDING } from "@/features/composer/public/extensionPoints";
 import { useMotion } from "@/lib/motion";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
@@ -105,11 +105,7 @@ function SendButton() {
         {...stylex.props(composerStyles.runActions)}
       >
         <Tooltip.Button
-          shortcut={
-            !disabled && !needsFolder && shortcut
-              ? formatForDisplay(normalizeHotkey(shortcut))
-              : undefined
-          }
+          shortcut={!disabled && !needsFolder && shortcut ? shortcutLabel(shortcut) : undefined}
           focusableWhenDisabled
           disabled={disabled}
           isPending={showStop ? stopping : sending}

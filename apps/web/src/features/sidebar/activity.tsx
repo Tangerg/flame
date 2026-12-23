@@ -1,8 +1,10 @@
-import { DataView } from "@/ui/index";
+import { SkeletonList } from "@/ui/index";
+import { useT } from "@/lib/i18n/index";
 import { useAgentSessions } from "@/features/agent/public/session";
 import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { AttentionSection } from "@/features/sidebar/ui/AttentionSection";
+import { FailureRow } from "@/features/sidebar/ui/FailureRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
 import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
@@ -18,16 +20,13 @@ function PinnedSection() {
 
   return (
     <CollectionSection section="pinned">
-      <SessionList
-        sessions={pinned}
-        actions={actions}
-        activeSessionId={activeSessionId}
-      />
+      <SessionList sessions={pinned} actions={actions} activeSessionId={activeSessionId} />
     </CollectionSection>
   );
 }
 
 function RecentSection() {
+  const t = useT();
   const catalog = useAgentSessions();
   const { phase } = useRuntimeServiceStatus();
   const { activeSessionId, recents } = useSidebar().index;
@@ -40,18 +39,17 @@ function RecentSection() {
 
   return (
     <CollectionSection section="recent">
-      <DataView
-        items={sessions}
-        isLoading={catalog.isPending}
-        failure={catalog.data === undefined ? catalog.error : undefined}
-        onRetry={() => void catalog.refetch()}
-        skeletonVariant="compact"
-        error={{ size: "compact" }}
-      >
-        {(items) => (
-          <SessionList sessions={items} activeSessionId={activeSessionId} actions={actions} />
-        )}
-      </DataView>
+      {catalog.isPending ? (
+        <SkeletonList variant="label" label={t("common.loading")} />
+      ) : catalog.data === undefined ? (
+        <FailureRow
+          failure={catalog.error}
+          title={t("sessions.error.title")}
+          onRetry={() => void catalog.refetch()}
+        />
+      ) : (
+        <SessionList sessions={sessions} activeSessionId={activeSessionId} actions={actions} />
+      )}
     </CollectionSection>
   );
 }

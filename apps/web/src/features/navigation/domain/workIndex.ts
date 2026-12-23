@@ -50,20 +50,24 @@ export function sessionIsWaiting(session: WorkSession): boolean {
   return session.status === "waiting";
 }
 
-export function sessionNeedsAttention(session: WorkSession): boolean {
-  return (
-    sessionIsWaiting(session) ||
-    session.unreadOutcome?.kind === "failure" ||
-    Boolean(session.childFailures?.length || session.pendingReviews)
-  );
+// Most pressing first: a group reports only the strongest signal among its sessions.
+const SIGNALS = ["waiting", "failure", "childFailure", "review", "running", "result"] as const;
+
+export type WorkSignal = (typeof SIGNALS)[number];
+
+export function sessionSignal(session: WorkSession): WorkSignal | undefined {
+  if (sessionIsWaiting(session)) return "waiting";
+  if (session.unreadOutcome?.kind === "failure") return "failure";
+  if (session.childFailures?.length) return "childFailure";
+  if (session.pendingReviews) return "review";
+  if (sessionIsRunning(session)) return "running";
+  if (session.unreadOutcome) return "result";
+  return undefined;
 }
 
-export function workGroupPendingCount(group: { sessions: readonly WorkSession[] }): number {
-  return group.sessions.filter(sessionNeedsAttention).length;
-}
-
-export function workGroupHasRunning(group: { sessions: readonly WorkSession[] }): boolean {
-  return group.sessions.some(sessionIsRunning);
+export function groupSignal(group: { sessions: readonly WorkSession[] }): WorkSignal | undefined {
+  const present = new Set(group.sessions.map(sessionSignal));
+  return SIGNALS.find((signal) => present.has(signal));
 }
 
 export interface WorkIndexContent {

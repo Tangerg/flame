@@ -1,12 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { vocab } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
-import { DataError } from "@/ui/atoms/data-error";
 import { useT } from "@/lib/i18n/index";
 import { useWorkAttention } from "@/features/navigation/public/workIndex";
 import { useSidebar } from "./SidebarProvider";
-import { space } from "@flame/ui/tokens.stylex";
 import { CollectionSection } from "./CollectionSection";
+import { FailureRow } from "./FailureRow";
 
 const styles = stylex.create({
   list: { listStyle: "none", margin: 0, padding: 0 },
@@ -26,7 +25,6 @@ export function AttentionSection() {
           {pending.map(({ id, title, detail, open }) => (
             <li key={id}>
               <AgentRow
-                look="quiet"
                 revealOverflow
                 detail={<bdi>{detail}</bdi>}
                 onClick={({ currentTarget }) => open(currentTarget)}
@@ -38,13 +36,9 @@ export function AttentionSection() {
         </ul>
       )}
       {inputFailure && (
-        <DataError
+        <FailureRow
           failure={inputFailure}
           title={t("workIndex.pending.loadFailed")}
-          sub=""
-          size="compact"
-          align="start"
-          style={{ paddingInline: space.s2 }}
           onRetry={() => void retry()}
         />
       )}
