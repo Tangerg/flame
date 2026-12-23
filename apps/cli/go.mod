@@ -14,11 +14,11 @@ require (
 	github.com/Tangerg/oolong/ui v0.41.4
 	github.com/Tangerg/scope/httpguard v0.81.0
 	github.com/Tangerg/scope/tools v0.81.0
-	github.com/mattn/go-shellwords v1.0.17
+	github.com/mattn/go-shellwords v1.0.18
 	github.com/muesli/cancelreader v0.2.2
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/fileflow v0.6.1
-	github.com/spf13/pathologize v1.1.1
+	github.com/spf13/fileflow v0.7.0
+	github.com/spf13/pathologize v1.2.0
 	github.com/spf13/pflag v1.1.0
 	github.com/spf13/viper v1.21.0
 	github.com/yuin/goldmark v1.8.8

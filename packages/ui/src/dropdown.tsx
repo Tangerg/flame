@@ -208,9 +208,11 @@ function Selectable({
   return (
     <SelectionContext value={selection}>
       {selection.mode === "single" ? (
-        <BaseMenu.RadioGroup
+        <BaseMenu.RadioGroup<string | null>
           value={[...selection.keys][0] ?? null}
-          onValueChange={(key: string) => selection.toggle(key)}
+          onValueChange={(key) => {
+            if (key !== null) selection.toggle(key);
+          }}
           render={children}
         />
       ) : (

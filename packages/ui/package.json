@@ -128,23 +128,23 @@
     "react-dom": "^19.3.1"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@flame/icons": "*",
-    "@legendapp/list": "3.9.4",
+    "@legendapp/list": "3.10.0",
     "@stylexjs/stylex": "^0.19.2",
     "@types/mdast": "^4.0.4",
     "clsx": "^2.1.1",
-    "d3-scale": "4.0.2",
-    "d3-shape": "3.2.0",
+    "d3-scale": "4.0.3",
+    "d3-shape": "3.2.1",
     "diff": "9.0.0",
     "react-aria-components": "1.23.0",
     "react-zoom-pan-pinch": "4.4.0",
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.7",
+    "@babel/core": "^8.1.9",
     "@babel/preset-react": "^8.1.5",
-    "@babel/preset-typescript": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.8",
     "@flame/icons": "*",
     "@stylexjs/babel-plugin": "^0.19.2",
     "@types/d3-scale": "4.0.9",
@@ -153,10 +153,10 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "lightningcss": "^1.33.0",
-    "motion": "^15.0.2",
+    "motion": "^15.0.3",
     "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

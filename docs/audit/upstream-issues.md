@@ -24,16 +24,23 @@ checks pass.
 
 ## A2UI parser dependency
 
-The locked `@a2ui/agent@0.4.0`, `@a2ui/react@0.17.1` and `@a2ui/web_core@0.18.0` still resolve
-`zod@3.25.76`. A2UI needs to move its parser and React peer dependency to
-a release covered by the fix for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
+`@a2ui/web_core@0.19.0` and `@a2ui/react@0.17.2` declare `zod@^4.6.6`, but their code still
+reads Zod 3 internals. On Zod 4 a rejected component throws a `TypeError` instead of an
+`A2uiValidationError`, and the child references of a component are not found. The root
+`overrides` give both packages `zod@3.25.76`, the release upstream tests them with.
+That release is not covered by the fix for
+[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
+
+Remove both overrides, and the `zod3` alias GenUI writes its schemas with, when A2UI runs on
+Zod 4 ([#4884](https://github.com/a2ui-project/a2ui/pull/4884)). Reject an unknown component
+property and read the child references of a `Button` to check.
 
 Retest the installed GenUI catalog and bounded Express admission when that
 dependency advances. Until then, Flame limits the incoming [Express source](../../plugins/genui/component/expressSurface.ts)
 and bounds the [surface graph and action context](../../plugins/genui/contracts/capacity.ts)
 by size, node count and depth. Graph checks run after compilation.
 
-The Express stream in `@a2ui/agent@0.4.0` spends increasing time on long
+The Express stream in `@a2ui/agent@0.4.1` spends increasing time on long
 runs of spaces and tabs even with `wrapped: false`. Padding the same short
 form with 1,024, 2,048 and 4,096 spaces raised median parsing and admission
 CPU time from 2.3 ms without padding to 4.7, 11.0 and 32.8 ms locally.
