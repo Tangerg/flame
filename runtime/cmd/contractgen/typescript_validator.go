@@ -281,14 +281,8 @@ func (c *checkEmitter) collectionChecks(node *wiregen.Schema) []string {
 	if node.MinItems != nil {
 		checks = append(checks, c.call("minItems", strconv.Itoa(*node.MinItems)))
 	}
-	if node.MinProperties != nil {
-		checks = append(checks, c.call("minProperties", strconv.Itoa(*node.MinProperties)))
-	}
 	if node.UniqueItems {
 		checks = append(checks, c.call("uniqueItems"))
-	}
-	if node.PropertyNames != nil {
-		checks = append(checks, c.call("propertyNames", c.compile(node.PropertyNames)))
 	}
 	return checks
 }

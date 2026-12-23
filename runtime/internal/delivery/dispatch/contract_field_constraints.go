@@ -15,25 +15,20 @@ type ConstraintKind string
 const IdentityPattern = `^[^\p{C}\p{Z}]*$`
 
 const (
-	ConstraintNonEmpty              ConstraintKind = "nonEmpty"
-	ConstraintPositive              ConstraintKind = "positive"
-	ConstraintNonNegative           ConstraintKind = "nonNegative"
-	ConstraintNonEmptyItems         ConstraintKind = "nonEmptyItems"
-	ConstraintNonEmptyProperties    ConstraintKind = "nonEmptyProperties"
-	ConstraintUniqueItems           ConstraintKind = "uniqueItems"
-	ConstraintMinItems              ConstraintKind = "minItems"
-	ConstraintMaxItems              ConstraintKind = "maxItems"
-	ConstraintMaxLength             ConstraintKind = "maxLength"
-	ConstraintMaxItemLength         ConstraintKind = "maxItemLength"
-	ConstraintIdentity              ConstraintKind = "identity"
-	ConstraintIdentityItems         ConstraintKind = "identityItems"
-	ConstraintMaxPropertyNameLength ConstraintKind = "maxPropertyNameLength"
-	ConstraintIdentityPropertyNames ConstraintKind = "identityPropertyNames"
-	ConstraintPrefix                ConstraintKind = "prefix"
-	ConstraintPatternItems          ConstraintKind = "patternItems"
-	ConstraintPattern               ConstraintKind = "pattern"
-	ConstraintMinimum               ConstraintKind = "minimum"
-	ConstraintMaximum               ConstraintKind = "maximum"
+	ConstraintNonEmpty      ConstraintKind = "nonEmpty"
+	ConstraintPositive      ConstraintKind = "positive"
+	ConstraintNonNegative   ConstraintKind = "nonNegative"
+	ConstraintNonEmptyItems ConstraintKind = "nonEmptyItems"
+	ConstraintUniqueItems   ConstraintKind = "uniqueItems"
+	ConstraintMinItems      ConstraintKind = "minItems"
+	ConstraintMaxItems      ConstraintKind = "maxItems"
+	ConstraintMaxLength     ConstraintKind = "maxLength"
+	ConstraintMaxItemLength ConstraintKind = "maxItemLength"
+	ConstraintIdentity      ConstraintKind = "identity"
+	ConstraintIdentityItems ConstraintKind = "identityItems"
+	ConstraintPatternItems  ConstraintKind = "patternItems"
+	ConstraintPattern       ConstraintKind = "pattern"
+	ConstraintMaximum       ConstraintKind = "maximum"
 )
 
 func (c ConstraintKind) Valid() bool {
@@ -46,7 +41,6 @@ type constraintArgument uint8
 const (
 	noArgument constraintArgument = iota
 	limitArgument
-	prefixArgument
 	patternArgument
 )
 
@@ -55,9 +49,7 @@ type constraintCarrier uint8
 const (
 	stringCarrier constraintCarrier = iota
 	stringItemsCarrier
-	stringKeysCarrier
 	arrayCarrier
-	objectCarrier
 	numberCarrier
 	signedNumberCarrier
 )
@@ -71,25 +63,20 @@ var constraintRules = map[ConstraintKind]struct {
 	argument constraintArgument
 	carrier  constraintCarrier
 }{
-	ConstraintNonEmpty:              {noArgument, stringCarrier},
-	ConstraintIdentity:              {noArgument, stringCarrier},
-	ConstraintMaxLength:             {limitArgument, stringCarrier},
-	ConstraintPrefix:                {prefixArgument, stringCarrier},
-	ConstraintPattern:               {patternArgument, stringCarrier},
-	ConstraintIdentityItems:         {noArgument, stringItemsCarrier},
-	ConstraintMaxItemLength:         {limitArgument, stringItemsCarrier},
-	ConstraintPatternItems:          {patternArgument, stringItemsCarrier},
-	ConstraintIdentityPropertyNames: {noArgument, stringKeysCarrier},
-	ConstraintMaxPropertyNameLength: {limitArgument, stringKeysCarrier},
-	ConstraintNonEmptyItems:         {noArgument, arrayCarrier},
-	ConstraintUniqueItems:           {noArgument, arrayCarrier},
-	ConstraintMinItems:              {limitArgument, arrayCarrier},
-	ConstraintMaxItems:              {limitArgument, arrayCarrier},
-	ConstraintNonEmptyProperties:    {noArgument, objectCarrier},
-	ConstraintPositive:              {noArgument, numberCarrier},
-	ConstraintMaximum:               {limitArgument, numberCarrier},
-	ConstraintNonNegative:           {noArgument, signedNumberCarrier},
-	ConstraintMinimum:               {limitArgument, signedNumberCarrier},
+	ConstraintNonEmpty:      {noArgument, stringCarrier},
+	ConstraintIdentity:      {noArgument, stringCarrier},
+	ConstraintMaxLength:     {limitArgument, stringCarrier},
+	ConstraintPattern:       {patternArgument, stringCarrier},
+	ConstraintIdentityItems: {noArgument, stringItemsCarrier},
+	ConstraintMaxItemLength: {limitArgument, stringItemsCarrier},
+	ConstraintPatternItems:  {patternArgument, stringItemsCarrier},
+	ConstraintNonEmptyItems: {noArgument, arrayCarrier},
+	ConstraintUniqueItems:   {noArgument, arrayCarrier},
+	ConstraintMinItems:      {limitArgument, arrayCarrier},
+	ConstraintMaxItems:      {limitArgument, arrayCarrier},
+	ConstraintPositive:      {noArgument, numberCarrier},
+	ConstraintMaximum:       {limitArgument, numberCarrier},
+	ConstraintNonNegative:   {noArgument, signedNumberCarrier},
 }
 
 func (c constraintCarrier) carries(value reflect.Type) bool {
@@ -98,12 +85,8 @@ func (c constraintCarrier) carries(value reflect.Type) bool {
 		return value.Kind() == reflect.String
 	case stringItemsCarrier:
 		return value.Kind() == reflect.Slice && value.Elem().Kind() == reflect.String
-	case stringKeysCarrier:
-		return value.Kind() == reflect.Map && value.Key().Kind() == reflect.String
 	case arrayCarrier:
 		return value.Kind() == reflect.Slice
-	case objectCarrier:
-		return value.Kind() == reflect.Map
 	case numberCarrier:
 		return slices.Contains([]reflect.Kind{reflect.Int, reflect.Int64, reflect.Uint64, reflect.Float64}, value.Kind())
 	case signedNumberCarrier:
@@ -119,12 +102,8 @@ func (c constraintCarrier) String() string {
 		return "a string"
 	case stringItemsCarrier:
 		return "a string array"
-	case stringKeysCarrier:
-		return "a string-keyed map"
 	case arrayCarrier:
 		return "an array"
-	case objectCarrier:
-		return "an object map"
 	case numberCarrier:
 		return "a number"
 	case signedNumberCarrier:
@@ -150,9 +129,9 @@ type FieldConstraint struct {
 
 func (f FieldConstraint) String() string {
 	switch f.Kind {
-	case ConstraintMinItems, ConstraintMaxItems, ConstraintMaxLength, ConstraintMaxItemLength, ConstraintMaxPropertyNameLength, ConstraintMinimum, ConstraintMaximum:
+	case ConstraintMinItems, ConstraintMaxItems, ConstraintMaxLength, ConstraintMaxItemLength, ConstraintMaximum:
 		return fmt.Sprintf("%s(%d)", f.Kind, f.Limit)
-	case ConstraintPrefix, ConstraintPattern, ConstraintPatternItems:
+	case ConstraintPattern, ConstraintPatternItems:
 		return fmt.Sprintf("%s(%s)", f.Kind, strconv.Quote(f.Value))
 	default:
 		return f.Kind.String()
@@ -213,7 +192,7 @@ func validateFieldConstraint(owner string, shape reflect.Type, constraint FieldC
 	if !carrier.carries(valueType) {
 		return fmt.Errorf("%s.%s is %s; constraint %s requires %s", owner, constraint.Field, valueType, constraint.Kind, carrier)
 	}
-	return validateConstraintProjection(owner, field, constraint)
+	return nil
 }
 
 func validateConstraintPathProjection(owner, path string, fields []protocol.WireField) error {
@@ -241,35 +220,17 @@ func validateConstraintArguments(owner string, constraint FieldConstraint, argum
 	if !takesLimit && constraint.Limit != 0 {
 		return fmt.Errorf("%s.%s constraint %s does not accept a limit", owner, constraint.Field, constraint.Kind)
 	}
-	takesValue := argument == prefixArgument || argument == patternArgument
+	takesValue := argument == patternArgument
 	if takesValue && constraint.Value == "" {
 		return fmt.Errorf("%s.%s constraint %s needs a non-empty value", owner, constraint.Field, constraint.Kind)
 	}
 	if !takesValue && constraint.Value != "" {
 		return fmt.Errorf("%s.%s constraint %s does not accept a value", owner, constraint.Field, constraint.Kind)
 	}
-	if argument == patternArgument {
+	if takesValue {
 		if _, err := regexp.Compile(constraint.Value); err != nil {
 			return fmt.Errorf("%s.%s constraint %s has invalid pattern: %w", owner, constraint.Field, constraint.Kind, err)
 		}
-	}
-	return nil
-}
-
-func validateConstraintProjection(owner string, field protocol.WireField, constraint FieldConstraint) error {
-	_, carrier, _ := constraint.Kind.rule()
-	if carrier != objectCarrier && carrier != stringKeysCarrier {
-		return nil
-	}
-	valueType := field.Type
-	for valueType.Kind() == reflect.Pointer {
-		valueType = valueType.Elem()
-	}
-	if valueType.Key() != reflect.TypeFor[string]() {
-		return fmt.Errorf(
-			"%s.%s constraint %s supports only builtin string keys",
-			owner, constraint.Field, constraint.Kind,
-		)
 	}
 	return nil
 }

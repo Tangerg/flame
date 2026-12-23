@@ -167,10 +167,3 @@ func when(conditions []conditionRow) string {
 	}
 	return strings.Join(parts, " and ")
 }
-
-func yes(v bool) string {
-	if v {
-		return "yes"
-	}
-	return "no"
-}

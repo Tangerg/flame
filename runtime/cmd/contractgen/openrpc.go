@@ -221,7 +221,6 @@ func external(node *wiregen.Schema) *wiregen.Schema {
 		out.Ref = bundleRef + out.Ref
 	}
 	out.Items = external(node.Items)
-	out.PropertyNames = external(node.PropertyNames)
 	out.If = external(node.If)
 	out.Then = external(node.Then)
 	out.OneOf = externalAll(node.OneOf)

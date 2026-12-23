@@ -49,16 +49,12 @@ func constraintHelper(kind dispatch.ConstraintKind) string {
 		return "maxLength"
 	case dispatch.ConstraintIdentity:
 		return "identity"
-	case dispatch.ConstraintPrefix:
-		return "textPrefix"
 	case dispatch.ConstraintPattern:
 		return "textPattern"
 	case dispatch.ConstraintPositive:
 		return "positiveNumber"
 	case dispatch.ConstraintNonNegative:
 		return "nonNegativeNumber"
-	case dispatch.ConstraintMinimum:
-		return "minimumNumber"
 	case dispatch.ConstraintMaximum:
 		return "maximumNumber"
 	case dispatch.ConstraintNonEmptyItems:
@@ -75,12 +71,6 @@ func constraintHelper(kind dispatch.ConstraintKind) string {
 		return "identityItems"
 	case dispatch.ConstraintPatternItems:
 		return "textPatternItems"
-	case dispatch.ConstraintNonEmptyProperties:
-		return "nonEmptyProperties"
-	case dispatch.ConstraintMaxPropertyNameLength:
-		return "maxPropertyNameLength"
-	case dispatch.ConstraintIdentityPropertyNames:
-		return "identityPropertyNames"
 	default:
 		panic(fmt.Sprintf("contractgen: unsupported Go validator for %s", kind))
 	}

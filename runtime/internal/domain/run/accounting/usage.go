@@ -256,13 +256,6 @@ func CostFromOptionalNanoUSD(nanoUSD *int64) (Cost, error) {
 	return costFromNanoUSD(*nanoUSD)
 }
 
-func CostFromOptional(usd *float64) (Cost, error) {
-	if usd == nil {
-		return Cost{}, nil
-	}
-	return NewCost(*usd)
-}
-
 func (c Cost) NanoUSD() (int64, bool) { return c.nanoUSD, c.available }
 
 func (c Cost) OptionalNanoUSD() *int64 {

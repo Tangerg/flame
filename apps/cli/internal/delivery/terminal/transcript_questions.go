@@ -13,19 +13,6 @@ type trackedQuestion struct {
 	block *questionBlock
 }
 
-func (t *transcriptView) revealAnsweredQuestion(block conversation.Block) bool {
-	key := conversation.BlockKey(block.RunID, block.ID)
-	tracked, pending := t.pendingQuestions[key]
-	if !pending || block.Question == nil || !block.Question.Answered() {
-		return false
-	}
-	tracked.block.setQuestion(*block.Question)
-	t.projectEntry(tracked.id)
-	t.content.Complete(tracked.id)
-	delete(t.pendingQuestions, key)
-	return true
-}
-
 func (t *transcriptView) finishPendingQuestions(runID string) {
 	for key, question := range t.pendingQuestions {
 		if runID != "" && question.runID != runID {

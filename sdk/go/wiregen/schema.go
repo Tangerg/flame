@@ -30,12 +30,10 @@ type Schema struct {
 	Maximum          *int64         `json:"maximum,omitzero"`
 	MinItems         *int           `json:"minItems,omitzero"`
 	MaxItems         *int           `json:"maxItems,omitzero"`
-	MinProperties    *int           `json:"minProperties,omitzero"`
 	UniqueItems      bool           `json:"uniqueItems,omitzero"`
 	Items            *Schema        `json:"items,omitzero"`
 	Properties       map[string]any `json:"properties,omitempty"`
 	AdditionalProps  any            `json:"additionalProperties,omitzero"`
-	PropertyNames    *Schema        `json:"propertyNames,omitzero"`
 	UnevaluatedProps *bool          `json:"unevaluatedProperties,omitzero"`
 	Required         []string       `json:"required,omitempty"`
 	OneOf            []*Schema      `json:"oneOf,omitempty"`

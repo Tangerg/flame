@@ -3,7 +3,6 @@ package protocol
 import (
 	json "encoding/json/v2"
 	"fmt"
-	"maps"
 	"math"
 	"reflect"
 	"regexp"
@@ -42,17 +41,6 @@ func nonNegativeNumber[Number wireNumeric](field string, value Number) FieldErro
 	number := float64(value)
 	if math.IsNaN(number) || math.IsInf(number, 0) || number < 0 {
 		return FieldError{Field: WirePointer(field), Detail: "must be finite and non-negative"}
-	}
-	return FieldError{}
-}
-
-func minimumNumber[Number wireNumeric](field string, value Number, minimum Number) FieldError {
-	number := float64(value)
-	// Compare in Number's own representation. Converting both operands to
-	// float64 first would collapse adjacent uint64 values above 2^53 and could
-	// silently accept an integer outside the generated contract.
-	if math.IsNaN(number) || math.IsInf(number, 0) || value < minimum {
-		return FieldError{Field: WirePointer(field), Detail: fmt.Sprintf("must be at least %v", minimum)}
 	}
 	return FieldError{}
 }
@@ -136,44 +124,10 @@ func textPatternItems[Identity ~string](field string, values []Identity, pattern
 	return FieldError{}
 }
 
-func maxPropertyNameLength[Value any](field string, values map[string]Value, maximum int) FieldError {
-	for _, key := range slices.Sorted(maps.Keys(values)) {
-		if violation := maxLength(field, key, maximum); violation.Field != "" {
-			violation.Field = violation.Field.AppendToken(key)
-			return violation
-		}
-	}
-	return FieldError{}
-}
-
-func identityPropertyNames[Value any](field string, values map[string]Value) FieldError {
-	for _, key := range slices.Sorted(maps.Keys(values)) {
-		if violation := identity(field, key); violation.Field != "" {
-			violation.Field = violation.Field.AppendToken(key)
-			return violation
-		}
-	}
-	return FieldError{}
-}
-
-func textPrefix(field, value, prefix string) FieldError {
-	if !strings.HasPrefix(value, prefix) {
-		return FieldError{Field: WirePointer(field), Detail: fmt.Sprintf("must start with %q", prefix)}
-	}
-	return FieldError{}
-}
-
 func textPattern(field, value, pattern string) FieldError {
 	matched, err := regexp.MatchString(pattern, value)
 	if err != nil || !matched {
 		return FieldError{Field: WirePointer(field), Detail: fmt.Sprintf("must match %q", pattern)}
-	}
-	return FieldError{}
-}
-
-func nonEmptyProperties[Value any](field string, values map[string]Value) FieldError {
-	if len(values) == 0 {
-		return FieldError{Field: WirePointer(field), Detail: "must not be empty"}
 	}
 	return FieldError{}
 }

@@ -37,17 +37,6 @@ func ParseArguments(raw string) (Arguments, error) {
 	return TakeArguments([]byte(raw))
 }
 
-func ArgumentsFromMap(value map[string]any) (Arguments, error) {
-	if value == nil {
-		return Arguments{}, fmt.Errorf("%w: expected an object", ErrInvalidArguments)
-	}
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return Arguments{}, fmt.Errorf("%w: %w", ErrInvalidArguments, err)
-	}
-	return TakeArguments(encoded)
-}
-
 // TakeArguments may reuse the caller's buffer while ordering the object.
 // Callers must own the bytes, including when admission fails.
 func TakeArguments(data []byte) (Arguments, error) {

@@ -3,28 +3,13 @@ package mutation
 import (
 	"context"
 	"errors"
-	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 var ErrReplayGuaranteeUnavailable = errors.New("mutation replay guarantee is unavailable")
-
-const (
-	acknowledgementRetryBase    = 50 * time.Millisecond
-	acknowledgementRetryMaximum = time.Second
-)
-
-func AcknowledgementBackoff() retry.Backoff {
-	backoff, err := retry.NewBackoff(acknowledgementRetryBase, acknowledgementRetryMaximum)
-	if err != nil {
-		panic("invalid static acknowledgement backoff: " + err.Error())
-	}
-	return backoff
-}
 
 // The zero value is invalid so an uninitialized result cannot be mistaken for a
 // deliberately preserved unknown outcome.

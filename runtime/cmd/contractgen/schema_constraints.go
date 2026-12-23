@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -137,7 +136,7 @@ func applyValueConstraint(node *wiregen.Schema, constraint dispatch.FieldConstra
 
 func stringConstraintTarget(node *wiregen.Schema, kind dispatch.ConstraintKind) (*wiregen.Schema, dispatch.ConstraintKind, bool) {
 	switch kind {
-	case dispatch.ConstraintNonEmpty, dispatch.ConstraintMaxLength, dispatch.ConstraintIdentity, dispatch.ConstraintPrefix, dispatch.ConstraintPattern:
+	case dispatch.ConstraintNonEmpty, dispatch.ConstraintMaxLength, dispatch.ConstraintIdentity, dispatch.ConstraintPattern:
 		return node, kind, true
 	case dispatch.ConstraintMaxItemLength:
 		return node.Items, dispatch.ConstraintMaxLength, true
@@ -145,10 +144,6 @@ func stringConstraintTarget(node *wiregen.Schema, kind dispatch.ConstraintKind) 
 		return node.Items, dispatch.ConstraintIdentity, true
 	case dispatch.ConstraintPatternItems:
 		return node.Items, dispatch.ConstraintPattern, true
-	case dispatch.ConstraintMaxPropertyNameLength:
-		return propertyNames(node), dispatch.ConstraintMaxLength, true
-	case dispatch.ConstraintIdentityPropertyNames:
-		return propertyNames(node), dispatch.ConstraintIdentity, true
 	default:
 		return nil, kind, false
 	}
@@ -162,11 +157,10 @@ func applyStringConstraint(target *wiregen.Schema, kind dispatch.ConstraintKind,
 		target.MaxLength = new(int(constraint.Limit))
 	case dispatch.ConstraintIdentity:
 		addPattern(target, dispatch.IdentityPattern)
-	case dispatch.ConstraintPrefix:
-		addPattern(target, "^"+regexp.QuoteMeta(constraint.Value))
 	case dispatch.ConstraintPattern:
 		addPattern(target, constraint.Value)
-	case dispatch.ConstraintPositive, dispatch.ConstraintNonNegative, dispatch.ConstraintNonEmptyItems, dispatch.ConstraintNonEmptyProperties, dispatch.ConstraintUniqueItems, dispatch.ConstraintMinItems, dispatch.ConstraintMaxItems, dispatch.ConstraintMaxItemLength, dispatch.ConstraintIdentityItems, dispatch.ConstraintMaxPropertyNameLength, dispatch.ConstraintIdentityPropertyNames, dispatch.ConstraintPatternItems, dispatch.ConstraintMinimum, dispatch.ConstraintMaximum:
+	default:
+		panic(fmt.Sprintf("contractgen: unsupported string constraint %s", kind))
 	}
 }
 
@@ -182,16 +176,12 @@ func applyShapeConstraint(node *wiregen.Schema, constraint dispatch.FieldConstra
 		node.Minimum = new(int64(0))
 	case dispatch.ConstraintNonEmptyItems:
 		node.MinItems = new(1)
-	case dispatch.ConstraintNonEmptyProperties:
-		node.MinProperties = new(1)
 	case dispatch.ConstraintUniqueItems:
 		node.UniqueItems = true
 	case dispatch.ConstraintMinItems:
 		node.MinItems = new(int(constraint.Limit))
 	case dispatch.ConstraintMaxItems:
 		node.MaxItems = new(int(constraint.Limit))
-	case dispatch.ConstraintMinimum:
-		node.Minimum = new(constraint.Limit)
 	case dispatch.ConstraintMaximum:
 		node.Maximum = new(constraint.Limit)
 	default:
@@ -212,11 +202,4 @@ func addPattern(node *wiregen.Schema, pattern string) {
 		return
 	}
 	node.AllOf = append(node.AllOf, &wiregen.Schema{Pattern: pattern})
-}
-
-func propertyNames(node *wiregen.Schema) *wiregen.Schema {
-	if node.PropertyNames == nil {
-		node.PropertyNames = &wiregen.Schema{}
-	}
-	return node.PropertyNames
 }

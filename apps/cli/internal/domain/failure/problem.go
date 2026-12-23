@@ -8,13 +8,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func Message(problem *protocol.FailureData, fallback string) string {
-	if problem == nil {
-		return fallback
-	}
-	return problem.Message
-}
-
 func String(problem *protocol.FailureData) string {
 	if problem == nil {
 		return ""

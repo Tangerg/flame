@@ -179,15 +179,3 @@ func (c *Capability) Method(name string) (frame.Method, bool) {
 	}
 	return c.service.Method(name)
 }
-
-func MethodKindFor(encoded []byte, name string) (frame.MethodKind, error) {
-	capability, err := ParseCapability(encoded)
-	if err != nil {
-		return "", err
-	}
-	method, found := capability.Method(name)
-	if !found {
-		return "", fmt.Errorf("plugin contract: unknown method %q", name)
-	}
-	return method.Kind(), nil
-}

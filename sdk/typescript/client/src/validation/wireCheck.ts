@@ -198,15 +198,6 @@ export function maxItems(most: number, contents: WireCheck): WireCheck {
   );
 }
 
-export function minProperties(least: number): WireCheck {
-  return (value, path, out) => {
-    if (isJSONObject(value) && Object.keys(value).length < least) {
-      const noun = least === 1 ? "property" : "properties";
-      out.push({ path, detail: `expected at least ${least} ${noun}` });
-    }
-  };
-}
-
 // JSON value equality ignores object order and number spelling, unlike the
 // exact byte identity retained for command recovery.
 export function uniqueItems(): WireCheck {
@@ -304,13 +295,6 @@ export function record(values: WireCheck): WireCheck {
           )
         : value,
   );
-}
-
-export function propertyNames(check: WireCheck): WireCheck {
-  return (value, path, out) => {
-    if (!isJSONObject(value)) return;
-    for (const key of Object.keys(value)) check(key, `${path}[${JSON.stringify(key)}]`, out);
-  };
 }
 
 // Recursive definitions cannot capture a check before the referenced type exists.

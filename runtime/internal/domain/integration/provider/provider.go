@@ -225,8 +225,6 @@ func (c Change[T]) Format(state fmt.State, _ rune) {
 	_, _ = fmt.Fprintf(state, "Change{%s}", label)
 }
 
-func Preserve[T any]() Change[T] { return Change[T]{} }
-
 func Set[T any](value T) Change[T] {
 	return Change[T]{kind: changeSet, value: value}
 }

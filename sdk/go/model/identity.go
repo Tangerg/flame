@@ -41,13 +41,6 @@ func (i ModelIdentity) String() string { return i.value }
 
 type ReasoningEffortIdentity struct{ value string }
 
-func NewReasoningEffortIdentity(value string) (ReasoningEffortIdentity, error) {
-	if err := validateReasoningEffortIdentity(value); err != nil {
-		return ReasoningEffortIdentity{}, err
-	}
-	return ReasoningEffortIdentity{value: value}, nil
-}
-
 func (i ReasoningEffortIdentity) String() string { return i.value }
 
 func ValidateProviderIdentity(value string) error {

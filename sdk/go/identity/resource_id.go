@@ -113,7 +113,6 @@ func (id *ID[K]) Scan(source any) error {
 
 func ValidateSession(text string) error { _, err := ParseSession(text); return err }
 func ValidateRun(text string) error     { _, err := ParseRun(text); return err }
-func ValidateItem(text string) error    { _, err := ParseItem(text); return err }
 
 var installationIDExpression = regexp.MustCompile(nonzeroUUIDPattern())
 
