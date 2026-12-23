@@ -43,6 +43,9 @@ func (r *Connection) PrepareStart(ctx context.Context, input authoring.RunStartP
 		if session.Current.Active != nil {
 			return protocol.StartTarget{}, conversation.ErrSessionBusy
 		}
+		if action.Reason == string(protocol.ErrEffectUnresolved) {
+			return protocol.StartTarget{}, conversation.ErrSessionSealed
+		}
 		return protocol.StartTarget{}, fmt.Errorf("start refused: %s", action.Reason)
 	}
 	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: session.ID, HistoryID: session.HistoryID, Condition: action.Condition.Token}, nil

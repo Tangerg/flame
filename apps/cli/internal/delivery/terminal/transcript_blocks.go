@@ -42,6 +42,13 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 	return nil
 }
 
+func (t *transcriptView) endTurn(run conversation.Run, sealed bool) {
+	if block := newOutcomeBlock(t.blockPresentation(), run, sealed); block != nil {
+		t.sealToolGroup()
+		t.place(&transcriptEntry{content: block, origin: entryOrigin{run: run.ID, block: outcomeOrigin}}, settledEntry)
+	}
+}
+
 func (t *transcriptView) beginTool(block conversation.Block) error {
 	key := conversation.BlockKey(block.RunID, block.ID)
 	if _, exists := t.tools[key]; exists {

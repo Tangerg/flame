@@ -165,7 +165,9 @@ func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session
 	if session.ID != l.state.current.ID {
 		if l.state.freshness == sessionMissing {
 			activation = activation.ReplacingDeletedSession(l.state.current.ID)
-		} else if change := l.state.change; change != nil {
+		} else if change := l.state.change; change != nil && change.created && l.state.current.Sealed() {
+			activation = activation.LeavingSealedSession(l.state.current.ID)
+		} else if change != nil {
 			activation = activation.TransferringDraftFrom(l.state.current.ID, change.baseline)
 		}
 	}

@@ -86,13 +86,16 @@ func (r *runs) startQueuedRun(pending workbench.PendingRun, status string) bool 
 	started := r.tasks.sessionFence(inputPreparationOperation,
 		prepareStart(r.runtime, r.workbench, pending.Command),
 		func(prepared preparedStart, err error) {
+			// Whatever follows starts from how the previous turn ended.
+			r.status.Reset()
+			r.settleCurrentRunStatus()
 			if err == nil && r.startPreparedRun(pending, prepared, status) {
 				return
 			}
 			r.queue.ReleasePreparation(pending.Command.SessionID)
 			r.syncQueue()
 			if err != nil {
-				r.link.message("run start blocked: prepare input: " + err.Error())
+				r.link.message("prompt not sent · " + err.Error())
 			}
 		},
 	)
@@ -116,7 +119,7 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared preparedS
 		command := pending.Command
 		pending, err = r.queue.PrepareDispatch(command.SessionID, command.CommandID, prepared.target, replay, prepared.attachments)
 		if err != nil {
-			r.link.message("run start blocked: save dispatching run: " + err.Error())
+			r.link.message("prompt not sent · " + err.Error())
 			if rollbackErr := r.execution.conversation.StopStarting(); rollbackErr != nil {
 				r.fail(errors.Join(err, rollbackErr))
 			}

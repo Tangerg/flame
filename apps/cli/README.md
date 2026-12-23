@@ -189,6 +189,11 @@ usage.
 Open `/status` to read the session ID, model, approval policy and Runtime
 information.
 If the latest run failed or was lost, its diagnostic appears first.
+A turn that fails, gets canceled or is lost also says so below its own
+messages, with what to do next. Press `Enter` on that line for the diagnostic.
+While the result of an earlier action is unknown, the session cannot take
+another message. Press `Ctrl+N` twice to continue in a new session. Your draft
+and queued prompts move into its composer for review.
 With a draft in progress, press `Ctrl+P`, select `/status`, then press
 `Esc` to return to the same draft. The report stays out of the transcript.
 

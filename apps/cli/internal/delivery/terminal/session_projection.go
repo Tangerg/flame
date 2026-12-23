@@ -30,7 +30,16 @@ func (l *sessionLifecycle) restore(snapshot conversation.SessionSnapshot) {
 
 func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot) error {
 	view.SetRuns(snapshot.Runs)
+	runs := make(map[string]conversation.Run, len(snapshot.Runs))
+	for _, run := range snapshot.Runs {
+		runs[run.ID] = run
+	}
+	turn := ""
 	for _, block := range snapshot.Transcript {
+		if next := cmp.Or(runs[block.RunID].Lineage.RootRunID(), block.RunID); next != turn {
+			view.endTurn(runs[turn], false)
+			turn = next
+		}
 		var err error
 		if block.Status == conversation.BlockStatusRunning {
 			err = view.beginTool(block)
@@ -41,6 +50,11 @@ func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot
 			return fmt.Errorf("restore transcript block %s: %w", block.ID, err)
 		}
 	}
+	latest, _ := snapshot.LatestRun()
+	if turn != latest.ID {
+		view.endTurn(runs[turn], false)
+	}
+	view.endTurn(latest, snapshot.Session.Sealed())
 	if err := view.reconcilePendingQuestions(snapshot.Interrupts); err != nil {
 		return fmt.Errorf("restore pending questions: %w", err)
 	}

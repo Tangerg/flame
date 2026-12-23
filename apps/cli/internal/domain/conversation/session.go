@@ -41,6 +41,12 @@ func (s Session) Key() protocol.SessionKey {
 	return protocol.SessionKey{SessionID: s.ID, HistoryID: s.HistoryID}
 }
 
+// Sealed reports a Session that an unconfirmed action closed to further turns.
+// Only a new Session leaves that action behind.
+func (s Session) Sealed() bool {
+	return !s.Start.Allowed && s.Start.Reason == string(protocol.ErrEffectUnresolved)
+}
+
 func (s Session) Equal(other Session) bool {
 	return equalAction(s.Start, other.Start) && s.HistoryID == other.HistoryID && s.LastRootID == other.LastRootID && s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
 		s.LastRootOutcome == other.LastRootOutcome &&

@@ -700,6 +700,8 @@ func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
 	parked := p.interrupts.parked()
 	actions := p.actions()
 	switch {
+	case actions.sealed:
+		action(newSession, "new session")
 	case !empty && actions.deferred:
 		action(sendPrompt, "queue")
 	case !empty:

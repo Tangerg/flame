@@ -145,6 +145,17 @@ func agentState(session conversation.Session) string {
 	return string(session.Status)
 }
 
+// notableState leaves out settled agents, which need no word. The others must
+// not depend on the color of their dot.
+func notableState(session conversation.Session) string {
+	switch state := agentState(session); state {
+	case string(protocol.SessionStatusIdle), string(runoutcome.Completed):
+		return ""
+	default:
+		return state
+	}
+}
+
 func (d *agentDashboard) sortSessions(rows []conversation.Session) {
 	slices.SortStableFunc(rows, func(a, b conversation.Session) int {
 		if d.byWorkspace && a.Workspace.Path != b.Workspace.Path {
@@ -189,10 +200,7 @@ func (d *agentDashboard) label(session conversation.Session) string {
 	if d.byWorkspace {
 		parts = append(parts, workspaceName(displayWorkspace(session.Workspace)))
 	}
-	// Settled agents need no word. The others never rely on the dot's color.
-	switch state := agentState(session); state {
-	case string(protocol.SessionStatusIdle), string(runoutcome.Completed):
-	default:
+	if state := notableState(session); state != "" {
 		parts = append(parts, state)
 	}
 	if session.ID == d.currentID {
@@ -208,7 +216,10 @@ func (s *sessionCenterPane) agentIndicator(session conversation.Session) text.Li
 		style = s.theme.Warning
 	case protocol.SessionStatusIdle:
 		style = outcomeStyle(s.theme, session.LastRootOutcome)
-		if session.LastRootOutcome == "" {
+		switch session.LastRootOutcome {
+		case runoutcome.Failed, runoutcome.Lost:
+			dot = "!"
+		case runoutcome.Canceled, runoutcome.TimedOut, "":
 			dot = s.glyphs.Free
 		}
 	}

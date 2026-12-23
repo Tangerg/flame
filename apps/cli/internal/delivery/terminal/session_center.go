@@ -68,6 +68,9 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 			if dashboard != nil && !dashboard.byWorkspace && center.spansWorkspaces() {
 				return workspaceName(displayWorkspace(session.Workspace)) + format.Separator + age
 			}
+			if dashboard == nil {
+				return joinStatusLabels(notableState(session), age)
+			}
 			return age
 		},
 		same:   func(left, right conversation.Session) bool { return left.ID == right.ID },

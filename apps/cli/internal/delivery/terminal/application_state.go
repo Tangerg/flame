@@ -53,7 +53,7 @@ func (e *executionState) cancelTarget() string {
 }
 
 type promptActions struct {
-	deferred, active, preparing, canSteer bool
+	deferred, active, preparing, canSteer, sealed bool
 }
 
 // A terminal snapshot can arrive before the watch closes or the session
@@ -65,6 +65,7 @@ func (r *runs) promptActions() promptActions {
 		active:    current.Busy(),
 		preparing: r.tasks.operations.Active(inputPreparationOperation),
 		canSteer:  current.SteerCondition() != "",
+		sealed:    r.session.current.Sealed(),
 	}
 }
 

@@ -162,7 +162,7 @@ func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {
 			document := readerDocument{Title: "Status", Sections: []toolSection{{Title: "Session", Style: toolSectionParagraph, Text: sessionID}}}
 			if warning := outcomeWarning(outcome); warning != "" {
 				document.Sections = append(document.Sections, toolSection{
-					Title: "Last run · " + string(outcome.Kind), Style: toolSectionParagraph, Text: warning,
+					Title: "Last run · " + string(outcome.Kind), Style: toolSectionParagraph, Text: warning + "\n" + outcome.Explanation(),
 				})
 			}
 			if err != nil {

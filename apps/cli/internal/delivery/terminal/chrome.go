@@ -671,7 +671,7 @@ func (s *statusView) settled(run conversation.Run) {
 
 func outcomeWarning(outcome conversation.Outcome) string {
 	if outcome.Kind == runoutcome.Failed || outcome.Kind == runoutcome.Lost || len(outcome.Unresolved) != 0 {
-		return outcome.Explanation()
+		return outcomeSummary(outcome)
 	}
 	return ""
 }
@@ -684,13 +684,8 @@ func outcomeActivity(outcome conversation.Outcome) string {
 		return "canceled"
 	case runoutcome.TimedOut:
 		return "timed out"
-	case runoutcome.Failed:
-		if problem := outcome.Problem; problem != nil && problem.Code == protocol.ProblemProviderRejected {
-			return "model call failed · see /status"
-		}
-		return "failed: " + outcome.Explanation()
-	case runoutcome.Lost:
-		return "lost: " + outcome.Explanation()
+	case runoutcome.Failed, runoutcome.Lost:
+		return string(outcome.Kind)
 	default:
 		return idleActivity
 	}

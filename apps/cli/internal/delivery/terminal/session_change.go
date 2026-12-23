@@ -14,6 +14,7 @@ var errSessionRequiredForPrompt = errors.New("open a session before sending a pr
 type sessionChange struct {
 	baseline workbench.Draft
 	receipt  *sessionChangeReceipt
+	created  bool
 }
 
 type sessionChangeText struct {
@@ -66,6 +67,7 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source ses
 		receipt := &sessionChangeReceipt{session: committed.session, action: text.committed}
 		l.state.change.receipt = receipt
 		if source == openCreatedSession {
+			l.state.change.created = true
 			l.finishSessionOpening(conversation.SessionSnapshot{Session: receipt.session}, nil)
 			return
 		}

@@ -16,6 +16,9 @@ type entryOrigin struct {
 	part       int
 }
 
+// outcomeOrigin stands for the entry that a Run's outcome adds without a block.
+const outcomeOrigin = "outcome"
+
 type transcriptEntry struct {
 	content grid.Drawable
 	stream  *liveText

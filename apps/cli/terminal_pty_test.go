@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1797,7 +1798,7 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 40, Rows: 12}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "review the changes\r")
-	waitForVisibleTerminalText(t, session, "model call failed · see /status", "tab read")
+	waitForVisibleTerminalText(t, session, "did not accept", "! failed", "tab read")
 	if err := session.Resize(ptytest.Size{Cols: 80, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
@@ -1808,7 +1809,7 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Reader", "Status", "Last run · failed", protocol.ProblemProviderRejected, "session approval mode", "esc close")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "Follow up!", "model call failed", "enter send")
+	waitForVisibleTerminalText(t, session, "Follow up!", "! failed", "enter send")
 	writeTerminalInput(t, session, " here")
 	resumed := waitForVisibleTerminalText(t, session, "Follow up here!", "review the changes")
 	if strings.Contains(strings.Join(resumed.Rows(), "\n"), protocol.ProblemProviderRejected) {
@@ -1817,6 +1818,57 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("reading the error changed the run: %+v", snapshot.Runs)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveSessionClosedByAnUnknownResultMovesUnsentPrompts(t *testing.T) {
+	called, fail := make(chan struct{}), make(chan struct{})
+	var calls atomic.Int32
+	hosted := startPTYRuntime(t, func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) > 1 {
+			runtimefixture.ServeInteractiveModel(w, r)
+			return
+		}
+		close(called)
+		select {
+		case <-fail:
+		case <-r.Context().Done():
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "review the changes\r")
+	select {
+	case <-called:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the model provider did not receive the first turn")
+	}
+	writeTerminalInput(t, session, "then update the notes\r")
+	waitForVisibleTerminalText(t, session, "1 queued", "1. then update the notes")
+	close(fail)
+	waitForVisibleTerminalText(t, session, "temporarily unavailable", "can't take new messages", "! failed", "1 queued", "ctrl+n new session")
+	writeTerminalInput(t, session, "and the changelog\r")
+	waitForVisibleTerminalText(t, session, "❯ and the changelog", "ctrl+n starts another with this draft", "1 queued")
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "repeat ctrl+n for a new session")
+	writeTerminalInput(t, session, "\x0e")
+	waitForVisibleTerminalText(t, session, "❯ then update the notes", "and the changelog", "enter send")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
+	connection := observePTYRuntime(t, hosted.remote)
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("session catalog = %+v, %v", page.Items, err)
+	}
+	fresh := slices.IndexFunc(page.Items, func(item conversation.Session) bool { return !item.Sealed() })
+	if fresh < 0 {
+		t.Fatalf("no session accepts messages: %+v", page.Items)
+	}
+	snapshot, err := connection.GetSession(t.Context(), page.Items[fresh].ID)
+	if err != nil || len(snapshot.Runs) != 1 || snapshot.Transcript[0].Text != "then update the notes\n\nand the changelog" {
+		t.Fatalf("the new session did not receive the unsent prompts once: %+v, %v", snapshot.Transcript, err)
 	}
 	quitInteractiveSession(t, session)
 }

@@ -54,6 +54,10 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 			document.entries = append(document.entries, entry)
 		}
 	}
+	if outcome := newOutcomeBlock(presentation, run, false); outcome != nil {
+		details.Sections = append(details.Sections, savedRunDetails(outcome, width)...)
+		document.entries = append(document.entries, &transcriptEntry{content: outcome, gap: min(1, len(document.entries))})
+	}
 	document.details = &details
 	return document, nil
 }

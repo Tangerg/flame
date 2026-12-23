@@ -179,7 +179,7 @@ func (r *runs) drainQueue() bool {
 			return false
 		}
 	}
-	if r.runAdmissionBlocked() || r.tasks.operations.Active(pendingRunRecoveryOperation) {
+	if r.runAdmissionBlocked() || r.session.current.Sealed() || r.tasks.operations.Active(pendingRunRecoveryOperation) {
 		return false
 	}
 	pending, ok := r.queue.BeginDispatch(r.session.current.ID)

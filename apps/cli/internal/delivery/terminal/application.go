@@ -533,6 +533,10 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		a.message(errSessionRequiredForPrompt.Error())
 		return
 	}
+	if a.lifecycle.state.current.Sealed() {
+		a.message("this session can't take new messages · " + firstKey(a.keys.application, newSession) + " starts another with this draft")
+		return
+	}
 	commandID := mutation.NewCommandID()
 	sessionID, options := a.lifecycle.state.current.ID, a.options
 	if err := a.composer.commitAuthoring(func() error {

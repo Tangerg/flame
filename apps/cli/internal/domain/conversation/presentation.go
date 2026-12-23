@@ -24,6 +24,7 @@ var (
 	ErrRunWaiting           = errors.New("run is waiting")
 	ErrRunFinished          = errors.New("run is finished")
 	ErrSessionBusy          = errors.New("session is busy")
+	ErrSessionSealed        = errors.New("session cannot take new messages; continue in a new one")
 	ErrPluginChanged        = errors.New("plugin changed while the run was being prepared")
 	ErrRevisionConflict     = errors.New("revision conflict")
 	ErrCommandInProgress    = errors.New("command is still committing")
@@ -317,14 +318,19 @@ func (o Outcome) Equal(other Outcome) bool {
 	return reflect.DeepEqual(o, other)
 }
 
-func (o Outcome) Explanation() string {
-	detail := strings.TrimSpace(o.Detail)
+func (o Outcome) Cause() string {
 	switch {
 	case o.Problem != nil:
-		detail = failure.String(o.Problem)
+		return failure.String(o.Problem)
 	case o.LossReason != "":
-		detail = lossExplanation(o.LossReason)
+		return lossExplanation(o.LossReason)
+	default:
+		return strings.TrimSpace(o.Detail)
 	}
+}
+
+func (o Outcome) Explanation() string {
+	detail := o.Cause()
 	if len(o.Unresolved) == 0 {
 		return detail
 	}
