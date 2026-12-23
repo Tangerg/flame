@@ -434,6 +434,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationData").then((module) => ({ default: module.TableExample })),
   },
   {
+    id: "stat-switch",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Stat switch", "zh-CN": "指标切换 StatSwitch" },
+    summary: {
+      en: "Choose which total to examine, including one that nothing reported.",
+      "zh-CN": "选择要查看的总计，其中一项没有任何记录。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/stat-switch.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.states],
+    load: () =>
+      import("./foundationData").then((module) => ({ default: module.StatSwitchExample })),
+  },
+  {
     id: "code-block",
     kind: "component",
     panel: "foundation",

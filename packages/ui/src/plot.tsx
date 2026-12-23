@@ -1,6 +1,8 @@
 import { area, line } from "d3-shape";
 import * as stylex from "@stylexjs/stylex";
 import {
+  useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -9,8 +11,21 @@ import {
   type MouseEvent,
 } from "react";
 import { useFontSize } from "./font-scale";
-import { color, fontSize, space, surface, weight } from "./tokens.stylex";
-import { plotLayout, type PlotData, type PlotRow } from "./plot-layout";
+import {
+  color,
+  fontSize,
+  radius,
+  space,
+  surface,
+  weight,
+} from "./tokens.stylex";
+import {
+  LABEL_GAP,
+  measureLabel,
+  plotLayout,
+  type PlotData,
+  type PlotRow,
+} from "./plot-layout";
 
 const inks = [
   color.accentSoftForeground,
@@ -49,36 +64,57 @@ const styles = stylex.create({
     width: "100%",
     overflow: "visible",
     touchAction: "pan-y",
-    outlineOffset: 2,
+    // Browsers outline a focused SVG after a click as well.
+    outline: { default: "none", ":focus-visible": "var(--focus-ring)" },
+    outlineOffset: space.s1,
+    borderRadius: radius.xs,
   },
   selectable: { cursor: "pointer" },
   scrub: { touchAction: "pan-y pinch-zoom", cursor: "ew-resize" },
 });
 
-export interface PlotProps extends PlotData {
+interface PlotLabels {
+  missing: string;
+  navigate: string;
+}
+
+export type PlotProps = PlotData & {
   label: string;
-  labels: {
-    missing: string;
-    preview: string;
-    selected: string;
-    navigate: string;
-  };
   selectedKey?: string;
   onSelectionChange?: (key: string | null) => void;
-}
+} & (
+    | {
+        isBare?: false;
+        labels: PlotLabels & { preview: string; selected: string };
+        onPreviewChange?: undefined;
+      }
+    | {
+        /** Shows only the plot. What surrounds it names it and reads out the previewed row. */
+        isBare: true;
+        labels: PlotLabels;
+        onPreviewChange: (key: string | null) => void;
+      }
+  );
 
 type Layout = ReturnType<typeof plotLayout>;
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 function shorten(label: string, capacity: number) {
   let length = 0;
-  let end = 0;
-  for (const { segment, index } of graphemes.segment(label)) {
-    length += /[^\x00-\xff]/u.test(segment) ? 1 : 0.62;
-    if (length <= capacity - 1) end = index + segment.length;
-    if (length > capacity) return label.slice(0, end) + "…";
+  let fits = 0;
+  for (const { end, width } of measureLabel(label)) {
+    length += width;
+    if (length <= capacity - 1) fits = end;
+    if (length > capacity) return label.slice(0, fits) + "…";
   }
   return label;
+}
+
+/** Rounded where the value is, square on the baseline it grows from. */
+function barPath(x: number, base: number, end: number, breadth: number) {
+  const corner = Math.min(4, breadth / 2, Math.abs(base - end));
+  const turn = end < base ? corner : -corner;
+  const right = x + breadth;
+  return `M${x},${base}V${end + turn}Q${x},${end} ${x + corner},${end}H${right - corner}Q${right},${end} ${right},${end + turn}V${base}Z`;
 }
 
 function Axes({ layout: l, font }: { layout: Layout; font: number }) {
@@ -98,9 +134,15 @@ function Axes({ layout: l, font }: { layout: Layout; font: number }) {
         />
       ))}
       {yTicks.map(({ at, label }, i) => (
-        <text key={i} x={left - 6} y={at} textAnchor="end" dy="0.32em">
+        <text
+          key={i}
+          x={left - LABEL_GAP * font}
+          y={at}
+          textAnchor="end"
+          dy="0.32em"
+        >
           <title>{label}</title>
-          {shorten(label, (left - 6) / font)}
+          {shorten(label, left / font - LABEL_GAP + 0.01)}
         </text>
       ))}
       {xTicks.map(({ at, label }, i) => {
@@ -108,8 +150,9 @@ function Axes({ layout: l, font }: { layout: Layout; font: number }) {
         // irregular time ticks and a single centered observation.
         const previous = xTicks[i - 1];
         const next = xTicks[i + 1];
-        const before = previous ? (at - previous.at) / 2 : at - left;
-        const after = next ? (next.at - at) / 2 : right - at;
+        // Only the row of labels itself is this low, so the outer two may use its whole width.
+        const before = previous ? (at - previous.at) / 2 : at;
+        const after = next ? (next.at - at) / 2 : l.width - at;
         const anchor =
           before < after / 2 ? "start" : after < before / 2 ? "end" : "middle";
         const width =
@@ -191,51 +234,76 @@ function Marks({ data, layout: l }: { data: PlotData; layout: Layout }) {
 }
 
 function Datum({
-  row,
+  rows,
   i,
   layout: l,
+  font,
   series,
   active,
   selected,
+  recedes,
 }: {
-  row: PlotRow;
+  rows: readonly PlotRow[];
   i: number;
   layout: Layout;
+  font: number;
   series: PlotData["series"];
   active: boolean;
   selected: boolean;
+  /** Another row is selected. */
+  recedes: boolean;
 }) {
-  const { intervals, y, centers, slot, group } = l;
+  const { intervals, y, centers, slot, group, step } = l;
+  const row = rows[i]!;
   const at = centers[i]!;
   return (
     <>
-      {(active || selected) && (
-        <line
-          x1={intervals ? l.left : at}
-          x2={intervals ? l.right : at}
-          y1={intervals ? at : l.top}
-          y2={intervals ? at : l.bottom}
-          stroke={color.foreground}
-          strokeOpacity={selected ? 0.55 : 0.3}
-          strokeDasharray={selected ? undefined : "3 3"}
-        />
-      )}
+      {(active || selected) &&
+        (l.bars.length > 0 ? (
+          <rect
+            x={intervals ? l.left : at - step / 2}
+            y={intervals ? at - step / 2 : l.top}
+            width={intervals ? l.right - l.left : step}
+            height={intervals ? step : l.bottom - l.top}
+            rx={2}
+            fill={surface.hover}
+          />
+        ) : (
+          <line
+            x1={at}
+            x2={at}
+            y1={l.top}
+            y2={l.bottom}
+            stroke={color.foreground}
+            strokeOpacity={selected ? 0.55 : 0.3}
+            strokeDasharray={selected ? undefined : "3 3"}
+          />
+        ))}
       {series.map((s, j) => {
         const v = row.values[j];
         if (!v) return null;
         const ink = inks[j % inks.length];
         const p = y(v.value);
-        const outline = selected
-          ? color.foreground
-          : v.highlighted
-            ? color.warningSoftForeground
-            : "none";
         if (s.kind === "bar" || s.kind === "range") {
           const q = y(v.end ?? 0);
           const pos = at - group / 2 + slot * (l.bars.indexOf(s) + 0.06);
-          const start = Math.min(p, q);
           const size = Math.max(1, Math.abs(p - q));
           const breadth = Math.max(1, slot * 0.88);
+          const paint = {
+            fill: ink,
+            fillOpacity: selected || active ? 1 : recedes ? 0.4 : 0.85,
+            stroke: v.highlighted ? color.warningSoftForeground : "none",
+            strokeWidth: 1.5,
+          };
+          if (s.kind === "bar")
+            return (
+              <path
+                key={j}
+                d={barPath(pos, q, p > q ? q + size : q - size, breadth)}
+                {...paint}
+              />
+            );
+          const start = Math.min(p, q);
           return (
             <rect
               key={j}
@@ -243,28 +311,32 @@ function Datum({
               y={intervals ? pos : start}
               width={intervals ? size : breadth}
               height={intervals ? breadth : size}
-              rx={Math.min(3, breadth / 4)}
-              fill={ink}
-              fillOpacity={selected || active ? 1 : 0.78}
-              stroke={outline}
-              strokeWidth={2}
+              rx={Math.min(4, breadth / 2, size / 2)}
+              {...paint}
             />
           );
         }
+        const marked = s.kind === "point" || v.highlighted;
+        // Dots on every reading of a dense line would hide it. One without neighbors has no line.
+        const seen =
+          step >= font || (!rows[i - 1]?.values[j] && !rows[i + 1]?.values[j]);
+        if (!active && !selected && !marked && !seen) return null;
         return (
           <circle
             key={j}
             cx={at}
             cy={p}
-            r={
-              active || selected
-                ? 4.5
-                : s.kind === "point" || v.highlighted
-                  ? 3.5
-                  : 2
-            }
+            r={active || selected ? 4.5 : marked ? 3.5 : 2}
             fill={ink}
-            stroke={outline}
+            stroke={
+              selected
+                ? color.foreground
+                : v.highlighted
+                  ? color.warningSoftForeground
+                  : active
+                    ? surface.canvas
+                    : "none"
+            }
             strokeWidth={2}
           />
         );
@@ -284,8 +356,10 @@ export function Plot(props: PlotProps) {
     threshold,
     isCompact,
     locale,
+    formatTick,
     selectedKey,
     onSelectionChange,
+    onPreviewChange,
   } = props;
   const id = useId();
   const canvas = useRef<SVGSVGElement>(null);
@@ -302,20 +376,38 @@ export function Plot(props: PlotProps) {
   const layout = useMemo(
     () =>
       plotLayout(
-        { rows, series, axis, band, threshold, isCompact, locale },
+        { rows, series, axis, band, threshold, isCompact, locale, formatTick },
         width,
         font,
       ),
-    [rows, series, axis, band, threshold, isCompact, locale, width, font],
+    [
+      rows,
+      series,
+      axis,
+      band,
+      threshold,
+      isCompact,
+      locale,
+      formatTick,
+      width,
+      font,
+    ],
   );
   const [cursor, setCursor] = useState<string>();
+  // A click leaves the cursor where the arrow keys will continue, which is not a preview yet.
+  const [keyboard, setKeyboard] = useState(false);
   const [hover, setHover] = useState<string>();
   const current = rows.findIndex((row) => row.key === cursor);
   const selected = rows.findIndex((row) => row.key === selectedKey);
   const focused = current >= 0 ? current : Math.max(0, selected);
   const preview =
     rows.find((row) => row.key === hover) ??
-    (cursor !== undefined ? rows[focused] : undefined);
+    (keyboard && cursor !== undefined ? rows[focused] : undefined);
+  const publishPreview = useEffectEvent((key: string | null) =>
+    onPreviewChange?.(key),
+  );
+  const previewKey = preview?.key ?? null;
+  useEffect(() => publishPreview(previewKey), [previewKey]);
   const chosen = rows[selected];
   const active = preview ?? chosen;
   const readout = active ?? (isCompact ? rows.at(-1) : undefined);
@@ -361,7 +453,9 @@ export function Plot(props: PlotProps) {
   }
   return (
     <figure {...stylex.props(styles.root)} data-slot="plot">
-      <figcaption {...stylex.props(styles.title)}>{label}</figcaption>
+      {!props.isBare && (
+        <figcaption {...stylex.props(styles.title)}>{label}</figcaption>
+      )}
       <svg
         ref={canvas}
         role="listbox"
@@ -381,6 +475,7 @@ export function Plot(props: PlotProps) {
         )}
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0) return;
+          setKeyboard(false);
           press.current = undefined;
           if (!scrub) return;
           press.current = {
@@ -413,7 +508,10 @@ export function Plot(props: PlotProps) {
           press.current = undefined;
           setHover(undefined);
         }}
-        onFocus={() => setCursor(rows[focused]?.key)}
+        onFocus={(event) => {
+          setCursor(rows[focused]?.key);
+          setKeyboard(event.currentTarget.matches(":focus-visible"));
+        }}
         onBlur={() => setCursor(undefined)}
         onClick={(event) => {
           // The click synthesized after a scrub must not toggle the final sample off.
@@ -454,6 +552,7 @@ export function Plot(props: PlotProps) {
           }
           event.preventDefault();
           setHover(undefined);
+          setKeyboard(true);
           setCursor(rows[Math.min(rows.length - 1, Math.max(0, next))]?.key);
         }}
       >
@@ -483,75 +582,86 @@ export function Plot(props: PlotProps) {
                 ].join(", ")}
               >
                 <Datum
-                  row={row}
+                  rows={rows}
                   i={i}
                   layout={layout}
+                  font={font}
                   series={series}
                   selected={i === selected}
                   active={row === active}
+                  recedes={!!chosen && i !== selected}
                 />
               </g>
             ))}
           </>
         )}
       </svg>
-      <div {...stylex.props(styles.key)} data-copyable="">
-        {chosen && (
-          <span {...stylex.props(styles.selected)}>
-            {labels.selected} · <bdi>{chosen.label}</bdi>
-          </span>
-        )}
-        {readout && readout !== chosen && (
-          <strong>
-            {preview && onSelectionChange && labels.preview + " · "}
-            <bdi>{readout.label}</bdi>
-          </strong>
-        )}
-        {series.map((s, j) => (
-          <span key={j}>
-            {!isCompact && (
-              <svg
-                width="20"
-                height="8"
-                aria-hidden="true"
-                {...stylex.props(styles.marker)}
-              >
-                {s.kind === "point" ? (
-                  <circle cx={10} cy={4} r={3.5} fill={inks[j % inks.length]} />
-                ) : s.kind === "bar" || s.kind === "range" ? (
-                  <rect
-                    x={3}
-                    y={0}
-                    width={14}
-                    height={8}
-                    rx={2}
-                    fill={inks[j % inks.length]}
-                  />
+      {!props.isBare && (
+        <div {...stylex.props(styles.key)} data-copyable="">
+          {chosen && (
+            <span {...stylex.props(styles.selected)}>
+              {props.labels.selected} · <bdi>{chosen.label}</bdi>
+            </span>
+          )}
+          {readout && readout !== chosen && (
+            <strong>
+              {preview && onSelectionChange && props.labels.preview + " · "}
+              <bdi>{readout.label}</bdi>
+            </strong>
+          )}
+          {series.map((s, j) => (
+            <span key={j}>
+              {!isCompact && (
+                <svg
+                  width="20"
+                  height="8"
+                  aria-hidden="true"
+                  {...stylex.props(styles.marker)}
+                >
+                  {s.kind === "point" ? (
+                    <circle
+                      cx={10}
+                      cy={4}
+                      r={3.5}
+                      fill={inks[j % inks.length]}
+                    />
+                  ) : s.kind === "bar" || s.kind === "range" ? (
+                    <rect
+                      x={3}
+                      y={0}
+                      width={14}
+                      height={8}
+                      rx={2}
+                      fill={inks[j % inks.length]}
+                    />
+                  ) : (
+                    <line
+                      x1="0"
+                      x2="20"
+                      y1="4"
+                      y2="4"
+                      stroke={inks[j % inks.length]}
+                      strokeWidth={3}
+                      strokeDasharray={
+                        patterns[j % patterns.length] || undefined
+                      }
+                    />
+                  )}
+                </svg>
+              )}
+              {!isCompact && s.label}
+              {readout &&
+                (readout.values[j]?.highlighted ? (
+                  <strong>{" " + readout.values[j].text}</strong>
                 ) : (
-                  <line
-                    x1="0"
-                    x2="20"
-                    y1="4"
-                    y2="4"
-                    stroke={inks[j % inks.length]}
-                    strokeWidth={3}
-                    strokeDasharray={patterns[j % patterns.length] || undefined}
-                  />
-                )}
-              </svg>
-            )}
-            {!isCompact && s.label}
-            {readout &&
-              (readout.values[j]?.highlighted ? (
-                <strong>{" " + readout.values[j].text}</strong>
-              ) : (
-                " " + (readout.values[j]?.text ?? labels.missing)
-              ))}
-          </span>
-        ))}
-        {threshold && <span>≥ {threshold.label}</span>}
-        {band && <span>{band.label}</span>}
-      </div>
+                  " " + (readout.values[j]?.text ?? labels.missing)
+                ))}
+            </span>
+          ))}
+          {threshold && <span>≥ {threshold.label}</span>}
+          {band && <span>{band.label}</span>}
+        </div>
+      )}
     </figure>
   );
 }

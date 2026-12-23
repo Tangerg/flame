@@ -46,6 +46,7 @@ components use its variable groups in inline styles.
 | Turn independent options on or off | `Switch`, or `ToggleButtonGroup` for a compact set | Each option's state |
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
 | Adjust a quantity | `NumberField` with `Label`, `Group`, `DecrementButton`, `Input` and `IncrementButton` | Numeric bounds, precision and accessible button names |
+| Choose which figure to examine | `StatSwitch` | The figures, how they are written and what follows the choice |
 | Show a measured share | `Meter` with `Label`, `Output`, `Track` and `Fill` | Measured value, positive range and handling of unavailable values |
 | Show task completion | `ProgressBar` with the same parts | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
@@ -75,7 +76,9 @@ finite numeric positions in ascending order for number and time axes
 (UTC milliseconds for time). Category plots preserve row order. Values carry
 a display string distinct from the numeric estimate used for geometry.
 A range supplies both endpoints. A category plot of ranges shows horizontal
-intervals. Use the compact presentation for a small trend.
+intervals. Use the compact presentation for a small trend. Set `isBare` when
+the view around the plot names it, and show the row from `onPreviewChange`
+there.
 
 `Diagram` fits a fixed logical view box. Coordinates start at the top left.
 Provide a caption for the relationship. Give each selectable shape a unique

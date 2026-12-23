@@ -229,11 +229,6 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     fontVariantNumeric: "tabular-nums",
   },
-  metric: {
-    color: color.foreground,
-    fontWeight: weight.medium,
-    fontVariantNumeric: "tabular-nums",
-  },
   grid: {
     display: "grid",
     gridTemplateColumns:
@@ -265,32 +260,6 @@ const styles = stylex.create({
     alignItems: "center",
     minWidth: 0,
     gap: space.s2,
-  },
-  share: {
-    display: "block",
-    width: "100%",
-    height: space.s1,
-    appearance: "none",
-    borderWidth: 0,
-    borderRadius: "var(--shape-pill)",
-    backgroundColor: surface.default,
-    "::-webkit-meter-bar": {
-      borderWidth: 0,
-      borderRadius: "inherit",
-      backgroundColor: surface.default,
-      backgroundImage: "none",
-      boxShadow: "none",
-    },
-    "::-webkit-meter-optimum-value": {
-      borderRadius: "inherit",
-      backgroundColor: color.foregroundFaint,
-      backgroundImage: "none",
-    },
-    "::-moz-meter-bar": {
-      borderRadius: "inherit",
-      backgroundColor: color.foregroundFaint,
-      backgroundImage: "none",
-    },
   },
 });
 
@@ -384,20 +353,6 @@ export function RecordExcerpt({
     </span>
   );
 }
-export function ShareBar({ value, total }: { value: number; total: number }) {
-  return (
-    <meter
-      aria-hidden="true"
-      min={0}
-      max={total}
-      value={value}
-      {...stylex.props(styles.share)}
-    />
-  );
-}
-export function MetricValue({ children }: { children: ReactNode }) {
-  return <bdi {...stylex.props(styles.metric, type.uiMd)}>{children}</bdi>;
-}
 export function RecordMeta({ children }: { children: ReactNode }) {
   return <span {...stylex.props(styles.meta, type.uiSm)}>{children}</span>;
 }
@@ -468,7 +423,11 @@ export function RecordBody({
   as?: "p" | "blockquote";
   children: ReactNode;
 }) {
-  return <Tag data-copyable="" {...stylex.props(styles.body)}>{children}</Tag>;
+  return (
+    <Tag data-copyable="" {...stylex.props(styles.body)}>
+      {children}
+    </Tag>
+  );
 }
 export function DocumentBody({ children }: { children: ReactNode }) {
   return (

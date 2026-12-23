@@ -164,8 +164,6 @@ export {
   RecordGroup,
   RecordHeading,
   RecordExcerpt,
-  ShareBar,
-  MetricValue,
   RecordMeta,
   RecordTitle,
   RecordSummary,
@@ -187,6 +185,11 @@ export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export { TextDiff, type TextDiffProps } from "./text-diff";
 export { Plot, type PlotProps } from "./plot";
 export type { PlotRow, PlotSeries, PlotValue } from "./plot-layout";
+export {
+  StatSwitch,
+  type StatSwitchItemProps,
+  type StatSwitchProps,
+} from "./stat-switch";
 export { Table, type SortDirection, type TableProps } from "./table";
 export { useFieldVisibility } from "./field-visibility";
 export {

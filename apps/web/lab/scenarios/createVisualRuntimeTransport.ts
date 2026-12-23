@@ -35,7 +35,6 @@ import {
   VISUAL_USER_MEMORY_PAGE,
   VISUAL_SCHEDULES_PAGE,
   VISUAL_SCHEDULES_BINDING,
-  VISUAL_USAGE,
   VISUAL_USAGE_REPORTS,
   VISUAL_PACKAGES,
   VISUAL_PLUGIN_PROVIDERS,
@@ -53,6 +52,7 @@ import discovery from "@flame/runtime-client/testing/samples/method.runtime.desc
 import approvalSample from "@flame/runtime-client/testing/samples/method.policy.get.resp.json";
 import { visualTrajectory, visualCalls } from "./trajectorySnapshot";
 import { VISUAL_HOOKS } from "./hookSnapshot";
+import { visualUsage } from "./usageSnapshot";
 import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
 import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import {
@@ -262,7 +262,11 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     ),
   }),
   "trajectory.list": (_, { snapshot }) => ({ items: visualTrajectory(snapshot) }),
-  "usage.report": () => VISUAL_USAGE,
+  "usage.report": (params, { sessionCatalog }) =>
+    visualUsage(
+      (params ?? {}) as UsageReportRequest,
+      sessionCatalog.map(({ session }) => session.id),
+    ),
   "skills.discover": (_, { skillDocuments }) => visualSkillDiscovery(skillDocuments),
   "skills.get": (params, { skillDocuments }) => {
     const { skillId, version } = params as SkillDetailRequest;

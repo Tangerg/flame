@@ -49,7 +49,7 @@ const styles = stylex.create({
       [scrolledBlock]: surface.separator,
     },
   },
-  // Row text sits on the column's edge; fills and the share bars reach into the gutter.
+  // Row text sits on the column's edge; fills and bars reach into the gutter.
   bleed: { marginInline: `calc(-1 * ${space.s3})`, maxWidth: "none" },
   table: {
     width: "100%",
@@ -81,7 +81,7 @@ const styles = stylex.create({
     backgroundColor: "var(--cover)",
     boxShadow: "0 1px 0 var(--edge-block)",
   },
-  // The share bar is placed against its cell, pinned or not.
+  // The bar is placed against its cell, pinned or not.
   pinned: {
     position: {
       default: "relative",
@@ -172,7 +172,7 @@ const styles = stylex.create({
   },
   // On the first line of a wrapped name, where the row's numbers are.
   indicator: { width: "0.875rem", height: "1lh", color: color.muted },
-  share: {
+  bar: {
     position: "absolute",
     zIndex: -1,
     insetBlock: space.s1,
@@ -389,15 +389,15 @@ function TableRow({
 }
 
 export interface TableRowHeaderProps {
-  /** The row's part of the whole, 0 to 1, drawn behind its name. State it in a cell too. */
-  share?: number;
+  /** The row's value next to the largest one, 0 to 1, drawn behind its name. State it in a cell too. */
+  bar?: number;
   /** Names the row's button when its text cannot. */
   "aria-label"?: string;
   children: ReactNode;
 }
 
 function TableRowHeader({
-  share,
+  bar,
   children,
   "aria-label": label,
 }: TableRowHeaderProps) {
@@ -418,11 +418,11 @@ function TableRowHeader({
         !!action && styles.holdsButton,
       )}
     >
-      {share !== undefined && share > 0 && (
+      {bar !== undefined && bar > 0 && (
         <span
           aria-hidden
-          style={{ width: `${Math.min(1, share) * 100}%` }}
-          {...stylex.props(styles.share)}
+          style={{ width: `${Math.min(1, bar) * 100}%` }}
+          {...stylex.props(styles.bar)}
         />
       )}
       {action?.kind === "details" ? (
@@ -484,7 +484,7 @@ function TableCell({
   );
 }
 
-/** Records compared column by column, with optional sorting, details and shares. */
+/** Records compared column by column, with optional sorting, details and bars. */
 export const Table = Object.assign(TableRoot, {
   Root: TableRoot,
   Header: TableHeader,

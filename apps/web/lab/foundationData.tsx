@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Facts, Table, type SortDirection } from "@flame/ui";
+import { Facts, StatSwitch, Table, type SortDirection } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -14,7 +14,7 @@ const MODELS = [
 
 const MEASURES = ["cost", "input", "output", "attempts"] as const;
 type Measure = (typeof MEASURES)[number];
-const spent = MODELS.reduce((sum, model) => sum + model.cost, 0);
+const highest = Math.max(...MODELS.map(({ cost }) => cost));
 
 export function TableExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
@@ -67,7 +67,7 @@ export function TableExample({ variant, locale, observe }: LabExampleProps) {
                   },
                 })}
           >
-            <Table.RowHeader share={ranked ? model.cost / spent : undefined}>
+            <Table.RowHeader bar={ranked ? model.cost / highest : undefined}>
               {model.name}
             </Table.RowHeader>
             {MEASURES.map((measure) => (
@@ -79,5 +79,35 @@ export function TableExample({ variant, locale, observe }: LabExampleProps) {
         ))}
       </Table.Body>
     </Table>
+  );
+}
+
+export function StatSwitchExample({ locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [measure, setMeasure] = useState<Measure>("cost");
+  const figure = (key: Measure) => {
+    const total = MODELS.reduce((sum, model) => sum + model[key], 0);
+    return new Intl.NumberFormat(
+      locale,
+      key === "cost"
+        ? { style: "currency", currency: "USD" }
+        : { notation: "compact", maximumSignificantDigits: 3 },
+    ).format(total);
+  };
+  return (
+    <StatSwitch
+      aria-label={copy.usageByModel}
+      value={measure}
+      onValueChange={(next) => {
+        setMeasure(next);
+        observe("change", next);
+      }}
+    >
+      {MEASURES.map((key) => (
+        <StatSwitch.Item key={key} value={key} label={copy[key]} disabled={key === "attempts"}>
+          {key === "attempts" ? "—" : figure(key)}
+        </StatSwitch.Item>
+      ))}
+    </StatSwitch>
   );
 }

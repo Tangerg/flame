@@ -27,14 +27,40 @@ export interface PlotData {
   band?: { from: number; to: number; label: string };
   isCompact?: boolean;
   locale?: string;
+  /** Writes a value on its axis, such as an amount of money. */
+  formatTick?: (value: number) => string;
 }
 
 type Tick = { at: number; label: string };
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** A label's graphemes and their estimated widths in ems, before anything is laid out. */
+export function* measureLabel(label: string) {
+  for (const { segment, index } of graphemes.segment(label))
+    yield {
+      end: index + segment.length,
+      width: /[^\x00-\xff]/u.test(segment)
+        ? 1
+        : /[MWmw%@]/.test(segment)
+          ? 0.88
+          : /[\s.,:;'!|()Iijlt]/.test(segment)
+            ? 0.32
+            : 0.62,
+    };
+}
+
+function labelWidth(label: string) {
+  let total = 0;
+  for (const { width } of measureLabel(label)) total += width;
+  return total;
+}
 
 function numericTicks(
   scale: ReturnType<typeof scaleLinear<number>>,
   count: number,
   locale?: string,
+  formatTick?: (value: number) => string,
 ): Tick[] {
   const domain = scale.domain();
   const step = (domain[1]! - domain[0]!) / count;
@@ -45,13 +71,15 @@ function numericTicks(
   const magnitude = Math.max(...unique.map(Math.abs));
   const format = new Intl.NumberFormat(locale, {
     notation:
-      magnitude >= 100000 || (magnitude > 0 && magnitude < 0.001)
+      magnitude >= 1e15 || (magnitude > 0 && magnitude < 0.001)
         ? "scientific"
-        : "standard",
+        : magnitude >= 100000
+          ? "compact"
+          : "standard",
     maximumSignificantDigits: 6,
   });
-  const labels = unique.map((value) =>
-    value === 0 ? "0" : format.format(value),
+  const labels = unique.map(
+    formatTick ?? ((value) => (value === 0 ? "0" : format.format(value))),
   );
   const distinct = new Set(labels).size === labels.length;
   return unique.map((value, index) => ({
@@ -60,43 +88,69 @@ function numericTicks(
   }));
 }
 
+/** The distance between the closest two of the ascending `values`. */
+function closest(values: readonly number[]) {
+  let distance = Infinity;
+  for (let i = 1; i < values.length; i++)
+    distance = Math.min(distance, values[i]! - values[i - 1]!);
+  return distance;
+}
+
 function timeTicks(
-  first: number,
-  last: number,
-  start: number,
-  end: number,
+  scale: ReturnType<typeof scaleLinear<number>>,
+  times: readonly number[],
   count: number,
+  font: number,
   locale?: string,
 ): Tick[] {
-  const scale = scaleUtc([first, last], [start, end]);
-  const duration = last - first;
+  const [first, last] = scale.domain() as [number, number];
   const day = 86_400_000;
+  const ticks = scaleUtc([first, last], [0, 1]).ticks(count).map(Number);
+  // Two daily readings are named by their days, not by the hours in between.
+  const dates =
+    ticks.length < 2
+      ? [first, last]
+      : closest(times) > closest(ticks)
+        ? times
+        : ticks;
+  const step = closest(dates);
+  const hasDate = Math.floor(first / day) !== Math.floor(last / day);
+  const hasTime = step < 2 * day && dates.some((date) => date % day !== 0);
   const format = new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
-    ...(Math.floor(first / day) !== Math.floor(last / day)
-      ? {
-          month: "short",
-          day: "numeric",
-          year:
-            new Date(first).getUTCFullYear() !== new Date(last).getUTCFullYear()
-              ? "numeric"
-              : undefined,
-        }
-      : {}),
-    ...(duration < day * count
-      ? {
-          hour: "2-digit",
-          minute: "2-digit",
-          hourCycle: "h23",
-          second: duration < 60000 * count ? "2-digit" : undefined,
-          fractionalSecondDigits: duration < 1000 * count ? 3 : undefined,
-        }
-      : {}),
+    ...(hasDate && {
+      month: "short",
+      day: "numeric",
+      year:
+        new Date(first).getUTCFullYear() !== new Date(last).getUTCFullYear()
+          ? "numeric"
+          : undefined,
+    }),
+    ...(hasTime && {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      second: step < 60_000 ? "2-digit" : undefined,
+      fractionalSecondDigits: step < 1000 ? 3 : undefined,
+    }),
   });
-  const ticks = scale.ticks(count);
-  const dates = ticks.length >= 2 ? ticks : scale.domain();
-  return dates.map((date) => ({ at: scale(date), label: format.format(date) }));
+  const labels = dates.map((date) => ({
+    at: scale(date),
+    label: format.format(date),
+  }));
+  // Labels too many or too wide for their distance leave out every other one, or more.
+  const width = Math.max(...labels.map(({ label }) => labelWidth(label)));
+  const stride = Math.ceil(
+    Math.max(
+      labels.length / (count + 1),
+      ((width + 1) * font) / closest(labels.map(({ at }) => at)),
+    ),
+  );
+  return labels.filter((_, i) => i % stride === 0);
 }
+
+/** Between a name and the plot, in ems. */
+export const LABEL_GAP = 0.5;
 
 export function plotLayout(
   {
@@ -107,6 +161,7 @@ export function plotLayout(
     band,
     isCompact,
     locale,
+    formatTick,
   }: PlotData,
   width: number,
   font: number,
@@ -135,22 +190,32 @@ export function plotLayout(
     : intervals
       ? Math.max(8, Math.min(20, rows.length * 2.6 + 3)) * font
       : 14 * font;
-  const left = isCompact
-    ? 6
-    : Math.min(width * 0.32, (intervals ? 7 : 5.5) * font);
-  const right = Math.max(left + 1, width - (isCompact ? 6 : font));
   const top = isCompact ? 6 : font;
   const bottom = height - (isCompact ? 6 : 2 * font);
+  const nice = intervals ? 6 : 4;
+  const names = intervals
+    ? rows.map((row) => row.label)
+    : numericTicks(
+        scaleLinear([min, max], [bottom, top]).nice(nice),
+        3,
+        locale,
+        formatTick,
+      ).map((tick) => tick.label);
+  // As wide as the longest name, so the names start where the text around the plot does.
+  const left = isCompact
+    ? 6
+    : Math.min(
+        width * 0.32,
+        (Math.max(...names.map(labelWidth)) + LABEL_GAP) * font,
+      );
+  const right = Math.max(left + 1, width - (isCompact ? 6 : 0));
   const span = intervals ? bottom - top : right - left;
   const start = intervals ? top : left;
-  const count = Math.max(
-    2,
-    Math.floor((right - left) / (font * (axis === "time" ? 10 : 6))),
-  );
+  const count = Math.max(2, Math.floor((right - left) / (font * 6)));
   const y = scaleLinear(
     [min, max],
     intervals ? [left, right] : [bottom, top],
-  ).nice(intervals ? 6 : 4);
+  ).nice(nice);
   const positions = rows.map((row, i) => (axis === "category" ? i : row.x!));
   const first = Math.min(...positions);
   const last = Math.max(...positions);
@@ -178,7 +243,7 @@ export function plotLayout(
   } else if (first === last) {
     labels.push({ at: x(first), label: rows[0]!.label });
   } else if (axis === "time") {
-    labels.push(...timeTicks(first, last, x(first), x(last), count, locale));
+    labels.push(...timeTicks(x, positions, count, font, locale));
   } else labels.push(...numericTicks(x, count, locale));
   return {
     width,
@@ -190,10 +255,16 @@ export function plotLayout(
     intervals,
     y,
     centers,
+    step,
     slot,
     group,
     bars,
     labels,
-    ticks: numericTicks(y, intervals ? Math.max(3, count) : 4, locale),
+    ticks: numericTicks(
+      y,
+      intervals ? Math.max(3, count) : 3,
+      locale,
+      formatTick,
+    ),
   };
 }
