@@ -29,7 +29,6 @@ const si = stylex.create({
     "--ghost-hang": 1,
     gap: space.s1_5,
     minWidth: 0,
-    maxWidth: "100%",
     textAlign: "start",
   },
   title: {

@@ -173,6 +173,12 @@ const styles = stylex.create({
         ":nth-child(1 of :not([data-base-ui-focus-guard]))":
           "calc(-1 * var(--ghost-hang, 0) * var(--button-inset))",
       },
+      // The hung part sits outside a parent that fits its content.
+      maxWidth: {
+        default: "100%",
+        ":nth-child(1 of :not([data-base-ui-focus-guard]))":
+          "calc(100% + var(--ghost-hang, 0) * var(--button-inset))",
+      },
     },
   },
   outline: {
