@@ -27,6 +27,30 @@ For a form that continues the conversation use `followup`.
    Label fixed values as observed before the change. For live status bind
    the returned value. Never initialize or edit this subtree.
 
+Wrap content that needs a successful response with OperationResult. Use
+the actual action ID in the button, result and data path. A refresh hides
+the previous result. Never copy this example ID. For a handoff retrieve the
+selection from the currently visible rows. The user reviews the exact
+message and payload before sending. Continue from the submitted fields in
+a new answer. Keep unsubmitted edits private. Rebind methods in the new run.
+
+```a2ui render
+root = Column([read, result])
+read = Button(readLabel,action=Event("op_0123456789abcdef",{}))
+readLabel = Text("Load reviews")
+result = OperationResult("op_0123456789abcdef", loaded)
+loaded = Column([searchBox,table,send])
+$/draft/query = ""
+$/draft/id = ""
+searchBox = Search("Find a review",$/draft/query)
+rows = search($/data/operations/op_0123456789abcdef/data/reviews,$/draft/query)
+choice = {field:"id",value:$/draft/id}
+table = DataTable("Reviews",[{field:"title",label:"Title"},{field:"status",label:"Status"}],rows,selection=choice)
+record = lookup(rows,choice)
+send = Button(sendLabel,action=Event("followup",{message:"Discuss this review",payload:{id:get(record,"id"),revision:get(record,"revision")}}),?required(record,"Select a review."))
+sendLabel = Text("Send ID and revision")
+```
+
 For a command on a selected result, derive the
 current record with `lookup` on the same filtered rows, gate the command
 with `?required` on that record and bind its fields into the method input.
@@ -58,5 +82,8 @@ label = Text("Discuss this review")
 • lookup(items, selection)
 • get(record, field)
 • DataTable(label, columns (static), rows, selection? (static), visible?)
+• OperationResult(actionId (static), child (component ID), visible?)
 • filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+• search(items, query)
+• Search(label, value, placeholder?, weight? (static), disabled?, visible?, checks? (static))
 • areComponentsValid(componentIds)

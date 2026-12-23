@@ -67,7 +67,35 @@ export const arithmeticOperator = z.enum([
   "multiply",
   "divide",
   "power",
+  "min",
+  "max",
+  "mod",
+  "atan2Deg",
 ]);
+
+export const unaryOperator = z.enum(["abs", "sqrt", "sinDeg", "cosDeg"]);
+
+export function unary(
+  operation: z.infer<typeof unaryOperator>,
+  value: unknown,
+) {
+  const n = numeric(value);
+  if (n === undefined) return null;
+  switch (operation) {
+    case "abs":
+      return Math.abs(n);
+    case "sqrt":
+      return n < 0 ? null : Math.sqrt(n);
+    case "sinDeg":
+    case "cosDeg": {
+      const degrees = n % 360;
+      const radians = (degrees * Math.PI) / 180;
+      if (operation === "sinDeg")
+        return degrees % 180 === 0 ? 0 : Math.sin(radians);
+      return Math.abs(degrees % 180) === 90 ? 0 : Math.cos(radians);
+    }
+  }
+}
 
 export function calculate(
   operation: z.infer<typeof arithmeticOperator>,
@@ -90,6 +118,19 @@ export function calculate(
       break;
     case "divide":
       result = a / b;
+      break;
+    case "min":
+      return Math.min(a, b);
+    case "max":
+      return Math.max(a, b);
+    case "mod":
+      if (b <= 0) return null;
+      result = a % b;
+      if (result < 0) result += b;
+      break;
+    case "atan2Deg":
+      if (a === 0 && b === 0) return null;
+      result = (Math.atan2(a, b) * 180) / Math.PI;
       break;
     case "power":
       result = a ** b;

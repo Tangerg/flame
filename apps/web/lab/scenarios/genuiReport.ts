@@ -85,6 +85,39 @@ request = Diagram("Select a request stage", 340, 92, [{kind:"rect",x:10,y:16,wid
 note = Text(select(equals($/draft/node,"db"),"Read the record.","Validate the request."), _, _, required($/draft/node))
 `;
 
+export const geometry = `root = Column([radius, area, reset])
+$/draft/r = 30
+radius = Slider("Radius", 10, 70, $/draft/r, steps=60, playback="motion", diagram=drawing, handle={axis:"radius",x:110,y:90})
+edge = add(110,$/draft/r)
+drawing = Diagram("Drag the point on the circle",220,180,[{kind:"circle",x:110,y:90,r:$/draft/r,tone:"accent"},{kind:"circle",x:110,y:90,r:30},{kind:"dimension",x:110,y:90,x2:edge,y2:90,text:"r"},{kind:"point",x:110,y:90}])
+area = Metric("Area relative to the initial circle",round(power(divide($/draft/r,30),2),2),"×")
+reset = Button(caption, action=Event("resetDraft"))
+caption = Text("Reset radius")
+`;
+
+export const bearings = `root = Column([direction, note])
+$/draft/angle = 30
+direction = Slider("Angle", 0, 90, $/draft/angle, steps=9, playback="steps",diagram=compass, handle={axis:"x",x:25,y:164,scale:2})
+x = add(60,multiply(80,cosDeg($/draft/angle)))
+y = add(40,multiply(80,sinDeg($/draft/angle)))
+compass = Diagram("Clockwise from the east",250,190,[{kind:"polygon",points:[{x:60,y:40},{x:x,y:40},{x:x,y:y}]},{kind:"line",x:60,y:40,x2:155,y2:40,dashed:true},{kind:"angle",x:60,y:40,r:32,start:0,end:$/draft/angle},{kind:"arrow",x:60,y:40,x2:x,y2:y,tone:"accent"},{kind:"callout",x:x,y:y,x2:175,y2:90,text:"Tip"}])
+note = Metric("Bearing",round(atan2Deg(subtract(y,40),subtract(x,60)),1),"°")
+`;
+
+export const orbit = `root = Column([position,angle])
+$/draft/end = 180
+position = Slider("Sweep",10,360,$/draft/end,steps=35,playback="motion",diagram=path, handle={axis:"y",x:15,y:10,scale:0.4})
+samples = sequence(0,$/draft/end,10)
+cosines = derive(samples,"c","cosDeg",{field:"value"})
+sines = derive(cosines,"s","sinDeg",{field:"value"})
+dx = derive(sines,"dx","multiply",{field:"c"},75)
+dy = derive(dx,"dy","multiply",{field:"s"},55)
+xs = derive(dy,"x","add",{field:"dx"},120)
+rows = derive(xs,"y","add",{field:"dy"},80)
+path = Diagram("Orbital trace",220,170,[{kind:"trace",rows:rows,xField:"x",yField:"y",tone:"accent"},{kind:"point",x:120,y:80}])
+angle = Metric("Sweep angle",$/draft/end,"°")
+`;
+
 export const precision = `root = Column([small,exact])
 small = Plot("Trace concentrations", "id", [{kind:"line",field:"value",label:"Fraction"}], [{id:"A",value:"1e-313"},{id:"B",value:"1.1e-313"}])
 exact = Plot("Counts near the limit", "id", [{kind:"bar",field:"value",label:"Count"}], [{id:"A",value:"9007199254740992"},{id:"B",value:"9007199254740993"}], _, _, "9007199254740993")

@@ -76,7 +76,7 @@ byTeam = DataTable("Coverage", [{field:"key",label:"Team",kind:"rowHeader"},{fie
 • sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
 • slice(items, start, end?)
 • contains(items, value)
-• derive(items, name, op, a, b)  op="add"|"subtract"|"multiply"|"divide"|"power"
+• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"sqrt"|"sinDeg"|"cosDeg"
 • groupBy(items, by, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • formatDate(value, format)

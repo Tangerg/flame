@@ -25,6 +25,8 @@ import {
   ToggleButtonGroup,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
+import { DiagramHandle } from "./diagram";
+import { Playback } from "./playback";
 import { rejectEdit } from "../contracts/validation";
 import { text, useDisplay, useInteractions, type Renderers } from "./display";
 import {
@@ -517,12 +519,18 @@ export const controls = {
       </div>
     );
   },
-  slider: ({ props, context }) => {
+  slider: ({ props, context, buildChild }) => {
     const { t } = useDisplay();
     const id = useId();
     const min = props.min ?? 0;
     const value = props.value ?? min;
     const step = props.steps ? (props.max - min) / props.steps : "any";
+    const increment = step === "any" ? (props.max - min) / 1000 : step;
+    const handle = props.handle;
+    function change(next: number) {
+      props.setValue(next);
+      setEdit(undefined);
+    }
     const label =
       props.label === undefined ? t("slider.label") : text(props.label);
     const [edit, setEdit] = useState<string>();
@@ -547,10 +555,36 @@ export const controls = {
       <div
         style={{
           ...fieldLayout,
-          width: "min(100%, 30rem)",
+          width: props.diagram ? "100%" : "min(100%, 30rem)",
           flexGrow: props.weight,
         }}
       >
+        {props.diagram && (
+          <DiagramHandle
+            value={
+              handle &&
+              Number.isFinite(props.value) &&
+              value >= min &&
+              value <= props.max
+                ? {
+                    x: handle.x,
+                    y: handle.y,
+                    axis: handle.axis,
+                    scale: handle.scale ?? 1,
+                    min,
+                    max: props.max,
+                    value,
+                    step: increment,
+                    label,
+                    disabled: props.disabled,
+                    onValueChange: change,
+                  }
+                : undefined
+            }
+          >
+            {buildChild(props.diagram)}
+          </DiagramHandle>
+        )}
         <FormGroup label={label}>
           <div
             style={{
@@ -563,13 +597,10 @@ export const controls = {
             <Slider
               min={min}
               max={props.max}
-              step={step === "any" ? (props.max - min) / 1000 : step}
+              step={increment}
               value={value}
               disabled={props.disabled}
-              onValueChange={(next) => {
-                props.setValue(next);
-                setEdit(undefined);
-              }}
+              onValueChange={change}
             >
               <Slider.Track>
                 <Slider.Fill />
@@ -620,6 +651,23 @@ export const controls = {
             />
           </div>
         </FormGroup>
+        {props.playback && props.steps && (
+          <Playback
+            mode={props.playback}
+            min={min}
+            max={props.max}
+            value={value}
+            steps={props.steps}
+            disabled={
+              !!props.disabled ||
+              !!issue ||
+              !Number.isFinite(props.value) ||
+              value < min ||
+              value > props.max
+            }
+            onChange={change}
+          />
+        )}
         <FieldErrors id={id} errors={errors} />
       </div>
     );

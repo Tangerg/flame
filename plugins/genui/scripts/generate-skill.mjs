@@ -33,7 +33,8 @@ const common = [
   "formatNumber",
   "formatCurrency",
 ];
-const math = ["power", "sqrt", "clamp"];
+const math = ["power", "sqrt", "clamp", "abs", "min", "max", "mod", "lerp"];
+const angles = ["sinDeg", "cosDeg", "atan2Deg"];
 const selected = ["Facts", "lookup", "get"];
 const dates = [
   "DateTimeInput",
@@ -93,11 +94,12 @@ const tasks = {
     ],
   },
   plot: {
-    goal: "Plot trends, intervals or a function",
+    goal: "Trends, intervals, draggable curves or waveforms",
     entries: [
       ...selected,
       "Plot",
       "Sparkline",
+      ...angles,
       "sequence",
       "derive",
       "groupBy",
@@ -109,10 +111,13 @@ const tasks = {
     ],
   },
   explain: {
-    goal: "Illustrate a relationship or step through a process",
+    goal: "Draw, drag or animate diagrams and steps",
     entries: [
       ...math,
       "Diagram",
+      ...angles,
+      "sequence",
+      "derive",
       "ButtonGroup",
       "Tabs",
       "Divider",
@@ -164,8 +169,16 @@ const tasks = {
     ],
   },
   actions: {
-    goal: "Invoke an installed method with explicit user approval",
-    entries: [...selected, "DataTable", "filter", "areComponentsValid"],
+    goal: "Query an installed plugin, use results or confirm a command",
+    entries: [
+      ...selected,
+      "DataTable",
+      "OperationResult",
+      "filter",
+      "search",
+      "Search",
+      "areComponentsValid",
+    ],
   },
 };
 
@@ -191,7 +204,7 @@ function section(names) {
 const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
   name: "flame-genui",
   description:
-    "Give users controls directly in the reply when they want to adjust values, compare options, filter, search, sort or select records, switch views, explore charts or diagrams, edit checklists or fill in forms. Use this even if they never mention UI. A2UI Express requires no code execution or workspace. Use Markdown for static answers.",
+    "Give users controls directly in the reply when they want to adjust values, compare options, filter, search, sort or select records, switch views, explore charts, animate a diagram, step through a process, edit checklists or fill in forms. Use this even if they never mention UI. A2UI Express requires no code execution or workspace. Use Markdown for static answers.",
 });
 
 // The SDK's short signatures omit literal choices. Read them from its JSON

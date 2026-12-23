@@ -93,9 +93,9 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			{"explore", []string{"DataTable(", "lookup(", "groupBy("}},
 			{"compare", []string{"Plot(", "derive(", "aggregate("}},
 			{"plot", []string{"Plot(", "Sparkline(", "sequence("}},
-			{"explain", []string{"Diagram("}},
+			{"explain", []string{"Diagram(", "playback", "sinDeg(", "handle"}},
 			{"review", []string{"Diff(", "Image("}},
-			{"actions", []string{operations}},
+			{"actions", []string{operations, "OperationResult(", "followup"}},
 		}
 		loaded := make(map[string]string)
 		for _, result := range clonedToolResults(request.Messages) {

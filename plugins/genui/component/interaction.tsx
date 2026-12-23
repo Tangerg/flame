@@ -57,7 +57,7 @@ export function InteractionFeedback({
         </RecordGroup>
       )}
       {view.status === "review" && (
-        <CommandConfirmation review={view.review} t={t} />
+        <InteractionConfirmation review={view.review} t={t} />
       )}
     </>
   );
@@ -68,7 +68,14 @@ type Review = Extract<
   { status: "review" }
 >["review"];
 
-function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
+function InteractionConfirmation({
+  review,
+  t,
+}: {
+  review: Review;
+  t: Translate;
+}) {
+  const command = "binding" in review;
   return (
     <Modal
       open
@@ -81,29 +88,41 @@ function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
           <Modal.Dialog>
             <Modal.CloseTrigger aria-label={t("interaction.cancel")} />
             <Modal.Header>
-              <Modal.Heading>{t("interaction.review")}</Modal.Heading>
+              <Modal.Heading>
+                {command
+                  ? t("interaction.review")
+                  : t("interaction.reviewMessage")}
+              </Modal.Heading>
             </Modal.Header>
             <Modal.Body>
               <Modal.Description>
-                {t("interaction.reviewDescription")}
+                {command
+                  ? t("interaction.reviewDescription")
+                  : t("interaction.messageDescription")}
               </Modal.Description>
-              <RecordBody>
-                {review.binding.source.contract} ·{" "}
-                {review.binding.source.release}
-              </RecordBody>
-              <Facts
-                values={[
-                  [
-                    t("interaction.installation"),
-                    review.binding.source.installationId,
-                  ],
-                  [t("interaction.method"), review.binding.operation],
-                  [
-                    t("interaction.target"),
-                    `${review.binding.target.scope}: ${review.binding.target.reference}`,
-                  ],
-                ]}
-              />
+              {command ? (
+                <>
+                  <RecordBody>
+                    {review.binding.source.contract} ·{" "}
+                    {review.binding.source.release}
+                  </RecordBody>
+                  <Facts
+                    values={[
+                      [
+                        t("interaction.installation"),
+                        review.binding.source.installationId,
+                      ],
+                      [t("interaction.method"), review.binding.operation],
+                      [
+                        t("interaction.target"),
+                        `${review.binding.target.scope}: ${review.binding.target.reference}`,
+                      ],
+                    ]}
+                  />
+                </>
+              ) : (
+                <RecordBody>{review.message}</RecordBody>
+              )}
               <CodeBlock
                 language="json"
                 caption={t("interaction.input")}
@@ -122,7 +141,9 @@ function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
                 {t("interaction.cancel")}
               </Button>
               <Button variant="primary" onClick={review.approve}>
-                {t("interaction.confirm")}
+                {command
+                  ? t("interaction.confirm")
+                  : t("interaction.sendMessage")}
               </Button>
             </Modal.Footer>
           </Modal.Dialog>

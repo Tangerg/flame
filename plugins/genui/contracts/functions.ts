@@ -18,6 +18,8 @@ import { recordKeys } from "./records.ts";
 import {
   arithmeticOperator,
   calculate,
+  unary,
+  unaryOperator,
   compareQuantities,
   numeric,
   numericOperator,
@@ -237,13 +239,36 @@ export const expressions = [
       ({ a, b }) => calculate(name, a, b),
     ),
   ),
+  ...unaryOperator.options.map((name) =>
+    createFunctionImplementation(
+      {
+        name,
+        returnType: "any",
+        schema: z.object({ value: operand }).strict(),
+      },
+      ({ value }) => unary(name, value),
+    ),
+  ),
   createFunctionImplementation(
     {
-      name: "sqrt",
+      name: "lerp",
       returnType: "any",
-      schema: z.object({ value: operand }).strict(),
+      schema: pair.extend({ t: operand }),
     },
-    ({ value }) => calculate("power", value, 0.5),
+    ({ a, b, t }) => {
+      const x = numeric(a),
+        y = numeric(b),
+        f = numeric(t);
+      if (
+        x === undefined ||
+        y === undefined ||
+        f === undefined ||
+        f < 0 ||
+        f > 1
+      )
+        return null;
+      return numeric((1 - f) * x + f * y) ?? null;
+    },
   ),
   createFunctionImplementation(
     {

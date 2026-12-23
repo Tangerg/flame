@@ -82,6 +82,17 @@ key and label. Decorations leave underlying targets clickable. Both figures
 use `selectedKey` and `onSelectionChange` for a controlled choice. Passing
 `null` to the callback clears the choice.
 
+With a selection handler, number and time plots support horizontal
+scrubbing to the nearest observation. A drag commits its last sample.
+A click still toggles the selection. Vertical touch gestures scroll.
+
+A Diagram can include a filled polygon, dashed lines, dimension and callout
+labels or an angle with its own degree label. A controlled `handle` is a
+keyboard-accessible slider. Its origin is in view-box coordinates. The
+value times its scale offsets x or y. A radius handle moves to the right
+of its center and tracks pointer distance from that center. Supply one
+bounded value and step from the associated control.
+
 `TextDiff` computes a word comparison in the reader's locale. For code it
 uses the Host's diff and source renderers. The changes view copies the
 revision, the original view copies the original. Long results scroll within

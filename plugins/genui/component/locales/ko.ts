@@ -1,4 +1,13 @@
 export const ko: Record<string, string> = {
+  "playback.play": "재생",
+  "playback.pause": "일시 정지",
+  "playback.previous": "이전 단계",
+  "playback.next": "다음 단계",
+  "playback.restart": "처음으로",
+  "interaction.reviewMessage": "메시지 확인",
+  "interaction.messageDescription":
+    "이 대화에 보낼 메시지와 데이터를 확인하세요.",
+  "interaction.sendMessage": "메시지 보내기",
   "block.invalid": "화면을 표시할 수 없습니다.",
   "block.incomplete": "화면 생성이 중단되었습니다.",
   "block.source": "원문 보기",

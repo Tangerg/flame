@@ -1,4 +1,12 @@
 export const zhTW: Record<string, string> = {
+  "playback.play": "播放",
+  "playback.pause": "暫停",
+  "playback.previous": "上一步",
+  "playback.next": "下一步",
+  "playback.restart": "回到起點",
+  "interaction.reviewMessage": "檢查訊息",
+  "interaction.messageDescription": "請核對將傳送到目前對話的訊息和資料。",
+  "interaction.sendMessage": "傳送訊息",
   "block.invalid": "無法顯示此互動介面。",
   "block.incomplete": "介面生成已中斷。",
   "block.source": "檢視原文",
