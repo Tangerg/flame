@@ -151,6 +151,10 @@ function PreviousPath({
   );
 }
 
+/** A binary file has no lines, and a pure rename changed none. */
+const countsLines = ({ binary, previous, added, removed }: DiffFileSummary) =>
+  !binary && (!previous || added !== 0 || removed !== 0);
+
 function FileState({
   file,
   compact,
@@ -159,7 +163,8 @@ function FileState({
   compact?: boolean;
 }) {
   const previous = compact ? undefined : file.previous;
-  if (!previous && !file.status && file.binary) return null;
+  const counted = countsLines(file);
+  if (!previous && !file.status && !counted) return null;
   return (
     <span
       {...stylex.props(
@@ -174,7 +179,7 @@ function FileState({
       ) : (
         file.status && <span>{file.status}</span>
       )}
-      {!file.binary && <DiffStat added={file.added} removed={file.removed} />}
+      {counted && <DiffStat added={file.added} removed={file.removed} />}
     </span>
   );
 }
@@ -200,8 +205,7 @@ function DiffFileListRow({
   onSelect: (path: string, origin: HTMLButtonElement) => void;
 }) {
   const parent = parentDirectory(file.path);
-  const showCounts =
-    !file.binary && (!file.previous || file.added !== 0 || file.removed !== 0);
+  const counted = countsLines(file);
   return (
     <Tooltip
       canOpen={(button) =>
@@ -250,12 +254,10 @@ function DiffFileListRow({
             </span>
           )}
         </span>
-        {(file.status || showCounts) && (
+        {(file.status || counted) && (
           <span {...stylex.props(styles.listState, styles.state, type.uiSm)}>
             {file.status && <span>{file.status}</span>}
-            {showCounts && (
-              <DiffStat added={file.added} removed={file.removed} />
-            )}
+            {counted && <DiffStat added={file.added} removed={file.removed} />}
           </span>
         )}
       </RecordButton>

@@ -193,8 +193,10 @@ trigger disappears on activation.
   height, with or without an icon or a border, so neighbors line up.
 - Preserve focus while a button is pending. `Button` centers its spinner over
   a plain text label while retaining the label's width and accessible name.
-  Use the control's disabled semantics to block repeat activation. Keep keyboard focus, selected value,
-  current destination and disclosure state distinct.
+  Use the control's disabled semantics to block repeat activation. A focused
+  `Input` or `TextArea` that becomes `disabled` turns read-only and keeps its
+  focus, so a refused command returns the user to the field. Keep keyboard
+  focus, selected value, current destination and disclosure state distinct.
 - Use [theme variables](src/theme.css) and [tokens](src/tokens.stylex.ts)
   for fills, boundaries, spacing and typography. Hosts set `data-theme` and
   override base variables. Shared defaults live in the `components` cascade

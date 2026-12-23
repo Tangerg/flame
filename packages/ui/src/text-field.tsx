@@ -1,6 +1,11 @@
 import { Field as BaseField } from "@base-ui/react/field";
 import { Input as BaseInput } from "@base-ui/react/input";
-import { createContext, use, type ComponentPropsWithRef } from "react";
+import {
+  createContext,
+  use,
+  useState,
+  type ComponentPropsWithRef,
+} from "react";
 import { composeClassName } from "./class-name";
 import { BASE_FIELD, FieldContext } from "./field-text";
 import { useFieldVariant } from "./surface-context";
@@ -56,8 +61,43 @@ export function TextField({
 export interface InputProps
   extends ComponentPropsWithRef<typeof BaseInput>, InputVariants {}
 
-export function Input({ className, fullWidth, variant, ...props }: InputProps) {
+type ControlProps = ComponentPropsWithRef<typeof BaseField.Control>;
+
+// Like `ButtonPrimitive`: a field disabled under the user's focus, usually by
+// the command it submitted, keeps that focus for a command that is refused.
+function useRetainedFocus<Props extends ControlProps>({
+  disabled,
+  readOnly,
+  onFocus,
+  onBlur,
+  ...props
+}: Props) {
+  const [focused, setFocused] = useState(false);
+  const retained = disabled && focused;
+  return {
+    ...props,
+    disabled: disabled && !focused,
+    readOnly: readOnly || retained,
+    "aria-disabled": retained || props["aria-disabled"],
+    onFocus(event: Parameters<NonNullable<typeof onFocus>>[0]) {
+      setFocused(true);
+      onFocus?.(event);
+    },
+    onBlur(event: Parameters<NonNullable<typeof onBlur>>[0]) {
+      setFocused(false);
+      onBlur?.(event);
+    },
+  };
+}
+
+export function Input({
+  className,
+  fullWidth,
+  variant,
+  ...ownProps
+}: InputProps) {
   const resolvedVariant = useFieldVariant(variant ?? use(VariantContext));
+  const props = useRetainedFocus(ownProps);
   return (
     <BaseInput
       data-slot="input"
@@ -91,15 +131,16 @@ export function TextArea({
   className,
   fullWidth,
   variant,
-  ...props
+  ...ownProps
 }: TextAreaProps) {
   const resolvedVariant = useFieldVariant(variant ?? use(VariantContext));
+  const props = useRetainedFocus(ownProps as ControlProps);
   // Field.Control owns value, validity and labelling; the textarea only supplies the element.
   return (
     <BaseField.Control
       data-slot="textarea"
       data-invalid={invalidMark(props["aria-invalid"])}
-      {...(props as ComponentPropsWithRef<typeof BaseField.Control>)}
+      {...props}
       className={composeClassName(
         (state) =>
           fieldControlClassName(
