@@ -59,7 +59,10 @@ type goalStarter interface {
 	Start(context.Context, goals.StartCommand, operation.Reply[goal.Goal]) error
 }
 
-type creator struct{ goals goalStarter }
+type creator struct {
+	goals    goalStarter
+	transact func(context.Context, func(context.Context) error) error
+}
 type getter struct{ goals GoalReader }
 type outcomeReporter struct{ goals GoalOutcomeReporter }
 
@@ -90,13 +93,16 @@ type usageView struct {
 
 // Assembled after the Goal Driver because starting a Goal consumes the later-built
 // Run coordinator.
-func NewCreate(starter goalStarter) (toolcontract.Tool, error) {
+func NewCreate(starter goalStarter, transact func(context.Context, func(context.Context) error) error) (toolcontract.Tool, error) {
 	if lo.IsNil(starter) {
 		return nil, fmt.Errorf("%s: Goal starter is required", builtincontract.CreateGoal)
 	}
+	if transact == nil {
+		return nil, fmt.Errorf("%s: transactor is required", builtincontract.CreateGoal)
+	}
 	return toolcontract.NewFunc[createArgs, goalResult](
 		toolcontract.FuncConfig{Name: string(builtincontract.CreateGoal), Description: createDescription},
-		(&creator{goals: starter}).create,
+		(&creator{goals: starter, transact: transact}).create,
 	)
 }
 
@@ -138,7 +144,10 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 			SessionID: sessionID, Objective: args.Objective, Capabilities: executionctx.RunCapabilities(ctx),
 		}, func(ctx context.Context, write func(context.Context) (goal.Goal, error)) error {
 			committing = true
-			return operation.DirectReply(&created)(ctx, write)
+			return c.transact(ctx, func(tx context.Context) (err error) {
+				created, err = write(tx)
+				return err
+			})
 		})
 	}
 	switch {

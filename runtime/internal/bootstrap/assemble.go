@@ -130,7 +130,7 @@ func buildAssemblyCore(
 	lifetime.goalDriver = goalDriver
 	// Must precede Run recovery: it is part of the Deployment configuration that
 	// validates a durable executor checkpoint.
-	createGoalTool, newCreateErr := builtin.NewCreate(goalDriver)
+	createGoalTool, newCreateErr := builtin.NewCreate(goalDriver, cfg.stores.Transactor)
 	if newCreateErr != nil {
 		return nil, fmt.Errorf("runtime: build create_goal: %w", newCreateErr)
 	}
