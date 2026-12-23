@@ -51,8 +51,10 @@ type Config struct {
 	Grants        *Grants
 	Lifetime      frame.Lifetime
 	// Ready closes once Frame has recovered the bindings retained work still owns.
-	Ready   <-chan struct{}
-	Publish invalidation.Publish
+	Ready <-chan struct{}
+	// SelectionResources names the client reads that resolve a role's live source.
+	SelectionResources func(role string) []invalidation.Resource
+	Publish            invalidation.Publish
 }
 
 // Backends owns each installed backend's live Frame instance, its connection
@@ -77,6 +79,12 @@ type entry struct {
 	resume  *instance
 	failure mcpserver.ConnectionFailure
 	cause   error
+	// answers are the client reads that find their source here. An ended
+	// instance keeps them: a call starts its successor.
+	answers []invalidation.Resource
+	// untried holds until the first attempt of an on-demand backend settles.
+	// A read starts that attempt, so none was turned away before it.
+	untried bool
 }
 
 type instance struct {
@@ -85,14 +93,15 @@ type instance struct {
 	activation plugin.Activation
 	server     mcpserver.Server
 	tools      []Tool
+	answers    []invalidation.Resource
 }
 
 var _ mcpapp.Realizer = (*Backends)(nil)
 
 func NewBackends(config Config) (*Backends, error) {
 	if !config.Host.Valid() || lo.IsNil(config.Plans) || lo.IsNil(config.Servers) || lo.IsNil(config.Installations) || lo.IsNil(config.Packages) ||
-		config.Permission == nil || config.Permission.admission != config.Host.Admission() || config.Grants == nil || !config.Lifetime.Valid() || config.Ready == nil || config.Publish == nil {
-		return nil, errors.New("backend: backends require the Frame host, registries, permission, grants, lifetime and recovery boundary")
+		config.Permission == nil || config.Permission.admission != config.Host.Admission() || config.Grants == nil || !config.Lifetime.Valid() || config.Ready == nil || config.SelectionResources == nil || config.Publish == nil {
+		return nil, errors.New("backend: backends require the Frame host, registries, permission, grants, lifetime, recovery boundary and notices")
 	}
 	return &Backends{config: config, entries: map[mcpserver.ID]*entry{}}, nil
 }
@@ -106,7 +115,7 @@ func (b *Backends) SetToolSink(sink func([]Tool) bool, prepare ToolPreparation) 
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.sink, b.prepare = sink, prepare
-	b.publishLocked()
+	b.publishToolsLocked()
 	return nil
 }
 
@@ -173,6 +182,7 @@ func (b *Backends) Refuse(ctx context.Context, id mcpserver.ID, failure mcpserve
 	retired := current.withdrawLocked()
 	current.failure, current.cause, current.resume = failure, nil, nil
 	b.publishLocked(id)
+	b.answerLocked(current, nil)
 	b.mu.Unlock()
 	return b.retire(retired)
 }
@@ -188,6 +198,7 @@ func (b *Backends) Detach(id mcpserver.ID) error {
 		retired = current.withdrawLocked()
 		delete(b.entries, id)
 		b.publishLocked(id)
+		b.answerLocked(current, nil)
 	}
 	b.mu.Unlock()
 	return b.retire(retired)
@@ -204,7 +215,7 @@ func (b *Backends) Shutdown(ctx context.Context) error {
 			retired = append(retired, current.withdrawLocked())
 		}
 		b.entries = map[mcpserver.ID]*entry{}
-		b.publishLocked()
+		b.publishToolsLocked()
 	}
 	b.mu.Unlock()
 	var retireErr error
@@ -262,19 +273,46 @@ func (b *Backends) retire(retired *instance) error {
 	return err
 }
 
-func (b *Backends) publishLocked(changed ...mcpserver.ID) {
-	if b.sink != nil {
-		var catalog []Tool
-		for _, current := range b.sortedLocked() {
-			if current.live != nil {
-				catalog = append(catalog, current.live.tools...)
-			}
-		}
-		if b.sink(catalog) {
-			b.config.Publish.Notify(invalidation.Notice{Resource: invalidation.Tools})
+func (b *Backends) publishLocked(changed mcpserver.ID) {
+	b.publishToolsLocked()
+	b.config.Publish.Notify(invalidation.ForMCP(changed))
+}
+
+func (b *Backends) publishToolsLocked() {
+	if b.sink == nil {
+		return
+	}
+	var catalog []Tool
+	for _, current := range b.sortedLocked() {
+		if current.live != nil {
+			catalog = append(catalog, current.live.tools...)
 		}
 	}
-	if len(changed) > 0 {
-		b.config.Publish.Notify(invalidation.ForMCP(changed...))
+	if b.sink(catalog) {
+		b.config.Publish.Notify(invalidation.Notice{Resource: invalidation.Tools})
 	}
+}
+
+// answerLocked publishes only the reads that gained or lost their source. A
+// notice repeats the read, so a notice for every new instance would restart
+// forever a backend that ends on each read.
+func (b *Backends) answerLocked(current *entry, answers []invalidation.Resource) {
+	gained, lost := lo.Difference(answers, current.answers)
+	current.answers = answers
+	for _, resource := range append(gained, lost...) {
+		b.config.Publish.Notify(invalidation.Notice{Resource: resource})
+	}
+}
+
+func (b *Backends) answersOf(release plugin.Release, server mcpserver.ServerName) []invalidation.Resource {
+	var resources []invalidation.Resource
+	for _, contribution := range release.Declaration().Contributions {
+		if contribution.Server != server {
+			continue
+		}
+		for _, role := range contribution.SelectionRoles() {
+			resources = append(resources, b.config.SelectionResources(role)...)
+		}
+	}
+	return lo.Uniq(resources)
 }

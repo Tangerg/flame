@@ -196,7 +196,8 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	framework.catalogs = packages.Catalogs(cfg.releaseCatalog, cfg.pluginCatalogs, bundled)
 	framework.backends, err = backend.NewBackends(backend.Config{
 		Host: host, Plans: registry, Servers: registry, Installations: cfg.stores.Installations, Packages: packages,
-		Permission: permission, Grants: grants, Lifetime: owner, Ready: recovery.ready, Publish: publish,
+		Permission: permission, Grants: grants, Lifetime: owner, Ready: recovery.ready,
+		SelectionResources: pluginservices.SelectionResources, Publish: publish,
 	})
 	if err != nil {
 		return nil, err

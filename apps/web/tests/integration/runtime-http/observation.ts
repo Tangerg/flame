@@ -86,8 +86,9 @@ export async function observeInvalidation<T>(
   iterator: AsyncIterator<CatalogEvent>,
   detail: string,
   observe: (event: Invalidation) => T | undefined | Promise<T | undefined>,
+  timeoutMilliseconds = defaultTestDeadlineMilliseconds,
 ): Promise<T> {
-  const deadline = testDeadline(detail);
+  const deadline = testDeadline(detail, timeoutMilliseconds);
   try {
     while (true) {
       const result = await Promise.race([iterator.next(), deadline.promise]);
@@ -166,6 +167,19 @@ export async function watchCatalog(client: FlameClient, request: WatchRuntimeReq
   };
   onTestFinished(close);
   return { events, close };
+}
+
+// Installed backends start beside Runtime. One that arrives later would join the
+// changes a test observes.
+export async function installedBackendsSettled(client: FlameClient) {
+  const { events, close } = await watchCatalog(client, { topics: [{ name: "mcp" }] });
+  const ready = async () => {
+    const servers = await client.mcp.servers({ origin: "installation" }).autoPagingToArray();
+    return servers.every(({ state }) => state !== "connecting") || undefined;
+  };
+  if (!(await ready()))
+    await observeInvalidation(events, "installed backends", ready, processStartupMilliseconds);
+  await close();
 }
 
 export async function watchGoal(client: FlameClient, sessionId: SessionId) {

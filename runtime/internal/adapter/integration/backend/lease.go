@@ -27,6 +27,7 @@ type Lease struct {
 	use         framehost.Use
 	root        frame.UnitRef
 	process     framehost.InstanceRef
+	release     plugin.Release
 	activation  plugin.Activation
 	actor       operation.Actor
 	fingerprint framevalue.Digest
@@ -243,7 +244,7 @@ func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use)
 	if err != nil {
 		return nil, err
 	}
-	return &Lease{backends: b, id: id, use: use, root: root, process: instance, activation: activation, actor: actor, fingerprint: server.AuthorityFingerprint()}, nil
+	return &Lease{backends: b, id: id, use: use, root: root, process: instance, release: snapshot.Selected, activation: activation, actor: actor, fingerprint: server.AuthorityFingerprint()}, nil
 }
 
 func unavailable(id mcpserver.ID, err error) error {

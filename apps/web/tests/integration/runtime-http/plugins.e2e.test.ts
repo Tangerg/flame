@@ -1,9 +1,12 @@
 import { MemoryMutationStorage } from "./mutationStorage";
 import { installTestPackage, uploadTestPackage } from "./transfer";
 import {
+  installedBackendsSettled,
+  observeInvalidation,
   watchCatalog,
   catalogBeforeSessionChange,
   nextInvalidation,
+  processStartupMilliseconds,
   within,
   sessionKey,
   runKey,
@@ -12,8 +15,8 @@ import {
 
 import { readComponentModule, openComponentRealm } from "./componentRealm";
 import { execFile } from "node:child_process";
-import { cp, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, cp, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
@@ -72,6 +75,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
     "publishes only changed catalogs for %s, including replay and same-value writes",
     async (role, expected, removed: readonly string[]) => {
       const { bindings, sessions, tools } = fixture.client;
+      await installedBackendsSettled(fixture.client);
       const published = async () =>
         (await tools.list({ workspaceId: fixture.workspaceId }).autoPagingToArray()).map(
           (entry) => entry.name,
@@ -123,6 +127,57 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
       }
     },
   );
+
+  it("reports the provider catalog once its failed backend is reconnected", async () => {
+    const { client } = fixture;
+    await installedBackendsSettled(client);
+    const profile = async () =>
+      (await client.providers.list({ provider: "openai-compatible" })).items[0]?.profile ?? null;
+    expect(await profile()).not.toBeNull();
+    const installed = await fixture.packageNamed("flame.providers");
+    const files = await readdir(dirname(fixture.runtimeStore), {
+      recursive: true,
+      withFileTypes: true,
+    });
+    const database = files.find(
+      ({ name, parentPath }) => name === "providers.db" && parentPath.includes(installed.id),
+    );
+    if (!database) throw new Error("the providers backend keeps no database");
+    const path = join(database.parentPath, database.name);
+
+    const mcp = await watchCatalog(client, { topics: [{ name: "mcp" }] });
+    const disabled = await client.plugins.setEnabled({
+      ...installationTarget(installed),
+      enabled: false,
+    });
+    await chmod(path, 0);
+    try {
+      await client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
+      const failed = await observeInvalidation(
+        mcp.events,
+        "failed backend",
+        async () => {
+          const servers = await client.mcp.servers({ origin: "installation" }).autoPagingToArray();
+          return servers.find(
+            ({ release, state }) => release?.installationId === installed.id && state === "failed",
+          );
+        },
+        processStartupMilliseconds,
+      );
+      expect(await profile()).toBeNull();
+      const models = await watchCatalog(client, { topics: [{ name: "models" }] });
+      await chmod(path, 0o600);
+      await client.mcp.reconnect({ serverId: failed.id, version: failed.version });
+      await observeInvalidation(
+        models.events,
+        "provider catalog",
+        async () => (await profile()) ?? undefined,
+        processStartupMilliseconds,
+      );
+    } finally {
+      await chmod(path, 0o600);
+    }
+  }, 30_000);
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: contribution requirements", () => {

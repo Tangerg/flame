@@ -11,6 +11,7 @@ import (
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -75,7 +76,11 @@ func (b *Backends) beginLocked(ctx context.Context, target mcpserver.Server, pol
 	if err := frame.ContextError(ctx); err != nil {
 		return nil, nil, err
 	}
+	_, known := b.entries[target.ID()]
 	current := b.entryLocked(target.ID())
+	if !known {
+		current.untried = target.OnDemand
+	}
 	var resume *instance
 	switch policy {
 	case keepMatching:
@@ -127,9 +132,14 @@ func (a *attempt) run() {
 		return
 	}
 	a.entry.attempt = nil
+	var answers []invalidation.Resource
 	switch {
 	case err == nil:
 		a.entry.live, a.entry.resume = live, nil
+		answers = live.answers
+		if a.entry.untried {
+			a.entry.answers = answers
+		}
 		b.watchers.Add(1)
 		go b.watch(a.entry, live)
 	case errors.Is(err, errSourceWithdrawn):
@@ -137,7 +147,9 @@ func (a *attempt) run() {
 	default:
 		a.entry.failure, a.entry.cause = failure, err
 	}
+	a.entry.untried = false
 	b.publishLocked(a.target.ID())
+	b.answerLocked(a.entry, answers)
 }
 
 func (a *attempt) execute() (live *instance, failure mcpserver.ConnectionFailure, err error) {
@@ -193,7 +205,7 @@ func (a *attempt) connect(ctx context.Context) (_ *instance, _ mcpserver.Connect
 	if err != nil {
 		return nil, mcpserver.FailureToolDiscovery, err
 	}
-	live := &instance{InstanceRef: lease.process, plan: plan, activation: lease.activation, server: server}
+	live := &instance{InstanceRef: lease.process, plan: plan, activation: lease.activation, server: server, answers: b.answersOf(lease.release, id.Name())}
 	for _, tool := range tools {
 		tool.instance = live
 		live.tools = append(live.tools, tool)
