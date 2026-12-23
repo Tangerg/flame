@@ -28,6 +28,8 @@ export const foundationViews = {
   standalone: { id: "standalone", title: { en: "Standalone", "zh-CN": "独立面板" } },
   page: { id: "page", title: { en: "Hosted page", "zh-CN": "托管页面" } },
   list: { id: "list", title: { en: "List", "zh-CN": "列表" } },
+  ranked: { id: "ranked", title: { en: "Shares and details", "zh-CN": "占比与详情" } },
+  scrolling: { id: "scrolling", title: { en: "Scrolling", "zh-CN": "滚动" } },
   cards: { id: "cards", title: { en: "Cards", "zh-CN": "卡片" } },
   short: { id: "short", title: { en: "Short source", "zh-CN": "短源码" } },
   long: { id: "long", title: { en: "Long source", "zh-CN": "长源码" } },

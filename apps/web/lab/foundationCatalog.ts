@@ -418,6 +418,22 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationComposition").then((module) => ({ default: module.RecordsExample })),
   },
   {
+    id: "table",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Table", "zh-CN": "表格 Table" },
+    summary: {
+      en: "Sort a column, open a row, then narrow the preview to scroll under the pinned names.",
+      "zh-CN": "按列排序、展开一行，再收窄预览，检查首列固定时的横向滚动。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/table.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.ranked, views.scrolling],
+    load: () => import("./foundationData").then((module) => ({ default: module.TableExample })),
+  },
+  {
     id: "code-block",
     kind: "component",
     panel: "foundation",

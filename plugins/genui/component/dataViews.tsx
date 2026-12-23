@@ -2,19 +2,17 @@ import { useLayoutEffect, useState } from "react";
 import { useSignalValue } from "@a2ui/react";
 import * as token from "@flame/ui/tokens.stylex";
 import type { ComponentContext, Signal } from "@a2ui/web_core";
-import { ArrowDown, ArrowUp, ArrowUpDown, Ellipsis } from "@flame/icons/react";
+import { Ellipsis } from "@flame/icons/react";
 import { isJSONObject, isJSONNumber } from "@frame/sdk/json";
 import {
   Button,
-  ComparisonCell,
-  ComparisonTable,
   Dropdown,
   Icon,
   RecordHeading,
   useCopy,
   Metadata,
   Skeleton,
-  ToggleButton,
+  Table,
 } from "@flame/ui";
 import type { TableColumnKind } from "../contracts/catalog";
 import { quantity } from "../contracts/quantities";
@@ -348,6 +346,9 @@ export function DataTable(
         sort.descending,
       ),
     );
+  // The first cell also selects its row, which takes that row's name.
+  const namesRow = (column: number) =>
+    columns[column]?.kind === "rowHeader" || (column === 0 && !!onSelect);
   const selectedRow = selected
     ? rows.find((row) => row.id === selected)
     : undefined;
@@ -393,105 +394,84 @@ export function DataTable(
         }
       />
       {source?.details}
-      <ComparisonTable label={label} style={{ maxHeight: "24rem" }}>
-        <thead>
-          <tr>
-            {columns.map(({ label, field, kind }, i) => (
-              <ComparisonCell
-                key={i}
-                scope="col"
-                numeric={numericColumns[i]}
-                sort={
-                  sort?.column === i
-                    ? sort.descending
-                      ? "descending"
-                      : "ascending"
-                    : undefined
-                }
-                leading={kind === "rowHeader" && i === 0}
-              >
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    setSort(
-                      sort?.column !== i
-                        ? { column: i, descending: false }
-                        : sort.descending
-                          ? undefined
-                          : { column: i, descending: true },
-                    )
-                  }
-                >
-                  {label}
-                  <Icon
-                    glyph={
-                      sort?.column !== i
-                        ? ArrowUpDown
-                        : sort.descending
-                          ? ArrowDown
-                          : ArrowUp
-                    }
-                  />
-                </Button>
+      <Table label={label} style={{ maxHeight: "24rem" }}>
+        <Table.Header>
+          {columns.map(({ label, field }, i) => (
+            <Table.Column
+              key={i}
+              numeric={numericColumns[i] && !namesRow(i)}
+              isRowHeader={namesRow(i)}
+              sort={
+                sort?.column === i
+                  ? sort.descending
+                    ? "descending"
+                    : "ascending"
+                  : undefined
+              }
+              onSort={() =>
+                setSort(
+                  sort?.column !== i
+                    ? { column: i, descending: false }
+                    : sort.descending
+                      ? undefined
+                      : { column: i, descending: true },
+                )
+              }
+            >
+              <span>
+                {label}
                 {indexLabel && (
-                  <Metadata>
+                  <>
+                    <br />
                     <code>{field}</code>
-                  </Metadata>
+                  </>
                 )}
-              </ComparisonCell>
-            ))}
-            {indexLabel && (
-              <ComparisonCell scope="col" numeric>
-                {indexLabel}
-              </ComparisonCell>
-            )}
-          </tr>
-        </thead>
-        <tbody>
+              </span>
+            </Table.Column>
+          ))}
+          {indexLabel && <Table.Column numeric>{indexLabel}</Table.Column>}
+        </Table.Header>
+        <Table.Body>
           {rows.map(({ values, index, id, source }, position) => (
-            <tr key={id ?? index}>
+            <Table.Row
+              key={id ?? index}
+              selected={id !== undefined && id === selected}
+              onSelectedChange={
+                onSelect && id !== undefined
+                  ? (next) => onSelect(next ? id : "")
+                  : undefined
+              }
+            >
               {values.map((value, j) => {
-                const kind = columns[j]?.kind;
-                const rowHeader = kind === "rowHeader";
                 const content = valueText(value);
-                return (
-                  <ComparisonCell
+                return namesRow(j) ? (
+                  <Table.RowHeader
                     key={j}
-                    scope={rowHeader ? "row" : undefined}
+                    aria-label={
+                      id && content === undefined
+                        ? t("data.selectRow", { number: position + 1 })
+                        : undefined
+                    }
+                  >
+                    {content ?? <MissingValue />}
+                  </Table.RowHeader>
+                ) : (
+                  <Table.Cell
+                    key={j}
                     numeric={
                       numericColumns[j] &&
                       (content === undefined || quantity(value) !== undefined)
                     }
-                    leading={rowHeader && j === 0}
                   >
-                    {id && j === 0 ? (
-                      <ToggleButton
-                        size="sm"
-                        variant="ghost"
-                        aria-label={
-                          content === undefined
-                            ? t("data.selectRow", { number: position + 1 })
-                            : undefined
-                        }
-                        pressed={id === selected}
-                        onPressedChange={(pressed) =>
-                          onSelect?.(pressed ? id : "")
-                        }
-                      >
-                        {content ?? <MissingValue />}
-                      </ToggleButton>
-                    ) : (
-                      (content ?? <MissingValue />)
-                    )}
-                  </ComparisonCell>
+                    {content ?? <MissingValue />}
+                  </Table.Cell>
                 );
               })}
-              {indexLabel && <ComparisonCell numeric>{source}</ComparisonCell>}
-            </tr>
+              {indexLabel && <Table.Cell numeric>{source}</Table.Cell>}
+            </Table.Row>
           ))}
-        </tbody>
-      </ComparisonTable>
+        </Table.Body>
+      </Table>
     </>
   );
 }

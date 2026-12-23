@@ -10,6 +10,7 @@ import {
   Input,
   vocab,
 } from "@flame/ui";
+import * as token from "@flame/ui/tokens.stylex";
 import { type ChartData, type Frame } from "../contracts/content";
 import { type ElementView } from "../contracts/layouts";
 import { EMU_PER_INCH, inches } from "./slides-presentation";
@@ -157,22 +158,35 @@ export function ChartFields({
       })),
     });
   };
-  const cell = { padding: "2px 4px", minWidth: "5rem" };
+  const cell = {
+    padding: "2px 4px",
+    minWidth: "5rem",
+    fontWeight: token.weight.regular,
+  };
   return (
     <RecordGroup>
       {chart.workbook === "mixed" && (
         <Callout kind="note">{t("slides.chart.mixed")}</Callout>
       )}
       <div style={{ overflowX: "auto" }}>
-        <table style={{ borderCollapse: "collapse" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th scope="col" style={cell}>
+              <th
+                scope="col"
+                style={{
+                  ...cell,
+                  textAlign: "start",
+                  // The categories below start inside their fields.
+                  paddingInlineStart: `calc(4px + ${token.space.s3})`,
+                }}
+              >
                 {t("slides.chart.category")}
               </th>
               {grid.names.map((name, series) => (
                 <th key={series} scope="col" style={cell}>
                   <Input
+                    fullWidth
                     aria-label={t("slides.chart.series", {
                       number: series + 1,
                     })}
@@ -193,6 +207,7 @@ export function ChartFields({
               <tr key={point}>
                 <th scope="row" style={cell}>
                   <Input
+                    fullWidth
                     aria-label={t("slides.chart.categoryNumber", {
                       number: point + 1,
                     })}
@@ -208,6 +223,7 @@ export function ChartFields({
                 {grid.values.map((series, index) => (
                   <td key={index} style={cell}>
                     <Input
+                      fullWidth
                       inputMode="decimal"
                       aria-label={`${grid.names[index]} · ${category}`}
                       value={series[point]}

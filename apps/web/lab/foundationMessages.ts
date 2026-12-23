@@ -89,6 +89,12 @@ const en = {
   imageDescription: "Image description",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
+  usageByModel: "Usage by model",
+  model: "Model",
+  cost: "Cost",
+  input: "Input tokens",
+  output: "Output tokens",
+  attempts: "Attempts",
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -180,6 +186,12 @@ const zh: Record<keyof typeof en, string> = {
   imageDescription: "图片说明",
   zoomIn: "放大",
   zoomOut: "缩小",
+  usageByModel: "按模型统计的用量",
+  model: "模型",
+  cost: "费用",
+  input: "输入 token",
+  output: "输出 token",
+  attempts: "调用次数",
 };
 
 export const foundationMessages: Readonly<Record<LabLocale, Record<keyof typeof en, string>>> = {

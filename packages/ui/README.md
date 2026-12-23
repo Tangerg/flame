@@ -51,7 +51,7 @@ components use its variable groups in inline styles.
 | Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure` | Expanded content and any retained editor state |
-| Compare evidence | `ComparisonTable`, `Facts` or `DiffFileList` | Captured values, units and accessible labels |
+| Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |
 | Read long content | `DocumentBody` or `ReadingList` | Stable row IDs, source material and navigation |
 | Explore observations | `Plot` | Series fields, units, exact labels, selection and a table of the values |
 | Explain a shape or process | `Diagram` | Logical geometry, translated description and optional target keys |
