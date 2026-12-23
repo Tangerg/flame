@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Facts, StatSwitch, Table, type SortDirection } from "@flame/ui";
+import { Facts, StatSwitch, Table, useTableSort } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -18,9 +18,9 @@ const highest = Math.max(...MODELS.map(({ cost }) => cost));
 
 export function TableExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const [sort, setSort] = useState<{ by: Measure; direction: SortDirection }>({
-    by: "cost",
-    direction: "descending",
+  const { rows, column } = useTableSort(MODELS, (model, name: "name" | Measure) => model[name], {
+    fallback: { column: "cost", direction: "descending" },
+    locale,
   });
   const [selected, setSelected] = useState<string | null>("gpt-5.6-sol");
   const number = new Intl.NumberFormat(locale);
@@ -28,25 +28,14 @@ export function TableExample({ variant, locale, observe }: LabExampleProps) {
   const text = (model: (typeof MODELS)[number], measure: Measure) =>
     measure === "cost" ? money.format(model.cost) : number.format(model[measure]);
   const ranked = variant === views.ranked.id;
-  const rows = MODELS.toSorted(
-    (a, b) => (a[sort.by] - b[sort.by]) * (sort.direction === "ascending" ? 1 : -1),
-  );
   return (
     <Table label={copy.usageByModel} style={ranked ? undefined : { maxHeight: "12rem" }}>
       <Table.Header>
-        <Table.Column isRowHeader>{copy.model}</Table.Column>
+        <Table.Column isRowHeader {...column("name")}>
+          {copy.model}
+        </Table.Column>
         {MEASURES.map((measure) => (
-          <Table.Column
-            key={measure}
-            numeric
-            sort={sort.by === measure ? sort.direction : undefined}
-            onSort={() => {
-              const direction =
-                sort.by === measure && sort.direction === "descending" ? "ascending" : "descending";
-              setSort({ by: measure, direction });
-              observe("sort", `${measure} ${direction}`);
-            }}
-          >
+          <Table.Column key={measure} numeric {...column(measure)}>
             {copy[measure]}
           </Table.Column>
         ))}

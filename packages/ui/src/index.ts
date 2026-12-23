@@ -190,7 +190,12 @@ export {
   type StatSwitchItemProps,
   type StatSwitchProps,
 } from "./stat-switch";
-export { Table, type SortDirection, type TableProps } from "./table";
+export {
+  Table,
+  useTableSort,
+  type SortDirection,
+  type TableProps,
+} from "./table";
 export { useFieldVisibility } from "./field-visibility";
 export {
   type DiffFileSummary,

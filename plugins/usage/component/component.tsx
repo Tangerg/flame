@@ -156,6 +156,7 @@ export function Usage({ context, locale }: PluginComponentProps) {
             onGroupChange={setGroup}
             t={t}
             fmt={fmt}
+            locale={locale}
           />
           <Accounting sources={sources} t={t} fmt={fmt} />
         </>

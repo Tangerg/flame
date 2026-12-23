@@ -11,6 +11,7 @@ import {
   SearchField,
   Select,
   Table,
+  useTableSort,
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import * as token from "@flame/ui/tokens.stylex";
@@ -55,8 +56,6 @@ function identify(
   return { key, title: names.get(id) || id };
 }
 
-type Column = "source" | Measure;
-
 export function Breakdown({
   sources,
   currency,
@@ -65,6 +64,7 @@ export function Breakdown({
   onGroupChange,
   t,
   fmt,
+  locale,
 }: {
   sources: Sources;
   currency: string;
@@ -73,57 +73,39 @@ export function Breakdown({
   onGroupChange: (group: Grouping) => void;
   t: Translate;
   fmt: Formatters;
+  locale: string;
 }) {
   const { items } = sources.report;
   const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<{ column: Column; descending: boolean }>();
   const input = useRef<HTMLInputElement>(null);
   const byDay = sources.group === "byDay";
-  const order = sort ?? {
-    column: byDay ? "source" : measure,
-    descending: true,
-  };
   const query = filter.trim().toLocaleLowerCase();
   const highest = Math.max(
     ...items.map((bucket) => measured(bucket, measure, currency) ?? 0),
   );
-  const rows = items
+  const matches = items
     .map((bucket) => ({ bucket, ...identify(sources, bucket, t, fmt) }))
     .filter(({ key, title, by }) =>
       [key, title, by].some((text) =>
         text?.toLocaleLowerCase().includes(query),
       ),
-    )
-    .sort((a, b) => {
-      const turn = order.descending ? -1 : 1;
-      if (order.column === "source")
-        return (
-          turn *
-          (byDay
-            ? fmt.names.compare(a.key, b.key)
-            : fmt.names.compare(a.title, b.title))
-        );
-      const left = measured(a.bucket, order.column, currency);
-      const right = measured(b.bucket, order.column, currency);
-      // Sources that reported nothing stay last in either order.
-      if (left === undefined || right === undefined)
-        return Number(left === undefined) - Number(right === undefined);
-      return turn * (left - right);
-    });
-  const column = (name: Column) => ({
-    sort:
-      order.column === name
-        ? order.descending
-          ? ("descending" as const)
-          : ("ascending" as const)
-        : undefined,
-    onSort: () =>
-      setSort({
-        column: name,
-        descending:
-          order.column === name ? !order.descending : name !== "source",
-      }),
-  });
+    );
+  const { rows, column, reset } = useTableSort(
+    matches,
+    ({ bucket, key, title }, name: "source" | Measure) =>
+      name === "source"
+        ? byDay
+          ? key
+          : title
+        : measured(bucket, name, currency),
+    {
+      fallback: {
+        column: byDay ? "source" : measure,
+        direction: "descending",
+      },
+      locale,
+    },
+  );
   const cells: Record<Measure, (bucket: UsageBucket) => string> = {
     cost: (bucket) => costText(bucket, fmt),
     input: ({ tokens }) => (tokens.input ? fmt.count(tokens.input) : ""),
@@ -139,7 +121,7 @@ export function Breakdown({
           onValueChange={(value) => {
             if (value === null) return;
             setFilter("");
-            setSort(undefined);
+            reset();
             onGroupChange(value as Grouping);
           }}
           items={GROUPS.map((value) => ({

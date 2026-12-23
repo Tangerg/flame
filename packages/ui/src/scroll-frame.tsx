@@ -5,7 +5,7 @@ import type { ComponentPropsWithRef, ReactElement } from "react";
 import { color, radius } from "./tokens.stylex";
 
 const inlineFade =
-  "linear-gradient(var(--frame-direction), transparent, #000 min(20px, var(--scroll-area-overflow-x-start, 0px)), #000 calc(100% - min(20px, var(--scroll-area-overflow-x-end, 0px))), transparent)";
+  "linear-gradient(var(--frame-direction), transparent, #000 min(var(--frame-start), var(--scroll-area-overflow-x-start, 0px)), #000 calc(100% - min(20px, var(--scroll-area-overflow-x-end, 0px))), transparent)";
 const blockFade =
   "linear-gradient(to bottom, transparent, #000 min(var(--frame-top), var(--scroll-area-overflow-y-start, 0px)), #000 calc(100% - min(16px, var(--scroll-area-overflow-y-end, 0px))), transparent)";
 
@@ -35,6 +35,7 @@ const styles = stylex.create({
   viewport: {
     outline: { ":focus-visible": "none" },
     "--frame-direction": { default: "to right", ":dir(rtl)": "to left" },
+    "--frame-start": "20px",
     "--frame-top": "16px",
     maskComposite: "intersect",
     maskImage: {
@@ -44,6 +45,7 @@ const styles = stylex.create({
     },
   },
   pinnedHeader: { "--frame-top": "0px" },
+  pinnedStart: { "--frame-start": "0px" },
   rail: {
     zIndex: 1,
     padding: 2,
@@ -104,14 +106,20 @@ export function ScrollFrame({
   className,
   contentElement,
   pinnedHeader,
+  pinnedStart,
   ...viewport
 }: ComponentPropsWithRef<"div"> & {
   contentElement?: ReactElement;
+  /** Replaces the viewport's own element. */
+  render?: ReactElement;
+  /** Set for each edge whose content stays in view, which must not fade. */
   pinnedHeader?: boolean;
+  pinnedStart?: boolean;
 }) {
   const port = stylex.props(
     styles.viewport,
     pinnedHeader && styles.pinnedHeader,
+    pinnedStart && styles.pinnedStart,
   );
   return (
     <ScrollArea.Root data-slot="scroll-frame" {...stylex.props(styles.frame)}>

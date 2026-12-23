@@ -37,7 +37,6 @@ export function makeFormatters(locale: string) {
     timeStyle: "short",
   });
   return {
-    names: new Intl.Collator(locale, { numeric: true }),
     count: (value: number | string) =>
       count.format(typeof value === "string" ? BigInt(value) : value),
     /** Short enough for a headline. The accounting details state it exactly. */

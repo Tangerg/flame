@@ -4,6 +4,7 @@ import {
   Children,
   createContext,
   use,
+  useState,
   type ComponentPropsWithRef,
   type CSSProperties,
   type ReactNode,
@@ -11,6 +12,7 @@ import {
 import { ButtonPrimitive } from "./button-primitive";
 import { Disclosure } from "./disclosure";
 import { Icon } from "./font-scale";
+import { ScrollFrame } from "./scroll-frame";
 import { ScrollRegion } from "./scroll-region";
 import {
   color,
@@ -24,16 +26,26 @@ import {
   weight,
 } from "./tokens.stylex";
 
-const scrolledInline = ":is([data-scrolled-inline])";
-const scrolledBlock = ":is([data-scrolled-block])";
+const scrolledInline = ":is([data-overflow-x-start])";
+const scrolledBlock = ":is([data-overflow-y-start])";
 // Narrower than this, a pinned column would leave too little room for the others.
 const canPin = "@container table (min-width: 22rem)";
 
 const styles = stylex.create({
+  root: {
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+    minHeight: 0,
+  },
   viewport: {
     containerName: "table",
     containerType: "inline-size",
-    paddingBlock: 0,
+    paddingBlockStart: 0,
+    // Leaves the last row clear of the horizontal scrollbar.
+    paddingBlockEnd: { default: 0, ":is([data-has-overflow-x])": space.s2 },
+    // WebKit can paint past overflow at a fractional sticky-header edge.
+    clipPath: "inset(0)",
     // The surface behind a table varies, so its sticky cells paint only while they cover others.
     "--cover": {
       default: "transparent",
@@ -50,7 +62,7 @@ const styles = stylex.create({
     },
   },
   // Row text sits on the column's edge; fills and bars reach into the gutter.
-  bleed: { marginInline: `calc(-1 * ${space.s3})`, maxWidth: "none" },
+  bleed: { marginInline: `calc(-1 * ${space.s3})` },
   table: {
     width: "100%",
     borderCollapse: "separate",
@@ -63,8 +75,12 @@ const styles = stylex.create({
     boxSizing: "border-box",
     minWidth: "8ch",
     maxWidth: "36ch",
+    // The outer edges match the row bleed. Between columns, less keeps a narrow table whole.
+    "--cell-start": { default: space.s2, ":first-child": space.s3 },
+    "--cell-end": { default: space.s2, ":last-child": space.s3 },
     paddingBlock: layout.controlGap,
-    paddingInline: space.s3,
+    paddingInlineStart: "var(--cell-start)",
+    paddingInlineEnd: "var(--cell-end)",
     textAlign: "start",
     verticalAlign: "baseline",
     overflowWrap: "break-word",
@@ -121,6 +137,8 @@ const styles = stylex.create({
     maxWidth: "min(36ch, 45cqi)",
     overflowWrap: "anywhere",
   },
+  fluidHeader: { width: "100%", minWidth: "16ch" },
+  fluidName: { flexGrow: 1, width: "auto", maxWidth: "none" },
   row: { "--row-fill": "transparent" },
   actionable: {
     "--row-fill": {
@@ -145,8 +163,19 @@ const styles = stylex.create({
     borderStartEndRadius: { default: null, ":last-child": radius.row },
     borderEndEndRadius: { default: null, ":last-child": radius.row },
   },
+  ring: {
+    outline: {
+      default: "none",
+      "@media (forced-colors: active)": "revert-layer",
+    },
+    boxShadow: { ":focus-visible": "inset 0 0 0 2px var(--focus)" },
+  },
   // Its button fills the cell, which leaves no dead edge around the text.
-  holdsButton: { paddingBlock: 0, paddingInline: 0 },
+  holdsButton: {
+    paddingBlock: 0,
+    paddingInlineStart: 0,
+    paddingInlineEnd: 0,
+  },
   button: {
     boxSizing: "border-box",
     display: "flex",
@@ -157,11 +186,11 @@ const styles = stylex.create({
     overflowWrap: "inherit",
     cursor: "var(--cursor-interactive)",
     paddingBlock: layout.controlGap,
-    paddingInline: space.s3,
+    paddingInlineStart: "var(--cell-start)",
+    paddingInlineEnd: "var(--cell-end)",
     borderRadius: radius.row,
     fontWeight: "inherit",
     lineHeight: "inherit",
-    boxShadow: { ":focus-visible": "inset 0 0 0 2px var(--focus)" },
   },
   cellButton: {
     display: "block",
@@ -196,13 +225,19 @@ const styles = stylex.create({
     paddingInline: space.s3,
     paddingBlockEnd: layout.contentGap,
   },
+  // The arrow and the ring stand in the cell's padding, so a column is no wider than its heading.
   sort: {
-    display: "flex",
+    display: "inline-flex",
     alignItems: "center",
     gap: space.s1,
-    maxWidth: "100%",
+    maxWidth: `calc(100% + ${space.s1} + var(--cell-end))`,
+    verticalAlign: "bottom",
     marginBlock: `calc(-1 * ${space.s1})`,
     paddingBlock: space.s1,
+    marginInlineStart: `calc(-1 * ${space.s1})`,
+    paddingInlineStart: space.s1,
+    marginInlineEnd: "calc(-1 * var(--cell-end))",
+    paddingInlineEnd: space.s0_5,
     borderRadius: radius.sm,
     fontWeight: "inherit",
     lineHeight: "inherit",
@@ -213,15 +248,19 @@ const styles = stylex.create({
       ":hover": { default: null, "@media (hover: hover)": color.foreground },
     },
     cursor: "var(--cursor-interactive)",
-    boxShadow: {
-      ":focus-visible": `0 0 0 2px var(--focus)`,
-    },
     transitionProperty: "color",
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
   },
   // The arrow leads a numeric heading, which keeps the heading over its numbers.
-  sortNumeric: { flexDirection: "row-reverse", marginInlineStart: "auto" },
+  sortNumeric: {
+    flexDirection: "row-reverse",
+    maxWidth: `calc(100% + ${space.s1} + var(--cell-start))`,
+    marginInlineStart: "calc(-1 * var(--cell-start))",
+    paddingInlineStart: space.s0_5,
+    marginInlineEnd: `calc(-1 * ${space.s1})`,
+    paddingInlineEnd: space.s1,
+  },
   arrow: {
     flexShrink: 0,
     opacity: {
@@ -255,20 +294,19 @@ export interface TableProps {
 
 function TableRoot({ label, bleed = true, style, children }: TableProps) {
   return (
-    <ScrollRegion
-      label={label}
-      style={style}
-      styles={[styles.viewport, bleed && styles.bleed]}
-      onScroll={({ currentTarget: region }) => {
-        region.toggleAttribute("data-scrolled-inline", region.scrollLeft !== 0);
-        region.toggleAttribute("data-scrolled-block", region.scrollTop > 0);
-      }}
-    >
-      <table data-slot="table" {...stylex.props(styles.table, type.uiMd)}>
+    <div {...stylex.props(styles.root, bleed && styles.bleed)} style={style}>
+      <ScrollFrame
+        pinnedHeader
+        pinnedStart
+        render={<ScrollRegion label={label} styles={styles.viewport} />}
+        contentElement={
+          <table data-slot="table" {...stylex.props(styles.table, type.uiMd)} />
+        }
+      >
         <caption className="sr-only">{label}</caption>
         {children}
-      </table>
-    </ScrollRegion>
+      </ScrollFrame>
+    </div>
   );
 }
 
@@ -281,6 +319,57 @@ function TableHeader({ children }: { children: ReactNode }) {
 }
 
 export type SortDirection = "ascending" | "descending";
+
+/**
+ * Puts rows in the order of the column the reader picks, and of `fallback` until then.
+ * Text starts from A and numbers from the largest. Missing values stay last either way.
+ */
+export function useTableSort<Row, Column extends string>(
+  rows: readonly Row[],
+  valueOf: (row: Row, column: Column) => string | number | undefined,
+  {
+    fallback,
+    locale,
+  }: {
+    fallback: { column: Column; direction: SortDirection };
+    locale: string;
+  },
+) {
+  const [picked, setPicked] = useState<typeof fallback>();
+  const sort = picked ?? fallback;
+  const text = new Intl.Collator(locale, { numeric: true });
+  const turn = sort.direction === "ascending" ? 1 : -1;
+  return {
+    rows: [...rows].sort((left, right) => {
+      const a = valueOf(left, sort.column);
+      const b = valueOf(right, sort.column);
+      if (a === undefined || b === undefined)
+        return Number(a === undefined) - Number(b === undefined);
+      return (
+        turn *
+        (typeof a === "number" && typeof b === "number"
+          ? a - b
+          : text.compare(String(a), String(b)))
+      );
+    }),
+    /** What makes a `Table.Column` sort by its values. */
+    column: (name: Column) => ({
+      sort: sort.column === name ? sort.direction : undefined,
+      onSort: () => {
+        const isText = rows.some(
+          (row) => typeof valueOf(row, name) === "string",
+        );
+        const ascending =
+          sort.column === name ? sort.direction === "descending" : isText;
+        setPicked({
+          column: name,
+          direction: ascending ? "ascending" : "descending",
+        });
+      },
+    }),
+    reset: () => setPicked(undefined),
+  };
+}
 
 export interface TableColumnProps {
   numeric?: boolean;
@@ -315,7 +404,11 @@ function TableColumn({
       {onSort ? (
         <ButtonPrimitive
           onClick={onSort}
-          {...stylex.props(styles.sort, numeric && styles.sortNumeric)}
+          {...stylex.props(
+            styles.sort,
+            numeric && styles.sortNumeric,
+            styles.ring,
+          )}
         >
           {children}
           <Icon glyph={ArrowDown} size="xs" {...stylex.props(styles.arrow)} />
@@ -391,6 +484,8 @@ function TableRow({
 export interface TableRowHeaderProps {
   /** The row's value next to the largest one, 0 to 1, drawn behind its name. State it in a cell too. */
   bar?: number;
+  /** Takes the width the other columns leave, for a sentence instead of a name. */
+  fluid?: boolean;
   /** Names the row's button when its text cannot. */
   "aria-label"?: string;
   children: ReactNode;
@@ -398,21 +493,27 @@ export interface TableRowHeaderProps {
 
 function TableRowHeader({
   bar,
+  fluid,
   children,
   "aria-label": label,
 }: TableRowHeaderProps) {
   const action = use(RowActionContext);
   const button = {
     "aria-label": label,
-    ...stylex.props(styles.button),
+    ...stylex.props(styles.button, styles.ring),
   };
-  const name = <span {...stylex.props(styles.name)}>{children}</span>;
+  const name = (
+    <span {...stylex.props(styles.name, fluid && styles.fluidName)}>
+      {children}
+    </span>
+  );
   return (
     <th
       scope="row"
       {...stylex.props(
         styles.cell,
         styles.rowHeader,
+        fluid && styles.fluidHeader,
         styles.pinned,
         styles.rowCell,
         !!action && styles.holdsButton,
@@ -473,7 +574,7 @@ function TableCell({
         <ButtonPrimitive
           aria-label={label}
           onClick={onClick}
-          {...stylex.props(styles.button, styles.cellButton)}
+          {...stylex.props(styles.button, styles.cellButton, styles.ring)}
         >
           {children}
         </ButtonPrimitive>

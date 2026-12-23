@@ -68,6 +68,18 @@ on the affected object. ChoiceList rows extend into the surrounding gutter
 so their marks align with the text. Set `bleed={false}` inside an unpadded
 surface or a grid cell.
 
+## Tables
+
+`Table` compares records column by column. Its `Table.RowHeader` names the row
+and stays in view while the others scroll sideways. Pass `fluid` when that name
+is a sentence, and `bar` when the rows share one scale that a glance should
+compare. Values that differ by orders of magnitude read better as numbers.
+
+`useTableSort` orders the rows and tells each `Table.Column` how they are
+sorted. Call it above any condition that hides the table, so the order survives
+a search without matches. In a `Panel` with its own body viewport the table
+scrolls under its headings. Elsewhere, set a `maxHeight`.
+
 ## Interactive figures
 
 `Plot` takes named series and ordered rows. Each row pairs a stable key and

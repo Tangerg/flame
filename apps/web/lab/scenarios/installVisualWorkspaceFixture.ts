@@ -81,11 +81,11 @@ import {
   VISUAL_WORKSPACE_PATH,
 } from "./agentFixtureFacts";
 import {
-  VISUAL_DIAGNOSTICS,
   VISUAL_MEMORY_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
 } from "./componentSnapshots";
+import { visualTelemetry } from "./diagnosticsSnapshot";
 import { useTelemetryStore } from "@/lib/observability/stores";
 import { Skills } from "../../../../plugins/skills/component/component";
 import { fileView } from "@/features/workspace/views";
@@ -784,7 +784,7 @@ export async function installVisualWorkspaceFixture(
   }: VisualWorkspaceConfig,
 ): Promise<void> {
   if (state === "dock-diagnostics-recorded") {
-    const { spans, metrics, logs } = structuredClone(VISUAL_DIAGNOSTICS);
+    const { spans, metrics, logs } = visualTelemetry();
     useTelemetryStore.setState({
       spans,
       logs,
