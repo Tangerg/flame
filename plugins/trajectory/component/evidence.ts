@@ -1,7 +1,7 @@
 import { asSessionId, type SessionRuntime } from "@flame/runtime-client";
 import type {
   Trace,
-  Run,
+  RunDetail,
   Item,
   Invocation,
   Attempt,
@@ -9,10 +9,11 @@ import type {
 } from "@flame/runtime-client/wire";
 
 export type ObservationRow = { trace: Trace } & (
-  | { kind: "run"; run: Run }
+  | ({ kind: "run" } & RunDetail)
   | { kind: "item"; item: Item }
   | { kind: "invocation"; call: Invocation }
   | { kind: "attempt"; attempt: Attempt }
+  | { kind: "toolAttempt"; item: Item }
   | { kind: "trace" }
 );
 
@@ -40,17 +41,20 @@ export async function recordedPage(
     { ...scope, cursor: previous?.page.next, limit: 25 },
     signal,
   );
+  const read = new Map<string, Promise<Item>>();
   const calls = new Map<string, Promise<Invocation[]>>();
   const attempts = new Map<string, Promise<Attempt[]>>();
   async function inspect(trace: Trace): Promise<ObservationRow> {
     const { runId, itemId, callId, attemptId } = trace;
     if (trace.kind === "run" && runId) {
-      const { run } = await runtime.runs.get({ ...scope, runId }, signal);
-      return { trace, kind: "run", run };
+      const detail = await runtime.runs.get({ ...scope, runId }, signal);
+      return { trace, kind: "run", ...detail };
     }
-    if (trace.kind === "item" && itemId) {
-      const item = await runtime.items.get({ ...scope, itemId }, signal);
-      return { trace, kind: "item", item };
+    if ((trace.kind === "item" || trace.kind === "toolAttempt") && itemId) {
+      const item =
+        read.get(itemId) ?? runtime.items.get({ ...scope, itemId }, signal);
+      read.set(itemId, item);
+      return { trace, kind: trace.kind, item: await item };
     }
     if (trace.kind === "invocation" && callId && runId) {
       const batch =

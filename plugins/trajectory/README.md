@@ -6,16 +6,24 @@ range. Use a complete trajectory export for a single consistent document.
 
 ## Reading evidence
 
-- Inspect the recorded source, IDs and time of an event. The attention filter
-  highlights records for investigation. Approval decisions and execution
-  outcomes are independent. A rejected Tool does not by itself prove the user
-  denied it.
-- Distinguish logical model work from physical provider attempts. A provider
-  endpoint can belong to a Session without a Run. The Session-only filter
-  includes these records. Record counts cannot be added to calculate usage.
-- Search includes localized status labels and the redacted evidence. Recorded
-  values retain original names, numbers, errors and available JSON. Redacted
-  reasoning stays omitted. A missing result differs from an explicit `null`.
+- A row says what a Run, message, call or Tool did, when, and for how long. Open
+  it for the recorded words, input and output. A Run opens with its own usage
+  and cost. Record counts cannot be added to calculate usage.
+- A Tool's executions and a model call's provider request are read with their
+  call. More than one execution is listed with its times. One whose call is on
+  another page stands alone. A provider request can also belong to a Session
+  without a Run, and the Session-only filter includes these records.
+- The attention filter highlights records for investigation. Approval decisions
+  and execution outcomes are independent. A rejected Tool does not by itself
+  prove the user denied it. An incomplete execution is ordinary: a Tool gives
+  way while its Run waits for an answer.
+- A duration leaves out the wait for an approval. An ending that nobody
+  observed has none.
+- The raw record holds the source, IDs, original names, numbers and errors. It
+  pairs the frozen trace with the related record as it was read for this page.
+  Redacted reasoning stays omitted. A missing result differs from an explicit
+  `null`.
+- Search covers the raw records and the localized status labels.
 
 ## Import and export
 

@@ -76,6 +76,11 @@ const styles = stylex.create({
   cards: {
     gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,20rem),1fr))",
   },
+  underTitle: {
+    paddingInlineStart: `calc(var(--icon-md, 16px) + ${layout.contentGap})`,
+    // Its end stays nearer than the next record.
+    paddingBlockEnd: layout.contentGap,
+  },
   // Actions sit beside the title and description, so a tall control does not push
   // the description away from its title; in a narrow column they wrap below.
   heading: {
@@ -143,6 +148,19 @@ const styles = stylex.create({
   // A bare glyph, not an unfilled mark box, so it sits on the row's text edge.
   summaryGlyph: { flexShrink: 0, color: color.muted },
   summaryCopy: { display: "grid", gap: space.s1, flex: 1, minWidth: 0 },
+  summaryLine: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: layout.contentGap,
+    minWidth: 0,
+  },
+  summaryHead: { flex: 1, minWidth: 0 },
+  summaryTime: {
+    flexShrink: 0,
+    color: color.muted,
+    fontWeight: weight.regular,
+    fontVariantNumeric: "tabular-nums",
+  },
   summaryTitle: {
     flexGrow: { ":only-child": 1 },
     minInlineSize: 0,
@@ -268,17 +286,21 @@ export type Fact = readonly [label: string, value: ReactNode];
 export function RecordGroup({
   children,
   variant = "sections",
+  underTitle,
   styles: extra,
   className,
   ...props
 }: ComponentPropsWithRef<"section"> & {
   variant?: "sections" | "list" | "cards";
+  /** Starts under the title of the `RecordSummary` with an icon that opened it. */
+  underTitle?: boolean;
   styles?: StyleXArray<StyleXStyles | null | false>;
 }) {
   const styled = stylex.props(
     styles.group,
     variant === "list" && [CARD_SURFACE.face, styles.list],
     variant === "cards" && styles.cards,
+    underTitle && styles.underTitle,
     extra,
   );
   return (
@@ -380,27 +402,48 @@ export function RecordSummary({
   title,
   description,
   status,
+  time,
   icon,
   size = "md",
 }: {
   title: ReactNode;
   description?: ReactNode;
   status?: ReactNode;
+  /** When it happened, at the end of the title's line. */
+  time?: ReactNode;
   icon?: IconGlyph;
   size?: "sm" | "md";
 }) {
   const step = SUMMARY_TYPE[size];
+  // The line owns the step so a plain-text status matches the title.
+  const head = (
+    <span
+      {...stylex.props(
+        styles.headingLine,
+        Boolean(time) && styles.summaryHead,
+        step.line,
+      )}
+    >
+      <span {...stylex.props(styles.summaryTitle)}>{title}</span>
+      {status}
+    </span>
+  );
   return (
     <span {...stylex.props(styles.summary)}>
       {icon && (
         <Icon glyph={icon} size="md" {...stylex.props(styles.summaryGlyph)} />
       )}
       <span {...stylex.props(styles.summaryCopy)}>
-        {/* The line owns the step so a plain-text status matches the title. */}
-        <span {...stylex.props(styles.headingLine, step.line)}>
-          <span {...stylex.props(styles.summaryTitle)}>{title}</span>
-          {status}
-        </span>
+        {time ? (
+          <span {...stylex.props(styles.summaryLine)}>
+            {head}
+            <span {...stylex.props(styles.summaryTime, step.description)}>
+              {time}
+            </span>
+          </span>
+        ) : (
+          head
+        )}
         {description && (
           <span {...stylex.props(styles.summaryDescription, step.description)}>
             {description}

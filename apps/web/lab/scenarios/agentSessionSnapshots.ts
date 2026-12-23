@@ -73,7 +73,7 @@ export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
 function item(id: string, runId = ROOT_RUN_ID, createdAt = CREATED_AT) {
   return { ...SCOPE, id, runId, createdAt, revision: "1", ordinal: "0" };
 }
-function toolBody(
+export function toolBody(
   tool: FixtureTool,
   fields: {
     arguments: Record<string, unknown>;
@@ -104,7 +104,7 @@ function toolBody(
   };
 }
 
-function message(
+export function message(
   kind: "assistant" | "user",
   id: string,
   text: string,

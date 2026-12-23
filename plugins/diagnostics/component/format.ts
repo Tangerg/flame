@@ -1,3 +1,5 @@
+import { formatDuration } from "@flame/ui";
+
 export type Formatters = ReturnType<typeof makeFormatters>;
 
 export function makeFormatters(locale: string) {
@@ -12,20 +14,7 @@ export function makeFormatters(locale: string) {
     second: "2-digit",
     fractionalSecondDigits: 3,
   });
-  const lengths = (["millisecond", "second", "minute"] as const).map(
-    (unit) =>
-      new Intl.NumberFormat(locale, {
-        style: "unit",
-        unit,
-        maximumSignificantDigits: 3,
-      }),
-  );
-  const duration = (ms: number) =>
-    ms < 1_000
-      ? lengths[0]!.format(ms)
-      : ms < 60_000
-        ? lengths[1]!.format(ms / 1_000)
-        : lengths[2]!.format(ms / 60_000);
+  const duration = (ms: number) => formatDuration(locale, ms);
   return {
     count: (value: number) => count.format(value),
     clock: (ms: number) => clock.format(ms),

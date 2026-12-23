@@ -80,6 +80,12 @@ opens or leads somewhere. Its commands sit in one menu at its end, with a
 `danger` item last. Confirm a deletion in an `AlertDialog` that shows which
 record goes.
 
+In a history, `RecordSummary` takes the `time` and shows it at the end of the
+title's line. Head each day with its own `PanelSection` so rows carry the clock
+alone, and write how long something took with `formatDuration`. When a row with
+an `icon` opens in place, wrap what it opens in `<RecordGroup underTitle>`. The
+icons then mark where each record starts.
+
 ## Tables
 
 `Table` compares records column by column. Its `Table.RowHeader` names the row

@@ -11,6 +11,7 @@ import {
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { disclosureVariants } from "./disclosure.styles";
+import { HeadingLevel, useHeadingLevel } from "./heading-level";
 import { color, layout, space, weight } from "./tokens.stylex";
 
 const slots = disclosureVariants();
@@ -48,6 +49,9 @@ const styles = stylex.create({
 
 const ExpandedContext = createContext(false);
 
+// It opens part of something that already has a title, so it stays below a panel's level 2.
+const useDisclosureLevel = () => Math.max(useHeadingLevel(), 3);
+
 export type DisclosureProps = ComponentPropsWithRef<
   typeof BaseCollapsible.Root
 >;
@@ -82,10 +86,9 @@ function DisclosureRoot({
 
 function DisclosureHeading({
   className,
-  level = 3,
   ...props
-}: ComponentPropsWithRef<"h3"> & { level?: 1 | 2 | 3 | 4 | 5 | 6 }) {
-  const Heading = `h${level}` as "h3";
+}: ComponentPropsWithRef<"h3">) {
+  const Heading = `h${useDisclosureLevel()}` as "h3";
   return (
     <Heading
       data-slot="disclosure-heading"
@@ -121,16 +124,20 @@ function DisclosureTrigger({
 
 function DisclosureContent({
   className,
+  children,
   ...props
 }: ComponentPropsWithRef<typeof BaseCollapsible.Panel>) {
   const expanded = use(ExpandedContext);
+  const level = useDisclosureLevel();
   return (
     <BaseCollapsible.Panel
       data-slot="disclosure-content"
       data-expanded={expanded ? "" : undefined}
       {...props}
       className={composeClassName(slots.content, className)}
-    />
+    >
+      <HeadingLevel value={level + 1}>{children}</HeadingLevel>
+    </BaseCollapsible.Panel>
   );
 }
 

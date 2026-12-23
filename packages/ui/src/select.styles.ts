@@ -97,6 +97,8 @@ const styles = stylex.create({
   popover: {
     "@layer components": {
       minWidth: "var(--anchor-width)",
+      // A long option wraps or shortens instead of drawing the list across the window.
+      maxWidth: "min(26rem, var(--available-width))",
       transformOrigin: "var(--transform-origin)",
       padding: 0,
       fontSize: ".875rem",

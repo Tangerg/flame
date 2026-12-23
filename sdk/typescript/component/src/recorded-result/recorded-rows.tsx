@@ -277,7 +277,7 @@ export function RecordedRows({
 }
 
 // Code-like rows keep the monospaced reading face; entries and prose do not.
-const MONO_ROWS: ReadonlySet<Row["kind"]> = new Set(["source", "located"]);
+const MONO_ROWS = new Set<Row["kind"]>(["source", "located"]);
 
 function rowStyle(
   row: Row,

@@ -1,78 +1,150 @@
-import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
+import type { ItemBody, Outcome, TokenUsage } from "@flame/runtime-client/wire";
 import type { Fact } from "@flame/ui";
-import { readable } from "./recordFacts";
 import type { ObservationRow } from "./evidence";
+import type { Formatters } from "./format";
+import { blockText, modelName } from "./recordedText";
+import { duration, readable, type RecordEntry } from "./recordFacts";
 
-export function observationFindings(
-  row: ObservationRow,
-  t: Translate,
-  moment: (iso: string) => ReactNode,
-) {
-  const { trace } = row;
-  const facts: Fact[] = [
-    [t("fact.recordId"), trace.id],
-    [t("fact.runId"), trace.runId ?? t("value.sessionOnly")],
-  ];
-  const notes: ReactNode[] = [];
-  if (row.kind === "run") {
-    const run = row.run;
-    if (run.rootRunId !== run.id)
-      facts.push([t("fact.rootRunId"), run.rootRunId]);
-    if (run.parentRunId) facts.push([t("fact.parentRunId"), run.parentRunId]);
-    if (run.spawnedByItemId)
-      facts.push([t("fact.delegatingItemId"), run.spawnedByItemId]);
+function outcomeProblems(outcome: Outcome | undefined, t: Translate) {
+  switch (outcome?.kind) {
+    case "failed":
+    case "timedOut":
+      return [outcome.problem.message];
+    case "canceled":
+      return [outcome.detail];
+    case "lost":
+      return [t(`loss.${outcome.lossReason}`), outcome.detail];
+    default:
+      return [];
   }
-  if (row.kind === "item") {
-    const { approval } = readable(row, t);
-    if (approval) facts.push([t("fact.approval"), approval]);
-  }
-  if (row.kind === "invocation" || row.kind === "attempt") {
-    const source = row.kind === "invocation" ? row.call : row.attempt;
-    const missing = t("value.unrecorded");
-    facts.push([
-      t("fact.settlement"),
-      source.endedAt ? moment(source.endedAt) : missing,
-    ]);
-    if (source.endedAt && source.state !== "unknown") {
-      const ms = Date.parse(source.endedAt) - Date.parse(source.startedAt);
-      if (ms >= 0) facts.push([t("fact.wallDurationMs"), ms]);
-    }
-    facts.push(
-      [t("fact.firstOutputMs"), source.firstOutputMs ?? missing],
-      [t("fact.inputTokens"), source.usage?.input ?? missing],
-      [t("fact.outputTokens"), source.usage?.output ?? missing],
-    );
-    for (const [field, key] of [
-      ["cacheRead", "fact.cacheReadTokens"],
-      ["cacheWrite", "fact.cacheWriteTokens"],
-      ["reasoning", "fact.reasoningTokens"],
-    ] as const) {
-      const tokens = source.usage?.[field];
-      if (tokens !== undefined) facts.push([t(key), tokens]);
-    }
-    if (row.kind === "invocation") {
-      facts.push([t("fact.origin"), row.call.origin]);
-    } else {
-      const { cost } = row.attempt.usage ?? {};
-      facts.push(
-        [t("fact.callingOperation"), row.attempt.callId],
-        [t("fact.origin"), row.attempt.caller.id],
-        [
-          t("fact.cost"),
-          cost ? `${cost.amount} ${cost.currency}` : t("value.unpriced"),
-        ],
-      );
-    }
-    if (source.state === "unknown")
-      notes.push(
-        t(
-          row.kind === "invocation"
-            ? "note.outcomeUnobserved"
-            : "note.providerUnobserved",
-        ),
-      );
-    if (source.problem) notes.push(source.problem.message);
-  }
-  return { facts, notes };
 }
+
+function toolProblem(body: ItemBody) {
+  if (body.type !== "tool" || !body.problem) return;
+  const { code, message } = body.problem;
+  // A refused call usually returns the same words as its output.
+  const repeated = body.result?.some((block) =>
+    blockText(block).includes(message),
+  );
+  return repeated || message === code ? undefined : message;
+}
+
+function rowProblems(row: ObservationRow, t: Translate) {
+  switch (row.kind) {
+    case "run":
+      return outcomeProblems(row.run.outcome, t);
+    case "invocation":
+      return [row.call.problem?.message];
+    case "item":
+      return [toolProblem(row.item.body)];
+    // A provider request only repeats that it failed. Its Run says why.
+    default:
+      return [];
+  }
+}
+
+/** Why the record needs a look. */
+export const problems = (row: ObservationRow, t: Translate) =>
+  [
+    ...rowProblems(row, t),
+    ...row.trace.effects.map((effect) => effect.problem?.message),
+  ].filter((message) => message !== undefined);
+
+const TOKENS = [
+  ["input", "fact.inputTokens"],
+  ["cacheRead", "fact.cacheReadTokens"],
+  ["cacheWrite", "fact.cacheWriteTokens"],
+  ["output", "fact.outputTokens"],
+  ["reasoning", "fact.reasoningTokens"],
+] as const satisfies readonly (readonly [keyof TokenUsage, string])[];
+
+function usageFacts(usage: TokenUsage, t: Translate, fmt: Formatters) {
+  const facts: Fact[] = [];
+  if (usage.completeness === "partial")
+    facts.push([t("fact.usage"), t("value.partial")]);
+  for (const [field, key] of TOKENS)
+    if (usage[field] !== undefined)
+      facts.push([t(key), fmt.count(usage[field])]);
+  if (usage.cost) facts.push([t("fact.cost"), fmt.cost(usage.cost)]);
+  return facts;
+}
+
+function callFacts(
+  { row, attempts }: RecordEntry,
+  t: Translate,
+  fmt: Formatters,
+) {
+  const call = row.kind === "invocation" ? row.call : undefined;
+  const attempt = [row, ...attempts].find(
+    (record) => record.kind === "attempt",
+  )?.attempt;
+  const source = call ?? attempt;
+  if (!source) return [];
+  const facts: Fact[] = [];
+  if (call && attempt && attempt.actual.model !== call.requested.model)
+    facts.push([t("fact.servedModel"), modelName(attempt.actual)]);
+  if (source.firstOutputMs !== undefined)
+    facts.push([t("fact.firstOutput"), fmt.duration(source.firstOutputMs)]);
+  const usage = attempt?.usage ?? source.usage;
+  if (usage) facts.push(...usageFacts(usage, t, fmt));
+  else facts.push([t("fact.usage"), t("value.unrecorded")]);
+  // Only the provider request knows the price.
+  if (attempt?.usage && !attempt.usage.cost)
+    facts.push([t("fact.cost"), t("value.unpriced")]);
+  if (source.state === "unknown" && source.endedAt)
+    facts.push([t("fact.settlement"), fmt.moment(source.endedAt)]);
+  return facts;
+}
+
+function toolFacts(
+  { row, attempts }: RecordEntry,
+  t: Translate,
+  fmt: Formatters,
+) {
+  const { approval } = readable(row, t);
+  const facts: Fact[] = [];
+  if (approval)
+    facts.push([
+      t("fact.approval"),
+      `${approval.label} · ${fmt.clock(approval.at)}`,
+    ]);
+  if (attempts.length > 1)
+    for (const attempt of attempts)
+      facts.push([
+        fmt.clock(attempt.trace.occurredAt),
+        `${t("title.toolAttempt")} · ${readable(attempt, t).state}`,
+      ]);
+  return facts;
+}
+
+export function recordedFacts(
+  entry: RecordEntry,
+  t: Translate,
+  fmt: Formatters,
+) {
+  const { row } = entry;
+  const facts: Fact[] = [];
+  if (!row.trace.runId) facts.push([t("title.run"), t("value.sessionOnly")]);
+  switch (row.kind) {
+    case "run": {
+      const active = Number(row.activeMs);
+      const waited = (duration(row) ?? 0) - active >= 1_000;
+      if (active && waited)
+        facts.push([t("fact.active"), fmt.duration(active)]);
+      return [...facts, ...usageFacts(row.usage, t, fmt)];
+    }
+    case "invocation":
+    case "attempt":
+      return [...facts, ...callFacts(entry, t, fmt)];
+    case "item":
+      return [...facts, ...toolFacts(entry, t, fmt)];
+    default:
+      return facts;
+  }
+}
+
+/** Nobody saw how the provider ended it, so an unrecorded usage says nothing. */
+export const unobserved = (row: ObservationRow) =>
+  (row.kind === "invocation" && row.call.state === "unknown") ||
+  (row.kind === "attempt" && row.attempt.state === "unknown");

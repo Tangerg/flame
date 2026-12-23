@@ -21,7 +21,9 @@ import {
   type GetItemRequest,
   type GetRunRequest,
   type RunDetail,
+  type ListAttemptsRequest,
   type ListInvocationsRequest,
+  type ListTrajectoryRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
   type SkillDetail,
@@ -51,7 +53,12 @@ import { VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts"
 import { VISUAL_DIRECTORY_PATH } from "./workspaceFixtureStates";
 import discovery from "@flame/runtime-client/testing/samples/method.runtime.describe.resp.json";
 import approvalSample from "@flame/runtime-client/testing/samples/method.policy.get.resp.json";
-import { visualTrajectory, visualCalls } from "./trajectorySnapshot";
+import {
+  visualAttempts,
+  visualCalls,
+  visualRunTotals,
+  visualTrajectory,
+} from "./trajectorySnapshot";
 import { VISUAL_HOOKS } from "./hookSnapshot";
 import { visualUsage } from "./usageSnapshot";
 import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
@@ -317,14 +324,13 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     if (!run) throw new Error(`Visual Runtime has no Run named "${runId}"`);
     return {
       run,
-      activeMs: "0",
-      effects: [],
+      ...visualRunTotals(snapshot, run),
+      effects: run.outcome?.unresolved ?? [],
       localCallsUsed: 0,
       options: {},
       requiredCount: 0,
       requiredFeatures: [],
       steps: 0,
-      usage: { completeness: "unknown" },
     } satisfies RunDetail;
   },
   "invocations.list": (params, { snapshot }) => ({
@@ -332,7 +338,19 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       (call) => call.runId === (params as ListInvocationsRequest).runId,
     ),
   }),
-  "trajectory.list": (_, { snapshot }) => ({ items: visualTrajectory(snapshot) }),
+  "invocations.attempts": (params, { snapshot }) => ({
+    items: visualAttempts(snapshot, (params as ListAttemptsRequest).callId),
+  }),
+  "trajectory.list": (params, { snapshot }) => {
+    const { cursor, limit = 25 } = params as ListTrajectoryRequest;
+    const records = visualTrajectory(snapshot);
+    const start = Number(cursor ?? 0);
+    const end = start + limit;
+    return {
+      items: records.slice(start, end),
+      next: end < records.length ? String(end) : undefined,
+    };
+  },
   "usage.report": (params, { sessionCatalog }) =>
     visualUsage(
       (params ?? {}) as UsageReportRequest,

@@ -86,6 +86,7 @@ import {
   VISUAL_USAGE_REPORTS_BINDING,
 } from "./componentSnapshots";
 import { visualTelemetry } from "./diagnosticsSnapshot";
+import { visualRecordedTurns } from "./trajectorySnapshot";
 import { useTelemetryStore } from "@/lib/observability/stores";
 import { Skills } from "../../../../plugins/skills/component/component";
 import { fileView } from "@/features/workspace/views";
@@ -734,7 +735,10 @@ export function visualWorkspaceRuntime(
         : state === "dock-trajectory"
           ? "tool-shells"
           : "idle");
-  const snapshot = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[agentState]);
+  const snapshot =
+    state === "dock-trajectory" && !requestedAgentState
+      ? visualRecordedTurns()
+      : structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[agentState]);
   const capabilities =
     state === "dock-feature-off"
       ? { ...VISUAL_CAPABILITIES, features: ["git"] }

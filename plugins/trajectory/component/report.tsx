@@ -1,41 +1,97 @@
-import type { ObservationRow } from "./evidence";
-
 import { useEffect, useMemo, useState } from "react";
 import type { Ref } from "react";
-import type { Translate, SessionComponentContext } from "@flame/component-sdk";
+import type { SessionComponentContext, Translate } from "@flame/component-sdk";
 import { Activity } from "@flame/icons/react";
 import type { Page } from "@flame/runtime-client/wire";
 import {
   Button,
-  Disclosure,
+  dayKey,
   EmptyState,
-  Facts,
   Metadata,
+  PanelSection,
   RecordGroup,
   RecordMeta,
 } from "@flame/ui";
-import { type ExpandedRecord, Observation, title } from "./observation";
+import type { ObservationRow } from "./evidence";
+import { makeFormatters } from "./format";
 import {
+  Observation,
+  type ExpandedRecord,
+  type ExpandedRecords,
+} from "./observation";
+import {
+  alone,
   category,
+  groupAttempts,
   matches,
   needsAttention,
   recordKey,
   runId,
 } from "./recordFacts";
 
-// "all" lifts a filter. Kinds are trajectory categories plus the "attention"
-// and "message" groupings; runs are the run ids present on the page.
+// "all" lifts a filter. Kinds are record categories plus "attention".
 export const UNFILTERED = "all";
 export const KIND_FILTERS = [
   UNFILTERED,
   "run",
+  "message",
+  "toolCall",
   "model",
   "endpoint",
-  "toolCall",
-  "message",
   "attention",
 ] as const;
 export type KindFilter = (typeof KIND_FILTERS)[number];
+
+/** The records a kind stands for. Provider requests are read with their call unless asked for. */
+export function recordsOf(rows: readonly ObservationRow[], kind: KindFilter) {
+  const entries = kind === "endpoint" ? rows.map(alone) : groupAttempts(rows);
+  if (kind === UNFILTERED) return entries;
+  return entries.filter(({ row }) =>
+    kind === "attention" ? needsAttention(row) : category(row) === kind,
+  );
+}
+
+function useExpandedRecords(rows: readonly ObservationRow[]): ExpandedRecords {
+  const [expanded, setExpanded] = useState<ReadonlyMap<string, ExpandedRecord>>(
+    () => new Map(),
+  );
+  useEffect(() => {
+    setExpanded((current) => {
+      if (!current.size) return current;
+      const keys = new Set(rows.map(recordKey));
+      const retained = new Map([...current].filter(([key]) => keys.has(key)));
+      return retained.size === current.size ? current : retained;
+    });
+  }, [rows]);
+  return useMemo(
+    () => ({
+      get: (key) => expanded.get(key),
+      setOpen: (key, open) =>
+        setExpanded((current) => {
+          if (current.has(key) === open) return current;
+          const next = new Map(current);
+          if (open)
+            next.set(key, {
+              evidenceOpen: false,
+              sourcePosition: { current: null },
+            });
+          else next.delete(key);
+          return next;
+        }),
+      setEvidenceOpen: (key, open) =>
+        setExpanded((current) => {
+          const expansion = current.get(key);
+          if (!expansion || expansion.evidenceOpen === open) return current;
+          // A closing panel can detach after the next evidence reader has opened.
+          return new Map(current).set(key, {
+            evidenceOpen: open,
+            sourcePosition: { current: null },
+          });
+        }),
+    }),
+    [expanded],
+  );
+}
 
 export function TrajectoryReport({
   page,
@@ -62,76 +118,16 @@ export function TrajectoryReport({
   t: Translate;
   locale: string;
 }) {
-  const rows = page.items;
-  const [expanded, setExpanded] = useState<ReadonlyMap<string, ExpandedRecord>>(
-    () => new Map(),
-  );
-  useEffect(() => {
-    setExpanded((current) => {
-      if (!current.size) return current;
-      const keys = new Set(rows.map(recordKey));
-      const retained = new Map([...current].filter(([key]) => keys.has(key)));
-      return retained.size === current.size ? current : retained;
-    });
-  }, [rows]);
-
-  function setRecordOpen(key: string, open: boolean) {
-    setExpanded((current) => {
-      if (current.has(key) === open) return current;
-      const next = new Map(current);
-      if (open)
-        next.set(key, {
-          evidenceOpen: false,
-          sourcePosition: { current: null },
-        });
-      else next.delete(key);
-      return next;
-    });
-  }
-  function setEvidenceOpen(key: string, open: boolean) {
-    setExpanded((current) => {
-      const expansion = current.get(key);
-      if (!expansion || expansion.evidenceOpen === open) return current;
-      // A closing panel can detach after the next evidence reader has opened.
-      return new Map(current).set(key, {
-        evidenceOpen: open,
-        sourcePosition: { current: null },
-      });
-    });
-  }
-
+  const expanded = useExpandedRecords(page.items);
+  const fmt = useMemo(() => makeFormatters(locale), [locale]);
   const query = search.toLocaleLowerCase();
-  const matching = rows.filter((row) => {
-    const group = category(row);
-    const matchesKind =
-      kind === UNFILTERED ||
-      kind === group ||
-      (kind === "attention" && needsAttention(row));
-    return (
-      matchesKind &&
+  const entries = recordsOf(page.items, kind).filter(
+    ({ row, attempts }) =>
       (run === UNFILTERED || runId(row) === run) &&
-      matches(row, query, t)
-    );
-  });
-  const toolCalls = rows.filter((row) => category(row) === "toolCall").length;
-  const attention = rows.filter(needsAttention).length;
-  const clock = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        hour: "numeric",
-        minute: "2-digit",
-        second: "2-digit",
-      }),
-    [locale],
+      [row, ...attempts].some((record) => matches(record, query, t)),
   );
-  const occurred = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        dateStyle: "medium",
-        timeStyle: "medium",
-      }),
-    [locale],
-  );
+  const attention = entries.filter(({ row }) => needsAttention(row)).length;
+  const days = Map.groupBy(entries, ({ row }) => dayKey(row.trace.occurredAt));
   return (
     <>
       <Metadata ref={ref} tabIndex={-1} role="status">
@@ -139,98 +135,50 @@ export function TrajectoryReport({
           {(pageNumber > 1 || Boolean(page.next)) && (
             <span>{t("records.page", { page: pageNumber })}</span>
           )}
-          <span>
-            {matching.length === rows.length
-              ? t("records.count", { count: rows.length })
-              : t("records.matching", {
-                  count: rows.length,
-                  matching: matching.length,
-                })}
-          </span>
-          <span>{t("toolCalls", { count: toolCalls })}</span>
-          {attention > 0 && <span>{t("attention", { count: attention })}</span>}
+          <span>{t("records.count", { count: entries.length })}</span>
+          {attention > 0 && kind !== "attention" && (
+            <span>{t("attention", { count: attention })}</span>
+          )}
           {stale && <span>{t("summary.stale")}</span>}
         </RecordMeta>
       </Metadata>
-      <RecordGroup variant="list" id="records" aria-label={t("records.label")}>
-        {matching.map((row) => {
-          const key = recordKey(row);
-          const expansion = expanded.get(key);
-          return (
-            <Disclosure
-              key={key}
-              data-trajectory-record={key}
-              data-trajectory-kind={category(row)}
-              open={expansion !== undefined}
-              onOpenChange={(open) => setRecordOpen(key, open)}
-            >
-              <Disclosure.Heading>
-                <Disclosure.Trigger>
-                  {title(row, t, clock)}
-                  <Disclosure.Indicator />
-                </Disclosure.Trigger>
-              </Disclosure.Heading>
-              <Disclosure.Content>
-                <Disclosure.Body>
-                  <Metadata>
-                    <time dateTime={row.trace.occurredAt}>
-                      {occurred.format(new Date(row.trace.occurredAt))}
-                    </time>
-                  </Metadata>
-                  <Observation
-                    row={row}
-                    context={context}
-                    t={t}
-                    occurred={occurred}
-                    expansion={expansion}
-                    onEvidenceOpenChange={(open) => setEvidenceOpen(key, open)}
-                  />
-                </Disclosure.Body>
-              </Disclosure.Content>
-            </Disclosure>
-          );
-        })}
-        {!matching.length && (
-          <EmptyState
-            icon={Activity}
-            size="compact"
-            title={
-              rows.length ? t("empty.filtered.title") : t("empty.none.title")
-            }
-            action={
-              (kind !== UNFILTERED || run !== UNFILTERED || search !== "") && (
-                <Button onClick={onClearFilters} variant="tertiary">
-                  {t("filters.clear")}
-                </Button>
-              )
-            }
-          />
-        )}
-      </RecordGroup>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("modelActivity.title")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <Facts
-              values={[
-                [
-                  t("fact.logicalModelCalls"),
-                  rows.filter((row) => row.kind === "invocation").length,
-                ],
-                [
-                  t("fact.modelEndpoints"),
-                  rows.filter((row) => row.kind === "attempt").length,
-                ],
-              ]}
-            />
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
+      {Array.from(days, ([day, records]) => (
+        <PanelSection
+          key={day}
+          title={fmt.day(records[0]!.row.trace.occurredAt)}
+        >
+          <RecordGroup variant="list">
+            {records.map((entry) => (
+              <Observation
+                key={recordKey(entry.row)}
+                entry={entry}
+                records={expanded}
+                context={context}
+                t={t}
+                fmt={fmt}
+              />
+            ))}
+          </RecordGroup>
+        </PanelSection>
+      ))}
+      {!entries.length && (
+        <EmptyState
+          icon={Activity}
+          size="compact"
+          title={
+            page.items.length
+              ? t("empty.filtered.title")
+              : t("empty.none.title")
+          }
+          action={
+            (kind !== UNFILTERED || run !== UNFILTERED || search !== "") && (
+              <Button onClick={onClearFilters} variant="tertiary">
+                {t("filters.clear")}
+              </Button>
+            )
+          }
+        />
+      )}
     </>
   );
 }

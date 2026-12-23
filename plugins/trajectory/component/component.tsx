@@ -3,9 +3,11 @@ import { recordedPage, type RecordedPage } from "./evidence";
 import {
   TrajectoryReport,
   KIND_FILTERS,
+  recordsOf,
   UNFILTERED,
   type KindFilter,
 } from "./report";
+import { itemText } from "./recordedText";
 import { runId } from "./recordFacts";
 import {
   useCallback,
@@ -36,6 +38,8 @@ import {
   Form,
   FormActions,
   RecordBody,
+  RecordExcerpt,
+  RecordMeta,
   RecordSummary,
   SearchField,
   FilterBar,
@@ -50,7 +54,7 @@ import { catalogs } from "./catalogs";
 export { SessionTransfers } from "./transfers";
 
 type Read = {
-  loading: boolean;
+  loading?: "first" | "next";
   accepted?: RecordedPage;
   error?: { cause: unknown };
 };
@@ -63,7 +67,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
   const [kind, setKind] = useState<KindFilter>(UNFILTERED);
   const [run, setRun] = useState<string>(UNFILTERED);
   const [search, setSearch] = useState("");
-  const [read, setRead] = useState<Read>({ loading: true });
+  const [read, setRead] = useState<Read>({ loading: "first" });
   const reading = useRef<AbortController>(undefined);
   const arrival = useRef<HTMLElement>(undefined);
   const summary = useRef<HTMLParagraphElement>(null);
@@ -75,22 +79,22 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
       const controller = new AbortController();
       reading.current = controller;
       const signal = AbortSignal.any([componentSignal, controller.signal]);
-      setRead((previous) => ({ ...previous, loading: true, error: undefined }));
+      setRead((current) => ({
+        ...current,
+        loading: previous ? "next" : "first",
+        error: undefined,
+      }));
       try {
         const accepted = await track(() =>
           recordedPage(runtime, sessionId, signal, previous),
         );
         if (!signal.aborted) {
           arrival.current = origin;
-          setRead({ loading: false, accepted });
+          setRead({ accepted });
         }
       } catch (error) {
         if (!signal.aborted)
-          setRead((previous) => ({
-            ...previous,
-            loading: false,
-            error: { cause: error },
-          }));
+          setRead(({ accepted }) => ({ accepted, error: { cause: error } }));
       }
     },
     [runtime, track, componentSignal, sessionId],
@@ -119,8 +123,15 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
     });
     const starts = new Map<string, string>();
     const counts = new Map<string, number>();
+    const requests = new Map<string, string>();
     for (const row of rows) {
+      if (row.kind === "item" && row.item.kind === "user") {
+        if (!requests.has(row.item.runId))
+          requests.set(row.item.runId, itemText(row.item.body) ?? "");
+        continue;
+      }
       if (row.kind !== "run") continue;
+      if (row.run.taskLabel) requests.set(row.run.id, row.run.taskLabel);
       const start = format.format(new Date(row.trace.occurredAt));
       starts.set(row.run.id, start);
       counts.set(start, (counts.get(start) ?? 0) + 1);
@@ -129,8 +140,9 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
       { value: UNFILTERED, label: t("run.all"), description: undefined },
       ...Array.from(ids, (value) => {
         const start = starts.get(value);
-        if (start && counts.get(start) === 1)
-          return { value, label: start, description: value };
+        const request = requests.get(value);
+        if (start && (request || counts.get(start) === 1))
+          return { value, label: start, description: request || value };
         return {
           value,
           label: value || t("value.sessionOnly"),
@@ -163,19 +175,15 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
             </SearchField>
           }
           actions={
-            <Tooltip>
-              <Button
-                aria-label={t("refresh")}
-                onClick={() => void load()}
-                variant="ghost"
-                isIconOnly
-                isPending={read.loading}
-                size="md"
-              >
-                <Icon glyph={Refresh} size="md" />
-              </Button>
-              <Tooltip.Content>{t("refresh")}</Tooltip.Content>
-            </Tooltip>
+            <Tooltip.Button
+              aria-label={t("refresh")}
+              onClick={() => void load()}
+              variant="ghost"
+              isIconOnly
+              isPending={read.loading === "first"}
+            >
+              <Icon glyph={Refresh} size="md" />
+            </Tooltip.Button>
           }
         >
           <Select
@@ -192,16 +200,21 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
             </Select.Trigger>
             <Select.Popover>
               <ListBox>
-                {(option) => (
+                {KIND_FILTERS.map((value) => (
                   <ListBox.Item
-                    id={option.value}
-                    textValue={option.label}
-                    disabled={option.disabled}
+                    key={value}
+                    id={value}
+                    textValue={t(`kind.${value}`)}
                   >
-                    {option.label}
+                    <span style={{ flex: 1 }}>{t(`kind.${value}`)}</span>
+                    {accepted && (
+                      <RecordMeta>
+                        {recordsOf(accepted.page.items, value).length}
+                      </RecordMeta>
+                    )}
                     <ListBox.ItemIndicator />
                   </ListBox.Item>
-                )}
+                ))}
               </ListBox>
             </Select.Popover>
           </Select>
@@ -231,7 +244,9 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
                     {description ? (
                       <RecordSummary
                         title={label}
-                        description={description}
+                        description={
+                          <RecordExcerpt lines={1}>{description}</RecordExcerpt>
+                        }
                         size="sm"
                       />
                     ) : (
@@ -246,7 +261,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
         </FilterBar>
       }
     >
-      {read.loading && <p role="status">{t("status.reading")}</p>}
+      {read.loading && !accepted && <p role="status">{t("status.reading")}</p>}
       {read.error && (
         <div role="alert">
           <RecordBody>
@@ -278,23 +293,23 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
           />
           {(accepted.previous || Boolean(accepted.page.next)) && (
             <PanelFooter>
-              {" "}
               <Toolbar label={t("pages.label")}>
                 <Button
-                  focusableWhenDisabled={read.loading}
-                  disabled={read.loading || !accepted.previous}
+                  focusableWhenDisabled={Boolean(read.loading)}
+                  disabled={Boolean(read.loading) || !accepted.previous}
                   onClick={(event) => {
                     if (!accepted.previous) return;
                     arrival.current = event.currentTarget;
-                    setRead({ loading: false, accepted: accepted.previous });
+                    setRead({ accepted: accepted.previous });
                   }}
                   variant="ghost"
                 >
                   {t("pages.older")}
                 </Button>
                 <Button
-                  focusableWhenDisabled={read.loading}
-                  disabled={read.loading || !accepted.page.next}
+                  focusableWhenDisabled={Boolean(read.loading)}
+                  disabled={Boolean(read.loading) || !accepted.page.next}
+                  isPending={read.loading === "next"}
                   onClick={(event) => void load(accepted, event.currentTarget)}
                   variant="ghost"
                 >

@@ -102,7 +102,13 @@ export { type IconGlyph, FontScaleProvider, Icon } from "./font-scale";
 export { FileIcon, FileIconContext } from "./file-icon";
 export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE, CHOICE_SURFACE } from "./control-surface";
-export { dayKey, formatClock, formatDay, formatRelative } from "./date-time";
+export {
+  dayKey,
+  formatClock,
+  formatDay,
+  formatDuration,
+  formatRelative,
+} from "./date-time";
 export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";

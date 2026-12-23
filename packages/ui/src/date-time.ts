@@ -60,6 +60,46 @@ export function formatClock(
   }).format(d);
 }
 
+const lengthCache = new Map<string, Intl.NumberFormat>();
+
+function length(locale: string, unit: string, value: number): string {
+  const key = `${locale}|${unit}`;
+  let format = lengthCache.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      style: "unit",
+      unit,
+      unitDisplay: "narrow",
+      maximumSignificantDigits: 3,
+    });
+    lengthCache.set(key, format);
+  }
+  return format.format(value);
+}
+
+/** How long something took: 320ms, 1.42s, 3m 15s, 2h 5m. */
+export function formatDuration(locale: string, ms: number): string {
+  if (ms < 1_000) return length(locale, "millisecond", ms);
+  if (ms < 60_000) return length(locale, "second", ms / 1_000);
+  const seconds = Math.round(ms / 1_000);
+  const minutes = Math.floor(seconds / 60);
+  const parts: [string, number][] =
+    minutes < 60
+      ? [
+          ["minute", minutes],
+          ["second", seconds % 60],
+        ]
+      : [
+          ["hour", Math.floor(minutes / 60)],
+          ["minute", minutes % 60],
+        ];
+  return new Intl.ListFormat(locale, { type: "unit", style: "narrow" }).format(
+    parts
+      .filter(([, value]) => value > 0)
+      .map(([unit, value]) => length(locale, unit, value)),
+  );
+}
+
 export function dayKey(
   input: string | number | Date | undefined | null,
 ): string | null {
