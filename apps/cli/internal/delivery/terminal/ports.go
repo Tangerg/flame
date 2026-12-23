@@ -95,10 +95,6 @@ type Workspaces interface {
 	Changes(context.Context, string) ([]workspace.Change, error)
 }
 
-type WorkspaceChanges interface {
-	Changes(context.Context, string) ([]workspace.Change, error)
-}
-
 type Usage interface {
 	ReportUsage(context.Context, protocol.UsageReportRequest) (protocol.UsageReport, error)
 }

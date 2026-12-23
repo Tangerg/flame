@@ -1,19 +1,32 @@
-import { readArchive, restoreArchive } from "./transfer";
+import { openingDraft, stageInput } from "@/features/agent/adapters/runtimeContent";
+import { pixel, readArchive, restoreArchive, reviewRestore } from "./transfer";
 
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { join } from "node:path";
-import { asSessionId } from "@flame/runtime-client";
+import { asSessionId, createFlameClient, createHttpTransport } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
-import { awaitRun, runKey, within } from "./observation";
+import {
+  awaitRun,
+  runKey,
+  within,
+  response,
+  waitingSet,
+  onlyApproval,
+  sessionKey,
+} from "./observation";
 
 describe("CLI Workbench Runtime ownership", () => {
-  const original = useRuntimeFixture("cli-workbench-original", { packages: ["providers"] });
-  const replacement = useRuntimeFixture("cli-workbench-replacement", { packages: ["providers"] });
+  const original = useRuntimeFixture("cli-workbench-original", {
+    packages: ["providers", "plans"],
+  });
+  const replacement = useRuntimeFixture("cli-workbench-replacement", {
+    packages: ["providers", "plans"],
+  });
 
-  it("carries historical steps and usage without charging provider attempts to the receiving store", async () => {
+  it("restores a complete delegated history into an empty store without transferring charges or approval authority", async () => {
     const {
       card: { session },
     } = await original.client.sessions.create({
@@ -23,13 +36,38 @@ describe("CLI Workbench Runtime ownership", () => {
     const sessionId = asSessionId(session.id);
     const started = await original.client.runs.start({
       target: await original.startTarget(sessionId),
-      input: [{ kind: "text", text: "E2E_RUN finish this Run" }],
+      input: await stageInput(original.client, [
+        { kind: "text", text: "E2E_PLAN E2E_RICH_TRANSFER finish this Run" },
+        { kind: "image", mime: pixel.mime, data: pixel.data },
+      ]),
     });
+    const requests = await waitingSet(original.client, started);
+    const child = onlyApproval(requests);
+    expect(child.runId).not.toBe(started.runId);
+    const remember = child.options.remember.find(({ scope }) => scope === "session");
+    if (!remember) throw new Error("missing session approval");
+    const { preview } = await original.client.requests.preview({
+      ...sessionKey(started),
+      condition: requests.condition,
+      requestId: child.id,
+      decision: "allow",
+      rememberId: remember.id,
+    });
+    await original.client.runs.respond(
+      response(requests, { requestId: child.id, decision: "allow", preview }),
+    );
     expect((await awaitRun(original.client, started)).outcome?.kind).toBe("completed");
     const key = runKey(started);
     const detail = await original.client.runs.get(key);
     expect(detail.localCallsUsed).toBeGreaterThan(0);
     const archive = await readArchive(original.client, sessionId);
+    expect(archive.runs).toHaveLength(2);
+    expect(archive.runs.map((item) => item.id)).toContain(child.runId);
+    expect(archive.toolResults.length).toBeGreaterThanOrEqual(3);
+    expect(archive.plan?.steps).toHaveLength(2);
+    expect(archive.blobs.length).toBeGreaterThan(0);
+    expect(archive.runs.some((run) => run.messageMark !== undefined)).toBe(true);
+    expect((await replacement.client.sessions.list()).items).toEqual([]);
     const charges = async () =>
       (await replacement.client.usage.report({ groupBy: ["session"] })).totals;
     const before = await charges();
@@ -50,6 +88,50 @@ describe("CLI Workbench Runtime ownership", () => {
       usage: detail.usage,
     });
     expect(await charges()).toEqual(before);
+    const client = replacement.client;
+    expect(imported.session.id).toBe(sessionId);
+    expect(imported.session.historyId).not.toBe(started.historyId);
+    const restoredKey = { sessionId, historyId: imported.session.historyId };
+    const again = await readArchive(client, sessionId);
+    expect(again.runs).toEqual(archive.runs);
+    expect(again.items.map(({ id }) => id)).toEqual(archive.items.map(({ id }) => id));
+    expect(again.plan?.steps).toEqual(archive.plan?.steps);
+    expect(again.toolResults).toEqual(archive.toolResults);
+    const opening = await client.items.get({ ...restoredKey, itemId: started.userItemId });
+    if (opening.body.type !== "message") throw new Error("missing restored image message");
+    expect(await openingDraft(client, opening.body.blocks)).toContainEqual(
+      expect.objectContaining({ kind: "image", data: pixel.data }),
+    );
+    expect((await client.rules.list({ sessionId })).items).toEqual([]);
+    await expect(
+      reviewRestore(client, replacement.workspaceId, archive, "create"),
+    ).rejects.toMatchObject({ data: { code: "identity_conflict" } });
+    expect((await client.sessions.get(sessionId)).card.session.historyId).toBe(
+      restoredKey.historyId,
+    );
+    const copy = await client.history.fork(
+      await client.history.preview({
+        ...restoredKey,
+        kind: "fork",
+        destination: { workspaceId: replacement.workspaceId, title: "Separate copy" },
+        boundary: { position: "through", runId: started.runId },
+      }),
+    );
+    expect(copy.session.id).not.toBe(sessionId);
+    const copied = await readArchive(client, copy.session.id);
+    expect(copied.runs).toHaveLength(archive.runs.length);
+    for (const item of copied.runs) expect(archive.runs.map(({ id }) => id)).not.toContain(item.id);
+    expect(await charges()).toEqual(before);
+    const continued = await client.runs.start({
+      target: await replacement.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_TRANSFER_CONTINUE require local approval." }],
+    });
+    const fresh = await waitingSet(client, continued);
+    const request = onlyApproval(fresh);
+    expect(request.options.proposal.arguments).toEqual(child.options.proposal.arguments);
+    await client.runs.respond(response(fresh, { requestId: request.id, decision: "allow" }));
+    expect((await awaitRun(client, continued)).outcome?.kind).toBe("completed");
+    expect((await client.runs.get(runKey(continued))).localCallsUsed).toBeGreaterThan(0);
   }, 30_000);
 
   it("keeps an unconfirmed fork with its original Runtime store", async () => {
@@ -130,7 +212,18 @@ describe("CLI Workbench Runtime ownership", () => {
         }
       };
 
+      const sessionId = asSessionId(parent.card.session.id);
+      const originalWeb = createFlameClient(
+        createHttpTransport({ baseUrl: endpoint, localToken: original.localToken }),
+      );
       const originalCLI = startFork();
+      const [description, view] = await Promise.all([
+        originalWeb.runtime.describe(),
+        originalWeb.sessions.snapshot({ sessionId }),
+      ]);
+      expect(description.scope).toBe(firstNamespace);
+      const oldAction = view.info.current.start.condition?.token;
+      if (!oldAction) throw new Error("missing original action");
       try {
         await within(
           Promise.race([
@@ -144,6 +237,7 @@ describe("CLI Workbench Runtime ownership", () => {
       } finally {
         if (originalCLI.child.exitCode === null) originalCLI.child.kill("SIGKILL");
         await originalCLI.done;
+        await originalWeb.close();
       }
       const originalKey = forkRequests[0]?.key;
       expect(originalKey).toEqual(expect.any(String));
@@ -152,6 +246,39 @@ describe("CLI Workbench Runtime ownership", () => {
 
       target = replacement.baseUrl;
       refuseFork = false;
+      const replacementWeb = createFlameClient(
+        createHttpTransport({ baseUrl: endpoint, localToken: replacement.localToken }),
+        { capabilities: () => replacement.discovery },
+      );
+      try {
+        expect((await replacementWeb.runtime.describe()).scope).toBe(secondNamespace);
+        const stale = await replacement.postRPC(
+          "commands.get",
+          { key: originalKey },
+          { [HTTP_HEADERS.scope]: firstNamespace },
+        );
+        expect(stale.status).toBe(409);
+        await expect(stale.json()).resolves.toMatchObject({
+          failure: { code: "scope_mismatch", recorded: false },
+        });
+        await expect(
+          replacementWeb.commands.get({ key: String(originalKey) }),
+        ).resolves.toMatchObject({ state: "absent" });
+        await expect(
+          replacementWeb.sessions.watch({ sessionId, after: view.cursor }),
+        ).rejects.toMatchObject({
+          data: { code: "cursor_expired" },
+        });
+        await expect(
+          replacementWeb.runs.start({
+            target: { ...(await replacement.startTarget(sessionId)), condition: oldAction },
+            input: [{ kind: "text", text: "Never delivered to a different store" }],
+          }),
+        ).rejects.toMatchObject({ data: { code: "condition_stale" } });
+        expect((await replacementWeb.runs.list({ sessionId })).items).toEqual([]);
+      } finally {
+        await replacementWeb.close();
+      }
       const newStore = await fork("the CLI fork against the replacement store");
       expect(newStore, newStore.stderr).toMatchObject({ code: 0 });
       const newKey = forkRequests[originalAttempts]?.key;
@@ -167,6 +294,7 @@ describe("CLI Workbench Runtime ownership", () => {
       });
 
       target = original.baseUrl;
+      expect((await original.client.runtime.describe()).scope).toBe(firstNamespace);
       const sameStore = await fork(
         "the original CLI fork to resume after reattachment",
         endpoint + "/",

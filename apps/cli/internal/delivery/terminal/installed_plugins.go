@@ -10,11 +10,40 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func (p *pluginScreens) checkCommand(args string) error {
+	request := strings.Fields(args)
+	if len(request) != 2 || request[0] != "check" {
+		return fmt.Errorf("usage: /plugins check <command-id>")
+	}
+	key := request[1]
+	if !p.tasks.application(pluginViewOperation,
+		func(ctx context.Context) (struct{}, error) {
+			return struct{}{}, p.workbench.CheckInstalledCommand(ctx, p.service, key, p.replayPolicy)
+		},
+		func(_ struct{}, err error) {
+			if err != nil {
+				p.message("plugin command " + key + " · " + err.Error())
+				return
+			}
+			p.message("confirmed original plugin command " + key)
+			p.reader.reload()
+		},
+	) {
+		return pluginViewOperation.busy()
+	}
+	return nil
+}
+
 func (p *pluginScreens) ShowPlugins(local *localExtensions, runtimeAvailable bool) {
 	p.reader.show(&readerQuery{
 		status: "loading plugins", follows: followsTopic(protocol.TopicPlugins),
 		read: func(ctx context.Context) (readerDocument, error) {
 			sections := localPluginSections(local)
+			if p.workbench != nil {
+				for _, pending := range p.workbench.PendingInstalledCommands() {
+					sections = append(sections, toolSection{Title: "Unconfirmed · " + pending.Binding.Operation, Style: toolSectionCode, Text: pending.Slot + "\n/plugins check " + string(pending.CommandID)})
+				}
+			}
 			if !runtimeAvailable {
 				sections = append(sections, toolSection{Title: "Runtime packages", Text: "Plugin management is unavailable on this Runtime."})
 				return readerDocument{Title: "Plugins", Sections: sections}, nil
@@ -79,6 +108,9 @@ func runtimePluginSections(installations []pluginview.Package) []toolSection {
 		}
 		for _, backend := range installation.UnavailableBackends {
 			lines = append(lines, "unavailable   "+backend)
+		}
+		if installation.Problem != nil {
+			lines = append(lines, "unavailable   "+installation.Problem.Error())
 		}
 		for _, diagnostic := range installation.Release.Diagnostics {
 			component := string(diagnostic.Kind)

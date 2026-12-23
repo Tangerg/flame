@@ -28,6 +28,7 @@ import {
   response,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
+import { createProviderGate } from "./fakeProvider";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
   const fixture = useRuntimeFixture("plans-interrupts", { packages: ["plans", "providers"] });
@@ -204,6 +205,69 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
           item.body.blocks.some((block) => block.kind === "text" && block.text === text),
       ),
     ).toHaveLength(1);
+  }, 30_000);
+
+  it("rejects the entire stale approval set after another window cancels a sibling during steering", async () => {
+    const { client } = fixture;
+    const other = fixture.createRuntimeClient();
+    const gate = createProviderGate("E2E_CHILD_REVIEW left", { requiredTool: "shell" });
+    fixture.providerGate = gate;
+    try {
+      const { card } = await client.sessions.create({
+        workspaceId: fixture.workspaceId,
+        title: "Two approvals",
+      });
+      const started = await client.runs.start({
+        target: await fixture.startTarget(asSessionId(card.session.id)),
+        input: [{ kind: "text", text: "E2E_TWIN_APPROVALS delegate both reviews." }],
+      });
+      await within(gate.arrived.promise, "the delegated review call");
+      const steer = await client.runs.steer({
+        ...(await fixture.steerTarget(card.session, started.runId)),
+        input: [{ kind: "text", text: "Include both review outcomes." }],
+      });
+      gate.release.resolve();
+      const previous = await waitingSet(client, started);
+      expect(previous.requests.map((request) => request.kind)).toEqual(["approval", "approval"]);
+      const [first, second] = previous.requests;
+      expect(first!.runId).not.toBe(second!.runId);
+      const sibling = { ...sessionKey(started), runId: first!.runId };
+      const { run } = await other.runs.get(sibling);
+      const condition = run.actions.cancel.condition?.token;
+      if (!condition) throw new Error("sibling has no cancellation condition");
+      await other.runs.cancel({ ...sibling, condition });
+      const current = await waitingSet(other, started);
+      expect(current.condition).not.toBe(previous.condition);
+      expect(onlyApproval(current).id).toBe(second!.id);
+      const answers = previous.requests.map(({ id }) => ({
+        requestId: id,
+        decision: "allow" as const,
+      }));
+      await expect(client.runs.respond(response(previous, ...answers))).rejects.toMatchObject({
+        data: { code: "condition_stale" },
+      });
+      expect(await waitingSet(client, started)).toEqual(current);
+      await other.runs.respond(response(current, { requestId: second!.id, decision: "allow" }));
+      expect((await awaitRun(client, started)).outcome?.kind).toBe("completed");
+      expect((await client.runs.get(sibling)).run.outcome?.kind).toBe("canceled");
+      const survivor = await client.runs.get({ ...sessionKey(started), runId: second!.runId });
+      expect(survivor.run.outcome?.kind).toBe("completed");
+      const { delivery } = await client.inputs.get({
+        ...sessionKey(started),
+        userItemId: steer.userItemId,
+      });
+      expect(delivery.origin).toBe("steer");
+      expect(delivery.resolvedAt).toBeTruthy();
+      if (delivery.disposition === "notApplied") expect(delivery.reason).toBeTruthy();
+      else expect(delivery.disposition).toBe("applied");
+      expect(
+        (await client.requests.list({ ...sessionKey(started), rootRunId: started.runId })).items,
+      ).toEqual([]);
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+      await other.close();
+    }
   }, 30_000);
 
   it("opens and clears an approval interrupt around the exact tool call", async () => {

@@ -696,7 +696,12 @@ own command key. Dispatched work reconciles with the original backend.
 
 [Terminal views](../../plugins/README.md#terminal-views) use their declared
 query or command. Use `/view:<installation-id>:<view-id>` to disambiguate a name.
-A repeated unresolved action recovers its original request.
+An unconfirmed action blocks another submission to the same action and row.
+Use `/plugins` to find its command ID and `/plugins check <command-id>` to
+check only the original result, even after switching workspaces or disabling
+the plugin. No form values are saved for replay. Start a new submission
+explicitly after the first has settled. If a single release cannot be
+read, its views are withdrawn and the other installations remain accessible.
 
 ## Local CLI packages
 

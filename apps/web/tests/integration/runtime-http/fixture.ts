@@ -27,7 +27,12 @@ import {
 } from "@flame/runtime-client/wire";
 import { fileURLToPath } from "node:url";
 import { removeFixtureDirectory } from "./fixtureDirectory";
-import { startFakeProvider, type FakeProvider, type ProviderGate } from "./fakeProvider";
+import {
+  startFakeProvider,
+  type FakeProvider,
+  type ModelCatalogFault,
+  type ProviderGate,
+} from "./fakeProvider";
 import {
   defaultTestDeadlineMilliseconds,
   processStartupMilliseconds,
@@ -113,12 +118,12 @@ export function useRuntimeFixture(
     packages,
     isolationUnavailable: defaultIsolationUnavailable = false,
     instructions,
-    modelCatalogUnavailable,
+    modelCatalogFault,
   }: {
     packages: readonly string[] | "all";
     instructions?: string;
     isolationUnavailable?: boolean;
-    modelCatalogUnavailable?: () => boolean | Promise<boolean>;
+    modelCatalogFault?: () => Promise<ModelCatalogFault | undefined>;
   },
 ) {
   const environmentRoot = inject("runtimeHttpEnvironmentRoot");
@@ -507,7 +512,7 @@ export function useRuntimeFixture(
         `---\nname: ${managedSkillName}\ndescription: Exercise the real Runtime skill lifecycle.\n---\n\nRun the Runtime HTTP E2E suite.\n`,
       );
     }
-    provider = await startFakeProvider(() => providerGate, modelCatalogUnavailable);
+    provider = await startFakeProvider(() => providerGate, modelCatalogFault);
     providerBaseUrl = provider.baseUrl;
 
     await startRunnerProcess(readyBefore);

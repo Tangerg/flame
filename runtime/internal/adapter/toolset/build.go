@@ -17,21 +17,22 @@ import (
 )
 
 type BuildConfig struct {
-	GoalAvailable    func(context.Context) (bool, error)
-	Lifetime         context.Context
-	UserHome         string
-	SkillSources     promptsource.SkillSources
-	SkillsUserDir    string
-	CodeIntelligence CodeIntelligence
-	PlanAvailable    func(context.Context) (bool, error)
-	ResolveScript    ScriptResolver
-	Plan             builtin.PlanUseCases
-	PlanMode         builtin.PlanModePolicy
-	ToolResults      builtin.ToolResultStore
-	SkillUsage       builtin.SkillUsageRecorder
-	SkillProposals   builtin.SkillProposalSubmitter
-	GoalReader       builtin.GoalReader
-	GoalReporter     builtin.GoalOutcomeReporter
+	GoalAvailable     func(context.Context) (bool, error)
+	Lifetime          context.Context
+	UserHome          string
+	SkillSources      promptsource.SkillSources
+	SkillsUserDir     string
+	CodeIntelligence  CodeIntelligence
+	PlanAvailable     func(context.Context) (bool, error)
+	ProposalAvailable func(context.Context) (bool, error)
+	ResolveScript     ScriptResolver
+	Plan              builtin.PlanUseCases
+	PlanMode          builtin.PlanModePolicy
+	ToolResults       builtin.ToolResultStore
+	SkillUsage        builtin.SkillUsageRecorder
+	SkillProposals    builtin.SkillProposalSubmitter
+	GoalReader        builtin.GoalReader
+	GoalReporter      builtin.GoalOutcomeReporter
 
 	ListMCPExposure     func(context.Context) (tool.ExposurePolicy, error)
 	RestoreInstalledMCP func(context.Context, []tool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
@@ -116,6 +117,7 @@ func Build(config BuildConfig) (_ Built, err error) {
 		AskUser:             askUserTool,
 		GoalAvailable:       config.GoalAvailable,
 		PlanAvailable:       config.PlanAvailable,
+		ProposalAvailable:   config.ProposalAvailable,
 		EnterPlan:           planFamily.Enter,
 		ExitPlan:            planFamily.Exit,
 		Plan:                planFamily.Set,

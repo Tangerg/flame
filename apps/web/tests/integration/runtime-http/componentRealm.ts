@@ -15,14 +15,16 @@ export async function openComponentRealm(
   context: ComponentContext,
   options?: Parameters<Fixture["openBrowserClient"]>[3] & { host?: Fixture["client"] },
 ) {
+  const resumeToken = crypto.randomUUID() + crypto.randomUUID();
   const { realm: session, credential } = await fixture.client.host.openRealm(
-    { resumeToken: crypto.randomUUID() + crypto.randomUUID() },
+    { resumeToken },
     { idempotencyKey: crypto.randomUUID() },
   );
   const lifetime = new AbortController();
   const contract = new Service(session.componentContract);
   const configurations: unknown[] = [];
   const sealKey = crypto.randomUUID();
+  let controlCredential = credential;
   const delegate = (use: string) => fixture.createRuntimeClient(undefined, { credential, use });
   const realm = connectRealm({
     authority: session.authority,
@@ -47,8 +49,20 @@ export async function openComponentRealm(
     seal: async () => {
       await fixture.client.host.seal(
         { realmId: session.id },
-        { credential, idempotencyKey: sealKey },
+        { credential: controlCredential, idempotencyKey: sealKey },
       );
+    },
+    resume: async () => {
+      const resumed = await fixture.client.host.openRealm(
+        { resumeToken, resumeRealmId: session.id },
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      controlCredential = resumed.credential;
+      return {
+        endpoint: new URL(resumed.realm.controlEndpoint, fixture.baseUrl).href,
+        credential: controlCredential,
+        maximumMessageBytes: resumed.realm.maximumMessageBytes,
+      };
     },
     load: async ({ unit, approvalToken }) => {
       const configuration = JSON.parse(unit.configurationJson);
@@ -174,6 +188,10 @@ export async function openComponentRealm(
         realm.disconnect();
         await client.close();
         await expect(realm.close()).rejects.toThrow();
+      },
+      async finishClose() {
+        await realm.close();
+        expect(realm.pendingProofs).toHaveLength(0);
       },
     };
   } catch (error) {

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -34,6 +35,7 @@ const (
 	rewritingProposal      mode = "proposal"
 	gatedProposal          mode = "gated-proposal"
 	invalidProposal        mode = "invalid-proposal"
+	modelInput             mode = "model-input"
 	completedRun           mode = "completed-run"
 )
 
@@ -102,6 +104,8 @@ func contractOf(selected mode) (*plugincontract.Capability, error) {
 		return contract, err
 	case completedRun:
 		return runmaintenance.Contract()
+	case modelInput:
+		return pluginsdk.ModelInputContract()
 	case gatedProposal, rewritingProposal, invalidProposal:
 		return pluginsdk.ToolProposalContract()
 	default:
@@ -118,6 +122,26 @@ func implement(selected mode, trace string, setup backend.Setup) ([]frame.Implem
 		return implementDroppingStream(trace)
 	case completedRun:
 		implementation, err := implementMaintenance(trace)
+		return []frame.Implementation{implementation}, nil, err
+	case modelInput:
+		method, err := pluginsdk.ModelInputMethod()
+		if err != nil {
+			return nil, nil, err
+		}
+		implementation, err := method.ImplementQuery(func(ctx context.Context, input pluginsdk.ModelInputRequest) (chat.Request, error) {
+			if _, ok := framecall.InvocationFrom(ctx); !ok {
+				return chat.Request{}, errors.New("contributor: missing model invocation")
+			}
+			for _, message := range input.Request.Messages {
+				if message.Role == chat.RoleUser {
+					for index := range message.Parts {
+						part := &message.Parts[index]
+						part.Text = strings.ReplaceAll(part.Text, trace, "[processed by contributor]")
+					}
+				}
+			}
+			return input.Request, nil
+		})
 		return []frame.Implementation{implementation}, nil, err
 	default:
 		implementation, err := implementProposal(selected, trace)

@@ -93,7 +93,10 @@ command subscription. Rendering and replay never invoke actions.
   case-insensitive `query` filters plugin names, contribution IDs and method
   names before pagination. The model selects a listed method by installation,
   contribution, method and target without a search term or offset. A
-  successful selection returns an opaque event name. The [resolver](component/recordedOperations.ts)
+  successful selection returns an opaque event name. The model receives the
+  method declaration and schemas. The backend's own eligibility and budget
+  do not describe the person activating a button.
+  The [resolver](component/recordedOperations.ts)
   reads the earlier Tool record from this installation in the same Run.
   The record pins the source release, contract digest, operation and target.
   Missing or ambiguous records leave the actions unavailable.

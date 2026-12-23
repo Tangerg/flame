@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -46,34 +45,20 @@ type openPluginView struct {
 	query *readerQuery
 }
 
-type pluginViewCatalog struct {
-	views    []pluginview.View
-	problems []error
-}
-
-func readPluginViewCatalog(ctx context.Context, source Plugins) (pluginViewCatalog, error) {
-	installations, err := pluginview.Packages(ctx, source)
-	if err != nil {
-		return pluginViewCatalog{}, fmt.Errorf("plugin views: %w", err)
-	}
-	views, problems := pluginview.Views(installations)
-	return pluginViewCatalog{views: views, problems: problems}, nil
-}
-
 func (p *pluginScreens) loadPluginViews() {
 	p.tasks.application(pluginViewsOperation,
-		func(ctx context.Context) (pluginViewCatalog, error) {
-			return readPluginViewCatalog(ctx, p.service)
+		func(ctx context.Context) (pluginview.ViewCatalog, error) {
+			return pluginview.ReadViews(ctx, p.service)
 		},
-		func(result pluginViewCatalog, err error) {
+		func(result pluginview.ViewCatalog, err error) {
 			if err != nil {
 				p.message(err.Error())
 				return
 			}
-			for _, problem := range result.problems {
+			for _, problem := range result.Problems {
 				p.message(problem.Error())
 			}
-			p.views = result.views
+			p.views = result.Views
 			if p.open != nil && !p.viewAvailable(p.open.view) {
 				if p.reader.showing(p.open.query) {
 					p.reader.dismiss()
@@ -296,16 +281,16 @@ func pluginViewDocument(view pluginview.View, page pluginview.Page) readerDocume
 func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, key string) error {
 	key = strings.TrimSpace(key)
 	if action.Target == extension.TerminalActionView {
+		if key != "" {
+			return fmt.Errorf("/%s %s does not accept a row key", viewCommandName(view), action.ID)
+		}
 		return p.preparePluginViewAction(view, here, action, nil, "")
 	}
 	if key == "" {
 		return fmt.Errorf("/%s %s needs a %s", viewCommandName(view), action.ID, strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()))
 	}
-	if p.workbench != nil {
-		if _, pending := p.workbench.PendingInstalledCommand(pluginViewIntent(view, action, key)); pending {
-			p.runPluginViewAction(view, here, action, nil, key, nil)
-			return nil
-		}
+	if err := p.requireFreeAction(view, action, key); err != nil {
+		return err
 	}
 	var form map[string]string
 	if p.open != nil && p.open.here == here && samePluginView(p.open.view, view) {
@@ -365,6 +350,9 @@ func selectPluginViewRow(view pluginview.View, rows []pluginview.Row, key string
 }
 
 func (p *pluginScreens) preparePluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, row pluginview.Row, key string) error {
+	if err := p.requireFreeAction(view, action, key); err != nil {
+		return err
+	}
 	fields, err := view.ActionForm(action, here, row)
 	if err != nil {
 		return err
@@ -390,27 +378,41 @@ func (p *pluginScreens) preparePluginViewAction(view pluginview.View, here plugi
 	return nil
 }
 
-func pluginViewIntent(view pluginview.View, action protocol.PluginTerminalAction, key string) string {
+func (p *pluginScreens) requireFreeAction(view pluginview.View, action protocol.PluginTerminalAction, key string) error {
+	if !p.viewAvailable(view) {
+		return fmt.Errorf("%s is no longer available", view.Title)
+	}
+	if !view.Mutates(action) {
+		return nil
+	}
+	if p.workbench == nil {
+		return workbench.ErrUnavailable
+	}
+	if pending, found := p.workbench.PendingInstalledCommand(pluginViewSlot(view, action, key)); found {
+		return fmt.Errorf("previous %s unconfirmed · /plugins check %s", action.Title, pending.CommandID)
+	}
+	return nil
+}
+
+func pluginViewSlot(view pluginview.View, action protocol.PluginTerminalAction, key string) string {
 	return "plugin-view:" + view.InstallationID + "/" + view.ID + "/" + action.ID + "/" + key
 }
 
 func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, row pluginview.Row, key string, form map[string]string) {
-	intent := pluginViewIntent(view, action, key)
-	prepare := func(context.Context) (protocol.CallPluginRequest, error) {
-		if action.Target == extension.TerminalActionRow && row == nil {
-			return protocol.CallPluginRequest{}, errors.New("the selected row is no longer known")
-		}
-		return view.ActionRequest(action, here, row, form)
+	if err := p.requireFreeAction(view, action, key); err != nil {
+		p.message(err.Error())
+		return
 	}
+	slot := pluginViewSlot(view, action, key)
 	p.status.note(strings.ToLower(action.Title) + format.Separator + view.Title)
 	started := p.tasks.application(pluginViewOperation,
 		func(ctx context.Context) (struct{}, error) {
-			if view.Mutates(action) {
-				return struct{}{}, workbench.ExecuteInstalledCommand(ctx, p.service, p.workbench, intent, p.replayPolicy, prepare)
-			}
-			request, err := prepare(ctx)
+			request, err := view.ActionRequest(action, here, row, form)
 			if err != nil {
 				return struct{}{}, err
+			}
+			if view.Mutates(action) {
+				return struct{}{}, p.workbench.SubmitInstalledCommand(ctx, p.service, slot, p.replayPolicy, request)
 			}
 			_, err = p.service.CallPlugin(ctx, request, "")
 			return struct{}{}, err
@@ -419,8 +421,8 @@ func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginvie
 			if err != nil {
 				message := action.Title + " failed: " + err.Error()
 				if p.workbench != nil {
-					if _, pending := p.workbench.PendingInstalledCommand(intent); pending {
-						message += " · retry /" + viewCommandName(view) + " " + action.ID + " " + key + " to reconcile the original call"
+					if pending, found := p.workbench.PendingInstalledCommand(slot); found {
+						message = action.Title + " unconfirmed · /plugins check " + string(pending.CommandID) + " · " + err.Error()
 					}
 				}
 				p.message(message)
@@ -489,6 +491,9 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if p.dialog != dialog || !p.session.context.current(generation) {
 			return scene.Unchanged, nil
+		}
+		if err := p.requireFreeAction(view, action, key); err != nil {
+			return scene.Unchanged, err
 		}
 		entered := make(map[string]string, len(values))
 		for path, value := range values {

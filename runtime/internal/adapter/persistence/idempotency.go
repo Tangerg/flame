@@ -29,9 +29,10 @@ const (
 
 type idempotencyStore struct {
 	operation.CommandChanges
-	db        *database
-	identity  operation.StoreIdentity
-	actionKey [32]byte
+	db            *database
+	earlierExpiry chan struct{}
+	identity      operation.StoreIdentity
+	actionKey     [32]byte
 }
 
 func (i *idempotencyStore) ActionKey() [32]byte { return i.actionKey }
@@ -51,7 +52,7 @@ func openIdempotencyStore(ctx context.Context, db *database) (*idempotencyStore,
 		if len(key) != 32 {
 			return nil, errors.New("sqlite: invalid action signing key")
 		}
-		return &idempotencyStore{db: db, identity: store, actionKey: [32]byte(key)}, nil
+		return &idempotencyStore{db: db, identity: store, actionKey: [32]byte(key), earlierExpiry: make(chan struct{}, 1)}, nil
 	})
 }
 

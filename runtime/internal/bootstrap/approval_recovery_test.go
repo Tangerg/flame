@@ -263,6 +263,75 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 	}
 }
 
+func TestEditedWorkspaceApprovalAppliesOnlyToTheReviewedFile(t *testing.T) {
+	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
+	workspace := t.TempDir()
+	for _, name := range []string{"notes.txt", "other.txt"} {
+		if err := os.WriteFile(filepath.Join(workspace, name), []byte("before"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := &readEvidenceScript{steps: []readEvidenceStep{
+		{call: chat.ToolCall{ID: "read", Name: "read", Arguments: `{"path":"notes.txt"}`}},
+		{call: chat.ToolCall{ID: "edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"before","new_string":"suggested"}`}},
+		{call: chat.ToolCall{ID: "reread", Name: "read", Arguments: `{"path":"notes.txt"}`}},
+		{call: chat.ToolCall{ID: "repeat", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"approved","new_string":"second"}`}},
+		{call: chat.ToolCall{ID: "read_other", Name: "read", Arguments: `{"path":"other.txt"}`}},
+		{call: chat.ToolCall{ID: "other", Name: "edit", Arguments: `{"path":"other.txt","old_string":"before","new_string":"changed"}`}},
+	}}
+	_, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
+	ctx := t.Context()
+	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeSafe}); err != nil {
+		t.Fatal(err)
+	}
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, workspace)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Edit both files."}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pendingFile := func(path string) (protocol.Request, string) {
+		t.Helper()
+		page, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
+		if err != nil || len(page.Data) != 1 || page.Data[0].Kind != protocol.RequestApproval {
+			t.Fatalf("expected approval for %s, got %+v, %v", path, page, err)
+		}
+		request := page.Data[0]
+		for _, choice := range request.Options.Remember {
+			if choice.Scope == protocol.ApprovalRuleScopeWorkspace && choice.ScopeID == session.WorkspaceID &&
+				choice.Subject.Kind == protocol.ApprovalSubjectExact && choice.Subject.Field == protocol.MatchPath &&
+				choice.Subject.WorkspaceID == session.WorkspaceID && choice.Subject.Value == path {
+				return request, choice.ID
+			}
+		}
+		t.Fatalf("missing exact workspace subject for %s: %+v", path, request.Options.Remember)
+		return request, ""
+	}
+	awaitBoundary(t, events, "review first edit")
+	first, choice := pendingFile("notes.txt")
+	review := previewApprovalRequest(t, first, protocol.DecisionAllow, map[string]any{"path": "notes.txt", "old_string": "before", "new_string": "approved"}, false)
+	review.RememberID = choice
+	preview, err := api.query[*protocol.ApprovalPreview](ctx, "requests.preview", review)
+	if err != nil || preview.Rule == nil || preview.Rule.Tool != reviewedBuiltin(t, api, builtin.Edit) {
+		t.Fatalf("edited proposal = %+v, %v", preview, err)
+	}
+	reply := decision(first, protocol.DecisionAllow)
+	reply.Answers[0].Preview = &preview.Preview
+	_, events, err = api.respondObserved(ctx, reply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, events, "review other file")
+	pendingFile("other.txt")
+	for name, want := range map[string]string{"notes.txt": "second", "other.txt": "before"} {
+		if data, err := os.ReadFile(filepath.Join(workspace, name)); err != nil || string(data) != want {
+			t.Fatalf("%s = %q, %v, want %q", name, data, err, want)
+		}
+	}
+}
+
 func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	const reason = "inspect the existing file before attempting a write"

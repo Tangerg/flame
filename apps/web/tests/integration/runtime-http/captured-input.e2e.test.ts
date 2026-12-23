@@ -47,6 +47,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     const storage = new MemoryMutationStorage();
     const sent: string[] = [];
     let lost = true;
+    let startKey: string | null = null;
     const connect = () =>
       createFlameClient(
         createHttpTransport({
@@ -58,6 +59,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
             if (lost && method === "commands.get") throw new Error("acknowledgements unavailable");
             const response = await fetch(url, init);
             if (lost && method === "runs.start") {
+              startKey = rpcCommandKey(init?.body);
               await response.arrayBuffer();
               throw new Error("lost first send receipt");
             }
@@ -126,6 +128,12 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     expect(users).toHaveLength(1);
     const user = users[0]!;
     if (user.body.type !== "message") throw new Error("missing opening message");
+    if (!startKey) throw new Error("the lost first submission had no key");
+    await expect(fixture.client.commands.get({ key: startKey })).resolves.toMatchObject({
+      state: "accepted",
+      decision: { state: "done", value: { ...opening, userItemId: user.id } },
+    });
+    expect(user.body.blocks.filter(({ kind }) => kind === "image")).toHaveLength(1);
     expect(await openingDraft(fixture.client, user.body.blocks)).toMatchObject([
       { kind: "text", text },
       { kind: "image", data: pixel.data },

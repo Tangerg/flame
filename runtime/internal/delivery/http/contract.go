@@ -77,11 +77,13 @@ const (
 const PluginControlPath = "/frame"
 
 type EndpointSpec struct {
-	Name             string
-	Kind             EndpointKind
-	Method           string
-	Path             string
-	Authentication   EndpointAuthentication
+	Name           string
+	Kind           EndpointKind
+	Method         string
+	Path           string
+	Authentication EndpointAuthentication
+	// These statuses carry the endpoint response. Problem envelopes belong
+	// to the serving protocol, including Frame for the control endpoint.
 	ResponseStatuses []int
 	ResponseType     reflect.Type
 }
@@ -127,7 +129,7 @@ var endpointRegistry = struct {
 			handler:      (*Server).readContent,
 		},
 		{
-			EndpointSpec: EndpointSpec{Name: "pluginControl", Kind: endpointKindControl, Method: http.MethodPost, Path: PluginControlPath, Authentication: EndpointAuthenticationRealm, ResponseStatuses: []int{http.StatusOK, http.StatusUnauthorized, http.StatusConflict, http.StatusServiceUnavailable}},
+			EndpointSpec: EndpointSpec{Name: "pluginControl", Kind: endpointKindControl, Method: http.MethodPost, Path: PluginControlPath, Authentication: EndpointAuthenticationRealm, ResponseStatuses: []int{http.StatusOK}},
 			handler: func(server *Server, w http.ResponseWriter, r *http.Request) {
 				server.pluginControl.ServeHTTP(w, r)
 			},

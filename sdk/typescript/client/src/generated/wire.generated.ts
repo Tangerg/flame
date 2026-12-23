@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.8926f09ef698dd393d507fcca378e5a7106795ae4992e9c4094e4f70f4b12a23";
+export const PROTOCOL_VERSION = "flame.rpc.378aaf444d01cfc4dbb709af402890f59500ced6578f6e1b3cfcea74ab7f1498";
 
 export const ARCHIVE_REVISION = "flame.archive.2";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -71,7 +71,7 @@ export const HTTP_FAILURES = {
   "unsupported_media": { status: 415, recovery: "fix" },
 } as const satisfies Record<string, { status:number; recovery: Recovery }>;
 
-// HTTP entrypoints implemented by this runtime build.
+// responseStatuses lists endpoint results. Decode problems using HTTP_FAILURES or the Frame control protocol.
 export const HTTP_ENDPOINTS = {
   stageContent: {
     kind: "content",
@@ -92,7 +92,7 @@ export const HTTP_ENDPOINTS = {
     method: "POST",
     path: "/frame",
     authentication: "pluginRealm",
-    responseStatuses: [200, 401, 409, 503],
+    responseStatuses: [200],
   },
   rpc: {
     kind: "rpc",
@@ -2219,7 +2219,7 @@ export interface PluginContribution {
   background: boolean;
   composition: string;
   id: string;
-  operations: PluginOperation[];
+  operations: PluginMethod[];
   requirements: PluginRequirement[];
   roles: string[];
   scope: string;
@@ -2282,6 +2282,17 @@ export interface PluginLocale {
 export interface PluginLocaleCatalog {
   messages: Record<string, string>;
   tag: string;
+}
+
+export interface PluginMethod {
+  audience: string;
+  delivery: string;
+  errors: string[];
+  kind: string;
+  name: string;
+  positionField?: string;
+  resume: string;
+  target: string;
 }
 
 export interface PluginOperation {

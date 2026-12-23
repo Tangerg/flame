@@ -4,11 +4,48 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
+
+func (i *idempotencyStore) removeExpired(ctx context.Context, now time.Time) error {
+	_, err := i.db.connection(ctx).ExecContext(ctx, `DELETE FROM staged_content WHERE expires_at <= ?`, now.UnixMilli())
+	return err
+}
+
+// Only committed deadlines drive collection. A publication may signal inside
+// a larger transaction. Entering the writer here waits for commit or rollback.
+func (b *Bundle) ExpireStagedContent(ctx context.Context) {
+	for ctx.Err() == nil {
+		var next sql.NullInt64
+		err := b.Transactor(ctx, func(tx context.Context) error {
+			if err := b.Idempotency.removeExpired(tx, time.Now()); err != nil {
+				return err
+			}
+			return b.db.connection(tx).QueryRowContext(tx, `SELECT MIN(expires_at) FROM staged_content`).Scan(&next)
+		})
+		var deadline <-chan time.Time
+		switch {
+		case ctx.Err() != nil:
+			return
+		case err != nil:
+			slog.WarnContext(ctx, "staged content cleanup failed", telemetry.Error(err))
+			deadline = time.After(time.Minute)
+		case next.Valid:
+			deadline = time.After(time.Until(time.UnixMilli(next.Int64)))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-b.Idempotency.earlierExpiry:
+		case <-deadline:
+		}
+	}
+}
 
 func (i *idempotencyStore) PublishContent(ctx context.Context, owner string, c operation.StagedContent, now time.Time) error {
 	return i.db.write(ctx, func(tx context.Context) error {
@@ -22,11 +59,12 @@ func (i *idempotencyStore) PublishContent(ctx context.Context, owner string, c o
 				return sessions.ErrHistoryChanged
 			}
 		}
-		if _, err := conn.ExecContext(tx, `DELETE FROM staged_content WHERE expires_at <= ?`, now.UnixMilli()); err != nil {
+		if err := i.removeExpired(tx, now); err != nil {
 			return err
 		}
 		var used int64
-		if err := conn.QueryRowContext(tx, `SELECT COALESCE(SUM(length(data)),0) FROM staged_content`).Scan(&used); err != nil {
+		var first sql.NullInt64
+		if err := conn.QueryRowContext(tx, `SELECT COALESCE(SUM(length(data)),0), MIN(expires_at) FROM staged_content`).Scan(&used, &first); err != nil {
 			return err
 		}
 		if used+int64(len(c.Data)) > operation.StagingCapacity {
@@ -34,6 +72,12 @@ func (i *idempotencyStore) PublishContent(ctx context.Context, owner string, c o
 		}
 		_, err := conn.ExecContext(tx, `INSERT INTO staged_content(session_id,principal,ref,purpose,media_type,name,sha256,expires_at,data) VALUES(NULLIF(?,''),?,?,?,?,?,?,?,?)`,
 			c.SessionID, owner, c.Ref, c.Purpose, c.MediaType, c.Name, c.SHA256, c.ExpiresAt.UnixMilli(), c.Data)
+		if err == nil && (!first.Valid || c.ExpiresAt.UnixMilli() < first.Int64) {
+			select {
+			case i.earlierExpiry <- struct{}{}:
+			default:
+			}
+		}
 		return err
 	})
 }

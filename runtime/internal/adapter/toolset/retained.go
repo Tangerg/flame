@@ -15,8 +15,9 @@ import (
 )
 
 type workflowOffers struct {
-	Plan       bool `json:"plan,omitzero"`
-	CreateGoal bool `json:"createGoal,omitzero"`
+	Plan         bool `json:"plan,omitzero"`
+	CreateGoal   bool `json:"createGoal,omitzero"`
+	ProposeSkill bool `json:"proposeSkill,omitzero"`
 }
 
 type Capture struct {

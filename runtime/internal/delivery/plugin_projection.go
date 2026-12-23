@@ -1,7 +1,6 @@
 package delivery
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func presentSources(bindings []plugins.ContributionBinding) ([]protocol.Source, error) {
@@ -92,7 +92,7 @@ func releaseSummary(release plugin.Release) protocol.ReleaseSummary {
 	return protocol.ReleaseSummary{Digest: release.Digest().String(), Name: release.Name(), PackageVersion: release.Version(), Description: release.Description(), Isolated: release.Isolated()}
 }
 
-func (s *Handler) presentPluginRelease(ctx context.Context, id protocol.ReleaseID, release plugin.Release) (*protocol.Release, error) {
+func (s *Handler) presentPluginRelease(id protocol.ReleaseID, release plugin.Release) (*protocol.Release, error) {
 	v := release.Declaration()
 	diagnostics, err := presentAllOrError(v.Diagnostics, presentPluginDiagnostic)
 	if err != nil {
@@ -114,7 +114,7 @@ func (s *Handler) presentPluginRelease(ctx context.Context, id protocol.ReleaseI
 		return nil, err
 	}
 	contributions, err := presentAllOrError(v.Contributions, func(c plugin.Contribution) (protocol.PluginContribution, error) {
-		return s.presentContribution(ctx, id, c)
+		return s.presentContribution(id, c)
 	})
 	if err != nil {
 		return nil, err
@@ -193,21 +193,19 @@ func presentClientComponent(origin mcpserver.Origin, value plugin.ClientComponen
 	return protocol.PluginClientComponent{Selector: selector, ID: value.ID.String(), Title: value.Title, LocalizedTitles: value.LocalizedTitles, ToolCategory: value.ToolCategory, TargetView: value.TargetView, Scope: value.Scope, Placement: value.Placement, Entry: value.Entry, Export: value.Export, ContributionID: value.Contribution.String(), Material: value.Material, SettingsIntent: value.SettingsIntent, Resources: value.Resources, InlineResult: value.InlineResult}, nil
 }
 
-func (s *Handler) presentContribution(ctx context.Context, id protocol.ReleaseID, value plugin.Contribution) (protocol.PluginContribution, error) {
+func (s *Handler) presentContribution(id protocol.ReleaseID, value plugin.Contribution) (protocol.PluginContribution, error) {
 	contract, err := plugincontract.ParseCapability(value.Contract.Bytes())
 	if err != nil {
 		return protocol.PluginContribution{}, err
 	}
 	config := contract.Config()
 	source := protocol.Source{InstallationID: id.InstallationID, Release: id.Release, ContributionID: value.ID.String(), Contract: config.Reference, ContractDigest: value.Contract.Digest().String()}
-	operations, err := s.describePluginOperations(ctx, source, contract)
-	if err != nil {
-		return protocol.PluginContribution{}, err
-	}
 	presented := protocol.PluginContribution{
 		ID: value.ID.String(), ServerID: value.Server.String(), Source: source, Composition: string(config.Composition), Scope: config.Scope,
 		Roles: value.SelectionRoles(), Background: value.Background, AfterRun: value.AfterRun,
-		Operations: operations,
+		Operations: presentAll(contract.Methods(), func(method frame.Method) protocol.PluginMethod {
+			return s.pluginMethod(contract, method)
+		}),
 	}
 	for _, requirement := range value.Requires {
 		required, err := plugincontract.ParseCapability(requirement.Contract.Bytes())

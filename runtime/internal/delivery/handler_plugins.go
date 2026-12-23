@@ -83,7 +83,7 @@ func (s *Handler) GetPluginRelease(ctx context.Context, in protocol.ReleaseID) (
 		return nil, err
 	}
 
-	return s.presentPluginRelease(ctx, in, release)
+	return s.presentPluginRelease(in, release)
 }
 
 func (s *Handler) ListPluginCatalog(ctx context.Context, in protocol.ListPluginCatalogRequest) (*protocol.Page[protocol.CatalogEntry], error) {

@@ -15,6 +15,10 @@ import {
   deleteUserMCPServers,
   nextUserMCPChange,
   nextInvalidation,
+  onlyApproval,
+  response,
+  sessionKey,
+  waitingSet,
   catalogBeforeSessionChange,
   readMCPServerTarget,
   waitForUserMCPConnection,
@@ -658,6 +662,54 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     );
     const ping = pingTools.find((tool) => tool.name === "ping")!;
     const identity = await fixture.mcpToolID(serverId, ping.name);
+    const original = await fixture.client.approval.getMode();
+    try {
+      await fixture.client.approval.setMode({ mode: "safe", version: original.version });
+      const review = await fixture.client.sessions.create({
+        workspaceId: fixture.workspaceId,
+        title: "MCP exact argument approval",
+      });
+      const run = await fixture.client.runs.start({
+        target: await fixture.startTarget(asSessionId(review.card.session.id)),
+        input: [{ kind: "text", text: "E2E_MCP_TOOL request an empty ping." }],
+      });
+      const set = await waitingSet(fixture.client, run);
+      const approval = onlyApproval(set);
+      expect(approval.options.proposal).toMatchObject({ tool: identity, arguments: {} });
+      const choice = approval.options.remember.find(({ scope }) => scope === "session");
+      if (!choice) throw new Error("no session choice for an empty argument object");
+      expect(choice.subject).toMatchObject({
+        kind: "exact",
+        field: "arguments",
+        digest: expect.any(String),
+      });
+      const { preview, rule } = await fixture.client.requests.preview({
+        ...sessionKey(set),
+        condition: set.condition,
+        requestId: approval.id,
+        decision: "allow",
+        rememberId: choice.id,
+      });
+      expect(rule?.subject).toEqual(choice.subject);
+      await fixture.client.runs.respond(
+        response(set, { requestId: approval.id, decision: "allow", preview }),
+      );
+      await awaitRun(fixture.client, run);
+      const { items } = await fixture.client.rules.list({ sessionId: run.sessionId });
+      expect(
+        items.filter(({ tool }) => tool.origin === "mcp" && tool.serverId === serverId),
+      ).toEqual([
+        expect.objectContaining({ scope: "session", tool: identity, subject: choice.subject }),
+      ]);
+      await fixture.client.sessions.delete(
+        await fixture.deletionTarget(asSessionId(run.sessionId)),
+      );
+    } finally {
+      await fixture.client.approval.setMode({
+        mode: original.mode,
+        version: (await fixture.client.approval.getMode()).version,
+      });
+    }
     await fixture.client.rules.put({
       rulesVersion: (await fixture.client.rules.list()).version,
       spec: { tool: identity, scope: "global", subject: { kind: "all" }, decision: "allow" },

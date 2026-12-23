@@ -14,10 +14,12 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -26,6 +28,14 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	scopemcp "github.com/Tangerg/scope/mcp"
 )
+
+// These runs observe an existing deferred catalog. Adding the first deferred
+// tool would also introduce search_tools and legitimately change the prefix.
+func activateDeferredSkillTool(t *testing.T, host *Instance) {
+	t.Helper()
+	r := &poMCPRuntime{t: t, Instance: host}
+	activateWorkflow(r, filepath.Join(firstPartyPackages, "skills"), "deferred-skills", skilllearning.Reference, "skill-learning")
+}
 
 func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) {
 	var remoteCalls atomic.Int32
@@ -93,6 +103,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	cfg.modelProviders = testChatResolver(client)
 
 	fixture := poMCPOpen(t, cfg)
+	activateDeferredSkillTool(t, fixture.Instance)
 	api := fixture.api
 	ctx := t.Context()
 	session := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath)}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
@@ -333,7 +344,7 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 }
 
 func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
-	home := t.TempDir()
+	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	var (
 		mu       sync.Mutex
@@ -361,6 +372,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 	})}
 	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
+	activateDeferredSkillTool(t, first)
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
 		t.Fatal(err)

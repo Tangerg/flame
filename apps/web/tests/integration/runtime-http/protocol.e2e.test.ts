@@ -1091,6 +1091,63 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     return sessionId;
   };
 
+  it("rejects old revisions at unary, stream and content entrances before issuing a receipt", async () => {
+    const data = new TextEncoder().encode("staged text");
+    const { value } = await fixture.client.content.stage({
+      purpose: "attachment",
+      name: "original.txt",
+      mediaType: "text/plain",
+      data,
+    });
+    const headers = {
+      [HTTP_HEADERS.authorization]: "Bearer " + fixture.localToken,
+      [HTTP_HEADERS.scope]: fixture.discovery.scope,
+      [HTTP_HEADERS.revision]: "unsupported",
+    };
+    const commandKey = crypto.randomUUID();
+    const uploadKey = crypto.randomUUID();
+    const title = "Old revision " + crypto.randomUUID();
+    const { readContent, stageContent } = HTTP_ENDPOINTS;
+    const refusal = async (reply: Response) => {
+      expect(reply.status).toBe(409);
+      expect(reply.headers.get(HTTP_HEADERS.revision)).toBe(PROTOCOL_VERSION);
+      await expect(reply.json()).resolves.toMatchObject({
+        failure: { code: "revision_mismatch", recovery: "upgrade", recorded: false },
+        supportedRevision: PROTOCOL_VERSION,
+      });
+    };
+    await refusal(await fixture.postRPC("runtime.describe", {}, headers));
+    await refusal(await fixture.postRPC("sessions.create", { title }, { ...headers, commandKey }));
+    await refusal(
+      await fixture.postRPC("runtime.watch", { topics: [{ name: "sessions" }] }, headers),
+    );
+    await refusal(
+      await fetch(new URL(stageContent.path, fixture.baseUrl), {
+        method: stageContent.method,
+        body: data,
+        headers: {
+          ...headers,
+          [HTTP_HEADERS.idempotencyKey]: uploadKey,
+          [HTTP_HEADERS.purpose]: "attachment",
+          [HTTP_HEADERS.sha256]: await contentDigest(data),
+          [HTTP_HEADERS.filename]: "other.txt",
+          [HTTP_HEADERS.contentType]: "text/plain",
+          Accept: RPC_HTTP.documentMediaType,
+        },
+      }),
+    );
+    await refusal(
+      await fetch(new URL(readContent.path.replace("{ref}", value.ref), fixture.baseUrl), {
+        method: readContent.method,
+        headers: { ...headers, Range: "bytes=0-1" },
+      }),
+    );
+    for (const key of [commandKey, uploadKey])
+      expect((await fixture.client.commands.get({ key })).state).toBe("absent");
+    expect((await fixture.client.sessions.list({ search: title })).items).toEqual([]);
+    expect(await fixture.client.content.read(value)).toEqual(data);
+  });
+
   it("rejects malformed command metadata before creating a Session", async () => {
     const title = "Admission " + crypto.randomUUID();
     const key = { commandKey: crypto.randomUUID() };
@@ -1118,16 +1175,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     expect(stale.status).toBe(409);
     await expect(stale.json()).resolves.toMatchObject({
       failure: { code: "scope_mismatch", recovery: "refresh", recorded: false },
-    });
-    const obsolete = await fixture.postRPC(
-      "sessions.create",
-      { title },
-      { ...key, [HTTP_HEADERS.revision]: "unsupported" },
-    );
-    expect(obsolete.status).toBe(409);
-    await expect(obsolete.json()).resolves.toMatchObject({
-      failure: { code: "revision_mismatch", recovery: "upgrade", recorded: false },
-      supportedRevision: obsolete.headers.get(HTTP_HEADERS.revision),
     });
     const empty = await fixture.postRPC(
       "sessions.create",

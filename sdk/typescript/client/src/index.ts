@@ -11,6 +11,7 @@ export {
   RpcError,
   RpcStreamError,
   RpcProtocolError,
+  SessionGapError,
   RpcTransportError,
   RpcCancellationError,
 } from "./errors";

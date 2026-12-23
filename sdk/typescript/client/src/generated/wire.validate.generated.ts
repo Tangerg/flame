@@ -331,6 +331,7 @@ export type WireTypeName =
   | "PluginInstallation"
   | "PluginLocale"
   | "PluginLocaleCatalog"
+  | "PluginMethod"
   | "PluginOperation"
   | "PluginOutput"
   | "PluginPoint"
@@ -3381,7 +3382,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     background: flag(),
     composition: text(),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    operations: array(ref(() => CHECKS.PluginOperation)),
+    operations: array(ref(() => CHECKS.PluginMethod)),
     requirements: array(ref(() => CHECKS.PluginRequirement)),
     roles: array(text()),
     scope: text(),
@@ -3451,6 +3452,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     messages: record(text()),
     tag: text(),
   }, ["messages", "tag"]),
+  PluginMethod: object({
+    audience: text(),
+    delivery: text(),
+    errors: array(text()),
+    kind: text(),
+    name: text(),
+    positionField: text(),
+    resume: text(),
+    target: text(),
+  }, ["audience", "delivery", "errors", "kind", "name", "resume", "target"]),
   PluginOperation: object({
     audience: text(),
     budget: ref(() => CHECKS.OperationBudget),

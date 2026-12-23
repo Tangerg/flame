@@ -72,19 +72,21 @@ func ScopeOf(s session.Session) SessionScope {
 }
 
 type Notice struct {
-	Previous   SessionScope
-	ProjectID  identity.ProjectID
-	Resource   Resource
-	SessionIDs []identity.SessionID
-	RunIDs     []identity.RunID
-	Servers    []mcpserver.ID
-	Source     extension.ContributionSource
+	Previous       SessionScope
+	ProjectID      identity.ProjectID
+	Resource       Resource
+	SessionIDs     []identity.SessionID
+	RunIDs         []identity.RunID
+	Servers        []mcpserver.ID
+	Source         extension.ContributionSource
+	ChangedSources []extension.ContributionSource
 }
 
 func (n Notice) Clone() Notice {
 	n.SessionIDs = slices.Clone(n.SessionIDs)
 	n.RunIDs = slices.Clone(n.RunIDs)
 	n.Servers = slices.Clone(n.Servers)
+	n.ChangedSources = slices.Clone(n.ChangedSources)
 	return n
 }
 

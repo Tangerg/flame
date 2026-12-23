@@ -15,14 +15,15 @@ import (
 const runtimeSubscriptionQueueCapacity = 64
 
 type catalogChange struct {
-	previous invalidation.SessionScope
-	name     protocol.TopicName
-	session  string
-	project  string
-	root     string
-	source   extension.ContributionSource
-	ref      protocol.Ref
-	paths    []string
+	previous       invalidation.SessionScope
+	name           protocol.TopicName
+	session        string
+	project        string
+	root           string
+	source         extension.ContributionSource
+	changedSources []extension.ContributionSource
+	ref            protocol.Ref
+	paths          []string
 }
 
 type catalogInterest struct {
@@ -43,6 +44,13 @@ func (i catalogInterest) accepts(change catalogChange) bool {
 		return origin.InstallationID == topic.Source.InstallationID && origin.Release == topic.Source.Release && (origin.Contribution == "" || origin.Contribution == topic.Source.ContributionID)
 	}
 	return true
+}
+
+func (i catalogInterest) sourceChanged(sources []extension.ContributionSource) bool {
+	source := i.topic.Source
+	return source != nil && slices.Contains(sources, extension.ContributionSource{
+		InstallationID: source.InstallationID, Release: source.Release, Contribution: source.ContributionID,
+	})
 }
 
 func (i catalogInterest) paths(changed []string) ([]string, bool) {
@@ -85,17 +93,18 @@ type catalogUpdate struct {
 }
 
 type runtimeSubscription struct {
-	interests []catalogInterest
-	events    chan catalogUpdate
-	recheck   chan struct{}
+	interests      []catalogInterest
+	componentGuard bool
+	events         chan catalogUpdate
+	recheck        chan struct{}
 	// Each bit refers to one immutable, authorized Topic, including its scope.
 	// A full queue can never broaden a file watch or a provider subscription.
 	stalled []bool
 }
 
-func (h *runtimeEventHub) register(interests []catalogInterest, checkAccess bool) (*runtimeSubscription, func()) {
-	subscription := &runtimeSubscription{events: make(chan catalogUpdate, runtimeSubscriptionQueueCapacity), interests: interests}
-	if checkAccess {
+func (h *runtimeEventHub) register(interests []catalogInterest, componentGuard bool) (*runtimeSubscription, func()) {
+	subscription := &runtimeSubscription{events: make(chan catalogUpdate, runtimeSubscriptionQueueCapacity), interests: interests, componentGuard: componentGuard}
+	if componentGuard || slices.ContainsFunc(interests, func(i catalogInterest) bool { return i.topic.Source != nil }) {
 		subscription.recheck = make(chan struct{}, 1)
 	}
 	h.mu.Lock()
@@ -113,10 +122,13 @@ func (h *runtimeEventHub) publish(change catalogChange) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for sub := range h.subscriptions {
-		if change.name == protocol.TopicComponents {
+		if sub.componentGuard && change.name == protocol.TopicComponents {
 			sub.checkAccess()
 		}
 		for index, interest := range sub.interests {
+			if interest.sourceChanged(change.changedSources) {
+				sub.checkAccess()
+			}
 			if interest.accepts(change) {
 				sub.invalidate(index, change)
 			}

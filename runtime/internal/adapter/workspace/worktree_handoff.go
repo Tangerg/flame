@@ -174,6 +174,9 @@ func (w handoffWrite) run(ctx context.Context, git taskGit) error {
 		if w.Patch == "" {
 			return nil
 		}
+		if err := write.RefreshIndex(directory, w.Destination); err != nil {
+			return err
+		}
 		result, err := write.StagePatch(directory, w.Destination, w.Patch)
 		if err != nil {
 			return errors.Join(operation.ErrOutcomePending, err)

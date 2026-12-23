@@ -24,6 +24,15 @@ the caller already supplied an intended command scope.
 When `errors.Is(err, client.ErrAcknowledgementUnknown)` holds, look up the
 original key. A processing timeout does not decide the upload.
 
+When `WatchSession` ends with `client.ErrSessionGap`, suspend actions from the
+old view and subscribe without `After` to install a fresh snapshot. The SDK
+ignores a redelivery of the current cursor. A foreign session or invalid
+message remains a protocol error. Preview offsets are independent of the
+committed cursor.
+
+Read operation declarations from `GetPluginRelease`. Only `GetPluginContract`
+reports current caller access and execution budgets.
+
 Use `WatchShell` with a `protocol.WatchShellRequest`. The acknowledgement
 identifies the original shell and starting byte position. Read the first
 `Data` page for a snapshot, or follow the stream until `Exit` or `Gap`.

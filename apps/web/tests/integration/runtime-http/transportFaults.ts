@@ -5,6 +5,36 @@ import {
 } from "@flame/runtime-client";
 import { expect } from "vitest";
 
+// Transform complete frames only. A transport chunk can end inside a UTF-8 code point.
+export function transformSSE(
+  response: Response,
+  change: (frame: string) => string | Promise<string>,
+) {
+  if (!response.body) throw new Error("missing event stream");
+  let buffered = "";
+  const frames = new TransformStream<string, string>({
+    async transform(chunk, controller) {
+      buffered += chunk;
+      for (let end; (end = buffered.indexOf("\n\n")) >= 0;) {
+        const frame = buffered.slice(0, end + 2);
+        buffered = buffered.slice(end + 2);
+        const result = await change(frame);
+        if (result) controller.enqueue(result);
+      }
+    },
+    flush(controller) {
+      if (buffered) controller.enqueue(buffered);
+    },
+  });
+  return new Response(
+    response.body
+      .pipeThrough(new TextDecoderStream())
+      .pipeThrough(frames)
+      .pipeThrough(new TextEncoderStream()),
+    response,
+  );
+}
+
 type UnaryCutpoint = "beforeCommit" | "afterCommit";
 
 export function replayAfterCommitLoss(connect: (fetch: typeof globalThis.fetch) => FlameClient) {

@@ -91,6 +91,7 @@ func classifyError(err error) error {
 		{protocol.ErrRevisionMismatch, conversation.ErrIncompatibleRuntime},
 		{protocol.ErrVcsUnavailable, workspace.ErrVersionControlUnavailable},
 		{runtimeclient.ErrClosed, authoring.ErrCommandNotDispatched},
+		{runtimeclient.ErrSessionGap, conversation.ErrSessionGap},
 		{runtimeclient.ErrDisconnected, conversation.ErrDisconnected},
 		{protocol.ErrInvalidResponse, conversation.ErrIncompatibleRuntime},
 	} {

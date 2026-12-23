@@ -164,11 +164,12 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name   string
+		want   error
 		damage func(string, string) string
 	}{
-		{"wrong-session", func(frame, id string) string { return strings.ReplaceAll(frame, id, "ses_different") }},
-		{"gap", func(frame, _ string) string { return strings.Replace(frame, `"previous":"`, `"previous":"wrong-`, 1) }},
-		{"inherited-cursor", func(frame, _ string) string {
+		{"wrong-session", protocol.ErrInvalidResponse, func(frame, id string) string { return strings.ReplaceAll(frame, id, "ses_different") }},
+		{"gap", runtimeclient.ErrSessionGap, func(frame, _ string) string { return strings.Replace(frame, `"previous":"`, `"previous":"wrong-`, 1) }},
+		{"inherited-cursor", protocol.ErrInvalidResponse, func(frame, _ string) string {
 			prefix, data, ok := strings.Cut(frame, "id: ")
 			id, rest, found := strings.Cut(data, "\n")
 			if !ok || !found {
@@ -195,8 +196,8 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 			}
 			var rejected bool
 			for event, err := range observed.changes {
-				if !errors.Is(err, protocol.ErrInvalidResponse) {
-					t.Fatalf("watch exposed a damaged change: %+v,%v", event, err)
+				if event != (protocol.SessionEvent{}) || !errors.Is(err, test.want) {
+					t.Fatalf("watch returned %+v, %v, want only %v", event, err, test.want)
 				}
 				rejected = true
 			}

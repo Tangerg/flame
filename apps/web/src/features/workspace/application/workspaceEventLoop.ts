@@ -8,7 +8,10 @@ import {
 } from "@/lib/asyncOwnership";
 import { delayUntilAborted } from "@/lib/abortableDelay";
 import { cappedExponentialBackoffMs } from "@/lib/backoff";
-import { type WorkspaceInvalidationEvent } from "@/features/workspace/domain/eventInvalidation";
+import {
+  workspaceCatalogTopics,
+  type WorkspaceInvalidationEvent,
+} from "@/features/workspace/domain/eventInvalidation";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 const EVENT_OPENING_TIMEOUT_MS = 10_000;
 const WATCH_RETRY_BASE_MS = 1_000;
@@ -67,11 +70,24 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
       // One Host subscription keeps short commands off the browser's queue
       // behind permanent HTTP/1 streams. Hand over only after the new catalog
       // is listening, so retargeting a file cannot lose an unrelated change.
+      let failed: { reads: readonly WorkspaceReadTarget[]; error: RpcStreamError } | undefined;
+      let streamFailures = 0;
       const observe = async (reads: readonly WorkspaceReadTarget[]) => {
         opening?.abort();
         const scope = new AbortController();
         opening = scope;
         const lifetime = scope.signal;
+        if (reads.length && failed?.reads === reads) {
+          if (!failed.error.reconnect) return;
+          const delay = cappedExponentialBackoffMs(
+            streamFailures++,
+            WATCH_RETRY_BASE_MS,
+            WATCH_RETRY_CAP_MS,
+          );
+          await delayUntilAborted(Math.max(delay, failed.error.data.retryAfterMs ?? 0), lifetime);
+          if (lifetime.aborted) return;
+        }
+        if (reads.length) failed = undefined;
         for (let attempt = 0; !lifetime.aborted; attempt++) {
           try {
             const events = await settleBeforeDeadline(
@@ -91,9 +107,14 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
             opening = undefined;
             previous?.abort();
             if (!previous) {
-              deps.invalidateAll();
-              if (lifetime.aborted) return;
-              generation.openCatalog();
+              if (generation.catalogReady) {
+                // Close the catalog gap without replacing the connection or live Session watches.
+                receive({ topics: [...workspaceCatalogTopics, "workspace"] });
+              } else {
+                deps.invalidateAll();
+                if (lifetime.aborted) return;
+                generation.openCatalog();
+              }
               if (target.length && !opening && !lifetime.aborted) void observe(target);
             }
             if (reads.length)
@@ -101,11 +122,30 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
                 topics: ["workspace"],
                 workspaceIds: reads.map((read) => read.workspaceId),
               });
-            await drainUntilAbort(events, lifetime, receive);
+            await drainUntilAbort(events, lifetime, (event) => {
+              if (reads.length) streamFailures = 0;
+              return receive(event);
+            });
             if (!lifetime.aborted) throw new Error("Runtime catalog observation ended");
             return;
           } catch (error) {
             if (lifetime.aborted) return;
+            if (
+              live === scope &&
+              reads.length &&
+              error instanceof RpcStreamError &&
+              error.data.code !== "unauthenticated" &&
+              error.data.code !== "revision_mismatch"
+            ) {
+              // The alert applies to a combined stream. Re-establish the base
+              // catalog first; an invalid file scope must wait for a new target.
+              failed = { reads, error };
+              live = undefined;
+              scope.abort();
+              deps.reportWatchFailure(error);
+              if (!signal.aborted) void observe([]);
+              return;
+            }
             if (!live || live === scope) {
               deps.reportDisconnect(generation, error);
               close();

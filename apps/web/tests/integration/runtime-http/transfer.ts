@@ -8,6 +8,10 @@ import { asSessionId, type Archive, type FlameClient } from "@flame/runtime-clie
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 
 export async function installTestPackage(client: FlameClient, directory: string) {
+  return client.plugins.install({ source: await uploadTestPackage(client, directory) });
+}
+
+export async function uploadTestPackage(client: FlameClient, directory: string) {
   const archive = directory + ".zip";
   await promisify(execFile)(
     "go",
@@ -31,9 +35,7 @@ export async function installTestPackage(client: FlameClient, directory: string)
     name: basename(archive),
     data: await readFile(archive),
   });
-  return client.plugins.install({
-    source: { kind: "upload", ref: value.ref, sha256: value.sha256 },
-  });
+  return { kind: "upload" as const, ref: value.ref, sha256: value.sha256 };
 }
 
 export const pixel = {

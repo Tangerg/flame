@@ -29,7 +29,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     if (!proposal || proposal.author.installationId !== first.id)
       throw new Error("Missing original user proposal");
     const { author, name, version, digest, id: proposalId } = proposal;
-    const publication = await skills.review({
+    const review = skills.review({
       workspaceId,
       proposalId,
       author,
@@ -37,6 +37,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
       digest,
       decision: "approve",
     });
+    const publication = await review;
     expect(publication).toMatchObject({
       state: "published",
       effects: [{ state: "confirmed", source: author }],
@@ -48,7 +49,25 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     const catalog = await plugins.catalog({ catalogId: "distribution" }).autoPagingToArray();
     const entry = catalog.find((candidate) => candidate.name === first.selected.name);
     if (!entry?.trusted) throw new Error("Missing trusted skill release");
+    const canPropose = async () =>
+      (await fixture.client.tools.list({ workspaceId }).autoPagingToArray()).some(
+        (tool) => tool.name === "propose_skill" && tool.available,
+      );
+    expect(await canPropose()).toBe(true);
     await plugins.setEnabled({ ...installationTarget(first), enabled: false });
+    expect(await canPropose()).toBe(false);
+    await expect(bindings.roles({ role })).resolves.toMatchObject({
+      items: [{ selected: author, candidates: [] }],
+    });
+    await expect(
+      fixture.client.commands.get({ key: review.idempotencyKey }),
+    ).resolves.toMatchObject({
+      state: "accepted",
+      decision: { state: "done", value: publication },
+    });
+    await expect(fixture.client.runs.get(runKey(run))).resolves.toMatchObject({
+      run: { id: run.runId, status: "finished" },
+    });
     const { catalogId, entryId, sha256 } = entry;
     const second = await plugins.install({
       source: { kind: "catalog", catalogId, entryId, sha256 },
@@ -59,6 +78,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     if (!choice || !next) throw new Error("Missing second proposal author");
     const selected = await bindings.choose({ role, version: choice.version, selected: next });
     expect(selected.selected).toEqual(next);
+    expect(await canPropose()).toBe(true);
     await expect(skills.proposals({ workspaceId, status: "approved" })).resolves.toMatchObject({
       items: [],
     });
@@ -78,6 +98,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess();
     const client = fixture.client;
+    expect(await canPropose()).toBe(false);
     await expect(client.bindings.roles({ role })).resolves.toMatchObject({
       items: [{ selected: null }],
     });

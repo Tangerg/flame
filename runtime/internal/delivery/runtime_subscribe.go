@@ -29,13 +29,10 @@ func (s *Handler) WatchRuntime(ctx context.Context, request protocol.WatchRuntim
 	if err != nil {
 		return nil, nil, err
 	}
-	restricted := slices.ContainsFunc(interests, func(i catalogInterest) bool { return i.topic.Source != nil })
-	subscription, unregister := s.runtimeEvents.register(interests, restricted)
-	if restricted {
-		if err := s.checkCatalogAccess(ctx, interests); err != nil {
-			unregister()
-			return nil, nil, err
-		}
+	subscription, unregister := s.runtimeEvents.register(interests, false)
+	if err := s.checkCatalogAccess(ctx, interests); err != nil {
+		unregister()
+		return nil, nil, err
 	}
 	failures := make(chan error, 1)
 	fail := func(err error) {
@@ -251,10 +248,7 @@ func (s *Handler) consumeCatalog(ctx context.Context, subscription *runtimeSubsc
 		case <-ctx.Done():
 			return nil
 		case <-subscription.recheck:
-			if err := s.checkCatalogAccess(ctx, subscription.interests); err != nil {
-				if errors.Is(err, protocol.ErrTopicInvalid) {
-					return protocol.NewFailure(protocol.ErrForbidden, "the subscription is no longer authorized", err)
-				}
+			if err := s.recheckCatalog(ctx, subscription); err != nil {
 				return err
 			}
 		case err := <-failures:
@@ -264,6 +258,14 @@ func (s *Handler) consumeCatalog(ctx context.Context, subscription *runtimeSubsc
 				return nil
 			}
 			s.runtimeEvents.drained(subscription)
+			// A full data queue cannot outrun a pending withdrawal.
+			select {
+			case <-subscription.recheck:
+				if err := s.recheckCatalog(ctx, subscription); err != nil {
+					return err
+				}
+			default:
+			}
 			if data := update.event.Invalidate; data != nil && update.session != "" && (data.Topic.ProjectID != "" || data.Topic.WorkspaceID != "") {
 				matched, err := s.inCatalogSession(ctx, data.Topic, update.session)
 				if err != nil && !errors.Is(err, session.ErrNotFound) {
@@ -281,6 +283,14 @@ func (s *Handler) consumeCatalog(ctx context.Context, subscription *runtimeSubsc
 			}
 		}
 	}
+}
+
+func (s *Handler) recheckCatalog(ctx context.Context, subscription *runtimeSubscription) error {
+	err := s.checkCatalogAccess(ctx, subscription.interests)
+	if errors.Is(err, protocol.ErrTopicInvalid) {
+		return protocol.NewFailure(protocol.ErrForbidden, "the subscription is no longer authorized", err)
+	}
+	return err
 }
 
 func (s *Handler) checkCatalogAccess(ctx context.Context, interests []catalogInterest) error {

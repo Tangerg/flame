@@ -203,8 +203,9 @@ func buildAssemblyCore(
 			retirer:    retirer,
 			admissions: admissionGate,
 			workers: runtimeWorkers{
-				recovery:          ownershipRecovery,
-				resumeMaintenance: resumeMaintenance,
+				expireStagedContent: cfg.stores.ExpireStagedContent,
+				recovery:            ownershipRecovery,
+				resumeMaintenance:   resumeMaintenance,
 				followReleases: func(ctx context.Context) {
 					pluginCoordinator.RunReleaseTracking(ctx, releaseCheckEvery)
 				},

@@ -52,13 +52,14 @@ func (s *SkillGovernance) libraryID(ctx context.Context, root string, scope skil
 	return hex.EncodeToString(digest[:]), nil
 }
 
-func (s *SkillGovernance) selected(ctx context.Context) (plugins.ContributionBinding, error) {
+func (s *SkillGovernance) selected(ctx context.Context) (plugins.ContributionBinding, bool, error) {
 	c := s.calls
-	binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, s.contract)
-	if err == nil && !found {
-		return binding, plugin.ErrUnavailable
-	}
-	return binding, err
+	return plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, s.contract)
+}
+
+func (s *SkillGovernance) ProposalAvailable(ctx context.Context) (bool, error) {
+	_, available, err := s.selected(ctx)
+	return available, err
 }
 
 func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p skills.Proposal) (skills.ProposalRef, error) {
@@ -73,23 +74,27 @@ func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p ski
 	ctx = operation.Bind(ctx, method.Method().Name(), operation.Identity(ctx))
 	original := operation.Identity(ctx)
 	draft := skilllearning.Draft{Scope: skill.Scope(p.Scope), Skill: skilllearning.Skill{Name: p.Name, Description: p.Description, Instructions: p.Instructions}, Origin: skill.ProposalOrigin(p.Origin), SourceSession: p.SourceSession, Revises: p.Revises}
-	record, err := s.calls.routing.Get(ctx, original)
+	record, err := s.calls.routing.Captured(ctx, original, method.Method().Name())
 	var binding plugins.ContributionBinding
 	switch {
 	case err == nil:
 		var retained skilllearning.Draft
-		if err := record.Snapshot().Input.Decode(&retained); err != nil {
+		if err := record.Input.Decode(&retained); err != nil {
 			return zero, err
 		}
 		draft.Previous = retained.Previous
-		binding, err = s.calls.original(ctx, record.Snapshot())
+		binding, err = s.calls.original(ctx, record)
 		if err != nil {
 			return zero, err
 		}
-	case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrCommandUnconfirmed):
-		binding, err = s.selected(ctx)
+	case errors.Is(err, plugin.ErrNotFound):
+		var available bool
+		binding, available, err = s.selected(ctx)
 		if err != nil {
 			return zero, err
+		}
+		if !available {
+			return zero, plugin.ErrUnavailable
 		}
 		draft.Previous, err = s.files.Preimage(ctx, root, p)
 		if err != nil {

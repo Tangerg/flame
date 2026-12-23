@@ -35,6 +35,22 @@ func systemInvariants() []invariantEntry {
 		Why:        "A missing adapter cannot hide a saved configuration, reassign a proposal, prevent a personal library move or forbid clearing an eligible Goal. Actions requiring an original author keep that authority.",
 		Boundaries: []string{"providers.list", "skills.library", "skills.setState", "goals.clear", boundaryGoalsLifecycle},
 	}, {
+		Key:        "declarations_and_current_access_have_distinct_lifetimes",
+		Why:        "An installation and release digest identify immutable declarations. Operation eligibility and budget apply only to the current caller and source. Contribution subscriptions lose eligibility when the original source is withdrawn, independently of component presentation.",
+		Boundaries: []string{"plugins.release", "plugins.contract", "plugins.configure", "plugins.select", "plugins.setEnabled", "runtime.watch"},
+	}, {
+		Key:        "skill_proposals_require_a_selected_author",
+		Why:        "New tool catalogs and first submissions require the same active learning author. An existing Run retains its tool capture. A recorded proposal retains its original author.",
+		Boundaries: []string{"tools.list", "bindings.choose", "skills.proposals", "skills.review", boundaryRunsAdmission},
+	}, {
+		Key:        "model_catalog_availability_is_operation_scoped",
+		Why:        "A missing catalog can reject a provider update or model role selection before acceptance. A probe checks the catalog after acceptance and reports a failed decision. A completed authentication probe reports its own state. Provider and model role changes invalidate models. Session defaults invalidate settings.",
+		Boundaries: []string{"providers.list", "providers.update", "providers.test", "models.list", "models.setRole", "commands.get", "runtime.watch"},
+	}, {
+		Key:        "watch_continuity_precedes_projection",
+		Why:        "A current cursor duplicate has no effect. A valid change missing its predecessor requires a fresh snapshot before further actions or previews. An invalid frame or another Session cannot authorize a reload.",
+		Boundaries: []string{"sessions.watch", "sessions.snapshot"},
+	}, {
 		Key:        "component_access_is_composed_by_the_host",
 		Why:        "An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.",
 		Boundaries: []string{"host.acquire", "runtime.describe", "plugins.contract", "plugins.call", "plugins.stream"},

@@ -63,13 +63,17 @@ and principal that returned it.
   reconnect. Abort or return the iterator to unsubscribe.
 - `sessions.watch({ sessionId, after }, signal)` returns `result` and `events`.
   Omit `after` for a snapshot. Narrow `result.kind` to `snapshot` or `replay`.
-  The SDK skips repeat deliveries of the current cursor and rejects gaps.
+  The SDK skips redeliveries of the current cursor. On `SessionGapError`,
+  suspend actions from the old view and subscribe without `after` for a new
+  snapshot. Foreign session IDs and malformed messages are protocol errors.
   Use `applySessionChange(view, event.change)` to validate and merge a batch.
   Invalidate dependent details and commit the resulting cursor with the view. Clear cached data
   on deletion or loss of access. A reloadable `reset` needs a new baseline.
 - A `stream.error` frame rejects iteration with `RpcStreamError`. Honor
   `reconnect` and `data.retryAfterMs` for observations. Resolve an interrupted
   plugin command by its original key.
+- Cache `plugins.release` by release identity for immutable declarations.
+  Use `plugins.contract` for current callability and budgets under the caller.
 - `models.role({ role })` returns a versioned selection. Supply that version
   to `models.setRole` even when clearing the choice with `model: null`.
 - `shells.watch({sessionId, shellId, offset}, signal)` acknowledges the

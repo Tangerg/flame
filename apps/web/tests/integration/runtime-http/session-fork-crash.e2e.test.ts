@@ -14,14 +14,14 @@ describe("independent Session fork commit", () => {
   const file = "tracked.txt";
   const approved = "approved for fork\n";
   const prompt = "E2E_FORK preserve this visible turn.";
-  let source: string;
+  const source = join(fixture.root, "source");
+  const git = gitIn(source);
   let parent: Session;
   let originalRunId: string;
+  let prepared: Awaited<ReturnType<typeof reviewNewTree>>;
 
   beforeAll(async () => {
-    source = join(fixture.root, "source");
     await mkdir(source);
-    const git = gitIn(source);
     await git("init", "--quiet", "--template=");
     await writeFile(join(source, file), "baseline\n");
     await git("add", "--", file);
@@ -43,11 +43,11 @@ describe("independent Session fork commit", () => {
 
     originalRunId = originalTurn.runId;
     await writeFile(join(source, file), approved);
+    prepared = await reviewNewTree(fixture.client, parent);
   });
 
   it("publishes the admitted history and checkout after Runtime exits during the fork", async () => {
-    const git = gitIn(source);
-    const { review, checkout: tree, destination } = await reviewNewTree(fixture.client, parent);
+    const { review, checkout: tree, destination } = prepared;
     expect(review.retained).toBe(1);
     expect(new TextDecoder().decode(await fixture.client.content.read(tree.patch))).toContain(
       approved.trim(),
@@ -86,13 +86,18 @@ describe("independent Session fork commit", () => {
         expect(await duplicate.json()).toMatchObject({
           result: { state: "pending", receipt: evidence.receipt },
         });
-        expect((await git("worktree", "list", "--porcelain")).stdout).toContain(destination);
-        expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(tree.target.head);
-        expect((await checkout("show", `:${file}`)).stdout).toBe(approved);
-        await expect(readFile(join(destination, file), "utf8")).resolves.toBe(approved);
-        expect(
-          (await fixture.client.sessions.list()).items.map(({ session: { id } }) => id),
-        ).toEqual([parent.id]);
+        const [registrations, head, staged, contents, sessions] = await Promise.all([
+          git("worktree", "list", "--porcelain"),
+          checkout("rev-parse", "HEAD"),
+          checkout("show", `:${file}`),
+          readFile(join(destination, file), "utf8"),
+          fixture.client.sessions.list(),
+        ]);
+        expect(registrations.stdout).toContain(destination);
+        expect(head.stdout.trim()).toBe(tree.target.head);
+        expect(staged.stdout).toBe(approved);
+        expect(contents).toBe(approved);
+        expect(sessions.items.map(({ session: { id } }) => id)).toEqual([parent.id]);
       },
       async () => {
         await writeFile(join(source, file), "new source state\n");
@@ -115,11 +120,13 @@ describe("independent Session fork commit", () => {
       },
     });
     const child = asSessionId(receipt.result.value.session.id);
-    await expect(fixture.workspacePath(receipt.result.value.session.workspaceId)).resolves.toBe(
-      destination,
-    );
-    const copied = await fixture.client.sessions.snapshot({ sessionId: child });
-    expect((await fixture.client.runs.list({ sessionId: child })).items).toHaveLength(1);
+    const [path, copied, runs] = await Promise.all([
+      fixture.workspacePath(receipt.result.value.session.workspaceId),
+      fixture.client.sessions.snapshot({ sessionId: child }),
+      fixture.client.runs.list({ sessionId: child }),
+    ]);
+    expect(path).toBe(destination);
+    expect(runs.items).toHaveLength(1);
     expect(copied.info.current.latest).not.toMatchObject({ id: originalRunId });
     expect(copied.items.items).toEqual(
       expect.arrayContaining([

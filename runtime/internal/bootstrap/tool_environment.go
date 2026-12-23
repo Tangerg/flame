@@ -97,16 +97,12 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	return nil
 }
 
-func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, commandCalls *pluginservices.CommandCalls) (promptsource.SkillSources, error) {
+func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, commandCalls *pluginservices.CommandCalls, reviews *pluginservices.SkillGovernance) (promptsource.SkillSources, error) {
 	personalLibrary := deps.workspace.skillStore
 	personalRoot := personalLibrary.Library()
 	skillSource, err := promptsource.NewSkillSource(personalRoot, personalRoot)
 	if err != nil {
 		return promptsource.SkillSources{}, fmt.Errorf("runtime: user skill source: %w", err)
-	}
-	reviews, err := pluginservices.NewSkillGovernance(commandCalls, deps.workspace.skillLibraries)
-	if err != nil {
-		return promptsource.SkillSources{}, err
 	}
 	skillSources := promptsource.SkillSources{Packages: deps.packageSkills, Discover: reviews.Discover}
 	skillCatalog, err := promptsource.NewSkills(personalRoot, skillSources)
@@ -175,7 +171,11 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return environment, err
 	}
-	skillSources, err := environment.composeSkills(deps, commandCalls)
+	reviews, err := pluginservices.NewSkillGovernance(commandCalls, deps.workspace.skillLibraries)
+	if err != nil {
+		return environment, err
+	}
+	skillSources, err := environment.composeSkills(deps, commandCalls, reviews)
 	if err != nil {
 		return environment, err
 	}
@@ -194,12 +194,13 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		Lifetime:      deps.lifetime.context,
 		UserHome:      cfg.userHome,
 		SkillsUserDir: cfg.skillsUserDir, SkillSources: skillSources,
-		CodeIntelligence: commandCalls,
-		GoalAvailable:    commandCalls.GoalAvailable,
-		PlanAvailable:    commandCalls.PlanAvailable,
-		ResolveScript:    commandCalls.ResolveScriptTool,
-		Plan:             environment.plans,
-		ListMCPExposure:  cfg.stores.MCPServers.ListExposure,
+		CodeIntelligence:  commandCalls,
+		GoalAvailable:     commandCalls.GoalAvailable,
+		PlanAvailable:     commandCalls.PlanAvailable,
+		ProposalAvailable: reviews.ProposalAvailable,
+		ResolveScript:     commandCalls.ResolveScriptTool,
+		Plan:              environment.plans,
+		ListMCPExposure:   cfg.stores.MCPServers.ListExposure,
 		RestoreInstalledMCP: func(ctx context.Context, refs []tool.Ref, activations []plugin.Activation) ([]toolcontract.Tool, func() error, error) {
 			return deps.framework.backends.RestoreInstalledTools(ctx, refs, activations)
 		},

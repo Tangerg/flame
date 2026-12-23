@@ -115,7 +115,7 @@ func (t *tsEmitter) httpEndpoints() {
 	}
 	t.line("} as const satisfies Record<string, { status:number; recovery: Recovery }>;")
 	t.line("")
-	t.line("// HTTP entrypoints implemented by this runtime build.")
+	t.line("// responseStatuses lists endpoint results. Decode problems using HTTP_FAILURES or the Frame control protocol.")
 	t.line("export const HTTP_ENDPOINTS = {")
 	contract := runtimehttp.Contract()
 	for _, endpoint := range contract.Endpoints {

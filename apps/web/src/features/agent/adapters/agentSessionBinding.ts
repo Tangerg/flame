@@ -15,6 +15,7 @@ import {
   isErrorType,
   RpcConnectionError,
   RpcStreamError,
+  SessionGapError,
 } from "@flame/runtime-client";
 import {
   settleAgentInput,
@@ -119,12 +120,17 @@ export function bindAgentSession(
     }
     reportSynchronizationFailure(error);
   }
-  async function observe(): Promise<boolean> {
+  function resetObservation() {
+    recordSessionEvent("reset");
+    stopObservation();
+    store().replaceServerScope([sessionId]);
+  }
+  async function observe(rebuildingGap = false): Promise<boolean> {
     stopObservation();
     if (disposed) return false;
     const controller = new AbortController();
     observation = { controller, actions: createActions(controller.signal) };
-    const opened = openWatch(controller.signal);
+    const opened = openWatch(controller.signal, rebuildingGap);
     openingWatch = opened;
     try {
       return await opened;
@@ -132,7 +138,7 @@ export function bindAgentSession(
       if (openingWatch === opened) openingWatch = undefined;
     }
   }
-  async function openWatch(signal: AbortSignal): Promise<boolean> {
+  async function openWatch(signal: AbortSignal, rebuildingGap: boolean): Promise<boolean> {
     const previews = new SessionPreviews();
     // WebKit can suspend animation frames for an occluded window while
     // network events keep arriving. Batch bursts without waiting for paint.
@@ -166,9 +172,7 @@ export function bindAgentSession(
         for await (const event of watch.events) {
           if (signal.aborted) return;
           if (event.reset) {
-            recordSessionEvent("reset");
-            stopObservation();
-            store().replaceServerScope([sessionId]);
+            resetObservation();
             if (event.reset.canReload) void observe();
             return;
           }
@@ -176,6 +180,7 @@ export function bindAgentSession(
             recordSessionEvent("change");
             if (!observed) throw new Error("missing watch baseline");
             observed = applySessionChange(observed, event.change);
+            rebuildingGap = false;
             projecting = project();
             void projecting.then((committed) => {
               if (committed && store().sessions[sessionId]?.previews.length) publishPreviews();
@@ -199,6 +204,13 @@ export function bindAgentSession(
         if (!signal.aborted) throw new RpcConnectionError("session observation ended unexpectedly");
       })().catch((error: unknown) => {
         if (signal.aborted) return;
+        if (error instanceof SessionGapError) {
+          resetObservation();
+          // A new snapshot alone does not prove that incremental delivery works.
+          if (!rebuildingGap) void observe(true);
+          else reportSynchronizationFailure(error);
+          return;
+        }
         observationFailed(error);
       });
       return await initial;

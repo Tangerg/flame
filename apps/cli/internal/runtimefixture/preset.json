@@ -1,10 +1,12 @@
 {
   "packages": {
     "feedback": true,
+    "filewatch": true,
     "hooks": true,
     "mcp": true,
     "plans": true,
     "providers": true,
+    "schedules": true,
     "skills": true,
     "trajectory": true,
     "sandbox": true
@@ -41,6 +43,10 @@
     {
       "package": "flame.hooks",
       "contribution": "hook-provider"
+    },
+    {
+      "package": "flame.schedules",
+      "contribution": "schedules-provider"
     },
     {
       "package": "flame.skills",

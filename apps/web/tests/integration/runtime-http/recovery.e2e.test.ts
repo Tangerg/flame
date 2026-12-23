@@ -1,7 +1,7 @@
 import { readArchive, restoreArchive, pixel } from "./transfer";
 
 import { stageInput } from "@/features/agent/adapters/runtimeContent";
-import { mkdtemp, rename } from "node:fs/promises";
+import { mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { disposeSymbol } from "dougong";
@@ -62,6 +62,7 @@ import {
   sessionKey,
 } from "./observation";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
+import { gitIn } from "./gitCrash";
 import { MemoryMutationStorage } from "./mutationStorage";
 import { observeWebCatalog, openWebComposer, openWebSession } from "./webSessionFixture";
 import { faultUnaryResponse, lookupKey } from "./transportFaults";
@@ -956,9 +957,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     }
   }, 30000);
 
-  it("hands off a rollback after both a lost decision and a cold attachment read failure", async () => {
+  it("restores files before handing off a lost history decision and a failed cold attachment read", async () => {
     const { client } = fixture;
-    const session = await client.sessions.create({ workspaceId: fixture.workspaceId });
+    const root = await mkdtemp(join(fixture.root, "rollback-"));
+    const file = join(root, "message.txt");
+    const git = gitIn(root);
+    await git("init", "--quiet", "--template=");
+    await writeFile(file, "checkpoint\n");
+    await git("add", "--", "message.txt");
+    await git("commit", "--quiet", "-m", "capture opening");
+    const session = await client.sessions.create({
+      workspaceId: await fixture.resolveWorkspaceId(root),
+    });
     const sessionId = asSessionId(session.card.session.id);
     const text = "Original rollback text";
     const input = await stageInput(client, [
@@ -967,6 +977,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     ]);
     const run = await client.runs.start({ target: await fixture.startTarget(sessionId), input });
     await awaitRun(client, run);
+    const initial = await client.sessions.snapshot({ sessionId });
+    await writeFile(file, "new edit\n");
+    const files = await client.history.preview({
+      ...sessionKey(run),
+      kind: "rollback",
+      scope: "files",
+      boundary: { position: "through", runId: run.runId },
+    });
+    await expect(client.history.rollback(files)).resolves.toMatchObject({
+      maintenance: { priorHistoryId: run.historyId, state: "committed" },
+      unavailable: "noOpening",
+    });
+    expect(await readFile(file, "utf8")).toBe("checkpoint\n");
+    const unchanged = await client.sessions.snapshot({ sessionId });
+    expect(unchanged.info.card.session.historyId).toBe(run.historyId);
+    expect(unchanged.items).toEqual(initial.items);
+    await writeFile(file, "preserve this later edit\n");
+    const observer = await client.sessions.watch({ sessionId, after: unchanged.cursor });
+    const reset = within(
+      (async () => {
+        for await (const event of observer.events) if (event.reset) return event.reset;
+        throw new Error("history watch ended without a reset");
+      })(),
+      "the other window observing the new history",
+    );
     const storage = new MemoryMutationStorage();
     const writes: string[] = [];
     const open = (loss: "decision" | "attachment" | undefined) => {
@@ -1012,7 +1047,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         }),
       ).rejects.toThrow();
       expect(writes).toHaveLength(1);
-      expect((await client.sessions.snapshot({ sessionId })).items.items).toEqual([]);
+      expect(await reset).toEqual({ reason: "historyChanged", canReload: true });
+      const changed = await client.sessions.snapshot({ sessionId });
+      expect(changed.info.card.session.historyId).not.toBe(run.historyId);
+      expect(changed.items.items).toEqual([]);
       expect(storage.size).toBe(1);
     } finally {
       await first.close();
@@ -1052,6 +1090,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect(third.access.pendingHistory(sessionId)).toEqual([]);
       expect(writes).toHaveLength(1);
       expect((await client.sessions.snapshot({ sessionId })).items.items).toEqual([]);
+      expect((await client.runs.list({ sessionId })).items).toEqual([]);
+      expect(await readFile(file, "utf8")).toBe("preserve this later edit\n");
     } finally {
       composer.dispose();
       await third.close();

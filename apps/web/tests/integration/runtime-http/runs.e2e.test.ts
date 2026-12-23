@@ -168,7 +168,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     const ref = { sessionId, shellId: shell.id };
     const bytes = Buffer.from("中文");
     const owner = (await shells.watch(ref)).events[Symbol.asyncIterator]();
+    const interrupted = (await shells.watch(ref)).events[Symbol.asyncIterator]();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
     try {
+      const first = await within(interrupted.next(), "the second observer reading the first byte");
+      if (first.done || !first.value.data) throw new Error("no first shell chunk");
+      const prefix = Buffer.from(first.value.data.bytes, "base64").subarray(0, 1);
+      expect(decoder.decode(prefix, { stream: true })).toBe("");
+      await interrupted.return?.();
       let received = 0;
       while (received < bytes.length) {
         const page = await within(owner.next(), "the owner's shell output");
@@ -225,7 +232,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         expect.objectContaining({ id: shell.id }),
       );
     } finally {
-      await shells.stop(ref);
+      const stop = shells.stop(ref);
+      const stopped = await stop;
+      await expect(
+        fixture.client.commands.get({ key: stop.idempotencyKey }),
+      ).resolves.toMatchObject({
+        state: "accepted",
+        outcome: "done",
+        decision: { value: stopped },
+      });
     }
     expect(
       await within(owner.next(), "the owner's shell exit after component revocation"),
@@ -239,8 +254,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       { data: { offset: "1", bytes: bytes.subarray(1).toString("base64") } },
       { exit: { state: "exited", next: String(bytes.length) } },
     ]);
+    expect(decoder.decode(Buffer.from(replay[0]!.data!.bytes, "base64"))).toBe("中文");
     await shells.release({ ...ref, version: tail.result.shell.version });
     await expect(shells.watch(ref)).rejects.toMatchObject({ data: { code: "output_released" } });
+    await expect(shells.watch({ ...ref, offset: "1" })).rejects.toMatchObject({
+      data: { code: "output_released" },
+    });
   }, 30_000);
 
   it("returns the original acceptance without opening another observation", async () => {

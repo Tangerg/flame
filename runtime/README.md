@@ -225,6 +225,9 @@ with distinct codes. A successful delivery, replay and same-principal lookup
 identify the same resources in `receipt.refs`, even without a result body.
 `GET /content/{ref}` rechecks authority before cache validators or a
 single byte range. Staging expires independently of receipt retention.
+Runtime checks the persisted deadlines at startup and wakes for the
+next expiry even when no further uploads arrive. Cleanup leaves command
+evidence and content retained by other owners intact.
 Replaying an expired upload returns `content_gone`. Use
 `commands.get` with the original key to confirm the decision and see the
 expired body state. A new upload requires a new intent.
@@ -377,7 +380,10 @@ order by descending decimal ordinal. Replace the continuation with `next`
 window, including when the new page is empty. Supplied `info`, `requests`
 and `inputs` replace their sections. Invalidate the named detail projections.
 Apply the entire change before saving `cursor`. A watch may
-coalesce several commits. After `cursor_expired` or a reset with
+coalesce several commits. When a new batch skips the applied predecessor,
+stop using its baseline for actions and reopen without `after`. Treat
+malformed batches and foreign Session IDs as protocol failures. After
+`cursor_expired` or a reset with
 `canReload`, resubscribe without `after`. Deletion ends observation and
 invalidates cached material. Leaving the stream leaves execution running.
 
@@ -403,7 +409,10 @@ reference. OpenRPC's `x-flame-invalidationTopics` on `runtime.watch` lists the
 same committed change sources used by delivery. Replaying a receipt alone
 does not imply another change. `plugins` concerns installations, `bindings`
 concerns candidate and selection changes, and each domain publishes its own
-catalog changes. MCP lifecycle and exposure changes invalidate `mcp`. Published
+catalog changes. A contribution subscription stays bound to its captured
+installation, release and contribution. Runtime rechecks that endpoint
+on an affected server or installation change even without a component.
+Unrelated component events do not revoke it. MCP lifecycle and exposure changes invalidate `mcp`. Published
 tool definitions, effective exposure and changes to the workflow or skill
 sources that supply built-in tools invalidate `tools`. Listing the tools
 queries skill discovery without recording a Run capture. Changes to approval
@@ -636,7 +645,13 @@ with `prompt_source_too_large`. Shorten its source files before retrying.
 `skills.library` reads the host-managed files. Their IDs identify a name
 in a captured library. `skills.setState` requires the current content and
 directory version and a different destination state. Proposal review and
-discovery use their own author contracts.
+discovery use their own author contracts. `propose_skill` requires an available
+proposal author. New proposals capture that source and the file preimage.
+Subsequent resolution follows the captured command.
+
+`plugins.release` returns immutable declarations, including each operation's
+audience. Read `plugins.contract` under the current caller for callability
+and effective budgets. A cached declaration conveys no execution authority.
 
 Installed Tools, role providers and component exports come from enabled
 releases. An admitted call retains its exact route and release. Plugin
@@ -650,8 +665,9 @@ does not advertise external form support, convert a remote form into a Run
 prompt or repeat the call on the server's request for load shedding.
 
 Use separate command keys for `host.openRealm`, `host.acquire` and
-`host.seal`. Keep the issued realm credential private. Frame calls carry
-`Flame-Realm-Credential` and the acquired `Flame-Use`. Resolve lost
+`host.seal`. Keep the issued realm credential private. Frame control calls
+to `POST /frame` use that credential as a bearer token. Delegated component
+requests carry `Flame-Realm-Credential` and the acquired `Flame-Use`. Resolve lost
 command replies with their original keys. Sealing ends access to that
 realm. An acquired component cannot retarget its captured source.
 `host.acquire` returns the effective context after parent restrictions.

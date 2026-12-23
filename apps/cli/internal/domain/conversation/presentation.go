@@ -29,6 +29,7 @@ var (
 	ErrCommandInProgress    = errors.New("command is still committing")
 	ErrCommandConflict      = errors.New("command identity conflict")
 	ErrCommandStoreMismatch = errors.New("command belongs to another runtime idempotency store")
+	ErrSessionGap           = errors.New("session observation lost continuity")
 	ErrDisconnected         = errors.New("runtime disconnected")
 	ErrIncompatibleRuntime  = errors.New("runtime protocol is incompatible")
 )

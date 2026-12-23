@@ -126,6 +126,34 @@ const call = (name: string, input: unknown): ScriptedReply => ({
 // whose markers can appear in the same transcript.
 const SCRIPT: readonly ScriptRule[] = [
   {
+    when: (turn) =>
+      said(turn, "E2E_RICH_TRANSFER") && turn.tools.has("delegate_task") && turn.toolResults === 1,
+    reply: () =>
+      call("delegate_task", {
+        summary: "Audit the plan",
+        instructions: "E2E_CHILD_REVIEW transfer",
+      }),
+  },
+  {
+    when: (turn) =>
+      said(turn, "E2E_TWIN_APPROVALS") && turn.tools.has("delegate_task") && turn.toolResults === 0,
+    reply: () => ({
+      tools: ["left", "right"].map((side) => ({
+        name: "delegate_task",
+        arguments: JSON.stringify({ summary: side, instructions: "E2E_CHILD_REVIEW " + side }),
+      })),
+    }),
+  },
+  {
+    when: (turn) =>
+      said(turn, "E2E_CHILD_REVIEW") && turn.tools.has("shell") && turn.toolResults === 0,
+    reply: () =>
+      call("shell", {
+        command: "printf child-approved",
+        description: "Print a marker after review",
+      }),
+  },
+  {
     when: (turn) => said(turn, "E2E_CITED_ANSWER"),
     reply: () => ({
       text: "Measured result.",
@@ -343,6 +371,20 @@ function scriptedReply(body: FakeChatRequest): ScriptedReply {
     (message) =>
       message.role === "user" && JSON.stringify(message.content)?.includes("E2E_DOCK_SHARE "),
   );
+  const continued = messages.findLastIndex(
+    (message) =>
+      message.role === "user" && JSON.stringify(message.content)?.includes("E2E_TRANSFER_CONTINUE"),
+  );
+  if (
+    continued >= 0 &&
+    body.tools?.some((tool) => tool.function?.name === "shell") &&
+    !messages.slice(continued + 1).some(({ role }) => role === "tool")
+  ) {
+    return call("shell", {
+      command: "printf child-approved",
+      description: "Print a marker after review",
+    });
+  }
   const share = /E2E_DOCK_SHARE (terminal|browser) ([A-Z2-7]+)/.exec(
     JSON.stringify(messages[prompt]?.content),
   );
@@ -550,9 +592,11 @@ async function holdAtGate(gate: ProviderGate, body: FakeChatRequest, response: S
   return true;
 }
 
+export type ModelCatalogFault = 401 | 404 | "invalid";
+
 export async function startFakeProvider(
   currentGate: () => ProviderGate | undefined,
-  modelCatalogUnavailable?: () => boolean | Promise<boolean>,
+  modelCatalogFault?: () => Promise<ModelCatalogFault | undefined>,
 ): Promise<FakeProvider> {
   let providerCalls = 0;
   const answerChat = async (request: IncomingMessage, response: ServerResponse) => {
@@ -575,7 +619,13 @@ export async function startFakeProvider(
   const provider = createHttpServer(async (request, response) => {
     try {
       if (request.method === "GET" && request.url?.endsWith("/models")) {
-        if (await modelCatalogUnavailable?.()) writeInjectedFailure(response, 404);
+        const fault = await modelCatalogFault?.();
+        if (fault === "invalid") {
+          response.writeHead(200, { "Content-Type": "application/json" });
+          response.end(
+            JSON.stringify({ object: "list", data: [{ id: "invalid model\n", object: "model" }] }),
+          );
+        } else if (fault) writeInjectedFailure(response, fault);
         else writeModels(response);
       } else if (request.method === "POST" && request.url?.endsWith("/embeddings"))
         await writeEmbeddings(request, response);

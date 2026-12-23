@@ -178,16 +178,22 @@ type Signature struct {
 }
 
 type PluginOperation struct {
-	PositionField string          `json:"positionField,omitempty"`
-	Name          string          `json:"name"`
-	Kind          string          `json:"kind"`
-	Target        string          `json:"target"`
-	Delivery      string          `json:"delivery"`
-	Audience      string          `json:"audience"`
-	Callable      bool            `json:"callable"`
-	Resume        string          `json:"resume"`
-	Budget        OperationBudget `json:"budget"`
-	Errors        []string        `json:"errors"`
+	PluginMethod
+	Callable bool            `json:"callable"`
+	Budget   OperationBudget `json:"budget"`
+}
+
+// A release describes a method. Only the contract read under the current
+// authority can describe whether the caller may invoke it.
+type PluginMethod struct {
+	PositionField string   `json:"positionField,omitempty"`
+	Name          string   `json:"name"`
+	Kind          string   `json:"kind"`
+	Target        string   `json:"target"`
+	Delivery      string   `json:"delivery"`
+	Audience      string   `json:"audience"`
+	Resume        string   `json:"resume"`
+	Errors        []string `json:"errors"`
 }
 
 type OperationBudget struct {
@@ -399,7 +405,7 @@ type PluginContribution struct {
 	Requirements []PluginRequirement `json:"requirements"`
 	Background   bool                `json:"background"`
 	AfterRun     bool                `json:"afterRun"`
-	Operations   []PluginOperation   `json:"operations"`
+	Operations   []PluginMethod      `json:"operations"`
 }
 
 type PluginRequirement struct {

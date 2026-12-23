@@ -11,6 +11,7 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -130,7 +131,7 @@ type app struct {
 type appConfig struct {
 	context       context.Context
 	runtime       Runtime
-	pluginViews   pluginViewCatalog
+	pluginViews   pluginview.ViewCatalog
 	replayPolicy  mutation.ReplayPolicy
 	clientVersion string
 	snapshot      conversation.SessionSnapshot

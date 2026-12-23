@@ -13,10 +13,10 @@ const (
 )
 
 func registerModels(registry *Registry) {
-	registry.query(MethodMeta{Name: modelsList, GoName: "ListModels", Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable}}, (*Handler).ListModels)
+	registry.query(MethodMeta{Name: modelsList, GoName: "ListModels", Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable, protocol.ErrSourceChanged}}, (*Handler).ListModels)
 	registry.query(MethodMeta{Name: ModelsRole, GoName: "GetModelRole"}, (*Handler).GetModelRole)
 	registry.command(MethodMeta{
 		Name: ModelsSetRole, GoName: "SetModelRole", Result: reflect.TypeFor[*protocol.RoleModel](),
-		Errors: []protocol.ProblemKind{protocol.ErrModelUnavailable, protocol.ErrEmbeddingIncompatible},
+		Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable, protocol.ErrModelUnavailable, protocol.ErrEmbeddingIncompatible},
 	}, atomicReplay((*Handler).commitModelRole))
 }

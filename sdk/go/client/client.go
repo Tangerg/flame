@@ -20,6 +20,10 @@ var ErrClosed = errors.New("runtime client: closed")
 // identity: preserve the original input and idempotency identity.
 var ErrAcknowledgementUnknown = errors.New("runtime: command acknowledgement is unknown")
 
+// ErrSessionGap ends a session watch without a valid incremental baseline.
+// Replace the snapshot and discard previews before applying more changes.
+var ErrSessionGap = errors.New("runtime: session change does not continue the acknowledged view")
+
 // ErrDisconnected may justify reconnecting a read or subscription, never
 // replaying an uncertain command.
 var ErrDisconnected = errors.New("runtime: disconnected")

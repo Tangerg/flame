@@ -64,8 +64,7 @@ export class OperationCatalog {
         )) as Release;
         for (const contribution of release.contributions) {
           if (unavailable.has(contribution.serverId)) continue;
-          // "callable" describes the requesting backend. Only a user action in
-          // the session component can invoke a professional method.
+          // Only a user action in the session component can invoke a professional method.
           const operations = contribution.operations.filter(
             (op) => op.audience === "professional",
           );
@@ -171,7 +170,8 @@ export class OperationCatalog {
     return {
       content: {
         action: operation.id,
-        method_json: stringifyJSON(signature),
+        // The backend's current authority says nothing about a later button click.
+        method_json: stringifyJSON({ ...signature, operation: method }),
         target,
       },
       details: { operation },

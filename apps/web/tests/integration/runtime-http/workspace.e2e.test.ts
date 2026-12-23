@@ -1,6 +1,15 @@
 import { releaseID } from "@/features/plugins/adapters/packages";
 import { openComponentRealm } from "./componentRealm";
 import { lookupKey } from "./transportFaults";
+import { openWebSession } from "./webSessionFixture";
+import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
+import { createWorkspaceEventLoop } from "@/features/workspace/application/workspaceEventLoop";
+import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
+import {
+  invalidateWorkspaceEvent,
+  replaceWorkspaceReadModels,
+} from "@/features/workspace/adapters/queryInvalidation";
 
 import { reviewNewTree } from "./transfer";
 import {
@@ -11,9 +20,15 @@ import {
   asSessionId,
   createFlameClient,
   createHttpTransport,
+  createSidecarClient,
   type FlameClient,
 } from "@flame/runtime-client";
-import { HTTP_HEADERS, RPC_HTTP, type TaskTree } from "@flame/runtime-client/wire";
+import {
+  HTTP_HEADERS,
+  RPC_HTTP,
+  type TaskTree,
+  type SessionView,
+} from "@flame/runtime-client/wire";
 import { validateMethodResult } from "@flame/runtime-client/validation";
 import type { WireMethodName } from "@flame/runtime-client/methods";
 import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
@@ -41,6 +56,7 @@ import {
   stat,
   symlink,
   unlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -112,6 +128,43 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     const taskPath = await fixture.workspacePath(task.workspaceId);
     const taskFile = join(taskPath, file);
     await writeFile(taskFile, material);
+    const reviewed = async () => {
+      const { preview, digest } = await fixture.client.tasks.previewHandoff(taskKey(task));
+      return ["tasks.handoff", { preview, digest }, crypto.randomUUID()] as const;
+    };
+    const staleBranch = await reviewed();
+    await git("switch", "-q", "-c", "alternate");
+    const refusedBranch = await send(...staleBranch);
+    expect(refusedBranch).toMatchObject({
+      error: { data: { code: "workspace_changed", recorded: true } },
+    });
+    expect((await git("show", `:${file}`)).stdout).toBe(baseline);
+
+    const staleFile = await reviewed();
+    const external = join(fixture.suiteRoot, "outside-checkout.txt");
+    const tracked = join(source, file);
+    await writeFile(external, "unrelated\n");
+    const saved = join(fixture.suiteRoot, "tracked-original.txt");
+    await rename(tracked, saved);
+    await symlink(external, tracked);
+    try {
+      await expect(
+        fixture.client.files.read({
+          workspaceId: await fixture.resolveWorkspaceId(source),
+          path: file,
+          mode: "text",
+        }),
+      ).rejects.toMatchObject({ data: { code: "path_forbidden" } });
+      await expect(send(...staleFile)).resolves.toMatchObject({
+        error: { data: { code: "workspace_changed", recorded: true } },
+      });
+      expect(await readFile(external, "utf8")).toBe("unrelated\n");
+    } finally {
+      await unlink(tracked);
+      await rename(saved, tracked);
+      await utimes(tracked, 1, 1);
+    }
+    await expect(send(...staleBranch)).resolves.toEqual(refusedBranch);
     const { preview, digest } = await fixture.client.tasks.previewHandoff(taskKey(task));
     const apply = ["tasks.handoff", { preview, digest }, crypto.randomUUID()] as const;
     const applied = await send(...apply);
@@ -801,6 +854,107 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       ),
     ).resolves.toMatchObject({ changedPaths: [path] });
   }, 30_000);
+
+  it("keeps the Web generation and mounted Session through file failure before and after handover", async () => {
+    const root = join(fixture.root, "web-catalog-root");
+    const replacement = root + "-replacement";
+    await mkdir(replacement);
+    const path = "panel.txt";
+    await mkdir(root);
+    await writeFile(join(root, path), "initial");
+    const workspaceId = await fixture.resolveWorkspaceId(root);
+    const { card } = await fixture.client.sessions.create({
+      workspaceId: fixture.workspaceId,
+      title: "Still live",
+    });
+    const sessionId = asSessionId(card.session.id);
+    const client = fixture.createRuntimeClient();
+    const web = openWebSession(client, sessionId);
+    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+    web.connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
+    await web.connection.status.refresh();
+    const generation = web.connection.stream.connectionGeneration();
+    if (!generation) throw new Error("missing Runtime generation");
+    const stop = new AbortController();
+    const ready = Promise.withResolvers<void>();
+    const recovered = Promise.withResolvers<void>();
+    const renamed = Promise.withResolvers<void>();
+    const modelChange = Promise.withResolvers<void>();
+    const failures: unknown[] = [];
+    const loop = createWorkspaceEventLoop({
+      subscribeRuntime: (reads, signal) =>
+        subscribeRuntimeWorkspaceEvents(() => client, reads, signal),
+      handleEvent(event) {
+        invalidateWorkspaceEvent(web.agent.access, event);
+        if (event.workspaceIds?.includes(workspaceId)) ready.resolve();
+        if (event.topics.includes("workspace") && event.topics.includes("sessions"))
+          recovered.resolve();
+        if (event.sessionIds?.includes(sessionId) && event.topics.includes("sessions"))
+          renamed.resolve();
+        if (event.topics.length === 1 && event.topics.includes("models")) modelChange.resolve();
+      },
+      invalidateAll: () => replaceWorkspaceReadModels(web.agent.access),
+      reportDisconnect: (lost) => web.connection.stream.reportConnectionLoss(lost),
+      reportWatchFailure: (error) => failures.push(error),
+    });
+    loop.retarget([{ workspaceId, paths: [path] }]);
+    const running = loop.start(stop.signal, generation);
+    const unregister = web.agent.dependencies.sharedMaterial.register<SessionView>(
+      "title",
+      (_, view) => view.info.card.session.title,
+    );
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => web.connection.stream.reportConnectionLoss(generation),
+    );
+    const entry = () => web.agent.dependencies.view.getSession(sessionId);
+    try {
+      await within(ready.promise, "file observation handover", 2000);
+      await expect.poll(() => Boolean(entry()?.actions)).toBe(true);
+      const original = entry()!.actions;
+      await rename(root, root + "-retired");
+      await rename(replacement, root);
+      await within(recovered.promise, "catalog resync after directory withdrawal", 2000);
+      expect(failures).toMatchObject([{ data: { code: "path_forbidden" } }]);
+      loop.retarget([{ workspaceId, paths: ["other.txt"] }]);
+      await expect.poll(() => failures.length).toBe(2);
+      expect(failures[1]).toMatchObject({ data: { code: "topic_invalid" } });
+      await fixture.client.sessions.update({
+        sessionId,
+        version: card.session.version,
+        title: "Still observing",
+      });
+      await within(renamed.promise, "another window's session rename", 2000);
+      await expect.poll(() => entry()?.view.shared.title).toBe("Still observing");
+      const role = await fixture.client.models.role({ role: "utility" });
+      const next = await fixture.client.models.setRole({
+        ...role,
+        model: { provider: "openai-compatible", model: "e2e-model" },
+      });
+      try {
+        await within(
+          modelChange.promise,
+          "model role invalidation on the recovered base catalog",
+          2000,
+        );
+      } finally {
+        await fixture.client.models.setRole({ ...role, version: next.version });
+      }
+      expect(entry()?.actions).toBe(original);
+      expect(web.connection.stream.connectionGeneration()).toBe(generation);
+    } finally {
+      stop.abort();
+      await running;
+      unbind();
+      unregister();
+      web.dispose();
+      await client.close();
+    }
+  });
 
   it("observes a file through a retargeted intermediate symlink", async () => {
     const root = join(fixture.root, "workspace-link-chain");

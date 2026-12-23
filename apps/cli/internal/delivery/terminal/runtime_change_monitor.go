@@ -15,16 +15,30 @@ import (
 const workspaceWatchID = "flame-active-workspace"
 
 func (a *app) followRuntimeChanges() {
-	a.operations.Cancel(runtimeChangesOperation)
+	a.operations.Cancel(gitReadOperation)
 	a.header.SetWorkspaceChanges(nil)
 	active := a.lifecycle.state.current.Workspace
-	workspacePath := active.Path
-	topics := a.observedRuntimeTopics(active)
-	var repository WorkspaceChanges
-	if a.runtime.SupportsFeature(protocol.FeatureGit) {
-		repository = a.runtime
+	a.followCatalog("runtime", a.observedRuntimeTopics(), active)
+	var workspaceID string
+	if active.State == protocol.WorkspaceReady {
+		workspaceID = active.ID
 	}
-	a.operations.Go(runtimeChangesOperation, func(ctx context.Context, lease *operationLease) {
+	authored := []protocol.Topic{{Name: protocol.TopicHooks, WorkspaceID: workspaceID}}
+	if a.runtime.SupportsFeature(protocol.FeatureSkills) {
+		authored = append(authored, protocol.Topic{Name: protocol.TopicSkills, WorkspaceID: workspaceID})
+	}
+	a.followCatalog("authoring", authored, active)
+	if workspaceID != "" && a.runtime.SupportsFeature(protocol.FeatureFileWatch) {
+		a.followCatalog("file", []protocol.Topic{{Name: protocol.TopicWorkspace, WorkspaceID: workspaceID, WatchID: workspaceWatchID}}, active)
+	} else {
+		a.operations.Cancel(runtimeChangesOperation.forTarget("file"))
+		a.refreshWorkspaceChanges(active)
+	}
+}
+
+// Watchers pinned to a local directory can fail independently of the Host.
+func (a *app) followCatalog(name string, topics []protocol.Topic, active workspace.Workspace) {
+	a.operations.Go(runtimeChangesOperation.forTarget(name), func(ctx context.Context, lease *operationLease) {
 		deliver := func(apply func()) error {
 			return a.tasks.deliver(ctx, func() {
 				if a.operations.Current(lease) && !a.closed && a.lifecycle.state.current.Workspace == active {
@@ -33,39 +47,58 @@ func (a *app) followRuntimeChanges() {
 			})
 		}
 		monitor := runtimeChangeMonitor{
-			workspace: workspacePath, repository: repository, source: a.runtime,
-			recovery: runtimeRecoveryBackoff,
-
-			topics: topics,
-			applyFiles: func(changes []workspace.Change) error {
-				return deliver(func() { a.applyWorkspaceChanges(changes) })
-			},
+			source: a.runtime, topics: topics, recovery: runtimeRecoveryBackoff,
 			applyEvent: func(event protocol.CatalogEvent) error {
-				return deliver(func() { a.applyRuntimeInvalidation(event) })
+				return deliver(func() {
+					a.applyRuntimeInvalidation(event)
+					if event.Affects(protocol.TopicWorkspace) {
+						a.refreshWorkspaceChanges(active)
+					}
+				})
 			},
 		}
 		if err := monitor.run(ctx); err != nil && context.Cause(ctx) == nil {
-			_ = deliver(func() { a.message("runtime change observation stopped: " + err.Error()) })
+			_ = deliver(func() {
+				if name == "file" {
+					a.operations.Cancel(gitReadOperation)
+					a.header.SetWorkspaceChanges(nil)
+					a.screens.inspection.showChanges(nil, err)
+				}
+				a.message(name + " change observation stopped: " + err.Error())
+			})
 		}
 	})
 }
 
-func (a *app) applyWorkspaceChanges(changes []workspace.Change) {
-	a.header.SetWorkspaceChanges(changes)
-	a.screens.inspection.showChanges(changes)
+func (a *app) refreshWorkspaceChanges(active workspace.Workspace) {
+	if !a.runtime.SupportsFeature(protocol.FeatureGit) || active.State != protocol.WorkspaceReady {
+		return
+	}
+	a.tasks.application(gitReadOperation,
+		func(ctx context.Context) ([]workspace.Change, error) { return a.runtime.Changes(ctx, active.Path) },
+		func(changes []workspace.Change, err error) {
+			if a.closed || a.lifecycle.state.current.Workspace != active {
+				return
+			}
+			if err != nil {
+				changes = nil
+				if !errors.Is(err, workspace.ErrVersionControlUnavailable) {
+					a.message("workspace changes unavailable: " + err.Error())
+				}
+			}
+			a.header.SetWorkspaceChanges(changes)
+			a.screens.inspection.showChanges(changes, err)
+		})
 }
 
 type runtimeChangeMonitor struct {
-	workspace  string
-	repository WorkspaceChanges
 	source     CatalogChanges
 	recovery   retry.Backoff
 	topics     []protocol.Topic
-	applyFiles func([]workspace.Change) error
 	applyEvent func(protocol.CatalogEvent) error
 }
 
-func (a *app) observedRuntimeTopics(active workspace.Workspace) []protocol.Topic {
+func (a *app) observedRuntimeTopics() []protocol.Topic {
 	topics := []protocol.Topic{
 		{Name: protocol.TopicSessions}, {Name: protocol.TopicRuns}, {Name: protocol.TopicShells},
 		{Name: protocol.TopicRequests}, {Name: protocol.TopicMCP}, {Name: protocol.TopicModels}, {Name: protocol.TopicPolicy},
@@ -79,17 +112,7 @@ func (a *app) observedRuntimeTopics(active workspace.Workspace) []protocol.Topic
 	if a.runtime.SupportsFeature(protocol.FeaturePlugins) {
 		topics = append(topics, protocol.Topic{Name: protocol.TopicPlugins})
 	}
-	var workspaceID string
-	if active.State == protocol.WorkspaceReady {
-		workspaceID = active.ID
-		if workspaceID != "" && a.runtime.SupportsFeature(protocol.FeatureFileWatch) {
-			topics = append(topics, protocol.Topic{Name: protocol.TopicWorkspace, WorkspaceID: workspaceID, WatchID: workspaceWatchID})
-		}
-	}
-	if a.runtime.SupportsFeature(protocol.FeatureSkills) {
-		topics = append(topics, protocol.Topic{Name: protocol.TopicSkills, WorkspaceID: workspaceID})
-	}
-	return append(topics, protocol.Topic{Name: protocol.TopicHooks, WorkspaceID: workspaceID})
+	return topics
 }
 
 func (r runtimeChangeMonitor) run(ctx context.Context) error {
@@ -121,17 +144,15 @@ func (r runtimeChangeMonitor) run(ctx context.Context) error {
 }
 
 type runtimeChangeAttempt struct {
-	ctx    context.Context
 	cancel context.CancelFunc
 	stream iter.Seq2[protocol.CatalogEvent, error]
 }
 
 func (r runtimeChangeMonitor) openSubscriptionAttempt(
 	ctx context.Context,
-
 ) (runtimeChangeAttempt, error) {
 	attemptContext, cancelAttempt := context.WithCancel(ctx)
-	attempt := runtimeChangeAttempt{ctx: attemptContext, cancel: cancelAttempt}
+	attempt := runtimeChangeAttempt{cancel: cancelAttempt}
 	stream, err := r.source.Subscribe(attemptContext, protocol.WatchRuntimeRequest{Topics: r.topics})
 	if err != nil {
 		cancelAttempt()
@@ -141,12 +162,6 @@ func (r runtimeChangeMonitor) openSubscriptionAttempt(
 
 	// Register before every authoritative cold refresh so events racing the reads
 	// trigger a later replacement instead of falling into a read-then-subscribe gap.
-	if r.repository != nil {
-		if err := r.refreshFiles(attemptContext); err != nil {
-			cancelAttempt()
-			return runtimeChangeAttempt{}, err
-		}
-	}
 	if err := r.applyEvent(protocol.CatalogEvent{Resync: &protocol.CatalogResync{Topics: r.topics, Reason: protocol.ResyncGap}}); err != nil {
 		cancelAttempt()
 		return runtimeChangeAttempt{}, err
@@ -159,11 +174,6 @@ func (r runtimeChangeMonitor) consumeSubscription(attempt runtimeChangeAttempt) 
 	for event, err := range attempt.stream {
 		if err != nil {
 			return progressed, err
-		}
-		if r.repository != nil && event.Affects(protocol.TopicWorkspace) {
-			if err := r.refreshFiles(attempt.ctx); err != nil {
-				return progressed, err
-			}
 		}
 		if err := r.applyEvent(event); err != nil {
 			return progressed, err
@@ -184,20 +194,4 @@ func (r runtimeChangeMonitor) waitToRetry(ctx context.Context, failure error, fa
 		return err
 	}
 	return nil
-}
-
-func (r runtimeChangeMonitor) refreshFiles(ctx context.Context) error {
-	if r.repository == nil {
-		return nil
-	}
-	changes, err := r.repository.Changes(ctx, r.workspace)
-	if errors.Is(err, workspace.ErrVersionControlUnavailable) {
-		changes = nil
-	} else if err != nil {
-		return err
-	}
-	if cause := context.Cause(ctx); cause != nil {
-		return cause
-	}
-	return r.applyFiles(changes)
 }

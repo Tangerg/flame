@@ -26,20 +26,21 @@ import (
 )
 
 type Resolver struct {
-	goalAvailable func(context.Context) (bool, error)
-	telemetry     oteltool.Middleware
-	skillSources  promptsource.SkillSources
-	skillsUserDir string
-	skillUsage    builtin.SkillUsageRecorder
-	codeIntel     CodeIntelligence
-	readTracker   *readTracker
-	pathLocker    *keylock.Set
-	shell         []toolcontract.Tool
-	shellBackend  string
-	files         workspace.FileBrowser
-	planAvailable func(context.Context) (bool, error)
-	staticSpecs   []staticSpec
-	resolveScript ScriptResolver
+	goalAvailable     func(context.Context) (bool, error)
+	telemetry         oteltool.Middleware
+	skillSources      promptsource.SkillSources
+	skillsUserDir     string
+	skillUsage        builtin.SkillUsageRecorder
+	codeIntel         CodeIntelligence
+	readTracker       *readTracker
+	pathLocker        *keylock.Set
+	shell             []toolcontract.Tool
+	shellBackend      string
+	files             workspace.FileBrowser
+	planAvailable     func(context.Context) (bool, error)
+	proposalAvailable func(context.Context) (bool, error)
+	staticSpecs       []staticSpec
+	resolveScript     ScriptResolver
 
 	codingWorkspaceTools bool
 
@@ -78,13 +79,16 @@ type availability uint8
 const (
 	alwaysAvailable availability = iota
 	whenPlanAvailable
+	whenProposalAvailable
 	goalRunsOnly
 )
 
-func (a availability) admits(ctx context.Context, planAvailable bool) bool {
+func (a availability) admits(ctx context.Context, offers workflowOffers) bool {
 	switch a {
 	case whenPlanAvailable:
-		return planAvailable
+		return offers.Plan
+	case whenProposalAvailable:
+		return offers.ProposeSkill
 	case goalRunsOnly:
 		_, owned := executionctx.GoalIncarnationID(ctx)
 		return owned
@@ -104,6 +108,7 @@ type staticSpec struct {
 type resolverDeps struct {
 	GoalAvailable       func(context.Context) (bool, error)
 	PlanAvailable       func(context.Context) (bool, error)
+	ProposalAvailable   func(context.Context) (bool, error)
 	SkillSources        promptsource.SkillSources
 	SkillsUserDir       string
 	SkillUsage          builtin.SkillUsageRecorder
@@ -133,7 +138,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		value any
 	}{
 		{"read tracker", d.ReadTracker}, {"code intelligence", d.CodeIntel}, {"Skill usage recorder", d.SkillUsage},
-		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable},
+		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable}, {"Skill proposal availability", d.ProposalAvailable},
 		{"MCP exposure policy", d.ListMCPExposure}, {"installed MCP restoration", d.RestoreInstalledMCP},
 		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"set_plan", d.Plan},
 		{"read_tool_result", d.ToolResult}, {"script engine resolver", d.ResolveScript}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
@@ -152,20 +157,21 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 	resolver := &Resolver{
 		telemetry:     telemetry,
 		skillsUserDir: d.SkillsUserDir, skillSources: d.SkillSources,
-		skillUsage:    d.SkillUsage,
-		shell:         slices.Clone(d.Shell),
-		shellBackend:  d.ShellBackend,
-		files:         d.Files,
-		goalAvailable: d.GoalAvailable,
-		resolveScript: d.ResolveScript,
-		planAvailable: d.PlanAvailable,
+		skillUsage:        d.SkillUsage,
+		shell:             slices.Clone(d.Shell),
+		shellBackend:      d.ShellBackend,
+		files:             d.Files,
+		goalAvailable:     d.GoalAvailable,
+		resolveScript:     d.ResolveScript,
+		planAvailable:     d.PlanAvailable,
+		proposalAvailable: d.ProposalAvailable,
 		staticSpecs: []staticSpec{
 			{tool: d.AskUser, audience: audienceBoth, placement: interactionTail},
 			{tool: d.EnterPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
 			{tool: d.ExitPlan, audience: audienceRoot, placement: interactionTail, availability: whenPlanAvailable},
 			{tool: d.Plan, audience: audienceRoot, placement: afterSkill, availability: whenPlanAvailable},
 			{tool: d.ToolResult, audience: audienceBoth, placement: afterSkill},
-			{tool: d.ProposeSkill, audience: audienceRoot, placement: afterSkill, deferred: true},
+			{tool: d.ProposeSkill, audience: audienceRoot, placement: afterSkill, availability: whenProposalAvailable, deferred: true},
 			{tool: d.GoalGet, audience: audienceRoot, placement: rootTail},
 			{tool: d.GoalReport, audience: audienceRoot, placement: rootTail, availability: goalRunsOnly},
 		},
@@ -182,7 +188,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 
 func (r *Resolver) appendStatic(ctx context.Context, into *manifestBuilder, at placement, group domaintool.Group) {
 	for _, spec := range r.staticSpecs {
-		if spec.placement != at || !spec.audience.includes(group) || !spec.availability.admits(ctx, into.workflows.Plan) {
+		if spec.placement != at || !spec.audience.includes(group) || !spec.availability.admits(ctx, into.workflows) {
 			continue
 		}
 		if spec.deferred {
@@ -255,6 +261,13 @@ func (r *Resolver) workflowOffers(ctx context.Context, restrictions *domaintool.
 		}
 		offers.Plan = available
 	}
+	if restrictions == nil || restrictions.Allows(builtincontract.ProposeSkill) {
+		available, err := r.proposalAvailable(ctx)
+		if err != nil {
+			return workflowOffers{}, err
+		}
+		offers.ProposeSkill = available
+	}
 	if createGoal != nil {
 		available, err := r.goalAvailable(ctx)
 		if err != nil {
@@ -323,7 +336,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, request 
 			offer(localTools.applyPatch)
 		}
 		for _, spec := range r.staticSpecs {
-			if spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows.Plan) {
+			if spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows) {
 				offer(spec.tool)
 			}
 		}

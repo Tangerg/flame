@@ -106,30 +106,31 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 }
 
 func (c *Capabilities) Probe(ctx context.Context, source extension.ContributionSource, entry provider.Provider) error {
+	return providerConnectionError(c.adapters.Verify(ctx, source, entry))
+}
 
-	if err := c.adapters.Verify(ctx, source, entry); err != nil {
-		if refusal, ok := frame.RefusalOf(err); ok {
-			switch modelprovider.FailureKind(refusal.Code) {
-			case modelprovider.InvalidCredentials:
-				return errors.Join(modelapp.ErrProviderCredentialsRejected, err)
-			case modelprovider.Timeout:
-				return errors.Join(context.DeadlineExceeded, err)
-			case modelprovider.Internal, modelprovider.Canceled, modelprovider.RateLimited, modelprovider.ProviderRejected, modelprovider.ProviderUnavailable:
-			}
+// A model-specific probe may fail during catalog discovery, before Verify.
+func providerConnectionError(err error) error {
+	if refusal, ok := frame.RefusalOf(err); ok {
+		switch modelprovider.FailureKind(refusal.Code) {
+		case modelprovider.InvalidCredentials:
+			return errors.Join(modelapp.ErrProviderCredentialsRejected, err)
+		case modelprovider.Timeout:
+			return errors.Join(context.DeadlineExceeded, err)
+		case modelprovider.Internal, modelprovider.Canceled, modelprovider.RateLimited, modelprovider.ProviderRejected, modelprovider.ProviderUnavailable:
 		}
-		return err
 	}
-	return nil
+	return err
 }
 
 func (c *Capabilities) ListModels(ctx context.Context, source extension.ContributionSource, entry provider.Provider) ([]string, error) {
 	ids, err := c.adapters.RemoteModels(ctx, source, entry)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", modelapp.ErrModelDiscoveryFailed, err)
+		return nil, fmt.Errorf("%w: %w", modelapp.ErrModelDiscoveryFailed, providerConnectionError(err))
 	}
 	for _, id := range ids {
 		if _, err := flamemodel.NewModelIdentity(id); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%w: %w", modelapp.ErrModelDiscoveryFailed, err)
 		}
 	}
 	slices.Sort(ids)

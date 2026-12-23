@@ -134,6 +134,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			text, _ := result.Output.Text()
 			var page struct {
 				Action  string `json:"action"`
+				Method  string `json:"method_json"`
 				Entries []struct {
 					Installation string `json:"installation_id"`
 					Method       string `json:"method"`
@@ -143,6 +144,17 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 				return nil, fmt.Errorf("operation discovery: %s", text)
 			}
 			if page.Action != "" {
+				var signature struct {
+					Operation map[string]any `json:"operation"`
+					Input     map[string]any `json:"input"`
+					Output    map[string]any `json:"output"`
+				}
+				if err := json.Unmarshal([]byte(page.Method), &signature); err != nil || signature.Operation["name"] != reviewUpdateMethod || signature.Input == nil || signature.Output == nil {
+					return nil, fmt.Errorf("missing schemas for the review button: %s", page.Method)
+				}
+				if signature.Operation["callable"] != nil || signature.Operation["budget"] != nil {
+					return nil, fmt.Errorf("button inherited the backend's authority: %v", signature.Operation)
+				}
 				return completedTextResponse(answer(page.Action)), nil
 			}
 			if len(page.Entries) != 1 || page.Entries[0].Method != reviewUpdateMethod {

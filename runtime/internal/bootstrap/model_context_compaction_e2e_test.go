@@ -38,6 +38,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	host, api, stores := openLongContextRuntime(t, model)
 	ctx := t.Context()
 	activateContinuityCompaction(t, host)
+	activateDeferredSkillTool(t, host)
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "mid-run compaction",
 	}})

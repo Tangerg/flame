@@ -270,6 +270,10 @@ func workspaceChangesDocument(path string, changes []workspace.Change) readerDoc
 	return paragraphDocument("Workspace changes", fmt.Sprintf("%d files · %s", len(changes), path), lines)
 }
 
-func (w *workspaceScreens) showChanges(changes []workspace.Change) {
+func (w *workspaceScreens) showChanges(changes []workspace.Change, err error) {
+	if err != nil {
+		w.reader.update(w.changesView, paragraphDocument("Workspace changes", "unavailable", []string{err.Error()}))
+		return
+	}
 	w.reader.update(w.changesView, workspaceChangesDocument(w.session.current.Workspace.Path, changes))
 }

@@ -45,7 +45,7 @@ func writeMethodReference(b *strings.Builder, methods []methodEntry) {
 
 func writeErrorReference(b *strings.Builder, failures []errorEntry) {
 	b.WriteString("\n## Failures\n\n")
-	b.WriteString("All RPC operations inherit `common` failures. Requests carrying `_command` also inherit `command` failures, including dynamically bound plugin commands. The method table lists each applicable `method` failure. Read `error.data.code` and `recovery` from the Failure. An unknown command outcome always requires lookup by the original key.\n\n")
+	b.WriteString("All RPC operations inherit `common` failures. Requests carrying `_command` also inherit `command` failures, including dynamically bound plugin commands. The method table lists each applicable `method` failure. The method vocabulary covers both RPC refusals (`error.data`) and accepted business failures (`result.failure`). A recorded refusal settles the original key even when `recovery` is `wait`. An unknown command outcome always requires lookup by the original key.\n\n")
 	b.WriteString("| Failure.code | RPC code | recovery | scope |\n| --- | --- | --- | --- |\n")
 	for _, failure := range failures {
 		fmt.Fprintf(b, "| `%s` | %d | `%s` | %s |\n", failure.Code, failure.RPCCode, failure.Recovery, failure.Scope)
@@ -54,6 +54,7 @@ func writeErrorReference(b *strings.Builder, failures []errorEntry) {
 
 func writeHTTPReference(b *strings.Builder, endpoints []httpEndpointEntry) {
 	b.WriteString("\n## HTTP endpoints\n\n")
+	b.WriteString("Response statuses identify the endpoint result, including a readiness result when unavailable. HTTP problems use a separate envelope. The Frame control protocol defines its own problems and status codes.\n\n")
 	b.WriteString("| name | kind | method | path | authentication | response statuses | response |\n")
 	b.WriteString("| --- | --- | --- | --- | --- | --- | --- |\n")
 	for _, endpoint := range endpoints {

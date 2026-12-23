@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.8926f09ef698dd393d507fcca378e5a7106795ae4992e9c4094e4f70f4b12a23` · 133 methods
+Protocol `flame.rpc.378aaf444d01cfc4dbb709af402890f59500ced6578f6e1b3cfcea74ab7f1498` · 133 methods
 
 ## Methods
 
@@ -136,11 +136,11 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `goals.stop` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `workflow_unavailable`, `workflow_refused`, `capability_unavailable`, `version_conflict` |
 | `goals.resume` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `not_resumable`, `budget_exceeded`, `capability_unavailable`, `version_conflict` |
 | `providers.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `providers.update` | command | unary | ownerRuntime | none | — | — | `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
-| `providers.test` | command | unary | ownerRuntime | none | — | — | `test_forbidden`, `source_changed`, `version_conflict` |
-| `models.list` | query | unary | none | cursor | — | — | `catalog_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `providers.update` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
+| `providers.test` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `test_forbidden`, `source_changed`, `version_conflict` |
+| `models.list` | query | unary | none | cursor | — | — | `catalog_unavailable`, `source_changed`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `models.role` | query | unary | none | none | — | — | — |
-| `models.setRole` | command | unary | ownerRuntime | none | — | — | `model_unavailable`, `embedding_incompatible`, `version_conflict` |
+| `models.setRole` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `model_unavailable`, `embedding_incompatible`, `version_conflict` |
 | `tools.list` | query | unary | none | cursor | — | — | `not_found`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `tools.inspect` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden`, `source_changed`, `diagnostic_forbidden` |
 | `usage.report` | query | unary | none | cursor | — | — | `not_found`, `range_invalid`, `cursor_invalid`, `cursor_expired`, `access_changed` |
@@ -148,7 +148,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 
 ## Failures
 
-All RPC operations inherit `common` failures. Requests carrying `_command` also inherit `command` failures, including dynamically bound plugin commands. The method table lists each applicable `method` failure. Read `error.data.code` and `recovery` from the Failure. An unknown command outcome always requires lookup by the original key.
+All RPC operations inherit `common` failures. Requests carrying `_command` also inherit `command` failures, including dynamically bound plugin commands. The method table lists each applicable `method` failure. The method vocabulary covers both RPC refusals (`error.data`) and accepted business failures (`result.failure`). A recorded refusal settles the original key even when `recovery` is `wait`. An unknown command outcome always requires lookup by the original key.
 
 | Failure.code | RPC code | recovery | scope |
 | --- | --- | --- | --- |
@@ -285,11 +285,13 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 
 ## HTTP endpoints
 
+Response statuses identify the endpoint result, including a readiness result when unavailable. HTTP problems use a separate envelope. The Frame control protocol defines its own problems and status codes.
+
 | name | kind | method | path | authentication | response statuses | response |
 | --- | --- | --- | --- | --- | --- | --- |
 | `stageContent` | content | `POST` | `/content` | localToken | 201, 200 | `schema.json#/$defs/ContentDecision` |
 | `readContent` | content | `GET` | `/content/{ref}` | localToken | 200, 206, 304 | — |
-| `pluginControl` | pluginControl | `POST` | `/frame` | pluginRealm | 200, 401, 409, 503 | — |
+| `pluginControl` | pluginControl | `POST` | `/frame` | pluginRealm | 200 | — |
 | `rpc` | rpc | `POST` | `/rpc` | localToken | 200 | — |
 | `info` | sidecar | `GET` | `/info` | none | 200 | `schema.json#/$defs/RuntimeInfo` |
 | `liveness` | sidecar | `GET` | `/health/live` | none | 200 | `schema.json#/$defs/LivenessStatus` |
@@ -1306,6 +1308,14 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `bindings.choose`, `runtime.watch`
 - **`host_managed_resources_survive_author_withdrawal`** — A missing adapter cannot hide a saved configuration, reassign a proposal, prevent a personal library move or forbid clearing an eligible Goal. Actions requiring an original author keep that authority.
   - maintained by: `providers.list`, `skills.library`, `skills.setState`, `goals.clear`, `goals.lifecycle`
+- **`declarations_and_current_access_have_distinct_lifetimes`** — An installation and release digest identify immutable declarations. Operation eligibility and budget apply only to the current caller and source. Contribution subscriptions lose eligibility when the original source is withdrawn, independently of component presentation.
+  - maintained by: `plugins.release`, `plugins.contract`, `plugins.configure`, `plugins.select`, `plugins.setEnabled`, `runtime.watch`
+- **`skill_proposals_require_a_selected_author`** — New tool catalogs and first submissions require the same active learning author. An existing Run retains its tool capture. A recorded proposal retains its original author.
+  - maintained by: `tools.list`, `bindings.choose`, `skills.proposals`, `skills.review`, `runs.admission`
+- **`model_catalog_availability_is_operation_scoped`** — A missing catalog can reject a provider update or model role selection before acceptance. A probe checks the catalog after acceptance and reports a failed decision. A completed authentication probe reports its own state. Provider and model role changes invalidate models. Session defaults invalidate settings.
+  - maintained by: `providers.list`, `providers.update`, `providers.test`, `models.list`, `models.setRole`, `commands.get`, `runtime.watch`
+- **`watch_continuity_precedes_projection`** — A current cursor duplicate has no effect. A valid change missing its predecessor requires a fresh snapshot before further actions or previews. An invalid frame or another Session cannot authorize a reload.
+  - maintained by: `sessions.watch`, `sessions.snapshot`
 - **`component_access_is_composed_by_the_host`** — An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.
   - maintained by: `host.acquire`, `runtime.describe`, `plugins.contract`, `plugins.call`, `plugins.stream`
 - **`model_dispatch_requires_transport_evidence`** — A proven unsent request consumes no physical attempt. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.

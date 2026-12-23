@@ -40,6 +40,7 @@ import {
   sessionKey,
   answerText,
 } from "./observation";
+import { transformSSE } from "./transportFaults";
 import { openWebComposer, openWebSession } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
@@ -410,6 +411,96 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     }
   }, 30000);
 
+  it("rebuilds a mounted Session after a duplicate and a missing batch, and bounds consecutive gaps", async () => {
+    const { sessions } = fixture.client;
+    const session = await sessions.create({ workspaceId: fixture.workspaceId, title: "Initial" });
+    const sessionId = asSessionId(session.card.session.id);
+    const skipped = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    const rebuilding = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const reported = Promise.withResolvers<void>();
+    let openings = 0;
+    let disconnects = 0;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "sessions.watch") return response;
+      const stream = ++openings;
+      if (stream === 2) {
+        rebuilding.resolve();
+        await release.promise;
+      }
+      return transformSSE(response, (frame) => {
+        if (!frame.includes("session.change")) return frame;
+        if (frame.includes("duplicate batch")) return frame + frame;
+        if (frame.includes("missing batch")) {
+          skipped[stream - 1]!.resolve();
+          return "";
+        }
+        return frame;
+      });
+    });
+    const web = openWebSession(client, sessionId, ({ level }) => {
+      if (level === "error") reported.resolve();
+    });
+    const projected: (string | undefined)[] = [];
+    const unregister = web.agent.dependencies.sharedMaterial.register<SessionView>(
+      "title",
+      (_, view) => {
+        const title = view.info.card.session.title;
+        projected.push(title);
+        return title;
+      },
+    );
+    const entry = () => web.agent.dependencies.view.getSession(sessionId);
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {
+        disconnects++;
+      },
+    );
+    const rename = async (title: string) => {
+      const current = await sessions.get(sessionId);
+      await sessions.update({ sessionId, version: current.card.session.version, title });
+    };
+    try {
+      await expect.poll(() => Boolean(entry()?.actions)).toBe(true);
+      const original = entry()!.actions!;
+      await rename("duplicate batch");
+      await expect.poll(() => entry()?.view.shared.title).toBe("duplicate batch");
+      await rename("missing batch one");
+      await within(skipped[0]!.promise, "first lost Session change");
+      await rename("new baseline");
+      await within(rebuilding.promise, "replacement snapshot without navigating away");
+      expect(entry()?.actions).toBeNull();
+      expect(web.agent.projection.store.getState().sessions[sessionId]?.previews).toEqual([]);
+      expect(selectInputTarget(entry())).toEqual({ kind: "blocked" });
+      expect(projected).toEqual(["Initial", "duplicate batch"]);
+      release.resolve();
+      await expect.poll(() => entry()?.view.shared.title).toBe("new baseline");
+      const { historyId, condition } = await fixture.startTarget(sessionId);
+      expect(selectInputTarget(entry())).toEqual({ kind: "start", historyId, condition });
+      expect(original.send([{ kind: "text", text: "Retired window" }])).toBeNull();
+      expect(entry()?.actions).not.toBe(original);
+      await rename("missing batch two");
+      await within(skipped[1]!.promise, "second lost Session change");
+      await rename("unsafe patch");
+      await within(reported.promise, "bounded recovery diagnostic");
+      expect(entry()?.actions).toBeNull();
+      expect(projected).toEqual(["Initial", "duplicate batch", "new baseline"]);
+      expect(openings).toBe(2);
+      expect(disconnects).toBe(0);
+      expect((await fixture.client.runs.list({ sessionId })).items).toEqual([]);
+    } finally {
+      release.resolve();
+      unbind();
+      unregister();
+      web.dispose();
+      await client.close();
+    }
+  });
+
   it("never publishes a queued watch batch behind a newer authoritative read", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
@@ -424,29 +515,14 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         !response.body
       )
         return response;
-      let buffered = "";
-      const delayed = new TransformStream<string, string>({
-        async transform(text, controller) {
-          buffered += text;
-          for (let end; (end = buffered.indexOf("\n\n")) >= 0;) {
-            const frame = buffered.slice(0, end + 2);
-            buffered = buffered.slice(end + 2);
-            if (frame.includes("queued title")) {
-              queued.resolve();
-              await release.promise;
-            }
-            if (frame.includes("newer title")) await following.promise;
-            controller.enqueue(frame);
-          }
-        },
+      return transformSSE(response, async (frame) => {
+        if (frame.includes("queued title")) {
+          queued.resolve();
+          await release.promise;
+        }
+        if (frame.includes("newer title")) await following.promise;
+        return frame;
       });
-      return new Response(
-        response.body
-          .pipeThrough(new TextDecoderStream())
-          .pipeThrough(delayed)
-          .pipeThrough(new TextEncoderStream()),
-        { headers: response.headers },
-      );
     });
     const web = openWebSession(client, sessionId);
     let released = false;

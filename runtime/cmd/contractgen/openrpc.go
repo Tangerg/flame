@@ -78,7 +78,7 @@ func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schem
 		OpenRPC: openrpcVersion,
 		Info: openrpcInfo{
 			Title:       "Flame Runtime Protocol",
-			Description: "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures.",
+			Description: "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision.",
 		},
 	}
 	for _, failure := range manifestErrors(registry).Types {

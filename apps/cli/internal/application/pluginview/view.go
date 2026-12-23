@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -25,6 +26,7 @@ type View struct {
 type Package struct {
 	protocol.PluginInstallation
 	Release protocol.Release
+	Problem error
 }
 
 type Catalog interface {
@@ -33,30 +35,58 @@ type Catalog interface {
 }
 
 func Packages(ctx context.Context, source Catalog) ([]Package, error) {
+	return readPackages(ctx, source, func(protocol.PluginInstallation) bool { return true })
+}
+
+func readPackages(ctx context.Context, source Catalog, include func(protocol.PluginInstallation) bool) ([]Package, error) {
 	installations, err := source.ListPlugins(ctx)
 	if err != nil {
 		return nil, err
 	}
 	packages := make([]Package, 0, len(installations))
 	for _, installation := range installations {
+		if !include(installation) {
+			continue
+		}
 		id := protocol.ReleaseID{InstallationID: installation.ID, Release: installation.Selected.Digest}
 		release, err := source.GetPluginRelease(ctx, id)
+		if ctx.Err() != nil {
+			return nil, context.Cause(ctx)
+		}
+		if err == nil && (release == nil || release.ReleaseID != id) {
+			err = protocol.ErrInvalidResponse
+		}
+		item := Package{PluginInstallation: installation}
 		if err != nil {
-			return nil, fmt.Errorf("plugin %s: %w", installation.Selected.Name, err)
+			if errors.Is(err, conversation.ErrDisconnected) || errors.Is(err, protocol.ErrUnauthenticated) ||
+				errors.Is(err, protocol.ErrForbidden) || errors.Is(err, protocol.ErrRevisionMismatch) || errors.Is(err, protocol.ErrScopeMismatch) {
+				return nil, err
+			}
+			item.Problem = fmt.Errorf("plugin %s release: %w", installation.Selected.Name, err)
+		} else {
+			item.Release = *release
 		}
-		if release == nil || release.ReleaseID != id {
-			return nil, protocol.ErrInvalidResponse
-		}
-		packages = append(packages, Package{PluginInstallation: installation, Release: *release})
+		packages = append(packages, item)
 	}
 	return packages, nil
 }
 
-func Views(packages []Package) ([]View, []error) {
-	var views []View
-	var problems []error
+type ViewCatalog struct {
+	Views    []View
+	Problems []error
+}
+
+func ReadViews(ctx context.Context, source Catalog) (ViewCatalog, error) {
+	packages, err := readPackages(ctx, source, func(installation protocol.PluginInstallation) bool {
+		return installation.Presentation == protocol.PluginPresentationAdmitted
+	})
+	if err != nil {
+		return ViewCatalog{}, fmt.Errorf("plugin views: %w", err)
+	}
+	var result ViewCatalog
 	for _, installation := range packages {
-		if installation.Presentation != protocol.PluginPresentationAdmitted {
+		if installation.Problem != nil {
+			result.Problems = append(result.Problems, installation.Problem)
 			continue
 		}
 		release := installation.Release
@@ -65,15 +95,19 @@ func Views(packages []Package) ([]View, []error) {
 			if declared.ContributionID != "" {
 				index := slices.IndexFunc(release.Contributions, func(value protocol.PluginContribution) bool { return value.ID == declared.ContributionID })
 				if index < 0 {
-					problems = append(problems, fmt.Errorf("plugin %s view %s has no contribution %s", release.Summary.Name, declared.ID, declared.ContributionID))
+					result.Problems = append(result.Problems, fmt.Errorf("plugin %s view %s has no contribution %s", release.Summary.Name, declared.ID, declared.ContributionID))
 					continue
 				}
 				view.Contribution = release.Contributions[index]
+				server := view.Contribution.ServerID
+				if slices.Contains(installation.DisabledServers, server) || slices.Contains(installation.UnavailableBackends, server) {
+					continue
+				}
 			}
-			views = append(views, view)
+			result.Views = append(result.Views, view)
 		}
 	}
-	return views, problems
+	return result, nil
 }
 
 type Context struct {
@@ -147,7 +181,7 @@ func (v View) Action(id string) (protocol.PluginTerminalAction, bool) {
 }
 
 func (v View) Mutates(action protocol.PluginTerminalAction) bool {
-	return slices.ContainsFunc(v.Contribution.Operations, func(operation protocol.PluginOperation) bool {
+	return slices.ContainsFunc(v.Contribution.Operations, func(operation protocol.PluginMethod) bool {
 		return operation.Name == action.Method && operation.Kind == "command"
 	})
 }
@@ -198,7 +232,7 @@ func (v View) Request(method string, encoded jsontext.Value) (protocol.CallPlugi
 		if operation.Name != method {
 			continue
 		}
-		if !operation.Callable || operation.Delivery != "single" || operation.Target != "installation" {
+		if operation.Audience != "professional" || operation.Delivery != "single" || operation.Target != "installation" {
 			return protocol.CallPluginRequest{}, fmt.Errorf("operation %s is not available to a terminal view", method)
 		}
 		return protocol.CallPluginRequest{

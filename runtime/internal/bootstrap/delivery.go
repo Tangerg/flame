@@ -33,9 +33,10 @@ type runtimeApplication struct {
 }
 
 type runtimeWorkers struct {
-	recovery          *ownership.RecoveryCoordinator
-	resumeMaintenance func(context.Context)
-	followReleases    func(context.Context)
+	expireStagedContent func(context.Context)
+	recovery            *ownership.RecoveryCoordinator
+	resumeMaintenance   func(context.Context)
+	followReleases      func(context.Context)
 }
 
 func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
@@ -85,15 +86,16 @@ func (i *Instance) startWorkers() {
 	i.lifetime.workersDone = done
 	go func() {
 		defer close(done)
+		var workers sync.WaitGroup
+		defer workers.Wait()
+		workers.Go(func() { h.workers.expireStagedContent(ctx) })
 		select {
 		case <-ctx.Done():
 			return
 		case <-h.pluginsReady:
 		}
-		var workers sync.WaitGroup
 		workers.Go(func() { h.runRecovery(ctx) })
 		workers.Go(func() { h.workers.followReleases(ctx) })
-		workers.Wait()
 	}()
 }
 

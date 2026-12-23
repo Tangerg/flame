@@ -128,7 +128,10 @@ func builtinCommands() []localCommand {
 		),
 		workspaceCommands(func(a *app) string { return a.lifecycle.state.current.Workspace.Path }),
 		commandGroup(commandCategoryExtensions,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plugins", Title: "inspect packages on the CLI and Runtime hosts"}, Run: func(a *app, _ string) error {
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plugins", Title: "inspect packages or check an unconfirmed command", Arguments: extensions.OptionalArguments}, Run: func(a *app, args string) error {
+				if args != "" {
+					return a.screens.plugins.checkCommand(args)
+				}
 				a.screens.plugins.ShowPlugins(a.extensions, a.runtime.SupportsFeature(protocol.FeaturePlugins))
 				return nil
 			}},

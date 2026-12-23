@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	flameauthoring "github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -55,9 +56,9 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 	defer func() { runErr = errors.Join(runErr, prepared.workbench.Close()) }()
 
 	if cfg.Runtime.SupportsFeature(protocol.FeaturePlugins) {
-		prepared.pluginViews, err = readPluginViewCatalog(ctx, cfg.Runtime)
+		prepared.pluginViews, err = pluginview.ReadViews(ctx, cfg.Runtime)
 		if err != nil {
-			prepared.pluginViews.problems = []error{err}
+			prepared.pluginViews.Problems = []error{err}
 		}
 	}
 
@@ -129,7 +130,7 @@ func startApp(
 		unloadedPluginsNotice(results, pluginIssues),
 		pendingInstalledCommandsNotice(prepared.workbench),
 	)...)
-	for _, problem := range prepared.pluginViews.problems {
+	for _, problem := range prepared.pluginViews.Problems {
 		active.message(problem.Error())
 	}
 	active.reportWorkbenchIssue(workbenchSteerOutbox, prepared.opened.steerIssue)
@@ -146,7 +147,7 @@ func pendingInstalledCommandsNotice(store *workbench.Store) string {
 	}
 	intents := make([]string, 0, len(commands))
 	for _, command := range commands {
-		intents = append(intents, command.Intent)
+		intents = append(intents, "/plugins check "+string(command.CommandID))
 	}
 	return "unconfirmed plugin commands · " + strings.Join(intents, ", ")
 }
@@ -157,7 +158,7 @@ type preparedSession struct {
 	attachments  *attachment.Resolver
 	keyBindings  keyBindings
 	settings     settings.Config
-	pluginViews  pluginViewCatalog
+	pluginViews  pluginview.ViewCatalog
 
 	options   flameauthoring.RunOptions
 	workbench *workbench.Store

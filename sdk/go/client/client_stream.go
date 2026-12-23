@@ -81,7 +81,7 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requ
 						continue
 					}
 					if change.Previous != position {
-						fail(invalidRemote("session change does not continue the acknowledged view"))
+						fail(ErrSessionGap)
 						return
 					}
 					position = change.Cursor

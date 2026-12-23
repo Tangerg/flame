@@ -27,6 +27,7 @@ type Follow struct {
 // Reconnect by replacing the committed baseline, without resending the command.
 func (f Follow) UntilBoundary(ctx context.Context) (conversation.SessionSnapshot, error) {
 	failures := 0
+	rebuildingGap := false
 	for {
 		watchCtx, cancel := context.WithCancel(ctx)
 		observed, err := f.Source.ObserveSession(watchCtx, f.SessionID)
@@ -75,6 +76,9 @@ func (f Follow) UntilBoundary(ctx context.Context) (conversation.SessionSnapshot
 					cancel()
 					return last, applyErr
 				}
+				if update.Snapshot != nil {
+					rebuildingGap = false
+				}
 				failures = 0
 			}
 			if err == nil {
@@ -84,6 +88,13 @@ func (f Follow) UntilBoundary(ctx context.Context) (conversation.SessionSnapshot
 		cancel()
 		if ctx.Err() != nil {
 			return conversation.SessionSnapshot{}, context.Cause(ctx)
+		}
+		if errors.Is(err, conversation.ErrSessionGap) && !rebuildingGap {
+			rebuildingGap = true
+			if f.Reconnecting != nil {
+				f.Reconnecting(1)
+			}
+			continue
 		}
 		failures++
 		delay, again, policyErr := retry.ReconnectDelay(failures, err)

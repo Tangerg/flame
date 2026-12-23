@@ -30,7 +30,7 @@ import {
   SESSION_PREVIEW,
   SESSION_PREVIEW_END,
 } from "@flame/runtime-client/wire";
-import { RpcConnectionError, RpcProtocolError } from "./errors";
+import { RpcConnectionError, RpcProtocolError, SessionGapError } from "./errors";
 
 export function iterableOf<T>(
   channel: PushPullChannel<T>,
@@ -302,13 +302,7 @@ export function streamSession(request: WatchSessionRequest, signal?: AbortSignal
           }
           if (change.cursor === position) return;
           if (change.previous !== position) {
-            stream.fail(
-              new RpcProtocolError(
-                "session change",
-                [{ path: "$.cursor", detail: "does not continue the acknowledged view" }],
-                metadata?.requestId,
-              ),
-            );
+            stream.fail(new SessionGapError(metadata?.requestId));
             return;
           }
           if (await channel.send({ change })) position = change.cursor;

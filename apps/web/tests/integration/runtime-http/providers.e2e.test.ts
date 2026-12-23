@@ -10,13 +10,16 @@ import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { ProviderCredentialsDraft } from "../../../../../plugins/providers/component/draft";
 import { ProviderSettings } from "../../../../../plugins/providers/component/settings";
 import { readModelCatalog } from "@/features/providers/adapters/runtimeDataProviders";
-import { createProviderGate } from "./fakeProvider";
+import { readFile } from "node:fs/promises";
+import { installationTarget } from "@/features/plugins/adapters/packages";
+import { createProviderGate, type ModelCatalogFault } from "./fakeProvider";
 import {
   awaitRun,
   within,
   providerTarget,
   watchCatalog,
   nextSingleSessionChange,
+  catalogBeforeSessionChange,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
@@ -24,16 +27,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
   let catalogReads = 0;
   let holdProbe:
     { entered: PromiseWithResolvers<void>; gate: PromiseWithResolvers<void> } | undefined;
-  let catalogFailure: AbortSignal | undefined;
+  let catalogFailure: ModelCatalogFault | undefined;
   const fixture = useRuntimeFixture("providers", {
     packages: ["providers"],
-    modelCatalogUnavailable: async () => {
+    modelCatalogFault: async () => {
       catalogReads++;
       if (holdProbe) {
         holdProbe.entered.resolve();
         await holdProbe.gate.promise;
       }
-      return catalogFailure?.aborted === false;
+      return catalogFailure;
     },
   });
 
@@ -184,6 +187,101 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     await expect(read()).resolves.toEqual(original);
   });
 
+  it("distinguishes rejected configuration from an admitted probe and preserves both across recovery", async () => {
+    const { providers, plugins, models, commands, sessions } = fixture.client;
+    const provider = "openai-compatible";
+    const model = { provider, model: "e2e-model" };
+    const adapter = await fixture.packageNamed("flame.providers");
+    const disabled = await plugins.setEnabled({ ...installationTarget(adapter), enabled: false });
+    const fresh = await providerTarget(fixture.client, provider);
+    const role = await models.role({ role: "utility" });
+    const scenarios = [
+      { method: "providers.update", input: { ...fresh, enabled: true }, key: crypto.randomUUID() },
+      { method: "models.setRole", input: { ...role, model }, key: crypto.randomUUID() },
+      { method: "providers.test", input: fresh, key: crypto.randomUUID() },
+    ] as const;
+    const catalogProblem = { code: "catalog_unavailable", recovery: "wait" };
+    const check = async () => {
+      for (const { method, input, key } of scenarios) {
+        const response = await fixture.postRPC(method, {
+          ...input,
+          _command: { key, waitMs: fixture.discovery.limits.waitMs },
+        });
+        const reply: unknown = await response.json();
+        const original = await commands.get({ key });
+        if (method === "providers.test") {
+          const decision = { state: "failed", failure: catalogProblem, receipt: { method, key } };
+          expect(reply).toMatchObject({ result: decision });
+          expect(original).toMatchObject({ state: "accepted", outcome: "failed", decision });
+        } else {
+          const refusal = { ...catalogProblem, recorded: true };
+          expect(reply).toMatchObject({ error: { data: refusal } });
+          expect(original).toMatchObject({ state: "rejected", rejection: refusal });
+        }
+      }
+    };
+    try {
+      await check();
+      const schema = JSON.parse(
+        await readFile(
+          new URL("../../../../../runtime/contract/openrpc.json", import.meta.url),
+          "utf8",
+        ),
+      ) as { methods: { name: string; errors?: { message: string }[] }[] };
+      for (const { method } of scenarios)
+        expect(schema.methods.find((entry) => entry.name === method)?.errors).toContainEqual(
+          expect.objectContaining({
+            message: catalogProblem.code,
+            "x-flame-recovery": catalogProblem.recovery,
+          }),
+        );
+    } finally {
+      await plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
+    }
+    await check();
+    const { events } = await watchCatalog(fixture.client, {
+      topics: [{ name: "models" }, { name: "settings" }, { name: "sessions" }],
+    });
+    const changedCatalogs = async () => {
+      const marker = await sessions.create({ workspaceId: fixture.workspaceId });
+      return catalogBeforeSessionChange(events, marker.card.session.id);
+    };
+    await providers.update({ ...(await providerTarget(fixture.client, provider)), enabled: true });
+    expect(await changedCatalogs()).toEqual(["models"]);
+    const selected = await models.setRole({ ...role, model });
+    try {
+      expect(await changedCatalogs()).toEqual(["models"]);
+      await expect(
+        providers.test(await providerTarget(fixture.client, provider)),
+      ).resolves.toMatchObject({ state: "reachable" });
+    } finally {
+      await models.setRole({ ...role, version: selected.version });
+    }
+  }, 30_000);
+
+  it("keeps catalog validation separate from authentication probe outcomes", async () => {
+    const { models, providers, commands } = fixture.client;
+    const provider = "openai-compatible";
+    try {
+      catalogFailure = "invalid";
+      await expect(models.list({ provider })).rejects.toMatchObject({
+        data: { code: "catalog_unavailable" },
+      });
+      catalogFailure = 401;
+      const target = await providerTarget(fixture.client, provider);
+      for (const request of [target, { ...target, model: "e2e-model" }]) {
+        const probe = providers.test(request);
+        await expect(probe).resolves.toMatchObject({ state: "invalidCredentials" });
+        await expect(commands.get({ key: probe.idempotencyKey })).resolves.toMatchObject({
+          state: "accepted",
+          decision: { state: "done", value: { state: "invalidCredentials" } },
+        });
+      }
+    } finally {
+      catalogFailure = undefined;
+    }
+  });
+
   it("pins the catalog filters and replays a probe without contacting the provider twice", async () => {
     const { providers, models } = fixture.client;
     const first = await providers.list({ enabled: true, limit: 1 });
@@ -222,7 +320,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
   }) => {
     const client = fixture.client;
     const compatible = "openai-compatible";
-    catalogFailure = signal;
+    catalogFailure = 404;
     try {
       const partial = await readModelCatalog(client, signal);
       expect(partial.models.some((model) => model.provider === "anthropic")).toBe(true);

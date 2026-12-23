@@ -185,6 +185,19 @@ func (g Executable) At(ctx context.Context, dir string, args ...string) (Result,
 
 const preservePatchWhitespace = "--whitespace=nowarn"
 
+// Read-only status refreshes a private index. A file restored byte-for-byte
+// can still have stale stat data in the real index used by apply --index.
+func (write WorktreeWrite) RefreshIndex(gitDir, worktree string) error {
+	result, err := write(nil, "--git-dir="+gitDir, "--work-tree="+worktree, "update-index", "--refresh")
+	if err != nil {
+		return err
+	}
+	if result.ExitCode != 0 {
+		return fmt.Errorf("git update-index --refresh exited %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+	}
+	return nil
+}
+
 func (write WorktreeWrite) StagePatch(gitDir, worktree, patch string) (Result, error) {
 	return write(strings.NewReader(patch), "--git-dir="+gitDir, "--work-tree="+worktree,
 		"apply", "--index", preservePatchWhitespace, "-")

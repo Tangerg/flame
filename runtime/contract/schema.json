@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.8926f09ef698dd393d507fcca378e5a7106795ae4992e9c4094e4f70f4b12a23",
+  "protocolVersion": "flame.rpc.378aaf444d01cfc4dbb709af402890f59500ced6578f6e1b3cfcea74ab7f1498",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -9393,7 +9393,7 @@
         "operations": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/PluginOperation"
+            "$ref": "#/$defs/PluginMethod"
           }
         },
         "requirements": {
@@ -9683,6 +9683,48 @@
       "required": [
         "messages",
         "tag"
+      ]
+    },
+    "PluginMethod": {
+      "type": "object",
+      "properties": {
+        "audience": {
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "positionField": {
+          "type": "string"
+        },
+        "resume": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "audience",
+        "delivery",
+        "errors",
+        "kind",
+        "name",
+        "resume",
+        "target"
       ]
     },
     "PluginOperation": {

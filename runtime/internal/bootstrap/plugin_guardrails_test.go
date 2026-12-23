@@ -4,6 +4,7 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -21,14 +23,18 @@ import (
 
 func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(t *testing.T) {
 	protected := "protected-guardrails-fixture-value"
-	var protectedCalls, publicCalls atomic.Int32
+	const public = "Public fixture input."
+	var protectedCalls, publicCalls, processedCalls atomic.Int32
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			if strings.Contains(message.Text(), protected) {
 				protectedCalls.Add(1)
 			}
-			if strings.Contains(message.Text(), "Public fixture input.") {
+			if strings.Contains(message.Text(), public) {
 				publicCalls.Add(1)
+			}
+			if strings.Contains(message.Text(), "[processed by contributor]") {
+				processedCalls.Add(1)
 			}
 		}
 		return completedTextResponse("public response"), nil
@@ -54,8 +60,24 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, installed.source("guardrails-input")), fixtureCommandKey("guard-input"))
-	for index, text := range []string{"Public fixture input.", protected} {
+	methods := func() []string {
+		return r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse).Methods
+	}
+	before := methods()
+	contributor := installCallContributor(t, r, fixturePath("call-contributor"), "model-input", public, contract)
+	source := contributor.source("contributor")
+	r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, installed.source("guardrails-input"), source), fixtureCommandKey("guard-input"))
+	if !slices.Equal(before, methods()) {
+		t.Fatal("installing a model input contributor changed platform discovery")
+	}
+	doc := r.must(delivery.PluginsContract, protocol.GetPluginContractRequest{Source: source}, "").(*protocol.ContractDoc)
+	if len(doc.Signatures) != 1 || doc.Signatures[0].Operation.Audience != "host" || doc.Signatures[0].Operation.Callable {
+		t.Fatalf("model input admission = %+v", doc.Signatures)
+	}
+	direct := installationCall(contributor, "contributor", doc.Signatures[0].Operation.Name, "{}")
+	direct.Target.Scope = extension.ScopeCall
+	r.mustFail(delivery.PluginsCall, direct, "", protocol.ErrAudienceForbidden)
+	for index, text := range []string{public, protected} {
 		key := strconv.Itoa(index)
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Guarded work"}}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
 		runID := r.runText(session.ID, text, fixtureCommandKey("start-"+key))
@@ -82,8 +104,8 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 			t.Fatal("Run failure disclosed protected input")
 		}
 	}
-	if protectedCalls.Load() != 0 || publicCalls.Load() == 0 {
-		t.Fatalf("provider admission: protected=%d public=%d", protectedCalls.Load(), publicCalls.Load())
+	if protectedCalls.Load() != 0 || publicCalls.Load() != 0 || processedCalls.Load() == 0 {
+		t.Fatalf("provider admission: protected=%d original=%d transformed=%d", protectedCalls.Load(), publicCalls.Load(), processedCalls.Load())
 	}
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 }

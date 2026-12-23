@@ -28,7 +28,7 @@ func (s *Handler) observeInvalidations(observe func(func(invalidation.Notice))) 
 }
 
 func (s *Handler) publishCatalogChange(topic protocol.TopicName, n invalidation.Notice) {
-	change := catalogChange{name: topic, source: n.Source, project: n.ProjectID.String(), previous: n.Previous}
+	change := catalogChange{name: topic, source: n.Source, changedSources: n.ChangedSources, project: n.ProjectID.String(), previous: n.Previous}
 	if !n.ProjectID.IsZero() {
 		change.ref = protocol.Ref{Type: "Project", ID: n.ProjectID.String()}
 	}

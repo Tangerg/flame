@@ -38,15 +38,26 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	if err != nil {
 		return nil, bindingError(err, protocol.ErrContractInvalid)
 	}
-	doc := &protocol.ContractDoc{Source: in.Source}
-	methods := contract.Methods()
-	operations, err := s.describePluginOperations(ctx, in.Source, contract)
-	if err != nil {
-		return nil, err
+	reason := ""
+	if !allowsProfessionalCalls(ctx) || !componentAllowsSource(ctx, in.Source) {
+		reason = protocol.ErrAudienceForbidden.Code()
+	} else if err := s.plugins.CheckActive(ctx, source); err != nil {
+		switch {
+		case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrStale):
+			reason = protocol.ErrSourceChanged.Code()
+		case errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrUnavailable):
+			reason = protocol.ErrPluginUnavailable.Code()
+		default:
+			return nil, err
+		}
 	}
-	for i, method := range methods {
+	doc := &protocol.ContractDoc{Source: in.Source}
+	for _, method := range contract.Methods() {
 		descriptor := method.Descriptor()
-		op := operations[i]
+		op, err := describePluginOperation(s.pluginMethod(contract, method), in.Source, method, reason)
+		if err != nil {
+			return nil, err
+		}
 		doc.Signatures = append(doc.Signatures, protocol.Signature{Source: in.Source, Operation: op, Input: descriptor.Input, Output: descriptor.Output, Chunk: descriptor.Stream})
 	}
 	body, err := json.Marshal(doc.Signatures)
@@ -65,40 +76,22 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	return doc, nil
 }
 
-func (s *Handler) describePluginOperations(ctx context.Context, source protocol.Source, contract *plugincontract.Capability) ([]protocol.PluginOperation, error) {
-	parsed, err := parseContributionSource(source)
-	if err != nil {
-		return nil, err
-	}
-	reason := ""
-	if !allowsProfessionalCalls(ctx) || !componentAllowsSource(ctx, source) {
-		reason = protocol.ErrAudienceForbidden.Code()
-	} else if err := s.plugins.CheckActive(ctx, parsed); err != nil {
-		switch {
-		case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrStale):
-			reason = protocol.ErrSourceChanged.Code()
-		case errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrUnavailable):
-			reason = protocol.ErrPluginUnavailable.Code()
-		default:
-			return nil, err
-		}
-	}
-	return presentAllOrError(contract.Methods(), func(method frame.Method) (protocol.PluginOperation, error) {
-		return describePluginOperation(s.pluginCalls.Audience(contract.Config().Reference, method), source, contract, method, reason)
-	})
-}
-
-func describePluginOperation(audience plugins.Audience, source protocol.Source, contract *plugincontract.Capability, method frame.Method, reason string) (protocol.PluginOperation, error) {
-	op := protocol.PluginOperation{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none"}
+func (s *Handler) pluginMethod(contract *plugincontract.Capability, method frame.Method) protocol.PluginMethod {
+	audience := s.pluginCalls.Audience(contract.Config().Reference, method)
+	op := protocol.PluginMethod{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none", Audience: string(audience)}
 	if method.Streaming() {
 		op.Delivery = "stream"
 	}
-	op.Audience = string(audience)
-	if audience == plugins.Host {
-		reason = protocol.ErrAudienceForbidden.Code()
-	}
 	if contract.SnapshotStream(method.Name()) {
 		op.Resume = "snapshot"
+	}
+	return op
+}
+
+func describePluginOperation(declaration protocol.PluginMethod, source protocol.Source, method frame.Method, reason string) (protocol.PluginOperation, error) {
+	op := protocol.PluginOperation{PluginMethod: declaration}
+	if declaration.Audience == string(plugins.Host) {
+		reason = protocol.ErrAudienceForbidden.Code()
 	}
 	if reason != "" {
 		op.Budget = protocol.OperationBudget{Availability: "unavailable", Reason: reason}
