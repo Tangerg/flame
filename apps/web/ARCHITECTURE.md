@@ -125,6 +125,10 @@ reader outside the Session.
   Preview and history use the same origin and source offsets. Each installed
   renderer owns its parser, local state and interaction policy. The transcript
   retains the original text for replay, selection and fallback.
+- A native component mount owns its delegate connection. Replacing the input
+  context retires that context's operations, including old interaction permissions.
+  A reply can settle while the connection opens. The same mount receives the
+  latest input without acquiring a second grant.
 - Keep [plugin storage](src/extensions/storage.ts) scoped to the encoded
   namespace. A parent plugin cannot read or clear a child's keys.
   Component retirement joins outstanding work and flushes release evidence

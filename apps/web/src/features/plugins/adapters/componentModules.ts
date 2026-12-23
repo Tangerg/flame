@@ -439,7 +439,11 @@ export class ComponentModules {
     const rpc = this.#rpc!;
     const runtime = this.#runtime!;
     const { realm: session, credential } = this.#session!;
-    const acquire = async (context: HostContext, parent?: Use): Promise<ComponentAcquisition> => {
+    const acquire = async (
+      context: HostContext,
+      mountSignal: AbortSignal,
+      parent?: Use,
+    ): Promise<ComponentAcquisition> => {
       context.signal.throwIfAborted();
       scope.abortSignal.throwIfAborted();
       const captured = this.#context(entry.scope, context);
@@ -511,7 +515,7 @@ export class ComponentModules {
           generation,
           { credential, use: use.id },
           request,
-          AbortSignal.any([context.signal, scope.abortSignal, use.lifetime.signal]),
+          AbortSignal.any([mountSignal, scope.abortSignal, use.lifetime.signal]),
         );
         use.lifetime.cleanup(() => delegate.close());
         if (!effective || !("componentMethods" in delegate))

@@ -80,6 +80,11 @@ The fence scanner finds candidates, while the
 Markdown renderer decides actual top-level placement. A correct calculation
 or pleasant layout cannot be inferred from parser acceptance alone.
 
+Submit a valid form in a disposable Session and check the stored user message
+for its source and exact fields. Try a reply that completes while the next
+interactive block is still mounting. It must become usable without a component
+error. Leaving the Session during setup must retire that mount.
+
 The [UI lab](../../apps/web/lab/README.md) provides reproducible interaction
 cases. Watch the live client during generation to measure time to useful
 information, layout movement and input readiness. Replaying a conversation
