@@ -191,6 +191,12 @@ export {
   type StatSwitchProps,
 } from "./stat-switch";
 export {
+  Steps,
+  type StepProps,
+  type StepStatus,
+  type StepsProps,
+} from "./steps";
+export {
   Table,
   useTableSort,
   type SortDirection,

@@ -49,6 +49,7 @@ components use its variable groups in inline styles.
 | Choose which figure to examine | `StatSwitch` | The figures, how they are written and what follows the choice |
 | Show a measured share | `Meter` with `Label`, `Output`, `Track` and `Fill` | Measured value, positive range and handling of unavailable values |
 | Show task completion | `ProgressBar` with the same parts | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
+| Follow work through its steps | `Steps` | Order, each step's status and that status in words |
 | Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger | Expanded content and any retained editor state |

@@ -7,9 +7,7 @@
       "entry": "bin/plans"
     }
   ],
-  "onDemandServers": [
-    "plans"
-  ],
+  "onDemandServers": ["plans"],
   "contributions": [
     {
       "id": "plan-compaction",
@@ -39,6 +37,27 @@
       "placement": "composerStatus",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "PlanProgress"
+    },
+    {
+      "id": "plan-update",
+      "title": "Plan steps",
+      "localizedTitles": {
+        "de": "Planschritte",
+        "es": "Pasos del plan",
+        "fr": "Étapes du plan",
+        "ja": "計画のステップ",
+        "ko": "계획 단계",
+        "zh": "计划步骤",
+        "zh-TW": "計畫步驟"
+      },
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "selector": {
+        "type": "builtInTool",
+        "name": "set_plan"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "PlanUpdate"
     }
   ]
 }

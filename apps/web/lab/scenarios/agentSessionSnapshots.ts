@@ -229,15 +229,52 @@ const RUNNING_REASONING = {
   },
 } satisfies Item;
 
+const RUNNING_PLAN: NonNullable<AgentSessionSnapshot["plan"]> = {
+  version: "visual-3",
+  steps: [
+    { id: "step_boundary", description: "Verify boundary ownership", status: "completed" },
+    { id: "step_visual", description: "Review visual evidence", status: "in_progress" },
+    { id: "step_gates", description: "Run quality gates", status: "pending" },
+  ],
+};
+
+const LONG_PLAN: NonNullable<AgentSessionSnapshot["plan"]> = {
+  version: "visual-12",
+  steps: [
+    "Read the Session store and list every caller that commits records",
+    "Reproduce the lost record with two clients writing at once",
+    "Trace the flush that runs before the idempotency check",
+    "Move the check ahead of the flush and keep both in one transaction",
+    "Return the first receipt when a key repeats",
+    "Refuse a repeated key that carries different records",
+    "Cover the restart between commit and receipt",
+    "Compare the write latency with the numbers recorded before the change",
+    "Migrate the CLI and Web clients that generated their own keys, then remove the helper they shared",
+    "Delete the retry that hid the original failure",
+    "Update the protocol guide",
+    "Run the Runtime acceptance suite",
+    "Review the diff for leftovers",
+  ].map((description, index) => ({
+    id: `step_${index + 1}`,
+    description,
+    status: index < 8 ? "completed" : index === 8 ? "in_progress" : "pending",
+  })),
+};
+
 const RUNNING_SET_PLAN: Item = {
   ...item("item_running_set_plan", ROOT_RUN_ID, CREATED_AT),
   kind: "tool",
   state: "settled",
   finishedAt: "2026-07-31T08:00:00.012Z",
   body: toolBody("set_plan", {
-    arguments: {
-      steps: ["Verify boundary ownership", "Review visual evidence", "Run quality gates"],
-    },
+    arguments: { steps: RUNNING_PLAN.steps },
+    result: [
+      "Plan revision 3:",
+      ...RUNNING_PLAN.steps.map(
+        ({ id, description, status }, index) =>
+          `${index + 1}. [${status}] ${description} (id: ${id})`,
+      ),
+    ].join("\n"),
   }),
 };
 
@@ -1689,38 +1726,17 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   "answer-opening": {
     runs: [run("running")],
     items: [PROMPT],
-    plan: {
-      version: "visual-3",
-      steps: [
-        { id: "step_boundary", description: "Verify boundary ownership", status: "completed" },
-        { id: "step_visual", description: "Review visual evidence", status: "in_progress" },
-        { id: "step_gates", description: "Run quality gates", status: "pending" },
-      ],
-    },
+    plan: RUNNING_PLAN,
   },
   running: {
     runs: [run("running")],
     items: [PROMPT],
-    plan: {
-      version: "visual-3",
-      steps: [
-        { id: "step_boundary", description: "Verify boundary ownership", status: "completed" },
-        { id: "step_visual", description: "Review visual evidence", status: "in_progress" },
-        { id: "step_gates", description: "Run quality gates", status: "pending" },
-      ],
-    },
+    plan: RUNNING_PLAN,
   },
   steer: {
     runs: [run("running")],
     items: [PROMPT],
-    plan: {
-      version: "visual-3",
-      steps: [
-        { id: "step_boundary", description: "Verify boundary ownership", status: "completed" },
-        { id: "step_visual", description: "Review visual evidence", status: "in_progress" },
-        { id: "step_gates", description: "Run quality gates", status: "pending" },
-      ],
-    },
+    plan: LONG_PLAN,
   },
   waiting: {
     runs: [run("waiting")],

@@ -4,5 +4,6 @@ export const ko = {
   completed: "완료",
   in_progress: "진행 중",
   pending: "대기 중",
-  title: "플랜",
+  cleared: "계획을 비웠습니다.",
+  title: "계획",
 };

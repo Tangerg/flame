@@ -1,16 +1,21 @@
-import {
-  ChevronUp,
-  Circle,
-  CircleCheck,
-  CircleDot,
-  ListChecks,
-} from "@flame/icons/react";
+import { ChevronUp, CircleCheck, ListChecks } from "@flame/icons/react";
+import { useEffect, useRef, type Ref } from "react";
 import {
   type ComposerStatusInput,
   type SessionComponentProps,
+  type ToolResultComponentProps,
+  type Translate,
   useTranslator,
 } from "@flame/component-sdk";
-import { Button, Icon, Popover, ProgressBar, ScrollRegion } from "@flame/ui";
+import {
+  Button,
+  Icon,
+  Metadata,
+  Popover,
+  RecordBody,
+  ScrollFrame,
+  Steps,
+} from "@flame/ui";
 import { de } from "./locales/de";
 import { en } from "./locales/en";
 import { es } from "./locales/es";
@@ -21,17 +26,23 @@ import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
 
 const catalogs = { de, en, es, fr, ja, ko, zh, "zh-TW": zhTW };
-const marks = {
-  completed: CircleCheck,
-  in_progress: CircleDot,
-  pending: Circle,
-} as const;
+
+type Plan = ComposerStatusInput["steps"];
+// Most of the popup's padding belongs to the scroll area, which keeps its focus ring
+// and scrollbar clear of the text.
+const popup = { padding: "0.375rem" };
+const reader = {
+  width: "min(24rem, var(--available-width) - 0.75rem)",
+  maxHeight: "min(21rem, var(--available-height) - 0.75rem)",
+  padding: "0.625rem",
+};
 
 export function PlanProgress({
   input,
   locale,
 }: SessionComponentProps<ComposerStatusInput>) {
   const t = useTranslator(catalogs, locale);
+  const viewport = useRef<HTMLDivElement>(null);
   const steps = input?.steps;
   if (!steps?.length) return null;
   const done = steps.filter((step) => step.status === "completed").length;
@@ -101,76 +112,91 @@ export function PlanProgress({
             }}
           />
         </Button>
-        <Popover.Content placement="top start" aria-label={t("title")}>
-          <Popover.Dialog>
-            <ScrollRegion
+        <Popover.Content
+          placement="top start"
+          aria-label={t("title")}
+          initialFocus={viewport}
+        >
+          <Popover.Dialog style={popup}>
+            <PlanReader
+              ref={viewport}
               label={complete}
-              data-slot="active-plan-reader"
-              style={{
-                width: "min(24rem, var(--available-width) - 2rem)",
-                maxHeight: "min(20rem, var(--available-height) - 2rem)",
-              }}
-            >
-              <ProgressBar
-                value={done}
-                aria-label={complete}
-                size="sm"
-                max={steps.length}
-              >
-                <ProgressBar.Track>
-                  <ProgressBar.Fill />
-                </ProgressBar.Track>
-              </ProgressBar>
-              <ul
-                style={{
-                  display: "grid",
-                  gap: "0.75rem",
-                  marginBlockStart: "0.75rem",
-                  padding: 0,
-                  listStyle: "none",
-                }}
-              >
-                {steps.map((step, index) => (
-                  <li
-                    key={step.id}
-                    aria-current={index === current ? "step" : undefined}
-                    style={{
-                      display: "flex",
-                      alignItems: "start",
-                      color:
-                        step.status === "completed"
-                          ? "var(--muted)"
-                          : undefined,
-                      fontWeight: index === current ? 500 : 400,
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <span
-                      role="img"
-                      aria-label={t(step.status)}
-                      style={{
-                        display: "grid",
-                        placeItems: "center",
-                        height: "1lh",
-                        flexShrink: 0,
-                        color:
-                          index === current
-                            ? "var(--accent-soft-foreground)"
-                            : "var(--muted)",
-                      }}
-                    >
-                      <Icon glyph={marks[step.status]} size="md" />
-                    </span>
-                    <span style={{ overflowWrap: "anywhere" }}>
-                      {step.description}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </ScrollRegion>
+              steps={steps}
+              current={current}
+              t={t}
+            />
           </Popover.Dialog>
         </Popover.Content>
       </Popover>
     </div>
+  );
+}
+
+function PlanReader({
+  ref,
+  label,
+  steps,
+  current,
+  t,
+}: {
+  ref: Ref<HTMLDivElement>;
+  label: string;
+  steps: Plan;
+  current: number;
+  t: Translate;
+}) {
+  const list = useRef<HTMLOListElement>(null);
+  const opened = useRef(current);
+  useEffect(() => {
+    // The popup takes its height once placed, so a long plan can scroll only then.
+    const frame = requestAnimationFrame(() => {
+      const step = list.current?.children[opened.current];
+      step?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <ScrollFrame
+      ref={ref}
+      role="region"
+      aria-label={label}
+      data-slot="active-plan-reader"
+      style={reader}
+    >
+      <PlanSteps ref={list} steps={steps} t={t} />
+    </ScrollFrame>
+  );
+}
+
+function PlanSteps({
+  steps,
+  t,
+  ref,
+}: {
+  steps: Plan;
+  t: Translate;
+  ref?: Ref<HTMLOListElement>;
+}) {
+  return (
+    <Steps ref={ref}>
+      {steps.map(({ description, status }, index) => (
+        <Steps.Item key={index} status={status} label={t(status)}>
+          {description}
+        </Steps.Item>
+      ))}
+    </Steps>
+  );
+}
+
+export function PlanUpdate({ context, locale }: ToolResultComponentProps) {
+  const t = useTranslator(catalogs, locale);
+  const { args, result, status } = context.toolResult;
+  // A refused proposal never became the plan, so only its refusal is shown.
+  if (status !== "ok") return <RecordBody>{result}</RecordBody>;
+  const { steps } = JSON.parse(args) as { steps: Plan };
+  return steps.length ? (
+    <PlanSteps steps={steps} t={t} />
+  ) : (
+    <Metadata>{t("cleared")}</Metadata>
   );
 }

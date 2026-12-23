@@ -4,5 +4,6 @@ export const de = {
   completed: "Abgeschlossen",
   in_progress: "In Bearbeitung",
   pending: "Ausstehend",
+  cleared: "Der Plan wurde geleert.",
   title: "Plan",
 };

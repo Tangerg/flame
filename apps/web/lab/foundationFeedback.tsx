@@ -9,6 +9,7 @@ import {
   ProgressBar,
   SegmentedControl,
   Slider,
+  Steps,
   Chip,
   ToggleButtonGroup,
   ToggleButton,
@@ -189,6 +190,41 @@ export function MeterExample({ locale }: LabExampleProps) {
           </Meter.Track>
         </Meter>
       ))}
+    </div>
+  );
+}
+
+export function StepsExample({ locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [current, setCurrent] = useState(1);
+  const steps = [copy.stepRead, copy.stepFix, copy.stepProve];
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <Steps>
+        {steps.map((step, index) => {
+          const [status, label] =
+            index < current
+              ? (["completed", copy.stepDone] as const)
+              : index > current
+                ? (["pending", copy.stepPending] as const)
+                : (["in_progress", copy.stepCurrent] as const);
+          return (
+            <Steps.Item key={step} status={status} label={label}>
+              {step}
+            </Steps.Item>
+          );
+        })}
+      </Steps>
+      <Button
+        variant="outline"
+        onClick={() => {
+          const next = (current + 1) % (steps.length + 1);
+          setCurrent(next);
+          observe("change", next);
+        }}
+      >
+        {copy.nextStep}
+      </Button>
     </div>
   );
 }

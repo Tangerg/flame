@@ -4,5 +4,6 @@ export const zhTW = {
   completed: "已完成",
   in_progress: "進行中",
   pending: "待處理",
+  cleared: "計畫已清空。",
   title: "計畫",
 };

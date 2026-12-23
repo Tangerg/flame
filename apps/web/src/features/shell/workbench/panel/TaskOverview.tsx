@@ -9,16 +9,16 @@ import {
   RecordButton,
   RecordGroup,
   RecordSummary,
+  Steps,
   Tooltip,
   handoffFocus,
   useCopy,
   vocab,
 } from "@flame/ui";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
 import { Icon } from "@/ui/index";
-import { type IconName } from "@/ui/icons/index";
 import { DataError } from "@/ui/atoms/data-error";
 import { StatusDot } from "@/ui/atoms/status-dot";
 import { Slot } from "@/extensions/host/Slot";
@@ -46,7 +46,6 @@ import {
   useEarlierHistoryCursor,
 } from "@/features/agent/public/conversation";
 import { useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
-import { type PlanStep } from "@/features/agent/public/sessionView";
 import { useContextUsage } from "@/features/chat/public/contextUsage";
 import {
   AttachmentBlock,
@@ -95,7 +94,6 @@ const styles = stylex.create({
   },
   trigger: { position: "relative" },
   attention: { position: "absolute", insetBlockStart: space.s0_5, insetInlineEnd: space.s0_5 },
-  steps: { listStyle: "none", padding: 0, margin: 0, display: "grid", gap: space.s2 },
   leadingAction: { "--ghost-hang": 1 },
   history: {
     display: "flex",
@@ -113,19 +111,8 @@ const styles = stylex.create({
     margin: 0,
   },
   usageValue: { margin: 0, minInlineSize: 0, overflowWrap: "anywhere" },
-  step: { display: "flex", alignItems: "flex-start", gap: space.s2, overflowWrap: "anywhere" },
-  stepDone: { color: color.muted },
-  stepMark: { color: color.muted },
-  stepMarkActive: { color: color.accentSoftForeground },
   text: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
-
-// The plan reader's marks, so one Plan reads the same above the draft and in the overview.
-const STEP_MARKS = {
-  completed: "circle-check",
-  in_progress: "circle-dot",
-  pending: "circle",
-} as const satisfies Record<PlanStep["status"], IconName>;
 
 export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
   const t = useT();
@@ -361,27 +348,13 @@ export function TaskOverview() {
             </p>
           )}
           {steps.length > 0 && (
-            <ul {...stylex.props(styles.steps)}>
-              {steps.map((step) => (
-                <li
-                  key={step.id}
-                  {...stylex.props(styles.step, step.status === "completed" && styles.stepDone)}
-                >
-                  <span
-                    role="img"
-                    aria-label={t(`taskOverview.step.${step.status}`)}
-                    {...stylex.props(
-                      vocab.firstLine,
-                      styles.stepMark,
-                      step.status === "in_progress" && styles.stepMarkActive,
-                    )}
-                  >
-                    <Icon name={STEP_MARKS[step.status]} size="md" />
-                  </span>
-                  <bdi>{step.description}</bdi>
-                </li>
+            <Steps>
+              {steps.map(({ id, status, description }) => (
+                <Steps.Item key={id} status={status} label={t(`taskOverview.step.${status}`)}>
+                  {description}
+                </Steps.Item>
               ))}
-            </ul>
+            </Steps>
           )}
         </PanelSection>
       )}

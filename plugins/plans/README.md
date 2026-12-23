@@ -8,10 +8,14 @@ An enabled release contributes Plan progress above the composer. The host
 supplies the current steps from the same captured Session history used by
 Task Overview. Composer status components consume that projection through
 `ComposerStatusInput`. The trigger shows the current step (or the
-next pending one) and its position on one line, with the full description and
-other steps in the existing reader. Task Overview shows the same plan while the
-composer waits for a decision. Disabling the package withdraws its progress
-view. Plan history remains accessible from Runtime and the conversation.
+next pending one) and its position on one line. Its reader opens at that step
+with the whole plan. Task Overview shows the same plan while the composer
+waits for a decision.
+
+The release also reads each accepted `set_plan` call in the conversation as the
+steps it recorded. A refused call shows the reason instead. Disabling the
+package withdraws both views. Plan history remains accessible from Runtime and
+the conversation.
 
 Install and enable `flame.plans`, then select its `plan-workflow` contribution
 under `flame.plan-workflow.v1`. A new Plan requires an available selected

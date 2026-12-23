@@ -17,21 +17,24 @@ import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolCompone
 import declaration from "../../../../plugins/tool-results/package/io.github.tangerg.flame/declaration.json";
 import webDeclaration from "../../../../plugins/web/package/io.github.tangerg.flame/declaration.json";
 import genuiDeclaration from "../../../../plugins/genui/package/io.github.tangerg.flame/declaration.json";
+import plansDeclaration from "../../../../plugins/plans/package/io.github.tangerg.flame/declaration.json";
 import { type ResultShape } from "@flame/runtime-client/wire";
 import { visualComponentProps } from "./installedComponentProps";
 const released = import.meta.glob<Record<string, PluginComponent | ComponentDefinition>>(
-  "../../../../plugins/{tool-results,web,genui}/package/**/components/component.js",
+  "../../../../plugins/{tool-results,web,plans,genui}/package/**/components/component.js",
 );
 
 export async function visualRenderers(runtimeClient: () => FlameClient, genui = false) {
   type Entry = (
     | typeof declaration.components
     | typeof webDeclaration.components
+    | typeof plansDeclaration.components
     | typeof genuiDeclaration.components
   )[number];
   const sources = new Map<string, Entry[]>([
     ["tool-results", declaration.components],
     ["web", webDeclaration.components],
+    ["plans", plansDeclaration.components],
   ]);
   if (genui) sources.set("genui", genuiDeclaration.components);
   const renderers: {

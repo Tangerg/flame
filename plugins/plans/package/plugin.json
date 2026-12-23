@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.plans",
-  "version": "1.2.1",
-  "description": "Authors immutable Session plans and shows their progress in the composer.",
+  "version": "1.3.0",
+  "description": "Authors immutable Session plans and shows their progress in the composer and the conversation.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

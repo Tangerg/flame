@@ -95,6 +95,14 @@ const en = {
   input: "Input tokens",
   output: "Output tokens",
   attempts: "Attempts",
+  stepPending: "Pending",
+  stepCurrent: "In progress",
+  stepDone: "Done",
+  stepRead: "Read the failing report and find the first wrong total",
+  stepFix: "Correct the rounding where the totals are added",
+  stepProve:
+    "Run the report again for a quarter with refunds, then compare every line with the ledger",
+  nextStep: "Next step",
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -192,6 +200,13 @@ const zh: Record<keyof typeof en, string> = {
   input: "输入 token",
   output: "输出 token",
   attempts: "调用次数",
+  stepPending: "待办",
+  stepCurrent: "进行中",
+  stepDone: "已完成",
+  stepRead: "查看出错的报表，找到第一个不对的合计",
+  stepFix: "修正合计相加时的取整方式",
+  stepProve: "用包含退款的季度重新生成报表，再与账本逐行核对",
+  nextStep: "下一步",
 };
 
 export const foundationMessages: Readonly<Record<LabLocale, Record<keyof typeof en, string>>> = {

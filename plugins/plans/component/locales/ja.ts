@@ -4,5 +4,6 @@ export const ja = {
   completed: "完了",
   in_progress: "進行中",
   pending: "未着手",
-  title: "プラン",
+  cleared: "計画を空にしました。",
+  title: "計画",
 };

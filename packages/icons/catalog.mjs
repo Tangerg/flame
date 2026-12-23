@@ -122,6 +122,14 @@ export const families = [
     tags: ["selected", "radio"],
   },
   {
+    name: "circle-half",
+    base: "circle",
+    component: "CircleHalf",
+    label: "Circle Half",
+    group: "Status",
+    tags: ["progress", "in progress", "current"],
+  },
+  {
     name: "chevron-up",
     component: "ChevronUp",
     label: "Chevron Up",

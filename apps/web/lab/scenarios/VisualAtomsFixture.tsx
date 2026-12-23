@@ -27,7 +27,6 @@ import {
 import { SelectTrigger } from "@/ui/index";
 import { SkeletonList } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
-import { StepMark } from "@/ui/index";
 import { TextButton } from "@/ui/index";
 import { Well } from "@/ui/index";
 import {
@@ -540,13 +539,6 @@ function AtomsGallery() {
             </ProgressBar.Track>
           </ProgressBar>
           <Loader text="Loading" />
-        </div>
-      </Specimen>
-      <Specimen name="steps">
-        <div {...stylex.props(styles.column)}>
-          <StepMark state="done" label="Completed" />
-          <StepMark state="active" label="In progress" />
-          <StepMark state="pending" label="Pending" />
         </div>
       </Specimen>
       <Specimen name="system-message">

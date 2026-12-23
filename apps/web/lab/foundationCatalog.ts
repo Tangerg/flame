@@ -451,6 +451,22 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationData").then((module) => ({ default: module.StatSwitchExample })),
   },
   {
+    id: "steps",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Steps", "zh-CN": "步骤 Steps" },
+    summary: {
+      en: "Move the work forward and watch each step change from open to current to done.",
+      "zh-CN": "推进任务，观察每一步从待办变为进行中，再变为完成。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/steps.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.states],
+    load: () => import("./foundationFeedback").then((module) => ({ default: module.StepsExample })),
+  },
+  {
     id: "code-block",
     kind: "component",
     panel: "foundation",
