@@ -31,14 +31,14 @@ weighted total. ProgressIndicator tracks completed work. Meter shows shares.
 
 ## Additional signatures
 
-• List(children, direction? (static), align? (static), weight? (static), visible?)
+• List(children, direction? (static), align? (static), weight? (static), visible?)  direction="vertical"|"horizontal"  align="start"|"center"|"end"|"stretch"
 • CheckBox(label, value, weight? (static), disabled?, visible?, checks? (static))
 • ProgressIndicator(label, value, max?, visible?)
 • ButtonGroup(children, label, visible?)
 • append(path, item)
 • remove(path, id)
-• move(path, id, direction)
+• move(path, id, direction)  direction="up"|"down"
 • @index(offset?)
-• aggregate(items, op, field?, weightField?)
+• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • pluralize(value, zero?, one?, two?, few?, many?, other)
 • formatString(value)

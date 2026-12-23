@@ -48,10 +48,9 @@ detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",
   of user-triggered operations can populate `$/data/operations`.
 
 To compare weighted quantities, derive a fresh numeric field from two
-operands with add, subtract, multiply, divide or power. Pass a row field as
-`{field:"price"}` and a common value as a number or binding. Group by a
-nonempty text field. Each group has a unique text `key` and a numeric `value`.
-Group and aggregate accept count, sum, avg, min or max.
+operands. Pass a row field as `{field:"price"}` and a common value as a
+number or binding. Group by a nonempty text field. Each group has a unique
+text `key` and a numeric `value`.
 
 ```a2ui render
 root = Column([days, byTeam])

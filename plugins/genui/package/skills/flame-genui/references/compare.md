@@ -39,11 +39,10 @@ verdict = Text(select(compare(peak,0,"lt"),"All annual plans cost more.",select(
 plot = Plot("Annual savings (USD)", "plan", [{kind:"bar",field:"saved",label:"Savings"}], sort(savings,"saved","desc","quantity"))
 ```
 
-Use `derive` with a fresh simple name, one of add, subtract, multiply, divide,
-power, and two operands. Use `{field:"name"}` for a row field. A scalar or
-live binding applies to all rows. Missing inputs and division by zero leave
-a gap. Never overwrite an original field. Use `aggregate` with count, sum,
-avg, min or max. Filter before sorting and slice only for a requested top set.
+Use `derive` with a fresh simple name, an operation and two operands.
+Use `{field:"name"}` for a row field. A scalar or live binding applies to all
+rows. Missing inputs and division by zero leave a gap. Never overwrite an
+original field. Filter before sorting and slice only for a requested top set.
 If all savings are negative, explain that each offer costs more.
 
 For exact columns use DataTable with `[{field:"plan",label:"Plan",kind:"rowHeader"},{field:"saved",label:"Savings (USD)",kind:"quantity"}]`.
@@ -62,10 +61,10 @@ draft key and use lookup on the visible rows for details.
 • get(record, field)
 • Disclosure(label, child (component ID), expanded? (static), visible?)
 • DataTable(label, columns (static), rows, selection? (static), visible?)
-• Plot(label, xField (static), series (static), rows, axis? (static), selection? (static), threshold?, band? (static), visible?)
+• Plot(label, xField (static), series (static), rows, axis? (static), selection? (static), threshold?, band? (static), visible?)  axis="category"|"number"|"time"
 • sequence(start, end, step?)
-• derive(items, name, op, a, b)
-• aggregate(items, op, field?, weightField?)
-• filter(items, field, op, value)
-• sort(items, field, direction, kind)
+• derive(items, name, op, a, b)  op="add"|"subtract"|"multiply"|"divide"|"power"
+• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
+• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+• sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
 • slice(items, start, end?)

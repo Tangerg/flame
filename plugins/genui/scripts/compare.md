@@ -39,11 +39,10 @@ verdict = Text(select(compare(peak,0,"lt"),"All annual plans cost more.",select(
 plot = Plot("Annual savings (USD)", "plan", [{kind:"bar",field:"saved",label:"Savings"}], sort(savings,"saved","desc","quantity"))
 ```
 
-Use `derive` with a fresh simple name, one of add, subtract, multiply, divide,
-power, and two operands. Use `{field:"name"}` for a row field. A scalar or
-live binding applies to all rows. Missing inputs and division by zero leave
-a gap. Never overwrite an original field. Use `aggregate` with count, sum,
-avg, min or max. Filter before sorting and slice only for a requested top set.
+Use `derive` with a fresh simple name, an operation and two operands.
+Use `{field:"name"}` for a row field. A scalar or live binding applies to all
+rows. Missing inputs and division by zero leave a gap. Never overwrite an
+original field. Filter before sorting and slice only for a requested top set.
 If all savings are negative, explain that each offer costs more.
 
 For exact columns use DataTable with `[{field:"plan",label:"Plan",kind:"rowHeader"},{field:"saved",label:"Savings (USD)",kind:"quantity"}]`.

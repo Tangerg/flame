@@ -62,9 +62,9 @@ nextLabel = Text("Next")
 • Diagram(label, width (static), height (static), shapes (static), selection? (static), visible?)
 • ButtonGroup(children, label, visible?)
 • Tabs(tabs (static), weight? (static), visible?)
-• Divider(axis? (static), weight? (static), visible?)
-• Icon(name (static), label?, visible?)
-• Badge(text, tone? (static), visible?)
+• Divider(axis? (static), weight? (static), visible?)  axis="horizontal"|"vertical"
+• Icon(name (static), label?, visible?)  name="add"|"arrowBack"|"arrowForward"|"calendarToday"|"check"|"close"|"delete"|"edit"|"favorite"|"home"|"refresh"|"search"|"star"
+• Badge(text, tone? (static), visible?)  tone="default"|"accent"|"success"|"warning"|"danger"
 • setValue(path, value)
 • toggleValue(path)
 • adjustValue(path, delta, min?, max?)

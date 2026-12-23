@@ -29,9 +29,10 @@ Edit the [instructions](scripts/instructions.md), task examples in
 comparisons, shares and text revisions. Each task page supplies an example
 and the extra signatures needed for that job. Names can recur across tasks.
 Their sole definitions live in the renderer catalog.
-Run `make generate` to refresh the Skill. The SDK generates the signatures,
-then examples must pass the strict processor with only the core and the
-current page available. The same admission policy applies at render time.
+Run `make generate` to refresh the Skill. Each SDK signature includes the
+literal choices from its catalog schema. Examples must pass the strict
+processor with only the core and the current page available. The same
+admission policy applies at render time.
 Use the SDK's positional arguments for leading values and name optional
 arguments such as `visible`, `disabled`, `weight` and `selection`. Keep
 assumptions in Markdown. Changes to the result or recommendation belong

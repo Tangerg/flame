@@ -194,13 +194,24 @@ const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
     "Give users controls directly in the reply when they want to adjust values, compare options, filter, search, sort or select records, switch views, explore charts or diagrams, edit checklists or fill in forms. Use this even if they never mention UI. A2UI Express requires no code execution or workspace. Use Markdown for static answers.",
 });
 
-// Keep the SDK's argument order, optionality and binding constraints. The
-// task examples supply the context once, including our Markdown framing.
+// The SDK's short signatures omit literal choices. Read them from its JSON
+// catalog without having to parse the surrounding English descriptions.
+const schema = catalog.toJson();
 const signatures = new Map();
 for (const [line, name] of skill.content.matchAll(/^• ([\w@]+)\(.*\)$/gm)) {
   if (signatures.has(name))
     throw new Error(`genui: duplicate Express signature for ${name}`);
-  signatures.set(name, line);
+  const properties =
+    schema.components[name]?.properties ??
+    schema.functions[name]?.properties.args.properties;
+  const parts = [line];
+  for (const [key, { enum: values }] of Object.entries(properties ?? {})) {
+    if (values)
+      parts.push(
+        `${key}=${values.map((value) => JSON.stringify(value)).join("|")}`,
+      );
+  }
+  signatures.set(name, parts.join("  "));
 }
 
 function reference(names) {

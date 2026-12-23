@@ -58,5 +58,5 @@ label = Text("Discuss this review")
 • lookup(items, selection)
 • get(record, field)
 • DataTable(label, columns (static), rows, selection? (static), visible?)
-• filter(items, field, op, value)
+• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
 • areComponentsValid(componentIds)

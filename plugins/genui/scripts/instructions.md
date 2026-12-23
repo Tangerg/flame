@@ -38,10 +38,11 @@ advice = Text(select(equals(costValue,24),"Same cost",select(compare(costValue,2
 - Use positional arguments for the leading values. Name optional settings
   with `=`, e.g. `Text("Ready", visible=required($/draft/name))`. Never
   guess the slot for visible, disabled or weight. In signatures `?` means
-  optional, (static) requires literal structure. Append checks as `?rule(...)`.
+  optional, (static) requires literal structure and `|` separates allowed
+  values. Append checks as `?rule(...)`.
 - Slider steps count divisions. NumberField holds nonnegative whole counts.
-  TextField with `variant="number"` edits a string. Use compare with gt, gte,
-  lt, lte, eq or neq. Round for display only. Missing estimates stay missing.
+  TextField with `variant="number"` edits a string. Round for display only.
+  Missing estimates stay missing.
   `Meter("Used", used, total)` already shows the percentage and handles
   a zero total. Pass raw amounts. DataTable headers already sort.
   `root = Diff("Review", "Old text.", "New text.")` gives a complete

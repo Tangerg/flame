@@ -45,7 +45,7 @@ reminder = Switch("Include reminder", $/draft/remind)
 • addDays(date, days)
 • daysBetween(a, b)
 • formatDate(value, format)
-• ChoicePicker(label?, variant? (static), options (static), value, displayStyle? (static), filterable? (static), weight? (static), disabled?, visible?, checks? (static))
+• ChoicePicker(label?, variant? (static), options (static), value, displayStyle? (static), filterable? (static), weight? (static), disabled?, visible?, checks? (static))  variant="multipleSelection"|"mutuallyExclusive"  displayStyle="checkbox"|"chips"
 • CheckBox(label, value, weight? (static), disabled?, visible?, checks? (static))
 • Switch(label, value, weight? (static), disabled?, visible?, checks? (static))
 • email(value)

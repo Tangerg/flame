@@ -48,10 +48,9 @@ detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",
   of user-triggered operations can populate `$/data/operations`.
 
 To compare weighted quantities, derive a fresh numeric field from two
-operands with add, subtract, multiply, divide or power. Pass a row field as
-`{field:"price"}` and a common value as a number or binding. Group by a
-nonempty text field. Each group has a unique text `key` and a numeric `value`.
-Group and aggregate accept count, sum, avg, min or max.
+operands. Pass a row field as `{field:"price"}` and a common value as a
+number or binding. Group by a nonempty text field. Each group has a unique
+text `key` and a numeric `value`.
 
 ```a2ui render
 root = Column([days, byTeam])
@@ -71,13 +70,13 @@ byTeam = DataTable("Coverage", [{field:"key",label:"Team",kind:"rowHeader"},{fie
 • DataTable(label, columns (static), rows, selection? (static), visible?)
 • Evidence(title, location, excerpt, child? (static), visible?)
 • Search(label, value, placeholder?, weight? (static), disabled?, visible?, checks? (static))
-• ChoicePicker(label?, variant? (static), options (static), value, displayStyle? (static), filterable? (static), weight? (static), disabled?, visible?, checks? (static))
+• ChoicePicker(label?, variant? (static), options (static), value, displayStyle? (static), filterable? (static), weight? (static), disabled?, visible?, checks? (static))  variant="multipleSelection"|"mutuallyExclusive"  displayStyle="checkbox"|"chips"
 • search(items, query)
-• filter(items, field, op, value)
-• sort(items, field, direction, kind)
+• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+• sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
 • slice(items, start, end?)
 • contains(items, value)
-• derive(items, name, op, a, b)
-• groupBy(items, by, op, field?, weightField?)
-• aggregate(items, op, field?, weightField?)
+• derive(items, name, op, a, b)  op="add"|"subtract"|"multiply"|"divide"|"power"
+• groupBy(items, by, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
+• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • formatDate(value, format)

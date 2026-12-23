@@ -67,13 +67,13 @@ total = Metric("At the selected hour", get(lookup(output,sample),"units"), "unit
 • Facts(entries (static), visible?)
 • lookup(items, selection)
 • get(record, field)
-• Plot(label, xField (static), series (static), rows, axis? (static), selection? (static), threshold?, band? (static), visible?)
+• Plot(label, xField (static), series (static), rows, axis? (static), selection? (static), threshold?, band? (static), visible?)  axis="category"|"number"|"time"
 • Sparkline(label, xField (static), valueField (static), rows, selection? (static), threshold?, visible?)
 • sequence(start, end, step?)
-• derive(items, name, op, a, b)
-• groupBy(items, by, op, field?, weightField?)
-• aggregate(items, op, field?, weightField?)
-• sort(items, field, direction, kind)
-• filter(items, field, op, value)
+• derive(items, name, op, a, b)  op="add"|"subtract"|"multiply"|"divide"|"power"
+• groupBy(items, by, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
+• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
+• sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
+• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
 • power(a, b)
 • sqrt(value)

@@ -43,10 +43,11 @@ advice = Text(select(equals(costValue,24),"Same cost",select(compare(costValue,2
 - Use positional arguments for the leading values. Name optional settings
   with `=`, e.g. `Text("Ready", visible=required($/draft/name))`. Never
   guess the slot for visible, disabled or weight. In signatures `?` means
-  optional, (static) requires literal structure. Append checks as `?rule(...)`.
+  optional, (static) requires literal structure and `|` separates allowed
+  values. Append checks as `?rule(...)`.
 - Slider steps count divisions. NumberField holds nonnegative whole counts.
-  TextField with `variant="number"` edits a string. Use compare with gt, gte,
-  lt, lte, eq or neq. Round for display only. Missing estimates stay missing.
+  TextField with `variant="number"` edits a string. Round for display only.
+  Missing estimates stay missing.
   `Meter("Used", used, total)` already shows the percentage and handles
   a zero total. Pass raw amounts. DataTable headers already sort.
   `root = Diff("Review", "Old text.", "New text.")` gives a complete
@@ -62,14 +63,14 @@ Use these directly. Only for an extra capability, call `read_skill_resource`
 once with `name="flame-genui"` and `path` from the task references. Read
 another page only if you need a second capability.
 
-• Column(children, justify? (static), align? (static), weight? (static), visible?)
-• Row(children, justify? (static), align? (static), weight? (static), visible?)
+• Column(children, justify? (static), align? (static), weight? (static), visible?)  justify="start"|"center"|"end"|"spaceBetween"|"spaceAround"|"spaceEvenly"|"stretch"  align="center"|"end"|"start"|"stretch"
+• Row(children, justify? (static), align? (static), weight? (static), visible?)  justify="center"|"end"|"spaceAround"|"spaceBetween"|"spaceEvenly"|"start"|"stretch"  align="start"|"center"|"end"|"stretch"
 • Grid(children, columns? (static), visible?)
-• Text(text, variant? (static), weight? (static), visible?)
-• Button(child (static), variant? (static), action (static), weight? (static), disabled?, visible?, checks? (static))
+• Text(text, variant? (static), weight? (static), visible?)  variant="caption"|"body"
+• Button(child (static), variant? (static), action (static), weight? (static), disabled?, visible?, checks? (static))  variant="default"|"primary"|"borderless"
 • Slider(label?, min? (static), max (static), value, steps? (static), weight? (static), disabled?, visible?, checks? (static))
 • NumberField(label, value, min (static), max (static), weight? (static), disabled?, visible?, checks? (static))
-• TextField(label, value, placeholder?, variant? (static), weight? (static), disabled?, visible?, checks? (static))
+• TextField(label, value, placeholder?, variant? (static), weight? (static), disabled?, visible?, checks? (static))  variant="longText"|"number"|"shortText"
 • Metric(label, value, unit?, baseline? (static), visible?)
 • Meter(label, value, max, visible?)
 • Diff(label, original, revised, language? (static), visible?)
@@ -79,7 +80,7 @@ another page only if you need a second capability.
 • multiply(a, b)
 • divide(a, b)
 • round(value, decimals?)
-• compare(a, b, op)
+• compare(a, b, op)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"
 • equals(a, b)
 • select(condition, then, else)
 • formatNumber(value, decimals?, grouping?)

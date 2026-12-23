@@ -21,12 +21,11 @@ high = Banner("Review the team plan", tone="warning", visible=compare($/draft/se
 ```
 
 Pass writes directly to buttons with a quoted path to an initialized draft
-field. Adjustments preserve numeric strings. Numeric comparisons use gt, gte,
-lt, lte, eq and neq. Use strings for exact decimal comparisons. Arithmetic
-gives floating point estimates. Round at display time. Missing inputs,
-division by zero, negative square roots and reductions without observations
-produce no estimate. A Metric shows a dash. Counting an empty list gives zero.
-Use count, sum, avg, min or max. For a weighted sum use
+field. Adjustments preserve numeric strings. Use strings for exact decimal
+comparisons. Arithmetic gives floating point estimates. Round at display
+time. Missing inputs, division by zero, negative square roots and reductions
+without observations produce no estimate. A Metric shows a dash. Counting an
+empty list gives zero. For a weighted sum use
 `aggregate($/draft/items, "sum", "price", "quantity")`.
 
 Show a share using the amount and the same total, without precomputing a
