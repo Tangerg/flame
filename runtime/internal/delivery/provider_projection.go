@@ -19,7 +19,7 @@ func presentProvider(info modelapp.ProviderSummary) (protocol.Provider, error) {
 		if err != nil {
 			return protocol.Provider{}, err
 		}
-		source := profile.Source
+		source := profile.Implementation.Source
 		meta := profile.Metadata
 		out.Profile = &protocol.ProviderProfile{
 			Source:             protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()},

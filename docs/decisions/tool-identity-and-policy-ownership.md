@@ -11,6 +11,12 @@ The external MCP connector owns the server directory and authorization
 attempts. An installation owns its backend units. Runtime binds transport
 grants and execution evidence to the source that obtained them.
 
+A user's MCP server is identified by its directory, name and connection. The
+connector release that serves the directory is not part of that identity.
+Updating the connector keeps the server's OAuth session, its approval rules
+and the Runs waiting on its Tools. An installed server runs the package's own
+code, so its release remains part of its authority.
+
 Resume and cache comparisons use the same [JSON representation](../../runtime/internal/domain/run/tool/value.go)
 for Go inputs, model proposals and restored records. Object keys are
 ordered recursively by UTF-16 code units. Duplicate keys are invalid.

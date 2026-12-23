@@ -11,8 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
@@ -92,7 +90,7 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := mcpserver.ConnectorSource(installation, testsupport.Must(framevalue.ParseDigest(connector.Selected.Digest)))
+	source, err := mcpserver.ConnectorSource(installation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,4 +123,8 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	if err != nil || result.State != protocol.ProbeInvalidCredentials {
 		t.Errorf("different recipient probe = %+v, %v; want authorization required", result, err)
 	}
+
+	updateExternalConnector(r, connector)
+	r = reopenPluginRuntime(t, r, &cfg)
+	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 }

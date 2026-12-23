@@ -27,6 +27,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 		hideTool sourceChange = iota
 		withdrawSource
 		changeEndpoint
+		updateConnector
 	)
 	cases := []struct {
 		name   string
@@ -38,6 +39,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 		{name: "withdraw_user_source", origin: protocol.MCPOriginUser, change: withdrawSource},
 		{name: "withdraw_installed_source", origin: protocol.MCPOriginInstallation, change: withdrawSource},
 		{name: "retarget_user_source_to_unavailable_endpoint", origin: protocol.MCPOriginUser, change: changeEndpoint},
+		{name: "update_user_source_connector", origin: protocol.MCPOriginUser, change: updateConnector},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -52,8 +54,9 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				fresh := slices.ContainsFunc(request.Messages, func(message chat.Message) bool {
 					return message.Role == chat.RoleUser && message.Text() == nextInput
 				})
-				if visible := strings.Contains(catalog, tool); visible == fresh {
-					return nil, fmt.Errorf("MCP tool visibility for new Run=%t was %t, want %t", fresh, visible, !fresh)
+				want := !fresh || tc.change == updateConnector
+				if visible := strings.Contains(catalog, tool); visible != want {
+					return nil, fmt.Errorf("MCP tool visibility for new Run=%t was %t, want %t", fresh, visible, want)
 				}
 				if fresh || toolResultNamed(request, string(builtin.AskUser)) != nil {
 					return completedTextResponse("Observed the admitted catalog."), nil
@@ -71,9 +74,10 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			r := poMCPOpen(t, cfg)
 			const serverName = "waiting-catalog-source"
 			var server, installation string
+			var connector *installedFixture
 			if tc.origin == protocol.MCPOriginUser {
 				remote := poMCPRemote(t, tool)
-				installExternalConnector(r)
+				connector = installExternalConnector(r)
 				server = r.createUserServer(protocol.MCPServerDraft{
 					Name:        serverName,
 					Enabled:     true,
@@ -127,6 +131,8 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 					MCPServerTarget: r.serverTarget(server),
 					Connection:      &protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: offline.URL},
 				}, fixtureCommandKey("retarget-user-source"))
+			case updateConnector:
+				updateExternalConnector(r, connector)
 			case hideTool:
 				r.must(delivery.MCPToolsSetExposure, protocol.SetMCPToolExposureRequest{ServerID: server, ToolID: listedTool.ID, Version: listedTool.Exposure.Version, Enabled: false}, fixtureCommandKey("hide-tool"))
 			}
@@ -141,7 +147,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 					t.Fatalf("Run %s did not complete: %+v, %v", runID, result, err)
 				}
 			}
-			if tc.change == hideTool {
+			if tc.change == hideTool || tc.change == updateConnector {
 				r.poMCPTools(&server, toolDiscovered)
 				_, events, err := r.api.respondObserved(ctx, replyTo(question, "Continue"))
 				if err != nil {

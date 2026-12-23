@@ -189,7 +189,7 @@ func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e 
 			return mcpserver.Server{}, err
 		}
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID(), u.source.Digest)
+	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
 	if err != nil {
 		return mcpserver.Server{}, err
 	}

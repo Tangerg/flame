@@ -126,7 +126,7 @@ func (r staticTestChatResolver) Profiles(_ context.Context, filter string) (map[
 		if len(entries) == 0 {
 			continue
 		}
-		result[id] = &modeladapter.BoundProfile{Source: extension.ContributionSource{InstallationID: "offline", Release: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Contribution: "providers"}, Profile: modelprovider.Profile{ID: id, Authentication: modelprovider.KeyOptional, ModelSource: modelprovider.BundledModels, DefaultModel: entries[0].ID, Models: entries}}
+		result[id] = &modeladapter.BoundProfile{Implementation: provider.Implementation{Source: extension.ContributionSource{InstallationID: "offline", Release: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Contribution: "providers"}}, Profile: modelprovider.Profile{ID: id, Authentication: modelprovider.KeyOptional, ModelSource: modelprovider.BundledModels, DefaultModel: entries[0].ID, Models: entries}}
 	}
 	return result, nil
 }
@@ -159,7 +159,7 @@ func (r staticTestChatResolver) CheckSource(ctx context.Context, id string, sour
 	if err != nil {
 		return err
 	}
-	if profile.Source != source {
+	if profile.Implementation.Source != source {
 		return errors.New("test provider source changed")
 	}
 	return nil

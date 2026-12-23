@@ -7,13 +7,23 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
+
+// DistributionRelease stands for whichever release the distribution supplies to
+// an installation, so a product update keeps the grant.
+const DistributionRelease = releasecatalog.Distribution
 
 // An operator grants one recipient permission to use a value. There is no
 // lookup by path or environment variable and no client-facing enumeration.
+//
+// A provider key is handed to installed code, so its grant names the Release it
+// trusts. An MCP value goes to the endpoint or process alone. The connector
+// that lists the server never sees it.
 type Recipient struct {
 	InstallationID    string   `json:"installationId"`
-	Release           string   `json:"release"`
+	Release           string   `json:"release,omitzero"`
 	Provider          string   `json:"provider,omitzero"`
 	ContributionID    string   `json:"contributionId,omitzero"`
 	BaseURL           string   `json:"baseUrl,omitzero"`
@@ -28,15 +38,16 @@ type Recipient struct {
 }
 
 func (r Recipient) valid() bool {
-	if r.InstallationID == "" || r.Release == "" {
+	if r.InstallationID == "" {
 		return false
 	}
 	process := r.ExecutableID != "" || r.ExecutableVersion != "" || r.Variable != "" || len(r.Args) > 0 || r.WorkspaceID != ""
 	http := r.URL != "" || r.Header != ""
 	if r.Provider != "" {
-		return r.ContributionID != "" && r.Server == "" && !process && !http
+		_, err := framevalue.ParseDigest(r.Release)
+		return (err == nil || r.Release == DistributionRelease) && r.ContributionID != "" && r.Server == "" && !process && !http
 	}
-	if r.Server == "" || r.ContributionID != "" || r.BaseURL != "" || process == http {
+	if r.Server == "" || r.Release != "" || r.ContributionID != "" || r.BaseURL != "" || process == http {
 		return false
 	}
 	if http {

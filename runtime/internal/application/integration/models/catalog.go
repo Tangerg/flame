@@ -137,7 +137,7 @@ func (p ProviderMetadata) DiscoversModelsAtEndpoint() bool {
 func (p ProviderMetadata) Embedding() EmbeddingCapability { return p.embedding }
 
 func (profile ProviderProfile) configurationSatisfied(entry provider.Provider) bool {
-	if _, err := entry.KeyFor(profile.Source); err != nil {
+	if _, err := entry.KeyFor(profile.Implementation); err != nil {
 		return false
 	}
 	p := profile.Metadata

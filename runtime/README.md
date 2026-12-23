@@ -326,16 +326,23 @@ Runtime home. Only a private regular file in the trusted data directory
 is read at startup. It contains a JSON array of grants. Keep it outside
 source control. Each grant contains a unique declaration `id`, a nonempty
 `value` and exactly one `recipient`. Every recipient includes the selected
-`installationId` and `release`.
+`installationId`.
 
 | Recipient | Additional fields |
 | --- | --- |
-| Provider | `provider`, `contributionId` and the exact normalized `baseUrl` when an override is used |
+| Provider | `release`, `provider`, `contributionId` and the exact normalized `baseUrl` when an override is used |
 | MCP HTTP | `server` name, exact `url` and case-insensitive `header` name, including `authorization` |
 | MCP process | `server` name, `executableId`, `executableVersion`, ordered `args`, optional `workspaceId` and case-sensitive `variable` |
 
-For MCP, use the selected connector installation and release. A process
-still requires the host executable grant. Reference a grant with
+A provider key is handed to installed code, so its grant names the `release`
+it trusts. `distribution` accepts whichever release the distribution supplies
+to that installation, including after a product update. An exact digest
+accepts those bytes alone. Selecting a package from any other source refuses
+a `distribution` grant.
+
+For MCP, use the selected connector installation. The value goes to the named
+endpoint or process and never to the connector, so its release is not part of
+the grant. A process still requires the host executable grant. Reference a grant with
 `{"op":"reference","secretId":"provider-key"}` in a provider credential or
 MCP slot. Ordinary plugin settings do not accept handles. No read exposes
 the identifier or value. Storage keeps the handle and rebinds it at startup.

@@ -136,6 +136,9 @@ func (i ID) String() string {
 	return i.name.text
 }
 
+// A user's server belongs to the directory that lists it. The connector release
+// serving that directory is not part of its identity, so updating the connector
+// keeps the server's sessions, approvals and waiting Runs.
 type Source struct {
 	connector identity.InstallationID
 	origin    Origin
@@ -145,14 +148,11 @@ type Source struct {
 
 func UserSource() Source { return Source{origin: UserOrigin()} }
 
-func ConnectorSource(id identity.InstallationID, release framevalue.Digest) (Source, error) {
+func ConnectorSource(id identity.InstallationID) (Source, error) {
 	if err := id.Validate(); err != nil {
 		return Source{}, err
 	}
-	if err := release.Validate(); err != nil {
-		return Source{}, err
-	}
-	return Source{origin: UserOrigin(), connector: id, release: release}, nil
+	return Source{origin: UserOrigin(), connector: id}, nil
 }
 
 func InstallationSource(installation identity.InstallationID, release, authority framevalue.Digest) (Source, error) {

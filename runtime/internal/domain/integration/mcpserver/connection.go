@@ -75,7 +75,7 @@ func (c StdioConnection) Environment(source Source, name ServerName) ([]string, 
 	if c.Env == nil {
 		return nil, nil
 	}
-	target := secret.Recipient{InstallationID: source.connector.String(), Release: source.release.String(), Server: name.String(),
+	target := secret.Recipient{InstallationID: source.connector.String(), Server: name.String(),
 		ExecutableID: c.Program.ID, ExecutableVersion: c.Program.Version, Args: c.Args, WorkspaceID: c.WorkspaceID}
 	entries := make([]string, 0, len(c.Env))
 	for key, value := range c.Env {
@@ -91,7 +91,7 @@ func (c StdioConnection) Environment(source Source, name ServerName) ([]string, 
 }
 
 func (c HTTPConnection) Credentials(source Source, name ServerName) (string, map[string]string, error) {
-	target := secret.Recipient{InstallationID: source.connector.String(), Release: source.release.String(), Server: name.String(), URL: c.URL, Header: "authorization"}
+	target := secret.Recipient{InstallationID: source.connector.String(), Server: name.String(), URL: c.URL, Header: "authorization"}
 	auth, ok := c.Authorization.Resolve(target)
 	if !ok {
 		return "", nil, ErrInvalidSecret

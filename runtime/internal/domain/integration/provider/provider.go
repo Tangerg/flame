@@ -179,17 +179,30 @@ func (p Provider) APIKey() (APIKey, bool) {
 	return p.credential.APIKey()
 }
 
+// Implementation is the installed contribution that serves a provider and
+// receives its key. Distributed reports that the distribution supplied its release.
+type Implementation struct {
+	Source      extension.ContributionSource
+	Distributed bool
+}
+
 // Resolve against the exact admitted contribution before handing any bytes
 // to a provider. A removed grant remains replaceable, never a new fallback.
-func (p Provider) KeyFor(source extension.ContributionSource) (string, error) {
+func (p Provider) KeyFor(implementation Implementation) (string, error) {
 	slot := p.credential.key.slot
 	if slot.ReferenceID() == "" {
 		return slot.Literal(), nil
 	}
-	key, ok := slot.Resolve(secret.Recipient{
+	source := implementation.Source
+	recipient := secret.Recipient{
 		InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution,
 		Provider: p.ID(), BaseURL: p.baseURL.String(),
-	})
+	}
+	key, ok := slot.Resolve(recipient)
+	if !ok && implementation.Distributed {
+		recipient.Release = secret.DistributionRelease
+		key, ok = slot.Resolve(recipient)
+	}
 	if !ok {
 		return "", ErrCredentialDestination
 	}

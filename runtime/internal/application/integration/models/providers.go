@@ -133,7 +133,7 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 			return ProviderSummary{}, ErrProviderChanged
 		}
 		if profile != nil {
-			if err := c.catalog.CheckSource(tx, id, profile.Source); err != nil {
+			if err := c.catalog.CheckSource(tx, id, profile.Implementation.Source); err != nil {
 				return ProviderSummary{}, err
 			}
 		}
@@ -142,7 +142,7 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 				return nil
 			}
 			if !patch.APIKey.Empty() {
-				if _, err := entry.KeyFor(profile.Source); err != nil {
+				if _, err := entry.KeyFor(profile.Implementation); err != nil {
 					return err
 				}
 			}
@@ -207,7 +207,7 @@ func (c *Coordinator) TestProvider(ctx context.Context, id, version, model strin
 func (c *Coordinator) checkConnection(ctx context.Context, profile ProviderProfile, entry provider.Provider, model string) error {
 	if model != "" {
 		if profile.Metadata.DiscoversModelsAtEndpoint() {
-			ids, err := c.lister.ListModels(ctx, profile.Source, entry)
+			ids, err := c.lister.ListModels(ctx, profile.Implementation.Source, entry)
 			if err != nil {
 				return err
 			}
@@ -218,7 +218,7 @@ func (c *Coordinator) checkConnection(ctx context.Context, profile ProviderProfi
 			return flamemodel.ErrUnsupported
 		}
 	}
-	return c.prober.Probe(ctx, profile.Source, entry)
+	return c.prober.Probe(ctx, profile.Implementation.Source, entry)
 }
 
 type Catalog struct {
@@ -238,7 +238,7 @@ func (c *Coordinator) ListModels(ctx context.Context, providerID string) (Catalo
 	if !profile.configurationSatisfied(entry) {
 		return Catalog{}, ErrProviderUnconfigured
 	}
-	ids, err := c.lister.ListModels(ctx, profile.Source, entry)
+	ids, err := c.lister.ListModels(ctx, profile.Implementation.Source, entry)
 	if contextErr := ctx.Err(); contextErr != nil {
 		return Catalog{}, contextErr
 	}
@@ -284,7 +284,7 @@ func providerSummary(id string, profile *ProviderProfile, entry provider.Provide
 	}
 	var source extension.ContributionSource
 	if profile != nil {
-		source = profile.Source
+		source = profile.Implementation.Source
 		summary.Configured = profile.configurationSatisfied(entry)
 	}
 	// Revision rotates on credential edits. Never fingerprint a secret into a public tag.

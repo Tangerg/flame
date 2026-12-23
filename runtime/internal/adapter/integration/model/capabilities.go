@@ -20,7 +20,7 @@ import (
 
 type BoundProfile struct {
 	modelprovider.Profile
-	Source extension.ContributionSource
+	Implementation provider.Implementation
 }
 
 // Profile lookups return validated catalog data for exactly the selected roles.
@@ -73,7 +73,7 @@ func projectProviderProfile(profile BoundProfile) (modelapp.ProviderProfile, err
 	if err != nil {
 		return modelapp.ProviderProfile{}, err
 	}
-	return modelapp.ProviderProfile{Source: profile.Source, Metadata: meta, Models: profile.Models, Endpoint: profile.Endpoint}, nil
+	return modelapp.ProviderProfile{Implementation: profile.Implementation, Metadata: meta, Models: profile.Models, Endpoint: profile.Endpoint}, nil
 }
 
 func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.Selection) error {

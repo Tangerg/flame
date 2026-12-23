@@ -466,6 +466,12 @@ func installExternalConnector(r *poMCPRuntime) *installedFixture {
 	return installed
 }
 
+func updateExternalConnector(r *poMCPRuntime, installed *installedFixture) {
+	r.t.Helper()
+	staged := stageCommandReplacement(r.t, r, installed, filepath.Join(firstPartyPackages, "mcp"))
+	r.must(delivery.PluginsSelect, selectStaged(staged.PluginInstallation), fixtureCommandKey("update-external-connector"))
+}
+
 func poMCPActivate(r *poMCPRuntime, source string) *installedFixture {
 	r.t.Helper()
 	installed := r.installAndInspect(source, fixtureCommandKey("install"))

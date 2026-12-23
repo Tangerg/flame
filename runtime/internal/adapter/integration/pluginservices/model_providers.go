@@ -78,20 +78,23 @@ func (p *ModelProviders) heldReleases(_ context.Context, installation frame.Inst
 	return releases, nil
 }
 
-func (p *ModelProviders) selectedBinding(ctx context.Context, role string) (plugins.ContributionBinding, plugin.Availability, error) {
-	return plugins.SelectedContributionForRole(ctx, p.config.Framework, p.config.Installations, p.config.Selections, p.contract, role)
+func (p *ModelProviders) resolveRole(ctx context.Context, role string) (plugins.RoleResolution, error) {
+	return plugins.ResolveRole(ctx, p.config.Framework, p.config.Installations, p.config.Selections, p.contract, role)
 }
 
-func (p *ModelProviders) acquireSelected(ctx context.Context, provider string) (*providerUse, error) {
-	var binding plugins.ContributionBinding
+func implementationOf(resolved plugins.RoleResolution) provider.Implementation {
+	return provider.Implementation{Source: resolved.Binding.ContributionSource(), Distributed: resolved.Distributed}
+}
+
+func (p *ModelProviders) acquireSelected(ctx context.Context, id string) (*providerUse, provider.Implementation, error) {
+	var resolved plugins.RoleResolution
 	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
-		var state plugin.Availability
 		var err error
-		binding, state, err = p.selectedBinding(ctx, extension.ModelProviderRole(provider))
+		resolved, err = p.resolveRole(ctx, extension.ModelProviderRole(id))
 		if err != nil {
 			return err
 		}
-		switch state {
+		switch resolved.Availability {
 		case plugin.Unselected:
 			return errors.Join(plugin.ErrUnavailable, modelapp.ErrProviderUnsupported)
 		case plugin.Available:
@@ -101,9 +104,10 @@ func (p *ModelProviders) acquireSelected(ctx context.Context, provider string) (
 		}
 	})
 	if err != nil {
-		return nil, err
+		return nil, provider.Implementation{}, err
 	}
-	return p.acquire(ctx, binding)
+	use, err := p.acquire(ctx, resolved.Binding)
+	return use, implementationOf(resolved), err
 }
 
 func (p *ModelProviders) acquire(ctx context.Context, binding plugins.ContributionBinding) (*providerUse, error) {
@@ -142,7 +146,7 @@ func (p *ModelProviders) acquire(ctx context.Context, binding plugins.Contributi
 }
 
 func (p *ModelProviders) Profiles(ctx context.Context, filter string) (map[string]*modeladapter.BoundProfile, error) {
-	bySource := make(map[plugins.ContributionBinding][]string)
+	bySource := make(map[plugins.RoleResolution][]string)
 	result := make(map[string]*modeladapter.BoundProfile)
 	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
 		var selections []plugin.ProviderSelection
@@ -166,15 +170,15 @@ func (p *ModelProviders) Profiles(ctx context.Context, filter string) (map[strin
 				continue
 			}
 			result[id] = nil
-			binding, state, err := p.selectedBinding(ctx, role)
+			resolved, err := p.resolveRole(ctx, role)
 			if errors.Is(err, plugin.ErrUnavailable) {
 				continue
 			}
 			if err != nil {
 				return err
 			}
-			if state == plugin.Available {
-				bySource[binding] = append(bySource[binding], id)
+			if resolved.Availability == plugin.Available {
+				bySource[resolved] = append(bySource[resolved], id)
 			}
 		}
 		return nil
@@ -183,18 +187,18 @@ func (p *ModelProviders) Profiles(ctx context.Context, filter string) (map[strin
 		return nil, err
 	}
 	for source, ids := range bySource {
-		profiles, err := p.selectedProfiles(ctx, source, ids)
+		profiles, err := p.selectedProfiles(ctx, source.Binding, ids)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
 			// An independent adapter's failure is a catalog result, never
 			// permission to use a different implementation for the same ID.
-			slog.WarnContext(ctx, "models: provider profiles unavailable", telemetry.InstallationID(source.InstallationID()), telemetry.Error(err))
+			slog.WarnContext(ctx, "models: provider profiles unavailable", telemetry.InstallationID(source.Binding.InstallationID()), telemetry.Error(err))
 			continue
 		}
 		for _, profile := range profiles {
-			result[profile.ID] = &modeladapter.BoundProfile{Source: source.ContributionSource(), Profile: profile}
+			result[profile.ID] = &modeladapter.BoundProfile{Implementation: implementationOf(source), Profile: profile}
 		}
 	}
 	return result, nil
@@ -260,13 +264,13 @@ func (u *providerUse) profiles(ctx context.Context, ids []string) ([]modelprovid
 }
 
 func (p *ModelProviders) Profile(ctx context.Context, id string) (_ modeladapter.BoundProfile, returned error) {
-	use, err := p.acquireSelected(ctx, id)
+	use, implementation, err := p.acquireSelected(ctx, id)
 	if err != nil {
 		return modeladapter.BoundProfile{}, err
 	}
 	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
 	profile, err := use.profile(ctx, id)
-	return modeladapter.BoundProfile{Source: use.binding.ContributionSource(), Profile: profile}, err
+	return modeladapter.BoundProfile{Implementation: implementation, Profile: profile}, err
 }
 
 func (u *providerUse) profile(ctx context.Context, id string) (modelprovider.Profile, error) {
@@ -282,7 +286,7 @@ func (p *ModelProviders) openUse(ctx context.Context, entry provider.Provider) (
 	if !entry.Enabled() {
 		return nil, modelprovider.Profile{}, connection, modelapp.ErrProviderDisabled
 	}
-	use, err := p.acquireSelected(ctx, entry.ID())
+	use, implementation, err := p.acquireSelected(ctx, entry.ID())
 	if err != nil {
 		return nil, modelprovider.Profile{}, connection, err
 	}
@@ -295,7 +299,7 @@ func (p *ModelProviders) openUse(ctx context.Context, entry provider.Provider) (
 	if err != nil {
 		return nil, modelprovider.Profile{}, connection, err
 	}
-	key, err := entry.KeyFor(use.binding.ContributionSource())
+	key, err := entry.KeyFor(implementation)
 	if err != nil || profile.Authentication == modelprovider.KeyRequired && key == "" {
 		return nil, modelprovider.Profile{}, connection, modelapp.ErrProviderUnconfigured
 	}

@@ -11,8 +11,7 @@ export async function installTestPackage(client: FlameClient, directory: string)
   return client.plugins.install({ source: await uploadTestPackage(client, directory) });
 }
 
-export async function uploadTestPackage(client: FlameClient, directory: string) {
-  const archive = directory + ".zip";
+export async function authorTestPackage(directory: string, ...options: string[]) {
   await promisify(execFile)(
     "go",
     [
@@ -20,15 +19,19 @@ export async function uploadTestPackage(client: FlameClient, directory: string) 
       "./cmd/pluginpack",
       "-source",
       directory,
-      "-archive",
-      archive,
       "-os",
       process.platform,
       "-arch",
       process.arch === "x64" ? "amd64" : process.arch,
+      ...options,
     ],
     { cwd: resolve(import.meta.dirname, "../../../../../runtime") },
   );
+}
+
+export async function uploadTestPackage(client: FlameClient, directory: string) {
+  const archive = directory + ".zip";
+  await authorTestPackage(directory, "-archive", archive);
   const { value } = await client.content.stage({
     purpose: "package",
     mediaType: "application/zip",

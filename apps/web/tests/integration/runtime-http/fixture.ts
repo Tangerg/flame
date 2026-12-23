@@ -1,6 +1,6 @@
 import { releaseID, type InstalledPackage } from "@/features/plugins/adapters/packages";
 import { spawn } from "node:child_process";
-import { mkdir, writeFile, copyFile, cp, link, readFile } from "node:fs/promises";
+import { appendFile, mkdir, writeFile, copyFile, cp, link, readFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -39,6 +39,7 @@ import {
   waitUntilReady,
   within,
 } from "./observation";
+import { authorTestPackage } from "./transfer";
 
 const mcpFixtureSource = fileURLToPath(new URL("./mcp-ping.mjs", import.meta.url));
 
@@ -656,6 +657,12 @@ export function useRuntimeFixture(
       return tool.identity;
     },
     awaitMCPTools,
+    // A later product build of a shipped package, adopted at the next startup.
+    async rebuildPackage(name: string) {
+      const directory = join(distribution, "plugins", name);
+      await appendFile(join(directory, "plugin.json"), "\n");
+      await authorTestPackage(directory);
+    },
     startRuntimeProcess,
     stopRuntimeProcess,
     killRuntimeProcess,

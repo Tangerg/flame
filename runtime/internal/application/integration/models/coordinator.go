@@ -24,10 +24,10 @@ type providerCatalog interface {
 }
 
 type ProviderProfile struct {
-	Source   extension.ContributionSource
-	Metadata ProviderMetadata
-	Endpoint flamemodel.EndpointPolicy
-	Models   []catalog.Model
+	Implementation provider.Implementation
+	Metadata       ProviderMetadata
+	Endpoint       flamemodel.EndpointPolicy
+	Models         []catalog.Model
 }
 
 var (

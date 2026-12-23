@@ -23,7 +23,7 @@ func (c *ExternalConnector) AdmitProbe(ctx context.Context) (mcpserver.Source, f
 	if u == nil {
 		return mcpserver.Source{}, nil, plugin.ErrUnavailable
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID(), u.source.Digest)
+	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
 	if err != nil {
 		return mcpserver.Source{}, nil, errors.Join(err, u.lease.Close())
 	}

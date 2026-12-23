@@ -1,21 +1,20 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { releaseID } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 import { providerTarget } from "./observation";
 
 describe("Runtime managed credentials", () => {
   const fixture = useRuntimeFixture("managed-credentials", { packages: ["providers", "mcp"] });
 
-  it("keeps references bound to one source, recipient and purpose across restarts", async () => {
+  it("keeps references bound to their recipient across restarts and product updates", async () => {
     const readProvider = async () =>
       (await fixture.client.providers.list({ provider: "openai-compatible" })).items[0]!;
     const { profile, baseUrl, id: provider } = await readProvider();
     if (!profile) throw new Error("provider profile unavailable");
     const { source } = profile;
     const { installationId, release, contributionId } = source;
-    const connector = releaseID(await fixture.packageNamed("flame.mcp"));
+    const connector = await fixture.packageNamed("flame.mcp");
     const evidence = join(fixture.root, "managed-launch.json");
     const process = await fixture.stdio([
       fixture.mcpFixturePath,
@@ -27,23 +26,25 @@ describe("Runtime managed credentials", () => {
     const url = "https://example.invalid/mcp";
     const key = crypto.randomUUID();
     const value = crypto.randomUUID();
+    const providerRecipient = { installationId, contributionId, provider, baseUrl };
+    const mcpRecipient = { installationId: connector.id, server };
     const grants = [
       {
         id: "provider-key",
         value: key,
-        recipient: { installationId, release, contributionId, provider, baseUrl },
+        recipient: { ...providerRecipient, release: "distribution" },
       },
+      { id: "pinned-key", value: key, recipient: { ...providerRecipient, release } },
       {
         id: "previous-release",
         value: key,
-        recipient: { installationId, release: "0".repeat(64), contributionId, provider, baseUrl },
+        recipient: { ...providerRecipient, release: "0".repeat(64) },
       },
       {
         id: "mcp-key",
         value,
         recipient: {
-          ...connector,
-          server,
+          ...mcpRecipient,
           executableId: process.executable.id,
           executableVersion: process.executable.version,
           args: process.args,
@@ -53,13 +54,14 @@ describe("Runtime managed credentials", () => {
       {
         id: "mcp-header",
         value,
-        recipient: { ...connector, server: "managed-http", url, header: "X-Private" },
+        recipient: { ...mcpRecipient, server: "managed-http", url, header: "X-Private" },
       },
     ];
     const config = join(fixture.runtimeStore, "managed-secrets.json");
-    const restart = async (entries: typeof grants) => {
+    const restart = async (entries: typeof grants, updated: string[] = []) => {
       await fixture.stopRuntimeProcess();
       await writeFile(config, JSON.stringify(entries), { mode: 0o600 });
+      for (const name of updated) await fixture.rebuildPackage(name);
       await fixture.startRuntimeProcess();
     };
     await restart(grants);
@@ -79,8 +81,11 @@ describe("Runtime managed credentials", () => {
         credential: reference("provider-key"),
       }),
     ).rejects.toMatchObject(invalid);
+    await expect(
+      fixture.client.providers.update({ ...target, credential: reference("pinned-key") }),
+    ).resolves.toMatchObject({ configured: true, credentialSource: "managed" });
     const saved = await fixture.client.providers.update({
-      ...target,
+      ...(await providerTarget(fixture.client, provider)),
       credential: reference("provider-key"),
     });
     expect(saved).toMatchObject({ configured: true, credentialSource: "managed" });
@@ -130,8 +135,19 @@ describe("Runtime managed credentials", () => {
     ).rejects.toMatchObject(invalid);
 
     const request = { serverId: created.id, version: created.version };
-    await restart(grants);
-    expect(await readProvider()).toMatchObject({ credentialSource: "managed", configured: true });
+    await restart(grants, ["providers", "mcp"]);
+    const updated = await readProvider();
+    expect(updated).toMatchObject({ credentialSource: "managed", configured: true });
+    expect(updated.profile!.source.release).not.toBe(release);
+    expect((await fixture.packageNamed("flame.mcp")).selected.digest).not.toBe(
+      connector.selected.digest,
+    );
+    await expect(
+      fixture.client.providers.update({
+        ...(await providerTarget(fixture.client, provider)),
+        credential: reference("pinned-key"),
+      }),
+    ).rejects.toMatchObject(invalid);
     await expect(
       fixture.client.providers.test(await providerTarget(fixture.client, provider)),
     ).resolves.toMatchObject({ state: "reachable" });
