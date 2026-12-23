@@ -38,7 +38,6 @@ export const composerStyles = stylex.create({
     flexShrink: 0,
     maxWidth: "none",
     gap: space.s1,
-    paddingBlock: 0,
     paddingInline: space.s3,
     marginInlineEnd: space.s2,
     whiteSpace: "nowrap",

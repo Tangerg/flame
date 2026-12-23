@@ -65,10 +65,6 @@ const styles = stylex.create({
           "@media (min-width: 40rem)": "1rem",
         },
         marginInline: "-0.125rem",
-        marginBlock: {
-          default: "0.125rem",
-          "@media (min-width: 40rem)": "0.25rem",
-        },
       },
     },
   },
@@ -112,7 +108,9 @@ const styles = stylex.create({
     "@layer components": {
       maxWidth: "100%",
       minHeight: "var(--button-size)",
-      paddingBlock: "0.375rem",
+      // One line makes exactly this height. Wrapped lines keep the same room around them.
+      paddingBlock:
+        "max(0px, (var(--button-size) - 1lh) / 2 - var(--button-border, 0px))",
       whiteSpace: "normal",
       overflowWrap: "break-word",
     },
@@ -185,7 +183,8 @@ const styles = stylex.create({
     "@layer components": {
       "--button-bg-hover":
         "color-mix(in srgb, var(--default) 60%, transparent)",
-      borderWidth: 1,
+      "--button-border": "1px",
+      borderWidth: "var(--button-border)",
       borderStyle: "solid",
       borderColor: "var(--border)",
     },

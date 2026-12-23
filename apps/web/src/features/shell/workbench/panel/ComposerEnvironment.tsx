@@ -31,7 +31,6 @@ const styles = stylex.create({
   trigger: {
     "--button-fg": color.muted,
     maxWidth: "min(50%, 20rem)",
-    paddingBlock: 0,
     paddingInline: space.s2,
     gap: space.s1_5,
     fontWeight: weight.regular,

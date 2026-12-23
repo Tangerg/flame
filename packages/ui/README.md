@@ -189,6 +189,8 @@ trigger disappears on activation.
   Scope `Tooltip.Provider` to neighboring controls so moving between them
   skips the initial wait. `Tooltip.ButtonGroup` shares that timing and a
   placement across a row. Each hint stays anchored to its own button.
+- Choose a button's height with `size` alone. One line makes exactly that
+  height, with or without an icon or a border, so neighbors line up.
 - Preserve focus while a button is pending. `Button` centers its spinner over
   a plain text label while retaining the label's width and accessible name.
   Use the control's disabled semantics to block repeat activation. Keep keyboard focus, selected value,

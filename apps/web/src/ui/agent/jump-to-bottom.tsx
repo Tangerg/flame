@@ -45,7 +45,7 @@ const styles = stylex.create({
     },
   },
   shown: { pointerEvents: "auto" },
-  request: { gap: space.s1_5, paddingBlock: 0, paddingInline: space.s3 },
+  request: { gap: space.s1_5, paddingInline: space.s3 },
   requestOrigin: {
     position: "absolute",
     visibility: "hidden",

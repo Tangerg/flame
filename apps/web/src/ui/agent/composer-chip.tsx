@@ -23,7 +23,6 @@ export const composerControl = stylex.create({
     minWidth: 0,
     fontSize: { default: null, "@container composer (width < 380px)": "var(--fs-ui-sm)" },
     gap: { default: space.s1_5, [compact]: space.s1 },
-    paddingBlock: space.s0_5,
     paddingInline: { default: space.s2, [compact]: space.s1 },
   },
 });

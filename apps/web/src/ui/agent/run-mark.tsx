@@ -41,8 +41,8 @@ const styles = stylex.create({
     display: "grid",
     placeItems: "center",
     flexShrink: 0,
-    width: "1.5em",
-    height: "1.5em",
+    width: "1lh",
+    height: "1lh",
   },
   outcome: { display: "flex" },
 });
