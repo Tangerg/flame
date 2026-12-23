@@ -63,14 +63,17 @@ export function reconcileMessageIdentity(
       ? view.messages
           .filter((message) => message.id !== fromId)
           .map((message) =>
-            message.id === toId && association
+            message.id === toId
               ? {
                   ...message,
-                  steer: {
-                    ...association,
-                    ...message.steer,
-                    ...(steer ? { ...steer, delivery: undefined } : {}),
-                  },
+                  localId: source?.localId ?? message.localId,
+                  ...(association && {
+                    steer: {
+                      ...association,
+                      ...message.steer,
+                      ...(steer ? { ...steer, delivery: undefined } : {}),
+                    },
+                  }),
                 }
               : message,
           )
@@ -92,19 +95,40 @@ export function reconcileMessageIdentity(
   };
 }
 
-export function reconcileSteerMessages(
+// The Runtime's view knows neither the row a sent message was drawn in nor a message still on
+// its way, so both carry over from the view it replaces.
+export function retainLocalMessages(
   previous: AgentSessionView,
   authoritative: AgentSessionView,
 ): AgentSessionView {
-  const pending = previous.messages.filter(
-    (message) =>
-      message.steer?.delivery &&
-      !message.steer.receipt &&
-      !authoritative.messages.some((current) => current.id === message.id),
-  );
-  return pending.length
-    ? { ...authoritative, messages: [...authoritative.messages, ...pending] }
-    : authoritative;
+  const local = previous.messages.filter(({ localId }) => localId !== undefined);
+  if (local.length === 0) return authoritative;
+  const published = new Set(authoritative.messages.map(({ id }) => id));
+  const rows = new Map<string, string | undefined>();
+  const pending: Message[] = [];
+  for (const message of local) {
+    if (published.has(message.id)) rows.set(message.id, message.localId);
+    else if (message.steer) {
+      if (message.steer.delivery && !message.steer.receipt) pending.push(message);
+    } else if (message.runId === null && previous.historyId === authoritative.historyId) {
+      // The watch can publish an opening message before its receipt names it.
+      const opening = authoritative.messages.findLast(
+        ({ id, inputOrigin }) =>
+          inputOrigin === "opening" && !previous.messages.some((known) => known.id === id),
+      );
+      if (opening) rows.set(opening.id, message.localId);
+      else pending.push(message);
+    }
+  }
+  return {
+    ...authoritative,
+    messages: [
+      ...authoritative.messages.map((message) =>
+        rows.has(message.id) ? { ...message, localId: rows.get(message.id) } : message,
+      ),
+      ...pending,
+    ],
+  };
 }
 
 export function dropMessage(view: AgentSessionView, id: string): AgentSessionView {

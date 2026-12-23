@@ -4,7 +4,7 @@ import { type SubmitChatInput } from "@/features/agent/public/input";
 import { lookupSlashCommandOwner, SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { reportPluginError } from "@/extensions/errors";
-type Settlement = { status: "accepted"; sessionId: string } | { status: "unknown" | "retired" };
+type Settlement = { status: "accepted" | "unknown" | "retired" };
 
 interface SubmitDeps {
   submission: ComposerSubmission;
@@ -15,7 +15,6 @@ interface SubmitDeps {
   };
   canSend: () => boolean;
   restoreFocus: () => void;
-  onAccepted?: (sessionId: string) => void;
 }
 
 export function submitComposer({
@@ -24,7 +23,6 @@ export function submitComposer({
   first,
   canSend,
   restoreFocus,
-  onAccepted,
 }: SubmitDeps): void {
   const { draft } = submission;
   if (!draft.attachmentsReady || !draft.hasInput) return;
@@ -39,7 +37,6 @@ export function submitComposer({
     if (!canSend()) return;
     const delivery = submission.claimInputDelivery();
     if (!delivery) return;
-    let result: Settlement;
     try {
       const pending = send();
       if (!pending) {
@@ -47,7 +44,7 @@ export function submitComposer({
         return;
       }
       delivery.detachDraft();
-      result = await pending;
+      await pending;
     } catch (error) {
       delivery.settle("restore");
       restoreFocus();
@@ -57,7 +54,6 @@ export function submitComposer({
       return;
     }
     delivery.settle("consume");
-    if (result.status === "accepted") onAccepted?.(result.sessionId);
     restoreFocus();
   };
 

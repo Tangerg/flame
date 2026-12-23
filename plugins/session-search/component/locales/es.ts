@@ -7,7 +7,7 @@ export const es = {
   empty: "Ninguna sesión coincide",
   command: "Buscar sesiones",
   loading: "Cargando…",
-  untitled: "Sesión sin título",
+  untitled: "Nueva sesión",
   failed: "No se pudieron cargar las sesiones",
   unavailable: "La sesión seleccionada no está disponible",
   retry: "Reintentar",

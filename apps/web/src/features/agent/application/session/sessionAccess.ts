@@ -134,6 +134,7 @@ export interface AgentSessionViewPort {
   usePlan(): AgentSessionView["plan"];
   useOpenSet(): AgentSessionView["openSet"];
   useCurrentRootRunning(): boolean;
+  useRunOpening(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;
   useHasPrecedingRootRun(runId: string | null): boolean;
   useRootNarrativeMessages(): Message[];

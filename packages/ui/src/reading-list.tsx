@@ -402,6 +402,7 @@ export function ReadingList<T>({
   trackScrollEdges = false,
   maintainScrollAtEndThreshold,
   initialEndLayoutReady,
+  arrival,
   onFollowChange,
 }: {
   role?: "region" | "group";
@@ -419,6 +420,9 @@ export function ReadingList<T>({
   trackScrollEdges?: boolean;
   maintainScrollAtEndThreshold?: number;
   initialEndLayoutReady?: boolean;
+  // How the reader is taken to an item they just added, wherever they were reading.
+  // Any other new row takes its place at once, so a stream never lags behind.
+  arrival?(item: T): "glide" | "jump" | undefined;
   // The handle is available for search as soon as it mounts. End position
   // is unknown until the initial scroll has released control of the list.
   onFollowChange?(list: ReadingListHandle, atEnd: boolean | undefined): void;
@@ -465,15 +469,34 @@ export function ReadingList<T>({
   const [selected, setSelected] = useState<string[]>([]);
   const [focused, setFocused] = useState<FocusedRow | null>(null);
   const allowFollow = focused?.mode !== "anchor";
-  // A receipt can replace the provisional last key without appending a row.
-  // Let Legend retain its end intent while the new key is still an estimate.
+  // Let Legend retain its end intent while a new last row is still an estimate.
   const tailKey = data.length
     ? keyExtractor(data[data.length - 1]!)
     : undefined;
   const [committedTail, setCommittedTail] = useState(tailKey);
-  useLayoutEffect(() => setCommittedTail(tailKey), [tailKey]);
-  const followEnd = tailKey === committedTail ? FOLLOW_LAYOUT : true;
-  const followingFocus = !!focused && allowFollow && followsEnd;
+  const arriving =
+    tailKey !== undefined && tailKey !== committedTail
+      ? arrival?.(data[data.length - 1]!)
+      : undefined;
+  const takeToArrival = useEffectEvent(() => {
+    if (!arriving || !list || followsEnd) return;
+    const { positionAtIndex, scroll, scrollLength } = list.getState();
+    const below = positionAtIndex(data.length - 1) - scroll - scrollLength;
+    void list.scrollToEnd({
+      animated: arriving === "glide" && below <= scrollLength,
+    });
+  });
+  useLayoutEffect(() => {
+    setCommittedTail(tailKey);
+    takeToArrival();
+  }, [tailKey]);
+  const followEnd =
+    tailKey === committedTail
+      ? FOLLOW_LAYOUT
+      : arriving === "glide"
+        ? { animated: true }
+        : true;
+  const following = allowFollow && followsEnd;
   const [composing, setComposing] = useState<string | null>(null);
   const focusOwner = useRef<{ key: string; target: EventTarget | null } | null>(
     null,
@@ -498,15 +521,15 @@ export function ReadingList<T>({
       publish(list, undefined);
       return;
     }
-    // Growing the form moves the end one layout ahead of the scrollport.
-    if (followingFocus) {
+    // A new line moves the end one layout ahead of the reader who follows it.
+    if (following) {
       publish(list, true);
       return;
     }
     const state = list.getState();
     publish(list, state.isAtEnd);
     return state.listen("isAtEnd", (value) => publish(list, value));
-  }, [list, waitingForInitialEnd, followingFocus]);
+  }, [list, waitingForInitialEnd, following]);
   useLayoutEffect(() => {
     if (!list || !visible) return;
     const shouldFollow = resumeFollowing.current === list;

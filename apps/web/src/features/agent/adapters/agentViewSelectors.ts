@@ -89,6 +89,17 @@ export function createAgentViewSelectors(
     return useActiveAgentView(currentRootRunning);
   }
 
+  // A sent message belongs to no Run until the Runtime publishes the one it opens.
+  function runOpening(view: AgentSessionView): boolean {
+    return view.messages.some(
+      ({ role, runId, steer }) => role === "user" && runId === null && !steer,
+    );
+  }
+
+  function useRunOpening(): boolean {
+    return useActiveAgentView(runOpening);
+  }
+
   function subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void {
     const anyRunning = (state: AgentStoreState) =>
       Object.values(state.sessions).some(({ view }) => currentRootRunning(view));
@@ -191,6 +202,7 @@ export function createAgentViewSelectors(
     usePlan: () => useActiveAgentView((view) => view.plan),
     useOpenSet: () => useActiveAgentView((view) => view.openSet),
     useCurrentRootRunning,
+    useRunOpening,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
     useStopAction,

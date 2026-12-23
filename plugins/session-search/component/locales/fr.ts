@@ -7,7 +7,7 @@ export const fr = {
   empty: "Aucune session ne correspond",
   command: "Rechercher des sessions",
   loading: "Chargement…",
-  untitled: "Session sans titre",
+  untitled: "Nouvelle session",
   failed: "Impossible de charger les sessions",
   unavailable: "La session sélectionnée est indisponible",
   retry: "Réessayer",

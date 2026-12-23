@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 import { clsx } from "clsx";
 import { chevron, Icon, type IconName, reveal } from "@/ui/index";
+import { ArrivingText } from "@/ui/agent/arriving-text";
 import { rowControl } from "@/ui/agent/row-control";
 import {
   ButtonPrimitive,
@@ -252,7 +253,7 @@ function AgentRowLabel({
             clipped && rowStyles.clipped,
           )}
         >
-          {children}
+          {plain ? <ArrivingText>{children}</ArrivingText> : children}
         </span>{" "}
         {note || trailing ? (
           <span

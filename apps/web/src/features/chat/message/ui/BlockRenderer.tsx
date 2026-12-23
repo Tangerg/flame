@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { space } from "@flame/ui/tokens.stylex";
 import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import { messageRowKey, type ToolCall } from "@/features/agent/public/sessionView";
 import { type TranscriptRow, type TurnFacts } from "@/features/agent/public/conversation";
 import {
   planRenderUnits,
@@ -43,7 +43,7 @@ import { DelegatedRunLink } from "@/features/chat/message/ui/DelegatedRunLink";
 import { NarrativeWave } from "@/features/chat/message/ui/NarrativeWave";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
-import { SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
+import { activityLine, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
@@ -224,6 +224,7 @@ export function renderMessageBlocks(
   },
 ) {
   const system = message.role === "system";
+  const rowKey = messageRowKey(message);
   const blocks = system
     ? message.blocks
     : narratedBlocks(message.blocks, facts.toolCalls, standingTool);
@@ -274,6 +275,11 @@ export function renderMessageBlocks(
       message.role === "assistant" &&
       unit.kind === "block" &&
       (unit.block.kind === "text" || (unit.block.kind === "reasoning" && !previous));
+    const opensReply =
+      message.role === "assistant" &&
+      unit.kind === "block" &&
+      unit.block.kind === "text" &&
+      !previous;
     // Approval controls and the focus they hand back to the settled row hold
     // no reader state, so they must not keep the process from folding.
     const activity =
@@ -284,7 +290,7 @@ export function renderMessageBlocks(
           (unit.block.kind === "tool" && !standaloneResults.has(unit.block.itemId))));
     return (
       <motion.div
-        key={renderUnitKey(message.id, unit)}
+        key={renderUnitKey(rowKey, unit)}
         {...(inlineReply ? {} : stepEnter)}
         {...{ [BLOCK_ANCHOR_ATTR]: anchor }}
         onFocusCapture={
@@ -299,7 +305,11 @@ export function renderMessageBlocks(
             : undefined
         }
         className={
-          stylex.props(styles.arrival, seamStep[unitSeam(previous, unit) ?? "none"]).className
+          stylex.props(
+            styles.arrival,
+            seamStep[unitSeam(previous, unit) ?? "none"],
+            opensReply && activityLine.openingText,
+          ).className
         }
       >
         {renderUnit(message.id, unit, facts, ctx, standaloneResults, imageNumber)}
@@ -327,7 +337,7 @@ export function renderMessageBlocks(
     );
     return (
       <div
-        key={renderUnitKey(message.id, first)}
+        key={renderUnitKey(rowKey, first)}
         {...stylex.props(
           seamStep[unitSeam(previous, first) ?? "none"],
           images && styles.promptImages,

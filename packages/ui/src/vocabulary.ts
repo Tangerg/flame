@@ -29,6 +29,7 @@ export const vocab = stylex.create({
   mono: {
     fontFamily: font.mono,
     fontVariantLigatures: "none",
+    textAutospace: "no-autospace",
     "::placeholder": { fontFamily: font.sans },
   },
   // A text area grows with its content up to a reading height, then scrolls.

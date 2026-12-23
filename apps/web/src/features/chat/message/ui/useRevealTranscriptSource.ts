@@ -8,7 +8,7 @@ import {
   revealTranscriptRunResult,
   revealTranscriptSource,
   transcriptRunResultMessageId,
-  transcriptSourceMessageId,
+  transcriptSourceRowKey,
 } from "./revealTranscriptTarget";
 
 interface EarlierHistory {
@@ -36,8 +36,8 @@ export function useRevealTranscriptSource({
     reveal?.kind === "quote" && reveal.source.childRunId === childRunId ? reveal : undefined;
   const result = reveal?.kind === "runResult" && childRunId === undefined ? reveal : undefined;
   const request = quote ?? result;
-  const messageId = quote
-    ? transcriptSourceMessageId(rows, quote.source)
+  const rowKey = quote
+    ? transcriptSourceRowKey(rows, quote.source)
     : result && transcriptRunResultMessageId(rows, result.runId);
   const cursor = history?.cursor;
   const status = history?.status;
@@ -45,7 +45,7 @@ export function useRevealTranscriptSource({
 
   useEffect(() => {
     if (!visible || !request || !setReveal || !list) return;
-    if (!messageId && cursor && status !== "failed") {
+    if (!rowKey && cursor && status !== "failed") {
       if (status === "idle") load?.();
       return;
     }
@@ -59,27 +59,14 @@ export function useRevealTranscriptSource({
           t(result ? "agent.runOutcome.sourceUnavailable" : "reference.sourceUnavailable"),
         );
     };
-    if (messageId) {
+    if (rowKey) {
       const shown = quote
-        ? revealTranscriptSource(list, messageId, quote.source, attempt.signal)
-        : revealTranscriptRunResult(list, messageId, attempt.signal);
+        ? revealTranscriptSource(list, rowKey, quote.source, attempt.signal)
+        : revealTranscriptRunResult(list, rowKey, attempt.signal);
       void shown.then(settle, () => settle(false));
     } else settle(false);
     return () => attempt.abort();
-  }, [
-    visible,
-    request,
-    quote,
-    result,
-    setReveal,
-    list,
-    messageId,
-    cursor,
-    status,
-    load,
-    messages,
-    t,
-  ]);
+  }, [visible, request, quote, result, setReveal, list, rowKey, cursor, status, load, messages, t]);
 
-  return quote?.source.kind === "tool" && messageId ? quote.source.itemId : undefined;
+  return quote?.source.kind === "tool" && rowKey ? quote.source.itemId : undefined;
 }

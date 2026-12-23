@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence } from "motion/react";
 import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
 import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
+import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
   memo,
   useCallback,
@@ -215,7 +216,7 @@ function MessageActionsRow({
 }) {
   return (
     <div
-      data-slot={!user && visibility === "pinned" ? "latest-reply-actions" : undefined}
+      data-slot={visibility === "pinned" ? "latest-reply-actions" : undefined}
       data-reveal={visibility === "hover" ? "hover" : undefined}
       {...stylex.props(
         messageStyles.actions,
@@ -278,9 +279,10 @@ function MessageBlockInner({
     [sessionId, msg, isRunning, editInComposer, confirmDraftReplacement],
   );
 
+  const rowKey = messageRowKey(msg);
   const visibleMaterialOwner = useMemo(
-    () => new MessageVisibleMaterialOwner(sessionId, msg.id),
-    [msg.id, sessionId],
+    () => new MessageVisibleMaterialOwner(sessionId, rowKey),
+    [rowKey, sessionId],
   );
   const acceptedActionMaterialization = messageActionMaterialization(row);
   const visibleMaterialGeneration =
@@ -296,8 +298,7 @@ function MessageBlockInner({
   const actionsVisibility = closesReply
     ? messageActionsVisibility({
         materialization: actionMaterialization,
-        isRunning,
-        isLast,
+        latestReply: !isUser && isLast && !isRunning,
       })
     : "absent";
 

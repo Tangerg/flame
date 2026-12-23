@@ -136,10 +136,17 @@ const styles = stylex.create({
   bodyRows: { paddingBlock: space.s1_5 },
 });
 
+const LINE_HEIGHT = "max(var(--control-height-md), var(--control-target-min))";
+
 export const activityLine = stylex.create({
   row: {
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
+    minHeight: LINE_HEIGHT,
     lineHeight: leading.body,
+  },
+  // Text that opens a reply takes the exact place of the line that waited for it.
+  openingText: {
+    minHeight: LINE_HEIGHT,
+    paddingBlock: `calc((${LINE_HEIGHT} - 1lh) / 2)`,
   },
   group: {
     marginInlineStart: `calc(-1 * ${space.s4})`,

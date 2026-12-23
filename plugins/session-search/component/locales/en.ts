@@ -7,7 +7,7 @@ export const en = {
   empty: "No session matches",
   command: "Search sessions",
   loading: "Loading…",
-  untitled: "Untitled session",
+  untitled: "New session",
   failed: "Could not load sessions",
   unavailable: "The selected session is unavailable",
   retry: "Retry",

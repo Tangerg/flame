@@ -17,6 +17,7 @@ export function createOptimisticUserMessage(input: DraftPart[]): OptimisticUserM
 export function localUserMessage(messageId: string, input: DraftPart[]): Message {
   return {
     id: messageId,
+    localId: messageId,
     role: "user",
     runId: null,
     createdAt: new Date().toISOString(),

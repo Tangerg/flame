@@ -1,6 +1,7 @@
 import type { ReadingListHandle } from "@flame/ui";
 import { isConcealed } from "@flame/ui";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
+import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
   TRANSCRIPT_MESSAGE_ITEM,
   TRANSCRIPT_SESSION,
@@ -68,13 +69,13 @@ export async function revealTranscriptInterrupt(
 
 export function revealTranscriptRunOutcome(
   list: ReadingListHandle,
-  messageId: string,
+  rowKey: string,
   runId: string,
   signal: AbortSignal,
 ) {
   return revealTranscriptTarget(
     list,
-    messageId,
+    rowKey,
     `[data-slot="run-outcome"][data-run-id="${CSS.escape(runId)}"]`,
     signal,
   );
@@ -102,21 +103,22 @@ export function revealTranscriptRunResult(
   );
 }
 
-export function transcriptSourceMessageId(
+export function transcriptSourceRowKey(
   rows: readonly TranscriptRow[],
   { kind, itemId }: TranscriptSource,
 ) {
-  return rows.find(({ message }) =>
+  const row = rows.find(({ message }) =>
     kind === "message"
       ? (message.role === "user" && message.id === itemId) ||
         message.blocks.some((block) => block.kind === "text" && block.itemId === itemId)
       : message.blocks.some((block) => block.kind === "tool" && block.itemId === itemId),
-  )?.message.id;
+  );
+  return row && messageRowKey(row.message);
 }
 
 export function revealTranscriptSource(
   list: ReadingListHandle,
-  messageId: string,
+  rowKey: string,
   source: TranscriptSource,
   signal: AbortSignal,
 ) {
@@ -127,7 +129,7 @@ export function revealTranscriptSource(
       : `[${TRANSCRIPT_MESSAGE_ITEM}="${id}"]`;
   return revealTranscriptTarget(
     list,
-    messageId,
+    rowKey,
     selector,
     signal,
     source.kind === "message" ? `[${TRANSCRIPT_SESSION}]` : undefined,
@@ -136,12 +138,12 @@ export function revealTranscriptSource(
 
 async function revealTranscriptTarget(
   list: ReadingListHandle,
-  messageId: string,
+  rowKey: string,
   selector: string,
   signal: AbortSignal,
   focusAncestor?: string,
 ) {
-  await list.scrollToKey({ key: messageId, animated: false, viewOffset: 24 });
+  await list.scrollToKey({ key: rowKey, animated: false, viewOffset: 24 });
   if (signal.aborted) return false;
   const target = list.getScrollableNode()?.querySelector<HTMLElement>(selector);
   if (!target || isConcealed(target)) return false;

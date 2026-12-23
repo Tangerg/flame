@@ -9,6 +9,7 @@ export {
   AgentActivityDisclosure,
   SETTLED_APPROVAL_SLOT,
 } from "@/ui/agent/activity-disclosure";
+export { ArrivingText } from "@/ui/agent/arriving-text";
 export { AgentComposerChip } from "@/ui/agent/composer-chip";
 export {
   AgentComposerFooter,

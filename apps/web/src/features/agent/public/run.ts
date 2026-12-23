@@ -3,6 +3,7 @@ export {
   useActiveRun,
   useCurrentRootMaterial,
   useIsCurrentRootRunning,
+  useIsRunOpening,
   useRunCancellationPending,
   useRunningTools,
   useStopCurrentRootRun,

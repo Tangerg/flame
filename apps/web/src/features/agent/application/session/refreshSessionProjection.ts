@@ -9,7 +9,7 @@ import {
 } from "@/features/agent/application/session/sessionAccess";
 
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
-import { reconcileSteerMessages } from "@/features/agent/application/view/viewMutations";
+import { retainLocalMessages } from "@/features/agent/application/view/viewMutations";
 import { restoreUnresolvedSteers } from "@/features/agent/application/input/steering";
 interface RefreshSessionProjectionOptions {
   baseline?: SessionView;
@@ -35,11 +35,10 @@ export async function refreshAgentSessionProjection(
   const shared = material.projectAssociatedSharedMaterial(projected.shared);
   const view = shared === projected.shared ? projected : { ...projected, shared };
   const previous = viewPort.getSession(sessionId)?.view;
-  const reconciled = previous ? reconcileSteerMessages(previous, view) : view;
   const committed = viewPort.commitViewRefresh(
     sessionId,
     token,
-    reconciled,
+    previous ? retainLocalMessages(previous, view) : view,
     material.unresolvedOpenings,
   );
   if (!committed) return null;

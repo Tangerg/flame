@@ -7,7 +7,7 @@ export const de = {
   empty: "Keine Sitzung passt",
   command: "Sitzungen durchsuchen",
   loading: "Wird geladen…",
-  untitled: "Unbenannte Sitzung",
+  untitled: "Neue Sitzung",
   failed: "Sitzungen konnten nicht geladen werden",
   unavailable: "Die ausgewählte Sitzung ist nicht verfügbar",
   retry: "Erneut versuchen",

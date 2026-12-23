@@ -180,6 +180,7 @@ export const face = stylex.create({
     fontFamily: "var(--font-mono)",
     letterSpacing: 0,
     fontVariantLigatures: "none",
+    textAutospace: "no-autospace",
   },
 });
 

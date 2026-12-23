@@ -150,7 +150,7 @@ export function SessionRow({
                 </Tooltip.Content>
               </Tooltip>
             )}
-            note={qualifier}
+            note={signal ? undefined : qualifier}
             action={more}
             trailing={signal && <WorkMark signal={signal} />}
           >

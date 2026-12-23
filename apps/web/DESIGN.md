@@ -53,9 +53,10 @@ measure. An icon-only action needs an accessible name on its control.
   icon, in the same place. A folded group shows the most pressing mark inside
   it. Show a failed load as one row that retries.
 - The Session title and sidebar row expose the same actions. Keep the title
-  visible while its details load. Show the welcome layout only for a draft or
-  a confirmed empty Session. Let the dialog finish closing before releasing
-  its opener.
+  visible while its details load. Call an unnamed Session a new one everywhere
+  and write its name in place when it arrives. Show the welcome layout only
+  for a draft or a confirmed empty Session. Let the dialog finish closing
+  before releasing its opener.
 - Show the Project and chosen working directory before opening a Session.
   Browsing a folder keeps a temporary reading context. **New session here**
   uses that exact directory and Project.
@@ -107,7 +108,9 @@ rail when the margin narrows. Leave the title and reading measure in place.
 Animate nearby jumps only when motion is enabled.
 
 Follow incoming output while the reader stays at the end. Scrolling up,
-selecting text or working in a row must leave the passage in place. Scroll
+selecting text or working in a row must leave the passage in place. Sending
+takes the reader to the new message: glide to it within a viewport, and go
+there at once from farther away or with reduced motion. Scroll
 text behind the floating jump control down to the composer edge. Keep the
 gap after the last reply inside the transcript. The jump control returns
 focus to the reading region before it disappears. A paused
@@ -125,8 +128,9 @@ Keep the live Run mark anchored beside the workspace controls. A waiting Run
 needs a decision. For a running Run, use its active tool items, including work
 resumed after approval. Slow the mark while waiting and keep it still with
 reduced motion. Show a brief check only for an observed, confirmed completion.
-Keep unresolved outcomes reachable. Align the initial thinking cue with the
-first reasoning row and replace it without painting both over each other.
+Keep unresolved outcomes reachable. Show the initial thinking cue with the
+sent message. Put the first line of the reply, reasoning or text, in the cue's
+exact place and replace it without painting both over each other.
 
 Show one activity line per tool at its transcript position. Put the action,
 target and outcome on that line. Open it to inspect the actual arguments,
@@ -187,10 +191,12 @@ replacements in context. Keep the edited value and selection when returning
 from a preview or correcting an error. Escape cancels a pending preview or
 returns one step without submitting a decision.
 
-Keep Send and Stop in the same position with separate press targets. When
-an action disappears under keyboard focus, return focus to the draft. Leave
-the user's focus alone if it moved elsewhere. An opening message pending
-acceptance has no delivery verdict. Reserve delivery notices for steer input.
+Keep Send and Stop in the same position with separate press targets. Show
+Stop as soon as a message leaves, and ignore a second press until there is a
+Run to stop. When an action disappears under keyboard focus, return focus to
+the draft. Leave the user's focus alone if it moved elsewhere. An opening
+message pending acceptance has no delivery verdict. Reserve delivery notices
+for steer input.
 
 | When | Show |
 | --- | --- |

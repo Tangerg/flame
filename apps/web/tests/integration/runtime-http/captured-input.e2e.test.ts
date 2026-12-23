@@ -282,7 +282,6 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
       const prompt = "    E2E_RUN example()\n        return result\n\n";
       const next = "Review @";
-      const observedSessions: string[] = [];
       const { startFileReference } = composer.store.getState();
       composer.access.captureAddReference()({ label: "notes.txt:1", text: "Captured context" });
       startFileReference("Review");
@@ -297,18 +296,15 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         sendInput: (id, input) => submitAgentInput(web.agent.dependencies, id, input),
         canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions),
         restoreFocus: () => {},
-        onAccepted: (id) => observedSessions.push(id),
       });
       expect(composer.access.captureSubmission().draft.isEmpty).toBe(true);
       await within(replied.promise, "the Runtime replying to the original input");
-      expect(observedSessions).toEqual([]);
       startFileReference("Review");
       release.resolve();
       await within(settled.promise, "the Web receiving the captured input receipt");
       const snapshot = await fixture.client.sessions.snapshot({ sessionId });
       const recorded = snapshot.items.items.find((item) => item.kind === "user");
       if (refuse) {
-        expect(observedSessions).toEqual([]);
         expect(concurrentItem).toBeTruthy();
         expect(
           snapshot.items.items.filter((item) => item.kind === "user").map((item) => item.id),
@@ -320,7 +316,6 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         expect(composer.access.recallPreviousHistory()).toBe(false);
         return;
       }
-      expect(observedSessions).toEqual([sessionId]);
       if (recorded?.body.type !== "message") throw new Error("opening was not recorded");
       expect(await openingDraft(fixture.client, recorded.body.blocks)).toEqual(original);
       expect(composer.access.captureSubmission().draft.toInput()).toEqual([

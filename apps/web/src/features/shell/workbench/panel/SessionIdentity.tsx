@@ -4,6 +4,7 @@ import { type AgentSessionSummary } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
 import { Button, Tooltip, useClampedText, vocab } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { ArrivingText } from "@/ui/agent/index";
 import { Icon } from "@/ui/icons/index";
 
 const compactIdentity = "@container session-identity (max-width: 18rem)";
@@ -55,7 +56,7 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
   const clipped = useClampedText(text, title, session?.id);
   const label = (
     <span ref={text} dir="auto" {...stylex.props(si.title, typeStep.uiMd)}>
-      {title}
+      <ArrivingText>{title}</ArrivingText>
     </span>
   );
   const header = (more?: ReactElement) => (

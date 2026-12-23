@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
-import { type ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import { space } from "@flame/ui/tokens.stylex";
 import { clsx } from "clsx";
 import { useMotion } from "@/lib/motion";
@@ -30,7 +30,9 @@ export function MessageTurn({
   turnResults?: TurnResults;
 }) {
   const { enterUp } = useMotion();
-  const { message } = props.row;
+  const { message, runOwner } = props.row;
+  // A row scrolled back into view mounts again, but only a message sent just now arrives.
+  const [arrives] = useState(() => props.isLast && message.localId !== undefined);
   const respondsToPrompt =
     previous?.role === "user" &&
     message.role === "assistant" &&
@@ -45,9 +47,7 @@ export function MessageTurn({
   const waiting =
     message.role === "user" &&
     !message.steer &&
-    props.isRunning &&
-    props.row.runOwner.kind === "owned" &&
-    props.row.runOwner.status === "running" &&
+    (runOwner.kind === "unassigned" || (props.isRunning && runOwner.status === "running")) &&
     (!next ||
       (next.role === "assistant" &&
         next.runId === message.runId &&
@@ -56,7 +56,7 @@ export function MessageTurn({
         )));
   return (
     <motion.div
-      {...(message.role === "user" ? enterUp : {})}
+      {...(arrives ? enterUp : {})}
       className={clsx(
         stylex.props(
           styles.turn,

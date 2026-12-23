@@ -7,6 +7,7 @@ import {
   useEarlierHistoryCursor,
 } from "@/features/agent/public/conversation";
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
+import { messageRowKey } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
 import { useActiveHistoryId, useSessionEmpty } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
@@ -203,10 +204,11 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     reveal?.kind === "request" && reveal.childRunId === null
       ? transcriptInterruptMessageId(rows, reveal.itemId)
       : undefined;
-  const outcomeMessageId =
+  const outcomeRow =
     reveal?.kind === "runOutcome"
-      ? rows.findLast((row) => row.terminalRun && row.message.runId === reveal.runId)?.message.id
+      ? rows.findLast((row) => row.terminalRun && row.message.runId === reveal.runId)
       : undefined;
+  const outcomeRowKey = outcomeRow && messageRowKey(outcomeRow.message);
 
   useEffect(() => {
     const { runId, finishedAt, status, outcome } = root;
@@ -251,7 +253,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     if (reveal.kind === "request" && !requestMessageId) return;
     const isCurrentOutcome =
       reveal.kind === "runOutcome" && root.runId === reveal.runId && root.status === "finished";
-    if (reveal.kind === "runOutcome" && !outcomeMessageId && !isCurrentOutcome) return;
+    if (reveal.kind === "runOutcome" && !outcomeRowKey && !isCurrentOutcome) return;
 
     const complete = () => setReveal((current) => (current === reveal ? null : current));
     if (
@@ -263,7 +265,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       complete();
       return;
     }
-    if (!list && (reveal.kind === "request" || outcomeMessageId)) return;
+    if (!list && (reveal.kind === "request" || outcomeRowKey)) return;
     const attempt = new AbortController();
     const unavailable = t(
       reveal.kind === "request"
@@ -278,7 +280,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         markRunOutcomeRead(sessionId, { runId: root.runId, activityAt: root.finishedAt });
       }
     };
-    if (reveal.kind === "runOutcome" && !outcomeMessageId) {
+    if (reveal.kind === "runOutcome" && !outcomeRowKey) {
       const banner = paneRef.current?.querySelector<HTMLElement>(
         `[data-session-run-problem="${CSS.escape(reveal.runId)}"]`,
       );
@@ -298,8 +300,8 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
             attempt.signal,
             motionScale > 0,
           )
-        : reveal.kind === "runOutcome" && list && outcomeMessageId
-          ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
+        : reveal.kind === "runOutcome" && list && outcomeRowKey
+          ? revealTranscriptRunOutcome(list, outcomeRowKey, reveal.runId, attempt.signal)
           : Promise.resolve(false);
     void shown.then(settle, () => settle(false));
     return () => attempt.abort();
@@ -311,7 +313,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     composerQuestionId,
     requestMessageId,
     motionScale,
-    outcomeMessageId,
+    outcomeRowKey,
     messages,
     t,
     root,

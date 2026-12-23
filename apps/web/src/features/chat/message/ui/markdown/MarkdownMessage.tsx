@@ -15,9 +15,17 @@ import { useVisibleTextMaterial } from "@/features/chat/message/ui/messageVisibl
 import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";
 import type { AssistantTextSource, BlockStatus } from "@/features/agent/public/contentBlock";
 import { renderFences, streamingMarkdown } from "./streamMarkdown";
-const loadRenderer = () => import("@/features/chat/message/ui/markdown/MarkdownRenderer");
 
-const MarkdownRenderer = lazy(() => loadRenderer().then((m) => ({ default: m.MarkdownRenderer })));
+// A lazy component suspends on its first render even when its module has long arrived.
+let warmRenderer: typeof import("./MarkdownRenderer").MarkdownRenderer | undefined;
+
+async function loadRenderer() {
+  const { MarkdownRenderer } = await import("./MarkdownRenderer");
+  warmRenderer = MarkdownRenderer;
+  return { default: MarkdownRenderer };
+}
+
+const LazyRenderer = lazy(loadRenderer);
 
 function PendingMarkdown() {
   const t = useT();
@@ -103,9 +111,10 @@ export function MarkdownMessage({
     render?.through,
   );
   const pending = streaming || view.text !== text;
+  const [Renderer] = useState(() => warmRenderer ?? LazyRenderer);
   return (
     <Suspense fallback={<PendingMarkdown />}>
-      <MarkdownRenderer {...view} pending={pending} render={render} />
+      <Renderer {...view} pending={pending} render={render} />
     </Suspense>
   );
 }

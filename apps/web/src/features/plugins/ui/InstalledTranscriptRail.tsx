@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { TranscriptRailInput, TranscriptRailMessage } from "@flame/component-sdk";
 import type { ReadingListHandle } from "@flame/ui";
 import { useActiveConversationMessages } from "@/features/agent/public/conversation";
+import { messageRowKey } from "@/features/agent/public/sessionView";
 import { useMotionScale } from "@/lib/appearance";
 import { useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { tupleKey } from "@/lib/tupleKey";
@@ -63,11 +64,11 @@ export function InstalledTranscriptRail(props: InstalledComponentProps) {
   const records = useActiveConversationMessages();
   const messages = useMemo<TranscriptRailMessage[]>(
     () =>
-      records.map(({ id, role, createdAt, blocks }) => ({
-        id,
-        role,
-        createdAt,
-        text: blocks.flatMap((block) => (block.kind === "text" ? [block.text] : [])),
+      records.map((message) => ({
+        id: messageRowKey(message),
+        role: message.role,
+        createdAt: message.createdAt,
+        text: message.blocks.flatMap((block) => (block.kind === "text" ? [block.text] : [])),
       })),
     [records],
   );

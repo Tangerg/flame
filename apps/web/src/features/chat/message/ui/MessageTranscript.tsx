@@ -11,8 +11,9 @@ import {
   type Ref,
 } from "react";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
-import { type Message } from "@/features/agent/public/sessionView";
+import { messageRowKey, type Message } from "@/features/agent/public/sessionView";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
+import { useMotionScale } from "@/lib/appearance";
 import { dayKey, formatDay } from "@/lib/i18n/relativeTime";
 import { useT } from "@/lib/i18n/index";
 import { TranscriptMark } from "@/ui/index";
@@ -86,7 +87,7 @@ interface TranscriptItem {
   turnResults?: TurnResults;
 }
 
-const itemKey = (item: TranscriptItem) => item.row.message.id;
+const itemKey = (item: TranscriptItem) => messageRowKey(item.row.message);
 
 function sameResults(a?: TurnResults, b?: TurnResults): boolean {
   if (a === b) return true;
@@ -167,6 +168,7 @@ export function MessageTranscript({
   onFollowChange,
 }: Props) {
   const t = useT();
+  const motionScale = useMotionScale();
   const standaloneToolResult = useStandaloneToolResult();
   const { data: session } = useAgentSessionSummary(sessionId);
   const workspacePath = session?.workspace.path;
@@ -180,7 +182,7 @@ export function MessageTranscript({
   const items = useMemo(() => transcriptItems(rows, results), [rows, results]);
   const renderItem = useCallback(
     (item: TranscriptItem) => (
-      <TurnErrorBoundary key={item.row.message.id} resetKey={item.row.message.id}>
+      <TurnErrorBoundary key={itemKey(item)} resetKey={itemKey(item)}>
         <TranscriptTurn
           row={item.row}
           ctx={ctx}
@@ -234,6 +236,10 @@ export function MessageTranscript({
           initialEndLayoutReady={initialEndLayoutReady}
           maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
           onFollowChange={onFollowChange}
+          arrival={({ row }) => {
+            if (row.runOwner.kind !== "unassigned") return undefined;
+            return motionScale > 0 ? "glide" : "jump";
+          }}
           renderItem={renderItem}
         />
       </ToolPathRoot>

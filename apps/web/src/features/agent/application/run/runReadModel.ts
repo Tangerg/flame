@@ -81,6 +81,10 @@ export function useIsCurrentRootRunning(): boolean {
   return agentAccess.view.useCurrentRootRunning();
 }
 
+export function useIsRunOpening(): boolean {
+  return useAgentDependencies().view.useRunOpening();
+}
+
 interface SessionProblemNotice {
   readonly error: AgentProblem;
   readonly runId?: string;

@@ -11,6 +11,7 @@ import { Button, Tooltip } from "@flame/ui";
 import { Icon } from "@/ui/index";
 import {
   useCurrentRootMaterial,
+  useIsRunOpening,
   useRunCancellationPending,
   useStopCurrentRootRun,
 } from "@/features/agent/public/run";
@@ -34,6 +35,7 @@ function SendButton() {
   const deliveryPending = composerAccess.useInputDeliveryPending();
   const stop = useStopCurrentRootRun();
   const root = useCurrentRootMaterial();
+  const opening = useIsRunOpening();
   const stopping = useRunCancellationPending(root.runId);
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const activeSessionId = useActiveSessionId();
@@ -55,10 +57,10 @@ function SendButton() {
     [composerAccess],
   );
 
-  const showStop = root.running || root.status === "waiting" || stopping;
+  const showStop = opening || root.running || root.status === "waiting" || stopping;
   const steering = root.running && hasInput;
   const sendEnabled = needsFolder ? ready : canSend && hasInput;
-  const disabled = showStop ? !stop || !runtimeAvailable || stopping : !sendEnabled;
+  const disabled = showStop ? !opening && (!stop || !runtimeAvailable || stopping) : !sendEnabled;
   const shortcut = bindings.find(
     (binding) =>
       binding.handler &&
@@ -108,11 +110,13 @@ function SendButton() {
           shortcut={!disabled && !needsFolder && shortcut ? shortcutLabel(shortcut) : undefined}
           focusableWhenDisabled
           disabled={disabled}
+          // The Run is about to appear. Until then a double press must not stop it.
+          aria-disabled={opening || undefined}
           isPending={showStop ? stopping : sending}
           aria-label={label}
           aria-describedby={showStop ? undefined : warningId}
           aria-haspopup={!showStop && needsFolder ? "dialog" : undefined}
-          onClick={showStop ? cancel : submit}
+          onClick={opening ? undefined : showStop ? cancel : submit}
           variant={variant}
           isIconOnly
           {...stylex.props(composerStyles.cornerAction)}

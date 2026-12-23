@@ -58,6 +58,7 @@ import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useConsoleChannel } from "./channel";
 
 const terminalStyles = `${terminalCSS}
+.xterm { text-spacing-trim: space-all; text-autospace: no-autospace; }
 [data-terminal-split-icon="columns"] { display: none; }
 /* Two 310px terminals and the gap between them. */
 @container flame-terminal (min-width: 628px) {

@@ -13,6 +13,8 @@ export const PIERRE_APPEARANCE = `:host {
 }
 [data-code] {
   font-variant-ligatures: none;
+  text-spacing-trim: space-all;
+  text-autospace: no-autospace;
 }
 [data-code] [data-line] {
   -webkit-user-select: text;

@@ -44,10 +44,7 @@ function ConversationContent({ ready, sessionId, fullWidth }: ConversationConten
       <AgentSurfaceHeader corner="window" className="agent-conversation-header">
         {ready && (
           <>
-            <SessionIdentity
-              session={session}
-              title={sessionId ? sessionDisplayTitle(t, session?.title) : t("session.draft")}
-            />
+            <SessionIdentity session={session} title={sessionDisplayTitle(t, session?.title)} />
             {session && <RunStatus sessionId={session.id} />}
           </>
         )}
