@@ -82,9 +82,8 @@ type entry struct {
 	// answers are the client reads that find their source here. An ended
 	// instance keeps them: a call starts its successor.
 	answers []invalidation.Resource
-	// untried holds until the first attempt of an on-demand backend settles.
-	// A read starts that attempt, so none was turned away before it.
-	untried bool
+	// refused records that a call was turned away since a source last arrived.
+	refused bool
 }
 
 type instance struct {
@@ -256,6 +255,7 @@ func (e *entry) withdrawLocked() *instance {
 	if e.attempt != nil {
 		e.attempt.cancel()
 		e.attempt = nil
+		e.refused = true
 	}
 	live := e.live
 	e.live = nil
@@ -293,13 +293,16 @@ func (b *Backends) publishToolsLocked() {
 	}
 }
 
-// answerLocked publishes only the reads that gained or lost their source. A
-// notice repeats the read, so a notice for every new instance would restart
-// forever a backend that ends on each read.
+// answerLocked has clients repeat the reads that lost their source, and those
+// it turned away before a source arrived. A notice for every new instance would
+// restart forever a backend that ends on each read.
 func (b *Backends) answerLocked(current *entry, answers []invalidation.Resource) {
-	gained, lost := lo.Difference(answers, current.answers)
+	repeated := lo.Without(current.answers, answers...)
+	if current.refused {
+		repeated = append(repeated, answers...)
+	}
 	current.answers = answers
-	for _, resource := range append(gained, lost...) {
+	for _, resource := range repeated {
 		b.config.Publish.Notify(invalidation.Notice{Resource: resource})
 	}
 }

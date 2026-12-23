@@ -447,8 +447,9 @@ catalog changes. A contribution subscription stays bound to its captured
 installation, release and contribution. Runtime rechecks that endpoint
 on an affected server or installation change even without a component.
 Unrelated component events do not revoke it. MCP lifecycle and exposure changes invalidate `mcp`.
-A backend that becomes reachable, or stops being reachable, also invalidates
-the catalogs that resolve one of its roles, such as `models`. Published
+A backend that stops being reachable, or becomes reachable after it turned a
+call away, also invalidates the catalogs that resolve one of its roles, such
+as `models`. Published
 tool definitions, effective exposure and changes to the workflow or skill
 sources that supply built-in tools invalidate `tools`. Listing the tools
 queries skill discovery without recording a Run capture. Changes to approval

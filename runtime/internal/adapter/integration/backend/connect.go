@@ -11,7 +11,6 @@ import (
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -76,11 +75,7 @@ func (b *Backends) beginLocked(ctx context.Context, target mcpserver.Server, pol
 	if err := frame.ContextError(ctx); err != nil {
 		return nil, nil, err
 	}
-	_, known := b.entries[target.ID()]
 	current := b.entryLocked(target.ID())
-	if !known {
-		current.untried = target.OnDemand
-	}
 	var resume *instance
 	switch policy {
 	case keepMatching:
@@ -91,13 +86,11 @@ func (b *Backends) beginLocked(ctx context.Context, target mcpserver.Server, pol
 		if current.attempt != nil {
 			return current.attempt, nil, nil
 		}
-		if current.live != nil {
-			return nil, nil, nil
-		}
-		switch {
-		case current.resume != nil && current.resume.server.SameConnection(target):
+		if current.resume != nil && current.resume.server.SameConnection(target) {
 			resume = current.resume
-		case !target.OnDemand:
+		}
+		if current.live != nil || resume == nil && !target.OnDemand {
+			current.refused = true
 			return nil, nil, nil
 		}
 	}
@@ -132,24 +125,23 @@ func (a *attempt) run() {
 		return
 	}
 	a.entry.attempt = nil
-	var answers []invalidation.Resource
-	switch {
-	case err == nil:
+	if err == nil {
 		a.entry.live, a.entry.resume = live, nil
-		answers = live.answers
-		if a.entry.untried {
-			a.entry.answers = answers
-		}
 		b.watchers.Add(1)
 		go b.watch(a.entry, live)
-	case errors.Is(err, errSourceWithdrawn):
+		b.publishLocked(a.target.ID())
+		b.answerLocked(a.entry, live.answers)
+		a.entry.refused = false
+		return
+	}
+	if errors.Is(err, errSourceWithdrawn) {
 		delete(b.entries, a.target.ID())
-	default:
+	} else {
 		a.entry.failure, a.entry.cause = failure, err
 	}
-	a.entry.untried = false
 	b.publishLocked(a.target.ID())
-	b.answerLocked(a.entry, answers)
+	b.answerLocked(a.entry, nil)
+	a.entry.refused = true
 }
 
 func (a *attempt) execute() (live *instance, failure mcpserver.ConnectionFailure, err error) {
