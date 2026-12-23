@@ -581,6 +581,12 @@ function gateCaptures(gate: ProviderGate | undefined, body: FakeChatRequest): ga
   );
 }
 
+// Naming a conversation runs beside its first turn and repeats the same message.
+// Either can arrive first, and a test's gate is about the turn.
+function namesConversation({ messages }: FakeChatRequest): boolean {
+  return String(messages?.[0]?.content).startsWith("Write a short title for a conversation");
+}
+
 // Holds the captured request until the test releases it; reports whether the
 // request was settled there, by its client leaving or by an injected failure.
 async function holdAtGate(gate: ProviderGate, body: FakeChatRequest, response: ServerResponse) {
@@ -604,7 +610,7 @@ export async function startFakeProvider(
   let providerCalls = 0;
   const answerChat = async (request: IncomingMessage, response: ServerResponse) => {
     const body = await requestJson(request);
-    const gate = currentGate();
+    const gate = namesConversation(body) ? undefined : currentGate();
     const captured = gateCaptures(gate, body) ? gate : undefined;
     if (captured && (await holdAtGate(captured, body, response))) return;
     // Once captured, a failing gate keeps failing every request in its scenario.

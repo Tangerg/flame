@@ -1,127 +1,50 @@
-import * as stylex from "@stylexjs/stylex";
-import { useRef, useState } from "react";
-import { isImeKey, vocab, Input, Alert, Icon, Button } from "@flame/ui";
+import { Alert, Button } from "@flame/ui";
+import { useActiveSessionProblem } from "@/features/agent/public/run";
 import { useActiveSession } from "@/features/agent/public/session";
-import { useRelocateSession } from "@/features/agent/public/session";
-import { BannerAction } from "@/features/shell/workbench/panel/BannerAction";
+import { useComposer } from "@/features/composer/public/composer";
+import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { useT } from "@/lib/i18n/index";
-import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
-import { face, type as typeStep } from "@flame/ui/tokens.stylex";
-const cw = stylex.create({
-  field: { width: "calc(var(--spacing) * 72)", maxWidth: "100%" },
-});
+import { splitFilePath } from "@/lib/path";
 
+type SessionProblem = ReturnType<typeof useActiveSessionProblem>;
+
+/** The Runtime can find the folder gone before the client reads it again. */
+export function refusedWithoutFolder(problem: SessionProblem): boolean {
+  return problem?.error.code === "workspace_unavailable";
+}
+
+/** A Session keeps its folder for good, so without it the work goes on in another Session. */
 export function CwdMissingBanner() {
   const t = useT();
   const session = useActiveSession();
-  const relocateEnabled = useRuntimeCapability("relocate");
-  const relocate = useRelocateSession();
-  const [edit, setEdit] = useState<{
-    target: Readonly<{ id: string; version: string; relocate: typeof relocate }>;
-    path: string;
-  } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
+  const problem = useActiveSessionProblem();
+  const composer = useComposer();
+  const { startSessionLike } = useWorkIndexActions();
 
-  if (session?.workspace.availability !== "unavailable") return null;
-  const editing = edit?.target.id === session.id ? edit : null;
-
-  const cancelEdit = () =>
-    setEdit((current) => (current?.target === editing?.target ? null : current));
-  const submit = async (): Promise<void> => {
-    const submitted = editing;
-    if (!submitted?.path.trim() || submitting.current) return;
-    submitting.current = true;
-    setBusy(true);
-    const ok = await submitted.target.relocate(submitted.target.id, submitted.target.version, {
-      cwd: submitted.path,
-    });
-    submitting.current = false;
-    setBusy(false);
-    if (ok) {
-      setEdit((current) => (current === submitted ? null : current));
-    }
-  };
-
+  if (!session) return null;
+  const { path, availability } = session.workspace;
+  const refused = refusedWithoutFolder(problem);
+  if (availability !== "unavailable" && !refused) return null;
   return (
     <Alert status="warning">
       <Alert.Indicator />
       <Alert.Content>
-        <Alert.Description>
-          <div {...stylex.props(vocab.min)}>
-            <div {...stylex.props(sh.bannerBody, vocab.strong, typeStep.uiMd)}>
-              {t("cwdMissing.title")}
-            </div>
-            <div
-              {...stylex.props(sh.bannerBody, sh.selectable, vocab.muted, typeStep.uiSm, face.mono)}
-            >
-              {session.workspace.path}
-            </div>
-            <div {...stylex.props(sh.bannerBody, vocab.muted, typeStep.uiSm)}>
-              {t("cwdMissing.body")}
-            </div>
-            {relocateEnabled && (
-              <div {...stylex.props(sh.bannerActions)}>
-                {editing ? (
-                  <div {...stylex.props(vocab.lineTight)}>
-                    <Input
-                      type="text"
-                      value={editing.path}
-                      onChange={(e) => {
-                        const path = e.target.value;
-                        setEdit((current) =>
-                          current?.target === editing.target ? { ...current, path } : current,
-                        );
-                      }}
-                      onKeyDown={(e) => {
-                        if (isImeKey(e.nativeEvent)) return;
-                        if (e.key === "Enter") void submit();
-                        if (e.key === "Escape") cancelEdit();
-                      }}
-                      placeholder={t("cwdMissing.placeholder")}
-                      aria-label={t("cwdMissing.placeholder")}
-                      autoFocus
-                      readOnly={busy}
-                      aria-disabled={busy || undefined}
-                      spellCheck={false}
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      {...stylex.props(cw.field, vocab.mono)}
-                    />
-                    <BannerAction
-                      label={t("cwdMissing.action.apply")}
-                      onClick={() => void submit()}
-                      pending={busy}
-                      primary
-                    />
-                    <BannerAction
-                      label={t("cwdMissing.action.cancel")}
-                      onClick={cancelEdit}
-                      disabled={busy}
-                    />
-                  </div>
-                ) : (
-                  <BannerAction
-                    label={t("cwdMissing.action.relocate")}
-                    onClick={() => {
-                      setEdit({
-                        target: Object.freeze({
-                          id: session.id,
-                          version: session.version,
-                          relocate,
-                        }),
-                        path: session.workspace.path,
-                      });
-                    }}
-                    primary
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        </Alert.Description>
+        <Alert.Title title={path}>
+          {t("cwdMissing.title", { folder: splitFilePath(path).name || path })}
+        </Alert.Title>
+        <Alert.Description>{t("cwdMissing.body")}</Alert.Description>
       </Alert.Content>
+      <Button
+        size="sm"
+        variant="tertiary"
+        onClick={() => {
+          if (refused) problem?.dismiss();
+          composer.moveDraft(session.id, "");
+          startSessionLike(session);
+        }}
+      >
+        {t("cwdMissing.action.continue")}
+      </Button>
     </Alert>
   );
 }

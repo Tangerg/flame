@@ -14,7 +14,7 @@ export function PendingSubmissions() {
   const sessionId = useActiveSessionId();
   const generation = useRuntimeGeneration();
   const available = useRuntimeCommandsAvailable();
-  if (!generation || !available) return null;
+  if (!sessionId || !generation || !available) return null;
   return (
     <SubmissionRecovery
       key={JSON.stringify([generation.storeNamespace, generation.processGeneration, sessionId])}
@@ -31,10 +31,7 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
   const labels = useCodeActionLabels();
   const [recovering, setRecovering] = useState<string>();
   const read = useMemo(() => {
-    const list = () => [
-      ...agent.pendingStarts().map((start) => ({ ...start, kind: "start" as const })),
-      ...(sessionId ? agent.pendingHistory(sessionId) : []),
-    ];
+    const list = () => agent.pendingHistory(sessionId);
     let pending: ReturnType<typeof list> | undefined;
     let failure: { error: unknown } | undefined;
     return {
@@ -76,8 +73,7 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
             <Disclosure.Heading>
               <Disclosure.Trigger>
                 <Disclosure.Indicator />
-                {(operation.kind === "start" && operation.summary) ||
-                  t("packages.commands.details")}
+                {t("packages.commands.details")}
                 <code>{operation.key.slice(-8)}</code>
               </Disclosure.Trigger>
               <TextButton
@@ -88,10 +84,6 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
                   if (recovering) return;
                   setRecovering(operation.key);
                   try {
-                    if (operation.kind === "start") {
-                      await operation.recover();
-                      return;
-                    }
                     const deliver = composer.captureDraftRecovery(sessionId);
                     const result = await operation.recover();
                     if (result.userInput) {
@@ -106,13 +98,7 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
                   }
                 }}
               >
-                {t(
-                  operation.kind === "start"
-                    ? "agent.command.retry"
-                    : operation.kind === "fork"
-                      ? "session.fork.resume"
-                      : "session.rollback.resume",
-                )}
+                {t(operation.kind === "fork" ? "session.fork.resume" : "session.rollback.resume")}
               </TextButton>
             </Disclosure.Heading>
             <Disclosure.Content>
@@ -123,13 +109,9 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
                       key: operation.key,
                       kind: operation.kind,
                       workspaceId: operation.workspaceId,
-                      ...(operation.kind === "start"
-                        ? {}
-                        : {
-                            historyId: operation.historyId,
-                            runId: operation.runId,
-                            scope: operation.scope,
-                          }),
+                      historyId: operation.historyId,
+                      runId: operation.runId,
+                      scope: operation.scope,
                     },
                     null,
                     2,

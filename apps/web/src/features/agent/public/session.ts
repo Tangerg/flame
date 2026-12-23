@@ -1,7 +1,11 @@
 export {
+  useActivePlace,
   useActiveSession,
   useActiveSessionWorkspace,
   useActiveSessionId,
+  useConversationKey,
+  useDraftOpening,
+  useDraftPlace,
   useObserveActiveSession,
   resolvedWorkspaceCwd,
   resolvedWorkspaceId,
@@ -15,6 +19,12 @@ export {
   useSetSessionHidden,
 } from "@/features/agent/application/session/sessionList";
 export {
+  sessionPlace,
+  type SessionFolder,
+  type SessionPlace,
+} from "@/features/agent/application/session/sessionPlace";
+export {
+  isBlankSession,
   isSessionHidden,
   type HiddenSessions,
   type SessionListEntry,
@@ -45,14 +55,9 @@ export {
 export { sessionDisplayTitle } from "@/features/agent/presentation/sessionTitle";
 export { useDeleteSession } from "@/features/agent/application/session/deleteSession";
 export { useToggleFavorite } from "@/features/agent/application/session/favoriteSession";
-export type { CreateSessionOptions } from "@/features/agent/application/session/createSession";
 export {
-  useCreateSession,
   useSetSessionModel,
   useSessionFork,
 } from "@/features/agent/application/session/useSessionCommands";
 
 export type { RollbackScope } from "@/features/agent/application/runtimeGateway";
-
-export { useRelocateSession } from "@/features/agent/application/session/relocateSession";
-export { useSetSessionProject } from "@/features/agent/application/session/setSessionProject";

@@ -20,15 +20,13 @@ export function FolderRow({
   signal,
   onToggle,
   onNewSession,
-  canCreateSession,
 }: {
   folder: WorkFolder;
   active: boolean;
   open: boolean;
   signal: WorkSignal | undefined;
   onToggle: () => void;
-  onNewSession: (folder: WorkFolder) => void;
-  canCreateSession: boolean;
+  onNewSession: () => void;
 }) {
   const t = useT();
   const pathId = useId();
@@ -59,13 +57,12 @@ export function FolderRow({
         )
       }
       action={
-        !folder.cwdMissing &&
-        canCreateSession && (
+        !folder.cwdMissing && (
           <Tooltip>
             <Button
               data-chrome-focus=""
               aria-label={t("workIndex.row.newSession", { name: folder.name })}
-              onClick={() => onNewSession(folder)}
+              onClick={onNewSession}
               variant="ghost"
               isIconOnly
               size="sm"

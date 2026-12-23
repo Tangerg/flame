@@ -16,7 +16,6 @@ export function ProjectRow({
   onOpen,
   onToggle,
   onNewSession,
-  canCreateSession,
 }: {
   project: WorkProject;
   active: boolean;
@@ -27,7 +26,6 @@ export function ProjectRow({
   onOpen: () => void;
   onToggle: () => void;
   onNewSession: () => void;
-  canCreateSession: boolean;
 }) {
   const t = useT();
   return (
@@ -64,23 +62,19 @@ export function ProjectRow({
       }
       trailing={signal && <WorkMark signal={signal} />}
       action={
-        canCreateSession && (
-          <Tooltip>
-            <Button
-              data-chrome-focus=""
-              aria-label={t("workIndex.row.newSession", { name: project.name })}
-              onClick={onNewSession}
-              variant="ghost"
-              isIconOnly
-              size="sm"
-            >
-              <Icon name="compose" size="sm" />
-            </Button>
-            <Tooltip.Content>
-              {t("workIndex.row.newSession", { name: project.name })}
-            </Tooltip.Content>
-          </Tooltip>
-        )
+        <Tooltip>
+          <Button
+            data-chrome-focus=""
+            aria-label={t("workIndex.row.newSession", { name: project.name })}
+            onClick={onNewSession}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon name="compose" size="sm" />
+          </Button>
+          <Tooltip.Content>{t("workIndex.row.newSession", { name: project.name })}</Tooltip.Content>
+        </Tooltip>
       }
     >
       {project.name}

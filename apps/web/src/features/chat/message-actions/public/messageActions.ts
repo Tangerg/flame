@@ -2,7 +2,6 @@ export {
   editAndRerunMessage,
   editMessageInComposer,
   forkFromMessage,
-  newSessionForMessage,
   regenerateMessage,
   restoreCheckpoint,
   type HistoryEditScope,
@@ -13,3 +12,4 @@ export {
   type MessageActionsVisibility,
 } from "@/features/chat/message-actions/application/actionBarVisibility";
 export { canEditMessage } from "@/features/chat/message-actions/application/messageActionAvailability";
+export { messageDraftContent } from "@/features/chat/message-actions/application/messageActionContent";

@@ -21,14 +21,13 @@ import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { nextSingleSessionChange, observeInvalidation, watchCatalog, within } from "./observation";
 import { observeWebCatalog, openWebSession } from "./webSessionFixture";
 import { AGENT_SESSIONS_KEY } from "@/features/agent/public/session";
-import { createSessionInWorkspace } from "@/features/agent/application/session/createSession";
 import { readRuntimeSessionSummaries } from "@/features/agent/adapters/runtimeSessionSummary";
 import { WORKSPACE_FOLDERS_KEY } from "@/features/workspace/public/queries";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
   const fixture = useRuntimeFixture("projects", { packages: ["github", "providers"] });
 
-  it("creates a Project Session in the most recently active available workspace", async () => {
+  it("starts a Project Session in its most recently active folder", async () => {
     const project = await fixture.client.projects.create({ name: "Workspace activity precision" });
     const first = await fixture.client.sessions.create({
       projectId: project.id,
@@ -69,17 +68,20 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       [later.card.session.id, "2026-01-02T03:04:05.100000001Z"],
     ]);
     expect(listed.items[1]?.session.title).toBe(later.card.session.title);
-    const { events } = await watchCatalog(fixture.client, { topics: [{ name: "sessions" }] });
     const web = openWebSession(fixture.client, "");
+    const queryKey = [AGENT_SESSIONS_KEY];
     try {
-      const created = await web.agent.access.createSession({ projectId: project.id });
-      expect(created.kind).toBe("selected");
-      if (created.kind === "selected") {
-        await nextSingleSessionChange(events, "sessions", created.sessionId);
-        const session = await fixture.client.sessions.get(asSessionId(created.sessionId));
-        expect(session.card.session.workspaceId).toBe(later.card.session.workspaceId);
-      }
+      await queryClient.fetchQuery({
+        queryKey,
+        queryFn: ({ signal }) => readRuntimeSessionSummaries(fixture.client, signal),
+      });
+      web.agent.access.startDraft({ projectId: project.id });
+      expect(web.agent.access.getDraftPlace()).toMatchObject({
+        projectId: project.id,
+        folder: { workspaceId: later.card.session.workspaceId },
+      });
     } finally {
+      queryClient.removeQueries({ queryKey });
       web.dispose();
     }
   }, 30_000);
@@ -105,11 +107,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     const remote = fixture.createRuntimeClient();
     try {
       await Promise.all([sessions(), folders()]);
-      const local = await createSessionInWorkspace(web.agent.dependencies, {
-        workspaceId,
-        failureTarget: "caller",
-      });
-      expect(local).toBeTruthy();
+      const { id: local } = await web.agent.dependencies.runtime.createSession({ workspaceId });
       expect(queryClient.getQueryState(sessionKey)?.isInvalidated).toBe(false);
       await advance("sessions", "workspaces");
       expect((await sessions()).some((row) => row.id === local)).toBe(true);

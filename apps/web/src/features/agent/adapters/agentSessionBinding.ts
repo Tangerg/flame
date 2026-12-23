@@ -22,6 +22,7 @@ import {
   type AgentInputSettlement,
   type AgentOpeningAcceptance,
 } from "@/features/agent/application/input/inputSubmission";
+import { replaceCachedRead } from "@/lib/queryClient";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
@@ -229,7 +230,11 @@ export function bindAgentSession(
       sessionId,
       isCanceled: () => signal.aborted,
       onBegin: () => store().setCommandError(sessionId, null),
-      setStartError: (error) => store().setCommandError(sessionId, error),
+      setStartError: (error) => {
+        store().setCommandError(sessionId, error);
+        // Nothing announces a folder that is gone, so every list still offers it.
+        if (error.code === "workspace_unavailable") void replaceCachedRead();
+      },
       onRejected: () => {
         void refresh();
       },

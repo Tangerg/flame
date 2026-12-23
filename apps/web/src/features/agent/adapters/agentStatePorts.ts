@@ -4,6 +4,7 @@ import { retiredSteerMessageId } from "@/features/agent/application/view/optimis
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
 import { WORKSPACE_SETTINGS_VIEW, type Navigator } from "@/lib/navigation";
 import { closeOpenSession } from "@/features/agent/application/session/sessionSelectionModel";
+import { createSessionDraft } from "@/features/agent/adapters/sessionDraft";
 import {
   isEmptySession,
   type AgentSessionLifecycle,
@@ -142,6 +143,7 @@ export function createAgentState(
     }
   };
 
+  const draft = createSessionDraft(navigation, sessionStore, goToSession);
   const refreshOwner = projection.refresh();
   const deletedSessionListeners = new Set<(id: string) => void>();
   const closeSession = (id: string, options?: { replace?: boolean }) => {
@@ -155,6 +157,7 @@ export function createAgentState(
     if (next.activeSessionId !== currentSessionId) goToSession(next.activeSessionId, options);
   };
   const state: AgentSessionStatePort = {
+    ...draft.port,
     useActiveSessionId: () => navigation.use((location) => location.session),
     useRunOutcomeReads: () => useAgentSessionStore((state) => state.readOutcomes),
     useChildFailureReads: () => useAgentSessionStore((state) => state.readChildFailures),
@@ -166,6 +169,7 @@ export function createAgentState(
       const store = useAgentSessionStore.getState();
       store.establishOutcomeReads(sessions);
       store.revealChangedSessions(sessions);
+      store.suggestDraftPlace(sessions);
     },
     markRunOutcomeRead: (id, outcome) => {
       if (activeSessionId() === id) useAgentSessionStore.getState().markRunOutcomeRead(id, outcome);
@@ -192,6 +196,7 @@ export function createAgentState(
       const store = useAgentSessionStore.getState();
       store.forgetOutcomeRead(id);
       store.forgetSessionVisibility(id);
+      draft.forgetSession(id);
       for (const listener of deletedSessionListeners) listener(id);
     },
     subscribeDeletedSession: (listener) => {
@@ -280,6 +285,7 @@ export function createAgentState(
       stopNavigation();
       stopLifecycle();
       lifecycleListeners.clear();
+      draft.dispose();
       retirePendingSessionOpen();
       deletedSessionListeners.clear();
       refreshOwner.dispose();

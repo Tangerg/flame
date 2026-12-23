@@ -12,14 +12,17 @@ import {
 import { DataError, Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
+import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
+import { useNotifications } from "@/features/notifications/public/notifier";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
 import { useProjectHomeTarget } from "@/features/projects/application/projectHome";
 import { useProjects, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import { ProjectNameDialog } from "@/features/projects/ui/ProjectNameDialog";
 import { ProjectOverview } from "@/features/projects/ui/ProjectOverview";
 import { soleFileBrowser, useWorkspaceViews } from "@/features/workspace/public/views";
+import { useWorkspace } from "@/features/workspace/public/workspace";
 import { space } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
@@ -64,6 +67,9 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const access = useProjectsAccess();
   const actions = useWorkIndexActions();
   const directory = useWorkingDirectory();
+  const { navigation } = useWorkspace();
+  const { messages } = useNotifications();
+  const available = useRuntimeCommandsAvailable();
   const browser = soleFileBrowser(useWorkspaceViews());
   const [edit, setEdit] = useState<ProjectEdit | null>(null);
   const [pending, setPending] = useState<ProjectAction | null>(null);
@@ -106,25 +112,22 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
           <header {...stylex.props(styles.header)}>
             <PanelTitle size="lg">{project.name}</PanelTitle>
             <div {...stylex.props(styles.actions)}>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={!actions.canCreateSession}
-                onClick={() => actions.createSession(project.id)}
-              >
+              <Button variant="primary" size="sm" onClick={() => actions.startSession(project.id)}>
                 <Icon name="plus" size="sm" {...stylex.props(styles.actionIcon)} />
                 {t("projects.home.newSession")}
               </Button>
               {browser && (
                 <Button
-                  disabled={!actions.canCreateSession}
+                  disabled={!available}
                   aria-haspopup="dialog"
                   onClick={({ currentTarget }) =>
-                    directory.open({
-                      kind: "inspect",
-                      projectId: project.id,
-                      browserId: browser.id,
-                      origin: currentTarget,
+                    directory.choose({
+                      confirmLabel: t("projects.home.browseFiles"),
+                      chosen: ({ workspaceId, path }) => {
+                        const visit = { workspaceId, cwd: path };
+                        if (!navigation.openFolder(browser.id, visit, project.id, currentTarget))
+                          messages.notify("warn", t("workspace.view.unavailable.title"));
+                      },
                     })
                   }
                   variant="tertiary"

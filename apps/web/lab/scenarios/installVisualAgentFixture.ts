@@ -14,7 +14,7 @@ import { visualFilePage } from "./filePage";
 import type { Source } from "@flame/runtime-client/wire";
 import { mutationResult } from "@/test/runtimeClient";
 import { type VisualClient } from "./client";
-import { asSessionId, type FlameClient } from "@flame/runtime-client";
+import { type FlameClient } from "@flame/runtime-client";
 import {
   VISUAL_FILE_MENTION_DRAFT,
   VISUAL_WORKSPACE_ID,
@@ -248,10 +248,6 @@ function visualAgentRuntimeGateway(
   let rollback =
     state === "recovery" ? { key: crypto.randomUUID(), draftId: crypto.randomUUID() } : undefined;
   return {
-    startInWorkspace: async () => {
-      throw new Error("The visual fixture cannot dispatch a run");
-    },
-    pendingStarts: () => [],
     pendingHistory(sessionId) {
       if (!rollback || sessionId !== initial.id) return [];
       const { key, draftId } = rollback;
@@ -288,26 +284,21 @@ function visualAgentRuntimeGateway(
         defaults: { ...session.defaults, version: crypto.randomUUID(), model },
       });
     },
-    createSession: async ({ cwd, workspaceId, projectId, model }) => {
-      if (workspaceId && workspaceId !== initial.workspace.id)
+    createSession: async ({ workspaceId, projectId, model }) => {
+      if (workspaceId !== initial.workspace.id)
         throw new Error("This scenario has no task workspaces");
-      sessions.set(initial.id, {
+      const session = {
         ...initial,
         defaults: { version: crypto.randomUUID(), model },
         projectId,
-        workspace: { ...initial.workspace, path: cwd ?? initial.workspace.path },
-      });
-      return { type: "confirmed", sessionId: initial.id };
+      };
+      sessions.set(initial.id, session);
+      return session;
     },
     loadSessionSummary: async (id, signal) => {
       signal?.throwIfAborted();
       return sessions.get(id) ?? null;
     },
-    loadProjectWorkspaceId: async (projectId) =>
-      Array.from(sessions.values()).find(
-        (session) =>
-          session.projectId === projectId && session.workspace.availability === "available",
-      )?.workspace.id,
     deleteSession: async ({ id }) => {
       sessions.delete(id);
     },
@@ -315,27 +306,6 @@ function visualAgentRuntimeGateway(
       const session = sessions.get(sessionId);
       if (!session) throw new Error("visual session not found");
       sessions.set(sessionId, { ...session, favorite });
-    },
-    updateSession: async ({ sessionId, version, title, location, projectId }) => {
-      const session = sessions.get(sessionId);
-      if (!session || session.version !== version) throw new Error("Visual Session changed");
-      const updated = {
-        ...session,
-        version: crypto.randomUUID(),
-        ...(title !== undefined ? { title } : {}),
-        ...(location
-          ? {
-              workspace: {
-                ...session.workspace,
-                id: location.workspaceId ?? session.workspace.id,
-                path: location.cwd ?? session.workspace.path,
-              },
-            }
-          : {}),
-        ...(projectId !== undefined ? { projectId: projectId ?? undefined } : {}),
-      };
-      sessions.set(sessionId, updated);
-      return updated;
     },
     previewSessionFork: async () => {
       throw new Error("The visual fixture has no repository checkout");
@@ -511,6 +481,8 @@ const visualAgentSessions = (
           subscribeLifecycle: (listener) =>
             visual.agent.access.subscribeAgentSessionLifecycle(listener),
           subscribeDeleted: () => () => undefined,
+          subscribeDraftOpened: visual.agent.access.subscribeDraftOpened,
+          conversationKey: visual.agent.access.conversationKey,
         },
       };
     },
@@ -615,6 +587,7 @@ export async function installVisualAgentFixture(
   visual.agent.sessions.store.setState({
     openSessionIds: projectless ? [] : [VISUAL_SESSION_ID],
     lastSessionId: projectless ? "" : VISUAL_SESSION_ID,
+    draftPlace: { folder: { workspaceId: VISUAL_WORKSPACE_ID, path: VISUAL_WORKSPACE_PATH } },
   });
   visual.navigation.go({ session: projectless ? "" : VISUAL_SESSION_ID });
   queryClient.setQueryDefaults([AGENT_SESSIONS_KEY], { staleTime: Infinity });

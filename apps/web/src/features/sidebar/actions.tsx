@@ -115,11 +115,7 @@ function SidebarActions() {
         {t("sidebar.action.search")}
       </AgentRow>
       <div {...stylex.props(vocab.column)}>
-        <AgentRow
-          icon="compose"
-          disabled={!actions.canCreateSession}
-          onClick={() => actions.createSession()}
-        >
+        <AgentRow icon="compose" onClick={() => actions.startSession()}>
           {t("sidebar.action.newSession")}
         </AgentRow>
         <AgentRow

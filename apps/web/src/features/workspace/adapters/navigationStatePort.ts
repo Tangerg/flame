@@ -97,7 +97,7 @@ export function createWorkspaceNavigation(
 
   function rememberWorkspaceLocation(location: AppLocation): void {
     const state = useContextDockStore.getState();
-    if (state.activeSessionScopeId !== (location.session || null)) return;
+    if (state.activeSessionScopeId !== location.session) return;
     const folder = shownFolderVisit(location.view, location.target, state.folderReading?.visit);
     const closedFile = (id: string | null) =>
       id !== null &&
@@ -108,17 +108,13 @@ export function createWorkspaceNavigation(
     if (closedMain || closedDock) {
       if (closedDock !== null) state.closeDockTab(closedDock);
       const view = closedMain ? null : location.view;
-      const dock = closedDock
-        ? location.session
-          ? state.dockTabToShow(WORKSPACE_DOCK_CATALOG)
-          : null
-        : location.dock;
+      const dock = closedDock ? state.dockTabToShow(WORKSPACE_DOCK_CATALOG) : location.dock;
       navigation.go({ view, dock, ...(view === null ? dockAddress(dock) : {}) }, { replace: true });
       return;
     }
     const shown = location.view ?? location.dock;
     if (shown && !folder) state.rememberFileReader(shown);
-    if (!location.dock || !location.session) return;
+    if (!location.dock) return;
     // A full-pane view owns the URL target even when it uses the same reader.
     state.adoptDockLocation(
       location.dock,
@@ -134,7 +130,10 @@ export function createWorkspaceNavigation(
   });
 
   function bindSessions(
-    sessions: Pick<AgentSessions, "getLifecycleSnapshot" | "subscribeLifecycle">,
+    sessions: Pick<
+      AgentSessions,
+      "getLifecycleSnapshot" | "subscribeLifecycle" | "subscribeDraftOpened"
+    >,
   ) {
     let initialLocation = true;
     const present = ({
@@ -148,10 +147,9 @@ export function createWorkspaceNavigation(
       if (activeSessionId && !openSessionIds.includes(activeSessionId)) return;
 
       const state = useContextDockStore.getState();
-      const sessionId = activeSessionId || null;
-      if (!initialLocation && state.activeSessionScopeId === sessionId) return;
+      if (!initialLocation && state.activeSessionScopeId === activeSessionId) return;
       const location = navigation.get();
-      const remembered = state.activateSessionScope(sessionId);
+      const remembered = state.activateSessionScope(activeSessionId);
       // An incoming link supplies its own address. A sidebar Session switch recalls its Dock.
       if (initialLocation || location.dock !== null) rememberWorkspaceLocation(location);
       else if (location.view === null && remembered !== null) {
@@ -159,9 +157,14 @@ export function createWorkspaceNavigation(
       }
       initialLocation = false;
     };
-    const unsubscribe = sessions.subscribeLifecycle(present);
+    const stops = [
+      sessions.subscribeLifecycle(present),
+      sessions.subscribeDraftOpened(useContextDockStore.getState().nameDraftScope),
+    ];
     present(sessions.getLifecycleSnapshot());
-    return unsubscribe;
+    return () => {
+      for (const stop of stops) stop();
+    };
   }
 
   function retireSettingsVisit(): void {
@@ -221,7 +224,7 @@ export function createWorkspaceNavigation(
     const folder = useContextDockStore.getState().folderReading?.visit;
     if (shownFolderVisit(location.view, location.target, folder)) return false;
     const reader = location.view ?? location.dock;
-    if (!location.session || !reader || !registeredView(reader)?.dock) return false;
+    if (!reader || !registeredView(reader)?.dock) return false;
     const address = addressOf(location);
     useContextDockStore.setState({ readingDockViewId: null });
     useContextDockStore.getState().adoptDockLocation(reader, address);
@@ -324,11 +327,6 @@ export function createWorkspaceNavigation(
     target: ViewTarget = {},
   ): void {
     inspectFrom(id, origin, { target: target.target ?? undefined });
-    // A Session owns its Dock tabs. Without one, the view opens in the main pane.
-    if (arrival === "open" && navigation.get().session === "") {
-      navigation.go({ view: id, dock: null, ...target });
-      return;
-    }
     useContextDockStore.setState({ readingDockViewId: id });
     useContextDockStore.getState().adoptDockLocation(id);
     if (arrival === "switch" && navigation.get().view !== null) {

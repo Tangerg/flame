@@ -1,17 +1,8 @@
 import { useCallback } from "react";
 import { useAgentDependencies } from "../agentContext";
 import { type AgentRuntimeGateway } from "../runtimeGateway";
-import { createSessionInWorkspace, type CreateSessionOptions } from "./createSession";
 import { reportSessionError } from "./reportSessionError";
 import { forkSession } from "./forkSession";
-
-export function useCreateSession() {
-  const agent = useAgentDependencies();
-  return useCallback(
-    (options: CreateSessionOptions) => createSessionInWorkspace(agent, options),
-    [agent],
-  );
-}
 
 export function useSetSessionModel() {
   const agent = useAgentDependencies();

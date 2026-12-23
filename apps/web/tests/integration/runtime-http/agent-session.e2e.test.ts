@@ -7,16 +7,14 @@ import {
   asSessionId,
   createFlameClient,
   createHttpTransport,
-  createSidecarClient,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
-import { createSessionInWorkspace } from "@/features/agent/application/session/createSession";
+import { sessionPlace } from "@/features/agent/public/session";
 import { selectOpeningUserMessage } from "@/features/agent/public/sessionView";
-import { newSessionForMessage } from "@/features/chat/message-actions/public/messageActions";
+import { messageDraftContent } from "@/features/chat/message-actions/public/messageActions";
 import { DraftContent } from "@/features/composer/domain/draft";
-import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import {
@@ -41,7 +39,7 @@ import {
   answerText,
 } from "./observation";
 import { transformSSE } from "./transportFaults";
-import { openWebComposer, openWebSession } from "./webSessionFixture";
+import { openWebConversation, openWebSession, sendWebInput } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {
@@ -160,20 +158,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       ).rejects.toMatchObject({ data: { code: "effect_unresolved", recorded: false } });
       await expect(client.goals.get(key)).resolves.toEqual(slot);
 
-      const web = openWebSession(client, sessionId);
-      const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-      web.connection.start(
-        runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
-      );
-      await web.connection.status.refresh();
-      const composer = openWebComposer(web, sessionId);
-      const stopComposer = composer.start();
-      const unbind = bindAgentSession(
-        web.agent.sessionDependencies(),
-        () => client,
-        sessionId,
-        () => {},
-      );
+      const web = await openWebConversation(fixture.baseUrl, client, sessionId);
+      const { composer } = web;
       try {
         const { view } = web.agent.dependencies;
         const synchronize = view.getSession(sessionId)?.synchronize;
@@ -191,23 +177,26 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         if (!summary) throw new Error("Missing session after restart");
         const notes = "Keep these notes with the original session.";
         composer.access.checkpoint(DraftContent.fromText(notes));
-        const destination = newSessionForMessage(composer.access, opening, summary);
-        if (!destination) throw new Error("Missing destination for the interrupted message");
-        const created = await createSessionInWorkspace(web.agent.dependencies, destination);
-        if (!created) throw new Error("The destination session was not selected");
-        const newSessionId = asSessionId(created);
+        web.agent.access.startDraft({ place: sessionPlace(summary) });
+        composer.access.captureDraftRecovery("")(messageDraftContent(opening));
+        expect(composer.access.captureSubmission().draft.toInput()).toEqual(input);
+        const continued = Promise.withResolvers<string>();
+        const stopPage = web.agent.access.subscribeActiveSessionId(continued.resolve);
+        sendWebInput(web, composer);
+        const newSessionId = asSessionId(
+          await within(continued.promise, "the message moving to a new Session"),
+        );
+        stopPage();
         expect((await client.sessions.get(newSessionId)).card.session.workspaceId).toBe(
           fixture.workspaceId,
         );
-        expect(composer.access.captureSubmission().draft.toInput()).toEqual(input);
-        expect((await client.runs.list({ sessionId: newSessionId })).items).toEqual([]);
+        await expect
+          .poll(async () => (await client.runs.list({ sessionId: newSessionId })).items)
+          .toHaveLength(1);
         web.agent.access.selectAgentSession(sessionId);
         expect(composer.access.captureSubmission().draft.value).toBe(notes);
         expect((await client.runs.list({ sessionId })).items.map(({ id }) => id)).toEqual([run.id]);
       } finally {
-        stopComposer();
-        composer.dispose();
-        unbind();
         web.dispose();
       }
 

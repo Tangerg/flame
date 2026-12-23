@@ -104,6 +104,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
       getLifecycleSnapshot: agent.access.getAgentSessionLifecycleSnapshot,
       subscribeLifecycle: agent.access.subscribeAgentSessionLifecycle,
       subscribeDeleted: agent.access.subscribeDeletedAgentSession,
+      conversationKey: agent.access.conversationKey,
     },
     stream,
   );
@@ -191,7 +192,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
       goals.dispose();
       notifications.dispose();
       composer.dispose();
-      directory.dispose();
+      directory.cancel();
       workspace.dispose();
       agent.dispose();
       projection.dispose();

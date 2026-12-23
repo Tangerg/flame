@@ -15,7 +15,7 @@ export function useWorkIndexItems(): WorkIndexItemSpec[] {
 }
 import { type Contributor } from "@/extensions/definePlugin";
 export {
-  createNewSession,
+  startNewSession,
   useWorkIndexActions,
   type WorkIndexActions,
 } from "@/features/navigation/application/workIndexActions";

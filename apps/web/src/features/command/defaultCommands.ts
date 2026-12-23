@@ -2,8 +2,6 @@ import { type ThemeAccess } from "@/features/theme/public/theme";
 import { type AgentAccess } from "@/features/agent/public/agent";
 import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { type ComposerAccess } from "@/features/composer/public/composer";
-import { type RuntimeAccess } from "@/features/connection/public/runtime";
-import { type WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
 import { PROJECT_HOME_VIEW, type ProjectsAccess } from "@/features/projects/public/projects";
 import { sameLocation, type Navigator } from "@/lib/navigation";
 import {
@@ -22,7 +20,7 @@ import {
 } from "@/features/workspace/public/navigation";
 import { definePlugin } from "@/extensions/definePlugin";
 
-import { createNewSession } from "@/features/navigation/public/workIndex";
+import { startNewSession } from "@/features/navigation/public/workIndex";
 type CommandRun = CommandSpec["run"];
 
 interface DefaultCommandRuns {
@@ -154,8 +152,6 @@ export const defaultCommands = (
   agentAccess: AgentAccess,
   composerAccess: ComposerAccess,
   workspaceAccess: WorkspaceAccess,
-  runtimeAccess: RuntimeAccess,
-  directoryAccess: WorkingDirectoryAccess,
   projectsAccess: ProjectsAccess,
   navigation: Navigator,
   themeAccess: ThemeAccess,
@@ -173,8 +169,7 @@ export const defaultCommands = (
         newChat: () => {
           const projectId =
             navigation.get().view === PROJECT_HOME_VIEW ? projectsAccess.home.current() : undefined;
-          workspaceAccess.navigation.closeCompactSidebar();
-          createNewSession(agentAccess, composerAccess, runtimeAccess, directoryAccess, projectId);
+          startNewSession(agentAccess, composerAccess, workspaceAccess, { projectId });
         },
         prepareClose: () => prepareFocusedClose(agentAccess, workspaceAccess, navigation),
         historyBack: () => navigation.back(),

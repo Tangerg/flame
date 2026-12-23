@@ -6,6 +6,8 @@ export interface AgentSessions {
   subscribeActiveSessionId: (listener: (sessionId: string) => void) => () => void;
   subscribeLifecycle: (listener: (state: AgentSessionLifecycle) => void) => () => void;
   subscribeDeleted: (listener: (sessionId: string) => void) => () => void;
+  subscribeDraftOpened: (listener: (sessionId: string) => void) => () => void;
+  conversationKey: (sessionId: string) => string;
 }
 
 export const AGENT_SESSIONS = service<AgentSessions>("flame.agent.sessions");

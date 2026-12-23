@@ -4,6 +4,7 @@ import {
   isErrorType,
   type FlameClient,
   type SessionCard,
+  type SessionInfo,
   type Workspace,
   getWorkspace,
 } from "@flame/runtime-client";
@@ -31,12 +32,20 @@ export async function readRuntimeSessionSummary(
   signal?: AbortSignal,
 ): Promise<AgentSessionSummary | null> {
   try {
-    const { card, defaults } = await client.sessions.get(asSessionId(sessionId), signal);
-    return { ...(await summary(client, card, undefined, signal)), defaults };
+    const session = await client.sessions.get(asSessionId(sessionId), signal);
+    return await runtimeSessionSummary(client, session, signal);
   } catch (error) {
     if (isErrorType(error, "not_found")) return null;
     throw error;
   }
+}
+
+export async function runtimeSessionSummary(
+  client: FlameClient,
+  { card, defaults }: SessionInfo,
+  signal?: AbortSignal,
+): Promise<AgentSessionSummary> {
+  return { ...(await summary(client, card, undefined, signal)), defaults };
 }
 
 async function failedChildren(client: FlameClient, card: SessionCard, signal?: AbortSignal) {

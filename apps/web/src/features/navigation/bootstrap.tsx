@@ -10,7 +10,7 @@ export function createNavigationBootstrapPlugin(
     name: "flame.builtin.navigation-bootstrap",
     requires: { runtimeScope: RUNTIME_SERVER_SCOPE },
     setup(ctx) {
-      ctx.lifetime.defer(picker.dispose);
+      ctx.lifetime.defer(picker.cancel);
       ctx.lifetime.defer(ctx.dependencies.runtimeScope.subscribeReplacement(picker.cancel));
       contributeLayout(ctx.contributions, "app.overlay", {
         id: "navigation.directory-dialog",

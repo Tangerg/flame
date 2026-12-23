@@ -52,8 +52,7 @@ function ProjectGroupNode({
         signal={open ? undefined : groupSignal(group)}
         onOpen={() => access.openHome(group.project.id)}
         onToggle={() => toggle(key)}
-        onNewSession={() => actions.createSession(group.project.id)}
-        canCreateSession={actions.canCreateSession}
+        onNewSession={() => actions.startSession(group.project.id)}
       />
       <Disclosure.Content id={sessionsId} inert={!open}>
         {group.sessions.length > 0 && (
@@ -77,7 +76,8 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
   const showArchived = expanded.has("archived");
   const groups = workIndex.projects;
   const active = groups?.filter((group) => !group.project.archived);
-  const showRead = useRuntimeCommandsAvailable() || groups !== undefined;
+  const available = useRuntimeCommandsAvailable();
+  const showRead = available || groups !== undefined;
   const archived = groups?.filter((group) => group.project.archived) ?? [];
   const hasProjects = showRead && (active === undefined || active.length > 0);
 
@@ -101,7 +101,7 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
       action={{
         ref,
         label: t("projects.create.title"),
-        disabled: !actions.canCreateSession,
+        disabled: !available,
         run: onCreate,
       }}
     >

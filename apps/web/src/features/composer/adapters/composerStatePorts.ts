@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { type AgentSessions } from "@/features/agent/public/services";
 import { followRuntimeGeneration, type RuntimeStream } from "@/features/connection/public/services";
 import {
@@ -9,11 +10,15 @@ import {
 } from "@/features/composer/application/state";
 import { createComposerStore, type DraftCapture } from "@/features/composer/adapters/composerStore";
 export function createComposer(
-  sessions: Pick<AgentSessions, "getLifecycleSnapshot" | "subscribeLifecycle" | "subscribeDeleted">,
+  sessions: Pick<
+    AgentSessions,
+    "getLifecycleSnapshot" | "subscribeLifecycle" | "subscribeDeleted" | "conversationKey"
+  >,
   stream: RuntimeStream,
 ) {
   const owner = createComposerStore();
   const useComposerStore = owner.store;
+  const draftKey = (sessionId: string) => owner.draftKey(sessions.conversationKey(sessionId));
   let stopSessionSync: (() => void) | null = null;
   let disposed = false;
   let inputScope = {};
@@ -64,7 +69,7 @@ export function createComposer(
   // Draft transitions run once in the domain; a mounted editor then shows their result.
   const presentDraft = () => {
     const { activeSessionId, draft } = useComposerStore.getState().composer;
-    if (editor?.draftKey === owner.draftKey(activeSessionId)) editor.restore(draft.content);
+    if (editor?.draftKey === draftKey(activeSessionId)) editor.restore(draft.content);
   };
   const withDraftConfirmation = (
     requestConfirmation: RequestDraftReplacementConfirmation,
@@ -80,7 +85,7 @@ export function createComposer(
     else requestConfirmation(apply);
   };
   const access: ComposerStatePort = {
-    useDraftKey: () => useComposerStore((state) => owner.draftKey(state.composer.activeSessionId)),
+    useDraftKey: () => useComposerStore((state) => draftKey(state.composer.activeSessionId)),
     initialContent: () => useComposerStore.getState().composer.draft.content,
     registerEditor: (value) => {
       editor = value;
@@ -148,8 +153,7 @@ export function createComposer(
       const target = editor;
       const source = inputScope;
       const state = useComposerStore.getState();
-      if (!target || target.draftKey !== owner.draftKey(state.composer.activeSessionId))
-        return null;
+      if (!target || target.draftKey !== draftKey(state.composer.activeSessionId)) return null;
       const draft = state.captureDraft();
       const current = () =>
         !disposed && inputScope === source && editor === target && draft.current();
@@ -177,20 +181,11 @@ export function createComposer(
     getRecoveryDrafts: owner.getRecoveryDrafts,
     useInputDeliveryPending: () =>
       useComposerStore((state) => state.pendingInputDeliveries.has(state.composer.activeSessionId)),
-    captureUnassignedDraftAdoption: () => {
-      const source = inputScope;
-      const { composer, unassignedModel } = useComposerStore.getState();
-      if (composer.activeSessionId) return {};
-      return {
-        model: unassignedModel,
-        beforeSelect(sessionId) {
-          if (!disposed && inputScope === source)
-            useComposerStore.getState().adoptUnassignedDraft(sessionId);
-        },
-      };
+    moveDraft: (from, to) => {
+      if (!disposed) useComposerStore.getState().moveDraft(from, to);
     },
-    captureSubmission: () => {
-      const submission = useComposerStore.getState().captureSubmission();
+    captureSubmission: (sessionId) => {
+      const submission = useComposerStore.getState().captureSubmission(sessionId);
       return {
         ...submission,
         claimInputDelivery: () => {
@@ -274,6 +269,8 @@ export function createComposer(
     },
     useAttachments: (side) => useComposerStore((state) => state.composer.draft[side]),
     useHasInput: () => useComposerStore((state) => state.composer.draft.hasInput),
+    useSessionsWithInput: () =>
+      useComposerStore(useShallow((state) => state.composer.sessionsWithInput())),
     useHasImages: () => useComposerStore((state) => state.composer.draft.hasImages),
     useAttachmentsReady: () => useComposerStore((state) => state.composer.draft.attachmentsReady),
     useReadingImages: () => useComposerStore((state) => state.composer.draft.readingImages),

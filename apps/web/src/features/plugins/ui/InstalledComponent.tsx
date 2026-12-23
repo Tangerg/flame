@@ -49,6 +49,7 @@ import {
   resolvedWorkspaceId,
   useActiveSessionId,
   useActiveSessionWorkspace,
+  useConversationKey,
 } from "@/features/agent/public/session";
 import { useActiveHistoryId, useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { tupleKey } from "@/lib/tupleKey";
@@ -814,6 +815,7 @@ function WorkspaceComponent(props: InstalledComponentProps) {
   const t = useT();
   const composer = useComposer();
   const sessionId = useActiveSessionId();
+  const conversationKey = useConversationKey();
   const selection = useActiveSessionWorkspace();
   const focus = useWorkspaceFileFocus();
   const active = useActiveSessionProject();
@@ -841,7 +843,7 @@ function WorkspaceComponent(props: InstalledComponentProps) {
     return (
       <p role="status">
         {isWorkspaceResolving(selection) || active.pending
-          ? t("packages.module.resolvingWorkspace")
+          ? t("common.loading")
           : t("packages.module.selectWorkspace")}
       </p>
     );
@@ -850,7 +852,7 @@ function WorkspaceComponent(props: InstalledComponentProps) {
   const key =
     folderVisitId ??
     (changesAction
-      ? tupleKey(workspace.workspaceId, sessionId ?? "")
+      ? tupleKey(workspace.workspaceId, conversationKey)
       : tupleKey(workspace.workspaceId, focus.revision.toString(), focus.path));
   const project = folder ? undefined : active.project;
   return (
@@ -874,6 +876,7 @@ function ClientComponent(props: InstalledComponentProps) {
   const composer = useComposer();
   const selection = useActiveSessionWorkspace();
   const sessionId = useActiveSessionId();
+  const conversationKey = useConversationKey();
   const active = useActiveSessionProject();
   const currentFolder = use(WorkspaceFolderContext);
   const folder = props.placement === "workspaceView" ? currentFolder : undefined;
@@ -885,15 +888,14 @@ function ClientComponent(props: InstalledComponentProps) {
   );
   if (!folder && active.pending) return props.fallback ?? <ComponentLoading />;
   const project = folder ? undefined : active.project;
-  const session = folder ? undefined : sessionId;
   return (
     <RenderingComponent
-      key={JSON.stringify([session, workspaceId, project?.id, folder?.id])}
+      key={tupleKey(folder?.id ?? conversationKey, workspaceId ?? "", project?.id ?? "")}
       {...props}
       workspace={workspace}
       project={project}
       folderVisitId={folder?.id}
-      sessionId={session ?? undefined}
+      sessionId={folder ? undefined : sessionId || undefined}
       composer={folder ? undefined : composer}
     />
   );

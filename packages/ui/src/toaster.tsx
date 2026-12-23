@@ -1,5 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Toast } from "@base-ui/react/toast";
 import { X } from "@flame/icons/react";
 import { Button } from "./button";
@@ -83,14 +89,15 @@ const styles = stylex.create({
     maxHeight: `max(0px, calc(${BAND_HEIGHT} - 2 * ${VERTICAL_GUTTER}))`,
     margin: 0,
     padding: "var(--notification-list-padding, 0.5rem)",
-    overflowY: "auto",
     overscrollBehavior: "contain",
-    pointerEvents: "auto",
     listStyleType: "none",
   },
+  // A scroller would cut the shadows of its messages, so the list is one only when it has to be.
+  scroller: { overflowY: "auto", pointerEvents: "auto" },
   item: { minWidth: 0, flexShrink: 0 },
   toast: {
     position: "relative",
+    pointerEvents: "auto",
     padding: "var(--notification-toast-padding, 1rem)",
     borderRadius: radius.floatingPanel,
     borderWidth: 0,
@@ -131,6 +138,16 @@ export function Toaster({
   const listRef = useRef<HTMLOListElement>(null);
   const { toasts } = Toast.useToastManager();
   const newestId = toasts[0]?.id;
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => setScrolls(list.scrollHeight > list.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [toasts]);
   useLayoutEffect(() => {
     const list = listRef.current;
     if (newestId === undefined || !list) return;
@@ -149,10 +166,10 @@ export function Toaster({
         {toasts.length > 0 && (
           <ol
             ref={listRef}
-            // The bounded notification reader must accept keyboard scrolling independently of its buttons.
-            tabIndex={0}
+            // The keyboard can scroll the messages without reaching for their buttons.
+            tabIndex={scrolls ? 0 : undefined}
             aria-label={label}
-            {...stylex.props(styles.list)}
+            {...stylex.props(styles.list, scrolls && styles.scroller)}
           >
             {toasts.map((toast) => (
               <li key={toast.id} {...stylex.props(styles.item)}>

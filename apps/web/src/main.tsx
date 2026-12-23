@@ -86,6 +86,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
       getLifecycleSnapshot: agent.access.getAgentSessionLifecycleSnapshot,
       subscribeLifecycle: agent.access.subscribeAgentSessionLifecycle,
       subscribeDeleted: agent.access.subscribeDeletedAgentSession,
+      conversationKey: agent.access.conversationKey,
     },
     connection.stream,
   );
@@ -225,7 +226,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
         goals.dispose,
         notifications.dispose,
         composer.dispose,
-        directory.dispose,
+        directory.cancel,
         workspace.dispose,
         agent.dispose,
         navigation.dispose,

@@ -93,7 +93,6 @@ export function createBuiltinPlugins(
   const composerAccess = composerOwner.access;
   const workspaceAccess = workspace.access;
   const runtimeAccess = connection.access;
-  const directoryAccess = directory.access;
   const runtimeClient = connection.client;
   const infrastructure: AnyPlugin[] = [
     nativeShell,
@@ -154,8 +153,6 @@ export function createBuiltinPlugins(
       agentAccess,
       composerAccess,
       workspaceAccess,
-      runtimeAccess,
-      directoryAccess,
       projects,
       navigation,
       theme.access,

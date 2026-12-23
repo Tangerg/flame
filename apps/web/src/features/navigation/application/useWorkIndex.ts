@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
 import { useActiveWorkspaceViewId } from "@/features/workspace/public/navigation";
 import { useProjects } from "@/features/projects/public/projects";
@@ -28,6 +29,7 @@ export function useWorkIndex(): WorkIndex {
   const workspace = useActiveSessionWorkspace();
   const showingConversation = useActiveWorkspaceViewId() === null;
   const reviews = useSessionReviews();
+  const unsent = useComposer().useSessionsWithInput();
 
   const content = useMemo(() => {
     const pendingReviews = new Map<string, number>();
@@ -37,6 +39,7 @@ export function useWorkIndex(): WorkIndex {
       folders: folders.data,
       projects: projects.data,
       sessions,
+      keptSessions: new Set([activeSessionId, ...unsent]),
       hiddenSessions,
       readOutcomes,
       childFailureReads,
@@ -46,6 +49,8 @@ export function useWorkIndex(): WorkIndex {
     folders.data,
     projects.data,
     sessions,
+    activeSessionId,
+    unsent,
     hiddenSessions,
     readOutcomes,
     childFailureReads,
@@ -56,7 +61,8 @@ export function useWorkIndex(): WorkIndex {
   return {
     ...content,
     activeSessionId: showingConversation ? activeSessionId : "",
-    activeWorkspaceId: showingConversation ? resolvedWorkspaceId(workspace) : undefined,
+    activeWorkspaceId:
+      showingConversation && activeSessionId ? resolvedWorkspaceId(workspace) : undefined,
     isLoading: folders.isPending && groups === undefined,
     error: folders.isError && groups === undefined ? folders.error : undefined,
     retry: () => void folders.refetch(),

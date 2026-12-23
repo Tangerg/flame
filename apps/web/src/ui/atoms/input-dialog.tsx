@@ -20,6 +20,7 @@ const styles = stylex.create({
 });
 
 interface InputDialogProps {
+  open: boolean;
   title: ReactNode;
   description?: ReactNode;
   label: string;
@@ -35,6 +36,7 @@ interface InputDialogProps {
   onChange?(value: string): void;
   onConfirm(): void;
   onClose(): void;
+  onOpenChangeComplete?(open: boolean): void;
   browse?: { label: string; run(): void };
 }
 
@@ -53,10 +55,11 @@ export function InputDialog(props: InputDialogProps) {
   }, [props.error, props.fieldError]);
   return (
     <Modal
-      open
+      open={props.open}
       onOpenChange={(open) => {
         if (!open) props.onClose();
       }}
+      onOpenChangeComplete={props.onOpenChangeComplete}
     >
       <Modal.Backdrop
         isDismissable={props.dismissible}
@@ -136,7 +139,7 @@ export function InputDialog(props: InputDialogProps) {
               <Modal.Footer>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="tertiary"
                   disabled={props.dismissible === false}
                   onClick={props.onClose}
                 >

@@ -6,13 +6,10 @@ import {
   RpcError,
   type FlameClient,
   type SessionView,
-  type MutationSettler,
   readTaskCatalog,
 } from "@flame/runtime-client";
 import {
   type AgentRuntimeGateway,
-  type SessionLocation,
-  type AgentSessionCreation,
   type PendingHistoryAction,
   type RecoveredOpening,
   type AgentOpeningCommand,
@@ -29,18 +26,12 @@ import {
   unresolvedSteer,
 } from "@/features/agent/adapters/runtimeSessionMaterial";
 import { type AgentCommands } from "@/features/agent/application/agentCommandOwner";
-import { readRuntimeSessionSummary } from "@/features/agent/adapters/runtimeSessionSummary";
+import {
+  readRuntimeSessionSummary,
+  runtimeSessionSummary,
+} from "@/features/agent/adapters/runtimeSessionSummary";
 
-import { RuntimeRunOpenings, type RunStartRecovery } from "./runtimeRunOpenings";
-type CreateSessionMutation = ReturnType<FlameClient["sessions"]["create"]>;
-
-async function workspaceIdentity(client: FlameClient, location: SessionLocation): Promise<string> {
-  return (
-    location.workspaceId ??
-    (await client.workspaces.resolve({ kind: "hostPath", path: location.cwd })).id
-  );
-}
-
+import { RuntimeRunOpenings } from "./runtimeRunOpenings";
 export class RuntimeAgentGateway implements AgentRuntimeGateway {
   constructor(
     private readonly runtimeClient: () => FlameClient,
@@ -51,93 +42,26 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   }
   readonly runOpenings: RuntimeRunOpenings;
 
-  async startInWorkspace(
-    ...[workspaceId, input, model]: Parameters<AgentRuntimeGateway["startInWorkspace"]>
-  ) {
-    let original: RunStartRecovery | undefined;
-    try {
-      const started = await this.runOpenings.start(
-        { kind: "new", opening: { workspaceId, model } },
-        input,
-        (command) => {
-          original = command;
-        },
-      );
-      return { status: "accepted" as const, sessionId: started.sessionId };
-    } catch (error) {
-      if (!original || !mutationSettlementIsUnknown(error)) throw error;
-      return { status: "unknown" as const, idempotencyKey: original.idempotencyKey };
-    }
-  }
-
-  pendingStarts() {
-    const client = this.runtimeClient();
-    return client.runs.pendingStarts().map((command) => ({
-      key: command.idempotencyKey,
-      workspaceId: command.workspaceId,
-      summary: command.input
-        .find((block) => block.kind === "text")
-        ?.text.trim()
-        .slice(0, 80),
-      recover: async () => {
-        if (client !== this.runtimeClient()) throw new Error("The active Runtime changed");
-        return (await this.#sessionMutations.settle(command.retry)).sessionId;
-      },
-    }));
-  }
-
   readonly #pages: SessionPages = new WeakMap();
   #sessionMutations = createMutationSettler();
   async setSessionModel(input: Parameters<AgentRuntimeGateway["setSessionModel"]>[0]) {
     const client = this.runtimeClient();
     await this.#sessionMutations.settle((signal) => client.sessions.setDefaults(input, signal));
   }
-  async createSession(input: Parameters<AgentRuntimeGateway["createSession"]>[0]) {
+  async createSession({
+    workspaceId,
+    projectId,
+    model,
+  }: Parameters<AgentRuntimeGateway["createSession"]>[0]) {
     const client = this.runtimeClient();
-    const workspaceId = await workspaceIdentity(client, input);
-    return this.#observeCreation(this.#sessionMutations, (signal) =>
-      client.sessions.create(
-        {
-          workspaceId,
-          model: input.model,
-          ...(input.projectId ? { projectId: input.projectId } : {}),
-        },
-        signal,
-      ),
+    const session = await this.#sessionMutations.settle((signal) =>
+      client.sessions.create({ workspaceId, model, ...(projectId ? { projectId } : {}) }, signal),
     );
-  }
-
-  async #observeCreation(
-    settler: MutationSettler,
-    open: (signal: AbortSignal) => CreateSessionMutation,
-  ): Promise<AgentSessionCreation> {
-    let original: CreateSessionMutation | undefined;
-    try {
-      const session = await settler.settle((signal) => {
-        original = open(signal);
-        return original;
-      });
-      return { type: "confirmed", sessionId: session.card.session.id };
-    } catch (error) {
-      const command = original;
-      if (!command || !mutationSettlementIsUnknown(error)) throw error;
-      return {
-        type: "unconfirmed",
-        idempotencyKey: command.idempotencyKey,
-        retry: () => this.#observeCreation(settler, (signal) => command.retry({ signal })),
-      };
-    }
+    return runtimeSessionSummary(client, session);
   }
 
   loadSessionSummary(sessionId: string, signal?: AbortSignal) {
     return readRuntimeSessionSummary(this.runtimeClient(), sessionId, signal);
-  }
-
-  async loadProjectWorkspaceId(projectId: string) {
-    for await (const workspace of this.runtimeClient().workspaces.list({ projectId })) {
-      if (workspace.state === "ready") return workspace.id;
-    }
-    return undefined;
   }
 
   async deleteSession(target: Parameters<AgentRuntimeGateway["deleteSession"]>[0]) {
@@ -159,22 +83,6 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     const { preferences } = await client.sessions.get(asSessionId(input.sessionId));
     if (preferences.favorite !== input.favorite)
       await client.sessions.setFavorite({ ...input, version: preferences.version });
-  }
-
-  async updateSession({
-    sessionId,
-    location,
-    ...patch
-  }: Parameters<AgentRuntimeGateway["updateSession"]>[0]) {
-    const client = this.runtimeClient();
-    const session = await client.sessions.update({
-      sessionId: asSessionId(sessionId),
-      ...patch,
-      ...(location ? { workspaceId: await workspaceIdentity(client, location) } : {}),
-    });
-    const saved = await readRuntimeSessionSummary(client, session.id);
-    if (!saved) throw new Error("updated session no longer exists");
-    return saved;
   }
 
   async #previewFork(

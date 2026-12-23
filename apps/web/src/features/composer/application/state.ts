@@ -75,11 +75,9 @@ export interface ComposerStatePort {
   retryPersistence(): void;
   getRecoveryDrafts(): string;
   useInputDeliveryPending(): boolean;
-  captureSubmission(): ComposerSubmission;
-  captureUnassignedDraftAdoption(): {
-    model?: SessionModel;
-    beforeSelect?(sessionId: string): void;
-  };
+  captureSubmission(sessionId?: string): ComposerSubmission;
+  /** Hands over what was typed when the page turns from one conversation to another. */
+  moveDraft(from: string, to: string): void;
   captureDraftRecovery(sessionId: string): ComposerDraftRecovery;
   replaceDraft(input: DraftPart[], requestConfirmation: RequestDraftReplacementConfirmation): void;
   beginDraftRecovery(
@@ -92,6 +90,8 @@ export interface ComposerStatePort {
   captureAddReference(): (reference: ComposerReference) => boolean;
   useAttachments(side: "beforeEditor" | "afterEditor"): readonly ComposerAttachment[];
   useHasInput(): boolean;
+  /** Sessions still holding something unsent. */
+  useSessionsWithInput(): readonly string[];
   useHasImages(): boolean;
   useAttachmentsReady(): boolean;
   useReadingImages(): boolean;

@@ -100,6 +100,14 @@ export function workspaceViewDestination({
   return { target: scope, material, dock: material ? dockByMaterial.get(material) : undefined };
 }
 
+/** A view of a Session has nothing to show before one starts. */
+export function offeredViews(
+  views: readonly WorkspaceViewSpec[],
+  sessionId: string,
+): readonly WorkspaceViewSpec[] {
+  return sessionId ? views : views.filter(({ target }) => target !== "session");
+}
+
 export function isFileBrowser(view: WorkspaceViewSpec | undefined): boolean {
   return view?.target === "workspace" && view.material === "files";
 }

@@ -125,7 +125,10 @@ interface ContextDockActions {
   ) => void;
   remember: (change: Partial<WorkspaceViewMemory>, folderVisitId?: string) => void;
   setToolExpanded: (id: string, expanded: boolean) => void;
+  // "" is the page a new Session starts on. Its Dock is kept like any other.
   activateSessionScope: (sessionId: string | null) => string | null;
+  /** The Dock opened beside a draft goes on with the Session its first message starts. */
+  nameDraftScope: (sessionId: string) => void;
   forgetSessionScopes: (openSessionIds: readonly string[]) => void;
 }
 
@@ -204,7 +207,7 @@ export function createContextDockStore() {
 
   function persistedSessionScopes(state: ContextDockState): [string, PersistedDockScope][] {
     const scopes = [...state.inactiveSessions];
-    if (state.activeSessionScopeId) scopes.push([state.activeSessionScopeId, state]);
+    if (state.activeSessionScopeId !== null) scopes.push([state.activeSessionScopeId, state]);
     return scopes.map(([sessionId, scope]) => [
       sessionId,
       {
@@ -395,10 +398,11 @@ export function createContextDockStore() {
           const state = get();
           if (state.activeSessionScopeId === sessionId) return state.lastViewId;
           const inactiveSessions = new Map(state.inactiveSessions);
-          if (state.activeSessionScopeId)
+          if (state.activeSessionScopeId !== null)
             inactiveSessions.set(state.activeSessionScopeId, parkSession(state));
-          const scope = (sessionId ? inactiveSessions.get(sessionId) : undefined) ?? emptySessionScope();
-          if (sessionId) inactiveSessions.delete(sessionId);
+          const scope =
+            (sessionId !== null ? inactiveSessions.get(sessionId) : undefined) ?? emptySessionScope();
+          if (sessionId !== null) inactiveSessions.delete(sessionId);
           set({
             inspection: null,
             readingDockViewId: null,
@@ -408,14 +412,18 @@ export function createContextDockStore() {
           });
           return scope.lastViewId;
         },
+        nameDraftScope: (sessionId) =>
+          set((state) =>
+            state.activeSessionScopeId === "" ? { activeSessionScopeId: sessionId } : state,
+          ),
         forgetSessionScopes: (openSessionIds) =>
           set((state) => {
-            const open = new Set(openSessionIds);
+            const open = new Set(["", ...openSessionIds]);
             const inactiveSessions = new Map<string, ContextDockSessionScope>();
             for (const [sessionId, scope] of state.inactiveSessions) {
               if (open.has(sessionId)) inactiveSessions.set(sessionId, scope);
             }
-            if (state.activeSessionScopeId && open.has(state.activeSessionScopeId)) {
+            if (state.activeSessionScopeId !== null && open.has(state.activeSessionScopeId)) {
               return { inactiveSessions };
             }
             return {

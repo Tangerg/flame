@@ -10,16 +10,12 @@ import {
   weight,
 } from "@flame/ui/tokens.stylex";
 import { Slot } from "@/extensions/host/Slot";
-import {
-  useActiveSession,
-  useActiveSessionId,
-  type AgentSessionSummary,
-} from "@/features/agent/public/session";
 import { Trans, useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
 import { splitFilePath } from "@/lib/path";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { FolderPicker } from "./FolderPicker";
+import { useStartingPlace, type StartingPlace } from "./startingPlace";
 
 const short = "@container (max-height: 16rem)";
 
@@ -78,17 +74,16 @@ const styles = stylex.create({
 
 /** Fills the empty reading area. It stands clear of the composer, so starting work moves nothing. */
 export function SessionWelcome({ shown }: { shown: boolean }) {
-  const sessionId = useActiveSessionId();
-  const session = useActiveSession();
+  const place = useStartingPlace();
   const { placementTransition, disclosureExitTransition } = useMotion();
   return (
     <AnimatePresence initial={false}>
-      {shown && (!sessionId || session) && (
+      {shown && place && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: placementTransition }}
           // The area grows as the tray folds. Rising by as much holds the title still while it fades.
-          exit={{ opacity: 0, y: -20, transition: disclosureExitTransition }}
+          exit={{ opacity: 0, y: -18, transition: disclosureExitTransition }}
           {...stylex.props(styles.stage)}
         >
           <div {...stylex.props(rc.box, rc.gutter, styles.content)}>
@@ -100,7 +95,7 @@ export function SessionWelcome({ shown }: { shown: boolean }) {
               draggable={false}
               {...stylex.props(styles.companion)}
             />
-            <WelcomeHeading session={session} />
+            <WelcomeHeading place={place} />
             <Slot name="chat.empty" className={stylex.props(styles.setup).className} />
           </div>
         </motion.div>
@@ -109,17 +104,18 @@ export function SessionWelcome({ shown }: { shown: boolean }) {
   );
 }
 
-function WelcomeHeading({ session }: { session: AgentSessionSummary | undefined }) {
+function WelcomeHeading({ place }: { place: StartingPlace }) {
   const t = useT();
-  const path = session?.workspace.path;
-  const folder = path && splitFilePath(path).name;
+  const folder = place.folder && splitFilePath(place.folder.path).name;
   return (
     <h2 {...stylex.props(styles.heading, typeStep.displayLg)}>
       {folder ? (
         <Trans
           i18nKey="welcome.titleInFolder"
           values={{ folder }}
-          components={{ folder: <WelcomeFolder session={session} name={folder} /> }}
+          components={{
+            folder: place.fixed ? <span /> : <WelcomeFolder place={place} name={folder} />,
+          }}
         />
       ) : (
         t("welcome.title")
@@ -128,15 +124,15 @@ function WelcomeHeading({ session }: { session: AgentSessionSummary | undefined 
   );
 }
 
-function WelcomeFolder({ session, name }: { session: AgentSessionSummary; name: string }) {
+function WelcomeFolder({ place, name }: { place: StartingPlace; name: string }) {
   const t = useT();
   return (
-    <FolderPicker session={session} placement="bottom">
-      {({ busy, props }) => (
+    <FolderPicker place={place} placement="bottom">
+      {(menu, props) => (
         <ButtonPrimitive
           {...props}
-          isPending={busy}
           aria-label={t("composer.folder.change", { folder: name })}
+          aria-haspopup={menu ? undefined : "dialog"}
           {...stylex.props(styles.folder)}
         >
           {name}

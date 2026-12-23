@@ -1,8 +1,9 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
-import { AGENT_SESSIONS_KEY } from "@/features/agent/application/session/sessionQueries";
-import { isSessionHidden } from "./sessionListVisibility";
-import { queryClient } from "@/lib/queryClient";
+import {
+  knownAgentSessions,
+  type AgentSessionSummary,
+} from "@/features/agent/application/session/sessionQueries";
+import { isBlankSession, isSessionHidden } from "./sessionListVisibility";
 type SessionStep = 1 | -1;
 
 function stepAgentSession(
@@ -19,8 +20,9 @@ function stepAgentSession(
 
 export function stepActiveAgentSession(agentAccess: AgentDependencies, step: SessionStep): void {
   const hidden = agentAccess.state.getHiddenSessions();
-  const catalog = queryClient.getQueryData<AgentSessionSummary[]>([AGENT_SESSIONS_KEY]) ?? [];
-  const sessions = catalog.filter((session) => !isSessionHidden(session, hidden));
+  const sessions = knownAgentSessions().filter(
+    (session) => !isBlankSession(session) && !isSessionHidden(session, hidden),
+  );
   const active = agentAccess.state.getActiveSessionId();
   const next = stepAgentSession(sessions, active, step);
   if (next !== undefined && next !== active) agentAccess.state.selectSession(next);

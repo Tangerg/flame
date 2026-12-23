@@ -2,18 +2,19 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useSyncExternalStore } from "react";
 import { ConfirmDialog } from "@/ui/index";
 import { Icon } from "@/ui/index";
+import { composerControl } from "@/ui/agent/index";
 import { GlyphSwap, Tooltip, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { useActiveSessionId } from "@/features/agent/public/session";
+import { useActiveSessionId, useConversationKey } from "@/features/agent/public/session";
 import { GOAL_SLASH_COMMAND } from "@/features/goal/application/goalReadModel";
 import { useGoalAccess } from "@/features/goal/public/goals";
 import { useComposer } from "@/features/composer/public/composer";
 import { parseComposerSlashCommand } from "@/features/composer/public/draft";
 import { captureComposerFocus } from "@/features/composer/public/focus";
+
 export function GoalModeIndicator() {
   const sessionId = useActiveSessionId();
-  if (!sessionId) return null;
-  return <SessionGoalModeIndicator key={sessionId} sessionId={sessionId} />;
+  return <SessionGoalModeIndicator key={useConversationKey()} sessionId={sessionId} />;
 }
 
 function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
@@ -46,6 +47,7 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
         }}
         variant="ghost"
         size="md"
+        {...stylex.props(composerControl.base)}
       >
         <GlyphSwap
           rest={

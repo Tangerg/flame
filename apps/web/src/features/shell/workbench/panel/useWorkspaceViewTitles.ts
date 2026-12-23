@@ -17,7 +17,7 @@ const noViewTitles: ViewTitles = new Map();
 
 interface RememberedTitles {
   store: string;
-  session: string;
+  conversationKey: string;
   titles: ViewTitles;
 }
 
@@ -63,7 +63,7 @@ function retainOpenViewTitles(
 export function useWorkspaceViewTitles(
   registered: ReadonlyMap<string, WorkspaceViewSpec>,
   open: ReadonlySet<string>,
-  session: string,
+  conversationKey: string,
   unavailableTitle: (id: string) => WorkspaceViewTitle | undefined,
 ): (id: string) => WorkspaceViewDisplayTitle | undefined {
   const agent = useAgent();
@@ -74,12 +74,12 @@ export function useWorkspaceViewTitles(
   const locale = useLocale();
   const t = useT();
   const [remembered, setRemembered] = useState<RememberedTitles | null>(null);
-  const sameScope = remembered?.store === store && remembered.session === session;
+  const sameScope = remembered?.store === store && remembered.conversationKey === conversationKey;
   const previous = sameScope ? remembered.titles : noViewTitles;
   const titles = store === null ? noViewTitles : retainOpenViewTitles(previous, registered, open);
-  // Names belong to open views in this Session and store, even while their renderers reconnect.
+  // Names belong to open views of this conversation and store, even while their renderers reconnect.
   if (titles !== previous || (remembered !== null && !sameScope)) {
-    setRemembered(store !== null && titles.size > 0 ? { store, session, titles } : null);
+    setRemembered(store !== null && titles.size > 0 ? { store, conversationKey, titles } : null);
   }
   const addressable = new Map(titles);
   for (const [id, view] of registered) {

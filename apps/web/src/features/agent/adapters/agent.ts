@@ -57,7 +57,6 @@ export function composeAgent(
     runOpenings,
   });
   const useObserveActiveSession = createActiveSessionObservation(
-    navigation,
     sessionDependencies,
     client,
     stream.reportConnectionLoss,

@@ -5,12 +5,7 @@ import { t } from "@/lib/i18n/index";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { describeRpcError } from "@/lib/rpcErrors";
 
-import type {
-  AgentSessionSummary,
-  CreateSessionOptions,
-  RollbackScope,
-} from "@/features/agent/public/session";
-import { focusComposer } from "@/features/composer/public/focus";
+import { type RollbackScope } from "@/features/agent/public/session";
 import { type RequestDraftReplacementConfirmation } from "@/features/composer/public/draft";
 import {
   messageDraftContent,
@@ -79,32 +74,6 @@ export function editMessageInComposer(
 ): void {
   if (!messageHasDraftContent(msg)) return;
   composerAccess.replaceDraft(messageDraftContent(msg), requestConfirmation);
-}
-
-export function newSessionForMessage(
-  composer: ComposerAccess,
-  message: Message,
-  session: AgentSessionSummary | undefined,
-): CreateSessionOptions | undefined {
-  if (
-    session?.workspace.availability !== "available" ||
-    !session.workspace.id ||
-    !canEditMessage(message)
-  )
-    return;
-  return {
-    workspaceId: session.workspace.id,
-    projectId: session.projectId,
-    model: session.defaults?.model,
-    failureTarget: "caller",
-    // Selection admits the new session to the composer. Restoring sooner
-    // would discard the message as a write to an unknown destination.
-    afterSelect(target) {
-      if (!composer.captureDraftRecovery(target)(messageDraftContent(message)))
-        throw new Error("The destination draft is no longer available");
-      focusComposer(composer);
-    },
-  };
 }
 
 export type HistoryEditScope = Exclude<RollbackScope, "files">;

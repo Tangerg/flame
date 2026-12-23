@@ -15,8 +15,10 @@ interface Props extends Omit<
 }
 
 const compact = "@container composer (width < 480px)";
-const styles = stylex.create({
-  chip: {
+
+/** The quiet look that worded controls in the composer's footer share. */
+export const composerControl = stylex.create({
+  base: {
     "--button-fg": color.muted,
     minWidth: 0,
     fontSize: { default: null, "@container composer (width < 380px)": "var(--fs-ui-sm)" },
@@ -24,6 +26,9 @@ const styles = stylex.create({
     paddingBlock: space.s0_5,
     paddingInline: { default: space.s2, [compact]: space.s1 },
   },
+});
+
+const styles = stylex.create({
   detail: {
     display: { default: null, "@container composer (width < 330px)": "none" },
     color: color.muted,
@@ -50,7 +55,7 @@ export function AgentComposerChip({
   hint,
   ...props
 }: Props) {
-  const skin = stylex.props(styles.chip);
+  const skin = stylex.props(composerControl.base);
   const value = detail ? `${label}, ${detail}` : label;
   return (
     <Tooltip.Button

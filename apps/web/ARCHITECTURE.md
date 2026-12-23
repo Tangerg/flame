@@ -59,10 +59,11 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    identity, receipt lookup and retry. Web supplies [journal storage](src/features/connection/adapters/runtimeMutationJournalStorage.ts).
    Start, Respond and Steer may retain sensitive input, images and approvals.
    Check unresolved commands on reconnect. Retry only the original request
-   within its scope and deadline. A blank composer captures its generation,
-   options and input before the directory picker opens. Submit one
-   `runs.start` with a new target. A lost reply remains discoverable before
-   a Session ID is available.
+   within its scope and deadline. A new conversation is a [draft](src/features/agent/adapters/sessionDraft.ts)
+   and exists only in the client. Its first message [creates the Session](src/features/agent/application/session/openDraft.ts),
+   observes it behind the draft and moves the input into it, so the message
+   goes the way of every other one. A Session left over by a lost reply has
+   no work and appears in no list.
 3. A Session change can arrive before the admission. Read a coherent view
    and follow `sessions.watch`. Apply changes against the previous cursor.
    Reuse unchanged pages. Freeze actions while a newer batch supersedes
@@ -97,12 +98,12 @@ Dock tab. Opening a material in the main pane preserves the Dock's return
 address. Closing a tab removes its address.
 
 [Dock state](src/features/workspace/adapters/contextDockStore.ts) belongs to one
-Runtime store. The active Session owns its readers. Switching away saves a
-snapshot with fresh read identities, so a late page cannot change a reopened
-file. Pinned files keep their own tabs. Ordinary opens reuse one preview.
-Reload restores paths, lines, modes, pins and material addresses. Page windows
-and scroll positions stay in memory. A folder visit has its own temporary
-reader outside the Session.
+Runtime store. The active Session owns its readers. A draft owns its own until
+its Session takes them over. Switching away saves a snapshot with fresh read
+identities, so a late page cannot change a reopened file. Pinned files keep
+their own tabs. Ordinary opens reuse one preview. Reload restores paths, lines,
+modes, pins and material addresses. Page windows and scroll positions stay in
+memory. A folder visit has its own temporary reader outside the Session.
 
 ## Queries and extensions
 

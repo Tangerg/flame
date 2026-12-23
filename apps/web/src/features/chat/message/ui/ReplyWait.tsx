@@ -13,12 +13,17 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.s2,
     color: color.muted,
-    marginBlockStart: space.s4,
     pointerEvents: "none",
   },
 });
 
-export function ReplyWait({ waiting }: { waiting: boolean }) {
+export function ReplyWait({
+  waiting,
+  styles: placement,
+}: {
+  waiting: boolean;
+  styles?: stylex.StyleXStyles;
+}) {
   const t = useT();
   const visible = useContentVisible();
   const { disclosureTransition } = useMotion();
@@ -31,7 +36,7 @@ export function ReplyWait({ waiting }: { waiting: boolean }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ ...disclosureTransition, delay: disclosureTransition.duration }}
-      {...stylex.props(styles.wait, activityLine.row, type.uiMd)}
+      {...stylex.props(styles.wait, activityLine.row, type.uiMd, placement)}
     >
       <Icon name="brain" size="md" />
       <Loader text={t("reasoning.thinking")} />

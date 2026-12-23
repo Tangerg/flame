@@ -1,84 +1,108 @@
-import type { FlameClient } from "@flame/runtime-client";
-
+import { isErrorType, type FlameClient } from "@flame/runtime-client";
 import { create } from "zustand";
+import type { SessionFolder } from "@/features/agent/public/session";
 import type {
+  DirectoryError,
   DirectorySelection,
-  DirectorySelectionUpdate,
   WorkingDirectoryAccess,
 } from "@/features/navigation/application/workingDirectoryPicker";
+
 export function createWorkingDirectoryPicker(
   chooseDirectory: () => Promise<string | null>,
   canBrowse: () => boolean,
   currentRuntimeEndpoint: () => string,
   runtimeClient: () => FlameClient,
 ) {
-  const useWorkingDirectorySelection = create<{ selection: DirectorySelection | null }>(() => ({
-    selection: null,
-  }));
+  // The dialog follows the choice only once the system panel alone cannot settle it.
+  const useDialog = create<{ selection: DirectorySelection | null }>(() => ({ selection: null }));
+  let current: DirectorySelection | null = null;
 
-  function updateWorkingDirectorySelection(
-    expected: DirectorySelection,
-    update: DirectorySelectionUpdate | null,
-  ): boolean {
-    const current = useWorkingDirectorySelection.getState().selection;
-    if (current?.owner !== expected.owner) return false;
-    useWorkingDirectorySelection.setState({ selection: update ? { ...current, ...update } : null });
-    return true;
+  function publish(next: DirectorySelection): DirectorySelection {
+    current = next;
+    useDialog.setState({ selection: next });
+    return next;
+  }
+  function cancel(): void {
+    current = null;
+    useDialog.setState({ selection: null });
   }
 
-  let currentOwner: object | undefined;
-  const cancel = () => {
-    const selection = useWorkingDirectorySelection.getState().selection;
-    if (selection?.owner === currentOwner)
-      useWorkingDirectorySelection.setState({ selection: null });
-    currentOwner = undefined;
-  };
-  const access: WorkingDirectoryAccess = {
-    useSelection: () => useWorkingDirectorySelection((state) => state.selection),
-    selection: () => useWorkingDirectorySelection.getState().selection,
-    update: updateWorkingDirectorySelection,
-    async resolve(path) {
-      const workspace = await runtimeClient().workspaces.resolve({ kind: "hostPath", path });
-      if (workspace.state !== "ready" || !workspace.root.hostPath)
-        throw new Error("Workspace is unavailable");
-      return { workspaceId: workspace.id, cwd: workspace.root.hostPath };
-    },
-    async browse(expectedOwner) {
-      const current = useWorkingDirectorySelection.getState().selection;
-      if (
-        !current ||
-        current.owner !== expectedOwner ||
-        current.owner !== currentOwner ||
-        !current.canBrowse ||
-        !canBrowse()
-      )
-        return;
-      const path = await chooseDirectory();
-      if (path) updateWorkingDirectorySelection(current, { path });
-    },
-    open(target = { kind: "create" }) {
-      const current = useWorkingDirectorySelection.getState().selection;
-      if (current && current.owner === currentOwner) return;
-      currentOwner = {};
-      useWorkingDirectorySelection.setState({
-        selection: {
-          owner: currentOwner,
-          endpoint: currentRuntimeEndpoint(),
-          canBrowse: canBrowse(),
-          path: "",
-          busy: false,
-          error: null,
-          target,
-        },
+  async function resolve(
+    path: string,
+  ): Promise<{ folder: SessionFolder } | { error: DirectoryError }> {
+    try {
+      const { id, state, root } = await runtimeClient().workspaces.resolve({
+        kind: "hostPath",
+        path,
       });
+      return state === "ready" && root.hostPath
+        ? { folder: { workspaceId: id, path: root.hostPath } }
+        : { error: { kind: "folder" } };
+    } catch (cause) {
+      return isErrorType(cause, "workspace_unavailable")
+        ? { error: { kind: "folder" } }
+        : { error: { kind: "request", cause } };
+    }
+  }
+
+  async function settle(choice: DirectorySelection, path: string): Promise<void> {
+    const resolved = await resolve(path);
+    if (current !== choice) return;
+    if ("error" in resolved) {
+      publish({ ...choice, path, busy: false, error: resolved.error });
+      return;
+    }
+    cancel();
+    if (choice.endpoint === currentRuntimeEndpoint()) choice.request.chosen(resolved.folder);
+  }
+
+  async function browse(choice: DirectorySelection): Promise<void> {
+    let path: string | null;
+    try {
+      path = await chooseDirectory();
+    } catch (error) {
+      console.error("[desktop] folder panel failed:", error);
+      if (current === choice) publish({ ...choice, busy: false, error: { kind: "browser" } });
+      return;
+    }
+    if (current !== choice) return;
+    if (path) await settle(choice, path);
+    else if (useDialog.getState().selection) publish({ ...choice, busy: false });
+    else cancel();
+  }
+
+  const access: WorkingDirectoryAccess = {
+    useSelection: () => useDialog((state) => state.selection),
+    choose(request) {
+      if (current) return;
+      const browsing = canBrowse();
+      const choice: DirectorySelection = {
+        request,
+        endpoint: currentRuntimeEndpoint(),
+        canBrowse: browsing,
+        path: "",
+        busy: false,
+        error: null,
+      };
+      if (!browsing) {
+        publish(choice);
+        return;
+      }
+      current = choice;
+      void browse(choice);
     },
-  };
-  return {
-    access,
-    store: useWorkingDirectorySelection,
+    edit(path) {
+      if (current && !current.busy) publish({ ...current, path, error: null });
+    },
+    browse() {
+      if (current?.canBrowse && !current.busy)
+        void browse(publish({ ...current, busy: true, error: null }));
+    },
+    confirm() {
+      if (current?.path.trim() && !current.busy)
+        void settle(publish({ ...current, busy: true, error: null }), current.path);
+    },
     cancel,
-    dispose() {
-      cancel();
-    },
   };
+  return { access, cancel };
 }

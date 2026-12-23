@@ -10,13 +10,13 @@ export {
   SETTLED_APPROVAL_SLOT,
 } from "@/ui/agent/activity-disclosure";
 export { ArrivingText } from "@/ui/agent/arriving-text";
-export { AgentComposerChip } from "@/ui/agent/composer-chip";
+export { AgentComposerChip, composerControl } from "@/ui/agent/composer-chip";
 export {
   AgentComposerFooter,
   AgentComposerSurface,
   retainDraftFocus,
 } from "@/ui/agent/composer-surface";
-export { AgentComposerTray } from "@/ui/agent/composer-top-tray-surface";
+export { AgentComposerTray, AgentTrayRow } from "@/ui/agent/composer-top-tray-surface";
 export { AgentContentCard } from "@/ui/agent/content-card";
 export { AgentDockCatalog } from "@/ui/agent/dock-catalog";
 export {

@@ -20,6 +20,8 @@ import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { durationText } from "@/lib/format";
 import { useElapsedMillis } from "@/lib/useElapsedMillis";
+import { AgentTrayRow } from "@/ui/agent/index";
+import { useConversationKey } from "@/features/agent/public/session";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useComposer } from "@/features/composer/public/composer";
 import { focusComposer } from "@/features/composer/public/focus";
@@ -108,17 +110,20 @@ export function GoalStatusSurface() {
   const goal = material.value?.current;
   const writable = useRuntimeCapability(GOAL_RUNTIME_FEATURE);
 
-  if (!goal) return null;
   return (
-    <GoalRow
-      key={tupleKey(
-        goal.sessionId,
-        material.generation.toString(),
-        writable ? "writable" : "read-only",
+    <AgentTrayRow key={useConversationKey()} shown={!!goal}>
+      {goal && (
+        <GoalRow
+          key={tupleKey(
+            goal.sessionId,
+            material.generation.toString(),
+            writable ? "writable" : "read-only",
+          )}
+          goal={goal}
+          writable={writable}
+        />
       )}
-      goal={goal}
-      writable={writable}
-    />
+    </AgentTrayRow>
   );
 }
 
@@ -238,6 +243,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
                   aria-label={t("goal.action.more")}
                   disabled={!runtimeAvailable}
                   variant="ghost"
+                  size="sm"
                   isIconOnly
                 >
                   <Icon name="more" />

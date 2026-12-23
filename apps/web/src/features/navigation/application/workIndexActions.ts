@@ -1,96 +1,72 @@
-import { type AgentAccess, useAgent } from "@/features/agent/public/agent";
-import { type ComposerAccess, useComposer } from "@/features/composer/public/composer";
-import { type RuntimeAccess, useRuntime } from "@/features/connection/public/runtime";
-import {
-  type WorkingDirectoryAccess,
-  useWorkingDirectory,
-} from "@/features/navigation/public/workingDirectory";
-import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useShownProjectHome } from "@/features/projects/public/projects";
+import { flushSync } from "react-dom";
 import { useMemo } from "react";
-import { useCreateSession } from "@/features/agent/public/session";
-import { focusComposer } from "@/features/composer/public/focus";
-import { openSettingsView } from "@/features/workspace/public/deeplinks";
+import { type AgentAccess, useAgent } from "@/features/agent/public/agent";
 import {
-  runtimeCommandsAvailable,
-  useRuntimeCommandsAvailable,
-} from "@/features/connection/public/serviceStatus";
+  sessionPlace,
+  type AgentSessionSummary,
+  type SessionFolder,
+} from "@/features/agent/public/session";
+import { type ComposerAccess, useComposer } from "@/features/composer/public/composer";
+import { focusComposer } from "@/features/composer/public/focus";
+import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
+import { useShownProjectHome } from "@/features/projects/public/projects";
+import { openSettingsView } from "@/features/workspace/public/deeplinks";
+import { useWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import { useT } from "@/lib/i18n/index";
 
 export interface WorkIndexActions {
-  canCreateSession: boolean;
-  createSession: (projectId?: string) => void;
-  chooseSessionFolder: () => void;
-  startSessionInFolder: (folder: { workspaceId: string; projectId?: string }) => void;
+  startSession: (projectId?: string) => void;
+  startSessionInFolder: (folder: SessionFolder, projectId?: string) => void;
+  /** In the same place and with the same model. */
+  startSessionLike: (session: AgentSessionSummary) => void;
+  addFolder: () => void;
   selectSession: (id: string) => void;
   openSettings: (origin: HTMLElement) => void;
 }
 
-export function createNewSession(
-  agentAccess: AgentAccess,
-  composerAccess: ComposerAccess,
-  runtimeAccess: RuntimeAccess,
-  directoryAccess: WorkingDirectoryAccess,
-  projectId?: string,
+/** Turns to an empty page and its composer. What was typed there before is still there. */
+export function startNewSession(
+  agent: AgentAccess,
+  composer: ComposerAccess,
+  { navigation }: WorkspaceAccess,
+  draft?: Parameters<AgentAccess["startDraft"]>[0],
 ): void {
-  if (!runtimeCommandsAvailable(runtimeAccess)) return;
-  const draft = projectId ? composerAccess.captureUnassignedDraftAdoption() : {};
-  void agentAccess.createSession({ projectId, ...draft }).then((result) => {
-    if (result.kind === "needsWorkspace")
-      directoryAccess.open({ kind: "create", projectId: result.projectId });
-    else if (result.kind === "selected") focusComposer(composerAccess);
-  });
+  navigation.closeCompactSidebar();
+  // The editor can only take the focus once its page is shown.
+  flushSync(() => agent.startDraft(draft));
+  focusComposer(composer);
 }
 
 export function useWorkIndexActions(): WorkIndexActions {
-  const agentAccess = useAgent();
-  const composerAccess = useComposer();
-  const workspaceAccess = useWorkspace();
-  const runtimeAccess = useRuntime();
-  const directoryAccess = useWorkingDirectory();
+  const t = useT();
+  const agent = useAgent();
+  const composer = useComposer();
+  const workspace = useWorkspace();
+  const directory = useWorkingDirectory();
   const shownProjectId = useShownProjectHome();
+  const setModel = composer.useSetUnassignedModel();
 
-  const create = useCreateSession();
-  const runtimeAvailable = useRuntimeCommandsAvailable();
-
-  return useMemo(
-    () => ({
-      canCreateSession: runtimeAvailable,
-      createSession: (projectId = shownProjectId) => {
-        workspaceAccess.navigation.closeCompactSidebar();
-        createNewSession(agentAccess, composerAccess, runtimeAccess, directoryAccess, projectId);
+  return useMemo(() => {
+    const start = startNewSession.bind(undefined, agent, composer, workspace);
+    return {
+      startSession: (projectId = shownProjectId) => start({ projectId }),
+      startSessionInFolder: (folder, projectId) => start({ place: { folder, projectId } }),
+      startSessionLike: (session) => {
+        start({ place: sessionPlace(session) });
+        if (session.defaults?.model) setModel(session.defaults.model);
       },
-      chooseSessionFolder: () => {
-        if (!runtimeCommandsAvailable(runtimeAccess)) return;
-        workspaceAccess.navigation.closeCompactSidebar();
-        directoryAccess.open();
-      },
-      startSessionInFolder: ({ workspaceId, projectId }) => {
-        if (!runtimeCommandsAvailable(runtimeAccess)) return;
-        void create({
-          workspaceId,
-          projectId,
-          ...composerAccess.captureUnassignedDraftAdoption(),
-        }).then((sessionId) => {
-          if (sessionId) focusComposer(composerAccess);
-        });
-      },
+      addFolder: () =>
+        directory.choose({
+          confirmLabel: t("session.directory.use"),
+          chosen: (folder) => start({ place: { folder } }),
+        }),
       selectSession: (id) => {
-        workspaceAccess.navigation.closeCompactSidebar();
-        agentAccess.selectAgentSession(id);
+        workspace.navigation.closeCompactSidebar();
+        agent.selectAgentSession(id);
       },
       openSettings: (origin) => {
-        openSettingsView(workspaceAccess, origin);
+        openSettingsView(workspace, origin);
       },
-    }),
-    [
-      create,
-      runtimeAvailable,
-      agentAccess,
-      composerAccess,
-      workspaceAccess,
-      runtimeAccess,
-      directoryAccess,
-      shownProjectId,
-    ],
-  );
+    };
+  }, [t, agent, composer, workspace, directory, shownProjectId, setModel]);
 }

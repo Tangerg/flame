@@ -44,7 +44,7 @@ export function MessageTurn({
     previous.role === message.role &&
     previous.runId === message.runId;
   const followsCommentary = previous && finalAnswerFollows(previous, message);
-  const waiting =
+  const awaitsReply =
     message.role === "user" &&
     !message.steer &&
     (runOwner.kind === "unassigned" || (props.isRunning && runOwner.status === "running")) &&
@@ -54,6 +54,13 @@ export function MessageTurn({
         next.blocks.every(
           (block) => block.kind === "text" && block.status === "running" && !block.text,
         )));
+  // A goal goes on by itself, so its next turn has no message to wait under.
+  const awaitsNextTurn =
+    message.role === "assistant" &&
+    props.isLast &&
+    props.isRunning &&
+    runOwner.kind === "owned" &&
+    runOwner.status === "finished";
   return (
     <motion.div
       {...(arrives ? (previous ? enterUp : openingUp) : {})}
@@ -68,7 +75,7 @@ export function MessageTurn({
       )}
     >
       <MessageBlock {...props} answerFollows={finalAnswerFollows(message, next)} />
-      {message.role === "user" && <ReplyWait waiting={waiting} />}
+      {message.role === "user" && <ReplyWait waiting={awaitsReply} styles={styles.response} />}
       {turnResults && message.runId && (
         <TurnResultsDisclosure
           results={turnResults}
@@ -76,6 +83,7 @@ export function MessageTurn({
           sessionId={props.sessionId}
         />
       )}
+      {message.role === "assistant" && <ReplyWait waiting={awaitsNextTurn} styles={styles.next} />}
     </motion.div>
   );
 }

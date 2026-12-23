@@ -23,6 +23,7 @@ import {
 } from "@/features/agent/public/approvalPolicy";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { rpcErrorText } from "@/lib/rpcErrors";
+import { composerControl } from "@/ui/agent/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useT } from "@/lib/i18n/index";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -54,14 +55,7 @@ const addMenu = stylex.create({
 });
 
 const styles = stylex.create({
-  permission: {
-    minWidth: 0,
-    maxWidth: "min(32cqi, 16rem)",
-    gap: space.s1_5,
-    paddingInline: space.s2,
-    paddingBlock: 0,
-    "--button-fg": color.muted,
-  },
+  permission: { maxWidth: "min(32cqi, 16rem)" },
   fullAccess: {
     "--button-fg": color.warningSoftForeground,
     "--button-bg-hover": surface.warningSoft,
@@ -238,13 +232,12 @@ function ApprovalMenu() {
   const { mode, allowed, version } = approval;
   const scope = t("approvals.mode.scope");
   const effectiveMode = sessionApproval.isSuccess ? sessionApproval.data : undefined;
-  const effective = sessionId ? effectiveMode?.base : mode;
+  // New turns follow the default, so it also stands in while a Session's own mode is being read.
+  const effective = effectiveMode?.base ?? (sessionApproval.isError ? undefined : mode);
   const readOnly = !!effectiveMode?.planOnly;
   const label = readOnly
     ? t("approvals.mode.readOnly")
-    : effective
-      ? t(APPROVAL_MODE_LABEL_KEY[effective])
-      : t(sessionApproval.isError ? "approvals.mode.unavailable" : "common.loading");
+    : t(effective ? APPROVAL_MODE_LABEL_KEY[effective] : "approvals.mode.unavailable");
   const tooltip = t(sessionId ? "approvals.mode.currentSession" : "composer.approvalDefault", {
     mode: label,
   });
@@ -327,7 +320,6 @@ function ApprovalMenu() {
       </Dropdown.Menu>
     </Dropdown.Popover>
   );
-  const loading = effective === undefined && !sessionApproval.isError;
   return (
     <>
       <Dropdown onOpenChange={popup.onOpenChange}>
@@ -336,38 +328,31 @@ function ApprovalMenu() {
           type="button"
           aria-label={`${label}, ${t("composer.changeApprovalDefault")}`}
           hint={receipt || tooltip}
-          aria-busy={applying || loading}
+          aria-busy={applying}
           variant="ghost"
           size="md"
-          isIconOnly={loading}
           {...stylex.props(
+            composerControl.base,
             styles.permission,
             !readOnly && effective === "yolo" && styles.fullAccess,
           )}
         >
           <span {...stylex.props(styles.modeGlyph)}>
-            <span
-              {...stylex.props(
-                styles.glyph,
-                (loading || applying || !!receipt) && styles.hiddenGlyph,
-              )}
-            >
+            <span {...stylex.props(styles.glyph, (applying || !!receipt) && styles.hiddenGlyph)}>
               <Icon name={icon} size="composer" full />
             </span>
             <span {...stylex.props(styles.glyph, !receipt && styles.hiddenGlyph)}>
               <Icon name="check" size="composer" full />
             </span>
-            {(loading || applying) && (
+            {applying && (
               <span {...stylex.props(styles.glyph)}>
                 <Spinner color="current" size="sm" />
               </span>
             )}
           </span>
-          {!loading && (
-            <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
-              {label}
-            </span>
-          )}
+          <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
+            {label}
+          </span>
         </Tooltip.Button>
         {choices}
       </Dropdown>

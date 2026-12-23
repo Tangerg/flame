@@ -24,6 +24,7 @@ export function ProjectNameDialog({
 }) {
   const t = useT();
   const access = useProjectsAccess();
+  const [open, setOpen] = useState(true);
   const [name, setName] = useState(project?.name ?? "");
   const [save, setSave] = useState<SaveState>({ kind: "editing" });
   const submit = async () => {
@@ -47,7 +48,7 @@ export function ProjectNameDialog({
       return;
     }
     if (createdId) onCreated?.(createdId);
-    onClose();
+    setOpen(false);
   };
   const busy = save.kind === "saving";
   const error =
@@ -58,6 +59,7 @@ export function ProjectNameDialog({
         : null;
   return (
     <InputDialog
+      open={open}
       title={project ? t("projects.rename.title") : t("projects.create.title")}
       label={t("projects.name")}
       value={name}
@@ -74,7 +76,10 @@ export function ProjectNameDialog({
           : undefined
       }
       onConfirm={() => void submit()}
-      onClose={onClose}
+      onClose={() => setOpen(false)}
+      onOpenChangeComplete={(visible) => {
+        if (!visible) onClose();
+      }}
       confirmLabel={
         save.kind === "unconfirmed"
           ? t("common.retry")

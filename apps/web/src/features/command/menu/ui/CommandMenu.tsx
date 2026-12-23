@@ -8,7 +8,8 @@ import { EmptyState, SearchOverlay } from "@flame/ui";
 import { shortcutLabel, useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
 import { COMMAND } from "@/features/command/public/commands";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
-import { useWorkspaceViews } from "@/features/workspace/public/views";
+import { useActiveSessionId } from "@/features/agent/public/session";
+import { offeredViews, useWorkspaceViews } from "@/features/workspace/public/views";
 import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace/public/navigation";
 import { matchCommands } from "@/features/command/menu/application/commandMatches";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
@@ -47,7 +48,7 @@ export function CommandMenu() {
   const query = useCommandMenuStore((state) => state.query);
   const setQuery = useCommandMenuStore((state) => state.setQuery);
   const commands = useEffectiveCommands();
-  const views = useWorkspaceViews();
+  const views = offeredViews(useWorkspaceViews(), useActiveSessionId());
   const searchWorkbench = opening?.scope === "workbench";
   const search = useWorkbenchSearch(searchWorkbench, query);
 

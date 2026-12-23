@@ -21,18 +21,18 @@ interface ReturnFocus {
   inspection: WorkspaceInspection;
   destination: ReturnType<typeof resolveInspectionReturn>;
   activeElement: Element | null;
-  sessionId: string;
+  conversationKey: string;
 }
 
 interface SettingsReturnFocus {
   restore: () => boolean;
   activeElement: Element | null;
-  sessionId: string;
+  conversationKey: string;
 }
 
 interface ComposerRequest {
   readonly completion: symbol;
-  readonly sessionId: string;
+  readonly conversationKey: string;
   readonly origin: Element | null;
   readonly inspection: WorkspaceInspection | null;
   readonly dockViewId: string | null;
@@ -62,7 +62,7 @@ function returnSourcePresented(
 }
 
 export function useInspectionFocus({
-  sessionId,
+  conversationKey,
   inspection,
   mainViewId,
   workspaceFullPaneViewId,
@@ -70,7 +70,7 @@ export function useInspectionFocus({
   workspaceDockVisible,
   dockAvailable,
 }: {
-  sessionId: string;
+  conversationKey: string;
   inspection: WorkspaceInspection | null;
   mainViewId: string | null;
   workspaceFullPaneViewId: string | null;
@@ -111,7 +111,7 @@ export function useInspectionFocus({
       : dockRef.current;
   };
   const previousPresentation = useRef({
-    sessionId,
+    conversationKey,
     fullPaneViewId: null as string | null,
     dockVisible,
     showingCatalog,
@@ -148,11 +148,11 @@ export function useInspectionFocus({
         return () => {
           const activeElement = doc.activeElement;
           if (activeElement === doc.body || workspace.contains(activeElement)) {
-            settingsReturningRef.current = { restore, activeElement, sessionId };
+            settingsReturningRef.current = { restore, activeElement, conversationKey };
           }
         };
       }),
-    [composerAccess, workspaceAccess, sessionId],
+    [composerAccess, workspaceAccess, conversationKey],
   );
 
   // Deliver before generic presentation focus. The token also retires requests
@@ -167,7 +167,7 @@ export function useInspectionFocus({
     if (
       !revealed ||
       !conversation ||
-      request.sessionId !== sessionId ||
+      request.conversationKey !== conversationKey ||
       request.inspection !== inspection ||
       request.dockViewId !== dockViewId
     )
@@ -176,7 +176,7 @@ export function useInspectionFocus({
     if (doc.activeElement === request.origin || doc.activeElement === doc.body) {
       request.focus();
     }
-  }, [composerRender, sessionId, inspection, fullPaneViewId, dockViewId]);
+  }, [composerRender, conversationKey, inspection, fullPaneViewId, dockViewId]);
 
   useLayoutEffect(() => {
     if (!inspection) {
@@ -210,7 +210,7 @@ export function useInspectionFocus({
     const returning = returningRef.current;
     if (!returning) return;
     const { inspection: request, destination } = returning;
-    if (returning.sessionId !== sessionId || inspection !== destination.previous) {
+    if (returning.conversationKey !== conversationKey || inspection !== destination.previous) {
       returningRef.current = null;
       return;
     }
@@ -249,7 +249,7 @@ export function useInspectionFocus({
   }, [
     composerAccess,
     inspection,
-    sessionId,
+    conversationKey,
     mainViewId,
     fullPaneViewId,
     presentedViewId,
@@ -258,13 +258,13 @@ export function useInspectionFocus({
 
   useLayoutEffect(() => {
     const previous = previousPresentation.current;
-    previousPresentation.current = { sessionId, fullPaneViewId, dockVisible, showingCatalog };
+    previousPresentation.current = { conversationKey, fullPaneViewId, dockVisible, showingCatalog };
     const settingsReturning = settingsReturningRef.current;
     settingsReturningRef.current = null;
     const enteringCatalog = showingCatalog && !previous.showingCatalog;
     if (
       (!enteringCatalog &&
-        previous.sessionId === sessionId &&
+        previous.conversationKey === conversationKey &&
         previous.fullPaneViewId === fullPaneViewId &&
         (dockVisible || !previous.dockVisible)) ||
       returningRef.current
@@ -275,7 +275,7 @@ export function useInspectionFocus({
     const doc = target.ownerDocument;
     const active = doc.activeElement;
     if (
-      settingsReturning?.sessionId === sessionId &&
+      settingsReturning?.conversationKey === conversationKey &&
       previous.fullPaneViewId === WORKSPACE_SETTINGS_VIEW &&
       fullPaneViewId !== WORKSPACE_SETTINGS_VIEW &&
       (active === doc.body ||
@@ -314,7 +314,7 @@ export function useInspectionFocus({
     ) {
       target.focus({ preventScroll: true });
     }
-  }, [sessionId, fullPaneViewId, dockVisible, showingCatalog, presentationRef]);
+  }, [conversationKey, fullPaneViewId, dockVisible, showingCatalog, presentationRef]);
 
   // Settings keeps the underlying controls mounted so its captured focus can return.
   const inspectionReturn =
@@ -327,7 +327,7 @@ export function useInspectionFocus({
               inspection,
               workspaceAccess.navigation.dock().tabs,
             );
-            returningRef.current = { inspection, destination, activeElement, sessionId };
+            returningRef.current = { inspection, destination, activeElement, conversationKey };
             if (!returnFromWorkspaceInspection(workspaceAccess, inspection))
               returningRef.current = null;
           },
@@ -355,7 +355,7 @@ export function useInspectionFocus({
     }
     const request: ComposerRequest = {
       completion: Symbol(),
-      sessionId,
+      conversationKey,
       origin,
       inspection,
       dockViewId: workspaceAccess.navigation.dock().activeViewId,

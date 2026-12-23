@@ -29,6 +29,7 @@ import {
 } from "@/features/agent/adapters/runtimeSessionSummary";
 import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { buildWorkIndex } from "@/features/navigation/application/buildWorkIndex";
+import { sessionPlace } from "@/features/agent/application/session/sessionPlace";
 import {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
@@ -64,7 +65,14 @@ import {
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { gitIn } from "./gitCrash";
 import { MemoryMutationStorage } from "./mutationStorage";
-import { observeWebCatalog, openWebComposer, openWebSession } from "./webSessionFixture";
+import {
+  followWebSession,
+  observeWebCatalog,
+  openWebComposer,
+  openWebConversation,
+  openWebSession,
+  sendWebInput,
+} from "./webSessionFixture";
 import { faultUnaryResponse, lookupKey } from "./transportFaults";
 
 const compactionCutpointDeadlineMilliseconds = 15_000;
@@ -198,6 +206,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     ).toBe(older);
     const index = buildWorkIndex({
       sessions: summaries,
+      keptSessions: new Set(),
       hiddenSessions: {},
       folders: [
         {
@@ -233,7 +242,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const release = Promise.withResolvers<void>();
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "sessions.update") {
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "sessions.setFavorite") {
         recorded.resolve();
         await release.promise;
       }
@@ -242,13 +251,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const web = openWebSession(client, sessionId);
     const { commands, runtime } = web.agent.dependencies;
     const queryKey = [AGENT_SESSIONS_KEY];
-    const edit = commands.current().serializeSessionEdit(sessionId, () =>
-      runtime.updateSession({
-        sessionId,
-        version: session.card.session.version,
-        title: "First title",
-      }),
-    );
+    const edit = commands
+      .current()
+      .serializeSessionEdit(sessionId, () => runtime.setFavorite({ sessionId, favorite: true }));
     try {
       await within(recorded.promise, "recording the first Session edit");
       const saved = await fixture.client.sessions.get(sessionId);
@@ -326,15 +331,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         },
       });
       const unsubscribe = observer.subscribe(() => {});
-      let openingSession: Promise<string | null> | undefined;
+      const unfollow = followWebSession(web, client);
+      let openingSession: Promise<string> | undefined;
+      const openFromDraft = async () => {
+        access.startDraft();
+        await access.openDraft({ workspaceId: fixture.workspaceId }, (draft) => draft.show());
+      };
       try {
         await within(listing.promise, "the pending Session catalog read");
-        openingSession =
-          action === "create"
-            ? access
-                .createSession()
-                .then((result) => (result.kind === "selected" ? result.sessionId : null))
-            : access.forkAgentSession(sessionId, opening.runId).then(access.getActiveSessionId);
+        openingSession = (
+          action === "create" ? openFromDraft() : access.forkAgentSession(sessionId, opening.runId)
+        ).then(access.getActiveSessionId);
         const newId = await within(
           openingSession,
           "opening a Session while its catalog read is held",
@@ -364,18 +371,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         } finally {
           stop();
         }
-        web.agent.projection.store.getState().ensureSession(newId);
         await expect(access.synchronizeRewrittenSessionView(newId)).resolves.toBe(true);
-        if (action === "create") {
-          await expect(access.createSession()).resolves.toEqual({
-            kind: "selected",
-            sessionId: newId,
-          });
-        }
       } finally {
         release.resolve();
         const newId = await openingSession?.catch(() => null);
         unsubscribe();
+        unfollow();
         queryClient.removeQueries({ queryKey });
         web.dispose();
         await client.close();
@@ -387,43 +388,98 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     30_000,
   );
 
-  it("asks for another workspace when an empty Project Session loses its folder", async () => {
+  it("starts the next conversation somewhere else when a Session loses its folder", async () => {
     const path = await mkdtemp(join(fixture.root, "missing-new-session-"));
     const project = await fixture.client.projects.create({ name: "Project with a moved folder" });
+    const usable = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const session = await fixture.client.sessions.create({
       projectId: project.id,
       workspaceId: await fixture.resolveWorkspaceId(path),
     });
     const web = openWebSession(fixture.client, session.card.session.id);
     const { access } = web.agent;
+    const queryKey = [AGENT_SESSIONS_KEY];
+    const nextFolder = async () => {
+      await queryClient.fetchQuery({
+        queryKey,
+        queryFn: ({ signal }) => readRuntimeSessionSummaries(fixture.client, signal),
+        staleTime: 0,
+      });
+      access.selectAgentSession(session.card.session.id);
+      access.startDraft();
+      expect(access.getDraftPlace()?.projectId).toBe(project.id);
+      return access.getDraftPlace()?.folder?.workspaceId;
+    };
     try {
-      await expect(access.synchronizeRewrittenSessionView(session.card.session.id)).resolves.toBe(
-        true,
-      );
-      await expect(access.createSession()).resolves.toEqual({
-        kind: "selected",
-        sessionId: session.card.session.id,
-      });
+      expect(await nextFolder()).toBe(session.card.session.workspaceId);
       await rename(path, `${path}-moved`);
-
-      await expect(access.createSession()).resolves.toEqual({
-        kind: "needsWorkspace",
-        projectId: project.id,
-      });
-      expect(access.getActiveSessionId()).toBe(session.card.session.id);
+      const next = await nextFolder();
+      expect(next).toBeTruthy();
+      expect(next).not.toBe(session.card.session.workspaceId);
     } finally {
+      queryClient.removeQueries({ queryKey });
       web.dispose();
-      await fixture.client.sessions.delete(
-        await fixture.deletionTarget(asSessionId(session.card.session.id)),
-      );
+      for (const { card } of [usable, session])
+        await fixture.client.sessions.delete(
+          await fixture.deletionTarget(asSessionId(card.session.id)),
+        );
     }
   });
 
-  it("recovers the original creation explicitly after an independent Session is created", async () => {
-    const workspace = { path: fixture.root };
-    const seed = await fixture.client.sessions.create({
-      workspaceId: await fixture.resolveWorkspaceId(workspace.path),
+  it("takes an unsent message along when a Session loses its folder", async () => {
+    const path = await mkdtemp(join(fixture.root, "missing-folder-"));
+    const project = await fixture.client.projects.create({ name: "Project of a missing folder" });
+    const { card } = await fixture.client.sessions.create({
+      projectId: project.id,
+      workspaceId: await fixture.resolveWorkspaceId(path),
     });
+    const left = asSessionId(card.session.id);
+    const web = await openWebConversation(fixture.baseUrl, fixture.client, left);
+    const { composer } = web;
+    const { access } = web.agent;
+    const sessions = [left];
+    const text = "E2E_RUN written while the folder was moved";
+    try {
+      await rename(path, `${path}-moved`);
+      composer.access.checkpoint(DraftContent.fromText(text));
+      await expect.poll(() => web.agent.dependencies.view.getSession(left)?.actions).toBeTruthy();
+      sendWebInput(web, composer);
+      expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
+      await expect.poll(() => composer.access.captureSubmission().draft.value).toBe(text);
+
+      const summary = await readRuntimeSessionSummary(fixture.client, left);
+      if (!summary) throw new Error("the Session without a folder is gone");
+      composer.access.moveDraft(left, "");
+      access.startDraft({ place: sessionPlace(summary) });
+      expect(access.getDraftPlace()).toEqual({ projectId: project.id });
+      expect(composer.access.captureSubmission(left).draft.hasInput).toBe(false);
+
+      const shown = Promise.withResolvers<string>();
+      const stopPage = access.subscribeActiveSessionId(shown.resolve);
+      sendWebInput(web, composer, {
+        choose: ({ chosen }) => chosen({ workspaceId: fixture.workspaceId, path: fixture.root }),
+      });
+      const next = asSessionId(await within(shown.promise, "the message sent from another folder"));
+      sessions.push(next);
+      stopPage();
+      await expect
+        .poll(async () =>
+          (await fixture.client.runs.list({ sessionId: next })).items.map(({ status }) => status),
+        )
+        .toEqual(["finished"]);
+      expect((await fixture.client.sessions.get(next)).card.session).toMatchObject({
+        projectId: project.id,
+        workspaceId: fixture.workspaceId,
+      });
+      expect((await fixture.client.runs.list({ sessionId: left })).items).toEqual([]);
+    } finally {
+      web.dispose();
+      for (const id of sessions)
+        await fixture.client.sessions.delete(await fixture.deletionTarget(id));
+    }
+  }, 30_000);
+
+  it("keeps a first message whose Session could not be confirmed and sends it once", async () => {
     const existing = new Set(
       (await fixture.client.sessions.list().autoPagingToArray()).map(({ session: { id } }) => id),
     );
@@ -440,48 +496,55 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         throw new Error("disconnected before the original creation could be reobserved");
       return fault.fetch(url, init);
     });
-    const recoveryActions: Array<() => void> = [];
-    const web = openWebSession(client, seed.card.session.id, ({ action }) => {
-      if (action) recoveryActions.push(action.run);
-    });
-    const access = web.agent.access;
-    const queryKey = [AGENT_SESSIONS_KEY];
+    const reported = Promise.withResolvers<void>();
+    const web = await openWebConversation(fixture.baseUrl, client, "", () => reported.resolve());
+    const { composer } = web;
+    const { access } = web.agent;
     const created = async () =>
       (await fixture.client.sessions.list().autoPagingToArray()).filter(
         ({ session: { id } }) => !existing.has(id),
       );
+    const text = "E2E_RUN a first message sent while the connection drops";
     try {
-      await queryClient.fetchQuery({
-        queryKey,
-        queryFn: ({ signal }) => readRuntimeSessionSummaries(client, signal),
+      access.startDraft({
+        place: { folder: { workspaceId: fixture.workspaceId, path: fixture.root } },
       });
-      await expect(access.createSession()).resolves.toEqual({ kind: "notSelected" });
-      expect(access.getActiveSessionId()).toBe(seed.card.session.id);
-      const [original] = await created();
-      const [retry] = recoveryActions;
-      if (!original || !retry) throw new Error("Session creation did not offer original recovery");
+      composer.access.checkpoint(DraftContent.fromText(text));
+      sendWebInput(web, composer);
+      await within(reported.promise, "the failed first message");
+      expect(access.getActiveSessionId()).toBe("");
+      expect(composer.access.captureSubmission().draft.value).toBe(text);
 
       loseResponse = false;
-      const next = await access.createSession();
-      const selected = access.getActiveSessionId();
-      expect(next).toEqual({ kind: "selected", sessionId: selected });
-      expect(selected).not.toBe(original.session.id);
-      expect(selected).not.toBe(seed.card.session.id);
-      retry();
-      await expect.poll(access.getActiveSessionId).toBe(original.session.id);
-      expect(await created()).toHaveLength(2);
-      expect(client.runtime.pendingCommands()).toEqual([]);
+      const shown = Promise.withResolvers<string>();
+      const stopPage = access.subscribeActiveSessionId(shown.resolve);
+      sendWebInput(web, composer);
+      const sessionId = asSessionId(await within(shown.promise, "the repeated first message"));
+      stopPage();
+      await expect
+        .poll(async () =>
+          (await fixture.client.runs.list({ sessionId })).items.map(({ status }) => status),
+        )
+        .toEqual(["finished"]);
+      expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
+
+      const summaries = await readRuntimeSessionSummaries(client, undefined);
+      const { recents } = buildWorkIndex({
+        sessions: summaries.filter(({ id }) => !existing.has(asSessionId(id))),
+        keptSessions: new Set(),
+        hiddenSessions: {},
+        folders: [],
+        projects: [],
+        readOutcomes: {},
+        childFailureReads: {},
+        pendingReviews: new Map(),
+      });
+      expect(recents.map(({ id }) => id)).toEqual([sessionId]);
     } finally {
-      queryClient.removeQueries({ queryKey });
       web.dispose();
       await client.close();
-      for (const session of await created())
-        await fixture.client.sessions.delete(
-          await fixture.deletionTarget(asSessionId(session.session.id)),
-        );
-      await fixture.client.sessions.delete(
-        await fixture.deletionTarget(asSessionId(seed.card.session.id)),
-      );
+      for (const { session } of await created())
+        await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(session.id)));
     }
   }, 30_000);
 

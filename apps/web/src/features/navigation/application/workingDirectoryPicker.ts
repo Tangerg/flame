@@ -1,25 +1,30 @@
-type DirectoryTarget =
-  | { kind: "create"; projectId?: string }
-  | { kind: "send"; projectId?: never; submit(workspaceId: string): Promise<void> }
-  | { kind: "inspect"; projectId: string; browserId: string; origin: HTMLElement }
-  | { kind: "relocate"; projectId?: string; sessionId: string; version: string };
+import { type SessionFolder } from "@/features/agent/public/session";
+
+export interface DirectoryRequest {
+  readonly confirmLabel: string;
+  /** Runs as the chooser leaves, so focus can move on. */
+  chosen(folder: SessionFolder): void;
+}
+
+export type DirectoryError =
+  { readonly kind: "browser" | "folder" } | { readonly kind: "request"; readonly cause: unknown };
 
 export interface DirectorySelection {
-  readonly owner: object;
+  readonly request: DirectoryRequest;
   readonly endpoint: string;
   readonly canBrowse: boolean;
   readonly path: string;
   readonly busy: boolean;
-  readonly error: { kind: "path" | "request"; message: string } | null;
-  readonly target: DirectoryTarget;
+  readonly error: DirectoryError | null;
 }
-export type DirectorySelectionUpdate = Partial<Pick<DirectorySelection, "path" | "busy" | "error">>;
 
 export interface WorkingDirectoryAccess {
-  open(target?: DirectoryTarget): void;
-  resolve(path: string): Promise<{ workspaceId: string; cwd: string }>;
-  browse(expectedOwner: object): Promise<void>;
+  /** Asks for a folder with the system's own panel, or by path when that cannot be used. */
+  choose(request: DirectoryRequest): void;
+  /** The choice being typed, or null while no dialog is needed. */
   useSelection(): DirectorySelection | null;
-  selection(): DirectorySelection | null;
-  update(expected: DirectorySelection, update: DirectorySelectionUpdate | null): boolean;
+  edit(path: string): void;
+  browse(): void;
+  confirm(): void;
+  cancel(): void;
 }

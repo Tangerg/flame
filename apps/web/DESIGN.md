@@ -57,14 +57,25 @@ measure. An icon-only action needs an accessible name on its control.
   and write its name in place when it arrives. Show the welcome title only
   for a draft or a confirmed empty Session. Let the dialog finish closing
   before releasing its opener.
+- Start a conversation on an empty page. Open it at once, without a dialog,
+  and keep whatever is already typed. The first message creates its Session
+  behind that page, so the page turns once, with the message on it and the
+  Dock as it was. When that fails, leave the text in the composer and say why.
 - Keep the composer at the bottom of the conversation from the first moment,
   so sending moves the message and not the field. Until then name the working
   folder in the title and let the name change it. Put the rest of the
   environment on the tray behind the composer's top edge, start its sides
-  where that edge is straight, and fold it away with the first message.
-- Show the Project and chosen working directory before opening a Session.
-  Browsing a folder keeps a temporary reading context. **New session here**
-  uses that exact directory and Project.
+  where that edge is straight, and fold it away with the first message. A row
+  that follows on the tray takes the same height, so the two trade places.
+- Suggest the folder and Project last worked in. Once chosen they stay, and
+  never change by themselves. Ask for a folder with the system's own panel,
+  and by path only where that cannot be used. **New session here** takes the
+  exact folder and Project being browsed.
+- A Session keeps its folder and Project for good. When the folder is gone,
+  say so above the composer and offer to go on in a new Session with the text
+  that could not be sent.
+- Show that work has started in the place its first words will take, under the
+  message or, for a goal, at the top of the page.
 - Size the Dock from [available panel space](src/features/shell/workbench/panel/shellGeometry.ts).
   Save a ratio only after an explicit resize. When the reader and conversation
   cannot both fit, give the reader the available width. Restore the split when

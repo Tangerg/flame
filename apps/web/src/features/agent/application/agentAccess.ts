@@ -1,8 +1,7 @@
-import type { SessionModel } from "@flame/runtime-client/wire";
-import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentDependencies } from "./agentDependencies";
 import { invalidateAgentSessions } from "./session/sessionQueries";
-import { createSession } from "./session/createSession";
+import { openDraft } from "./session/openDraft";
+import { startDraft } from "./session/startDraft";
 import {
   activeAgentConversation,
   refreshAfterRollback,
@@ -20,10 +19,6 @@ import { submitPendingApproval } from "./hitl/submitPendingApproval";
 import { loadEarlierSessionHistory } from "./session/earlierHistory";
 
 export function createAgentAccess(dependencies: AgentDependencies) {
-  const selectStarted = (sessionId: string, origin: string) => {
-    if (dependencies.state.getActiveSessionId() === origin)
-      dependencies.state.selectSession(sessionId);
-  };
   return {
     closeActiveAgentSession(): boolean {
       const id = dependencies.state.getActiveSessionId();
@@ -57,7 +52,11 @@ export function createAgentAccess(dependencies: AgentDependencies) {
       dependencies.state,
     ),
     subscribeActiveSessionId: dependencies.state.subscribeActiveSessionId.bind(dependencies.state),
-    createSession: createSession.bind(undefined, dependencies),
+    getDraftPlace: dependencies.state.getDraftPlace.bind(dependencies.state),
+    startDraft: startDraft.bind(undefined, dependencies),
+    openDraft: openDraft.bind(undefined, dependencies),
+    conversationKey: dependencies.state.conversationKey.bind(dependencies.state),
+    subscribeDraftOpened: dependencies.state.subscribeDraftOpened.bind(dependencies.state),
     activeAgentConversation: activeAgentConversation.bind(undefined, dependencies),
     loadEarlierSessionHistory: loadEarlierSessionHistory.bind(undefined, dependencies),
     forkAgentSession: (sessionId: string, fromRunId?: string) =>
@@ -81,32 +80,6 @@ export function createAgentAccess(dependencies: AgentDependencies) {
       }));
     },
     subscribePending: dependencies.runtime.subscribePending.bind(dependencies.runtime),
-    captureFirstInput(input: DraftPart[], model?: SessionModel) {
-      const owner = dependencies.commands.current();
-      return (workspaceId: string) => {
-        if (!owner.isCurrent() || dependencies.state.getActiveSessionId()) return null;
-        return owner
-          .run(() => dependencies.runtime.startInWorkspace(workspaceId, input, model))
-          .then((result) => {
-            if (result.status === "accepted" && owner.isCurrent())
-              selectStarted(result.sessionId, "");
-            return result;
-          });
-      };
-    },
-    pendingStarts() {
-      const owner = dependencies.commands.current();
-      return dependencies.runtime.pendingStarts().map((original) => ({
-        ...original,
-        recover: async () => {
-          owner.assertCurrent();
-          const origin = dependencies.state.getActiveSessionId();
-          const sessionId = await owner.runSessionCreate(original.key, original.recover);
-          owner.assertCurrent();
-          selectStarted(sessionId, origin);
-        },
-      }));
-    },
     rollbackSessionFromMessage: rollbackSessionFromMessage.bind(undefined, dependencies),
     regenerateSessionRun: regenerateSessionRun.bind(undefined, dependencies),
     synchronizeRewrittenSessionView: synchronizeRewrittenSessionView.bind(undefined, dependencies),

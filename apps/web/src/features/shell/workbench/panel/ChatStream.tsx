@@ -10,6 +10,7 @@ import { messageRowKey } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
 import { useActiveHistoryId, useSessionEmpty } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
+import { useActiveGoalMaterial } from "@/features/goal/public/goals";
 import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
 import { Slot } from "@/extensions/host/Slot";
 import {
@@ -79,10 +80,10 @@ const cst = stylex.create({
   },
 });
 
-const ChatBanners = memo(function ChatBanners({ sessionId }: { sessionId: string }) {
+const ChatBanners = memo(function ChatBanners() {
   return (
     <div {...stylex.props(cst.notices)}>
-      <CwdMissingBanner key={sessionId} />
+      <CwdMissingBanner />
       <SessionProblemBanner />
       <Slot name="chat.banner.top" />
     </div>
@@ -103,10 +104,13 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
 
   const beforeItems = useEarlierHistoryCursor();
   const history = useHistoryLoading();
+  const root = useCurrentRootMaterial();
+  const goal = useActiveGoalMaterial().value?.current;
   const emptySession = useSessionEmpty(sessionId);
-  const hasTranscript = rows.length > 0 || beforeItems !== null;
+  // A goal starts working without a message.
+  const hasTranscript = rows.length > 0 || beforeItems !== null || root.status === "running";
   // The first snapshot can still be in flight when a saved Session is selected.
-  const welcome = !hasTranscript && (!sessionId || emptySession);
+  const welcome = !hasTranscript && !goal && (!sessionId || emptySession);
 
   const paneRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -138,7 +142,6 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     }),
     [sessionId, expandedToolIds, setToolExpanded, pendingQuestion, quoteToolId],
   );
-  const root = useCurrentRootMaterial();
   const markRunOutcomeRead = useMarkRunOutcomeRead();
   const atEnd = reader?.atEnd === true;
   const pendingJump = usePendingRequestJump();
@@ -370,7 +373,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
           }
           newSession={welcome}
           waitingForInput={root.status === "waiting"}
-          notices={<ChatBanners sessionId={sessionId} />}
+          notices={<ChatBanners />}
         >
           {pendingQuestion && (
             <ComposerQuestion

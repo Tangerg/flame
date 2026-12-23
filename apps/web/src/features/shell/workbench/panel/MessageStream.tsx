@@ -9,7 +9,7 @@ import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
 import { useCallback, useState } from "react";
 import { useIsCurrentRootRunning } from "@/features/agent/public/run";
-import { MessageTranscript } from "@/features/chat/public/message/rendering";
+import { MessageTranscript, ReplyWait } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { Button, handoffFocus, ButtonPrimitive, Link } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
@@ -58,31 +58,39 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
       // Let the gap below the final reply scroll away with the reply.
       footer={<div aria-hidden="true" {...stylex.props(ms.end)} />}
       header={
-        <div
-          {...stylex.props(
-            readingColumn.box,
-            readingColumn.gutter,
-            ms.start,
-            hasEarlier && ms.history,
-          )}
-        >
-          {hasEarlier && (
-            <>
-              {status === "failed" && <span role="status">{t("chat.history.earlierFailed")}</span>}
-              <Link
-                render={
-                  <ButtonPrimitive
-                    ref={historyControl}
-                    disabled={status === "loading"}
-                    onClick={load}
-                  />
-                }
-              >
-                {status === "loading" ? t("common.loading") : t("chat.history.loadEarlier")}
-              </Link>
-            </>
-          )}
-        </div>
+        <>
+          <div
+            {...stylex.props(
+              readingColumn.box,
+              readingColumn.gutter,
+              ms.start,
+              hasEarlier && ms.history,
+            )}
+          >
+            {hasEarlier && (
+              <>
+                {status === "failed" && (
+                  <span role="status">{t("chat.history.earlierFailed")}</span>
+                )}
+                <Link
+                  render={
+                    <ButtonPrimitive
+                      ref={historyControl}
+                      disabled={status === "loading"}
+                      onClick={load}
+                    />
+                  }
+                >
+                  {status === "loading" ? t("common.loading") : t("chat.history.loadEarlier")}
+                </Link>
+              </>
+            )}
+          </div>
+          <ReplyWait
+            waiting={running && rows.length === 0}
+            styles={[readingColumn.box, readingColumn.gutter, readingColumn.messageTextStart]}
+          />
+        </>
       }
       initialEndLayoutReady={!draftLoading}
       // Keep the reader's chosen position when the latest reply grows.

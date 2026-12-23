@@ -6,8 +6,11 @@ import { color, leading, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
   fetchAgentSessionSummary,
+  isBlankSession,
   isSessionHidden,
-  useActiveSession,
+  sessionPlace,
+  useActivePlace,
+  useActiveSessionId,
   useAgentSessions,
   useHiddenSessions,
 } from "@/features/agent/public/session";
@@ -72,9 +75,8 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     connection.connectionGeneration,
   );
   const available = useRuntimeCommandsAvailable() && generation !== null;
-  const active = useActiveSession();
-  const workspaceId =
-    active?.workspace.availability === "available" ? active.workspace.id : undefined;
+  const activeSessionId = useActiveSessionId();
+  const workspaceId = useActivePlace()?.folder?.workspaceId;
   const sessions = useAgentSessions();
   const hiddenSessions = useHiddenSessions();
   const projects = useProjects();
@@ -83,10 +85,10 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const showRecents = term === "";
   const catalog = useMemo(() => {
     if (!searchSessions) return undefined;
-    const all = sessions.data ?? [];
-    const matches = showRecents
-      ? all.filter((session) => !isSessionHidden(session, hiddenSessions))
-      : all;
+    const matches = (sessions.data ?? []).filter(
+      (session) =>
+        !isBlankSession(session) && !(showRecents && isSessionHidden(session, hiddenSessions)),
+    );
     return workbenchSessionCatalog(matches, projects.data ?? [], t);
   }, [searchSessions, sessions.data, projects.data, hiddenSessions, showRecents, t]);
   const [settledQuery] = useDebouncedValue(term, { wait: 160 });
@@ -126,23 +128,18 @@ export function useWorkbenchSearch(open: boolean, query: string) {
       unsubscribe();
     }
   };
+  const currentFolder = async () => {
+    const samePage = () => currentRuntime() && agent.getActiveSessionId() === activeSessionId;
+    if (!samePage()) return false;
+    // Only the page itself can move a draft. Any client can move a Session.
+    if (!activeSessionId) return true;
+    const session = await fetchAgentSessionSummary(activeSessionId);
+    return samePage() && !!session && sessionPlace(session).folder?.workspaceId === workspaceId;
+  };
   const openFile = async (path: string, origin?: HTMLElement) => {
-    if (!active || !currentRuntime() || agent.getActiveSessionId() !== active.id) {
-      warn(t("workbenchSearch.scopeChanged"));
-      return;
-    }
     try {
-      const current = await fetchAgentSessionSummary(active.id);
-      if (
-        !currentRuntime() ||
-        agent.getActiveSessionId() !== active.id ||
-        current?.workspace.availability !== "available" ||
-        current.workspace.id !== workspaceId
-      ) {
-        warn(t("workbenchSearch.scopeChanged"));
-        return;
-      }
-      openWorkspaceFile(workspace, path, undefined, origin);
+      if (await currentFolder()) openWorkspaceFile(workspace, path, undefined, origin);
+      else warn(t("workbenchSearch.scopeChanged"));
     } catch (error) {
       warn(t("workbenchSearch.scopeChanged"), failureMessage(error));
     }

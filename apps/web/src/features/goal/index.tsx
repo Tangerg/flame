@@ -93,7 +93,12 @@ export function createGoalPlugin(
       });
       ctx.contributions.add(
         SLASH_COMMAND,
-        { description: "slash.goal", run, starter: true },
+        {
+          description: "slash.goal",
+          run,
+          starter: true,
+          startsWork: (args) => args.trim() !== "",
+        },
         { key: GOAL_SLASH_COMMAND },
       );
     },

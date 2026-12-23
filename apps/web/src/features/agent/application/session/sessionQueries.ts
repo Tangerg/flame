@@ -3,7 +3,7 @@ import { type SessionStatus } from "@/foundation/protocolValues.generated";
 import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
 import { createParameterizedDataQuery, fetchParameterizedData } from "@/extensions/dataQuery";
 import { useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
-import { replaceCachedRead } from "@/lib/queryClient";
+import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
   id?: string;
@@ -57,6 +57,22 @@ export function fetchAgentSessionSummary(sessionId: string): Promise<AgentSessio
     AGENT_SESSION_SUMMARY_KEY,
     sessionId,
   );
+}
+
+export function knownAgentSessions(): readonly AgentSessionSummary[] {
+  return queryClient.getQueryData<AgentSessionSummary[]>([AGENT_SESSIONS_KEY]) ?? [];
+}
+
+export function knownAgentSession(sessionId: string): AgentSessionSummary | undefined {
+  return (
+    queryClient.getQueryData<AgentSessionSummary>([AGENT_SESSION_SUMMARY_KEY, sessionId]) ??
+    knownAgentSessions().find(({ id }) => id === sessionId)
+  );
+}
+
+/** A creation receipt already describes its Session, so the page need not read it again. */
+export function rememberAgentSession(session: AgentSessionSummary): void {
+  queryClient.setQueryData([AGENT_SESSION_SUMMARY_KEY, session.id], session);
 }
 
 export function invalidateAgentSessions(sessionIds?: readonly string[]): Promise<void> {

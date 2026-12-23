@@ -4,7 +4,7 @@ import { useId } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "@/ui/index";
 import { vocab, Button, Tooltip } from "@flame/ui";
-import { BannerAction } from "@/features/shell/workbench/panel/BannerAction";
+import { refusedWithoutFolder } from "@/features/shell/workbench/panel/CwdMissingBanner";
 import { describeSessionProblem, useActiveSessionProblem } from "@/features/agent/public/run";
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
@@ -23,7 +23,8 @@ export function SessionProblemBanner() {
 
   const t = useT();
   const headlineId = useId();
-  const notice = useActiveSessionProblem();
+  const active = useActiveSessionProblem();
+  const notice = refusedWithoutFolder(active) ? null : active;
   const unconfirmed = Boolean(notice?.error.lossReason);
   const problem = notice && { ...describeSessionProblem(t, notice.error), dismiss: notice.dismiss };
 
@@ -58,18 +59,24 @@ export function SessionProblemBanner() {
               </div>
             )}
             <div {...stylex.props(sh.bannerActions)}>
-              <BannerAction
-                label={t("runError.action.context")}
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={(event) =>
                   showWorkspaceDock(workspaceAccess, undefined, event.currentTarget)
                 }
-              />
-              <BannerAction
-                label={t("runError.action.diagnostics")}
+              >
+                {t("runError.action.context")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={(event) =>
                   openWorkspaceClientDiagnostics(workspaceAccess, event.currentTarget)
                 }
-              />
+              >
+                {t("runError.action.diagnostics")}
+              </Button>
             </div>
           </div>
           <Tooltip>

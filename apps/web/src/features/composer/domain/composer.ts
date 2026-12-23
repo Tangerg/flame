@@ -42,6 +42,12 @@ export class Composer {
     return this.recall.active;
   }
 
+  sessionsWithInput(): string[] {
+    return [...this.drafts].flatMap(([sessionId, draft]) =>
+      sessionId !== SCRATCH_SESSION_ID && draft.hasInput ? [sessionId] : [],
+    );
+  }
+
   durableDrafts(): Map<string, DurableComposerDraft> {
     const texts = new Map<string, DurableComposerDraft>();
     for (const [sessionId, draft] of this.drafts) {
@@ -113,12 +119,13 @@ export class Composer {
     return new Composer(drafts, this.rings, sessionId, NOT_RECALLING);
   }
 
-  adoptUnassignedDraft(sessionId: string): Composer {
-    if (!sessionId || this.activeSessionId !== SCRATCH_SESSION_ID || this.drafts.has(sessionId))
-      return this;
-    const drafts = new Map(this.drafts);
-    drafts.set(sessionId, this.draft);
-    drafts.delete(SCRATCH_SESSION_ID);
+  moveDraft(from: string, to: string, newId: () => string): Composer {
+    const moving = this.drafts.get(from);
+    if (!moving || moving.isEmpty || from === to) return this;
+    const waiting = this.drafts.get(to) ?? ComposerDraft.empty();
+    const drafts = new Map(this.drafts)
+      .set(to, waiting.prependRecoveredInput(moving, newId))
+      .set(from, ComposerDraft.empty());
     return new Composer(drafts, this.rings, this.activeSessionId, NOT_RECALLING);
   }
 

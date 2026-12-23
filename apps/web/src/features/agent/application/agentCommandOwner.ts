@@ -21,7 +21,6 @@ export function createAgentCommands() {
   }
 
   class AgentCommandOwner {
-    readonly #creates = new Map<string, Promise<unknown>>();
     readonly #forks = new Map<string, Promise<unknown>>();
     readonly #rollbackSessions = new Set<string>();
     readonly #effects = new Set<AgentCommandEffect>();
@@ -52,14 +51,8 @@ export function createAgentCommands() {
       this.#cohort.assertCurrent();
     }
 
-    run<T>(start: () => T | PromiseLike<T>): Promise<T> {
+    run<T>(start: (signal: AbortSignal) => T | PromiseLike<T>): Promise<T> {
       return this.#cohort.run(start);
-    }
-
-    runSessionCreate<T>(key: string | null, execute: () => Promise<T>): Promise<T> {
-      this.assertCurrent();
-      if (key === null) return this.#cohort.run(execute);
-      return this.#runSingleFlight(this.#creates, key, execute);
     }
 
     runSessionFork<T>(key: string, execute: () => Promise<T>): Promise<T> {
@@ -162,7 +155,6 @@ export function createAgentCommands() {
       if (this.#cohort.retired) return;
       this.#cohort.retire();
       notifyEdits();
-      this.#creates.clear();
       this.#forks.clear();
       this.#rollbackSessions.clear();
       this.#steerRetries.clear();

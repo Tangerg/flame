@@ -602,9 +602,10 @@ function SubagentTranscript({
               </div>
             )}
             {narrative.run.status === "running" ? (
-              <div {...stylex.props(rc.box, rc.gutter)}>
-                <ReplyWait waiting={rows.length === 0 && !hasRunDetails} />
-              </div>
+              <ReplyWait
+                waiting={rows.length === 0 && !hasRunDetails}
+                styles={[rc.box, rc.gutter, rc.messageTextStart]}
+              />
             ) : (
               rows.length === 0 &&
               !hasRunDetails && (

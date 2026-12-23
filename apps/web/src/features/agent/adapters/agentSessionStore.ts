@@ -15,12 +15,23 @@ import {
   type AgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
 import {
+  latestSessionPlace,
+  type SessionPlace,
+} from "@/features/agent/application/session/sessionPlace";
+import {
   isSessionHidden,
   type HiddenSessions,
   type SessionListEntry,
 } from "@/features/agent/application/session/sessionListVisibility";
 const sessionPersistSchema = z.object({
   lastSessionId: z.string(),
+  draftPlace: z
+    .object({
+      folder: z.object({ workspaceId: z.string(), path: z.string() }).optional(),
+      projectId: z.string().optional(),
+    })
+    .nullable()
+    .default(null),
   openSessionIds: z.array(z.string()),
   hiddenSessions: z.record(z.string(), z.iso.datetime({ offset: true }).nullable()),
   readOutcomes: z
@@ -47,6 +58,10 @@ interface AgentSessionState {
   openSessionIds: string[];
 
   lastSessionId: string;
+  // Null until the first Session catalog suggests a place.
+  draftPlace: SessionPlace | null;
+  // The Session being prepared behind the draft page.
+  draftOpening: { readonly sessionId?: string } | null;
   hiddenSessions: HiddenSessions;
   readOutcomes: RunOutcomeReads;
   readChildFailures: ChildFailureReads;
@@ -55,6 +70,9 @@ interface AgentSessionState {
 interface AgentSessionActions {
   release: (id: string) => void;
   rememberSelection: (id: string) => void;
+  setDraftPlace: (place: SessionPlace) => void;
+  suggestDraftPlace: (sessions: readonly AgentSessionSummary[]) => void;
+  setDraftOpening: (opening: AgentSessionState["draftOpening"]) => void;
   establishOutcomeReads: (sessions: readonly AgentSessionSummary[]) => void;
   revealChangedSessions: (sessions: readonly AgentSessionSummary[]) => void;
   setSessionHidden: (session: SessionListEntry, hidden: boolean) => boolean;
@@ -78,6 +96,8 @@ export function createAgentSessionStore() {
     return {
       openSessionIds: [],
       lastSessionId: "",
+      draftPlace: null,
+      draftOpening: null,
       hiddenSessions: {},
       readOutcomes: null,
       readChildFailures: null,
@@ -95,6 +115,22 @@ export function createAgentSessionStore() {
           set({
             lastSessionId: id,
             openSessionIds: id ? openSession(get().openSessionIds, id) : get().openSessionIds,
+          }),
+
+        setDraftPlace: (draftPlace) => set({ draftPlace }),
+        suggestDraftPlace: (sessions) => {
+          const { draftPlace } = get();
+          // A choice stays as it was made, however the other Sessions move on.
+          if (persistence.scope === null || draftPlace?.folder || draftPlace?.projectId) return;
+          set({ draftPlace: latestSessionPlace(sessions) });
+        },
+        setDraftOpening: (draftOpening) =>
+          set({
+            draftOpening,
+            // The agent store keeps the views of open Sessions only.
+            ...(draftOpening?.sessionId && {
+              openSessionIds: openSession(get().openSessionIds, draftOpening.sessionId),
+            }),
           }),
 
         setSessionHidden: (session, hidden) => {
@@ -197,6 +233,7 @@ export function createAgentSessionStore() {
         partialize: (s) => ({
           openSessionIds: s.openSessionIds,
           lastSessionId: s.lastSessionId,
+          draftPlace: s.draftPlace,
           hiddenSessions: s.hiddenSessions,
           readOutcomes: s.readOutcomes,
           readChildFailures: s.readChildFailures,

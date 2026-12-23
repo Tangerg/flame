@@ -22,12 +22,35 @@ import {
 import { type ChildFailureReads, type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
 import { type AgentSessionChildFailure, type AgentSessionSummary } from "./sessionQueries";
 import { type HiddenSessions, type SessionListEntry } from "./sessionListVisibility";
+import { type SessionPlace } from "./sessionPlace";
 
 export type HistoryRefresh = "retain" | "invalidate";
 export type { AgentSessionLifecycle };
 export type SessionSelectionOutcome = "opened" | "missing" | "superseded";
 
+export interface AgentDraftOpening {
+  /** Binds the Session while the draft stays on the page. */
+  prepare(sessionId: string): void;
+  /** Turns the page from the draft to its Session. False once the reader has left the draft. */
+  show(): boolean;
+  release(): void;
+}
+
 export interface AgentSessionStatePort {
+  /** Null until the first Session catalog suggests a place. */
+  useDraftPlace(): SessionPlace | null;
+  getDraftPlace(): SessionPlace | null;
+  setDraftPlace(place: SessionPlace): void;
+  startDraft(place?: SessionPlace): void;
+  /** Null while an earlier message is still opening its Session. */
+  beginDraftOpening(): AgentDraftOpening | null;
+  useDraftOpening(): boolean;
+  /** Runs before the page turns, so owners can hand the draft's state to its Session. */
+  subscribeDraftOpened(listener: (sessionId: string) => void): () => void;
+  /** Identifies what is on the page. A draft and the Session it becomes share one key. */
+  conversationKey(sessionId: string): string;
+  /** The Session whose live view is bound: the active one, or the one a draft is opening. */
+  useObservedSessionId(): string;
   useActiveSessionId(): string;
   getActiveSessionId(): string;
   getLifecycleSnapshot(): AgentSessionLifecycle;

@@ -9,11 +9,13 @@ import {
   runFailureProblem,
 } from "@/features/agent/public/run";
 import { type AgentRunOutcome, type Message } from "@/features/agent/public/sessionView";
-import { useActiveSession, useCreateSession } from "@/features/agent/public/session";
-import { newSessionForMessage } from "@/features/chat/message-actions/public/messageActions";
-import { useCommandAction } from "@/features/command/public/commandAction";
+import { useActiveSession } from "@/features/agent/public/session";
+import {
+  canEditMessage,
+  messageDraftContent,
+} from "@/features/chat/message-actions/public/messageActions";
 import { useComposer } from "@/features/composer/public/composer";
-import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   EffectDetails,
@@ -57,19 +59,19 @@ function EditInNewSession({ message, reasonId }: { message: Message; reasonId: s
   const t = useT();
   const composer = useComposer();
   const session = useActiveSession();
-  const createSession = useCreateSession();
-  const available = useRuntimeCommandsAvailable();
-  const action = useCommandAction({ fallback: t("session.error.create"), source: "session" });
-  const destination = newSessionForMessage(composer, message, session);
+  const { startSessionLike } = useWorkIndexActions();
 
   return (
     <Button
       variant="outline"
       size="sm"
       aria-describedby={reasonId}
-      disabled={!available || !destination}
-      isPending={action.busy}
-      onClick={() => destination && action.run(() => createSession(destination))}
+      disabled={!session || !canEditMessage(message)}
+      onClick={() => {
+        if (!session) return;
+        startSessionLike(session);
+        composer.captureDraftRecovery("")(messageDraftContent(message));
+      }}
     >
       {t("agent.runOutcome.editInNewSession")}
     </Button>

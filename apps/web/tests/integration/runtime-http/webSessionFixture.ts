@@ -1,7 +1,12 @@
-import type { FlameClient } from "@flame/runtime-client";
+import { createSidecarClient, type FlameClient } from "@flame/runtime-client";
 import { composeAgent } from "@/features/agent/adapters/agent";
+import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
+import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { createComposer } from "@/features/composer/adapters/composerStatePorts";
+import { submitComposer } from "@/features/composer/application/submitComposer";
+import type { WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 
@@ -52,11 +57,86 @@ export function openWebComposer(
       getLifecycleSnapshot: access.getAgentSessionLifecycleSnapshot,
       subscribeLifecycle: access.subscribeAgentSessionLifecycle,
       subscribeDeleted: access.subscribeDeletedAgentSession,
+      conversationKey: access.conversationKey,
     },
     connection.stream,
   );
   composer.store.getState().loadSession(sessionId);
   return composer;
+}
+
+/** A connected window: its composer and its observation follow the Session on the page. */
+export async function openWebConversation(
+  baseUrl: string,
+  client: FlameClient,
+  sessionId: string,
+  present?: Parameters<typeof openWebSession>[2],
+) {
+  const web = openWebSession(client, sessionId, present);
+  const sidecar = createSidecarClient({ baseUrl });
+  web.connection.start(runtimeServiceInspector(() => ({ endpoint: baseUrl, client, sidecar })));
+  await web.connection.status.refresh();
+  const composer = openWebComposer(web, sessionId);
+  const stops = [composer.start(), followWebSession(web, client)];
+  return {
+    ...web,
+    composer,
+    dispose() {
+      for (const stop of stops) stop();
+      composer.dispose();
+      web.dispose();
+    },
+  };
+}
+
+/** Observes the Session on the page, or the one being prepared behind a draft, as the app does. */
+export function followWebSession(
+  { agent }: ReturnType<typeof openWebSession>,
+  client: FlameClient,
+) {
+  const { sessions, access } = agent;
+  let observed = "";
+  let unbind = () => {};
+  const follow = () => {
+    const next = sessions.store.getState().draftOpening?.sessionId ?? access.getActiveSessionId();
+    if (next === observed) return;
+    unbind();
+    observed = next;
+    unbind = next
+      ? bindAgentSession(
+          agent.sessionDependencies(),
+          () => client,
+          next,
+          () => {},
+        )
+      : () => {};
+  };
+  const stops = [sessions.store.subscribe(follow), access.subscribeActiveSessionId(follow)];
+  follow();
+  return () => {
+    for (const stop of stops) stop();
+    unbind();
+  };
+}
+
+/** Sends what the composer holds, as its button does. Returning the focus needs a page. */
+export function sendWebInput(
+  { agent }: ReturnType<typeof openWebSession>,
+  composer: ReturnType<typeof openWebComposer>,
+  directory: Pick<WorkingDirectoryAccess, "choose"> = {
+    choose: () => {
+      throw new Error("a folder was asked for");
+    },
+  },
+) {
+  submitComposer({
+    agent: agent.access,
+    composer: { ...composer.access, captureFocus: () => () => {} },
+    directory,
+    sendInput: (id, input) => submitAgentInput(agent.dependencies, id, input),
+    rejectsImages: false,
+    canSend: () => true,
+  });
 }
 
 export async function observeWebCatalog(

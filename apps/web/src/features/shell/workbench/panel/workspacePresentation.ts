@@ -74,33 +74,25 @@ function panelLayout(main: boolean, dockVisible: boolean): "main" | "dock" | "cl
   return dockVisible ? "dock" : "closed";
 }
 
-// Where the dock can sit: it needs an owning Session and an open view, and a
-// main view or a too-narrow inspected dock takes the full pane instead.
+// Where the dock can sit: it needs an open view, and a main view or a too-narrow
+// inspected dock takes the full pane instead.
 function dockPlacement({
-  activeSessionId,
   dock,
   activeMainView,
   dockFits,
 }: {
-  activeSessionId: string;
   dock: WorkspaceDock;
   activeMainView: string | null;
   dockFits: boolean | null;
 }) {
-  const hasDockOwner = activeSessionId !== "";
   const showingCatalog = dock.activeViewId === WORKSPACE_DOCK_CATALOG;
-  const dockOpen = hasDockOwner && dock.open && (showingCatalog || dock.tabs.length > 0);
+  const dockOpen = dock.open && (showingCatalog || dock.tabs.length > 0);
   const fullPaneViewId = activeMainView ?? narrowDockView(dock, dockOpen, dockFits);
-  return {
-    hasDockOwner,
-    fullPaneViewId,
-    dockVisible: dockOpen && dockFits === true,
-  };
+  return { fullPaneViewId, dockVisible: dockOpen && dockFits === true };
 }
 
 // Which view the workspace presents, and where: a main view wins over the dock.
 export function workspacePresentation({
-  activeSessionId,
   dock,
   workspaceMainViewId,
   settingsOpen,
@@ -108,7 +100,6 @@ export function workspacePresentation({
   dockFits,
   conversationReady,
 }: {
-  activeSessionId: string;
   dock: WorkspaceDock;
   workspaceMainViewId: string | null;
   settingsOpen: boolean;
@@ -116,15 +107,13 @@ export function workspacePresentation({
   dockFits: boolean | null;
   conversationReady: boolean;
 }) {
-  const { hasDockOwner, fullPaneViewId, dockVisible } = dockPlacement({
-    activeSessionId,
+  const { fullPaneViewId, dockVisible } = dockPlacement({
     dock,
     activeMainView: workspaceMainViewId,
     dockFits,
   });
   const main = fullPaneViewId !== null;
-  const ownedDockViewIds = hasDockOwner ? dock.tabs.map(({ viewId }) => viewId) : [];
-  const openViewIds = new Set(ownedDockViewIds);
+  const openViewIds = new Set(dock.tabs.map(({ viewId }) => viewId));
   if (workspaceMainViewId !== null) openViewIds.add(workspaceMainViewId);
   const mountedViewIds = mountedWorkspaceViews(openViewIds, inspection);
   const settingsMounted = mountedViewIds.delete(WORKSPACE_SETTINGS_VIEW) || settingsOpen;
@@ -132,9 +121,7 @@ export function workspacePresentation({
   const viewsReady = conversationReady || workspaceMainViewId !== null || dock.open;
   return {
     settingsMounted,
-    hasDockOwner,
     dockVisible,
-    ownedDockViewIds,
     openViewIds,
     mountedViewIds,
     dockAddressable: workspaceMainViewId === null,
@@ -147,19 +134,8 @@ export function workspacePresentation({
     panelLayout: panelLayout(main, dockVisible),
     // The dock's tabs and resize handle show only beside the conversation.
     dockChromeVisible: !main && dockVisible,
-    dockToggleShown: viewsReady && !main && hasDockOwner,
+    dockToggleShown: viewsReady && !main,
   };
-}
-
-// A full-pane view offers the view picker when it can return to the dock.
-export function fullPanePickable(
-  viewId: string,
-  hasDockOwner: boolean,
-  viewsById: ReadonlyMap<string, { dock?: unknown }>,
-): boolean {
-  return (
-    hasDockOwner && viewId !== WORKSPACE_DOCK_CATALOG && viewsById.get(viewId)?.dock !== undefined
-  );
 }
 
 // Keep sources mounted so a return from inspection finds the reader as left.

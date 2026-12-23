@@ -1,33 +1,31 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { openingDraft, stageInput } from "@/features/agent/adapters/runtimeContent";
+import { mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryMutationStorage } from "./mutationStorage";
-import {
-  asRunId,
-  asSessionId,
-  createFlameClient,
-  createHttpTransport,
-} from "@flame/runtime-client";
+import { asRunId, asSessionId } from "@flame/runtime-client";
 import { pixel } from "./transfer";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
-import {
-  submitAgentInput,
-  submitCapturedAgentInput,
-} from "@/features/agent/application/input/submitAgentInput";
-import { submitComposer } from "@/features/composer/application/submitComposer";
+import { submitCapturedAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { DraftContent } from "@/features/composer/domain/draft";
 import {
   editAndRerunMessage,
   editMessageInComposer,
 } from "@/features/chat/message-actions/public/messageActions";
+import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
 import { captureInteraction } from "@/features/plugins/adapters/interaction";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { createProviderGate } from "./fakeProvider";
 import { awaitRun, observeInvalidation, watchCatalog, within, runKey } from "./observation";
-import { openWebComposer, openWebSession } from "./webSessionFixture";
+import {
+  openWebComposer,
+  openWebConversation,
+  openWebSession,
+  sendWebInput,
+} from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
   const fixture = useRuntimeFixture("captured-input", { packages: ["plans", "providers"] });
@@ -43,120 +41,80 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     vi.unstubAllGlobals();
   });
 
-  it("submits a blank image draft to one new root and recovers its identity after losing the reply", async () => {
-    const storage = new MemoryMutationStorage();
+  it("opens one Session for a first message and sends it once when the reply is lost", async () => {
+    const path = await mkdtemp(join(fixture.root, "first-message-"));
     const sent: string[] = [];
-    let lost = true;
-    let startKey: string | null = null;
-    const connect = () =>
-      createFlameClient(
-        createHttpTransport({
-          baseUrl: fixture.baseUrl,
-          localToken: fixture.localToken,
-          fetch: async (url, init) => {
-            const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-            if (method === "runs.start" || method === "sessions.create") sent.push(method);
-            if (lost && method === "commands.get") throw new Error("acknowledgements unavailable");
-            const response = await fetch(url, init);
-            if (lost && method === "runs.start") {
-              startKey = rpcCommandKey(init?.body);
-              await response.arrayBuffer();
-              throw new Error("lost first send receipt");
-            }
-            return response;
-          },
-        }),
-        { mutationStorage: storage, capabilities: () => fixture.discovery },
-      );
-    const { events } = await watchCatalog(fixture.client, { topics: [{ name: "sessions" }] });
-    const first = connect();
-    const web = openWebSession(first, "");
-    const composer = openWebComposer(web, "");
+    let offline = false;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "sessions.create" || method === "runs.start") sent.push(method);
+      if (offline && method === "commands.get") throw new Error("receipt lookup interrupted");
+      const response = await fetch(url, init);
+      if (method === "runs.start") {
+        offline = true;
+        await response.arrayBuffer();
+        throw new Error("the first send receipt was interrupted");
+      }
+      return response;
+    });
+    const web = await openWebConversation(fixture.baseUrl, client, "");
+    const { composer } = web;
+    const { access } = web.agent;
+    const folders = createWorkingDirectoryPicker(
+      async () => path,
+      () => true,
+      () => fixture.baseUrl,
+      () => client,
+    );
     const text = "E2E_RUN first input from a blank composer";
-    let choose: ((workspaceId: string) => Promise<void>) | undefined;
+    const shown = Promise.withResolvers<string>();
+    const settled = Promise.withResolvers<void>();
+    const stopPage = access.subscribeActiveSessionId(shown.resolve);
+    const stopDelivery = composer.store.subscribe((next, previous) => {
+      if (previous.pendingInputDeliveries.size && !next.pendingInputDeliveries.size)
+        settled.resolve();
+    });
     try {
       composer.store.getState().replaceDraft([
         { kind: "text", text },
         { kind: "image", mime: pixel.mime, data: pixel.data },
       ]);
-      submitComposer({
-        submission: composer.access.captureSubmission(),
-        sendInput: () => {
-          throw new Error("unexpected existing session send");
-        },
-        first: {
-          prepare: web.agent.access.captureFirstInput,
-          choose: (submit) => {
-            choose = submit;
-          },
-        },
-        restoreFocus: () => {},
-        canSend: () => true,
-      });
       expect(sent).toEqual([]);
-      if (!choose) throw new Error("first send did not request a workspace");
-      await choose(fixture.workspaceId);
-      expect(sent).toEqual(["runs.start"]);
-      expect(web.agent.access.getActiveSessionId()).toBe("");
+      sendWebInput(web, composer, folders.access);
+      const sessionId = asSessionId(await within(shown.promise, "the first message's Session"));
+      await within(settled.promise, "the first message's delivery");
+      expect(sent).toEqual(["sessions.create", "runs.start"]);
       expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
-      expect(storage.size).toBe(1);
+      expect(composer.access.captureSubmission("").draft.hasInput).toBe(false);
+
+      const { session } = (await fixture.client.sessions.get(sessionId)).card;
+      expect(session.workspaceId).toBe(await fixture.resolveWorkspaceId(path));
+      const [first] = (await fixture.client.runs.list({ sessionId })).items;
+      if (!first) throw new Error("the first message started no Run");
+      const run = { sessionId, historyId: session.historyId, runId: asRunId(first.id) };
+      expect(await awaitRun(fixture.client, run)).toMatchObject({ outcome: { kind: "completed" } });
+
+      offline = false;
+      await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
+      const view = web.agent.dependencies.view.getSession(sessionId)!;
+      expect(view.openingCommands).toEqual([]);
+      expect(view.view.messages.filter(({ role }) => role === "user")).toHaveLength(1);
+      expect(sent).toEqual(["sessions.create", "runs.start"]);
+      const [user] = await fixture.client.items
+        .list({ ...run, kind: ["user"] })
+        .autoPagingToArray();
+      if (user?.body.type !== "message") throw new Error("missing opening message");
+      expect(await openingDraft(fixture.client, user.body.blocks)).toMatchObject([
+        { kind: "text", text },
+        { kind: "image", data: pixel.data },
+      ]);
     } finally {
-      composer.dispose();
+      stopDelivery();
+      stopPage();
       web.dispose();
-      await first.close();
+      await client.close();
     }
-    const sessionId = await observeInvalidation(
-      events,
-      "the new session in another window",
-      ({ ref }) => (ref?.type === "Session" ? asSessionId(ref.id) : undefined),
-    );
-    const session = await fixture.client.sessions.get(sessionId);
-    expect(session.card.session.workspaceId).toBe(fixture.workspaceId);
-    const runs = await fixture.client.runs.list({ sessionId });
-    expect(runs.items).toHaveLength(1);
-    const opening = {
-      sessionId,
-      historyId: session.card.session.historyId,
-      runId: asRunId(runs.items[0]!.id),
-    };
-    expect(await awaitRun(fixture.client, opening)).toMatchObject({
-      outcome: { kind: "completed" },
-    });
-    const users = await fixture.client.items
-      .list({ ...opening, kind: ["user"] })
-      .autoPagingToArray();
-    expect(users).toHaveLength(1);
-    const user = users[0]!;
-    if (user.body.type !== "message") throw new Error("missing opening message");
-    if (!startKey) throw new Error("the lost first submission had no key");
-    await expect(fixture.client.commands.get({ key: startKey })).resolves.toMatchObject({
-      state: "accepted",
-      decision: { state: "done", value: { ...opening, userItemId: user.id } },
-    });
-    expect(user.body.blocks.filter(({ kind }) => kind === "image")).toHaveLength(1);
-    expect(await openingDraft(fixture.client, user.body.blocks)).toMatchObject([
-      { kind: "text", text },
-      { kind: "image", data: pixel.data },
-    ]);
-    lost = false;
-    const cold = connect();
-    const reopened = openWebSession(cold, "");
-    try {
-      const other = await fixture.client.sessions.create();
-      await cold.runs.recoverCommands(undefined, other.card.session.id);
-      const pending = reopened.agent.access.pendingStarts();
-      expect(pending).toMatchObject([{ workspaceId: fixture.workspaceId, summary: text }]);
-      await pending[0]!.recover();
-      expect(reopened.agent.access.getActiveSessionId()).toBe(sessionId);
-      expect(sessionId).not.toEqual(other.card.session.id);
-      expect(sent).toEqual(["runs.start"]);
-      expect(reopened.agent.access.pendingStarts()).toEqual([]);
-      expect(storage.size).toBe(0);
-    } finally {
-      reopened.dispose();
-      await cold.close();
-    }
-  }, 30000);
+  }, 30_000);
 
   it("withdraws a pending Steer when its first observer replaces the command owner", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
@@ -288,15 +246,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(composer.access.captureSubmission().draft.value).toBe("");
       composer.access.checkpoint(DraftContent.fromText(prompt));
       startFileReference("Review");
-      const submission = composer.access.captureSubmission();
-      expect(submission.draft.value).toBe(prompt);
-      const original = submission.draft.toInput();
-      submitComposer({
-        submission,
-        sendInput: (id, input) => submitAgentInput(web.agent.dependencies, id, input),
-        canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions),
-        restoreFocus: () => {},
-      });
+      const { draft } = composer.access.captureSubmission();
+      expect(draft.value).toBe(prompt);
+      const original = draft.toInput();
+      sendWebInput(web, composer);
       expect(composer.access.captureSubmission().draft.isEmpty).toBe(true);
       await within(replied.promise, "the Runtime replying to the original input");
       startFileReference("Review");
@@ -390,12 +343,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
           expected[1] = { kind: "text", text: revised };
         }
         const { events } = await watchCatalog(fixture.client, { topics: [{ name: "runs" }] });
-        submitComposer({
-          submission: composer.access.captureSubmission(),
-          sendInput: (id, parts) => submitAgentInput(web.agent.dependencies, id, parts),
-          canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions),
-          restoreFocus: () => {},
-        });
+        sendWebInput(web, composer);
         const saved = await observeInvalidation(
           events,
           "the edited input to be recorded",

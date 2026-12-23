@@ -8,7 +8,7 @@ import { FolderRow } from "@/features/sidebar/ui/FolderRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { type WorkGroup, type WorkFolder } from "@/features/navigation/public/workIndex";
+import { type WorkGroup } from "@/features/navigation/public/workIndex";
 import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
 import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
@@ -21,28 +21,26 @@ function FolderGroupNode({
   actions,
   activeWorkspaceId,
   activeSessionId,
-  onNewSession,
 }: {
   group: WorkGroup;
   actions: WorkIndexActions;
   activeWorkspaceId: string | undefined;
   activeSessionId: string;
-  onNewSession: (folder: WorkFolder) => void;
 }) {
   const { expanded, toggle } = useSidebar();
-  const key = `folder:${group.folder.id}` as const;
+  const { id, path = "" } = group.folder;
+  const key = `folder:${id}` as const;
   const open = expanded.has(key);
 
   return (
     <Disclosure open={open} {...stylex.props(vocab.column)}>
       <FolderRow
         folder={group.folder}
-        active={group.folder.id === activeWorkspaceId && !open}
+        active={id === activeWorkspaceId && !open}
         open={open}
         signal={open ? undefined : groupSignal(group)}
         onToggle={() => toggle(key)}
-        onNewSession={onNewSession}
-        canCreateSession={actions.canCreateSession}
+        onNewSession={() => actions.startSessionInFolder({ workspaceId: id, path })}
       />
       {group.sessions.length > 0 && (
         <Disclosure.Content inert={!open}>
@@ -62,7 +60,8 @@ function FoldersSection() {
   const t = useT();
   const workIndex = useSidebar().index;
   const actions = useWorkIndexActions();
-  const showRead = useRuntimeCommandsAvailable() || workIndex.groups !== undefined;
+  const available = useRuntimeCommandsAvailable();
+  const showRead = available || workIndex.groups !== undefined;
   const empty = workIndex.groups?.length === 0;
 
   return (
@@ -70,8 +69,8 @@ function FoldersSection() {
       section="folders"
       action={{
         label: t("workIndex.action.addFolder"),
-        disabled: !actions.canCreateSession,
-        run: actions.chooseSessionFolder,
+        disabled: !available,
+        run: actions.addFolder,
       }}
     >
       {showRead &&
@@ -85,7 +84,6 @@ function FoldersSection() {
                 actions={actions}
                 activeWorkspaceId={workIndex.activeWorkspaceId}
                 activeSessionId={workIndex.activeSessionId}
-                onNewSession={(folder) => actions.startSessionInFolder({ workspaceId: folder.id })}
               />
             ))}
           </AgentWorkIndexGroupList>

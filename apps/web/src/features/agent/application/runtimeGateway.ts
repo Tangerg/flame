@@ -70,12 +70,6 @@ export interface AgentUnresolvedSteer {
   retry(): AgentSteerSubmission;
 }
 
-export type AgentSessionCreation =
-  | { type: "confirmed"; sessionId: string }
-  | { type: "unconfirmed"; idempotencyKey: string; retry(): Promise<AgentSessionCreation> };
-
-export type SessionLocation =
-  { cwd: string; workspaceId?: never } | { workspaceId: string; cwd?: never };
 export interface RecoveredOpening {
   restoredHistoryId?: string;
   draftId?: string;
@@ -98,22 +92,16 @@ export interface AgentRuntimeGateway {
     version: string;
     model: SessionModel;
   }): Promise<void>;
-  createSession(
-    input: SessionLocation & { projectId?: string; model?: SessionModel },
-  ): Promise<AgentSessionCreation>;
+  createSession(input: {
+    workspaceId: string;
+    projectId?: string;
+    model?: SessionModel;
+  }): Promise<AgentSessionSummary>;
   loadSessionSummary(sessionId: string, signal?: AbortSignal): Promise<AgentSessionSummary | null>;
-  loadProjectWorkspaceId(projectId: string): Promise<string | undefined>;
   deleteSession(
     target: Pick<AgentSessionSummary, "id" | "version" | "historyId" | "lastRootId">,
   ): Promise<void>;
   setFavorite(input: { sessionId: string; favorite: boolean }): Promise<void>;
-  updateSession(input: {
-    sessionId: string;
-    version: string;
-    title?: string;
-    location?: SessionLocation;
-    projectId?: string | null;
-  }): Promise<AgentSessionSummary>;
   previewSessionFork(
     sessionId: string,
     signal?: AbortSignal,
@@ -141,19 +129,6 @@ export interface AgentRuntimeGateway {
   ): Promise<AgentHistoryPage>;
   pendingHistory(sessionId: string): PendingHistoryAction[];
   subscribePending(notify: () => void): () => void;
-  startInWorkspace(
-    workspaceId: string,
-    input: DraftPart[],
-    model?: SessionModel,
-  ): Promise<
-    { status: "accepted"; sessionId: string } | { status: "unknown"; idempotencyKey: string }
-  >;
-  pendingStarts(): {
-    key: string;
-    workspaceId?: string;
-    summary?: string;
-    recover(): Promise<string>;
-  }[];
   rollbackSession(input: {
     sessionId: string;
     historyId?: string;

@@ -24,6 +24,8 @@ export function createAgentBootstrapPlugin(agent: AgentOwner, runtimeClient: () 
           subscribeActiveSessionId: agent.access.subscribeActiveSessionId,
           subscribeLifecycle: agent.access.subscribeAgentSessionLifecycle,
           subscribeDeleted: agent.access.subscribeDeletedAgentSession,
+          subscribeDraftOpened: agent.access.subscribeDraftOpened,
+          conversationKey: agent.access.conversationKey,
         },
       };
     },

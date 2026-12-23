@@ -23,4 +23,6 @@ export type SlashCommandSpec = (
 ) & {
   // Usable with no prior conversation; an empty Session may offer it as a start.
   starter?: boolean;
+  // Starting work takes a Session, so a draft becomes one before the command runs.
+  startsWork?: (args: string) => boolean;
 };

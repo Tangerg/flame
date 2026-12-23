@@ -1,5 +1,6 @@
 import { compareRuntimeInstants } from "@flame/runtime-client";
 import {
+  isBlankSession,
   isRunOutcomeRead,
   isSessionHidden,
   unreadChildFailures,
@@ -21,6 +22,8 @@ interface BuildWorkIndexInput {
   folders: readonly WorkspaceFolderSummary[] | undefined;
   projects: readonly ProjectSummary[] | undefined;
   sessions: readonly AgentSessionSummary[];
+  /** Listed even while blank: the one on the page, and those holding something unsent. */
+  keptSessions: ReadonlySet<string>;
   hiddenSessions: HiddenSessions;
   readOutcomes: RunOutcomeReads;
   childFailureReads: ChildFailureReads;
@@ -81,6 +84,7 @@ export function buildWorkIndex({
   folders,
   projects,
   sessions,
+  keptSessions,
   hiddenSessions,
   readOutcomes,
   childFailureReads,
@@ -100,6 +104,7 @@ export function buildWorkIndex({
   const indexedDirectories = new Set<string>();
   for (const session of catalog) {
     if (!session.projectId && session.workspaceId) indexedDirectories.add(session.workspaceId);
+    if (isBlankSession(session) && !keptSessions.has(session.id)) continue;
     if (isSessionHidden(session, hiddenSessions)) {
       hidden.push(session);
       continue;

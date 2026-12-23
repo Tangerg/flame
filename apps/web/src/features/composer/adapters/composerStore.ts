@@ -47,7 +47,7 @@ interface ComposerActions {
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   setUnassignedModel(model: SessionModel): void;
   clear(): void;
-  captureSubmission(): ComposerSubmission;
+  captureSubmission(sessionId?: string): ComposerSubmission;
   replaceDraft(input: DraftPart[]): void;
   captureDraft(sessionId?: string): DraftCapture;
   addImageFiles(files: File[]): void;
@@ -55,7 +55,7 @@ interface ComposerActions {
   addPaste(text: string): void;
   editTextAttachment(id: string, text: string): boolean;
   moveTextToEditor(id: string, text: string): void;
-  adoptUnassignedDraft(sessionId: string): void;
+  moveDraft(from: string, to: string): void;
   loadSession(sessionId: string): void;
   discardSession(sessionId: string): void;
   historyPrev(): boolean;
@@ -350,10 +350,10 @@ export function createComposerStore() {
           text: "replaced",
         });
       },
-      captureSubmission: () => {
+      captureSubmission: (sessionId = get().composer.activeSessionId) => {
         const owner = current;
         const generation = storageGeneration;
-        const { activeSessionId: sessionId, draft } = get().composer;
+        const { draft } = get().composer.activate(sessionId);
         const model = sessionId ? undefined : owner.state.unassignedModel;
         return {
           sessionId,
@@ -363,9 +363,7 @@ export function createComposerStore() {
             const { composer, pendingInputDeliveries } = owner.state;
             if (
               generation !== storageGeneration ||
-              composer.activeSessionId !== sessionId ||
-              composer.draft !== draft ||
-              (!sessionId && model !== owner.state.unassignedModel) ||
+              composer.activate(sessionId).draft !== draft ||
               pendingInputDeliveries.has(sessionId)
             )
               return null;
@@ -409,9 +407,6 @@ export function createComposerStore() {
                   {
                     composer,
                     pendingInputDeliveries: inputDeliveries(owner.state, sessionId),
-                    ...(!sessionId && action === "consume" && owner.state.unassignedModel === model
-                      ? { unassignedModel: undefined }
-                      : {}),
                   },
                   claim.detachedDraft || changed ? { sessionId, text: "replaced" } : null,
                   owner,
@@ -516,17 +511,16 @@ export function createComposerStore() {
         return get().composer.draft.attachment(id)?.kind === "text";
       },
       moveTextToEditor: (id, text) => edit((draft) => draft.moveTextToEditor(id, text)),
-      adoptUnassignedDraft: (sessionId) => {
+      moveDraft: (from, to) => {
         const { composer } = current.state;
-        const next = composer.adoptUnassignedDraft(sessionId);
+        const next = composer.moveDraft(from, to, newAttachmentId);
         if (next === composer) return;
-        const previous = composer.activeSessionId;
         // FileReaders belong to the moved draft, including reads still queued.
         for (const read of activeRead ? [activeRead, ...reads] : reads)
-          if (read.target === current && read.sessionId === previous) read.sessionId = sessionId;
-        publish({ composer: next, unassignedModel: undefined }, [
-          { sessionId: previous, text: "compared" },
-          { sessionId, text: "compared" },
+          if (read.target === current && read.sessionId === from) read.sessionId = to;
+        publish({ composer: next, ...(!from && { unassignedModel: undefined }) }, [
+          { sessionId: from, text: "compared" },
+          { sessionId: to, text: "compared" },
         ]);
       },
       loadSession: (sessionId) =>
@@ -592,8 +586,8 @@ export function createComposerStore() {
     );
   return {
     store: useComposerStore,
-    draftKey(sessionId: string) {
-      return JSON.stringify([current.runtimeStore, sessionId]);
+    draftKey(conversationKey: string) {
+      return JSON.stringify([current.runtimeStore, conversationKey]);
     },
     activateStore,
     retryPersistence,

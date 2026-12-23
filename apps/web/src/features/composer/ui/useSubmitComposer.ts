@@ -16,18 +16,16 @@ export function useSubmitComposer(): () => void {
   const directory = useWorkingDirectory();
   const { rejectsImages, agentCanSend } = use(ComposerCapabilities);
 
-  return useCallback(() => {
-    const submission = composer.captureSubmission();
-    if (rejectsImages && submission.draft.hasImages) return;
-    submitComposer({
-      submission,
-      restoreFocus: composer.captureFocus(),
-      sendInput,
-      first: {
-        prepare: (input) => agent.captureFirstInput(input, submission.model),
-        choose: (submit) => directory.open({ kind: "send", submit }),
-      },
-      canSend: () => (!submission.sessionId || agentCanSend) && runtimeCommandsAvailable(runtime),
-    });
-  }, [agent, composer, runtime, sendInput, directory, rejectsImages, agentCanSend]);
+  return useCallback(
+    () =>
+      submitComposer({
+        agent,
+        composer,
+        directory,
+        sendInput,
+        rejectsImages,
+        canSend: () => agentCanSend && runtimeCommandsAvailable(runtime),
+      }),
+    [agent, composer, runtime, sendInput, directory, rejectsImages, agentCanSend],
+  );
 }

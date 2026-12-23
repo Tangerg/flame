@@ -27,7 +27,6 @@ import {
 import { SessionActionDialog } from "@/features/navigation/ui/SessionActionDialog";
 import { SessionForkDialog } from "@/features/navigation/ui/SessionForkDialog";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { MoveToProjectDialog, useProjects } from "@/features/projects/public/projects";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
@@ -54,7 +53,7 @@ interface MenuAction {
 
 type PendingDialog =
   | { kind: "contributed"; action: SessionActionSpec; session: CapturedSession }
-  | { kind: "move" | "fork"; session: SessionTarget }
+  | { kind: "fork"; session: SessionTarget }
   | { kind: "delete"; session: SessionTarget; closing?: boolean };
 
 function ActionItems({
@@ -90,7 +89,6 @@ export function SessionActionsMenu({
   const visible = useContentVisible();
   const available = useRuntimeCommandsAvailable();
   const { messages } = useNotifications();
-  const { data: projects } = useProjects();
   const contributedActions = useExtensionPoint(SESSION_ACTION);
   const hidden = isSessionHidden(session, useHiddenSessions());
   const setSessionHidden = useSetSessionHidden();
@@ -123,14 +121,6 @@ export function SessionActionsMenu({
         }),
     })),
   ];
-  if (session.projectId !== undefined || projects?.some((project) => !project.archived)) {
-    actions.push({
-      id: "project",
-      icon: "blocks",
-      label: t("session.action.moveToProject"),
-      run: () => setDialog({ kind: "move", session }),
-    });
-  }
   actions.push({
     id: "fork",
     icon: "fork",
@@ -251,9 +241,6 @@ export function SessionActionsMenu({
       )}
       {dialog?.kind === "fork" && (
         <SessionForkDialog session={dialog.session} finalFocus={dialogFocus} close={dismiss} />
-      )}
-      {dialog?.kind === "move" && (
-        <MoveToProjectDialog session={dialog.session} finalFocus={dialogFocus} onClose={dismiss} />
       )}
       {dialog?.kind === "delete" && (
         <ConfirmDialog

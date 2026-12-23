@@ -15,9 +15,10 @@ import { color, space, type, weight } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { isErrorType } from "@flame/runtime-client";
 import type { HistoryPreview } from "@flame/runtime-client/wire";
-import { useCreateSession, useSessionFork } from "@/features/agent/public/session";
+import { useSessionFork } from "@/features/agent/public/session";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { useT } from "@/lib/i18n";
 import { rpcErrorText } from "@/lib/rpcErrors";
 
@@ -54,11 +55,12 @@ export function SessionForkDialog({
   const locationLabel = useId();
   const firstLocation = useRef<HTMLButtonElement>(null);
   const { preview, listWorktrees, confirm } = useSessionFork();
-  const createSession = useCreateSession();
+  const actions = useWorkIndexActions();
   const available = useRuntimeCommandsAvailable();
   const canUseWorktrees = useRuntimeCapability("git") && !!workspaceId;
   const [choice, setChoice] = useState<Location>("shared");
   const [open, setOpen] = useState(true);
+  const onClosed = useRef<(() => void) | null>(null);
   const [existingId, setExistingId] = useState<string | null>(null);
   const [review, setReview] = useState<WorktreeReview>();
   const [error, setError] = useState<string>();
@@ -144,11 +146,8 @@ export function SessionForkDialog({
           setError(t("session.fork.worktreeChanged"));
           return;
         }
-        await createSession({
-          workspaceId: current.workspaceId,
-          projectId,
-          failureTarget: "caller",
-        });
+        const folder = { workspaceId: current.workspaceId, path: current.path };
+        onClosed.current = () => actions.startSessionInFolder(folder, projectId);
       } else if (proposal) {
         await confirm({ sessionId: id, review: proposal.review });
       } else {
@@ -179,7 +178,9 @@ export function SessionForkDialog({
       open={open}
       onOpenChange={setOpen}
       onOpenChangeComplete={(visible) => {
-        if (!visible) close();
+        if (visible) return;
+        close();
+        onClosed.current?.();
       }}
     >
       <Modal.Backdrop isDismissable={!submitting} isKeyboardDismissDisabled={!!submitting}>

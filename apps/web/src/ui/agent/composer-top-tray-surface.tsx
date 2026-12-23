@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { color, radius } from "@flame/ui/tokens.stylex";
+import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode } from "react";
+import { useMotion } from "@/lib/motion";
 
 const styles = stylex.create({
   tray: {
@@ -17,6 +19,7 @@ const styles = stylex.create({
     WebkitBackdropFilter: "var(--composer-tray-backdrop)",
     backdropFilter: "var(--composer-tray-backdrop)",
   },
+  row: { overflow: "clip" },
 });
 
 export function AgentComposerTray({ children }: { children: ReactNode }) {
@@ -24,5 +27,25 @@ export function AgentComposerTray({ children }: { children: ReactNode }) {
     <div data-slot="composer-top-tray-surface" {...stylex.props(styles.tray)}>
       {children}
     </div>
+  );
+}
+
+/** Unfolds into the tray and folds away behind the composer. Rows that trade places keep its height. */
+export function AgentTrayRow({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const { disclosureTransition } = useMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {shown && (
+        <motion.div
+          initial={{ height: 0 }}
+          animate={{ height: "auto" }}
+          exit={{ height: 0 }}
+          transition={disclosureTransition}
+          {...stylex.props(styles.row)}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

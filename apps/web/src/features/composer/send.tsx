@@ -22,7 +22,11 @@ import { captureComposerFocus, focusComposer } from "@/features/composer/public/
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { useActiveSessionId } from "@/features/agent/public/session";
+import {
+  useActiveSessionId,
+  useDraftOpening,
+  useDraftPlace,
+} from "@/features/agent/public/session";
 
 function SendButton() {
   const composerAccess = useComposer();
@@ -39,12 +43,14 @@ function SendButton() {
   const stopping = useRunCancellationPending(root.runId);
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const activeSessionId = useActiveSessionId();
+  const place = useDraftPlace();
+  const openingDraft = useDraftOpening() && !activeSessionId;
   const { agentCanSend, warningId } = use(ComposerCapabilities);
   const bindings = useExtensionPoint(COMPOSER_KEY_BINDING);
-  const ready = runtimeAvailable && attachmentsReady && !deliveryPending && !warningId;
-  const canSend = ready && agentCanSend;
-  const needsFolder = !activeSessionId && hasInput;
-  const sending = deliveryPending || readingImages;
+  const canSend =
+    runtimeAvailable && attachmentsReady && !deliveryPending && !warningId && agentCanSend;
+  const needsFolder = !activeSessionId && hasInput && place !== null && !place.folder;
+  const sending = deliveryPending || readingImages || openingDraft;
 
   const { glyphSwapTransition } = useMotion();
   const releaseAction = useCallback(
@@ -59,7 +65,7 @@ function SendButton() {
 
   const showStop = opening || root.running || root.status === "waiting" || stopping;
   const steering = root.running && hasInput;
-  const sendEnabled = needsFolder ? ready : canSend && hasInput;
+  const sendEnabled = canSend && hasInput;
   const disabled = showStop ? !opening && (!stop || !runtimeAvailable || stopping) : !sendEnabled;
   const shortcut = bindings.find(
     (binding) =>
@@ -68,7 +74,7 @@ function SendButton() {
   )?.key;
   const label = showStop
     ? t(stopping ? "composer.action.stopping" : "composer.action.stop")
-    : t(activeSessionId ? "composer.action.send" : "composer.folder.required");
+    : t(needsFolder ? "composer.folder.required" : "composer.action.send");
   const cancel = () => {
     const restoreFocus = captureComposerFocus(composerAccess);
     if (stop?.()) restoreFocus();
