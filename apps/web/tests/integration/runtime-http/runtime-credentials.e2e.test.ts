@@ -267,11 +267,9 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
     const binding = connection.bind({
       lifetime: {
         defer(close) {
-          const dispose = async () => {
+          finalizers.push(async () => {
             await close();
-          };
-          finalizers.push(dispose);
-          return { [Symbol.asyncDispose]: dispose };
+          });
         },
       },
       storage: {

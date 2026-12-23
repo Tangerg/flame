@@ -1,11 +1,10 @@
-import {
-  type AnyPlugin,
-  type PluginAuthoring,
-  type PluginContext as ContractContext,
-  type Provisions,
-  type Requirements,
+import type {
+  AnyPlugin,
+  Plugin,
+  PluginContext as ContractContext,
+  Provisions,
+  Requirements,
 } from "dougong";
-import { capturePluginDeclaration, capturePlainRecord } from "dougong/advanced";
 import { ContributionScope } from "@/extensions/contributionScope";
 import { type AmbientShell } from "@/extensions/context";
 import { createStorage } from "@/extensions/storage";
@@ -21,34 +20,26 @@ export type PluginContext<Requires extends Requirements = Requirements> = Omit<
   };
 
 type PluginSpec<Requires extends Requirements = {}, Provides extends Provisions = {}> = Pick<
-  PluginAuthoring<void, Requires, Provides>,
+  Plugin<void, Requires, Provides>,
   "name" | "requires" | "provides"
 > & {
   readonly setup: (
     ctx: PluginContext<NoInfer<Requires>>,
-  ) => ReturnType<PluginAuthoring<void, Requires, NoInfer<Provides>>["setup"]>;
+  ) => ReturnType<Plugin<void, Requires, Provides>["setup"]>;
 };
-
-const specFields: ReadonlySet<string> = new Set(["name", "requires", "provides", "setup"]);
 
 export function definePlugin<Requires extends Requirements = {}, Provides extends Provisions = {}>(
   spec: PluginSpec<Requires, Provides>,
 ): AnyPlugin {
-  const { name, requires, provides, setup } = capturePlainRecord(spec, "flame plugin declaration", {
-    fields: specFields,
-  });
-  if (typeof setup !== "function") throw new TypeError("plugin setup must be a function");
-  return capturePluginDeclaration({
-    name,
-    ...(requires === undefined ? {} : { requires }),
-    ...(provides === undefined ? {} : { provides }),
+  return {
+    ...spec,
     setup: (ctx: ContractContext<Requires>) =>
-      setup({
+      spec.setup({
         ...ctx,
         contributions: new ContributionScope(ctx.lifetime, ctx.contributions),
         storage: createStorage(ctx.metadata.pluginName),
       }),
-  });
+  };
 }
 
 export type Contributor = Pick<ContributionScope, "add">;

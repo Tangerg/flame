@@ -1,5 +1,5 @@
 import { shellServices } from "@/app/shellServices";
-import { type AnyPlugin, type Host } from "dougong";
+import { install, type AnyPlugin, type Host } from "dougong";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 let running: Host | undefined;
 
@@ -14,9 +14,9 @@ export async function loadPluginsForTest(...plugins: AnyPlugin[]): Promise<Host>
 
 async function addPluginsForTest(host: Host, plugins: ReadonlyArray<AnyPlugin>): Promise<void> {
   if (!plugins.length) return;
-  const change = host.change();
-  for (const plugin of plugins) change.install(crypto.randomUUID(), { plugin });
-  await host.apply(await host.plan(change));
+  await host.apply(
+    await host.plan(plugins.map((plugin) => install(crypto.randomUUID(), { plugin }))),
+  );
 }
 
 export async function resetKernelForTest(): Promise<void> {

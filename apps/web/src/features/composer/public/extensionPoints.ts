@@ -24,7 +24,7 @@ export function useSlashCommandSuggestions() {
   const entries = useContributions(SLASH_COMMAND);
   return useMemo(
     () =>
-      entries.flatMap(({ entry: { key }, value: { description } }) =>
+      entries.flatMap(({ key, value: { description } }) =>
         description ? [{ command: key, description }] : [],
       ),
     [entries],
@@ -35,7 +35,7 @@ export function useSlashCommandStarters() {
   const entries = useContributions(SLASH_COMMAND);
   return useMemo(
     () =>
-      entries.flatMap(({ entry: { key }, value: { description, starter } }) =>
+      entries.flatMap(({ key, value: { description, starter } }) =>
         description && starter ? [{ command: key, description }] : [],
       ),
     [entries],

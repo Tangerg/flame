@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
-import { createCancellation, type AnyPlugin, type Host } from "dougong";
+import type { AnyPlugin, Host } from "dougong";
 
 interface Props {
   children: ReactNode;
@@ -19,7 +19,8 @@ export function PluginProvider({ children, plugins }: Props) {
   >(null);
 
   useEffect(() => {
-    const { signal, abort } = createCancellation();
+    const controller = new AbortController();
+    const { signal } = controller;
     const previous = predecessor.current;
     const lifetime = (async () => {
       await previous;
@@ -31,8 +32,10 @@ export function PluginProvider({ children, plugins }: Props) {
         if (signal.aborted && error === signal.reason) return;
         throw error;
       }
-      if (!signal.aborted) setOutcome({ installation, status: "ready" });
-      await new Promise<void>((resolve) => signal.onAbort(() => resolve()));
+      if (!signal.aborted) {
+        setOutcome({ installation, status: "ready" });
+        await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+      }
       await stopKernel(host);
     })();
     predecessor.current = lifetime;
@@ -46,7 +49,7 @@ export function PluginProvider({ children, plugins }: Props) {
         });
     });
 
-    return () => abort();
+    return () => controller.abort();
   }, [installation]);
 
   if (outcome?.installation !== installation) return null;

@@ -5,7 +5,7 @@ import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { type ThemeAccess } from "@/features/theme/public/theme";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { componentFailureScope } from "@/features/plugins/ui/InstalledComponent";
-import { asyncDisposeSymbol, isCancellationReason } from "dougong";
+import { isCancellationReason, type ChildLifetime } from "dougong";
 import { type FlameClient } from "@flame/runtime-client";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
@@ -47,7 +47,7 @@ function createPackageReconciler(
   saveFile: WorkbenchContext["saveFile"],
 ) {
   const compositions = new ComponentCompositions(client, modules, generation, moduleScope);
-  const resources = new Map<string, { signature: string; lifetime: AsyncDisposable }>();
+  const resources = new Map<string, { signature: string; lifetime: ChildLifetime }>();
   const reconcileLocales = createLocaleReconciler(scope, (error) =>
     reportPluginError(INSTALLED_PLUGIN_LOADER, "setup", error),
   );
@@ -112,7 +112,7 @@ function createPackageReconciler(
     for (const [id, resource] of resources) {
       if (!ids.has(id)) {
         resources.delete(id);
-        await resource.lifetime[asyncDisposeSymbol]();
+        await resource.lifetime.dispose();
       }
     }
     for (const installation of admitted) {
@@ -122,15 +122,16 @@ function createPackageReconciler(
       if (previous?.signature === signature) continue;
       if (previous) {
         resources.delete(installation.id);
-        await previous.lifetime[asyncDisposeSymbol]();
+        await previous.lifetime.dispose();
       }
       if (scope.lifetime.signal.aborted) return;
-      const lifetime = scope.child(installation.id);
+      const contributions = scope.child(installation.id);
+      const { lifetime } = contributions;
       try {
-        contributeInstallation(lifetime, installation);
+        contributeInstallation(contributions, installation);
         resources.set(installation.id, { signature, lifetime });
       } catch (error) {
-        await lifetime[asyncDisposeSymbol]();
+        await lifetime.dispose();
         failures.set(installation.id, error);
       }
     }
@@ -155,7 +156,8 @@ export function registerPackageContributions(
     id: "installed-shared-effects",
     component: SharedEffects,
   });
-  const { abortSignal: signal, lifetime, track } = scope;
+  const { lifetime, track } = scope;
+  const { signal } = lifetime;
   const pendingCommands = new PendingPluginCommands(
     signal,
     client.plugins,
@@ -168,7 +170,8 @@ export function registerPackageContributions(
     retry: (original) => track((owned) => original.retry({ signal: owned })),
     refreshCatalog: () => void replaceCachedRead({ queryKey: [PROVIDERS_KEY] }),
   });
-  lifetime.signal.onAbort(
+  signal.addEventListener(
+    "abort",
     packages.publishOperations({
       plugins: client.plugins,
       bindings: client.bindings,
@@ -282,7 +285,7 @@ export function registerPackageContributions(
         const reasons = [error];
         let released = false;
         try {
-          await contributions[asyncDisposeSymbol]();
+          await contributions.lifetime.dispose();
           released = true;
         } catch (cleanupError) {
           reasons.push(cleanupError);

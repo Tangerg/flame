@@ -1,3 +1,4 @@
+import { remove } from "dougong";
 import { expect, it, onTestFinished } from "vitest";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -6,8 +7,8 @@ import { contributionsTo } from "@/extensions/kernel";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { usePluginErrorStore } from "@/extensions/errors";
 
-it("releases ready handlers after dispatch while published readers retain their owners", async () => {
-  const retained = defineExtensionPoint<string>({ id: "test.long-reader", keying: "multi" });
+it("runs ready handlers in order and withdraws what a removed plugin contributed", async () => {
+  const point = defineExtensionPoint<string>({ id: "test.withdrawn", keying: "multi" });
   const calls: string[] = [];
   const host = await startKernel([
     definePlugin({
@@ -35,9 +36,9 @@ it("releases ready handlers after dispatch while published readers retain their 
       },
     }),
     definePlugin({
-      name: "test.reader",
+      name: "test.contributor",
       setup({ contributions }) {
-        contributions.add(retained, "held");
+        contributions.add(point, "contributed");
       },
     }),
   ]);
@@ -46,12 +47,11 @@ it("releases ready handlers after dispatch while published readers retain their 
   expect(usePluginErrorStore.getState().log).toContainEqual(
     expect.objectContaining({ plugin: "test.ready", message: "ready rejected" }),
   );
-  expect(contributionsTo(retained).map(({ value }) => value)).toEqual(["held"]);
-  const remove = async (name: string) => {
-    const change = host.change();
-    change.remove(host.installation(name)!);
-    await host.apply(await host.plan(change));
-  };
-  await remove("test.ready");
-  await expect(remove("test.reader")).rejects.toMatchObject({ code: "HOST_BUSY" });
+  const values = () =>
+    contributionsTo(point)
+      .get()
+      .map(({ value }) => value);
+  expect(values()).toEqual(["contributed"]);
+  await host.apply(await host.plan([remove("test.contributor")]));
+  expect(values()).toEqual([]);
 });

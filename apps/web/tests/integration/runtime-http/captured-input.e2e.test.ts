@@ -471,7 +471,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
           itemId: assistant.id,
           blockId: "review-block",
         },
-        scope.abortSignal,
+        scope.lifetime.signal,
         scope.track,
       );
       const payloadJSON = '{"id":9007199254740993}';
@@ -561,7 +561,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         client,
         (id, input, signal) => submitCapturedAgentInput(web.agent.dependencies, id, input, signal),
         { sessionId, historyId: seed.historyId, runId: seed.runId, itemId: tool.id },
-        scope.abortSignal,
+        scope.lifetime.signal,
         scope.track,
       );
       const refresh = web.agent.dependencies.view.getSession(sessionId)?.synchronize;

@@ -1,116 +1,58 @@
 import { useSyncExternalStore } from "react";
-import {
-  disposeSymbol,
-  retainContributions,
-  type Host,
-  type SnapshotView,
-  type RetainedContribution,
-  type RetainedContributions,
-} from "dougong";
-import { batchSnapshotNotifications, SnapshotPublisher } from "dougong/advanced";
+import { computed, signal, type Readable } from "@dougongjs/reactive";
+import type { ContributionEntry, Host } from "dougong";
 import type { ExtensionPoint } from "@/extensions/contracts";
-import { reportPluginError } from "@/extensions/errors";
 
-const NOTHING: ReadonlyArray<RetainedContribution<never>> = Object.freeze([]);
+type Contributions<T> = ReadonlyArray<ContributionEntry<T>>;
+
+const NOTHING: Contributions<never> = Object.freeze([]);
 const EMPTY_NAMES: ReadonlyArray<string> = Object.freeze([]);
 
-let host: Host | undefined;
+const [kernel, setKernel] = signal<Host | undefined>(undefined);
 
-function report(error: unknown): void {
-  reportPluginError("kernel", "events", error);
+export function publishKernel(host: Host): void {
+  setKernel(host);
 }
 
-const publication = new SnapshotPublisher(() => host, report);
-const installedNames = new SnapshotPublisher<ReadonlyArray<string>>((previous) => {
-  if (!host) return EMPTY_NAMES;
-  const entries = host.diagnostics.get().installations;
-  const names = [...new Set(entries.map((entry) => entry.plugin.name))].sort();
-  return previous?.length === names.length && previous.every((name, index) => name === names[index])
-    ? previous
-    : Object.freeze(names);
-}, report);
-
-const views = new Map<string, RetainedContributions<unknown>>();
-let diagnostics: Disposable | undefined;
-
-function announce(): void {
-  publication.invalidate();
+export function retractKernel(host: Host): void {
+  if (kernel.get() === host) setKernel(undefined);
 }
 
-function publish(next: Host | undefined): void {
-  diagnostics?.[disposeSymbol]();
-  for (const view of views.values()) view[disposeSymbol]();
-  views.clear();
-  host = next;
-  diagnostics = next?.diagnostics.subscribe(() => installedNames.invalidate());
-  batchSnapshotNotifications(() => {
-    installedNames.invalidate();
-    announce();
-  });
+const pluginNames = computed<ReadonlyArray<string>>(() => {
+  const installations = kernel.get()?.diagnostics.get().installations;
+  if (!installations) return EMPTY_NAMES;
+  return Object.freeze([...new Set(installations.map(({ pluginName }) => pluginName))].sort());
+});
+
+function sortKey({ value }: ContributionEntry<unknown>): number {
+  return (value as { order?: number } | null)?.order ?? 100;
 }
 
-export function publishKernel(next: Host): void {
-  publish(next);
-}
-
-export function retractKernel(owner: Host): void {
-  if (host === owner) publish(undefined);
-}
-
-function sortKey(entry: RetainedContribution<unknown>): number {
-  return (entry.value as { order?: number } | null)?.order ?? 100;
-}
-
-function selectContributions<T>(
-  point: ExtensionPoint<T>,
-  all: ReadonlyArray<RetainedContribution<T>>,
-): RetainedContribution<T>[] {
+function selectContributions<T>(point: ExtensionPoint<T>, all: Contributions<T>): Contributions<T> {
   const visible =
-    point.keying === "multi"
-      ? [...all]
-      : [...new Map(all.map((row) => [row.entry.key, row])).values()];
-  return visible.sort((a, b) => sortKey(a) - sortKey(b));
+    point.keying === "multi" ? [...all] : [...new Map(all.map((row) => [row.key, row])).values()];
+  return Object.freeze(visible.sort((a, b) => sortKey(a) - sortKey(b)));
 }
 
-export function retainPoint<T>(owner: Host, point: ExtensionPoint<T>, onChange: () => void) {
-  return retainContributions(
-    owner.contributions(point.token),
-    (entries) => selectContributions(point, entries),
-    onChange,
-  );
-}
+const views = new Map<string, Readable<Contributions<unknown>>>();
 
-export function contributionsTo<T>(
-  point: ExtensionPoint<T>,
-): ReadonlyArray<RetainedContribution<T>> {
-  if (!host) return NOTHING;
-  const cached = views.get(point.id);
-  if (cached) return cached.get() as ReadonlyArray<RetainedContribution<T>>;
-  const view = retainPoint(host, point, announce);
+// The view of a point outlives any one kernel, so readers subscribe to it once.
+export function contributionsTo<T>(point: ExtensionPoint<T>): Readable<Contributions<T>> {
+  const known = views.get(point.id);
+  if (known) return known as Readable<Contributions<T>>;
+  const view = computed<Contributions<T>>(() => {
+    const host = kernel.get();
+    return host ? selectContributions(point, host.contributions(point.token).get()) : NOTHING;
+  });
   views.set(point.id, view);
-  return view.get();
+  return view;
 }
-
-function subscribeTo(view: SnapshotView<unknown>) {
-  return (onChange: () => void) => {
-    const subscription = view.subscribe(onChange);
-    return () => subscription[disposeSymbol]();
-  };
-}
-
-export const subscribeContributions = subscribeTo(publication.view);
-const subscribeNames = subscribeTo(installedNames.view);
 
 export function useLoadedPluginNames(): ReadonlyArray<string> {
-  return useSyncExternalStore(subscribeNames, installedNames.view.get, () => EMPTY_NAMES);
+  return useSyncExternalStore(pluginNames.subscribe, pluginNames.get, () => EMPTY_NAMES);
 }
 
-export function useContributions<T>(
-  point: ExtensionPoint<T>,
-): ReadonlyArray<RetainedContribution<T>> {
-  return useSyncExternalStore(
-    subscribeContributions,
-    () => contributionsTo(point),
-    () => NOTHING,
-  );
+export function useContributions<T>(point: ExtensionPoint<T>): Contributions<T> {
+  const view = contributionsTo(point);
+  return useSyncExternalStore(view.subscribe, view.get, () => NOTHING);
 }

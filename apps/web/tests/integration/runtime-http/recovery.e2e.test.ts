@@ -4,8 +4,8 @@ import { stageInput } from "@/features/agent/adapters/runtimeContent";
 import { mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { disposeSymbol } from "dougong";
-import { batchSnapshotNotifications } from "dougong/advanced";
+import { install } from "dougong";
+import { batch } from "@dougongjs/reactive";
 import { QueryObserver } from "@tanstack/react-query";
 import {
   applySessionChange,
@@ -501,8 +501,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       setup({ contributions }) {
         let registration = contributions.add(DATA_PROVIDER, provider);
         republish = () =>
-          batchSnapshotNotifications(() => {
-            registration[disposeSymbol]();
+          batch(() => {
+            registration.remove();
             registration = contributions.add(DATA_PROVIDER, provider);
           });
       },
@@ -531,9 +531,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       version: updated.version,
       title: "Replacement title",
     });
-    const change = host.change();
-    change.install("flame.test.replacement", { plugin });
-    await host.apply(await host.plan(change));
+    await host.apply(await host.plan([install("flame.test.replacement", { plugin })]));
     expect(lookupExtensionOwner(DATA_PROVIDER, provider.key)).toBe("flame.test.replacement");
     await expect(fetchAgentSessionSummary(sessionId)).resolves.toMatchObject({
       id: latest.id,

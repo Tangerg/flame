@@ -361,11 +361,11 @@ class ComponentInstance {
   private capture(): HostContext {
     const signal = AbortSignal.any([
       this.controller.signal,
-      this.sources.lifetime.abortSignal,
+      this.sources.lifetime.lifetime.signal,
       this.sources.resources,
     ]);
     const track: HostContext["track"] = (operation) =>
-      this.sources.lifetime.lifetime.track(() => operation(signal));
+      this.sources.lifetime.track(() => operation(signal));
     const { captureFocusReturn, captureSessionId, openSession, openRequest } = this.sources;
     const component = Object.freeze({ ...this.sources.component });
     const runtime = this.sources.runtime;

@@ -1,8 +1,8 @@
 import { useMemo } from "react";
-import type { RetainedContribution } from "dougong";
+import type { ContributionEntry } from "dougong";
 import type { ExtensionPoint } from "@/extensions/contracts";
 import { contributionsTo, useContributions } from "@/extensions/kernel";
-type Entries<T> = ReadonlyArray<RetainedContribution<T>>;
+type Entries<T> = ReadonlyArray<ContributionEntry<T>>;
 
 function derived<T, V>(build: (entries: Entries<T>) => V): (entries: Entries<T>) => V {
   const cache = new WeakMap<object, V>();
@@ -18,8 +18,8 @@ function derived<T, V>(build: (entries: Entries<T>) => V): (entries: Entries<T>)
 const valuesOf = derived(<T>(entries: Entries<T>) => entries.map((e) => e.value));
 
 export const contributionsByKey = derived(
-  <T>(rows: Entries<T>): ReadonlyMap<string, RetainedContribution<T>> =>
-    new Map(rows.map((row) => [row.entry.key, row])),
+  <T>(rows: Entries<T>): ReadonlyMap<string, ContributionEntry<T>> =>
+    new Map(rows.map((row) => [row.key, row])),
 );
 
 function normalized<T>(point: ExtensionPoint<T>, key: string): string {
@@ -27,7 +27,7 @@ function normalized<T>(point: ExtensionPoint<T>, key: string): string {
 }
 
 export function lookupExtensionPoint<T>(point: ExtensionPoint<T>): T[] {
-  return valuesOf(contributionsTo(point)) as T[];
+  return valuesOf(contributionsTo(point).get()) as T[];
 }
 
 export function useExtensionPoint<T>(point: ExtensionPoint<T>): T[] {
@@ -36,11 +36,11 @@ export function useExtensionPoint<T>(point: ExtensionPoint<T>): T[] {
 }
 
 export function lookupExtensionByKey<T>(point: ExtensionPoint<T>, key: string): T | undefined {
-  return contributionsByKey(contributionsTo(point)).get(normalized(point, key))?.value;
+  return contributionsByKey(contributionsTo(point).get()).get(normalized(point, key))?.value;
 }
 
 export function lookupExtensionOwner<T>(point: ExtensionPoint<T>, key: string): string | undefined {
-  return contributionsByKey(contributionsTo(point)).get(normalized(point, key))?.entry.installation;
+  return contributionsByKey(contributionsTo(point).get()).get(normalized(point, key))?.installation;
 }
 
 export function createPointSubIndex<I, V>(

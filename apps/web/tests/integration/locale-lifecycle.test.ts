@@ -93,7 +93,9 @@ it("withdraws a retained dictionary when two sources are admitted for its langua
     load: async () => chinese,
   };
   await reconcile([first], chineseOffered);
-  const locale = contributionsTo(LOCALE).find(({ value }) => value.id === "zh");
+  const locale = contributionsTo(LOCALE)
+    .get()
+    .find(({ value }) => value.id === "zh");
   if (!locale) throw new Error("locale source was not published");
   await locale.value.activate();
   expect(t("common.copied")).toBe(chinese["common.copied"]);

@@ -445,7 +445,7 @@ export class ComponentModules {
       parent?: Use,
     ): Promise<ComponentAcquisition> => {
       context.signal.throwIfAborted();
-      scope.abortSignal.throwIfAborted();
+      scope.lifetime.signal.throwIfAborted();
       const captured = this.#context(entry.scope, context);
       const intent = Object.freeze({
         ...request,
@@ -515,7 +515,7 @@ export class ComponentModules {
           generation,
           { credential, use: use.id },
           request,
-          AbortSignal.any([mountSignal, scope.abortSignal, use.lifetime.signal]),
+          AbortSignal.any([mountSignal, scope.lifetime.signal, use.lifetime.signal]),
         );
         use.lifetime.cleanup(() => delegate.close());
         if (!effective || !("componentMethods" in delegate))
@@ -545,7 +545,7 @@ export class ComponentModules {
       if (!constructed) {
         const controller = new AbortController();
         const signal = AbortSignal.any([
-          scope.abortSignal,
+          scope.lifetime.signal,
           this.#bootstrap.signal,
           resources,
           controller.signal,
@@ -599,7 +599,7 @@ export class ComponentModules {
         wrap: this.#wrap,
         report: this.report,
       });
-    return { component, signal: scope.abortSignal, reload: () => this.reload() };
+    return { component, signal: scope.lifetime.signal, reload: () => this.reload() };
   }
 
   close(): Promise<void> {

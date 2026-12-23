@@ -17,7 +17,7 @@ export function visualComponentProps(
   return {
     runtime,
     lifetime,
-    resources: lifetime.abortSignal,
+    resources: lifetime.lifetime.signal,
     generation: VISUAL_RUNTIME_GENERATION,
     component: {
       installationId: binding?.installationId ?? VISUAL_COMPONENT_INSTALLATION,

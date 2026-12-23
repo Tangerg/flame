@@ -11,7 +11,7 @@ import { HTTP_HEADERS, type PluginInstallation } from "@flame/runtime-client/wir
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { definePlugin } from "@/extensions/definePlugin";
-import { contributionsTo, subscribeContributions } from "@/extensions/kernel";
+import { contributionsTo } from "@/extensions/kernel";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { RUNTIME_SERVER_SCOPE, RUNTIME_STREAM } from "@/features/connection/public/services";
 import { createInstalledPluginLoader } from "@/features/plugins";
@@ -187,22 +187,21 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
         retried.resolve();
         return client;
       });
-      const child = ContributionScope.prototype.child;
+      const scopeFor = ContributionScope.prototype.within;
       let armed = true;
-      const inject = vi.spyOn(ContributionScope.prototype, "child").mockImplementation(function (
+      const inject = vi.spyOn(ContributionScope.prototype, "within").mockImplementation(function (
         this: ContributionScope,
-        label,
+        lifetime,
       ) {
-        const scope = child.call(this, label);
         if (armed && connection.stream.connectionGeneration()) {
           armed = false;
-          scope.lifetime.defer(async () => {
+          lifetime.defer(async () => {
             retiring.resolve();
             await rollback.promise;
             if (phase === "failed cleanup") throw new Error(cleanupError);
           });
         }
-        return scope;
+        return scopeFor.call(this, lifetime);
       });
       let host: Awaited<ReturnType<typeof startKernel>> | undefined;
       try {
@@ -349,14 +348,15 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
     );
     const { installed, workspace } = createCatalog(() => client);
-    const view = (id: string) => contributionsTo(WORKSPACE_VIEW).find((row) => row.value.id === id);
+    const views = contributionsTo(WORKSPACE_VIEW);
+    const view = (id: string) => views.get().find((row) => row.value.id === id);
     const admitted = Promise.withResolvers<void>();
     const recovered = Promise.withResolvers<void>();
     const observe = () => {
       if (view(healthyID)) admitted.resolve();
       if (view(failedID)) recovered.resolve();
     };
-    const stop = subscribeContributions(observe);
+    const stop = views.subscribe(observe);
     const host = await startKernel([
       definePlugin({
         name: "flame.test.isolated-catalog",
@@ -371,14 +371,14 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       await within(admitted.promise, "the unaffected view being installed");
       expect(view(failedID)).toBeUndefined();
       expect(roles).toBe(0);
-      const original = view(healthyID)!.entry;
-      const providers = contributionsTo(DATA_PROVIDER).find(
-        ({ entry }) => entry.key === PROVIDERS_KEY,
-      );
+      const original = view(healthyID);
+      const providers = contributionsTo(DATA_PROVIDER)
+        .get()
+        .find(({ key }) => key === PROVIDERS_KEY);
       if (!providers) throw new Error("missing independent role reader");
       await expect(providers.value.fetcher()).rejects.toThrow();
       expect(roles).toBe(1);
-      expect(view(healthyID)?.entry).toBe(original);
+      expect(view(healthyID)).toBe(original);
       failRelease = false;
       const disabled = await fixture.client.plugins.setEnabled({
         ...installationTarget(memory),
@@ -389,7 +389,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
           recovered.promise,
           "the unavailable release being admitted on a catalog change",
         );
-        expect(view(healthyID)?.entry).toBe(original);
+        expect(view(healthyID)).toBe(original);
         expect(roles).toBe(1);
       } finally {
         await fixture.client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
@@ -440,9 +440,9 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     try {
       await within(oldRead.promise, "the original realization catalog read");
       await fixture.client.plugins.setEnabled({ ...installationTarget(initial), enabled: false });
-      const packageProvider = () =>
-        contributionsTo(DATA_PROVIDER).find(({ entry }) => entry.key === PACKAGES_KEY);
-      const publication = packageProvider()?.entry;
+      const providers = contributionsTo(DATA_PROVIDER);
+      const packageProvider = () => providers.get().find(({ key }) => key === PACKAGES_KEY);
+      const publication = packageProvider();
       if (!publication) throw new Error("the package query did not register its Runtime provider");
       const options = {
         queryKey,
@@ -482,17 +482,15 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       const original = web.connection.stream.connectionGeneration();
       if (!original) throw new Error("the installed catalog lost its connection");
       const next = Promise.withResolvers<void>();
-      const stop = subscribeContributions(() => {
+      const stop = providers.subscribe(() => {
         const replacement = packageProvider();
-        if (replacement && replacement.entry !== publication) next.resolve();
+        if (replacement && replacement !== publication) next.resolve();
       });
       try {
         web.connection.stream.reportConnectionLoss(original);
         await web.connection.status.refresh();
         await within(next.promise, "the catalog owned by the reconnected Runtime");
-        const selected = contributionsTo(DATA_PROVIDER).filter(
-          ({ entry }) => entry.key === PACKAGES_KEY,
-        );
+        const selected = providers.get().filter(({ key }) => key === PACKAGES_KEY);
         expect(selected).toHaveLength(1);
         const rows = (await selected[0]!.value.fetcher()) as PluginInstallation[];
         expect(rows.find(({ id }) => id === initial.id)?.enabled).toBe(false);

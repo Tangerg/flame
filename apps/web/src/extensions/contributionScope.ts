@@ -1,11 +1,4 @@
-import {
-  asyncDisposeSymbol,
-  disposeSymbol,
-  type CancellationSignal,
-  type ContributionOperations,
-  type LifetimeContext,
-} from "dougong";
-import { capturePlainRecord } from "dougong/advanced";
+import type { ChildLifetime, Contribution, ContributionOperations, LifetimeContext } from "dougong";
 import { ExactSequence } from "@/foundation/exactSequence";
 import type { ExtensionPoint } from "@/extensions/contracts";
 
@@ -15,7 +8,6 @@ interface ExtensionContributionOptions {
 }
 
 const mintedIds = new ExactSequence();
-const contributionFields: ReadonlySet<string> = new Set(["id", "key"]);
 
 function domainKey<T>(
   point: ExtensionPoint<T>,
@@ -32,68 +24,47 @@ function domainKey<T>(
   return point.normalizeKey ? point.normalizeKey(key) : key;
 }
 
-interface ExtensionContribution<T> {
-  update(value: T): void;
-  [disposeSymbol](): void;
-}
-
-// Native consumers share the owner's whole lifetime. Dougong releases this
-// one-way subscription when it delivers cancellation, including late binding.
-export function lifetimeAbortSignal(owner: CancellationSignal): AbortSignal {
-  const controller = new AbortController();
-  owner.onAbort((reason) => controller.abort(reason));
-  return controller.signal;
-}
-
-export class ContributionScope {
-  #abortSignal?: AbortSignal;
-
+export class ContributionScope<Owner extends LifetimeContext = LifetimeContext> {
   constructor(
-    readonly lifetime: LifetimeContext,
+    readonly lifetime: Owner,
     private readonly operations: ContributionOperations,
   ) {}
 
-  get abortSignal(): AbortSignal {
-    return this.#abortSignal ??= lifetimeAbortSignal(this.lifetime.signal);
+  within<Other extends LifetimeContext>(lifetime: Other): ContributionScope<Other> {
+    return new ContributionScope(lifetime, this.operations);
   }
 
+  child(label: string): ContributionScope<ChildLifetime> {
+    return this.within(this.lifetime.child(label));
+  }
+
+  // Returns the promise of the operation itself, because a Runtime command carries its own retry.
   readonly track = <P extends Promise<unknown>>(
     start: (signal: AbortSignal) => P,
     caller?: AbortSignal,
   ): P => {
-    caller?.throwIfAborted();
-    return this.lifetime.track(() =>
-      start(caller ? AbortSignal.any([this.abortSignal, caller]) : this.abortSignal),
-    );
+    const { signal } = this.lifetime;
+    const cancellation = caller ? AbortSignal.any([signal, caller]) : signal;
+    cancellation.throwIfAborted();
+    const work = start(cancellation);
+    void this.lifetime.track(() => Promise.allSettled([work]));
+    return work;
   };
-
-  child(label: string) {
-    const child = this.lifetime.child(label);
-    return Object.assign(new ContributionScope(child, this.operations), {
-      [asyncDisposeSymbol]: () => child[asyncDisposeSymbol](),
-    });
-  }
 
   add<T>(
     point: ExtensionPoint<T>,
     item: T,
     options?: ExtensionContributionOptions,
-  ): ExtensionContribution<T> {
-    const captured =
-      options === undefined
-        ? undefined
-        : capturePlainRecord(options, "flame contribution options", {
-            fields: contributionFields,
-          });
-    const key = domainKey(point, item, captured);
-    const contribution = this.operations.add(point.token, key, item, this.lifetime);
+  ): Contribution<T> {
+    const key = domainKey(point, item, options);
+    const { update, remove } = this.operations.add(point.token, key, item, this.lifetime);
     return {
+      remove,
       update: (value) => {
-        if (point.keying === "single" && domainKey(point, value, captured) !== key)
+        if (point.keying === "single" && domainKey(point, value, options) !== key)
           throw new Error(`extension contribution "${point.id}" cannot change its key`);
-        contribution.update(value);
+        update(value);
       },
-      [disposeSymbol]: () => contribution[disposeSymbol](),
     };
   }
 }

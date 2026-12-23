@@ -3,8 +3,7 @@ import { mkdtemp, rename } from "node:fs/promises";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { createCancellation, isCancellationReason } from "dougong";
-import { lifetimeAbortSignal } from "@/extensions/contributionScope";
+import { isCancellationReason } from "dougong";
 import { watchRuntimeTopics } from "@flame/component-sdk";
 import {
   createFlameClient,
@@ -1771,7 +1770,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   it("keeps the cancellation cause and the original dispatched command", async () => {
     const responded = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const controller = createCancellation();
+    const controller = new AbortController();
     const mutationStorage = new MemoryMutationStorage();
     const title = "Session committed before its observer canceled";
     let attempts = 0;
@@ -1793,7 +1792,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       }),
       { capabilities: () => fixture.discovery, mutationStorage },
     );
-    const command = client.sessions.create({ title }, lifetimeAbortSignal(controller.signal));
+    const command = client.sessions.create({ title }, controller.signal);
     const outcome = command.catch((error: unknown) => error);
     const createdSessions = async () =>
       (await fixture.client.sessions.list().autoPagingToArray()).filter(

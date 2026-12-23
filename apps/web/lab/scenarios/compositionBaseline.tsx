@@ -127,7 +127,7 @@ export async function createCompositionFixture(
               runtime={runtime}
               binding={undefined}
               lifetime={lifetime}
-              resources={lifetime.abortSignal}
+              resources={lifetime.lifetime.signal}
             />
           </ScrollArea>
         </AgentWorkspaceView>

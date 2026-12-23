@@ -4,7 +4,7 @@ import { type Query, type QueryCache, type UseQueryResult } from "@tanstack/reac
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
-import { contributionsTo, subscribeContributions } from "@/extensions/kernel";
+import { contributionsTo } from "@/extensions/kernel";
 import { contributionsByKey, lookupExtensionByKey } from "@/extensions/selectors/extensions";
 
 const STATIC_QUERY_OPTIONS = {
@@ -19,16 +19,15 @@ async function loadData<T, P>(key: string, params: P | undefined, signal: AbortS
 }
 
 function trackProviders(): void {
-  let current = contributionsByKey(contributionsTo(DATA_PROVIDER));
-  const unsubscribe = subscribeContributions(() => {
+  const providers = contributionsTo(DATA_PROVIDER);
+  let current = contributionsByKey(providers.get());
+  const unsubscribe = providers.subscribe(() => {
     const previous = current;
-    current = contributionsByKey(contributionsTo(DATA_PROVIDER));
-    if (previous === current) return;
+    current = contributionsByKey(providers.get());
 
-    // Rows expire on notification. Only their publication identities remain comparable.
     const changed = (query: Query) => {
       const key = query.queryKey[0];
-      return typeof key === "string" && previous.get(key)?.entry !== current.get(key)?.entry;
+      return typeof key === "string" && previous.get(key) !== current.get(key);
     };
     // Reset cancels in-flight reads and clears data held by continuous placeholders.
     void queryClient.resetQueries({ predicate: changed });

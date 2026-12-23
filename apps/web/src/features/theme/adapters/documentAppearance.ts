@@ -13,7 +13,7 @@ import { productIconScaleCssVariables } from "@/lib/productIconScale";
 import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
 import { paperTextureImage } from "@/features/theme/kit/paperTexture";
 import { COLOR_THEME, VISUAL_STYLE } from "@/features/theme/public/extensionPoints";
-import { subscribeContributions } from "@/extensions/kernel";
+import { contributionsTo } from "@/extensions/kernel";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { depthStep } from "@/features/theme/kit/tokens";
 import { visualStyleMotionTokens } from "@/features/theme/visualStyles/tokens";
@@ -186,19 +186,19 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     if (changed(SHAPE_SETTINGS)) applyShape(state.density, state.radiusScale, state.motionScale);
   });
 
-  const unsubscribePlugins = subscribeContributions(() => {
+  const repaintTheme = () => {
     const current = store.getState();
     applyColorTheme(current.theme, current.contrast);
     applyVisualStyle(current.visualStyle);
     applyPaperTexture(current);
-  });
+  };
+  const unsubscribeThemes = contributionsTo(COLOR_THEME).subscribe(repaintTheme);
+  const unsubscribeStyles = contributionsTo(VISUAL_STYLE).subscribe(() =>
+    applyVisualStyle(store.getState().visualStyle),
+  );
 
   const unsubscribeScheme = system.subscribe(() => {
-    const current = store.getState();
-    if (current.theme !== SYSTEM_THEME) return;
-    applyColorTheme(current.theme, current.contrast);
-    applyVisualStyle(current.visualStyle);
-    applyPaperTexture(current);
+    if (store.getState().theme === SYSTEM_THEME) repaintTheme();
   });
 
   const onReducedMotionChange = () => applyMotion(store.getState().motionScale);
@@ -210,7 +210,8 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     disposed = true;
     reducedMotion.removeEventListener("change", onReducedMotionChange);
     unsubscribeScheme();
-    unsubscribePlugins();
+    unsubscribeStyles();
+    unsubscribeThemes();
     unsubscribeUi();
     if (documentPainters.get(document) !== dispose) return;
     documentPainters.delete(document);

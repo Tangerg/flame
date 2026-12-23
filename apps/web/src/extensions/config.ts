@@ -1,5 +1,4 @@
 import { safeCall } from "@/extensions/errors";
-import { disposeSymbol } from "dougong";
 import { service } from "dougong/contracts";
 
 type ConfigValue =
@@ -9,7 +8,7 @@ export interface ConfigService {
   get(key: string, defaultValue?: ConfigValue): ConfigValue | undefined;
   set(key: string, value: ConfigValue): void;
   has(key: string): boolean;
-  onChange(key: string, fn: (value: ConfigValue | undefined) => void): Disposable;
+  onChange(key: string, fn: (value: ConfigValue | undefined) => void): () => void;
 }
 
 export class Configuration implements ConfigService {
@@ -37,7 +36,7 @@ export class Configuration implements ConfigService {
     }
   }
 
-  onChange(key: string, notify: (value: ConfigValue | undefined) => void): Disposable {
+  onChange(key: string, notify: (value: ConfigValue | undefined) => void): () => void {
     let subscribers = this.#subscribers.get(key);
     if (!subscribers) {
       subscribers = new Set();
@@ -45,13 +44,11 @@ export class Configuration implements ConfigService {
     }
     subscribers.add(notify);
     const owned = subscribers;
-    return {
-      [disposeSymbol]: () => {
-        owned.delete(notify);
-        if (owned.size === 0 && this.#subscribers.get(key) === owned) {
-          this.#subscribers.delete(key);
-        }
-      },
+    return () => {
+      owned.delete(notify);
+      if (owned.size === 0 && this.#subscribers.get(key) === owned) {
+        this.#subscribers.delete(key);
+      }
     };
   }
 }

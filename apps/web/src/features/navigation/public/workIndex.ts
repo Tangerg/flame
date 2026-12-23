@@ -36,6 +36,6 @@ export {
   workGroupPendingCount,
 } from "@/features/navigation/domain/workIndex";
 
-export function contributeWorkIndexItem(ctx: Contributor, item: WorkIndexItemSpec): Disposable {
-  return ctx.add(WORK_INDEX_ITEM, item);
+export function contributeWorkIndexItem(ctx: Contributor, item: WorkIndexItemSpec): void {
+  ctx.add(WORK_INDEX_ITEM, item);
 }

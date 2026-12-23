@@ -1,7 +1,7 @@
 import type { HostContext } from "@/features/plugins/adapters/componentContext";
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { asyncDisposeSymbol } from "dougong";
+import type { ChildLifetime } from "dougong";
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import { checkRequest, type FlameClient } from "@flame/runtime-client";
 import { type ComponentScope, type ResolvePluginPointRequest } from "@flame/runtime-client/wire";
@@ -112,7 +112,7 @@ export class ComponentCompositions {
     lifetime: ContributionScope,
     ancestry: readonly ComponentReference[],
   ): Promise<LoadedContribution[]> {
-    const signal = AbortSignal.any([context.signal, lifetime.abortSignal]);
+    const signal = AbortSignal.any([context.signal, lifetime.lifetime.signal]);
     const page = await lifetime.lifetime.track(() => this.client.bindings.point(request, signal));
     signal.throwIfAborted();
     return Promise.all(
@@ -210,13 +210,13 @@ type CompositionSnapshot =
       status: "ready";
       signature: string;
       entries: ResolvedComponent[];
-      lifetime: ContributionScope & AsyncDisposable;
+      lifetime: ContributionScope<ChildLifetime>;
     };
 
 class CompositionInstance {
   private snapshot: CompositionSnapshot = { status: "loading" };
   private readonly listeners = new Set<() => void>();
-  private readonly reads = new Map<AsyncDisposable, Promise<void>>();
+  private readonly reads = new Map<ChildLifetime, Promise<void>>();
   private retiring = Promise.resolve();
 
   constructor(
@@ -244,7 +244,7 @@ class CompositionInstance {
     if (this.snapshot.status === "ready") {
       const current = this.snapshot;
       this.publish({ status: "loading" });
-      const closing = current.lifetime[asyncDisposeSymbol]();
+      const closing = current.lifetime.lifetime.dispose();
       this.retiring = Promise.all([this.retiring, closing]).then(() => undefined);
     }
     return this.retiring;
@@ -253,7 +253,8 @@ class CompositionInstance {
   refresh(rows: InstalledPackage[], predecessor: Promise<void>): () => void {
     if (this.lifetime.lifetime.signal.aborted || this.context.signal.aborted) return () => {};
     const read = this.lifetime.child("component-point-read");
-    const signal = AbortSignal.any([this.context.signal, read.abortSignal]);
+    const { lifetime } = read;
+    const signal = AbortSignal.any([this.context.signal, lifetime.signal]);
     if (
       this.snapshot.status === "ready" &&
       this.snapshot.entries.some(
@@ -308,17 +309,17 @@ class CompositionInstance {
         }
       } finally {
         try {
-          await read[asyncDisposeSymbol]();
+          await lifetime.dispose();
         } finally {
-          this.reads.delete(read);
+          this.reads.delete(lifetime);
         }
       }
     };
     const work = this.lifetime.lifetime.track(() => load());
-    this.reads.set(read, work);
+    this.reads.set(lifetime, work);
     void work.catch((error: unknown) => this.report(error));
     return () => {
-      void read[asyncDisposeSymbol]().catch((error: unknown) => this.report(error));
+      void lifetime.dispose().catch((error: unknown) => this.report(error));
     };
   }
 
@@ -328,8 +329,8 @@ class CompositionInstance {
 
   async dispose(): Promise<void> {
     const rendering = this.retireRendering();
-    const reads = [...this.reads].map(async ([scope, work]) => {
-      await Promise.all([scope[asyncDisposeSymbol](), work]);
+    const reads = [...this.reads].map(async ([lifetime, work]) => {
+      await Promise.all([lifetime.dispose(), work]);
     });
     await Promise.all([rendering, ...reads]);
   }

@@ -1,10 +1,9 @@
-import { createCancellation, type CancellationSignal } from "dougong";
-import { SerialQueue, waitForResult } from "dougong/advanced";
+import { waitForResult } from "dougong";
 
-// Remote work can outlive its view. Each identity has one queue until its last caller leaves.
+// Remote work can outlive its view. The work of one identity runs in order until its last caller leaves.
 export class RetirableTaskCohort {
-  readonly #lifetime = createCancellation();
-  readonly #queues = new Map<string, { readonly queue: SerialQueue }>();
+  readonly #lifetime = new AbortController();
+  readonly #latest = new Map<string, Promise<unknown>>();
 
   constructor(private readonly retiredError: Error) {}
 
@@ -16,7 +15,7 @@ export class RetirableTaskCohort {
     this.#lifetime.signal.throwIfAborted();
   }
 
-  async run<T>(operation: (signal: CancellationSignal) => T | PromiseLike<T>): Promise<T> {
+  async run<T>(operation: (signal: AbortSignal) => T): Promise<Awaited<T>> {
     const value = await waitForResult(this.#lifetime.signal, operation);
     this.assertCurrent();
     return value;
@@ -24,22 +23,24 @@ export class RetirableTaskCohort {
 
   async runSerial<T>(identity: string, operation: () => PromiseLike<T>): Promise<T> {
     this.assertCurrent();
-    const queue = this.#queues.get(identity)?.queue ?? new SerialQueue();
-    const registration = { queue };
-    this.#queues.set(identity, registration);
+    const work = Promise.allSettled([this.#latest.get(identity)]).then(() => {
+      this.assertCurrent();
+      return operation();
+    });
+    this.#latest.set(identity, work);
     try {
-      return await this.run((signal) => queue.run(operation, signal));
+      return await this.run(() => work);
     } finally {
-      if (this.#queues.get(identity) === registration) this.#queues.delete(identity);
+      if (this.#latest.get(identity) === work) this.#latest.delete(identity);
     }
   }
 
   hasSerialWork(identity: string): boolean {
-    return this.#queues.has(identity);
+    return this.#latest.has(identity);
   }
 
   retire(): void {
     this.#lifetime.abort(this.retiredError);
-    this.#queues.clear();
+    this.#latest.clear();
   }
 }

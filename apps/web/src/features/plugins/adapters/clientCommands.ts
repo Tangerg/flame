@@ -5,7 +5,6 @@ import {
   type ComponentReference,
   type TextSelectionAction,
 } from "@flame/component-sdk";
-import { disposeSymbol } from "dougong";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
@@ -77,8 +76,8 @@ export function createTextSelectionActionRegistration(
     });
     const stop = () => {
       signal.removeEventListener("abort", stop);
-      menu[disposeSymbol]();
-      command[disposeSymbol]();
+      menu.remove();
+      command.remove();
     };
     signal.addEventListener("abort", stop, { once: true });
     return stop;
@@ -100,7 +99,7 @@ export function createComposerSlashHintRegistration(
     );
     const stop = () => {
       signal.removeEventListener("abort", stop);
-      contribution[disposeSymbol]();
+      contribution.remove();
     };
     signal.addEventListener("abort", stop, { once: true });
     return stop;
@@ -161,7 +160,7 @@ export function createClientCommandRegistration(
       if (registered.get(localId) !== registration) return;
       registered.delete(localId);
       signal.removeEventListener("abort", stop);
-      contribution[disposeSymbol]();
+      contribution.remove();
     };
     signal.addEventListener("abort", stop, { once: true });
     return stop;
