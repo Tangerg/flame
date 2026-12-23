@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"image"
 	"slices"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -24,18 +25,18 @@ func (t *transcriptView) userTurn(id base.BlockID) (*userMessageBlock, bool) {
 	return block, ok && t.history.root(entry.origin.run)
 }
 
-func (t *transcriptView) pinnedTurn() turnChoice {
-	if !t.scroll.FollowingEnd() {
-		first, _ := t.content.Visible()
-		for i := t.content.BlockIndex(first); i >= 0; i-- {
-			id := t.content.ItemAt(i).ID()
-			if user, ok := t.userTurn(id); ok {
-				top, _, found := t.content.Layout().Extent(id)
-				if found && top < t.content.Layout().StartRow()+t.scroll.Offset() {
-					return turnChoice{id: id, origin: t.entries[id].origin, source: user.source}
-				}
-				break
+func (t *transcriptView) pinnedTurn(window base.TranscriptView) turnChoice {
+	first, row, ok := window.Content.At(window.BodyFrom)
+	if !ok {
+		return turnChoice{}
+	}
+	for i := t.content.BlockIndex(first); i >= 0; i-- {
+		id := t.content.ItemAt(i).ID()
+		if user, ok := t.userTurn(id); ok {
+			if id != first || row > 0 {
+				return turnChoice{id: id, origin: t.entries[id].origin, source: user.source}
 			}
+			break
 		}
 	}
 	return turnChoice{}
@@ -87,7 +88,7 @@ func (t *transcriptView) previewTurn(origin entryOrigin, width int) []text.Line 
 		}
 		switch block := entry.content.(type) {
 		case *markdownBlock:
-			if block.details == disclosureFixed {
+			if block.assistant {
 				reply = block.source
 			}
 		case *toolBlock:
@@ -142,11 +143,12 @@ func (t *transcriptView) alignTurn(id base.BlockID) {
 }
 
 func (a *app) toggleSidebar() {
-	a.shell.hideSidebar = !a.shell.hideSidebar
-	a.shell.Element().Invalidate()
-	if a.shell.hideSidebar {
-		a.message("turn sidebar hidden")
+	if a.shell.sidebar == sidebarShown || a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
+		a.shell.sidebar = sidebarHidden
+		a.flashPrompt("turn sidebar hidden")
 	} else {
-		a.message(fmt.Sprintf("turn sidebar enabled from %d columns", sidebarMinWidth))
+		a.shell.sidebar = sidebarShown
+		a.flashPrompt(fmt.Sprintf("turn sidebar enabled from %d columns", sidebarMinWidth))
 	}
+	a.shell.Element().Invalidate()
 }

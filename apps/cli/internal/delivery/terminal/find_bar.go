@@ -22,6 +22,7 @@ type findConfig struct {
 	accept    func()
 	notify    func(string)
 	reader    *base.Layers
+	bounds    func(image.Point) image.Rectangle
 }
 
 type findBar struct {
@@ -88,6 +89,10 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, confi
 		Overlay: true, Element: overlay,
 		Items: []scene.Item{{Element: panel}},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
+			if config.bounds != nil {
+				bounds := config.bounds(space)
+				return []image.Rectangle{where.In(bounds.Size()).Add(bounds.Min)}
+			}
 			return []image.Rectangle{where.In(space)}
 		},
 	}).Element()
@@ -185,35 +190,47 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyp
 	width := shown.review.draw(frame.View, 0, theme, &shown.controls)
 	status, style := "", theme.Accent
 	view := content.Layout()
+	matches := 0
 	switch {
 	case search.Pending(view):
 		status = "Searching" + glyphs.Ellipsis
 	case search.problem != nil:
 		status, style = "Search failed · "+statusLineText(search.problem.Error()), theme.Danger
 	case search.Query() != "":
-		if count := content.MatchCount(view); count > 0 {
-			status = fmt.Sprintf("%d/%d", content.CurrentMatch(view)+1, count)
+		matches = content.MatchCount(view)
+		if matches > 0 {
+			status = fmt.Sprintf("%d/%d", content.CurrentMatch(view)+1, matches)
 		} else {
 			status, style = "No matches", theme.Warning
 		}
 	}
-	x := text.Of(status, style).Truncate(width, glyphs.Ellipsis).Draw(frame.View, 0, 0)
+	const keep = "enter keep"
+	cancel := "esc cancel"
+	if search.problem == nil && text.Width(status+"  "+cancel) > width {
+		cancel = "esc"
+	}
+	room := max(0, width-text.Width(cancel)-2)
+	x := text.Of(status, style).Truncate(room, glyphs.Ellipsis).Draw(frame.View, 0, 0)
+	if x > 0 {
+		x += 2
+	}
 	add := func(action keymap.Action, label string) {
-		if x > 0 {
-			x += 2
-		}
 		line := text.Of(label, theme.Subtle)
 		if x+line.Width() > width {
 			return
 		}
 		area := grid.Area(x, 0, line.Width(), 1)
 		shown.controls = append(shown.controls, footerControl{action: action, area: area})
-		x += line.Draw(frame.View, x, 0)
+		x += line.Draw(frame.View, x, 0) + 2
 	}
-	add(base.Submit, "enter keep")
-	add(base.Cancel, "esc cancel")
-	add(previousMatch, glyphs.Ascending+" prev")
-	add(nextMatch, glyphs.Descending+" next")
+	if x+text.Width(keep) <= room {
+		add(base.Submit, keep)
+	}
+	add(base.Cancel, cancel)
+	if matches > 1 {
+		add(previousMatch, glyphs.Ascending+" prev")
+		add(nextMatch, glyphs.Descending+" next")
+	}
 	p.footer.Stage(frame, shown)
 }
 

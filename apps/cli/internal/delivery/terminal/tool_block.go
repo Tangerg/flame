@@ -23,6 +23,7 @@ const (
 
 type toolRow struct {
 	call             conversation.ToolCall
+	invocation       toolSection
 	log              *shellLog
 	awaitingApproval bool
 	label            string
@@ -65,6 +66,12 @@ func (t *toolBlock) add(call conversation.ToolCall) int {
 func (t *toolBlock) update(index int, call conversation.ToolCall) {
 	row := &t.rows[index]
 	row.call = call.Clone()
+	row.invocation = invocationPreview(call.Builtin(), call.ArgumentsJSON)
+	// Runtime keeps the proposal as evidence. Only its target reflects an approved edit.
+	if call.Builtin() == builtin.Shell && row.invocation.Text != "" && call.Command != "" && call.Command != row.invocation.Text {
+		row.call.Summary = ""
+		row.invocation = toolSection{Title: "Reviewed command", Language: codeLanguageBash, Text: call.Command}
+	}
 	row.log = nil
 	if hasCommandOutput(call) {
 		row.log = &shellLog{decoder: text.Decoder{Base: t.theme.Text}}
@@ -88,7 +95,7 @@ func (t *toolBlock) appendOutput(index int, chunk string) {
 }
 
 func (t *toolBlock) refresh(row *toolRow) {
-	row.sections = toolSections(row.call, inlineToolDetail)
+	row.sections = toolSections(row.call, row.invocation, inlineToolDetail)
 	row.body = nil
 	if t.onChange != nil {
 		t.onChange()
@@ -280,9 +287,6 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 			status += " · /shells"
 		}
 	}
-	if row.call.Duration > 0 {
-		status += " " + format.Duration(row.call.Duration)
-	}
 	return toolHeader{label: row.label, status: strings.TrimSpace(status), style: statusStyle, expandable: row.expandable()}
 }
 
@@ -355,7 +359,7 @@ func (t *toolBlock) readerDocument() readerDocument {
 	if len(t.rows) == 1 {
 		row := &t.rows[0]
 		header := t.rowHeader(row)
-		document := readerDocument{Title: header.label, Detail: header.status, Sections: toolSections(row.call, fullToolDetail)}
+		document := readerDocument{Title: header.label, Detail: header.status, Sections: toolSections(row.call, row.invocation, fullToolDetail)}
 		if t.hasLog() {
 			document.alternate = "output"
 		}
@@ -370,7 +374,7 @@ func (t *toolBlock) readerDocument() readerDocument {
 		document.Sections = append(document.Sections, toolSection{
 			Title: prefix, Style: toolSectionParagraph, Text: header.status,
 		})
-		for _, section := range toolSections(row.call, fullToolDetail) {
+		for _, section := range toolSections(row.call, row.invocation, fullToolDetail) {
 			section.Title = prefix + format.Separator + section.Title
 			document.Sections = append(document.Sections, section)
 		}

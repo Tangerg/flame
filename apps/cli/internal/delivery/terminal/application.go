@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
@@ -288,7 +289,17 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.restoreSessionOutbox()
 	_ = a.composer.persistDraft()
 	a.followRuntimeChanges()
-	return a, a.runtimeErr
+	return a, errors.Join(a.runtimeErr, loop.SetFramePreparation(a.prepareFrame))
+}
+
+func (a *app) prepareFrame(width, height int) (bool, error) {
+	a.shell.reflowDraft(width, height)
+	for _, prompts := range []*interruptPrompts{a.prompts, a.sessions.review} {
+		if prompts != nil && prompts.approvalDialog.Open() {
+			prompts.fitApproval(width, height)
+		}
+	}
+	return true, nil
 }
 
 func (a *app) stopWithError(err error) {
@@ -338,7 +349,9 @@ func (a *app) newPromptEditor() *kit.Editor {
 		Glyphs: appearance.glyphs,
 		Prompt: appearance.glyphs.Marker + " ",
 	})
-	editor.Controller().Element().SetPaint(func(frame scene.Frame) { a.prompt.drawEditor(frame) })
+	editor.Controller().Element().SetPaint(func(frame scene.Frame) {
+		a.prompt.drawEditor(frame, a.shell.bounds(image.Pt(a.loop.Size())).Size())
+	})
 	return editor
 }
 
@@ -362,6 +375,7 @@ func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyph
 func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	theme, glyphs := appearance.theme, appearance.glyphs
 	a.prompt = newPromptView(theme, glyphs, &a.keys, a.composer, a.displayOptions())
+	a.prompt.mouse = a.settings.UI.Mouse
 	a.prompt.actions = a.runs.promptActions
 	a.prompt.newEditor = a.newPromptEditor
 	a.completion.prompt = a.prompt
@@ -401,7 +415,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.shellPicker = a.newShellPicker()
 	a.stashes = a.newStashPicker()
 	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
-	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
+	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.shell, a.flashPrompt)
 	a.search.prompts = a.prompts
 	a.reader.pane.prompts = a.prompts
 	a.reader.pane.find.prompts = a.prompts
@@ -412,6 +426,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 
 func (a *app) wireTranscript(transcript *transcriptView) {
 	transcript.keys = transcriptKeys(a.settings.UI.VimMode)
+	transcript.reader = a.reader
 	transcript.openOutput = func(entry *transcriptEntry) {
 		if a.transcript == transcript && !a.stack.hasModal() {
 			a.readEntry(entry, readerOutput)

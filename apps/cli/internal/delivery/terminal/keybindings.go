@@ -176,8 +176,11 @@ type keyRouter struct {
 	pending keymap.Matcher
 }
 
-func formatKeyBindings(keys *keymap.Map, action keymap.Action, separator string, earlier ...*keymap.Map) string {
-	sequences := keys.KeysAfter(action, earlier...)
+func formatKeyBindings(keys *keymap.Map, action keymap.Action, separator string) string {
+	return formatKeySequences(keys.Keys(action), separator)
+}
+
+func formatKeySequences(sequences []input.Keys, separator string) string {
 	names := make([]string, len(sequences))
 	for i, sequence := range sequences {
 		names[i] = sequence.String()

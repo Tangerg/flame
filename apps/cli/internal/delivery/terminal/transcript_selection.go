@@ -19,7 +19,7 @@ const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
 	disclosureExpanded
-	// A streaming message follows the tail. A search temporarily requires all rows.
+	// Only reasoning follows a short tail. Search temporarily requires all rows.
 	disclosureStreaming
 	disclosureStreamingSearch
 	// Search releases only folds that it opened itself.
@@ -258,10 +258,10 @@ func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTar
 			return readerDocument{
 				Title:    block.speaker + " · Markdown",
 				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
-				live:     block.streaming, alternate: "source/view",
+				live:     block.streaming, alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: block.speaker + " · Rendered", body: block.body(), live: block.streaming, alternate: "source/view"}
+		return readerDocument{Title: block.speaker + " · Rendered", body: block.body(), live: block.streaming, alternate: "source"}
 	case *userMessageBlock:
 		return readerDocument{Title: block.speaker, Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}

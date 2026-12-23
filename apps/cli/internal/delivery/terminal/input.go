@@ -503,7 +503,7 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		a.showPlan()
 		return true
 	case showLiveOutput:
-		if entry, _ := a.transcript.liveEntry(); entry != nil {
+		if entry := a.transcript.liveEntry(); entry != nil {
 			a.readEntry(entry, readerOutput)
 		} else {
 			a.showShells()

@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"strings"
@@ -36,7 +37,7 @@ type approvalPane struct {
 	shortcut    scene.Snapshot[approvalShortcut]
 	description scene.Element
 	form        *kit.Form
-	choice      *base.Select[approvalAction]
+	choice      *approvalChoices
 	reason      *base.Text
 	edited      bool
 	inspect     func()
@@ -45,9 +46,9 @@ type approvalPane struct {
 }
 
 type approvalShortcut struct {
-	field    *base.Select[approvalAction]
+	field    *approvalChoices
 	revision uint64
-	action   approvalAction
+	index    int
 	area     image.Rectangle
 }
 
@@ -108,7 +109,7 @@ func (a *approvalPane) initialize() {
 
 func (a *approvalPane) Element() scene.Element { return a.group.Element() }
 
-func (a *approvalPane) setForm(form *kit.Form, choice *base.Select[approvalAction], reason *base.Text, leave func()) {
+func (a *approvalPane) setForm(form *kit.Form, choice *approvalChoices, reason *base.Text, leave func()) {
 	a.form, a.choice, a.reason, a.leave = form, choice, reason, leave
 	a.compose()
 }
@@ -157,10 +158,10 @@ func (a *approvalPane) drawHeading(frame scene.Frame) {
 		line.Truncate(width, a.glyphs.Ellipsis).Draw(frame.View, 0, 1)
 	}
 	var shortcut approvalShortcut
-	action, link := a.oppositeOnce()
+	index, link := a.oppositeOnce()
 	x := width - link.Width()
 	if len(link) != 0 && x >= title.Width()+decision.Width()+4 {
-		shortcut = approvalShortcut{a.choice, a.choice.Revision(), action, grid.Area(x, 0, link.Width(), 1)}
+		shortcut = approvalShortcut{a.choice, a.choice.Revision(), index, grid.Area(x, 0, link.Width(), 1)}
 		link.Draw(frame.View, x, 0)
 		width = x - 2
 	}
@@ -168,22 +169,23 @@ func (a *approvalPane) drawHeading(frame scene.Frame) {
 	kit.Split{Start: title, End: decision, Gap: 2, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View.Sub(grid.Area(0, 0, width, 1)))
 }
 
-func (a *approvalPane) oppositeOnce() (approvalAction, text.Line) {
+func (a *approvalPane) oppositeOnce() (int, text.Line) {
 	if a.choice == nil {
-		return approvalAction{}, nil
+		return 0, nil
 	}
-	chosen, ok := a.choice.Chosen()
+	chosen, ok := a.choice.Current()
 	if !ok || chosen.Value.decision == "" {
-		return approvalAction{}, nil
+		return 0, nil
 	}
-	for i, option := range a.choice.Options() {
+	for i := range a.choice.Len() {
+		option, _ := a.choice.At(i)
 		other := option.Value
 		if other.decision != "" && other.decision != chosen.Value.decision && other.remember == "" {
 			label := strings.ToLower(other.heading(a.theme, a.edited).String())
-			return other, text.Of(fmt.Sprintf("[%d %s]", i+1, label), a.theme.Accent)
+			return i, text.Of(fmt.Sprintf("[%d %s]", i+1, label), a.theme.Accent)
 		}
 	}
-	return approvalAction{}, nil
+	return 0, nil
 }
 
 func (a *approvalPane) clickDecision(event scene.Event) scene.EventResult {
@@ -202,13 +204,13 @@ func (a *approvalPane) clickDecision(event scene.Event) scene.EventResult {
 		a.notify("could not focus the approval decision: " + err.Error())
 		return event.Result(true)
 	}
-	a.choice.Choose(link.action)
+	a.choice.Select(link.index)
 	return event.Result(true)
 }
 
 func (a *approvalPane) decision() text.Line {
 	if a.choice != nil {
-		if chosen, ok := a.choice.Chosen(); ok {
+		if chosen, ok := a.choice.Current(); ok {
 			return chosen.Value.heading(a.theme, a.edited)
 		}
 	}
@@ -238,7 +240,7 @@ func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
 
 func (a *approvalPane) previewCommand() string {
 	if a.edited && a.choice != nil {
-		if chosen, ok := a.choice.Chosen(); ok && chosen.Value.decision == protocol.DecisionAllow {
+		if chosen, ok := a.choice.Current(); ok && chosen.Value.decision == protocol.DecisionAllow {
 			return a.preview.replacement
 		}
 	}
@@ -267,7 +269,7 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 	total := window.Content.Height()
 	var hint, position text.Line
 	if a.choice != nil {
-		chosen, ok := a.choice.Chosen()
+		chosen, ok := a.choice.Current()
 		scrollableComparison := a.edited && a.preview.command != "" && rows > 1 && total > rows
 		switch {
 		case ok && chosen.Value.remember == protocol.ApprovalRuleScopeGlobal:
@@ -290,32 +292,38 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 	kit.Split{Start: hint, End: position, Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
 }
 
+func (p *interruptPrompts) fitApproval(width, height int) {
+	// The form lays out fields in order. Limit the choice list before it
+	// displaces the feedback editor, especially after a preview error.
+	a := &p.approvalPane
+	const reservedRows = 4 // dialog borders, decision and risk with the command
+	extra := a.form.HeightForWidth(width) - a.choice.rows - a.reason.HeightForWidth(width)
+	rows := height - reservedRows - extra
+	if rows < 4 {
+		a.reason.SetLabel("")
+		a.reason.SetPlaceholder("Denial feedback (optional)")
+	} else {
+		a.reason.SetLabel("Denial feedback (optional)")
+		a.reason.SetPlaceholder("Explain what should change before retrying")
+	}
+	a.choice.fit(rows - a.reason.HeightForWidth(width))
+}
+
 func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback string) {
 	review, approval := p.review, p.approval
 	p.approvalPane.edited = p.approvalOverride != nil
-	label := "Choose a decision · ←/→ scope"
-	if approval != nil && len(approval.EditablePaths) > 0 {
-		label += " · e edit arguments"
-	}
-	if p.approvalOverride != nil {
-		label = "ctrl+r restore original · " + label
-	}
-	choice := base.NewSelect(base.SelectConfig[approvalAction]{
-		Same: base.Equal[approvalAction], Label: label, Initial: initial,
-		Options: numberedOptions(approvalOptions(approval)), Keys: reviewListKeys(base.DefaultListKeys()), Rows: approvalChoiceRows,
-	})
-	reason := base.NewText(base.TextConfig{Label: "Denial feedback (optional)", Placeholder: "Explain what should change before retrying", Initial: feedback, Clipboard: p.clipboard})
+	choice := newApprovalChoices(&p.approvalPane, approval, initial)
+	reason := base.NewText(base.TextConfig{Initial: feedback, Clipboard: p.clipboard})
 	dressed := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
 			Fields: []base.Field{choice, reason},
 			Keys:   p.keys,
-			Submit: func(base.SubmissionID) (scene.ActionState, error) {
-				selected, ok := choice.Chosen()
+			Submit: func(id base.SubmissionID) (scene.ActionState, error) {
+				selected, ok := choice.Current()
 				if !ok || p.review != review || p.approval != approval || p.approvalPane.reason != reason {
 					return scene.Unchanged, scene.ErrStale
 				}
-				p.answerApproval(selected.Value)
-				return scene.Applied, nil
+				return p.answerApproval(selected.Value, id)
 			},
 		},
 		Scope:  p.approvalPane.theme.Scope(),
@@ -388,8 +396,15 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 }
 
 func (p *interruptPrompts) approvalSummary() string {
+	var problem string
+	if err := p.approvalPane.form.Controller().Error(); err != nil {
+		problem = err.Error()
+		if errors.Is(err, protocol.ErrEditForbidden) {
+			problem += "\nEditable values · " + statusLineText(strings.Join(p.approval.EditablePaths, ", "))
+		}
+	}
 	return strings.Join(nonEmptyStrings([]string{
-		p.review.SubmissionFailure(), approvalReasons(p.approval.Reasons),
+		problem, p.review.SubmissionFailure(), approvalReasons(p.approval.Reasons),
 	}), "\n")
 }
 
@@ -413,27 +428,20 @@ func (p *interruptPrompts) setApprovalPreview() {
 	pane.replacePreview(blocks)
 }
 
-func (p *interruptPrompts) answerApproval(action approvalAction) {
-	if p.approval == nil || p.approvalPane.reason == nil {
-		return
-	}
+func (p *interruptPrompts) answerApproval(action approvalAction, id base.SubmissionID) (scene.ActionState, error) {
 	if action == (approvalAction{}) {
 		p.openApprovalArgumentEditor()
-		return
+		return scene.Applied, nil
 	}
 	answer := action.answer(p.approvalPane.reason.Text(), p.approvalOverride)
 	if answer.ArgumentOverride == nil && answer.Remember == "" {
 		p.acceptAnswer(answer)
-		return
+		return scene.Applied, nil
 	}
-	approval, review, form := p.approval, p.review, p.approvalPane.form
-	p.preview(p, answer, func(preview *protocol.ApprovalPreview) {
-		if p.approval != approval || p.review != review || p.approvalPane.form != form {
-			return
-		}
-		answer.Preview = &preview.Preview
-		p.acceptAnswer(answer)
-	})
+	if !p.preview(p, answer, id) {
+		return scene.Unchanged, approvalPreviewOperation.busy()
+	}
+	return scene.Started, nil
 }
 
 func (p *interruptPrompts) closeApproval() {

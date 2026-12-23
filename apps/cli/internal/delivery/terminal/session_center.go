@@ -263,7 +263,7 @@ func (b *sessionBrowser) loadPreview(sessionID string) {
 		if err != nil {
 			pane.preview = []text.Line{text.Of("Preview unavailable · "+statusLineText(err.Error()), b.theme.Warning)}
 		} else {
-			pane.preview = agentPreview(snapshot, b.theme)
+			pane.preview = agentPreview(snapshot, b.theme, b.glyphs)
 		}
 		pane.Element().Invalidate()
 	})

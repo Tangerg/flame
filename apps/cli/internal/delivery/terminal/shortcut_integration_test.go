@@ -186,7 +186,7 @@ func TestTerminalReaderAndSearchClicksKeepTheQuotedDraft(t *testing.T) {
 	host.Shows(t, "1/8")
 	host.Press(input.Enter)
 	host.Press(input.F3)
-	host.Shows(t, "match 2/8")
+	host.Shows(t, "Find release notes  2/8")
 	clickDisplayedLabel(t, host, "esc clear")
 	host.Shows(t, "search cleared")
 	host.Shows(t, "draft")

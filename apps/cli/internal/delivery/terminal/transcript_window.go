@@ -14,7 +14,6 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 			retained[origin] = id
 		}
 	}
-	state := previous.search.Capture(previous.content)
 	searching := previous.search.Query() != ""
 	targets := make(map[base.BlockID]base.BlockID, len(retained))
 	for _, id := range t.content.BlockIDs() {
@@ -28,6 +27,9 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 			}
 			if previous.isSelected(oldID) && previous.keepsSelection() {
 				t.content.SetCurrent(id)
+				if t.content.BlockIndex(id) < t.content.Len()-1 {
+					previous.holdPageForAppend()
+				}
 			}
 			if state := old.foldState(); !state.automatic() {
 				if current.setDisclosure(state) {
@@ -40,8 +42,8 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 			t.projectEntry(id)
 		}
 	}
-	t.search.Restore(t.content, state, targets)
-	t.search.feedback = max(previous.search.feedback, searchSummary)
+	t.search.Restore(t.content, previous.search.Capture(previous.content), targets)
+	t.search.selectAfterScan = previous.search.selectAfterScan
 	t.search.preview = previous.search.preview
 	t.search.preview.remap(targets)
 	return replacement

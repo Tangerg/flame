@@ -12,7 +12,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 	}
 	p.approvalEditor = p.editContext(contextEditorRequest{
 		Title:       "Edit tool arguments",
-		Description: "Review the edited request and choose its scope after saving. Use {} to clear the arguments.",
+		Description: "Change values in existing editable fields. Save to review the changes before deciding.",
 		Content:     p.editableApprovalArguments(),
 		Placeholder: "{\n  \"argument\": \"replacement\"\n}",
 		Save: func(value string, complete func(error) bool) error {
@@ -52,7 +52,8 @@ type approvalPreview struct {
 
 func (p *interruptPrompts) approvalPreview() approvalPreview {
 	call := *p.approval.Tool
-	view := approvalPreview{sections: toolSections(call, fullToolDetail)}
+	proposal := invocationPreview(call.Builtin(), call.ArgumentsJSON)
+	view := approvalPreview{sections: toolSections(call, proposal, fullToolDetail)}
 	if call.Command != "" {
 		view.command = shellCommandLabel(call.Command)
 	}
@@ -63,10 +64,14 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 		view.command = "Original" + format.Separator + view.command
 	}
 	for i := range view.sections {
+		if view.sections[i].Title == argumentsSection {
+			view.sections[i].Title = "Original arguments"
+			continue
+		}
 		view.sections[i].Title = "Original" + format.Separator + view.sections[i].Title
 	}
 	var edited []toolSection
-	if preview, ok := invocationPreview(call.Builtin(), p.approvalOverride.JSON()); ok {
+	if preview := invocationPreview(call.Builtin(), p.approvalOverride.JSON()); preview.Text != "" {
 		if call.Builtin() == builtin.Shell {
 			view.replacement = "Edited" + format.Separator + shellCommandLabel(preview.Text)
 		}

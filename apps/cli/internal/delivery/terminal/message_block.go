@@ -51,6 +51,11 @@ func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, blo
 		}
 		m.source += strings.Join(files, "\n")
 	}
+	if speaker == selfSpeaker {
+		m.accent.BG = m.surface.BG
+		theme.Text.BG = m.surface.BG
+		theme.Muted.BG = m.surface.BG
+	}
 	paragraph := kit.NewParagraph(m.source, theme.Text)
 	if speaker != selfSpeaker {
 		m.full = kit.Stack{
@@ -273,15 +278,16 @@ func (m *markdownBlock) Draw(view grid.View) {
 func (m *markdownBlock) Rows(width int) []text.Row { return m.view(width).Rows(width) }
 
 func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) markdown.Look {
+	section := theme.Heading.Merge(theme.Accent)
 	look := markdown.Look{
-		Text: theme.Text, Headings: []grid.Style{theme.Heading, theme.Strong},
+		Text: theme.Text, Headings: []grid.Style{section.Merge(grid.Style{Attr: grid.Underline}), section, theme.Heading},
 		Strong: theme.Strong, Emphasis: grid.Style{Attr: grid.Italic},
 		Struck: theme.Muted, Code: theme.Info, Block: theme.Sunken,
 		Link: theme.Accent, Quote: theme.Muted, Rail: theme.Subtle,
-		Marker: theme.Accent, Rule: theme.Divider,
+		Marker: theme.Muted, Rule: theme.Divider,
 		Glyphs: markdown.GlyphsFor(locale),
 	}
-	look.RenderCode = markdownFences(syntax)
+	look.RenderCode = markdownFences(syntax, kit.GlyphsFor(locale), theme.Divider)
 	look.RenderMath = func(_ context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		formula := latex.Render(source, latex.Look{Text: theme.Text, Rule: theme.Subtle, Error: theme.Danger, Glyphs: latex.GlyphsFor(locale)})
 		return formula, formula.Err()

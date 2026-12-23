@@ -75,7 +75,7 @@ func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custo
 
 	typed := key.Typed()
 	if len(typed) != 1 || typed[0] < '1' || typed[0] > '9' {
-		if field, ok := form.Focused().(*base.Select[approvalAction]); ok {
+		if field, ok := form.Focused().(*approvalChoices); ok {
 			return p.approvalInput(field, key)
 		}
 		return false
@@ -83,8 +83,8 @@ func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custo
 	index := int(typed[0] - '1')
 	// A number changes the field only. Submission still goes through the form.
 	switch field := form.Focused().(type) {
-	case *base.Select[approvalAction]:
-		chooseNumber(field, index)
+	case *approvalChoices:
+		field.chooseNumber(index)
 	case *base.Select[questionChoice]:
 		chooseNumber(field, index)
 	case *base.MultiSelect[questionChoice]:
@@ -101,21 +101,20 @@ func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custo
 	return true
 }
 
-func (p *interruptPrompts) approvalInput(field *base.Select[approvalAction], key input.Key) bool {
-	selected, ok := field.Chosen()
+func (p *interruptPrompts) approvalInput(field *approvalChoices, key input.Key) bool {
+	selected, ok := field.Current()
 	if !ok {
 		return false
 	}
 	if key.Mods == 0 && (key.Code == input.Left || key.Code == input.Right) {
-		options := field.Options()
-		next := slices.IndexFunc(options, func(option base.Option[approvalAction]) bool { return option.Value == selected.Value })
+		next := field.Selected()
 		if key.Code == input.Left {
 			next--
 		} else {
 			next++
 		}
-		if next >= 0 && next < len(options) && options[next].Value.decision == selected.Value.decision {
-			field.Choose(options[next].Value)
+		if option, ok := field.At(next); ok && option.Value.decision == selected.Value.decision {
+			field.Select(next)
 		}
 		return true
 	}

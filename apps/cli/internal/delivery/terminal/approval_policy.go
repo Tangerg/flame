@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -107,7 +108,7 @@ func (p *approvalScreens) refresh() {
 	p.tasks.application(approvalModeReadOperation,
 		func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, p.service, sessionID) },
 		func(result approvalModes, err error) {
-			initial := p.current.session.Version == ""
+			previous := p.current
 			p.current = result
 			if err != nil {
 				p.modes.dialog.Dismiss()
@@ -116,8 +117,13 @@ func (p *approvalScreens) refresh() {
 			}
 			if p.modes.dialog.Open() {
 				items := p.choices()
-				p.modes.picker.SetItems(items)
-				p.presentModes(items, initial)
+				// Opening the picker also refreshes it. Replacing identical rows
+				// would revoke the visible Enter target until the next frame.
+				if previous.defaults.Version != result.defaults.Version || previous.session.Version != result.session.Version ||
+					!slices.Equal(items, p.modes.picker.Filter().Items()) {
+					p.modes.picker.SetItems(items)
+				}
+				p.presentModes(items, previous.session.Version == "")
 			}
 		})
 }

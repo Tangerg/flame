@@ -242,7 +242,7 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	}
 }
 
-func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme) []text.Line {
+func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme, glyphs kit.Glyphs) []text.Line {
 	var rows []text.Line
 	add := func(value string, style grid.Style) {
 		rows = append(rows, text.Of(statusLineText(value), style))
@@ -272,7 +272,7 @@ func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme) []text
 			}
 		}
 	}
-	stats := joinStatusLabels(string(latest.Outcome.Kind), countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage))
+	stats := joinStatusLabels(string(latest.Outcome.Kind), countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage, glyphs))
 	if children > 0 {
 		stats += fmt.Sprintf(" · %d/%d subagents active", active, children)
 	}

@@ -52,13 +52,13 @@ type diagramSource struct {
 	source string
 }
 
-func markdownFences(syntax highlight.Renderer) func(context.Context, string, string) (grid.Drawable, error) {
+func markdownFences(syntax highlight.Renderer, glyphs kit.Glyphs, rail grid.Style) func(context.Context, string, string) (grid.Drawable, error) {
 	return func(_ context.Context, info, source string) (grid.Drawable, error) {
 		block := text.NewBlock(text.BlockConfig{Lines: syntax.Lines(info, source), Wrap: true})
 		if info == "mermaid" {
 			return &diagramSource{Block: block, source: source}, nil
 		}
-		return block, nil
+		return kit.Indent{Body: block, Left: 2, Rule: glyphs.Vertical, RuleStyle: rail}, nil
 	}
 }
 

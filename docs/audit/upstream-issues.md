@@ -54,3 +54,43 @@ non-repeating keydown and preserves the guard for repeats.
 Remove the transform when the selected release handles that press itself.
 Verify in the packaged macOS app by recording Command+K, canceling its
 reassignment, and immediately pressing Command+K to open session search.
+
+## Oolong line breaks in Chinese prose
+
+Oolong UI v0.41.4 prefers spaces when wrapping a line, then falls back to
+grapheme boundaries. In a narrow transcript this can leave closing punctuation
+alone on a row. For example, `text.Of("甲乙。", grid.Style{}).Wrap(4)` produces
+`甲乙` and `。`. Inserting breaks in the Markdown source would change the text
+used for search, selection and copying.
+
+Remove this entry when Oolong supports punctuation-aware wrapping in Markdown
+paragraphs. Resize a mixed Chinese and Latin reply across the break and check
+that the punctuation stays with the preceding text, the search match stays
+selected and copying restores the original paragraph.
+
+## Oolong selection after a form resize
+
+In Oolong UI v0.41.4, select item five in a three-row `base.Select` showing
+items three through five. Reduce the field to one row. The value is still
+item five, but only the unselected third item is visible. The field does
+not expose a way to reveal the selection again. `List.FollowSelection`
+also lets the mouse wheel change the selection.
+
+Flame uses a `base.List` as the approval field and reveals its selection
+when the available rows change. Return to `base.Select` when it can keep
+the selected row visible on resize while allowing independent wheel
+scrolling. Verify shrinking a pending denial, browsing other options and
+submitting the original feedback.
+
+## Oolong editor reflow
+
+In Oolong UI v0.41.4, place the caret near the end of a wrapped draft in
+a height-limited editor, then narrow the window. The caret can leave the
+viewport as earlier lines wrap. Setting the cursor again splits the undo
+group even if the position is unchanged.
+
+Flame uses the last editor frame and Oolong's layout and scroll APIs to
+reveal the caret or preserve the first visible text after manual scrolling.
+Remove this adjustment when the editor handles both cases across a resize.
+Check selection replacement, a single undo across widths and a draft
+restored after a history preview.

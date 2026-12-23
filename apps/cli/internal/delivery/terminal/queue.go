@@ -181,7 +181,7 @@ func (r *runs) drainQueue() bool {
 		return false
 	}
 	r.syncQueue()
-	if !r.startQueuedRun(pending, "starting queued follow-up") {
+	if !r.startQueuedRun(pending, "starting") {
 		r.queue.ReleasePreparation(r.session.current.ID)
 		r.syncQueue()
 		return false

@@ -92,12 +92,20 @@ original cause and risk with the pending decision across restarts.
 
 ## Terminal interaction
 
-The Workbench opens in the composer. The footer shows actions for the current
-focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`.
-Search the guide by key, action or area. Press `Enter` to show the chosen hint
-in the composer. Choosing a hint leaves the action for you to perform.
+The Workbench opens in the composer. The footer shows shortcuts for the
+current task. While writing a follow-up you can send or stash it. During a
+Run the hints change to queueing, clearing the draft, steering or canceling.
+Click **shortcuts** at the right of the footer, press `Ctrl+X` or use
+`/shortcuts` to open the full guide. It lists the controls for the focused
+area first. Search by key, action or area. Press `Enter` to show a brief hint
+in the composer, including alternative keys. Choosing a hint leaves the
+action for you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
 Both `/` and the command palette show the configured shortcuts.
+
+When you resize the terminal, the composer keeps the insertion point in view.
+If you scroll away from it to read another part of the draft, the composer
+waits for your next edit or cursor movement before following it again.
 
 | While writing | Default keys |
 | --- | --- |
@@ -116,7 +124,7 @@ Both `/` and the command palette show the configured shortcuts.
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` or `Ctrl+C` to return to the draft. Exiting during a preview also preserves the unsent draft. |
 | Search prompt history | `Alt+R` or `/history` opens search. Repeat `Alt+R` to cycle through matches. `Enter` recalls the whole prompt, including files. In a nonempty composer this opens a preview until you edit or send it. |
 | Insert earlier text | In the main composer's history search, `Tab` inserts the selected prompt's text at the caret or replaces your selection. Files from history stay behind. Undo with `Ctrl+_`. |
-| Add files | `Alt+O` or `/attach` searches local files. Choose one to insert at the caret, or run `/attach <path>`. |
+| Add files | Click **Attach**, press `Alt+O` or run `/attach` to search local files. Choose one to insert at the caret, or run `/attach <path>`. |
 | Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to restore a copy. Both restore the caret and selection, even after a restart. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
@@ -133,8 +141,8 @@ With `NO_COLOR` set to a nonempty value, reverse video marks the selection.
 Older terminals can show only part of a compound emoji. Editing, copying
 from the composer and sending use the original text.
 
-Click the approval mode, model, attachment control, Multiline label or latest hint on
-the bottom edge of the composer to use that action.
+Click the approval mode, model, attachment control or Multiline label on
+the lower edge of the composer to use that action.
 Terminals that forward the Super modifier also support macOS-style `Cmd+A`,
 `Cmd+C`, `Cmd+X`, `Cmd+V`, `Cmd+Z` and `Cmd+Shift+Z` for select all, copy,
 cut, paste, undo and redo. `Cmd+Left` and `Cmd+Right` move to the start
@@ -155,7 +163,10 @@ Switching Sessions or quitting saves the main draft with its caret, selection
 and inline files. Reopen the same Session to continue editing. Within one
 terminal session, switching back to an unchanged draft also restores its
 undo and redo history. Restarting the CLI starts a new undo history.
-Pressing `Tab` to read the conversation keeps the draft selection in place.
+Press `Tab` to read the conversation. A multiline draft shrinks to a
+one-line preview with the start and end of the draft when space allows.
+Click the preview or press `Tab` again to resume with the caret and
+selection in place.
 
 Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.
@@ -170,8 +181,9 @@ picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys.
 
 While a Run is active, click `[stop]` to request cancellation and keep your
 draft. The final status comes from Runtime. Click the Queue heading to manage
-waiting prompts or a row to edit that prompt. Click token counts or cost to
-inspect Runtime usage.
+waiting prompts or a row to edit that prompt. The status line abbreviates
+large token counts. Click the counts or cost, or run `/usage`, for exact
+session and Runtime totals, including cache usage.
 
 Open `/status` to read the model, approval policy and Runtime information.
 If the latest run failed or was lost, its diagnostic appears first.
@@ -219,15 +231,23 @@ An automatically discovered workspace file cannot bind voice input.
 
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
 On taller terminals the picker previews the question, latest reply and tool
-call count for the highlighted turn.
-When you scroll past a prompt, the header shows its first line. Click that
-line to return to the start of the turn.
-At 120 columns and 17 rows or more, the sidebar shows the plan and recent
-turns. Click a prompt to read it, or click the heading to search. Toggle
-the sidebar with `F6` or `/sidebar`. Click the plan in either layout, press
+call count for the highlighted turn, even when the reply is folded.
+When a prompt scrolls out of view, its first line stays in the header,
+even while a reply is arriving. Click it to return to the start of the turn.
+By default the conversation uses up to 120 columns. At 156 columns and
+17 rows or more, a sidebar opens beside the conversation without narrowing
+it. Click a recent prompt to read it, or click the heading to search.
+Use `F6` or `/sidebar` to show the sidebar from 120 columns or hide it
+to give code and tables up to 160 columns. Short windows of 16 rows or
+fewer always hide the sidebar.
+
+In the full reader, rendered Markdown uses a centered column
+up to 120 cells wide. Markdown source, diffs and logs use the full width.
+Click the plan in either layout, press
 `F7` or run `/view-plan` to read and search all steps. The reader follows plan
-updates from Runtime. When the workspace has Git changes, click a
-file to inspect its diff or the Changes heading for the complete list.
+updates from Runtime. Click the Git change count in the header or run
+`/changes` for the complete list. In the sidebar, click a file to inspect
+its diff or the **Changes** heading for the list.
 The view follows the retained transcript.
 Use `Ctrl+G` or `/timeline` to browse older Runs.
 
@@ -235,8 +255,9 @@ Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
 `Shift+Left` and `Shift+Right` for user turns, `Alt+Left` and `Alt+Right` to
 align the previous or next turn at the top, and `Ctrl+K` and `Ctrl+J` for
 individual lines without changing the selection. `Left` and `Right` fold and
-unfold long prompts, tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
-blocks. `Ctrl+O` toggles tool details independently.
+unfold long prompts, replies, tools and reasoning. While reading, `Ctrl+E`
+toggles reasoning blocks and leaves replies as you set them. `Ctrl+O` toggles
+tool details independently.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
 `Alt+M` for Markdown source and `Alt+C` to copy selected text or the current
 entry. `Alt+Y` copies a command, path or entry IDs. `Alt+Q` inserts a Markdown
@@ -246,8 +267,14 @@ Undo either edit with `Ctrl+_`. The lower edge of the composer also offers
 actions for the selected entry. Quoting and reusing text are unavailable
 while a decision is parked.
 
-Sent prompts over six lines start folded. Streaming reasoning shows the
-latest five rows after wrapping. Expand the entry to read from the start.
+While you read the latest entry, it can keep growing on screen. If a
+different entry starts, the conversation holds your place. Press
+`Ctrl+End` to follow the new output.
+
+Sent prompts over six lines start folded. Replies start expanded so you
+can read earlier paragraphs as they arrive. Folding a reply keeps it
+folded when the Run ends. Streaming reasoning shows the latest five
+rows after wrapping. Expand the entry to read from the start.
 Reasoning folds on completion unless you are reading, searching or have
 chosen the fold state. The full reader and copy action include the entire entry.
 
@@ -262,10 +289,12 @@ transcript, including hidden lines. A text selection takes precedence.
 Expand a tool to inspect its command, requested changes,
 search hits with source locations or the requested lines of a file. Adjacent
 reads and searches share a fold. Press `v` for the full reader. A running
-or retained command opens at its output. Press `r` to inspect the recorded
-arguments, result page and execution details. Pressing `F9` just after
-approval follows the output as soon as the command starts. If Runtime moves the command
-to the background, the open reader keeps following the same process.
+or retained command opens at its output. Press `r` to switch between the log
+and tool details. If you edited a shell command before approving it, the
+reader shows the reviewed command above the original proposal. The request
+total includes any time spent waiting for approval. Pressing `F9` just after
+approval follows the output as soon as the command starts. If Runtime moves
+the command to the background, the open reader keeps following the same process.
 
 Click the running shell count in the status bar or use `/shells` to find
 background commands and retained logs in the attached session. Running
@@ -307,24 +336,30 @@ arrives. Resizing keeps a visible match in view. If you have scrolled away,
 you stay where you are. You can step through matches while the text reflows.
 
 Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the
-previous or next match. You can also click the controls below the query.
+previous or next match. With multiple results you can also click the
+controls below the query.
 `Enter` keeps the search and its current match. `Esc` or `Ctrl+C` returns
 to the previous query and reading position without interrupting a Run.
 
-After closing the bar, `F3` and `Shift+F3` or the controls above the draft
-move between matches and select the matching entry. Reopen search to edit
-the query. In the conversation, `Esc` or the clear control ends the search
-and restores folds you left untouched.
+After closing the bar, use `F3` and `Shift+F3` or click **next** and **prev**
+above the draft to select the matching entry. The arrow keys return to the
+composer or conversation. Reopen search to edit the query. Click **clear**
+to end the search and restore folds you left untouched. `Esc` does the same
+once any selection, suggestion or history preview is dismissed.
 `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
-`Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
+When you scroll up, the composer border shows how many rows are below the
+window, or **latest** when space is tight. Click it or press `Ctrl+End` to
+resume following the latest output. `Tab` returns to the composer.
 
 #### Full reader
 
 Open the matching entry with `v` to continue a search in the reader.
 Press `F9` (configurable as `keys.live-output`) or click `[live]` or the tool
 count beside `[stop]` to open the latest active entry without leaving your
-draft or moving the transcript selection. A running shell opens at the tail
-of its output. Use `r` to review its command and execution details.
+draft or moving the transcript selection. The status line shows the
+configured key beside the live entry when space allows. A running shell
+opens at the tail of its output. Use `r` to review its command and
+execution details.
 The reader follows incoming text and tool output. Scroll up to read earlier
 lines and see how many rows are below the window. Press `End` or click
 **follow** to resume. While text is selected,
@@ -437,9 +472,11 @@ the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
 compare the replacement with the original. The heading identifies which
 request the decision covers. Allowing uses the edited arguments and any
 remembered rule applies to that request. Denying applies to the original
-request and discards the edits. Press `Ctrl+R` on a choice to
-restore the original arguments and default choice. Neither action submits
-the decision. `Tab` focuses denial feedback.
+request and discards the edits. If the preview fails, the form keeps the
+edit and shows the reason. Press `Ctrl+F` for details, including the list of
+editable fields if Runtime rejected a field change. On a choice, press `e`
+to revise the edit or `Ctrl+R` to restore the original arguments and default choice.
+Neither action submits the decision. `Tab` focuses denial feedback.
 Typing ordinary text on a Deny row also starts feedback. Use `Tab` first
 for a leading shortcut character. `Ctrl+C` on the approval form denies once
 with the current feedback. In the argument editor or a mode confirmation,

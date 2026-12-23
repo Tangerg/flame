@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -156,7 +155,8 @@ func (r *runs) presentRunStart(status string) {
 	r.transcript().Follow()
 	r.activity.Reset()
 	r.status.beginRun(status)
-	r.execution.clock.start(0, time.Now())
+	// The spinner covers dispatch. Runtime active time starts with the Run.
+	r.execution.clock = activeDurationClock{}
 }
 
 func (r *runs) acceptStartedRun(input authoring.RunStartParameters, runID string) {
@@ -213,34 +213,12 @@ func (r *runs) followOpening(
 	})
 }
 
-func (r *runs) noteBlockStarted(runID string, block conversation.Block) {
+func (r *runs) showRunProgress(active conversation.Run) {
 	if r.cancelPending() || r.queuedDispatchCanceling() {
+		r.status.active(statusCanceling)
 		return
 	}
-	if active, ok := r.conversation().CurrentRun(); ok && (active.Stopping || active.Recovering) {
-		return
-	}
-	var label string
-	switch block.Kind {
-	case conversation.BlockReasoning:
-		label = "thinking"
-	case conversation.BlockAssistant:
-		label = "writing"
-	case conversation.BlockTool:
-		if block.Tool == nil {
-			return
-		}
-		label = strings.TrimSpace(block.Tool.Summary)
-		if label == "" {
-			label = "using " + toolLabel(*block.Tool)
-		}
-	default:
-		return
-	}
-	if runID != r.execution.conversation.RunID() {
-		label = "subagent · " + label
-	}
-	r.status.active(label)
+	r.status.active(runActivity(active, r.transcript().liveActivity()))
 }
 
 func (r *runs) settleObservedRun() {

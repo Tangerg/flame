@@ -93,6 +93,12 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	}
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
+	writeTerminalInput(t, session, "/stage\r")
+	screen = waitForVisibleTerminalText(t, session, "/stage", "stage 01", "end follow", "below")
+	clickTerminalLabel(t, session, screen, "end follow")
+	waitForVisibleTerminalText(t, session, "stage 36", "100%", "/stage")
+	writeTerminalInput(t, session, "x\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +129,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "Reader", "built 36 targets", "done", "100%")
 	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "Command · Build the workspace", "Arguments")
+	waitForVisibleTerminalText(t, session, "Command · Build the workspace", "Proposed arguments")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "built 36 targets", "branch completed", "preserve my draft", "enter send")
 	for _, block := range readPTYSession(t, connection).Transcript {
@@ -155,7 +161,7 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	advance()
 	finish()
 	after := waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "stage 13", "done")
-	// The duration and line count grow, but the line under the pointer must not move.
+	// The status and line count change, but the line under the pointer must not move.
 	isHit := func(row string) bool { return strings.Contains(row, "stage 12") && !strings.Contains(row, "/stage 12") }
 	if y := slices.IndexFunc(before.Rows(), isHit); y < 0 || slices.IndexFunc(after.Rows(), isHit) != y {
 		t.Fatalf("finishing the shell moved the search hit:\n%s\n---\n%s", strings.Join(before.Rows(), "\n"), strings.Join(after.Rows(), "\n"))
@@ -230,7 +236,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 	} else {
 		waitForVisibleTerminalText(t, session, "Reader", "original", "done", "r details")
 		writeTerminalInput(t, session, "r")
-		waitForVisibleTerminalText(t, session, "Arguments", "printf original", "r output")
+		waitForVisibleTerminalText(t, session, "Proposed arguments", "printf original", "r output")
 	}
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "校对 e\u0301 ▪️ 🧑‍💻", "esc deselect")
@@ -295,7 +301,7 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	close(reconnect)
 	waitForVisibleTerminalText(t, session, "Reader", "phase 中文 builder linked", "r details")
 	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "Compile the workspace", "Arguments", "r output")
+	waitForVisibleTerminalText(t, session, "Compile the workspace", "Proposed arguments", "r output")
 	finish()
 	writeTerminalInput(t, session, "r")
 	screen := waitForVisibleTerminalText(t, session, "Reader", "builder done", "exit 0")
