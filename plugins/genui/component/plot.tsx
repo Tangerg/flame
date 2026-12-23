@@ -10,7 +10,7 @@ import { limits } from "../contracts/capacity";
 import { compareQuantities, quantity } from "../contracts/quantities";
 import { valueText } from "../contracts/records";
 import { DataTable, EmptyRows, type RowView } from "./dataViews";
-import { useDisplay } from "./display";
+import { useDisplay, usePreference } from "./display";
 import { readingText } from "./readings";
 
 const instant = z.union([
@@ -51,6 +51,7 @@ export function RecordPlot({
   compact?: boolean;
 }) {
   const { t, locale } = useDisplay();
+  const [expanded, change] = usePreference(view.context, "expanded", false);
   const missing = t("data.missing");
   const pointLabel = (value: unknown) => readingText(value, locale) ?? missing;
   const { onSelect } = view;
@@ -127,12 +128,17 @@ export function RecordPlot({
     <>
       {invalid || !hasValue ? (
         <Metadata>
-          {label} · {t(invalid ? "plot.invalid" : "data.empty")}
+          {label} · {t(invalid ? "plot.invalid" : "plot.noMeasures")}
         </Metadata>
       ) : (
         <Plot
           label={label}
-          missingLabel={missing}
+          labels={{
+            missing,
+            preview: t("plot.preview"),
+            selected: t("plot.selected"),
+            navigate: t("plot.navigate"),
+          }}
           rows={rows}
           series={series}
           axis={axis}
@@ -161,10 +167,10 @@ export function RecordPlot({
           }
         />
       )}
-      {view.indexLabel || invalid || !hasValue ? (
+      {invalid || !hasValue ? (
         table
       ) : (
-        <Disclosure>
+        <Disclosure open={expanded} onOpenChange={change}>
           <Disclosure.Heading>
             <Disclosure.Trigger>
               {t("plot.data")}

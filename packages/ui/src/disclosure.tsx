@@ -23,6 +23,9 @@ const styles = stylex.create({
     alignItems: "center",
     gap: layout.controlGap,
     minWidth: 0,
+    margin: 0,
+    fontSize: "inherit",
+    lineHeight: "inherit",
     fontWeight: weight.medium,
   },
   trigger: {

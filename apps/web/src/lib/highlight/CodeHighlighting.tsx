@@ -1,6 +1,7 @@
 import { useLayoutEffect, type ReactNode } from "react";
 import { i18n } from "@pierre/diffs";
 import { WorkerPoolContextProvider } from "@pierre/diffs/react";
+import { bundledLanguages } from "shiki/langs";
 import workerSource from "@pierre/diffs/worker/worker-portable.js?raw";
 import { CodeHighlightProvider, type CodeSourceProps } from "@flame/ui";
 import { localeToBcp47, useLocale, useT } from "@/lib/i18n";
@@ -20,8 +21,10 @@ const poolOptions = {
   },
 };
 
-function HighlightedCodeSource(props: CodeSourceProps) {
-  return <PierreFile presentation="code-block" {...props} />;
+function HighlightedCodeSource({ language, ...props }: CodeSourceProps) {
+  // A fence label can be arbitrary. Pierre expects a registered grammar ID.
+  const grammar = Object.hasOwn(bundledLanguages, language) ? language : "text";
+  return <PierreFile presentation="code-block" language={grammar} {...props} />;
 }
 
 export function CodeHighlighting({ children }: { children: ReactNode }) {

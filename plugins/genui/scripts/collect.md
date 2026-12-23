@@ -1,20 +1,19 @@
 # Collect and validate input
 
 Use only the fields and constraints the user requested. For a message,
-label the button as sending a message. Never imply that a follow-up will
+label the button as sending a message. A local form needs no button. Never imply that a follow-up will
 run an installed command. Use the actions page for a real operation.
 
 ```a2ui render
 root = Column([note, send])
 $/draft/note = ""
-note = TextField("Feedback", $/draft/note, ?length($/draft/note,8,_,"Enter at least eight characters."))
+note = TextField("Feedback", $/draft/note, ?required($/draft/note,"Enter feedback."))
 send = Button(caption, "primary", Event("followup", {message:"Discuss my feedback",payload:{note:$/draft/note}}), ?areComponentsValid(["note"],"Check your feedback."))
 caption = Text("Send feedback")
 ```
 
-Append checks only for requested constraints. For a required value use
-`?required($/draft/name,"Enter a name.")`. Reserve `length` for explicit
-text-length limits and use `_` for an omitted bound.
+Append checks only for requested constraints. Use `?length($/draft/note,8,_,"Enter at least eight characters.")`
+only for an explicit length limit. Use `_` for an omitted bound.
 A button checks all and only the inputs it needs, by ID in the same scope.
 Hidden fields still count. Never use group checks inside a field.
 

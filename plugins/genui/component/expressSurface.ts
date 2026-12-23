@@ -5,6 +5,7 @@ import type { AssistantBlockInput } from "@flame/component-sdk";
 import { captureJSONInput, equalJSON, isJSONObject } from "@frame/sdk/json";
 import { A2UI_VERSION, catalog } from "../contracts/catalog";
 import { OPERATION_RESULTS_PATH } from "../contracts/surfaceData";
+import type { ViewPreferences } from "./display";
 import { displayCatalog } from "./renderingCatalog";
 import {
   BUILTIN_ACTIONS,
@@ -20,9 +21,11 @@ export type BlockEdits = {
   text: string;
   draft: unknown;
   results: Record<string, unknown>;
+  preferences: ViewPreferences;
 };
 
 export class ExpressSurface {
+  preferences: ViewPreferences = new Map();
   readonly #processor: MessageProcessor<ReactCatalogComponent>;
   #stream: ResponseStream | undefined;
   #initial: unknown;
@@ -78,6 +81,7 @@ export class ExpressSurface {
       if (!closed || !surface) return;
       this.#initial = captureJSONInput(surface.dataModel.get("/draft") ?? {});
       if (saved?.text === text) {
+        this.preferences = saved.preferences;
         surface.dataModel.set("/draft", saved.draft);
         if (Object.keys(saved.results).length)
           surface.dataModel.set(OPERATION_RESULTS_PATH, saved.results);
@@ -104,8 +108,18 @@ export class ExpressSurface {
           (result.status === "success" || result.status === "error"),
       ),
     );
-    if (!Object.keys(results).length && equalJSON(draft, this.#initial)) return;
-    return { text: this.#source.text, draft, results };
+    if (
+      !this.preferences.size &&
+      !Object.keys(results).length &&
+      equalJSON(draft, this.#initial)
+    )
+      return;
+    return {
+      text: this.#source.text,
+      draft,
+      results,
+      preferences: this.preferences,
+    };
   }
 
   dispose() {

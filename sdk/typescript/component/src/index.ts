@@ -255,6 +255,12 @@ export interface CapturedInteraction {
     itemId: string;
     blockId?: string;
   }>;
+  /** Pending Agent input for this source, observed through the current mount. */
+  pending():
+    | { readonly status: "observing" }
+    | Extract<InteractionSubmission, { status: "unknown" }>
+    | undefined;
+  subscribe(listener: () => void): () => void;
   submit(input: InteractionInput): Promise<InteractionSubmission>;
 }
 

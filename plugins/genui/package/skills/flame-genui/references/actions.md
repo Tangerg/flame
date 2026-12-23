@@ -1,7 +1,8 @@
 # Installed plugin actions
 
 Use these steps only for a button that should invoke a real method.
-For a form that continues the conversation use `followup`.
+For a message alone use the collect page. If the user wants no operation
+or provides all the data, skip discovery. Never invoke a method to preview it.
 
 1. Find `genui_operations` with `search_tools`. List methods with a short
    `query` from the plugin name, contribution or method. It matches a
@@ -61,29 +62,14 @@ If discovery is declined or the method cannot be identified, omit its button
 and explain what is missing. A follow-up message cannot authorize a command.
 Never represent a selection as an executed action.
 
-For a plain follow-up, send just the selected record ID. This example makes
-no installed call. An installed command must instead use the captured action
-and its actual input schema from step 3.
-
-```a2ui render
-root = Column([list, send])
-$/data/reviews = [{id:"r1",title:"First draft"},{id:"r2",title:"Second draft"}]
-$/draft/id = ""
-choice = {field:"id",value:$/draft/id}
-list = DataTable("Reviews", [{field:"title",label:"Draft",kind:"rowHeader"}], $/data/reviews, selection=choice)
-current = lookup($/data/reviews, choice)
-send = Button(label, "primary", Event("followup", {message:"Discuss the selected review",payload:{id:get(current,"id")}}), ?required(current,"Choose a review."))
-label = Text("Discuss this review")
-```
-
 ## Additional signatures
 
-• Facts(entries (static), visible?)
+• Facts(entries*, visible?)
 • lookup(items, selection)
 • get(record, field)
-• DataTable(label, columns (static), rows, selection? (static), visible?)
-• OperationResult(actionId (static), child (component ID), visible?)
+• DataTable(label, columns*, rows, selection?*, visible?)
+• OperationResult(actionId*, child (component ID), visible?)
 • filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
 • search(items, query)
-• Search(label, value, placeholder?, weight? (static), disabled?, visible?, checks? (static))
+• Search(label, value, placeholder?, weight?*, disabled?, visible?, checks?*)
 • areComponentsValid(componentIds)

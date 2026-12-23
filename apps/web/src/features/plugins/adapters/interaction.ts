@@ -24,6 +24,34 @@ type InteractionState = IdleInteraction | AwaitingInteraction | { type: "observi
 
 const IDLE_INTERACTION: IdleInteraction = { type: "idle" };
 
+// Virtualized assistant blocks lose their mount, not their original Agent
+// command. Only the Agent's unresolved receipt may outlive the capture.
+class InputReceipt extends EventTarget {
+  state: InteractionState = IDLE_INTERACTION;
+
+  publish(state: InteractionState) {
+    this.state = state;
+    this.dispatchEvent(new Event("change"));
+  }
+}
+
+const receipts = new WeakMap<FlameClient, WeakMap<object, InputReceipt>>();
+
+function inputReceipt(runtime: FlameClient, identity?: object) {
+  if (!identity) return new InputReceipt();
+  let blocks = receipts.get(runtime);
+  if (!blocks) {
+    blocks = new WeakMap();
+    receipts.set(runtime, blocks);
+  }
+  let receipt = blocks.get(identity);
+  if (!receipt) {
+    receipt = new InputReceipt();
+    blocks.set(identity, receipt);
+  }
+  return receipt;
+}
+
 export function captureInteraction(
   runtime: FlameClient,
   submitInput: SubmitCapturedAgentInput,
@@ -32,30 +60,26 @@ export function captureInteraction(
     historyId: string;
     runId: string;
     itemId: string;
-    blockId?: string;
+    block?: { id: string; identity: object };
   }>,
   signal: AbortSignal,
   track: ComponentContext["track"],
 ): CapturedInteraction {
-  const captured = Object.freeze({ ...source });
-  let state: InteractionState = IDLE_INTERACTION;
+  const { block, ...origin } = source;
+  const captured = Object.freeze({ ...origin, blockId: block?.id });
+  const receipt = inputReceipt(runtime, block?.identity);
 
-  function project(result: AgentInputSettlement): InteractionSubmission {
-    if (result.status !== "unknown") {
-      state = IDLE_INTERACTION;
-      return Object.freeze({ ...result });
-    }
-    state = { type: "awaiting", command: result };
-    const idempotencyKey = result.idempotencyKey;
+  function unknown(command: AwaitingInteraction["command"]) {
+    const { idempotencyKey } = command;
     return Object.freeze({
-      status: "unknown",
+      status: "unknown" as const,
       idempotencyKey,
       recover(): Promise<InteractionSubmission> {
         signal.throwIfAborted();
-        const pending = state;
-        if (pending.type !== "awaiting" || pending.command.idempotencyKey !== idempotencyKey)
+        const pending = receipt.state;
+        if (pending.type !== "awaiting" || pending.command !== command)
           throw new Error("interaction no longer awaits this command");
-        return observe(() => pending.command.recover(), pending);
+        return observe(() => command.recover(), pending);
       },
     });
   }
@@ -64,21 +88,41 @@ export function captureInteraction(
     perform: () => Promise<AgentInputSettlement>,
     previous: IdleInteraction | AwaitingInteraction,
   ): Promise<InteractionSubmission> {
-    state = { type: "observing" };
+    receipt.publish({ type: "observing" });
+    let result: AgentInputSettlement;
     try {
-      return await track(async () => project(await perform()));
+      result = await track(perform);
     } catch (error) {
-      state = previous;
+      receipt.publish(previous);
       throw error;
     }
+    if (result.status === "unknown") {
+      receipt.publish({ type: "awaiting", command: result });
+      return unknown(result);
+    }
+    receipt.publish(IDLE_INTERACTION);
+    return Object.freeze({ ...result });
   }
 
   return Object.freeze({
     source: captured,
+    pending() {
+      signal.throwIfAborted();
+      const { state } = receipt;
+      if (state.type === "observing") return { status: "observing" as const };
+      if (state.type === "awaiting") return unknown(state.command);
+    },
+    subscribe(listener: () => void) {
+      signal.throwIfAborted();
+      const notify = () => listener();
+      receipt.addEventListener("change", notify, { signal });
+      return () => receipt.removeEventListener("change", notify);
+    },
     submit(input: InteractionInput): Promise<InteractionSubmission> {
       signal.throwIfAborted();
-      if (state.type === "observing") throw new Error("interaction is already being submitted");
-      if (state.type === "awaiting")
+      if (receipt.state.type === "observing")
+        throw new Error("interaction is already being submitted");
+      if (receipt.state.type === "awaiting")
         throw new Error("recover the original interaction before submitting again");
       if (!input.action.trim()) throw new Error("interaction action is empty");
       parseJSON(input.payloadJSON);

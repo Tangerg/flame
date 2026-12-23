@@ -1,4 +1,40 @@
 export const fr: Record<string, string> = {
+  "block.preview": "Création de la vue interactive…",
+  "block.stopped":
+    "La réponse a été interrompue. Vous pouvez continuer à utiliser cette vue localement.",
+  "block.wait":
+    "Vous pouvez modifier les valeurs. Les actions seront disponibles à la fin de la réponse.",
+  "block.syntax":
+    "La vue contient une erreur de syntaxe. Demandez une version corrigée.",
+  "block.catalog":
+    "Un élément ou une option est incompatible. Demandez une vue plus simple.",
+  "block.binding":
+    "Des saisies ou références de données sont incorrectes. Demandez une correction.",
+  "block.capacity":
+    "Cette vue dépasse les limites d’affichage. Demandez une sélection plus restreinte.",
+  "block.policy":
+    "Cette vue ne respecte pas les règles de rendu. Vous pouvez consulter la source.",
+  "data.copyMetric": "Copier {{label}}",
+  "data.copyFacts": "Copier les détails",
+  "data.actions": "Actions pour {{label}}",
+  "data.copyTable": "Copier le tableau en Markdown",
+  "data.copyRow": "Copier la ligne choisie en Markdown",
+  "data.hideSource": "Masquer les sources",
+  "data.invalidRows": "Chaque ligne doit être un enregistrement.",
+  "plot.preview": "Aperçu",
+  "plot.selected": "Sélection",
+  "plot.navigate":
+    "Parcourez avec les flèches et sélectionnez avec Entrée ou Espace.",
+  "plot.noMeasures": "Aucune mesure à tracer. Vérifiez les données ci-dessous.",
+  "interaction.received": "Résultats de la requête reçus.",
+  "interaction.completed": "Résultat de la commande reçu.",
+  "interaction.sent": "Message envoyé à cette conversation.",
+  "interaction.unavailable":
+    "L’opération enregistrée est indisponible. Les actions externes sont désactivées.",
+  "interaction.details": "Détails techniques",
+  "interaction.contribution": "ID de contribution",
+  "interaction.release": "Empreinte de la version",
+  "interaction.digest": "Empreinte du contrat",
   "playback.play": "Lecture",
   "playback.pause": "Pause",
   "playback.previous": "Étape précédente",
@@ -8,7 +44,6 @@ export const fr: Record<string, string> = {
   "interaction.messageDescription":
     "Vérifiez le message et les données à envoyer dans cette conversation.",
   "interaction.sendMessage": "Envoyer le message",
-  "block.invalid": "Impossible d’afficher cette interface.",
   "block.incomplete": "La génération de l’interface a été interrompue.",
   "block.source": "Afficher le code source",
   "data.noTotal": "Total nul, proportion indisponible",
@@ -24,8 +59,8 @@ export const fr: Record<string, string> = {
   "choice.label": "Options",
   "choice.filter": "Filtrer les options",
   "date.label": "Date ou heure",
-  "data.hiddenSelection":
-    "La ligne sélectionnée « {{key}} » est masquée dans cette vue.",
+  "data.hiddenSelection": "La ligne sélectionnée est masquée dans cette vue.",
+  "data.selectRow": "Sélectionner la ligne {{number}}",
   "data.clearSelection": "Effacer la sélection",
   "data.invalidKeys":
     "Chaque ligne doit avoir une clé unique du même type que la sélection. Utilisez du texte non vide ou des entiers sûrs.",
@@ -39,7 +74,7 @@ export const fr: Record<string, string> = {
   "diff.revised": "Révision",
   "diff.copyOriginal": "Copier l’original",
   "diff.copyRevised": "Copier la révision",
-  "diff.copied": "Copié",
+  "copy.done": "Copié",
   "diff.unchanged": "Les versions sont identiques.",
   "diff.tooLarge":
     "Trop de modifications à surligner. Ouvrez chaque version pour la lire.",
@@ -53,7 +88,6 @@ export const fr: Record<string, string> = {
   "dialog.close": "Fermer",
   "interaction.running": "En attente du résultat…",
   "interaction.failed": "L’opération a échoué.",
-  "interaction.complete": "Action acceptée.",
   "interaction.unknown":
     "L’action initiale n’est pas confirmée. Récupérez-la avant tout nouvel envoi.",
   "interaction.recover": "Récupérer l’action initiale",

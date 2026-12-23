@@ -1,13 +1,8 @@
 # Compare alternatives under a shared assumption
 
-Show the decision next to one control. Keep the original rates once. Use
-the same units, quantities and duration for both costs. For one alternative,
-subtract its cost from the cost it replaces. A positive saving favors the
-alternative. Verify at zero usage and at the starting value. A flat fee
-cannot save money at zero usage if the other plan is pay as you go.
-
-For example, switching from a metered rate of 2 per job to a flat fee of
-30 saves 10 at 20 jobs, ties at 15 and costs 30 more at zero.
+Use one shared assumption. Savings equal old cost minus new cost.
+Show the live decision including ties. Keep the given rates, units and
+duration. Check zero usage. Omit the unit when none was supplied.
 
 ```a2ui render
 root = Column([jobs, costs, recommendation])
@@ -17,14 +12,14 @@ jobs = Slider("Monthly jobs", 0, 50, $/draft/jobs, steps=50)
 metered = multiply(2,$/draft/jobs)
 saving = subtract(metered,$/data/flat)
 costs = Grid([usage, fixed, difference])
-usage = Metric("Metered", metered, "USD")
-fixed = Metric("Flat fee", $/data/flat, "USD")
-difference = Metric("Savings with flat fee", saving, "USD")
+usage = Metric("Metered", metered)
+fixed = Metric("Flat fee", $/data/flat)
+difference = Metric("Savings with flat fee", saving)
 recommendation = Text(select(compare(saving,0,"gt"),"Choose the flat fee.",select(compare(saving,0,"lt"),"Pay per job.","Both cost the same.")))
 ```
 
-For multiple options, compare hourly usage against the annual offer for
-each instance. State the 365-day assumption in the answer.
+For a ranking, derive a new cost per row and sort the savings. Use Plot
+only for a visual comparison. This example assumes 365 days.
 
 ```a2ui render
 root = Column([hours, best, verdict, plot])
@@ -34,9 +29,9 @@ $/data/plans = [{plan:"A",rate:0.5,offer:2400},{plan:"B",rate:0.8,offer:3000}]
 usage = derive($/data/plans,"annual","multiply",{field:"rate"},multiply(365,$/draft/hours))
 savings = derive(usage,"saved","subtract",{field:"annual"},{field:"offer"})
 peak = aggregate(savings,"max","saved")
-best = Metric("Largest annual saving", round(peak,2), "USD")
+best = Metric("Best annual difference", round(peak,2))
 verdict = Text(select(compare(peak,0,"lt"),"All annual plans cost more.",select(equals(peak,0),"The best plan breaks even.","An annual plan saves money.")))
-plot = Plot("Annual savings (USD)", "plan", [{kind:"bar",field:"saved",label:"Savings"}], sort(savings,"saved","desc","quantity"))
+plot = Plot("Annual savings", "plan", [{kind:"bar",field:"saved",label:"Savings"}], sort(savings,"saved","desc","quantity"))
 ```
 
 Use `derive` with a fresh simple name, an operation and two operands.
@@ -56,18 +51,13 @@ draft key and use lookup on the visible rows for details.
 
 • power(a, b)
 • sqrt(value)
-• clamp(value, min?, max?)
-• abs(value)
-• min(a, b)
-• max(a, b)
 • mod(a, b)
-• lerp(a, b, t)
-• Facts(entries (static), visible?)
+• Facts(entries*, visible?)
 • lookup(items, selection)
 • get(record, field)
-• Disclosure(label, child (component ID), expanded? (static), visible?)
-• DataTable(label, columns (static), rows, selection? (static), visible?)
-• Plot(label, xField (static), series (static), rows, axis? (static), selection? (static), threshold?, band? (static), visible?)  axis="category"|"number"|"time"
+• Disclosure(label, child (component ID), expanded?*, visible?)
+• DataTable(label, columns*, rows, selection?*, visible?)
+• Plot(label, xField*, series*, rows, axis?*, selection?*, threshold?, band?*, visible?)  axis="category"|"number"|"time"
 • sequence(start, end, step?)
 • derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"sqrt"|"sinDeg"|"cosDeg"
 • aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"

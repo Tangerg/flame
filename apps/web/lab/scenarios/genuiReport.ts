@@ -395,6 +395,30 @@ current = lookup(points,choice)
 detail = Facts([{label:"x",value:get(current,"value")},{label:"y",value:get(current,"y")}],required(current))
 `;
 
+export const signed = `root = Column([position, value, altitude, clear])
+$/draft/x = -0.1
+$/draft/y = 0
+position = Slider("Position", -0.3, 0.3, $/draft/x, steps=6, playback="steps", diagram=line, handle={axis:"x", start:0, end:300, y:30})
+line = Diagram("Signed distance from the origin", 300, 60, [{kind:"line", x:0, y:30, x2:300, y2:30},{kind:"label", x:150, y:50, text:"0"}])
+value = Metric("Distance", abs($/draft/x))
+altitude = Slider("Altitude", -20, 20, $/draft/y, steps=40, diagram=gauge, handle={axis:"y", start:120, end:0, x:120})
+gauge = Diagram("Height above or below ground", 240, 120, [{kind:"line", x:120, y:0, x2:120, y2:120}, {kind:"line", x:30, y:60, x2:210, y2:60, dashed:true}])
+clear = Button(caption, action=Event("resetDraft"))
+caption = Text("Reset both")
+`;
+
+export const inspection = `root = Column([find, tabs])
+$/draft/q = ""
+$/draft/id = "b"
+$/data/sites = [{id:"a",name:"East | A",day:1,value:9,internal:"private"},{id:"b",name:"East *B*",day:2,value:null},{id:"c",name:"East C",day:3,value:0},{id:"d",name:"West",day:4,value:6},{id:"private-key",name:null,day:5,value:8}]
+find = Search("Site", $/draft/q)
+rows = search($/data/sites, $/draft/q)
+choice = {field:"id", value:$/draft/id}
+tabs = Tabs([{title:"Trend",child:plot},{title:"Records",child:table}])
+plot = Plot("Daily observations", "day", [{kind:"line",field:"value",label:"Count"}], rows, axis="number", selection=choice)
+table = DataTable("Sites", [{field:"name", label:"Site",kind:"rowHeader"}, {field:"value",label:"Count",kind:"quantity"}], rows, selection=choice)
+`;
+
 export const calendar = `root = Column([start, days, results, quote])
 $/draft/start = "2028-02-28"
 $/draft/days = 2

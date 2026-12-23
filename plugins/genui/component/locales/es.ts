@@ -1,4 +1,41 @@
 export const es: Record<string, string> = {
+  "block.preview": "Creando la vista interactiva…",
+  "block.stopped":
+    "La respuesta se interrumpió. Puedes seguir usando esta vista de forma local.",
+  "block.wait":
+    "Ya puedes editar los valores. Las acciones estarán disponibles al finalizar la respuesta.",
+  "block.syntax":
+    "Hay un error de sintaxis en la vista. Pide que se corrija el bloque.",
+  "block.catalog":
+    "Hay elementos u opciones incompatibles. Pide una vista más sencilla.",
+  "block.binding":
+    "Hay entradas o referencias de datos no válidas. Pide una corrección.",
+  "block.capacity":
+    "La vista supera los límites de visualización. Pide una selección más pequeña.",
+  "block.policy":
+    "La vista incumple las reglas de visualización. Puedes revisar el código fuente.",
+  "data.copyMetric": "Copiar {{label}}",
+  "data.copyFacts": "Copiar detalles",
+  "data.actions": "Acciones para {{label}}",
+  "data.copyTable": "Copiar tabla como Markdown",
+  "data.copyRow": "Copiar fila seleccionada como Markdown",
+  "data.hideSource": "Ocultar fuentes de datos",
+  "data.invalidRows": "Cada fila debe ser un registro.",
+  "plot.preview": "Vista previa",
+  "plot.selected": "Selección",
+  "plot.navigate":
+    "Usa las flechas para explorar y pulsa Intro o Espacio para seleccionar.",
+  "plot.noMeasures":
+    "No hay valores que representar. Revisa los datos de abajo.",
+  "interaction.received": "Resultados de la consulta recibidos.",
+  "interaction.completed": "Resultado del comando recibido.",
+  "interaction.sent": "Mensaje enviado a esta conversación.",
+  "interaction.unavailable":
+    "La operación registrada no está disponible. Las acciones externas están desactivadas.",
+  "interaction.details": "Detalles técnicos",
+  "interaction.contribution": "ID de contribución",
+  "interaction.release": "Huella de la versión",
+  "interaction.digest": "Huella del contrato",
   "playback.play": "Reproducir",
   "playback.pause": "Pausar",
   "playback.previous": "Paso anterior",
@@ -8,7 +45,6 @@ export const es: Record<string, string> = {
   "interaction.messageDescription":
     "Revisa el mensaje y los datos que se enviarán a esta conversación.",
   "interaction.sendMessage": "Enviar mensaje",
-  "block.invalid": "No se pudo mostrar esta interfaz.",
   "block.incomplete": "La generación de la interfaz se interrumpió.",
   "block.source": "Ver el código original",
   "data.noTotal": "No se puede calcular la proporción con un total de cero.",
@@ -23,8 +59,8 @@ export const es: Record<string, string> = {
   "choice.label": "Opciones",
   "choice.filter": "Filtrar opciones",
   "date.label": "Fecha u hora",
-  "data.hiddenSelection":
-    "La fila seleccionada «{{key}}» no aparece en esta vista.",
+  "data.hiddenSelection": "La fila seleccionada no aparece en esta vista.",
+  "data.selectRow": "Seleccionar la fila {{number}}",
   "data.clearSelection": "Borrar selección",
   "data.invalidKeys":
     "Cada fila necesita una clave única del mismo tipo que la selección. Usa texto no vacío o enteros seguros.",
@@ -40,7 +76,7 @@ export const es: Record<string, string> = {
   "diff.revised": "Revisión",
   "diff.copyOriginal": "Copiar original",
   "diff.copyRevised": "Copiar revisión",
-  "diff.copied": "Copiado",
+  "copy.done": "Copiado",
   "diff.unchanged": "Las versiones son idénticas.",
   "diff.tooLarge":
     "Hay demasiados cambios para resaltarlos. Abre cada versión para leerla.",
@@ -54,7 +90,6 @@ export const es: Record<string, string> = {
   "dialog.close": "Cerrar",
   "interaction.running": "Esperando el resultado…",
   "interaction.failed": "La operación ha fallado.",
-  "interaction.complete": "Acción aceptada.",
   "interaction.unknown":
     "La acción original no está confirmada. Recupérela antes de volver a enviar.",
   "interaction.recover": "Recuperar acción original",

@@ -13,6 +13,8 @@ import {
   teams,
   samples,
   calendar,
+  signed,
+  inspection,
   plot,
   intervals,
   precision,
@@ -68,6 +70,13 @@ const examples: Record<string, string> = {
   teams,
   samples,
   calendar,
+  signed,
+  inspection,
+  "invalid-button":
+    'root = Button(result,action=Event("followup",{message:"No",payload:{}}))\nresult = Metric("Never submit while copying",5)',
+  "invalid-track":
+    'root = Slider("Coincident", -1, 1, $/draft/x, steps=2, diagram=drawing, handle={axis:"x",start:40,end:40,y:10})\n$/draft/x = 0\ndrawing = Diagram("Coincident",80,20,[{kind:"point",x:40,y:10}])',
+  "invalid-rows": 'root = DataTable("Values",[{field:"v",label:"Value"}],[{v:1}, 2])',
   "invalid-calculation":
     'root = DataTable("Prices", [{field:"price",label:"Price"}], derive($/data/rows,"price","add",{field:"price"},1))\n$/data/rows = [{price:12}]',
   "invalid-syntax": 'root = Text("Missing quote)',
@@ -126,7 +135,7 @@ const blockId = "original-block";
 const identity = Object.freeze({});
 const appearance = failureSelection(query, "fixture");
 const environment = await createLabEnvironment(appearance);
-type Arrival = number | "complete";
+type Arrival = number | "complete" | "incomplete";
 function Document({
   arrival,
   setArrival,
@@ -134,8 +143,8 @@ function Document({
   arrival: Arrival;
   setArrival: (next: Arrival) => void;
 }) {
-  const complete = arrival === "complete";
-  const length = complete ? text.length : arrival;
+  const running = typeof arrival === "number";
+  const length = running ? arrival : text.length;
   const closed = length === text.length;
   const [context, setContext] = useState<SessionComponentContext>();
   useLayoutEffect(() => {
@@ -157,6 +166,8 @@ function Document({
       },
       interaction: {
         source: { runId: "original-run", itemId: "original-item", blockId },
+        pending: () => undefined,
+        subscribe: () => () => {},
         submit: async (input) => {
           document.querySelector("[data-submission]")!.textContent = JSON.stringify(input);
           return {
@@ -187,8 +198,11 @@ function Document({
           <Button onClick={() => setArrival(text.length)} disabled={closed}>
             Close block
           </Button>
-          <Button onClick={() => setArrival("complete")} disabled={complete}>
+          <Button onClick={() => setArrival("complete")} disabled={!running}>
             Finish
+          </Button>
+          <Button onClick={() => setArrival("incomplete")} disabled={!running || !closed}>
+            Stop reply
           </Button>
           <Button onClick={() => setArrival(0)}>Replay</Button>
         </>
@@ -201,7 +215,7 @@ function Document({
           identity,
           language: "a2ui",
           text: text.slice(0, length),
-          status: scenario === "interrupted" ? "incomplete" : complete ? "complete" : "running",
+          status: scenario === "interrupted" ? "incomplete" : running ? "running" : arrival,
           closed: closed && scenario !== "interrupted",
         }}
       />

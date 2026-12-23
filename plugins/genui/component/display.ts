@@ -1,23 +1,58 @@
-import { createContext, useContext, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { createComponentImplementation } from "@a2ui/react";
-import type { ComponentApi } from "@a2ui/web_core";
+import type { ComponentApi, ComponentContext } from "@a2ui/web_core";
 import type { imageReader } from "./imageReader";
 import type { Translate } from "@flame/component-sdk";
 import type { trustedComponentApis } from "../contracts/catalog";
 import type { InteractionController } from "./interactionController";
 
+type Preferences = {
+  tab: number;
+  expanded: boolean;
+  sort: { column: number; descending: boolean } | undefined;
+};
+
+export type ViewPreferences = Map<string, Partial<Preferences>>;
+
 export const CatalogDisplay = createContext<{
   controller?: InteractionController;
   preview: boolean;
+  preferences: ViewPreferences;
+  playback: React.RefObject<{ button: HTMLButtonElement; stop(): void } | null>;
   keyedLists?: ReadonlySet<string>;
   t: Translate;
   locale: string;
-  readImage?: ReturnType<typeof imageReader>;
+  images: "loading" | "unavailable" | ReturnType<typeof imageReader>;
 } | null>(null);
 export function useDisplay() {
   const value = useContext(CatalogDisplay);
   if (!value) throw new Error("genui: missing captured interface");
   return value;
+}
+
+// A template path identifies a position, not a stable record. Keep those
+// choices mounted locally so a replacement row cannot inherit them.
+export function usePreference<K extends keyof Preferences>(
+  { dataContext, componentModel }: ComponentContext,
+  key: K,
+  initial: Preferences[K],
+) {
+  const { preferences } = useDisplay();
+  const id = componentModel.id;
+  const stable = dataContext.path === "/";
+  const [value, setValue] = useState<Preferences[K]>(() =>
+    stable ? (preferences.get(id)?.[key] ?? initial) : initial,
+  );
+  function change(next: Preferences[K]) {
+    if (stable) preferences.set(id, { ...preferences.get(id), [key]: next });
+    setValue(next);
+  }
+  return [value, change] as const;
 }
 
 const offline = () => undefined;

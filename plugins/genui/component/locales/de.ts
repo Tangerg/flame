@@ -1,4 +1,40 @@
 export const de: Record<string, string> = {
+  "block.preview": "Interaktive Ansicht wird erstellt…",
+  "block.stopped":
+    "Die Antwort wurde unterbrochen. Diese Ansicht kann lokal weiterverwendet werden.",
+  "block.wait":
+    "Eingaben sind möglich. Aktionen werden nach Abschluss der Antwort freigegeben.",
+  "block.syntax":
+    "Die Ansicht enthält einen Syntaxfehler. Bitte um einen korrigierten Block.",
+  "block.catalog":
+    "Ein Element oder eine Option wird nicht unterstützt. Bitte um eine einfachere Ansicht.",
+  "block.binding":
+    "Eingaben oder Datenverweise sind ungültig. Bitte um eine Korrektur.",
+  "block.capacity":
+    "Die Ansicht überschreitet die Anzeigegrenzen. Bitte um eine kleinere Auswahl.",
+  "block.policy":
+    "Die Ansicht verletzt die Darstellungsregeln. Der Quelltext ist einsehbar.",
+  "data.copyMetric": "{{label}} kopieren",
+  "data.copyFacts": "Details kopieren",
+  "data.actions": "Aktionen für {{label}}",
+  "data.copyTable": "Tabelle als Markdown kopieren",
+  "data.copyRow": "Ausgewählte Zeile als Markdown kopieren",
+  "data.hideSource": "Datenquellen ausblenden",
+  "data.invalidRows": "Jede Zeile muss ein Datensatz sein.",
+  "plot.preview": "Vorschau",
+  "plot.selected": "Ausgewählt",
+  "plot.navigate":
+    "Mit den Pfeiltasten ansehen und mit Eingabe oder Leertaste auswählen.",
+  "plot.noMeasures": "Keine Messwerte zum Anzeigen. Prüfe die folgenden Daten.",
+  "interaction.received": "Abfrageergebnis erhalten.",
+  "interaction.completed": "Befehlsergebnis erhalten.",
+  "interaction.sent": "Nachricht an diese Unterhaltung gesendet.",
+  "interaction.unavailable":
+    "Der gespeicherte Vorgang ist nicht verfügbar. Externe Aktionen sind deaktiviert.",
+  "interaction.details": "Technische Details",
+  "interaction.contribution": "Beitrags-ID",
+  "interaction.release": "Prüfsumme der Version",
+  "interaction.digest": "Vertragsprüfsumme",
   "playback.play": "Abspielen",
   "playback.pause": "Pause",
   "playback.previous": "Vorheriger Schritt",
@@ -8,7 +44,6 @@ export const de: Record<string, string> = {
   "interaction.messageDescription":
     "Prüfen Sie die Nachricht und die Daten für diese Unterhaltung.",
   "interaction.sendMessage": "Nachricht senden",
-  "block.invalid": "Diese Ansicht konnte nicht angezeigt werden.",
   "block.incomplete": "Die Erstellung der Ansicht wurde unterbrochen.",
   "block.source": "Quelltext anzeigen",
   "data.noTotal": "Kein Anteil bei einer Summe von null",
@@ -25,7 +60,8 @@ export const de: Record<string, string> = {
   "choice.filter": "Optionen filtern",
   "date.label": "Datum oder Uhrzeit",
   "data.hiddenSelection":
-    "Die ausgewählte Zeile „{{key}}“ ist in dieser Ansicht nicht sichtbar.",
+    "Die ausgewählte Zeile ist in dieser Ansicht nicht sichtbar.",
+  "data.selectRow": "Zeile {{number}} auswählen",
   "data.clearSelection": "Auswahl aufheben",
   "data.invalidKeys":
     "Jede Zeile benötigt einen eindeutigen Schlüssel vom Typ der Auswahl. Verwende nicht leeren Text oder sichere Ganzzahlen.",
@@ -39,7 +75,7 @@ export const de: Record<string, string> = {
   "diff.revised": "Überarbeitet",
   "diff.copyOriginal": "Original kopieren",
   "diff.copyRevised": "Überarbeitung kopieren",
-  "diff.copied": "Kopiert",
+  "copy.done": "Kopiert",
   "diff.unchanged": "Beide Fassungen sind identisch.",
   "diff.tooLarge":
     "Zu viele Änderungen zum Hervorheben. Öffne die einzelnen Fassungen zum Lesen.",
@@ -53,7 +89,6 @@ export const de: Record<string, string> = {
   "dialog.close": "Schließen",
   "interaction.running": "Warten auf das Ergebnis…",
   "interaction.failed": "Der Vorgang ist fehlgeschlagen.",
-  "interaction.complete": "Aktion angenommen.",
   "interaction.unknown":
     "Die ursprüngliche Aktion ist nicht bestätigt. Stelle sie vor erneutem Senden wieder her.",
   "interaction.recover": "Ursprüngliche Aktion wiederherstellen",

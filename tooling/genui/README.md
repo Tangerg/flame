@@ -27,18 +27,25 @@ flame run --output-format streaming-json --max-model-calls 8 "$prompt" |
 Use the regular CLI connection flags and `--file` for attachments. Keep the
 default unattended approval policy for the comparison. Record canceled
 tools separately. A completed Run may have been denied discovery and
-offered only a follow-up message. For the supervised command task use a
-disposable installation and review each read and operation lookup in an
-interactive client. Verify cancellation and confirmation by reading the
-Review from its owner. Keep supervised results separate from CLI runs.
+offered only a follow-up message.
+
+For supervised actions, build the Reviews example with the Runtime under
+test. Install it in a disposable Runtime and use a fresh directory as the
+workspace so approval can resume the Run. Before opening the Run, check
+`mcp.servers` and `mcp.tools` for the available GenUI and Reviews tools.
+Record missing tools separately from failed render blocks. Review each
+read and operation lookup in an interactive client. Verify cancellation
+and confirmation by reading the Review from its owner. Keep supervised
+results separate from unattended CLI runs.
 A failed, interrupted or parked Run counts as an incomplete attempt.
-The report records its outcome and available problem code.
+The report records the outcome and any problem code or loss reason.
 Preserve the CLI exit status as well as the report. With an existing
 capture, replay without recording timing.
 
 ```sh
 node tooling/genui/evaluate.mjs --replay plans < plans.ndjson
 node tooling/genui/evaluate.mjs --summary < reports.ndjson
+node tooling/genui/evaluate.mjs --compare baseline.ndjson < reports.ndjson
 ```
 
 Keep one JSON report per line and one file per tested build. Compare identical
@@ -46,7 +53,11 @@ case sets. For the original two-round comparison use `distance` through
 `validation`, once in each order. Report additional cases separately,
 including the Chinese prompts, new tasks and supervised cases. Keep failed
 attempts. Pair costs and latencies by prompt and round only when the same
-observation exists for both builds. Report how many pairs were available.
+observation exists for both builds. Report how many pairs were available. For repeated prompts set `round`
+to the same round ID on each build. The comparison rejects ambiguous
+or mismatched sets. It reports changed admissions and compares only
+correctly routed text or admitted interactive answers. Each metric pairs
+its own observed values. Deltas are candidate minus baseline per pair.
 
 The summary separates plain answers and interactive requests. Count a plain
 answer when a completed response has no render fence. For interactive requests
@@ -58,9 +69,13 @@ Missing observations have no timing or token value. Only successful reads of `fl
 `skillLoads` and `resourceReads`. `resourceErrors` counts unsuccessful
 `read_skill_resource` calls across all Skills because rejected calls may
 omit arguments. Measure correct plain answers and admitted interactive
-answers separately. Model steps and token medians use complete Runtime usage.
-The CLI pipeline clocks text arrival, the end of the first
-accepted fence and the final snapshot in milliseconds from scorer startup.
+answers separately. Every distribution reports its sample count, median and nearest-rank p90.
+Model steps, active time, tokens (including reasoning and cache reads)
+and estimated costs by currency use complete Runtime usage. Keep costs
+from unsuccessful attempts when accounting for the actual evaluation.
+The table of block outcomes counts all candidate blocks, including failures.
+The CLI pipeline clocks text arrival, the first render fence opening,
+the end of the first accepted fence and the final snapshot in milliseconds from scorer startup.
 A missing, replaced or non-matching preview cannot supply arrival timing.
 These are transport observations. Verify visible content and first usable
 controls separately in the product. Also compare the cost of a simple
@@ -75,7 +90,12 @@ inspection and submission as applicable. Review compact and wide layouts,
 keyboard navigation, dark mode and enlarged text. Check plain Markdown
 with the renderer absent. Record task success and visual defects separately
 from parser acceptance. Add a boolean `taskPassed` to each reviewed report
-and rerun `--summary`. Unreviewed reports do not count toward that result.
+and rerun `--summary`. Score the initial meaning and units with
+`meaningPassed`, the changed result and action with `interactionPassed`,
+and readability with `presentationPassed`. Use booleans only for observed
+dimensions. The summary reports each denominator independently.
+The cases from `fixed-comparison` through `linked-tabs` exercise routing,
+signed and reversed scales, missing samples, copying and shared state.
 The fence scanner finds candidates, while the
 Markdown renderer decides actual top-level placement. A correct calculation
 or pleasant layout cannot be inferred from parser acceptance alone.

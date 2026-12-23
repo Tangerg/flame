@@ -1,12 +1,27 @@
 # Illustrate a relationship
 
-Use Diagram when changing a parameter or selecting an object clarifies the
-answer. For static flows use Markdown Mermaid. Give a useful caption and a
-text description of the relationship. Use a fixed logical width and height.
-The origin is at top left. Positive y points down. Leave room for labels.
-Coordinates, dimensions, text and emphasis accept bindings or functions.
-A Slider includes exact entry. A selectable Diagram supports keyboard use.
-Avoid preset buttons or a second selector unless explicitly requested.
+For changing quantities, a Slider with playback and a Metric or
+ProgressIndicator often suffice. For a drawing, use fixed dimensions
+and short labels. The origin is top left. Leave room around the edges.
+
+Put both `diagram` and `handle` on Slider. Add only the Slider to the
+layout. Put the initial value in the draft. The first two numbers in
+Slider are min and max in the displayed units. Bind that number directly
+so the exact input agrees with the drawing. Map min and max to start and
+end in pixels, even across zero. For an upward axis use
+`axis:"y", x:40, start:160, end:20`.
+
+```a2ui render
+root = Column([offset, distance])
+$/draft/x = -0.5
+offset = Slider("Position",-2.5,2.5,$/draft/x,steps=10,diagram=axis,handle={axis:"x",start:20,end:300,y:28})
+axis = Diagram("Position relative to zero",320,66,[{kind:"line",x:20,y:28,x2:300,y2:28},{kind:"label",x:160,y:52,text:"0"}])
+distance = Metric("Distance",abs($/draft/x))
+```
+
+For a radius use the center x,y. The handle follows distance, drawn to
+the right. For direct offsets use x,y plus value times positive scale
+(default 1) along x or y. Keep both ends inside the canvas.
 
 ```a2ui render
 root = Column([radius, area])
@@ -17,13 +32,7 @@ drawing = Diagram("Radius from the center to the rim", 200, 160, [{kind:"circle"
 area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2), "units²")
 ```
 
-Use `diagram=drawing` to put a Diagram inside a Slider. Include only the
-Slider in the layout. Add `handle={axis:"x",x:10,y:50}` for direct dragging.
-The handle starts at x,y plus value times optional scale
-(default 1) along axis "x", "y" or "radius" (distance from x,y, drawn
-rightward). Keep the entire range in bounds. For automatic progression
-add `playback="motion"` or slow `playback="steps"` and a steps count.
-Includes play, pause, previous, next and restart. No extra buttons needed.
+Coordinates, text and emphasis can change with a binding.
 
 - Use a literal array of shapes. Point, circle, label and rect start at
   `x,y`. A rect uses top left, `width,height`. A circle uses center and `r`.
@@ -34,8 +43,9 @@ Includes play, pause, previous, next and restart. No extra buttons needed.
   endpoints plus text. Angle takes arc fields and labels its degrees.
   Polyline uses `points:[{x:10,y:20},{x:30,y:40}]`. Polygon closes 3+ points.
   Use lowercase kinds.
-- Optional `tone` is default, accent, success, warning or danger. Inside
-  each shape use a colon for every field including `emphasis`. For direct
+- Optional `tone` is a fixed literal (default, accent, success, warning
+  or danger). For a changing highlight use `emphasis:equals($/draft/n,2)`.
+  Use a colon for every field in a shape. For direct
   selection give each target a unique string `key` and an accessible
   `label`. Omit keys on decorations.
   Keep coordinates in the logical canvas at every slider position.
@@ -47,31 +57,33 @@ flow = Diagram("Choose a request stage", 320, 86, [{kind:"rect",x:8,y:16,width:1
 note = Text(select(equals($/draft/node,"db"),"Storage reads the record.","The API checks the request."), visible=required($/draft/node))
 ```
 
-Use sinDeg and cosDeg for degrees, atan2Deg(y,x) for direction, mod(a,b)
-with a positive divisor and lerp(a,b,t) for t from 0 to 1. Label approximate
-simulations. For a sampled trace use integer sequence and name each derive.
-Use one row operand for abs, sqrt, sinDeg or cosDeg and two for arithmetic.
+Use sinDeg and cosDeg for degrees. For signed direction use
+`Metric("Angle",atan2Deg($/draft/y,$/draft/x),"°")`. It is unavailable
+at the origin. To draw positive y upward, use `subtract(centerY,dy)`.
+Use mod with a positive divisor and lerp(a,b,t) for t from 0 to 1.
+
+For a growing trace, sequence gives one integer value per row, including
+the end when reachable. Derive each coordinate separately. Supply at
+least two points. Use a moving point for a single position.
 
 ```a2ui render
-root = Slider("Angle (degrees)", 10, 360, $/draft/end, steps=35, playback="motion", diagram=orbit)
+root = Slider("Sweep",10,360,$/draft/end,steps=35,playback="motion",diagram=path)
 $/draft/end = 90
 samples = sequence(0,$/draft/end,10)
 cosines = derive(samples,"c","cosDeg",{field:"value"})
 sines = derive(cosines,"s","sinDeg",{field:"value"})
-dx = derive(sines,"dx","multiply",{field:"c"},80)
+dx = derive(sines,"dx","multiply",{field:"c"},90)
 dy = derive(dx,"dy","multiply",{field:"s"},50)
-xs = derive(dy,"x","add",{field:"dx"},100)
-path = derive(xs,"y","add",{field:"dy"},70)
-orbit = Diagram("Clockwise ellipse",200,140,[{kind:"trace",rows:path,xField:"x",yField:"y",tone:"accent"}])
+xs = derive(dy,"x","add",{field:"dx"},110)
+rows = derive(xs,"y","add",{field:"dy"},70)
+path = Diagram("Elliptical arc",220,140,[{kind:"trace",rows:rows,xField:"x",yField:"y",tone:"accent"}])
 ```
 
-For steps, use a single draft position. Let the Slider run the sequence.
-Bind emphasis and the explanation to that position. For custom actions
-use a ButtonGroup instead of duplicating the playback controls.
-Pass writes directly to buttons with an initialized, quoted draft path.
-Use `setValue("/draft/step",1)` for direct selection and `toggleValue`
-for a boolean. Icon names include "add", "check", "close", "arrowBack",
-"arrowForward" and "refresh". Give standalone icons a label.
+For a sequence use one draft step. Bind emphasis and the explanation to
+that step. Playback already includes pause, back, next and restart.
+Only for extra actions, give Button a direct write such as
+`setValue("/draft/step",1)` or `toggleValue("/draft/on")`.
+Give standalone icons a label.
 
 ```a2ui render
 root = Column([stage, explanation])

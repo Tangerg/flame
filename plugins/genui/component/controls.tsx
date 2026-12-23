@@ -26,6 +26,7 @@ import {
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { DiagramHandle } from "./diagram";
+import { handleTrack, sliderRange } from "../contracts/slider";
 import { Playback } from "./playback";
 import { rejectEdit } from "../contracts/validation";
 import { text, useDisplay, useInteractions, type Renderers } from "./display";
@@ -524,13 +525,8 @@ export const controls = {
     const id = useId();
     const min = props.min ?? 0;
     const value = props.value ?? min;
-    const step = props.steps ? (props.max - min) / props.steps : "any";
-    const increment = step === "any" ? (props.max - min) / 1000 : step;
+    const range = sliderRange(min, props.max, props.steps);
     const handle = props.handle;
-    function change(next: number) {
-      props.setValue(next);
-      setEdit(undefined);
-    }
     const label =
       props.label === undefined ? t("slider.label") : text(props.label);
     const [edit, setEdit] = useState<string>();
@@ -551,6 +547,14 @@ export const controls = {
     const invalid = props.isValid === false || !!issue;
     const errors = issue ? [issue] : props.validationErrors;
     const describedBy = errors?.length ? id : undefined;
+    if (!range) return null;
+    function move(next: number) {
+      if (!range || !Number.isFinite(next)) return;
+      props.setValue(range.at(range.index(next)));
+      setEdit(undefined);
+    }
+    const active =
+      Number.isFinite(props.value) && value >= min && value <= props.max;
     return (
       <div
         style={{
@@ -562,22 +566,16 @@ export const controls = {
         {props.diagram && (
           <DiagramHandle
             value={
-              handle &&
-              Number.isFinite(props.value) &&
-              value >= min &&
-              value <= props.max
+              handle && active
                 ? {
-                    x: handle.x,
-                    y: handle.y,
-                    axis: handle.axis,
-                    scale: handle.scale ?? 1,
+                    ...handleTrack(handle, range),
                     min,
                     max: props.max,
                     value,
-                    step: increment,
+                    step: range.step,
                     label,
                     disabled: props.disabled,
-                    onValueChange: change,
+                    onValueChange: move,
                   }
                 : undefined
             }
@@ -589,7 +587,8 @@ export const controls = {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "minmax(0, 1fr) minmax(0, min(40%, 8em))",
+              gridTemplateColumns:
+                "minmax(0, 1fr) clamp(min(40%, 6em), 30%, 9em)",
               gap: token.space.s2,
               alignItems: "center",
             }}
@@ -597,10 +596,10 @@ export const controls = {
             <Slider
               min={min}
               max={props.max}
-              step={increment}
+              step={range.step}
               value={value}
               disabled={props.disabled}
-              onValueChange={change}
+              onValueChange={move}
             >
               <Slider.Track>
                 <Slider.Fill />
@@ -619,7 +618,7 @@ export const controls = {
               aria-describedby={describedBy}
               min={min}
               max={props.max}
-              step={step}
+              step={props.steps ? range.step : "any"}
               required
               value={edit ?? props.value ?? ""}
               style={{
@@ -633,8 +632,11 @@ export const controls = {
                   setEdit(input.value);
                   return;
                 }
-                props.setValue(input.valueAsNumber);
-                setEdit(undefined);
+                if (props.steps) move(input.valueAsNumber);
+                else {
+                  props.setValue(input.valueAsNumber);
+                  setEdit(undefined);
+                }
               }}
               onKeyDown={(event) => {
                 if (
@@ -654,18 +656,10 @@ export const controls = {
         {props.playback && props.steps && (
           <Playback
             mode={props.playback}
-            min={min}
-            max={props.max}
+            range={range}
             value={value}
-            steps={props.steps}
-            disabled={
-              !!props.disabled ||
-              !!issue ||
-              !Number.isFinite(props.value) ||
-              value < min ||
-              value > props.max
-            }
-            onChange={change}
+            disabled={!!props.disabled || !!issue || !active}
+            onChange={props.setValue}
           />
         )}
         <FieldErrors id={id} errors={errors} />

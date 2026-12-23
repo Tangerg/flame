@@ -13,7 +13,7 @@ export async function recordedOperations(
   context: SessionComponentContext,
   ids: ReadonlySet<string>,
   signal: AbortSignal,
-): Promise<Map<string, Operation>> {
+): Promise<Map<string, Operation> | undefined> {
   const found = new Map<string, Operation>();
   const serverId = `installation:${context.component.installationId}:genui`;
   for await (const body of earlierItems(context, "tool", signal)) {
@@ -35,7 +35,6 @@ export async function recordedOperations(
       throw new Error("genui: ambiguous action reference");
     found.set(operation.id, operation);
   }
-  if (found.size !== ids.size)
-    throw new Error("genui: the recorded action is unavailable");
+  if (found.size !== ids.size) return;
   return found;
 }

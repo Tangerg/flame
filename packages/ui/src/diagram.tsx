@@ -40,9 +40,10 @@ export interface DiagramProps {
   width: number;
   height: number;
   shapes: readonly DiagramShape[];
-  handle?: Point & {
-    axis: "x" | "y" | "radius";
-    scale: number;
+  handle?: ({ axis: "x" | "y" } | { axis: "radius"; center: number }) & {
+    start: number;
+    end: number;
+    cross: number;
     min: number;
     max: number;
     value: number;
@@ -68,12 +69,13 @@ const styles = stylex.create({
   title: { fontWeight: weight.medium },
   canvas: { width: "100%", maxHeight: "24rem", display: "block" },
   handle: {
-    cursor: "grab",
+    cursor: { default: "grab", ":active": "grabbing" },
     touchAction: "none",
     color: color.accentSoftForeground,
     outlineOffset: 2,
     outlineStyle: { default: "none", ":focus-visible": "auto" },
   },
+  disabled: { cursor: "default", touchAction: "auto" },
   control: { cursor: "pointer", outlineOffset: 3 },
 });
 
@@ -260,29 +262,24 @@ function Handle({
 }) {
   const {
     axis,
-    x,
-    y,
+    start,
+    end,
+    cross,
     min,
     max,
     value,
-    scale,
     step,
     disabled,
     label,
     onValueChange,
   } = handle;
   const vertical = axis === "y";
-  const pointX = vertical ? x : x + value * scale;
-  const pointY = vertical ? y + value * scale : y;
+  const position = start + ((value - min) / (max - min)) * (end - start);
+  const pointX = vertical ? cross : position;
+  const pointY = vertical ? position : cross;
   function change(n: number) {
-    if (disabled || !Number.isFinite(n)) return;
-    const next =
-      n <= min
-        ? min
-        : n >= max
-          ? max
-          : Math.min(max, min + Math.round((n - min) / step) * step);
-    if (Number.isFinite(next) && next !== value) onValueChange(next);
+    if (!disabled && Number.isFinite(n))
+      onValueChange(Math.min(max, Math.max(min, n)));
   }
   return (
     <g
@@ -295,7 +292,7 @@ function Handle({
       aria-orientation={vertical ? "vertical" : "horizontal"}
       aria-disabled={disabled}
       tabIndex={disabled ? -1 : 0}
-      {...stylex.props(styles.handle)}
+      {...stylex.props(styles.handle, disabled && styles.disabled)}
       onPointerDown={(event) => {
         if (disabled || !event.isPrimary || event.button !== 0) return;
         event.currentTarget.focus({ preventScroll: true });
@@ -310,11 +307,17 @@ function Handle({
         const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(
           matrix.inverse(),
         );
-        const dx = p.x - x,
-          dy = p.y - y;
-        change(
-          (axis === "radius" ? Math.hypot(dx, dy) : vertical ? dy : dx) / scale,
+        const coordinate =
+          handle.axis === "radius"
+            ? handle.center + Math.hypot(p.x - handle.center, p.y - cross)
+            : vertical
+              ? p.y
+              : p.x;
+        const fraction = Math.max(
+          0,
+          Math.min(1, (coordinate - start) / (end - start)),
         );
+        change(fraction === 1 ? max : min + fraction * (max - min));
       }}
       onKeyDown={(event) => {
         switch (event.key) {
@@ -338,7 +341,7 @@ function Handle({
         event.preventDefault();
       }}
     >
-      <circle r={16 * unit} fill="transparent" stroke="none" />
+      <circle r={18 * unit} fill="transparent" stroke="none" />
       <circle
         r={6 * unit}
         fill="currentColor"
@@ -372,10 +375,30 @@ export function Diagram({
     observer.observe(ref.current!);
     return () => observer.disconnect();
   }, []);
-  const unit =
-    size.width && size.height
-      ? Math.max(width / size.width, height / size.height)
-      : width / 480;
+  const measured = size.width > 0 && size.height > 0;
+  let unit = measured
+    ? Math.max(width / size.width, height / size.height)
+    : width / 480;
+  if (handle && measured) {
+    // The centered view must fit the focus ring at both endpoints. Shrink only
+    // when the track itself reaches an edge, especially on shallow number lines.
+    const inset = Math.min(22, size.width / 4, size.height / 4);
+    const vertical = handle.axis === "y";
+    const center = vertical ? height / 2 : width / 2;
+    const extent = Math.max(
+      Math.abs(handle.start - center),
+      Math.abs(handle.end - center),
+    );
+    const x = vertical ? Math.abs(handle.cross - width / 2) : extent;
+    const y = vertical ? extent : Math.abs(handle.cross - height / 2);
+    unit = Math.max(
+      unit,
+      x / (size.width / 2 - inset),
+      y / (size.height / 2 - inset),
+    );
+  }
+  const viewWidth = measured ? size.width * unit : width;
+  const viewHeight = measured ? size.height * unit : height;
   return (
     <figure {...stylex.props(styles.root)} data-slot="diagram">
       <figcaption {...stylex.props(styles.title)}>{label}</figcaption>
@@ -384,7 +407,8 @@ export function Diagram({
         role={onSelectionChange || handle ? "group" : "img"}
         aria-label={label}
         {...stylex.props(styles.canvas)}
-        viewBox={`0 0 ${width} ${height}`}
+        style={{ aspectRatio: `${width} / ${height}` }}
+        viewBox={`${(width - viewWidth) / 2} ${(height - viewHeight) / 2} ${viewWidth} ${viewHeight}`}
         fontSize={unit * font}
         strokeLinecap="round"
         strokeLinejoin="round"

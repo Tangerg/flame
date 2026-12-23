@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import * as token from "@flame/ui/tokens.stylex";
 import { A2uiSurface } from "@a2ui/react";
 import {
   defineComponent,
@@ -11,7 +12,6 @@ import {
 import {
   CodeBlock,
   Disclosure,
-  DocumentBody,
   Metadata,
   RecordGroup,
   Skeleton,
@@ -47,6 +47,7 @@ export const GenUIBlock = defineComponent<
     const active = useRef<ExpressSurface | undefined>(undefined);
     const [view, setView] = useState<{
       entry: ExpressSurface;
+      mount: number;
       input: AssistantBlockInput;
     }>();
     const identity = input?.identity;
@@ -77,19 +78,26 @@ export const GenUIBlock = defineComponent<
       const saved = snapshots.get(input.identity);
       if (saved) snapshots.delete(input.identity);
       entry.update(input, saved);
-      setView({ entry, input });
+      // A replacement processor owns a fresh React tree, including any
+      // open dialogs and unfinished native input from the old surface.
+      const owner = entry;
+      setView((last) => ({
+        entry: owner,
+        input,
+        mount: last?.entry === owner ? last.mount : (last?.mount ?? 0) + 1,
+      }));
     }, [input, locale]);
     if (!input || view?.input.identity !== input.identity) return null;
     const visible = view.entry;
-    if (
-      visible.failure ||
-      input.status === "incomplete" ||
-      (input.status === "complete" && !input.closed)
-    )
+    if (visible.failure || (!input.closed && input.status !== "running"))
       return (
         <RecordGroup>
           <p role="status">
-            {t(visible.failure ? "block.invalid" : "block.incomplete")}
+            {t(
+              visible.failure
+                ? `block.${visible.failure.kind}`
+                : "block.incomplete",
+            )}
           </p>
           <Disclosure>
             <Disclosure.Heading>
@@ -125,15 +133,22 @@ export const GenUIBlock = defineComponent<
       );
     const surface = visible.surface;
     if (!surface?.componentsModel.has(surface.rootId))
-      return <Skeleton style={{ height: "1.25em", width: "60%" }} />;
+      return (
+        <div role="status">
+          <Skeleton style={{ height: "1.25em", width: "60%" }} />
+          <Metadata>{t("block.preview")}</Metadata>
+        </div>
+      );
     return (
       <DisplaySurface
+        key={view.mount}
+        preferences={visible.preferences}
         surface={surface}
         context={context}
         locale={locale}
         t={t}
         bindings={visible.bindings}
-        complete={view.input.status === "complete"}
+        status={view.input.status}
       />
     );
   };
@@ -141,25 +156,42 @@ export const GenUIBlock = defineComponent<
 
 const DisplaySurface = memo(function DisplaySurface({
   surface,
+  preferences,
   context,
   bindings,
-  complete,
+  status,
   locale,
   t,
 }: {
   surface: NonNullable<ExpressSurface["surface"]>;
+  preferences: ExpressSurface["preferences"];
   context: SessionComponentContext;
   bindings: ExpressSurface["bindings"];
-  complete: boolean;
+  status: AssistantBlockInput["status"];
   locale: string;
   t: Translate;
 }) {
   const closed = bindings !== undefined;
-  const readImage = useMemo(
-    () => (closed && complete ? imageReader(context) : undefined),
-    [closed, complete, context],
+  const playback = useRef<{ button: HTMLButtonElement; stop(): void } | null>(
+    null,
   );
-  const operations = complete ? bindings?.operations : undefined;
+  function interrupt(event: React.SyntheticEvent) {
+    const active = playback.current;
+    if (active && !event.nativeEvent.composedPath().includes(active.button))
+      active.stop();
+  }
+  const images = useMemo(() => {
+    if (status === "incomplete") return "unavailable";
+    return closed && status === "complete" ? imageReader(context) : "loading";
+  }, [closed, status, context]);
+  const operations = status === "complete" ? bindings?.operations : undefined;
+  const notice = !closed
+    ? "block.preview"
+    : status === "incomplete"
+      ? "block.stopped"
+      : status === "running" && bindings.operations
+        ? "block.wait"
+        : undefined;
   const [controller, setController] = useState<InteractionController>();
   useLayoutEffect(() => {
     if (!operations || surface.disposed || context.signal.aborted) {
@@ -175,28 +207,45 @@ const DisplaySurface = memo(function DisplaySurface({
     return () => interactions.dispose();
   }, [context, surface, operations]);
   return (
-    <DocumentBody>
-      <RecordGroup>
-        {controller && <InteractionFeedback controller={controller} t={t} />}
-        <div inert={!closed} aria-busy={!closed}>
-          <CatalogDisplay
-            value={{
-              controller,
-              preview: !closed,
-              keyedLists: bindings?.keyedLists,
-              t,
-              locale,
-              readImage,
-            }}
-          >
-            {/* Only checks need to rebind forward references on close. */}
-            <A2uiSurface
-              key={bindings?.hasChecks ? "checked" : "live"}
-              surface={surface}
-            />
-          </CatalogDisplay>
+    <RecordGroup
+      style={{
+        minWidth: 0,
+        fontSize: token.fontSize.uiMd,
+        lineHeight: token.leading.body,
+        overflowWrap: "anywhere",
+      }}
+    >
+      {controller && <InteractionFeedback controller={controller} t={t} />}
+      <div
+        inert={!closed}
+        aria-busy={!closed}
+        onPointerDownCapture={interrupt}
+        onKeyDownCapture={interrupt}
+      >
+        <CatalogDisplay
+          value={{
+            controller,
+            preview: !closed,
+            playback,
+            preferences,
+            keyedLists: bindings?.keyedLists,
+            t,
+            locale,
+            images,
+          }}
+        >
+          {/* Only checks need to rebind forward references on close. */}
+          <A2uiSurface
+            key={bindings?.hasChecks ? "checked" : "live"}
+            surface={surface}
+          />
+        </CatalogDisplay>
+      </div>
+      {notice && (
+        <div role="status">
+          <Metadata>{t(notice)}</Metadata>
         </div>
-      </RecordGroup>
-    </DocumentBody>
+      )}
+    </RecordGroup>
   );
 });

@@ -1,22 +1,12 @@
 # Explore records
 
-Every DataTable header already sorts in both directions. For interactive
-sorting, use the table alone, with `kind:"quantity"` for exact decimal
-strings. A separate direction picker is unnecessary. Use `sort` only
-for derived rankings, with literal direction and kind.
-
-Keep source records in `$/data` and user choices in `$/draft`. Give a shared
-expression or selection a name and reference it from all linked components in
-one block. Express expands these names into bindings. Never initialize a data
-path with a function or copy a result back into the draft.
-
-Use a threshold for highlighting. Use `filter` when a condition determines
-which rows are included. Derive changing conclusions and metrics from that
-same set. Keep follow-up optional. Use a button only to continue a task.
+Every table header already sorts both ways. Exact decimal strings use
+`kind:"quantity"`. Use sort only for a derived ranking. The table menu copies all visible rows or the selected row as Markdown. Search and filter
+before totals, selection and actions. Show secondary details on demand.
 
 ```a2ui render
 root = Column([query, table, detail])
-$/data/sites = [{site:"North", distance:"421.50"}, {site:"South", distance:"310.00"}]
+$/data/sites = [{site:"North", distance:"421.50", gate:"A"}, {site:"South", distance:"310.00", gate:"B"}]
 $/draft/query = ""
 $/draft/site = ""
 query = Search("Find a site", $/draft/query)
@@ -24,7 +14,7 @@ matches = search($/data/sites, $/draft/query)
 choice = {field:"site", value:$/draft/site}
 table = DataTable("Sites", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}], matches, selection=choice)
 current = lookup(matches, choice)
-detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",value:get(current,"distance")}], visible=required(current))
+detail = Facts([{label:"Gate",value:get(current,"gate")}], visible=required(current))
 ```
 
 - Use unique nonempty text keys for IDs or safe integers for samples.
@@ -36,8 +26,9 @@ detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",
 - Use row-relative fields such as `measurement/value`. Keep identifiers and
   exact decimals as strings. Put units in column and detail labels. Each
   Facts entry takes only `label` and `value`. Missing values differ from
-  zero. Use `is` for exact equality, `in` with selected choices, and
-  `gt`, `gte`, `lt`, `lte`, `eq`, `neq` for numeric comparisons.
+  zero. Match text with `filter(rows,"city","is",$/draft/city)`.
+  Use `in` with selected choices. Only numbers and exact decimals support
+  `gt`, `gte`, `lt`, `lte`, `eq` and `neq`.
 - For a threshold use `filter(matches,"distance","gte",$/draft/min)`.
   For a ranked subset use `slice(sort(matches, "distance", "desc", "quantity"), 0, 3)`.
   Compute totals before slicing unless the question concerns only the subset.

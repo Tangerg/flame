@@ -1,4 +1,35 @@
 export const ja: Record<string, string> = {
+  "block.preview": "操作画面を生成中…",
+  "block.stopped":
+    "応答が中断されました。この画面では引き続きローカル操作ができます。",
+  "block.wait": "入力できます。返信が完了すると送信できます。",
+  "block.syntax": "構文に誤りがあります。この部分の修正を依頼してください。",
+  "block.catalog":
+    "未対応の要素または設定があります。簡略化を依頼してください。",
+  "block.binding": "入力またはデータの参照が無効です。修正を依頼してください。",
+  "block.capacity": "表示上限を超えました。対象の絞り込みを依頼してください。",
+  "block.policy":
+    "この画面は表示ルールに適合しません。元の内容を確認できます。",
+  "data.copyMetric": "「{{label}}」をコピー",
+  "data.copyFacts": "詳細をコピー",
+  "data.actions": "「{{label}}」の表の操作",
+  "data.copyTable": "表を Markdown でコピー",
+  "data.copyRow": "選択行を Markdown でコピー",
+  "data.hideSource": "値の出典を隠す",
+  "data.invalidRows": "各行にレコードが必要です。",
+  "plot.preview": "プレビュー",
+  "plot.selected": "選択中",
+  "plot.navigate": "矢印キーで確認し、Enter またはスペースで選択できます。",
+  "plot.noMeasures": "描画できる値がありません。下のデータを確認してください。",
+  "interaction.received": "照会結果を受信しました。",
+  "interaction.completed": "コマンドの結果を受信しました。",
+  "interaction.sent": "この会話にメッセージを送信しました。",
+  "interaction.unavailable":
+    "記録された操作を利用できないため、外部操作は無効です。",
+  "interaction.details": "技術情報",
+  "interaction.contribution": "コントリビューション ID",
+  "interaction.release": "リリースのダイジェスト",
+  "interaction.digest": "契約のダイジェスト",
   "playback.play": "再生",
   "playback.pause": "一時停止",
   "playback.previous": "前のステップ",
@@ -8,7 +39,6 @@ export const ja: Record<string, string> = {
   "interaction.messageDescription":
     "この会話に送信するメッセージとデータを確認してください。",
   "interaction.sendMessage": "送信",
-  "block.invalid": "この画面を表示できませんでした。",
   "block.incomplete": "画面の生成が中断されました。",
   "block.source": "元のコードを表示",
   "data.noTotal": "合計がゼロのため割合を計算できません。",
@@ -24,7 +54,8 @@ export const ja: Record<string, string> = {
   "choice.label": "選択肢",
   "choice.filter": "選択肢を絞り込む",
   "date.label": "日付または時刻",
-  "data.hiddenSelection": "選択した「{{key}}」は現在の表示範囲外です。",
+  "data.hiddenSelection": "選択した行は現在の表示範囲外です。",
+  "data.selectRow": "{{number}} 行目を選択",
   "data.clearSelection": "選択を解除",
   "data.invalidKeys":
     "各行に選択値と同じ型の一意のキーが必要です。空でないテキストか安全な整数を使用してください。",
@@ -37,7 +68,7 @@ export const ja: Record<string, string> = {
   "diff.revised": "変更後",
   "diff.copyOriginal": "原文をコピー",
   "diff.copyRevised": "変更後の内容をコピー",
-  "diff.copied": "コピーしました",
+  "copy.done": "コピーしました",
   "diff.unchanged": "変更はありません。",
   "diff.tooLarge":
     "変更が多すぎて強調表示できません。各バージョンを開いて確認してください。",
@@ -51,7 +82,6 @@ export const ja: Record<string, string> = {
   "dialog.close": "閉じる",
   "interaction.running": "操作の結果を待っています…",
   "interaction.failed": "操作に失敗しました。",
-  "interaction.complete": "操作が受理されました。",
   "interaction.unknown":
     "元の操作はまだ確認されていません。再送信する前に元の操作を復旧してください。",
   "interaction.recover": "元の操作を復旧",

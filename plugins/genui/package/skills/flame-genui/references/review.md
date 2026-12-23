@@ -1,9 +1,10 @@
 # Compare revisions and recorded images
 
-Use Diff for two exact versions of a document or snippet. Supply both texts
+For supplied revisions use Diff immediately. Keep the exact spelling,
+line breaks and punctuation. Supply both texts
 once. The reader can switch between changes, original and revised, then
 copy a version. Omit the language for prose. For code pass a file extension,
-such as `ts`. Use the workspace Diff view to inspect actual Git changes.
+such as `ts`. With both versions supplied, return just the Diff fence.
 
 ```a2ui render
 root = Diff("Release note", "The preview may be delayed.", "The preview appears immediately.")
@@ -22,6 +23,7 @@ the reader should notice. Index images starting at 1.
   No tool is called to render or replay the image.
 
 When the user supplied two images, use one choice to switch between them.
+Keep the same descriptions outside the view if the files might be unavailable.
 Use a Grid for side-by-side inspection when both images are readable at half width.
 
 ```a2ui render
@@ -34,7 +36,7 @@ photo = Image(select($/draft/after, "input:2", "input:1"), select($/draft/after,
 ## Additional signatures
 
 • Image(source, description, visible?)
-• Switch(label, value, weight? (static), disabled?, visible?, checks? (static))
-• Card(child (static), weight? (static), visible?)
+• Switch(label, value, weight?*, disabled?, visible?, checks?*)
+• Card(child*, weight?*, visible?)
 • Dialog(label, child (component ID), visible?)
-• Disclosure(label, child (component ID), expanded? (static), visible?)
+• Disclosure(label, child (component ID), expanded?*, visible?)

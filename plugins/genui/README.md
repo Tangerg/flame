@@ -26,11 +26,12 @@ directory. The model loads instructions with `load_skill` and optional
 Edit the [instructions](scripts/instructions.md), task examples in
 [scripts](scripts), [task directory](scripts/generate-skill.mjs) and
 [catalog](contracts/catalog.ts). The core covers adjustable estimates,
-comparisons, shares and text revisions. Each task page supplies an example
+shares, progress, playback and text revisions. Keep summaries stable and
+put the changing conclusion in the same surface as its inputs. Each task page supplies an example
 and the extra signatures needed for that job. Names can recur across tasks.
 Their sole definitions live in the renderer catalog.
 Run `make generate` to refresh the Skill. Each SDK signature includes the
-literal choices from its catalog schema. Examples must pass the strict
+literal choices from its catalog schema. A star marks literal structure. Examples must pass the strict
 processor with only the core and the current page available. The same
 admission policy applies at render time.
 Use the SDK's positional arguments for leading values and name optional
@@ -55,10 +56,19 @@ The message-local ID still identifies actions on the wire.
 Unmounting releases the processor, event subscriptions and captured Runtime
 access. A weakly keyed snapshot retains edited draft values and completed
 operation results for an unchanged block while scrolling or resizing.
+The same snapshot retains tab selection, expanded panels and table order
+outside templates. A position in a dynamic list cannot identify a record
+across edits. Template controls keep their choices locally. Dialogs, focus,
+hover, unfinished native input and playback stop with their mount.
 Switching Sessions or histories creates a new transcript. A new transcript
 or a replacement source starts fresh. The Runtime never persists these
-local edits. An incomplete or rejected block
+local edits. An unclosed or rejected block
 keeps its original source and available diagnostics in a closed disclosure.
+If the reply stops after a block closes, that block keeps its local controls
+and edits. Submission, installed actions and recorded images stay unavailable.
+The summary distinguishes syntax, unsupported options, invalid references,
+policy violations and display limits. Previews show a generation notice.
+Closed blocks with pending external actions explain when submission unlocks.
 The SDK streams partial text, labels and descriptions. Local edits wait for
 the complete graph because a later statement can still change the draft,
 its validation or the scope of a list. Finish a focused block early.
@@ -100,9 +110,13 @@ command subscription. Rendering and replay never invoke actions.
   discarded with Escape. Both states fail any group check naming the field.
   `adjustValue` preserves the field type. For DateTimeInput specify both flags and enable
   at least one. Generated controls cannot request passwords.
+- Button content is Text or a labeled Icon. Results, inputs and copy
+  actions cannot be nested in the activation target.
 - `followup` sends only the specified message and payload as ordinary Agent
   input for the captured Session, Run, Item and block. Recover an uncertain
-  submission through its original receipt.
+  submission through its original receipt. The Host observes pending
+  Agent input for the lifetime of that transcript block and Runtime.
+  A remounted controller uses its fresh capture for explicit recovery.
 - For installed actions the model discovers `genui_operations`. An optional
   case-insensitive `query` filters plugin names, contribution IDs and method
   names before pagination. The model selects a listed method by installation,
@@ -116,6 +130,10 @@ command subscription. Rendering and replay never invoke actions.
   Missing or ambiguous records leave the actions unavailable.
 - Invoking a query or confirming a command uses the captured route and current
   Runtime authorization. Commands retain their intent through recovery.
+  Confirmation presents scalar arguments as fields, nested inputs as
+  exact JSON and the captured plugin identity and target. The original
+  input, release and contract digest remain inspectable. Feedback distinguishes
+  receipt of query and command results from an accepted conversation input.
   Only operation observations can populate `/data/operations/<id>`.
 
 ## Catalog ownership
@@ -145,6 +163,14 @@ changing explanations in one block and reference the same expression.
 Keep the full time series in chronological order when ranking a subset.
 Sorting a table header changes only that table. Inspecting a projection
 shows its original array indices and captured operation provenance.
+Open the table menu to inspect sources or copy the current sorted, filtered
+rows or a visible selection as Markdown. Plot exposes the same menu in its
+data panel. Copy uses only displayed columns. A blank cell shows a missing
+value, even in the selection button. A selection key appears in the table
+only in a declared column. Hidden fields, internal source indices and tool
+metadata stay out of the clipboard. Metric and Facts
+offer a direct copy of their current readings. These explicit copies do
+not change the original message or its source copy.
 
 A selection pairs a unique record field with a matching key under
 `/draft`. Use nonempty strings for IDs. A safe integer field can share
@@ -203,7 +229,9 @@ requests an indeterminate progress bar.
   Series share a unit, rows, an axis and an optional key. Numeric and time
   axes sort by position in the plot only. Calendar dates are UTC. Instants
   require a time zone. The table preserves the original values and exposes
-  the same choice as the plot. Source inspection exposes original indices.
+  the same choice as the plot. Previewing a value by keyboard or pointer
+  leaves the selected point marked until the user commits a new choice.
+  Missing and all-zero measurements have distinct presentations.
 - [Diagram](scripts/explain.md) binds logical coordinates, emphasis and labels
   with the SDK. A selectable shape needs a unique key and a description.
   Keys update a draft selection. A Slider may render a Diagram child and
@@ -226,15 +254,19 @@ requests an indeterminate progress bar.
 A Slider with explicit divisions can opt into `playback="steps"` (slow)
 or `playback="motion"` (discrete motion). Playback advances the same
 draft value used by exact entry and chart selection. There is no autoplay
-or persistent clock. A manual edit, hidden control, background document,
+or persistent clock. A gesture in that surface, hidden control, background document,
 or unmount interrupts playback. Reduced motion uses slow steps. A timer
 cannot activate an event or an installed operation.
 
 A Slider can display a Diagram child with or without direct dragging.
-For dragging, supply a `handle` with axis, origin and optional positive
-scale. Include only the Slider in the layout. The
-renderer checks the range against the diagram. Horizontal and vertical
-offsets are signed. Radius is nonnegative. Numeric and time plots with a
+To drag between fixed endpoints use `handle={axis:"x",start:20,end:300,y:40}`
+or `handle={axis:"y",start:140,end:10,x:50}`. Start and end correspond to
+the slider minimum and maximum, including signed ranges and reversed axes.
+For offsets and radii use an origin x,y and optional positive scale.
+The radius is nonnegative. All endpoints must be distinct and inside the
+diagram. Include only the Slider in the layout. The [slider range](contracts/slider.ts)
+maps every discrete stop from its index, including both endpoints. The
+slider, exact input, drag and playback write the same draft field. Numeric and time plots with a
 selection support horizontal scrubbing. Sampling skips missing observations.
 
 Angles use degrees clockwise on the drawing. The scalar and derived
@@ -261,8 +293,10 @@ in a new answer. Drafts, timers and invocation targets do not cross turns.
 
 ## Migration and verification
 
-Publish the 11.0.0 renderer and generated Skill together with catalog v8.
-Deploy the preset and Host with matching `@flame/ui` exports. Use `Meter`
+Publish the 12.0.0 renderer and generated Skill together with catalog v9.
+Deploy the preset and Host together with the matching `@flame/ui` figure
+props and `@flame/component-sdk` interaction observers. Migrate authored
+buttons to passive labels and keep copies outside button actions. Use `Meter`
 for bounded measurements. Pass an explicit positive total for progress
 outside the default 0–100 range. Slider bounds must span a positive interval.
 Historical Markdown stays unchanged. Replay uses the installed catalog.
@@ -272,7 +306,7 @@ task aliases are installed.
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
 covers Skill discovery, operation binding and replay after restart. Inspect
 the `genui-report` conversation and `/lab/a2ui.html` in the
-[UI lab](../../apps/web/lab/README.md). Start with `shares`, `allocation`,
+[UI lab](../../apps/web/lab/README.md). Start with `signed`, `inspection`, `shares`, `allocation`,
 `routes`, `plans` and the invalid-input scenarios. Check focus, native selection and IME in
 the actual Host under production CSP. See the
 [model evaluation guide](../../tooling/genui/README.md) for opt-in comparisons.

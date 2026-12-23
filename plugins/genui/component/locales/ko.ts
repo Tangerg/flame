@@ -1,4 +1,35 @@
 export const ko: Record<string, string> = {
+  "block.preview": "인터랙티브 화면을 생성하는 중…",
+  "block.stopped":
+    "응답이 중단되었습니다. 이 화면에서 로컬 작업을 계속할 수 있습니다.",
+  "block.wait": "지금 편집할 수 있습니다. 답변이 완료되면 제출할 수 있습니다.",
+  "block.syntax":
+    "화면 구문에 오류가 있습니다. 이 부분을 다시 생성해 달라고 요청하세요.",
+  "block.catalog":
+    "지원하지 않는 요소나 옵션이 있습니다. 더 단순한 화면을 요청하세요.",
+  "block.binding": "입력 또는 데이터 참조가 잘못되었습니다. 수정을 요청하세요.",
+  "block.capacity": "표시 한도를 초과했습니다. 범위를 줄여 달라고 요청하세요.",
+  "block.policy": "렌더링 규칙에 맞지 않습니다. 원문을 확인할 수 있습니다.",
+  "data.copyMetric": "{{label}} 복사",
+  "data.copyFacts": "세부 정보 복사",
+  "data.actions": "{{label}} 표 작업",
+  "data.copyTable": "표를 Markdown으로 복사",
+  "data.copyRow": "선택한 행을 Markdown으로 복사",
+  "data.hideSource": "값 출처 숨기기",
+  "data.invalidRows": "각 행은 레코드여야 합니다.",
+  "plot.preview": "미리보기",
+  "plot.selected": "선택됨",
+  "plot.navigate": "화살표 키로 미리 보고 Enter 또는 스페이스 키로 선택하세요.",
+  "plot.noMeasures": "표시할 측정값이 없습니다. 아래 데이터를 확인하세요.",
+  "interaction.received": "조회 결과를 받았습니다.",
+  "interaction.completed": "명령 결과를 받았습니다.",
+  "interaction.sent": "이 대화에 메시지를 보냈습니다.",
+  "interaction.unavailable":
+    "기록된 작업을 사용할 수 없어 외부 작업이 비활성화되었습니다.",
+  "interaction.details": "기술 세부 정보",
+  "interaction.contribution": "기여 항목 ID",
+  "interaction.release": "릴리스 다이제스트",
+  "interaction.digest": "계약 다이제스트",
   "playback.play": "재생",
   "playback.pause": "일시 정지",
   "playback.previous": "이전 단계",
@@ -8,7 +39,6 @@ export const ko: Record<string, string> = {
   "interaction.messageDescription":
     "이 대화에 보낼 메시지와 데이터를 확인하세요.",
   "interaction.sendMessage": "메시지 보내기",
-  "block.invalid": "화면을 표시할 수 없습니다.",
   "block.incomplete": "화면 생성이 중단되었습니다.",
   "block.source": "원문 보기",
   "data.noTotal": "합계가 0이므로 비율을 계산할 수 없습니다.",
@@ -22,7 +52,8 @@ export const ko: Record<string, string> = {
   "choice.label": "선택 항목",
   "choice.filter": "선택 항목 필터링",
   "date.label": "날짜 또는 시간",
-  "data.hiddenSelection": "선택한 ‘{{key}}’ 행이 현재 보기에 없습니다.",
+  "data.hiddenSelection": "선택한 행이 현재 보기에 없습니다.",
+  "data.selectRow": "{{number}}행 선택",
   "data.clearSelection": "선택 해제",
   "data.invalidKeys":
     "각 행에는 선택한 값과 형식이 같은 고유한 키가 필요합니다. 비어 있지 않은 텍스트나 안전한 정수를 사용하세요.",
@@ -35,7 +66,7 @@ export const ko: Record<string, string> = {
   "diff.revised": "수정본",
   "diff.copyOriginal": "원본 복사",
   "diff.copyRevised": "수정본 복사",
-  "diff.copied": "복사됨",
+  "copy.done": "복사됨",
   "diff.unchanged": "두 버전이 동일합니다.",
   "diff.tooLarge":
     "변경 사항이 너무 많아 강조할 수 없습니다. 각 버전을 열어 확인하세요.",
@@ -49,7 +80,6 @@ export const ko: Record<string, string> = {
   "dialog.close": "닫기",
   "interaction.running": "작업 결과를 기다리는 중…",
   "interaction.failed": "작업에 실패했습니다.",
-  "interaction.complete": "작업이 접수되었습니다.",
   "interaction.unknown":
     "원래 작업의 결과가 확인되지 않았습니다. 다시 제출하기 전에 원래 작업을 복구하세요.",
   "interaction.recover": "원래 작업 복구",

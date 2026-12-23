@@ -1,4 +1,5 @@
 import {
+  CopyButton,
   Facts,
   Label,
   Metadata,
@@ -40,30 +41,36 @@ export function MissingValue() {
   );
 }
 
-function Reading({
-  value,
-  unit,
-  signed,
-}: {
-  value: unknown;
-  unit?: string;
-  signed?: boolean;
-}) {
-  const { locale } = useDisplay();
+function reading(
+  value: unknown,
+  locale: string,
+  unit?: string,
+  signed?: boolean,
+) {
   const content = readingText(value, locale, signed);
-  if (!content?.trim()) return <MissingValue />;
-  return (
-    <>
-      {content}
-      {unit && (
-        <span style={{ fontSize: "0.85em" }}>
-          {unit === "%" || unit === "°" ? "" : " "}
-          {unit}
-        </span>
-      )}
-    </>
-  );
+  if (!content?.trim()) return { text: "—", element: <MissingValue /> };
+  const suffix = unit ? (unit === "%" || unit === "°" ? unit : " " + unit) : "";
+  return {
+    text: content + suffix,
+    element: (
+      <>
+        {content}
+        {suffix && <span style={{ fontSize: "0.85em" }}>{suffix}</span>}
+      </>
+    ),
+  };
 }
+
+const resultLayout = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) auto",
+  alignItems: "start",
+  gap: token.space.s1,
+  minWidth: 0,
+  maxWidth: "100%",
+  overflowWrap: "anywhere",
+  color: token.color.muted,
+} as const;
 
 function BoundedReading({
   label,
@@ -114,51 +121,73 @@ function BoundedReading({
 
 export const readings = {
   metric: ({ props }) => {
+    const { t, locale } = useDisplay();
+    const label = text(props.label);
     const unit = props.unit && text(props.unit);
+    const main = reading(props.value, locale, unit);
+    const delta = props.baseline && {
+      label: text(props.baseline.label),
+      ...reading(
+        calculate("subtract", props.value, props.baseline.value),
+        locale,
+        unit,
+        true,
+      ),
+    };
     return (
-      <div
-        style={{
-          minWidth: 0,
-          overflowWrap: "anywhere",
-          display: "grid",
-          alignContent: "start",
-          gap: token.space.s1,
-        }}
-      >
+      <div style={resultLayout}>
         <Stats
-          values={[
-            [text(props.label), <Reading value={props.value} unit={unit} />],
-          ]}
+          values={[[label, main.element]]}
           style={{
+            color: token.color.foreground,
             paddingBlock: 0,
-            // Stats uses inline-size containment. A wrapping Row still needs
-            // a preferred width even when this metric has no baseline.
+            // Inline-size containment still needs a preferred width in a wrapping Row.
             containIntrinsicInlineSize: tileInlineSize,
           }}
         />
-        {props.baseline && (
-          <Metadata>
-            {text(props.baseline.label)} ·{" "}
-            <bdi>
-              <Reading
-                value={calculate("subtract", props.value, props.baseline.value)}
-                unit={unit}
-                signed
-              />
-            </bdi>
-          </Metadata>
+        <CopyButton
+          material={
+            label +
+            " · " +
+            main.text +
+            (delta ? "\n" + delta.label + " · " + delta.text : "")
+          }
+          label={t("data.copyMetric", { label })}
+          copiedLabel={t("copy.done")}
+        />
+        {delta && (
+          <div style={{ gridColumn: "1 / -1" }}>
+            <Metadata>
+              {delta.label} · <bdi>{delta.element}</bdi>
+            </Metadata>
+          </div>
         )}
       </div>
     );
   },
-  facts: ({ props }) => (
-    <Facts
-      values={props.entries.map(({ label, value }) => [
-        text(label),
-        <Reading value={value} />,
-      ])}
-    />
-  ),
+  facts: ({ props }) => {
+    const { t, locale } = useDisplay();
+    const entries = props.entries.map(({ label, value }) => ({
+      label: text(label),
+      ...reading(value, locale),
+    }));
+    return (
+      <div style={resultLayout}>
+        <div style={{ color: token.color.foreground }}>
+          <Facts
+            values={entries.map(({ label, element }) => [label, element])}
+          />
+        </div>
+        <CopyButton
+          material={entries
+            .map(({ label, text }) => label + " · " + text)
+            .join("\n")}
+          label={t("data.copyFacts")}
+          copiedLabel={t("copy.done")}
+        />
+      </div>
+    );
+  },
   meter: ({ props }) => (
     <BoundedReading
       label={text(props.label)}

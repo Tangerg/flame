@@ -24,6 +24,22 @@ captured link:
   preview must stay inert. Close it, change seats and check a task. Only
   **Finish** enables submission. Values must survive completion, scrolling,
   and reflow. **Replay** restores the original source.
+- In `signed&stream`, check the inert preview and close it. Drag across
+  zero or use the exact field, arrows and slow playback. The seven stops
+  from −0.3 to 0.3 should agree, with no accumulated rounding. The vertical
+  marker reads 20 at the top and −20 at the bottom. Check focus at each
+  edge. A gesture in a different block leaves playback alone.
+- In `inspection`, open the plot data and sort the table. Use the menu
+  to inspect sources or copy Markdown. In Records select the unnamed site.
+  Check that the button is named by row number and a missing name stays
+  missing on copy. Filter to East. A copied table
+  keeps the displayed order, escaped text and zero. It excludes West,
+  internal fields and indices. Select one row and copy just that row.
+  Switch tabs, visit the start of the list and return. Verify that the
+  tab, filter, selection, order and plot disclosure survive. Use arrows
+  to preview another point without changing the selection.
+- `invalid-track` and `invalid-button` retain the source with no active
+  controls. `invalid-rows` reports malformed data without dropping a row.
 - In `shares&stream`, follow the two inputs through closure. The preview
   stays inert and the inputs keep their DOM identity at closure. Clear one
   field and check that the total and both shares become unavailable.
@@ -100,7 +116,9 @@ captured link:
   tool capture, zoom, then close it. Mislabeled, missing, later and external images
   remain unavailable. Add `&stream` to any scenario to review an inert
   preview, local edits after closing, then completion and replay. Images
-  should only load on completion.
+  should only load on completion. After **Close block**, choose **Stop reply**.
+  Confirm that images show an unavailable notice. In a form the fields should
+  remain editable, their existing values intact and submission disabled.
 - In `budget` edit monthly costs and durations, add an item and compare
   each share with the weighted total. Set all costs to zero and check for
   missing percentages. Check the top two monthly costs. Try moving a row during an
