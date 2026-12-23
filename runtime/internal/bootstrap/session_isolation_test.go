@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -13,8 +14,9 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 
 	_, api, _ := openProtocolRuntime(t, newReplyStub("ok"))
 
+	workspace := testWorkspace(t, api, testWorkspaceID(t, api, home))
 	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(t, api, home), Title: "isolation",
+		WorkspaceID: workspace.ID, Title: "isolation",
 	}})
 	if err != nil {
 		t.Fatalf("sessions.create: %v", err)
@@ -27,6 +29,12 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 	updated, err := api.command[*protocol.Session](ctx, "sessions.update", protocol.UpdateSessionRequest{
 		SessionID: created.ID, Version: created.Version, Isolated: &isolate,
 	})
+	if !workspace.IsolationAvailable {
+		if !errors.Is(err, protocol.ErrIsolationUnavailable) {
+			t.Fatalf("isolating without a sandbox = %+v, %v, want isolation_unavailable", updated, err)
+		}
+		return
+	}
 	if err != nil {
 		t.Fatalf("sessions.update: %v", err)
 	}
