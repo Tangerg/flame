@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
-	"github.com/Tangerg/frame/sdk/go"
 )
 
 var (
@@ -18,39 +17,17 @@ var (
 	ErrResultTooLarge = errors.New("git: result too large")
 )
 
-// MetadataDirectory is where a working tree keeps repository state; a
-// submodule records it as a file instead of a directory.
-const MetadataDirectory = ".git"
-
-const fatalExitCode = 128
-
 type Workspace struct{ Command process.Executable }
 
+// IsRepo reads an absent repository from the marker's layout. Once a repository
+// is there, every refusal by Git, such as unsafe ownership, is an error.
 func (w Workspace) IsRepo(ctx context.Context, dir string) (bool, error) {
-	if err := frame.ContextError(ctx); err != nil {
-		return false, fmt.Errorf("git rev-parse --is-inside-work-tree: %w", err)
+	marker, err := FindMarker(dir)
+	if err != nil || marker == "" || leadsNowhere(marker) {
+		return false, err
 	}
-	args := []string{"rev-parse", "--is-inside-work-tree"}
-	// The only expected negative result is identified from Git's stable English
-	// diagnostic. Exit 128 alone is not enough: unsafe ownership, corrupt
-	// metadata, and an unreadable repository use the same status and must remain
-	// observable to the caller.
-	result, err := w.Command.At(ctx, dir, args...)
-	if err != nil {
-		return false, gitProcessError(args, err)
-	}
-	if result.ExitCode != 0 {
-		diagnostic := strings.TrimSpace(result.Stderr)
-		if result.ExitCode == fatalExitCode && isNotRepositoryDiagnostic(diagnostic) {
-			return false, nil
-		}
-		return false, gitExitError(args, result.ExitCode, diagnostic)
-	}
-	return bytes.Equal(bytes.TrimSpace(result.Stdout), []byte("true")), nil
-}
-
-func isNotRepositoryDiagnostic(diagnostic string) bool {
-	return strings.HasPrefix(diagnostic, "fatal: not a git repository")
+	inside, err := w.run(ctx, dir, "rev-parse", "--is-inside-work-tree")
+	return bytes.Equal(bytes.TrimSpace(inside), []byte("true")), err
 }
 
 func (w Workspace) RemoveWorktree(ctx context.Context, commonDir, registration, checkout, expectedHead string) (removed bool, err error) {

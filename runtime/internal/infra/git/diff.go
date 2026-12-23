@@ -38,11 +38,8 @@ func (w Workspace) Compare(ctx context.Context, dir string, mode diff.Mode, budg
 		result = value
 		return process.Result{}, err
 	})
-	if err != nil {
+	if _, err := readCommandOutput([]string{"rev-parse", "--show-toplevel"}, observed, err, 0); err != nil {
 		return diff.Result{}, err
-	}
-	if observed.ExitCode != 0 {
-		return diff.Result{}, ErrNotRepo
 	}
 	return result, nil
 }

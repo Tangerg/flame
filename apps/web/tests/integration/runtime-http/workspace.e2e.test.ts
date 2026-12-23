@@ -1698,6 +1698,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       plainListing.items.toSorted((a, b) => a.path.localeCompare(b.path)),
     );
     expect(plainIncludingIgnored.items.some((entry) => entry.path === ".git")).toBe(false);
+    await expect(files.list({ ...plain, recursive: true })).resolves.toMatchObject({
+      items: [{ path: "visible.txt", kind: "file" }],
+    });
+    await expect(
+      files.search({ workspaceId: plain.workspaceId, query: "visible", in: "content" }),
+    ).resolves.toMatchObject({ items: [{ path: "visible.txt" }] });
     const outsidePlainRoot = join(fixture.suiteRoot, "workspace-side-api-outside");
     await mkdir(outsidePlainRoot);
     await writeFile(join(outsidePlainRoot, "secret.txt"), "secret\n");
