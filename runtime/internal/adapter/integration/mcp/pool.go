@@ -32,29 +32,20 @@ var _ mcpapp.Connections = (*Pool)(nil)
 func Open(
 	ctx context.Context,
 	lifetime context.Context,
-	servers []mcpserver.Server,
 	oauthSessions oauthSessionStore, registry sourceRegistry, programs []string,
 	publish invalidation.Publish,
 ) (*Pool, error) {
 	if lo.IsNil(registry) || publish == nil {
 		return nil, errors.New("mcp connection: source registry and invalidation publisher are required")
 	}
-	startup := make([]mcpserver.Server, 0, len(servers))
-	for _, server := range servers {
-		if _, installed := server.Source.Origin().Installation(); !installed && server.Enabled && !server.OnDemand {
-			startup = append(startup, server)
-		}
-	}
+	// External connections are restored by the connector after plugin recovery.
 	pool := &Pool{activity: make(map[mcpserver.ID]serverActivity), programs: programs, registry: registry, publish: publish}
-	inner, err := newConnections(ctx, lifetime, startup, oauthSessions)
+	inner, err := newConnections(ctx, lifetime, oauthSessions)
 	if err != nil {
 		return nil, err
 	}
 	inner.authorizationReady = func(id mcpserver.ID) { publish.Notify(invalidation.ForMCP(id)) }
 	pool.inner = inner
-	if err := inner.start(startup, pool.connectionLaunch); err != nil {
-		return nil, err
-	}
 	return pool, nil
 }
 

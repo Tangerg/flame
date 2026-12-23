@@ -36,7 +36,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	owner, err := newConnections(t.Context(), t.Context(), []mcpserver.Server{original}, stores.MCPAuthorization())
+	owner, err := newConnections(t.Context(), t.Context(), stores.MCPAuthorization())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -123,10 +123,10 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	key := info.Key()
 	item := testsupport.Must(rt.GetItem(ctx, protocol.GetItemRequest{SessionKey: key, ItemID: childItemID.ItemID.String()}))
 	roles := testsupport.Must(rt.ListRoles(ctx, protocol.ListRolesRequest{Role: pluginsdk.FeedbackReference}))
-	if item.EvidenceDigest == "" || len(roles.Data) != 1 || roles.Data[0].Selected == nil {
+	if item.EvidenceDigest == "" || len(roles.Data) != 1 || roles.Data[0].Resolved == nil {
 		t.Fatalf("child evidence or selected source missing: %+v, %+v", item, roles)
 	}
-	vote := protocol.FeedbackRequest{SessionKey: key, Observation: protocol.Observation{Target: protocol.Ref{Type: "Item", ID: item.ID}, Source: *roles.Data[0].Selected, Digest: item.EvidenceDigest, Payload: jsontext.Value(`{"rating":"negative","text":"  misses the requested behavior  "}`)}}
+	vote := protocol.FeedbackRequest{SessionKey: key, Observation: protocol.Observation{Target: protocol.Ref{Type: "Item", ID: item.ID}, Source: *roles.Data[0].Resolved, Digest: item.EvidenceDigest, Payload: jsontext.Value(`{"rating":"negative","text":"  misses the requested behavior  "}`)}}
 	var notes []string
 	for range 5 {
 		accepted, err := rt.RecordFeedback(ctx, vote, protocol.CommandOptions{IdempotencyKey: rand.Text()})

@@ -57,7 +57,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     await plugins.setEnabled({ ...installationTarget(first), enabled: false });
     expect(await canPropose()).toBe(false);
     await expect(bindings.roles({ role })).resolves.toMatchObject({
-      items: [{ selected: author, candidates: [] }],
+      items: [
+        {
+          choice: {
+            installationId: author.installationId,
+            contributionId: author.contributionId,
+            contractDigest: author.contractDigest,
+          },
+          availability: "disabled",
+          resolved: null,
+          candidates: [],
+        },
+      ],
     });
     await expect(
       fixture.client.commands.get({ key: review.idempotencyKey }),
@@ -77,7 +88,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     const next = choice?.candidates.find((candidate) => candidate.installationId === second.id);
     if (!choice || !next) throw new Error("Missing second proposal author");
     const selected = await bindings.choose({ role, version: choice.version, selected: next });
-    expect(selected.selected).toEqual(next);
+    expect(selected.resolved).toEqual(next);
     expect(await canPropose()).toBe(true);
     await expect(skills.proposals({ workspaceId, status: "approved" })).resolves.toMatchObject({
       items: [],
@@ -100,7 +111,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     const client = fixture.client;
     expect(await canPropose()).toBe(false);
     await expect(client.bindings.roles({ role })).resolves.toMatchObject({
-      items: [{ selected: null }],
+      items: [{ choice: null, resolved: null, availability: "unselected" }],
     });
     expect(await managedSkillTarget(client, name)).toEqual(archived);
     await client.skills.setState({ ...archived, state: "active" });

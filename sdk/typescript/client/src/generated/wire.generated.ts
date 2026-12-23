@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.378aaf444d01cfc4dbb709af402890f59500ced6578f6e1b3cfcea74ab7f1498";
+export const PROTOCOL_VERSION = "flame.rpc.0ecf120d4fef9c0c450b903a482f92f3126e1f5bf074709d9c4a437a41164e8f";
 
 export const ARCHIVE_REVISION = "flame.archive.2";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -658,6 +658,14 @@ export interface BackgroundRun {
   trigger: TriggerRef;
 }
 
+export type BindingAvailability = "available" | "unselected" | "missing" | "disabled" | "incompatible";
+
+export interface BindingChoice {
+  contractDigest: string;
+  contributionId: string;
+  installationId: string;
+}
+
 export type BindingKind = "requirements" | "composition";
 
 export type Block =
@@ -868,8 +876,14 @@ export interface ComposeRequest {
 export interface Composition {
   candidates: Source[];
   contract: string;
-  members: Source[];
+  members: CompositionMember[];
   version: string;
+}
+
+export interface CompositionMember {
+  availability: BindingAvailability;
+  choice: BindingChoice;
+  resolved: Source | null;
 }
 
 export interface Condition {
@@ -2261,10 +2275,12 @@ export type PluginInputStateType = "unset" | "configured" | "value";
 export interface PluginInstallation {
   disabledServers: string[];
   disabledSkills: string[];
+  distributionDigest?: string;
   enabled: boolean;
   followCatalogId?: string;
   id: string;
   inputs: Record<string, PluginInputState>;
+  management: PluginManagement;
   presentation: PluginPresentation;
   realization: PluginRealization;
   selected: ReleaseSummary;
@@ -2283,6 +2299,8 @@ export interface PluginLocaleCatalog {
   messages: Record<string, string>;
   tag: string;
 }
+
+export type PluginManagement = "manual" | "distribution";
 
 export interface PluginMethod {
   audience: string;
@@ -2959,9 +2977,11 @@ export interface Risk {
 export type RiskLevel = "low" | "medium" | "high" | "critical" | "unknown";
 
 export interface Role {
+  availability: BindingAvailability;
   candidates: Source[];
+  choice: BindingChoice | null;
+  resolved: Source | null;
   role: string;
-  selected: Source | null;
   version: string;
 }
 
@@ -3324,6 +3344,13 @@ export interface SetPlanModeRequest {
 export interface SetPluginEnablementRequest {
   enabled: boolean;
   installationId: string;
+  release: string;
+  version: string;
+}
+
+export interface SetPluginManagementRequest {
+  installationId: string;
+  management: PluginManagement;
   release: string;
   version: string;
 }
@@ -3902,6 +3929,7 @@ export const WIRE_ENUMS = {
   ApprovalSubjectType: ["all", "exact", "glob"],
   AssetPurpose: ["module", "asset", "locale"],
   AttemptState: ["reserved", "sent", "succeeded", "failed", "unknown", "notSent"],
+  BindingAvailability: ["available", "unselected", "missing", "disabled", "incompatible"],
   BindingKind: ["requirements", "composition"],
   BlockKind: ["text", "image", "attachment", "link", "excerpt", "restricted"],
   BodyState: ["included", "pending", "redacted", "expired", "notRequested", "secret"],
@@ -3968,6 +3996,7 @@ export const WIRE_ENUMS = {
   PluginComponentType: ["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"],
   PluginDiagnosticCode: ["unknownField", "invalidDeclaration", "unsupportedContribution", "componentLimit", "invalidDependencies", "unavailableComponent"],
   PluginInputStateType: ["unset", "configured", "value"],
+  PluginManagement: ["manual", "distribution"],
   PluginPresentation: ["admitted", "withheld"],
   PluginRealization: ["available", "unavailable"],
   PluginThemeScheme: ["dark", "light"],

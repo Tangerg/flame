@@ -1355,6 +1355,14 @@ export const en = {
   "packages.releaseCatalog": "Trusted catalog ID",
   "packages.releaseTrackingContext":
     "Stage stable updates in this major version for review. Clear the catalog ID to stop tracking.",
+  "packages.pinRelease": "Pin current release",
+  "packages.followDistribution": "Follow Flame updates on startup",
+  "packages.distributionManaged": "Updates with Flame",
+  "packages.distributionPaused": "Flame updates paused while a release is staged",
+  "packages.distributionPending":
+    "The bundled update has not been applied. Restart the Runtime or review the release.",
+  "packages.distributionMissing":
+    "This plugin is no longer bundled with Flame. The installed release has been kept.",
   "packages.releasePinned": "Pinned",
   "packages.releaseFollowing": "Following {{catalog}}",
   "packages.releasePaused": "Paused while a release is staged · {{catalog}}",

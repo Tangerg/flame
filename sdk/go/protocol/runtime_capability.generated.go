@@ -108,6 +108,7 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[InstallPluginRequest, *PluginInstallation]("plugins.install", frame.Command),
 	unaryRuntimeMethod[StagePluginRequest, *PluginInstallation]("plugins.stage", frame.Command),
 	unaryRuntimeMethod[SelectPluginRequest, *PluginInstallation]("plugins.select", frame.Command),
+	unaryRuntimeMethod[SetPluginManagementRequest, *PluginInstallation]("plugins.setManagement", frame.Command),
 	unaryRuntimeMethod[SetPluginReleaseTrackingRequest, *PluginInstallation]("plugins.track", frame.Command),
 	unaryRuntimeMethod[ConfigurePluginRequest, *PluginInstallation]("plugins.configure", frame.Command),
 	unaryRuntimeMethod[SetPluginEnablementRequest, *PluginInstallation]("plugins.setEnabled", frame.Command),

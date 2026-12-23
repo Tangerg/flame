@@ -52,6 +52,7 @@ type installationStore interface {
 	Store
 	Stage(context.Context, string, plugin.StagedRelease) error
 	SaveReleaseTracking(context.Context, identity.InstallationID, string, string) error
+	SaveManagement(context.Context, identity.InstallationID, string, plugin.Management) error
 }
 
 type Coordinator struct {
@@ -90,13 +91,15 @@ func New(lifetime context.Context, framework *FrameworkDefinitions, store instal
 }
 
 type Inspection struct {
-	Version       string
-	View          plugin.View
-	Selected      plugin.Release
-	Staged        *plugin.Release
-	FollowCatalog string
-	Realization   Realization
-	Presentation  Presentation
+	Management         plugin.Management
+	DistributionDigest framevalue.Digest
+	Version            string
+	View               plugin.View
+	Selected           plugin.Release
+	Staged             *plugin.Release
+	FollowCatalog      string
+	Realization        Realization
+	Presentation       Presentation
 }
 
 func (c *Coordinator) installationSnapshot(ctx context.Context, id identity.InstallationID) (plugin.Snapshot, error) {
@@ -154,7 +157,7 @@ func (c *Coordinator) List(ctx context.Context) ([]Inspection, error) {
 		if err != nil {
 			return nil, fmt.Errorf("plugins: observe installation %s: %w", snapshot.Installation.ID(), err)
 		}
-		inspection, err := inspect(snapshot, realization)
+		inspection, err := c.inspect(snapshot, realization)
 		if err != nil {
 			return nil, err
 		}
@@ -163,13 +166,16 @@ func (c *Coordinator) List(ctx context.Context) ([]Inspection, error) {
 	return result, nil
 }
 
-func inspect(snapshot plugin.Snapshot, realization Realization) (Inspection, error) {
+func (c *Coordinator) inspect(snapshot plugin.Snapshot, realization Realization) (Inspection, error) {
 	installation, selected := snapshot.Installation, snapshot.Selected
 	view, err := installation.View(selected)
 	if err != nil {
 		return Inspection{}, err
 	}
-	inspection := Inspection{Realization: realization, Version: snapshot.Version, View: view, Selected: selected, Staged: snapshot.Staged, FollowCatalog: snapshot.FollowCatalog}
+	inspection := Inspection{Management: snapshot.Management, Realization: realization, Version: snapshot.Version, View: view, Selected: selected, Staged: snapshot.Staged, FollowCatalog: snapshot.FollowCatalog}
+	if target, ok := c.sources.DistributionTarget(installation.DistributionEntry()); ok {
+		inspection.DistributionDigest = target.Source.SHA256
+	}
 	inspection.Presentation = PresentationWithheld
 	if installation.Enabled() && inspection.Realization.Release == ReleaseAvailable {
 		inspection.Presentation = PresentationAdmitted
@@ -208,7 +214,7 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	if err != nil {
 		return err
 	}
-	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
+	intent := InstallationIntent{Management: plugin.Manual, settle: func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
 		if change.Before != nil || change.After == nil || change.After.ID != id.Host() || change.After.Release != installation.Selected() {
 			return plugin.ErrStale
 		}
@@ -228,8 +234,8 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	return nil
 }
 
-func (c *Coordinator) currentFrameworkInstallation(snapshot plugin.Snapshot) (framehost.InstallationRecord, error) {
-	expected, found := c.framework.host.Installation(snapshot.Installation.ID().Host())
+func (d *FrameworkDefinitions) currentFrameworkInstallation(snapshot plugin.Snapshot) (framehost.InstallationRecord, error) {
+	expected, found := d.host.Installation(snapshot.Installation.ID().Host())
 	if !found {
 		return framehost.InstallationRecord{}, plugin.ErrNotFound
 	}
@@ -259,20 +265,21 @@ func changedServerIDs(installation plugin.Installation, before plugin.Snapshot, 
 	return ids, nil
 }
 
-func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, after plugin.Release, intent InstallationIntent) error {
-	expected, err := c.currentFrameworkInstallation(before)
+func (d *FrameworkDefinitions) update(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, after plugin.Release, intent InstallationIntent) error {
+	expected, err := d.currentFrameworkInstallation(before)
 	if err != nil {
 		return err
 	}
-	config, err := c.framework.installationConfig(installation, after)
+	config, err := d.installationConfig(installation, after)
 	if err != nil {
-		return err
+		return FrameworkError(err)
 	}
 	intent.ExpectedVersion = before.Version
+	intent.release = after
 	config.Intent = intent
 	// The acknowledgement belongs to the committed installation. Each new backend acquisition
 	// joins prior instances before opening a session, so existing Uses can drain independently.
-	_, err = c.framework.host.Update(ctx, expected, config)
+	_, err = d.host.Update(ctx, expected, config)
 	return FrameworkError(err)
 }
 
@@ -348,7 +355,7 @@ func (c *Coordinator) prepareReceipt(ctx context.Context, installation plugin.In
 			if current.Selected.Digest() != release.Digest() || current.Installation.Enabled() != installation.Enabled() || !current.Installation.SameConfiguration(installation) {
 				return Inspection{}, plugin.ErrStale
 			}
-			return inspect(current, realization)
+			return c.inspect(current, realization)
 		})
 	}, nil
 }

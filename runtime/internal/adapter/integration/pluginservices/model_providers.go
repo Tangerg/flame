@@ -78,23 +78,23 @@ func (p *ModelProviders) heldReleases(_ context.Context, installation frame.Inst
 	return releases, nil
 }
 
-func (p *ModelProviders) selectedBinding(ctx context.Context, role string) (plugins.ContributionBinding, plugins.SelectionState, error) {
+func (p *ModelProviders) selectedBinding(ctx context.Context, role string) (plugins.ContributionBinding, plugin.Availability, error) {
 	return plugins.SelectedContributionForRole(ctx, p.config.Framework, p.config.Installations, p.config.Selections, p.contract, role)
 }
 
 func (p *ModelProviders) acquireSelected(ctx context.Context, provider string) (*providerUse, error) {
 	var binding plugins.ContributionBinding
 	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
-		var state plugins.SelectionState
+		var state plugin.Availability
 		var err error
 		binding, state, err = p.selectedBinding(ctx, extension.ModelProviderRole(provider))
 		if err != nil {
 			return err
 		}
 		switch state {
-		case plugins.SelectionAbsent:
+		case plugin.Unselected:
 			return errors.Join(plugin.ErrUnavailable, modelapp.ErrProviderUnsupported)
-		case plugins.SelectionActive:
+		case plugin.Available:
 			return nil
 		default:
 			return plugin.ErrUnavailable
@@ -173,7 +173,7 @@ func (p *ModelProviders) Profiles(ctx context.Context, filter string) (map[strin
 			if err != nil {
 				return err
 			}
-			if state == plugins.SelectionActive {
+			if state == plugin.Available {
 				bySource[binding] = append(bySource[binding], id)
 			}
 		}
@@ -208,18 +208,16 @@ func (p *ModelProviders) CheckSource(ctx context.Context, id string, source exte
 		return err
 	}
 	record := choice.Snapshot()
-	if !found || record.Installation.String() != source.InstallationID || record.Release.String() != source.Release || record.Contribution.String() != source.Contribution {
+	if !found || !record.Selected() || record.Choice.Installation.String() != source.InstallationID || record.Choice.Contribution.String() != source.Contribution {
 		return modelapp.ErrProviderChanged
 	}
-	installation, found, err := p.config.Installations.Get(ctx, record.Installation)
+	installation, found, err := p.config.Installations.Get(ctx, record.Choice.Installation)
 	if err != nil {
 		return err
 	}
-	if !found {
+	declaration, state := record.Resolve(installation)
+	if !found || state != plugin.Available || installation.Selected.Digest().String() != source.Release || declaration.Contract != p.contract.Identity() {
 		return modelapp.ErrProviderChanged
-	}
-	if _, err := record.Active(installation); err != nil {
-		return errors.Join(modelapp.ErrProviderChanged, err)
 	}
 	return nil
 }

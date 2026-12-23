@@ -169,11 +169,14 @@ func capabilityDeclarations(encoded framevalue.JSON) (frame.Point[framevalue.JSO
 	if err != nil {
 		return point, frame.Contract[any]{}, err
 	}
-	value, err := frame.NewPortableContract[any]("1", contract.Service())
+	// Frame registers one immutable declaration per name and version. Two
+	// installations may expose the same role with different accepted contracts.
+	version := contract.Identity().Digest().String()
+	value, err := frame.NewPortableContract[any](version, contract.Service())
 	if err != nil {
 		return point, value, err
 	}
-	point, err = frame.NewPortablePoint[framevalue.JSON](contract.Config().Reference, "1", []byte(`{"type":"null"}`), value)
+	point, err = frame.NewPortablePoint[framevalue.JSON](contract.Config().Reference, version, []byte(`{"type":"null"}`), value)
 	return point, value, err
 }
 
@@ -183,11 +186,12 @@ func dataPointDeclarations(contract *plugincontract.Point) (frame.Point[frameval
 		return point, frame.Contract[framevalue.JSON]{}, plugin.ErrInvalid
 	}
 	definition := contract.Definition()
-	value, err := frame.NewDescriptorContract[framevalue.JSON](definition.Reference, "1", contract.Identity().Bytes())
+	version := contract.Identity().Digest().String()
+	value, err := frame.NewDescriptorContract[framevalue.JSON](definition.Reference, version, contract.Identity().Bytes())
 	if err != nil {
 		return point, value, err
 	}
-	point, err = frame.NewPortablePoint[framevalue.JSON](definition.Reference, "1", definition.Value, value)
+	point, err = frame.NewPortablePoint[framevalue.JSON](definition.Reference, version, definition.Value, value)
 	return point, value, err
 }
 

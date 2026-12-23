@@ -111,6 +111,7 @@ var methodMetadata = map[string]methodMeta{
 	"plugins.install":        {Name: "plugins.install", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"plugins.stage":          {Name: "plugins.stage", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"plugins.select":         {Name: "plugins.select", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"plugins.setManagement":  {Name: "plugins.setManagement", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"plugins.track":          {Name: "plugins.track", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"plugins.configure":      {Name: "plugins.configure", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"plugins.setEnabled":     {Name: "plugins.setEnabled", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},

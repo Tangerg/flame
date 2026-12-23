@@ -50,6 +50,15 @@ Frame supplies invocation values in `github.com/Tangerg/frame/sdk/go/call`
 and the process wire in `github.com/Tangerg/frame/sdk/go/process`. Use the
 Flame backend entry for its Runtime callbacks, host methods and Tool exports.
 
+## Plugin lifecycle
+
+Use `ListPlugins` to inspect the selected release and distribution target.
+`SetPluginManagement` changes enrollment at the observed installation version.
+`ListRoles` and `ListCompositions` expose durable choices and their currently
+resolved sources. Submit exact candidates and the observed binding version
+to `ChooseRole` or `Compose`. Only a resolved `protocol.Source` identifies
+a callable release. Retain it with any pending invocation across restarts.
+
 ## Control approvals and Plan mode
 
 Use `GetApprovalMode` to read the Runtime default and gate table. Set

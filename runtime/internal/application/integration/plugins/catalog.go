@@ -19,6 +19,7 @@ type PackageInput struct {
 }
 
 type Catalogs interface {
+	DistributionTarget(string) (CatalogEntry, bool)
 	Trusted(string) bool
 	Entries(context.Context, string) ([]CatalogEntry, error)
 	Acquire(context.Context, PackageInput) (Candidate, error)

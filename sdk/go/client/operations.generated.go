@@ -319,6 +319,9 @@ func (r *Client) StagePlugin(ctx context.Context, request protocol.StagePluginRe
 func (r *Client) SelectPlugin(ctx context.Context, request protocol.SelectPluginRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
 	return r.invoke[protocol.SelectPluginRequest, *protocol.PluginInstallation](ctx, "plugins.select", request, options)
 }
+func (r *Client) SetPluginManagement(ctx context.Context, request protocol.SetPluginManagementRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
+	return r.invoke[protocol.SetPluginManagementRequest, *protocol.PluginInstallation](ctx, "plugins.setManagement", request, options)
+}
 func (r *Client) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
 	return r.invoke[protocol.SetPluginReleaseTrackingRequest, *protocol.PluginInstallation](ctx, "plugins.track", request, options)
 }

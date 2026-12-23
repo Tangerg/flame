@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -60,33 +61,52 @@ func SelectedContribution(ctx context.Context, host framehost.Host, store Store,
 		return ContributionBinding{}, false, plugin.ErrInvalid
 	}
 	binding, state, err := SelectedContributionForRole(ctx, host, store, selections, required, required.Config().Reference)
-	return binding, state == SelectionActive, err
+	return binding, state == plugin.Available, err
 }
 
-type SelectionState uint8
-
-const (
-	SelectionAbsent SelectionState = iota
-	SelectionInactive
-	SelectionActive
-)
-
-func SelectedContributionForRole(ctx context.Context, host framehost.Host, store Store, selections SelectionStore, required *plugincontract.Capability, role string) (ContributionBinding, SelectionState, error) {
+func SelectedContributionForRole(ctx context.Context, host framehost.Host, store Store, selections SelectionStore, required *plugincontract.Capability, role string) (ContributionBinding, plugin.Availability, error) {
 	if !host.Valid() || required == nil || required.Config().Composition != plugincontract.Selection {
-		return ContributionBinding{}, SelectionAbsent, plugin.ErrInvalid
+		return ContributionBinding{}, plugin.Unselected, plugin.ErrInvalid
 	}
-	choice, found, err := selections.Get(ctx, role)
-	if err != nil || !found || !choice.Snapshot().Selected() {
-		return ContributionBinding{}, SelectionAbsent, err
+	var binding ContributionBinding
+	state := plugin.Unselected
+	err := store.ReadSnapshot(ctx, func(tx context.Context) error {
+		selection, found, err := selections.Get(tx, role)
+		if err != nil || !found || !selection.Snapshot().Selected() {
+			return err
+		}
+		record := selection.Snapshot()
+		snapshot, _, err := store.Get(tx, record.Choice.Installation)
+		if err != nil {
+			return err
+		}
+		var declaration plugin.Contribution
+		declaration, state = record.Resolve(snapshot)
+		if state == plugin.Incompatible || state == plugin.Available && declaration.Contract != required.Identity() {
+			state = plugin.Incompatible
+			return plugin.ErrUnavailable
+		}
+		if state != plugin.Available {
+			return nil
+		}
+		binding, err = BindContribution(snapshot, declaration)
+		return err
+	})
+	if err != nil {
+		return ContributionBinding{}, state, err
 	}
-	binding, available, err := resolveContribution(ctx, host, store, required, choice.Snapshot())
-	if !available {
-		return binding, SelectionInactive, err
+	if state == plugin.Available && !ReleaseEnabled(host, binding.Dependency()) {
+		return ContributionBinding{}, plugin.Missing, plugin.ErrUnavailable
 	}
-	return binding, SelectionActive, err
+	return binding, state, nil
 }
 
+// Captured calls never consult the current role choice, including after a
+// provider change. The original release must still admit the exact call.
 func CapturedContribution(ctx context.Context, host framehost.Host, store Store, required *plugincontract.Capability, source extension.ContributionSource) (ContributionBinding, bool, error) {
+	if !host.Valid() || required == nil {
+		return ContributionBinding{}, false, plugin.ErrInvalid
+	}
 	if err := source.Validate(); err != nil {
 		return ContributionBinding{}, false, err
 	}
@@ -98,30 +118,19 @@ func CapturedContribution(ctx context.Context, host framehost.Host, store Store,
 	if err != nil {
 		return ContributionBinding{}, false, err
 	}
-	record := plugin.SelectionRecord{Role: required.Config().Reference, ContributionSource: plugin.ContributionSource{Installation: installation, Release: release, Contribution: plugin.ContributionID(source.Contribution), Contract: required.Config().Reference, ContractDigest: required.Identity().Digest()}}
-	return resolveContribution(ctx, host, store, required, record)
-}
-
-func (b ContributionBinding) ContributionSource() extension.ContributionSource {
-	return extension.ContributionSource{InstallationID: b.InstallationID().String(), Release: b.Digest.String(), Contribution: b.ContributionID.String()}
-}
-
-func resolveContribution(ctx context.Context, host framehost.Host, store Store, required *plugincontract.Capability, record plugin.SelectionRecord) (ContributionBinding, bool, error) {
-	snapshot, found, err := store.Get(ctx, record.Installation)
+	snapshot, found, err := store.Get(ctx, installation)
 	if err != nil || !found {
 		return ContributionBinding{}, false, err
 	}
-	if record.Release != snapshot.Selected.Digest() || record.Contract != required.Config().Reference || record.ContractDigest != required.Identity().Digest() {
-		return ContributionBinding{}, false, plugin.ErrUnavailable
-	}
-	contribution, declared := snapshot.Selected.Contribution(record.Contribution)
-	if !declared || !snapshot.Installation.ServerEnabled(contribution.Server) {
+	exact := plugin.ContributionSource{Installation: installation, Release: release, Contribution: plugin.ContributionID(source.Contribution), Contract: required.Config().Reference, ContractDigest: required.Identity().Digest()}
+	declaration, err := exact.Active(snapshot)
+	if errors.Is(err, plugin.ErrDisabled) {
 		return ContributionBinding{}, false, nil
 	}
-	if contribution.Contract != required.Identity() || !slices.Contains(contribution.SelectionRoles(), record.Role) {
-		return ContributionBinding{}, false, fmt.Errorf("%w: selected contribution contract differs from the consumer requirement", plugin.ErrUnavailable)
+	if err != nil || !slices.Contains(declaration.SelectionRoles(), required.Config().Reference) {
+		return ContributionBinding{}, false, errors.Join(plugin.ErrUnavailable, err)
 	}
-	binding, err := BindContribution(snapshot, contribution)
+	binding, err := BindContribution(snapshot, declaration)
 	if err != nil {
 		return ContributionBinding{}, false, err
 	}
@@ -129,4 +138,8 @@ func resolveContribution(ctx context.Context, host framehost.Host, store Store, 
 		return ContributionBinding{}, false, plugin.ErrUnavailable
 	}
 	return binding, true, nil
+}
+
+func (b ContributionBinding) ContributionSource() extension.ContributionSource {
+	return extension.ContributionSource{InstallationID: b.InstallationID().String(), Release: b.Digest.String(), Contribution: b.ContributionID.String()}
 }

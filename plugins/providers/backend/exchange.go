@@ -175,11 +175,10 @@ func failure(err error) *modelprovider.Failure {
 	case errors.Is(err, errModelExchangeRedirect):
 		result.Kind = modelprovider.ProviderRejected
 	case answered:
-		result.Kind = httpFailureKind(matched.HTTPStatus())
-		// A final authentication or rate-limit refusal establishes a failed
-		// exchange. A gateway timeout or a broken stream cannot do that.
-		if result.Execution == coreinvocation.FailureUnknown && (result.Kind == modelprovider.InvalidCredentials || result.Kind == modelprovider.RateLimited) {
-			result.Execution = coreinvocation.FailureFailed
+		kind, evidence := httpFailure(matched.HTTPStatus())
+		result.Kind = kind
+		if result.Execution == coreinvocation.FailureUnknown {
+			result.Execution = evidence
 		}
 		if result.Kind == modelprovider.RateLimited || result.Kind == modelprovider.ProviderUnavailable {
 			result.RetryAfterMillis = retryAfterMillis(matched.HTTPHeader(), time.Now())
@@ -195,20 +194,22 @@ func failure(err error) *modelprovider.Failure {
 	return result
 }
 
-func httpFailureKind(status int) modelprovider.FailureKind {
+// A final refusal settles this single exchange as failed. It does not prove
+// that no request was sent. A timeout or gateway failure leaves dispatch open.
+func httpFailure(status int) (modelprovider.FailureKind, coreinvocation.FailureKind) {
 	switch {
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return modelprovider.InvalidCredentials
+		return modelprovider.InvalidCredentials, coreinvocation.FailureFailed
 	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout:
-		return modelprovider.Timeout
+		return modelprovider.Timeout, coreinvocation.FailureUnknown
 	case status == http.StatusTooManyRequests:
-		return modelprovider.RateLimited
+		return modelprovider.RateLimited, coreinvocation.FailureFailed
 	case status >= http.StatusInternalServerError:
-		return modelprovider.ProviderUnavailable
+		return modelprovider.ProviderUnavailable, coreinvocation.FailureUnknown
 	case status >= http.StatusBadRequest:
-		return modelprovider.ProviderRejected
+		return modelprovider.ProviderRejected, coreinvocation.FailureFailed
 	default:
-		return modelprovider.Internal
+		return modelprovider.Internal, coreinvocation.FailureUnknown
 	}
 }
 

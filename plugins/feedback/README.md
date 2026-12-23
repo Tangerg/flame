@@ -11,9 +11,10 @@ latest finished assistant reply and submits its Session, Run and Item IDs
 together with the contributing release. For example, enter
 `/feedback {"criteria":{"traceability":"met"},"text":"Sources are traceable."}`.
 
-Existing installations need the current `flame.feedback` release and an
-explicit provider selection for `flame.feedback.v2`. Programmatic clients send
-the selected source from `bindings.roles`, the Item’s `evidenceDigest` as `digest`, and the provider’s JSON value in `feedback.record.payload`. Runtime records the
+A compatible rebuild preserves the `flame.feedback.v2` choice. Programmatic
+clients send its `resolved` source from `bindings.roles`, the Item’s
+`evidenceDigest` as `digest`, and the provider’s JSON value in
+`feedback.record.payload`. Runtime records the
 submitting owner or exact component separately from the selected provider.
 
 Both the first submission and an original retry enter `ComponentContext.track`

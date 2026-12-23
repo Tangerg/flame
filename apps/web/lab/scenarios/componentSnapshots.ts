@@ -512,6 +512,7 @@ export function visualPackage(
 ) {
   const selected = { digest, name, packageVersion: "2.0.0", isolated: false, description: "" };
   const installation: PluginInstallation = {
+    management: "manual",
     id,
     source: { kind: "catalog", catalogId: "visual", entryId: name, sha256: digest },
     enabled: true,
@@ -582,6 +583,17 @@ export const VISUAL_PACKAGES = sources.map(([source, server, contract]) =>
 
 export const VISUAL_PLUGIN_PROVIDERS: Role[] = VISUAL_PACKAGES.flatMap(({ release }) =>
   release.contributions.flatMap(({ source, roles }) =>
-    roles.map((role) => ({ role, version: "1", selected: source, candidates: [source] })),
+    roles.map((role) => ({
+      role,
+      version: "1",
+      availability: "available",
+      choice: {
+        installationId: source.installationId,
+        contributionId: source.contributionId,
+        contractDigest: source.contractDigest,
+      },
+      resolved: source,
+      candidates: [source],
+    })),
   ),
 );

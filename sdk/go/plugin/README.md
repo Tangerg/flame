@@ -81,8 +81,9 @@ Every unit imports `host` and one `runtime.<namespace>` per Runtime method
 namespace, and exports `receipts` and `tools` alongside its contributions.
 `Setup.Runtime` exposes all methods through a single client. The imports must
 come from the backend's own host unit. In an isolated package `Setup.Runtime`,
-`Setup.Host` and `Setup.Installation` are empty. Rebuild and rebind managed
-backends when these imports change. Frame verifies the exact set at startup.
+`Setup.Host` and `Setup.Installation` are empty. Rebuild managed backends
+when these imports change. Frame verifies the exact set at startup. A saved
+provider choice needs new approval when its contribution contract changes.
 
 `Prepare` runs once per activation and returns an implementation for
 every member of every declared contribution. Register cleanup with

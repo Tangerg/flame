@@ -31,7 +31,7 @@ func (m MethodMeta) checkAudience(ctx context.Context) error {
 	}
 	if backend || component {
 		switch m.Name {
-		case HostOpenRealm, HostAcquire, HostSeal, PluginsInstall, PluginsStage, PluginsSelect, PluginsSetReleaseTracking, PluginsConfigure, PluginsSetEnablement, PluginsUninstall, PluginsRetention, BindingsChoose, BindingsCompose:
+		case HostOpenRealm, HostAcquire, HostSeal, PluginsInstall, PluginsStage, PluginsSelect, PluginsSetManagement, PluginsSetReleaseTracking, PluginsConfigure, PluginsSetEnablement, PluginsUninstall, PluginsRetention, BindingsChoose, BindingsCompose:
 			return protocol.ErrForbidden
 		}
 	}

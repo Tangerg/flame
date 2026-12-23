@@ -32,6 +32,9 @@ func (c *Coordinator) SetReleaseTracking(ctx context.Context, target Installatio
 		if err != nil {
 			return err
 		}
+		if catalog != "" && current.Management != plugin.Manual {
+			return fmt.Errorf("%w: catalog tracking requires manual release management", plugin.ErrUntrusted)
+		}
 		if catalog != "" && !releasecatalog.Stable(current.Selected.Version()) {
 			return fmt.Errorf("%w: following requires a selected stable semantic version", plugin.ErrUntrusted)
 		}

@@ -28,7 +28,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	r.poMCPTools(server(first), memoryToolsReady)
 	r.poMCPTools(server(second), memoryToolsReady)
 	choice := r.role("memory")
-	if choice.Selected != nil || len(choice.Candidates) != 2 {
+	if choice.Choice != nil || len(choice.Candidates) != 2 {
 		t.Fatalf("expected two unselected memory candidates, got %+v", choice)
 	}
 	wrong := first.source("memory-provider")
@@ -39,7 +39,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	} {
 		r.mustFail(delivery.BindingsChoose, invalid, rand.Text(), protocol.ErrRoleInvalid)
 	}
-	if current := r.role("memory"); current.Selected != nil || current.Version != choice.Version {
+	if current := r.role("memory"); current.Choice != nil || current.Version != choice.Version {
 		t.Fatalf("refused choice changed configuration: %+v", current)
 	}
 	choose := func(value *installedFixture, key string) {
@@ -73,17 +73,17 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(second.ID, false), fixtureCommandKey("disable-selected"))
 	choice = r.role("memory")
-	if choice.Selected == nil || choice.Selected.InstallationID != second.ID || len(choice.Candidates) != 1 {
+	if choice.Choice == nil || choice.Choice.InstallationID != second.ID || choice.Resolved != nil || choice.Availability != protocol.BindingDisabled || len(choice.Candidates) != 1 {
 		t.Fatalf("availability changed composition: %+v", choice)
 	}
 	clear := protocol.ChooseRoleRequest{Role: choice.Role, Version: choice.Version, Selected: nil}
 	cleared := r.must(delivery.BindingsChoose, clear, fixtureCommandKey("clear-role")).(*protocol.Role)
-	if cleared.Selected != nil || cleared.Version == choice.Version {
+	if cleared.Choice != nil || cleared.Version == choice.Version {
 		t.Fatalf("clear did not advance the role: %+v", cleared)
 	}
 	r.mustFail(delivery.BindingsChoose, clear, fixtureCommandKey("stale-clear"), protocol.ErrSourceChanged)
 	r = reopenPluginRuntime(t, r, &cfg)
-	if restored := r.role("memory"); restored.Selected != nil || restored.Version != cleared.Version {
+	if restored := r.role("memory"); restored.Choice != nil || restored.Version != cleared.Version {
 		t.Fatalf("empty choice lost its revision: %+v", restored)
 	}
 }

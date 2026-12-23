@@ -209,7 +209,7 @@ func selectedMaintainer(snapshot plugin.Snapshot, contribution plugin.Contributi
 	roles := contribution.SelectionRoles()
 	return len(roles) == 0 || slices.ContainsFunc(selections, func(selection plugin.ProviderSelection) bool {
 		current := selection.Snapshot()
-		return current.Matches(snapshot, contribution) && slices.Contains(roles, current.Role)
+		return current.Matches(snapshot, contribution)
 	})
 }
 

@@ -79,7 +79,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
       const before = await published();
       expect(before).toEqual(expect.arrayContaining([...removed]));
       const [initial] = await bindings.roles({ role }).autoPagingToArray();
-      if (!initial?.selected) throw new Error("missing selected role " + role);
+      if (!initial?.resolved) throw new Error("missing selected role " + role);
       const { card, preferences } = await sessions.create({ workspaceId: fixture.workspaceId });
       const names: TopicName[] = [
         "bindings",
@@ -119,7 +119,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
         expect(await published()).toEqual(before.filter((name) => !removed.includes(name)));
       } finally {
         await close();
-        await bindings.choose({ role, version: cleared.version, selected: initial.selected });
+        await bindings.choose({ role, version: cleared.version, selected: initial.resolved });
       }
     },
   );
@@ -702,13 +702,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     await awaitRun(client, started);
     const item = (await client.items.list({ ...runKey(started), kind: ["assistant"] })).items[0]!;
     const [role] = await client.bindings.roles({ role: "flame.feedback.v2" }).autoPagingToArray();
-    if (!item.evidenceDigest || !role?.selected)
+    if (!item.evidenceDigest || !role?.resolved)
       throw new Error("Missing evidence or selected source");
     const target = {
       ...sessionKey(started),
       target: { type: "Item", id: item.id },
       digest: item.evidenceDigest,
-      source: role.selected,
+      source: role.resolved,
     };
     const request = { ...target, payload: { rating: "positive", text: "retained by source" } };
     const storage = new MemoryMutationStorage();

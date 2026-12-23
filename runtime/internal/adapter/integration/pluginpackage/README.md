@@ -5,6 +5,10 @@ owns release bytes, digests and leases. This adapter checks that `plugin.json`
 describes the same package and version as `manifest.json`. The author tool
 and Runtime both use `plugins.ProjectFrameworkDeclaration`. A hidden unit,
 changed import, substituted interpreter or relabeled contract fails admission.
+Dynamic contributor and value-point declarations derive their Frame version
+from the normalized Flame contract digest. A logical reference can therefore
+have distinct installed revisions. A binding always resolves to the exact
+contract its consumer accepted.
 
 [`BuildRelease`](author.go) includes the compiled module graph and executable
 artifacts. A directory and its ZIP have the same release identity. Use

@@ -1,0 +1,269 @@
+package bootstrap
+
+import (
+	"bytes"
+	json "encoding/json/v2"
+	"os"
+	"path/filepath"
+	"testing"
+
+	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+)
+
+func distributionRuntime(t *testing.T, preset string) assemblyConfig {
+	t.Helper()
+	cfg := testRuntimeConfig(t)
+	cfg.initializeDistribution = true
+	cfg.deployment = testsupport.Must(localruntime.DistributionAt(t.TempDir()))
+	root := cfg.deployment.PluginDirectory()
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, distributionPresetFile), []byte(preset), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.distribution = testsupport.Must(readDistributionPreset(root))
+	for name := range cfg.distribution.Packages {
+		if err := os.CopyFS(filepath.Join(root, name), os.DirFS(filepath.Join(firstPartyPackages, name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return cfg
+}
+
+func listedInstallations(r *poMCPRuntime) map[string]protocol.PluginInstallation {
+	r.t.Helper()
+	page := r.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation])
+	result := make(map[string]protocol.PluginInstallation)
+	for _, row := range page.Data {
+		if _, duplicate := result[row.Selected.Name]; duplicate {
+			r.t.Fatalf("duplicate installation %q", row.Selected.Name)
+		}
+		result[row.Selected.Name] = row
+	}
+	return result
+}
+
+func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.T) {
+	cfg := distributionRuntime(t, `{
+        "packages":{"memory":true,"guardrails":true,"feedback":true,"brand":false,"locale-zh":true},
+        "providers":[{"package":"flame.memory","contribution":"memory-provider"},{"package":"flame.feedback","contribution":"feedback"}],
+        "workspaceTools":"read-only"
+    }`)
+	r := poMCPOpen(t, cfg)
+	first := listedInstallations(r)
+	memory := first["flame.memory"]
+	server := new(installedServerKey(memory.ID, "memory"))
+	r.poMCPTools(server, memoryToolsReady)
+	original := r.role("memory")
+	if original.Choice == nil || original.Resolved == nil || original.Resolved.Release != memory.Selected.Digest {
+		t.Fatalf("missing initial choice: %+v", original)
+	}
+	input := memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "kept across distributions"}
+	request := memoryAddRequest(r, input)
+	key := fixtureCommandKey("add-before-upgrade")
+	r.must(delivery.PluginsCall, request, key)
+	guard := r.pluginInstallation(first["flame.guardrails"].ID)
+	ref := testsupport.Must(pluginsdk.ModelInputContract()).Config().Reference
+	compose := r.compose(ref, guard.source("guardrails-input"))
+	composed := r.must(delivery.BindingsCompose, compose, fixtureCommandKey("compose-before-upgrade")).(*protocol.Composition)
+	feedback := r.role(pluginsdk.FeedbackReference)
+	r.must(delivery.BindingsChoose, protocol.ChooseRoleRequest{Role: feedback.Role, Version: feedback.Version}, fixtureCommandKey("clear-feedback"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(first["flame.feedback"].ID, false), fixtureCommandKey("disable-feedback"))
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(first["flame.brand"].ID), fixtureCommandKey("remove-brand"))
+	locale := first["flame.locale.zh"]
+	pin := protocol.SetPluginManagementRequest{ReleaseID: selectedRelease(&locale), Version: locale.Version, Management: protocol.PluginManual}
+	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
+	rejected := r.invoke(delivery.PluginsSetManagement, pin, fixtureCommandKey("pin-locale"))
+	allowReceipt()
+	if rejected.Failure == nil || r.installation(locale.ID).Version != locale.Version {
+		t.Fatal("pin escaped the refused command transaction")
+	}
+	pinned := r.must(delivery.PluginsSetManagement, pin, fixtureCommandKey("pin-locale")).(*protocol.PluginInstallation)
+	r.close()
+
+	for name := range cfg.distribution.Packages {
+		rebuildPackage(t, filepath.Join(cfg.deployment.PluginDirectory(), name))
+	}
+	r = reopenPluginRuntime(t, r, &cfg)
+	second := listedInstallations(r)
+	if len(second) != 4 || second["flame.brand"].ID != "" {
+		t.Fatal("distribution recreated an uninstalled package")
+	}
+	for name, current := range second {
+		old := first[name]
+		if current.ID != old.ID || current.DistributionDigest == "" || current.DistributionDigest == old.Selected.Digest {
+			t.Fatalf("installation identity or new target lost for %s: %+v", name, current)
+		}
+		if name == locale.Selected.Name {
+			if current.Management != protocol.PluginManual || current.Version != pinned.Version || current.Selected != locale.Selected {
+				t.Fatalf("manual pin was overridden: %+v", current)
+			}
+			continue
+		}
+		if current.Management != protocol.PluginDistribution || current.Selected.Digest != current.DistributionDigest || current.Version == old.Version || current.Staged != nil {
+			t.Fatalf("distribution did not replace the selected release for %s: %+v", name, current)
+		}
+	}
+	if second["flame.feedback"].Enabled || r.role(feedback.Role).Choice != nil {
+		t.Fatal("upgrade reapplied first-run defaults")
+	}
+	active := r.role("memory")
+	if active.Choice == nil || *active.Choice != *original.Choice || active.Resolved == nil || active.Resolved.Release != second["flame.memory"].Selected.Digest || active.Version == original.Version {
+		t.Fatalf("role did not resolve through the upgraded installation: %+v", active)
+	}
+	r.mustFail(delivery.BindingsChoose, protocol.ChooseRoleRequest{Role: "memory", Version: original.Version, Selected: original.Resolved}, fixtureCommandKey("stale-editor"), protocol.ErrSourceChanged)
+	current := r.composition(ref)
+	if len(current.Members) != 1 || current.Members[0].Choice != composed.Members[0].Choice || current.Members[0].Resolved == nil || current.Members[0].Resolved.Release != second["flame.guardrails"].Selected.Digest {
+		t.Fatalf("ordered binding was not preserved: %+v", current)
+	}
+	replayed := r.must(delivery.BindingsCompose, compose, fixtureCommandKey("compose-before-upgrade")).(*protocol.Composition)
+	if replayed.Version != composed.Version || len(replayed.Members) != 1 || replayed.Members[0].Resolved == nil || *replayed.Members[0].Resolved != compose.Members[0] {
+		t.Fatal("upgrade rewrote composition command history")
+	}
+	lookup := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
+	if lookup.Receipt == nil || !lookup.Receipt.MatchesPlugin(request.InvocationTarget) {
+		t.Fatal("command receipt was reattributed to the new release")
+	}
+	r.poMCPTools(server, memoryToolsReady)
+	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("stale-source"), protocol.ErrSourceChanged)
+	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
+	if len(page.Rows) != 1 || page.Rows[0].Content != input.Content {
+		t.Fatalf("installation data was lost or original command was resubmitted: %+v", page.Rows)
+	}
+	enrollment := protocol.SetPluginManagementRequest{ReleaseID: selectedRelease(pinned), Version: pinned.Version, Management: protocol.PluginDistribution}
+	enrolled := r.must(delivery.PluginsSetManagement, enrollment, fixtureCommandKey("follow-locale")).(*protocol.PluginInstallation)
+	if enrolled.Selected != pinned.Selected || enrolled.Management != protocol.PluginDistribution {
+		t.Fatal("enrollment also selected a release")
+	}
+	r = reopenPluginRuntime(t, r, &cfg)
+	if item := r.installation(locale.ID); item.Selected.Digest != second[locale.Selected.Name].DistributionDigest {
+		t.Fatal("enrollment did not take effect on restart")
+	}
+	if r.role("memory").Version != active.Version || r.installation(memory.ID).Version != second["flame.memory"].Version || r.composition(ref).Version != current.Version {
+		t.Fatal("unchanged restart advanced an installation or binding")
+	}
+}
+
+func TestDistributionDefersOnlyRetainedWorkAndRespectsStaging(t *testing.T) {
+	cfg := distributionRuntime(t, `{
+        "packages":{"brand":true,"memory":true},
+        "providers":[{"package":"flame.memory","contribution":"memory-provider"}],
+        "workspaceTools":"read-only"
+    }`)
+	root := cfg.deployment.PluginDirectory()
+	memoryDir := filepath.Join(root, "memory")
+	probeBackend(t, memoryDir, messageFault{method: "flame.memory/add.v3", mode: "response"})
+	r := poMCPOpen(t, cfg)
+	initial := listedInstallations(r)
+	memory := initial["flame.memory"]
+	server := new(installedServerKey(memory.ID, "memory"))
+	r.poMCPTools(server, memoryToolsReady)
+	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "recovered by the original release"})
+	if result := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("withheld-response")); result.Failure == nil {
+		t.Fatal("lost response appeared confirmed")
+	}
+	brand := r.pluginInstallation(initial["flame.brand"].ID)
+	brandDir := filepath.Join(root, "brand")
+	staged := stageCommandReplacement(t, r, brand, brandDir)
+	r.close()
+	rebuildPackage(t, memoryDir)
+	rebuildPackage(t, brandDir)
+	rebuildPackage(t, brandDir)
+	r = reopenPluginRuntime(t, r, &cfg)
+	retained := r.installation(memory.ID)
+	if retained.Version != memory.Version || retained.Selected != memory.Selected || retained.DistributionDigest == memory.Selected.Digest {
+		t.Fatal("distribution displaced an unconfirmed command's original release")
+	}
+	pending := r.installation(brand.ID)
+	if pending.Version != staged.Version || pending.Staged == nil || *pending.Staged != *staged.Staged || pending.DistributionDigest == pending.Staged.Digest {
+		t.Fatal("startup consumed or overwrote a staged candidate")
+	}
+	chosen := r.must(delivery.PluginsSelect, selectStaged(pending), fixtureCommandKey("select-user-archive")).(*protocol.PluginInstallation)
+	if chosen.Management != protocol.PluginManual || chosen.DistributionDigest != "" {
+		t.Fatal("explicitly selected archive still follows the distribution")
+	}
+	r.mustFail(delivery.PluginsSetManagement, protocol.SetPluginManagementRequest{ReleaseID: selectedRelease(chosen), Version: chosen.Version, Management: protocol.PluginDistribution}, fixtureCommandKey("claim-same-name"), protocol.ErrSourceUntrusted)
+	r.poMCPTools(server, memoryToolsReady)
+	r.must(delivery.PluginsCall, request, fixtureCommandKey("withheld-response"))
+	r = reopenPluginRuntime(t, r, &cfg)
+	if r.installation(brand.ID).Selected != chosen.Selected || r.installation(memory.ID).Selected.Digest != retained.DistributionDigest {
+		t.Fatal("startup failed to distinguish pinned and released work")
+	}
+	r.poMCPTools(server, memoryToolsReady)
+	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
+	if len(page.Rows) != 1 {
+		t.Fatalf("recovery did not preserve the single original effect: %+v", page.Rows)
+	}
+}
+
+func TestChangedContractRequiresSeparateReleaseAndBindingDecisions(t *testing.T) {
+	cfg := distributionRuntime(t, `{"packages":{"guardrails":true},"providers":[],"workspaceTools":"read-only"}`)
+	r := poMCPOpen(t, cfg)
+	guard := listedInstallations(r)["flame.guardrails"]
+	ref := testsupport.Must(pluginsdk.ModelInputContract()).Config().Reference
+	original := r.pluginInstallation(guard.ID).source("guardrails-input")
+	choice := r.must(delivery.BindingsCompose, r.compose(ref, original), fixtureCommandKey("choose-original-input")).(*protocol.Composition)
+	r.close()
+
+	dir := filepath.Join(cfg.deployment.PluginDirectory(), "guardrails")
+	contract := filepath.Join(dir, "io.github.tangerg.flame", "contracts", "input.generated.json")
+	descriptor := testsupport.Must(pluginsdk.ModelInputContract()).Descriptor()
+	descriptor.Methods[0].Name += ".revised"
+	changed := testsupport.Must(json.Marshal(descriptor))
+	if err := os.WriteFile(contract, changed, 0600); err != nil {
+		t.Fatal(err)
+	}
+	digest := authorPluginPackage(t, dir).String()
+	r = reopenPluginRuntime(t, r, &cfg)
+	retained := r.installation(guard.ID)
+	if retained.DistributionDigest != digest || retained.Selected != guard.Selected || retained.Version != guard.Version {
+		t.Fatalf("modified contract advanced without review: %s -> %s, target %s", guard.Selected.Digest, retained.Selected.Digest, retained.DistributionDigest)
+	}
+	staged := r.must(delivery.PluginsStage, r.stage(guard.ID, dir), fixtureCommandKey("stage-revised-input")).(*protocol.PluginInstallation)
+	approved := r.must(delivery.PluginsSelect, selectStaged(staged), fixtureCommandKey("approve-release")).(*protocol.PluginInstallation)
+	if approved.Selected.Digest != digest {
+		t.Fatal("manual selection did not activate the reviewed release")
+	}
+	row := r.composition(ref)
+	if len(row.Members) != 1 || row.Members[0].Choice != choice.Members[0].Choice || row.Members[0].Resolved != nil ||
+		row.Members[0].Availability != protocol.BindingIncompatible || len(row.Candidates) != 1 {
+		t.Fatalf("new contract silently inherited an earlier choice: %+v", row)
+	}
+	resolution := protocol.ResolveBindingsRequest{Kind: protocol.BindingComposition, Contract: &ref}
+	if resolved := r.must(delivery.BindingsResolve, resolution, "").(*protocol.Resolved); resolved.Ready || len(resolved.Bindings) != 0 {
+		t.Fatal("failed to withhold an incompatible composition")
+	}
+	r.must(delivery.BindingsCompose, r.compose(ref, row.Candidates[0]), fixtureCommandKey("approve-contract"))
+	if resolved := r.must(delivery.BindingsResolve, resolution, "").(*protocol.Resolved); !resolved.Ready || len(resolved.Bindings) != 1 || resolved.Bindings[0] != row.Candidates[0] {
+		t.Fatal("newly approved contract did not resolve")
+	}
+}
+
+func TestDistributionDoesNotRedirectAnInstalledFileRenderer(t *testing.T) {
+	cfg := distributionRuntime(t, `{"packages":{"file-renderers":true},"providers":[],"workspaceTools":"read-only"}`)
+	r := poMCPOpen(t, cfg)
+	original := listedInstallations(r)["flame.file-renderers"]
+	r.close()
+	dir := filepath.Join(cfg.deployment.PluginDirectory(), "file-renderers")
+	path := filepath.Join(dir, testDeclarationPath)
+	data := testsupport.Must(os.ReadFile(path))
+	revised := bytes.Replace(data, []byte(`"md"`), []byte(`"log"`), 1)
+	if bytes.Equal(data, revised) {
+		t.Fatal("no Markdown renderer in the distribution")
+	}
+	if err := os.WriteFile(path, revised, 0600); err != nil {
+		t.Fatal(err)
+	}
+	target := authorPluginPackage(t, dir).String()
+	r = reopenPluginRuntime(t, r, &cfg)
+	current := r.installation(original.ID)
+	if current.Selected != original.Selected || current.Version != original.Version || current.DistributionDigest != target || target == original.Selected.Digest {
+		t.Fatal("a renderer cannot gain access to a new file type on automatic update")
+	}
+}

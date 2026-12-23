@@ -19,32 +19,51 @@ import (
 type catalogs struct {
 	client   releasecatalog.Client
 	remotes  map[string]string
-	bundled  map[string]*bool
+	bundled  plugins.Distribution
 	releases *Releases
 }
 
-func (r *Releases) Catalogs(client releasecatalog.Client, remotes map[string]string, bundled map[string]*bool) plugins.Catalogs {
+func (r *Releases) Catalogs(client releasecatalog.Client, remotes map[string]string, bundled plugins.Distribution) plugins.Catalogs {
 	return catalogs{client: client, remotes: remotes, bundled: bundled, releases: r}
 }
 
 func (c catalogs) Trusted(id string) bool {
 	if id == releasecatalog.Distribution {
-		return len(c.bundled) > 0
+		return len(c.bundled.Packages) > 0
 	}
 	return c.remotes[id] != ""
 }
 
+func ReadDistributionPackage(directory string, enabled bool) (plugins.DistributionPackage, error) {
+	manifest, err := distribution.ReadSourceManifest(filepath.Join(directory, distribution.ManifestName), maxManifestBytes)
+	if err != nil {
+		return plugins.DistributionPackage{}, err
+	}
+	digest, err := manifest.Identity()
+	if err != nil {
+		return plugins.DistributionPackage{}, err
+	}
+	source := plugins.DistributionSource(manifest.Package, digest)
+	entry := plugins.CatalogEntry{Source: source, Name: manifest.Package, Version: manifest.Version}
+	return plugins.DistributionPackage{Directory: directory, Entry: entry, Enabled: enabled}, nil
+}
+
+func (c catalogs) DistributionTarget(name string) (plugins.CatalogEntry, bool) {
+	item, ok := c.bundled.Find(name)
+	return item.Entry, ok
+}
+
 type published struct {
 	plugins.CatalogEntry
-	directory string
-	remote    *releasecatalog.Entry
+	bundled *plugins.DistributionPackage
+	remote  *releasecatalog.Entry
 }
 
 func (c catalogs) Entries(ctx context.Context, id string) ([]plugins.CatalogEntry, error) {
 	ids := []string{id}
 	if id == "" {
 		ids = slices.Sorted(maps.Keys(c.remotes))
-		if len(c.bundled) > 0 {
+		if len(c.bundled.Packages) > 0 {
 			ids = append(ids, releasecatalog.Distribution)
 		}
 	}
@@ -67,24 +86,8 @@ func (c catalogs) read(ctx context.Context, id string) ([]published, error) {
 	}
 	var entries []published
 	if id == releasecatalog.Distribution {
-		for _, name := range slices.Sorted(maps.Keys(c.bundled)) {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			if !filepath.IsLocal(name) || filepath.Base(name) != name {
-				return nil, plugin.ErrUntrusted
-			}
-			dir := filepath.Join(c.releases.deployment.PluginDirectory(), name)
-			manifest, err := distribution.ReadSourceManifest(filepath.Join(dir, distribution.ManifestName), maxManifestBytes)
-			if err != nil {
-				return nil, err
-			}
-			digest, err := manifest.Identity()
-			if err != nil {
-				return nil, err
-			}
-			source := plugins.DistributionSource(manifest.Package, digest)
-			entries = append(entries, published{CatalogEntry: plugins.CatalogEntry{Source: source, Name: manifest.Package, Version: manifest.Version}, directory: dir})
+		for _, item := range c.bundled.Packages {
+			entries = append(entries, published{CatalogEntry: item.Entry, bundled: &item})
 		}
 		return entries, nil
 	}
@@ -121,14 +124,7 @@ func (c catalogs) Acquire(ctx context.Context, input plugins.PackageInput) (plug
 		if entry.remote != nil {
 			return c.archive(ctx, input, entry.remote)
 		}
-		candidate, err := c.releases.Materialize(ctx, entry.directory)
-		if err != nil {
-			return nil, err
-		}
-		if candidate.Release().Digest() != source.SHA256 {
-			return nil, errors.Join(plugin.ErrUntrusted, candidate.Discard(ctx))
-		}
-		return candidate, nil
+		return entry.bundled.Acquire(ctx, c.releases)
 	}
 	return nil, plugin.ErrUntrusted
 }

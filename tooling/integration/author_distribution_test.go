@@ -192,7 +192,7 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 			t.Fatalf("memory role unavailable: %v", err)
 		}
 		selected, err := host.ChooseRole(t.Context(), protocol.ChooseRoleRequest{Role: "memory", Version: roles.Data[0].Version, Selected: &source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
-		if err != nil || selected.Selected == nil || *selected.Selected != source {
+		if err != nil || selected.Resolved == nil || *selected.Resolved != source {
 			t.Fatalf("select independent Memory: %+v, %v", selected, err)
 		}
 	}
@@ -224,7 +224,7 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 		selected := false
 		for _, provider := range providers.Data {
 			if provider.Role == "memory" {
-				selected = provider.Selected != nil && *provider.Selected == source
+				selected = provider.Resolved != nil && *provider.Resolved == source
 			}
 		}
 		if !selected {

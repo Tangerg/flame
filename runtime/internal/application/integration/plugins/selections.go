@@ -25,12 +25,12 @@ type connectorSelection interface {
 type Role struct {
 	Role       string
 	Version    string
-	Selected   plugin.ContributionSource
+	Binding    Resolution
 	Candidates []plugin.ContributionSource
 }
 
 func (b *Bindings) Roles(ctx context.Context, role string) ([]Role, error) {
-	catalog, err := b.catalog(ctx)
+	catalog, err := readRequirementCatalog(ctx, b.installations, b.selections, b.store)
 	if err != nil {
 		return nil, err
 	}
@@ -49,8 +49,8 @@ func (b *Bindings) Roles(ctx context.Context, role string) ([]Role, error) {
 
 func (c requirementCatalog) roles() (map[string]Role, error) {
 	rows := map[string]Role{}
-	for role, choice := range c.selections {
-		rows[role] = Role{Role: role, Selected: choice.ContributionSource}
+	for role := range c.selections {
+		rows[role] = Role{Role: role}
 	}
 	err := c.eachCandidate(plugincontract.Selection, func(source plugin.ContributionSource, declaration plugin.Contribution, enabled bool) {
 		for _, role := range declaration.SelectionRoles() {
@@ -66,7 +66,8 @@ func (c requirementCatalog) roles() (map[string]Role, error) {
 		return nil, err
 	}
 	for name, row := range rows {
-		row.Version = c.bindingVersion(name, c.selections[name].Revision, row.Candidates)
+		row.Binding = c.resolve(c.selections[name].Choice, row.Candidates)
+		row.Version = c.bindingVersion(name, c.selections[name].Revision, row.Candidates, row.Binding)
 		rows[name] = row
 	}
 	return rows, nil
@@ -95,10 +96,10 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 			if selected != (plugin.ContributionSource{}) && !slices.Contains(current.Candidates, selected) {
 				return Role{}, catalog.invalidCandidate(selected)
 			}
-			if current.Selected == selected && catalog.selections[role].Revision != "" {
+			if current.Binding.Choice == selected.Choice() && catalog.selections[role].Revision != "" {
 				return current, nil
 			}
-			record := plugin.SelectionRecord{Role: role, Revision: operation.Identity(tx), ContributionSource: selected}
+			record := plugin.SelectionRecord{Role: role, Revision: operation.Identity(tx), Choice: selected.Choice()}
 			choice, err := plugin.NewProviderSelection(record)
 			if err != nil {
 				return Role{}, err
@@ -111,12 +112,12 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 				return Role{}, err
 			}
 			changes.add(invalidation.Bindings)
-			changed = current.Selected != selected
+			changed = current.Binding.Resolved != selected
 			if changed {
 				changes.add(b.selectionResources(role)...)
 			}
-			current.Selected = selected
-			current.Version = catalog.bindingVersion(role, record.Revision, current.Candidates)
+			current.Binding = catalog.resolve(record.Choice, current.Candidates)
+			current.Version = catalog.bindingVersion(role, record.Revision, current.Candidates, current.Binding)
 			return current, nil
 		})
 		return changed, err

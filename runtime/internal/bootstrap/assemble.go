@@ -25,6 +25,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
+	framehost "github.com/Tangerg/frame/runtime/host"
 )
 
 func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, buildTools toolEnvironmentBuilder) (_ *Instance, err error) {
@@ -55,6 +56,11 @@ func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime
 		workspaceServices,
 	)
 	if err != nil {
+		return nil, err
+	}
+	// The first release replacement seals Frame's set of retention owners.
+	// Register the model and execution owners before admitting that change.
+	if err := policy.framework.recovery.restore(ctx); err != nil && !errors.Is(err, framehost.ErrRecoveryRequired) {
 		return nil, err
 	}
 	return buildAssemblyCore(ctx, cfg, lifetime, policy, workspaceServices, execution)
@@ -160,7 +166,7 @@ func buildAssemblyCore(
 	host := &Instance{
 		application: &runtimeApplication{
 			pluginControl: policy.framework.control,
-			pluginsReady:  policy.framework.ready,
+			pluginsReady:  policy.framework.recovery.ready,
 			delivery: delivery.HandlerConfig{
 				ManagedSecrets:         cfg.managedSecrets,
 				IdempotencyStore:       cfg.stores.Idempotency,
@@ -223,7 +229,7 @@ func buildAssemblyCore(
 			policy.framework.external.SourcesChanged()
 		}
 	})
-	mcpCoordinator.RestoreExternal(lifetime.context, policy.framework.ready)
+	mcpCoordinator.RestoreExternal(lifetime.context, policy.framework.recovery.ready)
 	return host, nil
 }
 
@@ -333,14 +339,13 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 		SelectionResources: pluginservices.SelectionResources,
 		Host:               policy.framework.host, Selections: cfg.stores.ProviderSelections,
 		Store: cfg.stores.PluginCompositions, Installations: cfg.stores.Installations,
-		ReadSnapshot: cfg.stores.ReadSnapshot,
-		Publish:      policy.invalidations.publish,
+		Publish: policy.invalidations.publish,
 	})
 	if err != nil {
 		return integrationAssembly{}, err
 	}
 
-	pluginCoordinator, err := plugins.New(lifetime.context, policy.framework.definitions, cfg.stores.Installations, cfg.stores.PluginReleases, policy.packages, policy.packages.Catalogs(cfg.releaseCatalog, cfg.pluginCatalogs, cfg.distribution.Packages), mcpCoordinator, pluginBindings, cfg.stores.Transactor, policy.invalidations.publish)
+	pluginCoordinator, err := plugins.New(lifetime.context, policy.framework.definitions, cfg.stores.Installations, cfg.stores.PluginReleases, policy.packages, policy.framework.catalogs, mcpCoordinator, pluginBindings, cfg.stores.Transactor, policy.invalidations.publish)
 	if err != nil {
 		return integrationAssembly{}, err
 	}

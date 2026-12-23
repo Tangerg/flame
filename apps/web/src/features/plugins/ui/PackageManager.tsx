@@ -612,10 +612,16 @@ function PackageRow({
   const identity = { name, version: installation.selected.packageVersion };
   const configureLabel = t("packages.configure");
   const actionsMenuLabel = packageActionLabel(t, t("packages.actions"), identity);
-  const { followCatalogId: followCatalog, staged } = installation;
-  const tracking = followCatalog
-    ? t(staged ? "packages.releasePaused" : "packages.releaseFollowing", { catalog: followCatalog })
-    : t("packages.releasePinned");
+  const { followCatalogId: followCatalog, staged, distributionDigest, management } = installation;
+  const managed = management === "distribution";
+  const managementLabel = t(managed ? "packages.pinRelease" : "packages.followDistribution");
+  const tracking = managed
+    ? t(staged ? "packages.distributionPaused" : "packages.distributionManaged")
+    : followCatalog
+      ? t(staged ? "packages.releasePaused" : "packages.releaseFollowing", {
+          catalog: followCatalog,
+        })
+      : t("packages.releasePinned");
   const enabled = installation.enabled;
   const status = t(enabled ? "packages.enabled" : "packages.disabled");
   const { description } = installation.selected;
@@ -655,6 +661,9 @@ function PackageRow({
   };
   const notices = [
     ...realizationMessages(t, installation),
+    ...(managed && !staged && distributionDigest !== installation.selected.digest
+      ? [t(distributionDigest ? "packages.distributionPending" : "packages.distributionMissing")]
+      : []),
     ...installation.release.diagnostics.map((diagnostic) => describeDiagnostic(t, diagnostic)),
     ...(!edit && error ? [error] : []),
   ];
@@ -734,17 +743,33 @@ function PackageRow({
                       {t("packages.select")}
                     </Dropdown.Item>
                   )}
-                  <Dropdown.Item
-                    onClick={() =>
-                      openEdit({
-                        type: "tracking",
-                        target: request,
-                        value: followCatalog ?? "",
-                      })
-                    }
-                  >
-                    {t("packages.releaseTracking")}
-                  </Dropdown.Item>
+                  {(managed || (distributionDigest && !followCatalog && !staged)) && (
+                    <Dropdown.Item
+                      onClick={() =>
+                        void run(managementLabel, () =>
+                          operations.plugins.setManagement({
+                            ...request,
+                            management: managed ? "manual" : "distribution",
+                          }),
+                        )
+                      }
+                    >
+                      {managementLabel}
+                    </Dropdown.Item>
+                  )}
+                  {!managed && (
+                    <Dropdown.Item
+                      onClick={() =>
+                        openEdit({
+                          type: "tracking",
+                          target: request,
+                          value: followCatalog ?? "",
+                        })
+                      }
+                    >
+                      {t("packages.releaseTracking")}
+                    </Dropdown.Item>
+                  )}
                   {!enabled && (
                     <Dropdown.Item
                       variant="danger"

@@ -358,10 +358,10 @@ func (f *liveDeepSeekFixture) scheduleRequest(t *testing.T, method string, input
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(roles.Data) != 1 || roles.Data[0].Selected == nil {
+	if len(roles.Data) != 1 || roles.Data[0].Resolved == nil {
 		t.Fatal("selected schedules contribution unavailable")
 	}
-	source := *roles.Data[0].Selected
+	source := *roles.Data[0].Resolved
 	data, err := json.Marshal(input)
 	if err != nil {
 		t.Fatal(err)

@@ -26,14 +26,19 @@ func newInstallationStore(releases *ReleaseStore) *InstallationStore {
 const (
 	disabledServer   = "server"
 	disabledSkill    = "skill"
-	installationRows = `SELECT i.id,i.version,i.source,i.selected_digest,i.staged_digest,i.staged_source,i.enabled,i.follow_catalog
+	installationRows = `SELECT i.id,i.version,i.source,i.selected_digest,i.staged_digest,i.staged_source,i.enabled,i.management,i.follow_catalog
  FROM plugin_installations i`
 )
 
 type storedInstallation struct {
 	plugin.Record
 	version       string
+	management    plugin.Management
 	followCatalog string
+}
+
+func (s *InstallationStore) ReadSnapshot(ctx context.Context, read func(context.Context) error) error {
+	return s.db.read(ctx, read)
 }
 
 func (s *InstallationStore) List(ctx context.Context) ([]plugin.Snapshot, error) {
@@ -89,7 +94,7 @@ func (s *InstallationStore) records(ctx context.Context, query string, args ...a
 			var id, selected string
 			var staged sql.NullString
 			var source, stage []byte
-			if err := rows.Scan(&id, &record.version, &source, &selected, &staged, &stage, &record.Enabled, &record.followCatalog); err != nil {
+			if err := rows.Scan(&id, &record.version, &source, &selected, &staged, &stage, &record.Enabled, &record.management, &record.followCatalog); err != nil {
 				return nil, err
 			}
 			if err := json.Unmarshal(source, &record.Source, json.RejectUnknownMembers(true)); err != nil {
@@ -189,7 +194,17 @@ func (s *InstallationStore) restore(ctx context.Context, stored storedInstallati
 		if err != nil {
 			return plugin.Snapshot{}, fmt.Errorf("sqlite: restore installation %s: %w", id, err)
 		}
-		return plugin.Snapshot{Version: stored.version, Installation: installation, Selected: selected, Staged: staged, FollowCatalog: stored.followCatalog}, nil
+		snapshot := plugin.Snapshot{Version: stored.version, Installation: installation, Selected: selected, Staged: staged, Management: stored.management, FollowCatalog: stored.followCatalog}
+		if err := snapshot.CheckManagement(stored.management); err != nil {
+			return plugin.Snapshot{}, fmt.Errorf("sqlite: restore release management: %w", err)
+		}
+		return snapshot, nil
+	})
+}
+
+func (s *InstallationStore) SaveManagement(ctx context.Context, id identity.InstallationID, expected string, mode plugin.Management) error {
+	return s.db.write(ctx, func(tx context.Context) error {
+		return installationUpdated(s.db.connection(tx).ExecContext(tx, `UPDATE plugin_installations SET management=?, version=? WHERE id=? AND version=?`, mode, rand.Text(), id.String(), expected))
 	})
 }
 
@@ -199,11 +214,11 @@ func (s *InstallationStore) SaveReleaseTracking(ctx context.Context, id identity
 	})
 }
 
-func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Record, selectedBefore *framevalue.Digest, expected string) error {
+func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Record, selectedBefore *framevalue.Digest, expected string, mode plugin.Management) error {
 	id := record.ID.String()
 	return s.db.write(ctx, func(ctx context.Context) error {
 		db := s.db.connection(ctx)
-		if err := projectInstallationRow(ctx, db, record, selectedBefore, expected); err != nil {
+		if err := projectInstallationRow(ctx, db, record, selectedBefore, expected, mode); err != nil {
 			return err
 		}
 		for _, table := range []string{"plugin_installation_values", "plugin_installation_disabled"} {
@@ -236,7 +251,7 @@ func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Rec
 	})
 }
 
-func projectInstallationRow(ctx context.Context, db framesqlite.Executor, record plugin.Record, selectedBefore *framevalue.Digest, expected string) error {
+func projectInstallationRow(ctx context.Context, db framesqlite.Executor, record plugin.Record, selectedBefore *framevalue.Digest, expected string, mode plugin.Management) error {
 	id, selected := record.ID.String(), record.Selected.String()
 
 	source, err := json.Marshal(record.Source)
@@ -246,13 +261,19 @@ func projectInstallationRow(ctx context.Context, db framesqlite.Executor, record
 	version := rand.Text()
 	switch {
 	case selectedBefore == nil:
-		_, err = db.ExecContext(ctx, `INSERT INTO plugin_installations(id,version,source,selected_digest,enabled) VALUES(?,?,?,?,?)`, id, version, source, selected, record.Enabled)
+		_, err = db.ExecContext(ctx, `INSERT INTO plugin_installations(id,version,source,selected_digest,enabled,management) VALUES(?,?,?,?,?,?)`, id, version, source, selected, record.Enabled, mode)
 		return err
 	case *selectedBefore == record.Selected:
 		return installationUpdated(db.ExecContext(ctx, `UPDATE plugin_installations SET version=?,enabled=? WHERE id=? AND version=? AND selected_digest=?`, version, record.Enabled, id, expected, selected))
+	case mode == plugin.Distribution:
+		return installationUpdated(db.ExecContext(ctx, `UPDATE plugin_installations SET version=?,source=?,selected_digest=?
+            WHERE id=? AND version=? AND selected_digest=? AND management=? AND staged_digest IS NULL`,
+			version, source, selected, id, expected, selectedBefore.String(), mode))
+	case mode == plugin.Manual:
+		return installationUpdated(db.ExecContext(ctx, `UPDATE plugin_installations SET version=?,source=?,selected_digest=?,staged_digest=NULL,staged_source=NULL,follow_catalog='',management=?
+            WHERE id=? AND version=? AND selected_digest=? AND staged_digest=?`, version, source, selected, mode, id, expected, selectedBefore.String(), selected))
 	default:
-		return installationUpdated(db.ExecContext(ctx, `UPDATE plugin_installations SET version=?,source=?,selected_digest=?,staged_digest=NULL,staged_source=NULL,follow_catalog='',enabled=?
-            WHERE id=? AND version=? AND selected_digest=? AND staged_digest=?`, version, source, selected, record.Enabled, id, expected, selectedBefore.String(), selected))
+		return plugin.ErrInvalid
 	}
 }
 

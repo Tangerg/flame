@@ -44,12 +44,8 @@ func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrEffectUnresolved)
 }
 
-func stageCommandReplacement(t *testing.T, r *poMCPRuntime, installed *installedFixture, source string) *installedFixture {
+func rebuildPackage(t *testing.T, candidate string) {
 	t.Helper()
-	candidate := filepath.Join(t.TempDir(), "candidate")
-	if err := os.CopyFS(candidate, os.DirFS(source)); err != nil {
-		t.Fatal(err)
-	}
 	manifest := filepath.Join(candidate, "plugin.json")
 	data, err := os.ReadFile(manifest)
 	if err != nil {
@@ -59,6 +55,15 @@ func stageCommandReplacement(t *testing.T, r *poMCPRuntime, installed *installed
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, candidate)
+}
+
+func stageCommandReplacement(t *testing.T, r *poMCPRuntime, installed *installedFixture, source string) *installedFixture {
+	t.Helper()
+	candidate := filepath.Join(t.TempDir(), "candidate")
+	if err := os.CopyFS(candidate, os.DirFS(source)); err != nil {
+		t.Fatal(err)
+	}
+	rebuildPackage(t, candidate)
 	receipt := r.must(delivery.PluginsStage, r.stage(installed.ID, candidate), fixtureCommandKey("stage-candidate")).(*protocol.PluginInstallation)
 	staged := r.pluginInstallation(installed.ID)
 	if receipt.ID != installed.ID || staged.Staged == nil || staged.Staged.Digest != receipt.Staged.Digest || staged.Staged.Digest == installed.Selected.Digest {

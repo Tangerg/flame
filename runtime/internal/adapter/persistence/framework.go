@@ -112,7 +112,7 @@ func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, execut
 		return nil, err
 	}
 	var selectedBefore *framevalue.Digest
-	if change.Before == nil {
+	if change.Before == nil || change.Before.Release != record.Selected {
 		release, err := intent.Release(record.Selected)
 		if err != nil {
 			return nil, err
@@ -120,10 +120,11 @@ func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, execut
 		if err := o.installations.releases.record(ctx, release); err != nil {
 			return nil, err
 		}
-	} else {
+	}
+	if change.Before != nil {
 		selectedBefore = &change.Before.Release
 	}
-	if err := o.installations.projectRecord(ctx, record, selectedBefore, intent.ExpectedVersion); err != nil {
+	if err := o.installations.projectRecord(ctx, record, selectedBefore, intent.ExpectedVersion, intent.Management); err != nil {
 		return nil, err
 	}
 	if selectedBefore != nil && *selectedBefore != record.Selected {

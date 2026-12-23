@@ -71,7 +71,15 @@ export const usePluginProviders = createRuntimeCatalogQuery<Role[]>(PROVIDERS_KE
 export interface PackageOperations {
   plugins: Pick<
     FlameClient["plugins"],
-    "install" | "stage" | "select" | "setEnabled" | "configure" | "track" | "uninstall" | "catalog"
+    | "install"
+    | "stage"
+    | "select"
+    | "setManagement"
+    | "setEnabled"
+    | "configure"
+    | "track"
+    | "uninstall"
+    | "catalog"
   >;
   bindings: Pick<FlameClient["bindings"], "point" | "resolve">;
   content: Pick<FlameClient["content"], "stage">;

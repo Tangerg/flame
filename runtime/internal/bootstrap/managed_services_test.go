@@ -88,7 +88,7 @@ func TestMemoryServiceHasOneSelectedOwnerAndReenableRetainsItsPrivateFacts(t *te
 		t.Fatalf("second candidate was not enabled: %v", enabled.Failure)
 	}
 	choice := r.role("memory")
-	if choice.Selected == nil || choice.Selected.InstallationID != first.ID {
+	if choice.Resolved == nil || choice.Resolved.InstallationID != first.ID {
 		t.Fatalf("enabling another candidate changed the owner: %+v", choice)
 	}
 	reused := r.invoke(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "different fact"}), fixtureCommandKey("fact"))

@@ -33,6 +33,7 @@ const (
 	PluginsInstall            Name = "plugins.install"
 	PluginsStage              Name = "plugins.stage"
 	PluginsSelect             Name = "plugins.select"
+	PluginsSetManagement      Name = "plugins.setManagement"
 	PluginsSetReleaseTracking Name = "plugins.track"
 	PluginsConfigure          Name = "plugins.configure"
 	PluginsSetEnablement      Name = "plugins.setEnabled"
@@ -75,6 +76,7 @@ func registerPlugins(r *Registry) {
 	r.command(meta(PluginsInstall, "InstallPlugin", installation, protocol.ErrPackageInvalid, protocol.ErrSourceUntrusted, protocol.ErrIsolationUnavailable, protocol.ErrContentGone), atomicReplay((*Handler).commitPluginInstall))
 	r.command(meta(PluginsStage, "StagePlugin", installation, protocol.ErrPackageInvalid, protocol.ErrSourceUntrusted, protocol.ErrPluginInUse), atomicReplay((*Handler).commitPluginStage))
 	r.command(meta(PluginsSelect, "SelectPlugin", installation, protocol.ErrReleaseUnavailable, protocol.ErrDependencyMissing, protocol.ErrContractInvalid, protocol.ErrGrantRequired), atomicReplay((*Handler).commitPluginSelection))
+	r.command(meta(PluginsSetManagement, "SetPluginManagement", installation, protocol.ErrSourceUntrusted, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginManagement))
 	r.command(meta(PluginsSetReleaseTracking, "SetPluginReleaseTracking", installation, protocol.ErrSourceUntrusted, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginReleaseTracking))
 	r.command(meta(PluginsConfigure, "ConfigurePlugin", installation, protocol.ErrConfigInvalid, protocol.ErrSecretInvalid, protocol.ErrPluginInUse, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginConfiguration))
 	r.command(meta(PluginsSetEnablement, "SetPluginEnablement", installation, protocol.ErrConfigInvalid, protocol.ErrDependencyMissing, protocol.ErrGrantRequired, protocol.ErrReleaseUnavailable), atomicReplay((*Handler).commitPluginEnablement))

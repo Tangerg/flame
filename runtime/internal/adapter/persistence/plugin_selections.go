@@ -18,7 +18,7 @@ func (s *providerSelectionStore) Get(ctx context.Context, role string) (plugin.P
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (plugin.ProviderSelection, bool, error) {
 		var revision string
 		var selected sql.NullString
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT revision,selected FROM plugin_provider_selections WHERE role=?`, role).Scan(&revision, &selected)
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT revision,choice FROM plugin_provider_selections WHERE role=?`, role).Scan(&revision, &selected)
 		if errors.Is(err, sql.ErrNoRows) {
 			return plugin.ProviderSelection{}, false, nil
 		}
@@ -32,7 +32,7 @@ func (s *providerSelectionStore) Get(ctx context.Context, role string) (plugin.P
 
 func (s *providerSelectionStore) List(ctx context.Context) ([]plugin.ProviderSelection, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]plugin.ProviderSelection, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT role,revision,selected FROM plugin_provider_selections ORDER BY role`)
+		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT role,revision,choice FROM plugin_provider_selections ORDER BY role`)
 		if err != nil {
 			return nil, err
 		}
@@ -57,15 +57,15 @@ func (s *providerSelectionStore) List(ctx context.Context) ([]plugin.ProviderSel
 func restoreProviderSelection(role, revision string, selected sql.NullString) (plugin.ProviderSelection, error) {
 	record := plugin.SelectionRecord{Role: role, Revision: revision}
 	if selected.Valid {
-		var stored storedContributionSource
+		var stored storedBindingChoice
 		if err := decodeStoredJSON([]byte(selected.String), &stored); err != nil {
 			return plugin.ProviderSelection{}, err
 		}
-		source, err := stored.source()
+		source, err := stored.choice()
 		if err != nil {
 			return plugin.ProviderSelection{}, err
 		}
-		record.ContributionSource = source
+		record.Choice = source
 	}
 	return plugin.NewProviderSelection(record)
 }
@@ -77,15 +77,15 @@ func (s *providerSelectionStore) Save(ctx context.Context, selection plugin.Prov
 	record := selection.Snapshot()
 	var selected sql.NullString
 	if record.Selected() {
-		data, err := encodeStoredJSON(storeSource(record.ContributionSource))
+		data, err := encodeStoredJSON(storeChoice(record.Choice))
 		if err != nil {
 			return err
 		}
 		selected = sql.NullString{String: string(data), Valid: true}
 	}
 	return s.db.write(ctx, func(ctx context.Context) error {
-		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO plugin_provider_selections(role,revision,selected) VALUES(?,?,?)
-  ON CONFLICT(role) DO UPDATE SET revision=excluded.revision,selected=excluded.selected`, record.Role, record.Revision, selected)
+		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO plugin_provider_selections(role,revision,choice) VALUES(?,?,?)
+  ON CONFLICT(role) DO UPDATE SET revision=excluded.revision,choice=excluded.choice`, record.Role, record.Revision, selected)
 		return err
 	})
 }

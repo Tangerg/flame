@@ -7,6 +7,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   rm,
   symlink,
   writeFile,
@@ -68,6 +69,37 @@ assert.deepEqual(plan.managed, []);
       ],
       { cwd: author, stdio: "pipe" },
     );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("managed release bytes are independent of the checkout name", async () => {
+  const root = await mkdtemp(join(tmpdir(), "flame-backend-release-"));
+  async function build(name) {
+    const project = join(root, name);
+    const input = join(project, "author.ts");
+    const directory = join(project, "output");
+    await mkdir(project);
+    await writeFile(input, 'export default { name: "example" };\n');
+    await buildBackend({
+      target: protocol.constants.nodeTarget,
+      input,
+      directory,
+      compiler: rolldown,
+    });
+    const files = new Map();
+    for (const file of await readdir(directory))
+      files.set(file, await readFile(join(directory, file)));
+    return files;
+  }
+  try {
+    const first = await build("first");
+    const second = await build("second");
+    assert.ok(first.has("start.mjs"));
+    assert.deepEqual([...first.keys()].sort(), [...second.keys()].sort());
+    for (const [file, bytes] of first)
+      assert.ok(bytes.equals(second.get(file)), file);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

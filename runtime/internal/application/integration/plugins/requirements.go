@@ -36,7 +36,7 @@ type Requirements struct {
 }
 
 func (b *Bindings) ResolveRequirements(ctx context.Context, owner plugin.ContributionSource) (Requirements, error) {
-	catalog, err := b.catalog(ctx)
+	catalog, err := readRequirementCatalog(ctx, b.installations, b.selections, b.store)
 	if err != nil {
 		return Requirements{}, err
 	}
@@ -77,15 +77,20 @@ func (b *Bindings) ResolveRequirements(ctx context.Context, owner plugin.Contrib
 }
 
 func readRequirementCatalog(ctx context.Context, store Store, selections SelectionStore, compositions CompositionStore) (requirementCatalog, error) {
-	snapshots, err := store.List(ctx)
-	if err != nil {
-		return requirementCatalog{}, err
-	}
-	choices, err := selections.List(ctx)
-	if err != nil {
-		return requirementCatalog{}, err
-	}
-	ordered, err := compositions.List(ctx)
+	var snapshots []plugin.Snapshot
+	var choices []plugin.ProviderSelection
+	var ordered []plugin.OrderedComposition
+	err := store.ReadSnapshot(ctx, func(tx context.Context) error {
+		var err error
+		if snapshots, err = store.List(tx); err != nil {
+			return err
+		}
+		if choices, err = selections.List(tx); err != nil {
+			return err
+		}
+		ordered, err = compositions.List(tx)
+		return err
+	})
 	if err != nil {
 		return requirementCatalog{}, err
 	}

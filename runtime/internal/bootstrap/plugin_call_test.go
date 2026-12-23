@@ -27,8 +27,8 @@ func installationCall(installation *installedFixture, contribution, method, inpu
 func (r *poMCPRuntime) selectedRequest(role, method string, input any) protocol.CallPluginRequest {
 	r.t.Helper()
 	choice := r.role(role)
-	if choice.Selected != nil {
-		source := *choice.Selected
+	if choice.Resolved != nil {
+		source := *choice.Resolved
 		return protocol.CallPluginRequest{InvocationTarget: protocol.InvocationTarget{Source: source, Operation: method, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: source.InstallationID}}, Input: generatedJSON(r.t, input).Bytes()}
 	}
 	r.t.Fatalf("no selected provider for %s", role)

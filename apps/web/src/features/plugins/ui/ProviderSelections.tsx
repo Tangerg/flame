@@ -1,6 +1,6 @@
 import { sourceKey } from "../application/sourceKey";
 import { useState, useSyncExternalStore } from "react";
-import { type PluginInstallation, type Role, type Source } from "@flame/runtime-client/wire";
+import { type PluginInstallation, type Role, type BindingChoice } from "@flame/runtime-client/wire";
 import { Button, PanelSection, Select, Toolbar, Alert, Icon, ListBox } from "@flame/ui";
 import { DataError, DataView } from "@/ui/index";
 import { SettingRow } from "@/ui/settings/SettingRow";
@@ -81,11 +81,10 @@ function ProviderRole({
   operations: PackageOperations;
 }) {
   const t = useT();
-  const { role, candidates, selected, version } = current;
-  const name = (source: Source) =>
-    installations.find(
-      (row) => row.id === source.installationId && row.selected.digest === source.release,
-    )?.selected.name ?? source.installationId;
+  const { role, candidates, choice, resolved, version } = current;
+  const name = (source: BindingChoice) =>
+    installations.find((row) => row.id === source.installationId)?.selected.name ??
+    source.installationId;
   const commands = operations.providerSelections;
   const state = useSyncExternalStore(commands.subscribe, () => commands.snapshot(role));
   const [draftChoice, setDraftChoice] = useState<{
@@ -105,8 +104,7 @@ function ProviderRole({
       : undefined;
   const clear = "none";
   const candidate = draft === clear ? null : candidates.find((value) => sourceKey(value) === draft);
-  const chosenKey = selected ? sourceKey(selected) : clear;
-  const available = !selected || candidates.some((value) => sourceKey(value) === chosenKey);
+  const chosenKey = resolved ? sourceKey(resolved) : choice ? null : clear;
   async function select() {
     if (stale || candidate === undefined) return;
     if (await commands.select({ role, version, selected: candidate })) clearDraft();
@@ -115,10 +113,10 @@ function ProviderRole({
     <SettingRow
       label={role}
       sub={
-        selected && !available
+        choice && !resolved
           ? t("packages.providers.unavailable", {
-              name: name(selected),
-              contribution: selected.contributionId,
+              name: name(choice),
+              contribution: choice.contributionId,
             })
           : undefined
       }
@@ -126,7 +124,7 @@ function ProviderRole({
       <Toolbar label={role}>
         <Select
           placeholder={t("packages.providers.choose")}
-          value={draft ?? (available ? chosenKey : null)}
+          value={draft ?? chosenKey}
           onValueChange={(value) => setDraftChoice({ source: commands, version, value })}
           disabled={stale || busy || !!unconfirmed || operations.signal.aborted}
           items={[

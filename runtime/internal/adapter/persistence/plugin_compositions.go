@@ -53,13 +53,13 @@ func (s *compositionStore) List(ctx context.Context) ([]plugin.OrderedCompositio
 }
 
 func restoreComposition(reference, revision, encoded string) (plugin.OrderedComposition, error) {
-	var stored []storedContributionSource
+	var stored []storedBindingChoice
 	if err := decodeStoredJSON([]byte(encoded), &stored); err != nil {
 		return plugin.OrderedComposition{}, err
 	}
-	members := make([]plugin.ContributionSource, len(stored))
+	members := make([]plugin.BindingChoice, len(stored))
 	for i, m := range stored {
-		source, err := m.source()
+		source, err := m.choice()
 		if err != nil {
 			return plugin.OrderedComposition{}, err
 		}
@@ -69,9 +69,9 @@ func restoreComposition(reference, revision, encoded string) (plugin.OrderedComp
 }
 func (s *compositionStore) Save(ctx context.Context, value plugin.OrderedComposition) error {
 	members := value.Members()
-	stored := make([]storedContributionSource, len(members))
+	stored := make([]storedBindingChoice, len(members))
 	for i, m := range members {
-		stored[i] = storeSource(m)
+		stored[i] = storeChoice(m)
 	}
 	data, err := encodeStoredJSON(stored)
 	if err != nil {

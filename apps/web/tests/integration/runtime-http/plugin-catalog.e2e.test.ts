@@ -260,8 +260,8 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
 
   it("checks one original provider selection and refreshes only after confirmation", async () => {
     const [provider] = await fixture.client.bindings.roles({ role: "memory" }).autoPagingToArray();
-    if (!provider?.selected) throw new Error("Runtime did not select its bundled Memory provider");
-    const request = { role: provider.role, version: provider.version, selected: provider.selected };
+    if (!provider?.resolved) throw new Error("Runtime did not select its bundled Memory provider");
+    const request = { role: provider.role, version: provider.version, selected: provider.resolved };
     const checking = Promise.withResolvers<void>();
     const releaseCheck = Promise.withResolvers<void>();
     const commandKeys: (string | null)[] = [];
@@ -311,7 +311,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       expect(commands.snapshot(provider.role)).toBeUndefined();
       expect(refreshes).toBe(1);
       await expect(fixture.client.bindings.roles({ role: request.role })).resolves.toMatchObject({
-        items: [expect.objectContaining({ role: request.role, selected: request.selected })],
+        items: [expect.objectContaining({ role: request.role, resolved: request.selected })],
       });
     } finally {
       releaseCheck.resolve();

@@ -958,13 +958,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       const item = await read();
       const { evidenceDigest } = item;
       const [role] = await client.bindings.roles({ role: "flame.feedback.v2" }).autoPagingToArray();
-      if (!evidenceDigest || !role?.selected)
+      if (!evidenceDigest || !role?.resolved)
         throw new Error("missing settled evidence or feedback selection");
       const evidence = {
         ...key,
         target: { type: "Item", id: item.id },
         digest: evidenceDigest,
-        source: role.selected,
+        source: role.resolved,
       };
       const record = client.feedback.record({
         ...evidence,
@@ -1299,12 +1299,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     const [role] = await fixture.client.bindings
       .roles({ role: "flame.feedback.v2" })
       .autoPagingToArray();
-    if (!evidenceDigest || !role?.selected) throw new Error("Missing evidence or selected source");
+    if (!evidenceDigest || !role?.resolved) throw new Error("Missing evidence or selected source");
     const evidence = {
       ...sessionKey(started),
       target: { type: "Item", id: agentItem.id },
       digest: evidenceDigest,
-      source: role.selected,
+      source: role.resolved,
     };
     const original = await fixture.client.feedback.record({ ...evidence, payload: assessment });
     await nextSingleSessionChange(events, "feedback", session.card.session.id);

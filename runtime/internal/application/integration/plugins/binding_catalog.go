@@ -14,14 +14,24 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func (b *Bindings) catalog(ctx context.Context) (requirementCatalog, error) {
-	var catalog requirementCatalog
-	err := b.readSnapshot(ctx, func(tx context.Context) error {
-		var err error
-		catalog, err = readRequirementCatalog(tx, b.installations, b.selections, b.store)
-		return err
-	})
-	return catalog, err
+type Resolution struct {
+	Choice       plugin.BindingChoice
+	Resolved     plugin.ContributionSource
+	Availability plugin.Availability
+}
+
+func (c requirementCatalog) resolve(choice plugin.BindingChoice, candidates []plugin.ContributionSource) Resolution {
+	for _, candidate := range candidates {
+		if candidate.Choice() == choice {
+			return Resolution{Choice: choice, Resolved: candidate, Availability: plugin.Available}
+		}
+	}
+	_, state := choice.Resolve(c.installations[choice.Installation])
+	if state == plugin.Available {
+		// Still declared, but no longer offered for this role or composition.
+		state = plugin.Incompatible
+	}
+	return Resolution{Choice: choice, Availability: state}
 }
 
 func (c requirementCatalog) eachCandidate(composition plugincontract.Composition, visit func(plugin.ContributionSource, plugin.Contribution, bool)) error {
@@ -44,11 +54,14 @@ func (c requirementCatalog) eachCandidate(composition plugincontract.Composition
 
 // A choice retains its revision when its provider disappears. Include the
 // candidate set so a stale editor cannot replace a different set of sources.
-func (c requirementCatalog) bindingVersion(name, revision string, candidates []plugin.ContributionSource) string {
+func (c requirementCatalog) bindingVersion(name, revision string, candidates []plugin.ContributionSource, resolutions ...Resolution) string {
 	h := framevalue.NewDigester()
 	fmt.Fprintf(h, "%q %q", name, revision)
 	for _, source := range candidates {
 		fmt.Fprintf(h, " %q %q %q %q", source.Installation.String(), source.Contribution.String(), source.Release.String(), source.ContractDigest.String())
+	}
+	for _, resolution := range resolutions {
+		fmt.Fprintf(h, " %q", resolution.Availability)
 	}
 	return h.Digest().String()
 }
@@ -64,13 +77,13 @@ func (c requirementCatalog) invalidCandidate(source plugin.ContributionSource) e
 func (c requirementCatalog) checkBindings(ref string) error {
 	sources := c.compositions[ref].Members()
 	if chosen := c.selections[ref]; chosen.Selected() {
-		sources = append(sources, chosen.ContributionSource)
+		sources = append(sources, chosen.Choice)
 	}
 	for _, source := range sources {
 		snapshot := c.installations[source.Installation]
-		provider, _, err := source.Match(snapshot.Selected)
-		if err != nil {
-			return err
+		provider, state := source.Resolve(snapshot)
+		if state != plugin.Available {
+			return plugin.ErrUnavailable
 		}
 		if _, err := c.dependencies(snapshot, provider.Server); err != nil {
 			return err
@@ -105,6 +118,10 @@ func (b *Bindings) checkActivation(tx context.Context, id identity.InstallationI
 	if err != nil {
 		return err
 	}
+	return catalog.checkActivation(id)
+}
+
+func (catalog requirementCatalog) checkActivation(id identity.InstallationID) error {
 	snapshot, found := catalog.installations[id]
 	if !found {
 		return plugin.ErrStale

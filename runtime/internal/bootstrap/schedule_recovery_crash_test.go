@@ -116,6 +116,11 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// This crash cut opens Frame without assembling the Run executor. Complete
+	// ownership recovery before withdrawing the original binding.
+	if err := framework.recovery.restore(t.Context()); err != nil {
+		t.Fatalf("recover original execution ownership: %v", err)
+	}
 	if err := cfg.stores.Admission.RecoveryError(); err != nil {
 		t.Fatalf("original execution ownership did not recover: %v", err)
 	}

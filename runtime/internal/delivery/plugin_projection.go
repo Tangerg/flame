@@ -240,10 +240,13 @@ func presentInstallation(inspection plugins.Inspection) (*protocol.PluginInstall
 		source.Kind = protocol.PackageUpload
 	}
 	result := &protocol.PluginInstallation{
-		Version: inspection.Version, Realization: realization, Presentation: presentation,
+		Management: protocol.PluginManagement(inspection.Management), Version: inspection.Version, Realization: realization, Presentation: presentation,
 		ID: view.ID.String(), Source: source, Selected: releaseSummary(inspection.Selected),
 		Enabled: view.Enabled, Inputs: inputStates, DisabledServers: disabledServers, DisabledSkills: slices.Clone(view.DisabledSkills),
 		FollowCatalogID: inspection.FollowCatalog,
+	}
+	if !inspection.DistributionDigest.IsZero() {
+		result.DistributionDigest = inspection.DistributionDigest.String()
 	}
 	for _, server := range inspection.Realization.UnavailableBackends {
 		result.UnavailableBackends = append(result.UnavailableBackends, server.String())

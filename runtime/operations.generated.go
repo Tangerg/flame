@@ -320,6 +320,9 @@ func (r *Runtime) StagePlugin(ctx context.Context, request protocol.StagePluginR
 func (r *Runtime) SelectPlugin(ctx context.Context, request protocol.SelectPluginRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
 	return r.invoke[protocol.SelectPluginRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.select"), request, options)
 }
+func (r *Runtime) SetPluginManagement(ctx context.Context, request protocol.SetPluginManagementRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
+	return r.invoke[protocol.SetPluginManagementRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.setManagement"), request, options)
+}
 func (r *Runtime) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
 	return r.invoke[protocol.SetPluginReleaseTrackingRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.track"), request, options)
 }

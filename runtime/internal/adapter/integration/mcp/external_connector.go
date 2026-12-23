@@ -271,7 +271,7 @@ func (c *ExternalConnector) Affected(ctx context.Context, servers []mcpserver.ID
 	if err != nil || !configured {
 		return false, err
 	}
-	selected := selection.Snapshot().Installation
+	selected := selection.Snapshot().Choice.Installation
 	for _, s := range servers {
 		id, ok := s.Origin().Installation()
 		if ok && id == selected {

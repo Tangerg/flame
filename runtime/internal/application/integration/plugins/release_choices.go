@@ -101,7 +101,7 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Sna
 	}
 	var changes catalogChanges
 	var released []framevalue.Digest
-	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
+	intent := InstallationIntent{Management: plugin.Manual, settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Release != digest || change.After.Enabled != installation.Enabled() {
 			return plugin.ErrStale
 		}
@@ -118,7 +118,7 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Sna
 		changes, released = affected, removed
 		return accept(tx)
 	}}
-	err = c.commitInstallationChange(ctx, before, installation, selected, intent)
+	err = c.framework.update(ctx, before, installation, selected, intent)
 	if framehost.InstallationConclusion(err) != framehost.Committed {
 		return err
 	}

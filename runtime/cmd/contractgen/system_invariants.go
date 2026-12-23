@@ -27,9 +27,17 @@ func systemInvariants() []invariantEntry {
 		Why:        "Item evidence and recorded annotations retain their identity when a role changes. A new observation must verify its subject and active source at commit.",
 		Boundaries: []string{"sessions.watch", "items.list", "trajectory.list", "feedback.record"},
 	}, {
+		Key:        "distribution_management_is_installation_scoped",
+		Why:        "Startup reconciles enrolled installations against the local distribution without resetting enablement, manual pins, staged releases, removals or binding choices. Explicit release selection pins the installation. Management changes apply on the next startup.",
+		Boundaries: []string{"plugins.list", "plugins.setManagement", "plugins.select", "plugins.stage", "plugins.track", "plugins.uninstall"},
+	}, {
+		Key:        "binding_choices_outlive_releases",
+		Why:        "Roles and ordered members choose an installation, contribution and accepted contract digest. A new call captures the resolved source. Disappearance or changed authority never selects a substitute or redirects an earlier capture.",
+		Boundaries: []string{"bindings.roles", "bindings.choose", "bindings.compositions", "bindings.compose", "bindings.resolve", "plugins.call", "commands.get"},
+	}, {
 		Key:        "selection_changes_invalidate_dependent_resources",
-		Why:        "A changed selection invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.",
-		Boundaries: []string{"bindings.choose", "runtime.watch"},
+		Why:        "A changed effective source invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.",
+		Boundaries: []string{"bindings.choose", "plugins.select", "plugins.setEnabled", "runtime.watch"},
 	}, {
 		Key:        "host_managed_resources_survive_author_withdrawal",
 		Why:        "A missing adapter cannot hide a saved configuration, reassign a proposal, prevent a personal library move or forbid clearing an eligible Goal. Actions requiring an original author keep that authority.",

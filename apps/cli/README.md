@@ -663,6 +663,12 @@ with `plugins release` and explicitly `select` its digest with the current
 version. Read the new version after each change. `configure` and `set-enabled`
 require the selected digest as well. Disable before uninstalling.
 
+`plugins set-management --request '<JSON>'` takes `installationId`, `release`,
+`version` and `management`. Use `manual` to pin or `distribution` to follow
+the verified bundled package at startup. A staged candidate pauses automatic
+updates. Selecting it pins the release. Use `plugins track` on a manual
+installation to stage a catalog update for review.
+
 `plugins search [query]` searches Runtime's trusted catalogs. `--catalog`
 takes a catalog ID. A catalog source uses `kind: "catalog"` and the exact
 `catalogId`, `entryId` and `sha256` from a result. `plugins track` takes
@@ -675,7 +681,9 @@ and saves a ZIP locally. Upload it before installation.
 
 `plugins roles` and `plugins compositions` list provider choices and ordered
 collections. Use `plugins choose` or `plugins compose` with the corresponding
-version. `plugins point` resolves values for a consumer's point.
+version and exact candidate sources. `choice` survives a compatible rebuild.
+Use `resolved` for a new call. When it is null, inspect `availability` before
+changing the choice. `plugins point` resolves values for a consumer's point.
 
 `plugins call --request '<JSON>'` takes `source`, `operation`, `target` and
 the typed JSON `input`. Supply a fresh `--command-id` for a command. Omit it

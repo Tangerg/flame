@@ -20,6 +20,7 @@ import (
 // transition. Frame hands it unchanged to the owner projection, which runs it
 // in the transaction that commits the change.
 type InstallationIntent struct {
+	Management      plugin.Management
 	ExpectedVersion string
 	release         plugin.Release
 	settle          func(context.Context, framehost.InstallationChange, []framevalue.Digest) error

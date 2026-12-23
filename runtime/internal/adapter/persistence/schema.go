@@ -462,7 +462,8 @@ func currentSchema() []string {
             selected_digest TEXT NOT NULL REFERENCES plugin_releases(digest),
             staged_digest TEXT REFERENCES plugin_releases(digest) CHECK (staged_digest IS NOT selected_digest),
             staged_source BLOB CHECK (staged_source IS NULL OR json_valid(CAST(staged_source AS TEXT))),
-            follow_catalog TEXT NOT NULL DEFAULT '',
+            management TEXT NOT NULL CHECK (management IN ('manual','distribution')),
+            follow_catalog TEXT NOT NULL DEFAULT '' CHECK (follow_catalog = '' OR management = 'manual'),
             enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
             CHECK ((staged_source IS NULL) = (staged_digest IS NULL))
         )`,
@@ -474,7 +475,7 @@ func currentSchema() []string {
 		`CREATE TABLE IF NOT EXISTS plugin_provider_selections (
             role TEXT PRIMARY KEY CHECK(length(role) BETWEEN 1 AND 256),
             revision TEXT NOT NULL CHECK(revision <> ''),
-            selected TEXT CHECK(selected IS NULL OR json_type(selected)='object')
+            choice TEXT CHECK(choice IS NULL OR json_type(choice)='object')
         )`,
 		pluginBindingRecordsSchema(),
 		pluginBindingUnitsSchema(),
@@ -926,5 +927,8 @@ func pendingReleaseReferencesSchema() string {
 		UNION
 		SELECT units.installation_id, units.release_digest
 		  FROM plugin_binding_units units
-		  JOIN pending_plugin_binding_digests pending USING (binding_digest)`
+		  JOIN pending_plugin_binding_digests pending USING (binding_digest)
+        UNION
+        SELECT json_extract(maintainer.value, '$.installationId'), json_extract(maintainer.value, '$.digest')
+          FROM run_maintenance, json_each(run_maintenance.maintainers) AS maintainer`
 }

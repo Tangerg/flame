@@ -24,6 +24,8 @@ export async function buildBackend({
   const bundle = await compiler({
     input: bootstrap,
     platform: "node",
+    // Machine-relative module comments change chunk hashes and disclose checkout paths.
+    experimental: { attachDebugInfo: "none" },
     resolve: { mainFields: ["module", "main"] },
     transform: { target: target },
     external: (id) => isBuiltin(id),

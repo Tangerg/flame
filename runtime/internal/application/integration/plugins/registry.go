@@ -18,6 +18,7 @@ import (
 )
 
 type Store interface {
+	ReadSnapshot(context.Context, func(context.Context) error) error
 	List(context.Context) ([]plugin.Snapshot, error)
 	Get(context.Context, identity.InstallationID) (plugin.Snapshot, bool, error)
 }

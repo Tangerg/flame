@@ -300,20 +300,25 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 				}
 			}
 			for _, outcome := range []struct {
-				id      string
-				status  int32
-				failure modelprovider.FailureKind
+				id        string
+				status    int32
+				failure   modelprovider.FailureKind
+				execution coreinvocation.FailureKind
 			}{
-				{"limited", http.StatusTooManyRequests, modelprovider.RateLimited},
-				{"overloaded", http.StatusServiceUnavailable, modelprovider.ProviderUnavailable},
-				{"redirected", http.StatusTemporaryRedirect, modelprovider.ProviderRejected},
-				{"recovered", http.StatusOK, ""},
+				{"rejected", http.StatusBadRequest, modelprovider.ProviderRejected, coreinvocation.FailureFailed},
+				{"missing-model", http.StatusNotFound, modelprovider.ProviderRejected, coreinvocation.FailureFailed},
+				{"limited", http.StatusTooManyRequests, modelprovider.RateLimited, coreinvocation.FailureFailed},
+				{"timeout", http.StatusRequestTimeout, modelprovider.Timeout, coreinvocation.FailureUnknown},
+				{"overloaded", http.StatusServiceUnavailable, modelprovider.ProviderUnavailable, coreinvocation.FailureUnknown},
+				{"redirected", http.StatusTemporaryRedirect, modelprovider.ProviderRejected, coreinvocation.FailureUnknown},
+				{"recovered", http.StatusOK, "", coreinvocation.FailureNone},
 			} {
 				status.Store(outcome.status)
 				before := calls.Load()
 				first, err := exchange(outcome.id)
 				if err != nil || calls.Load() != before+1 ||
-					(outcome.failure == "" && first != nil) || (outcome.failure != "" && (first == nil || first.Kind != outcome.failure)) {
+					(outcome.failure == "" && first != nil) || (outcome.failure != "" && (first == nil ||
+					first.Kind != outcome.failure || first.Execution != outcome.execution)) {
 					t.Fatalf("%s: %d requests, failure=%+v, error=%v", outcome.id, calls.Load()-before, first, err)
 				}
 				replay, err := exchange(outcome.id)

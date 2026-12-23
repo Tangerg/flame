@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -84,9 +83,7 @@ func (i Installation) ServerEnvironment(release Release, server mcpserver.Server
 func (i Installation) ExecutionChanged(previous Installation) bool {
 	return i.record.Selected != previous.record.Selected ||
 		i.Enabled() != previous.Enabled() ||
-		!maps.Equal(i.record.Values, previous.record.Values) ||
-		!slices.Equal(i.record.DisabledServers, previous.record.DisabledServers) ||
-		!slices.Equal(i.record.DisabledSkills, previous.record.DisabledSkills)
+		!i.SameConfiguration(previous)
 }
 
 func (i Installation) ChangedServers(previous Installation, before, after Release) ([]mcpserver.ServerName, error) {

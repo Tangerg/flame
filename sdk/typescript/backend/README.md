@@ -7,6 +7,10 @@ backend imports the Runtime Protocol and exports its command receipts and its
 model Tools — the same unit the Go SDK serves. Portable method admission uses
 `@frame/sdk/node`. Exact JSON uses `@frame/sdk/json`.
 
+The release builder omits checkout-specific module comments from chunks.
+Source maps retain portable source names. Moving a checkout must not change
+the release digest for otherwise identical inputs.
+
 A Flame capability declares its composition and scope. Each method must also
 declare its own `target`, including when it matches the capability scope.
 Rebuild the backend and regenerate affected descriptors and bindings when
@@ -121,7 +125,8 @@ the Go SDK's unit constants, fixed `imports` and fixed `exports`. Each
 all of them from the same host into a single client, so a call such as
 `runtime["usage.report"]` still uses the full method name.
 The same admitted Tool descriptor supplies the request and result types in
-`src/tools.generated.ts`. Rebuild and rebind providers when a digest changes.
+`src/tools.generated.ts`. Rebuild providers after descriptor changes.
+A changed contribution contract digest requires a new explicit choice.
 Use `admitInvocation` to recover persisted caller evidence before interpreting
 it. Frame checks the wire shape and the backend SDK checks the Runtime origin.
 The receiving backend still enforces the target scope and access policy.

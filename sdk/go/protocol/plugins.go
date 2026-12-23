@@ -53,11 +53,31 @@ type ListRolesRequest struct {
 	PageQuery
 	Role string `json:"role,omitempty"`
 }
+
+//flame:enum
+type BindingAvailability string
+
+const (
+	BindingAvailable    BindingAvailability = "available"
+	BindingUnselected   BindingAvailability = "unselected"
+	BindingMissing      BindingAvailability = "missing"
+	BindingDisabled     BindingAvailability = "disabled"
+	BindingIncompatible BindingAvailability = "incompatible"
+)
+
+type BindingChoice struct {
+	InstallationID string `json:"installationId"`
+	ContributionID string `json:"contributionId"`
+	ContractDigest string `json:"contractDigest"`
+}
+
 type Role struct {
-	Role       string   `json:"role"`
-	Version    string   `json:"version"`
-	Selected   *Source  `json:"selected" wire:"nullable"`
-	Candidates []Source `json:"candidates"`
+	Role         string              `json:"role"`
+	Version      string              `json:"version"`
+	Choice       *BindingChoice      `json:"choice" wire:"nullable"`
+	Resolved     *Source             `json:"resolved" wire:"nullable"`
+	Availability BindingAvailability `json:"availability"`
+	Candidates   []Source            `json:"candidates"`
 }
 type ChooseRoleRequest struct {
 	Role     string  `json:"role"`
@@ -68,11 +88,16 @@ type ListCompositionsRequest struct {
 	PageQuery
 	Contract string `json:"contract,omitempty"`
 }
+type CompositionMember struct {
+	Choice       BindingChoice       `json:"choice"`
+	Resolved     *Source             `json:"resolved" wire:"nullable"`
+	Availability BindingAvailability `json:"availability"`
+}
 type Composition struct {
-	Contract   string   `json:"contract"`
-	Version    string   `json:"version"`
-	Members    []Source `json:"members"`
-	Candidates []Source `json:"candidates"`
+	Contract   string              `json:"contract"`
+	Version    string              `json:"version"`
+	Members    []CompositionMember `json:"members"`
+	Candidates []Source            `json:"candidates"`
 }
 type ComposeRequest struct {
 	Contract string   `json:"contract"`
@@ -113,7 +138,18 @@ type ListPluginsRequest struct {
 	InstallationID string `json:"installationId,omitempty"`
 	Enabled        *bool  `json:"enabled,omitzero"`
 }
+
+//flame:enum
+type PluginManagement string
+
+const (
+	PluginManual       PluginManagement = "manual"
+	PluginDistribution PluginManagement = "distribution"
+)
+
 type PluginInstallation struct {
+	Management          PluginManagement            `json:"management"`
+	DistributionDigest  string                      `json:"distributionDigest,omitempty"`
 	ID                  string                      `json:"id"`
 	Version             string                      `json:"version"`
 	Source              PackageSource               `json:"source"`
@@ -376,6 +412,11 @@ type UninstallPluginRequest struct {
 type SelectPluginRequest struct {
 	ReleaseID
 	Version string `json:"version"`
+}
+type SetPluginManagementRequest struct {
+	ReleaseID
+	Version    string           `json:"version"`
+	Management PluginManagement `json:"management"`
 }
 type SetPluginReleaseTrackingRequest struct {
 	ReleaseID

@@ -3,9 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
-	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"
@@ -13,7 +11,7 @@ import (
 
 var tracer = otel.Tracer("github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp")
 
-func newConnections(ctx, lifetime context.Context, servers []mcpserver.Server, oauthSessions oauthSessionStore) (*connections, error) {
+func newConnections(ctx, lifetime context.Context, oauthSessions oauthSessionStore) (*connections, error) {
 	if lo.IsNil(ctx) {
 		return nil, errors.New("mcp: startup context is required")
 	}
@@ -23,16 +21,6 @@ func newConnections(ctx, lifetime context.Context, servers []mcpserver.Server, o
 	if lo.IsNil(oauthSessions) {
 		return nil, errors.New("mcp: oauth session store is required")
 	}
-	seen := make(map[mcpserver.ID]struct{}, len(servers))
-	for _, srv := range servers {
-		if _, duplicate := seen[srv.ID()]; duplicate {
-			return nil, fmt.Errorf("mcp: duplicate server name %q", srv.ID())
-		}
-		seen[srv.ID()] = struct{}{}
-		if err := srv.Validate(); err != nil {
-			return nil, fmt.Errorf("mcp: invalid server %q: %w", srv.ID(), err)
-		}
-	}
 	c := &connections{lifetime: lifetime, oauthSessions: oauthSessions,
 		sessions: make(map[*sdk.ClientSession]*ownedSession)}
 	c.client = newClient(c.toolListChanged)
@@ -40,27 +28,4 @@ func newConnections(ctx, lifetime context.Context, servers []mcpserver.Server, o
 		return nil, err
 	}
 	return c, nil
-}
-
-func (c *connections) start(servers []mcpserver.Server, configuration launchSource) (err error) {
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, c.shutdown(context.WithoutCancel(c.lifetime)))
-		}
-	}()
-	if configuration == nil {
-		return errors.New("mcp: connection configuration source is required")
-	}
-	attempts := make([]*attempt, 0, len(servers))
-	for _, server := range servers {
-		attempt, err := c.beginConnect(c.lifetime, server, configuration, replaceConnection)
-		if err != nil {
-			return err
-		}
-		attempts = append(attempts, attempt)
-	}
-	for _, attempt := range attempts {
-		attempt.startExecution()
-	}
-	return nil
 }

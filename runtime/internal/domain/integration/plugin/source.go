@@ -41,8 +41,8 @@ func (s ContributionSource) Validate() error {
 	return errors.Join(s.Installation.Validate(), s.Release.Validate(), s.Contribution.Validate(), s.ContractDigest.Validate())
 }
 
-func (s ContributionSource) Matches(snapshot Snapshot, declaration Contribution) bool {
-	return s.Installation == snapshot.Installation.ID() && s.Release == snapshot.Selected.Digest() && s.Contribution == declaration.ID && s.ContractDigest == declaration.Contract.Digest()
+func (s ContributionSource) Choice() BindingChoice {
+	return BindingChoice{Installation: s.Installation, Contribution: s.Contribution, ContractDigest: s.ContractDigest}
 }
 
 func SourceOf(id identity.InstallationID, release Release, declaration Contribution, contract *plugincontract.Capability) ContributionSource {

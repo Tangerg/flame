@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -53,7 +54,8 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	r.mustFail(delivery.BindingsCompose, request, fixtureCommandKey("stale-composition"), protocol.ErrSourceChanged)
 	replayed := r.must(delivery.BindingsCompose, request, key).(*protocol.Composition)
 	if first.Contract != request.Contract || replayed.Contract != first.Contract || replayed.Version != first.Version ||
-		!slices.Equal(first.Members, request.Members) || !slices.Equal(replayed.Members, first.Members) {
+		len(first.Members) != 1 || first.Members[0].Resolved == nil || *first.Members[0].Resolved != request.Members[0] ||
+		first.Members[0].Choice.ContractDigest != request.Members[0].ContractDigest || !reflect.DeepEqual(replayed.Members, first.Members) {
 		t.Fatalf("original composition members = %+v, replayed = %+v", first.Members, replayed.Members)
 	}
 	if current := r.composition(request.Contract); len(current.Members) != 0 || current.Version != cleared.Version {

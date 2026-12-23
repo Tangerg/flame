@@ -70,8 +70,35 @@ executable. See [distribution lookup](../packages/local-runtime/README.md).
 The [plugin preset](../plugins/README.md#build-a-distribution) supplies initial
 enablement, provider choices, distribution instructions, workspace Tool policy
 and native adapters. Runtime preflights the preset before exposing operations.
-Interrupted initialization reuses its admitted installation identities. Restart
-preserves the user's later selections and uninstall decisions.
+Interrupted initialization reuses its admitted installation identities. The
+preset seeds installation and role choices once. A later startup never
+restores a removed installation or reapplies enablement or provider defaults.
+New packages in a later bundle are available through `plugins.catalog`.
+
+A seeded installation has `management: "distribution"`. After recovery,
+before admitting new work, Runtime compares that installation with its
+verified local catalog entry. A changed digest can replace a same-version
+build or advance to a newer stable version in the same major. Runtime checks
+the declared capabilities, isolation, configuration and dependency graph.
+Changing the files or tool results a renderer receives, or adding a new
+point contract, requires manual review.
+A retained operation, staged candidate, lost input or expanded authority
+keeps the original selection. The catalog target is `distributionDigest`
+when present. The installation's `selected.digest` identifies the active
+release. An absent package leaves the installation intact.
+
+Each replacement uses the same Frame commit as `plugins.select`. A restart
+resumes from committed installations. Unchanged entries retain their versions.
+Pending commands, checkpoints and unfinished Run maintenance keep their
+original releases. Retirement retains bytes until their last use ends.
+
+Explicit installation and selection set `management: "manual"`.
+`plugins.setManagement` takes `installationId`, `release`, `version` and
+`management`. Pinning or enrolling changes the policy alone. Enrollment
+requires verified distribution provenance, a present catalog entry and no
+staged candidate or catalog subscription. A package name alone grants no
+authority. `plugins.track` stages releases for review on manual installations.
+Explicit selection consumes the stage and ends tracking.
 
 To remove an enabled installation, call `plugins.setEnabled` with `enabled: false`
 and use the returned installation ID and version for `plugins.uninstall`.
@@ -653,6 +680,20 @@ Subsequent resolution follows the captured command.
 `plugins.release` returns immutable declarations, including each operation's
 audience. Read `plugins.contract` under the current caller for callability
 and effective budgets. A cached declaration conveys no execution authority.
+
+`bindings.roles` returns the saved `choice`, `availability`, execution
+`resolved` source and exact `candidates`. Each `bindings.compositions`
+member carries the same information about its choice, preserving order.
+The choice records installation ID, contribution ID and accepted contract
+digest. Only an available choice has a resolved source. Clearing a role yields
+`unselected`. Missing, disabled and incompatible choices remain visible.
+An unresolved member prevents execution of the whole ordered composition.
+
+Submit the observed version and exact candidate sources to `bindings.choose`
+or `bindings.compose`. The editor version also covers the candidates, so
+a changed release invalidates a stale form without rewriting user intent.
+To execute, capture the current resolved source. A different installation
+cannot inherit a missing choice by advertising a matching contribution.
 
 Installed Tools, role providers and component exports come from enabled
 releases. An admitted call retains its exact route and release. Plugin

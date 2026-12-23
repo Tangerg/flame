@@ -38,13 +38,13 @@ func (s *Handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindin
 		if in.Contract == nil || in.Owner != nil {
 			return nil, protocol.InvalidParameters(plugin.ErrInvalid)
 		}
-		row, ready, err := s.pluginBindings.ResolveComposition(ctx, *in.Contract)
+		sources, ready, err := s.pluginBindings.ResolveComposition(ctx, *in.Contract)
 		if err != nil {
 			return nil, bindingError(err, protocol.ErrContractInvalid)
 		}
 		result.Ready = ready
 		if ready {
-			result.Bindings = presentAll(row.Members, presentBindingSource)
+			result.Bindings = presentAll(sources, presentBindingSource)
 		}
 	case protocol.BindingRequirements:
 		if in.Owner == nil || in.Contract != nil {
@@ -124,13 +124,28 @@ func presentBindingSource(source plugin.ContributionSource) protocol.Source {
 	return protocol.Source{InstallationID: source.Installation.String(), Release: source.Release.String(), ContributionID: source.Contribution.String(), Contract: source.Contract, ContractDigest: source.ContractDigest.String()}
 }
 
+func presentChoice(choice plugin.BindingChoice) protocol.BindingChoice {
+	return protocol.BindingChoice{InstallationID: choice.Installation.String(), ContributionID: choice.Contribution.String(), ContractDigest: choice.ContractDigest.String()}
+}
+
+func presentResolved(binding plugins.Resolution) *protocol.Source {
+	if binding.Availability != plugin.Available {
+		return nil
+	}
+	return new(presentBindingSource(binding.Resolved))
+}
+
 func presentRole(value plugins.Role) protocol.Role {
-	row := protocol.Role{Role: value.Role, Version: value.Version, Candidates: presentAll(value.Candidates, presentBindingSource)}
-	if value.Selected != (plugin.ContributionSource{}) {
-		row.Selected = new(presentBindingSource(value.Selected))
+	row := protocol.Role{
+		Role: value.Role, Version: value.Version, Candidates: presentAll(value.Candidates, presentBindingSource),
+		Resolved: presentResolved(value.Binding), Availability: protocol.BindingAvailability(value.Binding.Availability),
+	}
+	if value.Binding.Availability != plugin.Unselected {
+		row.Choice = new(presentChoice(value.Binding.Choice))
 	}
 	return row
 }
+
 func (s *Handler) ListRoles(ctx context.Context, in protocol.ListRolesRequest) (*protocol.Page[protocol.Role], error) {
 	rows, err := s.pluginBindings.Roles(ctx, in.Role)
 	if err != nil {
@@ -153,7 +168,9 @@ func (s *Handler) commitRole(ctx context.Context, in protocol.ChooseRoleRequest,
 }
 
 func presentComposition(row plugins.Composition) protocol.Composition {
-	return protocol.Composition{Contract: row.Contract, Version: row.Version, Members: presentAll(row.Members, presentBindingSource), Candidates: presentAll(row.Candidates, presentBindingSource)}
+	return protocol.Composition{Contract: row.Contract, Version: row.Version, Members: presentAll(row.Members, func(binding plugins.Resolution) protocol.CompositionMember {
+		return protocol.CompositionMember{Choice: presentChoice(binding.Choice), Resolved: presentResolved(binding), Availability: protocol.BindingAvailability(binding.Availability)}
+	}), Candidates: presentAll(row.Candidates, presentBindingSource)}
 }
 
 func (s *Handler) ListCompositions(ctx context.Context, in protocol.ListCompositionsRequest) (*protocol.Page[protocol.Composition], error) {

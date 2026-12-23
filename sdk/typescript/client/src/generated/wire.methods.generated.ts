@@ -201,6 +201,7 @@ import type {
   SetMCPToolExposureRequest,
   SetPlanModeRequest,
   SetPluginEnablementRequest,
+  SetPluginManagementRequest,
   SetPluginReleaseTrackingRequest,
   SetSessionDefaultsRequest,
   SetSkillStateRequest,
@@ -367,6 +368,7 @@ const METHOD_NAMES = [
   "plugins.install",
   "plugins.stage",
   "plugins.select",
+  "plugins.setManagement",
   "plugins.track",
   "plugins.configure",
   "plugins.setEnabled",
@@ -522,6 +524,7 @@ const VALUE_METHOD_NAMES = [
   "plugins.install",
   "plugins.stage",
   "plugins.select",
+  "plugins.setManagement",
   "plugins.track",
   "plugins.configure",
   "plugins.setEnabled",
@@ -1303,6 +1306,13 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: true,
     pagination: "none",
   },
+  "plugins.setManagement": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
   "plugins.track": {
     operation: "command",
     response: "unary",
@@ -1785,6 +1795,9 @@ export const WIRE_CAPABILITY_POLICY: {
   "plugins.select": [
     { requires: ["plugins"] },
   ],
+  "plugins.setManagement": [
+    { requires: ["plugins"] },
+  ],
   "plugins.track": [
     { requires: ["plugins"] },
   ],
@@ -1926,6 +1939,7 @@ export interface WireShapes {
   "plugins.install": { params: InstallPluginRequest; result: PluginInstallation };
   "plugins.stage": { params: StagePluginRequest; result: PluginInstallation };
   "plugins.select": { params: SelectPluginRequest; result: PluginInstallation };
+  "plugins.setManagement": { params: SetPluginManagementRequest; result: PluginInstallation };
   "plugins.track": { params: SetPluginReleaseTrackingRequest; result: PluginInstallation };
   "plugins.configure": { params: ConfigurePluginRequest; result: PluginInstallation };
   "plugins.setEnabled": { params: SetPluginEnablementRequest; result: PluginInstallation };

@@ -143,7 +143,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		Source: target.Source, Name: target.Name, Enabled: true,
 		Connection: mcpserver.HTTPConnection{URL: endpoint},
 	}
-	owner, err := newConnections(ctx, ctx, []mcpserver.Server{config}, grantStore)
+	owner, err := newConnections(ctx, ctx, grantStore)
 	if err != nil {
 		t.Fatal(err)
 	}

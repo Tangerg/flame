@@ -122,6 +122,8 @@ func registerPluginValues(s *Shapes) {
 		{GoType: typeOf[protocol.ResolvePluginPointRequest](), Constraints: []FieldConstraint{declared("pointId"), nonEmpty("target.scope"), nonEmpty("target.reference")}},
 		{GoType: typeOf[protocol.ComponentRef](), Constraints: []FieldConstraint{declared("componentId"), {Field: "contextDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
 		{GoType: typeOf[protocol.ReleaseID](), Constraints: []FieldConstraint{installation, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
+		{GoType: typeOf[protocol.PluginInstallation](), Constraints: []FieldConstraint{{Field: "distributionDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
+		{GoType: typeOf[protocol.BindingChoice](), Constraints: []FieldConstraint{installation, declared("contributionId"), {Field: "contractDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
 		{GoType: typeOf[protocol.Source](), Constraints: []FieldConstraint{installation, declared("contributionId"), nonEmpty("contract"), {Field: "contractDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
 		{GoType: typeOf[protocol.PluginRequirement](), Constraints: []FieldConstraint{declared("id"), nonEmpty("contract")}},
 		{GoType: typeOf[protocol.Dependency](), Constraints: []FieldConstraint{declared("id")}},
@@ -173,7 +175,7 @@ func registerPluginValues(s *Shapes) {
 	}
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListCompositionsRequest](), Constraints: []FieldConstraint{nonEmpty("contract")}})
 
-	for _, shape := range []reflect.Type{typeOf[protocol.StagePluginRequest](), typeOf[protocol.UninstallPluginRequest](), typeOf[protocol.SelectPluginRequest](), typeOf[protocol.SetPluginEnablementRequest](), typeOf[protocol.ConfigurePluginRequest](), typeOf[protocol.SetPluginReleaseTrackingRequest]()} {
+	for _, shape := range []reflect.Type{typeOf[protocol.StagePluginRequest](), typeOf[protocol.UninstallPluginRequest](), typeOf[protocol.SelectPluginRequest](), typeOf[protocol.SetPluginEnablementRequest](), typeOf[protocol.ConfigurePluginRequest](), typeOf[protocol.SetPluginManagementRequest](), typeOf[protocol.SetPluginReleaseTrackingRequest]()} {
 		constraints := []FieldConstraint{installation, nonEmpty("version")}
 		if shape != typeOf[protocol.StagePluginRequest]() && shape != typeOf[protocol.UninstallPluginRequest]() {
 			constraints = append(constraints, FieldConstraint{Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()})

@@ -52,6 +52,15 @@ starts retirement at page exit, but the browser can terminate the document
 before it finishes. `plugins.retention` still lists outstanding obligations.
 A later login cannot release them on behalf of the previous document.
 
+## Plugin updates
+
+The package menu can pin an installation or follow its bundled release on
+the next Runtime startup. Only manual installations can track a catalog for
+review. Provider settings show the persisted choice even when the provider
+is missing, disabled or incompatible. Message actions match the resolved
+source for the current role. A release change refreshes the catalog and
+retires the old component context.
+
 ## Approval modes
 
 The composer shows the current session's effective permissions. Its menu

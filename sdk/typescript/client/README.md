@@ -131,6 +131,16 @@ by user Item ID through `inputs.get`. Use `requests.openSet` for the current
 answer batch and its condition. Preview argument edits and remembered rules
 with `requests.preview` before responding.
 
+## Installed providers
+
+`plugins.setManagement` updates the installation's startup policy.
+`bindings.roles` and `bindings.compositions` expose the saved `choice` and
+currently `resolved` source. Send exact candidates and the observed version
+to `bindings.choose` or `bindings.compose`. Use `resolved` for new work.
+A null result leaves the saved choice visible for review. Check `availability`
+and refresh the binding after invalidation. Preserve the original source
+and command identity for retries.
+
 ## Recover after disconnection
 
 Supply `mutationStorage` to retain unresolved work across client replacement.

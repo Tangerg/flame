@@ -16,11 +16,7 @@ export function SelectedMessageAction({ roles, ...props }: MessageProps & { role
   if (!binding || selections.isFetching || selections.error || !selections.data) return null;
   const key = sourceKey(binding);
   const selected = selections.data.some(
-    ({ role, selected, candidates }) =>
-      roles.includes(role) &&
-      selected &&
-      sourceKey(selected) === key &&
-      candidates.some((source) => sourceKey(source) === key),
+    ({ role, resolved }) => roles.includes(role) && resolved && sourceKey(resolved) === key,
   );
   return selected ? <InstalledMessageAction {...props} /> : null;
 }

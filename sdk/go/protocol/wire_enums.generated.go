@@ -81,6 +81,16 @@ func (AttemptState) wireEnumValues() []string {
 	}
 }
 
+func (BindingAvailability) wireEnumValues() []string {
+	return []string{
+		string(BindingAvailable),
+		string(BindingUnselected),
+		string(BindingMissing),
+		string(BindingDisabled),
+		string(BindingIncompatible),
+	}
+}
+
 func (BindingKind) wireEnumValues() []string {
 	return []string{
 		string(BindingRequirements),
@@ -617,6 +627,13 @@ func (PluginInputStateType) wireEnumValues() []string {
 		string(PluginInputUnset),
 		string(PluginInputConfigured),
 		string(PluginInputValue),
+	}
+}
+
+func (PluginManagement) wireEnumValues() []string {
+	return []string{
+		string(PluginManual),
+		string(PluginDistribution),
 	}
 }
 

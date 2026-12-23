@@ -139,10 +139,10 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	}
 	original := run("First reply")
 	roles, err := connection.client.ListRoles(ctx, protocol.ListRolesRequest{Role: "flame.feedback.v2"})
-	if err != nil || len(roles.Data) != 1 || roles.Data[0].Selected == nil {
+	if err != nil || len(roles.Data) != 1 || roles.Data[0].Resolved == nil {
 		t.Fatalf("feedback source: %+v, %v", roles, err)
 	}
-	source := *roles.Data[0].Selected
+	source := *roles.Data[0].Resolved
 	path := filepath.Join(workspace, "note.txt")
 	const content = "Attached to the original submission"
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {

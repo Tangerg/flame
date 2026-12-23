@@ -63,7 +63,15 @@ type StagedPackage struct {
 	Source PackageSource
 }
 
+type Management string
+
+const (
+	Manual       Management = "manual"
+	Distribution Management = "distribution"
+)
+
 type Snapshot struct {
+	Management    Management
 	Version       string
 	Installation  Installation
 	Selected      Release
@@ -199,16 +207,20 @@ func (s StagedRelease) Release() Release                        { return s.relea
 
 func (s StagedRelease) Source() PackageSource { return s.source }
 func (i Installation) Stage(selected, candidate Release, source PackageSource) (StagedRelease, error) {
-	if err := source.Validate(); err != nil {
-		return StagedRelease{}, err
-	}
-	if err := i.bound(selected); err != nil {
-		return StagedRelease{}, err
-	}
-	if err := validateStaged(selected, candidate); err != nil {
+	if err := i.checkReplacement(selected, candidate, source); err != nil {
 		return StagedRelease{}, err
 	}
 	return StagedRelease{installation: i.ID(), release: candidate, source: source}, nil
+}
+
+func (i Installation) checkReplacement(selected, candidate Release, source PackageSource) error {
+	if err := source.Validate(); err != nil {
+		return err
+	}
+	if err := i.bound(selected); err != nil {
+		return err
+	}
+	return validateStaged(selected, candidate)
 }
 
 func validateStaged(selected, candidate Release) error {
@@ -231,7 +243,11 @@ func (i Installation) Select(selected, staged Release) (Installation, error) {
 	if i.record.Staged == nil || staged.Digest() != i.record.Staged.Digest {
 		return Installation{}, fmt.Errorf("%w: release was prepared for another selection", ErrStale)
 	}
-	next := Record{ID: i.record.ID, Source: i.record.Staged.Source, Selected: staged.Digest(), Enabled: i.record.Enabled, Values: map[string]string{}}
+	return i.replace(selected, staged, i.record.Staged.Source)
+}
+
+func (i Installation) replace(selected, staged Release, source PackageSource) (Installation, error) {
+	next := Record{ID: i.record.ID, Source: source, Selected: staged.Digest(), Enabled: i.record.Enabled, Values: map[string]string{}}
 	for id, value := range i.record.Values {
 		if retainsInput(selected, staged, id) {
 			next.Values[id] = value

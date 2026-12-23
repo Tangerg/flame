@@ -27,6 +27,7 @@ type pluginRuntime interface {
 	InstallPlugin(context.Context, protocol.InstallPluginRequest) (*protocol.PluginInstallation, error)
 	StagePlugin(context.Context, protocol.StagePluginRequest) (*protocol.PluginInstallation, error)
 	SelectPlugin(context.Context, protocol.SelectPluginRequest) (*protocol.PluginInstallation, error)
+	SetPluginManagement(context.Context, protocol.SetPluginManagementRequest) (*protocol.PluginInstallation, error)
 	SetPluginReleaseTracking(context.Context, protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginInstallation, error)
 	ConfigurePlugin(context.Context, protocol.ConfigurePluginRequest) (*protocol.PluginInstallation, error)
 	SetPluginEnablement(context.Context, protocol.SetPluginEnablementRequest) (*protocol.PluginInstallation, error)
@@ -63,6 +64,7 @@ func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 		pluginRequestCommand(provider, "install", "Install an uploaded or trusted catalog package", "Exact Runtime request as JSON", pluginRuntime.InstallPlugin),
 		pluginRequestCommand(provider, "stage", "Stage a release without changing active code", "Exact Runtime request as JSON", pluginRuntime.StagePlugin),
 		pluginRequestCommand(provider, "select", "Select a staged release when dependencies are quiescent", "Exact Runtime request as JSON", pluginRuntime.SelectPlugin),
+		pluginRequestCommand(provider, "set-management", "Follow the bundled release at startup or pin the current release", "Exact Runtime request as JSON", pluginRuntime.SetPluginManagement),
 		pluginRequestCommand(provider, "track", "Follow trusted catalog updates or set catalogId to null to stop tracking", "Exact Runtime request as JSON", pluginRuntime.SetPluginReleaseTracking),
 		pluginRequestCommand(provider, "configure", "Change inputs and enable or disable components of an exact selected release", "Exact Runtime request as JSON", pluginRuntime.ConfigurePlugin),
 		pluginRequestCommand(provider, "set-enabled", "Enable or disable an installation with an explicit enabled value", "Exact Runtime request as JSON", pluginRuntime.SetPluginEnablement),

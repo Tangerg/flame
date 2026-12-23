@@ -83,10 +83,10 @@ func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 	}
 	r := poMCPOpen(t, testRuntimeConfigAt(t, home, runnerDir))
 	selection := r.role(mcpconnector.Reference)
-	if selection.Selected == nil || selection.Selected.InstallationID != string(previous) {
+	if selection.Resolved == nil || selection.Resolved.InstallationID != string(previous) {
 		t.Fatalf("a choice escaped its acknowledgement transaction: %+v; previous=%s", selection, previous)
 	}
-	request := protocol.ChooseRoleRequest{Role: captured.Value.Role, Version: selection.Version, Selected: captured.Value.Selected}
+	request := protocol.ChooseRoleRequest{Role: captured.Value.Role, Version: selection.Version, Selected: captured.Value.Resolved}
 	replayed := r.must(delivery.BindingsChoose, request, selectionAckKey).(*protocol.Role)
 	if !reflect.DeepEqual(*replayed, captured.Value) {
 		t.Fatalf("replayed selection = %+v, want %+v", replayed, captured.Value)
@@ -123,14 +123,14 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 		t.Fatal("connector selection succeeded without its receipt")
 	}
 	selection := r.role(mcpconnector.Reference)
-	if selection.Selected == nil || selection.Selected.InstallationID != original.ID {
+	if selection.Resolved == nil || selection.Resolved.InstallationID != original.ID {
 		t.Fatalf("refused receipt changed the connector owner: %+v", selection)
 	}
 	requireVisible()
 
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_duplicate_connector_selection
-		BEFORE UPDATE OF selected ON plugin_provider_selections
-		WHEN NEW.selected=OLD.selected
+		BEFORE UPDATE OF choice ON plugin_provider_selections
+		WHEN NEW.choice=OLD.choice
 		BEGIN SELECT RAISE(ABORT, 'the choice was already recorded'); END`)
 	request = r.choose(mcpconnector.Reference, original.ID, mcpconnector.Export)
 	r.must(delivery.BindingsChoose, request, "confirm-original-connector-selection")

@@ -147,6 +147,7 @@ async function buildNativeBackends(plan, { source, output, os, arch }) {
       [
         "build",
         "-trimpath",
+        "-buildvcs=false",
         "-ldflags=-s -w",
         "-o",
         join(output, "bin", executable),

@@ -111,7 +111,7 @@ func (r *Connection) ChooseRole(ctx context.Context, request protocol.ChooseRole
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	if value == nil || value.Role != request.Role || !sameSelection(value.Selected, request.Selected) {
+	if value == nil || value.Role != request.Role || !sameSelection(value, request.Selected) {
 		return nil, runtimeContractViolation("choose role returned a different decision")
 	}
 	return value, nil
@@ -122,7 +122,9 @@ func (r *Connection) Compose(ctx context.Context, request protocol.ComposeReques
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	if value == nil || value.Contract != request.Contract || !slices.Equal(value.Members, request.Members) {
+	if value == nil || value.Contract != request.Contract || !slices.EqualFunc(value.Members, request.Members, func(member protocol.CompositionMember, source protocol.Source) bool {
+		return matchesSource(member.Choice, member.Resolved, member.Availability, source)
+	}) {
 		return nil, runtimeContractViolation("compose returned a different decision")
 	}
 	return value, nil
@@ -157,6 +159,17 @@ func (r *Connection) SelectPlugin(ctx context.Context, request protocol.SelectPl
 	}
 	if value == nil || value.ID != request.InstallationID || value.Selected.Digest != request.Release {
 		return nil, runtimeContractViolation("select plugin returned a different decision")
+	}
+	return value, nil
+}
+
+func (r *Connection) SetPluginManagement(ctx context.Context, request protocol.SetPluginManagementRequest) (*protocol.PluginInstallation, error) {
+	value, err := r.submit(ctx, "plugins.setManagement", request, r.client.SetPluginManagement)
+	if err != nil {
+		return nil, classifyError(err)
+	}
+	if value == nil || value.ID != request.InstallationID || value.Selected.Digest != request.Release || value.Management != request.Management {
+		return nil, runtimeContractViolation("set plugin management returned a different decision")
 	}
 	return value, nil
 }
@@ -220,6 +233,14 @@ func (r *Connection) RetireCommand(ctx context.Context, request protocol.RetireC
 	return value, nil
 }
 
-func sameSelection(a, b *protocol.Source) bool {
-	return a == b || a != nil && b != nil && *a == *b
+func sameSelection(role *protocol.Role, candidate *protocol.Source) bool {
+	if candidate == nil {
+		return role.Choice == nil && role.Resolved == nil && role.Availability == protocol.BindingUnselected
+	}
+	return role.Choice != nil && matchesSource(*role.Choice, role.Resolved, role.Availability, *candidate)
+}
+
+func matchesSource(choice protocol.BindingChoice, resolved *protocol.Source, status protocol.BindingAvailability, candidate protocol.Source) bool {
+	return status == protocol.BindingAvailable && resolved != nil && *resolved == candidate &&
+		choice.InstallationID == candidate.InstallationID && choice.ContributionID == candidate.ContributionID && choice.ContractDigest == candidate.ContractDigest
 }

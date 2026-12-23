@@ -63,8 +63,11 @@ node tooling/plugins/build-packages.mjs --os darwin --arch arm64 --output /absol
 Use `--preset /absolute/preset.json` to choose another catalog. The shipped
 [`preset.json`](preset.json) declares the included package directories and
 their initial enablement, explicit provider selections, and optional Run
-instructions. An empty catalog is valid. Runtime applies it during first
-initialization and preserves later user selections. See
+instructions. An empty catalog is valid. The preset seeds choices once.
+Startup checks enrolled installations against the bundled Frame manifests,
+including when a rebuild changes a release digest at the same version.
+Native builds omit repository revision metadata so unrelated commits alone
+do not change a package. See
 [Runtime initialization](../runtime/README.md#first-party-initialization).
 
 `workspaceTools` is required. `coding` offers workspace reads, search, edits,
@@ -142,8 +145,9 @@ target when applicable. Publish the archive before its entry. Optional
 [CLI package commands](../apps/cli/README.md#runtime-plugin-commands) to search,
 acquire, stage, select, or opt into following a catalog. Tracking stages the
 newest compatible stable release in the selected major version for review.
-A staged candidate pauses polling. Explicit selection pins the new release
-and stops tracking.
+A staged candidate pauses polling and distribution updates. Explicit
+selection pins the new release and stops tracking. A manually installed
+archive cannot enroll in the distribution by reusing a package name.
 
 ## Writing tools for the model
 
@@ -234,9 +238,11 @@ captured workspace IDs. Paths remain useful for presentation and selection.
 Rebuild guardrails, knowledgebase, modelrouter and providers together when the
 shared model input, tool result or response types change. Plans carries the
 step identities through updates and reads. Usage reports consumes its current
-versioned descriptor. A change in any generated digest requires rebinding
-even when the number of operations stays the same. Old receipts keep their
-captured source.
+versioned descriptor. A release digest identifies the packaged bytes.
+A role or ordered member accepts the contribution contract digest. Rebuilding
+the package with an unchanged contract preserves that choice. A changed
+contract requires a new explicit choice, even if the operation count stays
+the same. Old receipts keep their captured source.
 
 ## Shared page resources
 

@@ -31,10 +31,10 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 		}
 	}
 	roles := r.must("bindings.roles", protocol.ListRolesRequest{Role: pluginsdk.FeedbackReference}, "").(*protocol.Page[protocol.Role])
-	if target.EvidenceDigest == "" || len(roles.Data) != 1 || roles.Data[0].Selected == nil {
+	if target.EvidenceDigest == "" || len(roles.Data) != 1 || roles.Data[0].Resolved == nil {
 		t.Fatalf("missing evidence or feedback selection: %+v, %+v", target, roles)
 	}
-	in := protocol.FeedbackRequest{SessionKey: session.Key(), Observation: protocol.Observation{Target: protocol.Ref{Type: "Item", ID: target.ID}, Digest: target.EvidenceDigest, Source: *roles.Data[0].Selected, Payload: []byte(`{"criteria":{"traceability":"met"},"text":" exact text "}`)}}
+	in := protocol.FeedbackRequest{SessionKey: session.Key(), Observation: protocol.Observation{Target: protocol.Ref{Type: "Item", ID: target.ID}, Digest: target.EvidenceDigest, Source: *roles.Data[0].Resolved, Payload: []byte(`{"criteria":{"traceability":"met"},"text":" exact text "}`)}}
 	stale := in
 	stale.Source.Release = strings.Repeat("a", 64)
 	if res := r.Endpoint().Invoke(t.Context(), "feedback.record", stale, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("stale")}); res.Failure == nil {

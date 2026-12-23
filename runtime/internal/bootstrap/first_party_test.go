@@ -44,7 +44,11 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 		if err != nil {
 			return err
 		}
-		return initializeFirstPartyPlugins(t.Context(), stores, definitions, packages, directory, preset)
+		bundle, err := readDistribution(t.Context(), directory, preset)
+		if err != nil {
+			return err
+		}
+		return bundle.Activate(t.Context(), definitions, stores.Installations, packages, stores.ProviderSelections, stores.PluginCompositions)
 	}
 	preset := filepath.Join(catalog, distributionPresetFile)
 	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true,"zz-invalid":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
@@ -123,7 +127,10 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if !found {
 		t.Fatal("optional installation not available for diagnosis")
 	}
+	if err := initialize(catalog); err != nil {
+		t.Fatalf("unchanged distribution did not restart: %v", err)
+	}
 	if err := initialize(filepath.Join(catalog, "absent")); err != nil {
-		t.Fatalf("initialized restart required a distribution catalog: %v", err)
+		t.Fatalf("missing distribution prevented use of installed releases: %v", err)
 	}
 }

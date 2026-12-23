@@ -27,8 +27,9 @@ type DefaultProvider struct {
 }
 
 type DistributionPackage struct {
-	Source  string
-	Enabled bool
+	Directory string
+	Entry     CatalogEntry
+	Enabled   bool
 }
 
 type Distribution struct {
@@ -36,22 +37,30 @@ type Distribution struct {
 	Providers []DefaultProvider
 }
 
-func Initialize(ctx context.Context, framework *FrameworkDefinitions, store initializationStore, packages packages, load func() (Distribution, error), selections SelectionStore) error {
-	if framework == nil {
+func (d Distribution) Find(name string) (DistributionPackage, bool) {
+	for _, item := range d.Packages {
+		if item.Entry.Name == name {
+			return item, true
+		}
+	}
+	return DistributionPackage{}, false
+}
+
+func (d Distribution) Activate(ctx context.Context, framework *FrameworkDefinitions, store initializationStore, packages packages, selections SelectionStore, compositions CompositionStore) error {
+	if framework == nil || len(d.Packages) > plugin.MaxInstallations {
 		return plugin.ErrInvalid
 	}
 	initialized, err := store.Initialized(ctx)
-	if err != nil || initialized {
-		return err
-	}
-	distribution, err := load()
 	if err != nil {
 		return err
 	}
-	if len(distribution.Packages) > plugin.MaxInstallations {
-		return errors.New("plugins: first-party catalog exceeds the installation limit")
+	if initialized {
+		return d.reconcile(ctx, framework, store, packages, selections, compositions)
 	}
-	defaults, err := installDistribution(ctx, framework, store, packages, distribution)
+	if d.Packages == nil {
+		return errors.New("plugins: initial distribution requires preset.json")
+	}
+	defaults, err := installDistribution(ctx, framework, store, packages, d)
 	if err != nil {
 		return err
 	}
@@ -59,6 +68,17 @@ func Initialize(ctx context.Context, framework *FrameworkDefinitions, store init
 		return err
 	}
 	return store.MarkInitialized(ctx)
+}
+
+func (item DistributionPackage) Acquire(ctx context.Context, packages packages) (Candidate, error) {
+	candidate, err := packages.Materialize(ctx, item.Directory)
+	if err != nil {
+		return nil, fmt.Errorf("plugins: preflight distribution source %q: %w", item.Directory, err)
+	}
+	if candidate.Release().Digest() != item.Entry.Source.SHA256 || candidate.Release().Name() != item.Entry.Name {
+		return nil, errors.Join(plugin.ErrUntrusted, candidate.Discard(ctx))
+	}
+	return candidate, nil
 }
 
 func installDistribution(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages, distribution Distribution) (_ []plugin.SelectionRecord, err error) {
@@ -75,16 +95,13 @@ func installDistribution(ctx context.Context, framework *FrameworkDefinitions, s
 	}()
 	byName := make(map[string]distributionCandidate, len(distribution.Packages))
 	for _, source := range distribution.Packages {
-		candidate, err := packages.Materialize(ctx, source.Source)
+		candidate, err := source.Acquire(ctx, packages)
 		if err != nil {
-			return nil, fmt.Errorf("plugins: preflight distribution source %q: %w", source.Source, err)
+			return nil, err
 		}
 		entry := distributionCandidate{DistributionPackage: source, candidate: candidate}
 		candidates = append(candidates, entry)
-		name := candidate.Release().Declaration().Name
-		if previous, exists := byName[name]; exists {
-			return nil, fmt.Errorf("plugins: distribution sources %q and %q publish the same package %q", previous.Source, source.Source, name)
-		}
+		name := source.Entry.Name
 		byName[name] = entry
 	}
 	defaults, err := distributionSelections(distribution.Providers, byName)
@@ -93,7 +110,7 @@ func installDistribution(ctx context.Context, framework *FrameworkDefinitions, s
 	}
 	for _, source := range candidates {
 		if err := source.install(ctx, framework, store, packages); err != nil {
-			return nil, fmt.Errorf("plugins: initialize distribution source %q: %w", source.Source, err)
+			return nil, fmt.Errorf("plugins: initialize distribution source %q: %w", source.Directory, err)
 		}
 	}
 	return defaults, nil
@@ -106,7 +123,7 @@ type distributionCandidate struct {
 
 func (entry distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages) error {
 	release := entry.candidate.Release()
-	source := DistributionSource(release.Name(), release.Digest())
+	source := entry.Entry.Source
 	id, err := firstPartyID(release.Declaration().Name)
 	if err != nil {
 		return err
@@ -129,7 +146,7 @@ func (entry distributionCandidate) install(ctx context.Context, framework *Frame
 			return err
 		}
 	}
-	if err := framework.install(ctx, installation, release, InstallationIntent{}); err != nil {
+	if err := framework.install(ctx, installation, release, InstallationIntent{Management: plugin.Distribution}); err != nil {
 		return err
 	}
 	return packages.Prepare(ctx, installation, release)
@@ -174,7 +191,7 @@ func distributionSelections(defaults []DefaultProvider, byName map[string]distri
 				return nil, fmt.Errorf("plugins: distribution declares multiple defaults for role %q", role)
 			}
 			seen[role] = true
-			records = append(records, plugin.SelectionRecord{Role: role, ContributionSource: plugin.SourceOf(id, entry.candidate.Release(), declared, contract)})
+			records = append(records, plugin.SelectionRecord{Role: role, Choice: plugin.SourceOf(id, entry.candidate.Release(), declared, contract).Choice()})
 		}
 	}
 	return records, nil
@@ -186,12 +203,12 @@ func selectInitialProviders(ctx context.Context, store Store, selections Selecti
 		return err
 	}
 	for _, record := range defaults {
-		chosen, found, err := store.Get(ctx, record.Installation)
+		chosen, found, err := store.Get(ctx, record.Choice.Installation)
 		if err != nil {
 			return err
 		}
 		if !found {
-			return fmt.Errorf("plugins: default provider installation %q is absent", record.Installation)
+			return fmt.Errorf("plugins: default provider installation %q is absent", record.Choice.Installation)
 		}
 		if chosen.Installation.Enabled() {
 			if err := initializeSelection(ctx, selections, existing, record); err != nil {
@@ -207,7 +224,7 @@ func initializeSelection(ctx context.Context, selections SelectionStore, existin
 		if current.Snapshot().Role != record.Role {
 			continue
 		}
-		if current.Snapshot().ContributionSource != record.ContributionSource {
+		if current.Snapshot().Choice != record.Choice {
 			return errors.New("plugins: unfinished distribution provider differs from its original choice")
 		}
 		return nil

@@ -21,6 +21,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
 	framebrowser "github.com/Tangerg/frame/runtime/browser"
@@ -33,7 +34,6 @@ import (
 )
 
 const (
-	maxInstallations          = 128
 	pluginProcessCloseTimeout = 10 * time.Second
 	browserRealmCapacity      = 64
 	browserPendingCapacity    = 4096
@@ -43,6 +43,7 @@ const (
 
 type frameworkComposition struct {
 	definitions *plugins.FrameworkDefinitions
+	catalogs    plugins.Catalogs
 	host        framehost.Host
 	owner       frame.Lifetime
 	pool        *mcpadapter.Pool
@@ -53,7 +54,7 @@ type frameworkComposition struct {
 	browser     *browseradapter.Service
 	control     http.Handler
 	commands    *plugins.Commands
-	ready       <-chan struct{}
+	recovery    *frameworkRecovery
 }
 
 func (f *frameworkComposition) close(ctx context.Context) error {
@@ -116,7 +117,7 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 
 func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime, permission *backend.CatalogPermission) (*frameworkComposition, error) {
 	lifetime.frameworkCauses = owner.ObserveCloseCauses()
-	host, err := framehost.New(ctx, framehost.Config{ReadAcceptedBinding: permission.Read, Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: maxInstallations}})
+	host, err := framehost.New(ctx, framehost.Config{ReadAcceptedBinding: permission.Read, Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: plugin.MaxInstallations}})
 	if err != nil {
 		return nil, err
 	}
@@ -188,14 +189,11 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		return nil, err
 	}
 	recovery := &frameworkRecovery{stores: cfg.stores, process: profile, owner: owner, pending: true, ready: make(chan struct{})}
-	if err := recovery.restore(ctx); err != nil && !errors.Is(err, framehost.ErrRecoveryRequired) {
+	bundled, err := readDistribution(ctx, cfg.deployment.PluginDirectory(), cfg.distribution)
+	if err != nil {
 		return nil, err
 	}
-	if cfg.initializeDistribution {
-		if err := initializeFirstPartyPlugins(ctx, cfg.stores, framework.definitions, packages, cfg.deployment.PluginDirectory(), cfg.distribution); err != nil {
-			return nil, err
-		}
-	}
+	framework.catalogs = packages.Catalogs(cfg.releaseCatalog, cfg.pluginCatalogs, bundled)
 	framework.backends, err = backend.NewBackends(backend.Config{
 		Host: host, Plans: registry, Servers: registry, Installations: cfg.stores.Installations, Packages: packages,
 		Permission: permission, Grants: grants, Lifetime: owner, Ready: recovery.ready, Publish: publish,
@@ -209,6 +207,21 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
+	recovery.activate = func(ctx context.Context) error {
+		if cfg.initializeDistribution {
+			if err := bundled.Activate(ctx, framework.definitions, cfg.stores.Installations, packages, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions); err != nil {
+				return err
+			}
+		}
+		servers, err := registry.Definitions(ctx)
+		if err != nil {
+			return fmt.Errorf("runtime: load installed MCP definitions: %w", err)
+		}
+		if err := framework.backends.Start(servers); err != nil {
+			return fmt.Errorf("runtime: start installed backends: %w", err)
+		}
+		return nil
+	}
 	framework.registry = registry
 	framework.browser = browser
 	control := bridge.Handler()
@@ -217,10 +230,12 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		if err := browser.ObserveControl(context.WithoutCancel(request.Context())); err != nil {
 			slog.ErrorContext(request.Context(), "observe browser retention", telemetry.Error(err))
 		}
-		_ = recovery.restore(request.Context())
+		if err := recovery.restore(request.Context()); err != nil && !errors.Is(err, framehost.ErrRecoveryRequired) {
+			slog.ErrorContext(request.Context(), "recover installed backends", telemetry.Error(err))
+		}
 	})
 	framework.commands = commands
-	framework.ready = recovery.ready
+	framework.recovery = recovery
 	return framework, nil
 }
 
@@ -239,12 +254,13 @@ func restoreFramework(ctx context.Context, stores *persistence.Bundle, definitio
 }
 
 type frameworkRecovery struct {
-	mu      sync.Mutex
-	stores  *persistence.Bundle
-	process *managed.Driver
-	owner   frame.Lifetime
-	pending bool
-	ready   chan struct{}
+	mu       sync.Mutex
+	stores   *persistence.Bundle
+	process  *managed.Driver
+	owner    frame.Lifetime
+	pending  bool
+	activate func(context.Context) error
+	ready    chan struct{}
 }
 
 func (r *frameworkRecovery) restore(ctx context.Context) error {
@@ -279,6 +295,9 @@ func (r *frameworkRecovery) restore(ctx context.Context) error {
 		}
 		return nil
 	})
+	if err == nil {
+		err = r.activate(ctx)
+	}
 	if err == nil {
 		r.pending = false
 		close(r.ready)

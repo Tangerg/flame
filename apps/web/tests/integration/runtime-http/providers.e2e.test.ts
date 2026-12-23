@@ -154,7 +154,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     const provider = "openai-compatible";
     const role = "flame.model-provider.v1/" + provider;
     const [choice] = await bindings.roles({ role }).autoPagingToArray();
-    if (!choice?.selected) throw new Error("missing model adapter");
+    if (!choice?.resolved) throw new Error("missing model adapter");
     const read = async () => (await providers.list({ provider })).items[0]!;
     const original = await read();
     expect(original.configured).toBe(true);
@@ -182,7 +182,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
         items: expect.arrayContaining([expect.objectContaining({ provider: other.id })]),
       });
     } finally {
-      await bindings.choose({ role, version: cleared.version, selected: choice.selected });
+      await bindings.choose({ role, version: cleared.version, selected: choice.resolved });
     }
     await expect(read()).resolves.toEqual(original);
   });

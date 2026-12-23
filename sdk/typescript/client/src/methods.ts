@@ -48,6 +48,7 @@ import type {
   PluginInstallation,
   InstallPluginRequest,
   StagePluginRequest,
+  SetPluginManagementRequest,
   SetPluginReleaseTrackingRequest,
   ConfigurePluginRequest,
   SetPluginEnablementRequest,
@@ -542,6 +543,7 @@ export interface Methods {
     install: (params: InstallPluginRequest) => MutationPromise<PluginInstallation>;
     stage: (params: StagePluginRequest) => MutationPromise<PluginInstallation>;
     select: (params: SelectPluginRequest) => MutationPromise<PluginInstallation>;
+    setManagement: (params: SetPluginManagementRequest) => MutationPromise<PluginInstallation>;
     track: (params: SetPluginReleaseTrackingRequest) => MutationPromise<PluginInstallation>;
     configure: (params: ConfigurePluginRequest) => MutationPromise<PluginInstallation>;
     setEnabled: (params: SetPluginEnablementRequest) => MutationPromise<PluginInstallation>;
@@ -891,6 +893,7 @@ export function createMethods(
       install: (params) => call("plugins.install", params),
       stage: (params) => call("plugins.stage", params),
       select: (params) => call("plugins.select", params),
+      setManagement: (params) => call("plugins.setManagement", params),
       track: (params) => call("plugins.track", params),
       configure: (params) => call("plugins.configure", params),
       setEnabled: (params) => call("plugins.setEnabled", params),

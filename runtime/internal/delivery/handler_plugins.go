@@ -186,7 +186,7 @@ func (o atomicOutcome) installationError(err error) error {
 		}
 	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled):
 		switch method {
-		case PluginsConfigure, PluginsSetReleaseTracking:
+		case PluginsConfigure, PluginsSetManagement, PluginsSetReleaseTracking:
 			err = protocol.ErrSourceChanged
 		case PluginsSetEnablement, PluginsSelect:
 			err = protocol.ErrReleaseUnavailable
@@ -236,6 +236,14 @@ func (s *Handler) commitPluginSelection(ctx context.Context, in protocol.SelectP
 		err = s.plugins.Select(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, o.installation())
 	}
 	return o.installationError(err)
+}
+
+func (s *Handler) commitPluginManagement(ctx context.Context, in protocol.SetPluginManagementRequest, o atomicOutcome) error {
+	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
+	if err != nil {
+		return err
+	}
+	return o.installationError(s.plugins.SetManagement(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, plugin.Management(in.Management), o.installation()))
 }
 
 func (s *Handler) commitPluginReleaseTracking(ctx context.Context, in protocol.SetPluginReleaseTrackingRequest, o atomicOutcome) error {
