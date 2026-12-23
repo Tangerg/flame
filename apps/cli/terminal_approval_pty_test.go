@@ -276,7 +276,9 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 		t.Fatal("approval feedback appeared as command output")
 	}
 	writeTerminalInput(t, session, "v")
-	details := waitForVisibleTerminalText(t, session, "Reader", "denied", protocol.ProblemToolRejected, feedback, "esc close")
+	waitForVisibleTerminalText(t, session, "Reader", "denied", "Feedback", feedback, "r details")
+	writeTerminalInput(t, session, "r")
+	details := waitForVisibleTerminalText(t, session, "Reader", "denied", protocol.ProblemToolRejected, feedback, "r result")
 	if strings.Contains(strings.Join(details.Rows(), "\n"), "r output") {
 		t.Fatal("a rejected command offered an output log")
 	}

@@ -34,7 +34,7 @@ type readerMode uint8
 
 const (
 	readerRendered readerMode = iota
-	readerMarkdown
+	readerSource
 	readerOutput
 )
 
@@ -90,10 +90,8 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		Items: []scene.Item{{Element: layers.Element()}},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
 			var where layout.Placement
-			if r.pane.mode == readerRendered && r.source != nil {
-				if _, ok := r.source.content.(*markdownBlock); ok {
-					where.Width = readingColumns
-				}
+			if r.pane.prose {
+				where.Width = readingColumns
 			}
 			return []image.Rectangle{where.In(space)}
 		},
@@ -149,6 +147,9 @@ func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.releaseDocument()
 	r.shown = query
 	r.replace(document, &readerPlacement{})
+	if document.details != nil {
+		r.enableDetails(document, *document.details)
+	}
 	r.dialog.Show()
 	if query != nil && query.watch != nil {
 		r.followCatalog(query)
@@ -323,7 +324,7 @@ func (a *app) openTranscriptReader(mode readerMode) {
 }
 
 func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
-	alternate := readerMarkdown
+	alternate := readerSource
 	if entry != nil {
 		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() {
 			alternate = readerOutput
@@ -362,7 +363,21 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	a.enableReaderQuotes()
 }
 
+func (r *readerSurface) enableDetails(shown, other readerDocument) {
+	var place readerPlacement
+	r.pane.toggleSource = func() {
+		leaving := r.pane.placement()
+		shown, other = other, shown
+		r.replace(shown, &place)
+		place = leaving
+	}
+}
+
 func (r *readerSurface) enableAlternate(alternate readerMode) {
+	separate := r.source == nil
+	if !separate {
+		_, separate = r.source.content.(*toolBlock)
+	}
 	var other readerPlacement
 	r.pane.toggleSource = func() {
 		if r.pane.mode == readerRendered {
@@ -370,9 +385,9 @@ func (r *readerSurface) enableAlternate(alternate readerMode) {
 		} else {
 			r.pane.mode = readerRendered
 		}
-		// Details and log output are separate documents. Rendered Markdown
-		// and its source share the same search and occurrence.
-		if alternate == readerOutput {
+		// A result, its details and its log are separate documents. Rendered
+		// Markdown and its source share the same search and occurrence.
+		if separate {
 			place := other
 			other = r.pane.placement()
 			r.showSource(&place)

@@ -679,7 +679,7 @@ func TestInteractiveAnswerKeepsBlockSourceInReader(t *testing.T) {
 		t.Fatal("the terminal expanded an interactive block as source")
 	}
 	writeTerminalInput(t, session, "\tv")
-	waitForVisibleTerminalText(t, session, "Reader", "Rendered", "Interactive block")
+	waitForVisibleTerminalText(t, session, "Reader", "r source", "Interactive block")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Markdown", "```widget render", "private-widget-body", "ordinary sample", "nested sample")
 	quitInteractiveSession(t, session)
@@ -701,7 +701,7 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[1;5F\t")
 	waitForVisibleTerminalText(t, session, "skip last", "complete", "enter send")
 	writeTerminalInput(t, session, "\tv")
-	reader := waitForVisibleTerminalText(t, session, "Reader", "Rendered", "Checklist")
+	reader := waitForVisibleTerminalText(t, session, "Reader", "r source", "Checklist")
 	clickTerminalLabel(t, session, reader, "Checklist")
 	waitForVisibleTerminalText(t, session, "enter quote", "esc clear")
 	writeTerminalInput(t, session, "\x1b[27u")
@@ -842,7 +842,7 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	writeTerminalInput(t, session, "\t\x1b[D")
 	waitForVisibleTerminalText(t, session, "▸ Inspecting", "right expand")
 	writeTerminalInput(t, session, "v")
-	waitForVisibleTerminalText(t, session, "Reader", "Rendered", "Inspecting")
+	waitForVisibleTerminalText(t, session, "Reader", "r source", "Inspecting")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Markdown", "Inspecting")
 	writeTerminalInput(t, session, "v")
@@ -872,7 +872,7 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	writeTerminalInput(t, session, "clear\r")
 	waitForVisibleTerminalText(t, session, "1 match", "**All clear**")
 	writeTerminalInput(t, session, "r")
-	rendered := waitForVisibleTerminalText(t, session, "1 match", "All clear", "Rendered")
+	rendered := waitForVisibleTerminalText(t, session, "1 match", "All clear", "r source")
 	if strings.Contains(strings.Join(rendered.Rows(), "\n"), "**All clear**") {
 		t.Fatal("reader still shows Markdown source")
 	}
@@ -1849,7 +1849,7 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	writeTerminalInput(t, session, "read separate windows\r")
 	waitForVisibleTerminalText(t, session, "Read notes.txt")
 	writeTerminalInput(t, session, "\tv")
-	waitForVisibleTerminalText(t, session, "Reader", "2 reads", "total_lines", "FIRST_WINDOW")
+	waitForVisibleTerminalText(t, session, "Reader", "2 reads", "r details", "FIRST_WINDOW")
 	close(resume)
 
 	// The terminal title acknowledges the post-Run refresh behind the full-screen reader.

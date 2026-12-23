@@ -2,13 +2,13 @@ package terminal
 
 import (
 	"fmt"
+	"image"
 	"strings"
 
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -19,6 +19,9 @@ type readerDocument struct {
 	Detail      string
 	Sections    []toolSection
 	body        grid.Drawable
+	entries     []*transcriptEntry
+	details     *readerDocument
+	prose       bool
 	live        bool
 	alternate   string
 	shellAction keymap.Action
@@ -59,7 +62,9 @@ type readerPane struct {
 	mode           readerMode
 	title          string
 	detail         string
+	prose          bool
 	live           bool
+	bodyTop        int
 	alternate      string
 	shellAction    keymap.Action
 	confirmShell   func(keymap.Action)
@@ -91,7 +96,14 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 		keys: readerKeys(),
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
-		Axis: layout.Down,
+		Layout: func(size image.Point, _ []scene.Item) []image.Rectangle {
+			heading := min(r.heading(size.X).HeightForWidth(size.X), size.Y)
+			r.bodyTop = heading
+			if size.Y-heading-1 > shortShellHeight {
+				r.bodyTop++
+			}
+			return []image.Rectangle{grid.Area(0, 0, size.X, heading), grid.Area(0, r.bodyTop, size.X, size.Y-r.bodyTop)}
+		},
 		Element: scene.ElementConfig{
 			Key:     "reader",
 			Preview: r.preview,
@@ -126,7 +138,7 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 		r.title = "Transcript entry"
 	}
 	r.detail = strings.TrimSpace(document.Detail)
-	r.live, r.alternate = document.live, document.alternate
+	r.prose, r.live, r.alternate = document.prose, document.live, document.alternate
 	r.shellAction = document.shellAction
 	if placement == nil {
 		if r.mode == readerOutput && document.body != nil {
@@ -141,6 +153,9 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 	var blocks []readerSection
 	if document.body != nil {
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: 1}, body: document.body})
+	}
+	for index, entry := range document.entries {
+		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: index + 1}, body: entry})
 	}
 	counts := make(map[readerSectionKey]int)
 	presentation := blockPresentation{Theme: r.theme, Glyphs: r.glyphs, Syntax: r.syntax}
@@ -190,11 +205,8 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 		r.scroll.ToTop()
 	}
 	if err := r.group.Set(
-		scene.Item{Size: layout.Measured(1, 0), Element: scene.NewElement(scene.ElementConfig{
-			Measure: layout.MeasureRows(r.headingRows),
-			Paint:   r.drawHeading,
-		})},
-		scene.Item{Size: layout.Flex(1), Element: view.Element(), Paint: r.drawBody},
+		scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: r.drawHeading})},
+		scene.Item{Element: view.Element(), Paint: r.drawBody},
 	); err != nil {
 		panic(err)
 	}
@@ -222,10 +234,6 @@ func (r *readerPane) heading(width int) grid.Drawable {
 	summary := kit.NewParagraph(r.detail, r.theme.Subtle)
 	summary.MaxRows, summary.Ellipsis = 2, r.glyphs.Ellipsis
 	return kit.Stack{kit.Split{Start: title, Ellipsis: r.glyphs.Ellipsis}, summary}
-}
-
-func (r *readerPane) headingRows(width int) int {
-	return r.heading(width).HeightForWidth(width)
 }
 
 func (r *readerPane) drawHeading(frame scene.Frame) {
@@ -270,7 +278,7 @@ func (s reviewShortcut) draw(view grid.View, row int, theme kit.Theme, controls 
 
 func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, footer *readerFooter) {
 	width, height := view.Size()
-	x, y := 0, r.headingRows(width)+height-1
+	x, y := 0, r.bodyTop+height-1
 	view = view.Sub(grid.Area(0, height-1, width, 1))
 	footer.review = r.prompts.shortcut()
 	width = footer.review.draw(view, y, r.theme, &footer.controls)

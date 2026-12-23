@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
@@ -58,9 +60,31 @@ func builtinArgumentSummary(name builtin.Name, encoded []byte, target string) (a
 		return summarized(encoded, func(input builtin.ScriptArguments) argumentSummary {
 			return argumentSummary{text: input.Summary}
 		})
+	case builtin.SetPlan:
+		return summarized(encoded, func(input planworkflow.Proposal) argumentSummary {
+			return argumentSummary{text: planProgress(input.Steps)}
+		})
 	default:
 		return argumentSummary{}, false
 	}
+}
+
+func planProgress(steps []planworkflow.Step) string {
+	if len(steps) == 0 {
+		return "Clear the plan"
+	}
+	var completed int
+	var current string
+	for _, step := range steps {
+		switch step.Status {
+		case planworkflow.PlanStatusCompleted:
+			completed++
+		case planworkflow.PlanStatusInProgress:
+			current = " · " + step.Description
+		case planworkflow.PlanStatusPending:
+		}
+	}
+	return fmt.Sprintf("Plan %d/%d", completed, len(steps)) + current
 }
 
 func summarized[T any](encoded []byte, summarize func(T) argumentSummary) (argumentSummary, bool) {

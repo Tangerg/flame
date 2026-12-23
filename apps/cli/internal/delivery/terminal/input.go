@@ -318,7 +318,7 @@ func (a *app) handleTranscriptAction(action keymap.Action) bool {
 		return true
 	case openSource:
 		if _, ok := a.transcript.selectedBlock().(*markdownBlock); ok {
-			a.openTranscriptReader(readerMarkdown)
+			a.openTranscriptReader(readerSource)
 		}
 		return true
 	case toggleDetails:

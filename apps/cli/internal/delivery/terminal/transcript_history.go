@@ -50,7 +50,7 @@ func (h *transcriptHistory) Speaker(block conversation.Block) string {
 	case conversation.BlockUser:
 		return "subagent input · " + identity
 	case conversation.BlockReasoning:
-		return "subagent thinking · " + identity
+		return "Subagent thinking · " + identity
 	default:
 		return "subagent · " + identity
 	}

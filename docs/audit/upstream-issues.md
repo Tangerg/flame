@@ -85,10 +85,25 @@ alone on a row. For example, `text.Of("甲乙。", grid.Style{}).Wrap(4)` produc
 `甲乙` and `。`. Inserting breaks in the Markdown source would change the text
 used for search, selection and copying.
 
+A run of Chinese text without spaces also wraps as one word. When it does not
+fit beside the Latin word before it, the whole run moves down and the row above
+ends early, so mixed prose has a ragged right edge.
+
 Remove this entry when Oolong supports punctuation-aware wrapping in Markdown
 paragraphs. Resize a mixed Chinese and Latin reply across the break and check
 that the punctuation stays with the preceding text, the search match stays
 selected and copying restores the original paragraph.
+
+## Oolong tab stops
+
+`text.TabStop` is fixed at eight cells through Oolong UI v0.43.0. Go code in a
+reply, a file preview or a diff indents twice as far as readers expect and
+wraps early in a narrow terminal. Expanding tabs before rendering would put
+spaces into copied code.
+
+Remove this entry when the tab width can be set for displayed text. Open a Go
+file in the reader, check that each level indents by four cells and that a copy
+still contains tabs.
 
 ## Oolong selection after a form resize
 

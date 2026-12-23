@@ -253,18 +253,21 @@ func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTar
 	}
 	switch block := entry.content.(type) {
 	case *toolBlock:
-		if mode == readerOutput && block.hasLog() {
+		switch {
+		case !block.hasLog() && mode != readerSource:
+			return block.resultDocument()
+		case mode == readerOutput && block.hasLog():
 			return block.logDocument()
 		}
 	case *markdownBlock:
-		if mode == readerMarkdown {
+		if mode == readerSource {
 			return readerDocument{
 				Title:    block.speaker + " · Markdown",
 				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
 				live:     block.streaming, alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: block.speaker + " · Rendered", body: block.body(), live: block.streaming, alternate: "source"}
+		return readerDocument{Title: block.speaker, body: block.body(), prose: true, live: block.streaming, alternate: "source"}
 	case *userMessageBlock:
 		return readerDocument{Title: block.speaker, Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}

@@ -34,9 +34,9 @@ var (
 )
 
 const (
-	selfSpeaker      = "you"
-	assistantSpeaker = "flame"
-	reasoningSpeaker = "thinking"
+	selfSpeaker      = "You"
+	assistantSpeaker = "Flame"
+	reasoningSpeaker = "Thinking"
 )
 
 func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, block conversation.Block) *userMessageBlock {

@@ -196,6 +196,7 @@ func (d *shellCatalog) footer(theme kit.Theme, glyphs kit.Glyphs) scene.Element 
 		controls []footerControl
 	}
 	var shown scene.Snapshot[panel]
+	hints := hintTheme(theme)
 	return scene.NewElement(scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
 			width, _ := frame.Size()
@@ -203,7 +204,7 @@ func (d *shellCatalog) footer(theme kit.Theme, glyphs kit.Glyphs) scene.Element 
 			bar := panel{id: sh.ID}
 			x := 0
 			add := func(action keymap.Action, key, label string) {
-				line := append(text.Of(key, theme.Accent), text.Of(" "+label, theme.Muted)...)
+				line := append(text.Of(key, hints.Accent), text.Of(" "+label, hints.Muted)...)
 				if x+line.Width() > width {
 					return
 				}

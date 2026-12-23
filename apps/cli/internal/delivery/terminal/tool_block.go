@@ -463,13 +463,14 @@ func (t *toolBlock) readerDocument() readerDocument {
 		row := &t.rows[0]
 		header := t.rowHeader(row)
 		document := readerDocument{Title: header.label, Detail: header.status, Sections: toolSections(row.call, row.invocation, fullToolDetail)}
+		document.alternate = "result"
 		if t.hasLog() {
 			document.alternate = "output"
 		}
 		return document
 	}
 	group := t.groupHeader()
-	document := readerDocument{Title: group.label, Detail: group.status}
+	document := readerDocument{Title: group.label, Detail: group.status, alternate: "result"}
 	for index := range t.rows {
 		row := &t.rows[index]
 		header := t.rowHeader(row)
@@ -481,6 +482,38 @@ func (t *toolBlock) readerDocument() readerDocument {
 			section.Title = prefix + format.Separator + section.Title
 			document.Sections = append(document.Sections, section)
 		}
+	}
+	return document
+}
+
+// The reader opens on what the calls returned. Their arguments, times and raw
+// results stay one key away.
+func (t *toolBlock) resultDocument() readerDocument {
+	header := t.groupHeader()
+	if len(t.rows) == 1 {
+		header = t.rowHeader(&t.rows[0])
+	}
+	document := readerDocument{Title: header.label, alternate: "details"}
+	if !header.settled {
+		document.Detail = header.status
+	}
+	for index := range t.rows {
+		row := &t.rows[index]
+		sections := slices.Clone(row.sections)
+		if len(sections) == 0 {
+			sections = []toolSection{{Style: toolSectionParagraph, Text: t.rowHeader(row).status}}
+		}
+		for i := range sections {
+			var titles []string
+			if len(t.rows) > 1 && i == 0 {
+				titles = append(titles, row.label)
+			}
+			if title := sections[i].Title; title != "" && title != contentSectionTitle {
+				titles = append(titles, title)
+			}
+			sections[i].Title = strings.Join(titles, format.Separator)
+		}
+		document.Sections = append(document.Sections, sections...)
 	}
 	return document
 }

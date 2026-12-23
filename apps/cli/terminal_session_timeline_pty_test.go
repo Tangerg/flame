@@ -139,7 +139,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	writeTerminalInput(t, terminal, "run_1_")
 	waitForVisibleTerminalText(t, terminal, "Run 1 of 3", "2/4")
 	writeTerminalInput(t, terminal, "\r")
-	waitForVisibleTerminalText(t, terminal, "Reader", firstRequest, firstAnswer)
+	waitForVisibleTerminalText(t, terminal, "Reader", firstRequest, firstAnswer, "r details")
 	writeTerminalInput(t, terminal, "\x1b")
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/timeline\r")

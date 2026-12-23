@@ -294,13 +294,14 @@ transcript, including hidden lines. A text selection takes precedence.
 Expand a tool to inspect its command, requested changes,
 search hits with source locations or the requested lines of a file. Adjacent
 reads and searches share a fold that names their targets, or counts them when
-the list is long. Press `v` for the full reader. A running
-or retained command opens at its output. Press `r` to switch between the log
-and tool details. If you edited a shell command before approving it, the
-reader shows the reviewed command above the original proposal. The request
-total includes any time spent waiting for approval. Pressing `F9` just after
-approval follows the output as soon as the command starts. If Runtime moves
-the command to the background, the open reader keeps following the same process.
+the list is long. Press `v` for the full reader. It opens on what the call
+returned. A running or retained command opens at its output. Press `r` to
+switch to the arguments, times and complete result. If you edited a shell
+command before approving it, the reader shows the reviewed command above the
+original proposal. The request total includes any time spent waiting for
+approval. Pressing `F9` just after approval follows the output as soon as the
+command starts. If Runtime moves the command to the background, the open
+reader keeps following the same process.
 
 Click the running shell count in the status bar or use `/shells` to find
 background commands and retained logs in the attached session. Running
@@ -375,7 +376,7 @@ The footer offers clickable actions. These keys work with either navigation mode
 | --- | --- |
 | Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
 | Switch between rendered text and Markdown for a reply or reasoning | `r` or `Alt+M` reveals the current match in the new view. |
-| Switch between shell output and recorded tool details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
+| Switch between a tool's result or shell output and its recorded details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F` opens the search bar. After `Enter`, use `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
 | Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. Quoting is unavailable while a decision is pending. |
@@ -596,7 +597,8 @@ The Workbench delivers queued replies after you close the dashboard. If you quit
 continue in Runtime. Reopen a session to recover its pending queue. Resolve
 pending decisions and local queued work before leaving the attached session.
 
-- `/timeline` browses Runs in the current Session. Use
+- `/timeline` browses Runs in the current Session. A saved Run opens as the
+  conversation showed it. Press `r` for tool arguments, times and results. Use
   `flame sessions show <session-id>` for the complete saved transcript.
 - The Workbench owns drafts, stashes, prompt history, and pending commands for
   the exact endpoint and Runtime store. History retains up to 1,000 prompts and

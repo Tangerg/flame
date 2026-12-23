@@ -39,6 +39,7 @@ func prettyJSON(encoded []byte) string {
 const (
 	argumentsSection = "Proposed arguments"
 	requestSection   = "Request"
+	problemSection   = "Problem"
 	resultSection    = "Result"
 )
 
@@ -306,16 +307,19 @@ func toolSections(call conversation.ToolCall, preview toolSection, detail toolDe
 		output = toolOutputSection(call)
 		sections = append(sections, output)
 	}
-	if rejected && detail == inlineToolDetail {
+	switch {
+	case rejected && detail == inlineToolDetail:
 		if reason := rejectionSection(call); strings.TrimSpace(reason.Text) != "" {
 			sections = append(sections, reason)
 		}
-	} else if call.Problem != nil {
+	case call.Problem != nil && detail == inlineToolDetail:
+		sections = append(sections, toolSection{Title: problemSection, Style: toolSectionParagraph, Text: failure.String(call.Problem)})
+	case call.Problem != nil:
 		encoded, err := json.Marshal(call.Problem, json.Deterministic(true))
 		if err != nil {
 			encoded = []byte(failure.String(call.Problem))
 		}
-		sections = append(sections, jsonSection("Problem", prettyJSON(encoded)))
+		sections = append(sections, jsonSection(problemSection, prettyJSON(encoded)))
 	}
 	if detail == fullToolDetail || (preview.Text == "" && !hasOutput) {
 		if call.ArgumentsText != "" {

@@ -127,7 +127,7 @@ func (t *transcriptView) liveActivity() string {
 	label := statusWorking
 	switch block := entry.content.(type) {
 	case *markdownBlock:
-		label = "thinking"
+		label = reasoningSpeaker
 		if block.assistant {
 			label = "writing"
 		}

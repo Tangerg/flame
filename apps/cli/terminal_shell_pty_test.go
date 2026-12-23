@@ -229,8 +229,8 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 	waitForVisibleTerminalText(t, session, "Reader", "awaiting approval")
 	close(resume)
 	if decision == protocol.DecisionDeny {
-		denied := waitForVisibleTerminalText(t, session, "Reader", "denied", "manual review", protocol.ProblemToolRejected)
-		if screen := strings.Join(denied.Rows(), "\n"); strings.Contains(screen, "r output") || strings.Contains(screen, "r details") {
+		denied := waitForVisibleTerminalText(t, session, "Reader", "denied", "manual review", "r details")
+		if strings.Contains(strings.Join(denied.Rows(), "\n"), "r output") {
 			t.Fatal("the live reader retained a log after denial")
 		}
 	} else {
