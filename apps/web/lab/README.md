@@ -79,6 +79,16 @@ captured link:
   `intervals`. In `precision`, the line must show both subnormal values. The
   bars have the same estimated height but only B meets the exact threshold.
   Check `invalid-axis` retains the raw values without a graph.
+- In `geometry` drag the radius on the circle from 30 to 60. The area
+  ratio becomes 4. Check exact entry, keyboard and reset. Start playback,
+  interrupt by editing, switch tabs and scroll the block out of view.
+  Remount paused. In `bearings` move the horizontal point, then advance
+  the angle in ten-degree steps. In `orbit` drag vertically and play to
+  360 degrees. Verify the trace closes and playback stops. Check reduced
+  motion, touch scrolling and narrow layouts. In `samples` scrub across
+  the curve and release. Inspect the selected sample in the table.
+  `invalid-row-binding`, `invalid-result` and `invalid-handle` must display
+  no working controls. Inspect the diagnostic in the original source.
 - In `diagram` drag the radius. Check the circle, arc, diameter and area.
   The two metrics should sit side by side on wide screens and wrap as
   whole values on narrow screens.

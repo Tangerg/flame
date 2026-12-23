@@ -13,7 +13,7 @@ import {
   type ResolvedChildRef,
 } from "@a2ui/web_core";
 import { sourcePath } from "../contracts/records";
-import { isDraftPath } from "../contracts/surfaceData";
+import { isDraftPath, operationResultPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
   ArrowRight,
@@ -527,6 +527,15 @@ const components = createReactComponents(trustedComponentApis, {
     );
   },
 
+  operationResult: ({ props, context, buildChild }) => {
+    const model = context.dataContext.dataModel;
+    const status = useSignalValue(
+      model.getSignal(operationResultPath(props.actionId) + "/status"),
+    );
+    // The operation controller publishes a replacement on every attempt.
+    // Don't offer an action on the previous response while refreshing.
+    return status === "success" ? <>{buildChild(props.child)}</> : null;
+  },
   dialog: ({ props, buildChild }) => {
     const [open, setOpen] = useState(false);
     const { t } = useDisplay();

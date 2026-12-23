@@ -1,4 +1,12 @@
 export const zh: Record<string, string> = {
+  "playback.play": "播放",
+  "playback.pause": "暂停",
+  "playback.previous": "上一步",
+  "playback.next": "下一步",
+  "playback.restart": "回到起点",
+  "interaction.reviewMessage": "检查消息",
+  "interaction.messageDescription": "请核对将发送到当前会话的消息和数据。",
+  "interaction.sendMessage": "发送消息",
   "block.invalid": "无法显示此交互界面。",
   "block.incomplete": "界面生成已中断。",
   "block.source": "查看原文",

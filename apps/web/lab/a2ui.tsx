@@ -17,6 +17,9 @@ import {
   intervals,
   precision,
   diagram,
+  geometry,
+  bearings,
+  orbit,
   comparison,
   images,
   monthly,
@@ -77,9 +80,18 @@ const examples: Record<string, string> = {
   precision,
   comparison,
   diagram,
+  geometry,
+  bearings,
+  orbit,
   images,
   "invalid-diagram":
     'root = Diagram("Locked", 100, 80, [{kind:"point",x:10,y:10,key:"a",label:"A"}], {value:$/data/key})',
+  "invalid-row-binding":
+    'root = Plot("Invalid binding", "value", [{kind:"line",field:"y",label:"Curve"}], $/data/points)\n$/data/points = derive(sequence(-4,4),"y","power",{field:"value"},2)',
+  "invalid-result":
+    'root = OperationResult("op_0123456789abcdef",note)\nnote = Text("Unavailable")',
+  "invalid-handle":
+    'root = Slider("Outside", 0, 120, $/draft/x, steps=12, diagram=drawing, handle={axis:"x",x:0,y:50})\n$/draft/x = 5\ndrawing = Diagram("Outside",100,100,[{kind:"point",x:50,y:50}])',
   "invalid-axis":
     'root = Plot("Bad date", "day", [{kind:"line",field:"v",label:"Value"}], [{day:"2026-02-30",v:3}], "time")',
   data: monthly,

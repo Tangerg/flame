@@ -1,4 +1,13 @@
 export const en: Record<string, string> = {
+  "playback.play": "Play",
+  "playback.pause": "Pause",
+  "playback.previous": "Previous step",
+  "playback.next": "Next step",
+  "playback.restart": "Return to start",
+  "interaction.reviewMessage": "Review message",
+  "interaction.messageDescription":
+    "Check the message and data that will be sent to this conversation.",
+  "interaction.sendMessage": "Send message",
   "block.invalid": "This interface could not be displayed.",
   "block.incomplete": "Generation stopped before the interface was ready.",
   "block.source": "View original source",

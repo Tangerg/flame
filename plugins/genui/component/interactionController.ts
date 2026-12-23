@@ -17,9 +17,10 @@ import { limits, validateContentCapacity } from "../contracts/capacity";
 import type { Operation } from "../contracts/operations";
 import { recordedOperations } from "./recordedOperations";
 
-type Review = {
-  binding: InvocationTarget;
-  input: string;
+type ReviewContent =
+  | { binding: InvocationTarget; input: string }
+  | { message: string; input: string };
+type Review = ReviewContent & {
   approve(): void;
   cancel(): void;
 };
@@ -225,6 +226,10 @@ export class InteractionController {
         limits.followupBytes
       )
         throw new Error("genui: followup exceeds model context capacity");
+      // A query response can contain fields the user never saw. Review the
+      // actual next-turn message before any installed data leaves this block.
+      if (this.#operations?.size)
+        await this.#review({ message, input: payloadJSON });
       await this.#followup(
         await this.#context.interaction.submit({
           action: message,
@@ -325,7 +330,7 @@ export class InteractionController {
     );
   }
 
-  async #review(binding: InvocationTarget, input: string): Promise<void> {
+  async #review(content: ReviewContent): Promise<void> {
     const approved = await new Promise<boolean>((resolve) => {
       const abort = () => resolve(false);
       this.#signal.addEventListener("abort", abort, { once: true });
@@ -336,8 +341,7 @@ export class InteractionController {
       this.#publish({
         status: "review",
         review: {
-          binding,
-          input,
+          ...content,
           approve: () => decide(true),
           cancel: () => decide(false),
         },
@@ -362,7 +366,7 @@ export class InteractionController {
       const intent = this.#commandIntents.get(id);
       if (intent === undefined)
         throw new Error("genui: the captured command intent is unavailable");
-      await this.#review(route, prettyJSON(input));
+      await this.#review({ binding: route, input: prettyJSON(input) });
       if (this.#commands().length) return "idle";
       const { operation, ...binding } = route;
       const command = { operation, input };

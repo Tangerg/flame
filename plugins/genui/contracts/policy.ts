@@ -4,7 +4,7 @@ import { isJSONObject } from "@frame/sdk/json";
 import { CATALOG_ID, fieldNames, trustedComponentApis } from "./catalog.ts";
 import { actionPattern } from "./operations.ts";
 import { draftListPath, listActions, localActions } from "./functions.ts";
-import { recordKeys } from "./records.ts";
+import { recordKeys, sourcePath } from "./records.ts";
 import { isDraftPath, OPERATION_RESULTS_PATH } from "./surfaceData.ts";
 import {
   InvalidInterface,
@@ -197,15 +197,66 @@ export function admitSurface(
   validateContentCapacity(contents);
   const operations = new Set<string>();
   let followup = false;
+  const results = new Set<string>();
+  // Fixed data cannot become a collection after the graph closes.
+  // Operation data and editable fields can still arrive or change.
+  const checkRows = (rows: unknown) => {
+    const path = sourcePath(rows);
+    if (
+      path?.startsWith("/data/") &&
+      !path.startsWith(OPERATION_RESULTS_PATH + "/") &&
+      !Array.isArray(surface.dataModel.get(path))
+    )
+      throw new InvalidBinding(
+        "row sources under /data must contain a literal array; name calculations separately",
+      );
+  };
   let hasChecks = false;
   for (const { type, properties } of components) {
     if (properties["@checks"]?.length) hasChecks = true;
+    if (type === trustedComponentApis.operationResult.name)
+      results.add(properties.actionId);
+    if (properties.rows !== undefined) checkRows(properties.rows);
     if (type === trustedComponentApis.slider.name) {
       const span = properties.max - (properties.min ?? 0);
       if (!(span > 0) || !Number.isFinite(span))
         throw new InvalidInterface(
           "slider maximum must exceed its minimum by a finite amount",
         );
+      const { handle, playback, steps } = properties;
+      if (
+        playback &&
+        (!Number.isSafeInteger(steps) || steps < 1 || span / steps === 0)
+      )
+        throw new InvalidBinding("playback needs a discrete slider");
+      const target =
+        properties.diagram && surface.componentsModel.get(properties.diagram);
+      if (
+        properties.diagram &&
+        target?.type !== trustedComponentApis.diagram.name
+      )
+        throw new InvalidBinding("slider diagram must reference a Diagram");
+      if (handle) {
+        if (!target)
+          throw new InvalidBinding("a slider handle requires a diagram");
+        const min = properties.min ?? 0;
+        const scale = handle.scale ?? 1;
+        const { width, height } = target.properties;
+        const vertical = handle.axis === "y";
+        const offset = vertical ? handle.y : handle.x;
+        const limit = vertical ? height : width;
+        const fixed = vertical ? handle.x : handle.y;
+        if (
+          (handle.axis === "radius" && min < 0) ||
+          offset + min * scale < 0 ||
+          offset + properties.max * scale > limit ||
+          fixed < 0 ||
+          fixed > (vertical ? width : height)
+        )
+          throw new InvalidBinding(
+            "the full handle range must fit inside the diagram",
+          );
+      }
     }
     if (
       type === trustedComponentApis.numberField.name &&
@@ -221,6 +272,7 @@ export function admitSurface(
     if (type === trustedComponentApis.diagram.name) {
       const keys = new Set<string>();
       for (const shape of properties.shapes) {
+        if (shape.kind === "trace") checkRows(shape.rows);
         if (shape.key === undefined) continue;
         if (!properties.selection || keys.has(shape.key) || !shape.label)
           throw new InvalidInterface(
@@ -253,6 +305,9 @@ export function admitSurface(
       );
     }
   }
+  for (const id of results)
+    if (!operations.has(id))
+      throw new InvalidBinding("a result requires a matching operation button");
   if (operations.size > limits.operations)
     throw new InterfaceLimit("too many operations");
   return {

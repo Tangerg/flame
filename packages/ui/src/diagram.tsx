@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useFontSize } from "./font-scale";
-import { color, weight } from "./tokens.stylex";
+import { color, surface, weight } from "./tokens.stylex";
 import type { Tone } from "./tone";
 
 type Point = { x: number; y: number };
@@ -12,11 +12,22 @@ export type DiagramShape = {
   label?: string;
 } & (
   | (Point & { kind: "point" })
-  | (Point & { kind: "line" | "arrow"; x2: number; y2: number })
+  | (Point & {
+      kind: "line" | "arrow";
+      x2: number;
+      y2: number;
+      dashed?: boolean;
+    })
+  | (Point & {
+      kind: "dimension" | "callout";
+      x2: number;
+      y2: number;
+      text: string;
+    })
   | (Point & { kind: "rect"; width: number; height: number })
   | (Point & { kind: "circle"; r: number })
-  | (Point & { kind: "arc"; r: number; start: number; end: number })
-  | { kind: "polyline"; points: readonly Point[] }
+  | (Point & { kind: "arc" | "angle"; r: number; start: number; end: number })
+  | { kind: "polyline" | "polygon"; points: readonly Point[] }
   | (Point & {
       kind: "label";
       text: string;
@@ -29,6 +40,17 @@ export interface DiagramProps {
   width: number;
   height: number;
   shapes: readonly DiagramShape[];
+  handle?: Point & {
+    axis: "x" | "y" | "radius";
+    scale: number;
+    min: number;
+    max: number;
+    value: number;
+    step: number;
+    label: string;
+    disabled?: boolean;
+    onValueChange(value: number): void;
+  };
   selectedKey?: string;
   onSelectionChange?: (key: string | null) => void;
 }
@@ -45,6 +67,13 @@ const styles = stylex.create({
   root: { margin: 0, minWidth: 0, overflowWrap: "anywhere" },
   title: { fontWeight: weight.medium },
   canvas: { width: "100%", maxHeight: "24rem", display: "block" },
+  handle: {
+    cursor: "grab",
+    touchAction: "none",
+    color: color.accentSoftForeground,
+    outlineOffset: 2,
+    outlineStyle: { default: "none", ":focus-visible": "auto" },
+  },
   control: { cursor: "pointer", outlineOffset: 3 },
 });
 
@@ -89,6 +118,57 @@ function Shape({
           fill="currentColor"
         />
       );
+    case "polygon":
+      return (
+        <polygon
+          fill="currentColor"
+          fillOpacity={fillOpacity}
+          points={shape.points.map((p) => p.x + "," + p.y).join(" ")}
+        />
+      );
+    case "dimension":
+    case "callout": {
+      const { x, y, x2, y2, text } = shape;
+      if (shape.kind === "callout")
+        return (
+          <>
+            <circle cx={x} cy={y} r={2.5 * unit} fill="currentColor" />
+            <line x1={x} y1={y} x2={x2} y2={y2} />
+            <text
+              x={x2}
+              y={y2}
+              dy="-0.45em"
+              textAnchor={x2 >= x ? "start" : "end"}
+              fill="currentColor"
+              stroke="none"
+            >
+              {text}
+            </text>
+          </>
+        );
+      const dx = x2 - x,
+        dy = y2 - y;
+      const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const half = Math.hypot(dx, dy) / 2;
+      const tick = 5 * unit;
+      return (
+        <g
+          transform={`translate(${x + dx / 2} ${y + dy / 2}) rotate(${dx < 0 ? angle + 180 : angle})`}
+        >
+          <path
+            d={`M ${-half} 0 H ${half} M ${-half} ${-tick} V ${tick} M ${half} ${-tick} V ${tick}`}
+          />
+          <text
+            textAnchor="middle"
+            dy="-0.5em"
+            fill="currentColor"
+            stroke="none"
+          >
+            {text}
+          </text>
+        </g>
+      );
+    }
     case "polyline":
       return (
         <polyline points={shape.points.map((p) => p.x + "," + p.y).join(" ")} />
@@ -100,7 +180,15 @@ function Shape({
       const size = Math.min(8 * unit, length / 2);
       return (
         <>
-          <line x1={x} y1={y} x2={x2} y2={y2} />
+          <line
+            x1={x}
+            y1={y}
+            x2={x2}
+            y2={y2}
+            strokeDasharray={
+              shape.dashed ? `${5 * unit} ${4 * unit}` : undefined
+            }
+          />
           {shape.kind === "arrow" && length > 0 && (
             <path
               transform={`translate(${x2} ${y2}) rotate(${(Math.atan2(y2 - y, x2 - x) * 180) / Math.PI})`}
@@ -110,18 +198,40 @@ function Shape({
         </>
       );
     }
+    case "angle":
     case "arc": {
       const { x, y, r, start, end } = shape;
       const span = end - start;
-      if (Math.abs(span) === 360) return <circle cx={x} cy={y} r={r} />;
       function at(deg: number) {
         const angle = ((deg % 360) * Math.PI) / 180;
         return `${x + r * Math.cos(angle)} ${y + r * Math.sin(angle)}`;
       }
+      const arc =
+        Math.abs(span) === 360 ? (
+          <circle cx={x} cy={y} r={r} />
+        ) : (
+          <path
+            d={`M ${at(start)} A ${r} ${r} 0 ${Math.abs(span) > 180 ? 1 : 0} ${span > 0 ? 1 : 0} ${at(end)}`}
+          />
+        );
+      if (shape.kind === "arc") return arc;
+      const mid = (((start % 360) + span / 2) * Math.PI) / 180;
+      const distance = r + 14 * unit;
       return (
-        <path
-          d={`M ${at(start)} A ${r} ${r} 0 ${Math.abs(span) > 180 ? 1 : 0} ${span > 0 ? 1 : 0} ${at(end)}`}
-        />
+        <>
+          {arc}
+          <path d={`M ${at(start)} L ${x} ${y} L ${at(end)}`} />
+          <text
+            x={x + distance * Math.cos(mid)}
+            y={y + distance * Math.sin(mid)}
+            dy="0.32em"
+            textAnchor="middle"
+            stroke="none"
+            fill="currentColor"
+          >
+            {Number(Math.abs(span).toFixed(2))}°
+          </text>
+        </>
       );
     }
     case "label":
@@ -141,11 +251,110 @@ function Shape({
   }
 }
 
+function Handle({
+  handle,
+  unit,
+}: {
+  handle: NonNullable<DiagramProps["handle"]>;
+  unit: number;
+}) {
+  const {
+    axis,
+    x,
+    y,
+    min,
+    max,
+    value,
+    scale,
+    step,
+    disabled,
+    label,
+    onValueChange,
+  } = handle;
+  const vertical = axis === "y";
+  const pointX = vertical ? x : x + value * scale;
+  const pointY = vertical ? y + value * scale : y;
+  function change(n: number) {
+    if (disabled || !Number.isFinite(n)) return;
+    const next =
+      n <= min
+        ? min
+        : n >= max
+          ? max
+          : Math.min(max, min + Math.round((n - min) / step) * step);
+    if (Number.isFinite(next) && next !== value) onValueChange(next);
+  }
+  return (
+    <g
+      transform={`translate(${pointX} ${pointY})`}
+      role="slider"
+      aria-label={label}
+      aria-valuenow={value}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-orientation={vertical ? "vertical" : "horizontal"}
+      aria-disabled={disabled}
+      tabIndex={disabled ? -1 : 0}
+      {...stylex.props(styles.handle)}
+      onPointerDown={(event) => {
+        if (disabled || !event.isPrimary || event.button !== 0) return;
+        event.currentTarget.focus({ preventScroll: true });
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const element = event.currentTarget;
+        if (!element.hasPointerCapture(event.pointerId)) return;
+        // The SVG can be letterboxed by max-height, so CSS pixels aren't view-box units.
+        const matrix = element.ownerSVGElement?.getScreenCTM();
+        if (!matrix) return;
+        const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+          matrix.inverse(),
+        );
+        const dx = p.x - x,
+          dy = p.y - y;
+        change(
+          (axis === "radius" ? Math.hypot(dx, dy) : vertical ? dy : dx) / scale,
+        );
+      }}
+      onKeyDown={(event) => {
+        switch (event.key) {
+          case "ArrowUp":
+          case "ArrowRight":
+            change(value + step);
+            break;
+          case "ArrowDown":
+          case "ArrowLeft":
+            change(value - step);
+            break;
+          case "Home":
+            change(min);
+            break;
+          case "End":
+            change(max);
+            break;
+          default:
+            return;
+        }
+        event.preventDefault();
+      }}
+    >
+      <circle r={16 * unit} fill="transparent" stroke="none" />
+      <circle
+        r={6 * unit}
+        fill="currentColor"
+        stroke={surface.canvas}
+        strokeWidth={2 * unit}
+      />
+    </g>
+  );
+}
+
 export function Diagram({
   label,
   width,
   height,
   shapes,
+  handle,
   selectedKey,
   onSelectionChange,
 }: DiagramProps) {
@@ -172,7 +381,7 @@ export function Diagram({
       <figcaption {...stylex.props(styles.title)}>{label}</figcaption>
       <svg
         ref={ref}
-        role={onSelectionChange ? "group" : "img"}
+        role={onSelectionChange || handle ? "group" : "img"}
         aria-label={label}
         {...stylex.props(styles.canvas)}
         viewBox={`0 0 ${width} ${height}`}
@@ -217,6 +426,7 @@ export function Diagram({
             </g>
           );
         })}
+        {handle && <Handle handle={handle} unit={unit} />}
       </svg>
     </figure>
   );

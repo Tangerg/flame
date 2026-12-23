@@ -28,9 +28,10 @@ import {
 } from "@a2ui/web_core/catalogs/basic/v1";
 import { expressions, localActions } from "./functions.ts";
 import { recordFunctions, selectionSchema } from "./records.ts";
+import { actionPattern } from "./operations.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v7";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v8";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -170,8 +171,15 @@ const diagram = z
           mark.extend({ kind: z.literal("point") }),
           mark.extend({
             kind: z.enum(["line", "arrow"]),
+            dashed: z.boolean().optional(),
             x2: DynamicNumberSchema,
             y2: DynamicNumberSchema,
+          }),
+          mark.extend({
+            kind: z.enum(["dimension", "callout"]),
+            x2: DynamicNumberSchema,
+            y2: DynamicNumberSchema,
+            text: label,
           }),
           mark.extend({
             kind: z.literal("rect"),
@@ -180,10 +188,20 @@ const diagram = z
           }),
           mark.extend({ kind: z.literal("circle"), r: DynamicNumberSchema }),
           mark.extend({
-            kind: z.literal("arc"),
+            kind: z.enum(["arc", "angle"]),
             r: DynamicNumberSchema,
             start: DynamicNumberSchema,
             end: DynamicNumberSchema,
+          }),
+          mark.omit({ x: true, y: true }).extend({
+            kind: z.literal("trace"),
+            rows: plot.shape.rows,
+            xField: rowField,
+            yField: rowField,
+          }),
+          mark.omit({ x: true, y: true }).extend({
+            kind: z.literal("polygon"),
+            points: z.array(point).min(3),
           }),
           mark.omit({ x: true, y: true }).extend({
             kind: z.literal("polyline"),
@@ -248,7 +266,22 @@ const inputs = {
     }),
   }),
   checkbox: control(CheckBoxApi),
-  slider: control(SliderApi),
+  slider: control({
+    name: SliderApi.name,
+    schema: SliderApi.schema.extend({
+      playback: z.enum(["steps", "motion"]).optional(),
+      diagram: componentId().optional(),
+      handle: z
+        .object({
+          axis: z.enum(["x", "y", "radius"]),
+          x: z.number().finite(),
+          y: z.number().finite(),
+          scale: z.number().finite().positive().optional(),
+        })
+        .strict()
+        .optional(),
+    }),
+  }),
   switch: control({ name: "Switch", schema: CheckBoxApi.schema }),
   choicePicker: control(ChoicePickerApi),
   dateTimeInput: control({
@@ -292,6 +325,15 @@ export const trustedComponentApis = {
   button: control(ButtonApi),
   tabs: view(TabsApi),
   dialog: view(DialogApi),
+  operationResult: view({
+    name: "OperationResult",
+    schema: z
+      .object({
+        actionId: z.string().regex(actionPattern),
+        child: componentId(),
+      })
+      .strict(),
+  }),
   dataTable: view(DataTableApi),
   plot: view({ name: "Plot", schema: plot }),
   sparkline: view({

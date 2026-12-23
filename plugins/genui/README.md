@@ -206,7 +206,8 @@ requests an indeterminate progress bar.
   the same choice as the plot. Source inspection exposes original indices.
 - [Diagram](scripts/explain.md) binds logical coordinates, emphasis and labels
   with the SDK. A selectable shape needs a unique key and a description.
-  Only the selection can write, through its draft binding.
+  Keys update a draft selection. A Slider may render a Diagram child and
+  move its handle with the same bound value and limits.
 - [Comparison](scripts/review.md) covers Diff and Image. Diff calculates
   changes locally. Selecting a version or copying it never edits a file.
 - Image resolves the requested one-based image from the latest preceding
@@ -220,9 +221,47 @@ requests an indeterminate progress bar.
   Both the encoded image bytes and decoded RGBA size are limited to 64 MiB.
   Invalid or unavailable images leave the description in the answer.
 
+## Controlled demonstrations
+
+A Slider with explicit divisions can opt into `playback="steps"` (slow)
+or `playback="motion"` (discrete motion). Playback advances the same
+draft value used by exact entry and chart selection. There is no autoplay
+or persistent clock. A manual edit, hidden control, background document,
+or unmount interrupts playback. Reduced motion uses slow steps. A timer
+cannot activate an event or an installed operation.
+
+A Slider can display a Diagram child with or without direct dragging.
+For dragging, supply a `handle` with axis, origin and optional positive
+scale. Include only the Slider in the layout. The
+renderer checks the range against the diagram. Horizontal and vertical
+offsets are signed. Radius is nonnegative. Numeric and time plots with a
+selection support horizontal scrubbing. Sampling skips missing observations.
+
+Angles use degrees clockwise on the drawing. The scalar and derived
+operators share abs, sqrt, sinDeg and cosDeg (one operand), min, max,
+mod with positive divisor and atan2Deg(y,x) (two operands). The origin
+has no direction. Scalar lerp(a,b,t) interpolates for t in [0,1].
+A trace projects ordered rows onto a polyline. It requires two or more
+valid points within the figure budget. Use Plot for measurements with
+gaps. Keep a computed collection in a named expression. A table, plot
+or trace cannot consume a non-array fixed data source.
+
+## From plugin results to another turn
+
+Wrap a dependent child in `OperationResult(actionId, child)` to display it
+only after a successful observation of a matching action in the same block.
+Read the observed fields from the operation's data path. A refresh removes
+the previous result while the request is pending. The child can filter,
+select and look up the current record. The [actions example](scripts/actions.md)
+shows a Reviews handoff. When a block has installed methods, its follow-up
+shows the exact outgoing message and payload for approval. Cancel sends
+nothing. A confirmed submission uses the captured conversation input
+and its original recovery receipt. Continue with the submitted values
+in a new answer. Drafts, timers and invocation targets do not cross turns.
+
 ## Migration and verification
 
-Publish the 10.0.0 renderer and generated Skill together with catalog v7.
+Publish the 11.0.0 renderer and generated Skill together with catalog v8.
 Deploy the preset and Host with matching `@flame/ui` exports. Use `Meter`
 for bounded measurements. Pass an explicit positive total for progress
 outside the default 0–100 range. Slider bounds must span a positive interval.

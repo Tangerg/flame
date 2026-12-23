@@ -51,6 +51,7 @@ const styles = stylex.create({
     outlineOffset: 2,
   },
   selectable: { cursor: "pointer" },
+  scrub: { touchAction: "pan-y pinch-zoom", cursor: "ew-resize" },
 });
 
 export interface PlotProps extends PlotData {
@@ -303,13 +304,20 @@ export function Plot(props: PlotProps) {
   const readout =
     rows.find((row) => row.key === active) ??
     (isCompact ? rows.at(-1) : undefined);
+  const scrub =
+    !!onSelectionChange &&
+    (axis === "number" || axis === "time") &&
+    !layout.intervals;
+  const press = useRef<{ id: number; x: number; dragged: boolean } | undefined>(
+    undefined,
+  );
   const select = (key: string) =>
     onSelectionChange?.(key === selectedKey ? null : key);
-  function nearest(event: MouseEvent<SVGSVGElement>) {
+  function nearest(event: MouseEvent<SVGSVGElement>, skipGaps = false) {
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
-    let best = 0;
+    let best = -1;
     let distance = Infinity;
     let cross = Infinity;
     layout.centers.forEach((center, i) => {
@@ -322,6 +330,7 @@ export function Plot(props: PlotProps) {
             dy,
             Math.abs(layout.y(v.value) - (layout.intervals ? x : y)),
           );
+      if (skipGaps && !Number.isFinite(dy)) return;
       if (d < distance || dy < cross) {
         distance = d;
         cross = dy;
@@ -346,15 +355,49 @@ export function Plot(props: PlotProps) {
         {...stylex.props(
           styles.canvas,
           !!onSelectionChange && styles.selectable,
+          scrub && styles.scrub,
         )}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          press.current = undefined;
+          if (!scrub) return;
+          press.current = {
+            id: event.pointerId,
+            x: event.clientX,
+            dragged: false,
+          };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
         onPointerMove={(event) => {
-          if (event.pointerType !== "touch") setHover(nearest(event));
+          const drag = press.current;
+          if (
+            scrub &&
+            drag?.id === event.pointerId &&
+            event.currentTarget.hasPointerCapture(event.pointerId)
+          ) {
+            if (!drag.dragged && Math.abs(event.clientX - drag.x) < 4) return;
+            drag.dragged = true;
+            setHover(undefined);
+            const key = nearest(event, true);
+            if (key !== undefined) {
+              setCursor(key);
+              if (key !== selectedKey) onSelectionChange?.(key);
+            }
+          } else if (event.pointerType !== "touch") setHover(nearest(event));
         }}
         onPointerLeave={() => setHover(undefined)}
-        onPointerCancel={() => setHover(undefined)}
+        onPointerCancel={() => {
+          press.current = undefined;
+          setHover(undefined);
+        }}
         onFocus={() => setCursor(rows[focused]?.key)}
         onBlur={() => setCursor(undefined)}
         onClick={(event) => {
+          // The click synthesized after a scrub must not toggle the final sample off.
+          if (event.detail !== 0 && press.current?.dragged) {
+            press.current = undefined;
+            return;
+          }
           const key = event.detail === 0 ? rows[focused]?.key : nearest(event);
           if (key !== undefined) {
             setCursor(key);

@@ -40,8 +40,9 @@ plot = Plot("Annual savings (USD)", "plan", [{kind:"bar",field:"saved",label:"Sa
 ```
 
 Use `derive` with a fresh simple name, an operation and two operands.
-Use `{field:"name"}` for a row field. A scalar or live binding applies to all
-rows. Missing inputs and division by zero leave a gap. Never overwrite an
+Only a direct derive operand can read a row with `{field:"name"}`.
+For two row operations, chain two derives. Keep money in integer minor
+units to compare ties. A scalar or live binding applies to all rows. Missing inputs and division by zero leave a gap. Never overwrite an
 original field. Filter before sorting and slice only for a requested top set.
 If all savings are negative, explain that each offer costs more.
 

@@ -85,6 +85,16 @@ for its source and exact fields. Try a reply that completes while the next
 interactive block is still mounting. It must become usable without a component
 error. Leaving the Session during setup must retire that mount.
 
+The 30 prompts from `orbit-sweep` through `ramp` cover dynamic explanations.
+Run them separately from the earlier comparison. For live interactions record
+`firstUsefulMs` from the public Run request through the first observed correct
+result **after an edit**. Report the sample count. A disabled control, initial
+label, missing value or incorrectly linked curve does not qualify. Replays
+cannot supply live latency. Check pause, endpoints, keyboard, interruption,
+reduced motion and remounts. In `reviews-handoff`, verify the selection against
+the real query response and read the submitted fields from the new user item.
+No command authorization carries over to the next turn.
+
 The [UI lab](../../apps/web/lab/README.md) provides reproducible interaction
 cases. Watch the live client during generation to measure time to useful
 information, layout movement and input readiness. Replaying a conversation

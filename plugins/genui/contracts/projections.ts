@@ -10,6 +10,8 @@ import { limits, validateContentCapacity } from "./capacity.ts";
 import {
   arithmeticOperator,
   calculate,
+  unary,
+  unaryOperator,
   numeric,
   operand,
 } from "./quantities.ts";
@@ -102,19 +104,37 @@ export const derive = createFunctionImplementation(
       .object({
         items: reduction.shape.items,
         name: fieldPath.refine((name) => /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name)),
-        op: arithmeticOperator,
+        op: z.enum([...arithmeticOperator.options, ...unaryOperator.options]),
         a: rowOperand,
-        b: rowOperand,
+        b: rowOperand.optional(),
       })
       .strict(),
   },
   ({ items, name, op, a, b }) => {
     if (!Array.isArray(items)) return null;
     const read = rowFields(items);
-    function value(index: number, input: z.infer<typeof rowOperand>) {
+    const single = unaryOperator.safeParse(op);
+    if (single.success !== (b === undefined))
+      throw new A2uiExpressionError(
+        "derive operands must match the operation",
+        "derive",
+      );
+    function value(
+      index: number,
+      input: z.infer<typeof rowOperand> | undefined,
+    ) {
       return input && typeof input === "object" && "field" in input
         ? read(index, input.field)
         : input;
+    }
+    const operator = single.success
+      ? { unary: single.data }
+      : { binary: arithmeticOperator.parse(op) };
+    function estimate(index: number) {
+      const left = value(index, a);
+      return operator.unary
+        ? unary(operator.unary, left)
+        : calculate(operator.binary, left, value(index, b));
     }
     return result(
       items.map((row, i) => {
@@ -123,10 +143,7 @@ export const derive = createFunctionImplementation(
             "derive requires records and a fresh field name",
             "derive",
           );
-        return projected(
-          { ...row, [name]: calculate(op, value(i, a), value(i, b)) },
-          [row],
-        );
+        return projected({ ...row, [name]: estimate(i) }, [row]);
       }),
     );
   },

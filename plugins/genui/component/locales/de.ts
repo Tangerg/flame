@@ -1,4 +1,13 @@
 export const de: Record<string, string> = {
+  "playback.play": "Abspielen",
+  "playback.pause": "Pause",
+  "playback.previous": "Vorheriger Schritt",
+  "playback.next": "Nächster Schritt",
+  "playback.restart": "Zum Anfang",
+  "interaction.reviewMessage": "Nachricht prüfen",
+  "interaction.messageDescription":
+    "Prüfen Sie die Nachricht und die Daten für diese Unterhaltung.",
+  "interaction.sendMessage": "Nachricht senden",
   "block.invalid": "Diese Ansicht konnte nicht angezeigt werden.",
   "block.incomplete": "Die Erstellung der Ansicht wurde unterbrochen.",
   "block.source": "Quelltext anzeigen",

@@ -43,6 +43,11 @@ if (mode === "--list") {
       resourceReads: median(rows.map((row) => row.resourceReads)),
       firstTextMs: median(rows.map((row) => row.firstTextMs)),
       firstClosedMs: median(rows.map((row) => row.firstClosedMs)),
+      firstUsefulMs: median(
+        rows.map((row) =>
+          row.taskPassed === true ? row.firstUsefulMs : undefined,
+        ),
+      ),
       textToCloseMs: median(
         rows.map((row) => row.firstClosedMs - row.firstTextMs),
       ),

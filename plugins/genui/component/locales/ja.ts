@@ -1,4 +1,13 @@
 export const ja: Record<string, string> = {
+  "playback.play": "再生",
+  "playback.pause": "一時停止",
+  "playback.previous": "前のステップ",
+  "playback.next": "次のステップ",
+  "playback.restart": "先頭に戻る",
+  "interaction.reviewMessage": "メッセージの確認",
+  "interaction.messageDescription":
+    "この会話に送信するメッセージとデータを確認してください。",
+  "interaction.sendMessage": "送信",
   "block.invalid": "この画面を表示できませんでした。",
   "block.incomplete": "画面の生成が中断されました。",
   "block.source": "元のコードを表示",

@@ -40,8 +40,9 @@ plot = Plot("Annual savings (USD)", "plan", [{kind:"bar",field:"saved",label:"Sa
 ```
 
 Use `derive` with a fresh simple name, an operation and two operands.
-Use `{field:"name"}` for a row field. A scalar or live binding applies to all
-rows. Missing inputs and division by zero leave a gap. Never overwrite an
+Only a direct derive operand can read a row with `{field:"name"}`.
+For two row operations, chain two derives. Keep money in integer minor
+units to compare ties. A scalar or live binding applies to all rows. Missing inputs and division by zero leave a gap. Never overwrite an
 original field. Filter before sorting and slice only for a requested top set.
 If all savings are negative, explain that each offer costs more.
 
@@ -56,6 +57,11 @@ draft key and use lookup on the visible rows for details.
 • power(a, b)
 • sqrt(value)
 • clamp(value, min?, max?)
+• abs(value)
+• min(a, b)
+• max(a, b)
+• mod(a, b)
+• lerp(a, b, t)
 • Facts(entries (static), visible?)
 • lookup(items, selection)
 • get(record, field)
@@ -63,7 +69,7 @@ draft key and use lookup on the visible rows for details.
 • DataTable(label, columns (static), rows, selection? (static), visible?)
 • Plot(label, xField (static), series (static), rows, axis? (static), selection? (static), threshold?, band? (static), visible?)  axis="category"|"number"|"time"
 • sequence(start, end, step?)
-• derive(items, name, op, a, b)  op="add"|"subtract"|"multiply"|"divide"|"power"
+• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"sqrt"|"sinDeg"|"cosDeg"
 • aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
 • sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
