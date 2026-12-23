@@ -182,6 +182,9 @@ func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
 	theme.Subtle.FG = theme.Subtle.FG.Blend(foreground, 0.25)
 	theme.Muted.FG = theme.Muted.FG.Blend(foreground, 0.35)
 	theme.Context.FG = theme.Muted.FG
+	// Text is written on the terminal's own background. A raised surface would
+	// show only between the words of a dialog, so clear what it covers instead.
+	theme.Surface = grid.Style{FG: theme.Muted.FG}
 	return terminalAppearance{
 		theme: theme, glyphs: kit.GlyphsFor(loop.Environment().Locale()), syntax: syntax,
 	}, nil
@@ -390,6 +393,10 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 		}
 	}
 	a.prompt.queue = a.queueView
+	a.prompt.queueHidden = func() bool {
+		width, height := a.loop.Size()
+		return width < queueMinWidth || densityForShell(width, height).hidesOptionalPanes()
+	}
 	a.stack.preview = func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: a.Handle(event.Input())} }
 	a.shell = a.newShellView(version)
 	a.wireTranscript(a.transcript)

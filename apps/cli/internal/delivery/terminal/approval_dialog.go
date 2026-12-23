@@ -19,8 +19,12 @@ import (
 )
 
 const (
+	approvalDialogMaxRows = 28
 	approvalDetailMaxRows = 4
-	approvalChoiceRows    = 3
+	// Five rows reach from the first way to allow down to Deny once.
+	bothVerdictChoices     = 5
+	compactApprovalChoices = 3
+	approvalPreviewRows    = 6
 )
 
 type approvalPane struct {
@@ -40,6 +44,7 @@ type approvalPane struct {
 	choice      *approvalChoices
 	reason      *base.Text
 	edited      bool
+	gap         int
 	inspect     func()
 	notify      func(string)
 	leave       func()
@@ -80,13 +85,14 @@ func (a *approvalPane) initialize() {
 			if a.form == nil {
 				return 0
 			}
-			rows := 2 + min(approvalDetailMaxRows, a.detail.HeightForWidth(width)) + a.body.HeightForWidth(width) + a.form.HeightForWidth(width)
+			rows := 2 + min(approvalDetailMaxRows, a.detail.HeightForWidth(width)) + a.body.HeightForWidth(width) + a.form.HeightForWidth(width) + 2*a.gap
 			return max(standardDialogHeight-2, rows)
 		}),
 	}, Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
 		formRows := 0
 		if a.form != nil {
-			formRows = min(a.form.Element().Measure(layout.Down, space.X), max(space.Y-1, 0))
+			// The form keeps its key hints on its last row, below this gap.
+			formRows = min(a.form.Element().Measure(layout.Down, space.X)+a.gap, max(space.Y-1, 0))
 		}
 		headRows := 1
 		available := max(space.Y-formRows-headRows, 0)
@@ -102,7 +108,9 @@ func (a *approvalPane) initialize() {
 		if a.form != nil {
 			slots = append(slots, layout.Slot{Size: layout.Fixed(formRows)})
 		}
-		return (layout.Flow{Axis: layout.Down}).Rects(space, slots)
+		areas := (layout.Flow{Axis: layout.Down}).Rects(space, slots)
+		areas[2].Min.Y += min(a.gap, areas[2].Dy())
+		return areas
 	}})
 	a.replacePreview(nil)
 }
@@ -151,7 +159,13 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 }
 
 func (a *approvalPane) drawHeading(frame scene.Frame) {
-	title, decision := text.Of(a.title, a.theme.Strong), a.decision()
+	title := text.Of(a.title, a.theme.Strong)
+	var decision text.Line
+	// The options already say this while all of them are visible. None of them
+	// says that it now applies to edited arguments.
+	if a.choice != nil && (a.edited || !a.choice.complete()) {
+		decision = a.decision()
+	}
 	width, height := frame.Size()
 	if height > 1 {
 		line := append(a.risk, text.Of(a.previewCommand(), a.theme.Strong)...)
@@ -170,7 +184,7 @@ func (a *approvalPane) drawHeading(frame scene.Frame) {
 }
 
 func (a *approvalPane) oppositeOnce() (int, text.Line) {
-	if a.choice == nil {
+	if a.choice == nil || a.choice.complete() {
 		return 0, nil
 	}
 	chosen, ok := a.choice.Current()
@@ -265,15 +279,15 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 		return
 	}
 	footer := frame.View.Sub(grid.Area(0, rows, width, 1))
-	text.Of(a.glyphs.Rule, a.theme.Divider).Tile(footer, 0)
 	total := window.Content.Height()
+	if total > rows {
+		text.Of(a.glyphs.Rule, a.theme.Divider).Tile(footer, 0)
+	}
 	var hint, position text.Line
 	if a.choice != nil {
 		chosen, ok := a.choice.Current()
 		scrollableComparison := a.edited && a.preview.command != "" && rows > 1 && total > rows
 		switch {
-		case ok && chosen.Value.remember == protocol.ApprovalRuleScopeGlobal:
-			hint = text.Of("Matches across workspaces ", a.theme.Warning)
 		case ok && chosen.Value.decision == protocol.DecisionDeny && scrollableComparison:
 			// The comparison starts with the replacement, but a denial applies to the original.
 			hint = text.Of(a.preview.command+" ", a.theme.Strong)
@@ -287,33 +301,45 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 		if hint.Width()+position.Width() > width {
 			position = nil
 		}
-		hint = append(hint, text.Of("pgup/pgdn scroll ", a.theme.Accent)...)
+		hint = append(hint, text.Of("pgup/pgdn scroll ", a.theme.Muted)...)
 	}
 	kit.Split{Start: hint, End: position, Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
 }
 
+// The form lays out fields in order, so the choices decide what is left for the
+// request above them and the feedback below. They keep a few rows at any size.
+// Blank rows and further choices follow once the request itself is in view.
 func (p *interruptPrompts) fitApproval(width, height int) {
-	// The form lays out fields in order. Limit the choice list before it
-	// displaces the feedback editor, especially after a preview error.
+	const (
+		reservedRows = 4 // dialog borders, decision and risk with the command
+		gapRows      = 4
+	)
 	a := &p.approvalPane
-	const reservedRows = 4 // dialog borders, decision and risk with the command
-	extra := a.form.HeightForWidth(width) - a.choice.rows - a.reason.HeightForWidth(width)
-	rows := height - reservedRows - extra
-	if rows < 4 {
-		a.reason.SetLabel("")
-		a.reason.SetPlaceholder("Denial feedback (optional)")
-	} else {
-		a.reason.SetLabel("Denial feedback (optional)")
-		a.reason.SetPlaceholder("Explain what should change before retrying")
+	form := a.form.Controller()
+	fixed := reservedRows + a.form.HeightForWidth(width) - a.choice.rows - form.Gap()
+
+	// Part of the conversation stays above the dialog.
+	limit := min(height, max(standardDialogHeight, height*3/4), approvalDialogMaxRows)
+	request := a.body.HeightForWidth(width)
+	spare := limit - fixed - gapRows
+	gap, choices := 1, a.choice.Len()
+	switch {
+	case spare > request+choices:
+	case spare > min(request, approvalPreviewRows)+bothVerdictChoices:
+		choices = min(choices, bothVerdictChoices)
+	default:
+		gap, choices = 0, min(height-fixed-1, compactApprovalChoices)
 	}
-	a.choice.fit(rows - a.reason.HeightForWidth(width))
+	a.gap = gap
+	form.SetGap(gap)
+	a.choice.fit(choices)
 }
 
 func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback string) {
 	review, approval := p.review, p.approval
 	p.approvalPane.edited = p.approvalOverride != nil
 	choice := newApprovalChoices(&p.approvalPane, approval, initial)
-	reason := base.NewText(base.TextConfig{Initial: feedback, Clipboard: p.clipboard})
+	reason := base.NewText(base.TextConfig{Initial: feedback, Placeholder: "Denial feedback (optional)", Clipboard: p.clipboard})
 	dressed := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
 			Fields: []base.Field{choice, reason},
@@ -328,7 +354,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 		},
 		Scope:  p.approvalPane.theme.Scope(),
 		Glyphs: p.approvalPane.glyphs,
-		Hints:  append(reviewHints(), base.FocusNext),
+		Hints:  reviewHints(),
 	})
 	p.approvalPane.setForm(dressed, choice, reason, func() {
 		if !p.backInterrupt() {
@@ -412,18 +438,24 @@ func (p *interruptPrompts) setApprovalPreview() {
 	pane := &p.approvalPane
 	pane.preview = p.approvalPreview()
 	presentation := blockPresentation{Theme: pane.theme, Glyphs: pane.glyphs, Syntax: p.syntax}
-	var blocks []grid.Drawable
-	for _, section := range pane.preview.sections {
+	var blocks kit.Stack
+	for _, section := range pane.preview.shown {
 		if section.Language == codeLanguageBash {
 			// Leave the full request intact for the details reader.
 			section.Text = shellPreviewText(section.Text)
 		}
-		for _, block := range renderToolSections(presentation, []toolSection{section}, fullToolDetail) {
-			blocks = append(blocks, newReaderSectionBlock(pane.theme, section.Title, block))
+		content := renderToolSections(presentation, []toolSection{section}, fullToolDetail)
+		if len(content) == 0 {
+			continue
 		}
+		if len(blocks) > 0 {
+			blocks = append(blocks, kit.Gap(1))
+		}
+		blocks = append(blocks, kit.Label{Text: section.Title, Style: pane.theme.Muted, Ellipsis: pane.glyphs.Ellipsis})
+		blocks = append(blocks, content...)
 	}
 	if len(blocks) == 0 {
-		blocks = append(blocks, &kit.Entry{Theme: pane.theme, Body: kit.NewParagraph("This request has no additional preview.", pane.theme.Text)})
+		blocks = append(blocks, kit.NewParagraph("This request has no additional preview.", pane.theme.Text))
 	}
 	pane.replacePreview(blocks)
 }

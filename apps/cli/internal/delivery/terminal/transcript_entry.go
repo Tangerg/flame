@@ -21,6 +21,27 @@ type transcriptEntry struct {
 	stream  *liveText
 	images  *program.ImageSet
 	origin  entryOrigin
+	// Blank rows above the entry. Space below would make every arrival replace
+	// the entry before it, and with that drop a selection in progress there.
+	gap int
+}
+
+// One-line rows read as a list, so only longer entries stand apart.
+func entryGap(previous, next *transcriptEntry) int {
+	if previous.compact() && next.compact() {
+		return 0
+	}
+	return 1
+}
+
+func (e *transcriptEntry) compact() bool {
+	switch block := e.content.(type) {
+	case *toolBlock:
+		return block.compact()
+	case *markdownBlock:
+		return block.details == disclosureCollapsed
+	}
+	return false
 }
 
 func (e *transcriptEntry) disclosure(width int) entryDisclosure {
@@ -79,9 +100,16 @@ func (t *transcriptEntry) body(width int) kit.Indent {
 	return kit.Indent{Body: t.content, Left: inset}
 }
 
-func (t *transcriptEntry) HeightForWidth(width int) int { return t.body(width).HeightForWidth(width) }
+func (t *transcriptEntry) view(width int) kit.Stack {
+	if question, ok := t.content.(*questionBlock); ok && !question.answered() {
+		return nil
+	}
+	return kit.Stack{kit.Gap(t.gap), t.body(width)}
+}
+
+func (t *transcriptEntry) HeightForWidth(width int) int { return t.view(width).HeightForWidth(width) }
 func (t *transcriptEntry) Draw(view grid.View) {
 	width, _ := view.Size()
-	t.body(width).Draw(view)
+	t.view(width).Draw(view)
 }
-func (t *transcriptEntry) Rows(width int) []text.Row { return t.body(width).Rows(width) }
+func (t *transcriptEntry) Rows(width int) []text.Row { return t.view(width).Rows(width) }

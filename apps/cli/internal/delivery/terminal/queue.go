@@ -92,12 +92,13 @@ func (q *queueView) draw(view grid.View, shortcut string) []authoring.QueueEntry
 	if width < queueMinWidth || height <= 0 || len(waiting) == 0 {
 		return nil
 	}
-	header := q.glyphs.Expanded + " Queue"
-	var hint string
+	header := text.Of(fmt.Sprintf("%d queued", len(waiting)), q.theme.Strong)
+	var hint text.Line
 	if shortcut != "" {
-		hint = shortcut + " manage"
+		hints := hintTheme(q.theme)
+		hint = append(text.Of(shortcut, hints.Accent), text.Of(" manage", hints.Muted)...)
 	}
-	kit.Split{Start: text.Of(header, q.theme.Heading), End: text.Of(hint, q.theme.Muted)}.Draw(view)
+	kit.Split{Start: header, End: hint}.Draw(view)
 
 	capacity := height - 1
 	visible := min(capacity, len(waiting))
@@ -108,19 +109,12 @@ func (q *queueView) draw(view grid.View, shortcut string) []authoring.QueueEntry
 	for index := range visible {
 		entry := waiting[index]
 		rows[index] = entry.ID
-		style, marker := q.theme.Muted, q.glyphs.Free
-		if index == 0 {
-			style, marker = q.theme.Accent, q.glyphs.Marker
-		}
-		view.Text(0, index+1, q.glyphs.Vertical.String(), q.theme.Divider)
-		label := fmt.Sprintf("%s %d. %s", marker, index+1, statusLineText(queueEntryLabel(entry)))
-		text.Of(label, style).Truncate(max(width-2, 1), q.glyphs.Ellipsis).Draw(view, 2, index+1)
+		label := fmt.Sprintf("%d. %s", index+1, statusLineText(queueEntryLabel(entry)))
+		text.Of(label, q.theme.Muted).Truncate(max(width-activityGutter, 1), q.glyphs.Ellipsis).Draw(view, activityGutter, index+1)
 	}
 	if visible < capacity && visible < len(waiting) {
 		remaining := len(waiting) - visible
-		row := visible + 1
-		view.Text(0, row, q.glyphs.Vertical.String(), q.theme.Divider)
-		view.Text(2, row, fmt.Sprintf("%s %d more", q.glyphs.Ellipsis, remaining), q.theme.Subtle)
+		view.Text(activityGutter, visible+1, fmt.Sprintf("%s %d more", q.glyphs.Ellipsis, remaining), q.theme.Subtle)
 	}
 	return rows
 }

@@ -96,7 +96,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 		},
 		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
-		Where:  layout.Placement{Anchor: layout.Bottom, Height: 28},
+		Where:  layout.Placement{Anchor: layout.Bottom, Height: approvalDialogMaxRows},
 		Fit:    true,
 	})
 	return p
@@ -113,7 +113,8 @@ func (p *interruptPrompts) canGoBack() bool {
 }
 
 func reviewHints() []keymap.Action {
-	return []keymap.Action{base.Submit, "read-chat", "back", "dashboard", reviewDetails}
+	// A narrow row drops hints from the end. Escape is the one people try unprompted.
+	return []keymap.Action{base.Submit, reviewDetails, "read-chat", "back", "dashboard"}
 }
 
 func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {

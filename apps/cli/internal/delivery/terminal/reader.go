@@ -302,14 +302,14 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	} else if r.live && !r.selection.Active() && last < total {
 		progress += fmt.Sprintf(" · %d below", total-last)
 	}
-	keyStyle := hintKeyStyle(r.theme)
+	hints := hintTheme(r.theme)
 	add := func(action keymap.Action, label string) {
 		key := firstKey(r.keys, action)
-		style := keyStyle
+		style := hints.Accent
 		if action == base.ScrollBottom {
 			style = r.theme.Accent
 		}
-		line := append(text.Of(key, style), text.Of(" "+label, r.theme.Muted)...)
+		line := append(text.Of(key, style), text.Of(" "+label, hints.Muted)...)
 		if x+line.Width()+2+text.Width(progress) > width {
 			return
 		}

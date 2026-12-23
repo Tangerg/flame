@@ -33,7 +33,7 @@ func (t *transcriptView) pinnedTurn(window base.TranscriptView) turnChoice {
 	for i := t.content.BlockIndex(first); i >= 0; i-- {
 		id := t.content.ItemAt(i).ID()
 		if user, ok := t.userTurn(id); ok {
-			if id != first || row > 0 {
+			if id != first || row > t.entries[id].gap {
 				return turnChoice{id: id, origin: t.entries[id].origin, source: user.source}
 			}
 			break

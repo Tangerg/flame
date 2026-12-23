@@ -40,14 +40,14 @@ func goalDocument(slot protocol.GoalSlot) readerDocument {
 	current := slot.Current
 	if current == nil {
 		if last := slot.Last; last != nil {
-			return paragraphDocument("Session goal", noneLabel, []string{"Last goal · " + string(last.Cause), goalUsageLabel(last.Used)})
+			return paragraphDocument("Session goal", noneLabel, []string{"Last goal · " + string(last.Cause), goalUsageLabel(last.Used, format.Amount)})
 		}
 		return paragraphDocument("Session goal", noneLabel, []string{"No autonomous goal is active or paused for this session."})
 	}
 	lines := []string{
 		"objective  " + current.Objective,
 		"status     " + string(current.Status),
-		"used       " + cmp.Or(goalUsageLabel(current.Used), "no cost yet"),
+		"used       " + cmp.Or(goalUsageLabel(current.Used, format.Amount), "no cost yet"),
 	}
 	model := "runtime default"
 	if selection := current.Model; selection != nil {

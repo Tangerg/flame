@@ -79,6 +79,7 @@ type liveText struct {
 	frozen    bool
 	document  *content.StreamDocument
 	block     *markdownBlock
+	entry     *transcriptEntry
 	id        base.BlockID
 	onChange  func()
 }
@@ -186,7 +187,7 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
 			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme, Glyphs: t.glyphs}
 		bar.Glyphs.ScrollTrack = kit.CellGlyph{}
-		bar.Theme.Muted = t.theme.Subtle
+		bar.Theme.Muted = t.theme.Divider
 		bar.Draw(frame.View.Sub(grid.Area(width, 0, 1, height)))
 	}
 	t.paintSelectionMarker(window)
@@ -208,7 +209,9 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 	if t.Focused() {
 		style = t.theme.Accent
 	}
-	for row := visible.Min.Y; row < visible.Max.Y; row++ {
+	top, _, _ := window.Content.Extent(id)
+	first := max(visible.Min.Y, top+t.entries[id].gap-window.BodyFrom)
+	for row := first; row < visible.Max.Y; row++ {
 		window.Body.Text(0, row, t.glyphs.Vertical.String(), style)
 	}
 }
@@ -414,6 +417,7 @@ func (t *transcriptView) place(entry *transcriptEntry, state transcriptEntryStat
 	} else {
 		t.content.ClearCurrent()
 	}
+	entry.gap = t.leadingGap(entry, t.content.Len())
 	image, isImage := entry.content.(*inlineImage)
 	message, isMessage := entry.content.(*markdownBlock)
 	var item *base.TranscriptItem
@@ -445,6 +449,27 @@ func (t *transcriptView) projectEntry(id base.BlockID) {
 	if entry == nil {
 		return
 	}
+	index := t.content.BlockIndex(id)
+	entry.gap = t.leadingGap(entry, index)
+	t.publishEntry(id, entry)
+	// Opening or folding this entry also changes the space under it.
+	if index+1 < t.content.Len() {
+		nextID := t.content.ItemAt(index + 1).ID()
+		if next := t.entries[nextID]; next.gap != entryGap(entry, next) {
+			next.gap = entryGap(entry, next)
+			t.publishEntry(nextID, next)
+		}
+	}
+}
+
+func (t *transcriptView) leadingGap(entry *transcriptEntry, index int) int {
+	if index <= 0 {
+		return 0
+	}
+	return entryGap(t.entries[t.content.ItemAt(index-1).ID()], entry)
+}
+
+func (t *transcriptView) publishEntry(id base.BlockID, entry *transcriptEntry) {
 	if stream := entry.stream; stream != nil {
 		if err := stream.prepare(stream.document.Refresh()); err != nil {
 			panic(err)

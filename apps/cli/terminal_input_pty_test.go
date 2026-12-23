@@ -24,7 +24,7 @@ func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	writeTerminalInput(t, session, "/attach\r")
 	waitForVisibleTerminalText(t, session, "Attach local file", "brief notes.md")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "previous request\r")
 	waitForVisibleTerminalText(t, session, "input received", "complete", "Ask flame")
 	writeTerminalInput(t, session, "参考 !\x1b[D\x18")
@@ -56,15 +56,15 @@ func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	writeTerminalInput(t, session, "\x1f")
 	waitForVisibleTerminalText(t, session, "参考 @brief notes.md !", "alt+x manage")
 	writeTerminalInput(t, session, "\x1f")
-	screen := waitForVisibleTerminalText(t, session, "参考 !", " Attach ")
-	clickTerminalLabel(t, session, screen, "Attach")
+	waitForVisibleTerminalText(t, session, "参考 !", "enter send")
+	writeTerminalInput(t, session, "\x1bo")
 	waitForVisibleTerminalText(t, session, "Attach local file", "brief notes.md")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "参考 !", " Attach ")
+	waitForVisibleTerminalText(t, session, "参考 !", "enter send")
 	writeTerminalInput(t, session, "\x1b[1;3A")
 	waitForVisibleTerminalText(t, session, "History 1/1", "previous request")
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "参考 !", " Attach ")
+	waitForVisibleTerminalText(t, session, "参考 !", "enter send")
 	writeTerminalInput(t, session, "\x1b[1;3A")
 	waitForVisibleTerminalText(t, session, "History 1/1", "previous request")
 	writeTerminalInput(t, session, "\t")
@@ -80,18 +80,18 @@ func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "detached brief notes.md", "参考 next!")
 	writeTerminalInput(t, session, "\x1f")
-	screen = waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "alt+x manage")
+	screen := waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "alt+x manage")
 	if strings.Contains(strings.Join(screen.Rows(), "\n"), "detached brief notes.md") {
 		t.Fatal("undo restored the attachment but kept the removal notice")
 	}
 	clickTerminalLabel(t, session, screen, "alt+x manage")
 	waitForVisibleTerminalText(t, session, "Attachments", "brief notes.md", "esc keep")
 	writeTerminalInput(t, session, "\x1b[27u")
-	screen = waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "deepseek/deepseek-flash", "ctrl+s stash")
+	screen = waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "deepseek/deepseek-flash", "enter send")
 	clickTerminalLabel(t, session, screen, "deepseek/deepseek-flash")
 	waitForVisibleTerminalText(t, session, "Models", "search models")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "ctrl+s stash")
+	waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "enter send")
 	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote)); len(snapshot.Runs) != 1 {
 		t.Fatalf("draft navigation submitted a prompt: %+v", snapshot)
 	}
@@ -221,7 +221,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 		return launchTerminalPTY(t, large, env, flag, value, "--cwd", local, "--notifications=false")
 	}
 	session := open("--workspace", hosted.workspace)
-	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "see @br")
 	waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
 	if err := session.Resize(ptytest.Size{Cols: 81, Rows: 3}); err != nil {
@@ -256,7 +256,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	session = open("--session", id)
 	waitForVisibleTerminalText(t, session, "see @brief.md note!", "enter send")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "input received", "complete", "enter send")
+	waitForVisibleTerminalText(t, session, "input received", "complete", "tab read")
 	messages := submittedUserTexts(readPTYSession(t, connection))
 	if len(messages) != 1 || !strings.Contains(messages[0], "see note!") || strings.Contains(messages[0], contents) {
 		t.Fatalf("Runtime received %q", messages)
@@ -266,7 +266,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	writeTerminalInput(t, session, "\x1bu")
 	waitForVisibleTerminalText(t, session, "❯ see note!", "enter send")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Ask flame", "complete", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame", "complete")
 	snapshot := readPTYSession(t, connection)
 	requireStoredAttachments(t, hosted.remote, snapshot.Session.ID, contents)
 	messages = submittedUserTexts(snapshot)
@@ -329,7 +329,7 @@ func TestInteractiveSelectionEditsCannotSendTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[122;10u")
 	waitForVisibleTerminalText(t, session, "❯ replacement")
 	writeTerminalInput(t, session, "\x1b[1;2D\x1b[C!\r")
-	waitForVisibleTerminalText(t, session, "input received", "complete", "enter send")
+	waitForVisibleTerminalText(t, session, "input received", "complete", "tab read")
 	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
 	if len(prompts) != 1 || prompts[0] != "replacement!" {
 		t.Fatalf("submitted prompts = %q", prompts)
@@ -339,7 +339,7 @@ func TestInteractiveSelectionEditsCannotSendTheDraft(t *testing.T) {
 
 func TestInteractiveSelectionFollowsCompoundTextAcrossSoftWraps(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	prefix := "校对 " + strings.Repeat("汉", 40) + "e\u0301▪️"
 	const family = "👨‍👩‍👧‍👦"
@@ -453,7 +453,7 @@ func TestInteractiveDraftResizeKeepsCaretAcrossReadingAndHistory(t *testing.T) {
 func TestInteractiveSelectionKeepsTheWrappedRowAcrossCommandsAndStash(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	env := map[string]string{"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "NO_COLOR": "1"}
-	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, env)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, env)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 
 	// The next emoji needs two cells with just one left on the row.
@@ -491,7 +491,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[200~ANCHOR first\n"+strings.Repeat("padding row\n", 44)+"ANCHOR second\x1b[201~")
 	waitForVisibleTerminalText(t, session, "ANCHOR second")
 	writeTerminalInput(t, session, "\r")
-	preview := waitForVisibleTerminalText(t, session, "input received", "complete", "enter send", "46 lines", "ANCHOR first")
+	preview := waitForVisibleTerminalText(t, session, "input received", "complete", "tab read", "46 lines", "ANCHOR first")
 	if strings.Contains(strings.Join(preview.Rows(), "\n"), "ANCHOR second") {
 		t.Fatal("long prompt obscured the reply instead of showing a preview")
 	}
@@ -501,7 +501,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "obsolete")
 	waitForVisibleTerminalText(t, session, "obsolete", "No matches")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	writeTerminalInput(t, session, "\x1fANCHOR")
@@ -515,7 +515,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "tab prompt", "ANCHOR second")
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "enter send", "ANCHOR second")
+	waitForVisibleTerminalText(t, session, "tab read", "ANCHOR second")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "2/2")
 	writeTerminalInput(t, session, "ANCH")
@@ -567,7 +567,7 @@ func TestInteractiveCommandAliasesAndDashboardEditingScopes(t *testing.T) {
 	writeTerminalInput(t, session, "permissions")
 	waitForVisibleTerminalText(t, session, "permissions", "/approval")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "\x1c")
 	screen := waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle", "ctrl+l new")
 	if strings.Contains(strings.Join(screen.Rows(), "\n"), "ctrl+l workspace") {
@@ -602,7 +602,7 @@ func TestInteractiveTypingAndActionsFollowTheVisibleTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitForVisibleTerminalText(t, s, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "one local turn\r")
 	waitForVisibleTerminalText(t, s, "input received", "complete", "tab read")
 	writeTerminalInput(t, s, "\x1b[9;5u")
@@ -624,7 +624,7 @@ func TestInteractiveTypingAndActionsFollowTheVisibleTarget(t *testing.T) {
 	resize(full)
 	waitForVisibleTerminalText(t, s, "Commands", "renameZ9", "No matches")
 	writeTerminalInput(t, s, "\x1b[27u")
-	waitForVisibleTerminalText(t, s, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "/timeline\r")
 	waitForVisibleTerminalText(t, s, "Current session timeline", "Run 1 of 1", "alt+f fork")
 	writeTerminalInput(t, s, "\x1b[102;3:2uRun")
@@ -640,7 +640,7 @@ func TestInteractiveTypingAndActionsFollowTheVisibleTarget(t *testing.T) {
 	resize(full)
 	waitForVisibleTerminalText(t, s, "Current session timeline", "Run 1X", "No matches")
 	writeTerminalInput(t, s, "\x1b[27u")
-	waitForVisibleTerminalText(t, s, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, s, "Ask flame")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 1 {
 		t.Fatalf("unexpected fork, sessions %d, error %v", len(page.Items), err)
@@ -737,7 +737,7 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	writeTerminalInput(t, session, "toggle details")
 	waitForVisibleTerminalText(t, session, "enter · Transcript", "toggle details or read message")
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "❯ see ", "f4 send", "enter newline", "f5 stash", "ctrl+x shortcuts")
+	waitForVisibleTerminalText(t, session, "❯ see ", "f4 send", "enter newline", "ctrl+x shortcuts")
 	writeTerminalInput(t, session, "@bri")
 	screen := waitForVisibleTerminalText(t, session, "@brief.md", "f4 attach")
 	if strings.Contains(strings.Join(screen.Rows(), "\n"), "tab attach") {
@@ -778,7 +778,7 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "❯ summarize this  [right]", "f4 send")
 	writeTerminalInput(t, session, "\x1bOS")
-	waitForVisibleTerminalText(t, session, "complete", "Ask flame", "f4 send")
+	waitForVisibleTerminalText(t, session, "complete", "Ask flame", "ctrl+x shortcuts")
 	messages := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
 	if len(messages) != 2 || messages[1] != "summ" {
 		t.Fatalf("opening the command palette changed the draft: %q", messages)
@@ -824,7 +824,7 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md !", "第二行 é", "alt+x manage")
 	writeTerminalInput(t, s, "ABCD\x1b[1;2D\x1b[1;2D")
 	waitForVisibleTerminalText(t, s, "ABCD!", "esc deselect")
-	switchTo(second.ID, "Ask flame", "enter send")
+	switchTo(second.ID, "Ask flame", "ctrl+x shortcuts")
 	writeTerminalInput(t, s, "\x1fother!\x1b[D")
 	waitForVisibleTerminalText(t, s, "❯ other!")
 	switchTo(first.ID, "ABCD!", "esc deselect")
@@ -877,7 +877,7 @@ func TestInteractiveStashRestoresSelectionBesideAnAttachmentAfterRestart(t *test
 	s := launchTerminalPTY(t, ptytest.Size{Cols: 120, Rows: 36}, env, "--workspace", hosted.workspace, "--cwd", local)
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "previous request\r")
-	waitForVisibleTerminalText(t, s, "input received", "complete", "enter send")
+	waitForVisibleTerminalText(t, s, "input received", "complete", "tab read")
 	id := readPTYSession(t, connection).Session.ID
 	writeTerminalInput(t, s, "\x1b[200~参考 !\n下一行\x1b[201~\x1b[A\x1b[F\x1b[D\x1bo")
 	waitForVisibleTerminalText(t, s, "Attach local file", "brief notes.md")
@@ -959,13 +959,13 @@ func TestInteractiveHistoryPreviewLeavesTheUnsentDraftOnRestart(t *testing.T) {
 func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 132, Rows: 28}, nil, "--notifications=false")
-	screen := waitForVisibleTerminalText(t, s, "Find a command", "Ask flame", "enter send", "ctrl+p commands", "alt+p Balanced")
+	screen := waitForVisibleTerminalText(t, s, "Find a command", "Ask flame", "Balanced")
 	clickTerminalLabel(t, s, screen, "Find a command")
 	waitForVisibleTerminalText(t, s, "Commands", "search commands")
 	writeTerminalInput(t, s, "multiline")
 	waitForVisibleTerminalText(t, s, "/multiline", "1/")
 	writeTerminalInput(t, s, "\r")
-	waitForVisibleTerminalText(t, s, "Multiline on", "enter newline")
+	waitForVisibleTerminalText(t, s, "Multiline on", "Ask flame")
 	writeTerminalInput(t, s, "first line\rsecond line")
 	waitForVisibleTerminalText(t, s, "first line", "second line", "shift+enter send")
 	writeTerminalInput(t, s, "\x1b\r")
@@ -976,7 +976,7 @@ func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 	writeTerminalInput(t, s, "\x1b[17~")
 	waitForVisibleTerminalText(t, s, "Recent turns", "input received", "first line")
 	writeTerminalInput(t, s, "\x1bOQ")
-	waitForVisibleTerminalText(t, s, "Multiline off", "enter send")
+	waitForVisibleTerminalText(t, s, "Multiline off", "tab read")
 	writeTerminalInput(t, s, "older draft\x13")
 	waitForVisibleTerminalText(t, s, "1 stashed", "Ask flame")
 	writeTerminalInput(t, s, "more recent draft\x13")
@@ -1018,7 +1018,7 @@ func TestInteractiveSuggestionOnlySubmitsAcceptedText(t *testing.T) {
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 22}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "Review 你好 👩‍💻\r")
-	waitForVisibleTerminalText(t, s, "input received", "complete", "enter send")
+	waitForVisibleTerminalText(t, s, "input received", "complete", "tab read")
 	writeTerminalInput(t, s, "Review 你")
 	waitForVisibleTerminalText(t, s, "❯ Review 你好 👩‍💻  [right]")
 	writeTerminalInput(t, s, "\x1b[C!")
@@ -1043,7 +1043,7 @@ func TestInteractiveSuggestionOnlySubmitsAcceptedText(t *testing.T) {
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "enter send", "❯ Review 你")
 	writeTerminalInput(t, s, "\r")
-	waitForVisibleTerminalText(t, s, "complete", "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, s, "complete", "Ask flame")
 	prompts := submittedUserTexts(readPTYSession(t, connection))
 	if len(prompts) != 2 || prompts[1] != "Review 你" {
 		t.Fatalf("prompt history included an unaccepted completion: %q", prompts)
@@ -1119,7 +1119,7 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 102, Rows: 26}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "review now\r")
-	waitForVisibleTerminalText(t, s, "Inspecting", "enter queue")
+	waitForVisibleTerminalText(t, s, "Inspecting", "ctrl+c cancel")
 	connection := observePTYRuntime(t, hosted.remote)
 	original, ok := readPTYSession(t, connection).ActiveRun()
 	if !ok {
@@ -1141,7 +1141,7 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	writeTerminalInput(t, s, "\x1b[13;5u")
 	waitForVisibleTerminalText(t, s, "steer accepted", "Ask flame")
 	close(resume)
-	waitForVisibleTerminalText(t, s, "All clear", "enter send")
+	waitForVisibleTerminalText(t, s, "All clear", "tab read")
 	snapshot := readPTYSession(t, connection)
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].ID != original.ID {
 		t.Fatalf("steering replaced the original run %s: %v", original.ID, snapshot.Runs)

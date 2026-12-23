@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -83,10 +84,10 @@ func usageReportText(bucket protocol.UsageBucket) string {
 		}
 	}
 	for _, cost := range bucket.Cost {
-		parts = append(parts, "recorded "+cost.Currency+" "+cost.Amount)
+		parts = append(parts, "recorded "+format.Amount(cost))
 	}
 	for _, cost := range bucket.Estimated {
-		parts = append(parts, "estimated "+cost.Currency+" "+cost.Amount)
+		parts = append(parts, "estimated "+format.Amount(cost))
 	}
 	if c.Unpriced > 0 {
 		parts = append(parts, fmt.Sprintf("unpriced %d", c.Unpriced))

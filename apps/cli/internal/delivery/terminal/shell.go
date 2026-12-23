@@ -13,9 +13,9 @@ import (
 const (
 	promptPaneMinRows   = 3
 	promptPaneMaxRows   = composerMaxRows + 2
-	compactShellColumns = 96
+	compactShellColumns = 80
 	wideShellColumns    = 160
-	spacedHintRows      = 24
+	spacedPromptRows    = 24
 	tallShellRows       = 30
 	shellGutters        = 4
 	sidebarGap          = 2
@@ -258,18 +258,30 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 			planRows = items[plan].Element.Measure(layout.Down, space.X)
 		}
 	}
-	gap := 0
+	// The composer gets breathing room first; taller shells also frame the
+	// workbench and separate its other regions.
+	promptGap, gap, chatGap := 0, 0, 1
+	if density.hidesOptionalPanes() {
+		chatGap = 0
+	}
+	if space.Y >= spacedPromptRows && !density.hidesOptionalPanes() {
+		promptGap = 1
+	}
 	if space.Y >= tallShellRows && !density.hidesOptionalPanes() {
 		gap = 1
 	}
 	hintRows := 0
 	if !finding && !density.usesMinimalPrompt() {
-		hintRows = 1
-		if space.Y >= spacedHintRows {
-			hintRows++
-		}
+		hintRows = 1 + promptGap
 	}
-	budget := space.Y - headerRows - queueRows - 1 - hintRows - 2*gap - conversationMinRows
+	// Optional panels keep their own distance from the status.
+	if queueRows > 0 {
+		queueRows += gap
+	}
+	if planRows > 0 {
+		planRows += gap
+	}
+	budget := space.Y - headerRows - queueRows - 1 - hintRows - promptGap - 3*gap - chatGap - conversationMinRows
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
 	editor := layout.Fixed(1)
 	if finding {
@@ -280,18 +292,26 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	slots := []layout.Slot{
 		chat: {Size: layout.Flex(1)},
 		plan: {Size: layout.Fixed(planRows)}, queue: {Size: layout.Fixed(queueRows)},
-		status: {Size: layout.Fixed(1)}, prompt: {Size: editor, Of: items[prompt].Element},
+		status: {Size: layout.Fixed(1 + promptGap)}, prompt: {Size: editor, Of: items[prompt].Element},
 		hints: {Size: layout.Fixed(hintRows)},
 	}
 	areas := make([]image.Rectangle, len(items))
-	areas[header] = grid.Area(bounds.Min.X, 0, space.X, headerRows)
+	areas[header] = grid.Area(bounds.Min.X, gap, space.X, headerRows)
 	body := bounds
-	body.Min.Y += headerRows
+	body.Min.Y += gap + headerRows
+	body.Max.Y -= gap
 	for i, area := range (layout.Flow{Axis: layout.Down}).Rects(body.Size(), slots) {
 		areas[i] = area.Add(body.Min)
 	}
 	areas[chat].Min.Y += gap
-	areas[chat].Max.Y -= gap
+	areas[chat].Max.Y -= chatGap
+	areas[status].Max.Y -= promptGap
+	if queueRows > 0 {
+		areas[queue].Max.Y -= gap
+	}
+	if planRows > gap {
+		areas[plan].Max.Y -= gap
+	}
 	if hintRows > 0 {
 		areas[hints].Min.Y = areas[hints].Max.Y - 1
 	}

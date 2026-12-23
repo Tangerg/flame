@@ -29,7 +29,6 @@ const (
 	narrowActivityWidth      = 60
 	narrowActivityMaxRows    = 4
 	activityGutter           = 2
-	activityLabelGap         = 2
 )
 
 const (
@@ -156,7 +155,7 @@ func (s *sessionHeader) drawGoal(view grid.View) {
 		style = s.theme.Danger
 	case protocol.GoalActive, protocol.GoalCompleting:
 	}
-	right := goalUsageLabel(s.goal.Used)
+	right := goalUsageLabel(s.goal.Used, format.Cost)
 	rightWidth := text.Width(right)
 	available := width
 	if rightWidth > 0 && rightWidth < width {
@@ -173,7 +172,7 @@ func (s *sessionHeader) drawGoal(view grid.View) {
 	}
 }
 
-func goalUsageLabel(used protocol.GoalUsage) string {
+func goalUsageLabel(used protocol.GoalUsage, amount func(protocol.Money) string) string {
 	var parts []string
 	for _, metric := range []struct{ count, name string }{{used.Runs, "run"}, {used.Calls, "call"}} {
 		if metric.count == "0" {
@@ -186,7 +185,7 @@ func goalUsageLabel(used protocol.GoalUsage) string {
 		parts = append(parts, metric.count+" "+name)
 	}
 	if cost := used.Usage.Cost; cost != nil {
-		parts = append(parts, cost.Currency+" "+cost.Amount)
+		parts = append(parts, amount(*cost))
 	} else if used.Runs != "0" {
 		parts = append(parts, costUnavailable)
 	}
@@ -302,6 +301,10 @@ func (a *activityView) HeightForWidth(width int) int {
 	if len(a.items) == 0 || width < activityMinWidth {
 		return 0
 	}
+	// A finished plan has nothing left to follow; keep its count within reach.
+	if done, _ := activityProgress(a.items); done == len(a.items) {
+		return 1
+	}
 	maximum := activityMaxRows
 	if width < narrowActivityWidth {
 		maximum = narrowActivityMaxRows
@@ -315,33 +318,23 @@ func (a *activityView) Draw(view grid.View) {
 		return
 	}
 	done, active := activityProgress(a.items)
-	header := a.glyphs.Expanded + " Plan"
-	view.Text(0, 0, header, a.theme.Heading)
 	progress := fmt.Sprintf("%d/%d", done, len(a.items))
 	if active >= 0 {
 		progress = fmt.Sprintf("step %d/%d", active+1, len(a.items))
 	}
-	if progressWidth := text.Width(progress); progressWidth+text.Width(header)+2 <= width {
-		view.Text(width-progressWidth, 0, progress, a.theme.Subtle)
-		if barWidth := min(width-progressWidth-text.Width(header)-4, 16); barWidth >= 4 {
-			bar := kit.Progress{Theme: a.theme, Glyphs: a.glyphs, Done: done, Total: len(a.items)}
-			bar.Draw(view.Sub(grid.Area(width-progressWidth-barWidth-2, 0, barWidth, 1)))
-		}
-	}
+	append(text.Of("Plan", a.theme.Strong), text.Of("  "+progress, a.theme.Subtle)...).Draw(view, 0, 0)
 
 	capacity := height - 1
 	start, end := centeredWindow(len(a.items), capacity, active)
 	for row, index := 1, start; row < height && index < end; row, index = row+1, index+1 {
 		item := a.items[index]
-		mark, label, style := a.stepStyle(item.Status)
-		view.Text(0, row, a.glyphs.Vertical.String(), a.theme.Divider)
-		labelWidth := text.Width(label)
-		x := activityGutter + view.Text(activityGutter, row, mark+" ", style)
-		contentWidth := max(width-labelWidth-x-activityLabelGap, 1)
-		text.Of(item.Description, style).Truncate(contentWidth, a.glyphs.Ellipsis).Draw(view, x, row)
-		if labelWidth+activityGutter+activityLabelGap < width {
-			view.Text(width-labelWidth, row, label, style)
+		mark, _, markStyle := a.stepStyle(item.Status)
+		style := a.theme.Muted
+		if index == active {
+			style = a.theme.Text
 		}
+		x := activityGutter + view.Text(activityGutter, row, mark+" ", markStyle)
+		text.Of(item.Description, style).Truncate(max(width-x, 1), a.glyphs.Ellipsis).Draw(view, x, row)
 	}
 }
 
@@ -404,25 +397,14 @@ func (s *statusView) Reset() {
 	*s = statusView{theme: s.theme, glyphs: s.glyphs, doing: idleActivity, problem: s.problem}
 }
 
-func (a *app) liveOutputLabel(entry *transcriptEntry, room int) string {
-	key := firstKey(a.keys.application, showLiveOutput)
-	if !a.settings.UI.Mouse {
-		if key == "" {
-			return ""
-		}
+func (a *app) liveOutputLabel() string {
+	if key := firstKey(a.keys.application, showLiveOutput); key != "" {
 		return key + " live"
 	}
-	link := "[live]"
-	if _, tool := entry.content.(*toolBlock); tool {
-		link = "[" + countedNoun(len(a.transcript.tools), "tool") + "]"
-		if key != "" {
-			key += " live"
-		}
+	if a.settings.UI.Mouse {
+		return "[live]"
 	}
-	if key != "" && text.Width(key+" "+link) <= room {
-		return key + " " + link
-	}
-	return link
+	return ""
 }
 
 func (a *app) statusPanel() scene.Element {
@@ -449,15 +431,15 @@ func (a *app) statusPanel() scene.Element {
 				if a.settings.UI.Mouse && canStop() {
 					const label = "[stop]"
 					panel.stop = grid.Area(w-len(label), 0, len(label), 1)
-					frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Danger)
+					frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Muted)
 					w = panel.stop.Min.X - 2
 				}
 				if entry := a.transcript.liveEntry(); entry != nil {
-					link := a.liveOutputLabel(entry, w-24)
+					link := a.liveOutputLabel()
 					if size := text.Width(link); size > 0 && w >= size+24 {
 						panel.entry = entry
 						panel.live = grid.Area(w-size, 0, size, 1)
-						frame.Text(panel.live.Min.X, 0, link, a.status.theme.Accent)
+						frame.Text(panel.live.Min.X, 0, link, a.status.theme.Muted)
 						w = panel.live.Min.X - 2
 					}
 				}
@@ -466,7 +448,7 @@ func (a *app) statusPanel() scene.Element {
 				label := "[" + countedNoun(running, "shell") + "]"
 				if w >= len(label)+24 {
 					panel.shells = grid.Area(w-len(label), 0, len(label), 1)
-					frame.Text(panel.shells.Min.X, 0, label, a.status.theme.Info)
+					frame.Text(panel.shells.Min.X, 0, label, a.status.theme.Muted)
 					w = panel.shells.Min.X - 2
 				}
 			}
@@ -517,78 +499,78 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 		return image.Rectangle{}
 	}
 	if s.phase == statusActive {
+		// Cost waits for the settled turn; context decides whether to steer now.
+		summary := contextLabel(s.contextTokens)
 		status := s.status
 		status.Theme, status.Glyphs = s.theme, s.glyphs
 		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
-		space := width - status.Width() - 2
+		space := width - status.Width() - 3
 		descendants := runningDescendantsLabel(s.glyphs, s.runningDescendants)
-		context := contextLabel(s.contextTokens)
-		var tokens string
-		if s.usage.Tokens.Input != "" || s.usage.Tokens.Output != "" {
-			tokens = compactUsageLabel(s.usage, s.glyphs)
-		}
-		right := joinStatusLabels(descendants, context, tokens)
+		right := joinStatusLabels(descendants, summary)
 		if text.Width(right) > space {
-			right = joinStatusLabels(descendants, context)
+			right, summary = descendants, ""
 		}
 		if text.Width(right) > space {
-			right = descendants
+			right = ""
 		}
-		rightWidth := text.Width(right)
-		if right == "" || rightWidth > space {
-			status.Draw(view)
-			return image.Rectangle{}
+		available := width
+		if right != "" {
+			available -= text.Width(right) + 2
+			view.Text(available+2, 0, right, s.theme.Muted)
 		}
-		status.Draw(view.Sub(grid.Area(0, 0, width-rightWidth-2, 1)))
-		view.Text(width-rightWidth, 0, right, s.theme.Muted)
-		start := width - rightWidth
-		if descendants != "" {
-			start += text.Width(descendants) + 2
-		}
-		return grid.Area(start, 0, max(0, width-start), 1)
+		status.Draw(view.Sub(grid.Area(0, 0, min(available, status.Width()+1), 1)))
+		return usageArea(width, summary)
 	}
-	style := outcomeStyle(s.theme, s.outcome.Kind)
-	if s.phase == statusFailed {
-		style = s.theme.Danger
-	}
-	left := statusLineText(s.doing)
+	left := text.Of(statusLineText(s.doing), s.theme.Muted)
 	switch s.outcome.Kind {
 	case runoutcome.Completed:
-		left = s.glyphs.Taken + " " + left
+		left = append(text.Of(s.glyphs.Taken+" ", s.theme.Success), left...)
 	case runoutcome.Canceled, runoutcome.TimedOut:
-		left = s.glyphs.Free + " " + left
+		left = text.Of(s.glyphs.Free+" "+left.String(), s.theme.Warning)
 	case runoutcome.Failed, runoutcome.Lost:
-		left = "! " + left
+		left = text.Of("! "+left.String(), s.theme.Danger)
 	default:
-		// The search bar replaces idle notices, including the last query's count.
-		if finding && s.phase == statusIdle {
-			left = ""
+		if s.phase == statusFailed {
+			left = text.Of(left.String(), s.theme.Danger)
+		} else if s.doing == idleActivity || finding {
+			// The search bar replaces idle notices, including the last query's count.
+			left = nil
 		}
 	}
-	tokens, context := compactUsageLabel(s.usage, s.glyphs), contextLabel(s.contextTokens)
-	var cost, elapsed string
-	if amount := s.usage.Tokens.Cost; amount != nil {
-		cost = amount.Currency + " " + amount.Amount
-	}
-	if s.usage.Duration > 0 {
-		elapsed = format.Duration(s.usage.Duration)
+	if s.usage.Duration > 0 && len(left) > 0 {
+		left = append(left, text.Of("  "+format.Duration(s.usage.Duration), s.theme.Subtle)...)
 	}
 	// Keep the result legible in narrow panes. The usage reader retains the
 	// exact cost even when the summary no longer has room for it.
-	space := min(width/2, width-text.Width(left)-2)
-	var right string
-	for _, detail := range []string{
-		joinStatusLabels(context, tokens, cost, elapsed), joinStatusLabels(context, tokens, elapsed),
-		joinStatusLabels(tokens, elapsed), tokens,
-	} {
-		if text.Width(detail) <= space {
-			right = detail
-			break
+	summary := s.usageSummary()
+	if space := min(width/2, width-left.Width()-2); text.Width(summary) > space {
+		summary = contextLabel(s.contextTokens)
+		if text.Width(summary) > space {
+			summary = ""
 		}
 	}
-	kit.Split{Start: text.Of(left, style), End: text.Of(right, s.theme.Muted), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
-	used := text.Width(right)
+	kit.Split{Start: left, End: text.Of(summary, s.theme.Subtle), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
+	return usageArea(width, summary)
+}
+
+func usageArea(width int, summary string) image.Rectangle {
+	used := text.Width(summary)
 	return grid.Area(width-used, 0, used, 1)
+}
+
+func (s *statusView) usageSummary() string {
+	tokens, context := s.usage.Tokens, contextLabel(s.contextTokens)
+	if context == "" && tokens.Cost == nil {
+		return compactUsageLabel(s.usage, s.glyphs)
+	}
+	var cost, completeness string
+	if tokens.Cost != nil {
+		cost = format.Cost(*tokens.Cost)
+	}
+	if !s.usage.Empty() && tokens.Completeness != protocol.UsageComplete {
+		completeness = string(tokens.Completeness)
+	}
+	return joinStatusLabels(context, cost, completeness)
 }
 
 func outcomeStyle(theme kit.Theme, outcome runoutcome.Kind) grid.Style {
@@ -639,7 +621,7 @@ func contextLabel(contextTokens string) string {
 	if contextTokens == "" {
 		return ""
 	}
-	return "ctx " + compactTokens(contextTokens)
+	return compactTokens(contextTokens) + " context"
 }
 
 func modelLabel(options authoring.RunOptions) string {

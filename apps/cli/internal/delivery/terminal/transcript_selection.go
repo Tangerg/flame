@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const minimumCopyWidth = 40
@@ -40,10 +39,14 @@ func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 	if !t.isSelected(g.Block) {
 		return
 	}
-	if g.Row == 0 && t.selectedDisclosure() != disclosureFixed {
+	entry := t.entries[g.Block]
+	row := g.Row - entry.gap
+	reply, prose := entry.content.(*markdownBlock)
+	prose = prose && !reply.headed(t.content.Layout().Width())
+	if row == 0 && !prose && t.selectedDisclosure() != disclosureFixed {
 		t.toggleSelected()
-	} else if entry := t.entries[g.Block]; entry != nil && g.Row > 0 && t.openOutput != nil {
-		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() && !tool.expanded && g.Row <= len(tool.preview(&tool.rows[0])) {
+	} else if row > 0 && t.openOutput != nil {
+		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() && !tool.expanded && row <= len(tool.preview(&tool.rows[0])) {
 			t.openOutput(entry)
 		}
 	}
@@ -296,10 +299,8 @@ func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
 		title = block.speaker
 	case *userMessageBlock:
 		title = block.speaker
-	case *kit.Entry:
-		if strings.TrimSpace(block.Label) != "" {
-			title = block.Label
-		}
+	case *noteBlock:
+		title = block.label
 	}
 	return readerDocument{
 		Title:    title,

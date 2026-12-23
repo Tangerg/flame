@@ -1,12 +1,12 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 func (a *app) showSavedRunTranscript(run conversation.Run) {
@@ -30,7 +30,7 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 	history.Observe(run)
 	theme := presentation.Theme
 	presentation.Image = func(image conversation.InlineImage) grid.Drawable {
-		return &kit.Entry{Theme: theme, Body: kit.NewParagraph(inlineImageLabel(image), theme.Text)}
+		return newNoteBlock(theme, "image", inlineImageLabel(image), theme.Text)
 	}
 	for _, block := range blocks {
 		presentation.Speaker = history.Speaker(block)
@@ -49,7 +49,10 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 					Title: part.Title, Style: toolSectionParagraph, Text: part.Detail,
 				})
 			}
-			document.Sections = append(document.Sections, part.Sections...)
+			for _, section := range part.Sections {
+				section.Title = cmp.Or(section.Title, part.Title)
+				document.Sections = append(document.Sections, section)
+			}
 		}
 	}
 	return document, nil

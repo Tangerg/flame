@@ -255,7 +255,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeDelegatedApproval)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--mouse=false", "--notifications=false")
 
-	waitForVisibleTerminalText(t, session, "Ask flame", "alt+o attach")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, runtimefixture.ChildApprovalProbe+"\r")
 	waitForVisibleTerminalText(t, session, "Tool approval")
 	narrowSize := ptytest.Size{Cols: 70, Rows: 18}
@@ -281,7 +281,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	writeTerminalInput(t, session, "_WIDE_MARKER")
 	waitForVisibleTerminalText(t, session, "Tool approval", "123jkz_NARROW_APPROVAL_MARKER_WIDE_MARKER")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "child complete", "enter send", "↑800", "↓400")
+	waitForVisibleTerminalText(t, session, "child complete", "completed", "$0.")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Usage.Tokens.Cost == nil {
 		t.Fatalf("missing Run cost in %v", snapshot.Runs)
@@ -290,15 +290,14 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if amount, ok := new(big.Rat).SetString(cost.Amount); !ok || amount.Sign() <= 0 || cost.Currency != "USD" {
 		t.Fatalf("expected positive USD cost, got %+v", cost)
 	}
-	waitForVisibleTerminalText(t, session, "USD "+cost.Amount)
 	estimate := "estimated USD " + cost.Amount
 	for _, test := range []struct{ command, window string }{
 		{"/usage 7", "last 7 days"}, {"/usage all", "all time"}, {"/usage", "all time"},
 	} {
 		writeTerminalInput(t, session, test.command+"\r")
-		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", estimate)
+		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", "input 800", "output 400", estimate)
 		writeTerminalInput(t, session, "\x1b")
-		waitForVisibleTerminalText(t, session, "enter send", "Ask flame")
+		waitForVisibleTerminalText(t, session, "Ask flame")
 	}
 	writeTerminalInput(t, session, "/usage 0\r")
 	waitForVisibleTerminalText(t, session, "usage: /usage [positive-days|all]")
@@ -311,7 +310,7 @@ func TestInteractiveEscapeKeepsTheRunAndFollowUp(t *testing.T) {
 	hosted := startTestRuntime(t, provider)
 	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 88, Rows: 22}, nil)
-	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "start a long run\r")
 	select {
 	case <-dispatched:
@@ -345,7 +344,7 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("the initial request did not reach the provider")
 	}
-	waitForVisibleTerminalText(t, session, "enter queue", "[stop]")
+	waitForVisibleTerminalText(t, session, "ctrl+c cancel", "[stop]")
 	writeTerminalInput(t, session, "review later\r")
 	waitForVisibleTerminalText(t, session, "1 queued", "Ask flame")
 	writeTerminalInput(t, session, "unfinished text")
@@ -385,7 +384,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 26}, nil, "--cwd", t.TempDir(), "--notifications=false", "--config", config)
-	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "start a long run\r")
 	select {
 	case <-dispatched:
@@ -463,9 +462,9 @@ func TestInteractiveAttachmentLabelDoesNotReopenCompletion(t *testing.T) {
 func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 84, Rows: 20}, nil)
-	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "first request\r")
-	waitForVisibleTerminalText(t, session, "input received", "enter send")
+	waitForVisibleTerminalText(t, session, "input received", "tab read")
 	writeTerminalInput(t, session, "draft 你好\x1b\rnext line\x13")
 	waitForVisibleTerminalText(t, session, "stashed prompt", "Ask flame")
 	writeTerminalInput(t, session, "\x1b[A")
@@ -524,7 +523,7 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
-	waitForVisibleTerminalText(t, session, "working", "enter queue")
+	waitForVisibleTerminalText(t, session, "working", "ctrl+c cancel")
 	writeTerminalInput(t, session, "\x1b[200~follow up\nkeep draft!\x1b[201~\x1b[D\t")
 	waitForVisibleTerminalText(t, session, "tab prompt", "keep draft!")
 	writeTerminalInput(t, session, "v")
@@ -578,7 +577,7 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the question branch\r")
-	waitForVisibleTerminalText(t, session, "working", "enter queue")
+	waitForVisibleTerminalText(t, session, "working", "ctrl+c cancel")
 	writeTerminalInput(t, session, "keep draft!\x1b[D\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "esc cancel")
 	writeTerminalInput(t, session, "exercise")
@@ -624,9 +623,9 @@ func TestInteractiveSearchRevealsFinishedReplyAndPromptReusePreservesDraft(t *te
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "review this change\r")
-	waitForVisibleTerminalText(t, session, "Inspecting", "enter queue")
+	waitForVisibleTerminalText(t, session, "Inspecting", "ctrl+c cancel")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "All clear", "Inspecting the changes", "enter send")
+	waitForVisibleTerminalText(t, session, "All clear", "Inspecting the changes", "tab read")
 	if bytes.Contains(session.Transcript().Bytes(), []byte("not-public-model-evidence")) {
 		t.Fatal("private model reasoning was displayed")
 	}
@@ -643,8 +642,8 @@ func TestInteractiveSearchRevealsFinishedReplyAndPromptReusePreservesDraft(t *te
 	writeTerminalInput(t, session, "\x1f")
 	waitForVisibleTerminalText(t, session, "再试 !", "enter send", "esc clear")
 	writeTerminalInput(t, session, "\x1b[27u")
-	usage := waitForVisibleTerminalText(t, session, "再试 !", "search cleared", "All clear", "↑400")
-	clickTerminalLabel(t, session, usage, "↑400")
+	usage := waitForVisibleTerminalText(t, session, "再试 !", "search cleared", "All clear", "context")
+	clickTerminalLabel(t, session, usage, "context")
 	waitForVisibleTerminalText(t, session, "Runtime usage", "Current session", "Runtime total")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "再试 !", "enter send")
@@ -662,11 +661,11 @@ func TestInteractiveReplySurvivesReasoningFoldsAndTurnNavigation(t *testing.T) {
 	writeTerminalInput(t, session, "\x05\t")
 	waitForVisibleTerminalText(t, session, "enter send", "input received", "draft")
 	writeTerminalInput(t, session, "\t\x1b[D")
-	waitForVisibleTerminalText(t, session, "flame · collapsed")
+	waitForVisibleTerminalText(t, session, "▸ input received")
 	writeTerminalInput(t, session, "\x14")
 	waitForVisibleTerminalText(t, session, "Jump to turn", "input received")
 	writeTerminalInput(t, session, "\x1b[27u\t!")
-	waitForVisibleTerminalText(t, session, "draft!", "flame · collapsed")
+	waitForVisibleTerminalText(t, session, "draft!", "▸ input received")
 	quitInteractiveSession(t, session)
 }
 
@@ -691,12 +690,12 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "show the release checklist\r")
-	waitForVisibleTerminalText(t, session, "working", "enter queue")
+	waitForVisibleTerminalText(t, session, "working", "ctrl+c cancel")
 	writeTerminalInput(t, session, "draft!\x1b[D\t")
 	waitForVisibleTerminalText(t, session, "Reuse text", "tab prompt", "draft!")
 	respond()
 	reading := waitForVisibleTerminalText(t, session, "complete", "tab prompt", "draft!")
-	if text := strings.Join(reading.Rows(), "\n"); !strings.Contains(text, "you  show the release checklist") || !strings.Contains(text, "below") {
+	if text := strings.Join(reading.Rows(), "\n"); !strings.Contains(text, "❯ show the release checklist") || !strings.Contains(text, "below") {
 		t.Fatalf("a new reply displaced the prompt selected for quoting:\n%s", text)
 	}
 	writeTerminalInput(t, session, "\x1b[1;5F\t")
@@ -738,7 +737,7 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "draft", "> item 你好", "> item two", "enter send")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Ask flame", "complete", "enter send")
+	waitForVisibleTerminalText(t, session, "Ask flame", "complete")
 	connection := observePTYRuntime(t, hosted.remote)
 	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Session.ID)
 	if err != nil {
@@ -758,14 +757,14 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	const prompt = "trace a long investigation"
 	writeTerminalInput(t, session, prompt+"\r")
-	live := waitForVisibleTerminalText(t, session, "Inspecting", "writing", "enter queue")
+	live := waitForVisibleTerminalText(t, session, "Inspecting", "writing", "ctrl+c cancel")
 	if strings.Count(strings.Join(live.Rows(), "\n"), "Reviewing") < 3 {
 		t.Fatal("the streaming reply hid earlier steps that fit above the newest one")
 	}
 	waitForVisibleTerminalText(t, session, "↑ You  "+prompt, "Inspecting")
 	writeTerminalInput(t, session, "draft\x1b\r第二行\x1b\r保留!\x1b[D")
-	screen := waitForVisibleTerminalText(t, session, "第二行", "保留!", "[live]")
-	clickTerminalLabel(t, session, screen, "[live]")
+	screen := waitForVisibleTerminalText(t, session, "第二行", "保留!", "f9 live")
+	clickTerminalLabel(t, session, screen, "f9 live")
 	waitForVisibleTerminalText(t, session, "Reader", "Inspecting", "100%")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence")
@@ -799,9 +798,9 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Initial evidence", "left collapse")
 	writeTerminalInput(t, session, "\x1b[D")
-	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
+	waitForVisibleTerminalText(t, session, "▸ Initial evidence", "right expand")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "complete", "collapsed", "draft")
+	waitForVisibleTerminalText(t, session, "complete", "▸ Initial evidence", "draft")
 	writeTerminalInput(t, session, "v")
 	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence")
 	writeTerminalInput(t, session, "\x1b[F")
@@ -815,19 +814,19 @@ func TestInteractiveWideMarginsScrollTheCurrentDocument(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 188, Rows: 18}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "trace a long investigation\r")
-	waitForVisibleTerminalText(t, session, "Inspecting", "writing", "[live]")
+	waitForVisibleTerminalText(t, session, "Inspecting", "writing", "f9 live")
 	writeTerminalInput(t, session, "\x1b[<64;4;8M")
 	reading := waitForVisibleTerminalText(t, session, "below", "ctrl+end")
-	clickTerminalLabel(t, session, reading, "[live]")
+	clickTerminalLabel(t, session, reading, "f9 live")
 	waitForVisibleTerminalText(t, session, "Reader", "Inspecting", "100%")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence", "rows 1-")
 	writeTerminalInput(t, session, "\x1b[<65;184;8M")
 	waitForVisibleTerminalText(t, session, "Reader", "rows 2-")
 	writeTerminalInput(t, session, "q")
-	reading = waitForVisibleTerminalText(t, session, "below", "ctrl+end", "enter queue")
+	reading = waitForVisibleTerminalText(t, session, "below", "ctrl+end", "ctrl+c cancel")
 	clickTerminalLabel(t, session, reading, "below")
-	waitForVisibleTerminalText(t, session, "Inspecting", "enter queue")
+	waitForVisibleTerminalText(t, session, "Inspecting", "ctrl+c cancel")
 	close(resume)
 	waitForVisibleTerminalText(t, session, "Inspecting the changes", "complete")
 	quitInteractiveSession(t, session)
@@ -841,7 +840,7 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	writeTerminalInput(t, session, "review this change\r")
 	waitForVisibleTerminalText(t, session, "Inspecting")
 	writeTerminalInput(t, session, "\t\x1b[D")
-	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
+	waitForVisibleTerminalText(t, session, "▸ Inspecting", "right expand")
 	writeTerminalInput(t, session, "v")
 	waitForVisibleTerminalText(t, session, "Reader", "Rendered", "Inspecting")
 	writeTerminalInput(t, session, "r")
@@ -856,11 +855,13 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Reader", "Markdown", "Inspecting the changes")
 	writeTerminalInput(t, session, "q")
-	waitForVisibleTerminalText(t, session, "complete", "collapsed", "tab prompt")
+	waitForVisibleTerminalText(t, session, "complete", "▸ Inspecting", "tab prompt")
 	writeTerminalInput(t, session, "\x1b[C")
-	screen := waitForVisibleTerminalText(t, session, "Inspecting the changes", "flame")
-	clickTerminalLabel(t, session, screen, "flame")
-	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
+	screen := waitForVisibleTerminalText(t, session, "Inspecting the changes", "left collapse")
+	clickTerminalLabel(t, session, screen, "Inspecting the changes")
+	waitForVisibleTerminalText(t, session, "Inspecting the changes", "All clear", "left collapse")
+	writeTerminalInput(t, session, "\x1b[D")
+	waitForVisibleTerminalText(t, session, "▸ Inspecting the changes", "right expand")
 	writeTerminalInput(t, session, "\x1b[C")
 	waitForVisibleTerminalText(t, session, "Inspecting the changes")
 	waitForVisibleTerminalText(t, session, "Inspecting the changes", "All clear", "alt+m source")
@@ -896,9 +897,9 @@ func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "draftold\x1b[1;2D\x1b[1;2D\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "draftold", "esc deselect")
 	writeTerminalInput(t, session, "\th")
-	waitForVisibleTerminalText(t, session, "VIM", "collapsed", "l expand")
+	waitForVisibleTerminalText(t, session, "VIM", "▸ Inspecting", "l expand")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "complete", "collapsed", "i prompt")
+	waitForVisibleTerminalText(t, session, "complete", "▸ Inspecting", "i prompt")
 	writeTerminalInput(t, session, "ElGr")
 	waitForVisibleTerminalText(t, session, "Reader", "**All clear**")
 	writeTerminalInput(t, session, "\x1b")
@@ -910,7 +911,7 @@ func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "gjkzxqi")
 	waitForVisibleTerminalText(t, session, "draftold", "esc deselect")
 	writeTerminalInput(t, session, " intact")
-	waitForVisibleTerminalText(t, session, "❯ draft intact", "ctrl+s stash")
+	waitForVisibleTerminalText(t, session, "❯ draft intact", "enter send")
 	writeTerminalInput(t, session, "\x13/vim-mode\r")
 	waitForVisibleTerminalText(t, session, "Vim mode off")
 	writeTerminalInput(t, session, "\x13\tj")
@@ -1082,7 +1083,7 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	writeTerminalInput(t, session, "design draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
 	writeTerminalInput(t, session, "\x0echeck docs\x13")
-	waitForVisibleTerminalText(t, session, "input received", "enter send")
+	waitForVisibleTerminalText(t, session, "input received", "tab read")
 	writeTerminalInput(t, session, "docs draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
 	writeTerminalInput(t, session, "Design")
@@ -1603,7 +1604,7 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "wait for queued prompts", "then document it")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "then document it", "complete", "enter send")
+	waitForVisibleTerminalText(t, session, "then document it", "complete", "tab read")
 	for id, count := range map[string]int{source.ID: 2, other.ID: 0} {
 		snapshot, err := connection.GetSession(t.Context(), id)
 		if err != nil || len(snapshot.Runs) != count {
@@ -1729,7 +1730,7 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 	writeTerminalInput(t, session, "before !\x1b[D"+f8)
 	waitForVisibleTerminalText(t, session, "Listening", "esc discard")
 	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "❯ before !", "ctrl+s stash")
+	waitForVisibleTerminalText(t, session, "❯ before !", "enter send")
 	writeTerminalInput(t, session, f8)
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, f8)
@@ -1739,7 +1740,7 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 	writeTerminalInput(t, session, "\x00")
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "❯ before !", "ctrl+s stash")
+	waitForVisibleTerminalText(t, session, "❯ before !", "enter send")
 	writeTerminalInput(t, session, "\x13/voice\r")
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, "\r")
@@ -1783,7 +1784,7 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 40, Rows: 12}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "review the changes\r")
-	waitForVisibleTerminalText(t, session, "model call failed · see /status", "enter send")
+	waitForVisibleTerminalText(t, session, "model call failed · see /status", "tab read")
 	if err := session.Resize(ptytest.Size{Cols: 80, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
@@ -1832,7 +1833,7 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "saved")
 	waitForVisibleTerminalText(t, session, "❯ saved  ", "saved draft")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "❯ saved draft", "ctrl+s stash")
+	waitForVisibleTerminalText(t, session, "❯ saved draft", "enter send")
 	quitInteractiveSession(t, session)
 }
 
@@ -1846,9 +1847,9 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 48}, nil, "--mouse=false", "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "read separate windows\r")
-	waitForVisibleTerminalText(t, session, "2 resource operations", "2 done")
+	waitForVisibleTerminalText(t, session, "Read notes.txt")
 	writeTerminalInput(t, session, "\tv")
-	waitForVisibleTerminalText(t, session, "Reader", "2 resource operations", "total_lines", "FIRST_WINDOW")
+	waitForVisibleTerminalText(t, session, "Reader", "2 reads", "total_lines", "FIRST_WINDOW")
 	close(resume)
 
 	// The terminal title acknowledges the post-Run refresh behind the full-screen reader.
@@ -1860,7 +1861,7 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[F")
 	waitForVisibleTerminalText(t, session, "Reader", "LAST_WINDOW", "100%")
 	writeTerminalInput(t, session, "\x1b")
-	collapsed := waitForVisibleTerminalText(t, session, "branch completed", "2 resource operations", "right expand", "tab prompt")
+	collapsed := waitForVisibleTerminalText(t, session, "branch completed", "Read notes.txt", "right expand", "tab prompt")
 	if strings.Contains(strings.Join(collapsed.Rows(), "\n"), "_WINDOW") {
 		t.Fatal("collapsed reads exposed the file contents")
 	}
@@ -1912,7 +1913,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	}
 	waitForVisibleTerminalText(t, session, "╭─Review interrupts")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "review completed", "enter send")
+	waitForVisibleTerminalText(t, session, "review completed", "tab read")
 	snapshot := readPTYSession(t, connection)
 	root, ok := snapshot.LatestRun()
 	if !ok || root.Outcome.Kind != runoutcome.Completed {
@@ -1977,7 +1978,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	pending := stagePTYReview(t, session, connection, "cancel interrupt review", false)
 	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
 	// The parked Run can finish naming the Session after cancellation is visible.
-	waitForVisibleTerminalText(t, session, "canceled", "enter send", runtimefixture.MaintenanceReply)
+	waitForVisibleTerminalText(t, session, "canceled", "tab read", runtimefixture.MaintenanceReply)
 
 	ended := readPTYSession(t, connection).Session
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
@@ -1985,10 +1986,10 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, title, "canceled", "enter send")
+	waitForVisibleTerminalText(t, session, title, "canceled", "tab read")
 
 	writeTerminalInput(t, session, "run after cancellation\r")
-	waitForVisibleTerminalText(t, session, "input received", "enter send")
+	waitForVisibleTerminalText(t, session, "input received", "tab read")
 	snapshot := readPTYSession(t, connection)
 	runs, err := connection.ReadSessionRuns(t.Context(), snapshot.Session.ID)
 	if err != nil {
@@ -2054,7 +2055,7 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 				writeTerminalInput(t, session, "\r")
 				waitForVisibleTerminalText(t, session, "Edit tool arguments", `"command": "printf original"`)
 				writeTerminalInput(t, session, "\x1ba"+`{"command":"printf edited","description":"Check edited arguments"}`+"\x13")
-				waitForVisibleTerminalText(t, session, "Edited arguments", "Allow edited once", `"command": "printf edited"`)
+				waitForVisibleTerminalText(t, session, "Edited · Command · Check edited arguments", "Allow edited once", "printf edited")
 				writeTerminalInput(t, session, "\x06")
 				waitForVisibleTerminalText(t, session, "Reader", "Edited arguments", "printf edited", "printf original")
 				writeTerminalInput(t, session, "\x1b")

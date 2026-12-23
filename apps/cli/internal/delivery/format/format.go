@@ -1,6 +1,7 @@
 package format
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -57,6 +58,34 @@ func Digits(digits string) string {
 	return digits
 }
 
+func currencyPrefix(currency string) string {
+	if currency == "USD" {
+		return "$"
+	}
+	return currency + " "
+}
+
+// Rate keeps the exact amount a price list publishes.
+func Rate(currency, amount string) string { return currencyPrefix(currency) + amount }
+
+// Amount is the exact recorded cost, for readers that account for spending.
+func Amount(cost protocol.Money) string { return cost.Currency + " " + cost.Amount }
+
+// Cost rounds to cents, or to two significant digits below ten cents, so a
+// status line does not carry a model call's full billing precision.
+func Cost(cost protocol.Money) string {
+	const cents, significant = 2, 2
+	value, err := strconv.ParseFloat(cost.Amount, 64)
+	if err != nil {
+		return Amount(cost)
+	}
+	decimals := cents
+	if size := math.Abs(value); size > 0 {
+		decimals = max(cents, significant-1-int(math.Floor(math.Log10(size))))
+	}
+	return currencyPrefix(cost.Currency) + strconv.FormatFloat(value, 'f', decimals, 64)
+}
+
 func Tokens(tokens protocol.TokenUsage) string {
 	var parts []string
 	if tokens.Input != "" {
@@ -72,7 +101,7 @@ func Tokens(tokens protocol.TokenUsage) string {
 		parts = append(parts, string(tokens.Completeness))
 	}
 	if cost := tokens.Cost; cost != nil {
-		parts = append(parts, cost.Currency+" "+cost.Amount)
+		parts = append(parts, Amount(*cost))
 	}
 	return strings.Join(parts, "  ")
 }

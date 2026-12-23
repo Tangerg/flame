@@ -138,15 +138,11 @@ func joinModalities(modalities []protocol.Modality) string {
 
 func modelPricingText(pricing protocol.PriceBand) string {
 	var rates []string
-	currency := pricing.Currency + " "
-	if pricing.Currency == "USD" {
-		currency = "$"
-	}
 	for _, rate := range []struct{ label, value string }{
 		{"input", pricing.Input}, {"output", pricing.Output}, {"cache read", pricing.CacheRead}, {"cache write", pricing.CacheWrite},
 	} {
 		if rate.value != "" {
-			rates = append(rates, rate.label+" "+currency+rate.value+"/M")
+			rates = append(rates, rate.label+" "+format.Rate(pricing.Currency, rate.value)+"/M")
 		}
 	}
 	text := strings.Join(rates, format.Separator)

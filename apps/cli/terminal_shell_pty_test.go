@@ -49,7 +49,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "follow the build log\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Build the workspace", "1. Allow once")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "compile running", "link ready", "进度 25%", "[1 tool]", "enter queue", "f9 live")
+	screen := waitForVisibleTerminalText(t, session, "compile running", "link ready", "进度 25%", "ctrl+c cancel", "f9 live")
 	rows := strings.Join(screen.Rows(), "\n")
 	for _, unwanted := range []string{"[32m", "obsolete progress", "discarded"} {
 		if strings.Contains(rows, unwanted) {
@@ -57,20 +57,20 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 		}
 	}
 	writeTerminalInput(t, session, "\x1b[200~检查构建日志\nkeep this context\npreserve my draft!\x1b[201~")
-	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "[1 tool]")
+	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x1b[D\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	writeTerminalInput(t, session, "stage 35")
 	waitForVisibleTerminalText(t, session, "1/1", "esc cancel")
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "[1 tool]")
+	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x06\x1b[200~进度 25%\x1b[201~")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "❯ 进度 25%", "1/1")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x06stage 23\x03 here")
-	screen = waitForVisibleTerminalText(t, session, "keep this context", "preserve my draft here!", "[1 tool]")
-	clickTerminalLabel(t, session, screen, "[1 tool]")
+	screen = waitForVisibleTerminalText(t, session, "keep this context", "preserve my draft here!", "f9 live")
+	clickTerminalLabel(t, session, screen, "f9 live")
 	screen = waitForVisibleTerminalText(t, session, "Reader", "stage 36", "进度 25%", "r details")
 	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "compile queued") || strings.Contains(rows, "link pending") {
 		t.Fatalf("redrawing two progress rows left obsolete output: %s", rows)
@@ -180,7 +180,7 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	writeTerminalInput(t, session, "n")
 	waitForVisibleTerminalText(t, session, "│ stage 12", "1 match")
 	writeTerminalInput(t, session, "q")
-	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
+	waitForVisibleTerminalText(t, session, "branch completed", "tab read")
 	quitInteractiveSession(t, session)
 }
 
@@ -222,7 +222,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 		waitForVisibleTerminalText(t, session, "Deny once", "manual review")
 	}
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "f9 live", "enter queue")
+	waitForVisibleTerminalText(t, session, "f9 live", "ctrl+c cancel")
 	writeTerminalInput(t, session, "校对 e\u0301 ▪️ 🧑‍💻\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "esc deselect")
 	writeTerminalInput(t, session, "\x1b[20~")
@@ -327,13 +327,13 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	writeTerminalInput(t, session, "watch the background job\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "watcher ready", "background · /shells", "branch completed", "enter send")
+	waitForVisibleTerminalText(t, session, "watcher ready", "background · /shells", "branch completed", "tab read")
 	writeTerminalInput(t, session, "/shells\r")
 	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "running")
 	writeTerminalInput(t, session, "q")
-	waitForVisibleTerminalText(t, session, "enter send")
+	waitForVisibleTerminalText(t, session, "tab read")
 	writeTerminalInput(t, session, "keep draft\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
 	writeTerminalInput(t, session, "\x03")
@@ -376,7 +376,7 @@ func TestInteractiveShellListTracksExit(t *testing.T) {
 	writeTerminalInput(t, session, "watch the background job\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "watcher ready", "enter send", "[1 shell]")
+	waitForVisibleTerminalText(t, session, "watcher ready", "tab read", "[1 shell]")
 	writeTerminalInput(t, session, "report")
 	status := waitForVisibleTerminalText(t, session, "report", "[1 shell]")
 	clickTerminalLabel(t, session, status, "[1 shell]")
@@ -469,7 +469,7 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	writeTerminalInput(t, session, "inspect a paged build\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Collect build stages")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "received bounded preview", "enter send")
+	screen := waitForVisibleTerminalText(t, session, "received bounded preview", "tab read")
 	var found bool
 	for _, block := range readPTYSession(t, connection).Transcript {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" {
@@ -502,7 +502,7 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Reading", "stage 4096", "exit 7")
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "enter send")
+	waitForVisibleTerminalText(t, session, "tab read")
 	quitInteractiveSession(t, session)
 }
 
@@ -541,7 +541,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	writeTerminalInput(t, session, "watch the background job\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "watcher ready", "branch completed", "enter send")
+	waitForVisibleTerminalText(t, session, "watcher ready", "branch completed", "tab read")
 	snapshot := readPTYSession(t, connection)
 	list := func() []protocol.Shell {
 		t.Helper()

@@ -4,6 +4,7 @@ import (
 	"image"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
@@ -20,18 +21,13 @@ type approvalChoices struct {
 	group    *scene.Group
 	label    string
 	rows     int
+	edited   bool
 	revision uint64
 	checked  *byte
 }
 
 func newApprovalChoices(a *approvalPane, approval *conversation.Approval, initial approvalAction) *approvalChoices {
-	c := &approvalChoices{label: "←/→ scope", rows: approvalChoiceRows + 1}
-	if approval != nil && len(approval.EditablePaths) > 0 {
-		c.label = "e edit arguments · " + c.label
-	}
-	if a.edited {
-		c.label = "ctrl+r restore original · " + c.label
-	}
+	c := &approvalChoices{label: "Decision", rows: compactApprovalChoices + 1, edited: a.edited}
 	options := numberedOptions(approvalOptions(approval))
 	c.List = base.NewList(base.ListConfig[base.Option[approvalAction]]{
 		Items: options, Keys: reviewListKeys(base.DefaultListKeys()),
@@ -41,7 +37,12 @@ func newApprovalChoices(a *approvalPane, approval *conversation.Approval, initia
 				style, mark = a.theme.Selection, a.glyphs.Taken
 				v.Fill(v.Bounds(), style)
 			}
-			kit.Label{Text: mark + " " + option.Label, Style: style, Ellipsis: a.glyphs.Ellipsis}.Draw(v)
+			line := text.Of(mark+" "+option.Label, style)
+			if selected && option.Value.remember == protocol.ApprovalRuleScopeGlobal {
+				style.FG = a.theme.Warning.FG
+				line = append(line, text.Of("  Matches across workspaces", style)...)
+			}
+			kit.Split{Start: line, Ellipsis: a.glyphs.Ellipsis}.Draw(v)
 		},
 	})
 	for i, option := range options {
@@ -62,27 +63,51 @@ func newApprovalChoices(a *approvalPane, approval *conversation.Approval, initia
 				return scene.Semantic{Role: scene.RoleGroup, Name: c.label, Value: selected.Label}
 			},
 			Paint: func(frame scene.Frame) {
-				if width, height := frame.Size(); height > 1 {
-					text.Of(c.label, a.theme.Strong).Truncate(width, a.glyphs.Ellipsis).Draw(frame.View, 0, 0)
+				width, height := frame.Size()
+				if c.hintRows() == 0 || height < 2 {
+					return
 				}
+				hints := kit.Hints{Theme: hintTheme(a.theme)}
+				if c.edited {
+					hints.Add("ctrl+r", "restore original")
+				}
+				if approval != nil && len(approval.EditablePaths) > 0 {
+					hints.Add("e", "edit arguments")
+				}
+				hints.Add("←/→", "scope")
+				hints.Draw(frame.View.Sub(grid.Area(0, height-1, width, 1)))
 			},
 		},
 		Items: []scene.Item{{Element: c.List.Element()}},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
-			top := min(1, max(0, space.Y-1))
-			return []image.Rectangle{grid.Area(0, top, space.X, space.Y-top)}
+			return []image.Rectangle{grid.Area(0, 0, space.X, max(space.Y-c.hintRows(), min(space.Y, 1)))}
 		},
 	})
 	return c
 }
 
-func (c *approvalChoices) fit(rows int) {
-	rows = max(1, min(rows, approvalChoiceRows+1))
+func (c *approvalChoices) fit(options int) {
+	options = max(0, min(options, c.Len()))
+	rows := max(1, options)
+	if options > 0 && (options < c.Len() || c.edited) {
+		rows++
+	}
 	if c.rows != rows {
 		c.rows = rows
 		c.Scroll().Reveal(c.Selected(), c.Selected())
 		c.Element().Invalidate()
 	}
+}
+
+// complete reports whether every option is on screen at once. The list then
+// needs no hint for reaching the others.
+func (c *approvalChoices) complete() bool { return c.rows >= c.Len() }
+
+func (c *approvalChoices) hintRows() int {
+	if c.rows > 1 && (c.edited || !c.complete()) {
+		return 1
+	}
+	return 0
 }
 
 func (c *approvalChoices) chooseNumber(index int) {

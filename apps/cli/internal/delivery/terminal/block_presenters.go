@@ -5,7 +5,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable {
@@ -43,7 +42,7 @@ func presentQuestion(p blockPresentation, block conversation.Block) []grid.Drawa
 }
 
 func presentNotice(p blockPresentation, block conversation.Block) []grid.Drawable {
-	return []grid.Drawable{&kit.Entry{Theme: p.Theme, Label: "notice", Body: kit.NewParagraph(block.Text, p.Theme.Text)}}
+	return []grid.Drawable{newNoteBlock(p.Theme, "notice", block.Text, p.Theme.Text)}
 }
 
 func presentFailure(p blockPresentation, block conversation.Block) []grid.Drawable {

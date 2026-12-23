@@ -38,6 +38,7 @@ func prettyJSON(encoded []byte) string {
 
 const (
 	argumentsSection = "Proposed arguments"
+	requestSection   = "Request"
 	resultSection    = "Result"
 )
 
@@ -80,25 +81,38 @@ func toolLabel(call conversation.ToolCall) string {
 	switch category {
 	case builtin.CategoryShell:
 		if call.Summary != "" && call.Command != "" && call.Summary != call.Command && strings.Contains(call.Command, "\n") {
-			return toolKindLabel(call.Name, statusLineText(call.Summary))
+			return statusLineText(call.Summary)
 		}
 		primary := toolPrimary(call.Command, call.Summary)
 		if primary == "" {
-			return string(category)
+			return "Shell"
 		}
 		return shellCommandLabel(primary)
 	case builtin.CategoryEdit, builtin.CategoryRead:
 		path := toolPrimary(call.Path, call.Summary)
-		if call.FirstLine > 0 {
+		if call.FirstLine > 1 {
 			path += ":" + strconv.Itoa(call.FirstLine)
 		}
-		return toolKindLabel(string(category), path)
+		return strings.TrimSpace(toolVerb(category) + " " + path)
 	case builtin.CategorySearch:
-		return toolKindLabel(string(category), toolPrimary(call.Query, call.Summary))
+		return strings.TrimSpace(toolVerb(category) + " " + toolPrimary(call.Query, call.Summary))
 	case builtin.CategoryTask:
-		return toolKindLabel(string(category), toolPrimary(call.Summary, call.Name))
+		return toolPrimary(call.Summary, call.Name)
 	default:
 		return toolKindLabel(call.Name, strings.TrimSpace(call.Summary))
+	}
+}
+
+func toolVerb(category builtin.ToolCategory) string {
+	switch category {
+	case builtin.CategoryEdit:
+		return "Edit"
+	case builtin.CategoryRead:
+		return "Read"
+	case builtin.CategorySearch:
+		return "Search"
+	default:
+		return ""
 	}
 }
 
@@ -312,10 +326,10 @@ func toolSections(call conversation.ToolCall, preview toolSection, detail toolDe
 	}
 	if detail == fullToolDetail {
 		if metadata := requestMetadata(call); len(metadata) > 0 {
-			sections = append(sections, toolSection{Title: "Request", Style: toolSectionCode, Text: strings.Join(metadata, "\n")})
+			sections = append(sections, toolSection{Title: requestSection, Style: toolSectionCode, Text: strings.Join(metadata, "\n")})
 		}
 	}
-	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput && !rejected) {
+	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput && !rejected && !hasCommandOutput(call)) {
 		raw := prettyJSON(call.ResultJSON)
 		if output.Text != raw {
 			sections = append(sections, jsonSection(resultSection, raw))

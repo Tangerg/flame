@@ -144,12 +144,12 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
 	}
+	live.entry = &transcriptEntry{content: live.block, stream: live, origin: entryOrigin{run: block.RunID, block: block.ID}}
+	live.entry.gap = t.leadingGap(live.entry, t.content.Len())
 	if err := live.prepare(live.document.Snapshot()); err != nil {
 		return err
 	}
-	live.id = t.place(&transcriptEntry{
-		content: live.block, stream: live, origin: entryOrigin{run: block.RunID, block: block.ID},
-	}, liveEntry)
+	live.id = t.place(live.entry, liveEntry)
 	t.textStreams[key] = live
 	return nil
 }
@@ -161,7 +161,7 @@ func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
 	next.streaming = !snapshot.Final()
 	prepared := snapshot.Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		next.setSource(ctx, source)
-		return &transcriptEntry{content: &next}, next.diagnostic
+		return &transcriptEntry{content: &next, gap: live.entry.gap}, next.diagnostic
 	})
 	if err := live.document.Accept(prepared); err != nil {
 		return err

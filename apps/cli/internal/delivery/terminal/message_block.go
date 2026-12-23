@@ -22,9 +22,9 @@ import (
 
 type userMessageBlock struct {
 	speaker, prompt, source string
+	marker                  text.Line
 	full, preview           kit.Stack
 	details                 entryDisclosure
-	accent                  grid.Style
 	surface                 grid.Style
 }
 
@@ -40,7 +40,7 @@ const (
 )
 
 func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, block conversation.Block) *userMessageBlock {
-	m := &userMessageBlock{speaker: speaker, prompt: block.UserPrompt, source: block.Text, accent: theme.Accent, surface: theme.Sunken}
+	m := &userMessageBlock{speaker: speaker, prompt: block.UserPrompt, source: block.Text, surface: theme.Sunken}
 	if len(block.Attachments) > 0 {
 		files := make([]string, 0, len(block.Attachments))
 		for _, item := range block.Attachments {
@@ -52,7 +52,7 @@ func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, blo
 		m.source += strings.Join(files, "\n")
 	}
 	if speaker == selfSpeaker {
-		m.accent.BG = m.surface.BG
+		theme.Accent.BG = m.surface.BG
 		theme.Text.BG = m.surface.BG
 		theme.Muted.BG = m.surface.BG
 	}
@@ -61,12 +61,14 @@ func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, blo
 		m.full = kit.Stack{
 			kit.Label{Text: speaker, Style: theme.Muted},
 			kit.Indent{Body: paragraph, Left: 2, Rule: glyphs.Vertical, RuleStyle: theme.Muted},
-			kit.Gap(1),
 		}
 		return m
 	}
-	paragraph.Indent = text.Width(speaker) + 2
-	m.full = kit.Stack{paragraph, kit.Gap(1)}
+	// The marker matches the composer's, and the prompt starts on the same
+	// column as replies and tools.
+	m.marker = text.Of(glyphs.Marker+" ", theme.Accent)
+	paragraph.Indent = m.marker.Width()
+	m.full = kit.Stack{paragraph}
 	const previewRows = 3
 	if lines := strings.Count(block.Text, "\n") + 1; lines > composerMaxRows {
 		m.details = disclosureCollapsed
@@ -77,7 +79,7 @@ func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, blo
 		if len(block.Attachments) != 0 {
 			label += " · " + countedNoun(len(block.Attachments), attachmentNoun)
 		}
-		m.preview = kit.Stack{short, kit.Indent{Body: kit.Label{Text: label, Style: theme.Muted}, Left: paragraph.Indent}, kit.Gap(1)}
+		m.preview = kit.Stack{short, kit.Indent{Body: kit.Label{Text: label, Style: theme.Muted}, Left: paragraph.Indent}}
 	}
 	return m
 }
@@ -94,9 +96,8 @@ func (m *userMessageBlock) Rows(width int) []text.Row    { return m.view().Rows(
 
 func (m *userMessageBlock) Draw(view grid.View) {
 	if m.speaker == selfSpeaker {
-		w, h := view.Size()
-		view.Fill(grid.Area(0, 0, w, h-1), m.surface)
-		view.Text(0, 0, m.speaker, m.accent)
+		view.Fill(view.Bounds(), m.surface)
+		m.marker.Draw(view, 0, 0)
 	}
 	m.view().Draw(view)
 }
@@ -180,11 +181,16 @@ func assistantMarkdown(source string) string {
 
 func (m *markdownBlock) heading() text.Line {
 	if m.details == disclosureCollapsed {
-		label := m.glyphs.Collapsed + " " + m.speaker + " · collapsed"
-		if m.source != "" {
-			label += " · " + countedNoun(strings.Count(m.source, "\n")+1, "line")
+		label := m.speaker
+		if m.speaker == assistantSpeaker {
+			first, _, _ := strings.Cut(strings.TrimSpace(m.source), "\n")
+			label = statusLineText(first)
 		}
-		return text.Of(label, m.theme.Muted)
+		line := text.Of(m.glyphs.Collapsed+" "+label, m.theme.Muted)
+		if lines := strings.Count(strings.TrimSpace(m.source), "\n") + 1; m.source != "" {
+			line = append(line, text.Of("  "+countedNoun(lines, "line"), m.theme.Subtle)...)
+		}
+		return line
 	}
 	if m.speaker == reasoningSpeaker {
 		return text.Of(m.glyphs.Expanded+" "+m.speaker, m.theme.Muted)
@@ -227,9 +233,18 @@ func (m *markdownBlock) view(width int) kit.Stack {
 	if rows := m.previewRows(width); rows > 0 {
 		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.glyphs.Collapsed, m.speaker, messagePreviewRows, rows)
 		heading.Start = text.Of(label, m.theme.Muted)
-		return kit.Stack{heading, messageTail{body: m.insetBody(), rows: rows}, kit.Gap(1)}
+		return kit.Stack{heading, messageTail{body: m.insetBody(), rows: rows}}
 	}
-	return kit.Stack{heading, m.insetBody(), kit.Gap(1)}
+	if !m.headed(width) {
+		return kit.Stack{m.insetBody()}
+	}
+	return kit.Stack{heading, m.insetBody()}
+}
+
+// The reply is what the reader came for. It needs no name of its own while it
+// is open, and a click on its first line is a click on prose.
+func (m *markdownBlock) headed(width int) bool {
+	return m.speaker != assistantSpeaker || m.details == disclosureCollapsed || m.previewRows(width) > 0
 }
 
 // Clip the rendered Markdown, not its source. A soft wrap at the top of the
@@ -278,9 +293,8 @@ func (m *markdownBlock) Draw(view grid.View) {
 func (m *markdownBlock) Rows(width int) []text.Row { return m.view(width).Rows(width) }
 
 func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) markdown.Look {
-	section := theme.Heading.Merge(theme.Accent)
 	look := markdown.Look{
-		Text: theme.Text, Headings: []grid.Style{section.Merge(grid.Style{Attr: grid.Underline}), section, theme.Heading},
+		Text: theme.Text, Headings: []grid.Style{theme.Heading.Merge(grid.Style{Attr: grid.Underline}), theme.Heading},
 		Strong: theme.Strong, Emphasis: grid.Style{Attr: grid.Italic},
 		Struck: theme.Muted, Code: theme.Info, Block: theme.Sunken,
 		Link: theme.Accent, Quote: theme.Muted, Rail: theme.Subtle,
@@ -296,7 +310,18 @@ func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) mar
 }
 
 func presentError(theme kit.Theme, message string) grid.Drawable {
-	danger := theme
-	danger.Text = theme.Danger
-	return &kit.Entry{Theme: danger, Label: "runtime", Body: kit.NewParagraph(message, danger.Text)}
+	return newNoteBlock(theme, "runtime", message, theme.Danger)
+}
+
+// noteBlock is a labelled statement about the conversation rather than part of it.
+type noteBlock struct {
+	kit.Stack
+	label string
+}
+
+func newNoteBlock(theme kit.Theme, label, message string, style grid.Style) *noteBlock {
+	return &noteBlock{label: label, Stack: kit.Stack{
+		kit.Label{Text: label, Style: theme.Muted},
+		kit.Indent{Body: kit.NewParagraph(message, style), Left: toolContentInset},
+	}}
 }

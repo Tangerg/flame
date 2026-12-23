@@ -13,7 +13,7 @@ type questionBlock struct {
 	theme    kit.Theme
 	glyphs   kit.Glyphs
 	question conversation.Question
-	message  kit.Entry
+	message  *noteBlock
 }
 
 var (
@@ -51,10 +51,7 @@ func (q *questionBlock) Rows(width int) []text.Row {
 
 func (q *questionBlock) setQuestion(question conversation.Question) {
 	q.question = question.Clone()
-	q.message = kit.Entry{
-		Theme: q.theme, Label: question.Title,
-		Body: kit.NewParagraph(presentQuestionBody(q.glyphs, question), q.theme.Text),
-	}
+	q.message = newNoteBlock(q.theme, question.Title, presentQuestionBody(q.glyphs, question), q.theme.Text)
 }
 
 func presentQuestionBody(glyphs kit.Glyphs, question conversation.Question) string {

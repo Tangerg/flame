@@ -125,7 +125,7 @@ func (b *brandBanner) paint(frame scene.Frame) {
 			keys = ""
 		}
 		row := view.Sub(grid.Area(menuX, menuY+i, menuWidth, 1))
-		style, keyStyle := b.theme.Text, b.theme.Accent
+		style, keyStyle := b.theme.Text, b.theme.Muted
 		if b.hovered == action.key {
 			style, keyStyle = style.Merge(b.theme.Selection), keyStyle.Merge(b.theme.Selection)
 			row.Fill(row.Bounds(), style)

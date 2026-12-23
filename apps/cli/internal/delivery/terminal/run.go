@@ -20,7 +20,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type Config struct {
@@ -249,6 +248,6 @@ func (a *app) announceStartup(notices ...string) {
 	case 1:
 		a.message(notices[0])
 	default:
-		a.transcript.Append(&kit.Entry{Theme: a.transcript.theme, Label: "startup", Body: kit.NewParagraph(strings.Join(notices, "\n"), a.transcript.theme.Text)})
+		a.transcript.Append(newNoteBlock(a.transcript.theme, "startup", strings.Join(notices, "\n"), a.transcript.theme.Text))
 	}
 }

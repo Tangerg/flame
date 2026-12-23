@@ -50,7 +50,7 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 }
 
 func snapshotTranscriptEntry(entry *transcriptEntry) *transcriptEntry {
-	return &transcriptEntry{content: snapshotTranscriptBlock(entry.content)}
+	return &transcriptEntry{content: snapshotTranscriptBlock(entry.content), gap: entry.gap}
 }
 
 func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -54,8 +55,10 @@ type promptView struct {
 	mouse      bool
 	actions    func() promptActions
 	queue      *queueView
-	notice     string
-	stopNotice func()
+	// The panel above the composer carries the queue whenever it has room.
+	queueHidden func() bool
+	notice      string
+	stopNotice  func()
 
 	suggestion       scene.Snapshot[shownSuggestion]
 	draftPreview     scene.Snapshot[base.EditTarget]
@@ -257,10 +260,8 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	case p.composer.recall != nil:
 		offset, total := p.composer.recall.Position()
 		box.Title = fmt.Sprintf("History %d/%d", total-offset+1, total)
-	case queued > 0:
+	case queued > 0 && p.queueHidden():
 		box.Title = fmt.Sprintf("%d queued", queued)
-	case p.actions().active:
-		box.Title = "Follow-up"
 	case p.completion.popup.Pending():
 		box.Title = "Finding files"
 	}
@@ -402,12 +403,8 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 		if label == "" || line.Width() > right-left {
 			return
 		}
-		x := left
-		if action == chooseModel || action == approvalMode && p.transcript.Focused() {
-			x = right - line.Width()
-		}
-		area := grid.Area(x, row, line.Width(), 1)
-		line.Draw(frame.View, x, row)
+		area := grid.Area(left, row, line.Width(), 1)
+		line.Draw(frame.View, left, row)
 		footer.controls = append(footer.controls, footerControl{action: action, area: area})
 		left = area.Max.X + 1
 	}
@@ -478,37 +475,43 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 	if !parked && !t.Focused() && p.multiline {
 		add(toggleMultiline, "Multiline", p.theme.Accent)
 	}
-	modes := p.approvals.current
+	if count := len(p.composer.Controller().Elements()); count > 0 && !parked && !t.Focused() {
+		add(manageAttachments, countedNoun(count, attachmentNoun)+format.Separator+firstKey(p.keys, manageAttachments)+" manage", p.theme.Context)
+	}
+	footer.controls = append(footer.controls, p.drawRunOptions(frame.View, grid.Area(left, row, right-left, 1), !parked && !t.Focused())...)
+	return footer
+}
+
+// The approval mode outlives the model when both do not fit: it decides what
+// may run without another question.
+func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, showModel bool) []footerControl {
+	const modelMinWidth = 8
 	style := p.theme.Muted
-	switch modes.selected() {
+	switch p.approvals.current.selected() {
 	case "plan", string(protocol.ApprovalModeAuto):
 		style = p.theme.Accent
 	case string(protocol.ApprovalModeYolo):
 		style = p.theme.Warning
 	}
-	mode := modes.label()
-	if !t.Focused() || parked {
-		mode = firstKey(p.keys, approvalMode) + " " + mode
+	mode := text.Of(" "+p.approvals.current.label(), style)
+	separator := text.Of(format.Separator, p.theme.Subtle)
+	room := area.Dx() - 1
+	if mode.Width() > room {
+		return nil
 	}
-	add(approvalMode, mode, style)
-	if !parked && !t.Focused() {
-		if count := len(p.composer.Controller().Elements()); count > 0 {
-			add(manageAttachments, countedNoun(count, attachmentNoun)+" · "+firstKey(p.keys, manageAttachments)+" manage", p.theme.Context)
-		} else {
-			attach := "Attach"
-			if !p.mouse {
-				attach = firstKey(p.keys, attachFile) + " attach"
-			}
-			if right-left >= text.Width(p.model)+text.Width(attach)+5 {
-				add(attachFile, attach, p.theme.Muted)
-			}
-		}
-		if right-left >= 8 {
-			model := text.Of(p.model, p.theme.Muted).Truncate(right-left-2, p.box.Glyphs.Ellipsis)
-			add(chooseModel, model.String(), p.theme.Muted)
-		}
+	line := mode
+	if space := room - mode.Width() - separator.Width(); showModel && p.model != "" && space >= min(modelMinWidth, text.Width(p.model)) {
+		line = append(append(text.Line{}, mode...), separator...)
+		line = append(line, text.Of(p.model, p.theme.Muted).Truncate(space, p.box.Glyphs.Ellipsis)...)
 	}
-	return footer
+	line = append(line, text.Of(" ", style)...)
+	x := area.Max.X - line.Width()
+	line.Draw(view, x, area.Min.Y)
+	controls := []footerControl{{action: approvalMode, area: grid.Area(x, area.Min.Y, mode.Width()+1, 1)}}
+	if line.Width() > mode.Width()+1 {
+		controls = append(controls, footerControl{action: chooseModel, area: image.Rect(x+mode.Width()+separator.Width(), area.Min.Y, area.Max.X, area.Min.Y+1)})
+	}
+	return controls
 }
 
 func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
@@ -589,8 +592,10 @@ func firstKey(keys *keymap.Map, action keymap.Action, earlier ...*keymap.Map) st
 	return ""
 }
 
-func hintKeyStyle(theme kit.Theme) grid.Style {
-	return theme.Muted.Merge(grid.Style{Attr: grid.Bold})
+// Shortcuts stay readable without competing with the draft or its answer.
+func hintTheme(theme kit.Theme) kit.Theme {
+	theme.Accent, theme.Muted = theme.Muted, theme.Subtle
+	return theme
 }
 
 func (p *promptView) drawHints(view grid.View) image.Rectangle {
@@ -602,8 +607,7 @@ func (p *promptView) drawHints(view grid.View) image.Rectangle {
 	if w >= 32 {
 		inset = 2
 	}
-	theme := p.theme
-	theme.Accent = hintKeyStyle(theme)
+	theme := hintTheme(p.theme)
 	hints := kit.Hints{Theme: theme, Separator: "    "}
 	first := 0
 	guide := p.contextHints(func(key, label string) {
@@ -683,17 +687,17 @@ func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
 		return false
 	}
 	empty := p.composer.Controller().Empty()
-	queued := len(p.queue.snapshot.Waiting())
 	parked := p.interrupts.parked()
 	actions := p.actions()
-	if actions.deferred {
-		if _, ok := p.queue.snapshot.Next(); actions.active && !parked && empty && ok {
-			action(sendPrompt, "send next")
-		} else if !parked || !empty {
-			action(sendPrompt, "queue")
-		}
-	} else {
+	switch {
+	case !empty && actions.deferred:
+		action(sendPrompt, "queue")
+	case !empty:
 		action(sendPrompt, "send")
+	case actions.deferred && actions.active && !parked:
+		if _, ok := p.queue.snapshot.Next(); ok {
+			action(sendPrompt, "send next")
+		}
 	}
 	if p.pasteCollapsed() {
 		keys := p.composer.Controller().Keys()
@@ -715,43 +719,26 @@ func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
 		if t.search.Query() == "" && p.suggest().suffix == "" {
 			action(base.Dismiss, "read")
 		}
-		if !empty {
-			action(stashPrompt, "stash")
+		return true
+	}
+	if !empty {
+		if actions.active && actions.canSteer {
+			action(steerPrompt, "steer")
+		} else {
+			action(insertNewline, "newline")
 		}
 		return true
 	}
-	if empty && p.composer.workbench.StashCount() > 0 {
-		action(stashPrompt, "restore")
-	}
-	if actions.preparing {
+	if actions.preparing || actions.active {
 		action(cancelRun, "cancel")
-	} else if actions.active {
-		if !empty {
-			action(cancelRun, "clear")
-			if actions.canSteer {
-				action(steerPrompt, "steer")
-			}
-		} else {
-			action(cancelRun, "cancel")
-		}
-	} else {
-		enter, _ := p.keys.Action(input.Chord{Code: input.Enter})
-		if p.multiline || !empty && (t.content.Len() == 0 || enter != sendPrompt) {
-			action(insertNewline, "newline")
-		}
-		switch {
-		case !empty:
-			action(stashPrompt, "stash")
-		case queued > 0:
-			hint("up", "queue")
-		case t.content.Len() > 0:
-			hint(firstKey(p.focus, base.FocusNext, p.keys), "read")
-		default:
-			action(commandPalette, "commands")
-		}
 	}
-	if queued > 0 {
+	switch {
+	case len(p.queue.snapshot.Waiting()) > 0 && p.queueHidden():
 		action(manageQueue, "queue")
+	case p.composer.workbench.StashCount() > 0:
+		action(stashPrompt, "restore")
+	case !actions.deferred && t.content.Len() > 0:
+		hint(firstKey(p.focus, base.FocusNext, p.keys), "read")
 	}
 	return true
 }
