@@ -564,15 +564,18 @@ function writeInjectedFailure(response: ServerResponse, status: number | "lostRe
   response.end(JSON.stringify({ error: { message: "injected provider failure" } }));
 }
 
-// A gate captures the first request that carries its marker, offers its
-// required tool and has enough tool results.
+// A gate captures the first call of a Run that carries its marker, offers its
+// required tool and has enough tool results. A concurrent title request carries
+// the same opening text but offers no tools.
 function gateCaptures(gate: ProviderGate | undefined, body: FakeChatRequest): gate is ProviderGate {
+  const tools = body.tools ?? [];
   return (
     gate !== undefined &&
     gate.request === undefined &&
     JSON.stringify(body.messages ?? []).includes(gate.marker) &&
+    tools.length > 0 &&
     (gate.requiredTool === undefined ||
-      (body.tools ?? []).some((tool) => tool.function?.name === gate.requiredTool)) &&
+      tools.some((tool) => tool.function?.name === gate.requiredTool)) &&
     (body.messages ?? []).filter((message) => message.role === "tool").length >=
       gate.minimumToolResults
   );
