@@ -41,8 +41,8 @@ An optional provider capability remains separate from the ordinary chat contract
 ## Verification and toolchains
 
 Use the Go version declared in `go.work` and the Node and npm versions
-accepted by the root `engines` constraints. CI pins Node and
-npm in [the check workflow](.github/workflows/check.yml). Desktop uses the exact
+accepted by the root `engines` constraints. CI [installs](.github/actions/toolchain/action.yml)
+the Node release that distributions carry and one pinned npm. Desktop uses the exact
 Wails v3 version selected in its module; macOS
 is the supported native verification and distribution platform.
 
@@ -65,7 +65,8 @@ The coordinator discovers Go members from `go.work` and npm members from root
 non-native check runs only its pure `cmd/bridgegen` and `internal/bridge` packages;
 full native verification still requires macOS. CI runs clean workspace
 installation and checks on Apple Silicon and Intel macOS and on Linux, plus the
-macOS native job. Deliverables uses the pinned macOS LibreOfficeKit installation
+macOS native job. A failed check does not stop the others; `make check` ends with
+the list of failures. Deliverables uses the pinned macOS LibreOfficeKit installation
 described in [its execution guide](plugins/deliverables/README.md#macos-office-installation).
 Backend test files run serially: their native processes must not compete with
 other files for the CPU and memory needed by lifecycle deadlines.

@@ -143,7 +143,7 @@ test(
   async (t) => {
     const { result } = await runDesktopCommand(t, "check-native", "11.0");
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /native verification: expected macOS/);
+    assert.match(result.stderr, /deployment target: expected macOS/);
     assert.match(result.stderr, /found 11\.0/);
   },
 );

@@ -19,3 +19,20 @@ export function run(
     maxBuffer: 64 * 1024 * 1024,
   });
 }
+
+// Runs every named check, so one failure does not hide the result of another.
+export async function checkAll(checks) {
+  const failures = [];
+  for (const [name, check] of checks) {
+    try {
+      await check();
+    } catch (error) {
+      console.error(error);
+      failures.push(`${name}: ${error.message}`);
+    }
+  }
+  if (failures.length > 0)
+    throw new Error(
+      ["failed checks:", ...failures].join("\n").replaceAll("\n", "\n  "),
+    );
+}

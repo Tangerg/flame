@@ -1,0 +1,20 @@
+name: Toolchain
+description: Install the Go, Node and npm releases that build the repository, and its dependencies
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7.1.0
+      with:
+        go-version-file: go.work
+        cache-dependency-path: "**/go.sum"
+    - id: node
+      shell: bash
+      run: echo "version=$(jq -er .version packages/local-runtime/node-release.json)" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-node@v7.2.0
+      with:
+        node-version: ${{ steps.node.outputs.version }}
+        cache: npm
+    - shell: bash
+      run: npm install --global npm@12.2.3
+    - shell: bash
+      run: make setup

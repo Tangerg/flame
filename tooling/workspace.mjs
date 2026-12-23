@@ -10,9 +10,9 @@ import {
 } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { stageDevelopmentNode } from "./node-companion.mjs";
-import { root, run } from "./repository.mjs";
+import { checkAll, root, run } from "./repository.mjs";
 import {
   goWorkspaceMembers,
   prepareGoDependencies,
@@ -385,8 +385,115 @@ const preparedTestPackages = new Map([
 ]);
 
 async function testWithDistribution(directory, suites, args, env) {
-  const selected = suites.map((path) => join(directory, path));
-  const packages = run(
+  const distribution = await mkdtemp(join(tmpdir(), "flame-distribution-"));
+  try {
+    const prepared = { ...env, FLAME_TEST_DISTRIBUTION: distribution };
+    const compile = (suite) => {
+      const pkg = join(directory, suite);
+      const binary = join(
+        distribution,
+        basename(pkg) + ".test" + (process.platform === "win32" ? ".exe" : ""),
+      );
+      run("go", [...args, "-c", "-o", binary, "."], pkg, env);
+      return (flags, capture = false) =>
+        run(binary, flags, pkg, prepared, capture);
+    };
+    const testEachCase = async (test) => {
+      const names = test(["-test.list=^(Test|Fuzz|Example)"], true)
+        .toString()
+        .trim();
+      if (!names) throw new Error("no tests found");
+      // Each case gets Go's usual timeout and early-exit check.
+      await checkAll(
+        names.split(/\r?\n/).map((name) => [
+          name,
+          () => {
+            console.log(name);
+            test([
+              `-test.run=^${name}$`,
+              "-test.timeout=10m",
+              "-test.paniconexit0",
+            ]);
+          },
+        ]),
+      );
+    };
+    const [preparing, ...others] = suites;
+    const test = compile(preparing);
+    test(["-flame.prepare"]);
+    await checkAll([
+      [preparing, () => testEachCase(test)],
+      ...others.map((suite) => [suite, () => testEachCase(compile(suite))]),
+    ]);
+  } finally {
+    await rm(distribution, { recursive: true, force: true });
+  }
+}
+
+async function goMemberChecks(native) {
+  const macOS = native
+    ? (await import("../apps/desktop/build/product.mjs")).desktopProduct.macOS
+    : undefined;
+  const base = { ...workspaceGoEnvironment(), GOWORK: "off" };
+  const env = macOS
+    ? {
+        ...base,
+        CGO_ENABLED: "1",
+        CGO_CFLAGS: macOS.compilerFlags,
+        CGO_LDFLAGS: macOS.compilerFlags,
+        MACOSX_DEPLOYMENT_TARGET: macOS.minimumVersion,
+      }
+    : base;
+  const build = ["build", "-mod=readonly"];
+  const test = ["test", "-mod=readonly", "-p=1"];
+  if (macOS) {
+    build.push("-ldflags", macOS.linkerFlags);
+    test.push("-ldflags", macOS.linkerFlags);
+  }
+  return goWorkspaceMembers().flatMap(({ directory, manifest }) => {
+    const member = relative(root, directory);
+    const requiresNative =
+      manifest.Require?.some(
+        (p) => p.Path === "github.com/wailsapp/wails/v3",
+      ) ?? false;
+    if (native && !requiresNative) return [];
+    const patterns =
+      requiresNative && !native
+        ? ["./cmd/bridgegen", "./internal/bridge"]
+        : ["./..."];
+    const suites = preparedTestPackages.get(directory);
+    const checks = [
+      [
+        `${member} build`,
+        () => run("go", [...build, ...patterns], directory, env),
+      ],
+      [
+        `${member} tests`,
+        () => {
+          const packages = suites
+            ? packagesExcept(suites, directory, env)
+            : patterns;
+          run("go", [...test, ...packages], directory, env);
+        },
+      ],
+    ];
+    if (suites)
+      checks.push([
+        `${member} suites`,
+        () => testWithDistribution(directory, suites, test, env),
+      ]);
+    if (macOS)
+      checks.push([
+        `${member} deployment target`,
+        () => checkDeploymentTarget(directory, build, env, macOS),
+      ]);
+    return checks;
+  });
+}
+
+function packagesExcept(suites, directory, env) {
+  const excluded = suites.map((suite) => join(directory, suite));
+  return run(
     "go",
     ["list", "-mod=readonly", "-f", "{{.Dir}}", "./..."],
     directory,
@@ -396,108 +503,26 @@ async function testWithDistribution(directory, suites, args, env) {
     .toString()
     .trim()
     .split(/\r?\n/)
-    .filter((path) => !selected.includes(path));
-  if (packages.length) run("go", [...args, ...packages], directory, env);
-
-  const distribution = await mkdtemp(join(tmpdir(), "flame-distribution-"));
-  try {
-    const prepared = { ...env, FLAME_TEST_DISTRIBUTION: distribution };
-    for (const pkg of selected) {
-      const binary = join(
-        distribution,
-        basename(pkg) + ".test" + (process.platform === "win32" ? ".exe" : ""),
-      );
-      run("go", [...args, "-c", "-o", binary, "."], pkg, env);
-      const test = (flags, capture = false) =>
-        run(binary, flags, pkg, prepared, capture);
-      if (pkg === selected[0]) test(["-flame.prepare"]);
-      const names = test(["-test.list=^(Test|Fuzz|Example)"], true)
-        .toString()
-        .trim();
-      if (!names) throw new Error(`no tests found in ${pkg}`);
-      console.log(`Testing ${pkg}`);
-      // Each case gets Go's usual timeout and early-exit check.
-      for (const name of names.split(/\r?\n/)) {
-        console.log(name);
-        test([
-          `-test.run=^${name}$`,
-          "-test.timeout=10m",
-          "-test.paniconexit0",
-        ]);
-      }
-    }
-  } finally {
-    await rm(distribution, { recursive: true, force: true });
-  }
+    .filter((path) => !excluded.includes(path));
 }
 
-async function goMembers(native) {
-  const macOS = native
-    ? (await import("../apps/desktop/build/product.mjs")).desktopProduct.macOS
-    : undefined;
-  const env = { ...workspaceGoEnvironment(), GOWORK: "off" };
-  for (const { directory, manifest } of goWorkspaceMembers()) {
-    const requiresNative =
-      manifest.Require?.some(
-        (p) => p.Path === "github.com/wailsapp/wails/v3",
-      ) ?? false;
-    if (native && !requiresNative) continue;
-    const packages =
-      requiresNative && !native
-        ? ["./cmd/bridgegen", "./internal/bridge"]
-        : ["./..."];
-    const memberEnv = macOS
-      ? {
-          ...env,
-          CGO_ENABLED: "1",
-          CGO_CFLAGS: macOS.compilerFlags,
-          CGO_LDFLAGS: macOS.compilerFlags,
-          MACOSX_DEPLOYMENT_TARGET: macOS.minimumVersion,
-        }
-      : env;
-    const linkerArgs = macOS ? ["-ldflags", macOS.linkerFlags] : [];
-    for (const operation of ["test", "build"]) {
-      const args = [operation, "-mod=readonly", ...linkerArgs];
-      if (operation === "test") {
-        args.push("-p=1");
-        const suites = preparedTestPackages.get(directory);
-        if (suites) {
-          await testWithDistribution(directory, suites, args, memberEnv);
-          continue;
-        }
-      }
-      run("go", [...args, ...packages], directory, memberEnv);
-    }
-    if (native) {
-      const output = join(root, "out/native-check");
-      await mkdir(output, { recursive: true });
-      run(
-        "go",
-        [
-          "build",
-          "-mod=readonly",
-          ...linkerArgs,
-          "-o",
-          join(output, "flame"),
-          ".",
-        ],
-        directory,
-        memberEnv,
-      );
-      const metadata = run(
-        "xcrun",
-        ["vtool", "-show-build", join(output, "flame")],
-        directory,
-        memberEnv,
-        true,
-      ).toString();
-      const minimum = /^\s*minos\s+(\S+)\s*$/m.exec(metadata)?.[1];
-      if (minimum !== macOS.minimumVersion)
-        throw new Error(
-          `native verification: expected macOS ${macOS.minimumVersion}, found ${minimum ?? "no deployment target"}`,
-        );
-    }
-  }
+async function checkDeploymentTarget(directory, build, env, macOS) {
+  const output = join(root, "out/native-check");
+  await mkdir(output, { recursive: true });
+  const executable = join(output, "flame");
+  run("go", [...build, "-o", executable, "."], directory, env);
+  const metadata = run(
+    "xcrun",
+    ["vtool", "-show-build", executable],
+    directory,
+    env,
+    true,
+  ).toString();
+  const minimum = /^\s*minos\s+(\S+)\s*$/m.exec(metadata)?.[1];
+  if (minimum !== macOS.minimumVersion)
+    throw new Error(
+      `expected macOS ${macOS.minimumVersion}, found ${minimum ?? "no deployment target"}`,
+    );
 }
 async function setup() {
   const expected = JSON.parse(
@@ -520,20 +545,21 @@ async function setup() {
 
 async function check() {
   await buildShared();
-  run("npm", ["run", "test:tooling"]);
-  run("node", ["tooling/check-boundaries.mjs"]);
-  run("node", ["tooling/check-source-imports.mjs"]);
-  await checkGenerated();
-  await goMembers(false);
-  for (const p of dependencyOrder(await workspaces())) {
-    const script = p.scripts?.check
-      ? "check"
-      : p.scripts?.typecheck
-        ? "typecheck"
-        : null;
-    if (script) run("npm", ["run", script], p.directory);
-  }
-  run("node", ["tooling/qualify-node.mjs"]);
+  const packages = dependencyOrder(await workspaces()).flatMap((p) => {
+    const script = ["check", "typecheck"].find((name) => p.scripts?.[name]);
+    return script
+      ? [[p.name, () => run("npm", ["run", script], p.directory)]]
+      : [];
+  });
+  await checkAll([
+    ["tooling", () => run("npm", ["run", "test:tooling"])],
+    ["boundaries", () => run("node", ["tooling/check-boundaries.mjs"])],
+    ["source imports", () => run("node", ["tooling/check-source-imports.mjs"])],
+    ["generated files", checkGenerated],
+    ...(await goMemberChecks(false)),
+    ...packages,
+    ["Node companion", () => run("node", ["tooling/qualify-node.mjs"])],
+  ]);
 }
 
 async function checkNative() {
@@ -549,7 +575,7 @@ async function checkNative() {
   } finally {
     await rm(output, { recursive: true, force: true });
   }
-  await goMembers(true);
+  await checkAll(await goMemberChecks(true));
 }
 
 function hostTarget() {
