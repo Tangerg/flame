@@ -108,8 +108,8 @@ func verifyCommittedForkOpening(t *testing.T, cancelOpening bool) {
 	if !host.Type("/sessions") || !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open Sessions")
 	}
-	host.Shows(t, "Sessions · Center")
-	openSessionByTitle(t, host, title, committed, "No runs yet")
+	host.Shows(t, "loaded sessions")
+	openSessionByTitle(t, host, title, "No runs yet")
 	host.Shows(t, "session · "+title)
 	page, err := connection.ListSessions(ctx, conversation.SessionQuery{Search: title})
 	if err != nil {
@@ -278,16 +278,16 @@ func openTerminalThrough(t *testing.T, providerURL string, route func(string) st
 	return connection, source
 }
 
-func openSessionByTitle(t *testing.T, host *uitest.Host, title, expectedID, preview string) {
+func openSessionByTitle(t *testing.T, host *uitest.Host, title, preview string) {
 	t.Helper()
-	// The target ID can appear before the search and its preview repaint.
+	// The target can be selected before the search and its preview repaint.
 	// Enter only activates a selection in the last fully presented frame.
 	query := "a:" + title
 	if !host.Type(query) {
 		t.Fatal("terminal refused to search Sessions")
 	}
 	host.Shows(t, query)
-	host.Shows(t, expectedID)
+	host.Shows(t, "❯ ○ "+title)
 	host.Shows(t, preview)
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open the selected session")

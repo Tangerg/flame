@@ -30,7 +30,7 @@ func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
 		Connection: connection, destinationID: target.ID, read: heldSessionRead{release: release},
 	}, source)
 	invokeTerminalAction(t, host, "/sessions")
-	host.Shows(t, "Sessions · Center")
+	host.Shows(t, "loaded sessions")
 	if !host.Type("a:" + title) {
 		t.Fatal("terminal refused to filter sessions")
 	}
@@ -91,24 +91,25 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}
-	host.Shows(t, "Sessions · Center")
+	host.Shows(t, "loaded sessions")
+	host.Shows(t, "alt+l load more")
 	if !host.Send(input.Key{Code: input.Character, Rune: 'l', Mods: input.Alt}) {
 		t.Fatal("terminal refused to load the next Session page")
 	}
-	host.Shows(t, "all sessions loaded")
+	host.Hides(t, "alt+l load more")
 	const search = "navigation candidate"
 	if !host.Type(search) {
 		t.Fatal("terminal refused to search loaded Sessions")
 	}
-	host.Shows(t, newer.ID)
+	host.Shows(t, "❯ ○ "+newer.Title)
 	if !host.Press(input.Down) {
 		t.Fatal("terminal refused to choose the older Session")
 	}
-	host.Shows(t, older.ID)
+	host.Shows(t, "❯ ○ "+older.Title)
 	create(incoming)
 	awaitSessionRead(t, ctx, captured, "updated Session catalog")
 	host.Shows(t, search)
-	host.Shows(t, older.ID)
+	host.Shows(t, "❯ ○ "+older.Title)
 	if !host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Alt}) {
 		t.Fatal("terminal refused to favorite the selected Session")
 	}
@@ -122,9 +123,8 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	}
 	close(release)
 	host.Shows(t, incoming)
-	host.Shows(t, "Favorites · "+older.Title)
 	host.Shows(t, search)
-	host.Shows(t, older.ID)
+	host.Shows(t, "❯ ○ * "+older.Title)
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open the selected Session")
 	}

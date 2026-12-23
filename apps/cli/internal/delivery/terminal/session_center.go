@@ -61,11 +61,7 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 			if dashboard != nil {
 				return dashboard.label(session)
 			}
-			label := displayTitle(session)
-			if session.Favorite {
-				label = "Favorite · " + label
-			}
-			return label
+			return markFavorite(session, displayTitle(session))
 		},
 		detail: func(session conversation.Session) string {
 			age := compactRelativeAge(session.UpdatedAt)
@@ -88,6 +84,14 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 	center.picker.align = layout.Start
 	center.picker.indicator = center.agentIndicator
 	return center
+}
+
+// The preview spells the mark out. A word here would push the titles apart.
+func markFavorite(session conversation.Session, title string) string {
+	if session.Favorite {
+		return "* " + title
+	}
+	return title
 }
 
 func (s *sessionCenterPane) spansWorkspaces() bool {
@@ -316,6 +320,9 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 	}
 	rows := kit.Stack{heading}
 	stats := joinStatusLabels(agentState(session), session.Model)
+	if session.Favorite {
+		stats = joinStatusLabels("favorite", stats)
+	}
 	if s.preview != nil {
 		stats = joinStatusLabels(stats, s.preview.stats)
 	}

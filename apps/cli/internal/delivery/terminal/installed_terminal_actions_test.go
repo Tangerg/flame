@@ -115,7 +115,7 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	const replyText = "holding the first model call"
 	host.Shows(t, replyText)
 	finishModel()
-	host.Shows(t, "enter send")
+	host.Shows(t, "tab read")
 	snapshot, err := connection.GetSession(ctx, source.ID)
 	if err != nil {
 		t.Fatal(err)

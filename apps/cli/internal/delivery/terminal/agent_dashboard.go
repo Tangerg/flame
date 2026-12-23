@@ -189,9 +189,6 @@ func (d *agentDashboard) label(session conversation.Session) string {
 	if d.byWorkspace {
 		parts = append(parts, workspaceName(displayWorkspace(session.Workspace)))
 	}
-	if session.Favorite {
-		parts = append(parts, "Favorite")
-	}
 	// Settled agents need no word. The others never rely on the dot's color.
 	switch state := agentState(session); state {
 	case string(protocol.SessionStatusIdle), string(runoutcome.Completed):
@@ -201,7 +198,7 @@ func (d *agentDashboard) label(session conversation.Session) string {
 	if session.ID == d.currentID {
 		parts = append(parts, "here")
 	}
-	return strings.Join(append(parts, d.title(session)), format.Separator)
+	return strings.Join(append(parts, markFavorite(session, d.title(session))), format.Separator)
 }
 
 func (s *sessionCenterPane) agentIndicator(session conversation.Session) text.Line {

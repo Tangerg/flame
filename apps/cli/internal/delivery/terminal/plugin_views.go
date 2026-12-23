@@ -31,6 +31,7 @@ const maxPluginViewPages = 50
 type pluginScreens struct {
 	screenHost
 	service      Plugins
+	commands     *commandCatalog
 	workbench    *workbench.Store
 	viewsChanged func()
 	views        []pluginview.View
@@ -78,19 +79,26 @@ func (p *pluginScreens) viewAvailable(view pluginview.View) bool {
 	return slices.ContainsFunc(p.views, func(current pluginview.View) bool { return samePluginView(view, current) })
 }
 
-func viewCommandName(view pluginview.View) string {
+func viewCommandIdentity(view pluginview.View) string {
 	return extensions.InstalledViewCommandPrefix + view.InstallationID + ":" + view.ID
 }
 
+func (p *pluginScreens) commandName(view pluginview.View) string {
+	identity := viewCommandIdentity(view)
+	if command, found := p.commands.lookup(identity); found {
+		return command.Name
+	}
+	return identity
+}
+
 func (p *pluginScreens) registerViewCommands(host *app) {
-	catalog := &host.commands
 	names := make(map[string]int)
 	for _, view := range p.views {
 		names[view.ID]++
 	}
 	for _, view := range p.views {
 		descriptor := extensions.CommandDescriptor{
-			Name: viewCommandName(view), Title: view.Title, Category: commandCategoryExtensions,
+			Name: viewCommandIdentity(view), Title: view.Title, Category: commandCategoryExtensions,
 			Arguments: extensions.OptionalArguments,
 		}
 		run := func(argument string) error { return p.runPluginView(view, argument) }
@@ -101,10 +109,10 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 		} else if usage := pluginViewUsage(view); usage != "" {
 			descriptor.Title += format.Separator + usage
 		}
-		if _, taken := catalog.lookup(view.ID); !taken && names[view.ID] == 1 {
-			descriptor.Aliases = []string{view.ID}
+		if _, taken := p.commands.lookup(view.ID); !taken && names[view.ID] == 1 {
+			descriptor.Name, descriptor.Aliases = view.ID, []string{descriptor.Name}
 		}
-		if err := catalog.add(view.InstallationID, descriptor, "", func(argument string, accept func()) {
+		if err := p.commands.add(view.InstallationID, descriptor, "", func(argument string, accept func()) {
 			accept()
 			if err := run(argument); err != nil {
 				p.message(err.Error())
@@ -160,7 +168,7 @@ func (p *pluginScreens) runPluginView(view pluginview.View, argument string) err
 		return err
 	}
 	if len(words) > len(fields) {
-		return fmt.Errorf("/%s %s", viewCommandName(view), pluginViewUsage(view))
+		return fmt.Errorf("/%s %s", p.commandName(view), pluginViewUsage(view))
 	}
 	form := make(map[string]string, len(fields))
 	for index, field := range fields {
@@ -188,6 +196,7 @@ func (p *pluginScreens) showPluginView(view pluginview.View, here pluginview.Con
 			watch.WorkspaceID = here.WorkspaceID
 		}
 	}
+	command := p.commandName(view)
 	query := &readerQuery{
 		status: "loading " + strings.ToLower(view.Title), watch: watch,
 		available: func() bool { return p.viewAvailable(view) },
@@ -196,7 +205,7 @@ func (p *pluginScreens) showPluginView(view pluginview.View, here pluginview.Con
 			if err != nil {
 				return readerDocument{}, err
 			}
-			return pluginViewDocument(view, page), nil
+			return pluginViewDocument(view, command, page), nil
 		},
 	}
 	p.open = &openPluginView{view: view, here: here, form: form, query: query}
@@ -246,7 +255,7 @@ func (p *pluginScreens) readPluginViewPage(ctx context.Context, view pluginview.
 	return response.Output, nil
 }
 
-func pluginViewDocument(view pluginview.View, page pluginview.Page) readerDocument {
+func pluginViewDocument(view pluginview.View, command string, page pluginview.Page) readerDocument {
 	detail := fmt.Sprintf("%d rows", len(page.Rows))
 	for _, column := range view.List.Summary {
 		if value := page.Summary.Text(column.Field); value != "" {
@@ -254,7 +263,7 @@ func pluginViewDocument(view pluginview.View, page pluginview.Page) readerDocume
 		}
 	}
 	if usage := pluginViewUsage(view); usage != "" {
-		detail += format.Separator + "/" + viewCommandName(view) + " " + usage
+		detail += format.Separator + "/" + command + " " + usage
 	}
 	if len(page.Rows) == 0 {
 		return paragraphDocument(view.Title, detail, []string{"Nothing to show."})
@@ -282,12 +291,12 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginv
 	key = strings.TrimSpace(key)
 	if action.Target == extension.TerminalActionView {
 		if key != "" {
-			return fmt.Errorf("/%s %s does not accept a row key", viewCommandName(view), action.ID)
+			return fmt.Errorf("/%s %s does not accept a row key", p.commandName(view), action.ID)
 		}
 		return p.preparePluginViewAction(view, here, action, nil, "")
 	}
 	if key == "" {
-		return fmt.Errorf("/%s %s needs a %s", viewCommandName(view), action.ID, strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()))
+		return fmt.Errorf("/%s %s needs a %s", p.commandName(view), action.ID, strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()))
 	}
 	if err := p.requireFreeAction(view, action, key); err != nil {
 		return err

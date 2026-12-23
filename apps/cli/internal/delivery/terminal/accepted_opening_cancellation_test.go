@@ -147,7 +147,7 @@ func TestTerminalShowsCompletionWhenItWinsAfterTheCancelPreflight(t *testing.T) 
 		host.Hides(t, "canceled")
 		close(readSnapshot)
 		host.Shows(t, "input received")
-		host.Shows(t, "enter send")
+		host.Shows(t, "tab read")
 		return
 	}
 	t.Fatal("missing completion before cancellation")
@@ -179,17 +179,16 @@ func TestTerminalAcceptsTheNextTurnWhenTheWatchFinishesBeforeTheStopReply(t *tes
 	// The terminal frame owns completion even while closing the watch is
 	// blocked. No cleanup callback should need to announce that outcome.
 	host.Shows(t, "completed")
-	host.Shows(t, "enter queue")
-	host.Hides(t, "enter send")
+	host.Hides(t, "tab read")
 	host.Hides(t, "ctrl+c cancel")
 	finish()
-	host.Shows(t, "enter send")
+	host.Shows(t, "tab read")
 	if !host.Type("trace a long investigation") || !host.Press(input.Enter) {
 		t.Fatal("the stop blocked the next turn after completion")
 	}
 	host.Shows(t, "Reviewing the previous result")
 	forward()
-	host.Shows(t, "enter send")
+	host.Shows(t, "tab read")
 	host.Hides(t, "canceled")
 }
 
@@ -217,7 +216,7 @@ func cancelUnobservedTerminalRun(t *testing.T, ctx context.Context, host *uitest
 		t.Fatal("terminal refused the cancel key")
 	}
 	host.Shows(t, "canceled")
-	host.Shows(t, "enter send")
+	host.Shows(t, "tab read")
 	run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: runID})
 	if err != nil || run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Canceled || run.Run.Outcome.LossReason != "" {
 		t.Fatalf("acknowledged Run after cancellation = %+v, %v", run, err)

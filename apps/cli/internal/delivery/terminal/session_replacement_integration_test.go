@@ -64,7 +64,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}
-	host.Shows(t, replacement.ID)
+	host.Shows(t, "❯ ○ "+displayTitle(replacement))
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open the committed replacement")
 	}
