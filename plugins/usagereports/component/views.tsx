@@ -2,48 +2,42 @@ import { type Ref } from "react";
 import { Refresh, ChevronLeft } from "@flame/icons/react";
 import { type Translate } from "@flame/component-sdk";
 import {
+  AlertDialog,
   Button,
   Disclosure,
   EmptyState,
   Facts,
-  ListRow,
+  Hang,
+  Icon,
   Metadata,
-  PanelSection,
   PanelTitle,
   RecordButton,
   RecordGroup,
-  RecordHeading,
+  RecordMeta,
   RecordSummary,
-  Hang,
-  Select,
+  SegmentedControl,
   Stats,
+  Table,
   Toolbar,
-  ListBox,
   Tooltip,
-  Icon,
-  AlertDialog,
 } from "@flame/ui";
 import { LIMITS } from "../contracts/limits";
 import {
   PERIODS,
-  lowerBound,
-  observed,
   type ArchiveRead,
+  type Bucket,
   type Formatters,
   type Header,
   type OpenedReport,
-  type Period,
   type Report,
-  type ReportTitleFor,
+  type ReportNames,
 } from "./model";
 import { type ReportArchive } from "./useReportArchive";
 
 export function ArchiveControls({
   archive: { t, locked, action, refs, catalog, report },
-  titleFor,
 }: {
   archive: ReportArchive;
-  titleFor: ReportTitleFor;
 }) {
   const opened = report.opened;
   const archive = catalog.read;
@@ -71,7 +65,7 @@ export function ArchiveControls({
         aria-level={2}
         style={{ flexBasis: 0 }}
       >
-        {titleFor(opened.record)}
+        {t(`report.${opened.record.period}`)}
       </PanelTitle>
       <Tooltip>
         <Button
@@ -108,36 +102,17 @@ export function ArchiveControls({
       }
     >
       <Hang>
-        <Select
+        <SegmentedControl
+          aria-label={t("capture.period.label")}
           value={period}
-          onValueChange={(value) => catalog.choosePeriod(value as Period)}
-          items={PERIODS.map((value) => ({
-            value,
-            label: t("period.windowed", {
-              label: t(`period.${value}.label`),
-              window: t(`period.${value}.window`),
-            }),
-          }))}
+          onValueChange={catalog.choosePeriod}
         >
-          <Select.Trigger aria-label={t("capture.period.label")}>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item
-                  id={option.value}
-                  textValue={option.label}
-                  disabled={option.disabled}
-                >
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+          {PERIODS.map((value) => (
+            <SegmentedControl.Item key={value} value={value}>
+              {t(`period.${value}.window`)}
+            </SegmentedControl.Item>
+          ))}
+        </SegmentedControl>
       </Hang>
       <Button
         ref={saveButton}
@@ -190,11 +165,11 @@ export function PendingCommands({
 }
 
 export function RemovalDialog({
-  archive: { t, fmt, busy, locked, action, refs, removal },
-  titleFor,
+  archive: { t, busy, locked, action, refs, removal },
+  names,
 }: {
   archive: ReportArchive;
-  titleFor: ReportTitleFor;
+  names: ReportNames;
 }) {
   const removing = removal.target;
   if (!removing) return null;
@@ -222,28 +197,13 @@ export function RemovalDialog({
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
               <AlertDialog.Heading>
-                {t("removal.title", {
-                  title: titleFor(removing),
-                })}
+                {t("removal.title", { title: names.title(removing) })}
               </AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
               <AlertDialog.Description>
                 {t("removal.description")}
               </AlertDialog.Description>
-              <Facts
-                values={[
-                  [
-                    t("fact.period"),
-                    t("period.windowed", {
-                      label: t(`period.${removing.period}.label`),
-                      window: t(`period.${removing.period}.window`),
-                    }),
-                  ],
-                  [t("fact.observation"), observed(removing, fmt)],
-                  [t("fact.lowerBound"), lowerBound(removing, t, fmt)],
-                ]}
-              />
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button
@@ -275,6 +235,7 @@ export function RemovalDialog({
 
 export function SavedReport({
   opened,
+  names,
   removeButton,
   pending,
   remove,
@@ -282,6 +243,7 @@ export function SavedReport({
   fmt,
 }: {
   opened: OpenedReport;
+  names: ReportNames;
   removeButton: Ref<HTMLButtonElement>;
   pending: boolean;
   remove: () => void;
@@ -290,89 +252,76 @@ export function SavedReport({
 }) {
   const { record } = opened;
   const summary = "summary" in record ? record.summary : undefined;
-  const period = t("period.windowed", {
-    label: t(`period.${record.period}.label`),
-    window: t(`period.${record.period}.window`),
-  });
-  const capturedScope = [
-    [t("fact.observation"), observed(record, fmt)],
-    [t("fact.lowerBound"), lowerBound(record, t, fmt)],
-  ] as const;
   return (
     <>
-      <PanelSection title={t("overview.title")} description={period}>
-        {opened.loading && (
-          <Metadata role="status">{t("report.reading")}</Metadata>
-        )}
-        {opened.error && (
-          <Metadata role="alert">
-            {t(summary ? "report.error.refresh" : "report.error.read", {
-              error: opened.error,
-            })}
-          </Metadata>
-        )}
-        {summary ? (
-          <ReportTotals
-            summary={summary}
-            capturedScope={capturedScope}
-            t={t}
-            fmt={fmt}
-          />
-        ) : (
-          <Facts values={capturedScope} />
-        )}
-        {summary && summary.items.length > 0 && (
+      {opened.loading && (
+        <Metadata role="status" className={summary && "sr-only"}>
+          {t("report.reading")}
+        </Metadata>
+      )}
+      {opened.error && (
+        <Metadata role="alert">
+          {t(summary ? "report.error.refresh" : "report.error.read", {
+            error: opened.error,
+          })}
+        </Metadata>
+      )}
+      {summary && (
+        <>
+          <RecordGroup aria-label={t("totals.label")}>
+            <RecordMeta>
+              <span>{names.range(record)}</span>
+              <Coverage bucket={summary.totals} t={t} fmt={fmt} />
+            </RecordMeta>
+            <Stats
+              values={[
+                [
+                  t(
+                    summary.totals.cost.length
+                      ? "column.cost"
+                      : "fact.estimatedCost",
+                  ),
+                  fmt.money([
+                    ...summary.totals.cost,
+                    ...summary.totals.estimated,
+                  ]),
+                ],
+                [
+                  t("fact.tokens.inputTokens"),
+                  fmt.count(summary.totals.tokens.input),
+                ],
+                [
+                  t("fact.tokens.outputTokens"),
+                  fmt.count(summary.totals.tokens.output),
+                ],
+              ]}
+            />
+          </RecordGroup>
+          {summary.items.length > 1 && (
+            <Days summary={summary} t={t} fmt={fmt} />
+          )}
           <Disclosure>
             <Disclosure.Heading>
               <Disclosure.Trigger>
-                {t("report.breakdown.title")}
+                {t("accounting.title")}
                 <Disclosure.Indicator />
               </Disclosure.Trigger>
             </Disclosure.Heading>
             <Disclosure.Content>
               <Disclosure.Body>
-                <RecordGroup variant="list">
-                  {summary.items.map((day) => (
-                    <ListRow key={day.day}>
-                      <RecordHeading
-                        title={day.day}
-                        description={t("report.breakdown.row", {
-                          // Selects the plural form only; the exact JSONNumber is displayed.
-                          count: Number(day.coverage.possible.toString()),
-                          attempts: fmt.count(day.coverage.possible),
-                          cost: fmt.amount(
-                            day.estimated.find((m) => m.currency === "USD")
-                              ?.amount,
-                          ),
-                        })}
-                      />
-                    </ListRow>
-                  ))}
-                </RecordGroup>
+                <Facts
+                  values={[
+                    ...bucketFacts(summary.totals, t, fmt),
+                    [t("fact.lowerBoundUtc"), record.since],
+                    [t("fact.observedAt"), record.observedAt],
+                    [t("fact.reportId"), record.id],
+                  ]}
+                />
               </Disclosure.Body>
             </Disclosure.Content>
           </Disclosure>
-        )}
-      </PanelSection>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("report.identity.title")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <Facts
-              values={[
-                [t("fact.reportId"), record.id],
-                [t("fact.observedAt"), record.observedAt],
-                [t("fact.lowerBoundUtc"), record.since],
-              ]}
-            />
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
+        </>
+      )}
       <Toolbar label={t("report.actions.label")}>
         <Button
           ref={removeButton}
@@ -387,111 +336,114 @@ export function SavedReport({
   );
 }
 
-function ReportTotals({
-  summary,
-  capturedScope,
+function priced({ coverage }: Bucket) {
+  return BigInt(`${coverage.priced}`) + BigInt(`${coverage.estimated}`);
+}
+
+function Coverage({
+  bucket,
+  t,
+  fmt,
+}: {
+  bucket: Bucket;
+  t: Translate;
+  fmt: Formatters;
+}) {
+  const { possible, missing, unpriced } = bucket.coverage;
+  return (
+    <span>
+      {t(
+        `${missing}` === "0" && `${unpriced}` === "0"
+          ? "overview.attempts"
+          : "overview.summary",
+        {
+          // Selects the plural form only; the exact JSONNumber is displayed.
+          count: Number(`${possible}`),
+          calls: fmt.count(possible),
+          reported: fmt.count(bucket.coverage.reported),
+          priced: fmt.count(`${priced(bucket)}`),
+        },
+      )}
+    </span>
+  );
+}
+
+function Days({
+  summary: { items, zone },
   t,
   fmt,
 }: {
   summary: Report["summary"];
-  capturedScope: readonly (readonly [string, string])[];
   t: Translate;
   fmt: Formatters;
 }) {
-  const { coverage, tokens, estimated, cost } = summary.totals;
-  const estimate = estimated.find((m) => m.currency === "USD")?.amount;
-  const charged = cost.find((m) => m.currency === "USD")?.amount;
-  const fullUsage =
-    String(coverage.missing) === "0" && String(coverage.reported) !== "0";
-  const fullPricing = String(coverage.unpriced) === "0";
-  const calls = fmt.count(coverage.possible);
-  const reported = fmt.count(coverage.reported);
-  const priced = fmt.count(
-    BigInt(String(coverage.priced)) + BigInt(String(coverage.estimated)),
-  );
+  const spent = ({ cost, estimated }: Bucket) =>
+    [...cost, ...estimated].reduce(
+      (total, { amount }) => total + Number(amount),
+      0,
+    );
+  const highest = Math.max(...items.map(spent));
   return (
-    <>
-      <Stats
-        aria-label={t("totals.label")}
-        values={[
-          charged === undefined
-            ? [t("fact.knownSubtotal"), fmt.amount(estimate)]
-            : [t("fact.totalCost"), fmt.amount(charged)],
-          [
-            t(fullUsage ? "fact.tokens.inputTokens" : "fact.known.inputTokens"),
-            fmt.count(tokens.input),
-          ],
-          [
-            t(
-              fullUsage
-                ? "fact.tokens.outputTokens"
-                : "fact.known.outputTokens",
-            ),
-            fmt.count(tokens.output),
-          ],
-        ]}
-      />
-      <Metadata>
-        {t(
-          fullUsage && fullPricing ? "overview.attempts" : "overview.summary",
-          {
-            count: Number(String(coverage.possible)),
-            calls,
-            reported,
-            priced,
-          },
-        )}
-      </Metadata>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("accounting.title")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <Facts
-              values={[
-                ...capturedScope,
-                [t("fact.knownSubtotal"), fmt.amount(estimate)],
-                [t("fact.totalCost"), fmt.amount(charged)],
-                [t("fact.attempts"), calls],
-                [t("fact.usageRecorded"), `${reported}/${calls}`],
-                [t("fact.pricedAttempts"), `${priced}/${calls}`],
-                [t("fact.outcomeUnknown"), fmt.count(coverage.unknown)],
-              ]}
-            />
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
-    </>
+    <Table label={t("report.breakdown.title")}>
+      <Table.Header>
+        <Table.Column isRowHeader>{t("column.day", { zone })}</Table.Column>
+        <Table.Column numeric>{t("column.cost")}</Table.Column>
+        <Table.Column numeric>{t("fact.tokens.inputTokens")}</Table.Column>
+        <Table.Column numeric>{t("fact.tokens.outputTokens")}</Table.Column>
+      </Table.Header>
+      <Table.Body>
+        {items.map((bucket) => (
+          <Table.Row
+            key={bucket.day}
+            details={<Facts values={bucketFacts(bucket, t, fmt)} />}
+          >
+            <Table.RowHeader
+              bar={highest > 0 ? spent(bucket) / highest : undefined}
+            >
+              {fmt.day(bucket.day!)}
+            </Table.RowHeader>
+            <Table.Cell numeric>
+              {fmt.money([...bucket.cost, ...bucket.estimated])}
+            </Table.Cell>
+            <Table.Cell numeric>{fmt.count(bucket.tokens.input)}</Table.Cell>
+            <Table.Cell numeric>{fmt.count(bucket.tokens.output)}</Table.Cell>
+          </Table.Row>
+        ))}
+      </Table.Body>
+    </Table>
   );
+}
+
+/** What a bucket recorded, to the last digit. */
+function bucketFacts(bucket: Bucket, t: Translate, fmt: Formatters) {
+  const { coverage, tokens, cost, estimated } = bucket;
+  const calls = fmt.count(coverage.possible);
+  return [
+    [t("fact.estimatedCost"), fmt.exactMoney(estimated)],
+    [t("fact.billedCost"), fmt.exactMoney(cost)],
+    [t("fact.tokens.inputTokens"), fmt.count(tokens.input)],
+    [t("fact.tokens.outputTokens"), fmt.count(tokens.output)],
+    [t("fact.attempts"), calls],
+    [t("fact.usageRecorded"), `${fmt.count(coverage.reported)}/${calls}`],
+    [t("fact.pricedAttempts"), `${fmt.count(`${priced(bucket)}`)}/${calls}`],
+    [t("fact.outcomeUnknown"), fmt.count(coverage.unknown)],
+  ] as const;
 }
 
 export function ArchiveCatalog({
   archive,
   t,
-  titleFor,
+  names,
   onOpen,
 }: {
   archive: ArchiveRead;
   t: Translate;
-  titleFor: ReportTitleFor;
+  names: ReportNames;
   onOpen(header: Header, opener: HTMLElement): void;
 }) {
   const headers = archive.accepted;
   return (
-    <PanelSection
-      title={t("archive.title")}
-      description={
-        headers &&
-        t("archive.count", {
-          count: headers.length,
-          capacity: LIMITS.maxReports,
-        })
-      }
-    >
+    <RecordGroup>
       {archive.loading && !headers && (
         <Metadata role="status">{t("archive.reading")}</Metadata>
       )}
@@ -506,17 +458,32 @@ export function ArchiveCatalog({
         <EmptyState title={t("archive.empty.title")} />
       )}
       {headers && headers.length > 0 && (
-        <RecordGroup variant="list" aria-label={t("archive.list.label")}>
-          {headers.map((header) => (
-            <RecordButton
-              key={header.id}
-              onClick={(event) => onOpen(header, event.currentTarget)}
-            >
-              <RecordSummary title={titleFor(header, "row.title")} />
-            </RecordButton>
-          ))}
-        </RecordGroup>
+        <>
+          <Metadata>
+            {t("archive.count", {
+              count: headers.length,
+              capacity: LIMITS.maxReports,
+            })}
+          </Metadata>
+          <RecordGroup variant="list" aria-label={t("archive.list.label")}>
+            {headers.map((header) => (
+              <RecordButton
+                key={header.id}
+                onClick={(event) => onOpen(header, event.currentTarget)}
+              >
+                <RecordSummary
+                  title={names.range(header)}
+                  status={
+                    <RecordMeta>
+                      {t(`period.${header.period}.label`)}
+                    </RecordMeta>
+                  }
+                />
+              </RecordButton>
+            ))}
+          </RecordGroup>
+        </>
       )}
-    </PanelSection>
+    </RecordGroup>
   );
 }

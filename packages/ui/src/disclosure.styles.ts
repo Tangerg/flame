@@ -7,7 +7,8 @@ const styles = stylex.create({
   },
   body: {
     "@layer components": {
-      padding: "0.5rem",
+      // The heading above has no inline padding either, so both start on one edge.
+      paddingBlock: "0.5rem",
     },
   },
   content: {

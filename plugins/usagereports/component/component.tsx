@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { type PluginComponentProps } from "@flame/component-sdk";
 import { isImeKey, Metadata, Panel, PanelHeader } from "@flame/ui";
-import { reportTitles, type BoundContext } from "./model";
+import { reportNames, type BoundContext } from "./model";
 import { useReportArchive } from "./useReportArchive";
 import {
   ArchiveCatalog,
@@ -31,7 +31,7 @@ function Archive({
   const archive = useReportArchive(context, locale);
   const { t, fmt, locked, outcome, refs, catalog, report, removal } = archive;
   const opened = report.opened;
-  const titleFor = reportTitles(
+  const names = reportNames(
     [
       ...(catalog.read.accepted ?? []),
       opened?.record,
@@ -60,13 +60,13 @@ function Archive({
         if (!event.repeat) report.back();
       }}
       header={<PanelHeader title={t("panel.title")} />}
-      controls={<ArchiveControls archive={archive} titleFor={titleFor} />}
+      controls={<ArchiveControls archive={archive} />}
     >
       {outcome && (
         <Metadata role="status">
           {outcome.kind === "savedArchived"
             ? t("message.savedArchived", {
-                title: titleFor(outcome.header),
+                title: names.title(outcome.header),
               })
             : "error" in outcome
               ? t(`message.${outcome.kind}`, { error: outcome.error })
@@ -77,6 +77,7 @@ function Archive({
       {opened && (
         <SavedReport
           opened={opened}
+          names={names}
           removeButton={refs.removeButton}
           pending={locked}
           remove={removal.request}
@@ -88,11 +89,11 @@ function Archive({
         <ArchiveCatalog
           archive={catalog.read}
           t={t}
-          titleFor={titleFor}
+          names={names}
           onOpen={catalog.open}
         />
       </div>
-      <RemovalDialog archive={archive} titleFor={titleFor} />
+      <RemovalDialog archive={archive} names={names} />
     </Panel>
   );
 }

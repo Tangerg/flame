@@ -133,13 +133,21 @@ const styles = stylex.create({
     gap: layout.controlGap,
     minWidth: 0,
   },
+  toolbarWithActions: { alignItems: "start" },
+  // Wraps its own controls beside the actions, which move below it only when its
+  // widest control no longer fits next to them. Growing, not an auto margin, puts the
+  // actions on the trailing edge, so once below they start on the leading one.
   toolbarLead: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
     gap: layout.controlGap,
-    flexGrow: 1,
-    minWidth: 0,
+    flex: "1 1 0",
+    minWidth: "min-content",
+    minHeight: "max(var(--control-height-md), var(--control-target-min))",
+  },
+  toolbarActions: {
+    minHeight: "max(var(--control-height-md), var(--control-target-min))",
   },
   title: {
     margin: 0,
@@ -149,6 +157,8 @@ const styles = stylex.create({
     minWidth: 0,
     overflowWrap: "anywhere",
     textWrap: "balance",
+    // Focused by code to say where reading continues. It does nothing, so it draws no ring.
+    outline: { default: null, ':is([tabindex="-1"])': "none" },
   },
   row: {
     display: "grid",
@@ -681,13 +691,17 @@ export function Toolbar({
   actions?: ReactNode;
 }) {
   return (
-    <div role="group" aria-label={label} {...stylex.props(styles.toolbar)}>
+    <div
+      role="group"
+      aria-label={label}
+      {...stylex.props(styles.toolbar, !!actions && styles.toolbarWithActions)}
+    >
       {actions ? (
         <>
-          {/* Growing content, not an auto margin, carries actions to the
-              trailing edge, so a wrapped action row keeps the leading edge. */}
           <div {...stylex.props(styles.toolbarLead)}>{children}</div>
-          <div {...stylex.props(styles.actions)}>{actions}</div>
+          <div {...stylex.props(styles.actions, styles.toolbarActions)}>
+            {actions}
+          </div>
         </>
       ) : (
         children
