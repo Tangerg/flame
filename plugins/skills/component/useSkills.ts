@@ -332,6 +332,8 @@ export function useSkills(context: WorkbenchContext, locale: string) {
             }),
           });
         } else setNotice({ kind: "completed", intent: captured.intent });
+        if (captured.opener && canRestoreFocus())
+          handoffFocus(captured.opener, search.field.current);
         void refresh();
       }
     } catch (error) {
@@ -361,10 +363,11 @@ export function useSkills(context: WorkbenchContext, locale: string) {
   function submit(
     make: () => MutationPromise<ManagedSkill | Publication>,
     intent: CommandIntent,
+    opener?: HTMLElement,
   ) {
     if (command || componentSignal.aborted) return;
     try {
-      const captured = { promise: track(make), intent };
+      const captured = { promise: track(make), intent, opener };
       closeReview();
       setCommand({ phase: "submitting", command: captured });
       setNotice(undefined);
@@ -414,6 +417,7 @@ export function useSkills(context: WorkbenchContext, locale: string) {
           decision: review.decision,
         }),
       { action: review.decision, name },
+      review.opener,
     );
   }
   function reconcile() {

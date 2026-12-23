@@ -86,12 +86,20 @@ const styles = stylex.create({
   },
   md: {
     "@layer components": {
-      "--button-size": { default: "2.5rem", [desktop]: "2.25rem" },
+      "--button-size": {
+        default: "2.5rem",
+        [desktop]:
+          "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
+      },
     },
   },
   lg: {
     "@layer components": {
-      "--button-size": { default: "2.75rem", [desktop]: "2.5rem" },
+      "--button-size": {
+        default: "2.75rem",
+        [desktop]:
+          "max(var(--control-target-min, 0px), var(--control-height-lg, 2.5rem))",
+      },
       "--toggle-press-scale": 0.96,
       fontSize: "1rem",
       lineHeight: 1.5,

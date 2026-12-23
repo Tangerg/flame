@@ -39,9 +39,11 @@ import { SettingRow } from "@/ui/settings/SettingRow";
 import { SettingsGroup } from "@/ui/settings/SettingsGroup";
 const sc = stylex.create({
   rows: { "--setting-row-padding": space.s1 },
+  // Off the baseline, the keycaps leave the button's line at its own height.
   keys: {
     display: "inline-flex",
     alignItems: "center",
+    verticalAlign: "top",
     gap: space.s1,
   },
   controls: {

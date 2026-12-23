@@ -34,6 +34,8 @@ export type CommandIntent = {
 export type Command = {
   promise: MutationPromise<ManagedSkill | Publication>;
   intent: CommandIntent;
+  /** The button of a proposal that leaves the list once it is decided. */
+  opener?: HTMLElement;
 };
 // One command at a time. An uncertain settlement keeps its original command
 // until a check through the same idempotency key settles it.
