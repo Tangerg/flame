@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
 )
 
 func (c *promptComposer) moveDraftToHistory(message authoring.Message) error {
@@ -136,8 +136,8 @@ func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), 
 		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label:  func(entry historyEntry) string { return promptSearchLabel(entry.message) },
 		detail: func(entry historyEntry) string { return promptDetails(entry.message) },
-		preview: func(entry historyEntry, width int) []text.Line {
-			return a.prompt.previewPrompt(entry.message, picker.picker.Filter().Pattern(), width)
+		preview: func(entry historyEntry, width int) kit.Stack {
+			return a.prompt.previewPrompt(entry.message, picker.picker.Filter().Pattern(), width, width-previewInset(a.transcript.glyphs))
 		},
 		key: func(key input.Key) bool {
 			filter := picker.picker.Filter()
@@ -177,8 +177,8 @@ func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Stashed drafts", search: "search drafts or IDs",
 		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label: func(stash workbench.Stash) string { return promptSearchLabel(stash.Message) },
-		preview: func(stash workbench.Stash, width int) []text.Line {
-			return a.prompt.previewPrompt(stash.Message, picker.picker.Filter().Pattern(), width)
+		preview: func(stash workbench.Stash, width int) kit.Stack {
+			return a.prompt.previewPrompt(stash.Message, picker.picker.Filter().Pattern(), width, width/3)
 		},
 		detail: func(stash workbench.Stash) string {
 			label := compactRelativeAge(stash.CreatedAt) + format.Separator + stash.ID

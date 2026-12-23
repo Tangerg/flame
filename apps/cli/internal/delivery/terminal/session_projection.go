@@ -1,8 +1,8 @@
 package terminal
 
 import (
+	"cmp"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -166,11 +166,9 @@ func (r *runs) settleCurrentRunStatus() {
 	}
 }
 
+// displayTitle tells untitled sessions apart by their IDs.
 func displayTitle(session conversation.Session) string {
-	if strings.TrimSpace(session.Title) == "" {
-		return "untitled"
-	}
-	return session.Title
+	return cmp.Or(statusLineText(session.Title), shortIdentity(session.ID))
 }
 
 func (l *sessionLifecycle) setActiveSession(session conversation.Session) {

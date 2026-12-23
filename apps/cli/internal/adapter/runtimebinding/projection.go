@@ -22,6 +22,7 @@ func projectWork(value protocol.Run) (conversation.Run, error) {
 	}
 	projected := conversation.Run{
 		ID: value.ID, SessionID: value.SessionID, HistoryID: value.HistoryID, Lineage: lineage,
+		TaskLabel: value.TaskLabel, GoalID: value.GoalID,
 		Model: value.Model.Model, Provider: value.Model.Provider, ReasoningEffort: value.Model.ReasoningEffort,
 		Actions: value.Actions, Status: value.Status, Stopping: value.Stopping, Recovering: value.Recovering, CreatedAt: value.CreatedAt, FinishedAt: value.FinishedAt,
 	}

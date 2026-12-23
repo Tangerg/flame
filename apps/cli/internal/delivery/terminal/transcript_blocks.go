@@ -90,12 +90,7 @@ func (t *transcriptView) sealToolGroup() {
 }
 
 func (t *transcriptView) showPendingApprovals(interrupts []conversation.Interrupt) {
-	pending := make(map[string]bool, len(interrupts))
-	for _, interrupt := range interrupts {
-		if approval, ok := interrupt.(conversation.Approval); ok {
-			pending[conversation.BlockKey(approval.RunID, approval.ItemID)] = true
-		}
-	}
+	pending := pendingApprovals(interrupts)
 	for key, live := range t.tools {
 		row := &live.block.rows[live.index]
 		if row.awaitingApproval != pending[key] {
@@ -104,6 +99,16 @@ func (t *transcriptView) showPendingApprovals(interrupts []conversation.Interrup
 			t.projectEntry(live.id)
 		}
 	}
+}
+
+func pendingApprovals(interrupts []conversation.Interrupt) map[string]bool {
+	pending := make(map[string]bool, len(interrupts))
+	for _, interrupt := range interrupts {
+		if approval, ok := interrupt.(conversation.Approval); ok {
+			pending[conversation.BlockKey(approval.RunID, approval.ItemID)] = true
+		}
+	}
+	return pending
 }
 
 func (t *transcriptView) SealToolGroups() { t.sealToolGroup() }

@@ -112,7 +112,7 @@ func (s *sessionCenterPane) selectAgent(selected conversation.Session) {
 	}
 	if d.previewID != selected.ID {
 		lostTarget := d.target.sessionID != "" && d.editor.Element().FocusedWithin() && !d.editor.Controller().Empty()
-		d.previewID, s.preview = selected.ID, nil
+		d.previewID, s.preview, s.previewFailure = selected.ID, nil, ""
 		d.activeRunID = ""
 		d.waiting = nil
 		if d.target.workspace == "" {
@@ -258,10 +258,20 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	}
 }
 
-func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme, glyphs kit.Glyphs) []text.Line {
-	var rows []text.Line
+// sessionPreview holds what a session last did, in the look of the
+// conversation it came from.
+type sessionPreview struct {
+	stats     string
+	attention []text.Line
+	prompt    *userMessageBlock
+	activity  []grid.Drawable
+}
+
+func previewSession(snapshot conversation.SessionSnapshot, presentation blockPresentation) (*sessionPreview, error) {
+	theme := presentation.Theme
+	preview := &sessionPreview{}
 	add := func(value string, style grid.Style) {
-		rows = append(rows, text.Of(statusLineText(value), style))
+		preview.attention = append(preview.attention, text.Of(statusLineText(value), style))
 	}
 	for _, interrupt := range snapshot.Interrupts {
 		switch item := interrupt.(type) {
@@ -277,7 +287,7 @@ func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme, glyphs
 	latest, ok := snapshot.LatestRun()
 	if !ok {
 		add("No runs yet", theme.Muted)
-		return rows
+		return preview, nil
 	}
 	var children, active int
 	for _, run := range snapshot.Runs {
@@ -288,40 +298,36 @@ func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme, glyphs
 			}
 		}
 	}
-	stats := joinStatusLabels(string(latest.Outcome.Kind), countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage, glyphs))
+	preview.stats = joinStatusLabels(countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage, presentation.Glyphs))
 	if children > 0 {
-		stats += fmt.Sprintf(" · %d/%d subagents active", active, children)
+		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
 	}
-	add(stats, theme.Muted)
 	if warning := outcomeWarning(latest.Outcome); warning != "" {
 		add(warning, theme.Warning)
 	}
-	var prompt, activity string
+	pending := pendingApprovals(snapshot.Interrupts)
 	for _, block := range slices.Backward(snapshot.Transcript) {
 		if block.RunID != latest.ID || block.Redacted {
 			continue
 		}
 		if block.Kind == conversation.BlockUser {
-			prompt = block.Text
+			preview.prompt = newPromptExcerpt(theme, presentation.Glyphs, promptSource(block))
 			break
 		}
-		if activity != "" {
+		if preview.activity != nil {
 			continue
 		}
 		switch block.Kind {
-		case conversation.BlockAssistant, conversation.BlockError, conversation.BlockNotice:
-			activity = block.Text
-		case conversation.BlockTool:
-			if tool := block.Tool; tool != nil {
-				activity = cmp.Or(tool.Summary, tool.Name)
+		case conversation.BlockAssistant, conversation.BlockError, conversation.BlockNotice, conversation.BlockTool:
+			var err error
+			if preview.activity, err = presentation.present(block); err != nil {
+				return nil, err
+			}
+			if tool, ok := preview.activity[0].(*toolBlock); ok && pending[conversation.BlockKey(block.RunID, block.ID)] {
+				tool.rows[0].awaitingApproval = true
+				tool.refresh(&tool.rows[0])
 			}
 		}
 	}
-	if prompt != "" {
-		add("You · "+prompt, theme.Context)
-	}
-	if activity != "" {
-		add("Flame · "+activity, theme.Text)
-	}
-	return rows
+	return preview, nil
 }

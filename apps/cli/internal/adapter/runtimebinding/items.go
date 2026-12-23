@@ -45,6 +45,46 @@ func (r *Connection) ReadRunTranscript(ctx context.Context, key protocol.Session
 	return blocks, nil
 }
 
+const openingPromptRuneLimit = 400
+
+// ReadOpeningPrompts returns the start of the prompt that opened each root Run.
+// A Run that Runtime opened by itself has none.
+func (r *Connection) ReadOpeningPrompts(ctx context.Context, key protocol.SessionKey) (map[string]string, error) {
+	request := protocol.ListItemsRequest{
+		SessionKey: key, IncludeChildren: new(false), Kind: []protocol.ItemKind{protocol.ItemUser},
+		PageQuery: protocol.PageQuery{Limit: new(conversation.MaximumPageRows)}, Order: protocol.ItemOrderDesc,
+	}
+	prompts := make(map[string]string)
+	for page, err := range r.itemPages(ctx, request) {
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range page.Data {
+			if err := r.resolveItemBody(ctx, &item); err != nil {
+				return nil, err
+			}
+			if delivery := item.Body.Delivery; delivery == nil || delivery.Origin != protocol.DeliveryOpening {
+				continue
+			}
+			prompts[item.RunID] = truncateRunes(openingPrompt(item.Body.Blocks), openingPromptRuneLimit)
+		}
+	}
+	return prompts, nil
+}
+
+func openingPrompt(blocks []protocol.Block) string {
+	var prompt, files []string
+	for _, block := range blocks {
+		switch {
+		case block.Kind == protocol.BlockText:
+			prompt = append(prompt, block.Text)
+		case block.Content != nil:
+			files = append(files, "@"+cmp.Or(block.Label, block.Content.Name, string(block.Kind)))
+		}
+	}
+	return cmp.Or(strings.TrimSpace(strings.Join(prompt, "\n\n")), strings.Join(files, " "))
+}
+
 func (r *Connection) RecentAssistantReplies(ctx context.Context, key protocol.SessionKey) iter.Seq2[conversation.Block, error] {
 	request := protocol.ListItemsRequest{
 		SessionKey: key, IncludeChildren: new(false), Kind: []protocol.ItemKind{protocol.ItemAssistant},

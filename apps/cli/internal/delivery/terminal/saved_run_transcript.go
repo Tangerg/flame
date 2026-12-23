@@ -10,7 +10,7 @@ import (
 )
 
 func (a *app) showSavedRunTranscript(run conversation.Run) {
-	presentation := a.transcript.blockPresentation()
+	presentation := a.transcript.blockPresentation().passive()
 	width := a.transcript.readerWidth()
 	a.reader.show(&readerQuery{
 		status: "loading saved run transcript",
@@ -27,20 +27,15 @@ func (a *app) showSavedRunTranscript(run conversation.Run) {
 // A saved Run opens the way the conversation showed it. Its arguments, times
 // and complete results stay one key away.
 func savedRunDocument(run conversation.Run, blocks []conversation.Block, presentation blockPresentation, width int) (readerDocument, error) {
+	facts := joinStatusLabels(cmp.Or(string(run.Outcome.Kind), string(run.Status)), run.Model)
 	document := readerDocument{
-		Title:  "Run " + shortIdentity(run.ID),
-		Detail: joinStatusLabels(cmp.Or(string(run.Outcome.Kind), string(run.Status)), run.Model),
+		Title:  "Saved run",
+		Detail: joinStatusLabels(facts, compactRelativeAge(run.CreatedAt)),
 		prose:  true, alternate: "details",
 	}
-	details := readerDocument{Title: document.Title, Detail: document.Detail, alternate: "conversation"}
+	details := readerDocument{Title: document.Title, Detail: joinStatusLabels(facts, run.ID), alternate: "conversation"}
 	history := newTranscriptHistory()
 	history.Observe(run)
-	theme := presentation.Theme
-	// Nothing unfolds here, so a row must not look as if it did.
-	presentation.Glyphs.Collapsed = presentation.Glyphs.Bullet
-	presentation.Image = func(image conversation.InlineImage) grid.Drawable {
-		return newNoteBlock(theme, "image", inlineImageLabel(image), theme.Text)
-	}
 	for _, block := range blocks {
 		presentation.Speaker = history.Speaker(block)
 		rendered, err := presentation.present(block)
@@ -61,6 +56,16 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 	}
 	document.details = &details
 	return document, nil
+}
+
+// passive presents blocks outside the conversation. Nothing unfolds there, so
+// a row must not look as if it did.
+func (p blockPresentation) passive() blockPresentation {
+	p.Glyphs.Collapsed = p.Glyphs.Bullet
+	p.Image = func(image conversation.InlineImage) grid.Drawable {
+		return newNoteBlock(p.Theme, "image", inlineImageLabel(image), p.Theme.Text)
+	}
+	return p
 }
 
 func savedRunDetails(content grid.Drawable, width int) []toolSection {

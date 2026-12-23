@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -19,8 +20,12 @@ import (
 
 const sessionDelete keymap.Action = "delete-session"
 
-// Enough rows to separate the counts, the list, the input and its hints.
-const spacedDashboardRows = 26
+const (
+	// Enough rows to separate the counts, the list, the input and its hints.
+	spacedDashboardRows = 26
+	// Enough rows to separate a session's facts, prompt and reply.
+	spacedPreviewRows = 12
+)
 
 type sessionCenterPane struct {
 	keys           keymap.Map
@@ -30,7 +35,8 @@ type sessionCenterPane struct {
 	glyphs         kit.Glyphs
 	picker         *picker[conversation.Session]
 	catalog        sessionCatalog
-	preview        []text.Line
+	preview        *sessionPreview
+	previewFailure string
 	dashboard      *agentDashboard
 	loadMore       func()
 	toggleFavorite func(conversation.Session)
@@ -55,7 +61,7 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 			if dashboard != nil {
 				return dashboard.label(session)
 			}
-			label := cmp.Or(statusLineText(session.Title), shortIdentity(session.ID))
+			label := displayTitle(session)
 			if session.Favorite {
 				label = "Favorite · " + label
 			}
@@ -79,6 +85,7 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 	center.picker = newPicker(theme, glyphs, config)
 	center.picker.total = func() int { return len(center.catalog.items) }
 	center.picker.hint = "loaded sessions"
+	center.picker.align = layout.Start
 	center.picker.indicator = center.agentIndicator
 	return center
 }
@@ -243,7 +250,7 @@ func (b *sessionBrowser) refreshPreview() {
 	if pane.dashboard != nil {
 		pane.selectAgent(selected)
 	} else {
-		pane.preview = nil
+		pane.preview, pane.previewFailure = nil, ""
 	}
 	if !ok {
 		b.tasks.operations.Cancel(sessionPreviewOperation)
@@ -267,10 +274,12 @@ func (b *sessionBrowser) loadPreview(sessionID string) {
 				}
 			}
 		}
+		pane.previewFailure = ""
+		if err == nil {
+			pane.preview, err = previewSession(snapshot, b.presentation())
+		}
 		if err != nil {
-			pane.preview = []text.Line{text.Of("Preview unavailable · "+statusLineText(err.Error()), b.theme.Warning)}
-		} else {
-			pane.preview = agentPreview(snapshot, b.theme, b.glyphs)
+			pane.preview, pane.previewFailure = nil, "Preview unavailable · "+statusLineText(err.Error())
 		}
 		pane.Element().Invalidate()
 	})
@@ -290,43 +299,47 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 		view.Text(0, 1, "No loaded sessions", s.theme.Muted)
 		return
 	}
-	title := cmp.Or(statusLineText(session.Title), workspaceName(displayWorkspace(session.Workspace)))
+	title := cmp.Or(statusLineText(session.Title), session.ID)
 	if d := s.dashboard; d != nil {
 		title = d.title(session)
 		if d.currentID == session.ID {
 			title += " · current session"
 		}
 	}
-	rows := []text.Line{text.Of(statusLineText(title), s.theme.Strong)}
-	if s.dashboard == nil {
-		rows = append(rows, text.Of(session.ID, s.theme.Subtle))
+	line := func(value string, style grid.Style) kit.Split {
+		return kit.Split{Start: text.Of(value, style), Ellipsis: s.glyphs.Ellipsis}
 	}
-	if s.dashboard == nil || height >= len(s.preview)+3 {
-		detail := joinStatusLabels(session.Model, string(session.Status))
-		if s.dashboard != nil {
-			detail = joinStatusLabels(detail, shortIdentity(session.ID))
-		} else {
-			detail = joinStatusLabels(detail, "updated "+compactRelativeAge(session.UpdatedAt))
+	// Below the list, its selected row already shows the whole title.
+	gap, heading := kit.Gap(0), grid.Drawable(kit.Gap(1))
+	if height >= spacedPreviewRows {
+		gap, heading = 1, line(statusLineText(title), s.theme.Strong)
+	}
+	rows := kit.Stack{heading}
+	stats := joinStatusLabels(agentState(session), session.Model)
+	if s.preview != nil {
+		stats = joinStatusLabels(stats, s.preview.stats)
+	}
+	rows = append(rows, line(fitWorkspace(session.Workspace, width, s.glyphs.Ellipsis), s.theme.Subtle), line(stats, s.theme.Subtle))
+	switch {
+	case s.previewFailure != "":
+		rows = append(rows, gap, line(s.previewFailure, s.theme.Warning))
+	case s.preview == nil:
+		rows = append(rows, gap, line("Loading activity…", s.theme.Muted))
+	default:
+		if len(s.preview.attention) > 0 {
+			rows = append(rows, gap)
 		}
-		rows = append(rows, text.Of(displayWorkspace(session.Workspace), s.theme.Context), text.Of(detail, s.theme.Subtle))
-	}
-	if s.preview == nil {
-		rows = append(rows, text.Of("Loading activity…", s.theme.Muted))
-	} else {
-		rows = append(rows, s.preview...)
-	}
-	for i, row := range rows {
-		if i >= height {
-			break
+		for _, notice := range s.preview.attention {
+			rows = append(rows, kit.Split{Start: notice, Ellipsis: s.glyphs.Ellipsis})
 		}
-		if i == len(rows)-1 && i >= 3 {
-			for offset, wrapped := range row.Preview(width, height-i, s.glyphs.Ellipsis) {
-				wrapped.Draw(view, 0, i+offset)
-			}
-		} else {
-			row.Truncate(width, s.glyphs.Ellipsis).Draw(view, 0, i)
+		if s.preview.prompt != nil {
+			rows = append(rows, gap, s.preview.prompt)
+		}
+		if len(s.preview.activity) > 0 {
+			rows = append(append(rows, gap), s.preview.activity...)
 		}
 	}
+	rows.Draw(view)
 }
 
 func (s *sessionCenterPane) Handle(event input.Event) bool {

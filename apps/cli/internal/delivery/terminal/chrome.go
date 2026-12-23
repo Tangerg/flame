@@ -96,7 +96,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int) (shown
 		width = min(column, width) - contentGutter
 		view = view.Sub(grid.Area(contentGutter, 0, width, 1))
 		view.Fill(view.Bounds(), theme.Sunken)
-		theme.Accent.BG, theme.Text.BG, theme.Muted.BG = theme.Sunken.BG, theme.Sunken.BG, theme.Sunken.BG
+		theme = onSurface(theme, theme.Sunken)
 	}
 	available := width
 	if len(s.changes) > 0 {
@@ -125,15 +125,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int) (shown
 		title = append(title, text.Of("  "+name, s.theme.Text)...)
 		title = title.Truncate(min(available, max(headerMinWidth, available/2)), s.glyphs.Ellipsis)
 	}
-	workspace := statusLineText(displayWorkspace(s.session.Workspace))
-	if title.Width()+text.Width(gap)+text.Width(workspace) > available {
-		short := s.session.Workspace
-		leaf := path.Base(strings.ReplaceAll(short.Path, "\\", "/"))
-		if leaf != "." && leaf != "/" && leaf != short.Path {
-			short.Path = s.glyphs.Ellipsis + "/" + leaf
-			workspace = statusLineText(displayWorkspace(short))
-		}
-	}
+	workspace := fitWorkspace(s.session.Workspace, available-title.Width()-text.Width(gap), s.glyphs.Ellipsis)
 	used := title.Draw(view, 0, 0)
 	if remaining := available - used - text.Width(gap); remaining > text.Width(s.glyphs.Ellipsis) {
 		used += view.Text(used, 0, gap, s.theme.Subtle)
@@ -202,6 +194,17 @@ func displayWorkspace(value workspace.Workspace) string {
 		return path + "  ·  missing"
 	}
 	return path
+}
+
+// fitWorkspace keeps the directory's own name when the whole path has no room.
+func fitWorkspace(value workspace.Workspace, width int, ellipsis string) string {
+	label := statusLineText(displayWorkspace(value))
+	leaf := path.Base(strings.ReplaceAll(value.Path, "\\", "/"))
+	if text.Width(label) <= width || leaf == "." || leaf == "/" || leaf == value.Path {
+		return label
+	}
+	value.Path = ellipsis + "/" + leaf
+	return statusLineText(displayWorkspace(value))
 }
 
 func compactUsageLabel(usage conversation.Usage, glyphs kit.Glyphs) string {

@@ -52,11 +52,11 @@ func (a *app) newShellPicker() *shellCatalog {
 			}
 			return ok
 		},
-		preview: func(sh protocol.Shell, width int) []text.Line {
+		preview: func(sh protocol.Shell, width int) kit.Stack {
 			status := shellStatus(sh.State, sh.ExitCode, sh.Signal)
 			lines := []text.Line{text.Of(status+format.Separator+sh.ID, theme.Muted), text.Of(sh.RunID, theme.Text).Truncate(width, glyphs.Ellipsis)}
 			command := text.Of(statusLineText(sh.Title), theme.Strong)
-			return append(lines, command.Preview(width, 2, glyphs.Ellipsis)...)
+			return previewLines(append(lines, command.Preview(width-previewInset(glyphs), 2, glyphs.Ellipsis)...), glyphs)
 		},
 		choose: a.openShell,
 	})

@@ -3,12 +3,13 @@ package terminal
 import (
 	"cmp"
 	"context"
-	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -22,16 +23,35 @@ const forkRun keymap.Action = "fork-run"
 const timelineDialogHeight = 20
 
 type timelineEntry struct {
-	Run          conversation.Run
-	RootPosition int
-	RootTotal    int
-	Depth        int
+	Run    conversation.Run
+	Prompt string
+	Depth  int
+}
+
+func (e timelineEntry) label(glyphs kit.Glyphs) string {
+	if e.Depth > 0 {
+		task := cmp.Or(statusLineText(e.Run.TaskLabel), "Subagent "+shortIdentity(e.Run.ID))
+		return strings.Repeat("  ", e.Depth-1) + glyphs.Bullet + " " + task
+	}
+	if prompt := statusLineText(e.Prompt); prompt != "" {
+		return prompt
+	}
+	if e.Run.GoalID != "" {
+		return "Goal round"
+	}
+	return "Run " + shortIdentity(e.Run.ID)
+}
+
+func (e timelineEntry) detail() string {
+	age := compactRelativeAge(e.Run.CreatedAt)
+	if e.Run.Outcome.Kind == runoutcome.Completed {
+		return age
+	}
+	return cmp.Or(string(e.Run.Outcome.Kind), string(e.Run.Status)) + format.Separator + age
 }
 
 type timelinePane struct {
 	group  *scene.Group
-	theme  kit.Theme
-	glyphs kit.Glyphs
 	picker *picker[timelineEntry]
 	keys   keymap.Map
 	fork   func(timelineEntry)
@@ -39,46 +59,29 @@ type timelinePane struct {
 }
 
 func newTimelinePane(theme kit.Theme, glyphs kit.Glyphs, jump func(timelineEntry), fork func(timelineEntry)) *timelinePane {
-	pane := &timelinePane{theme: theme, glyphs: glyphs, fork: fork}
+	pane := &timelinePane{fork: fork}
 	pane.keys.Bind(forkRun, input.Alt.Rune('f'))
 	pane.keys.SetPressOnly(forkRun, true)
 	pane.picker = newPicker(theme, glyphs, pickerConfig[timelineEntry]{
-		placeholder: "search runs",
-		label: func(entry timelineEntry) string {
-			if entry.Depth > 0 {
-				return strings.Repeat("  ", entry.Depth-1) + glyphs.Bullet + " Subagent · " + shortIdentity(entry.Run.ID)
-			}
-			return fmt.Sprintf("Run %d of %d · %s", entry.RootPosition, entry.RootTotal, shortIdentity(entry.Run.ID))
-		},
-		detail: func(entry timelineEntry) string {
-			detail := cmp.Or(string(entry.Run.Outcome.Kind), string(entry.Run.Status))
-			if entry.Run.Model != "" {
-				detail = entry.Run.Model + format.Separator + detail
-			}
-			if entry.Depth > 0 {
-				detail += " · parent " + shortIdentity(entry.Run.Lineage.ParentRunID())
-			}
-			return detail
-		},
-		same:   func(a, b timelineEntry) bool { return a.Run.ID == b.Run.ID },
-		choose: jump,
+		placeholder: "search prompts",
+		label:       func(entry timelineEntry) string { return entry.label(glyphs) },
+		detail:      timelineEntry.detail,
+		same:        func(a, b timelineEntry) bool { return a.Run.ID == b.Run.ID },
+		choose:      jump,
 	})
-	pane.picker.hint = "runs"
 	return pane
 }
 
-func (t *timelinePane) SetRuns(runs []conversation.Run) {
-	t.picker.Reset()
-	t.picker.SetItems(buildTimelineEntries(runs))
+func (t *timelinePane) SetLive(live bool) {
+	t.live = live
+	t.picker.hint = "· enter open"
+	if !live {
+		t.picker.hint += format.Separator + firstKey(&t.keys, forkRun) + " fork"
+	}
+	t.picker.hint += " · esc close"
 }
 
-func (t *timelinePane) RefreshRuns(runs []conversation.Run) {
-	t.picker.SetItems(buildTimelineEntries(runs))
-}
-
-func (t *timelinePane) SetLive(live bool) { t.live = live }
-
-func buildTimelineEntries(runs []conversation.Run) []timelineEntry {
+func buildTimelineEntries(runs []conversation.Run, prompts map[string]string) []timelineEntry {
 	children := make(map[string][]conversation.Run)
 	var roots []conversation.Run
 	for _, run := range runs {
@@ -89,46 +92,26 @@ func buildTimelineEntries(runs []conversation.Run) []timelineEntry {
 		}
 	}
 	entries := make([]timelineEntry, 0, len(runs))
-	for index := len(roots) - 1; index >= 0; index-- {
-		root := roots[index]
-		entries = append(entries, timelineEntry{
-			Run: root.Clone(), RootPosition: index + 1, RootTotal: len(roots),
-		})
-		appendTimelineDescendants(&entries, children, root.ID, index+1, len(roots), 1)
+	for _, root := range slices.Backward(roots) {
+		entries = append(entries, timelineEntry{Run: root.Clone(), Prompt: prompts[root.ID]})
+		appendTimelineDescendants(&entries, children, root.ID, 1)
 	}
 	return entries
 }
 
-func appendTimelineDescendants(
-	entries *[]timelineEntry,
-	children map[string][]conversation.Run,
-	parentID string,
-	rootPosition, rootTotal, depth int,
-) {
+func appendTimelineDescendants(entries *[]timelineEntry, children map[string][]conversation.Run, parentID string, depth int) {
 	for _, child := range children[parentID] {
-		*entries = append(*entries, timelineEntry{
-			Run: child.Clone(), RootPosition: rootPosition, RootTotal: rootTotal, Depth: depth,
-		})
-		appendTimelineDescendants(entries, children, child.ID, rootPosition, rootTotal, depth+1)
+		*entries = append(*entries, timelineEntry{Run: child.Clone(), Depth: depth})
+		appendTimelineDescendants(entries, children, child.ID, depth+1)
 	}
 }
 
 func (t *timelinePane) Element() scene.Element {
 	if t.group == nil {
-		footer := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
-			hint := "enter view run output"
-			if t.live {
-				hint = "live run tree · " + hint
-			} else {
-				hint += " · " + firstKey(&t.keys, forkRun) + " fork from run"
-			}
-			kit.Label{Text: hint + " · esc close", Style: t.theme.Subtle, Ellipsis: t.glyphs.Ellipsis}.Draw(frame.View)
-		}})
 		t.group = scene.NewGroup(scene.GroupConfig{
-			Axis:  layout.Down,
-			Items: []scene.Item{{Element: t.picker.Element(), Size: layout.Flex(1)}, {Element: footer, Size: layout.Fixed(1)}},
+			Items: []scene.Item{{Element: t.picker.Element(), Size: layout.Flex(1)}},
 			Element: scene.ElementConfig{
-				Measure: layout.MeasureRows(func(int) int { return pickerRows(t.picker.Filter().Len()) + 1 }),
+				Measure: layout.MeasureRows(t.picker.rows),
 				Preview: func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: t.Handle(event.Input())} },
 			},
 		})
@@ -152,9 +135,10 @@ func (t *timelinePane) Handle(event input.Event) bool {
 }
 
 type timelineDialog struct {
-	pane   *timelinePane
-	dialog *base.Dialog
-	runs   []conversation.Run
+	pane    *timelinePane
+	dialog  *base.Dialog
+	runs    []conversation.Run
+	prompts map[string]string
 }
 
 func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, jump, fork func(timelineEntry)) *timelineDialog {
@@ -169,11 +153,12 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 	t.pane = newTimelinePane(theme, glyphs, chosen(jump), chosen(fork))
 	t.dialog = stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:   "Current session timeline",
+			Title:   "Timeline",
 			Content: t.pane.Element(),
 			Dismissed: func() {
-				t.runs = nil
-				t.pane.SetRuns(nil)
+				t.runs, t.prompts = nil, nil
+				t.pane.picker.Reset()
+				t.present()
 			},
 		},
 		Scope:  theme.Scope(),
@@ -184,17 +169,19 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 	return t
 }
 
-func (t *timelineDialog) show(runs []conversation.Run, live bool) {
-	t.runs = runs
+func (t *timelineDialog) present() {
+	t.pane.picker.SetItems(buildTimelineEntries(t.runs, t.prompts))
+}
+
+func (t *timelineDialog) show(history timelineHistory, live bool) {
+	t.runs, t.prompts = history.runs, history.prompts
 	t.pane.SetLive(live)
-	t.pane.SetRuns(runs)
+	t.pane.picker.Reset()
+	t.present()
 	t.dialog.Show()
 }
 
-func (t *timelineDialog) refresh(runs []conversation.Run, live bool) {
-	if !t.dialog.Open() {
-		return
-	}
+func (t *timelineDialog) refresh(runs []conversation.Run, turns []turnChoice, live bool) {
 	positions := make(map[string]int, len(t.runs))
 	for position, run := range t.runs {
 		positions[run.ID] = position
@@ -206,8 +193,13 @@ func (t *timelineDialog) refresh(runs []conversation.Run, live bool) {
 			t.runs = append(t.runs, run)
 		}
 	}
+	for _, turn := range turns {
+		if t.prompts[turn.origin.run] == "" {
+			t.prompts[turn.origin.run] = turn.source
+		}
+	}
 	t.pane.SetLive(live)
-	t.pane.RefreshRuns(t.runs)
+	t.present()
 }
 
 func (a *app) buildTimeline(theme kit.Theme, glyphs kit.Glyphs) {
@@ -233,22 +225,32 @@ func (a *app) buildTimeline(theme kit.Theme, glyphs kit.Glyphs) {
 	)
 }
 
+type timelineHistory struct {
+	runs    []conversation.Run
+	prompts map[string]string
+}
+
 func (a *app) ShowTimeline() {
-	sessionID := a.lifecycle.state.current.ID
+	key := a.lifecycle.state.current.Key()
 	if !a.tasks.session(sessionOutputOperation,
-		func(ctx context.Context) ([]conversation.Run, error) {
-			return a.runtime.ReadSessionRuns(ctx, sessionID)
+		func(ctx context.Context) (timelineHistory, error) {
+			runs, err := a.runtime.ReadSessionRuns(ctx, key.SessionID)
+			if err != nil || len(runs) == 0 {
+				return timelineHistory{}, err
+			}
+			prompts, err := a.runtime.ReadOpeningPrompts(ctx, key)
+			return timelineHistory{runs: runs, prompts: prompts}, err
 		},
-		func(runs []conversation.Run, err error) {
+		func(history timelineHistory, err error) {
 			if err != nil {
 				a.message("could not read the session timeline: " + err.Error())
 				return
 			}
-			if len(runs) == 0 {
+			if len(history.runs) == 0 {
 				a.message("the current session has no runs")
 				return
 			}
-			a.timeline.show(runs, a.runs.blocksAdmission())
+			a.timeline.show(history, a.runs.blocksAdmission())
 		},
 	) {
 		a.message(sessionOutputOperation.busy().Error())
@@ -256,7 +258,10 @@ func (a *app) ShowTimeline() {
 }
 
 func (a *app) refreshOpenTimeline() {
-	a.timeline.refresh(a.runs.conversation().Runs(), a.runs.blocksAdmission())
+	if !a.timeline.dialog.Open() {
+		return
+	}
+	a.timeline.refresh(a.runs.conversation().Runs(), a.transcript.turns(), a.runs.blocksAdmission())
 }
 
 const shortIdentityLength = 12

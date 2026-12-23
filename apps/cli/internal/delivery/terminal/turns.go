@@ -4,16 +4,26 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"time"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
+)
+
+const (
+	turnPreviewRows = 8
+	// The marker and an age take this much of a turn's row.
+	turnDetailWidth = 8
 )
 
 type turnChoice struct {
 	id     base.BlockID
 	origin entryOrigin
 	source string
+	at     time.Time
 }
 
 func (t *transcriptView) userTurn(id base.BlockID) (*userMessageBlock, bool) {
@@ -34,7 +44,7 @@ func (t *transcriptView) pinnedTurn(window base.TranscriptView) turnChoice {
 		id := t.content.ItemAt(i).ID()
 		if user, ok := t.userTurn(id); ok {
 			if id != first || row > t.entries[id].gap {
-				return turnChoice{id: id, origin: t.entries[id].origin, source: user.source}
+				return turnChoice{id: id, origin: t.entries[id].origin, source: user.source, at: user.at}
 			}
 			break
 		}
@@ -47,7 +57,7 @@ func (t *transcriptView) turns() []turnChoice {
 	for i := range t.content.Len() {
 		id := t.content.ItemAt(i).ID()
 		if user, ok := t.userTurn(id); ok {
-			turns = append(turns, turnChoice{id: id, origin: t.entries[id].origin, source: user.source})
+			turns = append(turns, turnChoice{id: id, origin: t.entries[id].origin, source: user.source, at: user.at})
 		}
 	}
 	return turns
@@ -57,56 +67,52 @@ func (a *app) newTurnPicker() *pickerDialog[turnChoice] {
 	return newPickerDialog(pickerDialogConfig[turnChoice]{
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
 		title: "Jump to turn", search: "search recent prompts",
-		where:  layout.Placement{Width: wideDialogWidth, Height: standardDialogHeight},
+		where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		label:  func(turn turnChoice) string { return statusLineText(turn.source) },
-		detail: func(turn turnChoice) string { return shortIdentity(turn.origin.run) },
-		preview: func(turn turnChoice, width int) []text.Line {
-			return a.transcript.previewTurn(turn.origin, width)
+		detail: func(turn turnChoice) string { return compactRelativeAge(turn.at) },
+		preview: func(turn turnChoice, width int) kit.Stack {
+			return a.transcript.previewTurn(turn, width)
 		},
-		choose: func(turn turnChoice) { a.goToTurn(turn.origin) },
+		previewRows: turnPreviewRows,
+		choose:      func(turn turnChoice) { a.goToTurn(turn.origin) },
 	})
 }
 
-func (t *transcriptView) previewTurn(origin entryOrigin, width int) []text.Line {
-	var prompt *userMessageBlock
-	var reply string
-	calls := 0
+// previewTurn shows how the turn was answered. The row above it holds the
+// prompt unless that is too long for one line.
+func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
+	var found bool
+	var last grid.Drawable
 	for i := range t.content.Len() {
 		id := t.content.ItemAt(i).ID()
 		entry := t.entries[id]
-		if user, ok := t.userTurn(id); ok {
-			if prompt != nil {
+		if _, ok := t.userTurn(id); ok {
+			if found {
 				break
 			}
-			if entry.origin == origin {
-				prompt = user
-			}
+			found = entry.origin == turn.origin
 			continue
 		}
-		if prompt == nil || entry.origin.run != origin.run {
+		if !found || entry.origin.run != turn.origin.run {
 			continue
 		}
-		switch block := entry.content.(type) {
-		case *markdownBlock:
-			if block.assistant {
-				reply = block.source
-			}
-		case *toolBlock:
-			calls += len(block.rows)
+		if message, ok := entry.content.(*markdownBlock); ok && message.assistant {
+			last = message.insetBody()
+		} else if _, reply := last.(kit.Indent); !reply {
+			last = entry.content
 		}
 	}
-	if prompt == nil {
-		return []text.Line{text.Of("Turn no longer in the live transcript", t.theme.Warning)}
+	if !found {
+		return previewLines([]text.Line{text.Of("Turn no longer in the live transcript", t.theme.Warning)}, t.glyphs)
 	}
-	promptLine := append(text.Of("You    ", t.theme.Accent), text.Of(statusLineText(prompt.source), t.theme.Strong)...)
-	lines := promptLine.Preview(width, 2, t.glyphs.Ellipsis)
-	if reply != "" {
-		lines = append(lines, append(text.Of("Flame  ", t.theme.Info), text.Of(statusLineText(reply), t.theme.Text)...))
+	var preview kit.Stack
+	if text.Width(statusLineText(turn.source)) > width-turnDetailWidth {
+		preview = append(preview, newPromptExcerpt(t.theme, t.glyphs, turn.source))
 	}
-	if calls > 0 {
-		lines = append(lines, text.Of(countedNoun(calls, "tool call"), t.theme.Muted))
+	if last != nil {
+		preview = append(preview, last)
 	}
-	return lines
+	return preview
 }
 
 func (a *app) showTurns() {

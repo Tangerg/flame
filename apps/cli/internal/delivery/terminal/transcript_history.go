@@ -1,25 +1,30 @@
 package terminal
 
 import (
+	"cmp"
+
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
 type transcriptHistory struct {
 	lineages map[string]conversation.RunLineage
+	tasks    map[string]string
 }
 
 func newTranscriptHistory() transcriptHistory {
 	return transcriptHistory{
 		lineages: make(map[string]conversation.RunLineage),
+		tasks:    make(map[string]string),
 	}
 }
 
 func (h *transcriptHistory) Reset() {
 	clear(h.lineages)
+	clear(h.tasks)
 }
 
 func (h *transcriptHistory) ReplaceRuns(runs []conversation.Run) {
-	clear(h.lineages)
+	h.Reset()
 	for _, run := range runs {
 		h.Observe(run)
 	}
@@ -27,6 +32,7 @@ func (h *transcriptHistory) ReplaceRuns(runs []conversation.Run) {
 
 func (h *transcriptHistory) Observe(run conversation.Run) {
 	h.lineages[run.ID] = run.Lineage
+	h.tasks[run.ID] = statusLineText(run.TaskLabel)
 }
 
 func (h *transcriptHistory) root(runID string) bool {
@@ -45,13 +51,13 @@ func (h *transcriptHistory) Speaker(block conversation.Block) string {
 			return assistantSpeaker
 		}
 	}
-	identity := shortIdentity(block.RunID)
+	task := cmp.Or(h.tasks[block.RunID], shortIdentity(block.RunID))
 	switch block.Kind {
 	case conversation.BlockUser:
-		return "subagent input · " + identity
+		return "subagent input · " + task
 	case conversation.BlockReasoning:
-		return "Subagent thinking · " + identity
+		return "Subagent thinking · " + task
 	default:
-		return "subagent · " + identity
+		return "subagent · " + task
 	}
 }

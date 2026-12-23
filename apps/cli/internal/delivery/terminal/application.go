@@ -457,7 +457,8 @@ func (a *app) buildSessionPicker(theme kit.Theme, glyphs kit.Glyphs, replayPolic
 		runtime:      a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, stack: &a.stack, theme: theme, glyphs: glyphs,
 		clipboard: a.loop.Clipboard(), notify: a.message, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
-		switchTo: a.lifecycle.switchSession,
+		switchTo:     a.lifecycle.switchSession,
+		presentation: func() blockPresentation { return a.transcript.blockPresentation().passive() },
 	}
 	a.sessions.agentEdits = newDraftSession(a.sessions.catalogNotice)
 }

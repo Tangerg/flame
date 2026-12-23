@@ -98,7 +98,10 @@ func (a *app) raiseAttention(signal attentionSignal) {
 }
 
 func (a *app) setWindowTitle() {
-	title := "flame — " + displayTitle(a.lifecycle.state.current)
+	title := "flame"
+	if session := a.lifecycle.state.current; session.ID != "" {
+		title += " — " + displayTitle(session)
+	}
 	if marker := a.attention.Marker(); marker != "" {
 		title += format.Separator + marker
 	}

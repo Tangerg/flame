@@ -123,8 +123,12 @@ func promptSearchLabel(message authoring.Message) string {
 	return strings.ReplaceAll(promptSearchSource(message), "\n", " ")
 }
 
-func (p *promptView) previewPrompt(message authoring.Message, query string, width int) []text.Line {
+// previewPrompt is empty when the prompt fits a row of labelWidth.
+func (p *promptView) previewPrompt(message authoring.Message, query string, width, labelWidth int) kit.Stack {
 	source := promptSearchSource(message)
+	if !strings.Contains(source, "\n") && text.Width(source) <= labelWidth {
+		return nil
+	}
 	// Replacing each LF with one space keeps match offsets in the original lines.
 	match, _ := fuzzy.Score(query, strings.ReplaceAll(source, "\n", " "))
 	start := 0
@@ -151,26 +155,26 @@ func (p *promptView) previewPrompt(message authoring.Message, query string, widt
 		if start < len(message.Text) && multiline {
 			prefix = text.Of(fmt.Sprintf("%d  ", number), p.theme.Subtle)
 		}
-		room := max(width-prefix.Width(), 1)
+		room := max(width-previewInset(p.box.Glyphs)-prefix.Width(), 1)
 		if len(offsets) > 0 {
 			if column := body.ColumnOf(offsets[len(offsets)-1]); column >= room {
 				from := body.OffsetAt(column - room/3)
 				body = append(text.Of(ellipsis, p.theme.Muted), body.Slice(from, len(line))...)
 			}
 		}
-		for i, row := range body.Preview(room, pickerPreviewRows-len(rows), ellipsis) {
+		for i, row := range body.Preview(room, defaultPreviewRows-len(rows), ellipsis) {
 			if i == 1 {
 				prefix = text.Of(strings.Repeat(" ", prefix.Width()), p.theme.Subtle)
 			}
 			rows = append(rows, append(prefix, row...))
 		}
-		if len(rows) >= pickerPreviewRows {
+		if len(rows) >= defaultPreviewRows {
 			break
 		}
 		number++
 		start += len(line) + 1
 	}
-	return rows
+	return previewLines(rows, p.box.Glyphs)
 }
 
 func (p *promptView) historyPanel() scene.Element {

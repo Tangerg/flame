@@ -12,6 +12,8 @@ type Run struct {
 	SessionID       string
 	HistoryID       string
 	Lineage         RunLineage
+	TaskLabel       string
+	GoalID          string
 	Provider        string
 	Model           string
 	ReasoningEffort string
@@ -70,7 +72,8 @@ func (r Run) Clone() Run {
 }
 
 func (r Run) Equal(other Run) bool {
-	return r.ID == other.ID && r.SessionID == other.SessionID && r.HistoryID == other.HistoryID && r.Lineage == other.Lineage && r.Provider == other.Provider &&
+	return r.ID == other.ID && r.SessionID == other.SessionID && r.HistoryID == other.HistoryID && r.Lineage == other.Lineage &&
+		r.TaskLabel == other.TaskLabel && r.GoalID == other.GoalID && r.Provider == other.Provider &&
 		r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
 		r.Status == other.Status && r.Stopping == other.Stopping && r.Recovering == other.Recovering && equalAction(r.Actions.Steer, other.Actions.Steer) && equalAction(r.Actions.Cancel, other.Actions.Cancel) && equalAction(r.Actions.Respond, other.Actions.Respond) &&
 		r.CreatedAt.Equal(other.CreatedAt) && r.FinishedAt.Equal(other.FinishedAt) &&

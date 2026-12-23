@@ -50,6 +50,7 @@ type sessionBrowser struct {
 	theme        kit.Theme
 	glyphs       kit.Glyphs
 	clipboard    program.Clipboard
+	presentation func() blockPresentation
 
 	notify       func(string)
 	adoptCurrent func(conversation.Session)

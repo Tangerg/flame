@@ -1,8 +1,10 @@
 package terminal
 
 import (
+	"cmp"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -60,8 +62,12 @@ type picker[T any] struct {
 	label     func(T) string
 	detail    func(T) string
 	hint      string
+	align     layout.Align
 	empty     func() string
 	renderer  base.CompletionRenderer
+
+	preview     func(T, int) kit.Stack
+	previewRows int
 }
 
 type pickerConfig[T any] struct {
@@ -73,10 +79,15 @@ type pickerConfig[T any] struct {
 	detail      func(T) string
 	same        func(T, T) bool
 	choose      func(T)
+	// preview shows what the highlighted row leaves out. It is empty when the
+	// row already says everything.
+	preview     func(item T, width int) kit.Stack
+	previewRows int
 }
 
 func newPicker[T any](theme kit.Theme, glyphs kit.Glyphs, config pickerConfig[T]) *picker[T] {
-	p := &picker[T]{theme: theme, glyphs: glyphs, label: config.label, detail: config.detail}
+	p := &picker[T]{theme: theme, glyphs: glyphs, label: config.label, detail: config.detail, align: layout.End,
+		preview: config.preview, previewRows: cmp.Or(config.previewRows, defaultPreviewRows)}
 	if config.footer.IsZero() {
 		config.footer = scene.NewElement(scene.ElementConfig{Paint: p.footer})
 	}
@@ -86,20 +97,64 @@ func newPicker[T any](theme kit.Theme, glyphs kit.Glyphs, config pickerConfig[T]
 		Source: config.source, Status: config.status,
 	})
 	p.group = scene.NewGroup(scene.GroupConfig{
-		Items: []scene.Item{{Element: p.Picker.Element()}, {Element: config.footer}},
-		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
-			footer := min(1, max(0, space.Y-2))
-			gap := 0
-			if space.Y >= spacedPickerRows {
-				gap = 1
-			}
-			return []image.Rectangle{grid.Area(0, 0, space.X, space.Y-footer-gap), grid.Area(0, space.Y-footer, space.X, footer)}
-		},
+		Items:   []scene.Item{{Element: p.Picker.Element()}, {Element: scene.NewElement(scene.ElementConfig{Paint: p.drawPreview})}, {Element: config.footer}},
+		Layout:  p.layout,
+		Element: scene.ElementConfig{Measure: layout.MeasureRows(p.rows)},
 	})
 	return p
 }
 
-const spacedPickerRows = 10
+const (
+	spacedPickerRows   = 10
+	previewPickerRows  = 7
+	defaultPreviewRows = 4
+)
+
+// rows sizes for the unfiltered list so typing never moves the search field.
+func (p *picker[T]) rows(width int) int {
+	rows := 3 + max(p.Filter().Len(), 1)
+	if p.previews(width) {
+		rows += 1 + p.previewRows
+	}
+	return rows
+}
+
+func (p *picker[T]) previews(width int) bool {
+	return p.preview != nil && slices.ContainsFunc(p.Filter().Items(), func(item T) bool { return len(p.preview(item, width)) > 0 })
+}
+
+func (p *picker[T]) layout(space image.Point, _ []scene.Item) []image.Rectangle {
+	footer, gap, preview := min(1, max(0, space.Y-2)), 0, 0
+	if space.Y >= min(spacedPickerRows, p.rows(space.X)) {
+		gap = 1
+	}
+	body := space.Y - footer - gap
+	if space.Y >= previewPickerRows && p.previews(space.X) {
+		preview = min(p.previewRows, max(space.Y/3, body-1-p.Filter().Len())-gap)
+		body -= preview + gap
+	}
+	return []image.Rectangle{
+		grid.Area(0, 0, space.X, body), grid.Area(0, body+gap, space.X, preview), grid.Area(0, space.Y-footer, space.X, footer),
+	}
+}
+
+func (p *picker[T]) drawPreview(frame scene.Frame) {
+	if item, ok := p.Current(); ok && p.preview != nil {
+		width, _ := frame.Size()
+		p.preview(item, width).Draw(frame.View)
+	}
+}
+
+// previewInset aligns a preview with the labels above it.
+func previewInset(glyphs kit.Glyphs) int { return text.Width(glyphs.Marker) + 1 }
+
+func previewLines(lines []text.Line, glyphs kit.Glyphs) kit.Stack {
+	stack := make(kit.Stack, 0, len(lines))
+	for _, line := range lines {
+		stack = append(stack, kit.Indent{Body: kit.Split{Start: line, Ellipsis: glyphs.Ellipsis}, Left: previewInset(glyphs)})
+	}
+	return stack
+}
 
 func (p *picker[T]) Element() scene.Element { return p.group.Element() }
 
@@ -130,7 +185,7 @@ func (p *picker[T]) footer(frame scene.Frame) {
 		}
 		label = label[:end]
 	}
-	kit.Label{Text: label, Style: p.theme.Subtle, Align: layout.End, Ellipsis: p.glyphs.Ellipsis}.Draw(frame.View)
+	kit.Label{Text: label, Style: p.theme.Subtle, Align: p.align, Ellipsis: p.glyphs.Ellipsis}.Draw(frame.View)
 }
 
 func (p *picker[T]) row(view grid.View, _ int, item T, match fuzzy.Match, selected bool) {

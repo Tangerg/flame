@@ -232,8 +232,8 @@ An automatically discovered workspace file cannot bind voice input.
 ### Reading
 
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
-On taller terminals the picker previews the question, latest reply and tool
-call count for the highlighted turn, even when the reply is folded.
+On taller terminals the picker previews the highlighted turn's latest reply,
+even when it is folded.
 When a prompt scrolls out of view, its first line stays in the header,
 even while a reply is arriving. Click it to return to the start of the turn.
 By default the conversation uses up to 120 columns. At 156 columns and
@@ -521,8 +521,8 @@ opens the timeline if the composer is empty and the transcript has entries.
 ### Sessions
 
 Press `Ctrl+R` or run `/sessions` to search loaded sessions. The preview
-shows the selected session's workspace, latest prompt and reply, goal and
-pending decisions. `Esc` returns to the draft. You can browse while a Run
+shows the selected session's workspace, goal and pending decisions, then its
+latest prompt and reply as the conversation shows them. `Esc` returns to the draft. You can browse while a Run
 is active. Switching sessions leaves accepted work running in Runtime.
 Finish pending decisions and wait for queued prompts or remove them before
 switching away from an active Run.
@@ -599,9 +599,12 @@ The Workbench delivers queued replies after you close the dashboard. If you quit
 continue in Runtime. Reopen a session to recover its pending queue. Resolve
 pending decisions and local queued work before leaving the attached session.
 
-- `/timeline` browses Runs in the current Session. A saved Run opens as the
-  conversation showed it. Press `r` for tool arguments, times and results. Use
-  `flame sessions show <session-id>` for the complete saved transcript.
+- `/timeline` lists the prompts in the current Session, newest first, with
+  subagents below the Run that started them. Type to search. `Enter` opens a
+  saved Run as the conversation showed it, and `Alt+F` forks the Session from
+  it. In a saved Run, press `r` for tool arguments, times, results and the run
+  ID that `/rollback` takes. Use `flame sessions show <session-id>` for the
+  complete saved transcript.
 - The Workbench owns drafts, stashes, prompt history, and pending commands for
   the exact endpoint and Runtime store. History retains up to 1,000 prompts and
   16 MiB. Entering another Session loads its own draft.

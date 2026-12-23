@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -26,6 +27,7 @@ type userMessageBlock struct {
 	full, preview           kit.Stack
 	details                 entryDisclosure
 	surface                 grid.Style
+	at                      time.Time
 }
 
 var (
@@ -39,22 +41,25 @@ const (
 	reasoningSpeaker = "Thinking"
 )
 
-func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, block conversation.Block) *userMessageBlock {
-	m := &userMessageBlock{speaker: speaker, prompt: block.UserPrompt, source: block.Text, surface: theme.Sunken}
-	if len(block.Attachments) > 0 {
-		files := make([]string, 0, len(block.Attachments))
-		for _, item := range block.Attachments {
-			files = append(files, "@"+item.Name+format.Separator+item.MimeType)
-		}
-		if m.source != "" {
-			m.source += "\n\n"
-		}
-		m.source += strings.Join(files, "\n")
+func promptSource(block conversation.Block) string {
+	if len(block.Attachments) == 0 {
+		return block.Text
 	}
+	files := make([]string, 0, len(block.Attachments))
+	for _, item := range block.Attachments {
+		files = append(files, "@"+item.Name+format.Separator+item.MimeType)
+	}
+	source := strings.Join(files, "\n")
+	if block.Text != "" {
+		source = block.Text + "\n\n" + source
+	}
+	return source
+}
+
+func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, block conversation.Block) *userMessageBlock {
+	m := &userMessageBlock{speaker: speaker, prompt: block.UserPrompt, source: promptSource(block), surface: theme.Sunken, at: block.CreatedAt}
 	if speaker == selfSpeaker {
-		theme.Accent.BG = m.surface.BG
-		theme.Text.BG = m.surface.BG
-		theme.Muted.BG = m.surface.BG
+		theme = onSurface(theme, m.surface)
 	}
 	paragraph := kit.NewParagraph(m.source, theme.Text)
 	if speaker != selfSpeaker {
@@ -81,6 +86,24 @@ func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, blo
 		}
 		m.preview = kit.Stack{short, kit.Indent{Body: kit.Label{Text: label, Style: theme.Muted}, Left: paragraph.Indent}}
 	}
+	return m
+}
+
+func onSurface(theme kit.Theme, surface grid.Style) kit.Theme {
+	theme.Accent.BG, theme.Text.BG, theme.Muted.BG = surface.BG, surface.BG, surface.BG
+	return theme
+}
+
+const promptExcerptRows = 2
+
+// newPromptExcerpt names the prompt that a preview belongs to.
+func newPromptExcerpt(theme kit.Theme, glyphs kit.Glyphs, source string) *userMessageBlock {
+	surface := theme.Sunken
+	theme = onSurface(theme, surface)
+	m := &userMessageBlock{speaker: selfSpeaker, source: source, surface: surface, marker: text.Of(glyphs.Marker+" ", theme.Accent)}
+	paragraph := kit.NewParagraph(statusLineText(source), theme.Text)
+	paragraph.MaxRows, paragraph.Indent, paragraph.Ellipsis = promptExcerptRows, m.marker.Width(), glyphs.Ellipsis
+	m.full = kit.Stack{paragraph}
 	return m
 }
 
