@@ -98,7 +98,8 @@ export function RootRunOutcome({
     : null;
   const description = [
     failure?.headline !== t("runError.unknown") && failure?.headline,
-    unresolved && t("agent.runOutcome.checkBeforeRetry"),
+    unresolved?.some((effect) => effect.subject?.type !== "Invocation") &&
+      t("agent.runOutcome.checkBeforeRetry"),
   ]
     .filter(Boolean)
     .join(" ");

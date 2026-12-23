@@ -188,7 +188,7 @@ export const en = {
   "composer.persistence.recoveryRequired":
     "Saved drafts couldn’t be read before editing. Copy drafts before reloading to recover saved drafts.",
   "composer.persistence.copy": "Copy draft text",
-  "composer.unconfirmed": "This session can’t send messages while an action is unconfirmed.",
+  "composer.unconfirmed": "This session can’t take new messages. Continue in a new one.",
 
   "composer.placeholder": "Message Flame",
   "composer.placeholder.steer": "Add a follow-up…",
@@ -1082,7 +1082,8 @@ export const en = {
   "rpcError.timeout":
     "The request to the model provider timed out — check your connection and retry.",
   "rpcError.provider_unavailable": "The model service is temporarily unavailable.",
-  "rpcError.provider_rejected": "The model provider rejected the request as invalid.",
+  "rpcError.provider_rejected":
+    "The model service did not accept this request. Check your account balance and the model’s settings.",
   "rpcError.incomplete_output":
     "The model returned an empty or incomplete answer. Try asking for a shorter reply.",
   "rpcError.model_call_limit": "This run reached its model call limit.",

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"math"
 	"net"
 	"net/http"
@@ -185,7 +186,7 @@ func failure(err error) *modelprovider.Failure {
 		}
 	case unreachable && network.Timeout():
 		result.Kind = modelprovider.Timeout
-	case unreachable:
+	case unreachable, errors.Is(err, io.ErrUnexpectedEOF):
 		result.Kind = modelprovider.ProviderUnavailable
 	case result.Execution == coreinvocation.FailureNotExecuted:
 		// Scope's model dialect refused to construct the request before dispatch.
