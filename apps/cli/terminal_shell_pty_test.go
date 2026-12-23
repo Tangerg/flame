@@ -47,7 +47,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 23}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "follow the build log\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Build the workspace", "1. Allow once")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Build the workspace", "1. Allow once")
 	writeTerminalInput(t, session, "\r")
 	screen := waitForVisibleTerminalText(t, session, "compile running", "link ready", "进度 25%", "ctrl+c cancel", "f9 live")
 	rows := strings.Join(screen.Rows(), "\n")
@@ -71,14 +71,14 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "\x06stage 23\x03 here")
 	screen = waitForVisibleTerminalText(t, session, "keep this context", "preserve my draft here!", "f9 live")
 	clickTerminalLabel(t, session, screen, "f9 live")
-	screen = waitForVisibleTerminalText(t, session, "Reader", "stage 36", "进度 25%", "r details")
+	screen = waitForVisibleTerminalText(t, session, "esc close", "stage 36", "进度 25%", "r details")
 	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "compile queued") || strings.Contains(rows, "link pending") {
 		t.Fatalf("redrawing two progress rows left obsolete output: %s", rows)
 	}
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "preserve my draft", "f9 live")
 	writeTerminalInput(t, session, "\x1b[20~")
-	waitForVisibleTerminalText(t, session, "Reader", "进度 25%", "100%", "running")
+	waitForVisibleTerminalText(t, session, "esc close", "进度 25%", "100%", "running")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	writeTerminalInput(t, session, "/\x1b[200~stage 32\x1b[201~")
@@ -94,9 +94,9 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	writeTerminalInput(t, session, "/stage\r")
-	screen = waitForVisibleTerminalText(t, session, "/stage", "stage 01", "end follow", "below")
+	screen = waitForVisibleTerminalText(t, session, "/ stage", "stage 01", "end follow", "below")
 	clickTerminalLabel(t, session, screen, "end follow")
-	waitForVisibleTerminalText(t, session, "stage 36", "100%", "/stage")
+	waitForVisibleTerminalText(t, session, "stage 36", "100%", "/ stage")
 	writeTerminalInput(t, session, "x\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
@@ -127,7 +127,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	finish()
 	waitForVisibleTerminalText(t, session, "Find in the reader", "1/1", "done")
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "Reader", "built 36 targets", "done", "100%")
+	waitForVisibleTerminalText(t, session, "esc close", "built 36 targets", "done", "100%")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command · Build the workspace", "Proposed arguments")
 	writeTerminalInput(t, session, "q")
@@ -151,25 +151,25 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 64, Rows: 18}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "follow the build log\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Build the workspace", "1. Allow once")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Build the workspace", "1. Allow once")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "进度 25%", "f9 live")
 	writeTerminalInput(t, session, "\x1b[20~")
-	waitForVisibleTerminalText(t, session, "Reader", "进度 25%")
+	waitForVisibleTerminalText(t, session, "esc close", "进度 25%")
 	writeTerminalInput(t, session, "/stage 12\r")
-	before := waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "stage 13", "running")
+	before := waitForVisibleTerminalText(t, session, "/ stage 12", "1 match", "stage 13", "running")
 	advance()
 	finish()
-	after := waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "stage 13", "done")
+	after := waitForVisibleTerminalText(t, session, "/ stage 12", "1 match", "stage 13", "done")
 	// The status and line count change, but the line under the pointer must not move.
-	isHit := func(row string) bool { return strings.Contains(row, "stage 12") && !strings.Contains(row, "/stage 12") }
+	isHit := func(row string) bool { return strings.Contains(row, "stage 12") && !strings.Contains(row, "/ stage 12") }
 	if y := slices.IndexFunc(before.Rows(), isHit); y < 0 || slices.IndexFunc(after.Rows(), isHit) != y {
 		t.Fatalf("finishing the shell moved the search hit:\n%s\n---\n%s", strings.Join(before.Rows(), "\n"), strings.Join(after.Rows(), "\n"))
 	}
 	if err := session.Resize(ptytest.Size{Cols: 64, Rows: 10}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "│ stage 12")
+	waitForVisibleTerminalText(t, session, "/ stage 12", "1 match", "│ stage 12")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "1 match", "done")
 	// A retained query must not undo a manual scroll during reflow.
@@ -216,7 +216,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Run contract checks", "1. Allow once")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Run contract checks", "1. Allow once")
 	if decision == protocol.DecisionDeny {
 		writeTerminalInput(t, session, "5\tmanual review")
 		waitForVisibleTerminalText(t, session, "Deny once", "manual review")
@@ -226,15 +226,15 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 	writeTerminalInput(t, session, "校对 e\u0301 ▪️ 🧑‍💻\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "esc deselect")
 	writeTerminalInput(t, session, "\x1b[20~")
-	waitForVisibleTerminalText(t, session, "Reader", "awaiting approval")
+	waitForVisibleTerminalText(t, session, "esc close", "awaiting approval")
 	close(resume)
 	if decision == protocol.DecisionDeny {
-		denied := waitForVisibleTerminalText(t, session, "Reader", "denied", "manual review", "r details")
+		denied := waitForVisibleTerminalText(t, session, "esc close", "denied", "manual review", "r details")
 		if strings.Contains(strings.Join(denied.Rows(), "\n"), "r output") {
 			t.Fatal("the live reader retained a log after denial")
 		}
 	} else {
-		waitForVisibleTerminalText(t, session, "Reader", "original", "done", "r details")
+		waitForVisibleTerminalText(t, session, "esc close", "original", "done", "r details")
 		writeTerminalInput(t, session, "r")
 		waitForVisibleTerminalText(t, session, "Proposed arguments", "printf original", "r output")
 	}
@@ -282,14 +282,14 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 22}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "follow through handoff\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Compile the workspace")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Compile the workspace")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "builder ready", "f9 live")
 	writeTerminalInput(t, session, "keep draft\x1b[20~")
-	waitForVisibleTerminalText(t, session, "Reader", "builder ready", "running")
-	waitForVisibleTerminalText(t, session, "Reader", "builder ready", "background", "s stop")
+	waitForVisibleTerminalText(t, session, "╭─Output · ", "builder ready", "running")
+	waitForVisibleTerminalText(t, session, "esc close", "builder ready", "background", "s stop")
 	split()
-	waitForVisibleTerminalText(t, session, "Reader", "phase ", "s stop")
+	waitForVisibleTerminalText(t, session, "esc close", "phase ", "s stop")
 	select {
 	case cancel := <-disconnect:
 		cancel()
@@ -299,12 +299,12 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "builder ready", "reconnecting")
 	advance()
 	close(reconnect)
-	waitForVisibleTerminalText(t, session, "Reader", "phase 中文 builder linked", "r details")
+	waitForVisibleTerminalText(t, session, "esc close", "phase 中文 builder linked", "r details")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Compile the workspace", "Proposed arguments", "r output")
 	finish()
 	writeTerminalInput(t, session, "r")
-	screen := waitForVisibleTerminalText(t, session, "Reader", "builder done", "exit 0")
+	screen := waitForVisibleTerminalText(t, session, "esc close", "builder done", "exit 0")
 	if calls := follows.Load(); calls != 2 {
 		t.Fatalf("expected one subscription and one recovery, got %d", calls)
 	}
@@ -325,13 +325,13 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 23}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "watch the background job\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "watcher ready", "background · /shells", "branch completed", "tab read")
 	writeTerminalInput(t, session, "/shells\r")
 	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "running")
+	waitForVisibleTerminalText(t, session, "╭─Output · ", "watcher ready", "running")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "tab read")
 	writeTerminalInput(t, session, "keep draft\x1b[20~")
@@ -341,11 +341,11 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "running", "s stop")
+	waitForVisibleTerminalText(t, session, "╭─Output · ", "watcher ready", "running", "s stop")
 	writeTerminalInput(t, session, "s")
 	waitForVisibleTerminalText(t, session, "Stop background shell", "Cancel")
 	release()
-	screen := waitForVisibleTerminalText(t, session, "Reader", "watcher finished", "exit 9", "d release")
+	screen := waitForVisibleTerminalText(t, session, "esc close", "watcher finished", "exit 9", "d release")
 	if strings.Count(strings.Join(screen.Rows(), "\n"), "watcher ready") != 1 {
 		t.Fatal("the original log was lost or appended twice while following the retained process")
 	}
@@ -359,7 +359,7 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	if err := other.ReleaseSessionShell(t.Context(), protocol.ReleaseShellRequest{ShellKey: protocol.ShellKey{SessionID: sessionID, ShellID: shells[0].ID}, Version: shells[0].Version}); err != nil {
 		t.Fatal(err)
 	}
-	screen = waitForVisibleTerminalText(t, session, "Reader", "released", "watcher finished")
+	screen = waitForVisibleTerminalText(t, session, "esc close", "released", "watcher finished")
 	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "d release") || strings.Contains(rows, "Release shell log") {
 		t.Fatalf("stale release action after another client discarded the log: %s", rows)
 	}
@@ -374,7 +374,7 @@ func TestInteractiveShellListTracksExit(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "watch the background job\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "watcher ready", "tab read", "[1 shell]")
 	writeTerminalInput(t, session, "report")
@@ -420,7 +420,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "watch the background job\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "watcher ready", "branch completed", "[1 shell]")
 	sessionID := readPTYSession(t, connection).Session.ID
@@ -467,7 +467,7 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "inspect a paged build\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Collect build stages")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Collect build stages")
 	writeTerminalInput(t, session, "\r")
 	screen := waitForVisibleTerminalText(t, session, "received bounded preview", "tab read")
 	var found bool
@@ -482,7 +482,7 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	}
 	screen = waitForVisibleTerminalText(t, session, "stage 4096", "more output", "exit 7")
 	clickTerminalLabel(t, session, screen, "stage 4096")
-	waitForVisibleTerminalText(t, session, "Reader", "stage 4100", "exit 7", "d release")
+	waitForVisibleTerminalText(t, session, "╭─Output · ", "stage 4100", "exit 7", "d release")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 0001")
 	writeTerminalInput(t, session, "/")
@@ -539,7 +539,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "watch the background job\r")
-	waitForVisibleTerminalText(t, session, "Tool approval", "Start the build watcher")
+	waitForVisibleTerminalText(t, session, "╭─Approve ", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "watcher ready", "branch completed", "tab read")
 	snapshot := readPTYSession(t, connection)
@@ -562,7 +562,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	writeTerminalInput(t, session, "next build\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Session shells", "1 running")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "s stop", "live")
+	screen := waitForVisibleTerminalText(t, session, "╭─Output · ", "watcher ready", "s stop", "live")
 	clickTerminalLabel(t, session, screen, "s stop")
 	waitForVisibleTerminalText(t, session, "Stop background shell", id, "Cancel", "Stop process")
 	writeTerminalInput(t, session, "\rr")
@@ -603,7 +603,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	}
 	forward()
 	clickTerminalLabel(t, session, screen, "watcher ready")
-	waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "recorded page", "r details")
+	waitForVisibleTerminalText(t, session, "esc close", "watcher ready", "recorded page", "r details")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "Reading", "next build")
 	quitInteractiveSession(t, session)

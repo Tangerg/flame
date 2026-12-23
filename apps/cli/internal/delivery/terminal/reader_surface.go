@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"image"
 
@@ -98,7 +99,6 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	})
 	r.dialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:   "Reader",
 			Content: column.Element(), Dismissed: r.releaseDocument,
 			CloseRequest: r.pane.leave,
 		},
@@ -228,7 +228,7 @@ func (r *readerSurface) restoreSource(entry *transcriptEntry) {
 
 func (r *readerSurface) replace(document readerDocument, placement *readerPlacement) {
 	r.pane.replace(document, placement)
-	r.dialog.SetDescription(r.pane.title)
+	r.dialog.SetTitle(cmp.Or(statusLineText(document.Title), "Transcript entry"))
 }
 
 func (r *readerSurface) showing(query *readerQuery) bool {

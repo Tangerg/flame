@@ -16,49 +16,40 @@ import (
 // describes only the latest Run, so the conversation has to keep this itself.
 type outcomeBlock struct {
 	kit.Stack
-	mark  text.Line
-	run   conversation.Run
-	lines []string
+	run conversation.Run
 }
 
 func newOutcomeBlock(presentation blockPresentation, run conversation.Run, sealed bool) *outcomeBlock {
 	theme := presentation.Theme
-	block := &outcomeBlock{run: run, mark: text.Of("! ", theme.Warning)}
-	style := theme.Text
+	mark, style := text.Of("! ", theme.Warning), theme.Text
 	switch run.Outcome.Kind {
 	case runoutcome.Failed, runoutcome.Lost:
-		block.mark = text.Of("! ", theme.Danger)
+		mark = text.Of("! ", theme.Danger)
 	case runoutcome.Canceled, runoutcome.TimedOut:
-		block.mark = text.Of(presentation.Glyphs.Free+" ", theme.Warning)
-		style = theme.Muted
+		mark, style = text.Of(presentation.Glyphs.Free+" ", theme.Warning), theme.Muted
 	}
-	add := func(line string, style grid.Style) {
-		if line == "" {
-			return
-		}
-		paragraph := kit.NewParagraph(line, style)
-		paragraph.Indent = block.mark.Width()
-		block.Stack, block.lines = append(block.Stack, paragraph), append(block.lines, line)
+	block := &outcomeBlock{run: run}
+	if summary := outcomeSummary(run.Outcome); summary != "" {
+		block.Stack = append(block.Stack, newMarkedText(mark, summary, style))
 	}
-	add(outcomeSummary(run.Outcome), style)
 	if sealed {
-		add("This session can't take new messages. Use /new to continue in another one.", theme.Muted)
+		const notice = "This session can't take new messages. Use /new to continue in another one."
+		if len(block.Stack) == 0 {
+			block.Stack = append(block.Stack, newMarkedText(mark, notice, theme.Text))
+		} else {
+			block.Stack = append(block.Stack, newMarkedText(text.Of("  ", grid.Style{}), notice, theme.Muted))
+		}
 	}
-	if len(block.lines) == 0 {
+	if len(block.Stack) == 0 {
 		return nil
 	}
 	return block
 }
 
-func (b *outcomeBlock) Draw(view grid.View) {
-	b.mark.Draw(view, 0, 0)
-	b.Stack.Draw(view)
-}
-
 func (b *outcomeBlock) readerDocument() readerDocument {
 	outcome := b.run.Outcome
 	document := readerDocument{Title: "Run " + string(outcome.Kind), Detail: b.run.Model}
-	document.Sections = append(document.Sections, toolSection{Style: toolSectionParagraph, Text: strings.Join(b.lines, "\n")})
+	document.Sections = append(document.Sections, toolSection{Style: toolSectionParagraph, Text: text.JoinRows(b.Rows(readingColumns))})
 	if detail := outcome.Explanation(); detail != "" {
 		document.Sections = append(document.Sections, toolSection{Title: "Diagnostic", Style: toolSectionCode, Text: detail})
 	}

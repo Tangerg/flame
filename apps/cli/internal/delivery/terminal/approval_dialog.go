@@ -28,26 +28,27 @@ const (
 )
 
 type approvalPane struct {
-	theme       kit.Theme
-	glyphs      kit.Glyphs
-	title       string
-	risk        text.Line
-	detail      *kit.Paragraph
-	body        kit.Stack
-	preview     approvalPreview
-	view        *kit.Transcript
-	group       *scene.Group
-	heading     scene.Element
-	shortcut    scene.Snapshot[approvalShortcut]
-	description scene.Element
-	form        *kit.Form
-	choice      *approvalChoices
-	reason      *base.Text
-	edited      bool
-	gap         int
-	inspect     func()
-	notify      func(string)
-	leave       func()
+	theme    kit.Theme
+	glyphs   kit.Glyphs
+	title    string
+	risk     text.Line
+	summary  text.Line
+	detail   *kit.Paragraph
+	body     kit.Stack
+	preview  approvalPreview
+	view     *kit.Transcript
+	group    *scene.Group
+	heading  scene.Element
+	shortcut scene.Snapshot[approvalShortcut]
+	form     *kit.Form
+	choice   *approvalChoices
+	reason   *base.Text
+	edited   bool
+	merged   bool
+	gap      int
+	inspect  func()
+	notify   func(string)
+	leave    func()
 }
 
 type approvalShortcut struct {
@@ -72,20 +73,12 @@ func (action approvalAction) answer(reason string, override *conversation.ToolAr
 
 func (a *approvalPane) initialize() {
 	a.heading = scene.NewElement(scene.ElementConfig{Paint: a.drawHeading, Handle: a.clickDecision})
-	a.description = scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
-		width, height := frame.Size()
-		if height == 1 && a.detail.HeightForWidth(width) > 1 {
-			kit.Split{Start: a.risk, End: text.Of("ctrl+f details", a.theme.Accent), Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View)
-			return
-		}
-		a.detail.Draw(frame.View)
-	}})
 	a.group = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Element: scene.ElementConfig{
 		Measure: layout.MeasureRows(func(width int) int {
 			if a.form == nil {
 				return 0
 			}
-			rows := 2 + min(approvalDetailMaxRows, a.detail.HeightForWidth(width)) + a.body.HeightForWidth(width) + a.form.HeightForWidth(width) + 2*a.gap
+			rows := a.headingRows(width) + a.body.HeightForWidth(width) + 1 + a.form.HeightForWidth(width) + 2*a.gap
 			return max(standardDialogHeight-2, rows)
 		}),
 	}, Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
@@ -94,22 +87,19 @@ func (a *approvalPane) initialize() {
 			// The form keeps its key hints on its last row, below this gap.
 			formRows = min(a.form.Element().Measure(layout.Down, space.X)+a.gap, max(space.Y-1, 0))
 		}
-		headRows := 1
-		available := max(space.Y-formRows-headRows, 0)
-		detailRows := min(a.detail.HeightForWidth(space.X), approvalDetailMaxRows, available)
-		if a.previewCommand() != "" && available > 0 {
-			// Keep the risk and the command together if only one row fits.
-			detailRows = min(detailRows, available-1)
-			if available == 1 {
-				headRows++
-			}
+		available := max(space.Y-formRows, 1)
+		// Keep the risk and the command together if only one row fits.
+		a.merged = available == 1
+		headRows := a.headingRows(space.X)
+		if headRows+min(a.body.HeightForWidth(space.X), approvalPreviewRows) > available {
+			headRows = 1
 		}
-		slots := []layout.Slot{{Size: layout.Fixed(headRows)}, {Size: layout.Fixed(detailRows)}, {Size: layout.Flex(1)}}
+		slots := []layout.Slot{{Size: layout.Fixed(headRows)}, {Size: layout.Flex(1)}}
 		if a.form != nil {
 			slots = append(slots, layout.Slot{Size: layout.Fixed(formRows)})
 		}
 		areas := (layout.Flow{Axis: layout.Down}).Rects(space, slots)
-		areas[2].Min.Y += min(a.gap, areas[2].Dy())
+		areas[1].Min.Y += min(a.gap, areas[1].Dy())
 		return areas
 	}})
 	a.replacePreview(nil)
@@ -123,7 +113,7 @@ func (a *approvalPane) setForm(form *kit.Form, choice *approvalChoices, reason *
 }
 
 func (a *approvalPane) compose() {
-	items := []scene.Item{{Element: a.heading}, {Element: a.description}, {Element: a.view.Element(), Paint: a.drawPreview}}
+	items := []scene.Item{{Element: a.heading}, {Element: a.view.Element(), Paint: a.drawPreview}}
 	if a.form != nil {
 		items = append(items, scene.Item{Element: a.form.Element()})
 	}
@@ -158,29 +148,66 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 	a.compose()
 }
 
-func (a *approvalPane) drawHeading(frame scene.Frame) {
-	title := text.Of(a.title, a.theme.Strong)
-	var decision text.Line
-	// The visible options already say this. None of them says that it now
-	// applies to edited arguments.
+const approvalColumnGap = 2
+
+// verdict names a decision that the visible options do not: one that scrolled
+// away, or one that now applies to edited arguments. The link leads to the
+// opposite decision when that is out of view.
+func (a *approvalPane) verdict(width int) (decision, link text.Line, index int) {
 	if a.choice != nil && (a.edited || !a.choice.shows(a.choice.Selected())) {
 		decision = a.decision()
 	}
-	width, height := frame.Size()
-	if height > 1 {
-		line := append(a.risk, text.Of(a.previewCommand(), a.theme.Strong)...)
-		line.Truncate(width, a.glyphs.Ellipsis).Draw(frame.View, 0, 1)
+	index, link = a.oppositeOnce()
+	room := width - a.risk.Width() - approvalColumnGap
+	if len(decision) != 0 && len(link) != 0 {
+		room -= approvalColumnGap
 	}
+	if a.merged || decision.Width()+link.Width() > room {
+		link = nil
+	}
+	return decision, link, index
+}
+
+func (a *approvalPane) verdictWidth(width int) int {
+	decision, link, _ := a.verdict(width)
+	used := 0
+	for _, line := range []text.Line{decision, link} {
+		if len(line) != 0 {
+			used += line.Width() + approvalColumnGap
+		}
+	}
+	return used
+}
+
+func (a *approvalPane) headingRows(width int) int {
+	return min(a.detail.HeightForWidth(max(width-a.verdictWidth(width), 1)), approvalDetailMaxRows)
+}
+
+func (a *approvalPane) drawHeading(frame scene.Frame) {
+	width, height := frame.Size()
+	decision, link, index := a.verdict(width)
+	left := max(width-a.verdictWidth(width), 0)
 	var shortcut approvalShortcut
-	index, link := a.oppositeOnce()
-	x := width - link.Width()
-	if len(link) != 0 && x >= title.Width()+decision.Width()+4 {
+	x := width
+	if len(link) != 0 {
+		x -= link.Width()
 		shortcut = approvalShortcut{a.choice, a.choice.Revision(), index, grid.Area(x, 0, link.Width(), 1)}
 		link.Draw(frame.View, x, 0)
-		width = x - 2
+		x -= approvalColumnGap
 	}
 	a.shortcut.Stage(frame, shortcut)
-	kit.Split{Start: title, End: decision, Gap: 2, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View.Sub(grid.Area(0, 0, width, 1)))
+	decision.Draw(frame.View, x-decision.Width(), 0)
+
+	column := frame.View.Sub(grid.Area(0, 0, left, height))
+	if height == a.headingRows(width) && !a.merged {
+		a.detail.Draw(column)
+		return
+	}
+	summary := a.summary
+	if a.merged && a.previewCommand() != "" {
+		summary = text.Of(a.previewCommand(), a.theme.Strong)
+	}
+	append(a.risk.Clone(), summary...).Truncate(left, a.glyphs.Ellipsis).Draw(column, 0, 0)
 }
 
 func (a *approvalPane) oppositeOnce() (int, text.Line) {
@@ -314,7 +341,7 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 // Blank rows and further choices follow once the request itself is in view.
 func (p *interruptPrompts) fitApproval(width, height int) {
 	const (
-		reservedRows = 4 // dialog borders, decision and risk with the command
+		reservedRows = 3 // dialog borders and the risk with the command
 		gapRows      = 4
 	)
 	a := &p.approvalPane
@@ -368,26 +395,33 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 	})
 }
 
+func approvalRisk(level protocol.RiskLevel) string {
+	name := string(level)
+	return strings.ToUpper(name[:min(1, len(name))]) + name[min(1, len(name)):] + " risk"
+}
+
 func approvalReasons(reasons []string) string {
 	labels := make([]string, 0, len(reasons))
 	for _, reason := range reasons {
 		switch reason {
+		case "hook":
+			reason = "a hook asked for review"
 		case "workspaceCommand":
-			reason = "shell command in the workspace"
+			reason = "runs in the workspace"
 		case "workspaceWrite":
-			reason = "workspace write"
+			reason = "writes to the workspace"
 		case "networkAccess":
-			reason = "network access"
+			reason = "uses the network"
 		case "externalTool":
 			reason = "external tool"
 		case "outsideWorkspace":
-			reason = "target outside the workspace"
+			reason = "reaches outside the workspace"
 		case "unknownMutation":
 			reason = "unknown effects"
 		case "catastrophicCommand":
-			reason = "catastrophic shell command"
+			reason = "likely to cause serious damage"
 		case "scriptTools":
-			reason = "script can invoke other tools"
+			reason = "can call other tools"
 		}
 		labels = append(labels, reason)
 	}
@@ -416,14 +450,16 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 	case protocol.RiskHigh, protocol.RiskCritical:
 		riskStyle = p.theme.Danger
 	}
-	p.approvalPane.risk = text.Of("Risk · "+string(approval.Risk)+"  ", riskStyle)
-	detail := []text.Line{append(p.approvalPane.risk, text.Of(approvalReasons(approval.Reasons), p.theme.Text)...)}
+	p.approvalPane.risk = text.Of(approvalRisk(approval.Risk)+"  ", riskStyle)
+	p.approvalPane.summary = text.Of(approvalReasons(approval.Reasons), p.theme.Text)
+	detail := []text.Line{append(p.approvalPane.risk.Clone(), p.approvalPane.summary...)}
 	if problem := p.review.SubmissionFailure(); problem != "" {
-		detail = append(detail, text.Of(statusLineText(problem), p.theme.Danger))
+		p.approvalPane.summary = text.Of(statusLineText(problem), p.theme.Danger)
+		detail = append(detail, p.approvalPane.summary)
 	}
 	p.approvalPane.detail.SetText(detail)
 	p.setApprovalPreview()
-	p.approvalDialog.SetDescription(approval.Title)
+	p.approvalDialog.SetTitle(statusLineText(p.approvalPane.title))
 }
 
 func (p *interruptPrompts) approvalSummary() string {

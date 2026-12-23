@@ -144,9 +144,9 @@ func chooseNumber[T any](field *base.Select[T], index int) {
 
 func (p *interruptPrompts) showReviewDetails() {
 	if p.approval != nil {
-		summary := toolSection{Title: "Request", Style: toolSectionParagraph, Text: p.approval.Title + "\nRisk · " + string(p.approval.Risk) + "\n" + p.approvalSummary()}
+		summary := toolSection{Title: approvalRisk(p.approval.Risk), Style: toolSectionParagraph, Text: p.approvalSummary()}
 		p.reader.open(&p.details, readerDocument{
-			Title:    "Tool approval",
+			Title:    p.approvalPane.title,
 			Detail:   "Pending · " + p.approvalPane.decision().String(),
 			Sections: append([]toolSection{summary}, p.approvalPane.preview.sections...),
 		})

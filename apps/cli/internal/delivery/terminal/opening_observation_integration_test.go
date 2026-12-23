@@ -103,7 +103,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		t.Fatal("terminal did not reconcile the original Run: ", context.Cause(acceptance))
 	}
 	cancelAcceptance()
-	host.Shows(t, "Tool approval")
+	host.Shows(t, "╭─Approve ")
 	waiting, cancelWaiting := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancelWaiting()
 	waitingRefresh = awaitSessionRead(t, waiting, waitingReads, "waiting Run snapshot")

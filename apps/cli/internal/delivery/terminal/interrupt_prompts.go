@@ -83,7 +83,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p.setApprovalForm(approvalAction{decision: protocol.DecisionAllow}, "")
 	p.approvalDialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:   "Tool approval",
+			Title:   "Approval",
 			Content: p.approvalPane.Element(),
 			Preview: func(event scene.Event) scene.EventResult {
 				return event.Result(p.reviewInput(p.approvalPane.form.Controller(), event.Input(), nil))

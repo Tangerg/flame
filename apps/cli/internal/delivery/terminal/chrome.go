@@ -280,24 +280,28 @@ func (a *app) showPlan() {
 
 func (a *activityView) document() readerDocument {
 	done, _ := activityProgress(a.items)
-	doc := readerDocument{Title: "Session plan", Detail: fmt.Sprintf("%d/%d completed", done, len(a.items))}
-	for i, item := range a.items {
-		mark, status, _ := a.stepStyle(item.Status)
-		doc.Sections = append(doc.Sections, toolSection{
-			Title: fmt.Sprintf("%s Step %d · %s", mark, i+1, status), Text: item.Description, Style: toolSectionParagraph,
-		})
+	var steps kit.Stack
+	for _, item := range a.items {
+		mark, markStyle := a.stepStyle(item.Status)
+		style := a.theme.Text
+		if item.Status == protocol.PlanStatusCompleted {
+			style = a.theme.Muted
+		}
+		steps = append(steps, newMarkedText(text.Of(mark+" ", markStyle), item.Description, style))
 	}
-	return doc
+	return readerDocument{
+		Title: "Session plan", Detail: fmt.Sprintf("%d/%d completed", done, len(a.items)), body: steps, prose: true,
+	}
 }
 
-func (a *activityView) stepStyle(status protocol.PlanStatus) (string, string, grid.Style) {
+func (a *activityView) stepStyle(status protocol.PlanStatus) (string, grid.Style) {
 	switch status {
 	case protocol.PlanStatusInProgress:
-		return a.glyphs.Marker, "active", a.theme.Accent
+		return a.glyphs.Marker, a.theme.Accent
 	case protocol.PlanStatusCompleted:
-		return a.glyphs.Taken, "done", a.theme.Success
+		return a.glyphs.Taken, a.theme.Success
 	default:
-		return a.glyphs.Free, "pending", a.theme.Muted
+		return a.glyphs.Free, a.theme.Muted
 	}
 }
 
@@ -332,7 +336,7 @@ func (a *activityView) Draw(view grid.View) {
 	start, end := centeredWindow(len(a.items), capacity, active)
 	for row, index := 1, start; row < height && index < end; row, index = row+1, index+1 {
 		item := a.items[index]
-		mark, _, markStyle := a.stepStyle(item.Status)
+		mark, markStyle := a.stepStyle(item.Status)
 		style := a.theme.Muted
 		if index == active {
 			style = a.theme.Text

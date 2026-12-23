@@ -60,7 +60,6 @@ type readerPane struct {
 	search         readingSearch
 	refreshFailure string
 	mode           readerMode
-	title          string
 	detail         string
 	prose          bool
 	live           bool
@@ -97,9 +96,9 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
 		Layout: func(size image.Point, _ []scene.Item) []image.Rectangle {
-			heading := min(r.heading(size.X).HeightForWidth(size.X), size.Y)
+			heading := min(r.heading().HeightForWidth(size.X), size.Y)
 			r.bodyTop = heading
-			if size.Y-heading-1 > shortShellHeight {
+			if heading > 0 && size.Y-heading-1 > shortShellHeight {
 				r.bodyTop++
 			}
 			return []image.Rectangle{grid.Area(0, 0, size.X, heading), grid.Area(0, r.bodyTop, size.X, size.Y-r.bodyTop)}
@@ -133,10 +132,6 @@ func (r *readerPane) placement() readerPlacement {
 func (r *readerPane) replace(document readerDocument, placement *readerPlacement) {
 	r.refreshFailure = ""
 	r.copyNotice = ""
-	r.title = strings.TrimSpace(document.Title)
-	if r.title == "" {
-		r.title = "Transcript entry"
-	}
 	r.detail = strings.TrimSpace(document.Detail)
 	r.prose, r.live, r.alternate = document.prose, document.live, document.alternate
 	r.shellAction = document.shellAction
@@ -214,31 +209,23 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 
 func (r *readerPane) Element() scene.Element { return r.group.Element() }
 
-func (r *readerPane) heading(width int) grid.Drawable {
-	title := text.Of(r.title, r.theme.Strong)
-	detail := text.Of(r.detail, r.theme.Subtle)
-	room := width
-	// A growing line count or an exit duration should shorten the log title,
-	// not push the selected output down a row. Long diagnostics still wrap.
-	if r.mode == readerOutput && detail.Width()+1 < width {
-		room -= detail.Width() + 1
-		title = title.Truncate(room, r.glyphs.Ellipsis)
+// The border names the document. A document without details starts right below it.
+func (r *readerPane) heading() kit.Stack {
+	if r.detail == "" {
+		return nil
 	}
-	if query := r.search.Query(); query != "" && !r.find.bar.Alive() {
-		label := text.Of(" /"+statusLineText(query), r.theme.Accent).Truncate(room/2, r.glyphs.Ellipsis)
-		title = append(title.Truncate(room-label.Width(), r.glyphs.Ellipsis), label...)
+	detail := kit.NewParagraph(r.detail, r.theme.Subtle)
+	detail.MaxRows, detail.Ellipsis = 2, r.glyphs.Ellipsis
+	// A growing line count or an exit duration must not push the selected
+	// output down a row.
+	if r.mode == readerOutput {
+		detail.MaxRows = 1
 	}
-	if r.detail == "" || title.Width()+1+detail.Width() <= width {
-		return kit.Split{Start: title, End: detail, Ellipsis: r.glyphs.Ellipsis}
-	}
-	summary := kit.NewParagraph(r.detail, r.theme.Subtle)
-	summary.MaxRows, summary.Ellipsis = 2, r.glyphs.Ellipsis
-	return kit.Stack{kit.Split{Start: title, Ellipsis: r.glyphs.Ellipsis}, summary}
+	return kit.Stack{detail}
 }
 
 func (r *readerPane) drawHeading(frame scene.Frame) {
-	width, _ := frame.Size()
-	r.heading(width).Draw(frame.View)
+	r.heading().Draw(frame.View)
 }
 
 func (r *readerPane) drawBody(frame scene.Frame) {
@@ -347,7 +334,8 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 			} else if index := r.content.CurrentMatch(content); index >= 0 && count > 1 {
 				label = fmt.Sprintf("match %d/%d", index+1, count)
 			}
-			add(searchTranscript, label)
+			query := text.Of(statusLineText(footer.query), grid.Style{}).Truncate(max((width-x)/3, 1), r.glyphs.Ellipsis)
+			add(searchTranscript, query.String()+"  "+label)
 			add(clearSearch, "clear")
 			if !pending && count > 1 {
 				add(nextMatch, "next")
