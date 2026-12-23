@@ -6,19 +6,24 @@ import {
 } from "@a2ui/web_core";
 import {
   DynamicBooleanSchema,
-  DynamicNumberSchema,
   DynamicStringSchema,
   DynamicValueSchema,
 } from "@a2ui/web_core/v1_0";
 import { equalJSON, isJSONObject } from "@frame/sdk/json";
 import { z } from "zod3";
-import { fieldPath, isDraftPath, rowFields } from "./surfaceData.ts";
+import { fieldPath, isDraftPath, jsonResult } from "./surfaceData.ts";
 import { groupValidation, hasUnfinishedEdit } from "./validation.ts";
 import { validateContentCapacity } from "./capacity.ts";
 import { recordKeys } from "./records.ts";
-import { compareQuantities, numeric, numericOperator } from "./quantities.ts";
+import {
+  arithmeticOperator,
+  calculate,
+  compareQuantities,
+  numeric,
+  numericOperator,
+  operand,
+} from "./quantities.ts";
 
-const operand = z.union([DynamicNumberSchema, z.string(), z.null()]);
 const pair = z.object({ a: operand, b: operand }).strict();
 const bounds = { min: operand.optional(), max: operand.optional() };
 
@@ -29,95 +34,37 @@ function bounded(value: number, min: unknown, max: unknown) {
   return Math.min(upper, Math.max(lower, value));
 }
 
-function arithmetic(name: string, calculate: (a: number, b: number) => number) {
-  return createFunctionImplementation(
-    {
-      name,
-      schema: pair,
-      returnType: "any",
-      description: "A numeric estimate or null when unavailable.",
-    },
-    ({ a, b }) => {
-      const x = numeric(a);
-      const y = numeric(b);
-      return x === undefined || y === undefined
-        ? null
-        : (numeric(calculate(x, y)) ?? null);
-    },
-  );
+function calendarDay(value: unknown) {
+  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value)) return;
+  const time = Date.parse(value);
+  if (Number.isFinite(time) && new Date(time).toISOString().startsWith(value))
+    return time;
 }
+
+const dayMs = 86_400_000;
 
 function dateComparison(
   name: string,
-  compare: (a: string, b: string) => boolean,
+  compare: (a: number, b: number) => boolean,
 ) {
-  const schema = z
-    .object({ a: DynamicStringSchema, b: DynamicStringSchema })
-    .strict();
-  function isDate(value: unknown): value is string {
-    if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value))
-      return false;
-    const time = Date.parse(value);
-    return (
-      Number.isFinite(time) && new Date(time).toISOString().startsWith(value)
-    );
-  }
   return createFunctionImplementation(
     {
       name,
-      schema,
+      schema: dates,
       returnType: "boolean",
-      description: "Compare valid ISO calendar dates (YYYY-MM-DD).",
+      description: "Compare ISO calendar dates (YYYY-MM-DD).",
     },
-    ({ a, b }) => isDate(a) && isDate(b) && compare(a, b),
+    ({ a, b }) => {
+      const start = calendarDay(a);
+      const end = calendarDay(b);
+      return start !== undefined && end !== undefined && compare(start, end);
+    },
   );
 }
 
-const aggregate = createFunctionImplementation(
-  {
-    name: "aggregate",
-    returnType: "any",
-    description:
-      "Reduce items by row-relative field. Count truthy fields or multiply numeric values by weightField. Booleans count as 1 or 0.",
-    schema: z
-      .object({
-        items: DynamicValueSchema,
-        op: z.enum(["count", "sum", "avg", "min", "max"]),
-        field: fieldPath.optional(),
-        weightField: fieldPath.optional(),
-      })
-      .strict(),
-  },
-  ({ items, op, field, weightField }) => {
-    if (!Array.isArray(items)) return null;
-    let result = 0;
-    let weights = 0;
-    let found = false;
-    const read = field || weightField ? rowFields(items) : undefined;
-    for (const [index, item] of items.entries()) {
-      const value = field ? read?.(index, field) : item;
-      const weight = weightField ? read?.(index, weightField) : 1;
-      if (op === "count") {
-        if ((!field || value) && weight) result++;
-        continue;
-      }
-      const amount =
-        typeof value === "boolean" ? Number(value) : numeric(value);
-      const factor =
-        typeof weight === "boolean" ? Number(weight) : numeric(weight);
-      if (amount === undefined || factor === undefined) continue;
-      const term = amount * factor;
-      if (op === "min") result = found ? Math.min(result, term) : term;
-      else if (op === "max") result = found ? Math.max(result, term) : term;
-      else result += term;
-      found = true;
-      weights += factor;
-    }
-    if (op === "count") return result;
-    if (!found) return null;
-    return numeric(op === "avg" ? result / weights : result) ?? null;
-  },
-);
+const dates = z
+  .object({ a: DynamicStringSchema, b: DynamicStringSchema })
+  .strict();
 
 const action = {
   allowedCallers: "rendererOnly",
@@ -139,7 +86,7 @@ export const draftListPath = fieldPath.refine(
 
 function list(context: DataContext, path: string) {
   const items = context.dataModel.get<unknown>(target(context, path));
-  const keys = Array.isArray(items) && recordKeys(items, "id");
+  const keys = Array.isArray(items) && recordKeys(items, { field: "id" });
   if (!Array.isArray(items) || !keys)
     throw new A2uiExpressionError(
       "expected a draft list with unique string ids",
@@ -279,10 +226,25 @@ export const localActions = [
 ];
 
 export const expressions = [
-  arithmetic("add", (a, b) => a + b),
-  arithmetic("subtract", (a, b) => a - b),
-  arithmetic("multiply", (a, b) => a * b),
-  arithmetic("divide", (a, b) => a / b),
+  ...arithmeticOperator.options.map((name) =>
+    createFunctionImplementation(
+      {
+        name,
+        schema: pair,
+        returnType: "any",
+        description: "A numeric estimate or null when unavailable.",
+      },
+      ({ a, b }) => calculate(name, a, b),
+    ),
+  ),
+  createFunctionImplementation(
+    {
+      name: "sqrt",
+      returnType: "any",
+      schema: z.object({ value: operand }).strict(),
+    },
+    ({ value }) => calculate("power", value, 0.5),
+  ),
   createFunctionImplementation(
     {
       name: "round",
@@ -313,7 +275,6 @@ export const expressions = [
       return number === undefined ? null : bounded(number, min, max);
     },
   ),
-  aggregate,
   createFunctionImplementation(
     {
       name: "compare",
@@ -344,10 +305,49 @@ export const expressions = [
         })
         .strict(),
     },
-    (args) => (args.condition === true ? args.then : args.else),
+    (args) => jsonResult(args.condition === true ? args.then : args.else),
   ),
   dateComparison("dateEquals", (a, b) => a === b),
   dateComparison("dateIsBefore", (a, b) => a < b),
   dateComparison("dateIsBeforeOrEqual", (a, b) => a <= b),
+  createFunctionImplementation(
+    {
+      name: "daysBetween",
+      returnType: "any",
+      description:
+        "Signed calendar days from a to b, or null for invalid dates.",
+      schema: dates,
+    },
+    ({ a, b }) => {
+      const start = calendarDay(a);
+      const end = calendarDay(b);
+      return start === undefined || end === undefined
+        ? null
+        : (end - start) / dayMs;
+    },
+  ),
+  createFunctionImplementation(
+    {
+      name: "addDays",
+      returnType: "any",
+      description: "Shift an ISO calendar date by a whole number of days.",
+      schema: z.object({ date: DynamicStringSchema, days: operand }).strict(),
+    },
+    ({ date, days }) => {
+      const start = calendarDay(date);
+      const offset = numeric(days);
+      if (
+        start === undefined ||
+        offset === undefined ||
+        !Number.isSafeInteger(offset)
+      )
+        return null;
+      const result = new Date(start + offset * dayMs);
+      const year = result.getUTCFullYear();
+      return year >= 0 && year <= 9999
+        ? result.toISOString().slice(0, 10)
+        : null;
+    },
+  ),
   groupValidation,
 ];

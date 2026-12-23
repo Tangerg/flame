@@ -6,6 +6,8 @@ export class InvalidInterface extends Error {
   }
 }
 
+export class InterfaceLimit extends InvalidInterface {}
+
 export const limits = {
   bytes: 512 * 1024,
   horizontalSpace: 1024,
@@ -30,14 +32,14 @@ export class ExpressSource {
     const previous = this.#text;
     this.#text = text;
     if (text.length > limits.bytes)
-      throw new InvalidInterface("interface exceeds content capacity");
+      throw new InterfaceLimit("interface exceeds content capacity");
     const suffix = text.slice(previous.length);
     this.#bytes += encoder.encode(suffix).byteLength;
     // UTF-8 uses four bytes for a pair but three for each isolated half.
     if (/^[\uDC00-\uDFFF]/.test(suffix) && /[\uD800-\uDBFF]$/.test(previous))
       this.#bytes -= 2;
     if (this.#bytes > limits.bytes)
-      throw new InvalidInterface("interface exceeds content capacity");
+      throw new InterfaceLimit("interface exceeds content capacity");
 
     // The SDK scans horizontal gaps even in unwrapped input. Bound the work
     // before each feed without rewriting whitespace in literal strings.
@@ -45,9 +47,7 @@ export class ExpressSource {
       this.#spacing =
         suffix[i] === " " || suffix[i] === "\t" ? this.#spacing + 1 : 0;
       if (this.#spacing > limits.horizontalSpace)
-        throw new InvalidInterface(
-          "interface exceeds horizontal spacing limit",
-        );
+        throw new InterfaceLimit("interface exceeds horizontal spacing limit");
     }
     return suffix;
   }
@@ -57,7 +57,7 @@ export function validateStructure(value: unknown): void {
   let nodes = 0;
   function visit(item: unknown, depth: number) {
     if (++nodes > limits.jsonNodes || depth > limits.jsonDepth)
-      throw new InvalidInterface("interface exceeds structural capacity");
+      throw new InterfaceLimit("interface exceeds structural capacity");
     if (Array.isArray(item)) item.forEach((child) => visit(child, depth + 1));
     else if (isJSONObject(item))
       Object.values(item).forEach((child) => visit(child, depth + 1));
@@ -76,5 +76,5 @@ export function validateContentCapacity(value: unknown): void {
     throw cause;
   }
   if (encoder.encode(content).byteLength > limits.bytes)
-    throw new InvalidInterface("interface exceeds content capacity");
+    throw new InterfaceLimit("interface exceeds content capacity");
 }

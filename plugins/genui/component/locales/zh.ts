@@ -1,6 +1,8 @@
 export const zh: Record<string, string> = {
-  "block.invalid": "界面格式有误，以下是原文。",
-  "block.incomplete": "界面生成未完成，以下是原文。",
+  "block.invalid": "无法显示此交互界面。",
+  "block.incomplete": "界面生成已中断。",
+  "block.source": "查看原文",
+  "data.unavailable": "数据暂不可用。",
   "list.unfinished": "请先修正列表中的输入，再移动或删除项目。",
   "number.range": "请输入 {{min}} 到 {{max}} 之间的整数。",
   "number.decrease": "减少{{label}}",
@@ -11,7 +13,8 @@ export const zh: Record<string, string> = {
   "date.label": "日期或时间",
   "data.hiddenSelection": "已选中的「{{key}}」不在当前视图中。",
   "data.clearSelection": "清除选择",
-  "data.invalidKeys": "每行需要一个唯一且非空的文本标识才能选择。",
+  "data.invalidKeys":
+    "每行的键必须唯一，且与所选值的类型一致。请使用非空文本或安全整数。",
   "plot.data": "查看数据",
   "plot.invalid": "坐标或区间无效，请检查下方数据。",
   "plot.capacity": "数据点过多，请先筛选记录。",

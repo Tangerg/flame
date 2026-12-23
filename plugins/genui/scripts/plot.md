@@ -29,43 +29,33 @@ selected = lookup($/data/builds, choice)
 detail = Facts([{label:"Build",value:get(selected,"date")},{label:"P95 (ms)",value:get(selected,"p95")}], required(selected))
 ```
 
-For a shared selection and record details see `references/data.md`.
-Keep the full series when filtering a separate ranking.
+Link records with unique nonempty text keys or unique safe integers.
+Initialize a matching draft value. Use text for IDs. For a numeric sample
+linked to a slider, the step and bounds must match the available samples. Resolve the selected record against the visible rows. Keep the full
+series when filtering a separate ranking.
 
 ```a2ui render
 root = Plot("Available hours (UTC)", "city", [{kind:"range",field:"start",endField:"end",label:"Hours"}], $/data/hours, _, _, _, {from:13,to:16,label:"Overlap"})
 $/data/hours = [{city:"London",start:8,end:16},{city:"Boston",start:13,end:21}]
 ```
 
-## Common Component Properties
+For an explanatory curve choose a small integer range and a nonzero integer
+step. Sequence includes the end when reachable and yields one numeric
+`value` per row. Derive a fresh numeric field with add, subtract, multiply,
+divide or power. Use `{field:"value"}` for a row operand, a numeric literal
+or live binding for a common operand. Keep measurements separate from
+simulations. For grouped measurements, `groupBy(rows,"team","avg","ms")`
+returns a text `key` and numeric `value` for each team.
 
-Properties shared across components (listed in component signatures below when supported; component-specific notes override these):
-  - label: Represents a string
-  - rows: Records with gaps for missing quantities.
-  - selection: Map with keys:
-    * field - Unique, nonempty string key within each record.
-    * value - The selected key. Bind below /draft in a view.
-  - threshold: Reference rule. Highlight values at or above this level.
-  - visible: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
-  - xField: A JSON Pointer within each row, such as measurement/value.
-
-## Positional Component Signatures
-
-Use these exact positional signatures to instantiate components. Do not output property keys:
-• Plot(label, xField (static), series (static), rows, axis? (static), selection? (static), threshold?, band? (static), visible?)
-  - series: Shared units. A range spans field to endField.
-    List of maps keys:
-    * label - Represents a string
-    * field - A JSON Pointer within each row, such as measurement/value.
-    * kind
-  - axis: Category order, proportional number, or ISO dates and instants. Must be one of: 'category', 'number', 'time'
-  - band: Map with keys:
-    * from
-    * to
-    * label - Represents a string
-• Sparkline(label, xField (static), valueField (static), rows, selection? (static), threshold?, visible?)
-  - valueField: A JSON Pointer within each row, such as measurement/value.
-
-## Positional Function Signatures
-
-Use these exact positional signatures to instantiate check rules or logic functions:
+```a2ui render
+root = Column([rate, curve, hours, total])
+$/draft/rate = 2
+rate = Slider("Units per hour", 1, 5, $/draft/rate, 4)
+samples = sequence(0, 24, 2)
+output = derive(samples,"units","multiply",{field:"value"},$/draft/rate)
+$/draft/hours = 12
+sample = {field:"value",value:$/draft/hours}
+curve = Plot("Estimated output over 24 hours", "value", [{kind:"line",field:"units",label:"Units"}], output, "number", sample)
+hours = Slider("Hours", 0, 24, $/draft/hours, 12)
+total = Metric("At the selected hour", get(lookup(output,sample),"units"), "units")
+```

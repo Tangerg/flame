@@ -22,7 +22,7 @@ the reader should notice. Index images starting at 1.
   No tool is called to render or replay the image.
 
 When the user supplied two images, use one choice to switch between them.
-See `references/forms.md` for other controls.
+Use a Grid for side-by-side inspection when both images are readable at half width.
 
 ```a2ui render
 root = Column([toggle, photo])
@@ -30,24 +30,3 @@ $/draft/after = false
 toggle = Switch("Show revision", $/draft/after)
 photo = Image(select($/draft/after, "input:2", "input:1"), select($/draft/after, "Revised layout", "Original layout"))
 ```
-
-## Common Component Properties
-
-Properties shared across components (listed in component signatures below when supported; component-specific notes override these):
-  - visible: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
-
-## Positional Component Signatures
-
-Use these exact positional signatures to instantiate components. Do not output property keys:
-• Diff(label, original, revised, language? (static), visible?)
-  - label: Represents a string
-  - original: Represents a string
-  - revised: Represents a string
-  - language: File extension for code. Omit for prose.
-• Image(source, description, visible?)
-  - source: Recorded image in this run: input:1, output:1 or tool:name:1.
-  - description: Accessibility text for the image.
-
-## Positional Function Signatures
-
-Use these exact positional signatures to instantiate check rules or logic functions:

@@ -7,8 +7,7 @@ path with a function or copy a result back into the draft.
 
 Use a threshold for highlighting. Use `filter` when a condition determines
 which rows are included. Derive changing conclusions and metrics from that
-same set. Search is in `references/forms.md`, metrics and arithmetic are in
-`references/calculations.md`.
+same set. Keep follow-up optional. Use a button only to continue a task.
 
 ```a2ui render
 root = Column([query, minimum, count, table, detail, send])
@@ -28,8 +27,9 @@ send = Button(caption, _, Event("followup", {message:"Compare this route", paylo
 caption = Text("Compare selected route")
 ```
 
-- Use a unique nonempty string field for selection. Omit selection entirely
-  on a read-only view. Filtering preserves the key until changed or cleared.
+- Use unique nonempty text keys for IDs or safe integers for samples.
+  Initialize the draft with the same type. Only text keys can be cleared.
+  Omit selection on a read-only view. Filtering preserves the key.
   For actions on visible records, use `lookup` against those rows, gate the
   button with `?required` and send only the intended fields of that record.
   A missing or ambiguous record stops an action that uses the lookup.
@@ -40,8 +40,23 @@ caption = Text("Compare selected route")
 - For a ranked subset use `slice(sort(matches, "distance", "desc", "quantity"), 0, 3)`.
   Compute totals before slicing unless the question concerns only the subset.
   Sorting a table header changes only its presentation. Keep time series in
-  chronological order. See `references/visualization.md` to plot the same
-  rows and share a selection.
+  chronological order. Use the same selection for linked views.
 - Use Evidence for a verified quotation with a real source title and location.
   Cite it in Markdown. Never invent figures, quotes or locations. Only results
   of user-triggered operations can populate `$/data/operations`.
+
+To compare weighted quantities, derive a fresh numeric field from two
+operands with add, subtract, multiply, divide or power. Pass a row field as
+`{field:"price"}` and a common value as a number or binding. Group by a
+nonempty text field. Each group has a unique text `key` and a numeric `value`.
+Group and aggregate accept count, sum, avg, min or max.
+
+```a2ui render
+root = Column([days, byTeam])
+$/draft/days = 2
+days = Slider("Days", 1, 7, $/draft/days, 6)
+$/data/shifts = [{team:"Blue",hours:4},{team:"Red",hours:3},{team:"Blue",hours:2}]
+hours = derive($/data/shifts,"total","multiply",{field:"hours"},$/draft/days)
+groups = groupBy(hours,"team","sum","total")
+byTeam = DataTable("Coverage", [{field:"key",label:"Team",kind:"rowHeader"},{field:"value",label:"Hours",kind:"quantity"}], sort(groups,"value","desc","quantity"))
+```

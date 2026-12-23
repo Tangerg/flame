@@ -23,14 +23,16 @@ The plugin ships [flame-genui](package/skills/flame-genui/SKILL.md).
 The selected Skills provider contributes its description to the Run's
 directory. The model loads instructions with `load_skill` and optional
 [examples](package/skills/flame-genui/references) with `read_skill_resource`.
-Edit the [instructions](scripts/instructions.md), the topic examples in [scripts](scripts), and the [catalog](contracts/catalog.ts).
-The main Skill carries the common signatures. Each task page adds its own
-signatures with the SDK's Express prompt generator. The action guide is
-maintained directly in [references](package/skills/flame-genui/references/actions.md).
-Run `make generate` to refresh the Skill from the same component and function
-schemas used by the renderer. The generator assigns each entry to one
-page, parses the examples with the SDK and applies the renderer's admission
-policy before writing the files. In an exported author kit, run
+Edit the [instructions](scripts/instructions.md), task examples in
+[scripts](scripts), [task directory](scripts/generate-skill.mjs) and
+[catalog](contracts/catalog.ts). The core covers everyday choices and a
+small calculator. Each task page supplies a complete example and the extra
+signatures needed for that job. Names can recur across tasks. Their sole
+definitions live in the renderer catalog.
+Run `make generate` to refresh the Skill. The SDK generates the signatures,
+then examples must pass the strict processor with only the core and the
+current page available. The same admission policy applies at render time.
+In an exported author kit, run
 `node scripts/generate-skill.mjs` after changing the catalog.
 
 ## Rendering and interaction
@@ -47,7 +49,11 @@ access. A weakly keyed snapshot retains edited draft values and completed
 operation results for an unchanged block while scrolling or resizing.
 Switching Sessions or histories creates a new transcript. A new transcript
 or a replacement source starts fresh. The Runtime never persists these
-local edits. Incomplete or invalid blocks show their original source.
+local edits. An incomplete or rejected block
+keeps its original source and available diagnostics in a closed disclosure.
+The SDK streams partial text, labels and descriptions. Local edits wait for
+the complete graph because a later statement can still change the draft,
+its validation or the scope of a list. Finish a focused block early.
 
 The [policy](contracts/policy.ts) admits one surface from a single catalog.
 The preview is inert and has source and structural limits even when forward
@@ -83,8 +89,10 @@ command subscription. Rendering and replay never invoke actions.
 - `followup` sends only the specified message and payload as ordinary Agent
   input for the captured Session, Run, Item and block. Recover an uncertain
   submission through its original receipt.
-- For installed actions the model discovers `genui_operations`, lists methods,
-  then selects one by installation, contribution, method and target. A
+- For installed actions the model discovers `genui_operations`. An optional
+  case-insensitive `query` filters plugin names, contribution IDs and method
+  names before pagination. The model selects a listed method by installation,
+  contribution, method and target without a search term or offset. A
   successful selection returns an opaque event name. The [resolver](component/recordedOperations.ts)
   reads the earlier Tool record from this installation in the same Run.
   The record pins the source release, contract digest, operation and target.
@@ -119,8 +127,12 @@ Keep the full time series in chronological order when ranking a subset.
 Sorting a table header changes only that table. Inspecting a projection
 shows its original array indices and captured operation provenance.
 
-An optional selection pairs a unique string field with a key bound under
-`/draft`. Filtering preserves the key and offers a way to clear it.
+A selection pairs a unique record field with a matching key under
+`/draft`. Use nonempty strings for IDs. A safe integer field can share
+the numeric selection of a Slider with matching bounds and step.
+Filtering preserves the key. Text selections can be cleared. A numeric
+selection changes only when another value is chosen. Lists and diagrams
+retain their own string IDs.
 `lookup` resolves the selected record against the supplied rows. `get`
 reads row-relative fields and Facts displays labeled values. Guard
 record-dependent actions with `?required` on the lookup and use its
@@ -129,21 +141,43 @@ An unavailable record aborts that action before dispatch.
 
 Comparisons, thresholds and numeric
 sorting use Frame exact numbers. Chart geometry uses finite estimates.
+Chart readings mark shortened fractional numbers with ≈. The data table
+retains the original values and decimal strings keep their spelling.
 Arithmetic rejects inputs that cannot be projected safely. Missing inputs,
 division by zero and reductions without observations yield no estimate.
 Counting an empty list yields zero.
 
+[Derived records](contracts/projections.ts) stay outside the data model.
+
+- `derive(items,name,op,a,b)` adds a fresh top-level numeric field to each row.
+  A literal `{field:"rate"}` reads a relative field. A scalar or a live
+  binding applies to every row. Operations share the scalar arithmetic
+  implementation, including `power`. Unavailable estimates remain null.
+- `groupBy(items,by,op,field?,weightField?)` emits one `{key,value}` per
+  nonempty text key in first-seen order. It uses the same reductions as
+  `aggregate`. Missing keys and field collisions leave the view unavailable.
+  Source inspection follows all original indices through groups, derivations,
+  filters and sorting. This metadata never becomes part of an action payload.
+- `sequence(start,end,step?)` samples safe integers in either direction and
+  yields records with a numeric `value`. The default step is 1. The range
+  includes the end if reached exactly. Sampling is bounded before allocation.
+  All projections that create new records must fit the surface content budget.
+- `sqrt` and `power` follow estimate semantics. `addDays` and `daysBetween`
+  operate on ISO calendar dates, independent of local clock changes. A Metric
+  may include a labeled baseline. The change uses the same unit and makes
+  no assumption about which direction is preferable.
+
 ## Visual explanations
 
-- [Visualization](scripts/visualization.md) describes Plot and Sparkline.
+- [Visualization](scripts/plot.md) describes Plot and Sparkline.
   Series share a unit, rows, an axis and an optional key. Numeric and time
   axes sort by position in the plot only. Calendar dates are UTC. Instants
   require a time zone. The table preserves the original values and exposes
   the same choice as the plot. Source inspection exposes original indices.
-- [Diagram](scripts/diagram.md) binds logical coordinates, emphasis and labels
+- [Diagram](scripts/explain.md) binds logical coordinates, emphasis and labels
   with the SDK. A selectable shape needs a unique key and a description.
   Only the selection can write, through its draft binding.
-- [Comparison](scripts/comparison.md) covers Diff and Image. Diff calculates
+- [Comparison](scripts/review.md) covers Diff and Image. Diff calculates
   changes locally. Selecting a version or copying it never edits a file.
 - Image resolves the requested one-based image from the latest preceding
   user input with images (`input:1`), assistant output with images
@@ -158,20 +192,17 @@ Counting an empty list yields zero.
 
 ## Migration and verification
 
-Version 8 publishes catalog v5. Replace the old single-series bar and line
-constructors with Plot and supply a series array. Use recorded image
-references instead of inline data URLs. Rebuild the Host, plugin and Skill
-together. Updated signatures and write constraints apply to rendered
-blocks. Historical text stays unchanged. Blocks rejected by the current catalog show source. No previous
-catalog, action aliases or storage migration are included.
+Version 9 publishes catalog v6. Rebuild the Host, plugin and Skill together.
+The fourth positional argument of Metric is now an optional baseline.
+Skip it with `_` before visibility or use the named visibility argument.
+Use the current task directory for resource paths. Historical text stays
+unchanged. A rejected block can still be read or copied. No old catalogs
+or task aliases are installed.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
 covers Skill discovery, operation binding and replay after restart. Inspect
 the `genui-report` conversation and `/lab/a2ui.html` in the
-[UI lab](../../apps/web/lab/README.md). The latter accepts `scenario=stream`,
-`local`, `forms`, `validation`, `numbers`, `scopes`, `data`, `sources`,
-`tasks`, `budget`, `invalid-list`, `invalid-keys`, `interrupted`,
-`invalid`, `invalid-action`, `invalid-template`, `invalid-date`,
-`invalid-secret`, `plot`, `intervals`, `precision`, `diagram`, `comparison`, `images`,
-`invalid-diagram` or `invalid-axis`. Check native
-selection, IME and focus in the actual Host under production CSP.
+[UI lab](../../apps/web/lab/README.md). Start with `plans`, `teams`, `samples`, `calendar`
+and the invalid-input scenarios. Check focus, native selection and IME in
+the actual Host under production CSP. See the
+[model evaluation guide](../../tooling/genui/README.md) for opt-in comparisons.

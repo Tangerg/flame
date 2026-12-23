@@ -269,3 +269,66 @@ export const GENUI_REPORT = [
   '  root = Text("The review stays in this conversation.")',
   "  ```",
 ].join("\n");
+
+export const plans = `root = Column([hours, total, result, savings, detail, reset])
+$/draft/hours = 12
+hours = Slider("Hours per day", 0, 24, $/draft/hours, 24)
+$/data/prices = [{plan:"A",rate:0.5,offer:2400},{plan:"B",rate:0.8,offer:3000}]
+$/draft/plan = "B"
+cost = derive($/data/prices,"annual","multiply",{field:"rate"},multiply(365,$/draft/hours))
+offers = derive(cost,"savings","subtract",{field:"annual"},{field:"offer"})
+choice = {field:"plan",value:$/draft/plan}
+current = lookup(offers,choice)
+change = get(current,"savings")
+total = Grid([usage,offer],2)
+usage = Metric("Usage per year", round(get(current,"annual"),2), "USD", {label:"vs annual offer",value:get(current,"offer")}, required(current))
+offer = Metric("Fixed annual offer", get(current,"offer"), "USD", _, required(current))
+result = Text(select(compare(change,0,"gt"),"The annual offer costs less.",select(compare(change,0,"lt"),"Pay as you go costs less.","Both cost the same.")), _, _, required(current))
+savings = Plot("Annual savings by plan (USD)", "plan", [{kind:"bar",field:"savings",label:"Savings"}], sort(offers,"savings","desc","quantity"), _, choice)
+detail = Facts([{label:"Plan",value:get(current,"plan")},{label:"Hourly rate (USD)",value:get(current,"rate")}],required(current))
+reset = Button(caption,"borderless",Event("resetDraft"))
+caption = Text("Reset comparison")
+`;
+
+export const teams = `root = Column([days, total, chart, detail, send])
+$/draft/days = 2
+days = NumberField("Days", $/draft/days, 1, 14)
+$/data/shifts = [{team:"Blue",hours:4},{team:"Red",hours:3},{team:"Blue",hours:2}]
+$/draft/team = "Blue"
+choice = {field:"key",value:$/draft/team}
+coverage = derive($/data/shifts,"total","multiply",{field:"hours"},$/draft/days)
+groups = groupBy(coverage,"team","sum","total")
+ranked = sort(groups,"value","asc","quantity")
+current = lookup(ranked,choice)
+total = Metric("Combined hours", aggregate(groups,"sum","value"), "h")
+chart = DataTable("Coverage by team", [{field:"key",label:"Team",kind:"rowHeader"},{field:"value",label:"Hours",kind:"quantity"}], ranked, choice)
+detail = Facts([{label:"Team",value:get(current,"key")},{label:"Hours",value:get(current,"value")}], required(current))
+send = Button(caption, "primary", Event("followup", {message:"Review coverage",payload:{team:get(current,"key"),hours:get(current,"value")}}), ?required(current,"Choose a team."))
+caption = Text("Review selected team")
+`;
+
+export const samples = `root = Column([scale, peak, curve, position, detail])
+$/draft/a = 2
+scale = Slider("Scale factor", 1, 5, $/draft/a, 4)
+squares = derive(sequence(-3,3), "squared", "power", {field:"value"}, 2)
+points = derive(squares, "y", "multiply", {field:"squared"}, $/draft/a)
+peak = Metric("Peak", aggregate(points,"max","y"), "units", {label:"vs unit scale",value:9})
+$/draft/x = 0
+choice = {field:"value",value:$/draft/x}
+curve = Plot("Scaled square", "value", [{kind:"line",field:"y",label:"y"}], points, "number", choice)
+position = Slider("Sample x", -3, 3, $/draft/x, 6)
+current = lookup(points,choice)
+detail = Facts([{label:"x",value:get(current,"value")},{label:"y",value:get(current,"y")}],required(current))
+`;
+
+export const calendar = `root = Column([start, days, results])
+$/draft/start = "2028-02-28"
+$/draft/days = 2
+start = DateTimeInput($/draft/start,true,false,_,_,"Start date")
+days = NumberField("Days", $/draft/days, 0, 30)
+end = addDays($/draft/start,$/draft/days)
+results = Grid([deadline, elapsed, rootValue])
+deadline = Metric("Deadline", end)
+elapsed = Metric("Elapsed", daysBetween($/draft/start,end), "days")
+rootValue = Metric("Square root of days", round(sqrt($/draft/days), 3))
+`;

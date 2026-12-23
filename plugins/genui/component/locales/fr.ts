@@ -1,6 +1,8 @@
 export const fr: Record<string, string> = {
-  "block.invalid": "Cette interface est invalide. Voici son code source.",
-  "block.incomplete": "Cette interface est incomplète. Voici son code source.",
+  "block.invalid": "Impossible d’afficher cette interface.",
+  "block.incomplete": "La génération de l’interface a été interrompue.",
+  "block.source": "Afficher le code source",
+  "data.unavailable": "Les données sont indisponibles.",
   "list.unfinished":
     "Terminez la saisie dans cette liste avant de déplacer ou de supprimer un élément.",
   "number.range": "Saisissez un nombre entier entre {{min}} et {{max}}.",
@@ -14,7 +16,7 @@ export const fr: Record<string, string> = {
     "La ligne sélectionnée « {{key}} » est masquée dans cette vue.",
   "data.clearSelection": "Effacer la sélection",
   "data.invalidKeys":
-    "Chaque ligne doit avoir une clé de texte unique et non vide pour la sélection.",
+    "Chaque ligne doit avoir une clé unique du même type que la sélection. Utilisez du texte non vide ou des entiers sûrs.",
   "plot.data": "Voir les données",
   "plot.invalid":
     "Coordonnées ou limites non valides. Vérifiez les valeurs ci-dessous.",

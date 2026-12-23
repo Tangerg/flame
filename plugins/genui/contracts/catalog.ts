@@ -30,7 +30,7 @@ import { expressions, localActions } from "./functions.ts";
 import { recordFunctions, selectionSchema } from "./records.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v5";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v6";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -200,7 +200,7 @@ const diagram = z
       .describe(
         "Logical coordinates, y increases down. Use clockwise degrees for arcs.",
       ),
-    selection: selectionSchema.pick({ value: true }).optional(),
+    selection: z.object({ value: DynamicStringSchema }).strict().optional(),
   })
   .strict();
 const message = z
@@ -375,7 +375,18 @@ export const trustedComponentApis = {
   metric: view({
     name: "Metric",
     schema: z
-      .object({ label, value: DynamicValueSchema, unit: label.optional() })
+      .object({
+        label,
+        value: DynamicValueSchema,
+        unit: label.optional(),
+        baseline: z
+          .object({ label, value: level })
+          .strict()
+          .optional()
+          .describe(
+            "Show the signed change from this labeled value in the same unit.",
+          ),
+      })
       .strict(),
   }),
   progressIndicator: view({

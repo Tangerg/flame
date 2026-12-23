@@ -24,11 +24,27 @@ area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2),
 - Optional `tone` is default, accent, success, warning or danger. Use
   `emphasis` for an active step. For direct selection give each target a
   unique string `key` and an accessible `label`. Omit keys on decorations.
-  Use `references/calculations.md` for expressions.
+  Keep coordinates in the logical canvas at every slider position.
 
 ```a2ui render
 root = Column([flow, note])
 $/draft/node = "api"
 flow = Diagram("Choose a request stage", 320, 86, [{kind:"rect",x:8,y:16,width:112,height:54,key:"api",label:"API"},{kind:"label",x:64,y:43,text:"API"},{kind:"arrow",x:126,y:43,x2:194,y2:43},{kind:"rect",x:200,y:16,width:112,height:54,key:"db",label:"Storage"},{kind:"label",x:256,y:43,text:"Storage"}], {value:$/draft/node})
 note = Text(select(equals($/draft/node,"db"),"Storage reads the record.","The API checks the request."), _, _, required($/draft/node))
+```
+
+For steps, keep a single position in the draft. Bind emphasis and the
+explanation to that position. Provide keyboard-accessible navigation.
+Pass writes directly to buttons with an initialized, quoted draft path.
+
+```a2ui render
+root = Column([current, explanation, navigation])
+$/draft/step = 1
+current = Metric("Step", $/draft/step, "of 3")
+explanation = Text(select(equals($/draft/step,1),"The client sends a request.",select(equals($/draft/step,2),"The service reads storage.","The client receives the result.")))
+navigation = ButtonGroup([back, next], "Request stages")
+back = Button(prevLabel, _, adjustValue("/draft/step",-1,1,3), _, equals($/draft/step,1))
+prevLabel = Text("Previous")
+next = Button(nextLabel, _, adjustValue("/draft/step",1,1,3), _, equals($/draft/step,3))
+nextLabel = Text("Next")
 ```

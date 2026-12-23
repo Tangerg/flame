@@ -1,6 +1,8 @@
 export const zhTW: Record<string, string> = {
-  "block.invalid": "介面格式有誤，以下是原文。",
-  "block.incomplete": "介面尚未生成完畢，以下是原文。",
+  "block.invalid": "無法顯示此互動介面。",
+  "block.incomplete": "介面生成已中斷。",
+  "block.source": "檢視原文",
+  "data.unavailable": "資料暫時無法使用。",
   "list.unfinished": "請先修正清單中的輸入，再移動或刪除項目。",
   "number.range": "請輸入 {{min}} 到 {{max}} 之間的整數。",
   "number.decrease": "減少{{label}}",
@@ -11,7 +13,8 @@ export const zhTW: Record<string, string> = {
   "date.label": "日期或時間",
   "data.hiddenSelection": "已選取的「{{key}}」不在目前的檢視中。",
   "data.clearSelection": "清除選取",
-  "data.invalidKeys": "每列需要一個唯一且非空的文字識別碼才能選取。",
+  "data.invalidKeys":
+    "每列的鍵必須唯一，且與所選值的類型相同。請使用非空文字或安全整數。",
   "plot.data": "檢視資料",
   "plot.invalid": "座標或區間無效，請檢查下方資料。",
   "plot.capacity": "資料點過多，請先篩選記錄。",

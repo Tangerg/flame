@@ -13,6 +13,7 @@ import {
   type ResolvedChildRef,
 } from "@a2ui/web_core";
 import { sourcePath, valueText } from "../contracts/records";
+import { calculate } from "../contracts/quantities";
 import { isDraftPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
@@ -40,13 +41,14 @@ import {
   Icon,
   Label,
   Metadata,
-  MetricValue,
   Modal,
   ProgressBar,
   RecordBody,
   RecordGroup,
   RecordHeading,
+  Stats,
   Tabs,
+  TileGrid,
   ToggleButton,
 } from "@flame/ui";
 import { createCatalog, trustedComponentApis } from "../contracts/catalog";
@@ -281,15 +283,18 @@ function displayRows(
 export const displayCatalog = createReactCatalog(trustedComponentApis, {
   ...controls,
   grid: ({ props, buildChild }) => (
-    <div
+    <TileGrid
       style={{
-        display: "grid",
-        gridTemplateColumns: `repeat(auto-fit,minmax(min(100%,max(10rem,calc((100% - ${(props.columns ?? 2) - 1} * ${token.space.s3}) / ${props.columns ?? 2}))),1fr))`,
+        minWidth: 0,
+        alignItems: "start",
+        gridTemplateColumns: props.columns
+          ? `repeat(auto-fit,minmax(min(100%,max(12em,calc((100% - ${props.columns - 1} * ${token.space.s3}) / ${props.columns}))),1fr))`
+          : "repeat(auto-fit,minmax(min(100%,12em),1fr))",
         gap: token.space.s3,
       }}
     >
       {useChildren(props.children, buildChild)}
-    </div>
+    </TileGrid>
   ),
   disclosure: ({ props, buildChild }) => (
     <Disclosure defaultOpen={props.expanded}>
@@ -366,15 +371,44 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       {useChildren(props.children, buildChild)}
     </ButtonGroup>
   ),
-  metric: ({ props }) => (
-    <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-      <Metadata>{text(props.label)}</Metadata>
-      <MetricValue>
-        {valueText(props.value) ?? "—"}
-        {props.unit && " " + text(props.unit)}
-      </MetricValue>
-    </div>
-  ),
+  metric: ({ props }) => {
+    const { locale, t } = useDisplay();
+    const unit = props.unit ? " " + text(props.unit) : "";
+    const change =
+      props.baseline &&
+      calculate("subtract", props.value, props.baseline.value);
+    return (
+      <div
+        style={{
+          minWidth: 0,
+          overflowWrap: "anywhere",
+          display: "grid",
+          gap: token.space.s1,
+        }}
+      >
+        <Stats
+          values={[[text(props.label), (valueText(props.value) ?? "—") + unit]]}
+          style={{ paddingBlock: 0 }}
+        />
+        {props.baseline && (
+          <Metadata>
+            {text(props.baseline.label)} ·{" "}
+            {change == null ? (
+              t("data.missing")
+            ) : (
+              <bdi>
+                {change.toLocaleString(locale, {
+                  signDisplay: "exceptZero",
+                  maximumSignificantDigits: 6,
+                })}
+                {unit}
+              </bdi>
+            )}
+          </Metadata>
+        )}
+      </div>
+    );
+  },
   progressIndicator: ({ props }) => (
     <ProgressBar value={props.value ?? null} max={props.max ?? 100}>
       <Label>{text(props.label)}</Label>
@@ -390,6 +424,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       <span
         dir="auto"
         style={{
+          minWidth: 0,
           whiteSpace: "pre-wrap",
           overflowWrap: "anywhere",
           flexGrow: props.weight,
@@ -413,6 +448,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         display: "flex",
         flexWrap: "wrap",
         flexGrow: props.weight,
+        maxWidth: "100%",
         justifyContent: justification[props.justify ?? "start"],
         alignItems: props.align,
         gap: token.space.s3,
@@ -428,6 +464,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         display: "flex",
         flexDirection: "column",
         flexGrow: props.weight,
+        maxWidth: "100%",
         justifyContent: justification[props.justify ?? "start"],
         alignItems: props.align,
         gap: token.space.s3,
@@ -442,6 +479,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       style={{
         display: "flex",
         flexDirection: props.direction === "horizontal" ? "row" : "column",
+        flexWrap: props.direction === "horizontal" ? "wrap" : undefined,
         flexGrow: props.weight,
         alignItems: props.align,
         gap: token.space.s2,

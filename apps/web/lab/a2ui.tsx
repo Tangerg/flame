@@ -9,6 +9,10 @@ import { type SessionComponentContext, type ComponentDefinition } from "@flame/c
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
 import {
   review,
+  plans,
+  teams,
+  samples,
+  calendar,
   plot,
   intervals,
   precision,
@@ -54,6 +58,17 @@ const component = {
 const GenUI = definition.create({ runtimeIdentity: runtime, component, signal: lifetime.signal });
 const examples: Record<string, string> = {
   sources,
+  plans,
+  teams,
+  samples,
+  calendar,
+  "invalid-calculation":
+    'root = DataTable("Prices", [{field:"price",label:"Price"}], derive($/data/rows,"price","add",{field:"price"},1))\n$/data/rows = [{price:12}]',
+  "invalid-syntax": 'root = Text("Missing quote)',
+  "invalid-catalog": 'root = UnknownWidget("Example")',
+  "invalid-limit": 'root = Text("' + " ".repeat(1025) + '")',
+  "invalid-sampling":
+    'root = Plot("Excessive sample count", "value", [{kind:"line",field:"value",label:"Units"}], sequence(0,1000000))',
   plot,
   intervals,
   precision,

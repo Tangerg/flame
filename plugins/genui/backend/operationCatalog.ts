@@ -81,8 +81,8 @@ export class OperationCatalog {
     return new OperationCatalog(callables, runtime, context);
   }
 
-  describe(contributionId?: string) {
-    return this.callables.flatMap(({ name, contribution }) => {
+  describe(contributionId?: string, query?: string) {
+    const methods = this.callables.flatMap(({ name, contribution }) => {
       if (contributionId !== undefined && contribution.id !== contributionId)
         return [];
       const { source } = contribution;
@@ -97,6 +97,13 @@ export class OperationCatalog {
         streaming: op.delivery === "stream",
       }));
     });
+    if (!query) return methods;
+    const keyword = query.toLowerCase();
+    return methods.filter(({ name, contribution, method }) =>
+      [name, contribution, method].some((field) =>
+        field.toLowerCase().includes(keyword),
+      ),
+    );
   }
 
   private resolve(

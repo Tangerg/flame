@@ -5,6 +5,17 @@ import { OperationCatalog } from "./operationCatalog";
 
 const PAGE_SIZE = 20;
 const request = z.strictObject({
+  query: z.optional(
+    z
+      .string()
+      .check(
+        z.trim(),
+        z.minLength(1),
+        z.describe(
+          "Find methods by a case-insensitive substring of the plugin name, contribution ID or method name. Use a short, distinctive keyword.",
+        ),
+      ),
+  ),
   installation_id: z.optional(
     z
       .string()
@@ -65,7 +76,7 @@ export function createBackend(): Backend {
       title: "Look up interface actions",
       description:
         "List available actions or select one for an interactive answer.\n\n" +
-        "Call without arguments to list methods. To use one, pass its installation_id, contribution, method and applicable target. Copy the returned action into the event name and use the method's input schema for its context.\n\n" +
+        "List methods with a query when the plugin or action is known. To select one, pass only its installation_id, contribution, method and applicable target. Copy the returned action into the event name and use the method's input schema for its context.\n\n" +
         "Selecting an action does not run it or grant access. Use only when the user will invoke a plugin from the interface.",
       inputSchema: z.toJSONSchema(request) as { type: "object" },
       effect: "safe",
@@ -76,16 +87,17 @@ export function createBackend(): Backend {
           "runtime_unavailable",
           "Plugin actions are unavailable.",
         );
-      const { installation_id, contribution, method, target, offset } =
+      const { installation_id, contribution, method, target, query, offset } =
         request.parse(input);
       if (
         (contribution && !installation_id) ||
         (target && !method) ||
-        (method && (!installation_id || !contribution || offset !== undefined))
+        (method &&
+          (!installation_id || !contribution || query || offset !== undefined))
       ) {
         throw new Refusal(
           "invalid_operation",
-          "Select a listed installation and contribution for a method. Only paged lists accept offset.",
+          "Select a listed installation and contribution for a method. Only lists accept query and offset.",
         );
       }
       const catalog = await OperationCatalog.load(
@@ -107,7 +119,7 @@ export function createBackend(): Backend {
           },
         };
       }
-      const methods = catalog.describe(contribution);
+      const methods = catalog.describe(contribution, query);
       const start = offset ?? 0;
       const end = start + PAGE_SIZE;
       const page = {

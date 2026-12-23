@@ -1,6 +1,8 @@
 export const ja: Record<string, string> = {
-  "block.invalid": "画面の形式が正しくありません。元の内容を表示します。",
-  "block.incomplete": "画面の生成が中断されました。元の内容を表示します。",
+  "block.invalid": "この画面を表示できませんでした。",
+  "block.incomplete": "画面の生成が中断されました。",
+  "block.source": "元のコードを表示",
+  "data.unavailable": "データを利用できません。",
   "list.unfinished":
     "項目を移動または削除する前に、リストの入力を完了してください。",
   "number.range": "{{min}} から {{max}} までの整数を入力してください。",
@@ -13,7 +15,7 @@ export const ja: Record<string, string> = {
   "data.hiddenSelection": "選択した「{{key}}」は現在の表示範囲外です。",
   "data.clearSelection": "選択を解除",
   "data.invalidKeys":
-    "選択するには各行に空でない一意のテキストキーが必要です。",
+    "各行に選択値と同じ型の一意のキーが必要です。空でないテキストか安全な整数を使用してください。",
   "plot.data": "データを表示",
   "plot.invalid": "座標または範囲が無効です。下の値を確認してください。",
   "plot.capacity": "データが多すぎます。先に絞り込んでください。",

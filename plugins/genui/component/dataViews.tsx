@@ -13,10 +13,16 @@ import {
 import type { TableColumnKind } from "../contracts/catalog";
 import { quantity } from "../contracts/quantities";
 import { compareCells, recordKeys, valueText } from "../contracts/records";
+import { sourceRecords } from "../contracts/projections";
 import { rowFields } from "../contracts/surfaceData";
 import { useDisplay } from "./display";
 
-type DataRow = { index: number; id?: string; get(field: string): unknown };
+type DataRow = {
+  index: number;
+  source: string;
+  id?: string;
+  get(field: string): unknown;
+};
 function quantityText(value: unknown): string | undefined {
   const text = valueText(value);
   return text?.trim() ? text : undefined;
@@ -26,8 +32,8 @@ export interface LinkedRows {
   rows?: unknown;
   selection?: {
     field: string;
-    value?: string;
-    setValue: (key: string) => void;
+    value?: string | number;
+    setValue: (key: string | number) => void;
   };
 }
 
@@ -40,24 +46,31 @@ export interface RowView {
 
 function projectRows(
   items: unknown[],
-  keyField?: string,
+  selection?: LinkedRows["selection"],
   original?: ReadonlyMap<unknown, number>,
 ) {
   const read = rowFields(items);
-  const keys = keyField && recordKeys(items, keyField, read);
-  if (keyField && !keys) return;
+  if (selection && !recordKeys(items, selection, read)) return;
   const rows: DataRow[] = [];
   for (const [index, value] of items.entries()) {
     if (!isJSONObject(value)) continue;
     const get = (field: string) => read(index, field);
-    const key = keyField ? get(keyField) : undefined;
-    const sourceIndex = original ? original.get(value) : index;
-    if (sourceIndex === undefined)
-      throw new Error("genui: projected row has no source record");
+    const key = selection ? String(get(selection.field)) : undefined;
+    const source = original
+      ? sourceRecords(value)
+          .map((record) => {
+            const position = original.get(record);
+            if (position === undefined)
+              throw new Error("genui: projected row has no source record");
+            return position;
+          })
+          .join(", ")
+      : String(index);
     rows.push({
       get,
-      id: typeof key === "string" ? key : undefined,
-      index: sourceIndex,
+      id: key,
+      index,
+      source,
     });
   }
   return rows;
@@ -74,7 +87,7 @@ function HiddenSelection({
 }: {
   selection: Signal<unknown>;
   selected: string;
-  clear(): void;
+  clear?: () => void;
 }) {
   const { t } = useDisplay();
   const [first, setFirst] = useState(false);
@@ -95,9 +108,11 @@ function HiddenSelection({
   return (
     <div role="status" style={{ overflowWrap: "anywhere" }}>
       <Metadata>{t("data.hiddenSelection", { key: selected })}</Metadata>{" "}
-      <Button size="sm" variant="ghost" onClick={clear}>
-        {t("data.clearSelection")}
-      </Button>
+      {clear && (
+        <Button size="sm" variant="ghost" onClick={clear}>
+          {t("data.clearSelection")}
+        </Button>
+      )}
     </div>
   );
 }
@@ -118,25 +133,28 @@ export function RowResults({
   render: (view: RowView) => React.ReactNode;
 }) {
   const { t } = useDisplay();
-  const selected = selection?.value;
-  const rows = Array.isArray(data)
-    ? projectRows(data, selection?.field, original)
-    : [];
-  const hidden = selected && !rows?.some((row) => row.id === selected);
+  const selected = valueText(selection?.value);
+  if (!Array.isArray(data)) return <Metadata>{t("data.unavailable")}</Metadata>;
+  const rows = projectRows(data, selection, original);
+  if (!rows) return <Metadata>{t("data.invalidKeys")}</Metadata>;
+  const hidden = selected && !rows.some((row) => row.id === selected);
+  // Shared controls expose string IDs. Convert only validated, homogeneous
+  // keys at this boundary. Numeric inputs such as Slider cannot be cleared.
+  const numeric = typeof selection?.value === "number";
+  function select(id: string) {
+    if (numeric && !id) return;
+    selection?.setValue(numeric ? Number(id) : id);
+  }
   return (
     <>
       {hidden && signal && selection && (
         <HiddenSelection
           selection={signal}
           selected={selected}
-          clear={() => selection.setValue("")}
+          clear={numeric ? undefined : () => select("")}
         />
       )}
-      {!rows ? (
-        <Metadata>{t("data.invalidKeys")}</Metadata>
-      ) : (
-        render({ rows, selected, onSelect: selection?.setValue, indexLabel })
-      )}
+      {render({ rows, selected, onSelect: selection && select, indexLabel })}
     </>
   );
 }
@@ -163,8 +181,9 @@ export function DataTable(
   } = props;
   const [sort, setSort] = useState<{ column: number; descending: boolean }>();
   if (!records.length) return <Metadata>{t("data.empty")}</Metadata>;
-  const rows = records.map(({ get, id, index }) => ({
+  const rows = records.map(({ get, id, index, source }) => ({
     id,
+    source,
     index,
     values: columns.map(({ field }) => get(field)),
   }));
@@ -241,7 +260,7 @@ export function DataTable(
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ values, index, id }) => (
+        {rows.map(({ values, index, id, source }) => (
           <tr key={id ?? index}>
             {values.map((value, j) => {
               const kind = columns[j]?.kind;
@@ -280,7 +299,7 @@ export function DataTable(
                 </ComparisonCell>
               );
             })}
-            {indexLabel && <ComparisonCell numeric>{index}</ComparisonCell>}
+            {indexLabel && <ComparisonCell numeric>{source}</ComparisonCell>}
           </tr>
         ))}
       </tbody>

@@ -1,7 +1,8 @@
 export const es: Record<string, string> = {
-  "block.invalid": "Esta interfaz no es válida. Se muestra su código fuente.",
-  "block.incomplete":
-    "Esta interfaz está incompleta. Se muestra su código fuente.",
+  "block.invalid": "No se pudo mostrar esta interfaz.",
+  "block.incomplete": "La generación de la interfaz se interrumpió.",
+  "block.source": "Ver el código original",
+  "data.unavailable": "Los datos no están disponibles.",
   "list.unfinished":
     "Termina de editar esta lista antes de mover o eliminar un elemento.",
   "number.range": "Introduce un número entero entre {{min}} y {{max}}.",
@@ -15,7 +16,7 @@ export const es: Record<string, string> = {
     "La fila seleccionada «{{key}}» no aparece en esta vista.",
   "data.clearSelection": "Borrar selección",
   "data.invalidKeys":
-    "Cada fila requiere una clave de texto única y no vacía para la selección.",
+    "Cada fila necesita una clave única del mismo tipo que la selección. Usa texto no vacío o enteros seguros.",
   "plot.data": "Ver datos",
   "plot.invalid":
     "Las coordenadas o los límites no son válidos. Revisa los valores siguientes.",

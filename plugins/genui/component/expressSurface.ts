@@ -1,9 +1,4 @@
-import {
-  A2uiError,
-  ExpressParser,
-  RendererState,
-  type ResponseStream,
-} from "@a2ui/agent";
+import { RendererState, type ResponseStream } from "@a2ui/agent";
 import type { ReactCatalogComponent } from "@a2ui/react";
 import { STRICT_VALIDATION, MessageProcessor } from "@a2ui/web_core";
 import type { AssistantBlockInput } from "@flame/component-sdk";
@@ -16,9 +11,10 @@ import {
   admitSurface,
   type SurfaceBindings,
 } from "../contracts/policy";
-import { ExpressSource, InvalidInterface } from "../contracts/capacity";
+import { diagnostic, expressParser } from "../contracts/express";
+import { ExpressSource } from "../contracts/capacity";
 
-const parser = new ExpressParser(displayCatalog);
+const parser = expressParser(displayCatalog);
 
 export type BlockEdits = {
   text: string;
@@ -44,7 +40,7 @@ export class ExpressSurface {
   });
   #initial: unknown;
   readonly #source = new ExpressSource();
-  #invalid = false;
+  #failure?: ReturnType<typeof diagnostic>;
   #bindings?: SurfaceBindings;
 
   get surface() {
@@ -53,12 +49,12 @@ export class ExpressSurface {
   get bindings() {
     return this.#bindings;
   }
-  get invalid() {
-    return this.#invalid;
+  get failure() {
+    return this.#failure;
   }
 
   accepts(input: AssistantBlockInput): boolean {
-    if (this.#stream || (this.#invalid && !input.closed))
+    if (this.#stream || (this.#failure && !input.closed))
       return input.text.startsWith(this.#source.text);
     return input.closed && input.text === this.#source.text;
   }
@@ -82,9 +78,7 @@ export class ExpressSurface {
           surface.dataModel.set(OPERATION_RESULTS_PATH, saved.results);
       }
     } catch (error) {
-      if (!(error instanceof A2uiError || error instanceof InvalidInterface))
-        throw error;
-      this.#invalid = true;
+      this.#failure = diagnostic(error);
       this.#stream = undefined;
       this.#processor.dispose();
     }
@@ -94,7 +88,7 @@ export class ExpressSurface {
   // cannot keep a mount, command, or Runtime capability alive.
   edits(): BlockEdits | undefined {
     const data = this.surface?.dataModel;
-    if (!data || this.#stream || this.#invalid) return;
+    if (!data || this.#stream || this.#failure) return;
     const draft = data.get<unknown>("/draft") ?? {};
     const results = Object.fromEntries(
       Object.entries(

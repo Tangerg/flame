@@ -6,6 +6,7 @@ import {
 } from "@flame/runtime-client";
 import {
   EvidenceImage,
+  Skeleton,
   ImageNotice,
   Metadata,
   type PixelSize,
@@ -14,6 +15,18 @@ import type { imageReader } from "./imageReader";
 import { useDisplay } from "./display";
 
 type Preview = PixelSize & { url: string };
+
+function ImagePlaceholder({ alt }: { alt: string }) {
+  const { t } = useDisplay();
+  return (
+    <div aria-busy="true">
+      <Skeleton style={{ width: "100%", height: "clamp(5rem, 24vh, 14rem)" }} />
+      <Metadata>
+        {alt} · {t("image.loading")}
+      </Metadata>
+    </div>
+  );
+}
 
 function PreviewImage({
   source,
@@ -58,12 +71,7 @@ function PreviewImage({
     };
   }, [read, source]);
   if (error) throw error;
-  if (image === undefined)
-    return (
-      <Metadata>
-        {alt} · {t("image.loading")}
-      </Metadata>
-    );
+  if (image === undefined) return <ImagePlaceholder alt={alt} />;
   if (!image)
     return <ImageNotice label={alt} detail={t("image.unavailable")} />;
   return (
@@ -99,12 +107,7 @@ export function RecordedImage({
   const alt = typeof description === "string" ? description : "";
   if (typeof source !== "string")
     return <ImageNotice label={alt} detail={t("image.unavailable")} />;
-  if (!readImage)
-    return (
-      <Metadata>
-        {alt} · {t("image.loading")}
-      </Metadata>
-    );
+  if (!readImage) return <ImagePlaceholder alt={alt} />;
   return (
     <PreviewImage key={source} source={source} alt={alt} read={readImage} />
   );

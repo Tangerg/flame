@@ -39,6 +39,21 @@ captured link:
   unavailable until March is visible again or May is selected. Clear the
   hidden selection. Check an empty search result, a gap in April on the
   full trend, and exact decimals in `sources`.
+- In `plans` start at 12 hours. B saves 504 USD and A costs 210 more.
+  Choose A and inspect the expanded table. At zero hours the order reverses.
+  The source index still identifies A and the comparison follows the selection.
+  Reset to B and verify the same results after reflow. Try `&stream` and a
+  narrow viewport with enlarged text. In `teams` inspect the grouped
+  rows. Blue covers 12 hours from indices 0 and 2, Red covers 6 from index
+  1. Change the day count and submit one team. Only the selected team name
+  and updated hours should be sent.
+- In `samples`, check both endpoints at 18 and a zero at the center. Increase
+  the scale to 3 and check the peak, delta and table at 27, +18 and 27.
+  The selected sample starts at zero. Change x to -2 in the table and to
+  3 on the slider. Check that x, y, selection and focus stay synchronized.
+  Choosing the same point twice must keep the slider numeric.
+  In `calendar` the initial date plus two days gives March 1, 2028. Try zero
+  days and clearing the date. Unavailable inputs must not turn into zeros.
 - In `plot` the first two January releases must be closer than the next
   pair. P95 has a gap on Jan 12. Move the threshold and select a release
   with the mouse and arrow keys plus Enter. Confirm the exact values, trend
@@ -49,7 +64,7 @@ captured link:
   Check `invalid-axis` retains the raw values without a graph.
 - In `diagram` drag the radius. The circle, arc, line and area must agree.
   Select the API and Storage nodes by mouse and keyboard. In
-  `invalid-diagram` a selection outside the draft must show the source.
+  `invalid-diagram` a selection outside the draft must be rejected.
   In `comparison` switch among Chinese prose, both revisions and the code
   patch. Verify the exact text copied in each mode.
 - In `images` switch between a landscape and portrait image, open the small
@@ -64,7 +79,11 @@ captured link:
   reorder, remove it, add another, filter the summaries and reset.
   Keep the edited record and focus distinct across changes in both themes.
   The `invalid`, `invalid-list`, `invalid-keys`, `invalid-action`, `invalid-template`,
-  `invalid-secret`, `invalid-date` and `interrupted` scenarios show source.
+  `invalid-secret`, `invalid-date`, `invalid-syntax`, `invalid-catalog`,
+  `invalid-limit` and `interrupted` scenarios keep the original source under
+  a closed disclosure. Expand and copy it. Inspect the failure category.
+  In `invalid-sampling` and `invalid-calculation` an unbounded range or a
+  field collision should leave the data unavailable, never a plausible result.
 - In `genui-report&stream-arrival`, edit the first note before starting a
   second reply. Reset and submit one report. The other report must retain
   its own draft and receive no feedback from the first.

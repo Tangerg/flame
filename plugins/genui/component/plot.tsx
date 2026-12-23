@@ -17,7 +17,15 @@ const instant = z.union([
   z.string().datetime({ offset: true }),
 ]);
 
-// Geometry may be approximate. Labels and threshold decisions retain the exact source.
+// The table retains the raw values. Never round a source decimal or a threshold decision.
+function pointLabel(value: unknown) {
+  if (typeof value === "number" && !Number.isInteger(value)) {
+    const rounded = Number(value.toPrecision(12));
+    if (rounded !== value) return "≈" + rounded;
+  }
+  return String(value);
+}
+
 function magnitude(value: unknown) {
   const exact = quantity(value);
   const n = Number(exact);
@@ -89,7 +97,9 @@ export function RecordPlot({
         value,
         end,
         highlighted,
-        text: endField ? String(first) + " – " + String(last) : String(first),
+        text: endField
+          ? pointLabel(first) + " – " + pointLabel(last)
+          : pointLabel(first),
       };
     });
     return {
