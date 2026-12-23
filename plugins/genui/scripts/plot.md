@@ -29,7 +29,8 @@ selected = lookup($/data/builds, choice)
 detail = Facts([{label:"Build",value:get(selected,"date")},{label:"P95 (ms)",value:get(selected,"p95")}], visible=required(selected))
 ```
 
-Link records with unique nonempty text keys or unique safe integers.
+Plot already lets the reader inspect points. Add `selection` only to link
+another view. Use unique nonempty text keys or unique safe integers.
 Initialize a matching draft value. Use text for IDs. For a numeric sample
 linked to a slider, the step and bounds must match the available samples.
 Resolve the selected record against the visible rows. Keep the full series

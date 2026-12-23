@@ -12,12 +12,15 @@ send = Button(caption, "primary", Event("followup", {message:"Discuss my feedbac
 caption = Text("Send feedback")
 ```
 
-Append checks to each field. Use `_` to skip a positional check argument.
+Append checks only for requested constraints. For a required value use
+`?required($/draft/name,"Enter a name.")`. Reserve `length` for explicit
+text-length limits and use `_` for an omitted bound.
 A button checks all and only the inputs it needs, by ID in the same scope.
 Hidden fields still count. Never use group checks inside a field.
 
-For several choices, bind an array of stable strings even for one selected
-option. For a segmented choice use "mutuallyExclusive" with "chips".
+ChoicePicker binds an array of stable strings even for one selected option.
+Use `required` to check for a nonempty selection. For a segmented choice
+use "mutuallyExclusive" with "chips".
 For long lists use "multipleSelection" or "mutuallyExclusive" with
 `filterable=true`. NumberField accepts nonnegative whole counts. For decimal
 entry use TextField with `variant="number"` and a string. For DateTimeInput
@@ -28,7 +31,7 @@ root = Column([mode, deadline, reminder])
 $/draft/mode = ["video"]
 $/draft/remind = true
 $/draft/date = "2027-03-02"
-mode = ChoicePicker("Format", "mutuallyExclusive", [{label:"Video",value:"video"},{label:"In person",value:"room"}], $/draft/mode, displayStyle="chips")
+mode = ChoicePicker("Format", "mutuallyExclusive", [{label:"Video",value:"video"},{label:"In person",value:"room"}], $/draft/mode, displayStyle="chips", ?required($/draft/mode,"Choose a format."))
 deadline = DateTimeInput($/draft/date, true, false, label="Date")
 reminder = Switch("Include reminder", $/draft/remind)
 ```

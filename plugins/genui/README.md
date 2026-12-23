@@ -36,6 +36,9 @@ Use the SDK's positional arguments for leading values and name optional
 arguments such as `visible`, `disabled`, `weight` and `selection`. Keep
 assumptions in Markdown. Changes to the result or recommendation belong
 in bound components alongside the inputs. Ask only for the requested fields.
+Initialize data paths with literals. The SDK stores a path inside an
+initializer as a plain object. Use named expressions for calculations.
+An input or selection needs a writable draft binding.
 In an exported author kit, run
 `node scripts/generate-skill.mjs` after changing the catalog.
 
