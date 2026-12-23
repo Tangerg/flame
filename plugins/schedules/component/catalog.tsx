@@ -68,7 +68,6 @@ export function ScheduleControls({
         <Toolbar label={t("actions.label")}>
           <Button
             variant={editorOpen ? "outline" : "primary"}
-            size="lg"
             disabled={actionsDisabled}
             onClick={(event) => add(event.currentTarget)}
           >
@@ -99,6 +98,16 @@ export function ScheduleControls({
               </Dropdown.Menu>
             </Dropdown.Popover>
           </Dropdown>
+          <Tooltip.Button
+            aria-label={t("refresh")}
+            disabled={busy}
+            onClick={() => void refresh()}
+            variant="ghost"
+            isIconOnly
+            isPending={read.loading}
+          >
+            <Icon glyph={Refresh} size="md" />
+          </Tooltip.Button>
         </Toolbar>
       }
     >
@@ -129,20 +138,6 @@ export function ScheduleControls({
           </ListBox>
         </Select.Popover>
       </Select>
-      <Tooltip>
-        <Button
-          aria-label={t("refresh")}
-          disabled={busy}
-          onClick={() => void refresh()}
-          variant="ghost"
-          isIconOnly
-          isPending={read.loading}
-          size="md"
-        >
-          <Icon glyph={Refresh} size="md" />
-        </Button>
-        <Tooltip.Content>{t("refresh")}</Tooltip.Content>
-      </Tooltip>
     </FilterBar>
   );
 }

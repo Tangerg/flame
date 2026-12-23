@@ -20,6 +20,7 @@ import {
   type GetSessionRequest,
   type GetItemRequest,
   type GetRunRequest,
+  type RunDetail,
   type ListInvocationsRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
@@ -74,6 +75,65 @@ type VisualMemoryPages = Readonly<
   >
 >;
 
+type VisualMemoryItem = MemoryOutputs[typeof MEMORY_METHODS.list]["rows"][number];
+
+// The backend's page order: pending first, then pinned, then the latest change.
+function memoryOrder(left: VisualMemoryItem, right: VisualMemoryItem) {
+  return (
+    right.status.localeCompare(left.status) ||
+    Number(right.pinned) - Number(left.pinned) ||
+    right.updatedAt.localeCompare(left.updatedAt)
+  );
+}
+
+function changeMemory({ operation, input }: CallPluginRequest, pages: VisualMemoryPages) {
+  const updatedAt = new Date().toISOString();
+  if (operation === MEMORY_METHODS.add) {
+    const { scope, content } = input as MemoryInputs[typeof MEMORY_METHODS.add];
+    const item: VisualMemoryItem = {
+      id: `mem_${crypto.randomUUID().replaceAll("-", "")}`,
+      revision: 1,
+      scope,
+      project: "",
+      content,
+      origin: "user",
+      status: "active",
+      pinned: false,
+      sessionId: "",
+      day: "",
+      createdAt: updatedAt,
+      updatedAt,
+    };
+    pages[scope].rows.push(item);
+    pages[scope].rows.sort(memoryOrder);
+    return { item, changed: true };
+  }
+  const { id, ...change } = input as { id: string } & Partial<
+    Pick<VisualMemoryItem, "content" | "pinned"> & { decision: "approve" | "reject" }
+  >;
+  const { rows } =
+    Object.values(pages).find((page) => page.rows.some((item) => item.id === id)) ?? {};
+  const index = rows?.findIndex((item) => item.id === id) ?? -1;
+  const item = rows?.[index];
+  if (!rows || !item) throw new Error(`Visual memory has no item "${id}"`);
+  if (operation === MEMORY_METHODS.delete || change.decision === "reject") {
+    rows.splice(index, 1);
+    return {};
+  }
+  const { content = item.content, pinned = item.pinned } = change;
+  rows[index] = {
+    ...item,
+    revision: Number(item.revision) + 1,
+    content,
+    pinned,
+    status: "active",
+    updatedAt,
+  };
+  const changed = rows[index];
+  rows.sort(memoryOrder);
+  return operation === MEMORY_METHODS.review ? {} : changed;
+}
+
 function pluginCallResult(call: CallPluginRequest, memoryPages: VisualMemoryPages) {
   switch (call.operation) {
     case MEMORY_METHODS.list: {
@@ -83,6 +143,11 @@ function pluginCallResult(call: CallPluginRequest, memoryPages: VisualMemoryPage
       if (scope === "user") return { output: memoryPages.user };
       throw new Error(`Visual memory has no page for scope "${String(scope)}"`);
     }
+    case MEMORY_METHODS.add:
+    case MEMORY_METHODS.update:
+    case MEMORY_METHODS.review:
+    case MEMORY_METHODS.delete:
+      return { output: changeMemory(call, memoryPages) };
     case USAGE_REPORT_METHODS.list: {
       const reports = VISUAL_USAGE_REPORTS.map(({ id, period, observedAt, since }) => ({
         id,
@@ -246,16 +311,22 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   },
   "items.get": (params, { snapshot }) =>
     snapshot.items.find((item) => item.id === (params as GetItemRequest).itemId),
-  "runs.get": (params, { snapshot }) => ({
-    run: snapshot.runs.find((run) => run.id === (params as GetRunRequest).runId),
-    activeMs: "0",
-    effects: [],
-    options: {},
-    requiredCount: 0,
-    requiredFeatures: [],
-    steps: 0,
-    usage: { completeness: "unknown" },
-  }),
+  "runs.get": (params, { snapshot }) => {
+    const { runId } = params as GetRunRequest;
+    const run = snapshot.runs.find((candidate) => candidate.id === runId);
+    if (!run) throw new Error(`Visual Runtime has no Run named "${runId}"`);
+    return {
+      run,
+      activeMs: "0",
+      effects: [],
+      localCallsUsed: 0,
+      options: {},
+      requiredCount: 0,
+      requiredFeatures: [],
+      steps: 0,
+      usage: { completeness: "unknown" },
+    } satisfies RunDetail;
+  },
   "invocations.list": (params, { snapshot }) => ({
     items: visualCalls(snapshot).filter(
       (call) => call.runId === (params as ListInvocationsRequest).runId,

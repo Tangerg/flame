@@ -1,15 +1,18 @@
 import { METHODS } from "../contracts/methods";
 import { type RefObject } from "react";
 import { type Translate } from "@flame/component-sdk";
+import { Refresh } from "@flame/icons/react";
 import {
   Button,
   Callout,
   Disclosure,
+  Icon,
   Metadata,
   PanelSection,
   RecordBody,
   RecordGroup,
   Toolbar,
+  Tooltip,
 } from "@flame/ui";
 import type { Snapshot } from "./types";
 import { useComputer } from "./useComputer";
@@ -63,14 +66,16 @@ export function ConsoleControls({
               {t("watch.reconnect")}
             </Button>
           )}
-          <Button
+          <Tooltip.Button
             ref={refresh}
+            aria-label={t("refresh")}
             disabled={state.read?.loading}
             onClick={() => void state.refresh()}
             variant="ghost"
+            isIconOnly
           >
-            {t("refresh")}
-          </Button>
+            <Icon glyph={Refresh} size="md" />
+          </Tooltip.Button>
         </>
       }
     >

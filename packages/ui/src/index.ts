@@ -285,7 +285,7 @@ export {
   type PixelSize,
 } from "./image-dimensions";
 
-export { handoffFocus, isConcealed } from "./focus";
+export { caretToEnd, handoffFocus, isConcealed } from "./focus";
 
 export {
   ReadingList,

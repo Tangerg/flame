@@ -80,7 +80,6 @@ export const ko: Record<string, string> = {
   "action.disable": "사용 안 함",
   "action.delete": "삭제",
   "nextFiring.label": "다음 실행",
-  "details.title": "세부 정보",
   "fact.cron": "Cron",
   "fact.timeZone": "시간대",
   "fact.schedule": "스케줄",

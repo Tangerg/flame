@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { isImeKey } from "@flame/ui";
+import { caretToEnd, isImeKey } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { cellAddressSchema, type CellValue } from "../contracts/content";
 import {
@@ -539,15 +539,10 @@ export function Grid({
                     >
                       {editing?.ref === ref && editing.source === "cell" ? (
                         <input
+                          ref={caretToEnd}
                           autoFocus
                           aria-label={t("sheets.formula", { ref })}
                           value={editing.text}
-                          onFocus={(event) =>
-                            event.currentTarget.setSelectionRange(
-                              editing.text.length,
-                              editing.text.length,
-                            )
-                          }
                           onChange={(event) =>
                             onEdit({
                               ref,

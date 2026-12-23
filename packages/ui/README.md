@@ -51,7 +51,7 @@ components use its variable groups in inline styles.
 | Show task completion | `ProgressBar` with the same parts | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
-| Read a record in place | `ListRow` and `Disclosure` | Expanded content and any retained editor state |
+| Read a record in place | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger | Expanded content and any retained editor state |
 | Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |
 | Read long content | `DocumentBody` or `ReadingList` | Stable row IDs, source material and navigation |
 | Explore observations | `Plot` | Series fields, units, exact labels, selection and a table of the values |
@@ -63,10 +63,21 @@ Use a single `FormField` for one labelable input. Use `FormGroup` to name a
 group while preserving individual option names. Set `invalid` on the field
 and associate the visible error with it. `FormRow` aligns controls when a
 label wraps and stacks fields in source order at narrow widths. Put the
-primary action with its editing scope and place destructive confirmation
-on the affected object. ChoiceList rows extend into the surrounding gutter
-so their marks align with the text. Set `bleed={false}` inside an unpadded
-surface or a grid cell.
+primary action with its editing scope. ChoiceList rows extend into the
+surrounding gutter so their marks align with the text. Set `bleed={false}`
+inside an unpadded surface or a grid cell.
+
+## Lists of records
+
+`FilterBar` opens the page. Its first line holds the search, the action that
+adds a record and the refresh. Choices that narrow the list are its children
+and take the next line.
+
+Say a record's state in words after its name, in `RecordMeta`. A `tone` marks
+the state that needs a look; the usual state needs no word. The whole row
+opens or leads somewhere. Its commands sit in one menu at its end, with a
+`danger` item last. Confirm a deletion in an `AlertDialog` that shows which
+record goes.
 
 ## Tables
 

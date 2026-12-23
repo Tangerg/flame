@@ -17,6 +17,8 @@ import { useHeadingTag } from "./heading-level";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { CARD_SURFACE } from "./control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
+import type { Tone } from "./tone";
+import { toneInk } from "./tone-ink";
 
 const styles = stylex.create({
   recordButton: {
@@ -120,7 +122,6 @@ const styles = stylex.create({
     columnGap: layout.contentGap,
     rowGap: space.s1,
     minWidth: 0,
-    color: color.muted,
     fontWeight: weight.regular,
     overflowWrap: "anywhere",
   },
@@ -353,8 +354,19 @@ export function RecordExcerpt({
     </span>
   );
 }
-export function RecordMeta({ children }: { children: ReactNode }) {
-  return <span {...stylex.props(styles.meta, type.uiSm)}>{children}</span>;
+/** Quiet words about a record. A tone marks the one that needs a look. */
+export function RecordMeta({
+  tone = "default",
+  children,
+}: {
+  tone?: Tone;
+  children: ReactNode;
+}) {
+  return (
+    <span {...stylex.props(styles.meta, type.uiSm, toneInk[tone])}>
+      {children}
+    </span>
+  );
 }
 export function RecordTitle({ children }: { children: ReactNode }) {
   const Tag = useHeadingTag();

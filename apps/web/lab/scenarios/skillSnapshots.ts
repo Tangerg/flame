@@ -83,7 +83,7 @@ export function visualSkillDiscovery(documents: readonly SkillDetail[]): Discove
 }
 
 const provider = {
-  installationId: "skills",
+  installationId: "55555555-5555-4555-8555-555555555555",
   release: "a".repeat(64),
   contract: "flame.skill-learning.v2",
   contractDigest: "b".repeat(64),

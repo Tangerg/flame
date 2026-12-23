@@ -3,7 +3,6 @@ export const ko: Record<string, string> = {
   "code.wrap": "자동 줄 바꿈 사용",
   "code.unwrap": "자동 줄 바꿈 사용 안 함",
   "panel.title": "세션 궤적",
-  "panel.session": "세션",
   "controls.label": "궤적 컨트롤",
   "search.label": "이 페이지 필터링",
   "search.placeholder": "기록된 텍스트 또는 ID",

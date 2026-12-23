@@ -26,6 +26,10 @@ const styles = stylex.create({
         ':where(*) [data-slot="label"]': "none",
         ':where(*) [data-slot="description"]': "none",
       },
+      // A label here names one choice in a list; it does not head a field.
+      fontWeight: {
+        ':where(*) [data-slot="label"]': 400,
+      },
       maxWidth: {
         ':where(*) [data-slot="label"]': "100%",
       },
@@ -80,16 +84,12 @@ const styles = stylex.create({
       },
     },
   },
-  dangerLabel: {
-    "@layer components": {
-      color: {
-        ':where(*) [data-slot="label"]': "var(--danger)",
-      },
-    },
-  },
   danger: {
     "@layer components": {
-      color: "var(--danger)",
+      color: {
+        default: "var(--danger-soft-foreground)",
+        ':where(*) [data-slot="label"]': "var(--danger-soft-foreground)",
+      },
     },
   },
   highlighted: {
@@ -166,7 +166,7 @@ export function listboxItemVariants({ variant }: OptionItemVariants = {}) {
       stylex.props(
         styles.item,
         styles.listItem,
-        danger && styles.dangerLabel,
+        danger && styles.danger,
         state.highlighted && styles.highlighted,
         pressed && !state.disabled && styles.pressed,
         state.disabled && controlStyles.disabled,
@@ -189,7 +189,7 @@ export function menuItemVariants({ variant }: OptionItemVariants = {}) {
       stylex.props(
         styles.item,
         styles.menuItem,
-        danger && styles.dangerLabel,
+        danger && styles.danger,
         state.highlighted && styles.highlighted,
         pressed && !state.disabled && styles.pressed,
         state.disabled && controlStyles.disabled,

@@ -1,4 +1,7 @@
-import { type MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import {
+  type MethodInputs,
+  type MethodOutputs,
+} from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { METHODS } from "./methods";
 export type MemoryItem = MethodOutputs[typeof METHODS.list]["rows"][number];
 export type MemoryPage = MethodOutputs[typeof METHODS.list];
@@ -21,10 +24,12 @@ export type Edit = (
 };
 export type CommandIntent =
   | { action: "add"; scope: Scope }
-  | {
-      action: "edit" | "delete" | "approve" | "reject" | "pin" | "unpin";
-      id: string;
-    };
+  | { action: "edit" | "delete" | "approve" | "reject" | "pin" | "unpin" };
+export type RecordCommand = <K extends MutationName>(
+  method: K,
+  input: MethodInputs[K],
+  intent: CommandIntent,
+) => void;
 export type CommandSource = "editor" | "record";
 export type CommandPresentation = {
   source: CommandSource;

@@ -36,7 +36,11 @@ export function MemoryFeedback({
   );
   return (
     // A caller-owned destination sits outside any form, so this group is its reading unit.
-    <RecordGroup data-focus-unit={destination ? "" : undefined}>
+    // Until it has something to say, it must not space out the page.
+    <RecordGroup
+      data-focus-unit={destination ? "" : undefined}
+      style={feedback || original ? undefined : { position: "absolute" }}
+    >
       <RecordGroup
         ref={result}
         tabIndex={-1}
@@ -49,9 +53,7 @@ export function MemoryFeedback({
                 ? t("feedback.original.label")
                 : feedback.intent.action === "add"
                   ? t(`command.add.${scopeLabel(feedback.intent.scope)}`)
-                  : t(`command.${feedback.intent.action}`, {
-                      id: feedback.intent.id,
-                    }),
+                  : t(`command.${feedback.intent.action}`),
             })}
           </RecordBody>
         )}

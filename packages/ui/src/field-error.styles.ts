@@ -7,7 +7,7 @@ const styles = stylex.create({
       fontSize: ".75rem",
       lineHeight: "var(--control-line-height-xs)",
       overflowWrap: "break-word",
-      color: "var(--danger)",
+      color: "var(--danger-soft-foreground)",
     },
   },
 });

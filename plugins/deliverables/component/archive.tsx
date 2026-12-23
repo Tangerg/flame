@@ -10,12 +10,12 @@ import {
   PanelSection,
   RecordButton,
   RecordGroup,
+  RecordMeta,
   RecordSummary,
   SearchField,
   Select,
   Toolbar,
   ListBox,
-  Chip,
 } from "@flame/ui";
 import {
   formatSchema,
@@ -222,7 +222,7 @@ export function ArchiveList({
               ]
                 .filter(Boolean)
                 .join(" · ")}
-              status={<Chip>{entry.format.toUpperCase()}</Chip>}
+              status={<RecordMeta>{entry.format.toUpperCase()}</RecordMeta>}
             />
           </RecordButton>
         ))}

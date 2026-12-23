@@ -1,15 +1,19 @@
 import { type Translate } from "@flame/component-sdk";
+import { Refresh } from "@flame/icons/react";
 import {
   Button,
   Callout,
   Disclosure,
   EmptyState,
-  Metadata,
+  Icon,
+  ListRow,
   PanelSection,
   RecordBody,
   RecordGroup,
+  RecordMeta,
+  RecordSummary,
   Toolbar,
-  Chip,
+  Tooltip,
 } from "@flame/ui";
 import { Outcome } from "./result";
 import { type ComputerView, commandLabel } from "./controls";
@@ -32,17 +36,20 @@ export function ConsoleHistory({
   t: Translate;
 }) {
   const hasPrevious = Boolean(state.history?.cursors.length);
+  const entries = state.history?.value?.entries ?? [];
   return (
     <PanelSection
       title={t("history.title")}
       actions={
-        <Button
+        <Tooltip.Button
+          aria-label={t("history.refresh")}
           disabled={state.history?.loading}
           onClick={() => void state.loadHistory()}
           variant="ghost"
+          isIconOnly
         >
-          {t("history.refresh")}
-        </Button>
+          <Icon glyph={Refresh} size="md" />
+        </Tooltip.Button>
       }
     >
       {state.history?.loading && <p role="status">{t("history.reading")}</p>}
@@ -51,83 +58,91 @@ export function ConsoleHistory({
           <RecordBody>{state.history.error}</RecordBody>
         </div>
       )}
-      {state.history?.value && state.history.value.entries.length === 0 && (
+      {state.history?.value && !entries.length && (
         <EmptyState title={t("history.empty")} align="start" />
       )}
-      {state.history?.value?.entries.map((entry) => {
-        const result = state.result?.id === entry.id ? state.result : undefined;
-        return (
-          <RecordGroup key={entry.id}>
-            <Metadata>
-              <time dateTime={entry.admittedAt}>
-                {dateTime.format(new Date(entry.admittedAt))}
-              </time>
-            </Metadata>
-            <Disclosure
-              open={result !== undefined}
-              data-focused={result !== undefined}
-              onOpenChange={(open) => {
-                if (open) void state.inspect(entry.id);
-                else state.closeInspection();
-              }}
-            >
-              <Disclosure.Heading>
-                <Disclosure.Trigger>
-                  {commandLabel(entry.method, t)}
-                  <Disclosure.Indicator />
-                </Disclosure.Trigger>
-                <>
-                  {!entry.settled && (
-                    <Chip color="warning">{t("history.unknown")}</Chip>
-                  )}
+      <RecordGroup variant="list" hidden={!entries.length}>
+        {entries.map((entry) => {
+          const result =
+            state.result?.id === entry.id ? state.result : undefined;
+          return (
+            <ListRow key={entry.id}>
+              <Disclosure
+                open={result !== undefined}
+                onOpenChange={(open) => {
+                  if (open) void state.inspect(entry.id);
+                  else state.closeInspection();
+                }}
+              >
+                <Disclosure.Heading>
+                  <Disclosure.Trigger>
+                    <RecordSummary
+                      title={commandLabel(entry.method, t)}
+                      description={
+                        <time dateTime={entry.admittedAt}>
+                          {dateTime.format(new Date(entry.admittedAt))}
+                        </time>
+                      }
+                      status={
+                        !entry.settled && (
+                          <RecordMeta tone="warning">
+                            {t("history.unknown")}
+                          </RecordMeta>
+                        )
+                      }
+                    />
+                    <Disclosure.Indicator />
+                  </Disclosure.Trigger>
                   {result && (
-                    <Button
+                    <Tooltip.Button
+                      aria-label={t("result.refresh")}
                       focusableWhenDisabled
                       disabled={result.loading}
                       onClick={() => void state.inspect(entry.id)}
                       variant="ghost"
+                      isIconOnly
                     >
-                      {t("result.refresh")}
-                    </Button>
+                      <Icon glyph={Refresh} size="md" />
+                    </Tooltip.Button>
                   )}
-                </>
-              </Disclosure.Heading>
-              <Disclosure.Content>
-                <Disclosure.Body>
-                  {result && (
-                    <RecordGroup
-                      role="region"
-                      aria-label={t("result.title")}
-                      aria-busy={result.loading}
-                    >
-                      {result.loading && (
-                        <p role="status">{t("history.reading")}</p>
-                      )}
-                      {result.error && (
-                        <div role="alert">
-                          {result.value && (
-                            <Callout kind="warning">
-                              {t("result.stale")}
-                            </Callout>
-                          )}
-                          <RecordBody>{result.error}</RecordBody>
-                        </div>
-                      )}
-                      {result.value && (
-                        <Outcome
-                          record={result.value}
-                          t={t}
-                          dateTime={dateTime}
-                        />
-                      )}
-                    </RecordGroup>
-                  )}
-                </Disclosure.Body>
-              </Disclosure.Content>
-            </Disclosure>
-          </RecordGroup>
-        );
-      })}
+                </Disclosure.Heading>
+                <Disclosure.Content>
+                  <Disclosure.Body>
+                    {result && (
+                      <RecordGroup
+                        role="region"
+                        aria-label={t("result.title")}
+                        aria-busy={result.loading}
+                      >
+                        {result.loading && (
+                          <p role="status">{t("history.reading")}</p>
+                        )}
+                        {result.error && (
+                          <div role="alert">
+                            {result.value && (
+                              <Callout kind="warning">
+                                {t("result.stale")}
+                              </Callout>
+                            )}
+                            <RecordBody>{result.error}</RecordBody>
+                          </div>
+                        )}
+                        {result.value && (
+                          <Outcome
+                            record={result.value}
+                            t={t}
+                            dateTime={dateTime}
+                          />
+                        )}
+                      </RecordGroup>
+                    )}
+                  </Disclosure.Body>
+                </Disclosure.Content>
+              </Disclosure>
+            </ListRow>
+          );
+        })}
+      </RecordGroup>
       {(hasPrevious || state.history?.value?.next) && (
         <Toolbar label={t("history.pages")}>
           <Button

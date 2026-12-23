@@ -1,12 +1,13 @@
-import { BookOpen } from "@flame/icons/react";
+import { BookOpen, Refresh } from "@flame/icons/react";
 import { type Translate } from "@flame/component-sdk";
 import {
-  Button,
   EmptyState,
   SearchField,
   FilterBar,
   Hang,
+  Icon,
   Toolbar,
+  Tooltip,
   SegmentedControl,
 } from "@flame/ui";
 import { type SkillSnapshot, type Target } from "./types";
@@ -88,15 +89,16 @@ export function SkillCatalogControls({
           </SearchField>
         }
         actions={
-          <Button
+          <Tooltip.Button
+            aria-label={t("refresh")}
             disabled={busy}
             onClick={onRefresh}
             variant="ghost"
-            size="md"
+            isIconOnly
             isPending={loading}
           >
-            {t("refresh")}
-          </Button>
+            <Icon glyph={Refresh} size="md" />
+          </Tooltip.Button>
         }
       />
     </>

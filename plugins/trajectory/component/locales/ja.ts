@@ -3,7 +3,6 @@ export const ja: Record<string, string> = {
   "code.wrap": "折り返しを有効にする",
   "code.unwrap": "折り返しを無効にする",
   "panel.title": "セッション履歴",
-  "panel.session": "セッション",
   "controls.label": "履歴コントロール",
   "search.label": "このページを絞り込む",
   "search.placeholder": "記録されたテキストまたは ID",

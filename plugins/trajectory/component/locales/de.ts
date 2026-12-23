@@ -3,7 +3,6 @@ export const de: Record<string, string> = {
   "code.wrap": "Zeilenumbruch aktivieren",
   "code.unwrap": "Zeilenumbruch deaktivieren",
   "panel.title": "Sitzungsverlauf",
-  "panel.session": "Sitzung",
   "controls.label": "Verlaufssteuerung",
   "search.label": "Diese Seite filtern",
   "search.placeholder": "Erfasster Text oder ID",

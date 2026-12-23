@@ -1,365 +1,148 @@
 import {
-  keeps,
-  type OriginFilter,
-  type StatusFilter,
-} from "./useMemoryFilters";
-import {
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
-  useState,
   type ReactNode,
   type Ref,
-  type RefObject,
 } from "react";
-import { type Translate } from "@flame/component-sdk";
-import { type MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import { Brain, Ellipsis } from "@flame/icons/react";
+import { Brain } from "@flame/icons/react";
 import {
   Button,
-  PanelSection,
-  Dropdown,
-  Icon,
-  Disclosure,
-  Facts,
   EmptyState,
-  ListRow,
-  RecordBody,
-  RecordMeta,
+  Metadata,
+  PanelSection,
   RecordGroup,
-  Toolbar,
+  RecordMeta,
   handoffFocus,
-  Chip,
 } from "@flame/ui";
-import { MemoryAction } from "./MemoryAction";
-import {
-  type CommandIntent,
-  type MemoryItem,
-  type MemoryPage,
-  type MutationName,
-} from "./types";
-import { METHODS } from "./methods";
-type RecordCommand = <K extends MutationName>(
-  method: K,
-  input: MethodInputs[K],
-  intent: CommandIntent,
-) => void;
+import { MemoryRow, type MemoryRowProps } from "./MemoryRow";
+import { type MemoryPage } from "./types";
+import { UNFILTERED, type MemoryFilterState } from "./useMemoryFilters";
+
+// A page already lists pending items ahead of active ones, so these follow its order.
+const GROUPS = [
+  { status: "pending", title: "status.pending" },
+  { status: "active", title: "catalog.title" },
+] as const;
+
 export function MemoryReport({
   page,
   pageNumber,
   summary,
-  disabled,
-  authoring,
-  edit,
-  remove,
-  command,
-  search,
-  searchElement,
-  status,
-  origin,
-  pinned,
-  clearSearchAndFilters,
+  filters,
   feedback,
-  resultFocus,
-  canRestoreFocus,
-  t,
+  locale,
+  ...row
 }: {
   page?: MemoryPage;
-  pageNumber?: number;
-  summary: Ref<HTMLSpanElement>;
-  disabled: boolean;
-  authoring: boolean;
-  edit(item: MemoryItem, opener: HTMLElement): void;
-  remove(item: MemoryItem, opener: HTMLElement): void;
-  command: RecordCommand;
-  search: string;
-  searchElement: RefObject<HTMLInputElement | null>;
-  status: StatusFilter;
-  origin: OriginFilter;
-  pinned: boolean;
-  clearSearchAndFilters(): void;
+  pageNumber: number;
+  summary: Ref<HTMLParagraphElement>;
+  filters: MemoryFilterState;
   feedback: ReactNode;
-  resultFocus: RefObject<HTMLElement | null>;
-  canRestoreFocus(): boolean;
-  t: Translate;
-}) {
+  locale: string;
+} & Omit<MemoryRowProps, "item" | "date">) {
+  const { canRestoreFocus, t } = row;
+  const { search, searchElement, origin, pinned } = filters;
   const retiredRow = useRef<HTMLElement>(null);
-  const rowRef = useCallback((row: HTMLElement | null) => {
-    if (!row) return;
-    if (retiredRow.current === row) retiredRow.current = null;
+  const rowRef = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    if (retiredRow.current === node) retiredRow.current = null;
     return () => {
       // At detachment the row can still tell whether it owns focus.
-      if (row.contains(row.ownerDocument.activeElement))
-        retiredRow.current = row;
+      if (node.contains(node.ownerDocument.activeElement))
+        retiredRow.current = node;
     };
   }, []);
   useLayoutEffect(() => {
-    const row = retiredRow.current;
+    const node = retiredRow.current;
     retiredRow.current = null;
-    if (!row || row.isConnected || !canRestoreFocus()) return;
-    const doc = row.ownerDocument;
+    if (!node || node.isConnected || !canRestoreFocus()) return;
+    const doc = node.ownerDocument;
     if (doc.activeElement === doc.body)
       handoffFocus(doc.body, searchElement.current);
   });
+  const date = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }),
+    [locale],
+  );
 
   const rows = page?.rows ?? [];
+  const query = search.toLocaleLowerCase();
   const matching = rows.filter(
     (item) =>
-      keeps(status, item.status) &&
-      keeps(origin, item.origin) &&
+      (origin === UNFILTERED || item.origin === origin) &&
       (!pinned || item.pinned) &&
-      `${item.id} ${item.content} ${item.sessionId ?? ""}`
+      `${item.id} ${item.content} ${item.sessionId}`
         .toLocaleLowerCase()
-        .includes(search.toLocaleLowerCase()),
+        .includes(query),
   );
   return (
     <>
-      <PanelSection
-        title={t("catalog.title")}
-        description={
-          page &&
-          pageNumber !== undefined && (
-            <span id="summary" ref={summary} tabIndex={-1}>
-              <RecordMeta>
-                {(pageNumber > 1 || Boolean(page.nextCursor)) && (
-                  <span>{t("footer.page", { page: pageNumber })}</span>
-                )}
-                <span>{t("footer.items", { count: rows.length })}</span>
-                <span>
-                  {t("catalog.pending", {
-                    count: rows.filter((item) => item.status === "pending")
-                      .length,
-                  })}
-                </span>
-                <span>
-                  {t("catalog.active", {
-                    count: rows.filter((item) => item.status === "active")
-                      .length,
-                  })}
-                </span>
-              </RecordMeta>
-            </span>
-          )
-        }
-      >
-        {feedback}
-        {page && (
-          <RecordGroup
-            variant="list"
-            id="items"
-            aria-label={t("catalog.group.label")}
-          >
-            {!matching.length && (
-              <EmptyState
-                icon={Brain}
-                size="compact"
-                title={
-                  rows.length
-                    ? t("catalog.empty.filtered.title")
-                    : t("catalog.empty.none.title")
-                }
-                action={
-                  rows.length ? (
-                    <Button
-                      onClick={clearSearchAndFilters}
-                      variant="tertiary"
-                      size="sm"
-                    >
-                      {t("catalog.empty.filtered.action")}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            )}
-            {matching.map((item) => (
-              <ListRow
-                key={item.id}
-                ref={rowRef}
-                data-memory-id={item.id}
-                data-status={item.status}
+      {feedback}
+      {page && (pageNumber > 1 || page.nextCursor) && (
+        <Metadata ref={summary} tabIndex={-1}>
+          {t("footer.page", { page: pageNumber })}
+        </Metadata>
+      )}
+      {page && !matching.length && (
+        <EmptyState
+          icon={Brain}
+          size="compact"
+          title={t(
+            rows.length
+              ? "catalog.empty.filtered.title"
+              : "catalog.empty.none.title",
+          )}
+          action={
+            rows.length > 0 && (
+              <Button
+                onClick={() => {
+                  filters.reset();
+                  searchElement.current?.focus();
+                }}
+                variant="tertiary"
+                size="sm"
               >
-                <RecordBody>{item.content}</RecordBody>
-                <Disclosure>
-                  <Disclosure.Heading>
-                    <Disclosure.Trigger>
-                      <RecordMeta>
-                        <span>{t("record.details")}</span>
-                        {/* Active is the resting state; only review and pinning need a word. */}
-                        {item.status === "pending" && (
-                          <Chip color="warning">{t("status.pending")}</Chip>
-                        )}
-                        {item.pinned && <Chip>{t("pinned")}</Chip>}
-                      </RecordMeta>
-                      <Disclosure.Indicator />
-                    </Disclosure.Trigger>
-                    <Toolbar label={t("actions.for", { id: item.id })}>
-                      {item.status === "pending" ? (
-                        <>
-                          <MemoryAction
-                            result={resultFocus}
-                            canRestoreFocus={canRestoreFocus}
-                            variant="danger-soft"
-                            size="md"
-                            disabled={disabled}
-                            focusableWhenDisabled
-                            onClick={() =>
-                              command(
-                                METHODS.review,
-                                {
-                                  id: item.id,
-                                  expectedRevision: item.revision,
-                                  decision: "reject",
-                                },
-                                { action: "reject", id: item.id },
-                              )
-                            }
-                          >
-                            {t("reject")}
-                          </MemoryAction>
-                          <MemoryAction
-                            result={resultFocus}
-                            canRestoreFocus={canRestoreFocus}
-                            variant="tertiary"
-                            size="md"
-                            disabled={disabled}
-                            focusableWhenDisabled
-                            onClick={() =>
-                              command(
-                                METHODS.review,
-                                {
-                                  id: item.id,
-                                  expectedRevision: item.revision,
-                                  decision: "approve",
-                                },
-                                { action: "approve", id: item.id },
-                              )
-                            }
-                          >
-                            {t("approve")}
-                          </MemoryAction>
-                        </>
-                      ) : (
-                        <>
-                          <Button
-                            disabled={disabled || authoring}
-                            focusableWhenDisabled
-                            onClick={(event) => edit(item, event.currentTarget)}
-                            variant="tertiary"
-                            size="md"
-                          >
-                            {t("edit.action")}
-                          </Button>
-                          <MemoryMenu
-                            item={item}
-                            disabled={disabled}
-                            authoring={authoring}
-                            result={resultFocus}
-                            command={command}
-                            remove={remove}
-                            t={t}
-                          />
-                        </>
-                      )}
-                    </Toolbar>
-                  </Disclosure.Heading>
-                  <Disclosure.Content>
-                    <Disclosure.Body>
-                      <Facts
-                        values={[
-                          [t("fact.id"), item.id],
-                          [t("fact.scope"), t(`scope.${item.scope}`)],
-                          [
-                            t("fact.origin"),
-                            item.origin === "auto"
-                              ? t("origin.auto")
-                              : t("origin.user"),
-                          ],
-                          [t("fact.session"), item.sessionId || undefined],
-                          [t("fact.day"), item.day || undefined],
-                        ]}
-                      />
-                    </Disclosure.Body>
-                  </Disclosure.Content>
-                </Disclosure>
-              </ListRow>
-            ))}
-          </RecordGroup>
-        )}
-      </PanelSection>
+                {t("catalog.empty.filtered.action")}
+              </Button>
+            )
+          }
+        />
+      )}
+      {GROUPS.map(({ status, title }) => {
+        const shown = matching.filter((item) => item.status === status);
+        const total = rows.filter((item) => item.status === status).length;
+        if (!shown.length) return null;
+        return (
+          <PanelSection
+            key={status}
+            title={
+              <>
+                {t(title)}
+                {"\u2002"}
+                <RecordMeta>
+                  {shown.length < total
+                    ? t("catalog.matching", { matching: shown.length, total })
+                    : total}
+                </RecordMeta>
+              </>
+            }
+          >
+            <RecordGroup variant="list">
+              {shown.map((item) => (
+                <MemoryRow
+                  key={item.id}
+                  {...row}
+                  ref={rowRef}
+                  item={item}
+                  date={date}
+                />
+              ))}
+            </RecordGroup>
+          </PanelSection>
+        );
+      })}
     </>
-  );
-}
-
-function MemoryMenu({
-  item,
-  disabled,
-  authoring,
-  result,
-  command,
-  remove,
-  t,
-}: {
-  item: MemoryItem;
-  disabled: boolean;
-  authoring: boolean;
-  result: RefObject<HTMLElement | null>;
-  command: RecordCommand;
-  remove(item: MemoryItem, opener: HTMLElement): void;
-  t: Translate;
-}) {
-  const [selectedCommand, setSelectedCommand] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const label = t("actions.more", { id: item.id });
-  return (
-    <Dropdown>
-      <Button
-        ref={trigger}
-        aria-label={label}
-        disabled={disabled}
-        variant="ghost"
-        isIconOnly
-      >
-        <Icon glyph={Ellipsis} />
-      </Button>
-      <Dropdown.Popover
-        placement="bottom end"
-        aria-label={label}
-        finalFocus={
-          selectedCommand
-            ? () => {
-                // Settlement can finish before the popup closes; selection owns this handoff.
-                setSelectedCommand(false);
-                return result.current ?? true;
-              }
-            : undefined
-        }
-      >
-        <Dropdown.Menu>
-          <Dropdown.Item
-            onClick={() => {
-              setSelectedCommand(true);
-              command(
-                METHODS.update,
-                {
-                  id: item.id,
-                  expectedRevision: item.revision,
-                  pinned: !item.pinned,
-                },
-                { action: item.pinned ? "unpin" : "pin", id: item.id },
-              );
-            }}
-          >
-            {item.pinned ? t("action.unpin") : t("action.pin")}
-          </Dropdown.Item>
-          <Dropdown.Item
-            variant="danger"
-            disabled={authoring}
-            onClick={() => remove(item, trigger.current!)}
-          >
-            {t("action.delete")}
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
   );
 }

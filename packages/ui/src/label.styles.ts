@@ -17,14 +17,14 @@ const styles = stylex.create({
   },
   isInvalid: {
     "@layer components": {
-      color: "var(--danger)",
+      color: "var(--danger-soft-foreground)",
     },
   },
   isRequired: {
     "@layer components": {
       "::after": {
         marginInlineStart: "0.125rem",
-        color: "var(--danger)",
+        color: "var(--danger-soft-foreground)",
         content: '"*"',
       },
     },

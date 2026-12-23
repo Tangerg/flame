@@ -5,6 +5,7 @@ import {
   createContext,
   Fragment,
   use,
+  useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -123,15 +124,20 @@ function SelectTrigger({
   ...props
 }: ComponentPropsWithRef<typeof BaseSelect.Trigger>) {
   const { slots, anchor } = use(SelectContext);
+  const trigger = anchor?.trigger;
+  const attach = useCallback(
+    (element: HTMLButtonElement | null) => {
+      if (trigger) trigger.current = element;
+      if (typeof ref === "function") return ref(element);
+      if (ref) ref.current = element;
+    },
+    [trigger, ref],
+  );
   return (
     <BaseSelect.Trigger
       data-slot="select-trigger"
       {...props}
-      ref={(element: HTMLButtonElement | null) => {
-        if (anchor) anchor.trigger.current = element;
-        if (typeof ref === "function") return ref(element);
-        if (ref) ref.current = element;
-      }}
+      ref={attach}
       className={composeClassName(
         (state) =>
           slots.trigger({

@@ -25,8 +25,6 @@ import {
   RecordHeading,
   RecordMeta,
   Switch,
-  Toolbar,
-  Chip,
   Tooltip,
   Icon,
 } from "@flame/ui";
@@ -176,26 +174,6 @@ export function Hooks({ context, locale }: PluginComponentProps) {
   const snapshot = read.accepted?.result;
   return (
     <>
-      <Toolbar
-        label={t("title")}
-        actions={
-          <Tooltip>
-            <Button
-              aria-label={t("refresh")}
-              onClick={retry}
-              variant="ghost"
-              isIconOnly
-              isPending={read.loading}
-              size="md"
-            >
-              <Icon glyph={Refresh} size="md" />
-            </Button>
-            <Tooltip.Content>{t("refresh")}</Tooltip.Content>
-          </Tooltip>
-        }
-      >
-        {null}
-      </Toolbar>
       {read.loading && !snapshot && <p role="status">{t("reading")}</p>}
       {read.error && (
         <div role="alert">
@@ -244,6 +222,19 @@ export function Hooks({ context, locale }: PluginComponentProps) {
               key={`${index}:${group.source}`}
               title={t(`scope.${group.scope}`)}
               description={<code style={literal}>{group.source}</code>}
+              actions={
+                index === 0 && (
+                  <Tooltip.Button
+                    aria-label={t("refresh")}
+                    onClick={retry}
+                    variant="ghost"
+                    isIconOnly
+                    isPending={read.loading}
+                  >
+                    <Icon glyph={Refresh} size="md" />
+                  </Tooltip.Button>
+                )
+              }
             >
               <RecordGroup
                 variant="list"
@@ -283,7 +274,19 @@ export function Hooks({ context, locale }: PluginComponentProps) {
             </PanelSection>
           ))
         ) : (
-          <EmptyState title={t("empty")} sub={t("empty.sub")} />
+          <EmptyState
+            title={t("empty")}
+            sub={t("empty.sub")}
+            action={
+              <Button
+                onClick={retry}
+                variant="tertiary"
+                isPending={read.loading}
+              >
+                {t("refresh")}
+              </Button>
+            }
+          />
         ))}
     </>
   );
@@ -318,7 +321,7 @@ function HookRow({ value, t }: { value: Hook; t: Translate }) {
               <RecordMeta>{t("kind.inject")}</RecordMeta>
             )}
             {value.failurePolicy === "required" && (
-              <Chip color="warning">{t("failure.required")}</Chip>
+              <RecordMeta>{t("failure.required")}</RecordMeta>
             )}
           </>
         }

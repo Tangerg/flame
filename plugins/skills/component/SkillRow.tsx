@@ -9,16 +9,21 @@ import {
   RecordBody,
   RecordButton,
   RecordHeading,
+  RecordMeta,
   RecordSummary,
-  Chip,
 } from "@flame/ui";
 import { type SkillRecord } from "./types";
 // The tab already names proposals and available Skills, and Active is the resting
 // lifecycle; only an archived Skill or a Skill's scope adds information.
 function skillStatus(item: SkillRecord, t: Translate): ReactNode {
   if ("state" in item)
-    return item.state === "archived" && <Chip>{t("lifecycle.archived")}</Chip>;
-  if ("scope" in item) return <Chip>{t(`scope.${item.scope}`)}</Chip>;
+    return (
+      item.state === "archived" && (
+        <RecordMeta>{t("lifecycle.archived")}</RecordMeta>
+      )
+    );
+  if ("scope" in item)
+    return <RecordMeta>{t(`scope.${item.scope}`)}</RecordMeta>;
   return undefined;
 }
 

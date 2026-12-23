@@ -5,46 +5,30 @@ import {
   defineComponent,
   type PluginComponentProps,
 } from "@flame/component-sdk";
-import { Refresh, Plus } from "@flame/icons/react";
 import {
   Button,
   Panel,
   PanelHeader,
-  Icon,
-  Hang,
   PanelFooter,
-  Disclosure,
   FormActions,
   FormField,
   RecordForm,
   RecordTitle,
   TextArea,
-  Checkbox,
   Metadata,
   RecordGroup,
-  RecordMeta,
-  SearchField,
-  FilterBar,
-  Select,
   Toolbar,
+  caretToEnd,
   isImeKey,
   vocab,
-  Label,
-  ListBox,
-  SegmentedControl,
-  Tooltip,
 } from "@flame/ui";
 import { type CommandPresentation, type Edit, type Scope } from "./types";
+import { MemoryControls } from "./MemoryControls";
 import { MemoryDeleteConfirmation } from "./MemoryDeleteConfirmation";
 import { MemoryReport } from "./MemoryReport";
 import { MemoryFeedback } from "./MemoryFeedback";
 import { useMemory } from "./useMemory";
-import {
-  useMemoryFilters,
-  type MemoryFilterState,
-  ORIGIN_FILTERS,
-  STATUS_FILTERS,
-} from "./useMemoryFilters";
+import { useMemoryFilters } from "./useMemoryFilters";
 // Installed component bundles use host UI styles without StyleX compilation.
 const EDITOR_STYLE = { maxHeight: "40dvh" };
 type MemoryState = ReturnType<typeof useMemory>;
@@ -63,27 +47,18 @@ function MemoryEditPane({
   edit,
   feedback,
   check,
-  scopeLabel,
 }: {
   memory: MemoryState;
   edit: NonNullable<MemoryState["edit"]>;
   feedback: ReactNode;
   check?: () => void;
-  scopeLabel: (scope: Scope) => string;
 }) {
   if (edit.type !== "delete")
     return (
-      <MemoryEditor
-        {...memory}
-        edit={edit}
-        feedback={feedback}
-        check={check}
-        scopeLabel={scopeLabel}
-      />
+      <MemoryEditor {...memory} edit={edit} feedback={feedback} check={check} />
     );
   return (
     <MemoryDeleteConfirmation
-      ref={memory.editorElement}
       item={edit.item}
       feedback={feedback}
       pending={memory.pending}
@@ -91,6 +66,8 @@ function MemoryEditPane({
       check={check}
       cancel={() => memory.closeEditor()}
       confirm={memory.deleteEdited}
+      resolveOpener={memory.resolveOpener}
+      resultFocus={memory.recordResult}
       t={memory.t}
     />
   );
@@ -119,10 +96,8 @@ function MemoryPanel({
     read,
     pending,
     showPage,
-    addItem,
     editItem,
     removeItem,
-    changeScope,
     editorFeedback,
     editorRecovery,
     recordRecovery,
@@ -137,7 +112,6 @@ function MemoryPanel({
   // Outside a Project, Memory's project scope keys on the Session's folder.
   const scopeLabel = (value: Scope) =>
     value === "project" && !context.project ? "folder" : value;
-  const noTarget = !project && cwd === undefined;
   const editFeedback = (editorFeedback || editorRecovery) && (
     <MemoryFeedback
       canRestoreFocus={canRestoreFocus}
@@ -148,10 +122,6 @@ function MemoryPanel({
       t={t}
     />
   );
-  function clearFiltersAndFocusSearch() {
-    filters.clear();
-    filters.searchElement.current?.focus();
-  }
   return (
     <Panel
       label={t("panel.title")}
@@ -180,42 +150,17 @@ function MemoryPanel({
         />
       }
       controls={
-        <>
-          <MemoryToolbar
-            t={t}
-            scope={scope}
-            scopeLabel={scopeLabel}
-            noTarget={noTarget}
-            locked={locked}
-            editing={Boolean(edit)}
-            onAdd={addItem}
-            onScope={changeScope}
-          />
-          <MemoryFilters
-            t={t}
-            filters={filters}
-            onClearFilters={clearFiltersAndFocusSearch}
-            refresh={
-              <Tooltip>
-                <Button
-                  aria-label={t("refresh")}
-                  disabled={noTarget || pending}
-                  onClick={() => showPage(current?.cursors)}
-                  variant="ghost"
-                  isIconOnly
-                  isPending={read.loading}
-                  size="md"
-                >
-                  <Icon glyph={Refresh} size="md" />
-                </Button>
-                <Tooltip.Content>{t("refresh")}</Tooltip.Content>
-              </Tooltip>
-            }
-          />
-        </>
+        <MemoryControls
+          {...memory}
+          filters={filters}
+          scopeLabel={scopeLabel}
+          noTarget={!project && cwd === undefined}
+        />
       }
     >
-      {read.loading && <p role="status">{t("reading")}</p>}
+      {read.loading && !current && (
+        <Metadata role="status">{t("reading")}</Metadata>
+      )}
       {read.error && <p role="alert">{read.error}</p>}
       {memory.observationError && <p role="alert">{memory.observationError}</p>}
       {edit && (
@@ -226,25 +171,18 @@ function MemoryPanel({
           check={
             editorRecovery && (() => reconcile(editorRecovery.idempotencyKey))
           }
-          scopeLabel={scopeLabel}
         />
       )}
       {(current || recordFeedback || recordRecovery) && (
         <>
           <MemoryReport
+            t={t}
+            locale={locale}
             canRestoreFocus={canRestoreFocus}
             page={current?.page}
-            pageNumber={current?.cursors.length}
+            pageNumber={current?.cursors.length ?? 1}
             summary={summary}
-            search={filters.search}
-            searchElement={filters.searchElement}
-            status={filters.status}
-            origin={filters.origin}
-            pinned={filters.pinned}
-            clearSearchAndFilters={() => {
-              filters.setSearch("");
-              clearFiltersAndFocusSearch();
-            }}
+            filters={filters}
             feedback={
               <MemoryFeedback
                 canRestoreFocus={canRestoreFocus}
@@ -265,10 +203,10 @@ function MemoryPanel({
             disabled={locked || read.loading || Boolean(read.error)}
             edit={editItem}
             remove={removeItem}
+            openSession={context.openSession}
             command={(method, input, intent) =>
               change(method, input, intent, "record")
             }
-            t={t}
           />
           {current && (
             <MemoryPager
@@ -283,55 +221,6 @@ function MemoryPanel({
         </>
       )}
     </Panel>
-  );
-}
-
-function MemoryToolbar({
-  t,
-  scope,
-  scopeLabel,
-  noTarget,
-  locked,
-  editing,
-  onAdd,
-  onScope,
-}: {
-  t: MemoryState["t"];
-  scope: Scope;
-  scopeLabel: (scope: Scope) => string;
-  noTarget: boolean;
-  locked: boolean;
-  editing: boolean;
-  onAdd(opener: HTMLElement): void;
-  onScope(scope: Scope): void;
-}) {
-  return (
-    <Toolbar label={t("nav.label")}>
-      <Hang>
-        <SegmentedControl
-          disabled={locked || editing}
-          aria-label={t("segment.label")}
-          value={scope}
-          onValueChange={onScope}
-        >
-          <SegmentedControl.Item value="project">
-            {t(`segment.${scopeLabel("project")}`)}
-          </SegmentedControl.Item>
-          <SegmentedControl.Item value="user">
-            {t("segment.user")}
-          </SegmentedControl.Item>
-        </SegmentedControl>
-      </Hang>
-      <Button
-        variant={editing ? "outline" : "primary"}
-        size="md"
-        disabled={locked || noTarget || editing}
-        focusableWhenDisabled
-        onClick={(event) => onAdd(event.currentTarget)}
-      >
-        <Icon glyph={Plus} size="sm" /> {t("add")}
-      </Button>
-    </Toolbar>
   );
 }
 
@@ -377,143 +266,11 @@ function MemoryPager({
   );
 }
 
-function MemoryFilters({
-  t,
-  filters: {
-    searchElement,
-    search,
-    setSearch,
-    open: filtersOpen,
-    setOpen: setFiltersOpen,
-    active: activeFilters,
-    status,
-    setStatus,
-    origin,
-    setOrigin,
-    pinned,
-    setPinned,
-  },
-  onClearFilters,
-  refresh,
-}: {
-  t: MemoryState["t"];
-  filters: MemoryFilterState;
-  onClearFilters(): void;
-  refresh: ReactNode;
-}) {
-  return (
-    <FilterBar
-      label={t("controls.label")}
-      actions={refresh}
-      search={
-        <SearchField value={search} onClear={() => setSearch("")}>
-          <SearchField.Group>
-            <SearchField.SearchIcon />
-            <SearchField.Input
-              id="search"
-              ref={searchElement}
-              aria-label={t("search.label")}
-              placeholder={t("search.placeholder")}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <SearchField.ClearButton aria-label={t("search.clear")} />
-          </SearchField.Group>
-        </SearchField>
-      }
-    >
-      <Disclosure open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {activeFilters
-              ? t("filters.active", { n: activeFilters })
-              : t("filters.title")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-          {activeFilters > 0 && (
-            <Button size="sm" variant="ghost" onClick={onClearFilters}>
-              {t("filters.clear")}
-            </Button>
-          )}
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <Toolbar label={t("filters.label")}>
-              <Select
-                value={status}
-                onValueChange={(value) => value !== null && setStatus(value)}
-                items={STATUS_FILTERS.map((value) => ({
-                  value,
-                  label: t(`status.${value}`),
-                }))}
-              >
-                <Select.Trigger aria-label={t("status.label")}>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
-              <Select
-                value={origin}
-                onValueChange={(value) => value !== null && setOrigin(value)}
-                items={ORIGIN_FILTERS.map((value) => ({
-                  value,
-                  label: t(`origin.${value}`),
-                }))}
-              >
-                <Select.Trigger aria-label={t("origin.label")}>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
-              <Checkbox checked={pinned} onCheckedChange={setPinned}>
-                <Checkbox.Content>
-                  <Checkbox.Control>
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <Label>{t("pinned.only")}</Label>
-                </Checkbox.Content>
-              </Checkbox>
-            </Toolbar>
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
-    </FilterBar>
-  );
-}
-
 function MemoryEditor({
   t,
   edit,
   feedback,
   check,
-  scopeLabel,
   locked,
   pending,
   editorElement,
@@ -533,7 +290,6 @@ function MemoryEditor({
   edit: Exclude<Edit, { type: "delete" }>;
   feedback: ReactNode;
   check?: () => void;
-  scopeLabel: (value: Scope) => string;
 }) {
   const title = edit.type === "add" ? t("add") : t("edit");
   const unchanged =
@@ -542,14 +298,9 @@ function MemoryEditor({
     <RecordForm ref={editorElement} aria-label={title} data-focus-unit="">
       <RecordGroup>
         <RecordTitle>{title}</RecordTitle>
-        {edit.type === "update" && (
-          <RecordMeta>
-            <span>{t(`scope.${scopeLabel(edit.item.scope)}`)}</span>
-            <span>{edit.item.id}</span>
-          </RecordMeta>
-        )}
         <FormField>
           <TextArea
+            ref={caretToEnd}
             aria-label={t("content.label")}
             autoFocus
             rows={2}

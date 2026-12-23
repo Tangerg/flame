@@ -3,7 +3,6 @@ export const en: Record<string, string> = {
   "code.wrap": "Enable word wrap",
   "code.unwrap": "Disable word wrap",
   "panel.title": "Session trajectory",
-  "panel.session": "Session",
   "controls.label": "Trajectory controls",
   "search.label": "Filter this page",
   "search.placeholder": "Recorded text or ID",

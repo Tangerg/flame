@@ -11,7 +11,7 @@ import {
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { disclosureVariants } from "./disclosure.styles";
-import { layout, space, weight } from "./tokens.stylex";
+import { color, layout, space, weight } from "./tokens.stylex";
 
 const slots = disclosureVariants();
 
@@ -20,6 +20,7 @@ const slots = disclosureVariants();
 const styles = stylex.create({
   heading: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: layout.controlGap,
     minWidth: 0,
@@ -30,13 +31,18 @@ const styles = stylex.create({
   },
   trigger: {
     display: "flex",
-    flex: "1 1 auto",
+    // Below this the actions move under the text instead of crushing it.
+    flex: "1 1 12rem",
     alignItems: "center",
     gap: space.s2,
     minWidth: 0,
     paddingBlock: space.s1,
     textAlign: "start",
     overflowWrap: "anywhere",
+    "--disclosure-indicator": {
+      default: color.muted,
+      ":hover": { default: null, "@media (hover: hover)": color.foreground },
+    },
   },
 });
 

@@ -1,6 +1,5 @@
 export const ja: Record<string, string> = {
   "failure.required": "必須：エラー時は停止",
-  title: "ライフサイクルフック",
   trust: "このリポジトリのフックを信頼する",
   "trust.sub":
     "このリポジトリのフックはあなたのマシンでシェルコマンドを実行します。信頼できるリポジトリでのみ有効にしてください。次のターンから反映されます。",

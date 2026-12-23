@@ -3,7 +3,6 @@ export const zhTW: Record<string, string> = {
   "code.wrap": "啟用自動換行",
   "code.unwrap": "關閉自動換行",
   "panel.title": "工作階段軌跡",
-  "panel.session": "工作階段",
   "controls.label": "軌跡控制項",
   "search.label": "篩選此頁",
   "search.placeholder": "已記錄的文字或 ID",

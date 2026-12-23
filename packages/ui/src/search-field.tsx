@@ -4,6 +4,7 @@ import { Input as BaseInput } from "@base-ui/react/input";
 import {
   createContext,
   use,
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -133,6 +134,16 @@ function SearchFieldInput({
 }: Omit<ComponentPropsWithRef<typeof BaseInput>, "value" | "defaultValue">) {
   const search = useSearch();
   const { slots, value, setValue, input } = search;
+  // An inline ref detaches on every render, so a dialog closing in that commit would find
+  // the caller's ref empty and lose focus.
+  const attach = useCallback(
+    (node: HTMLInputElement | null) => {
+      input.current = node;
+      if (typeof ref === "function") return ref(node);
+      if (ref) ref.current = node;
+    },
+    [input, ref],
+  );
   return (
     <BaseInput
       type="search"
@@ -141,11 +152,7 @@ function SearchFieldInput({
       autoCorrect="off"
       spellCheck={false}
       {...props}
-      ref={(node: HTMLInputElement | null) => {
-        input.current = node;
-        if (typeof ref === "function") return ref(node);
-        if (ref) ref.current = node;
-      }}
+      ref={attach}
       value={value}
       onValueChange={(next, details) => setValue(next, details.event)}
       onKeyDown={(event) => {

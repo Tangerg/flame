@@ -3,7 +3,6 @@ export const zh: Record<string, string> = {
   "code.wrap": "启用自动换行",
   "code.unwrap": "关闭自动换行",
   "panel.title": "会话轨迹",
-  "panel.session": "会话",
   "controls.label": "轨迹控件",
   "search.label": "筛选此页",
   "search.placeholder": "已记录的文本或 ID",

@@ -1,19 +1,10 @@
-import { type ReactNode, type Ref } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 import { type Translate } from "@flame/component-sdk";
-import {
-  Button,
-  FormActions,
-  Metadata,
-  RecordBody,
-  RecordForm,
-  RecordGroup,
-  RecordMeta,
-  RecordTitle,
-} from "@flame/ui";
+import { AlertDialog, Button, RecordExcerpt } from "@flame/ui";
+import * as token from "@flame/ui/tokens.stylex";
 import { type MemoryItem } from "./types";
 
 type DeleteConfirmationProps = {
-  ref?: Ref<HTMLElement>;
   item: MemoryItem;
   feedback: ReactNode;
   pending: boolean;
@@ -21,11 +12,12 @@ type DeleteConfirmationProps = {
   check?: () => void;
   cancel: () => void;
   confirm: () => void;
+  resolveOpener: () => HTMLElement | null;
+  resultFocus: RefObject<HTMLElement | null>;
   t: Translate;
 };
 
 export function MemoryDeleteConfirmation({
-  ref,
   item,
   feedback,
   pending,
@@ -33,42 +25,67 @@ export function MemoryDeleteConfirmation({
   check,
   cancel,
   confirm,
+  resolveOpener,
+  resultFocus,
   t,
 }: DeleteConfirmationProps) {
+  const cancelButton = useRef<HTMLButtonElement>(null);
   return (
-    <RecordForm
-      ref={ref}
-      aria-label={t("delete.confirm.label")}
-      data-focus-unit=""
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) cancel();
+      }}
     >
-      <RecordGroup>
-        <RecordTitle>{t("delete.title")}</RecordTitle>
-        <RecordMeta>
-          <span>{t(`scope.${item.scope}`)}</span>
-          <span>{item.id}</span>
-        </RecordMeta>
-        <RecordBody>{item.content}</RecordBody>
-        <Metadata>{t("delete.notice")}</Metadata>
-      </RecordGroup>
-      <FormActions label={t("delete.actions.label")} feedback={feedback}>
-        <Button
-          variant="ghost"
-          disabled={locked}
-          focusableWhenDisabled
-          autoFocus
-          onClick={cancel}
+      <AlertDialog.Backdrop
+        isDismissable={!locked}
+        isKeyboardDismissDisabled={locked}
+      >
+        <AlertDialog.Container
+          size="sm"
+          initialFocus={cancelButton}
+          // A deleted row takes its menu along, so the result receives focus instead.
+          finalFocus={() => (pending ? resultFocus.current : resolveOpener())}
         >
-          {t("cancel")}
-        </Button>
-        <Button
-          disabled={check ? pending : locked}
-          onClick={check ?? confirm}
-          variant={check ? "primary" : "secondary"}
-          isPending={pending}
-        >
-          {check ? t("feedback.check") : t("delete.confirm")}
-        </Button>
-      </FormActions>
-    </RecordForm>
+          <AlertDialog.Dialog>
+            <AlertDialog.CloseTrigger
+              aria-label={t("delete.close")}
+              disabled={locked}
+            />
+            <AlertDialog.Header>
+              <AlertDialog.Icon status="danger" />
+              <AlertDialog.Heading>{t("delete.title")}</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <div style={{ color: token.color.foreground }}>
+                <RecordExcerpt>{item.content}</RecordExcerpt>
+              </div>
+              <AlertDialog.Description>
+                {t("delete.notice")}
+              </AlertDialog.Description>
+              {feedback}
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button
+                ref={cancelButton}
+                variant="tertiary"
+                disabled={locked}
+                onClick={cancel}
+              >
+                {t("cancel")}
+              </Button>
+              <Button
+                disabled={check ? pending : locked}
+                onClick={check ?? confirm}
+                variant={check ? "primary" : "danger"}
+                isPending={pending}
+              >
+                {check ? t("feedback.check") : t("delete.confirm")}
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </AlertDialog>
   );
 }

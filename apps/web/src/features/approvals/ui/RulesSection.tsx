@@ -19,7 +19,16 @@ import {
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { ConfirmDialog, DataView, TextButton } from "@/ui/index";
-import { PanelSection, vocab, handoffFocus, Button, Tooltip, Icon, Chip, Alert } from "@flame/ui";
+import {
+  PanelSection,
+  vocab,
+  handoffFocus,
+  Button,
+  Tooltip,
+  Icon,
+  RecordMeta,
+  Alert,
+} from "@flame/ui";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
@@ -231,7 +240,9 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
                           {rule.decision === "deny" ? t("approvals.deny") : t("approvals.allow")}
                         </span>
                         <span {...stylex.props(r.tool, face.mono)}>{rule.tool.name}</span>
-                        {rule.stale ? <Chip color="warning">{t("approvals.stale")}</Chip> : null}
+                        {rule.stale && (
+                          <RecordMeta tone="warning">{t("approvals.stale")}</RecordMeta>
+                        )}
                       </div>
                       <div {...stylex.props(r.details, vocab.muted, typeStep.uiSm)}>
                         <RuleDetails rule={rule} t={t} />

@@ -8,6 +8,7 @@ import {
   Metadata,
   RecordBody,
   RecordGroup,
+  RecordMeta,
   RecordSummary,
   TextArea,
   Toolbar,
@@ -126,7 +127,7 @@ function ThreadEntry({
               description={first.body}
               status={
                 thread.status === "resolved" && (
-                  <Metadata>{t("comments.resolved")}</Metadata>
+                  <RecordMeta>{t("comments.resolved")}</RecordMeta>
                 )
               }
             />

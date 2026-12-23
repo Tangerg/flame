@@ -161,7 +161,7 @@ export function useMemory(
   const reading = useRef<AbortController>(undefined);
   const lifetime = useRef<AbortController>(undefined);
   const recordResult = useRef<HTMLElement>(null);
-  const summary = useRef<HTMLSpanElement>(null);
+  const summary = useRef<HTMLParagraphElement>(null);
   const load = useCallback(
     async (owner: AbortSignal, cursors = [""], pageControl?: HTMLElement) => {
       reading.current?.abort();
@@ -234,7 +234,6 @@ export function useMemory(
   }, [context, load]);
   const locked = pending || original !== undefined || context.signal.aborted;
   function beginEdit(next: Edit) {
-    filters.setOpen(false);
     settle("editor", undefined);
     setEdit(next);
   }
@@ -379,7 +378,7 @@ export function useMemory(
       change(
         METHODS.update,
         { id: edit.item.id, expectedRevision: edit.item.revision, content },
-        { action: "edit", id: edit.item.id },
+        { action: "edit" },
         "editor",
       );
   }
@@ -388,7 +387,7 @@ export function useMemory(
     change(
       METHODS.delete,
       { id: edit.item.id, expectedRevision: edit.item.revision },
-      { action: "delete", id: edit.item.id },
+      { action: "delete" },
       "editor",
     );
   }

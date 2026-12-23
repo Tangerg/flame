@@ -3,7 +3,6 @@ export const fr: Record<string, string> = {
   "code.wrap": "Activer le retour à la ligne",
   "code.unwrap": "Désactiver le retour à la ligne",
   "panel.title": "Trajectoire de la session",
-  "panel.session": "Session",
   "controls.label": "Contrôles de trajectoire",
   "search.label": "Filtrer cette page",
   "search.placeholder": "Texte enregistré ou ID",

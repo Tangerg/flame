@@ -14,7 +14,6 @@ import {
   RecordBody,
   RecordMeta,
   RecordSummary,
-  Chip,
 } from "@flame/ui";
 import type { ObservationRow } from "./evidence";
 import { readable, statusTone } from "./recordFacts";
@@ -68,7 +67,7 @@ export function title(
           {approvalInline && <span>{approvalInline}</span>}
         </RecordMeta>
       }
-      status={!ordinary && <Chip color={tone}>{label}</Chip>}
+      status={!ordinary && <RecordMeta tone={tone}>{label}</RecordMeta>}
     />
   );
 }

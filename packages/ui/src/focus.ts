@@ -29,3 +29,10 @@ export function handoffFocus(
   target.focus({ preventScroll: true });
   return target.ownerDocument.activeElement === target;
 }
+
+/** The ref of an auto-focused field that holds text: typing continues that text. */
+export function caretToEnd(
+  field: HTMLInputElement | HTMLTextAreaElement | null,
+): void {
+  field?.setSelectionRange(field.value.length, field.value.length);
+}

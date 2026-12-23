@@ -33,9 +33,10 @@ const styles = stylex.create({
       width: "1rem",
       height: "1rem",
       flexShrink: 0,
-      color: "inherit",
+      color: "var(--disclosure-indicator, inherit)",
       transition: {
-        default: "rotate 250ms cubic-bezier(0.4, 0, 0.2, 1)",
+        default:
+          "rotate 250ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms var(--ease-smooth)",
         ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",

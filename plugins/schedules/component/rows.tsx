@@ -11,8 +11,8 @@ import {
   Disclosure,
   RecordBody,
   RecordExcerpt,
-  RecordHeading,
-  Chip,
+  RecordMeta,
+  RecordSummary,
   AlertDialog,
 } from "@flame/ui";
 import { type Schedule } from "./types";
@@ -127,26 +127,44 @@ export function ScheduleRow({
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const nextRunAt = item.nextRunAt;
   const { provider, model, reasoningEffort } = item.modelSelection;
+  const [expanded, setExpanded] = useState(false);
+  const lastConversation = useConversation(
+    item.latestRun?.sessionId,
+    openSession,
+    signal,
+    t,
+  );
   return (
     <ListRow>
-      <RecordHeading
-        title={title}
-        description={
-          <>
-            {nextRunAt !== undefined && (
-              <span>
-                {t("nextFiring.label")} ·{" "}
-                <time dateTime={nextRunAt}>
-                  {dateTime.format(new Date(nextRunAt))}
-                </time>
-              </span>
-            )}
-            {item.instructions && (
-              <RecordExcerpt lines={1}>{item.instructions}</RecordExcerpt>
-            )}
-          </>
-        }
-        titleActions={
+      <Disclosure open={expanded} onOpenChange={setExpanded}>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            <RecordSummary
+              title={title}
+              // Enabled is the resting state; only a paused schedule needs a word.
+              status={
+                nextRunAt === undefined && (
+                  <RecordMeta>{t("status.disabled")}</RecordMeta>
+                )
+              }
+              description={
+                <>
+                  {nextRunAt !== undefined && (
+                    <span>
+                      {t("nextFiring.label")} ·{" "}
+                      <time dateTime={nextRunAt}>
+                        {dateTime.format(new Date(nextRunAt))}
+                      </time>
+                    </span>
+                  )}
+                  {item.instructions && !expanded && (
+                    <RecordExcerpt lines={1}>{item.instructions}</RecordExcerpt>
+                  )}
+                </>
+              }
+            />
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
           <Dropdown>
             <Button
               ref={actionsTrigger}
@@ -178,6 +196,11 @@ export function ScheduleRow({
                     ? t("action.enable")
                     : t("action.disable")}
                 </Dropdown.Item>
+                {lastConversation.open && (
+                  <Dropdown.Item onClick={lastConversation.open}>
+                    {t("action.openLastSession")}
+                  </Dropdown.Item>
+                )}
                 <Dropdown.Item
                   variant="danger"
                   onClick={() => confirmDeletion(item, actionsTrigger.current!)}
@@ -187,20 +210,6 @@ export function ScheduleRow({
               </Dropdown.Menu>
             </Dropdown.Popover>
           </Dropdown>
-        }
-        // Enabled is the resting state; only a paused schedule needs a word.
-        status={
-          nextRunAt === undefined ? (
-            <Chip>{t("status.disabled")}</Chip>
-          ) : undefined
-        }
-      />
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("details.title")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
         </Disclosure.Heading>
         <Disclosure.Content>
           <Disclosure.Body>
@@ -228,21 +237,12 @@ export function ScheduleRow({
                 [t("fact.created"), dateTime.format(new Date(item.createdAt))],
               ]}
             />
-            {item.latestRun && openSession && (
-              <OpenScheduledConversation
-                key={item.latestRun.runId}
-                sessionId={item.latestRun.sessionId}
-                open={openSession}
-                signal={signal}
-                t={t}
-                label={t("action.openLastSession")}
-                variant="ghost"
-                size="sm"
-              />
-            )}
           </Disclosure.Body>
         </Disclosure.Content>
       </Disclosure>
+      {lastConversation.problem && (
+        <p role="alert">{lastConversation.problem}</p>
+      )}
     </ListRow>
   );
 }
@@ -260,6 +260,12 @@ export function ScheduleFeedback({
   ScheduleState,
   "t" | "notice" | "feedbackElement" | "command" | "pending" | "reconcile"
 > & { openSession: WorkbenchContext["openSession"]; signal: AbortSignal }) {
+  const conversation = useConversation(
+    typeof notice === "object" ? notice.sessionId : undefined,
+    openSession,
+    signal,
+    t,
+  );
   return (
     <section
       ref={feedbackElement}
@@ -278,15 +284,16 @@ export function ScheduleFeedback({
                 session: notice.sessionId,
               })}
             </p>
-            {openSession && (
-              <OpenScheduledConversation
-                key={notice.runId}
-                sessionId={notice.sessionId}
-                open={openSession}
-                signal={signal}
-                t={t}
-              />
+            {conversation.open && (
+              <Button
+                onClick={conversation.open}
+                variant="tertiary"
+                isPending={conversation.pending}
+              >
+                {t("notice.openSession")}
+              </Button>
             )}
+            {conversation.problem && <p role="alert">{conversation.problem}</p>}
           </>
         ))}
       {command && (
@@ -311,46 +318,28 @@ export function ScheduleFeedback({
   );
 }
 
-function OpenScheduledConversation({
-  sessionId,
-  open,
-  signal,
-  t,
-  label = t("notice.openSession"),
-  variant = "tertiary",
-  size,
-}: {
-  sessionId: string;
-  open: NonNullable<WorkbenchContext["openSession"]>;
-  signal: AbortSignal;
-  t: ScheduleState["t"];
-  label?: string;
-  variant?: "tertiary" | "ghost";
-  size?: "sm";
-}) {
+function useConversation(
+  sessionId: string | undefined,
+  openSession: WorkbenchContext["openSession"],
+  signal: AbortSignal,
+  t: ScheduleState["t"],
+) {
   const [pending, startOpening] = useTransition();
-  const [problem, setProblem] = useState<string>();
-  return (
-    <>
-      <Button
-        onClick={() => {
-          setProblem(undefined);
+  const [failure, setFailure] = useState<{ sessionId: string; text: string }>();
+  const open =
+    sessionId !== undefined && openSession
+      ? () =>
           startOpening(async () => {
+            setFailure(undefined);
             try {
-              if ((await open(sessionId)) === "missing")
-                setProblem(t("notice.sessionMissing"));
+              if ((await openSession(sessionId)) === "missing")
+                setFailure({ sessionId, text: t("notice.sessionMissing") });
             } catch (error) {
-              if (!signal.aborted) setProblem(failureText(error));
+              if (!signal.aborted)
+                setFailure({ sessionId, text: failureText(error) });
             }
-          });
-        }}
-        variant={variant}
-        size={size}
-        isPending={pending}
-      >
-        {label}
-      </Button>
-      {problem && <p role="alert">{problem}</p>}
-    </>
-  );
+          })
+      : undefined;
+  const problem = failure?.sessionId === sessionId ? failure?.text : undefined;
+  return { open, pending, problem };
 }

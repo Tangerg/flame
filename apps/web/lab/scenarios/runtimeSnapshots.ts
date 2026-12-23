@@ -53,7 +53,7 @@ const profileFacts = {
   endpoint: "configurable",
   credentialRequired: true,
   source: {
-    installationId: "providers",
+    installationId: "66666666-6666-4666-8666-666666666666",
     release: "b".repeat(64),
     contributionId: "model-provider",
     contract: "flame.model-provider.v1",

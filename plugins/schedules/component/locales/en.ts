@@ -81,7 +81,6 @@ export const en: Record<string, string> = {
   "action.disable": "Disable",
   "action.delete": "Delete",
   "nextFiring.label": "Next firing",
-  "details.title": "Details",
   "fact.cron": "Cron",
   "fact.timeZone": "Time zone",
   "fact.schedule": "Schedule",

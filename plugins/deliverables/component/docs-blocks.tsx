@@ -1,6 +1,13 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { Button, Metadata, Toolbar, Chip, SegmentedControl } from "@flame/ui";
+import {
+  Button,
+  Metadata,
+  Toolbar,
+  Chip,
+  SegmentedControl,
+  caretToEnd,
+} from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import {
   DEFAULT_PARAGRAPH_STYLE,
@@ -79,6 +86,7 @@ function ParagraphEditor({
   };
   return (
     <textarea
+      ref={caretToEnd}
       aria-label={label}
       autoFocus
       value={value}

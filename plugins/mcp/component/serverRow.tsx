@@ -103,15 +103,9 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
   );
   const status = (
     <RecordMeta>
-      <span
-        style={
-          server.state === "failed"
-            ? { color: token.color.dangerSoftForeground }
-            : undefined
-        }
-      >
+      <RecordMeta tone={server.state === "failed" ? "danger" : "default"}>
         {t(`mcp.status.${server.state}`)}
-      </span>
+      </RecordMeta>
       {server.toolCount !== undefined && (
         <span>{t("mcp.toolCount", { count: server.toolCount })}</span>
       )}

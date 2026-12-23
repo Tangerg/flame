@@ -1,6 +1,5 @@
 export const zhTW: Record<string, string> = {
   "failure.required": "必要：出錯時阻止",
-  title: "生命週期掛鉤",
   trust: "信任此儲存庫的掛鉤",
   "trust.sub":
     "此儲存庫的掛鉤會在你的機器上執行 Shell 命令。只對你信任的儲存庫啟用。下一個回合起生效。",
