@@ -58,7 +58,8 @@ parameter = Slider("Latency budget (ms)", 100, 240, $/draft/target, 140)
 choice = {field:"date",value:$/draft/date}
 chart = Plot("Request latency by release (ms)", "date", [{field:"p50",label:"Median",kind:"line"},{field:"p95",label:"P95",kind:"line"}], $/data/releases, "time", choice, $/draft/target, {from:100,to:130,label:"Goal"})
 selected = lookup($/data/releases, choice)
-detail = Facts([{label:"Release",value:get(selected,"date")},{label:"Median (ms)",value:get(selected,"p50")},{label:"P95 (ms)",value:get(selected,"p95")}],required(selected))
+p95 = get(selected,"p95")
+detail = Facts([{label:"Release",value:get(selected,"date")},{label:"Median (ms)",value:get(selected,"p50")},{label:"P95 (ms)",value:select(required(p95),p95,"Not measured")}],required(selected))
 overview = Sparkline("Median by release", "date", "p50", sort($/data/releases, "date", "asc", "text"), choice)
 `;
 

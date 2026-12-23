@@ -134,7 +134,9 @@ Filtering preserves the key. Text selections can be cleared. A numeric
 selection changes only when another value is chosen. Lists and diagrams
 retain their own string IDs.
 `lookup` resolves the selected record against the supplied rows. `get`
-reads row-relative fields and Facts displays labeled values. Guard
+reads row-relative fields and Facts displays labeled values. A missing
+field returns null. Both branches of `select` are evaluated, so either
+can be null. Only the chosen branch supplies the result. Guard
 record-dependent actions with `?required` on the lookup and use its
 result for the payload. The SDK resolves the lookup again at activation.
 An unavailable record aborts that action before dispatch.

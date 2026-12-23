@@ -55,9 +55,11 @@ captured link:
   In `calendar` the initial date plus two days gives March 1, 2028. Try zero
   days and clearing the date. Unavailable inputs must not turn into zeros.
 - In `plot` the first two January releases must be closer than the next
-  pair. P95 has a gap on Jan 12. Move the threshold and select a release
-  with the mouse and arrow keys plus Enter. Confirm the exact values, trend
-  and details follow. Inspect original indices in the expanded data. Inspect
+  pair. Select Jan 12 and check that P95 has a gap and reads “Not measured”
+  in the details. Select Jan 22 and check that P95 returns to 162. Move the
+  threshold and select a release with the mouse and arrow keys plus Enter.
+  Confirm that the trend and details reflect the selected release. Check
+  the exact values and original indices in the expanded data. Inspect
   overlapping hours, negative estimates and uneven numeric positions in
   `intervals`. In `precision`, the line must show both subnormal values. The
   bars have the same estimated height but only B meets the exact threshold.

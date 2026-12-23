@@ -297,11 +297,13 @@ export const expressions = [
     {
       name: "select",
       returnType: "any",
+      // The SDK resolves both branches before calling us. A missing field in
+      // the unselected branch must not invalidate the selected value.
       schema: z
         .object({
           condition: DynamicBooleanSchema,
-          then: DynamicValueSchema,
-          else: DynamicValueSchema,
+          then: DynamicValueSchema.nullable(),
+          else: DynamicValueSchema.nullable(),
         })
         .strict(),
     },
