@@ -2,6 +2,8 @@ export const zh: Record<string, string> = {
   "block.invalid": "无法显示此交互界面。",
   "block.incomplete": "界面生成已中断。",
   "block.source": "查看原文",
+  "data.noTotal": "总量为零，无法计算比例",
+  "data.outOfRange": "总量须大于零，数值须在零与总量之间。",
   "data.unavailable": "数据暂不可用。",
   "list.unfinished": "请先修正列表中的输入，再移动或删除项目。",
   "number.range": "请输入 {{min}} 到 {{max}} 之间的整数。",

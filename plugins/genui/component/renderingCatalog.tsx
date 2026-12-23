@@ -12,8 +12,7 @@ import {
   type ComponentContext as A2uiContext,
   type ResolvedChildRef,
 } from "@a2ui/web_core";
-import { sourcePath, valueText } from "../contracts/records";
-import { calculate } from "../contracts/quantities";
+import { sourcePath } from "../contracts/records";
 import { isDraftPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
@@ -37,24 +36,25 @@ import {
   Chip,
   Disclosure,
   TextDiff,
-  Facts,
   Icon,
-  Label,
   Metadata,
   Modal,
-  ProgressBar,
   RecordBody,
   RecordGroup,
   RecordHeading,
-  Stats,
   Tabs,
   TileGrid,
   ToggleButton,
 } from "@flame/ui";
-import { createCatalog, trustedComponentApis } from "../contracts/catalog";
+import {
+  catalogFunctions,
+  createCatalog,
+  trustedComponentApis,
+} from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
 import { text, useDisplay, useInteractions, type Renderers } from "./display";
 import { controls } from "./controls";
+import { readings, tileInlineSize } from "./readings";
 import { diagram } from "./diagram";
 import { RecordPlot } from "./plot";
 import { RecordedImage } from "./recordedImage";
@@ -125,7 +125,6 @@ function InlineParagraph({ children }: { children?: React.ReactNode }) {
   return <>{children}</>;
 }
 const inlineComponents = { p: InlineParagraph };
-const tileInlineSize = "12em";
 const justification = {
   start: "flex-start",
   end: "flex-end",
@@ -136,7 +135,7 @@ const justification = {
   stretch: "stretch",
 } as const;
 
-function createReactCatalog<Components extends Record<string, ComponentApi>>(
+function createReactComponents<Components extends Record<string, ComponentApi>>(
   components: Components,
   renderers: Renderers<Components>,
 ) {
@@ -145,9 +144,17 @@ function createReactCatalog<Components extends Record<string, ComponentApi>>(
     const Render = renderers[name];
     const entry = createComponentImplementation(components[name], (options) => {
       const { props, context } = options;
+      const { properties } = context.componentModel;
       if (
-        context.componentModel.properties.visible !== undefined &&
+        properties.visible !== undefined &&
         (!("visible" in props) || props.visible !== true)
+      )
+        return null;
+      // A2UI can omit an unresolved binding or resolve it to null when
+      // an edit clears an operand. Neither supplies a message to display.
+      if (
+        properties.text !== undefined &&
+        (!("text" in props) || props.text == null)
       )
         return null;
       return createElement(Render, options);
@@ -167,7 +174,7 @@ function createReactCatalog<Components extends Record<string, ComponentApi>>(
       },
     });
   }
-  return createCatalog(implementations);
+  return implementations;
 }
 
 type RenderRows = (view: RowView) => React.ReactNode;
@@ -268,21 +275,39 @@ function displayRows(
       />
     );
   }
-  return path === undefined ? (
-    show(rows)
-  ) : (
-    <SourcedRows
-      context={context}
-      resolved={dataContext.resolvePath(path)}
-      rows={rows}
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "minmax(0, 1fr)",
+        gap: token.space.s1,
+        minWidth: 0,
+        maxWidth: "100%",
+        overflowWrap: "anywhere",
+      }}
     >
-      {show}
-    </SourcedRows>
+      {path === undefined ? (
+        show(rows)
+      ) : (
+        <SourcedRows
+          context={context}
+          resolved={dataContext.resolvePath(path)}
+          rows={rows}
+        >
+          {show}
+        </SourcedRows>
+      )}
+    </div>
   );
 }
 
-export const displayCatalog = createReactCatalog(trustedComponentApis, {
+export function displayCatalog(locale: string) {
+  return createCatalog(components, catalogFunctions(locale));
+}
+
+const components = createReactComponents(trustedComponentApis, {
   ...controls,
+  ...readings,
   grid: ({ props, buildChild }) => (
     <TileGrid
       style={{
@@ -367,87 +392,37 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     <ButtonGroup
       role="group"
       aria-label={text(props.label)}
-      style={{ flexWrap: "wrap" }}
+      style={{
+        flexWrap: "wrap",
+        justifyContent: "start",
+        gap: token.space.s1,
+        minWidth: 0,
+      }}
     >
       {useChildren(props.children, buildChild)}
     </ButtonGroup>
   ),
-  metric: ({ props }) => {
-    const { locale, t } = useDisplay();
-    const unit = props.unit ? " " + text(props.unit) : "";
-    const change =
-      props.baseline &&
-      calculate("subtract", props.value, props.baseline.value);
-    return (
-      <div
-        style={{
-          minWidth: 0,
-          overflowWrap: "anywhere",
-          display: "grid",
-          gap: token.space.s1,
-        }}
+  text: ({ props }) => (
+    <span
+      dir="auto"
+      style={{
+        minWidth: 0,
+        whiteSpace: "pre-wrap",
+        overflowWrap: "anywhere",
+        flexGrow: props.weight,
+        fontSize: props.variant === "caption" ? token.fontSize.uiXs : undefined,
+      }}
+    >
+      <ReactMarkdown
+        skipHtml
+        unwrapDisallowed
+        allowedElements={inlineElements}
+        components={inlineComponents}
       >
-        <Stats
-          values={[[text(props.label), (valueText(props.value) ?? "—") + unit]]}
-          style={{
-            paddingBlock: 0,
-            // Stats uses inline-size containment. Give a wrapping Row a
-            // preferred width for this metric even without a baseline.
-            containIntrinsicInlineSize: tileInlineSize,
-          }}
-        />
-        {props.baseline && (
-          <Metadata>
-            {text(props.baseline.label)} ·{" "}
-            {change == null ? (
-              t("data.missing")
-            ) : (
-              <bdi>
-                {change.toLocaleString(locale, {
-                  signDisplay: "exceptZero",
-                  maximumSignificantDigits: 6,
-                })}
-                {unit}
-              </bdi>
-            )}
-          </Metadata>
-        )}
-      </div>
-    );
-  },
-  progressIndicator: ({ props }) => (
-    <ProgressBar value={props.value ?? null} max={props.max ?? 100}>
-      <Label>{text(props.label)}</Label>
-      <ProgressBar.Output />
-      <ProgressBar.Track>
-        <ProgressBar.Fill />
-      </ProgressBar.Track>
-    </ProgressBar>
+        {text(props.text)}
+      </ReactMarkdown>
+    </span>
   ),
-  // A binding may be waiting for a later statement or the first user action.
-  text: ({ props }) =>
-    props.text === undefined ? null : (
-      <span
-        dir="auto"
-        style={{
-          minWidth: 0,
-          whiteSpace: "pre-wrap",
-          overflowWrap: "anywhere",
-          flexGrow: props.weight,
-          fontSize:
-            props.variant === "caption" ? token.fontSize.uiXs : undefined,
-        }}
-      >
-        <ReactMarkdown
-          skipHtml
-          unwrapDisallowed
-          allowedElements={inlineElements}
-          components={inlineComponents}
-        >
-          {text(props.text)}
-        </ReactMarkdown>
-      </span>
-    ),
   row: ({ props, buildChild }) => (
     <div
       style={{
@@ -457,7 +432,8 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         maxWidth: "100%",
         justifyContent: justification[props.justify ?? "start"],
         alignItems: props.align,
-        gap: token.space.s3,
+        columnGap: token.space.s3,
+        rowGap: token.space.s2,
         minWidth: 0,
       }}
     >
@@ -488,7 +464,8 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         flexWrap: props.direction === "horizontal" ? "wrap" : undefined,
         flexGrow: props.weight,
         alignItems: props.align,
-        gap: token.space.s2,
+        maxWidth: "100%",
+        gap: token.space.s3,
         minWidth: 0,
       }}
     >
@@ -625,25 +602,16 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         compact
       />
     )),
-  facts: ({ props }) => (
-    <Facts
-      values={props.entries.map(({ label, value }) => [
-        text(label),
-        valueText(value) ?? "—",
-      ])}
-    />
-  ),
   evidence: ({ props, buildChild }) => {
-    const location =
-      props.location === undefined ? undefined : text(props.location);
+    const location = props.location == null ? undefined : text(props.location);
     return (
       <RecordGroup>
-        {props.title !== undefined ? (
+        {props.title != null ? (
           <RecordHeading title={text(props.title)} description={location} />
         ) : location !== undefined ? (
           <Metadata>{location}</Metadata>
         ) : null}
-        {props.excerpt !== undefined && (
+        {props.excerpt != null && (
           <RecordBody as="blockquote">{text(props.excerpt)}</RecordBody>
         )}
         {props.child && buildChild(props.child)}

@@ -214,6 +214,22 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationFeedback").then((module) => ({ default: module.ChipExample })),
   },
   {
+    id: "meter",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Meter", "zh-CN": "用量表 Meter" },
+    summary: {
+      en: "Compare measured shares at zero, half and full capacity.",
+      "zh-CN": "对照用量为零、一半和全部用完时的读数。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/meter.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.sizes],
+    load: () => import("./foundationFeedback").then((module) => ({ default: module.MeterExample })),
+  },
+  {
     id: "progress",
     kind: "component",
     panel: "foundation",

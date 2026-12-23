@@ -4,6 +4,7 @@ import { Bell } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
+  Meter,
   NumberField,
   ProgressBar,
   Slider,
@@ -144,6 +145,22 @@ export function ProgressExample({ locale, observe }: LabExampleProps) {
             </ProgressBar.Track>
           </ProgressBar>
         </div>
+      ))}
+    </div>
+  );
+}
+
+export function MeterExample({ locale }: LabExampleProps) {
+  return (
+    <div {...stylex.props(styles.stack)}>
+      {foundationControlSizes.map((size, index) => (
+        <Meter key={size} size={size} value={index} max={2} locale={locale}>
+          <Label>{foundationMessages[locale].storage}</Label>
+          <Meter.Output />
+          <Meter.Track>
+            <Meter.Fill />
+          </Meter.Track>
+        </Meter>
       ))}
     </div>
   );

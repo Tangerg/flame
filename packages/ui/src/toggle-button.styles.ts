@@ -16,7 +16,7 @@ const styles = stylex.create({
       position: "relative",
       isolation: "isolate",
       display: "inline-flex",
-      height: "var(--toggle-size)",
+      height: "var(--button-size)",
       width: "fit-content",
       alignItems: "center",
       justifyContent: "center",
@@ -74,7 +74,7 @@ const styles = stylex.create({
   },
   sm: {
     "@layer components": {
-      "--toggle-size": {
+      "--button-size": {
         default: "2.25rem",
         [desktop]:
           "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
@@ -86,19 +86,19 @@ const styles = stylex.create({
   },
   md: {
     "@layer components": {
-      "--toggle-size": { default: "2.5rem", [desktop]: "2.25rem" },
+      "--button-size": { default: "2.5rem", [desktop]: "2.25rem" },
     },
   },
   lg: {
     "@layer components": {
-      "--toggle-size": { default: "2.75rem", [desktop]: "2.5rem" },
+      "--button-size": { default: "2.75rem", [desktop]: "2.5rem" },
       "--toggle-press-scale": 0.96,
       fontSize: "1rem",
       lineHeight: 1.5,
     },
   },
   iconOnly: {
-    "@layer components": { width: "var(--toggle-size)", paddingInline: 0 },
+    "@layer components": { width: "var(--button-size)", paddingInline: 0 },
   },
   fullWidth: { "@layer components": { width: "100%" } },
   ghost: {
@@ -120,6 +120,15 @@ const styles = stylex.create({
       "--toggle-rest-transform":
         "var(--toggle-active-transform, scale(var(--toggle-press-scale)))",
       "--toggle-rest-bg": "var(--toggle-hover)",
+    },
+  },
+  groupedLabel: {
+    "@layer components": {
+      maxWidth: "100%",
+      minHeight: "var(--button-size)",
+      height: "auto",
+      whiteSpace: "normal",
+      overflowWrap: "anywhere",
     },
   },
   grouped: {
@@ -161,6 +170,7 @@ export function toggleButtonVariants(
     keyboardPressed && !disabled && styles.pressed,
     disabled && controlStyles.disabled,
     group && styles.grouped,
+    group && !isIconOnly && styles.groupedLabel,
     group && !group.isDetached && joinedButtonStyles[group.orientation],
     group?.fullWidth && styles.stretch,
     controlStyles.reduceTransition,

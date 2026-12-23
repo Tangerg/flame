@@ -2,6 +2,9 @@ export const ja: Record<string, string> = {
   "block.invalid": "この画面を表示できませんでした。",
   "block.incomplete": "画面の生成が中断されました。",
   "block.source": "元のコードを表示",
+  "data.noTotal": "合計がゼロのため割合を計算できません。",
+  "data.outOfRange":
+    "合計は正の値、数値はゼロから合計までの範囲で指定してください。",
   "data.unavailable": "データを利用できません。",
   "list.unfinished":
     "項目を移動または削除する前に、リストの入力を完了してください。",

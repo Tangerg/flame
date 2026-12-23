@@ -14,8 +14,10 @@ For a form that continues the conversation use `followup`.
    Resolve ambiguity first.
 3. Read `method_json` for the input schema and output shape. Use the exact
    returned `action` string as the first argument of `Event` and a map of
-   method input fields as the second. Bind intended user inputs explicitly.
-   Add `?areComponentsValid` to check the fields this method needs.
+   method input fields as the second. With fixed arguments, omit field
+   validation. For values the user edits, bind the inputs explicitly and
+   pass only their component IDs to `?areComponentsValid`. Text labels and
+   record summaries cannot receive input.
    The identifier belongs only to this run. Never copy an earlier identifier.
 4. Label the button with its concrete effect and target. A command requires
    confirmation. No method runs just because an interface appears.
@@ -44,7 +46,7 @@ root = Column([list, send])
 $/data/reviews = [{id:"r1",title:"First draft"},{id:"r2",title:"Second draft"}]
 $/draft/id = ""
 choice = {field:"id",value:$/draft/id}
-list = DataTable("Reviews", [{field:"title",label:"Draft",kind:"rowHeader"}], $/data/reviews, choice)
+list = DataTable("Reviews", [{field:"title",label:"Draft",kind:"rowHeader"}], $/data/reviews, selection=choice)
 current = lookup($/data/reviews, choice)
 send = Button(label, "primary", Event("followup", {message:"Discuss the selected review",payload:{id:get(current,"id")}}), ?required(current,"Choose a review."))
 label = Text("Discuss this review")

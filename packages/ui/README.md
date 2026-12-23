@@ -45,6 +45,8 @@ components use its variable groups in inline styles.
 | Choose a value | `Select`, `ChoiceList` or `ToggleButtonGroup` | Selection and validation |
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
 | Adjust a quantity | `NumberField` with `Label`, `Group`, `DecrementButton`, `Input` and `IncrementButton` | Numeric bounds, precision and accessible button names |
+| Show a measured share | `Meter` with `Label`, `Output`, `Track` and `Fill` | Measured value, positive range and handling of unavailable values |
+| Show task completion | `ProgressBar` with the same parts | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure` | Expanded content and any retained editor state |
@@ -60,7 +62,9 @@ group while preserving individual option names. Set `invalid` on the field
 and associate the visible error with it. `FormRow` aligns controls when a
 label wraps and stacks fields in source order at narrow widths. Put the
 primary action with its editing scope and place destructive confirmation
-on the affected object.
+on the affected object. ChoiceList rows extend into the surrounding gutter
+so their marks align with the text. Set `bleed={false}` inside an unpadded
+surface or a grid cell.
 
 ## Interactive figures
 

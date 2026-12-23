@@ -27,14 +27,21 @@ import {
 import * as token from "@flame/ui/tokens.stylex";
 import { rejectEdit } from "../contracts/validation";
 import { text, useDisplay, useInteractions, type Renderers } from "./display";
-import { BUILTIN_ACTIONS, externalAction } from "../contracts/policy";
+import {
+  BUILTIN_ACTIONS,
+  externalAction,
+  listAction,
+} from "../contracts/policy";
 
 const fieldLayout = {
   display: "grid",
   gridTemplateColumns: "minmax(0,1fr)",
   gap: token.layout.labelGap,
   minWidth: 0,
-};
+  maxWidth: "100%",
+  alignContent: "start",
+  overflowWrap: "anywhere",
+} as const;
 
 function FieldErrors({
   id,
@@ -43,7 +50,8 @@ function FieldErrors({
   id: string;
   errors?: readonly string[];
 }) {
-  if (!errors?.length) return null;
+  const { preview } = useDisplay();
+  if (preview || !errors?.length) return null;
   return (
     <span
       id={id}
@@ -102,7 +110,7 @@ function useInputValidity(
   context: ComponentContext,
   validate: (input: HTMLInputElement) => string | undefined = (input) =>
     input.validity.valid ? undefined : input.validationMessage,
-  discard?: () => void,
+  discard?: (input: HTMLInputElement | null) => void,
 ) {
   const ref = useRef<HTMLInputElement>(null);
   const [issue, setIssue] = useState<string>();
@@ -110,7 +118,7 @@ function useInputValidity(
   const reset = useEffectEvent(() => {
     // Reset also drops incomplete native input when the accepted value did not change.
     if (ref.current?.validity.badInput) ref.current.value = "";
-    discard?.();
+    discard?.(ref.current);
     setIssue(undefined);
   });
   function check(input: HTMLInputElement) {
@@ -140,8 +148,9 @@ function useInputValidity(
 
 export const controls = {
   button: ({ props, buildChild, context }) => {
-    const external =
-      externalAction(context.componentModel.properties.action) !== undefined;
+    const { action } = context.componentModel.properties;
+    const external = externalAction(action) !== undefined;
+    const remove = listAction(action) === "remove";
     const controller = useInteractions(external);
     const { t } = useDisplay();
     const [failure, setFailure] = useState<string>();
@@ -185,14 +194,17 @@ export const controls = {
             props.isValid === false
           }
           style={{ flexGrow: props.weight }}
+          size={props.variant === "primary" && !remove ? "md" : "sm"}
           aria-describedby={failure ? id : undefined}
           onClick={activate}
           variant={
-            props.variant === "primary"
-              ? "primary"
-              : props.variant === "borderless"
-                ? "ghost"
-                : "tertiary"
+            remove
+              ? "danger-soft"
+              : props.variant === "primary"
+                ? "primary"
+                : props.variant === "borderless"
+                  ? "ghost"
+                  : "tertiary"
           }
         >
           {buildChild(props.child)}
@@ -370,8 +382,13 @@ export const controls = {
             disallowEmptySelection={!multiple}
             onValueChange={props.setValue}
             disabled={props.disabled}
-            isDetached
-            style={{ flexWrap: "wrap" }}
+            isDetached={multiple}
+            size="sm"
+            style={{
+              flexWrap: "wrap",
+              justifyContent: "start",
+              maxWidth: "100%",
+            }}
           >
             {matches.map((option) => (
               <ToggleButton key={option.value} value={option.value}>
@@ -381,6 +398,7 @@ export const controls = {
           </ToggleButtonGroup>
         ) : (
           <ChoiceList
+            bleed={false}
             labelledBy={labelId}
             describedBy={description}
             value={value}
@@ -411,10 +429,16 @@ export const controls = {
     const id = useId();
     const label = text(props.label);
     const { min, max } = props;
-    const [rejected, setRejected] = useState<number | null>();
-    useLayoutEffect(() => setRejected(undefined), [props.value]);
+    const count = props.value ?? null;
+    const [rejected, setRejected] = useState<number>();
+    useLayoutEffect(() => setRejected(undefined), [count]);
     const allowed = (value: number) =>
       Number.isSafeInteger(value) && value >= min && value <= max;
+    function discard(input: HTMLInputElement | null) {
+      // Base UI keeps the raw text authoritative until editing ends.
+      input?.blur();
+      setRejected(undefined);
+    }
     const { ref, issue, check } = useInputValidity(
       context,
       (input) =>
@@ -422,14 +446,19 @@ export const controls = {
         (/^[0-9]+$/.test(input.value) && allowed(Number(input.value)))
           ? undefined
           : t("number.range", { min, max }),
-      () => setRejected(undefined),
+      discard,
     );
     const errors = issue ? [issue] : props.validationErrors;
     return (
       <div
-        style={{ ...fieldLayout, flexGrow: props.weight, maxWidth: "16rem" }}
+        style={{
+          ...fieldLayout,
+          flexGrow: props.weight,
+          width: "min(100%, 16rem)",
+        }}
       >
         <NumberField
+          fullWidth
           min={min}
           max={max}
           step={1}
@@ -438,16 +467,21 @@ export const controls = {
           format={{ useGrouping: false, numberingSystem: "latn" }}
           allowOutOfRange
           required
-          value={rejected === undefined ? (props.value ?? null) : rejected}
+          value={rejected ?? count}
           disabled={props.disabled}
           invalid={!!issue || props.isValid === false}
           onValueChange={(value) => {
-            if (value === null || !allowed(value)) {
+            if (value !== null && !allowed(value)) {
               setRejected(value);
               return;
             }
             setRejected(undefined);
-            props.setValue(value);
+            // The generated numeric setter only accepts numbers. A2UI v1 removes
+            // the scoped draft entry on a null write, so estimates lose their input.
+            context.dataContext.set(
+              context.componentModel.properties.value["@path"],
+              value,
+            );
           }}
         >
           <Label>{label}</Label>
@@ -459,7 +493,18 @@ export const controls = {
               ref={ref}
               aria-describedby={errors?.length ? id : undefined}
               onChange={(event) => {
-                if (!check(event.currentTarget)) setRejected(null);
+                check(event.currentTarget);
+              }}
+              onKeyDown={(event) => {
+                if (
+                  rejected === undefined ||
+                  event.key !== "Escape" ||
+                  isImeKey(event.nativeEvent)
+                )
+                  return;
+                event.preventDefault();
+                event.stopPropagation();
+                discard(event.currentTarget);
               }}
               onPaste={(event) => event.preventBaseUIHandler()}
             />
@@ -502,7 +547,7 @@ export const controls = {
       <div
         style={{
           ...fieldLayout,
-          width: "min(100%, 24rem)",
+          width: "min(100%, 30rem)",
           flexGrow: props.weight,
         }}
       >
@@ -545,8 +590,12 @@ export const controls = {
               max={props.max}
               step={step}
               required
-              value={edit ?? value}
-              style={{ width: "100%", textAlign: "end" }}
+              value={edit ?? props.value ?? ""}
+              style={{
+                width: "100%",
+                textAlign: "end",
+                fontVariantNumeric: "tabular-nums",
+              }}
               onChange={(event) => {
                 const input = event.currentTarget;
                 if (!check(input)) {

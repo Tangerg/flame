@@ -22,6 +22,13 @@ export const BUILTIN_ACTIONS = {
 const writes = new Set(localActions.map((action) => action.name));
 const listWrites = new Set(listActions.map((action) => action.name));
 
+export function listAction(action: unknown) {
+  if (!isJSONObject(action) || !isJSONObject(action.functionCall)) return;
+  const fn = action.functionCall;
+  const name = fn["@call"] ?? fn.call;
+  if (typeof name === "string" && listWrites.has(name)) return name;
+}
+
 export function externalAction(action: unknown) {
   if (!isJSONObject(action) || !isJSONObject(action.event)) return;
   const { name } = action.event;
@@ -74,9 +81,10 @@ export class InvalidBinding extends InvalidInterface {}
 function listTargets(surface: SurfaceModel) {
   const targets = new Set<string>();
   for (const { properties } of surface.componentsModel.values) {
-    const fn = properties.action?.functionCall;
-    if (!fn || !listWrites.has(fn["@call"] ?? fn.call)) continue;
-    const path = draftListPath.safeParse(fn.args?.path);
+    if (!listAction(properties.action)) continue;
+    const path = draftListPath.safeParse(
+      properties.action.functionCall.args?.path,
+    );
     if (!path.success)
       throw new InvalidBinding(
         "list operations require a top-level draft list",
@@ -122,7 +130,7 @@ function admitBindings(surface: SurfaceModel) {
     if (fieldNames.has(component.type)) check(props.value?.["@path"]);
     if (props.selection !== undefined) check(props.selection.value?.["@path"]);
     const fn = props.action?.functionCall;
-    if (fn && !listWrites.has(fn["@call"] ?? fn.call)) check(fn.args?.path);
+    if (fn && !listAction(props.action)) check(fn.args?.path);
     const template = props.children;
     if (isJSONObject(template) && typeof template.path === "string") {
       const path = template.path;
@@ -149,6 +157,7 @@ function admitBindings(surface: SurfaceModel) {
 
 export interface SurfaceBindings {
   keyedLists: ReadonlySet<string>;
+  hasChecks: boolean;
   operations?: ReadonlySet<string>;
 }
 
@@ -188,7 +197,16 @@ export function admitSurface(
   validateContentCapacity(contents);
   const operations = new Set<string>();
   let followup = false;
+  let hasChecks = false;
   for (const { type, properties } of components) {
+    if (properties["@checks"]?.length) hasChecks = true;
+    if (type === trustedComponentApis.slider.name) {
+      const span = properties.max - (properties.min ?? 0);
+      if (!(span > 0) || !Number.isFinite(span))
+        throw new InvalidInterface(
+          "slider maximum must exceed its minimum by a finite amount",
+        );
+    }
     if (
       type === trustedComponentApis.numberField.name &&
       properties.min > properties.max
@@ -239,6 +257,7 @@ export function admitSurface(
     throw new InterfaceLimit("too many operations");
   return {
     keyedLists: admitBindings(surface),
+    hasChecks,
     operations: followup || operations.size ? operations : undefined,
   };
 }

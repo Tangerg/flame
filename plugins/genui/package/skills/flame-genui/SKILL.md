@@ -1,124 +1,99 @@
 ---
 name: "flame-genui"
-description: "Use A2UI Express for an interactive answer in chat. Let readers adjust inputs and dates, compare costs, explore records and plots, step through diagrams, review revisions, fill out forms or take actions. No app, script or workspace files needed. Use Markdown for static facts."
+description: "Give users controls directly in the reply when they want to adjust values, compare options, filter, search, sort or select records, switch views, explore charts or diagrams, edit checklists or fill in forms. Use this even if they never mention UI. A2UI Express requires no code execution or workspace. Use Markdown for static answers."
 ---
 
-# Interactive answers
+# Interactive replies
 
-Build the interaction directly in your reply. When the request and data
-are self-contained, skip workspace inspection, file edits and execution.
-Answer first in Markdown. One fact, a short static comparison or a fixed flow
-usually needs only prose, a table or Mermaid. Respect requests for plain text.
-Use an interactive view when the reader can change an assumption, inspect a
-relationship, compare revisions or make a decision. Keep the starting result and
-its assumptions understandable without a renderer.
+Answer here. Treat supplied values and quoted versions as complete inputs.
+Compare two supplied texts directly with Diff. Look up material only when
+the task needs an outside source. Ask if essential data is missing. Use
+Markdown or Mermaid alone for static answers.
 
-Lead with one useful result. Put each control beside what it changes. Use the
-reader's language, meaningful defaults and visible units. Avoid repeated headings,
-nested cards, duplicate tables under plots and submit buttons for local math.
-Let the shared components handle typography, spacing and narrow screens.
-Check the initial calculation and one boundary against the prose before
-answering. Derive changing conclusions from the same expression as the number.
+Start with one stable fact or a labeled starting result in the reader's
+language. Adapt the smallest example that fits. Give each input one control,
+each result one display. Use stable labels and keep changing recommendations
+inside the block. Check the initial result and one boundary. Include only
+requested fields and actions. Local calculations need no submit.
 
-For example, at 12 units per seat, three seats cost 36 units a month.
+A $24 pass breaks even with $4 tickets at six visits.
 
 ```a2ui render
-root = Column([seats, cost])
-$/draft/seats = 3
-seats = Slider("Seats", 1, 20, $/draft/seats, 19)
-cost = Metric("Monthly estimate", multiply($/draft/seats, 12), "units")
+root = Column([visits, costCard, advice])
+$/draft/visits = 4
+visits = Slider("Visits", 1, 12, $/draft/visits, steps=11)
+costValue = multiply($/draft/visits, 4)
+costCard = Metric("Tickets", formatCurrency(costValue, "USD"))
+advice = Text(select(equals(costValue,24),"Same cost",select(compare(costValue,24,"lt"),"Buy tickets","Choose the pass")))
 ```
 
-- Use a top-level `a2ui render` Markdown fence. A plain `a2ui` fence teaches
-  syntax. Omit surface commands, tags, scripts, styling and rendering tool calls.
-- Write one `root` layout first. Give children distinct names. Write one
-  statement per line, initial values before controls and the main result early.
-  Close the fence as soon as this interaction is complete, then resume prose.
-- Use double-quoted strings, booleans, arrays and literal maps. Skip optional
-  arguments with `_`. Supply static fields literally. Bind read-only records
-  under `$/data/` and edits under `$/draft/`. Keep IDs and exact decimals as
-  strings. Use relative bindings only in a list template.
-- Keep linked views, changing explanations and their controls in one block.
-  Name expressions and reuse them. Never store a computation back in the data.
-  Each block starts fresh. Local edits start at fence closure.
-- Use `Event("resetDraft")` for reset. A click after the answer finishes can
-  send `Event("followup", {message:"...", payload:{...}})` as a user message.
-  Name the effect, send only requested fields and never include secrets,
-  invent an event or imply success before the result.
+- Use a top-level `a2ui render` fence. One statement per line. Write
+  `root` first, then defaults, controls and their results before detail.
+  Close promptly to enable local edits. Resume Markdown for fixed context.
+  Independent fences have separate state. No tags, scripts, styles or tools
+  for rendering. For syntax examples use a plain `a2ui` fence.
+- Initialize a path with a literal once, e.g. `$/draft/visits = 4`. Never
+  assign a path or function to another path. Put fixed data under `$/data/`.
+  Bind each editable value and `selection.value` directly to a `$/draft/`
+  path or a field in a draft list. A calculation cannot receive edits.
+- Define each name once. Use names for calculations like `costValue`.
+  Only components like `costCard` can be layout children. Use double quotes.
+  Keep IDs and exact decimals as strings. Give units once. Only format a
+  specified currency, using its ISO code.
+- Use positional arguments for the leading values. Name optional settings
+  with `=`, e.g. `Text("Ready", visible=required($/draft/name))`. Never
+  guess the slot for visible, disabled or weight. In signatures `?` means
+  optional, (static) requires literal structure and `|` separates allowed
+  values. Append checks as `?rule(...)`.
+- Slider steps count divisions. NumberField holds nonnegative whole counts.
+  TextField with `variant="number"` edits a string. Round for display only.
+  Missing estimates stay missing.
+  `Meter("Used", used, total)` already shows the percentage and handles
+  a zero total. Pass raw amounts. DataTable headers already sort.
+  `root = Diff("Review", "Old text.", "New text.")` gives a complete
+  comparison with changes, original and revised views.
+- For reset use `Button(caption, action=Event("resetDraft"))` with a Text child.
+  For submission read the collect page. Follow-ups send only requested
+  fields after the answer finishes. Never request secrets, invent events
+  or claim success before a result.
 
-## Choose a task
+## Common signatures
 
-Use the common signatures below for simple views. For anything else, pick
-one task. If `read_skill_resource` is not loaded, find it with `search_tools`
-first. Call it with `name` set to `flame-genui` and `path` set to the exact
-path below. Each page includes the math and controls for its examples.
-Read another only for a distinct additional capability.
+Use these directly. Only for an extra capability, call `read_skill_resource`
+once with `name="flame-genui"` and `path` from the task references. Read
+another page only if you need a second capability.
 
-- Adjust an estimate, rate, deadline or budget → `references/estimate.md`
-- Compare costs and savings or recalculate a ranking (includes sliders, math and charts) → `references/compare.md`
-- Search, filter, group, rank or inspect records and evidence (includes row calculations and totals) → `references/explore.md`
-- Plot trends, intervals or a function with adjustable parameters (includes sampling and powers) → `references/plot.md`
-- Illustrate a relationship or step through a process → `references/explain.md`
-- Review prose, code revisions or recorded images → `references/review.md`
-- Collect and validate choices, contacts, dates or other fields → `references/collect.md`
-- Edit, reorder and total list items → `references/checklist.md`
-- Invoke an installed method with explicit user approval → `references/actions.md`
-
-## Common Component Properties
-
-Properties shared across components (listed in component signatures below when supported; component-specific notes override these):
-  - visible: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
-  - weight: The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column.
-
-## Positional Component Signatures
-
-Use these exact positional signatures to instantiate components. Do not output property keys:
-• Button(child (static), variant? (static), action (static), weight? (static), disabled?, visible?, checks? (static))
-  - child: The ID of the child component. Use a 'Text' component for a labeled button. Only use an 'Icon' if the requirements explicitly ask for an icon-only button.
-  - variant: A hint for the button style. If omitted, a default button style is used. 'primary' indicates this is the main call-to-action button. 'borderless' means the button has no visual border or background, making its child content appear like a clickable link. Must be one of: 'default', 'primary', 'borderless'
-  - disabled: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
-  - checks: A list of validation check rules to perform on the component.
-• Column(children, justify? (static), align? (static), weight? (static), visible?)
-  - children: Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list. Children cannot be defined inline, they must be referred to by ID.
-  - justify: Defines the arrangement of children along the main axis (vertically). Use 'spaceBetween' to push items to the edges (e.g. header at top, footer at bottom), or 'start'/'end'/'center' to pack them together. Must be one of: 'start', 'center', 'end', 'spaceBetween', 'spaceAround', 'spaceEvenly', 'stretch'
-  - align: Defines the alignment of children along the cross axis (horizontally). This is similar to the CSS 'align-items' property. Must be one of: 'center', 'end', 'start', 'stretch'
-• Metric(label, value, unit?, baseline? (static), visible?)
-  - label: Represents a string
-  - value: A value that can be a literal, a path, or a function call returning any type.
-  - unit: Represents a string
-  - baseline: Show the signed change from this labeled value in the same unit.
-    Map keys:
-    * label - Represents a string
-    * value
-• Row(children, justify? (static), align? (static), weight? (static), visible?)
-  - children: Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list. Children cannot be defined inline, they must be referred to by ID.
-  - justify: Defines the arrangement of children along the main axis (horizontally). Use 'spaceBetween' to push items to the edges, or 'start'/'end'/'center' to pack them together. Must be one of: 'center', 'end', 'spaceAround', 'spaceBetween', 'spaceEvenly', 'start', 'stretch'
-  - align: Defines the alignment of children along the cross axis (vertically). This is similar to the CSS 'align-items' property, but uses camelCase values (e.g., 'start'). Must be one of: 'start', 'center', 'end', 'stretch'
+• Column(children, justify? (static), align? (static), weight? (static), visible?)  justify="start"|"center"|"end"|"spaceBetween"|"spaceAround"|"spaceEvenly"|"stretch"  align="center"|"end"|"start"|"stretch"
+• Row(children, justify? (static), align? (static), weight? (static), visible?)  justify="center"|"end"|"spaceAround"|"spaceBetween"|"spaceEvenly"|"start"|"stretch"  align="start"|"center"|"end"|"stretch"
+• Grid(children, columns? (static), visible?)
+• Text(text, variant? (static), weight? (static), visible?)  variant="caption"|"body"
+• Button(child (static), variant? (static), action (static), weight? (static), disabled?, visible?, checks? (static))  variant="default"|"primary"|"borderless"
 • Slider(label?, min? (static), max (static), value, steps? (static), weight? (static), disabled?, visible?, checks? (static))
-  - label: The label for the slider.
-  - min: The minimum value of the slider.
-  - max: The maximum value of the slider.
-  - value: The current value of the slider.
-  - steps: The number of discrete divisions in the slider range. If specified, the slider will snap to discrete values.
-  - disabled: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
-  - checks: A list of validation check rules to perform on the component.
-• Text(text, variant? (static), weight? (static), visible?)
-  - text: The text content to display. While simple Markdown formatting is supported (i.e. without HTML, images, or links), utilizing dedicated UI components is generally preferred for a richer and more structured presentation.
-  - variant: A hint for the base text style. Must be one of: 'caption', 'body'
-
-## Positional Function Signatures
-
-Use these exact positional signatures to instantiate check rules or logic functions:
-• equals(a, b)
-  - a: A value that can be a literal, a path, or a function call returning any type.
-  - b: A value that can be a literal, a path, or a function call returning any type.
-• multiply(a, b)
-  - Description: A numeric estimate or null when unavailable.
+• NumberField(label, value, min (static), max (static), weight? (static), disabled?, visible?, checks? (static))
+• TextField(label, value, placeholder?, variant? (static), weight? (static), disabled?, visible?, checks? (static))  variant="longText"|"number"|"shortText"
+• Metric(label, value, unit?, baseline? (static), visible?)
+• Meter(label, value, max, visible?)
+• Diff(label, original, revised, language? (static), visible?)
 • required(value)
-  - Description: Checks that the value is not null, undefined, or empty.
-  - value: The value to check.
+• add(a, b)
+• subtract(a, b)
+• multiply(a, b)
+• divide(a, b)
 • round(value, decimals?)
+• compare(a, b, op)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"
+• equals(a, b)
 • select(condition, then, else)
-  - condition: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
-  - then: A value that can be a literal, a path, or a function call returning any type.
-  - else: A value that can be a literal, a path, or a function call returning any type.
+• formatNumber(value, decimals?, grouping?)
+• formatCurrency(value, currency, decimals?, grouping?)
+
+## Task references
+
+- Calendar dates, compound growth, advanced estimates → `references/estimate.md`
+- Compare alternatives, rank savings or plot costs → `references/compare.md`
+- Search, filter, sort exact numbers, group or inspect table rows → `references/explore.md`
+- Plot trends, intervals or a function → `references/plot.md`
+- Illustrate a relationship or step through a process → `references/explain.md`
+- Review recorded images or code → `references/review.md`
+- Forms, choices, validation and submission → `references/collect.md`
+- Editable checklists, ordering, progress or totals → `references/checklist.md`
+- Invoke an installed method with explicit user approval → `references/actions.md`

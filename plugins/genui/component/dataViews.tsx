@@ -8,6 +8,7 @@ import {
   ComparisonTable,
   Icon,
   Metadata,
+  Skeleton,
   ToggleButton,
 } from "@flame/ui";
 import type { TableColumnKind } from "../contracts/catalog";
@@ -16,6 +17,7 @@ import { compareCells, recordKeys, valueText } from "../contracts/records";
 import { sourceRecords } from "../contracts/projections";
 import { rowFields } from "../contracts/surfaceData";
 import { useDisplay } from "./display";
+import { MissingValue } from "./readings";
 
 type DataRow = {
   index: number;
@@ -132,8 +134,10 @@ export function RowResults({
   indexLabel?: string;
   render: (view: RowView) => React.ReactNode;
 }) {
-  const { t } = useDisplay();
+  const { t, preview } = useDisplay();
   const selected = valueText(selection?.value);
+  if (preview && !Array.isArray(data))
+    return <Skeleton style={{ height: "3rem" }} />;
   if (!Array.isArray(data)) return <Metadata>{t("data.unavailable")}</Metadata>;
   const rows = projectRows(data, selection, original);
   if (!rows) return <Metadata>{t("data.invalidKeys")}</Metadata>;
@@ -159,6 +163,15 @@ export function RowResults({
   );
 }
 
+export function EmptyRows({ label }: { label: string }) {
+  const { t } = useDisplay();
+  return (
+    <Metadata>
+      {label} · {t("data.empty")}
+    </Metadata>
+  );
+}
+
 export function DataTable(
   props: RowView & {
     label: string;
@@ -169,8 +182,6 @@ export function DataTable(
     }>;
   },
 ) {
-  const { t } = useDisplay();
-  const missing = t("data.missing");
   const {
     label,
     rows: records,
@@ -180,7 +191,7 @@ export function DataTable(
     onSelect,
   } = props;
   const [sort, setSort] = useState<{ column: number; descending: boolean }>();
-  if (!records.length) return <Metadata>{t("data.empty")}</Metadata>;
+  if (!records.length) return <EmptyRows label={label} />;
   const rows = records.map(({ get, id, index, source }) => ({
     id,
     source,
@@ -289,12 +300,7 @@ export function DataTable(
                       {content ?? id}
                     </ToggleButton>
                   ) : (
-                    (content ?? (
-                      <>
-                        <span aria-hidden="true">—</span>
-                        <span className="sr-only">{missing}</span>
-                      </>
-                    ))
+                    (content ?? <MissingValue />)
                   )}
                 </ComparisonCell>
               );

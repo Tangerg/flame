@@ -2,6 +2,8 @@ export const zhTW: Record<string, string> = {
   "block.invalid": "無法顯示此互動介面。",
   "block.incomplete": "介面生成已中斷。",
   "block.source": "檢視原文",
+  "data.noTotal": "總量為零，無法計算比例",
+  "data.outOfRange": "總量須大於零，數值須介於零與總量之間。",
   "data.unavailable": "資料暫時無法使用。",
   "list.unfinished": "請先修正清單中的輸入，再移動或刪除項目。",
   "number.range": "請輸入 {{min}} 到 {{max}} 之間的整數。",

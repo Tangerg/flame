@@ -9,22 +9,14 @@ import {
 import { limits } from "../contracts/capacity";
 import { compareQuantities, quantity } from "../contracts/quantities";
 import { valueText } from "../contracts/records";
-import { DataTable, type RowView } from "./dataViews";
+import { DataTable, EmptyRows, type RowView } from "./dataViews";
 import { useDisplay } from "./display";
+import { readingText } from "./readings";
 
 const instant = z.union([
   z.string().date(),
   z.string().datetime({ offset: true }),
 ]);
-
-// The table retains the raw values. Never round a source decimal or a threshold decision.
-function pointLabel(value: unknown) {
-  if (typeof value === "number" && !Number.isInteger(value)) {
-    const rounded = Number(value.toPrecision(12));
-    if (rounded !== value) return "≈" + rounded;
-  }
-  return String(value);
-}
 
 function magnitude(value: unknown) {
   const exact = quantity(value);
@@ -60,8 +52,9 @@ export function RecordPlot({
 }) {
   const { t, locale } = useDisplay();
   const missing = t("data.missing");
+  const pointLabel = (value: unknown) => readingText(value, locale) ?? missing;
   const { onSelect } = view;
-  if (!view.rows.length) return <Metadata>{t("data.empty")}</Metadata>;
+  if (!view.rows.length) return <EmptyRows label={label} />;
   if (view.rows.length * series.length > limits.jsonNodes)
     return <Metadata>{t("plot.capacity")}</Metadata>;
   const rule = magnitude(threshold);
@@ -149,7 +142,7 @@ export function RecordPlot({
           onSelectionChange={onSelect && ((key) => onSelect(key ?? ""))}
           threshold={
             rule !== undefined
-              ? { value: rule, label: String(threshold) }
+              ? { value: rule, label: pointLabel(threshold) }
               : undefined
           }
           band={
@@ -160,9 +153,9 @@ export function RecordPlot({
                   label:
                     band.label +
                     " · " +
-                    String(band.from) +
+                    pointLabel(band.from) +
                     " – " +
-                    String(band.to),
+                    pointLabel(band.to),
                 }
               : undefined
           }

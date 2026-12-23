@@ -6,7 +6,7 @@ copy a version. Omit the language for prose. For code pass a file extension,
 such as `ts`. Use the workspace Diff view to inspect actual Git changes.
 
 ```a2ui render
-root = Diff("Release note", "The update may fix the issue.", "The update fixes the missing preview.")
+root = Diff("Release note", "The preview may be delayed.", "The preview appears immediately.")
 ```
 
 Use Image only for an image that already exists in this run. Describe what

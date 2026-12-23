@@ -2,8 +2,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { ExpressFormat, SkillGenerator } from "@a2ui/agent";
 import { validateBlock } from "../contracts/express.ts";
 import {
+  catalog,
   createCatalog,
-  functions,
+  catalogFunctions,
   trustedComponentApis,
 } from "../contracts/catalog.ts";
 
@@ -11,17 +12,28 @@ const root = new URL("../package/skills/flame-genui/", import.meta.url);
 const common = [
   "Column",
   "Row",
+  "Grid",
   "Text",
   "Button",
   "Slider",
+  "NumberField",
+  "TextField",
   "Metric",
+  "Meter",
+  "Diff",
   "required",
+  "add",
+  "subtract",
   "multiply",
+  "divide",
   "round",
+  "compare",
   "equals",
   "select",
+  "formatNumber",
+  "formatCurrency",
 ];
-const math = ["add", "subtract", "divide", "compare", "power", "sqrt", "clamp"];
+const math = ["power", "sqrt", "clamp"];
 const selected = ["Facts", "lookup", "get"];
 const dates = [
   "DateTimeInput",
@@ -34,29 +46,22 @@ const dates = [
 ];
 const tasks = {
   estimate: {
-    goal: "Adjust an estimate, rate, deadline or budget",
+    goal: "Calendar dates, compound growth, advanced estimates",
     entries: [
       ...math,
       ...dates,
-      "NumberField",
-      "TextField",
       "ButtonGroup",
       "Banner",
-      "ProgressIndicator",
-      "formatNumber",
-      "formatCurrency",
       "adjustValue",
       "aggregate",
       "numeric",
     ],
   },
   compare: {
-    goal: "Compare costs and savings or recalculate a ranking (includes sliders, math and charts)",
+    goal: "Compare alternatives, rank savings or plot costs",
     entries: [
       ...math,
       ...selected,
-      "Grid",
-      "NumberField",
       "Disclosure",
       "DataTable",
       "Plot",
@@ -66,16 +71,14 @@ const tasks = {
       "filter",
       "sort",
       "slice",
-      "formatCurrency",
     ],
   },
   explore: {
-    goal: "Search, filter, group, rank or inspect records and evidence (includes row calculations and totals)",
+    goal: "Search, filter, sort exact numbers, group or inspect table rows",
     entries: [
       ...selected,
       "DataTable",
       "Evidence",
-      "NumberField",
       "Search",
       "ChoicePicker",
       "search",
@@ -86,14 +89,11 @@ const tasks = {
       "derive",
       "groupBy",
       "aggregate",
-      "divide",
-      "formatNumber",
-      "formatCurrency",
       "formatDate",
     ],
   },
   plot: {
-    goal: "Plot trends, intervals or a function with adjustable parameters (includes sampling and powers)",
+    goal: "Plot trends, intervals or a function",
     entries: [
       ...selected,
       "Plot",
@@ -104,9 +104,6 @@ const tasks = {
       "aggregate",
       "sort",
       "filter",
-      "add",
-      "subtract",
-      "divide",
       "power",
       "sqrt",
     ],
@@ -128,24 +125,14 @@ const tasks = {
     ],
   },
   review: {
-    goal: "Review prose, code revisions or recorded images",
-    entries: [
-      "Diff",
-      "Image",
-      "Switch",
-      "Grid",
-      "Card",
-      "Dialog",
-      "Disclosure",
-    ],
+    goal: "Review recorded images or code",
+    entries: ["Image", "Switch", "Card", "Dialog", "Disclosure"],
   },
   collect: {
-    goal: "Collect and validate choices, contacts, dates or other fields",
+    goal: "Forms, choices, validation and submission",
     entries: [
       ...dates,
-      "TextField",
       "ChoicePicker",
-      "NumberField",
       "CheckBox",
       "Switch",
       "email",
@@ -161,14 +148,12 @@ const tasks = {
     ],
   },
   checklist: {
-    goal: "Edit, reorder and total list items",
+    goal: "Editable checklists, ordering, progress or totals",
     entries: [
       "List",
-      "TextField",
       "CheckBox",
-      "NumberField",
       "ProgressIndicator",
-      "Grid",
+      "ButtonGroup",
       "append",
       "remove",
       "move",
@@ -180,17 +165,12 @@ const tasks = {
   },
   actions: {
     goal: "Invoke an installed method with explicit user approval",
-    entries: [
-      ...selected,
-      "TextField",
-      "DataTable",
-      "filter",
-      "areComponentsValid",
-    ],
+    entries: [...selected, "DataTable", "filter", "areComponentsValid"],
   },
 };
 
 const components = Object.values(trustedComponentApis);
+const functions = catalogFunctions();
 const entries = [...components, ...functions];
 const remaining = new Set(entries.map((entry) => entry.name));
 if (remaining.size !== entries.length)
@@ -208,13 +188,41 @@ function section(names) {
   return createCatalog(views, calls);
 }
 
-function generate(catalog) {
-  return new SkillGenerator(new ExpressFormat([catalog])).generateCatalogSkill({
-    name: "flame-genui",
-    description:
-      "Use A2UI Express for an interactive answer in chat. Let readers adjust inputs and dates, compare costs, explore records and plots, step through diagrams, review revisions, fill out forms or take actions. No app, script or workspace files needed. Use Markdown for static facts.",
-    includeExamples: false,
-  });
+const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
+  name: "flame-genui",
+  description:
+    "Give users controls directly in the reply when they want to adjust values, compare options, filter, search, sort or select records, switch views, explore charts or diagrams, edit checklists or fill in forms. Use this even if they never mention UI. A2UI Express requires no code execution or workspace. Use Markdown for static answers.",
+});
+
+// The SDK's short signatures omit literal choices. Read them from its JSON
+// catalog without having to parse the surrounding English descriptions.
+const schema = catalog.toJson();
+const signatures = new Map();
+for (const [line, name] of skill.content.matchAll(/^• ([\w@]+)\(.*\)$/gm)) {
+  if (signatures.has(name))
+    throw new Error(`genui: duplicate Express signature for ${name}`);
+  const properties =
+    schema.components[name]?.properties ??
+    schema.functions[name]?.properties.args.properties;
+  const parts = [line];
+  for (const [key, { enum: values }] of Object.entries(properties ?? {})) {
+    if (values)
+      parts.push(
+        `${key}=${values.map((value) => JSON.stringify(value)).join("|")}`,
+      );
+  }
+  signatures.set(name, parts.join("  "));
+}
+
+function reference(names) {
+  return names
+    .map((name) => {
+      const line = signatures.get(name);
+      if (!line)
+        throw new Error(`genui: missing Express signature for ${name}`);
+      return line;
+    })
+    .join("\n");
 }
 
 async function instructions(name, catalog) {
@@ -234,7 +242,6 @@ async function instructions(name, catalog) {
 }
 
 const base = section(common);
-const core = generate(base);
 const directory = [];
 const files = new Map();
 for (const [name, { goal, entries }] of Object.entries(tasks)) {
@@ -242,12 +249,15 @@ for (const [name, { goal, entries }] of Object.entries(tasks)) {
   directory.push(`- ${goal} → \`${path}\``);
   // Validate against exactly what a reader of the core and one task can see.
   const prose = await instructions(name, section([...common, ...entries]));
-  files.set(path, `${prose}\n\n${generate(section(entries)).content}`);
+  files.set(
+    path,
+    `${prose}\n\n## Additional signatures\n\n${reference(entries)}\n`,
+  );
 }
 if (remaining.size)
   throw new Error(`genui: missing Skill entries ${[...remaining].join(", ")}`);
-core.content = `${await instructions("instructions", base)}\n\n${directory.join("\n")}\n\n${core.content}`;
-files.set("SKILL.md", core.toMarkdown());
+skill.content = `${await instructions("instructions", base)}\n\n${reference(common)}\n\n## Task references\n\n${directory.join("\n")}\n`;
+files.set("SKILL.md", skill.toMarkdown());
 await mkdir(new URL("references/", root), { recursive: true });
 for (const [name, content] of files)
   await writeFile(new URL(name, root), content);

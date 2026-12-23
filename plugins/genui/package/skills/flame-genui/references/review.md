@@ -6,7 +6,7 @@ copy a version. Omit the language for prose. For code pass a file extension,
 such as `ts`. Use the workspace Diff view to inspect actual Git changes.
 
 ```a2ui render
-root = Diff("Release note", "The update may fix the issue.", "The update fixes the missing preview.")
+root = Diff("Release note", "The preview may be delayed.", "The preview appears immediately.")
 ```
 
 Use Image only for an image that already exists in this run. Describe what
@@ -31,39 +31,10 @@ toggle = Switch("Show revision", $/draft/after)
 photo = Image(select($/draft/after, "input:2", "input:1"), select($/draft/after, "Revised layout", "Original layout"))
 ```
 
-## Common Component Properties
+## Additional signatures
 
-Properties shared across components (listed in component signatures below when supported; component-specific notes override these):
-  - visible: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
-
-## Positional Component Signatures
-
-Use these exact positional signatures to instantiate components. Do not output property keys:
-• Card(child (static), weight? (static), visible?)
-  - child: The ID of the single child component to be rendered inside the card. To display multiple elements, you MUST wrap them in a layout component (like Column or Row) and pass that container's ID here. Do NOT pass multiple IDs or a non-existent ID.
-  - weight: The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column.
-• Dialog(label, child (component ID), visible?)
-  - label: Represents a string
-  - child: The unique identifier for a component, used for both definitions and references within the same surface.
-• Diff(label, original, revised, language? (static), visible?)
-  - label: Represents a string
-  - original: Represents a string
-  - revised: Represents a string
-  - language: File extension for code. Omit for prose.
-• Disclosure(label, child (component ID), expanded? (static), visible?)
-  - label: Represents a string
-  - child: The unique identifier for a component, used for both definitions and references within the same surface.
-• Grid(children, columns? (static), visible?)
 • Image(source, description, visible?)
-  - source: Recorded image in this run: input:1, output:1 or tool:name:1.
-  - description: Accessibility text for the image.
 • Switch(label, value, weight? (static), disabled?, visible?, checks? (static))
-  - label: The text to display next to the checkbox.
-  - value: The current state of the checkbox (true for checked, false for unchecked).
-  - weight: The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column.
-  - disabled: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
-  - checks: A list of validation check rules to perform on the component.
-
-## Positional Function Signatures
-
-Use these exact positional signatures to instantiate check rules or logic functions:
+• Card(child (static), weight? (static), visible?)
+• Dialog(label, child (component ID), visible?)
+• Disclosure(label, child (component ID), expanded? (static), visible?)

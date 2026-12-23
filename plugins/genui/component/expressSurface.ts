@@ -3,7 +3,7 @@ import type { ReactCatalogComponent } from "@a2ui/react";
 import { STRICT_VALIDATION, MessageProcessor } from "@a2ui/web_core";
 import type { AssistantBlockInput } from "@flame/component-sdk";
 import { captureJSONInput, equalJSON, isJSONObject } from "@frame/sdk/json";
-import { A2UI_VERSION } from "../contracts/catalog";
+import { A2UI_VERSION, catalog } from "../contracts/catalog";
 import { OPERATION_RESULTS_PATH } from "../contracts/surfaceData";
 import { displayCatalog } from "./renderingCatalog";
 import {
@@ -14,7 +14,7 @@ import {
 import { diagnostic, expressParser } from "../contracts/express";
 import { ExpressSource } from "../contracts/capacity";
 
-const parser = expressParser(displayCatalog);
+const parser = expressParser(catalog);
 
 export type BlockEdits = {
   text: string;
@@ -23,25 +23,30 @@ export type BlockEdits = {
 };
 
 export class ExpressSurface {
-  readonly #processor = new MessageProcessor<ReactCatalogComponent>(
-    [displayCatalog],
-    (action) => {
-      if (action.name !== BUILTIN_ACTIONS.resetDraft) return;
-      const surface = this.surface;
-      if (this.#stream || surface?.id !== action.surfaceId)
-        throw new Error("genui: cannot reset an unfinished interface");
-      surface.dataModel.set("/draft", this.#initial);
-    },
-    { version: A2UI_VERSION, validationConfig: STRICT_VALIDATION },
-  );
-  #stream: ResponseStream | undefined = parser.openStream({
-    wrapped: false,
-    state: RendererState.of(this.#processor),
-  });
+  readonly #processor: MessageProcessor<ReactCatalogComponent>;
+  #stream: ResponseStream | undefined;
   #initial: unknown;
   readonly #source = new ExpressSource();
   #failure?: ReturnType<typeof diagnostic>;
   #bindings?: SurfaceBindings;
+
+  constructor(locale: string) {
+    this.#processor = new MessageProcessor<ReactCatalogComponent>(
+      [displayCatalog(locale)],
+      (action) => {
+        if (action.name !== BUILTIN_ACTIONS.resetDraft) return;
+        const surface = this.surface;
+        if (this.#stream || surface?.id !== action.surfaceId)
+          throw new Error("genui: cannot reset an unfinished interface");
+        surface.dataModel.set("/draft", this.#initial);
+      },
+      { version: A2UI_VERSION, validationConfig: STRICT_VALIDATION },
+    );
+    this.#stream = parser.openStream({
+      wrapped: false,
+      state: RendererState.of(this.#processor),
+    });
+  }
 
   get surface() {
     return this.#processor.model.surfacesMap.values().next().value;

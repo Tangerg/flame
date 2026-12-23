@@ -77,12 +77,10 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			if !strings.Contains(directory, "flame-genui") || !strings.Contains(directory, "A2UI Express") || strings.Contains(directory, "DataTable(") || strings.Contains(directory, "Plot(") {
 				return nil, fmt.Errorf("expected only the skill summary in the initial directory: %s", directory)
 			}
-			for _, tool := range request.Tools {
-				if tool.Name == "load_skill" {
-					return toolCallResponse(chat.ToolCall{ID: "instructions", Name: "load_skill", Arguments: `{"name":"flame-genui"}`}), nil
-				}
+			if !hasToolDefinition(request.Tools, "load_skill") {
+				return nil, errors.New("load_skill is missing from the initial request")
 			}
-			return nil, errors.New("load_skill is missing from the initial request")
+			return toolCallResponse(chat.ToolCall{ID: "instructions", Name: "load_skill", Arguments: `{"name":"flame-genui"}`}), nil
 		}
 		body, _ := skill.Output.Text()
 		if skill.IsError || !strings.Contains(body, "a2ui render") || strings.Contains(body, "DataTable(") || strings.Contains(body, "Plot(") {
@@ -117,8 +115,11 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			}
 			text, ok := loaded[page.task]
 			if !ok {
+				if !hasToolDefinition(request.Tools, "read_skill_resource") {
+					return nil, errors.New("skill references require an extra tool discovery call")
+				}
 				call := chat.ToolCall{ID: page.task, Name: "read_skill_resource", Arguments: fmt.Sprintf(`{"name":"flame-genui","path":"%s"}`, path)}
-				return toolCallResponse(deferredToolCall(request, "find-resource", call)), nil
+				return toolCallResponse(call), nil
 			}
 			for _, required := range page.required {
 				if !strings.Contains(text, required) {

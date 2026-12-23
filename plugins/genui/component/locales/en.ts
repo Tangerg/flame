@@ -2,6 +2,8 @@ export const en: Record<string, string> = {
   "block.invalid": "This interface could not be displayed.",
   "block.incomplete": "Generation stopped before the interface was ready.",
   "block.source": "View original source",
+  "data.noTotal": "No total to divide by",
+  "data.outOfRange": "Value must be between zero and a positive total.",
   "data.unavailable": "The data is unavailable.",
   "list.unfinished":
     "Finish editing this list before moving or removing an item.",

@@ -14,7 +14,7 @@ import type { Service } from "@frame/sdk";
 import type { ObjectRef } from "@frame/runtime/protocol";
 import { type Use } from "@frame/runtime/browser";
 import { releaseComponent, trackComponentWork } from "./componentLifetime";
-import type { ComponentAccess } from "@flame/runtime-client";
+import { RpcCancellationError, type ComponentAccess } from "@flame/runtime-client";
 import type { HostComponent, HostContext } from "./componentContext";
 import type {
   ComponentContext,
@@ -47,7 +47,7 @@ export type SourceComponent = ComponentType<
 >;
 
 type Props = HostInput & {
-  acquire(context: HostContext, parent?: Use): Promise<ComponentAcquisition>;
+  acquire(context: HostContext, signal: AbortSignal, parent?: Use): Promise<ComponentAcquisition>;
   wrap(children: ReactNode): ReactNode;
   report(error: unknown): void;
 };
@@ -220,11 +220,19 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    const retiredState = { value: false };
+    // The same mount can receive new interaction permissions while its delegate opens.
+    const controller = new AbortController();
+    const { signal } = controller;
     const ownedState: { value: typeof current.current } = { value: undefined };
     const fail = (error: unknown) => {
+      if (
+        signal.aborted &&
+        (error === signal.reason ||
+          (error instanceof RpcCancellationError && error.cause === signal.reason))
+      )
+        return;
       report(error);
-      if (retiredState.value) return;
+      if (signal.aborted) return;
       const source = focused.current;
       focused.current = null;
       const root = container.current;
@@ -240,19 +248,20 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
       setFailure({ error });
     };
     const setup = async () => {
-      const acquisition = await acquire(latest.current.context, parent);
-      if (retiredState.value) {
+      const acquisition = await acquire(latest.current.context, signal, parent);
+      if (signal.aborted) {
         await releaseComponent(acquisition.use, acquisition.flush);
         return;
       }
       const projection: ContextProjection = {};
+      const initial = latest.current;
       let rendered: Mounted<ComponentInput>;
       try {
         rendered = await mount(
           bindComponent(acquisition.use, acquisition.reference, acquisition.contract),
           {
             container: container.current!,
-            props: ownedInput(latest.current, acquisition, projection),
+            props: ownedInput(initial, acquisition, projection),
             onError: fail,
             wrap: (children) => (
               <ComponentUse.Provider value={acquisition.use}>
@@ -265,16 +274,18 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
         await releaseComponent(acquisition.use, acquisition.flush).catch(report);
         throw error;
       }
-      if (retiredState.value) {
+      if (signal.aborted) {
         await releaseComponent(acquisition.use, acquisition.flush, rendered);
       } else {
         current.current = ownedState.value = { acquisition, mount: rendered, projection };
+        if (latest.current !== initial)
+          await rendered.render(ownedInput(latest.current, acquisition, projection));
       }
     };
     const work = parent ? parent.lifetime.withWork(setup) : setup();
     void work.catch(fail);
     return () => {
-      retiredState.value = true;
+      controller.abort();
       focused.current = null;
       if (current.current === ownedState.value) current.current = undefined;
       const owned = ownedState.value;

@@ -2,6 +2,9 @@ export const de: Record<string, string> = {
   "block.invalid": "Diese Ansicht konnte nicht angezeigt werden.",
   "block.incomplete": "Die Erstellung der Ansicht wurde unterbrochen.",
   "block.source": "Quelltext anzeigen",
+  "data.noTotal": "Kein Anteil bei einer Summe von null",
+  "data.outOfRange":
+    "Der Wert muss zwischen null und einer positiven Gesamtsumme liegen.",
   "data.unavailable": "Die Daten sind nicht verfügbar.",
   "list.unfinished":
     "Schließen Sie die Eingabe in dieser Liste ab, bevor Sie einen Eintrag verschieben oder löschen.",

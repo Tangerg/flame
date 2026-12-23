@@ -17,7 +17,9 @@ const styles = stylex.create({
       },
       gap: "0.25rem",
       gridTemplateAreas: '"label output" "track track"',
-      gridTemplateColumns: "1fr auto",
+      gridTemplateColumns: "minmax(0, 1fr) auto",
+      minWidth: 0,
+      overflowWrap: "anywhere",
       "--progress-bar-fill": "var(--accent)",
       fontSize: {
         ':where(*) [data-slot="label"]': ".875rem",

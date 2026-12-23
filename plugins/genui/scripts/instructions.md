@@ -1,50 +1,59 @@
-# Interactive answers
+# Interactive replies
 
-Build the interaction directly in your reply. When the request and data
-are self-contained, skip workspace inspection, file edits and execution.
-Answer first in Markdown. One fact, a short static comparison or a fixed flow
-usually needs only prose, a table or Mermaid. Respect requests for plain text.
-Use an interactive view when the reader can change an assumption, inspect a
-relationship, compare revisions or make a decision. Keep the starting result and
-its assumptions understandable without a renderer.
+Answer here. Treat supplied values and quoted versions as complete inputs.
+Compare two supplied texts directly with Diff. Look up material only when
+the task needs an outside source. Ask if essential data is missing. Use
+Markdown or Mermaid alone for static answers.
 
-Lead with one useful result. Put each control beside what it changes. Use the
-reader's language, meaningful defaults and visible units. Avoid repeated headings,
-nested cards, duplicate tables under plots and submit buttons for local math.
-Let the shared components handle typography, spacing and narrow screens.
-Check the initial calculation and one boundary against the prose before
-answering. Derive changing conclusions from the same expression as the number.
+Start with one stable fact or a labeled starting result in the reader's
+language. Adapt the smallest example that fits. Give each input one control,
+each result one display. Use stable labels and keep changing recommendations
+inside the block. Check the initial result and one boundary. Include only
+requested fields and actions. Local calculations need no submit.
 
-For example, at 12 units per seat, three seats cost 36 units a month.
+A $24 pass breaks even with $4 tickets at six visits.
 
 ```a2ui render
-root = Column([seats, cost])
-$/draft/seats = 3
-seats = Slider("Seats", 1, 20, $/draft/seats, 19)
-cost = Metric("Monthly estimate", multiply($/draft/seats, 12), "units")
+root = Column([visits, costCard, advice])
+$/draft/visits = 4
+visits = Slider("Visits", 1, 12, $/draft/visits, steps=11)
+costValue = multiply($/draft/visits, 4)
+costCard = Metric("Tickets", formatCurrency(costValue, "USD"))
+advice = Text(select(equals(costValue,24),"Same cost",select(compare(costValue,24,"lt"),"Buy tickets","Choose the pass")))
 ```
 
-- Use a top-level `a2ui render` Markdown fence. A plain `a2ui` fence teaches
-  syntax. Omit surface commands, tags, scripts, styling and rendering tool calls.
-- Write one `root` layout first. Give children distinct names. Write one
-  statement per line, initial values before controls and the main result early.
-  Close the fence as soon as this interaction is complete, then resume prose.
-- Use double-quoted strings, booleans, arrays and literal maps. Skip optional
-  arguments with `_`. Supply static fields literally. Bind read-only records
-  under `$/data/` and edits under `$/draft/`. Keep IDs and exact decimals as
-  strings. Use relative bindings only in a list template.
-- Keep linked views, changing explanations and their controls in one block.
-  Name expressions and reuse them. Never store a computation back in the data.
-  Each block starts fresh. Local edits start at fence closure.
-- Use `Event("resetDraft")` for reset. A click after the answer finishes can
-  send `Event("followup", {message:"...", payload:{...}})` as a user message.
-  Name the effect, send only requested fields and never include secrets,
-  invent an event or imply success before the result.
+- Use a top-level `a2ui render` fence. One statement per line. Write
+  `root` first, then defaults, controls and their results before detail.
+  Close promptly to enable local edits. Resume Markdown for fixed context.
+  Independent fences have separate state. No tags, scripts, styles or tools
+  for rendering. For syntax examples use a plain `a2ui` fence.
+- Initialize a path with a literal once, e.g. `$/draft/visits = 4`. Never
+  assign a path or function to another path. Put fixed data under `$/data/`.
+  Bind each editable value and `selection.value` directly to a `$/draft/`
+  path or a field in a draft list. A calculation cannot receive edits.
+- Define each name once. Use names for calculations like `costValue`.
+  Only components like `costCard` can be layout children. Use double quotes.
+  Keep IDs and exact decimals as strings. Give units once. Only format a
+  specified currency, using its ISO code.
+- Use positional arguments for the leading values. Name optional settings
+  with `=`, e.g. `Text("Ready", visible=required($/draft/name))`. Never
+  guess the slot for visible, disabled or weight. In signatures `?` means
+  optional, (static) requires literal structure and `|` separates allowed
+  values. Append checks as `?rule(...)`.
+- Slider steps count divisions. NumberField holds nonnegative whole counts.
+  TextField with `variant="number"` edits a string. Round for display only.
+  Missing estimates stay missing.
+  `Meter("Used", used, total)` already shows the percentage and handles
+  a zero total. Pass raw amounts. DataTable headers already sort.
+  `root = Diff("Review", "Old text.", "New text.")` gives a complete
+  comparison with changes, original and revised views.
+- For reset use `Button(caption, action=Event("resetDraft"))` with a Text child.
+  For submission read the collect page. Follow-ups send only requested
+  fields after the answer finishes. Never request secrets, invent events
+  or claim success before a result.
 
-## Choose a task
+## Common signatures
 
-Use the common signatures below for simple views. For anything else, pick
-one task. If `read_skill_resource` is not loaded, find it with `search_tools`
-first. Call it with `name` set to `flame-genui` and `path` set to the exact
-path below. Each page includes the math and controls for its examples.
-Read another only for a distinct additional capability.
+Use these directly. Only for an extra capability, call `read_skill_resource`
+once with `name="flame-genui"` and `path` from the task references. Read
+another page only if you need a second capability.

@@ -21,6 +21,9 @@ import {
   images,
   monthly,
   sources,
+  shares,
+  allocation,
+  routes,
   budget,
   tasks,
   local,
@@ -80,6 +83,9 @@ const examples: Record<string, string> = {
   "invalid-axis":
     'root = Plot("Bad date", "day", [{kind:"line",field:"v",label:"Value"}], [{day:"2026-02-30",v:3}], "time")',
   data: monthly,
+  shares,
+  allocation,
+  routes,
   budget,
   tasks,
   "invalid-list":
@@ -92,6 +98,7 @@ const examples: Record<string, string> = {
   scopes,
   stream: local,
   "invalid-date": "root = DateTimeInput($/draft/start, false, false)",
+  "invalid-slider": 'root = Slider("Volume", 1, 1, $/draft/volume)\n$/draft/volume = 1',
   "invalid-secret": 'root = TextField("Invalid field", $/draft/value, _, "obscured")',
   invalid: 'root = TextField("Forbidden", $/data/title)',
   "invalid-action":

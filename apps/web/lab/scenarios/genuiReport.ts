@@ -107,20 +107,58 @@ future = Image("output:1", "Later output")
 external = Image("https://example.invalid/image.png", "External source")
 `;
 
-export const tasks = `root = Column([status, items, controls, statusFilter, remaining, finished])
+export const shares = `root = Column([inputs, total, comparison, first, second, reset])
+$/draft/rent = 800
+$/draft/meals = 200
+inputs = Grid([rent, meals])
+rent = NumberField("Rent (USD)", $/draft/rent, 0, 10000)
+meals = NumberField("Meals (USD)", $/draft/meals, 0, 10000)
+sum = add($/draft/rent, $/draft/meals)
+total = Metric("Total budget", sum, "USD", baseline={label:"Change from last month",value:1000})
+comparison = Text(select(compare($/draft/rent, $/draft/meals, "gt"), "Rent costs more", select(compare($/draft/rent, $/draft/meals, "lt"), "Meals cost more", "Equal costs")))
+first = Meter("Rent", $/draft/rent, sum)
+second = Meter("Meals", $/draft/meals, sum)
+reset = Button(caption, action=Event("resetDraft"))
+caption = Text("Reset amounts")
+`;
+
+export const allocation = `root = Column([limit, used, progress, ratio, capacity, missing])
+$/draft/total = 15
+$/draft/packed = 6
+limit = Slider("Order size", 0, 20, $/draft/total, steps=20)
+used = Slider("Packed", 0, 20, $/draft/packed, steps=20)
+progress = ProgressIndicator("Order progress", $/draft/packed, max=$/draft/total)
+ratio = Metric("Packed fraction", round(multiply(100, divide($/draft/packed, $/draft/total)), 2), "%")
+capacity = Meter("Box capacity", $/draft/packed, 12)
+missing = ProgressIndicator("Previous order", $/data/last)
+`;
+
+export const routes = `root = Column([query, matches, detail])
+$/draft/q = ""
+$/draft/key = ""
+query = Search("Find a route", $/draft/q)
+$/data/routes = [{route:"A",km:20},{route:"B",km:90},{route:"C",km:30}]
+filtered = search($/data/routes, $/draft/q)
+choice = {field:"route",value:$/draft/key}
+matches = DataTable("Routes", [{field:"route",label:"Route",kind:"rowHeader"},{field:"km",label:"Distance (km)",kind:"quantity"}], filtered, selection=choice)
+selected = lookup(filtered, choice)
+detail = Text(select(compare(get(selected,"km"),50,"gt"),"Long route","Short route"), visible=required(selected))
+`;
+
+export const tasks = `root = Column([status, progress, items, controls, statusFilter, remaining, finished])
 $/draft/tasks = [{id:"usage",label:"Check usage",done:true},{id:"budget",label:"Confirm budget",done:false}]
 $/draft/display = ["pending","done"]
 doneCount = aggregate($/draft/tasks, "count", "done")
 status = Metric("Completed", doneCount)
+progress = ProgressIndicator("Task progress", doneCount, max=aggregate($/draft/tasks, "count"))
 items = List(_template($/draft/tasks, task))
-task = Column([editor, commands])
-editor = Row([done, name])
-name = TextField("Task", $label)
+task = Row([done, name, commands], align="center")
+name = TextField("Task", $label, weight=1)
 done = CheckBox("Completed", $done)
 commands = ButtonGroup([up, down, removeTask], "Reorder tasks")
-up = Button(upLabel, "borderless", move("/draft/tasks", $id, "up"), _, equals(@index(), 0))
+up = Button(upLabel, "borderless", move("/draft/tasks", $id, "up"), disabled=equals(@index(), 0))
 upLabel = Text("Move up")
-down = Button(downLabel, "borderless", move("/draft/tasks", $id, "down"), _, compare(@index(), subtract(aggregate($/draft/tasks,"count"), 1), "gte"))
+down = Button(downLabel, "borderless", move("/draft/tasks", $id, "down"), disabled=compare(@index(), subtract(aggregate($/draft/tasks,"count"), 1), "gte"))
 downLabel = Text("Move down")
 removeTask = Button(delLabel, "borderless", remove("/draft/tasks", $id))
 delLabel = Text("Delete")
@@ -149,7 +187,7 @@ months = NumberField("Months", $months, 1, 12)
 itemCost = multiply($amount, $months)
 breakdown = Grid([subtotal, share], 2)
 subtotal = Metric("Subtotal", itemCost, "USD")
-share = Metric("Share of budget", round(multiply(divide(itemCost, projection), 100), 1), "%")
+share = Meter("Share of budget", itemCost, projection)
 actions = ButtonGroup([up, drop], "Edit item")
 up = Button(upLabel, "borderless", move("/draft/costs", $id, "up"), _, equals(@index(), 0))
 upLabel = Text("Move up")
@@ -192,7 +230,7 @@ seats = Slider("Seats", 1, 20, $/draft/seats, 19)
 annual = Switch("Annual billing", $/draft/annual)
 totals = Grid([estimate, progress])
 estimate = Metric("Estimate", multiply(multiply($/draft/seats, $/data/rate), select($/draft/annual, 12, 1)), "USD")
-progress = ProgressIndicator("Seat allocation", $/draft/seats, 20)
+progress = Meter("Seat allocation", $/draft/seats, 20)
 actions = ButtonGroup([add, preset, toggle, reset], "Change seats")
 add = Button(more, _, adjustValue("/draft/seats", 1, 1, 20), _, compare($/draft/seats, 20, "gte"))
 more = Text("Add one")
@@ -284,10 +322,10 @@ choice = {field:"plan",value:$/draft/plan}
 current = lookup(offers,choice)
 change = get(current,"savings")
 total = Grid([usage,offer],2)
-usage = Metric("Usage per year", round(get(current,"annual"),2), "USD", {label:"vs annual offer",value:get(current,"offer")}, required(current))
-offer = Metric("Fixed annual offer", get(current,"offer"), "USD", _, required(current))
-result = Text(select(compare(change,0,"gt"),"The annual offer costs less.",select(compare(change,0,"lt"),"Pay as you go costs less.","Both cost the same.")), _, _, required(current))
-savings = Plot("Annual savings by plan (USD)", "plan", [{kind:"bar",field:"savings",label:"Savings"}], sort(offers,"savings","desc","quantity"), _, choice)
+usage = Metric("Usage per year", round(get(current,"annual"),2), "USD", baseline={label:"vs annual offer",value:get(current,"offer")}, visible=required(current))
+offer = Metric("Fixed annual offer", get(current,"offer"), "USD", visible=required(current))
+result = Text(select(compare(change,0,"gt"),"The annual offer costs less.",select(compare(change,0,"lt"),"Pay as you go costs less.","Both cost the same.")), visible=required(current))
+savings = Plot("Annual savings by plan (USD)", "plan", [{kind:"bar",field:"savings",label:"Savings"}], sort(offers,"savings","desc","quantity"), selection=choice)
 detail = Facts([{label:"Plan",value:get(current,"plan")},{label:"Hourly rate (USD)",value:get(current,"rate")}],required(current))
 reset = Button(caption,"borderless",Event("resetDraft"))
 caption = Text("Reset comparison")
@@ -324,14 +362,15 @@ current = lookup(points,choice)
 detail = Facts([{label:"x",value:get(current,"value")},{label:"y",value:get(current,"y")}],required(current))
 `;
 
-export const calendar = `root = Column([start, days, results])
+export const calendar = `root = Column([start, days, results, quote])
 $/draft/start = "2028-02-28"
 $/draft/days = 2
-start = DateTimeInput($/draft/start,true,false,_,_,"Start date")
+start = DateTimeInput($/draft/start,true,false,label="Start date")
 days = NumberField("Days", $/draft/days, 0, 30)
 end = addDays($/draft/start,$/draft/days)
 results = Grid([deadline, elapsed, rootValue])
 deadline = Metric("Deadline", end)
 elapsed = Metric("Elapsed", daysBetween($/draft/start,end), "days")
 rootValue = Metric("Square root of days", round(sqrt($/draft/days), 3))
+quote = Facts([{label:"Through",value:formatDate(end,"d MMMM yyyy")},{label:"Rental at 600 EUR per day",value:formatCurrency(multiply($/draft/days,600),"EUR")}])
 `;

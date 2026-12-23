@@ -76,6 +76,9 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    Read its actual reason from the input record. A rollback command stays
    recoverable until the composer receives its restored text and attachments.
    The saved delivery marker prevents a second insertion after reopening.
+   A text preview and the committed assistant Item share a transcript row
+   identity. The preview ID tracks byte delivery only. The committed view
+   replaces the temporary blocks without dropping focus in a live answer.
 5. Keep an approval at its tool Item. Review the Request proposal. Preview
    changes to arguments or remembered rules and send the full answer set
    with its condition to `runs.respond`. Stop requests cancellation. Keep the
@@ -122,6 +125,10 @@ reader outside the Session.
   Preview and history use the same origin and source offsets. Each installed
   renderer owns its parser, local state and interaction policy. The transcript
   retains the original text for replay, selection and fallback.
+- A native component mount owns its delegate connection. Replacing the input
+  context retires that context's operations, including old interaction permissions.
+  A reply can settle while the connection opens. The same mount receives the
+  latest input without acquiring a second grant.
 - Keep [plugin storage](src/extensions/storage.ts) scoped to the encoded
   namespace. A parent plugin cannot read or clear a child's keys.
   Component retirement joins outstanding work and flushes release evidence

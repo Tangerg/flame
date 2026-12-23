@@ -342,6 +342,9 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, request 
 		}
 		return tools, tools.bindDiscovery()
 	}
+	if err := r.resolveSkillTools(ctx, cwd, request, &tools); err != nil {
+		return manifestBuilder{}, err
+	}
 	tools.direct(localTools.readSearch...)
 	if codingWorkspaceTools {
 		tools.direct(localTools.edit, localTools.applyPatch)
@@ -361,9 +364,6 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, request 
 	if codingWorkspaceTools && (retained == nil || retained.ShellBackend != "") {
 		tools.shellBackend = r.shellBackend
 		tools.direct(r.shell...)
-	}
-	if err := r.resolveSkillTools(ctx, cwd, request, &tools); err != nil {
-		return manifestBuilder{}, err
 	}
 	var scriptSource extension.ContributionSource
 	var activations []plugin.Activation
@@ -428,7 +428,8 @@ func (r *Resolver) resolveSkillTools(ctx context.Context, cwd string, request re
 		if err != nil {
 			return err
 		}
-		if described.Definition().Name == string(builtincontract.LoadSkill) && len(readers.Summaries) > 0 {
+		name := builtincontract.Name(described.Definition().Name)
+		if len(readers.Summaries) > 0 && (name == builtincontract.LoadSkill || name == builtincontract.ReadSkillResource) {
 			tools.direct(described)
 		} else {
 			tools.deferTools(described)

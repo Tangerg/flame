@@ -129,6 +129,16 @@ function prompts(prompt: string, request: Request | undefined): QuestionItem[] {
   });
 }
 
+// A preview and the committed Item must share a row to keep active controls mounted.
+export function assistantTurn(
+  itemId: string,
+  runId: string,
+  blocks: ContentBlock[],
+  phase: Message["phase"] = "commentary",
+): Message {
+  return { id: `turn:${itemId}`, role: "assistant", runId, phase, blocks };
+}
+
 export function projectHistory(
   page: AgentHistoryPage,
   openSet: AnswerSet | null,
@@ -145,16 +155,12 @@ export function projectHistory(
       return;
     }
     const message: Message = {
-      id: `turn:${item.id}`,
+      ...assistantTurn(item.id, item.runId, blocks, phase),
       evidence:
         item.kind === "assistant"
           ? { id: item.id, historyId: item.historyId, evidenceDigest: item.evidenceDigest }
           : undefined,
-      runId: item.runId,
-      role: "assistant",
-      phase,
       createdAt: item.createdAt,
-      blocks,
     };
     messages.push(message);
     if (phase === "commentary") openTurns.set(item.runId, message);

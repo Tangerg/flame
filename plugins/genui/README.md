@@ -9,7 +9,7 @@ Choose how many results to review.
 ```a2ui render
 root = Column([count, send])
 $/draft/count = 5
-count = Slider("Results", 1, 10, $/draft/count, 9)
+count = Slider("Results", 1, 10, $/draft/count, steps=9)
 send = Button(label, "primary", Event("followup", {message: "Review these results", payload: {count: $/draft/count}}), ?areComponentsValid(["count"], "Check the result count."))
 label = Text("Review results")
 ```
@@ -25,13 +25,21 @@ directory. The model loads instructions with `load_skill` and optional
 [examples](package/skills/flame-genui/references) with `read_skill_resource`.
 Edit the [instructions](scripts/instructions.md), task examples in
 [scripts](scripts), [task directory](scripts/generate-skill.mjs) and
-[catalog](contracts/catalog.ts). The core covers everyday choices and a
-small calculator. Each task page supplies a complete example and the extra
-signatures needed for that job. Names can recur across tasks. Their sole
-definitions live in the renderer catalog.
-Run `make generate` to refresh the Skill. The SDK generates the signatures,
-then examples must pass the strict processor with only the core and the
-current page available. The same admission policy applies at render time.
+[catalog](contracts/catalog.ts). The core covers adjustable estimates,
+comparisons, shares and text revisions. Each task page supplies an example
+and the extra signatures needed for that job. Names can recur across tasks.
+Their sole definitions live in the renderer catalog.
+Run `make generate` to refresh the Skill. Each SDK signature includes the
+literal choices from its catalog schema. Examples must pass the strict
+processor with only the core and the current page available. The same
+admission policy applies at render time.
+Use the SDK's positional arguments for leading values and name optional
+arguments such as `visible`, `disabled`, `weight` and `selection`. Keep
+assumptions in Markdown. Changes to the result or recommendation belong
+in bound components alongside the inputs. Ask only for the requested fields.
+Initialize data paths with literals. The SDK stores a path inside an
+initializer as a plain object. Use named expressions for calculations.
+An input or selection needs a writable draft binding.
 In an exported author kit, run
 `node scripts/generate-skill.mjs` after changing the catalog.
 
@@ -54,6 +62,8 @@ keeps its original source and available diagnostics in a closed disclosure.
 The SDK streams partial text, labels and descriptions. Local edits wait for
 the complete graph because a later statement can still change the draft,
 its validation or the scope of a list. Finish a focused block early.
+Ordinary previews keep the mounted surface on close. Blocks containing
+checks rebind once to resolve forward references against the finished graph.
 
 The [policy](contracts/policy.ts) admits one surface from a single catalog.
 The preview is inert and has source and structural limits even when forward
@@ -82,8 +92,12 @@ command subscription. Rendering and replay never invoke actions.
   and the browser's unfinished edits. Each group names only the inputs it
   needs in the same data scope. A hidden field's declared checks still apply.
   Groups cannot recursively validate themselves. Reset clears unfinished edits.
-- A number TextField holds a string. A Slider holds a number. NumberField
+- A number TextField holds a string. A Slider holds a number in a finite
+  range with a positive span. Its steps count divisions. NumberField
   edits a bounded whole-number count through the shared Base UI control.
+  Clearing a count removes the bound A2UI draft value so dependent estimates
+  become unavailable. An out-of-range edit stays local until corrected or
+  discarded with Escape. Both states fail any group check naming the field.
   `adjustValue` preserves the field type. For DateTimeInput specify both flags and enable
   at least one. Generated controls cannot request passwords.
 - `followup` sends only the specified message and payload as ordinary Agent
@@ -116,6 +130,8 @@ These are Flame catalog entries on the published SDK. A future official
 replacement must retain draft isolation and user activation.
 
 The renderer composes `@flame/ui` controls and uses a fixed icon vocabulary.
+The SDK's currency, number, date and plural functions use the client locale.
+Changing locale rebuilds the catalog with the same saved edits as a remount.
 Only the shared Plot and Diagram renderers draw geometry. Generated text
 cannot run scripts or supply HTML, CSS, SVG paths or resource URLs.
 
@@ -146,11 +162,20 @@ An unavailable record aborts that action before dispatch.
 
 Comparisons, thresholds and numeric
 sorting use Frame exact numbers. Chart geometry uses finite estimates.
-Chart readings mark shortened fractional numbers with ≈. The data table
+Metric, Facts and chart readings localize numbers and mark shortened
+fractions with ≈. Metric shows a signed change from an optional labeled
+baseline. Missing readings omit the unit. The data table
 retains the original values and decimal strings keep their spelling.
 Arithmetic rejects inputs that cannot be projected safely. Missing inputs,
 division by zero and reductions without observations yield no estimate.
 Counting an empty list yields zero.
+
+Use `Meter(label, value, max)` for a share or capacity, and
+`ProgressIndicator(label, value, max=total)` for work completed. Both
+accept a bound total. Only an omitted progress maximum means 100. A zero
+amount against a positive total is 0%. A zero total, an unavailable reading
+and an out-of-range amount have distinct notices. No missing reading
+requests an indeterminate progress bar.
 
 [Derived records](contracts/projections.ts) stay outside the data model.
 
@@ -197,17 +222,18 @@ Counting an empty list yields zero.
 
 ## Migration and verification
 
-Version 9 publishes catalog v6. Rebuild the Host, plugin and Skill together.
-The fourth positional argument of Metric is now an optional baseline.
-Skip it with `_` before visibility or use the named visibility argument.
-Use the current task directory for resource paths. Historical text stays
-unchanged. A rejected block can still be read or copied. No old catalogs
-or task aliases are installed.
+Publish the 10.0.0 renderer and generated Skill together with catalog v7.
+Deploy the preset and Host with matching `@flame/ui` exports. Use `Meter`
+for bounded measurements. Pass an explicit positive total for progress
+outside the default 0–100 range. Slider bounds must span a positive interval.
+Historical Markdown stays unchanged. Replay uses the installed catalog.
+Rejected blocks remain available to read or copy. No old catalogs or
+task aliases are installed.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
 covers Skill discovery, operation binding and replay after restart. Inspect
 the `genui-report` conversation and `/lab/a2ui.html` in the
-[UI lab](../../apps/web/lab/README.md). Start with `plans`, `teams`, `samples`, `calendar`
-and the invalid-input scenarios. Check focus, native selection and IME in
+[UI lab](../../apps/web/lab/README.md). Start with `shares`, `allocation`,
+`routes`, `plans` and the invalid-input scenarios. Check focus, native selection and IME in
 the actual Host under production CSP. See the
 [model evaluation guide](../../tooling/genui/README.md) for opt-in comparisons.
