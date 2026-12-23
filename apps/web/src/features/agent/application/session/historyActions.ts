@@ -51,7 +51,7 @@ export function rollbackSessionFromMessage(
   { id, runId }: { id: string; runId: string },
   restoreType: RollbackScope = "history",
   handoff = true,
-): Promise<SessionRollbackResult> {
+) {
   return withSessionRollback(agentAccess, sessionId, async (owner) => {
     const rollback = await rollbackBeforeRun(
       agentAccess,
@@ -62,8 +62,10 @@ export function rollbackSessionFromMessage(
       id,
       handoff,
     );
-    if (rollback.status === "committed") void refreshAfterRollback(agentAccess, owner, sessionId);
-    return rollback;
+    if (rollback.status !== "committed") return rollback;
+    const { restoredHistoryId, ...opening } = rollback;
+    void refreshAfterRollback(agentAccess, owner, sessionId, restoredHistoryId);
+    return opening;
   });
 }
 
@@ -76,7 +78,12 @@ export function regenerateSessionRun(
   return withSessionRollback<SessionRegenerationResult>(agentAccess, sessionId, async (owner) => {
     const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType);
     if (rollback.status !== "committed") return rollback;
-    const refreshed = await refreshAfterRollback(agentAccess, owner, sessionId);
+    const refreshed = await refreshAfterRollback(
+      agentAccess,
+      owner,
+      sessionId,
+      rollback.restoredHistoryId,
+    );
     owner.assertCurrent();
     const { userInput } = rollback;
     if (!userInput) return { status: "noInput" };
@@ -87,7 +94,8 @@ export function regenerateSessionRun(
       acknowledge: rollback.acknowledge,
     } as const;
     const session = agentAccess.view.getSession(sessionId);
-    if (!refreshed || !session?.actions) return unsent;
+    if (!refreshed || !session?.actions || session.view.historyId !== rollback.restoredHistoryId)
+      return unsent;
     const root = selectCurrentRootRun(session.view);
     if (root && root.status !== "finished") return unsent;
     const send = session.actions.send;
@@ -149,13 +157,16 @@ async function rollbackBeforeRun(
   return { status: "committed", ...result };
 }
 
-async function refreshAfterRollback(
+export async function refreshAfterRollback(
   agentAccess: AgentDependencies,
   owner: AgentCommandOwner,
   sessionId: string,
+  restoredHistoryId: string | undefined,
 ): Promise<boolean> {
   try {
-    return await owner.run(() => synchronizeRewrittenSessionView(agentAccess, sessionId));
+    return await owner.run(() =>
+      synchronizeRewrittenSessionView(agentAccess, sessionId, restoredHistoryId),
+    );
   } catch (error) {
     if (owner.isCurrent()) {
       console.error("[session] rollback view could not be refreshed:", error);

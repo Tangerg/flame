@@ -7,10 +7,16 @@ import {
   asSessionId,
   createFlameClient,
   createHttpTransport,
+  createSidecarClient,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import { createSessionInWorkspace } from "@/features/agent/application/session/createSession";
+import { selectOpeningUserMessage } from "@/features/agent/public/sessionView";
+import { newSessionForMessage } from "@/features/chat/message-actions/public/messageActions";
+import { DraftContent } from "@/features/composer/domain/draft";
+import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import {
@@ -34,7 +40,7 @@ import {
   sessionKey,
   answerText,
 } from "./observation";
-import { openWebSession } from "./webSessionFixture";
+import { openWebComposer, openWebSession } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {
@@ -154,6 +160,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await expect(client.goals.get(key)).resolves.toEqual(slot);
 
       const web = openWebSession(client, sessionId);
+      const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+      web.connection.start(
+        runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+      );
+      await web.connection.status.refresh();
+      const composer = openWebComposer(web, sessionId);
+      const stopComposer = composer.start();
       const unbind = bindAgentSession(
         web.agent.sessionDependencies(),
         () => client,
@@ -170,8 +183,29 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         expect(selectInputTarget(entry)).toEqual({ kind: "blocked", reason: "effect_unresolved" });
         expect(submitAgentInput(web.agent.dependencies, sessionId, input)).toBeNull();
         expect(entry.actions.send(input)).toBeNull();
+        const messages = web.agent.access.activeAgentConversation()?.messages ?? [];
+        const opening = selectOpeningUserMessage(messages, run.id);
+        if (!opening) throw new Error("Missing opening message after restart");
+        const summary = await web.agent.dependencies.runtime.loadSessionSummary(sessionId);
+        if (!summary) throw new Error("Missing session after restart");
+        const notes = "Keep these notes with the original session.";
+        composer.access.checkpoint(DraftContent.fromText(notes));
+        const destination = newSessionForMessage(composer.access, opening, summary);
+        if (!destination) throw new Error("Missing destination for the interrupted message");
+        const created = await createSessionInWorkspace(web.agent.dependencies, destination);
+        if (!created) throw new Error("The destination session was not selected");
+        const newSessionId = asSessionId(created);
+        expect((await client.sessions.get(newSessionId)).card.session.workspaceId).toBe(
+          fixture.workspaceId,
+        );
+        expect(composer.access.captureSubmission().draft.toInput()).toEqual(input);
+        expect((await client.runs.list({ sessionId: newSessionId })).items).toEqual([]);
+        web.agent.access.selectAgentSession(sessionId);
+        expect(composer.access.captureSubmission().draft.value).toBe(notes);
         expect((await client.runs.list({ sessionId })).items.map(({ id }) => id)).toEqual([run.id]);
       } finally {
+        stopComposer();
+        composer.dispose();
         unbind();
         web.dispose();
       }
@@ -457,6 +491,128 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       following.resolve();
       unbind();
       unregister();
+      web.dispose();
+      await client.close();
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  }, 30000);
+
+  it("regenerates once when the rollback receipt arrives before the live history reset", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const input = [{ kind: "text" as const, text: "Retry on the restored history" }];
+    const original = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input,
+    });
+    await awaitRun(fixture.client, original);
+
+    const release = Promise.withResolvers<void>();
+    const reopened = Promise.withResolvers<void>();
+    let rewriting = false;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "history.rollback") rewriting = true;
+      if (rewriting && method === "sessions.watch") reopened.resolve();
+      if (rewriting && (method === "sessions.snapshot" || method === "sessions.watch")) {
+        // Deliver the old watch's reset during the post-rollback refresh.
+        release.resolve();
+        await within(reopened.promise, "observing the replacement history");
+      }
+      const response = await fetch(url, init);
+      if (method !== "sessions.watch" || rewriting || !response.body) return response;
+      const delayed = new TransformStream<Uint8Array, Uint8Array>({
+        async transform(chunk, controller) {
+          if (rewriting) await release.promise;
+          controller.enqueue(chunk);
+        },
+      });
+      return new Response(response.body.pipeThrough(delayed), { headers: response.headers });
+    });
+    const web = openWebSession(client, sessionId);
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {},
+    );
+    try {
+      await expect
+        .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
+        .toBe(true);
+      const result = await web.agent.access.regenerateSessionRun(sessionId, original.runId);
+      expect(result.status).toBe("submitted");
+      const { items } = await fixture.client.runs.list({ sessionId });
+      expect(items).toHaveLength(1);
+      const replacement = items[0]!;
+      expect(replacement.historyId).not.toBe(original.historyId);
+      await awaitRun(fixture.client, {
+        sessionId,
+        historyId: replacement.historyId,
+        runId: replacement.id,
+      });
+      expect(client.history.pendingRollbacks(sessionId)).toHaveLength(0);
+    } finally {
+      release.resolve();
+      reopened.resolve();
+      unbind();
+      web.dispose();
+      await client.close();
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  }, 30000);
+
+  it("keeps the prompt unsent if another client rewrites the restored history", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const start = async (text: string) => {
+      const run = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text }],
+      });
+      await awaitRun(fixture.client, run);
+      return run;
+    };
+    await start("The other client will restore before this point");
+    const text = "This question belongs to the first restored history only";
+    const original = await start(text);
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "history.rollback") {
+        const [prior] = (await fixture.client.runs.list({ sessionId })).items;
+        if (!prior) throw new Error("missing prior Run");
+        const preview = await fixture.client.history.preview({
+          sessionId,
+          historyId: prior.historyId,
+          kind: "rollback",
+          scope: "history",
+          boundary: { position: "before", runId: prior.id },
+        });
+        await fixture.client.history.rollback(preview);
+      }
+      return response;
+    });
+    const web = openWebSession(client, sessionId);
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {},
+    );
+    try {
+      await expect
+        .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
+        .toBe(true);
+      await expect(
+        web.agent.access.regenerateSessionRun(sessionId, original.runId),
+      ).resolves.toMatchObject({
+        status: "notReady",
+        userInput: [{ kind: "text", text }],
+      });
+      expect((await fixture.client.runs.list({ sessionId })).items).toEqual([]);
+      expect(client.history.pendingRollbacks(sessionId)).toHaveLength(1);
+    } finally {
+      unbind();
       web.dispose();
       await client.close();
       await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));

@@ -48,12 +48,12 @@ A later login cannot release them on behalf of the previous document.
 
 ## Approval modes
 
-The composer shows the current session's approval mode. Open its menu to
-enter or leave read-only Plan while the session is idle. The choices under
-**Default approval mode** also appear in Settings and apply to all clients.
+The composer shows the current session's effective permissions. Its menu
+and **Default approval mode** in Settings change the default for all clients.
 Auto-review sends eligible tool arguments to the utility model. YOLO allows
-ordinary calls without a model review. Changing the default leaves an active
-Plan read-only. Leaving Plan uses the latest default and starts no work.
+ordinary calls without a model review. If the Runtime restricts a session to
+read-only access, changing the default preserves that restriction. Review
+a proposed plan in the conversation.
 
 ## Build and serve
 

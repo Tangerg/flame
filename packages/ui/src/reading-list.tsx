@@ -15,6 +15,7 @@ import {
 } from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useContentVisible } from "./content-visibility";
+import { handoffFocus } from "./focus";
 import { isImeKey } from "./keyboard";
 import {
   scrollReaderWithForeignSelection,
@@ -48,6 +49,13 @@ function elementFor(node: Node | null): Element | null {
   const root = node.getRootNode();
   return root instanceof ShadowRoot ? elementFor(root.host) : element;
 }
+const GROUP = '[data-reading-focus="group"]';
+
+function readingFocus(element: Element) {
+  if (element.getAttribute("data-reading-focus") === "follow") return "follow";
+  return element.closest(GROUP) ? "group" : "anchor";
+}
+
 function selectedRows(root: HTMLElement, selector: string): HTMLElement[] {
   const selection = root.ownerDocument.getSelection();
   if (!selection || selection.rangeCount === 0) return [];
@@ -58,6 +66,9 @@ function selectedRows(root: HTMLElement, selector: string): HTMLElement[] {
   if (selection.isCollapsed) {
     const active = root.ownerDocument.activeElement;
     if (!root.contains(active)) return [];
+    // Moving between form controls leaves a document caret beside the
+    // editor. Focus already pins the row until there is a real selection.
+    if (active && readingFocus(active) !== "anchor") return [];
     if (start && !start.contains(active) && !active?.contains(start)) return [];
   }
   if (start && end && root.contains(start) && root.contains(end))
@@ -183,6 +194,11 @@ function focusedControlBounds(
   row: HTMLElement,
   availableHeight: number,
 ) {
+  const group = control.closest<HTMLElement>(GROUP);
+  if (group && row.contains(group)) {
+    const bounds = group.getBoundingClientRect();
+    if (bounds.height <= availableHeight) return bounds;
+  }
   const controlBounds = control.getBoundingClientRect();
   const describedBy = control.getAttribute("aria-describedby");
   if (!describedBy || control.getAttribute("aria-invalid") !== "true")
@@ -205,6 +221,8 @@ function focusedControlBounds(
   return bottom - top <= availableHeight ? { top, bottom } : controlBounds;
 }
 
+type FocusedRow = { key: string; mode: ReturnType<typeof readingFocus> };
+
 // Follow focus and fitting validation feedback until the reader scrolls away.
 function useFocusedControlVisible({
   root,
@@ -216,7 +234,7 @@ function useFocusedControlVisible({
 }: {
   root: RefObject<HTMLDivElement | null>;
   rowSelector: string;
-  focused: string | null;
+  focused: FocusedRow | null;
   list: ReadingListHandle | null;
   visible: boolean;
   retain: RefObject<boolean>;
@@ -225,7 +243,7 @@ function useFocusedControlVisible({
     if (!focused || !list || !visible) return;
     const row = [
       ...(root.current?.querySelectorAll<HTMLElement>(rowSelector) ?? []),
-    ].find((element) => element.dataset.readingKey === focused);
+    ].find((element) => element.dataset.readingKey === focused.key);
     const viewport = list.getScrollableNode();
     if (!row || !viewport) return;
     const reveal = () => {
@@ -252,6 +270,17 @@ function useFocusedControlVisible({
         clientHeight -
         Math.max(8, parseFloat(scrollPaddingBottom) || 0);
       const bounds = focusedControlBounds(active, row, end - start);
+      // A following list already reveals the lower edge on each layout.
+      // A second scroll request here would interrupt that follow.
+      if (focused.mode !== "anchor" && list.getState().isFollowingEnd) {
+        if (bounds.top >= start) return;
+        // A status can take focus from a disappearing form. Keep following
+        // the reply when the status leaves the viewport.
+        if (focused.mode === "follow") {
+          handoffFocus(active, viewport);
+          return;
+        }
+      }
       // Clicking prose focuses the message itself. A message taller than the
       // viewport already exposes the clicked passage, even in its middle.
       const taller = bounds.bottom - bounds.top > end - start;
@@ -276,9 +305,32 @@ function useFocusedControlVisible({
         reveal();
       });
     };
-    const observer = new ResizeObserver(requestReveal);
+    const index = list.getState().indexByKey(focused.key);
+    const item =
+      focused.mode === "group" && index !== undefined
+        ? list.getState().elementAtIndex(index)
+        : undefined;
+    const observer = new ResizeObserver((entries) => {
+      // Legend normally defers shrinking an item until a later frame.
+      // A closing inline form needs each measured size before paint.
+      if (
+        item &&
+        item.contains(row) &&
+        retain.current &&
+        list.getState().isFollowingEnd
+      ) {
+        const box = entries.find((entry) => entry.target === item)
+          ?.borderBoxSize[0];
+        if (box?.blockSize)
+          list.setItemSize(focused.key, {
+            height: box.blockSize,
+            width: box.inlineSize,
+          });
+      }
+      requestReveal();
+    });
     observer.observe(viewport);
-    observer.observe(row);
+    observer.observe(item ?? row);
     row.addEventListener("focusin", requestReveal);
     const stop = list.getState().listen("lastPositionUpdate", requestReveal);
     return () => {
@@ -320,11 +372,10 @@ function readerKeyDown(
   }
 }
 
-// A streamed delta replaces an item without moving the end; following it would
-// force a full layout per delta. Its growth arrives as an item layout instead.
-const FOLLOW_END = {
+// Follow streamed growth through row measurements, not every text delta.
+const FOLLOW_LAYOUT = {
   animated: false,
-  on: { dataAppend: true, itemLayout: true, footerLayout: true, layout: true },
+  on: { itemLayout: true, footerLayout: true, layout: true },
 } as const;
 
 // The first windowed list, before any complete render handed it an anchor.
@@ -412,7 +463,17 @@ export function ReadingList<T>({
   const hasScrollStop = !fitContent || overflowing;
   const renderedAll = useRef(renderAll);
   const [selected, setSelected] = useState<string[]>([]);
-  const [focused, setFocused] = useState<string | null>(null);
+  const [focused, setFocused] = useState<FocusedRow | null>(null);
+  const allowFollow = focused?.mode !== "anchor";
+  // A receipt can replace the provisional last key without appending a row.
+  // Let Legend retain its end intent while the new key is still an estimate.
+  const tailKey = data.length
+    ? keyExtractor(data[data.length - 1]!)
+    : undefined;
+  const [committedTail, setCommittedTail] = useState(tailKey);
+  useLayoutEffect(() => setCommittedTail(tailKey), [tailKey]);
+  const followEnd = tailKey === committedTail ? FOLLOW_LAYOUT : true;
+  const followingFocus = !!focused && allowFollow && followsEnd;
   const [composing, setComposing] = useState<string | null>(null);
   const focusOwner = useRef<{ key: string; target: EventTarget | null } | null>(
     null,
@@ -437,10 +498,15 @@ export function ReadingList<T>({
       publish(list, undefined);
       return;
     }
+    // Growing the form moves the end one layout ahead of the scrollport.
+    if (followingFocus) {
+      publish(list, true);
+      return;
+    }
     const state = list.getState();
     publish(list, state.isAtEnd);
     return state.listen("isAtEnd", (value) => publish(list, value));
-  }, [list, waitingForInitialEnd]);
+  }, [list, waitingForInitialEnd, followingFocus]);
   useLayoutEffect(() => {
     if (!list || !visible) return;
     const shouldFollow = resumeFollowing.current === list;
@@ -569,7 +635,7 @@ export function ReadingList<T>({
   const pinned = pinnedKeys(
     new Set(data.map(keyExtractor)),
     selected,
-    focused,
+    focused?.key ?? null,
     composing,
   );
   return (
@@ -605,9 +671,9 @@ export function ReadingList<T>({
         recycleItems={false}
         maintainVisibleContentPosition={{
           data: true,
-          size: focused !== null || !followsEnd,
+          size: !allowFollow || !followsEnd,
         }}
-        maintainScrollAtEnd={focused === null && FOLLOW_END}
+        maintainScrollAtEnd={allowFollow && followEnd}
         maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
         onReady={initialEnd.onReady}
         onLayout={initialEnd.onLayout}
@@ -631,9 +697,11 @@ export function ReadingList<T>({
               onFocusCapture={(event) => {
                 retainFocusVisibility.current = true;
                 focusOwner.current = { key, target: event.target };
-                setFocused(key);
+                const mode = readingFocus(event.target);
+                setFocused({ key, mode });
                 // Let Legend retain end-follow intent during a focus-only visit.
                 const state = list?.getState();
+                if (mode !== "anchor" && state?.isFollowingEnd) return;
                 if (!state?.isAtEnd || !state.isFollowingEnd)
                   list?.cancelScroll();
                 list?.anchorVisibleContent({ key });

@@ -4,9 +4,7 @@ import { type AgentSessionSummary } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
 import { Button, Tooltip, useClampedText, vocab } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { Icon } from "@/ui/icons/index";
-import { useT } from "@/lib/i18n/index";
 
 const compactIdentity = "@container session-identity (max-width: 18rem)";
 
@@ -19,7 +17,6 @@ const si = stylex.create({
     minHeight: "var(--window-header-height)",
     minWidth: 0,
     alignItems: "center",
-    gap: { default: space.s2, "@container conversation (max-width: 26rem)": space.s1 },
   },
   heading: {
     margin: 0,
@@ -33,7 +30,6 @@ const si = stylex.create({
     minWidth: 0,
     maxWidth: "100%",
     textAlign: "start",
-    backgroundColor: { default: null, '[aria-expanded="true"]': "var(--default)" },
   },
   title: {
     minWidth: 0,
@@ -47,13 +43,6 @@ const si = stylex.create({
     fontWeight: weight.medium,
     color: color.foreground,
   },
-  workspace: {
-    display: { default: "flex", [compactIdentity]: "none" },
-    alignItems: "center",
-    gap: space.s1,
-    minInlineSize: 0,
-    maxInlineSize: "min(30%, 13rem)",
-  },
 });
 
 interface Props {
@@ -62,7 +51,6 @@ interface Props {
 }
 
 export function SessionIdentity({ session, title }: Props): ReactElement {
-  const t = useT();
   const text = useRef<HTMLSpanElement>(null);
   const clipped = useClampedText(text, title, session?.id);
   const label = (
@@ -70,7 +58,6 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
       {title}
     </span>
   );
-  const path = session?.workspace.path;
   const header = (more?: ReactElement) => (
     <div {...stylex.props(si.header)}>
       <Tooltip disabled={!clipped}>
@@ -79,20 +66,6 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
         </h1>
         <Tooltip.Content placement="bottom">{title}</Tooltip.Content>
       </Tooltip>
-      {path && (
-        <Tooltip>
-          <span {...stylex.props(si.workspace, vocab.muted, typeStep.uiSm)}>
-            <Icon name="folder" size="sm" {...stylex.props(vocab.hold)} />
-            <bdi {...stylex.props(vocab.truncate)}>{workspaceLabels([path]).get(path) ?? path}</bdi>
-          </span>
-          <Tooltip.Content placement="bottom">
-            <bdi dir="ltr">{path}</bdi>
-            {session.workspace.availability === "unavailable" && (
-              <div>{t("folder.row.missing")}</div>
-            )}
-          </Tooltip.Content>
-        </Tooltip>
-      )}
     </div>
   );
 

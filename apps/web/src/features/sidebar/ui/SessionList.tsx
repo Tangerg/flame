@@ -39,14 +39,18 @@ function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | unde
 
 function activityLabels(sessions: readonly WorkSession[], locale: string): string[] {
   const days = sessions.map((session) => formatDay(locale, session.time));
-  const sameDay = new Set(days).size === 1;
-  const labelsAt = (precision: "second" | "millisecond") =>
-    sessions.map((session, index) => {
-      const clock = formatClock(locale, session.time, precision);
-      return sameDay ? clock : `${days[index]} ${clock}`.trim();
-    });
-  const seconds = labelsAt("second");
-  return new Set(seconds).size === sessions.length ? seconds : labelsAt("millisecond");
+  const distinct = (labels: string[]) => new Set(labels).size === sessions.length;
+  if (distinct(days)) return days;
+
+  const clocks = (precision: "minute" | "second" | "millisecond") =>
+    sessions.map((session) => formatClock(locale, session.time, precision));
+  for (const precision of ["minute", "second"] as const) {
+    const labels = clocks(precision);
+    if (distinct(labels)) return labels;
+  }
+  const precise = clocks("millisecond");
+  if (distinct(precise) || new Set(days).size === 1) return precise;
+  return precise.map((time, index) => `${days[index]} ${time}`.trim());
 }
 
 function repeatedTitleQualifiers(
@@ -66,9 +70,8 @@ function repeatedTitleQualifiers(
   for (const matches of byTitle.values()) {
     if (matches.length < 2) continue;
     const projects = matches.map((session) => session.projectName ?? "");
-    const distinctProjects = projects.every(Boolean) && new Set(projects).size === matches.length
-      ? projects
-      : undefined;
+    const distinctProjects =
+      projects.every(Boolean) && new Set(projects).size === matches.length ? projects : undefined;
     const folders = distinctProjects ? undefined : distinctFolderLabels(matches);
     const labels = distinctProjects ?? folders ?? activityLabels(matches, locale);
     matches.forEach((session, index) => {

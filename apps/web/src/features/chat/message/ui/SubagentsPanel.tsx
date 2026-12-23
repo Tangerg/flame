@@ -1,6 +1,7 @@
 import { ChevronLeft } from "@flame/icons/react";
 import type { ReadingListHandle } from "@flame/ui";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -16,6 +17,7 @@ import {
   type RefObject,
 } from "react";
 import { useT } from "@/lib/i18n/index";
+import { useMotionScale } from "@/lib/appearance";
 import { useActiveConversationRows } from "@/features/agent/public/conversation";
 import {
   useActiveSession,
@@ -127,7 +129,9 @@ const styles = stylex.create({
   },
   // Keeping the layout box preserves WebKit's retained scroll position.
   inactiveReader: { visibility: "hidden" },
-  evidence: { marginBottom: space.s6 },
+  // Keep the gap inside the measured header of the virtual list.
+  evidence: { paddingBottom: space.s6 },
+  edge: { height: space.s3 },
   summary: {
     display: "flex",
     flexDirection: "column",
@@ -291,7 +295,7 @@ export function SubagentsPanel() {
         selected.ordinal,
         selected.siblingCount,
         selected.taskLabel,
-        selected.facts.toolCalls,
+        selected.facts,
       )
     : storedFailure
       ? delegatedRunSummary(t, storedFailure, 1, 1, storedLabel)
@@ -391,7 +395,7 @@ export function SubagentsPanel() {
                     entry.ordinal,
                     entry.siblingCount,
                     entry.taskLabel,
-                    entry.facts.toolCalls,
+                    entry.facts,
                   )}
                 />
               </ContentVisibility>
@@ -463,7 +467,7 @@ function SubagentGroup({ title, entries }: { title: string; entries: SubagentEnt
     <DelegatedRunLink
       key={narrative.run.id}
       run={narrative.run}
-      toolCalls={facts.toolCalls}
+      facts={facts}
       taskLabel={taskLabel}
       taskLabelInParent={taskLabelInParent}
       subject={subject}
@@ -521,7 +525,9 @@ function SubagentTranscript({
   const { narrative, facts } = entry;
   const rows = useMemo(() => delegatedTranscriptRows(narrative, facts), [narrative, facts]);
   const { id: childRunId, sessionId } = narrative.run;
-  const list = reader?.list;
+  const pendingJump = usePendingRequestJump(childRunId);
+  const inspecting = useWorkspaceInspection()?.viewId === "subagents";
+  const list = reader?.atEnd === undefined ? undefined : reader.list;
   const quoteToolId = useRevealTranscriptSource({ rows, list, childRunId });
   const ctx = useMemo<BlockCtx>(
     () => ({ sessionId, childRunId, expandedIds, onExpandedChange, quoteToolId }),
@@ -535,20 +541,24 @@ function SubagentTranscript({
   const request =
     reveal?.kind === "request" && reveal.childRunId === narrative.run.id ? reveal : null;
   const messageId = request ? transcriptInterruptMessageId(rows, request.itemId) : undefined;
+  const motionScale = useMotionScale();
   useEffect(() => {
-    if (!visible || !request || !setReveal || !messageId || !list) return;
+    if (!active || !visible || !request || !setReveal || !messageId || !list) return;
     const attempt = new AbortController();
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
       setReveal((current) => (current === request ? null : current));
       if (!shown) messages.notify("info", t("taskOverview.requestUnavailable"));
     };
-    void revealTranscriptInterrupt(list, messageId, request.itemId, attempt.signal).then(
-      settle,
-      () => settle(false),
-    );
+    void revealTranscriptInterrupt(
+      list,
+      messageId,
+      request.itemId,
+      attempt.signal,
+      motionScale > 0,
+    ).then(settle, () => settle(false));
     return () => attempt.abort();
-  }, [visible, request, setReveal, messageId, list, messages, t]);
+  }, [active, visible, request, setReveal, messageId, list, messages, t, motionScale]);
   return (
     <TranscriptReadingSurface
       reader={reader?.list ?? null}
@@ -571,8 +581,10 @@ function SubagentTranscript({
         initialEndLayoutReady
         maintainScrollAtEndThreshold={0}
         onFollowChange={(list, atEnd) => setReader({ list, atEnd })}
+        footer={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
         header={
           <>
+            <div aria-hidden="true" {...stylex.props(styles.edge)} />
             {hasRunDetails && (
               <div {...stylex.props(rc.box, rc.gutter, styles.evidence)}>
                 {failure ? (
@@ -608,7 +620,11 @@ function SubagentTranscript({
         sessionId={narrative.run.sessionId}
         isRunning={agentRunIsRunning(narrative.run)}
       />
-      <AgentJumpToBottom reader={reader} placement="reader-footer" />
+      <AgentJumpToBottom
+        reader={reader}
+        placement="reader-footer"
+        pending={fullWidth || inspecting ? pendingJump : undefined}
+      />
     </TranscriptReadingSurface>
   );
 }

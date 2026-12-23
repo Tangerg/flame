@@ -2,7 +2,8 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { type ToolDetail } from "@/features/agent/public/messagePresentation";
 import { ToolText } from "@/ui/agent/index";
-import { type AgentRunView, type ToolCall } from "@/features/agent/public/sessionView";
+import { type AgentRunView } from "@/features/agent/public/sessionView";
+import { type TurnFacts } from "@/features/agent/public/conversation";
 import { Icon } from "@/ui/index";
 
 import { reveal } from "@/ui/index";
@@ -68,7 +69,7 @@ export function delegatedRunOpener(container: ParentNode, runId: string): HTMLBu
 
 export function DelegatedRunLink({
   run,
-  toolCalls,
+  facts,
   ordinal,
   siblingCount,
   taskLabel,
@@ -78,7 +79,7 @@ export function DelegatedRunLink({
   size = "md",
 }: {
   run: AgentRunView;
-  toolCalls: Readonly<Record<string, ToolCall>>;
+  facts: TurnFacts;
   ordinal: number;
   siblingCount: number;
   taskLabel?: string;
@@ -91,7 +92,7 @@ export function DelegatedRunLink({
 
   const t = useT();
   const current = useWorkspaceSubagentRunId() === run.id;
-  const model = delegatedRunSummary(t, run, ordinal, siblingCount, taskLabel, toolCalls);
+  const model = delegatedRunSummary(t, run, ordinal, siblingCount, taskLabel, facts);
   const title = taskLabelInParent ? model.identity : model.label;
   const firstLine = size === "sm" ? typeStep.uiSm : typeStep.uiMd;
   return (

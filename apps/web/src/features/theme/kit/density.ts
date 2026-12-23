@@ -10,11 +10,11 @@ const SCALE: Readonly<Record<UiDensity, number>> = {
 };
 
 const BASE_PX = {
-  rowHeight: 34,
+  rowHeight: 32,
   rowGap: 8,
-  navigationGutter: 12,
-  navigationSectionGap: 10,
-  navigationGroupGap: 4,
+  navigationGutter: 10,
+  navigationSectionGap: 14,
+  navigationGroupGap: 2,
 } as const;
 
 function isUiDensity(value: unknown): value is UiDensity {

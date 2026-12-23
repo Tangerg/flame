@@ -7,6 +7,8 @@ import { Spinner } from "./spinner";
 import {
   buttonClassName,
   buttonVariants,
+  pendingLabel,
+  pendingSpinner,
   type ButtonVariants,
 } from "./button.styles";
 
@@ -34,6 +36,7 @@ export function Button({
   const press = usePressFeedback(props);
   const triggerPressed = props["data-pressed"];
   const expanded = props["aria-expanded"];
+  const replaceLabel = isPending && !isIconOnly && typeof children === "string";
   return (
     <ButtonPrimitive
       {...props}
@@ -68,8 +71,18 @@ export function Button({
         className,
       )}
     >
-      {isPending && <Spinner color="current" size="sm" />}
-      {isPending && isIconOnly ? null : children}
+      {isPending && (
+        <Spinner
+          color="current"
+          size="sm"
+          {...(replaceLabel && pendingSpinner)}
+        />
+      )}
+      {replaceLabel ? (
+        <span {...pendingLabel}>{children}</span>
+      ) : isPending && isIconOnly ? null : (
+        children
+      )}
     </ButtonPrimitive>
   );
 }

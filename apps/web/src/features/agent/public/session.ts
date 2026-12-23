@@ -45,6 +45,7 @@ export {
 export { sessionDisplayTitle } from "@/features/agent/presentation/sessionTitle";
 export { useDeleteSession } from "@/features/agent/application/session/deleteSession";
 export { useToggleFavorite } from "@/features/agent/application/session/favoriteSession";
+export type { CreateSessionOptions } from "@/features/agent/application/session/createSession";
 export {
   useCreateSession,
   useSetSessionModel,

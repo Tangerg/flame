@@ -82,6 +82,7 @@ const styles = stylex.create({
       "--field-hover-fill": "var(--field-focus-fill)",
       "--field-focus-shadow": "0 0 0 2px var(--danger)",
       outline: "1px solid var(--danger)",
+      outlineOffset: 0,
     },
   },
   textarea: {

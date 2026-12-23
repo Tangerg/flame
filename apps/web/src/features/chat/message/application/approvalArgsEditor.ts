@@ -1,68 +1,99 @@
-import { useState } from "react";
-import { isJSONObject, equalJSON, parseJSON } from "@frame/sdk/json";
-interface ApprovalArgsEditor {
-  editing: boolean;
-  startEditing: () => void;
-  cancelEditing: () => void;
-  argsText: string;
-  setArgsText: (text: string) => void;
-  invalid: boolean;
-  commit: () => Record<string, unknown> | undefined | null;
+import { useMemo, useState } from "react";
+import { equalJSON, isJSONObject, parseJSON, prettyJSON } from "@frame/sdk/json";
+import type { ApprovalRequest } from "@/features/agent/public/hitl";
+
+export type ApprovalEditField = "command" | "patch" | "new_string" | "json";
+type Draft = { kind: ApprovalEditField; text: string };
+
+function primaryField({ tool }: ApprovalRequest["options"]["proposal"]) {
+  if (tool.origin !== "builtin") return;
+  switch (tool.name) {
+    case "shell":
+      return "command";
+    case "edit":
+      return "new_string";
+    case "apply_patch":
+      return "patch";
+  }
 }
 
-function commitApprovalArgs(
-  originalArgs: string,
-  argsText: string,
-): Record<string, unknown> | undefined | null {
-  const parsed = parseArgs(argsText);
-  if (!parsed.ok) return null;
-  const original = parseArgs(originalArgs);
-  if (!original.ok) return parsed.value;
-  return equalJSON(original.value, parsed.value) ? undefined : parsed.value;
+function parseArgs(text: string) {
+  try {
+    const parsed = parseJSON(text);
+    return isJSONObject(parsed) ? parsed : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
 }
 
-export function useApprovalArgsEditor({
-  originalArgs,
-}: {
-  originalArgs: string;
-}): ApprovalArgsEditor {
-  const [editing, setEditing] = useState(false);
-  const [argsText, setArgsTextState] = useState(originalArgs);
+export function useApprovalArgsEditor(
+  { proposal, allowed, editablePaths }: ApprovalRequest["options"],
+  clearFailure?: () => void,
+) {
+  const [draft, setDraft] = useState<Draft>();
   const [invalid, setInvalid] = useState(false);
+  const args = proposal.arguments;
+  const editable = allowed.includes("allow") && editablePaths.length > 0 && isJSONObject(args);
+  const field = primaryField(proposal);
+  const direct: Draft | undefined =
+    field && editable && editablePaths.includes(`/${field}`) && typeof args[field] === "string"
+      ? { kind: field, text: args[field] }
+      : undefined;
+  const fixedPath =
+    editable &&
+    proposal.tool.origin === "builtin" &&
+    (proposal.tool.name === "edit" || proposal.tool.name === "read") &&
+    typeof args.path === "string" &&
+    !editablePaths.includes("/path")
+      ? args.path
+      : undefined;
 
-  const setArgsText = (text: string) => {
-    setArgsTextState(text);
+  function change(next?: Draft) {
+    clearFailure?.();
     setInvalid(false);
-  };
+    setDraft(next);
+  }
 
-  const cancelEditing = () => {
-    setArgsText(originalArgs);
-    setEditing(false);
-  };
+  function edit() {
+    if (direct) change(direct);
+    else editAll();
+  }
 
-  const commit = (): Record<string, unknown> | undefined | null => {
-    const result = commitApprovalArgs(originalArgs, argsText);
-    if (result === null) setInvalid(true);
-    return result;
-  };
+  function editAll() {
+    if (!editable) return;
+    const fields = { ...args };
+    if (draft && draft.kind !== "json") fields[draft.kind] = draft.text;
+    if (fixedPath !== undefined) delete fields.path;
+    change({ kind: "json", text: prettyJSON(fields) });
+  }
+
+  const value = useMemo(() => {
+    if (!draft || !editable) return undefined;
+    if ((draft.kind === "command" || draft.kind === "patch") && !draft.text.trim()) return null;
+    const changed =
+      draft.kind === "json" ? parseArgs(draft.text) : { ...args, [draft.kind]: draft.text };
+    if (changed && fixedPath !== undefined && !("path" in changed)) changed.path = fixedPath;
+    return equalJSON(args, changed) ? undefined : changed;
+  }, [args, draft, editable, fixedPath]);
+
+  function commit() {
+    if (value === null) setInvalid(true);
+    return value;
+  }
 
   return {
-    editing,
-    startEditing: () => setEditing(true),
-    cancelEditing,
-    argsText,
-    setArgsText,
+    editable,
+    primary: direct?.kind ?? ("json" as const),
+    draft,
+    changed: value !== undefined,
     invalid,
+    edit,
+    editAll: draft && draft.kind !== "json" && editablePaths.length > 1 ? editAll : undefined,
+    cancel: () => change(),
+    setText: (text: string) => {
+      if (draft) change({ ...draft, text });
+    },
     commit,
   };
-}
-
-function parseArgs(value: string): { ok: true; value: Record<string, unknown> } | { ok: false } {
-  try {
-    const parsed = parseJSON(value);
-    if (!isJSONObject(parsed)) return { ok: false };
-    return { ok: true, value: parsed };
-  } catch {
-    return { ok: false };
-  }
 }

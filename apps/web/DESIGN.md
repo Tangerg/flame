@@ -106,6 +106,9 @@ text behind the floating jump control down to the composer edge. Keep the
 gap after the last reply inside the transcript. The jump control returns
 focus to the reading region before it disappears. A paused
 reader returns to the same position after inspecting another surface.
+When a pending decision is out of sight, take the reader directly to it.
+Open the owning agent's conversation when necessary and focus the request
+once it is visible. Leave the main conversation's reading position intact.
 
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
@@ -124,6 +127,9 @@ target and outcome on that line. Open it to inspect the actual arguments,
 reported output, range or failure. A declined proposal and a failed execution
 after approval must read differently. Keep long reasoning collapsed while
 leaving the answer readable. Group citations with the block they support.
+When an approved command differs from the proposal, show the command that
+ran and mark the approval as edited. Keep the original arguments available
+for inspection. Exclude time spent waiting for a decision from execution time.
 Display provider-defined targets as text unless their owner supplies a safe
 open action.
 
@@ -141,10 +147,16 @@ Group attachments and permissions at the start of the toolbar. Keep the
 model beside Send. Let the draft grow above these controls without clipping
 the caret or moving Send. Confirm permission changes on the control and in
 history, leaving the approval buttons clear and the unread count unchanged.
-Anchor pickers outside the writing area. Open hints beside their toolbar
-group so they clear the draft and approval actions. When a pointer opens
+Anchor each picker to its toolbar button. Keep the button highlighted and
+the gap constant as the draft grows. Align Add and permissions to the
+start of their buttons and the model picker to the end. When a pointer opens
 a picker from the draft, Escape restores the selection. With keyboard
 navigation, Escape returns to the trigger.
+
+List only default approval modes in the permission menu. State the shared
+scope once and use a short, stable description for each choice. Mark the
+selected default with a check. The toolbar still reflects read-only
+restrictions on the current session.
 
 A narrow or short window gives suggestions and the tray their own
 scrolling space. Keep attachments in authored order when
@@ -152,13 +164,22 @@ folding long text. Name each review and remove action with its attachment.
 Check two references to different passages of the same file.
 
 The model picker marks the exact current selection and retains an unavailable
-model ID. Search across provider, name and ID. Inspect details without changing
-the choice. Return to the same query and focused option. Preserve the user's
+model ID. Search across provider, name and ID. Match a whole name or ID
+first, then a continuous phrase, then separate terms. Keyboard confirmation
+returns to the draft. A pointer choice keeps the effort controls available.
+Inspecting details returns to the same query and focused option. Preserve the user's
 editor selection through a popup and let input methods finish composition
 before acting on Enter or a search change.
 
 Clicking **Allow once** or **Deny** while writing preserves the draft selection.
-A keyboard decision moves focus to the settled row when it remains visible.
+A keyboard decision moves focus to the settled row while it remains visible.
+Keep following the answer for a reader at the end. When the row scrolls
+out of view, return focus to the reading region.
+Keep a one-time decision within a single click. Put longer permissions behind
+the adjacent menu and show the proposed scope before confirmation. Show file
+replacements in context. Keep the edited value and selection when returning
+from a preview or correcting an error. Escape cancels a pending preview or
+returns one step without submitting a decision.
 
 Keep Send and Stop in the same position with separate press targets. When
 an action disappears under keyboard focus, return focus to the draft. Leave
@@ -172,6 +193,11 @@ acceptance has no delivery verdict. Reserve delivery notices for steer input.
 | Input is queued or awaiting confirmation | Keep the text and receipt together above the draft. Keep Stop and connection recovery reachable. |
 | A Steer reaches model context | Show the committed user message once. Put definitively unapplied input after its Run with an edit action. Keep unresolved delivery visible. |
 | A command fails | Name the affected work and the available recovery action. Keep earlier failures beside their own Run. |
+
+Keep diagnostic details collapsed. If a request may already have taken
+effect, offer its original message as an unsent draft in a new session.
+Preserve the original session's draft. When regeneration rewrites history,
+wait for that revision before resubmitting.
 
 ## Settings and review
 

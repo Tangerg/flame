@@ -2,6 +2,7 @@ export {
   editAndRerunMessage,
   editMessageInComposer,
   forkFromMessage,
+  newSessionForMessage,
   regenerateMessage,
   restoreCheckpoint,
   type HistoryEditScope,

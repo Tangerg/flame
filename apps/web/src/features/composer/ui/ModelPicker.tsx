@@ -199,10 +199,11 @@ export function ModelPicker() {
   const detail = effort === undefined ? undefined : reasoningEffortLabel(effort, t);
   const resolvingLabel = selection !== undefined && !selected && isPending;
   const label = selected?.label ?? (resolvingLabel ? undefined : selection?.modelId) ?? switchLabel;
+  const provider = selection && providerDisplayName(selection.provider);
   const title = selection
     ? [
         label,
-        providerDisplayName(selection.provider),
+        provider && !label.startsWith(provider) && provider,
         detail && `${t("composer.reasoningEffort")} ${detail}`,
         selectionUnlisted && t("composer.model.unavailable"),
       ]
@@ -228,7 +229,6 @@ export function ModelPicker() {
 
   return (
     <RankedCatalogPicker
-      anchor={popup.anchor}
       popupRef={popup.popupRef}
       onOpenChange={(open) => {
         if (open) setRecent(useRecentModelsStore.getState().recent);

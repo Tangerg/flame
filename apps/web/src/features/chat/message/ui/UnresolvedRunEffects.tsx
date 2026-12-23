@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import type { Effect } from "@flame/runtime-client/wire";
 import { useT } from "@/lib/i18n/index";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 import {
@@ -19,7 +20,40 @@ const styles = stylex.create({
     gap: space.s2,
   },
   explanation: { margin: 0 },
+  detail: { paddingBlock: space.s2 },
 });
+
+export function EffectDetails({ effect, index }: { effect: Effect; index?: number }) {
+  const t = useT();
+  const invocation = effect.subject?.type === "Invocation";
+  return (
+    <div {...stylex.props(styles.root, styles.detail)}>
+      {index !== undefined && (
+        <span {...stylex.props(vocab.strong)}>
+          {t("agent.unresolved.operation", { index: index + 1 })}
+        </span>
+      )}
+      <Facts
+        layout="rows"
+        values={[
+          [
+            t("agent.unresolved.cause"),
+            effect.problem?.code === "runtimeFailure" || effect.problem?.code === "termination"
+              ? t(`agent.unresolved.causes.${effect.problem.code}`)
+              : effect.problem?.code,
+          ],
+          [
+            t(invocation ? "agent.unresolved.invocationId" : "agent.unresolved.processId"),
+            effect.subject?.id && <code {...stylex.props(vocab.mono)}>{effect.subject.id}</code>,
+          ],
+          [t("agent.unresolved.effectId"), <code {...stylex.props(vocab.mono)}>{effect.id}</code>],
+        ]}
+      />
+      {invocation && <RecordBody>{t("agent.unresolved.modelCheck")}</RecordBody>}
+      {effect.problem?.message && <RecordBody>{effect.problem.message}</RecordBody>}
+    </div>
+  );
+}
 
 export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | null }) {
   const t = useT();
@@ -46,28 +80,7 @@ export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | 
               </Disclosure.Heading>
               <Disclosure.Content>
                 <Disclosure.Body>
-                  <Facts
-                    values={[
-                      [
-                        effect.subject?.type === "Invocation"
-                          ? t("agent.unresolved.invocationId")
-                          : t("agent.unresolved.processId"),
-                        effect.subject?.id,
-                      ],
-                      [t("agent.unresolved.effectId"), effect.id],
-                      [
-                        t("agent.unresolved.cause"),
-                        effect.problem?.code === "runtimeFailure" ||
-                        effect.problem?.code === "termination"
-                          ? t(`agent.unresolved.causes.${effect.problem.code}`)
-                          : effect.problem?.code,
-                      ],
-                    ]}
-                  />
-                  {effect.subject?.type === "Invocation" && (
-                    <RecordBody>{t("agent.unresolved.modelCheck")}</RecordBody>
-                  )}
-                  {effect.problem?.message && <RecordBody>{effect.problem.message}</RecordBody>}
+                  <EffectDetails effect={effect} />
                 </Disclosure.Body>
               </Disclosure.Content>
             </Disclosure>

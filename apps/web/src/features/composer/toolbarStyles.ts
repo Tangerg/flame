@@ -12,7 +12,7 @@ export const toolbarStyles = stylex.create({
     insetInlineStart: "auto",
     insetInlineEnd: space.s2,
     top: `calc(${space.s2} + 0.5lh)`,
-    color: color.accent,
+    color: color.accentSoftForeground,
   },
   optionTitle: { display: "block", fontWeight: weight.medium, color: color.foreground },
   optionDetail: { display: "block", lineHeight: leading.snug, color: color.muted },

@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { usePendingRequest } from "@/features/agent/public/hitl";
+import { useT } from "@/lib/i18n/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useShowTranscript } from "./useShowTranscript";
 import { useOptionalWorkspace } from "./workspace";
@@ -22,4 +24,20 @@ export function useOpenRequest() {
       else showTranscript(sessionId);
     };
   }, [workspace, setReveal, showTranscript]);
+}
+
+export function usePendingRequestJump(runId?: string) {
+  const t = useT();
+  const request = usePendingRequest(runId);
+  const open = useOpenRequest();
+  if (!request || !open) return;
+  const { sessionId, itemId, kind } = request;
+  const childRunId = request.runId !== request.rootRunId ? request.runId : null;
+  // Root questions already have an answer action in the composer.
+  if (!childRunId && kind !== "approval") return;
+  return {
+    label: t(kind === "approval" ? "composer.action.reviewApproval" : "question.action.open"),
+    childRunId,
+    open: (origin: HTMLElement) => open({ sessionId, itemId, childRunId }, origin),
+  };
 }

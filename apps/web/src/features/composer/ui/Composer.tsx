@@ -19,7 +19,7 @@ import { useComposerDeliveryModel } from "@/features/composer/public/selectedMod
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { useAgentInputAvailability } from "@/features/agent/public/input";
 import { describeFailureCode } from "@/lib/rpcErrors";
-import { useCallback, useId, useMemo, useRef, type Ref } from "react";
+import { useId, useMemo, useRef, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 export function Composer({
   initial,
@@ -30,7 +30,6 @@ export function Composer({
 }) {
   const t = useT();
   const locale = useLocale();
-  const surfaceRef = useRef<HTMLDivElement>(null);
   const composer = useComposer();
   const draftKey = composer.useDraftKey();
   const draftLoading = composer.useDraftLoading();
@@ -40,10 +39,16 @@ export function Composer({
   const hasImages = composer.useHasImages();
   const warningId = useId();
   const { allowed: agentCanSend, reason } = useAgentInputAvailability();
-  const warning =
+  const waiting = reason === "run_waiting";
+  const imageWarning =
     rejectingModel && hasImages
       ? t("composer.attachImage.compatibility", { model: rejectingModel.label })
-      : (describeFailureCode(reason) ?? reason);
+      : undefined;
+  const warning =
+    imageWarning ??
+    (reason === "effect_unresolved"
+      ? t("composer.unconfirmed")
+      : (describeFailureCode(reason) ?? reason));
   const inputRef = useRef<HTMLDivElement>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
@@ -92,26 +97,19 @@ export function Composer({
     });
   };
   const { ref: bindDrop, dragging: dropping } = useComposerFileDrop(acceptsImages, handleDrop);
-  const bindSurface = useCallback(
-    (node: HTMLDivElement | null) => {
-      surfaceRef.current = node;
-      bindDrop(node);
-    },
-    [bindDrop],
-  );
   return (
     <AgentComposerSurface
-      ref={bindSurface}
+      ref={bindDrop}
       data-slot="composer-root"
       data-surface-pending={draftLoading ? "" : undefined}
       className={stylex.props(composerStyles.surface).className}
     >
       <ComposerCapabilities
         value={{
-          surface: surfaceRef,
           input: inputRef,
           offerStarters: initial && !draftLoading,
           agentCanSend,
+          waiting,
           acceptsImages,
           rejectsImages: Boolean(rejectingModel),
           warningId: warning ? warningId : undefined,
@@ -143,7 +141,13 @@ export function Composer({
           )}
           <ComposerAttachments parts={after} {...attachmentActions} />
         </div>
-        <div id={warningId} role="status" {...stylex.props(composerStyles.warning)}>
+        <div
+          id={warningId}
+          role="status"
+          className={
+            waiting && !imageWarning ? "sr-only" : stylex.props(composerStyles.warning).className
+          }
+        >
           {warning}
         </div>
         <AgentComposerFooter

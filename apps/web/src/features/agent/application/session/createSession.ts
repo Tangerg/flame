@@ -9,17 +9,21 @@ import {
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 import { isEmptySession } from "@/features/agent/application/session/sessionAccess";
-export type CreateSessionOptions = Parameters<AgentRuntimeGateway["createSession"]>[0] & {
+interface SessionSelection {
   beforeSelect?(sessionId: string): void;
-  failureTarget?: "notification" | "caller";
-};
+  afterSelect?(sessionId: string): void;
+}
+export type CreateSessionOptions = Parameters<AgentRuntimeGateway["createSession"]>[0] &
+  SessionSelection & {
+    failureTarget?: "notification" | "caller";
+  };
 
 function observeSessionCreation(
   agentAccess: AgentDependencies,
   owner: AgentCommandOwner,
-  key: string,
+  key: string | null,
   observe: () => Promise<AgentSessionCreation>,
-  beforeSelect?: CreateSessionOptions["beforeSelect"],
+  selection: SessionSelection,
   failureTarget: CreateSessionOptions["failureTarget"] = "notification",
 ): Promise<string | null> {
   return owner
@@ -27,8 +31,9 @@ function observeSessionCreation(
       const outcome = await owner.run(observe);
       owner.assertCurrent();
       if (outcome.type === "confirmed") {
-        beforeSelect?.(outcome.sessionId);
+        selection.beforeSelect?.(outcome.sessionId);
         agentAccess.state.selectSession(outcome.sessionId);
+        selection.afterSelect?.(outcome.sessionId);
         return outcome.sessionId;
       }
       agentAccess.notifications.show({
@@ -41,7 +46,7 @@ function observeSessionCreation(
           run: () => {
             if (!owner.isCurrent()) return;
             const recovery = tupleKey("recovery", outcome.idempotencyKey);
-            void observeSessionCreation(agentAccess, owner, recovery, outcome.retry, beforeSelect);
+            void observeSessionCreation(agentAccess, owner, recovery, outcome.retry, selection);
           },
         },
       });
@@ -57,17 +62,21 @@ function observeSessionCreation(
 
 export function createSessionInWorkspace(
   agentAccess: AgentDependencies,
-  { beforeSelect, failureTarget, ...opts }: CreateSessionOptions,
+  { beforeSelect, afterSelect, failureTarget, ...opts }: CreateSessionOptions,
 ): Promise<string | null> {
   if ((opts.workspaceId ?? opts.cwd).trim() === "") return Promise.resolve(null);
   const owner = agentAccess.commands.current();
-  const key = tupleKey("create", opts.workspaceId ?? "", opts.cwd ?? "", opts.projectId ?? "");
+  // Restoring a specific message must not share a destination with an
+  // unrelated blank session requested in the same workspace.
+  const key = afterSelect
+    ? null
+    : tupleKey("create", opts.workspaceId ?? "", opts.cwd ?? "", opts.projectId ?? "");
   return observeSessionCreation(
     agentAccess,
     owner,
     key,
     () => agentAccess.runtime.createSession(opts),
-    beforeSelect,
+    { beforeSelect, afterSelect },
     failureTarget,
   );
 }

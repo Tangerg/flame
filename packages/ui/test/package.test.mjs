@@ -135,8 +135,10 @@ console.log(renderToStaticMarkup(h(FontScaleProvider, {fontSize: 18},
     assert.match(html, /aria-label="Contrast"/);
     assert.match(html, /aria-label="Memory"/);
     assert.match(html, /content-visible.*content-hidden/);
-    const reloadButton = html.match(
-      /<button\b([^>]*)>(?:(?!<\/button>).)*Reload window<\/button>/,
+    const reloadButton = [
+      ...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs),
+    ].find(
+      ([, , content]) => content.replace(/<[^>]+>/g, "") === "Reload window",
     )?.[1];
     assert.ok(reloadButton);
     assert.match(reloadButton, /\baria-disabled="true"/);

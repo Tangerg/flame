@@ -263,18 +263,24 @@ function rankedSearchItems(
   const items = groups.flatMap((group) => group.items);
   return searchWithWordSegmentation(terms, (searchTerms) => {
     const exact: CatalogPickerItem[] = [];
+    const phrases: CatalogPickerItem[] = [];
     const partial: CatalogPickerItem[] = [];
     for (const item of items) {
       const names = [item.label, ...(item.keywords ?? [])];
       if (names.some((name) => name.toLocaleLowerCase() === exactQuery)) {
         exact.push(item);
       } else if (
+        terms.length > 1 &&
+        names.some((name) => contains(name, exactQuery))
+      ) {
+        phrases.push(item);
+      } else if (
         searchTerms.every((term) => names.some((name) => contains(name, term)))
       ) {
         partial.push(item);
       }
     }
-    return [...exact, ...partial];
+    return [...exact, ...phrases, ...partial];
   });
 }
 
@@ -630,7 +636,6 @@ export function CatalogPicker({
 }
 
 export function RankedCatalogPicker({
-  anchor,
   popupRef,
   onOpenChange,
   finalFocus,
@@ -650,7 +655,7 @@ export function RankedCatalogPicker({
   trigger,
   placement = "bottom end",
 }: CatalogSurfaceProps &
-  Pick<ComponentProps<typeof Popover.Content>, "anchor" | "finalFocus"> & {
+  Pick<ComponentProps<typeof Popover.Content>, "finalFocus"> & {
     popupRef: RefObject<HTMLDivElement | null>;
     onOpenChange?: (open: boolean) => void;
     groups: CatalogPickerGroup[];
@@ -691,6 +696,10 @@ export function RankedCatalogPicker({
     setHoveredId(undefined);
     setQuery(value);
   };
+  function confirmChoice(item: CatalogPickerItem) {
+    onSelect(item);
+    changeOpen(false);
+  }
   const navigateFromSearch = (event: KeyboardEvent<HTMLInputElement>) => {
     if (
       isImeKey(event.nativeEvent) ||
@@ -719,7 +728,7 @@ export function RankedCatalogPicker({
       event.stopPropagation();
       const first = items[0];
       if (!event.repeat && searching && first && !("items" in first))
-        onSelect(first);
+        confirmChoice(first);
     }
   };
   useLayoutEffect(() => {
@@ -770,7 +779,12 @@ export function RankedCatalogPicker({
         title={item.label}
         aria-current={item.active || undefined}
         aria-description={item.warning}
-        onClick={() => onSelect(item)}
+        onClick={(event) => {
+          // Pointer users can adjust the adjacent controls in the same visit.
+          // A keyboard or assistive activation finishes the choice.
+          if (event.detail === 0) confirmChoice(item);
+          else onSelect(item);
+        }}
         {...stylex.props(
           floatingRow(item.leading ? "pick" : "pickPlain", "md"),
           styles.modelChoice,
@@ -816,7 +830,6 @@ export function RankedCatalogPicker({
 
       <Popover.Content
         ref={popupRef}
-        anchor={anchor}
         initialFocus={searchRef}
         finalFocus={finalFocus}
         aria-label={label}

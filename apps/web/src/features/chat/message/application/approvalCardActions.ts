@@ -1,19 +1,29 @@
 import { useCallback, useEffect } from "react";
 import { useApprovalSubmit, type ApprovalRequest } from "@/features/agent/public/hitl";
+import { useApprovalArgsEditor } from "./approvalArgsEditor";
 
-export function useApprovalCardActions(
-  request: ApprovalRequest,
-  runtimeAvailable: boolean,
-  argsEditor?: { commit: () => Record<string, unknown> | undefined | null },
-) {
-  const { send, available, responseStaged, registerActions, pending, review, back, confirm } =
-    useApprovalSubmit(request);
+export function useApprovalCardActions(request: ApprovalRequest, runtimeAvailable: boolean) {
+  const {
+    send,
+    available,
+    responseStaged,
+    registerActions,
+    pending,
+    review,
+    back,
+    confirm,
+    failure,
+  } = useApprovalSubmit(request);
+  const editor = useApprovalArgsEditor(request.options, failure && back);
+  const allowDisabled =
+    !runtimeAvailable || !available || editor.invalid || (!!editor.draft && !editor.changed);
   const approve = useCallback(
     (rememberId?: string) => {
-      const editedArgs = argsEditor?.commit();
+      if (allowDisabled) return;
+      const editedArgs = editor.commit();
       if (editedArgs !== null) send("allow", { editedArgs, rememberId });
     },
-    [argsEditor, send],
+    [allowDisabled, editor, send],
   );
   const decline = useCallback(() => send("deny"), [send]);
   useEffect(() => {
@@ -22,7 +32,11 @@ export function useApprovalCardActions(
   }, [approve, decline, runtimeAvailable, registerActions]);
   return {
     disabled: !runtimeAvailable || !available,
-    argsReadOnly: responseStaged || pending || !!review,
+    allowDisabled,
+    editor,
+    failure,
+    argsReadOnly: responseStaged || !!pending || !!review,
+    staged: responseStaged,
     approve,
     decline,
     pending,

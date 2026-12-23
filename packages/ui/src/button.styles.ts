@@ -156,7 +156,10 @@ const styles = stylex.create({
   },
   ghost: {
     "@layer components": {
-      "--button-bg": "transparent",
+      "--button-bg": {
+        default: "transparent",
+        '[aria-haspopup][aria-expanded="true"]': "var(--button-bg-hover)",
+      },
       "--button-bg-hover": "var(--default)",
       "--button-bg-pressed": "var(--default)",
       "--button-fg": "var(--default-foreground)",
@@ -225,6 +228,12 @@ const styles = stylex.create({
       },
     },
   },
+  pendingLabel: {
+    "@layer components": { opacity: 0 },
+  },
+  pendingSpinner: {
+    "@layer components": { position: "absolute", inset: 0, margin: "auto" },
+  },
   pressed: {
     "@layer components": {
       "--button-rest-transform":
@@ -234,6 +243,9 @@ const styles = stylex.create({
     },
   },
 });
+export const pendingLabel = stylex.props(styles.pendingLabel);
+export const pendingSpinner = stylex.props(styles.pendingSpinner);
+
 export interface ButtonVariants {
   fullWidth?: boolean;
   isIconOnly?: boolean;
@@ -283,7 +295,7 @@ export function buttonClassName(
       orientation === "vertical" &&
       styles.joinedOutlineVertical,
     controlStyles.reduceTransition,
-    disabled && controlStyles.disabled,
+    disabled && !pending && controlStyles.disabled,
     pending && controlStyles.inert,
   ).className;
 }

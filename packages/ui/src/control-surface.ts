@@ -6,7 +6,8 @@ export const MENU_SURFACE = stylex.create({
   // HeroUI's list-box item geometry. A selected option keeps Flame's accent wash, since these
   // rows carry no checkmark indicator.
   item: {
-    minHeight: "max(calc(var(--spacing) * 9), var(--control-target-min))",
+    minHeight:
+      "max(var(--menu-item-height, var(--menu-row-height, 2.25rem)), var(--control-target-min))",
     gap: space.s3,
     borderRadius: radius.menu,
     borderWidth: 0,
