@@ -330,7 +330,7 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 			alternate = readerOutput
 			// Inspecting a pending command starts on its arguments. A request
 			// to follow output stays there while approval is in flight.
-			if tool.running() && !tool.rows[0].awaitingApproval || tool.retainedCommand() != nil {
+			if tool.running() && tool.rows[0].awaiting == "" || tool.retainedCommand() != nil {
 				mode = readerOutput
 			}
 		} else if mode == readerOutput {

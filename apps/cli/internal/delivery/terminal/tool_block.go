@@ -23,13 +23,14 @@ const (
 )
 
 type toolRow struct {
-	call             conversation.ToolCall
-	invocation       toolSection
-	log              *shellLog
-	awaitingApproval bool
-	label            string
-	sections         []toolSection
-	body             kit.Stack
+	call       conversation.ToolCall
+	invocation toolSection
+	log        *shellLog
+	// awaiting names what the user must give before the tool can go on.
+	awaiting string
+	label    string
+	sections []toolSection
+	body     kit.Stack
 }
 
 func (r *toolRow) expandable() bool {
@@ -336,8 +337,8 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 	switch row.call.Status {
 	case conversation.ToolRunning:
 		status, statusStyle = "running", t.theme.Info
-		if row.awaitingApproval {
-			status, statusStyle = "awaiting approval", t.theme.Warning
+		if row.awaiting != "" {
+			status, statusStyle = "awaiting "+row.awaiting, t.theme.Warning
 		}
 	case conversation.ToolOK:
 		status, statusStyle = "done", t.theme.Success
@@ -388,7 +389,7 @@ func (t *toolBlock) groupHeader() toolHeader {
 		}
 		switch t.rows[i].call.Status {
 		case conversation.ToolRunning:
-			if t.rows[i].awaitingApproval {
+			if t.rows[i].awaiting != "" {
 				waiting++
 			} else {
 				running++

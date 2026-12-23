@@ -54,8 +54,7 @@ func (p *interruptPrompts) openInterruptSummary() {
 	form.Behavior.Keys = base.DefaultFormKeys()
 	dressed := kit.NewForm(form)
 	paragraph := kit.NewParagraph(interruptSummary(review), p.theme.Text)
-	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(paragraph))})
-	pane := &confirmationContentPane{viewport: viewport, form: dressed}
+	pane := newConfirmationContent(p.theme, paragraph, dressed)
 	summary.dialog = p.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Review interrupts",

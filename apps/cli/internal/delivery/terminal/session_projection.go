@@ -58,7 +58,7 @@ func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot
 	if err := view.reconcilePendingQuestions(snapshot.Interrupts); err != nil {
 		return fmt.Errorf("restore pending questions: %w", err)
 	}
-	view.showPendingApprovals(snapshot.Interrupts)
+	view.showAwaitedDecisions(snapshot.Interrupts)
 	view.SealToolGroups()
 	return nil
 }

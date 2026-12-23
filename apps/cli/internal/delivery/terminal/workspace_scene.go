@@ -17,6 +17,10 @@ func (w *workspaceScene) hasModal() bool {
 }
 
 func (w *workspaceScene) dialog(config kit.DialogConfig) *base.Dialog {
+	return w.mount(config).Controller()
+}
+
+func (w *workspaceScene) mount(config kit.DialogConfig) *kit.Dialog {
 	if preview := config.Behavior.Preview; preview != nil {
 		config.Behavior.Preview = func(event scene.Event) scene.EventResult {
 			if result := w.preview(event); result.Consumed {
@@ -28,5 +32,5 @@ func (w *workspaceScene) dialog(config kit.DialogConfig) *base.Dialog {
 		config.Behavior.Preview = w.preview
 	}
 	config.Behavior.Layers = &w.Layers
-	return kit.NewDialog(config).Controller()
+	return kit.NewDialog(config)
 }

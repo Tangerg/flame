@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -42,7 +43,7 @@ func presentQuestion(p blockPresentation, block conversation.Block) []grid.Drawa
 }
 
 func presentNotice(p blockPresentation, block conversation.Block) []grid.Drawable {
-	return []grid.Drawable{newNoteBlock(p.Theme, "notice", block.Text, p.Theme.Text)}
+	return []grid.Drawable{newNoteBlock(p.Theme, cmp.Or(block.Title, "Notice"), block.Text, p.Theme.Text)}
 }
 
 func presentFailure(p blockPresentation, block conversation.Block) []grid.Drawable {

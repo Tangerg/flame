@@ -138,6 +138,9 @@ func (t *textRenderer) renderCompletedBlock(b conversation.Block, text string) {
 		}
 	case conversation.BlockNotice:
 		t.blank()
+		if b.Title != "" {
+			text = b.Title + "\n" + text
+		}
 		t.block("! ", text)
 	case conversation.BlockError:
 		t.blank()

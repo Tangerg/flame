@@ -202,19 +202,13 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 			}
 			b.Kind, b.Question = conversation.BlockQuestion, &q
 		} else {
-			b.Kind, b.Text = conversation.BlockNotice, body.Prompt
-			for _, decision := range body.Decisions {
-				b.Text += "\n" + decision.Decision
-				if decision.Reason != "" {
-					b.Text += " · " + decision.Reason
-				}
-			}
-			for _, part := range body.Result {
-				b.Text += "\n" + part.Text
+			b.Kind, b.Title, b.Text = conversation.BlockNotice, questionTitle, settledQuestion(body)
+			if item.Kind == protocol.ItemPlanReview {
+				b.Title, b.Text = planReviewTitle, settledPlanReview(body)
 			}
 		}
 	case protocol.BodyCompaction:
-		b.Kind, b.Text = conversation.BlockNotice, cmp.Or(body.Summary, body.Reason)
+		b.Kind, b.Title, b.Text = conversation.BlockNotice, "Context compacted", cmp.Or(body.Summary, body.Reason)
 	case protocol.BodyNotice:
 		b.Kind, b.Text = conversation.BlockNotice, body.Message
 	case protocol.BodyRestricted:

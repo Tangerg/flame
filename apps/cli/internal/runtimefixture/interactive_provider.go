@@ -128,7 +128,13 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 			case message.Role == wireRoleTool && message.ToolCallID == "enter_probe":
 				return modelTurn{calls: []modelCall{{"plan_probe", "set_plan", `{"steps":[{"description":"Review the notes","status":"pending"}]}`}}}, true
 			case message.Role == wireRoleTool && message.ToolCallID == "plan_probe":
-				return modelTurn{calls: []modelCall{{"exit_probe", "exit_plan_mode", `{"revision":1}`}}}, true
+				revision := 0
+				for _, earlier := range request.Messages {
+					if earlier.Role == wireRoleTool && earlier.ToolCallID == "plan_probe" {
+						revision++
+					}
+				}
+				return modelTurn{calls: []modelCall{{"exit_probe", "exit_plan_mode", fmt.Sprintf(`{"revision":%d}`, revision)}}}, true
 			case message.Role == wireRoleTool && message.ToolCallID == "find_value":
 				return modelTurn{calls: []modelCall{{"rename_value", "edit", `{"path":"sample.go","old_string":"OldValue","new_string":"NewValue","replace_all":true}`}}}, true
 			case message.Role == wireRoleTool && message.ToolCallID == "long_output":

@@ -2,22 +2,29 @@ package terminal
 
 import (
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const reviewDetails keymap.Action = "details"
 
 func numberedOptions[T any](options []base.Option[T]) []base.Option[T] {
-	for i := range min(9, len(options)) {
-		options[i].Label = fmt.Sprintf("%d. %s", i+1, options[i].Label)
+	for i := range options {
+		options[i].Label = numberedLabel(i, options[i].Label)
 	}
 	return options
+}
+
+func numberedLabel(index int, label string) string {
+	if index >= 9 {
+		return label
+	}
+	return fmt.Sprintf("%d. %s", index+1, label)
 }
 
 func reviewListKeys(keys *keymap.Map) *keymap.Map {
@@ -26,7 +33,10 @@ func reviewListKeys(keys *keymap.Map) *keymap.Map {
 	return keys
 }
 
-func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custom *base.Text) bool {
+func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, question *questionForm) bool {
+	if question != nil {
+		question.follow()
+	}
 	key, ok := event.(input.Key)
 	if !ok || key.Transition != input.Press {
 		return false
@@ -51,54 +61,56 @@ func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, custo
 			return true
 		}
 	}
-	if action, _ := form.Keys().ActionFor(key); action == reviewDetails {
+	action, _ := form.Keys().ActionFor(key)
+	if action == reviewDetails {
 		p.showReviewDetails()
 		return true
 	}
-	if custom != nil && key.Typed() == "z" && form.Focused() != custom {
-		other := customQuestionChoice()
-		switch field := form.Focused().(type) {
-		case *base.Select[questionChoice]:
-			field.Choose(other)
-		case *base.MultiSelect[questionChoice]:
-			if values := field.Taken(); !slices.Contains(values, other) {
-				field.SetTaken(append(values, other))
-			}
-		default:
+	typed := key.Typed()
+	numbered := len(typed) == 1 && typed[0] >= '1' && typed[0] <= '9'
+	// A number changes the field only. Submission still goes through the form.
+	if question != nil {
+		switch {
+		case !question.choosing():
 			return false
+		case numbered:
+			question.chooseNumber(int(typed[0] - '1'))
+			return true
 		}
-		if err := custom.Element().RequestFocusFirst(); err != nil {
-			p.run.message("could not focus the custom answer: " + err.Error())
-		}
+		return p.questionInput(question, action, key)
+	}
+	field, ok := form.Focused().(*approvalChoices)
+	switch {
+	case !ok:
+		return false
+	case numbered:
+		field.chooseNumber(int(typed[0] - '1'))
 		return true
 	}
+	return p.approvalInput(field, key)
+}
 
-	typed := key.Typed()
-	if len(typed) != 1 || typed[0] < '1' || typed[0] > '9' {
-		if field, ok := form.Focused().(*approvalChoices); ok {
-			return p.approvalInput(field, key)
+// questionInput moves to the words when the choice needs them or the user
+// starts to write.
+func (p *interruptPrompts) questionInput(question *questionForm, action keymap.Action, key input.Key) bool {
+	var write bool
+	switch typed := key.Typed(); {
+	case action == base.Submit:
+		if !question.lacksWords() {
+			return false
 		}
-		return false
-	}
-	index := int(typed[0] - '1')
-	// A number changes the field only. Submission still goes through the form.
-	switch field := form.Focused().(type) {
-	case *approvalChoices:
-		field.chooseNumber(index)
-	case *base.Select[questionChoice]:
-		chooseNumber(field, index)
-	case *base.MultiSelect[questionChoice]:
-		if index < len(field.Options()) {
-			field.Do(base.SelectFirst)
-			for range index {
-				field.Do(base.SelectNext)
-			}
-			field.Toggle()
-		}
+	case action == otherAnswer && question.worded == customQuestionChoice():
+		question.choose(question.worded)
+	case question.takesWords() && typed != "" && typed != " " && typed != "j" && typed != "k":
+		write = true
 	default:
 		return false
 	}
-	return true
+	if err := question.words.Element().RequestFocusFirst(); err != nil {
+		p.run.message("could not focus the answer: " + err.Error())
+		return true
+	}
+	return !write || question.words.Handle(key)
 }
 
 func (p *interruptPrompts) approvalInput(field *approvalChoices, key input.Key) bool {
@@ -155,13 +167,17 @@ func (p *interruptPrompts) showReviewDetails() {
 	if p.questionnaire == nil {
 		return
 	}
-	field := p.questionnaire.Current().field
-	lines := []string{questionFieldLabel(field)}
-	for _, option := range numberedOptions(questionOptions(field)) {
-		lines = append(lines, option.Label)
+	review := p.questionnaire
+	body := p.questionContent(review)
+	for index, option := range review.options() {
+		if index == 0 {
+			body = append(body, kit.Gap(1))
+		}
+		number := text.Of(numberedLabel(index, ""), p.theme.Muted)
+		body = append(body, newMarkedText(number, option.label, p.theme.Text))
+		if option.description != "" {
+			body = append(body, kit.Indent{Body: kit.NewParagraph(option.description, p.theme.Muted), Left: number.Width()})
+		}
 	}
-	p.reader.open(&p.details, readerDocument{
-		Title:    p.questionnaire.Title(),
-		Sections: []toolSection{{Title: "Question details", Style: toolSectionParagraph, Text: strings.Join(lines, "\n\n")}},
-	})
+	p.reader.open(&p.details, readerDocument{Title: review.Title(), body: body, prose: true})
 }

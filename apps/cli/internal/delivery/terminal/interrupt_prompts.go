@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -36,9 +35,10 @@ type interruptPrompts struct {
 	syntax    highlight.Renderer
 	clipboard program.Clipboard
 
-	review      *interruptReview
-	keys        *keymap.Map
-	shell       *shellView
+	review *interruptReview
+	keys   *keymap.Map
+	shell  *shellView
+	// leaveReview returns to the dashboard that opened this review.
 	leaveReview func()
 	reader      *readerSurface
 	details     readerQuery
@@ -47,10 +47,11 @@ type interruptPrompts struct {
 	approvalOverride *conversation.ToolArgumentOverride
 	approvalEditor   *contextEditorSession
 	approvalPane     approvalPane
-	approvalDialog   *base.Dialog
+	approvalDialog   decisionSheet
 
 	questionnaire *questionnaire
 	reviewDialog  *base.Dialog
+	sheetTop      int
 }
 
 type interruptPromptsConfig struct {
@@ -65,39 +66,36 @@ type interruptPromptsConfig struct {
 	clipboard   program.Clipboard
 	shell       *shellView
 	reader      *readerSurface
+	leaveReview func()
 }
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
 		run: cfg.run, preview: cfg.preview, editContext: cfg.editContext, remember: cfg.remember,
-		shell: cfg.shell, reader: cfg.reader, keys: base.DefaultFormKeys(),
+		shell: cfg.shell, reader: cfg.reader, leaveReview: cfg.leaveReview, keys: base.DefaultFormKeys(),
 		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
 	p.keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
 	p.keys.SetPressOnly(reviewDetails, true)
+	p.keys.Bind(otherAnswer, input.Chord{Rune: 'z'})
+	p.keys.Bind(toggleAnswer, input.Chord{Code: input.Character, Rune: ' '})
 	p.approvalPane = approvalPane{
 		theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text),
 		inspect: p.showReviewDetails, notify: p.run.message,
 	}
 	p.approvalPane.initialize()
 	p.setApprovalForm(approvalAction{decision: protocol.DecisionAllow}, "")
-	p.approvalDialog = cfg.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   "Approval",
-			Content: p.approvalPane.Element(),
-			Preview: func(event scene.Event) scene.EventResult {
-				return event.Result(p.reviewInput(p.approvalPane.form.Controller(), event.Input(), nil))
-			},
-			CloseRequest: func() {
-				if leave := p.approvalPane.leave; leave != nil {
-					leave()
-				}
-			},
+	p.approvalDialog = p.newDecisionSheet(base.DialogConfig{
+		Title:   "Approval",
+		Content: p.approvalPane.Element(),
+		Preview: func(event scene.Event) scene.EventResult {
+			return event.Result(p.reviewInput(p.approvalPane.form.Controller(), event.Input(), nil))
 		},
-		Scope:  cfg.theme.Scope(),
-		Glyphs: cfg.glyphs,
-		Where:  layout.Placement{Anchor: layout.Bottom, Height: approvalDialogMaxRows},
-		Fit:    true,
+		CloseRequest: func() {
+			if leave := p.approvalPane.leave; leave != nil {
+				leave()
+			}
+		},
 	})
 	return p
 }
@@ -155,9 +153,9 @@ func (p *interruptPrompts) shortcut() reviewShortcut {
 		return reviewShortcut{}
 	case p.approval != nil && !p.approvalDialog.Open():
 		// One approval dialog serves multiple items in a review.
-		return reviewShortcut{p.approvalDialog, p.approval.ItemID, "approval"}
-	case p.questionnaire != nil && p.questionnaire.dialog != nil && !p.questionnaire.dialog.Open():
-		return reviewShortcut{p.questionnaire.dialog, p.questionnaire.itemID, "question"}
+		return reviewShortcut{p.approvalDialog.Dialog, p.approval.ItemID, "approval"}
+	case p.questionnaire != nil && p.questionnaire.sheet.Dialog != nil && !p.questionnaire.sheet.Open():
+		return reviewShortcut{p.questionnaire.sheet.Dialog, p.questionnaire.question.ItemID, "question"}
 	default:
 		return reviewShortcut{}
 	}
@@ -175,8 +173,8 @@ func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
 
 func (p *interruptPrompts) requestLabel() string {
 	if p.questionnaire != nil {
-		if p.questionnaire.planReview {
-			return p.questionnaire.title
+		if p.questionnaire.question.Plan != nil {
+			return p.questionnaire.Title()
 		}
 		return statusLineText(p.questionnaire.Current().field.Prompt)
 	}

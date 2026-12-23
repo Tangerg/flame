@@ -19,7 +19,6 @@ import (
 )
 
 const (
-	approvalDialogMaxRows = 28
 	approvalDetailMaxRows = 4
 	// Five rows reach from the first way to allow down to Deny once.
 	bothVerdictChoices     = 5
@@ -78,8 +77,7 @@ func (a *approvalPane) initialize() {
 			if a.form == nil {
 				return 0
 			}
-			rows := a.headingRows(width) + a.body.HeightForWidth(width) + 1 + a.form.HeightForWidth(width) + 2*a.gap
-			return max(standardDialogHeight-2, rows)
+			return a.headingRows(width) + a.body.HeightForWidth(width) + 1 + a.form.HeightForWidth(width) + 2*a.gap
 		}),
 	}, Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
 		formRows := 0
@@ -339,28 +337,29 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 // The form lays out fields in order, so the choices decide what is left for the
 // request above them and the feedback below. They keep a few rows at any size.
 // Blank rows and further choices follow once the request itself is in view.
-func (p *interruptPrompts) fitApproval(width, height int) {
+func (p *interruptPrompts) fitApproval(width, limit int) {
 	const (
-		reservedRows = 3 // dialog borders and the risk with the command
+		reservedRows = 1 // the risk with the command
 		gapRows      = 4
 	)
 	a := &p.approvalPane
 	form := a.form.Controller()
 	fixed := reservedRows + a.form.HeightForWidth(width) - a.choice.rows - form.Gap()
-
-	// Part of the conversation stays above the dialog.
-	limit := min(height, max(standardDialogHeight, height*3/4), approvalDialogMaxRows)
 	request := a.body.HeightForWidth(width)
 	spare := limit - fixed - gapRows
 	gap, choices := 1, a.choice.Len()
+	every := choices
+	if a.edited {
+		every++ // An edited request keeps its key hints below the choices.
+	}
 	switch {
-	case spare > request+choices:
+	case spare >= request+every:
 	case spare > min(request, approvalPreviewRows)+bothVerdictChoices:
 		choices = min(choices, bothVerdictChoices)
 	case spare+gapRows > request+bothVerdictChoices:
 		gap, choices = 0, min(choices, bothVerdictChoices)
 	default:
-		gap, choices = 0, min(height-fixed-1, compactApprovalChoices)
+		gap, choices = 0, min(limit-fixed-1, compactApprovalChoices)
 	}
 	a.gap = gap
 	form.SetGap(gap)
@@ -384,13 +383,13 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 				return p.answerApproval(selected.Value, id)
 			},
 		},
-		Scope:  p.approvalPane.theme.Scope(),
+		Scope:  hintTheme(p.approvalPane.theme).Scope(),
 		Glyphs: p.approvalPane.glyphs,
 		Hints:  reviewHints(),
 	})
 	p.approvalPane.setForm(dressed, choice, reason, func() {
 		if !p.backInterrupt() {
-			p.park(p.approvalDialog)
+			p.park(p.approvalDialog.Dialog)
 		}
 	})
 }

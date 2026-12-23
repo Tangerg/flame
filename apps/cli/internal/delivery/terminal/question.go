@@ -3,28 +3,28 @@ package terminal
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const questionChoiceRows = 5
-
+// questionnaire asks one field at a time. A plan review shows its decision and
+// the reason for it together.
 type questionnaire struct {
-	planReview bool
-	itemID     string
-	title      string
-	contract   questioncontract.Contract
-	responses  []questionResponse
-	current    int
-	dialog     *base.Dialog
+	question  conversation.Question
+	contract  questioncontract.Contract
+	responses []questionResponse
+	current   int
+	sheet     decisionSheet
+	form      *questionForm
 }
 
 type questionResponse struct {
@@ -61,8 +61,7 @@ func newQuestionnaire(question conversation.Question, previous conversation.Answ
 		return nil, err
 	}
 	review := &questionnaire{
-		planReview: question.Plan != nil, itemID: question.ItemID, title: question.Title, contract: contract,
-		responses: make([]questionResponse, len(question.Fields)),
+		question: question, contract: contract, responses: make([]questionResponse, len(question.Fields)),
 	}
 	answer, hasPrevious := previous.(conversation.QuestionAnswer)
 	if previous != nil && !hasPrevious {
@@ -124,24 +123,15 @@ func (q *questionnaire) Current() *questionResponse {
 }
 
 func (q *questionnaire) dismissField() {
-	if dialog := q.dialog; dialog != nil {
-		q.dialog = nil
+	if dialog := q.sheet.Dialog; dialog != nil {
+		q.sheet, q.form = decisionSheet{}, nil
 		dialog.Dismiss()
 	}
 }
 
 func (q *questionnaire) Advance() bool {
 	q.dismissField()
-	if q.planReview && q.current == 0 && len(q.responses) > 1 {
-		selected := q.responses[0].single
-		for _, choice := range q.responses[0].field.Options {
-			if selected.kind == offeredChoice && selected.value == choice.Label && choice.ID == string(protocol.DecisionApprovePlan) {
-				q.responses[1].text = ""
-				return false
-			}
-		}
-	}
-	if q.current+1 >= len(q.responses) {
+	if q.question.Plan != nil || q.current+1 >= len(q.responses) {
 		return false
 	}
 	q.current++
@@ -158,16 +148,81 @@ func (q *questionnaire) Back() bool {
 }
 
 func (q *questionnaire) Title() string {
-	if len(q.responses) <= 1 {
-		return q.title
+	title := q.question.Title
+	if q.question.Plan != nil {
+		return title
 	}
-	return fmt.Sprintf("%s · %d/%d", q.title, q.current+1, len(q.responses))
+	if len(q.responses) > 1 {
+		title += fmt.Sprintf("%s%d/%d", format.Separator, q.current+1, len(q.responses))
+	}
+	if header := q.Current().field.Header; header != "" {
+		title += format.Separator + header
+	}
+	return statusLineText(title)
 }
 
-func (q *questionnaire) Answer() (conversation.QuestionAnswer, error) {
-	answer := conversation.QuestionAnswer{Values: make([][]string, len(q.responses))}
-	for index := range q.responses {
-		values, err := q.responses[index].values()
+func (q *questionnaire) planDecision(decision protocol.AnswerDecision) questionChoice {
+	for _, option := range q.responses[0].field.Options {
+		if option.ID == string(decision) {
+			return offeredQuestionChoice(option.Label)
+		}
+	}
+	return questionChoice{}
+}
+
+// collect returns the responses with the edits in the visible form.
+func (q *questionnaire) collect() []questionResponse {
+	responses := slices.Clone(q.responses)
+	response := &responses[q.current]
+	if q.form.single != nil {
+		chosen, _ := q.form.single.Chosen()
+		response.single = chosen.Value
+	}
+	if q.form.multiple != nil {
+		response.multiple = q.form.multiple.Taken()
+	}
+	if q.form.words == nil {
+		return responses
+	}
+	words := q.form.words.Text()
+	switch {
+	case q.question.Plan != nil:
+		if response.single == q.planDecision(protocol.DecisionApprovePlan) {
+			words = ""
+		}
+		responses[1].text = words
+	case response.field.Kind == conversation.QuestionText:
+		response.text = words
+	default:
+		response.custom = words
+	}
+	return responses
+}
+
+func (q *questionnaire) check() error {
+	responses := q.collect()
+	if q.question.Plan != nil {
+		answer, err := answerQuestion(responses)
+		if err != nil {
+			return err
+		}
+		return conversation.ValidateAnswer(q.question, answer)
+	}
+	values, err := responses[q.current].values()
+	if err != nil {
+		return err
+	}
+	err = q.contract.ValidateField(q.current, values)
+	if field, ok := errors.AsType[*questioncontract.FieldError](err); ok {
+		return field.Cause
+	}
+	return err
+}
+
+func answerQuestion(responses []questionResponse) (conversation.QuestionAnswer, error) {
+	answer := conversation.QuestionAnswer{Values: make([][]string, len(responses))}
+	for index := range responses {
+		values, err := responses[index].values()
 		if err != nil {
 			return conversation.QuestionAnswer{}, fmt.Errorf("answer question field %d: %w", index+1, err)
 		}
@@ -188,7 +243,8 @@ func (q *questionResponse) values() ([]string, error) {
 		case offeredChoice:
 			return []string{q.single.value}, nil
 		case customChoice:
-			return []string{q.custom}, nil
+			custom, err := q.customValue()
+			return []string{custom}, err
 		case skippedChoice:
 			return []string{}, nil
 		default:
@@ -208,12 +264,24 @@ func (q *questionResponse) multipleValues() ([]string, error) {
 		case offeredChoice:
 			values = append(values, choice.value)
 		case customChoice:
-			values = append(values, q.custom)
+			custom, err := q.customValue()
+			if err != nil {
+				return nil, err
+			}
+			values = append(values, custom)
 		default:
 			return nil, errors.New("multiple-choice editor contains an unsupported selection")
 		}
 	}
 	return values, nil
+}
+
+func (q *questionResponse) customValue() (string, error) {
+	custom := strings.TrimSpace(q.custom)
+	if custom == "" {
+		return "", errors.New("write your own answer or choose another one")
+	}
+	return custom, nil
 }
 
 func (p *interruptPrompts) prepareQuestion(question conversation.Question, previous conversation.Answer) {
@@ -228,155 +296,60 @@ func (p *interruptPrompts) prepareQuestion(question conversation.Question, previ
 
 func (p *interruptPrompts) prepareQuestionField() {
 	review := p.questionnaire
-	response := review.Current()
-	fields, err := p.buildQuestionFields(response)
+	form, err := p.newQuestionForm(review)
 	if err != nil {
 		p.run.fail(err)
 		return
 	}
-	review.dialog = p.newQuestionDialog(review, fields)
-}
-
-type questionFields struct {
-	answer base.Field
-	custom *base.Text
-}
-
-func (q questionFields) list() []base.Field {
-	if q.custom == nil {
-		return []base.Field{q.answer}
-	}
-	return []base.Field{q.answer, q.custom}
-}
-
-func (p *interruptPrompts) buildQuestionFields(response *questionResponse) (questionFields, error) {
-	field := response.field
-	label := questionFieldLabel(field)
-	text := func(value, name, hint string) *base.Text {
-		editor := base.NewText(base.TextConfig{Label: name, Placeholder: hint, Initial: value})
-		editor.SetClipboard(p.clipboard)
-		return editor
-	}
-	var fields questionFields
-	switch field.Kind {
-	case conversation.QuestionText:
-		fields.answer = text(response.text, label, "Leave empty to skip this field")
-	case conversation.QuestionSingle:
-		options := append(questionOptions(field), base.Option[questionChoice]{Label: "Skip this field", Value: skippedQuestionChoice()})
-		fields.answer = base.NewSelect(base.SelectConfig[questionChoice]{
-			Label: label, Initial: response.single, Options: numberedOptions(options),
-			Keys: reviewListKeys(base.DefaultListKeys()), Rows: min(len(options), questionChoiceRows), Same: base.Equal[questionChoice],
-		})
-	case conversation.QuestionMulti:
-		options := questionOptions(field)
-		fields.answer = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{
-			Label: label, Initial: response.multiple, Options: numberedOptions(options),
-			Keys: reviewListKeys(base.DefaultMultiSelectKeys()), Rows: min(len(options), questionChoiceRows), Same: base.Equal[questionChoice],
-		})
-	default:
-		return questionFields{}, errors.New("runtime returned an unsupported question field kind")
-	}
-	if field.AllowCustom {
-		fields.custom = text(response.custom, "Custom answer", "One value when Other is selected; commas are kept")
-	}
-	return fields, nil
-}
-
-func questionFieldLabel(specification conversation.QuestionField) string {
-	if specification.Header == "" {
-		return specification.Prompt
-	}
-	return specification.Header + " — " + specification.Prompt
-}
-
-func (p *interruptPrompts) newQuestionDialog(review *questionnaire, fields questionFields) *base.Dialog {
-	hints := reviewHints()
-	if fields.custom != nil {
-		hints = append(hints, base.FocusNext)
-	}
-	form := kit.FormConfig{
+	current := func() bool { return p.questionnaire == review && review.form == form }
+	form.Form = kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Keys:   p.keys,
-			Fields: fields.list(),
-			Title:  p.review.SubmissionFailure(),
-		},
-		Scope:  p.theme.Scope(),
-		Glyphs: p.glyphs,
-		Hints:  hints,
-	}
-	response := review.Current()
-	collect := func() questionResponse {
-		candidate := *response
-		switch field := fields.answer.(type) {
-		case *base.Text:
-			candidate.text = field.Text()
-		case *base.Select[questionChoice]:
-			chosen, _ := field.Chosen()
-			candidate.single = chosen.Value
-		case *base.MultiSelect[questionChoice]:
-			candidate.multiple = field.Taken()
-		}
-		if fields.custom != nil {
-			candidate.custom = fields.custom.Text()
-		}
-		return candidate
-	}
-	form.Behavior.Check = func() error {
-		candidate := collect()
-		values, err := candidate.values()
-		if err != nil {
-			return err
-		}
-		return review.contract.ValidateField(review.current, values)
-	}
-	var dialog *base.Dialog
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if p.questionnaire == review && review.dialog == dialog {
-			*response = collect()
-			p.advanceQuestionnaire(review)
-		}
-		return scene.Applied, nil
-	}
-	dressed := kit.NewForm(form)
-	leave := func() {
-		if p.questionnaire != review || review.dialog != dialog {
-			return
-		}
-		if !p.canGoBack() {
-			p.park(dialog)
-			return
-		}
-		*response = collect()
-		if review.Back() {
-			p.openQuestionField()
-		} else {
-			p.cancelQuestionnaire()
-		}
-	}
-	title := review.Title()
-	if response.field.Kind == conversation.QuestionMulti {
-		title += " · Space to toggle"
-	}
-	if response.field.Kind != conversation.QuestionSingle {
-		title += " · empty skips"
-	}
-	if fields.custom != nil {
-		title += " · z other"
-	}
-	dialog = p.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   title,
-			Content: dressed.Element(), CloseRequest: leave,
-			Preview: func(event scene.Event) scene.EventResult {
-				return event.Result(p.reviewInput(dressed.Controller(), event.Input(), fields.custom))
+			Keys: p.keys, Fields: form.fields(), Check: review.check,
+			Submit: func(base.SubmissionID) (scene.ActionState, error) {
+				if current() {
+					review.responses = review.collect()
+					p.advanceQuestionnaire(review)
+				}
+				return scene.Applied, nil
 			},
 		},
-		Scope:  p.theme.Scope(),
-		Glyphs: p.glyphs,
-		Where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		Fit:    true,
+		Scope: hintTheme(p.theme).Scope(), Glyphs: p.glyphs, Hints: form.hints(),
 	})
-	return dialog
+	form.pane = newConfirmationContent(p.theme, p.questionContent(review), form.Form)
+	review.form = form
+	review.sheet = p.newDecisionSheet(base.DialogConfig{
+		Title: review.Title(), Content: form.pane.Element(),
+		CloseRequest: func() {
+			switch {
+			case !current():
+			case !p.canGoBack():
+				p.park(review.sheet.Dialog)
+			default:
+				review.responses = review.collect()
+				if review.Back() {
+					p.openQuestionField()
+				} else {
+					p.cancelQuestionnaire()
+				}
+			}
+		},
+		Preview: func(event scene.Event) scene.EventResult {
+			return event.Result(p.reviewInput(form.Controller(), event.Input(), form))
+		},
+	})
+}
+
+func (p *interruptPrompts) questionContent(review *questionnaire) kit.Stack {
+	var content kit.Stack
+	if failure := p.review.SubmissionFailure(); failure != "" {
+		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger), kit.Gap(1)}
+	}
+	if plan := review.question.Plan; plan != nil {
+		glyphs := p.glyphs
+		glyphs.Free = glyphs.Bullet // The choices below use the open mark.
+		return append(content, planSteps(p.theme, glyphs, plan.Steps)...)
+	}
+	return append(content, kit.NewParagraph(review.Current().field.Prompt, p.theme.Strong))
 }
 
 func (p *interruptPrompts) openQuestionField() {
@@ -393,7 +366,7 @@ func (p *interruptPrompts) advanceQuestionnaire(review *questionnaire) {
 		p.openQuestionField()
 		return
 	}
-	answer, err := review.Answer()
+	answer, err := answerQuestion(review.responses)
 	if err != nil {
 		p.run.fail(err)
 		return
@@ -408,19 +381,25 @@ func (p *interruptPrompts) cancelQuestionnaire() {
 	p.abort("question canceled by the terminal user")
 }
 
-func questionOptions(field conversation.QuestionField) []base.Option[questionChoice] {
-	out := make([]base.Option[questionChoice], 0, len(field.Options)+1)
+type questionOption struct {
+	label       string
+	description string
+	value       questionChoice
+}
+
+func (q *questionnaire) options() []questionOption {
+	field := q.Current().field
+	options := make([]questionOption, 0, len(field.Options)+2)
 	for _, option := range field.Options {
-		label := option.Label
-		if option.Description != "" {
-			label += " — " + option.Description
-		}
-		out = append(out, base.Option[questionChoice]{Label: label, Value: offeredQuestionChoice(option.Label)})
+		options = append(options, questionOption{option.Label, option.Description, offeredQuestionChoice(option.Label)})
 	}
 	if field.AllowCustom {
-		out = append(out, base.Option[questionChoice]{Label: "Other — provide a custom answer", Value: customQuestionChoice()})
+		options = append(options, questionOption{label: "Other", value: customQuestionChoice()})
 	}
-	return out
+	if field.Kind == conversation.QuestionSingle && q.question.Plan == nil {
+		options = append(options, questionOption{label: "Skip", value: skippedQuestionChoice()})
+	}
+	return options
 }
 
 func fieldOffers(field conversation.QuestionField, value string) bool {

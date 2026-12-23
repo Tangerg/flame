@@ -267,7 +267,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "5. Deny once")
 	writeTerminalInput(t, session, "1\t123jkz_NARROW_APPROVAL_MARKER")
 	narrow := waitForVisibleTerminalText(t, session, "╭─Approve ", "NARROW_APPROVAL_MARKER")
-	requireFullViewportDialog(t, narrow, "Approve ")
+	requireDecisionSheet(t, narrow, "Approve ")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "tab approval")
 	if pending := readPTYSession(t, observePTYRuntime(t, hosted.remote)).Interrupts; len(pending) != 1 {
@@ -606,13 +606,13 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "search cleared", "tab question")
 	writeTerminalInput(t, session, "\x03\t")
-	waitForVisibleTerminalText(t, session, "Question · 1/3", "Review the proposal")
+	waitForVisibleTerminalText(t, session, "exercise the question branch", "Question · 1/3", "Review the proposal")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Choose platform", "Linux")
-	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "Choose platform", "● 1. Linux", "Your own answer")
+	writeTerminalInput(t, session, "\tFreeBSD\r")
 	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration")
 	writeTerminalInput(t, session, " \r")
-	waitForVisibleTerminalText(t, session, "branch completed", "enter send", "keep draft 2!")
+	waitForVisibleTerminalText(t, session, "FreeBSD", "branch completed", "enter send", "keep draft 2!")
 	writeTerminalInput(t, session, " here")
 	waitForVisibleTerminalText(t, session, "keep draft 2 here!")
 	writeTerminalInput(t, session, "\t\x1bm")
@@ -2099,12 +2099,12 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 }
 
 func reviewedChoices(block conversation.Block, checks string) bool {
-	return block.Kind == conversation.BlockNotice && strings.Contains(block.Text, "Describe intent · ship safely\n") && strings.Contains(block.Text, "Choose platform · Darwin\n") && strings.HasSuffix(block.Text, "Choose checks · "+checks)
+	return block.Kind == conversation.BlockNotice && block.Text == "Describe intent\n  ship safely\nChoose platform\n  Darwin\nChoose checks\n  "+checks
 }
 
 func confirmEditedApproval(t *testing.T, session *ptytest.Session) {
 	t.Helper()
-	waitForVisibleTerminalText(t, session, "Approval preview", "printf edited", "workspace", "Confirm")
+	waitForVisibleTerminalText(t, session, "╭─Allow edited · workspace", "this command without asking again in this workspace", "printf edited", "Allow and remember")
 	writeTerminalInput(t, session, "\x1b[B\r")
 }
 
@@ -2136,7 +2136,7 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 			writeTerminalInput(t, session, "ship safely\r")
 			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "Linux")
 			writeTerminalInput(t, session, "2\x06")
-			waitForVisibleTerminalText(t, session, "esc close", "Question details", "2. Darwin")
+			waitForVisibleTerminalText(t, session, "esc close", "Choose platform", "2. Darwin")
 			writeTerminalInput(t, session, "\x1b")
 			waitForVisibleTerminalText(t, session, "╭─Question · 2/3", "Choose platform", "enter submit")
 			writeTerminalInput(t, session, "\r")
@@ -2224,19 +2224,25 @@ func writeTerminalInput(t *testing.T, session *ptytest.Session, value string) {
 	}
 }
 
-func requireFullViewportDialog(t *testing.T, screen *ptytest.Screen, title string) {
+// The sheet reaches the last row and nothing of the composer shows through it.
+func requireDecisionSheet(t *testing.T, screen *ptytest.Screen, title string) {
 	t.Helper()
 	rows := screen.Rows()
-	if len(rows) < 2 || !strings.HasPrefix(rows[0], "╭─"+title) || !strings.HasSuffix(rows[0], "╮") {
-		t.Fatalf("dialog does not own its top viewport edge:\n%s", strings.Join(rows, "\n"))
+	top := slices.IndexFunc(rows, func(row string) bool { return strings.HasPrefix(strings.TrimSpace(row), "╭─"+title) })
+	if top < 0 {
+		t.Fatalf("no decision sheet:\n%s", strings.Join(rows, "\n"))
 	}
-	for index, row := range rows[1 : len(rows)-1] {
-		if !strings.HasPrefix(row, "│") || !strings.HasSuffix(row, "│") {
-			t.Fatalf("dialog row %d leaked the covered interface:\n%s", index+1, strings.Join(rows, "\n"))
+	frame := func(row, left, right string) bool {
+		row = strings.TrimSpace(row)
+		return strings.HasPrefix(row, left) && strings.HasSuffix(row, right)
+	}
+	for index, row := range rows[top+1 : len(rows)-1] {
+		if !frame(row, "│", "│") {
+			t.Fatalf("sheet row %d leaked the covered interface:\n%s", index+1, strings.Join(rows, "\n"))
 		}
 	}
-	if !strings.HasPrefix(rows[len(rows)-1], "╰") || !strings.HasSuffix(rows[len(rows)-1], "╯") {
-		t.Fatalf("dialog does not own its bottom viewport edge:\n%s", strings.Join(rows, "\n"))
+	if !frame(rows[top], "╭", "╮") || !frame(rows[len(rows)-1], "╰", "╯") {
+		t.Fatalf("the sheet frame is broken:\n%s", strings.Join(rows, "\n"))
 	}
 }
 

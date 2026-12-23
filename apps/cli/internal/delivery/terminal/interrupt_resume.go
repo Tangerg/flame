@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"strings"
@@ -166,14 +165,21 @@ func (a *app) previewApproval(prompts *interruptPrompts, answer conversation.App
 			form.Controller().Settle(id, base.SubmissionOutcome{Cancelled: true})
 			return
 		}
-		content, problem := approvalPreviewContent(preview, err)
+		content, problem := approvalPreviewContent(preview, answer.ArgumentOverride != nil, err)
 		if !form.Controller().Settle(id, base.SubmissionOutcome{Err: problem}) || problem != nil {
 			return
 		}
 		if !shown.Valid() || !prompts.approvalDialog.Foreground() {
 			return
 		}
-		a.confirm.askWhile("Approval preview", "Apply this decision and its effects?", "Confirm", content, current, func() {
+		question, action := "Run the edited request?", "Allow edited"
+		if preview.Rule != nil {
+			question, action = "Remember this decision?", "Allow and remember"
+			if preview.Decision == protocol.ApprovalRuleDecisionDeny {
+				action = "Deny and remember"
+			}
+		}
+		a.confirm.askWhile(prompts.approvalPane.decision().String(), question, action, content, current, func() {
 			answer.Preview = &preview.Preview
 			prompts.acceptAnswer(answer)
 		})
@@ -191,7 +197,7 @@ func (e approvalPreviewError) Error() string {
 	return "approval preview failed · " + statusLineText(e.cause.Error())
 }
 
-func approvalPreviewContent(preview *protocol.ApprovalPreview, err error) (string, error) {
+func approvalPreviewContent(preview *protocol.ApprovalPreview, edited bool, err error) (string, error) {
 	switch {
 	case err != nil:
 		return "", approvalPreviewError{err}
@@ -199,14 +205,47 @@ func approvalPreviewContent(preview *protocol.ApprovalPreview, err error) (strin
 		return "", fmt.Errorf("conflicting approval rules · %s", statusLineText(strings.Join(preview.Conflicts, ", ")))
 	}
 	proposal := preview.Proposal
-	content := fmt.Sprintf("%s · %s\nTarget: %s\nRisk: %s · %s\nArguments:\n%s",
-		preview.Decision, proposal.Tool.Name, proposal.TargetLabel, proposal.Risk.Level, approvalReasons(proposal.Risk.Reasons), proposal.Arguments)
-	if preview.Rule != nil {
-		rule, err := json.Marshal(preview.Rule, json.Deterministic(true))
-		if err != nil {
-			return "", err
-		}
-		content += "\nRemembered rule:\n" + string(rule)
+	arguments := prettyJSON(proposal.Arguments)
+	paragraphs := []string{approvalRisk(proposal.Risk.Level) + "  " + approvalReasons(proposal.Risk.Reasons)}
+	if rule := preview.Rule; rule != nil {
+		effect, subject := rememberedRule(*rule, arguments)
+		paragraphs = append(paragraphs, effect, subject)
+		edited = edited && subject != arguments
 	}
-	return content, nil
+	if edited {
+		paragraphs = append(paragraphs, "Edited arguments\n"+arguments)
+	}
+	return strings.Join(nonEmptyStrings(paragraphs), "\n\n"), nil
+}
+
+// rememberedRule says what a rule will decide from now on, and for what.
+func rememberedRule(rule protocol.RuleSpec, arguments string) (effect, subject string) {
+	verb, span := "Allow", "in this session"
+	if rule.Decision == protocol.ApprovalRuleDecisionDeny {
+		verb = "Deny"
+	}
+	switch rule.Scope {
+	case protocol.ApprovalRuleScopeWorkspace:
+		span = "in this workspace"
+	case protocol.ApprovalRuleScopeGlobal:
+		span = "in every workspace"
+	case protocol.ApprovalRuleScopeSession:
+	}
+	what := "every " + rule.Tool.Name + " call"
+	if rule.Subject.Kind != protocol.ApprovalSubjectAll {
+		subject = rule.Subject.Value
+		switch rule.Subject.Field {
+		case protocol.MatchTools:
+			what, subject = "calls to these tools", strings.Join(rule.Subject.Names, "\n")
+		case protocol.MatchArguments:
+			what, subject = rule.Tool.Name+" with these arguments", arguments
+		case protocol.MatchCommand, protocol.MatchPath:
+			what = "this " + string(rule.Subject.Field)
+			if rule.Subject.Kind == protocol.ApprovalSubjectGlob {
+				what = "any " + string(rule.Subject.Field) + " that matches"
+			}
+			what = rule.Tool.Name + " for " + what
+		}
+	}
+	return fmt.Sprintf("%s %s without asking again %s.", verb, what, span), subject
 }

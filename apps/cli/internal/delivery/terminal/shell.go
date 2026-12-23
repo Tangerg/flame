@@ -64,6 +64,7 @@ type shellView struct {
 	transcript *transcriptView
 	prompt     *promptView
 	sidebar    sidebarMode
+	covered    int
 }
 
 type sidebarMode uint8
@@ -229,6 +230,14 @@ func (s *shellView) reflowDraft(width, height int) {
 	}
 }
 
+// cover ends the conversation above a request that takes the composer's place.
+func (s *shellView) cover(rows int) {
+	if s.covered != rows {
+		s.covered = rows
+		s.rows.Element().Invalidate()
+	}
+}
+
 func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) []image.Rectangle {
 	const (
 		chat = iota
@@ -281,18 +290,27 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	if planRows > 0 {
 		planRows += gap
 	}
+	statusRows, covered := 1+promptGap, s.covered
+	if finding || space.Y-covered < headerRows+2*gap+chatGap+conversationMinRows {
+		covered = 0
+	}
+	if covered > 0 {
+		queueRows, planRows, statusRows, promptGap, hintRows = 0, 0, 0, 0, 0
+	}
 	budget := space.Y - headerRows - queueRows - 1 - hintRows - promptGap - 3*gap - chatGap - conversationMinRows
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
 	editor := layout.Fixed(1)
 	if finding {
 		editor = layout.Fixed(findBarHeight)
+	} else if covered > 0 {
+		editor = layout.Fixed(covered - gap)
 	} else if !density.usesMinimalPrompt() {
 		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
 	}
 	slots := []layout.Slot{
 		chat: {Size: layout.Flex(1)},
 		plan: {Size: layout.Fixed(planRows)}, queue: {Size: layout.Fixed(queueRows)},
-		status: {Size: layout.Fixed(1 + promptGap)}, prompt: {Size: editor, Of: items[prompt].Element},
+		status: {Size: layout.Fixed(statusRows)}, prompt: {Size: editor, Of: items[prompt].Element},
 		hints: {Size: layout.Fixed(hintRows)},
 	}
 	areas := make([]image.Rectangle, len(items))

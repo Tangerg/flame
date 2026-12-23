@@ -20,26 +20,27 @@ func reviewTarget(request protocol.Request) conversation.ReviewTarget {
 	return target
 }
 
+const (
+	questionTitle   = "Question"
+	planReviewTitle = "Plan review"
+)
+
 func projectQuestion(request protocol.Request) (conversation.Question, error) {
-	q := conversation.Question{ReviewTarget: reviewTarget(request), Title: "Question"}
+	q := conversation.Question{ReviewTarget: reviewTarget(request), Title: questionTitle}
 	if request.Kind == protocol.RequestPlanReview {
-		q.Title = "Plan review"
+		q.Title = planReviewTitle
 		q.Plan = conversation.ClonePlan(request.Options.Plan)
 		if q.Plan == nil {
 			return q, runtimeContractViolation("plan review has no plan")
 		}
-		prompt := request.Prompt
-		for _, step := range q.Plan.Steps {
-			prompt += "\n• " + step.Description
-		}
-		choice := conversation.QuestionField{Prompt: prompt, Header: "Review plan", Kind: conversation.QuestionSingle}
+		choice := conversation.QuestionField{Prompt: request.Prompt, Kind: conversation.QuestionSingle}
 		for _, decision := range request.Options.Allowed {
 			label := ""
 			switch decision {
 			case protocol.DecisionApprovePlan:
-				label = "Approve this Plan"
+				label = "Approve plan"
 			case protocol.DecisionRequestChanges:
-				label = "Keep Plan mode and request changes"
+				label = "Request changes"
 			case protocol.DecisionRejectPlan:
 				label = "Reject plan"
 			default:
@@ -47,7 +48,7 @@ func projectQuestion(request protocol.Request) (conversation.Question, error) {
 			}
 			choice.Options = append(choice.Options, protocol.Choice{ID: string(decision), Label: label})
 		}
-		q.Fields = []conversation.QuestionField{choice, {Prompt: "Reason (required for changes, leave blank for approval)", Kind: conversation.QuestionText}}
+		q.Fields = []conversation.QuestionField{choice, {Prompt: "Reason", Kind: conversation.QuestionText}}
 		return q, q.Validate()
 	}
 	for _, field := range request.Options.Fields {
@@ -68,6 +69,61 @@ func projectQuestion(request protocol.Request) (conversation.Question, error) {
 		q.Fields = append(q.Fields, f)
 	}
 	return q, q.Validate()
+}
+
+// settledQuestion puts each question beside its answer. Runtime joins the
+// questions line by line and omits the skipped ones from its result, so they
+// pair up only while every question is one line.
+func settledQuestion(body protocol.ItemBody) string {
+	var values []protocol.Value
+	outcome := "Not answered"
+	for _, resolution := range body.Decisions {
+		switch protocol.AnswerDecision(resolution.Decision) {
+		case protocol.DecisionAnswer:
+			values, outcome = resolution.Values, ""
+		case protocol.DecisionDecline:
+			outcome = "Declined"
+		}
+	}
+	questions, answers := strings.Split(body.Prompt, "\n"), body.Result
+	if len(values) != len(questions) {
+		lines := []string{body.Prompt}
+		for _, answer := range answers {
+			lines = append(lines, "  "+answer.Text)
+		}
+		if outcome != "" {
+			lines = append(lines, "  "+outcome)
+		}
+		return strings.Join(lines, "\n")
+	}
+	lines := make([]string, 0, 2*len(questions))
+	for index, value := range values {
+		answer := "Skipped"
+		if len(answers) > 0 && (value.Text != nil || value.ChoiceID != "" || len(value.ChoiceIDs) > 0 || value.CustomText != nil) {
+			answer = strings.TrimPrefix(answers[0].Text, questions[index]+" · ")
+			answers = answers[1:]
+		}
+		lines = append(lines, questions[index], "  "+answer)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func settledPlanReview(body protocol.ItemBody) string {
+	outcome := "Not reviewed"
+	for _, resolution := range body.Decisions {
+		switch protocol.AnswerDecision(resolution.Decision) {
+		case protocol.DecisionApprovePlan:
+			outcome = "Approved"
+		case protocol.DecisionRequestChanges:
+			outcome = "Changes requested"
+		case protocol.DecisionRejectPlan:
+			outcome = "Rejected"
+		}
+		if resolution.Reason != "" {
+			outcome += " · " + resolution.Reason
+		}
+	}
+	return outcome
 }
 
 func projectRequest(req protocol.Request, block conversation.Block) (conversation.Interrupt, error) {

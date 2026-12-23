@@ -457,18 +457,25 @@ you reviewed as a condition and reloads the list. The CLI equivalent is
 The server acknowledges the request in either case. Check the list for the
 result.
 
-In an approval or question, press `Ctrl+F` for the full request or question
-and its options. In that reader, `Ctrl+F` searches the content and `Esc` returns
-to the form. On a choice list, use the arrows, `j` / `k` or the displayed
-numbers `1` through `9`. Numbers select one choice or toggle a check. Press
-`z` to write a custom answer when offered. Text fields accept these keys as
-text. Press `Enter` to submit the step. Groups still require a final review.
+An approval, question or plan review takes the composer's place. The
+conversation ends above it, and the mouse wheel still scrolls it there. Press
+`Ctrl+F` for the full request or question and its options. In that reader,
+`Ctrl+F` searches the content and `Esc` returns to the form. On a choice list,
+use the arrows, `j` / `k` or the displayed numbers `1` through `9`. Numbers
+select one choice or toggle a check. Press `z`, or `Enter` on Other, to write
+your own answer when offered. Writing one selects Other. Text fields accept
+these keys as text. Press `Enter` to submit the step. Groups still require a
+final review.
+
+A plan review lists the steps above the decision. To request changes, select
+that choice and describe them. A reason is optional when you reject the plan.
+The conversation then keeps your decision, and each answer below its question.
 
 When Runtime flags a catastrophic command, the form starts on Deny once,
 even if you configured a broader remember scope. You can change the choice.
-The approval opens across the bottom of the terminal and shows the
-command or proposed changes above the decision. If only one preview row
-fits, it shows the first nonblank line of the shell command. After an edit, the
+The approval shows the command or proposed changes above the decision. If
+only one preview row fits, it shows the first nonblank line of the shell
+command. After an edit, the
 short preview follows the choice between allowing the replacement and
 denying the original. In a scrollable comparison, selecting Deny also
 shows the original command next to the choices. The dialog leaves out raw
@@ -479,7 +486,8 @@ without moving the choice. Press `1`–`4` to select Allow or `5`–`8` to selec
 Deny. If the window is too short to list the selected decision, the heading
 shows it with its scope. When the opposite decision is out of sight, click it
 in the heading to select it for this request only, even from a global choice.
-Press `Enter` to submit.
+Press `Enter` to submit. Before a remembered decision or an edit applies,
+confirm what the rule covers or the arguments that will run.
 On an approval choice, `Left` and `Right` narrow or widen the scope within
 the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
 compare the replacement with the original. The heading identifies which

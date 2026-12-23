@@ -313,7 +313,6 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 	if warning := outcomeWarning(latest.Outcome); warning != "" {
 		add(warning, theme.Warning)
 	}
-	pending := pendingApprovals(snapshot.Interrupts)
 	for _, block := range slices.Backward(snapshot.Transcript) {
 		if block.RunID != latest.ID || block.Redacted {
 			continue
@@ -331,8 +330,9 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 			if preview.activity, err = presentation.present(block); err != nil {
 				return nil, err
 			}
-			if tool, ok := preview.activity[0].(*toolBlock); ok && pending[conversation.BlockKey(block.RunID, block.ID)] {
-				tool.rows[0].awaitingApproval = true
+			if tool, ok := preview.activity[0].(*toolBlock); ok {
+				key := conversation.BlockKey(block.RunID, block.ID)
+				tool.rows[0].awaiting = awaitedFromUser(snapshot.Interrupts, block.RunID, key, block.Tool.Builtin())
 				tool.refresh(&tool.rows[0])
 			}
 		}

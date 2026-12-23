@@ -298,10 +298,9 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 
 func (a *app) prepareFrame(width, height int) (bool, error) {
 	a.shell.reflowDraft(width, height)
-	for _, prompts := range []*interruptPrompts{a.prompts, a.sessions.review} {
-		if prompts != nil && prompts.approvalDialog.Open() {
-			prompts.fitApproval(width, height)
-		}
+	a.shell.cover(a.prompts.fitDecision(width, height))
+	if review := a.sessions.review; review != nil {
+		review.fitDecision(width, height)
 	}
 	return true, nil
 }
@@ -368,11 +367,11 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 	})
 }
 
-func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyphs) *interruptPrompts {
+func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyphs, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, preview: a.previewApproval, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.appearance.syntax,
-		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader,
+		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
 }
 
@@ -415,7 +414,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.reader = newReaderSurface(readerConfig)
 	a.reviewReader = newReaderSurface(readerConfig)
 	a.activity.reader = a.reader
-	a.prompts = a.interruptForms(a.runs, theme, glyphs)
+	a.prompts = a.interruptForms(a.runs, theme, glyphs, nil)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)

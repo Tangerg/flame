@@ -280,28 +280,33 @@ func (a *app) showPlan() {
 
 func (a *activityView) document() readerDocument {
 	done, _ := activityProgress(a.items)
-	var steps kit.Stack
-	for _, item := range a.items {
-		mark, markStyle := a.stepStyle(item.Status)
-		style := a.theme.Text
-		if item.Status == protocol.PlanStatusCompleted {
-			style = a.theme.Muted
-		}
-		steps = append(steps, newMarkedText(text.Of(mark+" ", markStyle), item.Description, style))
-	}
 	return readerDocument{
-		Title: "Session plan", Detail: fmt.Sprintf("%d/%d completed", done, len(a.items)), body: steps, prose: true,
+		Title: "Session plan", Detail: fmt.Sprintf("%d/%d completed", done, len(a.items)),
+		body: planSteps(a.theme, a.glyphs, a.items), prose: true,
 	}
 }
 
-func (a *activityView) stepStyle(status protocol.PlanStatus) (string, grid.Style) {
+func planSteps(theme kit.Theme, glyphs kit.Glyphs, items []protocol.PlanStep) kit.Stack {
+	steps := make(kit.Stack, 0, len(items))
+	for _, item := range items {
+		mark, markStyle := planStepMark(theme, glyphs, item.Status)
+		style := theme.Text
+		if item.Status == protocol.PlanStatusCompleted {
+			style = theme.Muted
+		}
+		steps = append(steps, newMarkedText(text.Of(mark+" ", markStyle), item.Description, style))
+	}
+	return steps
+}
+
+func planStepMark(theme kit.Theme, glyphs kit.Glyphs, status protocol.PlanStatus) (string, grid.Style) {
 	switch status {
 	case protocol.PlanStatusInProgress:
-		return a.glyphs.Marker, a.theme.Accent
+		return glyphs.Marker, theme.Accent
 	case protocol.PlanStatusCompleted:
-		return a.glyphs.Taken, a.theme.Success
+		return glyphs.Taken, theme.Success
 	default:
-		return a.glyphs.Free, a.theme.Muted
+		return glyphs.Free, theme.Muted
 	}
 }
 
@@ -336,7 +341,7 @@ func (a *activityView) Draw(view grid.View) {
 	start, end := centeredWindow(len(a.items), capacity, active)
 	for row, index := 1, start; row < height && index < end; row, index = row+1, index+1 {
 		item := a.items[index]
-		mark, markStyle := a.stepStyle(item.Status)
+		mark, markStyle := planStepMark(a.theme, a.glyphs, item.Status)
 		style := a.theme.Muted
 		if index == active {
 			style = a.theme.Text

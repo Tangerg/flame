@@ -67,9 +67,11 @@ type Block struct {
 	Attachments     []authoring.Attachment
 	Images          []InlineImage
 	UserPrompt      string
-	Text            string
-	Question        *Question
-	Tool            *ToolCall
+	// Title names what a notice records. An ordinary notice has none.
+	Title    string
+	Text     string
+	Question *Question
+	Tool     *ToolCall
 }
 
 func equalOptional[T comparable](left, right *T) bool {
@@ -113,7 +115,7 @@ func (b Block) Clone() Block {
 func (b Block) Equal(other Block) bool {
 	if b.ID != other.ID || b.RunID != other.RunID || b.Status != other.Status || b.Kind != other.Kind ||
 		!b.CreatedAt.Equal(other.CreatedAt) || b.Redacted != other.Redacted || b.DroppedMessages != other.DroppedMessages ||
-		b.Text != other.Text || b.UserPrompt != other.UserPrompt ||
+		b.Title != other.Title || b.Text != other.Text || b.UserPrompt != other.UserPrompt ||
 		!slices.Equal(b.Attachments, other.Attachments) || !equalInlineImages(b.Images, other.Images) {
 		return false
 	}

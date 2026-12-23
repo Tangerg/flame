@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 )
@@ -96,26 +97,37 @@ func (t *transcriptView) sealToolGroup() {
 	}
 }
 
-func (t *transcriptView) showPendingApprovals(interrupts []conversation.Interrupt) {
-	pending := pendingApprovals(interrupts)
+func (t *transcriptView) showAwaitedDecisions(interrupts []conversation.Interrupt) {
 	for key, live := range t.tools {
 		row := &live.block.rows[live.index]
-		if row.awaitingApproval != pending[key] {
-			row.awaitingApproval = pending[key]
+		if awaiting := awaitedFromUser(interrupts, live.runID, key, row.call.Builtin()); row.awaiting != awaiting {
+			row.awaiting = awaiting
 			live.block.refresh(row)
 			t.projectEntry(live.id)
 		}
 	}
 }
 
-func pendingApprovals(interrupts []conversation.Interrupt) map[string]bool {
-	pending := make(map[string]bool, len(interrupts))
+// awaitedFromUser names what a tool needs from the user. An approval points at
+// its tool; a question is an item of its own beside the tool that asked it.
+func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, tool builtin.Name) string {
 	for _, interrupt := range interrupts {
-		if approval, ok := interrupt.(conversation.Approval); ok {
-			pending[conversation.BlockKey(approval.RunID, approval.ItemID)] = true
+		switch request := interrupt.(type) {
+		case conversation.Approval:
+			if conversation.BlockKey(request.RunID, request.ItemID) == key {
+				return "approval"
+			}
+		case conversation.Question:
+			switch {
+			case request.RunID != runID:
+			case request.Plan == nil && tool == builtin.AskUser:
+				return "your answer"
+			case request.Plan != nil && tool == builtin.ExitPlanMode:
+				return "your review"
+			}
 		}
 	}
-	return pending
+	return ""
 }
 
 func (t *transcriptView) SealToolGroups() { t.sealToolGroup() }
