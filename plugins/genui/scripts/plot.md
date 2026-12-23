@@ -23,19 +23,20 @@ $/data/builds = [{date:"2026-05-01",p50:110,p95:180},{date:"2026-05-02",p50:95,p
 $/draft/date = "2026-05-21"
 $/draft/budget = 150
 choice = {field:"date",value:$/draft/date}
-target = Slider("Budget (ms)", 50, 250, $/draft/budget, 200)
-trend = Plot("Request latency (ms)", "date", [{kind:"line",field:"p50",label:"Median"},{kind:"line",field:"p95",label:"P95"}], $/data/builds, "time", choice, $/draft/budget, {from:80,to:120,label:"Target range"})
+target = Slider("Budget (ms)", 50, 250, $/draft/budget, steps=200)
+trend = Plot("Request latency (ms)", "date", [{kind:"line",field:"p50",label:"Median"},{kind:"line",field:"p95",label:"P95"}], $/data/builds, axis="time", selection=choice, threshold=$/draft/budget, band={from:80,to:120,label:"Target range"})
 selected = lookup($/data/builds, choice)
-detail = Facts([{label:"Build",value:get(selected,"date")},{label:"P95 (ms)",value:get(selected,"p95")}], required(selected))
+detail = Facts([{label:"Build",value:get(selected,"date")},{label:"P95 (ms)",value:get(selected,"p95")}], visible=required(selected))
 ```
 
 Link records with unique nonempty text keys or unique safe integers.
 Initialize a matching draft value. Use text for IDs. For a numeric sample
-linked to a slider, the step and bounds must match the available samples. Resolve the selected record against the visible rows. Keep the full
-series when filtering a separate ranking.
+linked to a slider, the step and bounds must match the available samples.
+Resolve the selected record against the visible rows. Keep the full series
+when filtering a separate ranking.
 
 ```a2ui render
-root = Plot("Available hours (UTC)", "city", [{kind:"range",field:"start",endField:"end",label:"Hours"}], $/data/hours, _, _, _, {from:13,to:16,label:"Overlap"})
+root = Plot("Available hours (UTC)", "city", [{kind:"range",field:"start",endField:"end",label:"Hours"}], $/data/hours, band={from:13,to:16,label:"Overlap"})
 $/data/hours = [{city:"London",start:8,end:16},{city:"Boston",start:13,end:21}]
 ```
 
@@ -50,12 +51,12 @@ returns a text `key` and numeric `value` for each team.
 ```a2ui render
 root = Column([rate, curve, hours, total])
 $/draft/rate = 2
-rate = Slider("Units per hour", 1, 5, $/draft/rate, 4)
+rate = Slider("Units per hour", 1, 5, $/draft/rate, steps=4)
 samples = sequence(0, 24, 2)
 output = derive(samples,"units","multiply",{field:"value"},$/draft/rate)
 $/draft/hours = 12
 sample = {field:"value",value:$/draft/hours}
-curve = Plot("Estimated output over 24 hours", "value", [{kind:"line",field:"units",label:"Units"}], output, "number", sample)
-hours = Slider("Hours", 0, 24, $/draft/hours, 12)
+curve = Plot("Estimated output over 24 hours", "value", [{kind:"line",field:"units",label:"Units"}], output, axis="number", selection=sample)
+hours = Slider("Hours", 0, 24, $/draft/hours, steps=12)
 total = Metric("At the selected hour", get(lookup(output,sample),"units"), "units")
 ```

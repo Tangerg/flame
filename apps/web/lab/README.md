@@ -24,6 +24,19 @@ captured link:
   preview must stay inert. Close it, change seats and check a task. Only
   **Finish** enables submission. Values must survive completion, scrolling,
   and reflow. **Replay** restores the original source.
+- In `shares&stream`, follow the two inputs through closure. The preview
+  stays inert and the inputs keep their DOM identity at closure. Clear one
+  field and check that the total and both shares become unavailable. Set
+  both costs to zero before finishing. Expect a zero total, a negative
+  delta against 1,000, and two explicit zero-total notices. Finish the
+  answer, restore just one amount and check 100% and 0%. Try an invalid
+  count, Escape, then reset. Repeat at 320 px, in dark mode and in Chinese.
+- In `allocation`, distinguish progress (6 of 15) from capacity (6 of 12)
+  and the unavailable prior order. Set the order to zero. The fraction
+  should lose its unit and the progress should never animate. Try packing
+  more than 12 and check the range notice. In `routes`, choose B, filter to
+  A, then clear the filter. The route description follows the visible row.
+  In `invalid-slider`, inspect the rejected range and the original source.
 - Use `scenario=local` for billing, visibility, relative edits and reset,
   `forms` for filters, choices and calendar checks, and `validation` for a
   submit button gated by multiple fields. With no scenario, an invalid
@@ -91,6 +104,9 @@ captured link:
 - In `genui-report&stream-arrival`, edit the first note before starting a
   second reply. Reset and submit one report. The other report must retain
   its own draft and receive no feedback from the first.
+  While a reply is still streaming, focus a control in a closed block.
+  Continue typing or using the arrow keys after the reply completes.
+  Verify focus and the edited value survive without a second click.
 - `/lab/fixture.html?fixture=agent&state=long-content&stream-arrival&motion=full&stream-reveal=smooth&sidebar=open`
 
 Use the Agent or Workspace sidebar to switch scenarios. In the inspector,

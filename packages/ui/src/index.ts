@@ -77,6 +77,7 @@ export {
   type TabsPanelProps,
 } from "./tabs";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar";
+export { Meter, type MeterProps } from "./meter";
 export { Skeleton, type SkeletonProps } from "./skeleton";
 export { Link, type LinkProps } from "./link";
 export { Kbd, type KbdProps } from "./kbd";

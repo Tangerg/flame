@@ -42,17 +42,29 @@ node tooling/genui/evaluate.mjs --summary < reports.ndjson
 ```
 
 Keep one JSON report per line and one file per tested build. Compare identical
-case sets. Selection is assessed across completed responses. Admission uses
-completed responses with at least one render fence and requires every such
-block to pass. Missing observations have no timing or token value. Only successful reads of `flame-genui` count toward
+case sets. For the original two-round comparison use `distance` through
+`validation`, once in each order. Report additional cases separately,
+including the Chinese prompts, new tasks and supervised cases. Keep failed
+attempts. Pair costs and latencies by prompt and round only when the same
+observation exists for both builds. Report how many pairs were available.
+
+The summary separates plain answers and interactive requests. Count a plain
+answer when a completed response has no render fence. For interactive requests
+`generated` counts completed responses with render fences. Admission requires
+every such block to pass. First tool, canceled first tools, missing Skill loads
+and call limits include incomplete attempts. The first tool is a coarse
+category, with `flame-genui` reserved for loading that specific Skill.
+Missing observations have no timing or token value. Only successful reads of `flame-genui` count toward
 `skillLoads` and `resourceReads`. `resourceErrors` counts unsuccessful
 `read_skill_resource` calls across all Skills because rejected calls may
-omit arguments. Token usage comes from Runtime. Only complete usage contributes to the output
-token median. The CLI pipeline clocks text arrival, the end of the first
+omit arguments. Measure correct plain answers and admitted interactive
+answers separately. Model steps and token medians use complete Runtime usage.
+The CLI pipeline clocks text arrival, the end of the first
 accepted fence and the final snapshot in milliseconds from scorer startup.
 A missing, replaced or non-matching preview cannot supply arrival timing.
 These are transport observations. Verify visible content and first usable
-controls separately in the product.
+controls separately in the product. Also compare the cost of a simple
+plain answer when changing which tools are visible in the initial request.
 
 ## Review in the client
 
@@ -62,7 +74,9 @@ initial conclusion, units, changed result, hidden selections, reset, source
 inspection and submission as applicable. Review compact and wide layouts,
 keyboard navigation, dark mode and enlarged text. Check plain Markdown
 with the renderer absent. Record task success and visual defects separately
-from parser acceptance. The fence scanner finds candidates, while the
+from parser acceptance. Add a boolean `taskPassed` to each reviewed report
+and rerun `--summary`. Unreviewed reports do not count toward that result.
+The fence scanner finds candidates, while the
 Markdown renderer decides actual top-level placement. A correct calculation
 or pleasant layout cannot be inferred from parser acceptance alone.
 

@@ -76,6 +76,9 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    Read its actual reason from the input record. A rollback command stays
    recoverable until the composer receives its restored text and attachments.
    The saved delivery marker prevents a second insertion after reopening.
+   A text preview and the committed assistant Item share a transcript row
+   identity. The preview ID tracks byte delivery only. The committed view
+   replaces the temporary blocks without dropping focus in a live answer.
 5. Keep an approval at its tool Item. Review the Request proposal. Preview
    changes to arguments or remembered rules and send the full answer set
    with its condition to `runs.respond`. Stop requests cancellation. Keep the

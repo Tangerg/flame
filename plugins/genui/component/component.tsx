@@ -65,20 +65,20 @@ export const GenUIBlock = defineComponent<
         source.signal.removeEventListener("abort", release);
         release();
       };
-    }, [identity]);
+    }, [identity, locale]);
     useLayoutEffect(() => {
       if (!input || source.signal.aborted) return;
       let entry = active.current;
       if (!entry?.accepts(input)) {
         entry?.dispose();
-        entry = new ExpressSurface();
+        entry = new ExpressSurface(locale);
         active.current = entry;
       }
       const saved = snapshots.get(input.identity);
       if (saved) snapshots.delete(input.identity);
       entry.update(input, saved);
       setView({ entry, input });
-    }, [input]);
+    }, [input, locale]);
     if (!input || view?.input.identity !== input.identity) return null;
     const visible = view.entry;
     if (
@@ -182,15 +182,16 @@ const DisplaySurface = memo(function DisplaySurface({
           <CatalogDisplay
             value={{
               controller,
+              preview: !closed,
               keyedLists: bindings?.keyedLists,
               t,
               locale,
               readImage,
             }}
           >
-            {/* Resolve forward references in checks once the graph is complete. */}
+            {/* Only checks need to rebind forward references on close. */}
             <A2uiSurface
-              key={closed ? "closed" : "preview"}
+              key={bindings?.hasChecks ? "checked" : "live"}
               surface={surface}
             />
           </CatalogDisplay>

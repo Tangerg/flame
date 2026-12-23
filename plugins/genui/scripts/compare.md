@@ -13,7 +13,7 @@ For example, switching from a metered rate of 2 per job to a flat fee of
 root = Column([jobs, costs, recommendation])
 $/draft/jobs = 20
 $/data/flat = 30
-jobs = Slider("Monthly jobs", 0, 50, $/draft/jobs, 50)
+jobs = Slider("Monthly jobs", 0, 50, $/draft/jobs, steps=50)
 metered = multiply(2,$/draft/jobs)
 saving = subtract(metered,$/data/flat)
 costs = Grid([usage, fixed, difference])
@@ -27,13 +27,15 @@ For multiple options, compare hourly usage against the annual offer for
 each instance. State the 365-day assumption in the answer.
 
 ```a2ui render
-root = Column([hours, best, plot])
+root = Column([hours, best, verdict, plot])
 $/draft/hours = 12
-hours = Slider("Hours per day", 0, 24, $/draft/hours, 24)
+hours = Slider("Hours per day", 0, 24, $/draft/hours, steps=24)
 $/data/plans = [{plan:"A",rate:0.5,offer:2400},{plan:"B",rate:0.8,offer:3000}]
 usage = derive($/data/plans,"annual","multiply",{field:"rate"},multiply(365,$/draft/hours))
 savings = derive(usage,"saved","subtract",{field:"annual"},{field:"offer"})
-best = Metric("Largest annual saving", round(aggregate(savings,"max","saved"),2), "USD")
+peak = aggregate(savings,"max","saved")
+best = Metric("Largest annual saving", round(peak,2), "USD")
+verdict = Text(select(compare(peak,0,"lt"),"All annual plans cost more.",select(equals(peak,0),"The best plan breaks even.","An annual plan saves money.")))
 plot = Plot("Annual savings (USD)", "plan", [{kind:"bar",field:"saved",label:"Savings"}], sort(savings,"saved","desc","quantity"))
 ```
 

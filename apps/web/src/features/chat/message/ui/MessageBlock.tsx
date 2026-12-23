@@ -406,13 +406,9 @@ function MessageBlockInner({
         owner={visibleMaterialOwner}
         generation={visibleMaterialGeneration}
       >
-        {closesReply ? (
-          <MessageContextMenu msg={msg} label={roleLabel}>
-            {messageColumn}
-          </MessageContextMenu>
-        ) : (
-          messageColumn
-        )}
+        <MessageContextMenu msg={msg} label={roleLabel} disabled={!closesReply}>
+          {messageColumn}
+        </MessageContextMenu>
         {footer}
       </MessageVisibleMaterialProvider>
     </MessageContext.Provider>

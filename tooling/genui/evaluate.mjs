@@ -12,65 +12,106 @@ if (mode === "--list") {
   for await (const line of createInterface({ input: process.stdin }))
     reports.push(JSON.parse(line));
   if (!reports.length) throw new Error("expected evaluation results");
-  function tokens(value) {
-    if (value === undefined) return null;
-    const number = Number(value);
-    return Number.isSafeInteger(number) ? number : null;
+  function median(values) {
+    const numbers = values.filter(Number.isFinite).sort((a, b) => a - b);
+    const middle = Math.floor(numbers.length / 2);
+    return {
+      samples: numbers.length,
+      median: numbers.length
+        ? (numbers[middle] + numbers[numbers.length - 1 - middle]) / 2
+        : null,
+    };
   }
+
+  function measurements(rows) {
+    const complete = rows.filter(
+      (row) => row.usage?.completeness === "complete",
+    );
+    function usage(field) {
+      return median(
+        complete.map((row) => {
+          const value = row.usage[field];
+          const number = Number(value);
+          return value != null && Number.isSafeInteger(number) ? number : null;
+        }),
+      );
+    }
+    return {
+      modelSteps: usage("steps"),
+      inputTokens: usage("input"),
+      outputTokens: usage("output"),
+      resourceReads: median(rows.map((row) => row.resourceReads)),
+      firstTextMs: median(rows.map((row) => row.firstTextMs)),
+      firstClosedMs: median(rows.map((row) => row.firstClosedMs)),
+      textToCloseMs: median(
+        rows.map((row) => row.firstClosedMs - row.firstTextMs),
+      ),
+      closeToFinishMs: median(
+        rows.map((row) => row.finishedMs - row.firstClosedMs),
+      ),
+      finishedMs: median(rows.map((row) => row.finishedMs)),
+    };
+  }
+
   for (const [model, rows] of Map.groupBy(reports, (report) =>
     JSON.stringify([report.provider, report.model]),
   )) {
-    const complete = rows.filter((row) => row.complete);
-    const generated = complete.filter((row) => row.blocks.length);
-    const median = (values) => {
-      const numbers = values.filter(Number.isFinite).sort((a, b) => a - b);
-      const middle = Math.floor(numbers.length / 2);
-      return {
-        samples: numbers.length,
-        median: numbers.length
-          ? (numbers[middle] + numbers[numbers.length - 1 - middle]) / 2
-          : null,
-      };
-    };
+    const interactive = rows.filter((row) => row.expected === "ui");
+    const generated = interactive.filter(
+      (row) => row.complete && row.blocks.length,
+    );
+    const admitted = generated.filter((row) => row.accepted);
+    const plain = rows.filter((row) => row.expected === "text");
+    const correct = plain.filter((row) => row.selectionCorrect);
+    const reviewed = rows.filter((row) => typeof row.taskPassed === "boolean");
+    const byFirstTool = Object.fromEntries(
+      [...Map.groupBy(interactive, (row) => row.firstTool)].map(
+        ([tool, group]) => [
+          tool,
+          {
+            attempts: group.length,
+            canceled: group.filter((row) => row.firstToolCanceled).length,
+            admitted: group.filter((row) => row.accepted).length,
+          },
+        ],
+      ),
+    );
     console.log(
       JSON.stringify({
         model: JSON.parse(model),
         attempts: rows.length,
-        completed: complete.length,
+        completed: rows.filter((row) => row.complete).length,
         failures: rows
           .filter((row) => !row.complete)
           .map((row) => ({ id: row.id, reason: row.problem ?? row.outcome })),
-        correctSelection: complete.filter((row) => row.selectionCorrect).length,
-        generated: generated.length,
-        accepted: generated.filter((row) => row.accepted).length,
         incompleteOrInvalid: rows
-          .filter(
-            (row) =>
-              !row.complete ||
-              !row.selectionCorrect ||
-              (row.blocks.length && !row.accepted),
+          .filter((row) =>
+            row.expected === "ui" ? !row.accepted : !row.selectionCorrect,
           )
           .map((row) => row.id),
-        resourceReads: median(complete.map((row) => row.resourceReads)),
-        resourceErrors: rows.reduce((sum, row) => sum + row.resourceErrors, 0),
         canceledTools: rows.reduce((sum, row) => sum + row.canceledTools, 0),
-        firstTextMs: median(complete.map((row) => row.firstTextMs)),
-        firstClosedMs: median(generated.map((row) => row.firstClosedMs)),
-        finishedMs: median(complete.map((row) => row.finishedMs)),
-        inputTokens: median(
-          complete.map((row) =>
-            row.usage?.completeness === "complete"
-              ? tokens(row.usage.input)
-              : null,
-          ),
-        ),
-        outputTokens: median(
-          complete.map((row) =>
-            row.usage?.completeness === "complete"
-              ? tokens(row.usage.output)
-              : null,
-          ),
-        ),
+        resourceErrors: rows.reduce((sum, row) => sum + row.resourceErrors, 0),
+        text: {
+          attempts: plain.length,
+          correct: correct.length,
+          measurements: measurements(correct),
+        },
+        interactive: {
+          attempts: interactive.length,
+          generated: generated.length,
+          admitted: admitted.length,
+          byFirstTool,
+          withoutSkill: interactive.filter((row) => row.skillLoads === 0)
+            .length,
+          callLimit: interactive.filter(
+            (row) => row.problem === "model_call_limit",
+          ).length,
+          measurements: measurements(admitted),
+        },
+        review: {
+          assessed: reviewed.length,
+          passed: reviewed.filter((row) => row.taskPassed).length,
+        },
       }),
     );
   }
@@ -181,6 +222,14 @@ async function score([id, expected, prompt, review], timed) {
     }
   }
   const tools = records.flatMap(({ tool }) => (tool ? [tool] : []));
+  const first = tools[0];
+  const firstTool = !first
+    ? "none"
+    : first.name === "load_skill" && first.arguments?.name === "flame-genui"
+      ? "flame-genui"
+      : ["shell", "search_tools", "read_skill_resource"].includes(first.name)
+        ? first.name
+        : "other";
   const loaded = (name) =>
     tools.filter(
       (tool) =>
@@ -204,6 +253,8 @@ async function score([id, expected, prompt, review], timed) {
       complete &&
       blocks.length > 0 &&
       blocks.every((value) => value === "accepted"),
+    firstTool,
+    firstToolCanceled: first?.status === "canceled",
     skillLoads: loaded("load_skill"),
     resourceReads: loaded("read_skill_resource"),
     resourceErrors: tools.filter(

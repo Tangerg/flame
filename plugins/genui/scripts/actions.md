@@ -44,7 +44,7 @@ root = Column([list, send])
 $/data/reviews = [{id:"r1",title:"First draft"},{id:"r2",title:"Second draft"}]
 $/draft/id = ""
 choice = {field:"id",value:$/draft/id}
-list = DataTable("Reviews", [{field:"title",label:"Draft",kind:"rowHeader"}], $/data/reviews, choice)
+list = DataTable("Reviews", [{field:"title",label:"Draft",kind:"rowHeader"}], $/data/reviews, selection=choice)
 current = lookup($/data/reviews, choice)
 send = Button(label, "primary", Event("followup", {message:"Discuss the selected review",payload:{id:get(current,"id")}}), ?required(current,"Choose a review."))
 label = Text("Discuss this review")

@@ -140,15 +140,14 @@ var skillCopies = map[builtincontract.Name]toolCopy{
 		parameters: skillParameters(nil),
 	},
 	builtincontract.LoadSkill: {
-		description: "Load a skill's instructions by its exact name.\n\n" +
-			"Read all pages in order before following the instructions. Use read_skill_resource for files referenced by the skill.",
+		description: "Load instructions for a matching task before exploring the workspace.\n\n" +
+			"Read all pages in order. Use read_skill_resource directly for references you need.",
 		parameters: skillParameters(map[string]string{
 			"name": "The exact name from the available skills directory or list_skills.",
 		}),
 	},
 	builtincontract.ReadSkillResource: {
-		description: "Read a reference document, script or other text file bundled with a skill.\n\n" +
-			"Read pages in order. This tool accepts UTF-8 text only and never executes scripts.",
+		description: "Read a UTF-8 file referenced by a loaded skill. Read pages in order. Never executes scripts.",
 		parameters: skillParameters(map[string]string{
 			"name": "The exact name used with load_skill.",
 			"path": "Path from the skill's instructions, relative to its directory, such as references/REFERENCE.md.",

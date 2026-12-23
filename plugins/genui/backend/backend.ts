@@ -64,7 +64,8 @@ const request = z.strictObject({
 export function createBackend(): Backend {
   const backend = new Backend({
     name: "genui",
-    toolSummary: "Attach actions to interactive answers.",
+    toolSummary:
+      "Look up external plugin actions for buttons. For local interaction use the flame-genui skill.",
   });
   let runtime: RuntimeClient | undefined;
   backend.onSetup((context) => {
@@ -75,7 +76,7 @@ export function createBackend(): Backend {
       name: OPERATIONS_TOOL,
       title: "Look up interface actions",
       description:
-        "List available actions or select one for an interactive answer.\n\n" +
+        "Find plugin methods to invoke from an interactive answer. Local controls need no method.\n\n" +
         "List methods with a query when the plugin or action is known. To select one, pass only its installation_id, contribution, method and applicable target. Copy the returned action into the event name and use the method's input schema for its context.\n\n" +
         "Selecting an action does not run it or grant access. Use only when the user will invoke a plugin from the interface.",
       inputSchema: z.toJSONSchema(request) as { type: "object" },

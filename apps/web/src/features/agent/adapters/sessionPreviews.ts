@@ -1,9 +1,9 @@
 import type { PreviewDelta, PreviewEnd } from "@flame/runtime-client";
+import { assistantTurn } from "@/features/agent/application/session/sessionSnapshot";
 import type { AgentSessionView, Message } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
 
 export interface SessionPreview {
-  readonly id: string;
   readonly runId: string;
   readonly itemId: string;
   readonly block: number;
@@ -26,7 +26,6 @@ export class SessionPreviews {
     const { previewId, runId, itemId, block, channel, offset, text } = delta;
     const id = tupleKey(previewId, String(block), channel);
     const draft = this.#drafts.get(id) ?? {
-      id,
       runId,
       itemId,
       previewId,
@@ -48,20 +47,19 @@ export class SessionPreviews {
   }
 
   end({ previewId, itemId }: PreviewEnd) {
-    for (const draft of this.#drafts.values()) {
-      if (draft.previewId === previewId && draft.itemId === itemId) this.#drafts.delete(draft.id);
+    for (const [id, draft] of this.#drafts) {
+      if (draft.previewId === previewId && draft.itemId === itemId) this.#drafts.delete(id);
     }
   }
 
   prune(view: AgentSessionView) {
-    for (const draft of this.#drafts.values()) {
-      if (superseded(view, draft)) this.#drafts.delete(draft.id);
+    for (const [id, draft] of this.#drafts) {
+      if (superseded(view, draft)) this.#drafts.delete(id);
     }
   }
 
   snapshot(): SessionPreview[] {
-    return Array.from(this.#drafts.values(), ({ id, itemId, runId, block, channel, text }) => ({
-      id,
+    return Array.from(this.#drafts.values(), ({ itemId, runId, block, channel, text }) => ({
       itemId,
       runId,
       block,
@@ -85,9 +83,9 @@ function superseded(view: AgentSessionView, draft: SessionPreview): boolean {
 export function withSessionPreviews(view: AgentSessionView, previews: readonly SessionPreview[]) {
   if (!previews.length) return view;
   let tools: AgentSessionView["toolCalls"] | undefined;
-  const messages: Message[] = [];
+  const messages = new Map<string, Message>();
   for (const draft of previews) {
-    const { id, itemId, runId, block, channel, text } = draft;
+    const { itemId, runId, block, channel, text } = draft;
     const run = view.runsById.get(runId);
     if (!text || run?.status !== "running" || superseded(view, draft)) continue;
     if (channel === "stdout" || channel === "stderr") {
@@ -98,30 +96,35 @@ export function withSessionPreviews(view: AgentSessionView, previews: readonly S
       }
       continue;
     }
-    messages.push({
-      id: "preview:" + id,
-      runId,
-      role: "assistant",
-      phase: "commentary",
-      blocks: [
-        channel === "summary"
-          ? { kind: "reasoning", itemId, text, status: "running", startedAt: run.createdAt }
-          : {
-              kind: "text",
-              itemId,
-              text,
-              status: "running",
-              assistant: view.historyId
-                ? { sessionId: run.sessionId, historyId: view.historyId, runId, itemId, block }
-                : undefined,
-            },
-      ],
-    });
+    let message = messages.get(itemId);
+    if (!message) {
+      message = assistantTurn(itemId, runId, []);
+      messages.set(itemId, message);
+    }
+    if (channel === "summary") {
+      message.blocks.unshift({
+        kind: "reasoning",
+        itemId,
+        text,
+        status: "running",
+        startedAt: run.createdAt,
+      });
+    } else {
+      message.blocks.push({
+        kind: "text",
+        itemId,
+        text,
+        status: "running",
+        assistant: view.historyId
+          ? { sessionId: run.sessionId, historyId: view.historyId, runId, itemId, block }
+          : undefined,
+      });
+    }
   }
-  if (!tools && !messages.length) return view;
+  if (!tools && !messages.size) return view;
   return {
     ...view,
-    messages: messages.length ? [...view.messages, ...messages] : view.messages,
+    messages: messages.size ? [...view.messages, ...messages.values()] : view.messages,
     toolCalls: tools ?? view.toolCalls,
   };
 }

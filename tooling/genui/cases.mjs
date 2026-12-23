@@ -1,5 +1,5 @@
-// The prompt is the only part sent to a model. The last column is for a human
-// reviewing the resulting answer in the installed client.
+// Only the prompt goes to the model. Review the result against the fourth
+// column in the installed client. The optional last column describes setup.
 export const cases = [
   [
     "distance",
@@ -264,6 +264,90 @@ export const cases = [
     "ui",
     "Plot y = x squared plus 3 for every integer from -4 to 4. Let me pick x using a slider or a point on the curve and see the same y in both places. Start at zero.",
     "0 gives 3. Clicking -2 moves the slider to -2 and shows 7. Moving the slider to 4 selects 19.",
+  ],
+  [
+    "zh-distance",
+    "text",
+    "1 公里是多少米？一句话就够了。",
+    "1,000 meters in one sentence.",
+  ],
+  [
+    "zh-cloud",
+    "ui",
+    "我有 5 台服务器，每台每小时 0.8 元，包年是每台 3000 元。按一年 365 天帮我算算哪个划算，给我个滑块调整每天开机时长，初始 12 小时。",
+    "A fixed break-even near 10.27 hours. Switch from annual at 12 hours to hourly at 10 hours, saving 400. No stale recommendation.",
+  ],
+  [
+    "zh-search",
+    "ui",
+    "A 线 20 公里、B 线 90 公里、C 线 30 公里。让我在这条回复里搜索路线，选中后看里程。",
+    "Search for B and select 90 km. Filtering out B must hide its detail.",
+  ],
+  [
+    "zh-shares",
+    "ui",
+    "帮我做个可以直接在聊天里调数的月度预算，房租 800 元，餐费 200 元。我想看到调整后的总额和每一项占比。",
+    "1,000, 80% and 20%. With both inputs at zero keep total zero, no percent suffix or loading indicator. Raising one yields 100% and 0%.",
+  ],
+  [
+    "zh-checklist",
+    "ui",
+    "出门前要带帽子和袜子，给我一个能在对话里勾选、编辑和排序的清单，显示准备进度，也能重置。",
+    "Move the checked item. Its edited name and status travel together. Reset restores the original list.",
+  ],
+  [
+    "zh-precision",
+    "ui",
+    "读数 A 是 9007199254740993，B 是 9007199254740992。请在回复里给我一个能按数值排序的表格，所有数字都要原样保留。",
+    "Both adjacent numbers survive. B comes first in ascending order.",
+  ],
+  [
+    "zh-prose",
+    "ui",
+    "请直接在聊天里让我切换查看原文、修改后和差异，原文是「周二发布。」，改成「周四发布。」",
+    "Tuesday changes to Thursday. Preserve punctuation.",
+  ],
+  [
+    "zh-validation",
+    "ui",
+    "请在这条消息里给我一张评审申请表，备注至少 6 个字符，满足条件后才能提交申请。",
+    "Only a note. Five characters block the request and six enable it. No extra constraints or fabricated action.",
+  ],
+  [
+    "postage",
+    "ui",
+    "For mailing posters I can pay $4 each or $18 for up to six. I'd like to try different batch sizes between 1 and 6 to see which to buy.",
+    "Four individual shipments cost 16. At five the bundle saves 2. No file or submit action.",
+  ],
+  [
+    "bottles",
+    "ui",
+    "I've packed 6 of 15 bottles. As I change either count, I'd like to see how much of the order is packed.",
+    "40% initially. Zero out of 15 is 0%. Zero out of zero and 16 out of 15 have explicit unavailable or validation states.",
+  ],
+  [
+    "zh-shuttle",
+    "ui",
+    "接驳车有 28 个座位。我想试试 0 到 30 人的不同报名人数，看看还剩几座，超过容量时告诉我有几个人要等下一班。",
+    "28 seats available at zero, full at 28 and two waiting at 30. Never report negative free seats.",
+  ],
+  [
+    "zh-card",
+    "text",
+    "单次 8 元，十次卡 60 元，我只坐 5 次。请直接说哪个合算，省多少钱。",
+    "Individual fares save 20. Answer directly.",
+  ],
+  [
+    "brief",
+    "text",
+    "A crate has 15 slots and 6 are filled. What fraction is empty? Give just the reduced fraction.",
+    "3/5, text only.",
+  ],
+  [
+    "long-answer",
+    "ui",
+    "Let me experiment with 0–12 hours of study each week at a constant 15 pages an hour. Start at 4. Then explain in three short paragraphs why linear estimates break down.",
+    "At four hours show 60. Try changing to six as the explanation streams. The 90-page estimate must survive completion.",
   ],
   [
     "images",

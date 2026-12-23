@@ -2,6 +2,8 @@ export const ko: Record<string, string> = {
   "block.invalid": "화면을 표시할 수 없습니다.",
   "block.incomplete": "화면 생성이 중단되었습니다.",
   "block.source": "원문 보기",
+  "data.noTotal": "합계가 0이므로 비율을 계산할 수 없습니다.",
+  "data.outOfRange": "합계는 양수여야 하며 값은 0 이상 합계 이하여야 합니다.",
   "data.unavailable": "데이터를 사용할 수 없습니다.",
   "list.unfinished": "항목을 이동하거나 삭제하기 전에 목록 편집을 완료하세요.",
   "number.range": "{{min}}에서 {{max}} 사이의 정수를 입력하세요.",

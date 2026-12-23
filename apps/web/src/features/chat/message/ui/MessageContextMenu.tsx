@@ -29,6 +29,7 @@ import {
 interface Props {
   msg: Message;
   label: string;
+  disabled: boolean;
   children: ReactNode;
 }
 
@@ -105,7 +106,7 @@ function AssistantItems({ msg, options }: { msg: Message; options: MenuModel["as
   );
 }
 
-export function MessageContextMenu({ msg, label, children }: Props) {
+export function MessageContextMenu({ msg, label, disabled, children }: Props) {
   const { messages } = useNotifications();
   const agentAccess = useAgent();
   const composerAccess = useComposer();
@@ -116,7 +117,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
   const afterClose = useRef<{ run: (() => void) | undefined } | null>(null);
   const selectionActions = useTextSelectionActions();
   const [selection, setSelection] = useState<TextSelectionInvocation | null>(null);
-  const copyText = messageCopyText(msg);
+  const copyText = disabled ? "" : messageCopyText(msg);
   const copy = useCopy(copyText, t("msgActions.copy"));
   const canRestoreFilesBeforeRun =
     useHasPrecedingRootRun(msg.runId) && runtimeCapability(runtimeAccess, "checkpoints");
@@ -125,6 +126,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
 
   return (
     <ContextMenu
+      disabled={disabled}
       onOpenChange={(open, { event }) => {
         if (!open) return;
         afterClose.current = null;

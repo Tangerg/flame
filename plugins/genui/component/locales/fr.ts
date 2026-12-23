@@ -2,6 +2,9 @@ export const fr: Record<string, string> = {
   "block.invalid": "Impossible d’afficher cette interface.",
   "block.incomplete": "La génération de l’interface a été interrompue.",
   "block.source": "Afficher le code source",
+  "data.noTotal": "Total nul, proportion indisponible",
+  "data.outOfRange":
+    "La valeur doit être comprise entre zéro et un total positif.",
   "data.unavailable": "Les données sont indisponibles.",
   "list.unfinished":
     "Terminez la saisie dans cette liste avant de déplacer ou de supprimer un élément.",

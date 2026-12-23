@@ -2,6 +2,8 @@ export const es: Record<string, string> = {
   "block.invalid": "No se pudo mostrar esta interfaz.",
   "block.incomplete": "La generación de la interfaz se interrumpió.",
   "block.source": "Ver el código original",
+  "data.noTotal": "No se puede calcular la proporción con un total de cero.",
+  "data.outOfRange": "El valor debe estar entre cero y un total positivo.",
   "data.unavailable": "Los datos no están disponibles.",
   "list.unfinished":
     "Termina de editar esta lista antes de mover o eliminar un elemento.",

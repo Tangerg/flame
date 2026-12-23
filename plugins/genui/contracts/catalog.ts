@@ -24,13 +24,13 @@ import {
   TabsApi,
   SliderApi,
   OpenUrlApi,
-  BASIC_FUNCTIONS,
+  createBasicCatalogFunctions,
 } from "@a2ui/web_core/catalogs/basic/v1";
 import { expressions, localActions } from "./functions.ts";
 import { recordFunctions, selectionSchema } from "./records.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v6";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v7";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -228,7 +228,7 @@ const inputs = {
       .object({
         label,
         value: DynamicNumberSchema.describe(
-          "A bounded whole-number count below /draft.",
+          "A bounded whole-number count below /draft. Clearing it removes the value.",
         ),
         min: z.number().int().nonnegative().safe(),
         max: z.number().int().nonnegative().safe(),
@@ -389,35 +389,42 @@ export const trustedComponentApis = {
       })
       .strict(),
   }),
+  meter: view({
+    name: "Meter",
+    schema: z
+      .object({
+        label,
+        value: DynamicNumberSchema,
+        max: DynamicNumberSchema.describe("The total for this share."),
+      })
+      .strict(),
+  }),
   progressIndicator: view({
     name: "ProgressIndicator",
     schema: z
       .object({
         label,
         value: DynamicNumberSchema,
-        max: z.number().positive().optional(),
+        max: DynamicNumberSchema.optional(),
       })
       .strict(),
   }),
 } as const;
 
 // Navigation is a host action, never an agent-invoked renderer function.
-export const functions = [
-  ...BASIC_FUNCTIONS.filter((fn) => fn.name !== OpenUrlApi.name).map((fn) =>
-    fn.name === "formatString"
-      ? {
-          ...fn,
-          description: "Interpolate paths such as ${/draft/name} in a string.",
-        }
-      : fn,
-  ),
-  ...expressions,
-  ...recordFunctions,
-  ...localActions,
-];
+export function catalogFunctions(locale?: string) {
+  return [
+    ...createBasicCatalogFunctions({ locale }).filter(
+      (fn) => fn.name !== OpenUrlApi.name,
+    ),
+    ...expressions,
+    ...recordFunctions,
+    ...localActions,
+  ];
+}
 export function createCatalog<T extends ComponentApi>(
   components: readonly T[],
-  includedFunctions = functions,
+  includedFunctions = catalogFunctions(),
 ) {
   return new Catalog(CATALOG_ID, A2UI_VERSION, components, includedFunctions);
 }

@@ -26,11 +26,13 @@ const motionOff =
 const reducedMotion = "@media (prefers-reduced-motion: reduce)";
 
 const styles = stylex.create({
-  // Rows bleed by their inset so the mark starts on the column edge.
   list: {
     display: "flex",
     flexDirection: "column",
     gap: space.s1,
+  },
+  // In a padded panel, align the mark with the text column.
+  bleed: {
     marginInline: `calc(-1 * ${space.s2})`,
   },
   row: {
@@ -129,6 +131,7 @@ interface ChoiceListProps {
   values: readonly string[];
   labelledBy: string;
   describedBy?: string;
+  bleed?: boolean;
   disabled?: boolean;
   numbered?: boolean;
   pending?: boolean;
@@ -142,6 +145,7 @@ export function ChoiceList({
   values,
   labelledBy,
   describedBy,
+  bleed = true,
   disabled,
   numbered,
   pending,
@@ -176,7 +180,7 @@ export function ChoiceList({
   const shared = {
     "aria-labelledby": labelledBy,
     "aria-describedby": describedBy,
-    className: stylex.props(styles.list).className,
+    className: stylex.props(styles.list, bleed && styles.bleed).className,
     disabled,
     "aria-disabled": pending ? true : undefined,
     onKeyDown: pending ? undefined : selectNumberedChoice,

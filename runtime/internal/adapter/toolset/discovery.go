@@ -135,7 +135,7 @@ func skillDirectory(summaries []skills.Summary) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\nAvailable skills (descriptions only). Call load_skill by name for applicable instructions.")
+	b.WriteString("Available skills (descriptions only). For a matching task, call load_skill by name first.")
 	omitted := 0
 	for _, summary := range summaries {
 		description := strings.ReplaceAll(fmt.Sprintf("%q", summary.Description), "<", "\\u003c")
@@ -155,6 +155,10 @@ func skillDirectory(summaries []skills.Summary) string {
 
 func (d *Discovery) Catalog() string {
 	var b strings.Builder
+	if d.skillDirectory != "" {
+		b.WriteString(d.skillDirectory)
+		b.WriteString("\n\n")
+	}
 	fmt.Fprintf(&b, "Use search_tools to load from these %d tools. Pass exact names, including any suffix, in the names array.", len(d.entries))
 	lastSource := ""
 	omitted := 0
@@ -167,7 +171,7 @@ func (d *Discovery) Catalog() string {
 			}
 			entry += e.name
 		}
-		if b.Len()+len(entry)+len(d.skillDirectory)+omissionNoticeBytes > discoveryCatalogBytes {
+		if b.Len()+len(entry)+omissionNoticeBytes > discoveryCatalogBytes {
 			omitted++
 			continue
 		}
@@ -177,7 +181,6 @@ func (d *Discovery) Catalog() string {
 	if omitted > 0 {
 		fmt.Fprintf(&b, "\n%d tools are omitted. Search by capability to find them.", omitted)
 	}
-	b.WriteString(d.skillDirectory)
 	return b.String()
 }
 

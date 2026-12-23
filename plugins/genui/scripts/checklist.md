@@ -1,30 +1,30 @@
 # Edit a checklist or line items
-A list template creates one instance per item. Relative bindings edit only
-their own row. Read-only lists under `$/data` cannot host relative edits.
 
-To add, delete or move records, initialize an array directly under `$/draft`.
-Each initial record needs a unique nonempty string `id`. Keep it immutable.
-Pass a quoted absolute list path and use the template's `$id` to identify
-an item. Omit `id` when appending. The renderer supplies it at click time.
-Use `@index()` only for the current position. Edit fields with relative
-bindings inside the source list. Projected tables and charts are read-only.
+Use a template over a draft list. Each record needs a distinct immutable
+string id. Relative bindings edit the current item. An action takes the
+quoted list path and the row's $id. Only @index() depends on position.
 
 ```a2ui render
-root = Column([tasks, addTask, completed])
-$/draft/tasks = [{id:"read",label:"Read",done:true}, {id:"approve",label:"Approve",done:false}]
+root = Column([progress, tasks, reset])
+$/draft/tasks = [{id:"design",label:"Sketch",done:false},{id:"review",label:"Review",done:false}]
+count = aggregate($/draft/tasks,"count")
+doneCount = aggregate($/draft/tasks,"count","done")
+progress = ProgressIndicator("Completed", doneCount, max=count)
 tasks = List(_template($/draft/tasks, task))
-task = Column([name, done, buttons])
-name = TextField("Task", $label)
-done = CheckBox("Complete", $done)
-buttons = Row([up, drop])
-up = Button(upLabel, "borderless", move("/draft/tasks", $id, "up"), _, equals(@index(), 0))
+task = Row([done, name, moves], align="center")
+done = CheckBox("Done", $done)
+name = TextField("Task", $label, weight=1)
+moves = ButtonGroup([up, down], "Move task")
+up = Button(upLabel, "borderless", move("/draft/tasks", $id, "up"), disabled=equals(@index(),0))
 upLabel = Text("Move up")
-drop = Button(dropLabel, "borderless", remove("/draft/tasks", $id))
-dropLabel = Text("Delete")
-addTask = Button(addLabel, _, append("/draft/tasks", {label:"New task",done:false}))
-addLabel = Text("Add task")
-completed = Metric("Completed", aggregate($/draft/tasks, "count", "done"))
+down = Button(downLabel, "borderless", move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))
+downLabel = Text("Move down")
+reset = Button(resetLabel, action=Event("resetDraft"))
+resetLabel = Text("Reset tasks")
 ```
 
-Use `aggregate($/draft/items,"sum","price","quantity")` for a weighted total.
-Use `Event("resetDraft")` to restore the entire initial draft.
+Use `append("/draft/tasks",{label:"New task",done:false})` or
+`remove("/draft/tasks",$id)` only when requested. Append supplies the ID.
+Never edit projections or source records. Count with a field counts truthy
+values. Use `aggregate($/draft/items,"sum","price","quantity")` for a
+weighted total. ProgressIndicator tracks completed work. Meter shows shares.

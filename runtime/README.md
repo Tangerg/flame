@@ -562,9 +562,10 @@ required word with `+`, as in `+journal entry`. Only the returned names
 become callable on the next step.
 
 A Run with available Skills includes a bounded directory of names and
-descriptions alongside the deferred Tools. The model can call `load_skill`
-directly using a listed name. `list_skills` and `read_skill_resource` remain
-discoverable through `search_tools`. All three readers use the same selected
+descriptions alongside the deferred Tools. The model can call
+`load_skill` by name and `read_skill_resource` by the referenced
+path directly. Use `search_tools` to discover `list_skills` for the full
+directory. All three readers use the same selected
 sources. Only an explicit read puts instructions or resource content in
 the conversation.
 
