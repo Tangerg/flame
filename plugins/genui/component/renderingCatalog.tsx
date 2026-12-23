@@ -144,9 +144,17 @@ function createReactComponents<Components extends Record<string, ComponentApi>>(
     const Render = renderers[name];
     const entry = createComponentImplementation(components[name], (options) => {
       const { props, context } = options;
+      const { properties } = context.componentModel;
       if (
-        context.componentModel.properties.visible !== undefined &&
+        properties.visible !== undefined &&
         (!("visible" in props) || props.visible !== true)
+      )
+        return null;
+      // A2UI can omit an unresolved binding or resolve it to null when
+      // an edit clears an operand. Neither supplies a message to display.
+      if (
+        properties.text !== undefined &&
+        (!("text" in props) || props.text == null)
       )
         return null;
       return createElement(Render, options);
@@ -394,30 +402,27 @@ const components = createReactComponents(trustedComponentApis, {
       {useChildren(props.children, buildChild)}
     </ButtonGroup>
   ),
-  // A binding may be waiting for a later statement or the first user action.
-  text: ({ props }) =>
-    props.text === undefined ? null : (
-      <span
-        dir="auto"
-        style={{
-          minWidth: 0,
-          whiteSpace: "pre-wrap",
-          overflowWrap: "anywhere",
-          flexGrow: props.weight,
-          fontSize:
-            props.variant === "caption" ? token.fontSize.uiXs : undefined,
-        }}
+  text: ({ props }) => (
+    <span
+      dir="auto"
+      style={{
+        minWidth: 0,
+        whiteSpace: "pre-wrap",
+        overflowWrap: "anywhere",
+        flexGrow: props.weight,
+        fontSize: props.variant === "caption" ? token.fontSize.uiXs : undefined,
+      }}
+    >
+      <ReactMarkdown
+        skipHtml
+        unwrapDisallowed
+        allowedElements={inlineElements}
+        components={inlineComponents}
       >
-        <ReactMarkdown
-          skipHtml
-          unwrapDisallowed
-          allowedElements={inlineElements}
-          components={inlineComponents}
-        >
-          {text(props.text)}
-        </ReactMarkdown>
-      </span>
-    ),
+        {text(props.text)}
+      </ReactMarkdown>
+    </span>
+  ),
   row: ({ props, buildChild }) => (
     <div
       style={{
@@ -598,16 +603,15 @@ const components = createReactComponents(trustedComponentApis, {
       />
     )),
   evidence: ({ props, buildChild }) => {
-    const location =
-      props.location === undefined ? undefined : text(props.location);
+    const location = props.location == null ? undefined : text(props.location);
     return (
       <RecordGroup>
-        {props.title !== undefined ? (
+        {props.title != null ? (
           <RecordHeading title={text(props.title)} description={location} />
         ) : location !== undefined ? (
           <Metadata>{location}</Metadata>
         ) : null}
-        {props.excerpt !== undefined && (
+        {props.excerpt != null && (
           <RecordBody as="blockquote">{text(props.excerpt)}</RecordBody>
         )}
         {props.child && buildChild(props.child)}

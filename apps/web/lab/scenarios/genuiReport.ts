@@ -107,7 +107,7 @@ future = Image("output:1", "Later output")
 external = Image("https://example.invalid/image.png", "External source")
 `;
 
-export const shares = `root = Column([inputs, total, first, second, reset])
+export const shares = `root = Column([inputs, total, comparison, first, second, reset])
 $/draft/rent = 800
 $/draft/meals = 200
 inputs = Grid([rent, meals])
@@ -115,6 +115,7 @@ rent = NumberField("Rent (USD)", $/draft/rent, 0, 10000)
 meals = NumberField("Meals (USD)", $/draft/meals, 0, 10000)
 sum = add($/draft/rent, $/draft/meals)
 total = Metric("Total budget", sum, "USD", baseline={label:"Change from last month",value:1000})
+comparison = Text(select(compare($/draft/rent, $/draft/meals, "gt"), "Rent costs more", select(compare($/draft/rent, $/draft/meals, "lt"), "Meals cost more", "Equal costs")))
 first = Meter("Rent", $/draft/rent, sum)
 second = Meter("Meals", $/draft/meals, sum)
 reset = Button(caption, action=Event("resetDraft"))

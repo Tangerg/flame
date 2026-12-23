@@ -26,11 +26,13 @@ captured link:
   and reflow. **Replay** restores the original source.
 - In `shares&stream`, follow the two inputs through closure. The preview
   stays inert and the inputs keep their DOM identity at closure. Clear one
-  field and check that the total and both shares become unavailable. Set
-  both costs to zero before finishing. Expect a zero total, a negative
-  delta against 1,000, and two explicit zero-total notices. Finish the
-  answer, restore just one amount and check 100% and 0%. Try an invalid
-  count, Escape, then reset. Repeat at 320 px, in dark mode and in Chinese.
+  field and check that the total and both shares become unavailable.
+  The comparison between costs must disappear and return when the input
+  is restored. Set both costs to zero before finishing. Expect a zero total,
+  equal costs, a negative delta against 1,000 and two explicit zero-total
+  notices. Finish the answer, restore just one amount and check 100% and
+  0%. Try an invalid count, Escape, then reset. Repeat at 320 px, in dark
+  mode and in Chinese.
 - In `allocation`, distinguish progress (6 of 15) from capacity (6 of 12)
   and the unavailable prior order. Set the order to zero. The fraction
   should lose its unit and the progress should never animate. Try packing
