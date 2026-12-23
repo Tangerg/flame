@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -20,6 +21,30 @@ type readingSearch struct {
 	// Navigation can arrive before the scan. A rescan alone must not
 	// change the selected entry.
 	selectAfterScan bool
+	window          scene.Snapshot[searchWindow]
+}
+
+type searchWindow struct{ from, rows int }
+
+func (s *readingSearch) shown(frame scene.Frame, view base.TranscriptView, rows int) {
+	s.window.Stage(frame, searchWindow{view.BodyFrom, rows})
+}
+
+// holdMatch lets a later resize keep the match in view. Oolong forgets that
+// intent whenever the text grows. A match out of sight stays there, and a view
+// that follows the end keeps following it.
+func (s *readingSearch) holdMatch(content *base.Transcript) {
+	window, layout := s.window.Value(), content.Layout()
+	current := content.CurrentMatch(layout)
+	if current < 0 || content.Scroll().FollowingEnd() {
+		return
+	}
+	for index := range content.MatchesIn(layout, window.from, window.from+window.rows) {
+		if index == current {
+			content.RevealMatch(current)
+			return
+		}
+	}
 }
 
 // The editor previews results in the real transcript. Only the return point
@@ -217,6 +242,9 @@ func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, curre
 			},
 			Updated: func(update base.SearchUpdate) {
 				search.problem = update.Err
+				if !update.Initial {
+					search.holdMatch(current())
+				}
 				if updated != nil {
 					updated(update)
 				}

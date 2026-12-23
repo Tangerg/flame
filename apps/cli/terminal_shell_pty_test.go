@@ -156,16 +156,21 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "进度 25%", "f9 live")
 	writeTerminalInput(t, session, "\x1b[20~")
 	waitForVisibleTerminalText(t, session, "esc close", "进度 25%")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 01", "below")
 	writeTerminalInput(t, session, "/stage 12\r")
 	before := waitForVisibleTerminalText(t, session, "/ stage 12", "1 match", "stage 13", "running")
 	advance()
 	finish()
 	after := waitForVisibleTerminalText(t, session, "/ stage 12", "1 match", "stage 13", "done")
 	// The status and line count change, but the line under the pointer must not move.
-	isHit := func(row string) bool { return strings.Contains(row, "stage 12") && !strings.Contains(row, "/ stage 12") }
+	isHit := func(row string) bool {
+		return strings.Contains(row, "stage 12") && !strings.Contains(row, "/ stage 12")
+	}
 	if y := slices.IndexFunc(before.Rows(), isHit); y < 0 || slices.IndexFunc(after.Rows(), isHit) != y {
 		t.Fatalf("finishing the shell moved the search hit:\n%s\n---\n%s", strings.Join(before.Rows(), "\n"), strings.Join(after.Rows(), "\n"))
 	}
+	// Output that arrived after the search must not cost the match its place.
 	if err := session.Resize(ptytest.Size{Cols: 64, Rows: 10}); err != nil {
 		t.Fatal(err)
 	}
