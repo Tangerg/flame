@@ -54,9 +54,14 @@ measure. An icon-only action needs an accessible name on its control.
   it. Show a failed load as one row that retries.
 - The Session title and sidebar row expose the same actions. Keep the title
   visible while its details load. Call an unnamed Session a new one everywhere
-  and write its name in place when it arrives. Show the welcome layout only
+  and write its name in place when it arrives. Show the welcome title only
   for a draft or a confirmed empty Session. Let the dialog finish closing
   before releasing its opener.
+- Keep the composer at the bottom of the conversation from the first moment,
+  so sending moves the message and not the field. Until then name the working
+  folder in the title and let the name change it. Put the rest of the
+  environment on the tray behind the composer's top edge, start its sides
+  where that edge is straight, and fold it away with the first message.
 - Show the Project and chosen working directory before opening a Session.
   Browsing a folder keeps a temporary reading context. **New session here**
   uses that exact directory and Project.

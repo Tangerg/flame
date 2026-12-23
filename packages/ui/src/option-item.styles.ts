@@ -70,10 +70,12 @@ const styles = stylex.create({
         ":active": "transform",
       },
       paddingInlineStart: {
-        ':has([data-slot="menu-item-indicator"])': "1.75rem",
+        ':has([data-slot="menu-item-indicator"]:not([data-placement="end"]))':
+          "1.75rem",
       },
       paddingInlineEnd: {
-        ':has([data-slot="submenu-indicator"])': "1.75rem",
+        ':has([data-slot="submenu-indicator"], [data-slot="menu-item-indicator"][data-placement="end"])':
+          "1.75rem",
       },
     },
   },
@@ -123,7 +125,7 @@ const styles = stylex.create({
       color: "var(--muted)",
     },
   },
-  submenuIndicator: {
+  menuEndIndicator: {
     "@layer components": {
       insetInlineEnd: "0.5rem",
       color: "var(--muted)",
@@ -195,17 +197,17 @@ export function menuItemVariants({ variant }: OptionItemVariants = {}) {
         state.disabled && controlStyles.disabled,
         controlStyles.reduceTransition,
       ).className,
-    indicator: () =>
+    indicator: (placement: "start" | "end" = "start") =>
       stylex.props(
         styles.indicator,
-        styles.menuIndicator,
+        placement === "end" ? styles.menuEndIndicator : styles.menuIndicator,
         danger && styles.danger,
         controlStyles.reduceTransition,
       ).className,
     submenuIndicator: () =>
       stylex.props(
         styles.indicator,
-        styles.submenuIndicator,
+        styles.menuEndIndicator,
         controlStyles.reduceTransition,
       ).className,
     checkmark: checkmarkClass,

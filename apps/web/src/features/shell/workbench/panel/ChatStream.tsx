@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { companion } from "@flame/brand-assets";
 import { isConcealed } from "@flame/ui";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -26,11 +25,10 @@ import {
 } from "@/features/shell/workbench/panel/ComposerQuestion";
 import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurface";
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
-import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { CwdMissingBanner } from "@/features/shell/workbench/panel/CwdMissingBanner";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionProblemBanner } from "@/features/shell/workbench/panel/SessionProblemBanner";
-import { ComposerContextPicker } from "@/features/shell/workbench/panel/ComposerContextPicker";
+import { SessionWelcome } from "@/features/shell/workbench/panel/SessionWelcome";
 import {
   TranscriptReadingSurface,
   pendingQuestionRequest,
@@ -44,7 +42,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
 import { useMotionScale } from "@/lib/appearance";
-import { color, layout, motion, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { layout, space } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { AgentJumpToBottom, useAgentNotificationLayer } from "@/ui/agent/index";
 import {
@@ -54,10 +52,7 @@ import {
 } from "@/features/shell/workbench/panel/notificationSpace";
 import { useHistoryLoading } from "./historyLoading";
 
-const shortWelcome = "@container empty-conversation (max-height: 36rem)";
-
 const cst = stylex.create({
-  hideWhenEmpty: { display: { default: null, ":empty": "none" } },
   notices: {
     display: { default: "flex", ":empty": "none" },
     flexDirection: "column",
@@ -81,49 +76,6 @@ const cst = stylex.create({
     alignItems: "center",
     pointerEvents: "none",
     width: space.s10,
-  },
-  emptyQuery: { containerName: "empty-conversation" },
-  empty: {
-    "--welcome-opacity": {
-      ':has([data-slot="composer-footer"] [aria-expanded="true"])': 0,
-    },
-    "--composer-editor-min-height": "calc(2 * var(--composer-editor-line-height))",
-    display: "flex",
-    minHeight: 0,
-    flex: 1,
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "safe center",
-    gap: { default: space.s6, [shortWelcome]: space.s3 },
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    scrollPaddingBlock: space.s2,
-    paddingBottom: "var(--notification-empty-inset)",
-  },
-  identity: {
-    display: "flex",
-    opacity: "var(--welcome-opacity, 1)",
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-    flexDirection: { default: "column", [shortWelcome]: "row" },
-    alignItems: "center",
-    justifyContent: "center",
-    gap: { default: space.s3, [shortWelcome]: space.s2 },
-  },
-  companion: {
-    display: "block",
-    flexShrink: 0,
-    width: { default: space.s16, [shortWelcome]: space.s10 },
-    height: { default: space.s16, [shortWelcome]: space.s10 },
-    objectFit: "contain",
-  },
-  heading: {
-    maxWidth: "620px",
-    textWrap: "balance",
-    textAlign: "center",
-    color: color.foreground,
-    fontWeight: weight.medium,
   },
 });
 
@@ -161,8 +113,6 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerOverlayRef = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<HTMLDivElement>(null);
-  const emptyHeadingRef = useRef<HTMLDivElement>(null);
-  const emptyFooterRef = useRef<HTMLDivElement>(null);
   const [composerFooter, setComposerFooter] = useState<HTMLDivElement | null>(null);
   const composerQuestion = useRef<ComposerQuestionHandle>(null);
 
@@ -351,13 +301,11 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         edges.style.setProperty("--transcript-jump-overlap", `${overlap}px`);
       }
       if (!notificationLayer) return;
-      const footprint = jumpRect
-        ? {
-            top: Math.min(overlayRect.top, jumpRect.top),
-            bottom: Math.max(overlayRect.bottom, jumpRect.bottom),
-          }
-        : overlayRect;
-      const insets = notificationInsets(layoutRect, footprint, viewportHeight);
+      const insets = notificationInsets(
+        layoutRect.top,
+        Math.min(overlayRect.top, jumpRect?.top ?? overlayRect.top),
+        viewportHeight,
+      );
       notificationLayer.style.setProperty(NOTIFICATION_TOP_PROPERTY, `${insets.top}px`);
       notificationLayer.style.setProperty(NOTIFICATION_BOTTOM_PROPERTY, `${insets.bottom}px`);
     };
@@ -371,110 +319,68 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         publish();
       });
     });
-    for (const node of [
-      layout,
-      transcript,
-      overlay,
-      jump,
-      emptyHeadingRef.current,
-      emptyFooterRef.current,
-    ]) {
-      if (node) observer.observe(node);
-    }
+    for (const node of [layout, transcript, overlay, jump]) if (node) observer.observe(node);
     if (composerFooter) observer.observe(composerFooter, { box: "border-box" });
-    // The empty layout centers and scrolls its siblings, moving the composer without resizing it.
-    if (welcome) layout.addEventListener("scroll", publish, { passive: true, capture: true });
     return () => {
       observer.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
-      layout.removeEventListener("scroll", publish, true);
       notificationLayer?.style.removeProperty(NOTIFICATION_TOP_PROPERTY);
       notificationLayer?.style.removeProperty(NOTIFICATION_BOTTOM_PROPERTY);
     };
-  }, [welcome, visible, notificationLayer, composerFooter, reader?.atEnd, inlineRequest]);
+  }, [visible, notificationLayer, composerFooter, reader?.atEnd, inlineRequest]);
 
   return (
     <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>
-      <div
-        ref={layoutRef}
-        {...stylex.props(sh.paneAnchored, cst.layoutFrame, welcome && cst.emptyQuery)}
-      >
-        <div
-          data-slot={welcome ? "empty-conversation-layout" : undefined}
-          {...stylex.props(sh.paneAnchored, welcome && cst.empty)}
+      <div ref={layoutRef} {...stylex.props(sh.paneAnchored, cst.layoutFrame)}>
+        <TranscriptReadingSurface
+          containerRef={transcriptRef}
+          reader={list ?? null}
+          visible={visible}
+          fullWidth={fullWidth}
+          {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}
         >
-          {!welcome && (
-            <TranscriptReadingSurface
-              containerRef={transcriptRef}
-              reader={list ?? null}
-              visible={visible}
-              fullWidth={fullWidth}
-              {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}
-            >
-              {hasTranscript && historyId && (
-                <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
-                  <MessageStream
-                    key={tupleKey(sessionId, historyId)}
-                    historyId={historyId}
-                    rows={rows}
-                    ctx={ctx}
-                    sessionId={sessionId}
-                    hasEarlier={beforeItems !== null}
-                  />
-                  <Slot
-                    name="chat.transcript.rail"
-                    className={stylex.props(cst.transcriptRail).className}
-                  />
-                </ChatErrorBoundary>
-              )}
-            </TranscriptReadingSurface>
-          )}
-          {welcome && (
-            <div ref={emptyHeadingRef} {...stylex.props(rc.box, rc.gutter)}>
-              <div {...stylex.props(cst.identity)}>
-                <img
-                  src={companion}
-                  alt=""
-                  width={1024}
-                  height={1024}
-                  draggable={false}
-                  {...stylex.props(cst.companion)}
-                />
-                <h2 {...stylex.props(cst.heading, typeStep.displayLg)}>{t("welcome.title")}</h2>
-              </div>
-            </div>
-          )}
-          <FloatingComposer
-            overlayRef={composerOverlayRef}
-            jump={
-              <AgentJumpToBottom
-                reader={reader}
-                placement="above-composer"
-                dockRef={jumpRef}
-                pending={pendingJump}
-                inspectingRequest={inspectingRequest}
+          {hasTranscript && historyId && (
+            <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
+              <MessageStream
+                key={tupleKey(sessionId, historyId)}
+                historyId={historyId}
+                rows={rows}
+                ctx={ctx}
+                sessionId={sessionId}
+                hasEarlier={beforeItems !== null}
               />
-            }
-            floating={!welcome}
-            waitingForInput={root.status === "waiting"}
-            notices={<ChatBanners sessionId={sessionId} />}
-          >
-            {pendingQuestion && (
-              <ComposerQuestion
-                ref={composerQuestion}
-                key={tupleKey(sessionId, pendingQuestion.request.id)}
-                request={pendingQuestion}
+              <Slot
+                name="chat.transcript.rail"
+                className={stylex.props(cst.transcriptRail).className}
               />
-            )}
-            <ComposerSurface initial={welcome} footerRef={setComposerFooter} />
-            {welcome && <ComposerContextPicker />}
-          </FloatingComposer>
-          {welcome && (
-            <div ref={emptyFooterRef} {...stylex.props(rc.box, rc.gutter, cst.hideWhenEmpty)}>
-              <Slot name="chat.empty" />
-            </div>
+            </ChatErrorBoundary>
           )}
-        </div>
+          <SessionWelcome shown={welcome} />
+        </TranscriptReadingSurface>
+        <FloatingComposer
+          overlayRef={composerOverlayRef}
+          jump={
+            <AgentJumpToBottom
+              reader={reader}
+              placement="above-composer"
+              dockRef={jumpRef}
+              pending={pendingJump}
+              inspectingRequest={inspectingRequest}
+            />
+          }
+          newSession={welcome}
+          waitingForInput={root.status === "waiting"}
+          notices={<ChatBanners sessionId={sessionId} />}
+        >
+          {pendingQuestion && (
+            <ComposerQuestion
+              ref={composerQuestion}
+              key={tupleKey(sessionId, pendingQuestion.request.id)}
+              request={pendingQuestion}
+            />
+          )}
+          <ComposerSurface initial={welcome} footerRef={setComposerFooter} />
+        </FloatingComposer>
       </div>
     </div>
   );

@@ -124,7 +124,7 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     textOverflow: "ellipsis",
     pointerEvents: "none",
-    color: color.muted,
+    color: color.foregroundFaint,
     opacity: "var(--composer-placeholder-opacity, 1)",
     transitionProperty: "opacity",
     transitionDuration: motion.fast,

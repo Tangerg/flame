@@ -33,23 +33,6 @@ const styles = stylex.create({
     gap: space.s1,
   },
   path: { minWidth: 0 },
-  inline: {
-    display: "flex",
-    minWidth: 0,
-    flexWrap: "wrap",
-    alignItems: "start",
-    color: color.muted,
-    columnGap: space.s3,
-    rowGap: space.s0_5,
-    margin: 0,
-  },
-  fact: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
-    alignItems: "start",
-    gap: space.s1,
-    minWidth: 0,
-  },
 });
 
 function EnvironmentFact({
@@ -72,7 +55,7 @@ function EnvironmentFact({
   );
 }
 
-function useSessionEnvironment(workspaceId?: string) {
+export function useSessionEnvironment(workspaceId?: string) {
   const runtime = useRuntime();
   const { local } = useWorkspace();
   const connection = useRuntimeGeneration();
@@ -93,52 +76,6 @@ function useSessionEnvironment(workspaceId?: string) {
     ? "session.environment.worktree"
     : "session.environment.branch";
   return { runtime, connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } as const;
-}
-
-export function ComposerEnvironment({ workspaceId }: { workspaceId?: string }) {
-  const t = useT();
-  const { connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } =
-    useSessionEnvironment(workspaceId);
-  return (
-    <dl {...stylex.props(styles.inline, typeStep.uiXs)}>
-      <div {...stylex.props(styles.fact)}>
-        <dt title={t("connection.location.label")} {...stylex.props(vocab.firstLine)}>
-          <Icon name="server" size="sm" />
-          <span className="sr-only">{t("connection.location.label")}</span>
-        </dt>
-        <dd {...stylex.props(styles.value)}>
-          <RuntimeLocation endpoint={connection?.endpoint} onThisComputer={onThisComputer} />
-        </dd>
-      </div>
-      {(checkout || checkoutStatus) && (
-        <div {...stylex.props(styles.fact)}>
-          <dt title={t(checkoutLabel)} {...stylex.props(vocab.firstLine)}>
-            <Icon name="git-branch" size="sm" />
-            <span className={checkout?.linked ? undefined : "sr-only"}>{t(checkoutLabel)}</span>
-          </dt>
-          <dd {...stylex.props(styles.value)}>
-            {checkout ? (
-              checkout.branch ? (
-                <bdi>{checkout.branch}</bdi>
-              ) : (
-                <>
-                  {t("session.environment.detached")}
-                  {checkout.head && (
-                    <>
-                      {" "}
-                      <bdi dir="ltr">{checkout.head}</bdi>
-                    </>
-                  )}
-                </>
-              )
-            ) : checkoutStatus ? (
-              <span role="status">{t(checkoutStatus)}</span>
-            ) : null}
-          </dd>
-        </div>
-      )}
-    </dl>
-  );
 }
 
 export function EnvironmentDetails({

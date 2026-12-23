@@ -316,25 +316,8 @@ body,
   display: contents;
 }
 
-.agent-shell[data-toasts] [data-slot="composer-overlay"][data-floating] {
+.agent-shell[data-toasts] [data-slot="composer-overlay"] {
   --notification-composer-clearance: var(--notification-reading-space);
-}
-
-.agent-shell[data-toasts] [data-slot="composer-overlay"]:not([data-floating]) {
-  --notification-empty-composer-limit: calc(100% - 2 * var(--notification-reading-space));
-}
-
-@container empty-conversation (max-height: 20rem) {
-  .agent-shell[data-toasts] [data-slot="empty-conversation-layout"] {
-    --notification-empty-inset: 0px;
-  }
-
-  .agent-shell[data-toasts] [data-slot="composer-overlay"]:not([data-floating]) {
-    --notification-empty-composer-limit: calc(100% - var(--notification-min-reading-height));
-    position: sticky;
-    top: var(--notification-min-reading-height);
-    bottom: 0;
-  }
 }
 
 .agent-window-sidebar-control {
@@ -427,18 +410,6 @@ body,
   syntax: "*";
   inherits: false;
   initial-value: 0px;
-}
-
-@property --notification-empty-composer-limit {
-  syntax: "*";
-  inherits: false;
-  initial-value: none;
-}
-
-@property --notification-empty-inset {
-  syntax: "*";
-  inherits: false;
-  initial-value: 6vh;
 }
 
 .agent-content-card {

@@ -348,12 +348,15 @@ export interface DropdownItemIndicatorProps extends Omit<
 > {
   children?: ReactNode | ((state: { isSelected: boolean }) => ReactNode);
   type?: "checkmark" | "dot";
+  /** An item that opens with its own glyph marks its choice at the end. */
+  placement?: "start" | "end";
 }
 
 function DropdownItemIndicator({
   children,
   className,
   type = "checkmark",
+  placement = "start",
   ...props
 }: DropdownItemIndicatorProps) {
   const item = use(ItemContext);
@@ -384,9 +387,10 @@ function DropdownItemIndicator({
       aria-hidden="true"
       data-slot="menu-item-indicator"
       data-type={type}
+      data-placement={placement}
       data-visible={isSelected || undefined}
       {...props}
-      className={clsx(item?.slots.indicator(), className)}
+      className={clsx(item?.slots.indicator(placement), className)}
     >
       {content}
     </span>

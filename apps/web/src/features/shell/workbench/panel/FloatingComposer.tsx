@@ -1,10 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 import { handoffFocus, ScrollRegion, useContentVisible } from "@flame/ui";
-import { motion } from "motion/react";
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useT } from "@/lib/i18n/index";
-import { useMotion } from "@/lib/motion";
 import { Slot } from "@/extensions/host/Slot";
+import { ComposerEnvironment } from "@/features/shell/workbench/panel/ComposerEnvironment";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { AgentComposerTray } from "@/ui/agent/index";
 import { space } from "@flame/ui/tokens.stylex";
@@ -34,34 +40,21 @@ const fc = stylex.create({
     maxHeight: "var(--composer-available-height)",
     flexDirection: "column",
   },
-  bounded: {
-    display: "flex",
-    minHeight: 0,
-    maxHeight: "var(--notification-empty-composer-limit, none)",
-    flexShrink: 0,
-    flexDirection: "column",
-  },
   notices: {
     flexShrink: 0,
-    maxHeight: "calc(var(--composer-frame-height, 100cqh) * 0.4)",
-    paddingBlock: 0,
-    scrollPaddingBlock: space.s0_5,
-  },
-  floatingNotices: {
     maxHeight:
       "min(calc(var(--composer-frame-height, 100cqh) * 0.4), max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))",
+    paddingBlock: 0,
+    scrollPaddingBlock: space.s0_5,
     overscrollBehavior: "contain",
   },
   holder: {
     pointerEvents: "auto",
     position: "relative",
-    display: "flex",
-    minHeight: 0,
-    flexDirection: "column",
-  },
-  scroll: {
     // Keep the open form ahead of the draft even when only one fits in the viewport.
     display: { default: "flex", ":has([data-slot=composer-question])": "block" },
+    minHeight: 0,
+    flexDirection: "column",
     overflowY: "auto",
     overscrollBehavior: "contain",
     // Keep the composer perimeter inside the scrollport without shifting its reading edges.
@@ -74,8 +67,6 @@ const fc = stylex.create({
     display: "flex",
     minHeight: 0,
     flexDirection: "column",
-  },
-  floatingFloor: {
     "--composer-surface-min":
       "max(0px, calc(min(var(--composer-resting-height), var(--composer-available-height)) - var(--composer-floor-padding)))",
     "--composer-surface-limit":
@@ -85,11 +76,11 @@ const fc = stylex.create({
 });
 
 function ComposerNotices({
-  floating,
+  newSession,
   waitingForInput,
   children,
 }: {
-  floating: boolean;
+  newSession: boolean;
   waitingForInput: boolean;
   children: ReactNode;
 }) {
@@ -130,7 +121,7 @@ function ComposerNotices({
       tabIndex={hasNotices ? 0 : -1}
       data-slot="composer-notices"
       data-focus-inset=""
-      styles={[fc.notices, floating && fc.floatingNotices]}
+      styles={fc.notices}
     >
       {children}
       <RuntimeConnectionNotice />
@@ -141,6 +132,7 @@ function ComposerNotices({
             <Slot name="composer.status" />
           </div>
         )}
+        <ComposerEnvironment shown={newSession} />
       </AgentComposerTray>
     </ScrollRegion>
   );
@@ -156,41 +148,29 @@ export function composerFocusRegion(target: Element): "editing" | "overlay" | nu
 export function FloatingComposer({
   overlayRef,
   jump,
-  floating,
+  newSession,
   waitingForInput,
   notices,
   children,
 }: {
   overlayRef: RefObject<HTMLDivElement | null>;
   jump: ReactNode;
-  floating: boolean;
+  newSession: boolean;
   waitingForInput: boolean;
   notices: ReactNode;
   children: ReactNode;
 }) {
-  const { placementTransition } = useMotion();
   return (
-    <div
-      ref={overlayRef}
-      data-slot="composer-overlay"
-      data-floating={floating ? "" : undefined}
-      {...stylex.props(rc.box, floating ? fc.overlay : fc.bounded)}
-    >
-      {/* The overlay settles at once so notification insets stay exact; only the floor glides. */}
-      <motion.div
-        layout="position"
-        layoutDependency={floating}
-        transition={placementTransition}
-        {...stylex.props(rc.gutter, fc.floor, floating && fc.floatingFloor)}
-      >
-        {floating && jump}
-        <div data-slot="composer-scrollport" {...stylex.props(fc.holder, floating && fc.scroll)}>
-          <ComposerNotices floating={floating} waitingForInput={waitingForInput}>
+    <div ref={overlayRef} data-slot="composer-overlay" {...stylex.props(rc.box, fc.overlay)}>
+      <div {...stylex.props(rc.gutter, fc.floor)}>
+        {jump}
+        <div data-slot="composer-scrollport" {...stylex.props(fc.holder)}>
+          <ComposerNotices newSession={newSession} waitingForInput={waitingForInput}>
             {notices}
           </ComposerNotices>
           {children}
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

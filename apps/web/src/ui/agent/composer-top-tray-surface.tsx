@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, radius, space } from "@flame/ui/tokens.stylex";
+import { color, radius } from "@flame/ui/tokens.stylex";
 import { type ReactNode } from "react";
 
 const styles = stylex.create({
@@ -7,10 +7,11 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
-    marginInline: space.s3,
+    // Its sides land where the composer's top edge is already straight.
+    marginInline: radius.composer,
     overflow: "clip",
-    borderTopLeftRadius: radius.composer,
-    borderTopRightRadius: radius.composer,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
     backgroundColor: "var(--app-composer-tray-surface)",
     color: color.foreground,
     WebkitBackdropFilter: "var(--composer-tray-backdrop)",

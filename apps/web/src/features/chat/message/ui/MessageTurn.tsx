@@ -29,7 +29,7 @@ export function MessageTurn({
   className?: string;
   turnResults?: TurnResults;
 }) {
-  const { enterUp } = useMotion();
+  const { enterUp, openingUp } = useMotion();
   const { message, runOwner } = props.row;
   // A row scrolled back into view mounts again, but only a message sent just now arrives.
   const [arrives] = useState(() => props.isLast && message.localId !== undefined);
@@ -56,7 +56,7 @@ export function MessageTurn({
         )));
   return (
     <motion.div
-      {...(arrives ? enterUp : {})}
+      {...(arrives ? (previous ? enterUp : openingUp) : {})}
       className={clsx(
         stylex.props(
           styles.turn,

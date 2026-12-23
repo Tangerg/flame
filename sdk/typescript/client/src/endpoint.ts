@@ -30,12 +30,11 @@ export function requireRuntimeEndpoint(input: string): string {
   return endpoint;
 }
 
+export function isLoopbackEndpoint(endpoint: string): boolean {
+  const { hostname } = new URL(endpoint);
+  return hostname === "localhost" || hostname === "[::1]" || /^127(?:\.\d+){3}$/.test(hostname);
+}
+
 export function endpointAcceptsBearer(endpoint: string): boolean {
-  const url = new URL(endpoint);
-  return (
-    url.protocol === "https:" ||
-    url.hostname === "localhost" ||
-    url.hostname === "[::1]" ||
-    /^127(?:\.\d+){3}$/.test(url.hostname)
-  );
+  return new URL(endpoint).protocol === "https:" || isLoopbackEndpoint(endpoint);
 }

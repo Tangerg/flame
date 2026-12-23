@@ -9,8 +9,6 @@ export const toolbarStyles = stylex.create({
     paddingInlineEnd: space.s8,
   },
   check: {
-    insetInlineStart: "auto",
-    insetInlineEnd: space.s2,
     top: `calc(${space.s2} + 0.5lh)`,
     color: color.accentSoftForeground,
   },

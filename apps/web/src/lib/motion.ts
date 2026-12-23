@@ -39,12 +39,20 @@ function createMotion(appearance: AppearanceProjection) {
     transition: disclosureTransition,
   };
 
+  // The message that opens a conversation has no scrolling list to carry it.
+  const openingUp = {
+    initial: { opacity: 0, y: 48 },
+    animate: { opacity: 1, y: 0 },
+    transition: placementTransition,
+  };
+
   return {
     disclosureTransition,
     disclosureExitTransition,
     glyphSwapTransition,
     placementTransition,
     enterUp,
+    openingUp,
   };
 }
 

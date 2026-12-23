@@ -316,7 +316,10 @@ function ApprovalMenu() {
                     {describeApprovalMode(option, t)}
                   </span>
                 </span>
-                <Dropdown.ItemIndicator {...stylex.props(toolbarStyles.check, typeStep.uiMd)} />
+                <Dropdown.ItemIndicator
+                  placement="end"
+                  {...stylex.props(toolbarStyles.check, typeStep.uiMd)}
+                />
               </Dropdown.Item>
             );
           })}

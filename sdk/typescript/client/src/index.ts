@@ -240,7 +240,7 @@ export type { LivenessStatus, ReadinessStatus, RuntimeInfo, SidecarClient } from
 export { contentDigest } from "./request";
 export { createHttpTransport } from "./transports/http";
 export { JSONRPC_VERSION } from "./rpcMessage";
-export { endpointAcceptsBearer, normalizeRuntimeEndpoint } from "./endpoint";
+export { endpointAcceptsBearer, isLoopbackEndpoint, normalizeRuntimeEndpoint } from "./endpoint";
 
 export { errorMessage } from "./errors";
 export {
