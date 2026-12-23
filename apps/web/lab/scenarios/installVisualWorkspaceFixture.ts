@@ -14,6 +14,8 @@ import { FileBrowser } from "../../../../plugins/file-browser/component/componen
 import fileBrowserDeclaration from "../../../../plugins/file-browser/package/io.github.tangerg.flame/declaration.json";
 import { WorkspaceChangesAction } from "@/features/plugins/ui/WorkspaceChangesAction";
 import { Schedules } from "../../../../plugins/schedules/component/component";
+import { TaskWorktrees } from "../../../../plugins/task-worktrees/component/component";
+import taskWorktreesDeclaration from "../../../../plugins/task-worktrees/package/io.github.tangerg.flame/declaration.json";
 import { Hooks } from "../../../../plugins/hooks/component/component";
 import {
   type ComponentDefinition,
@@ -47,7 +49,7 @@ import {
 } from "@flame/runtime-client/wire";
 import { Usage } from "../../../../plugins/usage/component/component";
 import { Memory } from "../../../../plugins/memory/component/component";
-import { createElement } from "react";
+import { createElement, useMemo } from "react";
 import { createBrowserHost } from "@/platform/browserHost";
 import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
 import { splitFilePath } from "@/lib/path";
@@ -365,6 +367,28 @@ function visualWorkspaceEntry<Resources extends "files" | "changes">(
   };
 }
 
+// The Lab has no Session behind a worktree, so opening one only settles.
+function visualTaskEntry(
+  Entry: PluginComponent<
+    unknown,
+    unknown,
+    WorkspaceComponentContext<"repositories" | "tasks" | "taskSessions">
+  >,
+): PluginComponent {
+  return function VisualTaskEntry({ context, ...props }) {
+    const captured = useMemo(
+      () =>
+        context.workspace && {
+          ...context,
+          workspace: context.workspace,
+          openTaskSession: async () => "opened" as const,
+        },
+      [context],
+    );
+    return captured ? createElement(Entry, { ...props, context: captured }) : null;
+  };
+}
+
 function visualEntry<Context>(
   definition: ComponentDefinition<unknown, unknown, Context>,
   sources: ReturnType<typeof visualComponentProps>,
@@ -564,6 +588,9 @@ function workspaceDataPlugin(
         VISUAL_SCHEDULES_BINDING,
       );
       addView(skillsDeclaration, "skills", () => Skills);
+      addView(taskWorktreesDeclaration, "tasks", (sources) =>
+        visualTaskEntry(visualEntry(TaskWorktrees, sources)),
+      );
 
       ctx.contributions.add(DATA_PROVIDER, {
         key: WORKSPACE_FILES_CHANGED_KEY,
@@ -709,6 +736,7 @@ const OPENED_BY_ITS_OWN_STATE = new Set([
   "package:visual:usage-reports",
   "package:visual:schedules",
   "package:visual:skills",
+  "package:visual:tasks",
 ]);
 
 const FULL_VIEW_ID = "file";

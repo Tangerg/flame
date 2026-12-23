@@ -3,22 +3,25 @@ import {
   type FlameClient,
   type MutationPromise,
   mutationSettlementIsUnknown,
+  type TaskTree,
 } from "@flame/runtime-client";
 
 type TaskWorktrees = FlameClient["tasks"];
-type OpenMutation = (signal: AbortSignal) => MutationPromise<unknown>;
+type OpenMutation = (signal: AbortSignal) => MutationPromise<TaskTree>;
 export type TaskWorktreeMutation = "create" | "apply" | "release";
 
-type CommandStatus =
+export type CommandStatus =
   | { phase: "idle" }
-  | { phase: "sending" | "committed"; operation: TaskWorktreeMutation }
+  | { phase: "sending"; operation: TaskWorktreeMutation }
   | {
       phase: "unconfirmed";
       operation: TaskWorktreeMutation;
       error?: unknown;
       retry: OpenMutation;
     }
-  | { phase: "failed"; error: unknown };
+  | { phase: "failed"; operation?: TaskWorktreeMutation; error: unknown };
+
+export class NoGitCheckout extends Error {}
 
 export class TaskWorktreeCommands {
   #state: CommandStatus = { phase: "idle" };
@@ -38,7 +41,8 @@ export class TaskWorktreeCommands {
     return () => this.#listeners.delete(listener);
   };
 
-  clearFailure(): void {
+  // A refusal stops speaking once its reader has moved on.
+  dismiss(): void {
     if (this.#state.phase === "failed") this.#publish({ phase: "idle" });
   }
 
@@ -71,8 +75,8 @@ export class TaskWorktreeCommands {
     source: { workspaceId: string } | { path: string };
     base: string;
     setup?: string;
-  }): Promise<boolean> {
-    if (!this.restorePending()) return false;
+  }): Promise<TaskTree | undefined> {
+    if (!this.restorePending()) return undefined;
     const { runtime } = this.context;
     this.#publish({ phase: "sending", operation: "create" });
     try {
@@ -90,7 +94,7 @@ export class TaskWorktreeCommands {
       const checkout = await this.context.track((signal) =>
         runtime.workspaces.checkout({ workspaceId: sourceId }, signal),
       );
-      if (!checkout) throw new Error("A Git checkout is required");
+      if (!checkout) throw new NoGitCheckout();
       return this.#observe("create", (signal) =>
         runtime.tasks.create(
           { sourceId, revision: checkout.revision, base, setup },
@@ -99,40 +103,40 @@ export class TaskWorktreeCommands {
       );
     } catch (error) {
       if (!this.context.signal.aborted)
-        this.#publish({ phase: "failed", error });
-      return false;
+        this.#publish({ phase: "failed", operation: "create", error });
+      return undefined;
     }
   }
 
-  apply(request: Parameters<TaskWorktrees["handoff"]>[0]): Promise<boolean> {
+  apply(
+    request: Parameters<TaskWorktrees["handoff"]>[0],
+  ): Promise<TaskTree | undefined> {
     return this.#submit("apply", (signal) =>
       this.context.runtime.tasks.handoff(request, signal),
     );
   }
 
-  release(request: Parameters<TaskWorktrees["release"]>[0]): Promise<boolean> {
+  release(
+    request: Parameters<TaskWorktrees["release"]>[0],
+  ): Promise<TaskTree | undefined> {
     return this.#submit("release", (signal) =>
       this.context.runtime.tasks.release(request, signal),
     );
   }
 
-  async recover(): Promise<boolean> {
+  async recover(): Promise<TaskTree | undefined> {
     const state = this.#state;
-    if (state.phase !== "unconfirmed") return false;
-    const accepted = await this.#observe(
-      state.operation,
-      state.retry,
-      state.retry,
-    );
+    if (state.phase !== "unconfirmed") return undefined;
+    const task = await this.#observe(state.operation, state.retry, state.retry);
     this.restorePending();
-    return accepted;
+    return task;
   }
 
   #submit(
     operation: TaskWorktreeMutation,
     open: OpenMutation,
-  ): Promise<boolean> {
-    if (!this.restorePending()) return Promise.resolve(false);
+  ): Promise<TaskTree | undefined> {
+    if (!this.restorePending()) return Promise.resolve(undefined);
     return this.#observe(operation, open);
   }
 
@@ -140,14 +144,15 @@ export class TaskWorktreeCommands {
     operation: TaskWorktreeMutation,
     open: OpenMutation,
     retry?: OpenMutation,
-  ): Promise<boolean> {
-    if (this.context.signal.aborted) return false;
+  ): Promise<TaskTree | undefined> {
+    if (this.context.signal.aborted) return undefined;
     this.#publish({ phase: "sending", operation });
-    let original: MutationPromise<unknown> | undefined;
+    let original: MutationPromise<TaskTree> | undefined;
+    let task: TaskTree;
     try {
-      await this.context.track((signal) => (original = open(signal)));
+      task = await this.context.track((signal) => (original = open(signal)));
     } catch (error) {
-      if (this.context.signal.aborted) return false;
+      if (this.context.signal.aborted) return undefined;
       if (original && mutationSettlementIsUnknown(error)) {
         const receipt = original;
         this.#publish({
@@ -159,13 +164,13 @@ export class TaskWorktreeCommands {
       } else if (!original && retry) {
         this.#publish({ phase: "unconfirmed", operation, error, retry });
       } else {
-        this.#publish({ phase: "failed", error });
+        this.#publish({ phase: "failed", operation, error });
       }
-      return false;
+      return undefined;
     }
-    if (this.context.signal.aborted) return false;
-    this.#publish({ phase: "committed", operation });
-    return true;
+    if (this.context.signal.aborted) return undefined;
+    this.#publish({ phase: "idle" });
+    return task;
   }
 
   #publish(state: CommandStatus): void {

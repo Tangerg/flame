@@ -46,7 +46,7 @@ export function readHandoffFiles(patch: string): HandoffFile[] {
       // Git describes a file type change as a deletion followed by an addition.
       if (
         previous.patches.length !== 1 ||
-        previous.patches[0].type !== "deleted" ||
+        previous.patches[0]?.type !== "deleted" ||
         entry.type !== "new"
       )
         throw new Error("handoff patch repeats a file");

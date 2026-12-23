@@ -1,0 +1,346 @@
+import type {
+  Checkout,
+  Content,
+  CreateTaskRequest,
+  Handoff,
+  HandoffRequest,
+  ListTasksRequest,
+  SessionCard,
+  TaskKey,
+  TaskTree,
+  TreeCatalog,
+  Workspace,
+} from "@flame/runtime-client/wire";
+import { VISUAL_NOW, VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
+import { reviewDiff } from "./diffSnapshot";
+import { VisualRefusal } from "./visualRefusal";
+
+const TASK_ROOT = "/Users/visual/Library/Application Support/Flame/task-worktrees";
+const BASE = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d";
+const PAYMENTS_ID = "visual_payments";
+const PAYMENTS_BASE = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c";
+
+const minutesAgo = (minutes: number) => new Date(VISUAL_NOW - minutes * 60_000).toISOString();
+
+function repository(id: string, name: string, hostPath: string): Workspace {
+  return {
+    id,
+    version: "visual_1",
+    name,
+    root: { id, label: name, hostPath },
+    kind: "local",
+    state: "ready",
+    repositoryId: id,
+    sessionCount: 3,
+    lastActiveAt: minutesAgo(4),
+    isolationAvailable: true,
+  };
+}
+
+interface RecordedTree {
+  id: string;
+  title?: string;
+  sourceId?: string;
+  state?: TaskTree["state"];
+  available?: boolean;
+  setup?: TaskTree["setup"];
+  problem?: TaskTree["problem"];
+  // Minutes before the recorded moment that the tree last changed hands or saw work.
+  changed: number;
+  patch?: string;
+}
+
+const setupOutput = (lines: readonly string[]) => [
+  { kind: "text" as const, text: lines.join("\n") },
+];
+
+const reviewPatch = (path?: string) =>
+  reviewDiff({ path })
+    .files.flatMap((file) => file.text ?? [])
+    .join("");
+
+const OTHER_CHANGES = `diff --git a/docs/retry-budget.md b/docs/retry-budget.md
+new file mode 100644
+--- /dev/null
++++ b/docs/retry-budget.md
+@@ -0,0 +1,3 @@
++# Retry budget
++
++Each upstream host has its own budget.
+diff --git a/docs/notes/retries.md b/docs/notes/budgets.md
+similarity index 100%
+rename from docs/notes/retries.md
+rename to docs/notes/budgets.md
+diff --git a/assets/budget.png b/assets/budget.png
+new file mode 100644
+GIT binary patch
+literal 12
+TcmZQzOe#%DPc2c%&r1aW6{!Q?
+
+literal 0
+HcmV?d00001
+
+`;
+
+const RECORDED: readonly RecordedTree[] = [
+  {
+    id: "c41f09b27ad84e53b6f0d9127c3ae815",
+    title: "Cap the retry budget per upstream host",
+    changed: 6,
+    patch: reviewPatch() + OTHER_CHANGES,
+    setup: {
+      command: "npm ci --no-audit --no-fund",
+      exitCode: 0,
+      output: setupOutput(["added 1184 packages in 21s", ""]),
+    },
+  },
+  {
+    id: "07d3c6a8e14b4f2fa9d50b83e6217cfa",
+    title: "Move the export format behind the report provider",
+    changed: 96,
+    patch: reviewPatch("sdk/go/protocol/session.go"),
+    setup: {
+      command: "make generate && npm ci",
+      exitCode: 1,
+      output: setupOutput([
+        "generate protocol",
+        "npm error code ERESOLVE",
+        "npm error ERESOLVE could not resolve",
+        "npm error While resolving: @flame/web@0.0.0",
+        "npm error Found: react@19.2.0",
+        'npm error Could not resolve dependency: peer react@"^18.0.0" from recorded-chart@2.4.1',
+        "make: *** [generate] Error 1",
+      ]),
+    },
+  },
+  { id: "5be2910cd7f64a0b8c3e4d17f2a9b680", changed: 31, patch: "" },
+  { id: "f0a94c1d62e84b7795bd3c08a1e7d246", changed: 1, state: "preparing", available: false },
+  {
+    id: "3d8b17e5f9c04a62be71d4a0c5968f3e",
+    title: "Reconcile card settlements with the ledger",
+    sourceId: PAYMENTS_ID,
+    changed: 1500,
+  },
+  {
+    id: "a62c0f7e8d1b45939ce4b7205fd8a31c",
+    sourceId: PAYMENTS_ID,
+    changed: 2900,
+    state: "needsReconciliation",
+    available: false,
+    problem: {
+      code: "effect_unresolved",
+      message: "the last checkout operation is unconfirmed",
+      recovery: "review",
+    },
+  },
+  {
+    id: "e9715bd3c0a24f868d12a7f5b3046ec9",
+    sourceId: PAYMENTS_ID,
+    changed: 5800,
+    available: false,
+  },
+];
+
+interface VisualTree {
+  task: TaskTree;
+  location?: Workspace;
+  session?: SessionCard;
+  // The changes a review shows; absent where the source has moved on.
+  patch?: string;
+}
+
+function visualTree(record: RecordedTree): VisualTree {
+  const { id, title, sourceId = VISUAL_WORKSPACE_ID, state = "ready", available = true } = record;
+  const workspaceId = `visual_task_${id.slice(0, 8)}`;
+  const at = minutesAgo(record.changed);
+  return {
+    task: {
+      id,
+      version: `${id}-1`,
+      sourceId,
+      workspaceId,
+      baseCommit: sourceId === PAYMENTS_ID ? PAYMENTS_BASE : BASE,
+      state,
+      available,
+      setup: record.setup,
+      problem: record.problem,
+      effects: [
+        {
+          id: `${id}-1`,
+          kind: "worktree",
+          state: state === "ready" ? "confirmed" : state === "preparing" ? "dispatched" : "unknown",
+          updatedAt: at,
+        },
+      ],
+    },
+    ...(available && {
+      location: {
+        id: workspaceId,
+        version: "visual_1",
+        name: id,
+        root: { id: workspaceId, label: id, hostPath: `${TASK_ROOT}/${id}` },
+        kind: "task",
+        state: "ready",
+        repositoryId: sourceId,
+        sessionCount: title ? 1 : 0,
+        ...(title && { lastActiveAt: at }),
+        isolationAvailable: true,
+      },
+    }),
+    ...(title && {
+      session: {
+        session: {
+          id: `session-${id.slice(0, 8)}`,
+          historyId: `history-${id.slice(0, 8)}`,
+          version: "visual_1",
+          title,
+          workspaceId,
+          createdAt: at,
+          lastActivityAt: at,
+          updatedAt: at,
+          isolated: true,
+        },
+        activity: "idle",
+        favorite: false,
+        openRequests: 0,
+        hasFailedChild: false,
+      },
+    }),
+    patch: record.patch,
+  };
+}
+
+const PATCH_REF = "visual-handoff-";
+
+// The recorded Runtime's worktrees, with the refusals its own rules give.
+export class VisualWorktrees {
+  readonly #sources = new Map(
+    [
+      repository(VISUAL_WORKSPACE_ID, "scope", VISUAL_WORKSPACE_PATH),
+      repository(PAYMENTS_ID, "payments", "/Users/visual/payments"),
+    ].map((source) => [source.id, source]),
+  );
+  #trees = RECORDED.map(visualTree);
+  readonly #staged = new Set<string>();
+
+  constructor(private readonly changed: () => void) {}
+
+  workspace(id: string): Workspace | undefined {
+    return (
+      this.#sources.get(id) ?? this.#trees.find(({ location }) => location?.id === id)?.location
+    );
+  }
+
+  sessions(workspaceId: string): SessionCard[] {
+    return this.#trees.flatMap(({ location, session }) =>
+      session && location?.id === workspaceId ? [session] : [],
+    );
+  }
+
+  list({ sourceId, workspaceId, taskId }: ListTasksRequest): TreeCatalog {
+    return {
+      items: this.#trees
+        .map(({ task }) => task)
+        .filter(
+          (task) =>
+            (!sourceId || task.sourceId === sourceId) &&
+            (!workspaceId || task.workspaceId === workspaceId) &&
+            (!taskId || task.id === taskId),
+        ),
+      sources: [...this.#sources.values()].filter(
+        ({ id }) => id === sourceId || this.#trees.some(({ task }) => task.sourceId === id),
+      ),
+    };
+  }
+
+  checkout(workspaceId: string): Checkout {
+    return {
+      workspaceId,
+      repositoryId: workspaceId,
+      revision: `${workspaceId}-1`,
+      head: workspaceId === PAYMENTS_ID ? PAYMENTS_BASE : BASE,
+      branch: "main",
+      detached: false,
+      dirty: false,
+      linked: false,
+      observedAt: new Date().toISOString(),
+    };
+  }
+
+  preview(key: TaskKey): Handoff {
+    const { task, patch } = this.#ready(key);
+    if (patch === undefined || this.#staged.has(task.sourceId))
+      throw new VisualRefusal("workspace_changed", "The workspace changed");
+    const bytes = new TextEncoder().encode(patch).length;
+    return {
+      preview: {
+        id: task.version,
+        condition: task.version,
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      },
+      task,
+      target: this.checkout(task.sourceId),
+      digest: task.version.padEnd(64, "0"),
+      patch: {
+        ref: PATCH_REF + task.id,
+        bytes: String(bytes),
+        mediaType: "text/x-diff",
+        purpose: "result",
+        name: "handoff.patch",
+        sha256: "0".repeat(64),
+      },
+      conflicts: [],
+    };
+  }
+
+  patch({ ref }: Content): Uint8Array<ArrayBuffer> {
+    const tree = this.#trees.find(({ task }) => PATCH_REF + task.id === ref);
+    if (tree?.patch === undefined) throw new Error(`Visual worktrees have no patch "${ref}"`);
+    return new TextEncoder().encode(tree.patch);
+  }
+
+  handoff({ preview }: HandoffRequest): TaskTree {
+    const tree = this.#trees.find(({ task }) => task.version === preview.id);
+    if (!tree) throw new VisualRefusal("preview_expired", "The preview expired", true);
+    this.#staged.add(tree.task.sourceId);
+    tree.task = { ...tree.task, version: `${tree.task.version}-staged` };
+    this.changed();
+    return tree.task;
+  }
+
+  release(key: TaskKey): TaskTree {
+    const tree = this.#ready(key);
+    if (tree.session || tree.patch)
+      throw new VisualRefusal("task_in_use", "The task is in use", true);
+    this.#trees = this.#trees.filter((candidate) => candidate !== tree);
+    this.changed();
+    return { ...tree.task, state: "released", available: false };
+  }
+
+  async create({ sourceId, base, setup }: CreateTaskRequest): Promise<TaskTree> {
+    // A setup command holds the reply until it ends, as it does in a Runtime.
+    if (setup) await new Promise((resolve) => setTimeout(resolve, 3000));
+    if (base !== "HEAD" && base !== "main")
+      throw new VisualRefusal("invalid_params", "a valid commit or branch is required", true);
+    const tree = visualTree({
+      id: crypto.randomUUID().replaceAll("-", ""),
+      sourceId,
+      changed: 0,
+      patch: "",
+      setup: setup ? { command: setup, exitCode: 0 } : undefined,
+    });
+    this.#trees.push(tree);
+    this.changed();
+    return tree.task;
+  }
+
+  #ready({ taskId, version }: TaskKey): VisualTree {
+    const tree = this.#trees.find(({ task }) => task.id === taskId);
+    if (!tree) throw new VisualRefusal("not_found", "The task worktree is not registered", true);
+    if (tree.task.version !== version)
+      throw new VisualRefusal("version_conflict", "The task version changed", true);
+    if (tree.task.state !== "ready")
+      throw new VisualRefusal("task_not_ready", "The task is not ready", true);
+    return tree;
+  }
+}

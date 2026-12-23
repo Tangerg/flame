@@ -243,6 +243,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           workspaceState === "dock-usage" &&
           query.has("usage-refresh-error"),
         sessionCatalog,
+        worktrees: workspaceState === "dock-worktrees",
         modelFacts:
           workspaceState === "dock-schedules-models"
             ? SCROLLING_MODEL_FACTS

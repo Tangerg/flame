@@ -30,6 +30,13 @@ import {
   type SkillDetailRequest,
   type ReviewSkillRequest,
   type UsageReportRequest,
+  type CreateTaskRequest,
+  type HandoffRequest,
+  type ListSessionsRequest,
+  type ListTasksRequest,
+  type ListWorkspacesRequest,
+  type TaskKey,
+  type WorkspaceRequest,
   PROBLEM_CODES,
   PROBLEM_RECOVERY,
 } from "@flame/runtime-client/wire";
@@ -60,6 +67,8 @@ import {
   visualTrajectory,
 } from "./trajectorySnapshot";
 import { VISUAL_HOOKS } from "./hookSnapshot";
+import { VisualRefusal } from "./visualRefusal";
+import { VisualWorktrees } from "./worktreeSnapshot";
 import { visualUsage } from "./usageSnapshot";
 import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
 import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
@@ -188,7 +197,13 @@ interface VisualRuntimeFacts {
   skillDocuments: SkillDetail[];
   memoryPages: VisualMemoryPages;
   sessionCatalog: readonly SessionCard[];
+  worktrees?: VisualWorktrees;
   readDiff: (signal?: AbortSignal, mode?: ComparisonMode) => Promise<Diff>;
+}
+
+function recordedWorktrees({ worktrees }: VisualRuntimeFacts): VisualWorktrees {
+  if (!worktrees) throw new Error("This visual Runtime has no recorded worktrees");
+  return worktrees;
 }
 
 // Mutations the recorded Runtime refuses so a screen shows its failure path.
@@ -252,8 +267,10 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     };
   },
   "runtime.describe": (_, { capabilities }) => ({ ...discovery, ...capabilities }),
-  "workspaces.list": (params, { sessionCatalog }) => {
-    const selected = (params as { workspaceId?: string }).workspaceId;
+  "workspaces.list": (params, { sessionCatalog, worktrees }) => {
+    const selected = (params as ListWorkspacesRequest).workspaceId;
+    const recorded = selected && worktrees?.workspace(selected);
+    if (recorded) return { items: [recorded] };
     const ids = new Set(
       sessionCatalog
         .map((v) => v.session.workspaceId)
@@ -275,7 +292,19 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       }),
     };
   },
-  "sessions.list": (_, { sessionCatalog }) => ({ items: sessionCatalog }),
+  "workspaces.checkout": (params, facts) =>
+    recordedWorktrees(facts).checkout((params as WorkspaceRequest).workspaceId),
+  "tasks.list": (params, facts) => recordedWorktrees(facts).list(params as ListTasksRequest),
+  "tasks.create": (params, facts) => recordedWorktrees(facts).create(params as CreateTaskRequest),
+  "tasks.previewHandoff": (params, facts) => recordedWorktrees(facts).preview(params as TaskKey),
+  "tasks.handoff": (params, facts) => recordedWorktrees(facts).handoff(params as HandoffRequest),
+  "tasks.release": (params, facts) => recordedWorktrees(facts).release(params as TaskKey),
+  "sessions.list": (params, { sessionCatalog, worktrees }) => {
+    const { workspaceId } = (params ?? {}) as ListSessionsRequest;
+    return {
+      items: workspaceId && worktrees ? worktrees.sessions(workspaceId) : sessionCatalog,
+    };
+  },
   "sessions.get": (params, { sessionCatalog, snapshot, approval }) => {
     const id = (params as GetSessionRequest).sessionId;
     const root = snapshot.runs.find((run) => run.sessionId === id && run.rootRunId === run.id);
@@ -447,6 +476,7 @@ export function createVisualRuntimeTransport(
     skillDocuments?: readonly SkillDetail[];
     memoryPages?: VisualMemoryPages;
     sessionCatalog?: readonly SessionCard[];
+    worktrees?: boolean;
   } = {},
 ): Transport & { removeSchedule(id: string): void; notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
@@ -467,7 +497,7 @@ export function createVisualRuntimeTransport(
   >();
   const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
-  const publish = (name: "workspace" | "contribution") => {
+  const publish = (name: "workspace" | "contribution" | "tasks") => {
     for (const [rpcId, watch] of watches) {
       if (watch.signal?.aborted) continue;
       for (const topic of watch.topics) {
@@ -494,8 +524,76 @@ export function createVisualRuntimeTransport(
     }
   };
   const approval = structuredClone(approvalSample) as Policy;
+  const worktrees = configuration.worktrees
+    ? new VisualWorktrees(() => publish("tasks"))
+    : undefined;
+  const answer = (request: TransportRequest, signal?: AbortSignal): unknown => {
+    if (REFUSED_METHODS.has(request.method))
+      throw new VisualRefusal(
+        "method_not_found",
+        `Visual Runtime has no response for "${request.method}"`,
+      );
+    if (
+      refuseSevenDayRead &&
+      request.method === "usage.report" &&
+      Date.parse((request.params as UsageReportRequest | undefined)?.from ?? "") >
+        Date.now() - 8 * 86400000
+    ) {
+      refuseSevenDayRead = false;
+      throw new VisualRefusal("internal", "The recorded Usage refresh was refused.");
+    }
+    if (
+      request.method === "plugins.call" &&
+      (request.params as CallPluginRequest).operation === SCHEDULE_METHODS.list
+    )
+      return { output: schedules };
+    if (request.method === "skills.proposals") return structuredClone(skillProposals);
+    if (configuration.acceptSkillProposals && request.method === "skills.review")
+      return decideProposal(structuredClone(request.params as ReviewSkillRequest));
+    return resultFor(
+      request,
+      {
+        snapshot,
+        comparisons,
+        capabilities,
+        approval,
+        models,
+        mcpServers,
+        skillDocuments,
+        memoryPages,
+        sessionCatalog: configuration.sessionCatalog ?? [],
+        worktrees,
+        readDiff,
+      },
+      signal,
+    );
+  };
+  const decideProposal = (captured: ReviewSkillRequest) => {
+    if (captured.workspaceId !== VISUAL_WORKSPACE_ID)
+      throw new Error("Visual Skills cannot decide a proposal in another workspace");
+    const index = skillProposals.items.findIndex(
+      (proposal) =>
+        proposal.id === captured.proposalId &&
+        proposal.version === captured.version &&
+        proposal.author.installationId === captured.author.installationId &&
+        proposal.digest === captured.digest,
+    );
+    if (index < 0) throw new Error("Visual Skills has no matching proposal revision");
+    skillProposals.items.splice(index, 1);
+    return {
+      proposalId: captured.proposalId,
+      version: "decided",
+      decision: captured.decision === "approve" ? "approved" : "rejected",
+      state: captured.decision === "approve" ? "published" : "notRequired",
+      effects: [],
+    };
+  };
   return {
-    content: transport.content,
+    content: {
+      stage: transport.content.stage,
+      read: async (content, signal, scope) =>
+        worktrees ? worktrees.patch(content) : transport.content.read(content, signal, scope),
+    },
     recv: transport.recv,
     close() {
       watches.clear();
@@ -512,78 +610,28 @@ export function createVisualRuntimeTransport(
     },
     async send(request, signal, options) {
       signal?.throwIfAborted();
-      const refusedUsageRefresh =
-        refuseSevenDayRead &&
-        request.method === "usage.report" &&
-        Date.parse((request.params as UsageReportRequest | undefined)?.from ?? "") >
-          Date.now() - 8 * 86400000;
-      if (refusedUsageRefresh || REFUSED_METHODS.has(request.method)) {
-        if (refusedUsageRefresh) refuseSevenDayRead = false;
-        const problem = refusedUsageRefresh ? "internal" : "method_not_found";
+      let result: unknown;
+      try {
+        result = await answer(request, signal);
+      } catch (error) {
+        if (!(error instanceof VisualRefusal)) throw error;
+        const { code, message, recorded } = error;
         await transport.send(request, signal, options);
         transport.inject({
           jsonrpc: "2.0",
           id: request.id,
           error: {
-            code: PROBLEM_CODES[problem],
-            message: problem,
+            code: PROBLEM_CODES[code],
+            message,
             data: {
-              code: problem,
-              recovery: PROBLEM_RECOVERY[problem],
-              message: refusedUsageRefresh
-                ? "The recorded Usage refresh was refused."
-                : `Visual Runtime has no response for "${request.method}"`,
+              code,
+              recovery: PROBLEM_RECOVERY[code],
+              message,
+              recorded,
             } satisfies FailureData,
           },
         });
         return;
-      }
-      let result: unknown;
-      if (
-        request.method === "plugins.call" &&
-        (request.params as CallPluginRequest).operation === SCHEDULE_METHODS.list
-      ) {
-        result = { output: schedules };
-      } else if (request.method === "skills.proposals") {
-        result = structuredClone(skillProposals);
-      } else if (configuration.acceptSkillProposals && request.method === "skills.review") {
-        const captured = structuredClone(request.params as ReviewSkillRequest);
-        if (captured.workspaceId !== VISUAL_WORKSPACE_ID) {
-          throw new Error("Visual Skills cannot decide a proposal in another workspace");
-        }
-        const index = skillProposals.items.findIndex(
-          (proposal) =>
-            proposal.id === captured.proposalId &&
-            proposal.version === captured.version &&
-            proposal.author.installationId === captured.author.installationId &&
-            proposal.digest === captured.digest,
-        );
-        if (index < 0) throw new Error("Visual Skills has no matching proposal revision");
-        skillProposals.items.splice(index, 1);
-        result = {
-          proposalId: captured.proposalId,
-          version: "decided",
-          decision: captured.decision === "approve" ? "approved" : "rejected",
-          state: captured.decision === "approve" ? "published" : "notRequired",
-          effects: [],
-        };
-      } else {
-        result = await resultFor(
-          request,
-          {
-            snapshot,
-            comparisons,
-            capabilities,
-            approval,
-            models,
-            mcpServers,
-            skillDocuments,
-            memoryPages,
-            sessionCatalog: configuration.sessionCatalog ?? [],
-            readDiff,
-          },
-          signal,
-        );
       }
       await transport.send(request, signal, options);
       if (request.method === RUNTIME_WATCH_METHOD && !signal?.aborted) {

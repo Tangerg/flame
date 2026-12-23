@@ -7,51 +7,39 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Ellipsis } from "@flame/icons/react";
 import {
   defineComponent,
   failureText,
-  type WorkspaceComponentProps,
-  type WorkspaceComponentContext,
+  type PluginComponentProps,
+  type Translate,
   useContextState,
   useTranslator,
   watchRuntimeTopics,
 } from "@flame/component-sdk";
-import {
-  Button,
-  Dropdown,
-  Icon,
-  Disclosure,
-  Facts,
-  FormActions,
-  FormField,
-  ListRow,
-  Metadata,
-  Panel,
-  PanelHeader,
-  RecordGroup,
-  Select,
-  TextArea,
-  Input,
-  ListBox,
-  useContentVisible,
-} from "@flame/ui";
+import { Alert, Button, Metadata, useContentVisible } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   isErrorType,
   type TaskTree,
-  type TaskListing,
-  readTaskCatalog,
-  getWorkspace,
+  type Workspace,
 } from "@flame/runtime-client";
-import { TaskWorktreeCommands, type TaskWorktreeMutation } from "./commands";
+import type { Handoff } from "@flame/runtime-client/wire";
 import {
-  HandoffReview,
-  type HandoffBookmark,
-  type HandoffPreview,
-  type HandoffReading,
-} from "./HandoffReview";
-import { readHandoffFiles } from "./handoffFiles";
+  type CommandStatus,
+  NoGitCheckout,
+  TaskWorktreeCommands,
+  type TaskWorktreeMutation,
+} from "./commands";
+import { CreateWorktree, ReleaseWorktree } from "./dialogs";
+import type { HandoffPosition } from "./useHandoff";
+import { type ScopeOption, WorktreeList } from "./WorktreeList";
+import { type Staging, WorktreePage } from "./WorktreePage";
+import {
+  readWorktrees,
+  type WorktreeCatalog,
+  type WorktreeContext,
+  worktreeTitle,
+} from "./worktrees";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -63,184 +51,200 @@ import { de } from "./locales/de";
 
 const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
-type Opening = { phase: "opening" } | { phase: "failed"; error: unknown };
-
-const ALL_WORKTREES = "";
+const ALL_REPOSITORIES = "";
 const CURRENT_REPOSITORY = "current";
+const NEW_DRAFT = { base: "HEAD", setup: "" };
 
-export const TaskWorktrees = defineComponent<
-  unknown,
-  unknown,
-  WorkspaceComponentContext<"repositories" | "tasks" | "taskSessions">
->((source) => {
-  const bookmarks = new Map<string, HandoffBookmark>();
-  source.signal.addEventListener("abort", () => bookmarks.clear(), {
-    once: true,
-  });
-  return function TaskWorktreeView(props) {
-    const { context } = props;
-    const scope = JSON.stringify([
-      context.sessionId,
-      context.workspace?.workspaceId,
-    ]);
-    const { signal } = context;
-    const remember = useCallback(
-      (bookmark: HandoffBookmark | undefined) => {
-        if (source.signal.aborted || signal.aborted) return;
-        if (bookmark) bookmarks.set(scope, bookmark);
-        else bookmarks.delete(scope);
-      },
-      [scope, signal],
-    );
-    return (
-      <TaskWorktreePane
-        key={scope}
-        {...props}
-        bookmark={bookmarks.get(scope)}
-        remember={remember}
-      />
-    );
-  };
-});
+interface Bookmark {
+  id: string;
+  scope: string;
+  position?: HandoffPosition;
+}
+
+type View =
+  | { kind: "list" }
+  | { kind: "creating" }
+  | {
+      kind: "worktree";
+      id: string;
+      /** Where a reader who comes back to the pane left this page. */
+      resume?: HandoffPosition;
+      /** What became of the changes the reader staged from this page. */
+      outcome?: "staged" | "stale";
+      releasing?: boolean;
+    };
+
+interface Reading {
+  scope: string;
+  result?: WorktreeCatalog;
+  /** The repository the current workspace belongs to, once read. */
+  home?: Workspace;
+  error?: unknown;
+}
+
+export const TaskWorktrees = defineComponent<unknown, unknown, WorktreeContext>(
+  (source) => {
+    const bookmarks = new Map<string, Bookmark>();
+    source.signal.addEventListener("abort", () => bookmarks.clear(), {
+      once: true,
+    });
+    return function TaskWorktreeView(props) {
+      const { context } = props;
+      const place = JSON.stringify([
+        context.sessionId,
+        context.workspace.workspaceId,
+      ]);
+      const { signal } = context;
+      const remember = useCallback(
+        (bookmark: Bookmark | undefined) => {
+          if (source.signal.aborted || signal.aborted) return;
+          if (bookmark) bookmarks.set(place, bookmark);
+          else bookmarks.delete(place);
+        },
+        [place, signal],
+      );
+      return (
+        <TaskWorktreePane
+          key={place}
+          {...props}
+          bookmark={bookmarks.get(place)}
+          remember={remember}
+        />
+      );
+    };
+  },
+);
+
+const isStale = (error: unknown) =>
+  isErrorType(error, "workspace_changed") ||
+  isErrorType(error, "version_conflict") ||
+  isErrorType(error, "preview_changed") ||
+  isErrorType(error, "preview_expired");
+
+function problemOf(
+  { operation, error }: Extract<CommandStatus, { phase: "failed" }>,
+  t: Translate,
+): string {
+  if (operation === "create") {
+    if (error instanceof NoGitCheckout || isErrorType(error, "vcs_unavailable"))
+      return t("notRepository");
+    if (isErrorType(error, "invalid_params")) return t("baseUnknown");
+    if (isErrorType(error, "launch_forbidden")) return t("setupForbidden");
+  }
+  if (operation === "apply") {
+    if (isStale(error)) return t("previewStale");
+    if (isErrorType(error, "task_not_ready")) return t("applyBusy");
+  }
+  if (operation === "release") {
+    if (isErrorType(error, "task_in_use")) return t("releaseInUse");
+    if (isErrorType(error, "workspace_changed")) return t("releaseMoved");
+  }
+  return failureText(error, t("failed"));
+}
 
 function TaskWorktreePane({
   context,
   locale,
   bookmark,
   remember,
-}: WorkspaceComponentProps<"repositories" | "tasks" | "taskSessions"> & {
-  bookmark: HandoffBookmark | undefined;
-  remember(bookmark: HandoffBookmark | undefined): void;
+}: PluginComponentProps<unknown, unknown, WorktreeContext> & {
+  bookmark: Bookmark | undefined;
+  remember(bookmark: Bookmark | undefined): void;
 }) {
-  const { runtime, signal, track } = context;
+  const { runtime, signal, track, workspace } = context;
   const visible = useContentVisible();
-  const worktrees = runtime.tasks;
+  const t = useTranslator(catalogs, locale);
   const commands = useMemo(() => new TaskWorktreeCommands(context), [context]);
   const command = useSyncExternalStore(commands.subscribe, commands.snapshot);
-  const t = useTranslator(catalogs, locale);
-  const [source, setSource] = useState<string>();
-  const [base, setBase] = useState("HEAD");
-  const [setup, setSetup] = useState("");
-  const [catalog, setCatalog] = useContextState<
-    | { key: string; result: TaskListing; error?: never }
-    | { key: string; result?: never; error: unknown }
-  >(context);
-  const [sourceFilter, setSourceFilter] = useContextState<string>(context);
-  const [previewState, setPreview] = useState<HandoffPreview | undefined>(() =>
+  const [scope, setScope] = useState(bookmark?.scope ?? CURRENT_REPOSITORY);
+  const [reading, setReading] = useContextState<Reading>(context);
+  const [attempt, setAttempt] = useState(0);
+  const [view, setView] = useState<View>(
     bookmark
-      ? { phase: "loading", id: bookmark.id, resume: bookmark }
-      : undefined,
+      ? { kind: "worktree", id: bookmark.id, resume: bookmark.position }
+      : { kind: "list" },
   );
-  const [opening, setOpening] = useContextState<Opening>(context);
-  const catalogPane = useRef<HTMLDivElement>(null);
-  const catalogScope = useRef<HTMLButtonElement>(null);
-  const previewTrigger = useRef<string>(undefined);
-  const previewHeading = useRef<HTMLHeadingElement>(null);
-  const focusPreview = useRef(false);
-  const pendingPreview =
-    previewState?.phase === "loading" ? previewState : undefined;
-  const presenting = previewState !== undefined;
-  const workspacePath = context.workspace?.hostPath;
-  const location = source ?? workspacePath ?? "";
-  const scopedWorkspace =
-    sourceFilter === undefined || sourceFilter === CURRENT_REPOSITORY
-      ? context.workspace?.workspaceId
-      : undefined;
-  const scopedSource =
-    sourceFilter && sourceFilter !== CURRENT_REPOSITORY
-      ? sourceFilter
-      : undefined;
-  const request = useMemo(
-    () =>
-      scopedWorkspace
-        ? { workspaceId: scopedWorkspace }
-        : { sourceId: scopedSource },
-    [scopedWorkspace, scopedSource],
-  );
-  const requestKey = scopedWorkspace
-    ? `workspace:${scopedWorkspace}`
-    : scopedSource
-      ? `source:${scopedSource}`
-      : ALL_WORKTREES;
-  const matchingCatalog = catalog?.key === requestKey ? catalog : undefined;
-  const tasks = matchingCatalog?.result?.items;
-  const current = scopedWorkspace
-    ? matchingCatalog?.result?.current
-    : undefined;
-  const currentSource = current?.root.hostPath;
-  const scope = scopedWorkspace
-    ? CURRENT_REPOSITORY
-    : (scopedSource ?? ALL_WORKTREES);
-  const sources = catalog?.result?.sources ?? [];
-  const labels = workspaceLabels(
-    sources.map((value) => value.root.hostPath ?? value.root.label),
-  );
-  const scopeOptions = [
-    ...(workspacePath
-      ? [
-          {
-            value: CURRENT_REPOSITORY,
-            label: t("currentSource"),
-            detail: currentSource ? labels.get(currentSource) : undefined,
-            title: currentSource,
-          },
-        ]
-      : []),
-    { value: ALL_WORKTREES, label: t("allWorktrees") },
-    ...sources
-      .filter((value) => value.id !== current?.id)
-      .map((value) => {
-        const title = value.root.hostPath ?? value.root.label;
-        return { value: value.id, label: labels.get(title) ?? title, title };
-      }),
-  ];
-  const emptyMessage =
-    scopedWorkspace && !currentSource
-      ? "noCurrentRepository"
-      : scope
-        ? "emptySource"
-        : "emptyRuntime";
-  const commandError =
-    command.phase === "failed" || command.phase === "unconfirmed"
-      ? command.error
-      : undefined;
+  const [draft, setDraft] = useState<{
+    source?: string;
+    base: string;
+    setup: string;
+  }>(NEW_DRAFT);
+  const list = useRef<HTMLDivElement>(null);
+  const createForm = useRef<HTMLFormElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const releaseButton = useRef<HTMLElement>(null);
+  const nextFocus = useRef<"page" | "create" | { row: string }>(undefined);
+
+  const home = reading?.home;
+  const matching = reading?.scope === scope ? reading : undefined;
+  const worktrees = matching?.result?.items;
+  const page = view.kind === "worktree" ? view : undefined;
+  const openedId = page?.id;
+  const resume = page?.resume;
+  const opened = worktrees?.find(({ task }) => task.id === openedId);
+  const presenting = opened !== undefined;
 
   useLayoutEffect(() => {
-    if (presenting && focusPreview.current) {
-      previewHeading.current?.focus({ preventScroll: true });
-      focusPreview.current = false;
-    } else if (!presenting && previewTrigger.current) {
-      const opener = Array.from(
-        catalogPane.current?.querySelectorAll<HTMLButtonElement>(
-          "[data-worktree-actions]",
-        ) ?? [],
-      ).find(
-        (button) => button.dataset.worktreeActions === previewTrigger.current,
-      );
-      (opener ?? catalogScope.current)?.focus();
-      previewTrigger.current = undefined;
+    const target = nextFocus.current;
+    if (!target || presenting !== (target === "page")) return;
+    nextFocus.current = undefined;
+    if (target === "page") {
+      heading.current?.focus({ preventScroll: true });
+      return;
     }
-  }, [presenting, pendingPreview]);
+    const row =
+      target !== "create" &&
+      Array.from(
+        list.current?.querySelectorAll<HTMLButtonElement>("[data-worktree]") ??
+          [],
+      ).find((button) => button.dataset.worktree === target.row);
+    (row || createButton.current)?.focus();
+  }, [presenting, view]);
 
   useEffect(() => {
     commands.restorePending();
   }, [commands]);
 
+  const position = useCallback(
+    (next: HandoffPosition | undefined) =>
+      remember(openedId ? { id: openedId, scope, position: next } : undefined),
+    [remember, openedId, scope],
+  );
+
+  useEffect(() => position(resume), [position, resume]);
+
   useEffect(() => {
     if (!visible) return;
+    const request =
+      scope === CURRENT_REPOSITORY
+        ? { workspaceId: workspace.workspaceId }
+        : { sourceId: scope || undefined };
     const stop = new AbortController();
     const observing = AbortSignal.any([signal, stop.signal]);
     let previousRead: AbortController | undefined;
+    const fail = (error: unknown) =>
+      setReading((previous) => ({
+        scope,
+        home: previous?.home,
+        result: previous?.scope === scope ? previous.result : undefined,
+        error,
+      }));
     const refresh = () => {
       previousRead?.abort();
       const read = new AbortController();
       previousRead = read;
-      const reading = AbortSignal.any([observing, read.signal]);
+      const active = AbortSignal.any([observing, read.signal]);
       void track(async () => {
-        const result = await readTaskCatalog(runtime, request, reading);
-        if (!reading.aborted) setCatalog({ key: requestKey, result });
+        const result = await readWorktrees(runtime, request, active);
+        if (active.aborted) return;
+        setReading((previous) => ({
+          scope,
+          result,
+          home: scope === CURRENT_REPOSITORY ? result.current : previous?.home,
+        }));
       }).catch((error: unknown) => {
-        if (!reading.aborted) setCatalog({ key: requestKey, error });
+        if (!active.aborted) fail(error);
       });
     };
     void track(() =>
@@ -251,461 +255,230 @@ function TaskWorktreePane({
         refresh,
       ),
     ).catch((error: unknown) => {
-      if (!observing.aborted) setCatalog({ key: requestKey, error });
+      if (!observing.aborted) fail(error);
     });
     return () => stop.abort();
-  }, [visible, runtime, request, requestKey, signal, track, setCatalog]);
+  }, [attempt, visible, runtime, scope, workspace, signal, track, setReading]);
 
-  useEffect(() => {
-    if (!pendingPreview || !visible) return;
-    const { id, resume } = pendingPreview;
-    const controller = new AbortController();
-    const reading = AbortSignal.any([controller.signal, signal]);
-    const rejectPreview = (message: string) => {
-      if (reading.aborted) return;
-      remember(undefined);
-      setPreview({ phase: "failed", id, message });
-    };
-
-    void track(async () => {
-      const task = (await worktrees.list({ taskId: id }, reading)).items[0];
-      if (!task?.workspaceId || !task.available)
-        throw new Error(t("previewStale"));
-      const handoff = await worktrees.previewHandoff(
-        { taskId: id, version: task.version },
-        reading,
-      );
-      const [location, source, patch] = await Promise.all([
-        getWorkspace(runtime, task.workspaceId, reading),
-        getWorkspace(runtime, task.sourceId, reading),
-        runtime.content.read(handoff.patch, reading),
-      ]);
-      return {
-        handoff: { ...handoff, location: location.root, source: source.root },
-        patch,
-      };
-    }).then(
-      ({ handoff, patch }) => {
-        if (reading.aborted) return;
-        if (resume && resume.digest !== handoff.digest) {
-          rejectPreview(t("previewStale"));
-          return;
-        }
-        let files;
-        try {
-          files = readHandoffFiles(
-            new TextDecoder("utf-8", { fatal: true }).decode(patch),
-          );
-        } catch {
-          rejectPreview(t("previewUnreadable"));
-          return;
-        }
-        const position: HandoffReading = resume?.reading ?? {
-          layout: "unified",
-          top: 0,
-        };
-        remember({ id, digest: handoff.digest, reading: position });
-        setPreview({ phase: "ready", handoff, files, reading: position });
-      },
-      (error: unknown) => rejectPreview(failureText(error, t("failed"))),
-    );
-    return () => controller.abort();
-  }, [pendingPreview, remember, runtime, signal, t, track, visible, worktrees]);
-
-  const showPreview = (id: string) => {
-    commands.clearFailure();
-    focusPreview.current = true;
-    setPreview({ phase: "loading", id });
+  const show = (next: View, focus: typeof nextFocus.current) => {
+    commands.dismiss();
+    nextFocus.current = focus;
+    setView(next);
   };
 
-  const closePreview = () => {
-    if (previewState)
-      previewTrigger.current =
-        previewState.phase === "ready"
-          ? previewState.handoff.task.id
-          : previewState.id;
-    commands.clearFailure();
-    remember(undefined);
-    setPreview(undefined);
-  };
-
-  const readHandoff = (reading: HandoffReading) => {
-    if (signal.aborted || previewState?.phase !== "ready") return;
-    remember({
-      id: previewState.handoff.task.id,
-      digest: previewState.handoff.digest,
-      reading,
+  // A dialog also reports closing as a newer view replaces it. Keep that view.
+  const closeDialog = () => {
+    commands.dismiss();
+    setView((shown) => {
+      if (shown.kind === "creating") return { kind: "list" };
+      return shown.kind === "worktree" && shown.releasing
+        ? { ...shown, releasing: false }
+        : shown;
     });
-    if (
-      reading.path !== previewState.reading.path ||
-      reading.layout !== previewState.reading.layout
-    ) {
-      setPreview({ ...previewState, reading });
-    }
   };
 
-  const settle = async (
-    operation: TaskWorktreeMutation,
-    submit: () => Promise<boolean>,
-    submittedSetup?: string,
-  ) => {
-    const committed = await submit();
+  // The worktree a command answers with can belong to a repository that the
+  // list is not showing.
+  const reveal = ({ id, sourceId }: TaskTree, outcome?: "staged") => {
+    const shown = scope === CURRENT_REPOSITORY ? home?.id : scope;
+    if (shown !== ALL_REPOSITORIES && shown !== sourceId)
+      setScope(sourceId === home?.id ? CURRENT_REPOSITORY : sourceId);
+    show({ kind: "worktree", id, outcome }, "page");
+  };
+
+  const sources = reading?.result?.sources ?? [];
+  const pathOf = ({ root }: Workspace) => root.hostPath ?? root.label;
+  const labels = workspaceLabels(sources.map(pathOf));
+  const labelOf = (value: Workspace) => labels.get(pathOf(value)) ?? value.name;
+  const others = sources.filter(({ id }) => id !== home?.id);
+  const scopes: ScopeOption[] = others.length
+    ? [
+        {
+          value: CURRENT_REPOSITORY,
+          label: home ? labelOf(home) : t("currentSource"),
+        },
+        ...others.map((value) => ({ value: value.id, label: labelOf(value) })),
+        { value: ALL_REPOSITORIES, label: t("allWorktrees") },
+      ]
+    : [];
+
+  const shownSource = sources.find(({ id }) => id === scope) ?? home;
+  const source =
+    draft.source ?? shownSource?.root.hostPath ?? workspace.hostPath;
+  const create = async () => {
+    const task = await commands.create({
+      source:
+        draft.source === undefined
+          ? { workspaceId: shownSource?.id ?? workspace.workspaceId }
+          : { path: draft.source.trim() },
+      base: draft.base.trim(),
+      setup: draft.setup.trim() ? draft.setup : undefined,
+    });
+    if (!task || signal.aborted) return;
+    setDraft(NEW_DRAFT);
+    // Setup can outlast the dialog. Its worktree opens only for a waiting reader.
+    if (createForm.current) reveal(task);
+  };
+
+  const stage = async ({ preview, digest }: Handoff) => {
+    const task = await commands.apply({ preview, digest });
     if (signal.aborted) return;
-    if (!committed) {
-      const current = commands.snapshot();
-      if (
-        operation === "apply" &&
-        current.phase === "failed" &&
-        (isErrorType(current.error, "workspace_changed") ||
-          isErrorType(current.error, "preview_changed") ||
-          isErrorType(current.error, "preview_expired"))
-      ) {
-        remember(undefined);
-        setPreview((previous) =>
-          previous?.phase === "ready"
-            ? {
-                phase: "failed",
-                id: previous.handoff.task.id,
-                message: t("previewStale"),
-              }
-            : previous,
-        );
-        previewHeading.current?.focus();
-      }
-      return;
-    }
-    if (operation === "apply") closePreview();
-    else if (submittedSetup !== undefined)
-      setSetup((current) => (current === submittedSetup ? "" : current));
+    const settled = commands.snapshot();
+    if (task) reveal(task, "staged");
+    else if (page && settled.phase === "failed" && isStale(settled.error))
+      show({ ...page, outcome: "stale" }, "page");
   };
 
-  const open = async (task: TaskTree) => {
-    if (!context.openTaskSession) return;
-    setOpening({ phase: "opening" });
-    try {
-      const workspaceId = task.workspaceId;
-      if (!workspaceId) throw new Error(t("failed"));
-      const projectId = context.project?.id;
-      const {
-        items: [found],
-      } = await track((reading) =>
-        runtime.sessions.list({ workspaceId, limit: 1 }, reading),
-      );
-      const session =
-        found ??
-        (
-          await track((creating) =>
-            runtime.sessions.create({ workspaceId, projectId }, creating),
-          )
-        ).card;
-      if (signal.aborted) return;
-      await context.openTaskSession(workspaceId, session.session.id);
-      setOpening(undefined);
-    } catch (error) {
-      setOpening({ phase: "failed", error });
-    }
+  const release = async ({ id: taskId, version }: TaskTree) => {
+    const released = await commands.release({ taskId, version });
+    if (released && !signal.aborted) show({ kind: "list" }, "create");
   };
 
-  const busy =
-    command.phase === "sending" ||
-    previewState?.phase === "loading" ||
-    opening?.phase === "opening";
-  const disabled = busy || command.phase === "unconfirmed";
-  const recovery = command.phase === "unconfirmed" && (
-    <Button
-      disabled={busy}
-      onClick={() => void settle(command.operation, () => commands.recover())}
-      variant="ghost"
-    >
-      {t("recover")}
-    </Button>
-  );
-  const error =
-    commandError ?? (opening?.phase === "failed" ? opening.error : undefined);
+  const recover = async () => {
+    if (command.phase !== "unconfirmed") return;
+    const { operation } = command;
+    const task = await commands.recover();
+    if (!task || signal.aborted) return;
+    if (operation === "release") show({ kind: "list" }, "create");
+    else reveal(task, operation === "apply" ? "staged" : undefined);
+  };
 
-  const worktreeCatalog = (
-    <Panel
-      label={t("title")}
-      header={<PanelHeader title={t("title")} />}
-      controls={
-        <search aria-label={t("scope")}>
-          <FormField label={t("scope")}>
-            <Select
-              value={scope}
-              onValueChange={(value) =>
-                value !== null && setSourceFilter(value)
-              }
-              items={scopeOptions}
-            >
-              <Select.Trigger ref={catalogScope} aria-label={t("scope")}>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {(option) => (
-                    <ListBox.Item
-                      id={option.value}
-                      textValue={option.label}
-                      disabled={option.disabled}
-                    >
-                      {option.label}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  )}
-                </ListBox>
-              </Select.Popover>
-            </Select>
-          </FormField>
-        </search>
-      }
-    >
-      {error !== undefined && (
-        <p role="alert">{failureText(error, t("failed"))}</p>
-      )}
-      {matchingCatalog?.error !== undefined && (
-        <p role="alert">{failureText(matchingCatalog.error, t("failed"))}</p>
-      )}
-      {command.phase === "committed" && command.operation === "apply" && (
-        <p role="status">{t("applied")}</p>
-      )}
-      {command.phase === "committed" && command.operation === "create" && (
-        <p role="status">{t("created")}</p>
-      )}
-      {recovery}
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("create")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (disabled || !location.trim() || !base.trim()) return;
-                void settle(
-                  "create",
-                  () =>
-                    commands.create({
-                      source:
-                        source === undefined && context.workspace
-                          ? { workspaceId: context.workspace.workspaceId }
-                          : { path: location.trim() },
-                      base: base.trim(),
-                      setup: setup.trim() ? setup : undefined,
-                    }),
-                  setup,
-                );
-              }}
-            >
-              <FormField label={t("source")}>
-                <Input
-                  value={location}
-                  onChange={(event) => setSource(event.target.value)}
-                />
-              </FormField>
-              <FormField label={t("base")}>
-                <Input
-                  value={base}
-                  onChange={(event) => setBase(event.target.value)}
-                />
-              </FormField>
-              <FormField label={t("setup")}>
-                <TextArea
-                  value={setup}
-                  onChange={(event) => setSetup(event.target.value)}
-                />
-              </FormField>
-              <FormActions label={t("create")}>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={disabled || !location.trim() || !base.trim()}
-                >
-                  {t("create")}
-                </Button>
-              </FormActions>
-            </form>
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
-      {tasks === undefined && matchingCatalog?.error === undefined && (
-        <Metadata role="status">{t("worktreesLoading")}</Metadata>
-      )}
-      {tasks?.length === 0 && matchingCatalog?.error === undefined && (
-        <Metadata role="status">{t(emptyMessage)}</Metadata>
-      )}
-      {tasks && tasks.length > 0 && (
-        <RecordGroup variant="list" aria-label={t("title")}>
-          {tasks.map(({ task, location, source }) => (
-            <ListRow
-              key={task.id}
-              aria-label={
-                location?.root.hostPath ?? location?.root.label ?? task.id
-              }
-            >
-              <Facts
-                values={[
-                  [
-                    t("sourceCheckout"),
-                    <bdi dir="ltr">
-                      {source.root.hostPath ?? source.root.label}
-                    </bdi>,
-                  ],
-                  [
-                    t("taskCheckout"),
-                    <bdi dir="ltr">
-                      {location?.root.hostPath ??
-                        location?.root.label ??
-                        task.id}
-                    </bdi>,
-                  ],
-                  [
-                    t("base"),
-                    task.available ? undefined : (
-                      <code dir="ltr">{task.baseCommit}</code>
-                    ),
-                  ],
-                ]}
-              />
-              {task.setup && (
-                <details>
-                  <summary>
-                    {t("setup")}
-                    {task.setup.exitCode === undefined
-                      ? ""
-                      : ` · ${task.setup.exitCode}`}
-                  </summary>
-                  <pre className="whitespace-pre-wrap break-all">
-                    {task.setup.command}
-                    {"\n"}
-                    {task.setup.output
-                      ?.map((block) =>
-                        "text" in block ? block.text : block.kind,
-                      )
-                      .join("")}
-                    {task.setup.problem?.message}
-                  </pre>
-                </details>
-              )}
-              <FormActions label={t("taskActions")}>
-                <Button
-                  disabled={
-                    disabled || !task.available || !context.openTaskSession
-                  }
-                  onClick={() => void open(task)}
-                  variant="tertiary"
-                  size="sm"
-                >
-                  {t("open")}
-                </Button>
-                <TaskMenu
-                  taskId={task.id}
-                  label={t("taskActions")}
-                  disabled={disabled || task.state !== "ready"}
-                  previewLabel={t("preview")}
-                  previewDisabled={!task.available}
-                  onPreview={() => showPreview(task.id)}
-                  releaseLabel={t("release")}
-                  onRelease={() =>
-                    void settle("release", () =>
-                      commands.release({
-                        taskId: task.id,
-                        version: task.version,
-                      }),
-                    )
-                  }
-                />
-              </FormActions>
-            </ListRow>
-          ))}
-        </RecordGroup>
-      )}
-    </Panel>
+  const locked = command.phase === "sending" || command.phase === "unconfirmed";
+  const pending = (operation: TaskWorktreeMutation) =>
+    command.phase === "sending" && command.operation === operation;
+  const staging: Staging =
+    page?.outcome ??
+    (pending("apply") ? "sending" : locked ? "locked" : "idle");
+  const feedback = (
+    <CommandFeedback t={t} command={command} onRecover={() => void recover()} />
   );
 
   return (
     <>
-      <div hidden={presenting} ref={catalogPane}>
-        {worktreeCatalog}
-      </div>
-      {previewState && (
-        <HandoffReview
+      <div hidden={presenting} ref={list}>
+        <WorktreeList
           t={t}
-          preview={previewState}
-          heading={previewHeading}
-          onClose={closePreview}
-          onRefresh={showPreview}
-          onApply={() => {
-            if (previewState.phase !== "ready") return;
-            const { handoff } = previewState;
-            void settle("apply", () =>
-              commands.apply({
-                preview: handoff.preview,
-                digest: handoff.digest,
-              }),
-            );
-          }}
-          onRead={readHandoff}
-          busy={busy}
-          disabled={disabled}
-          applying={command.phase === "sending"}
-          recovery={command.phase === "unconfirmed" ? recovery : undefined}
-          failure={
-            commandError === undefined || previewState.phase !== "ready"
+          locale={locale}
+          worktrees={worktrees}
+          problem={
+            matching?.error === undefined
               ? undefined
-              : failureText(commandError, t("failed"))
+              : failureText(matching.error, t("failed"))
           }
+          onRetry={() => setAttempt((count) => count + 1)}
+          emptyReason={
+            scope === CURRENT_REPOSITORY && !home
+              ? t("noCurrentRepository")
+              : undefined
+          }
+          scope={scope}
+          scopes={scopes}
+          onScope={setScope}
+          feedback={
+            view.kind === "creating" ? undefined : pending("create") ? (
+              <Metadata role="status">{t("creating")}</Metadata>
+            ) : (
+              feedback
+            )
+          }
+          createButton={createButton}
+          onCreate={() => {
+            commands.dismiss();
+            setView({ kind: "creating" });
+          }}
+          onOpen={(id) => show({ kind: "worktree", id }, "page")}
+        />
+      </div>
+      {page && opened && (
+        <WorktreePage
+          key={opened.task.id}
+          t={t}
+          context={context}
+          worktree={opened}
+          resume={resume}
+          remember={position}
+          heading={heading}
+          staging={staging}
+          feedback={page.releasing ? undefined : feedback}
+          onStage={(handoff) => void stage(handoff)}
+          onRestart={() => {
+            commands.dismiss();
+            setView({ ...page, outcome: undefined });
+          }}
+          onRelease={(opener) => {
+            commands.dismiss();
+            releaseButton.current = opener;
+            setView({ ...page, releasing: true });
+          }}
+          onClose={() => show({ kind: "list" }, { row: opened.task.id })}
+        />
+      )}
+      {view.kind === "creating" && (
+        <CreateWorktree
+          ref={createForm}
+          t={t}
+          draft={{ ...draft, source }}
+          onChange={(change) =>
+            setDraft((current) => ({ ...current, ...change }))
+          }
+          creating={pending("create")}
+          locked={locked}
+          feedback={feedback}
+          finalFocus={createButton}
+          onSubmit={() => void create()}
+          onClose={closeDialog}
+        />
+      )}
+      {page?.releasing && opened && (
+        <ReleaseWorktree
+          t={t}
+          name={worktreeTitle(opened, t)}
+          releasing={pending("release")}
+          locked={locked}
+          feedback={feedback}
+          finalFocus={releaseButton}
+          onConfirm={() => void release(opened.task)}
+          onClose={closeDialog}
         />
       )}
     </>
   );
 }
 
-function TaskMenu({
-  taskId,
-  label,
-  disabled,
-  previewLabel,
-  previewDisabled,
-  onPreview,
-  releaseLabel,
-  onRelease,
+function CommandFeedback({
+  t,
+  command,
+  onRecover,
 }: {
-  taskId: string;
-  label: string;
-  disabled: boolean;
-  previewLabel: string;
-  previewDisabled: boolean;
-  onPreview(): void;
-  releaseLabel: string;
-  onRelease(): void;
+  t: Translate;
+  command: CommandStatus;
+  onRecover(): void;
 }) {
-  return (
-    <Dropdown>
-      <Button
-        data-worktree-actions={taskId}
-        aria-label={label}
-        disabled={disabled}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon glyph={Ellipsis} />
-      </Button>
-      <Dropdown.Popover placement="bottom end" aria-label={label}>
-        <Dropdown.Menu>
-          <Dropdown.Item disabled={previewDisabled} onClick={onPreview}>
-            {previewLabel}
-          </Dropdown.Item>
-          <Dropdown.Item variant="danger" onClick={onRelease}>
-            {releaseLabel}
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
-  );
+  if (command.phase === "unconfirmed")
+    return (
+      <Alert status="warning">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Title>{t("unconfirmed")}</Alert.Title>
+          {command.error !== undefined && (
+            <Alert.Description>
+              {failureText(command.error, t("failed"))}
+            </Alert.Description>
+          )}
+        </Alert.Content>
+        <Button variant="tertiary" size="sm" onClick={onRecover}>
+          {t("recover")}
+        </Button>
+      </Alert>
+    );
+  if (command.phase === "failed")
+    return (
+      <Alert status="danger">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Description>{problemOf(command, t)}</Alert.Description>
+        </Alert.Content>
+      </Alert>
+    );
+  return null;
 }
