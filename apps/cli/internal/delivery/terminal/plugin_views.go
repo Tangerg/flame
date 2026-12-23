@@ -104,7 +104,7 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 		if _, taken := catalog.lookup(view.ID); !taken && names[view.ID] == 1 {
 			descriptor.Aliases = []string{view.ID}
 		}
-		if err := catalog.add(view.InstallationID, descriptor, func(argument string, accept func()) {
+		if err := catalog.add(view.InstallationID, descriptor, "", func(argument string, accept func()) {
 			accept()
 			if err := run(argument); err != nil {
 				p.message(err.Error())
@@ -404,7 +404,7 @@ func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginvie
 		return
 	}
 	slot := pluginViewSlot(view, action, key)
-	p.status.note(strings.ToLower(action.Title) + format.Separator + view.Title)
+	p.status.notify(strings.ToLower(action.Title) + format.Separator + view.Title)
 	started := p.tasks.application(pluginViewOperation,
 		func(ctx context.Context) (struct{}, error) {
 			request, err := view.ActionRequest(action, here, row, form)

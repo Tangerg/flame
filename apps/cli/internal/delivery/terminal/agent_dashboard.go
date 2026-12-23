@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -124,6 +125,8 @@ func (s *sessionCenterPane) selectAgent(selected conversation.Session) {
 	}
 }
 
+const dashboardCountGap = 3
+
 func dashboardPriority(status protocol.SessionStatus) int {
 	switch status {
 	case protocol.SessionStatusWaiting:
@@ -182,17 +185,23 @@ func (d *agentDashboard) title(session conversation.Session) string {
 }
 
 func (d *agentDashboard) label(session conversation.Session) string {
-	prefix := agentState(session)
-	if session.ID == d.currentID {
-		prefix += " · here"
+	var parts []string
+	if d.byWorkspace {
+		parts = append(parts, workspaceName(displayWorkspace(session.Workspace)))
 	}
 	if session.Favorite {
-		prefix = "* " + prefix
+		parts = append(parts, "Favorite")
 	}
-	if d.byWorkspace {
-		prefix = workspaceName(displayWorkspace(session.Workspace)) + format.Separator + prefix
+	// Settled agents need no word. The others never rely on the dot's color.
+	switch state := agentState(session); state {
+	case string(protocol.SessionStatusIdle), string(runoutcome.Completed):
+	default:
+		parts = append(parts, state)
 	}
-	return prefix + format.Separator + d.title(session)
+	if session.ID == d.currentID {
+		parts = append(parts, "here")
+	}
+	return strings.Join(append(parts, d.title(session)), format.Separator)
 }
 
 func (s *sessionCenterPane) agentIndicator(session conversation.Session) text.Line {
@@ -219,26 +228,33 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	for _, session := range s.catalog.items {
 		counts[session.Status]++
 	}
-	group := "By status"
-	if s.dashboard.byWorkspace {
-		group = "By workspace"
-	}
-	if s.catalog.traversal.Cursor() != "" {
-		group += " · loaded only"
-	}
-	x := view.Text(0, 0, fmt.Sprintf("%d waiting", counts[protocol.SessionStatusWaiting]), s.theme.Warning)
-	x += view.Text(x, 0, fmt.Sprintf("   %d running", counts[protocol.SessionStatusRunning]), s.theme.Accent)
-	for _, state := range []protocol.SessionStatus{protocol.SessionStatusStopping, protocol.SessionStatusRecovering} {
-		if n := counts[state]; n != 0 {
-			x += view.Text(x, 0, fmt.Sprintf("   %d %s", n, state), s.theme.Warning)
+	x := 0
+	for _, state := range []struct {
+		status protocol.SessionStatus
+		style  grid.Style
+	}{
+		{protocol.SessionStatusWaiting, s.theme.Warning},
+		{protocol.SessionStatusRunning, s.theme.Accent},
+		{protocol.SessionStatusStopping, s.theme.Warning},
+		{protocol.SessionStatusRecovering, s.theme.Warning},
+		{protocol.SessionStatusIdle, s.theme.Muted},
+	} {
+		if n := counts[state.status]; n != 0 {
+			x += view.Text(x, 0, fmt.Sprintf("%d %s", n, state.status), state.style) + dashboardCountGap
 		}
 	}
-	x += view.Text(x, 0, fmt.Sprintf("   %d idle", counts[protocol.SessionStatusIdle]), s.theme.Text)
-	x += view.Text(x, 0, "     "+group, s.theme.Subtle)
+	var scope []string
+	if s.dashboard.byWorkspace {
+		scope = append(scope, "by workspace")
+	}
+	if s.catalog.traversal.Cursor() != "" {
+		scope = append(scope, "loaded only")
+	}
+	x += view.Text(x, 0, strings.Join(scope, format.Separator), s.theme.Subtle)
 	width, _ := view.Size()
 	location := "Dispatch in " + workspaceName(s.dashboard.workspace)
-	if text.Width(location)+x+3 <= width {
-		view.Text(width-text.Width(location), 0, location, s.theme.Accent)
+	if text.Width(location)+x+dashboardCountGap <= width {
+		view.Text(width-text.Width(location), 0, location, s.theme.Subtle)
 	}
 }
 

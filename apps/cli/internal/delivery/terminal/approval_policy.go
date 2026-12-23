@@ -333,7 +333,7 @@ func ruleSummary(rule protocol.Rule) string {
 func (p *approvalScreens) PrepareDeleteApprovalRule(identity string) error {
 	identity = strings.TrimSpace(identity)
 	sessionID := p.session.current.ID
-	p.status.note("loading approval rules")
+	p.status.notify("loading approval rules")
 	if !p.tasks.session(approvalRuleOperation,
 		func(ctx context.Context) ([]protocol.Rule, error) {
 			set, err := p.service.ListRules(ctx, sessionID)
@@ -378,7 +378,7 @@ func (p *approvalScreens) confirmForget(rule protocol.Rule) {
 
 func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest) {
 	sessionID := p.session.current.ID
-	p.status.note("forgetting approval rule " + request.RuleID)
+	p.status.notify("forgetting approval rule " + request.RuleID)
 	if !p.tasks.admissionMutation(approvalRuleOperation,
 		func(ctx context.Context) (struct{}, error) {
 			return struct{}{}, p.service.RemoveRule(ctx, request)
@@ -388,7 +388,7 @@ func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest)
 				p.message("forget approval rule failed: " + err.Error())
 				return
 			}
-			p.status.note("forget request processed · " + request.RuleID)
+			p.status.notify("forget request processed · " + request.RuleID)
 			if p.session.current.ID == sessionID {
 				p.ShowApprovalRules()
 			}
@@ -402,7 +402,7 @@ func (p *approvalScreens) setApprovalRule(request protocol.PutRuleRequest) error
 	action := "global " + string(request.Spec.Decision)
 	p.confirm("Remember MCP permission", "Apply "+action+" to all calls to this tool?", "Remember "+action, source, func() {
 		label := "remembering " + action + " for " + source
-		p.status.note(label)
+		p.status.notify(label)
 		if !p.tasks.admissionMutation(approvalRuleOperation,
 			func(ctx context.Context) (struct{}, error) {
 				return struct{}{}, p.service.PutRule(ctx, request)

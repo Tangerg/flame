@@ -598,7 +598,21 @@ func hintTheme(theme kit.Theme) kit.Theme {
 	return theme
 }
 
+type keyHint struct{ key, label string }
+
 func (p *promptView) drawHints(view grid.View) image.Rectangle {
+	var hints []keyHint
+	var guide keyHint
+	if p.contextHints(func(key, label string) { hints = append(hints, keyHint{key, label}) }) {
+		guide = keyHint{firstKey(p.keys, showShortcuts), "shortcuts"}
+	}
+	return drawKeyHints(view, p.theme, hints, guide)
+}
+
+// drawKeyHints keeps the primary action and a way to discover the rest. Hints
+// fit the optional pairs into the remaining cells, including with remapped keys.
+// It returns the area of the guide so a click can open it.
+func drawKeyHints(view grid.View, theme kit.Theme, pairs []keyHint, guide keyHint) image.Rectangle {
 	w, h := view.Size()
 	if h == 0 {
 		return image.Rectangle{}
@@ -607,25 +621,23 @@ func (p *promptView) drawHints(view grid.View) image.Rectangle {
 	if w >= 32 {
 		inset = 2
 	}
-	theme := hintTheme(p.theme)
+	theme = hintTheme(theme)
 	hints := kit.Hints{Theme: theme, Separator: "    "}
 	first := 0
-	guide := p.contextHints(func(key, label string) {
-		if first == 0 && key != "" {
-			first = text.Width(key + " " + label + hints.Separator)
+	for _, pair := range pairs {
+		if first == 0 && pair.key != "" {
+			first = text.Width(pair.key + " " + pair.label + hints.Separator)
 		}
-		hints.Add(key, label)
-	})
-	// Keep the primary action and a way to discover the rest. Let Hints fit
-	// optional pairs into the remaining cells, including with remapped keys.
+		hints.Add(pair.key, pair.label)
+	}
 	room := w - 2*inset
 	var area image.Rectangle
-	if key := firstKey(p.keys, showShortcuts); guide && key != "" {
-		width := text.Width(key + " shortcuts")
+	if guide.key != "" {
+		width := text.Width(guide.key + " " + guide.label)
 		if first+width <= room {
 			area = grid.Area(w-inset-width, 0, width, 1)
 			help := kit.Hints{Theme: theme}
-			help.Add(key, "shortcuts")
+			help.Add(guide.key, guide.label)
 			help.Draw(view.Sub(area))
 			room -= width + text.Width(hints.Separator)
 		}
@@ -677,8 +689,6 @@ func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
 		return false
 	}
 	if p.completion.popup.Open() {
-		hint(p.completion.navigationKeys(), "select")
-		hint(p.completion.acceptKey(), "complete")
 		action(base.Dismiss, "dismiss")
 		return false
 	}

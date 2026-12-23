@@ -134,7 +134,7 @@ func (g *goalScreens) ResumeGoal() error {
 
 func (g *goalScreens) changeGoal(label, accepted string, change func(context.Context) error) error {
 	presentation := g.session.context
-	g.status.note(label)
+	g.status.notify(label)
 	started := g.tasks.admissionMutation(goalOperation, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, change(ctx)
 	}, func(_ struct{}, err error) {
@@ -145,7 +145,7 @@ func (g *goalScreens) changeGoal(label, accepted string, change func(context.Con
 		if g.session.context.current(presentation) {
 			g.ShowGoal()
 		}
-		g.status.note(accepted)
+		g.status.notify(accepted)
 	})
 	if !started {
 		return goalOperation.busy()

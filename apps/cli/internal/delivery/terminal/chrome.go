@@ -369,6 +369,7 @@ type statusView struct {
 	theme              kit.Theme
 	glyphs             kit.Glyphs
 	doing              string
+	notice             string
 	problem            string
 	elapsed            string
 	usage              conversation.Usage
@@ -521,24 +522,10 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 		status.Draw(view.Sub(grid.Area(0, 0, min(available, status.Width()+1), 1)))
 		return usageArea(width, summary)
 	}
-	left := text.Of(statusLineText(s.doing), s.theme.Muted)
-	switch s.outcome.Kind {
-	case runoutcome.Completed:
-		left = append(text.Of(s.glyphs.Taken+" ", s.theme.Success), left...)
-	case runoutcome.Canceled, runoutcome.TimedOut:
-		left = text.Of(s.glyphs.Free+" "+left.String(), s.theme.Warning)
-	case runoutcome.Failed, runoutcome.Lost:
-		left = text.Of("! "+left.String(), s.theme.Danger)
-	default:
-		if s.phase == statusFailed {
-			left = text.Of(left.String(), s.theme.Danger)
-		} else if s.doing == idleActivity || finding {
-			// The search bar replaces idle notices, including the last query's count.
-			left = nil
-		}
-	}
-	if s.usage.Duration > 0 && len(left) > 0 {
-		left = append(left, text.Of("  "+format.Duration(s.usage.Duration), s.theme.Subtle)...)
+	// The search bar reports its own count, so it replaces notices as well.
+	left := s.runState()
+	if s.notice != "" && !finding {
+		left = text.Of(statusLineText(s.notice), s.theme.Muted)
 	}
 	// Keep the result legible in narrow panes. The usage reader retains the
 	// exact cost even when the summary no longer has room for it.
@@ -551,6 +538,30 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 	}
 	kit.Split{Start: left, End: text.Of(summary, s.theme.Subtle), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
 	return usageArea(width, summary)
+}
+
+func (s *statusView) runState() text.Line {
+	label := statusLineText(s.doing)
+	var state text.Line
+	switch s.outcome.Kind {
+	case runoutcome.Completed:
+		state = append(text.Of(s.glyphs.Taken+" ", s.theme.Success), text.Of(label, s.theme.Muted)...)
+	case runoutcome.Canceled, runoutcome.TimedOut:
+		state = text.Of(s.glyphs.Free+" "+label, s.theme.Warning)
+	case runoutcome.Failed, runoutcome.Lost:
+		state = text.Of("! "+label, s.theme.Danger)
+	default:
+		if s.phase == statusFailed {
+			return text.Of(label, s.theme.Danger)
+		} else if s.doing == idleActivity {
+			return nil
+		}
+		return text.Of(label, s.theme.Muted)
+	}
+	if s.usage.Duration > 0 {
+		state = append(state, text.Of("  "+format.Duration(s.usage.Duration), s.theme.Subtle)...)
+	}
+	return state
 }
 
 func usageArea(width int, summary string) image.Rectangle {
@@ -694,19 +705,25 @@ func (s *statusView) observeRun(run conversation.Run) {
 }
 
 func (s *statusView) active(label string) {
-	s.doing = label
+	s.doing, s.notice = label, ""
 	s.outcome = conversation.Outcome{}
 	s.phase = statusActive
 }
 
+// note replaces the state of the Run. Anything else the user asked for reports
+// through notify.
 func (s *statusView) note(label string) {
-	s.doing = label
+	s.doing, s.notice = label, ""
 	s.outcome = conversation.Outcome{}
 	s.phase = statusIdle
 }
 
+// notify covers the last outcome only until the next key, so that opening a
+// picker or renaming a session cannot erase how the turn ended.
+func (s *statusView) notify(label string) { s.notice = label }
+
 func (s *statusView) fail(detail string, busy bool) {
-	s.doing = "client failed: " + detail
+	s.doing, s.notice = "client failed: "+detail, ""
 	s.outcome = conversation.Outcome{}
 	s.elapsed = ""
 	s.phase = statusFailed

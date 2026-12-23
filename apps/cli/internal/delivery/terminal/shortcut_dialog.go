@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
@@ -28,18 +29,24 @@ func (a *app) ShowShortcuts() {
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
 		title: "Shortcuts", search: "search keys or actions",
 		where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
-		label:  func(row shortcutRow) string { return row.key + " · " + row.area },
-		detail: func(row shortcutRow) string { return row.description },
+		label:  func(row shortcutRow) string { return row.key },
+		detail: func(row shortcutRow) string { return row.description + format.Separator + row.area },
 		choose: func(row shortcutRow) {
 			a.flashPrompt(row.key + " · " + row.description)
 		},
 	})
-	guide.picker.hint = "· enter show hint · esc close · up/down move"
+	guide.picker.hint = "· enter show hint · esc close"
+	guide.picker.renderer = columnRows{
+		DefaultCompletionRenderer: base.DefaultCompletionRenderer{Marker: a.transcript.glyphs.Marker}, column: shortcutDetailColumn,
+	}
 	a.inputDialog = guide.dialog
 	guide.show(a.shortcutRows(guideKeys))
 }
 
-const shortcutAreaGuide = "Guide"
+const (
+	shortcutAreaGuide    = "Guide"
+	shortcutDetailColumn = 20
+)
 
 func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 	keys := a.keys.keyBindings

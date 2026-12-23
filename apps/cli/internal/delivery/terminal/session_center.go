@@ -19,6 +19,9 @@ import (
 
 const sessionDelete keymap.Action = "delete-session"
 
+// Enough rows to separate the counts, the list, the input and its hints.
+const spacedDashboardRows = 26
+
 type sessionCenterPane struct {
 	keys           keymap.Map
 	dismiss        func()
@@ -47,20 +50,20 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		center.keys.SetPressOnly(binding.Action, true)
 	}
 	config := pickerConfig[conversation.Session]{
-		placeholder: "search loaded sessions · s:state w:path id:…",
+		placeholder: "search · s:state w:path id:…",
 		label: func(session conversation.Session) string {
 			if dashboard != nil {
 				return dashboard.label(session)
 			}
-			group := "Recent"
+			label := cmp.Or(statusLineText(session.Title), shortIdentity(session.ID))
 			if session.Favorite {
-				group = glyphs.Taken + " Favorites"
+				label = "Favorite · " + label
 			}
-			return group + format.Separator + cmp.Or(statusLineText(session.Title), shortIdentity(session.ID))
+			return label
 		},
 		detail: func(session conversation.Session) string {
 			age := compactRelativeAge(session.UpdatedAt)
-			if dashboard == nil || !dashboard.byWorkspace {
+			if dashboard != nil && !dashboard.byWorkspace && center.spansWorkspaces() {
 				return workspaceName(displayWorkspace(session.Workspace)) + format.Separator + age
 			}
 			return age
@@ -75,18 +78,22 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 	}
 	center.picker = newPicker(theme, glyphs, config)
 	center.picker.total = func() int { return len(center.catalog.items) }
-	if dashboard != nil {
-		center.picker.hint = "loaded sessions"
-	}
+	center.picker.hint = "loaded sessions"
 	center.picker.indicator = center.agentIndicator
 	return center
+}
+
+func (s *sessionCenterPane) spansWorkspaces() bool {
+	return slices.ContainsFunc(s.catalog.items, func(session conversation.Session) bool {
+		return session.Workspace.Path != s.catalog.items[0].Workspace.Path
+	})
 }
 
 func (s *sessionCenterPane) title() string {
 	if s.dashboard != nil {
 		return "Agent Dashboard"
 	}
-	return "Sessions · Center"
+	return "Sessions"
 }
 
 func (s *sessionCenterPane) replaceCatalogRows(catalog sessionCatalog) bool {
@@ -174,11 +181,11 @@ func (s *sessionCenterPane) Element() scene.Element {
 				s.drawDashboardHelp(frame.View)
 				return
 			}
-			more := "all sessions loaded"
+			hints := []string{"enter open", firstKey(&s.keys, agentFavorite) + " favorite", firstKey(&s.keys, agentRename) + " rename", firstKey(&s.keys, sessionDelete) + " delete"}
 			if s.catalog.traversal.Cursor() != "" {
-				more = firstKey(&s.keys, agentMore) + " load more"
+				hints = append(hints, firstKey(&s.keys, agentMore)+" load more")
 			}
-			kit.Label{Text: firstKey(&s.keys, agentFavorite) + " favorite · " + firstKey(&s.keys, agentRename) + " rename · " + firstKey(&s.keys, sessionDelete) + " delete · " + more, Style: s.theme.Subtle, Ellipsis: s.glyphs.Ellipsis}.Draw(frame.View)
+			kit.Label{Text: strings.Join(hints, format.Separator), Style: s.theme.Subtle, Ellipsis: s.glyphs.Ellipsis}.Draw(frame.View)
 		}})
 		items := []scene.Item{{Element: header}, {Element: s.picker.Element()}, {Element: preview}, {Element: help}}
 		if s.dashboard != nil {
@@ -201,8 +208,8 @@ func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Re
 		if h >= 8 {
 			header = 1
 		}
-		if h >= 14 {
-			help = 2
+		if h >= spacedDashboardRows {
+			header, help = 2, 2
 		}
 		overhead := s.inputBox().Overhead()
 		panel = min(overhead.Y+d.editor.HeightForWidth(max(0, w-overhead.X)), max(1, h-header-help-3), h)

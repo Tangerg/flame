@@ -534,7 +534,8 @@ Start with `flame dashboard` or open **Agent Dashboard** from the Workbench
 with `Ctrl+\` or `/dashboard`. The command accepts the same `--session` and
 `--workspace` flags as `flame`. The dashboard follows Runtime changes and
 previews the selected session's latest turn, goal, decisions, usage and
-subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
+subagent activity. Counts cover loaded sessions. The footer names the next
+actions. Press `?` in the list for every shortcut.
 
 | In the dashboard | Default keys |
 | --- | --- |
@@ -556,8 +557,9 @@ subagent activity. Counts cover loaded sessions. Press `?` for shortcuts.
 | Confirm stopping a running turn or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |
 | Load more sessions or review unconfirmed new agents | `Alt+L` or `Ctrl+Y` in the list |
 
-Use `s:running`, `s:waiting` or `s:idle` to filter by Runtime status. Idle
-agents show their last root outcome when available. Filter those results with
+Use `s:running`, `s:waiting` or `s:idle` to filter by Runtime status. A row
+names its state when the agent is waiting, busy or ended without completing.
+An idle or completed agent shows only its dot. Filter by last root outcome with
 `s:completed`, `s:failed`, `s:timedOut`, `s:canceled` or `s:lost`. Use `a:parser`
 to match part of a name. A newly dispatched agent shows its first prompt line
 until Runtime supplies a title. Its opening label stays searchable for this

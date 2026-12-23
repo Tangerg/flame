@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -50,7 +51,7 @@ func newTimelinePane(theme kit.Theme, glyphs kit.Glyphs, jump func(timelineEntry
 			return fmt.Sprintf("Run %d of %d · %s", entry.RootPosition, entry.RootTotal, shortIdentity(entry.Run.ID))
 		},
 		detail: func(entry timelineEntry) string {
-			detail := string(entry.Run.Status)
+			detail := cmp.Or(string(entry.Run.Outcome.Kind), string(entry.Run.Status))
 			if entry.Run.Model != "" {
 				detail = entry.Run.Model + format.Separator + detail
 			}
@@ -62,6 +63,7 @@ func newTimelinePane(theme kit.Theme, glyphs kit.Glyphs, jump func(timelineEntry
 		same:   func(a, b timelineEntry) bool { return a.Run.ID == b.Run.ID },
 		choose: jump,
 	})
+	pane.picker.hint = "runs"
 	return pane
 }
 
@@ -122,7 +124,14 @@ func (t *timelinePane) Element() scene.Element {
 			}
 			kit.Label{Text: hint + " · esc close", Style: t.theme.Subtle, Ellipsis: t.glyphs.Ellipsis}.Draw(frame.View)
 		}})
-		t.group = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Items: []scene.Item{{Element: t.picker.Element(), Size: layout.Flex(1)}, {Element: footer, Size: layout.Fixed(1)}}, Element: scene.ElementConfig{Preview: func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: t.Handle(event.Input())} }}})
+		t.group = scene.NewGroup(scene.GroupConfig{
+			Axis:  layout.Down,
+			Items: []scene.Item{{Element: t.picker.Element(), Size: layout.Flex(1)}, {Element: footer, Size: layout.Fixed(1)}},
+			Element: scene.ElementConfig{
+				Measure: layout.MeasureRows(func(int) int { return pickerRows(t.picker.Filter().Len()) + 1 }),
+				Preview: func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: t.Handle(event.Input())} },
+			},
+		})
 	}
 	return t.group.Element()
 }
@@ -170,6 +179,7 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 		Scope:  theme.Scope(),
 		Glyphs: glyphs,
 		Where:  layout.Placement{Width: standardDialogWidth, Height: timelineDialogHeight},
+		Fit:    true,
 	})
 	return t
 }

@@ -112,7 +112,7 @@ func (m *mcpScreens) EditMCPServer(argument string) error {
 
 func (m *mcpScreens) loadEditableMCPServer(label string, apply func(protocol.MCPServer)) error {
 	presentation := m.session.context
-	m.status.note("loading MCP server " + label)
+	m.status.notify("loading MCP server " + label)
 	started := m.tasks.application(mcpOperation,
 		func(ctx context.Context) (protocol.MCPServer, error) {
 			return m.server(ctx, label)
@@ -170,7 +170,7 @@ func (m *mcpScreens) ReconnectMCPServer(argument string) error {
 }
 
 func (m *mcpScreens) runMCPAck(label string, command func(context.Context) error) {
-	m.status.note(label)
+	m.status.notify(label)
 	started := m.tasks.admissionMutation(mcpOperation,
 		func(ctx context.Context) (struct{}, error) { return struct{}{}, command(ctx) },
 		func(_ struct{}, err error) {

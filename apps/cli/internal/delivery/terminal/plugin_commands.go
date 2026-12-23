@@ -21,7 +21,7 @@ type localExtensions struct {
 
 func (e *localExtensions) registerCommands(catalog *commandCatalog) {
 	for _, contributed := range e.host.Commands() {
-		if err := catalog.add(contributed.PluginID, contributed.Command.Descriptor,
+		if err := catalog.add(contributed.PluginID, contributed.Command.Descriptor, "",
 			func(argument string, accept func()) {
 				e.executeCommand(contributed.PluginID, contributed.Command, argument, accept)
 			},

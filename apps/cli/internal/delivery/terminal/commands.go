@@ -12,6 +12,7 @@ import (
 )
 
 type registeredCommand struct {
+	shortcut  string
 	category  string
 	arguments extensions.ArgumentMode
 	run       func(string, func())
@@ -34,7 +35,7 @@ type commandCatalog struct {
 	index base.Commands[registeredCommand]
 }
 
-func (c *commandCatalog) add(owner string, descriptor extensions.CommandDescriptor, run func(string, func()), evaluate func(*app) extensions.CommandAvailability) error {
+func (c *commandCatalog) add(owner string, descriptor extensions.CommandDescriptor, shortcut string, run func(string, func()), evaluate func(*app) extensions.CommandAvailability) error {
 	for _, identity := range descriptor.Identities() {
 		if existing, _, found := c.index.Lookup(identity); found {
 			return fmt.Errorf("plugin %s command /%s conflicts with /%s", owner, descriptor.Name, existing.Name)
@@ -43,7 +44,7 @@ func (c *commandCatalog) add(owner string, descriptor extensions.CommandDescript
 	c.index.Add(base.Command{
 		Name: descriptor.Name, Title: descriptor.Title, Aliases: descriptor.Aliases,
 	}, registeredCommand{
-		category: descriptor.CategoryLabel(), arguments: descriptor.Arguments, run: run, evaluate: evaluate,
+		shortcut: shortcut, category: descriptor.CategoryLabel(), arguments: descriptor.Arguments, run: run, evaluate: evaluate,
 	})
 	return nil
 }
@@ -65,6 +66,14 @@ func (c *commandCatalog) category(name string) string {
 	return command.category
 }
 
+func (c *commandCatalog) shortcut(name string) string {
+	_, command, found := c.index.Lookup(name)
+	if !found {
+		return ""
+	}
+	return command.shortcut
+}
+
 func (c *commandCatalog) arguments(name string) extensions.ArgumentMode {
 	_, command, found := c.index.Lookup(name)
 	if !found {
@@ -81,11 +90,11 @@ func (c *commandCatalog) availability(name string, host *app) extensions.Command
 	return command.availability(host)
 }
 
-func (c *commandCatalog) addLocal(command localCommand, host *app, notify func(string)) error {
+func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *app, notify func(string)) error {
 	if err := command.validate(); err != nil {
 		return err
 	}
-	return c.add(extensions.HostNamespace, command.Descriptor, func(argument string, accept func()) {
+	return c.add(extensions.HostNamespace, command.Descriptor, shortcut, func(argument string, accept func()) {
 		if !command.StagesDraft {
 			accept()
 			argument = strings.TrimLeftFunc(argument, unicode.IsSpace)
@@ -99,12 +108,11 @@ func (c *commandCatalog) addLocal(command localCommand, host *app, notify func(s
 func (a *app) registerCommands() {
 	a.commands.index.Clear()
 	for _, command := range builtinCommands() {
+		var shortcut string
 		if command.Shortcut != "" {
-			if shortcut := firstKey(a.keys.application, command.Shortcut); shortcut != "" {
-				command.Descriptor.Title = shortcut + " · " + command.Descriptor.Title
-			}
+			shortcut = firstKey(a.keys.application, command.Shortcut)
 		}
-		if err := a.commands.addLocal(command, a, a.message); err != nil {
+		if err := a.commands.addLocal(command, shortcut, a, a.message); err != nil {
 			a.message(err.Error())
 		}
 	}
@@ -121,7 +129,7 @@ func isAllArgument(argument string) bool { return strings.EqualFold(argument, al
 
 func (e *localExtensions) executeCommand(pluginID string, command extensions.SlashCommand, argument string, accept func()) {
 	name := command.Descriptor.Name
-	e.status.note("running /" + name)
+	e.status.notify("running /" + name)
 	request := extensions.CommandRequest{
 		Argument: strings.TrimLeftFunc(argument, unicode.IsSpace), Workspace: e.session.current.Workspace.Path, SessionID: e.session.current.ID,
 		LocalDirectory: authoringDirectory(e.localDirectory, e.session.current.Workspace.Path),

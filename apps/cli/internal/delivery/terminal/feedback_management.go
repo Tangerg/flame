@@ -29,6 +29,6 @@ func (a *app) recordLatestFeedback(source protocol.Source, argument string) erro
 	) {
 		return feedbackOperation.busy()
 	}
-	a.status.note("recording feedback")
+	a.status.notify("recording feedback")
 	return nil
 }

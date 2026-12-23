@@ -82,10 +82,12 @@ func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
 	return d
 }
 
+// pickerRows sizes for the unfiltered list so typing never moves the search field.
+func pickerRows(items int) int { return 3 + max(items, 1) }
+
 func (p *picker[T]) withPreview(lines func(T, int) []text.Line) scene.Element {
 	const maxPreviewRows = pickerPreviewRows + 1
-	// Size for the unfiltered list so typing never moves the search field.
-	listRows := func() int { return 2 + max(p.Filter().Len(), 1) }
+	listRows := func() int { return pickerRows(p.Filter().Len()) }
 	preview := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
 		item, ok := p.Current()
 		if !ok {

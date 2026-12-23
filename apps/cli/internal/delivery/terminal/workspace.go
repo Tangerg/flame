@@ -108,7 +108,7 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 }
 
 func (l *sessionLifecycle) loadWorkspaceChoices() {
-	l.status.note("loading runtime workspaces")
+	l.status.notify("loading runtime workspaces")
 	currentWorkspace := l.state.current.Workspace.Path
 	var dashboard *agentDashboard
 	if l.sessions.dashboardOpen() {
@@ -137,7 +137,7 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 				return
 			}
 			l.workspaceChoices.show(choices)
-			l.status.note("choose a workspace")
+			l.status.notify("")
 		},
 	)
 }

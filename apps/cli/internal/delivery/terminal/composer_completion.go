@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
@@ -18,24 +17,26 @@ import (
 
 const fileCompletionPrefix = "@"
 
-type completionRows struct{ base.DefaultCompletionRenderer }
+const commandDetailColumn = 23
+
+// completionRows lists commands in columns and leaves the right-aligned
+// metadata on file candidates.
+type completionRows struct{ columnRows }
+
+func newCompletionRows(glyphs kit.Glyphs, commands *commandCatalog) completionRows {
+	return completionRows{columnRows{
+		DefaultCompletionRenderer: base.DefaultCompletionRenderer{Marker: glyphs.Marker},
+		column:                    commandDetailColumn,
+		key: func(item base.Candidate) string {
+			return commands.shortcut(strings.TrimPrefix(item.DisplayLabel(), commandPrefix))
+		},
+	}}
+}
 
 func (r completionRows) DrawRow(view grid.View, item base.Candidate, selected bool, look base.Look) {
-	// Keep command descriptions aligned, without taking space from long
-	// command names or the right-aligned metadata on file candidates.
-	if strings.HasPrefix(item.DisplayLabel(), commandPrefix) && item.Detail != "" {
-		width, _ := view.Size()
-		detailColumn := min(23, max(16, width/3))
-		if room := width - detailColumn; room > 0 {
-			item.Detail = text.Of(item.Detail, look.Subtle).Truncate(room, look.Ellipsis).String()
-		}
-		used := max(r.Width(item), detailColumn+text.Width(item.Detail))
-		if used < width {
-			if selected {
-				view.Fill(view.Bounds(), look.Text.Merge(look.Selection))
-			}
-			view = view.Sub(grid.Area(0, 0, used, 1))
-		}
+	if strings.HasPrefix(item.DisplayLabel(), commandPrefix) {
+		r.columnRows.DrawRow(view, item, selected, look)
+		return
 	}
 	r.DefaultCompletionRenderer.DrawRow(view, item, selected, look)
 }
@@ -73,7 +74,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	keys.Bind(base.Accept, input.Chord{Code: input.Enter})
 	p.popup = base.NewCompletion(base.CompletionConfig{
 		Look: p.theme.Look(p.glyphs), Keys: keys, ClickAccept: true,
-		Renderer:     completionRows{base.DefaultCompletionRenderer{Marker: p.glyphs.Marker}},
+		Renderer:     newCompletionRows(p.glyphs, p.commands),
 		CurrentToken: p.currentToken,
 		Accept: func(candidate base.Candidate, token base.Token) {
 			if token.Trigger.Prefix == fileCompletionPrefix {
@@ -200,9 +201,9 @@ func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
 	if !c.popup.Open() || space.X <= frame.X || space.Y <= frame.Y {
 		return image.Rectangle{}
 	}
-	width := min(space.X, wideDialogWidth)
-	height := c.panel.HeightForWidth(width)
-	return (layout.Placement{Anchor: layout.BottomLeft, Width: width, Height: height}).In(space).Add(available.Min)
+	// Match the composer's edges. A narrower panel leaves half a status line beside it.
+	height := c.panel.HeightForWidth(space.X)
+	return (layout.Placement{Anchor: layout.BottomLeft, Width: space.X, Height: height}).In(space).Add(available.Min)
 }
 
 func (c *promptCompletion) navigationKeys() string {

@@ -432,7 +432,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	writeTerminalInput(t, session, "pending note\x18")
 	waitForVisibleTerminalText(t, session, "Shortcuts", "search keys or actions")
 	writeTerminalInput(t, session, "session shells")
-	waitForVisibleTerminalText(t, session, "alt+s · Session shells", "alt+d · Session shells")
+	waitForVisibleTerminalText(t, session, "alt+s", "stopping the selected shell · Session shells", "alt+d", "releasing the selected log · Session shells")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "pending note", "enter send")
 	writeTerminalInput(t, session, "\x1b[20~")

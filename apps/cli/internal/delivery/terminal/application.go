@@ -573,7 +573,7 @@ func (a *app) message(label string) {
 		a.flashPrompt(label)
 		return
 	}
-	a.status.note(label)
+	a.status.notify(label)
 }
 
 func (a *app) flashPrompt(label string) {

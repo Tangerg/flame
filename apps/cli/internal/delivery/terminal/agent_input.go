@@ -80,12 +80,8 @@ func (s *sessionCenterPane) focusOverview() {
 
 func (s *sessionCenterPane) searchAgents(active bool) {
 	s.dashboard.searching = active
-	query := s.picker.Query()
-	if active {
-		query.SetPlaceholder("s:state   a:name   or search")
-	} else {
+	if !active {
 		s.picker.Reset()
-		query.SetPlaceholder("search loaded sessions")
 	}
 }
 
@@ -351,11 +347,7 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 				if session.Status == protocol.SessionStatusRunning {
 					label = "Queue reply"
 				}
-				title := d.title(session)
-				panel.Title = label + " · " + title
-				if title != shortIdentity(session.ID) {
-					panel.Title += " · " + shortIdentity(session.ID)
-				}
+				panel.Title = label + " · " + d.title(session)
 				if session.Status == protocol.SessionStatusWaiting {
 					panel.Title = "Decision pending"
 				}
@@ -375,97 +367,82 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 }
 
 func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
-	d := s.dashboard
 	width, height := view.Size()
-	if height == 0 {
+	view = view.Sub(grid.Area(0, height-1, width, 1))
+	d := s.dashboard
+	var hints []keyHint
+	hint := func(action keymap.Action, label string) {
+		hints = append(hints, keyHint{firstKey(d.keys, action), label})
+	}
+	if d.editor.Element().FocusedWithin() {
+		token, open := d.completion.popup.Token()
+		switch {
+		case !open:
+			if !d.editor.Controller().Empty() {
+				hint(sendPrompt, "send")
+				hint(agentOpenAfterSend, "send & open")
+			} else if d.target.workspace == "" {
+				hint(sendPrompt, "open")
+			}
+			hint(agentSwitch, "list")
+			if s.canChooseWorktree() {
+				hint(agentWorktree, "worktree")
+			}
+			hint(agentBack, "back")
+		case token.Trigger.Prefix == fileCompletionPrefix:
+			hint(sendPrompt, "insert path")
+			hint(agentAttach, "attach local file")
+			hint(agentBack, "dismiss")
+		case d.completion.readyToRun():
+			hint(sendPrompt, "run command")
+			hint(agentBack, "dismiss")
+		default:
+			hint(sendPrompt, "complete command")
+			hint(agentBack, "dismiss")
+		}
+		drawKeyHints(view, s.theme, hints, keyHint{})
 		return
 	}
-	primary := kit.Hints{Theme: s.theme, Separator: "   "}
-	secondary := kit.Hints{Theme: s.theme, Separator: "   "}
-	hint := func(action keymap.Action, label string) { primary.Add(firstKey(d.keys, action), label) }
-	more := func(action keymap.Action, label string) { secondary.Add(firstKey(d.keys, action), label) }
-	if d.editor.Element().FocusedWithin() {
-		if token, open := d.completion.popup.Token(); open {
-			switch {
-			case token.Trigger.Prefix == fileCompletionPrefix:
-				hint(sendPrompt, "insert path")
-				hint(agentAttach, "attach local file")
-			case d.completion.readyToRun():
-				hint(sendPrompt, "run command")
-			default:
-				hint(sendPrompt, "complete command")
-			}
-			secondary.Add(d.completion.navigationKeys(), "choose")
-			more(agentSwitch, "complete")
-			more(agentBack, "dismiss")
-		} else {
-			hint(sendPrompt, "send")
-			hint(agentOpenAfterSend, "send & open")
-			hint(agentSwitch, "list")
-			hint(agentBack, "back")
-			secondary.Add("@", "file")
-			secondary.Add("/", "commands")
-			more(agentAttach, "attach")
-			more(voiceInput, "voice")
-			more(insertNewline, "newline")
-		}
-	} else {
-		if d.help {
-			primary.Add("?", "hide help")
-			hint(agentBack, "back")
-			primary.Draw(view.Sub(grid.Area(0, height-1, width, 1)))
-			return
-		}
-		hint(newSession, "new")
-		if selected, ok := s.picker.Current(); ok && selected.Status == protocol.SessionStatusWaiting {
-			hint(agentSwitch, "review")
-		} else {
-			hint(agentSwitch, "reply")
-		}
-		if key := s.picker.Filter().KeysFor(base.Activate); len(key) > 0 {
-			primary.Add(key[0].String(), "open")
-		}
-		if d.activeRunID != "" {
-			hint(agentStop, "stop")
-		}
-		if d.vim && !d.searching && s.picker.Query().Empty() {
-			primary.Add("j/k", "move")
-			primary.Add("/", "search")
-		}
-		primary.Add("?", "help")
+	if d.help {
 		hint(agentBack, "back")
-		if s.catalog.traversal.Cursor() != "" {
-			more(agentMore, "more")
-		}
-		more(agentGroup, "group")
-		more(agentWorkspace, "workspace")
+		drawKeyHints(view, s.theme, hints, keyHint{"?", "hide help"})
+		return
 	}
-	if s.canChooseWorktree() {
-		more(agentWorktree, "worktree")
+	if key := s.picker.Filter().KeysFor(base.Activate); len(key) > 0 {
+		hints = append(hints, keyHint{key[0].String(), "open"})
 	}
-	if !d.editor.Element().FocusedWithin() {
-		more(commandPalette, "commands")
-		more(agentFavorite, "favorite")
-		more(agentRename, "rename")
+	if selected, ok := s.picker.Current(); ok && selected.Status == protocol.SessionStatusWaiting {
+		hint(agentSwitch, "review")
+	} else {
+		hint(agentSwitch, "reply")
 	}
-	if height >= 2 {
-		secondary.Draw(view)
+	hint(newSession, "new")
+	if d.activeRunID != "" {
+		hint(agentStop, "stop")
 	}
-	primary.Draw(view.Sub(grid.Area(0, height-1, width, 1)))
+	if s.catalog.traversal.Cursor() != "" {
+		hint(agentMore, "more")
+	}
+	hint(agentBack, "back")
+	drawKeyHints(view, s.theme, hints, keyHint{"?", "shortcuts"})
 }
 
 func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
-	rows := []string{"Agent shortcuts · ? close"}
-	add := func(action keymap.Action, label string) {
-		if key := firstKey(s.dashboard.keys, action); key != "" {
-			rows = append(rows, key+"   "+label)
+	var rows []keyHint
+	column := 0
+	pair := func(key, label string) {
+		if key != "" {
+			rows = append(rows, keyHint{key, label})
+			column = max(column, text.Width(key)+2*columnGap)
 		}
 	}
+	add := func(action keymap.Action, label string) { pair(firstKey(s.dashboard.keys, action), label) }
 	add(newSession, "Dispatch a new agent")
 	add(agentSwitch, "Reply, review or go back")
 	add(sendPrompt, "Send a draft")
+	add(insertNewline, "Insert a line break")
 	add(agentOpenAfterSend, "Send and open the agent")
-	rows = append(rows, "@        Reference a workspace file")
+	pair("@", "Reference a workspace file")
 	add(agentAttach, "Attach a local file")
 	add(commandPalette, "Search commands")
 	add(voiceInput, "Dictate at the caret")
@@ -473,27 +450,30 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 	if s.dashboard.chooseWorktree != nil {
 		add(agentWorktree, "Choose a Git worktree")
 	}
-	add(searchTranscript, "Filter s:state a:name")
+	if s.dashboard.vim {
+		pair("j/k", "Move through the list")
+	}
+	add(searchTranscript, "Filter agents")
 	add(agentGroup, "Group agents")
 	add(agentFavorite, "Toggle favorite")
 	add(agentRename, "Rename agent")
 	add(agentStop, "Stop or delete")
 	add(agentPending, "Pending new agents")
 	add(agentMore, "Load more sessions")
+	view.Text(0, 0, "Agent shortcuts", s.theme.Strong)
 	w, h := view.Size()
+	view = view.Sub(grid.Area(0, 1, w, h-1))
+	h--
 	lines := len(rows)
 	if h < lines && w >= 60 {
 		lines = (lines + 1) / 2
 		w /= 2
 	}
 	for i, row := range rows {
-		if i%lines >= h {
-			continue
+		if y := i % lines; y < h {
+			x := i / lines * w
+			view.Text(x, y, row.key, s.theme.Muted)
+			text.Of(row.label, s.theme.Text).Truncate(w-column-columnGap, s.glyphs.Ellipsis).Draw(view, x+column, y)
 		}
-		style := s.theme.Text
-		if i == 0 {
-			style = s.theme.Accent
-		}
-		text.Of(row, style).Truncate(w-1, s.glyphs.Ellipsis).Draw(view, i/lines*w, i%lines)
 	}
 }

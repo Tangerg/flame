@@ -175,7 +175,7 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 		return
 	}
 	flow.admitted(submission)
-	m.status.note(submission.label)
+	m.status.notify(submission.label)
 	m.showMCPFormSubmission(flow, submission.label)
 }
 

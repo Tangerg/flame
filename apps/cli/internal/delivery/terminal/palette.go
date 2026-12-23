@@ -44,11 +44,11 @@ func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose fu
 		source: func(query string, deliver func(string, []base.Candidate, error)) func() {
 			query = strings.TrimPrefix(strings.TrimSpace(query), commandPrefix)
 			items := catalog.index.Candidates(query, func(cmd base.Command) string {
-				category := catalog.category(cmd.Name)
+				detail := cmd.Title
 				if availability := catalog.availability(cmd.Name, a); !availability.Enabled() {
-					return category + " · unavailable: " + availability.Reason()
+					detail = "unavailable: " + availability.Reason()
 				}
-				return category + format.Separator + cmd.Title
+				return detail + format.Separator + catalog.category(cmd.Name)
 			})
 			for i := range items {
 				items[i] = items[i].WithPrefix(commandPrefix)
@@ -63,7 +63,7 @@ func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose fu
 		choose: choose,
 	})
 	palette.picker.total = catalog.index.Len
-	palette.picker.renderer = completionRows{base.DefaultCompletionRenderer{Marker: a.transcript.glyphs.Marker}}
+	palette.picker.renderer = newCompletionRows(a.transcript.glyphs, catalog)
 	palette.picker.matched = func(item base.Candidate) ([]int, []int) { return item.LabelMatches, item.DetailMatches }
 	return palette
 }

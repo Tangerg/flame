@@ -100,7 +100,7 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 	)...)
 	commands = append(commands, a.selectedAgentCommands(d)...)
 	for _, command := range commands {
-		if err := d.commands.addLocal(command, a, d.notice); err != nil {
+		if err := d.commands.addLocal(command, "", a, d.notice); err != nil {
 			return err
 		}
 	}

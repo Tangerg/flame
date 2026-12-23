@@ -147,7 +147,6 @@ func (o *runOptionScreens) refreshModelPicker() {
 					picker.Filter().Select(index)
 				}
 			}
-			o.status.note("choose a provider-qualified model")
 			if err != nil {
 				o.message("model catalog incomplete: " + err.Error())
 			}

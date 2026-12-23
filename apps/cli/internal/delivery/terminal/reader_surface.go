@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"image"
-	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -128,7 +127,7 @@ func (r *readerSurface) show(query *readerQuery) {
 }
 
 func (r *readerSurface) load(query *readerQuery, read func(context.Context) (readerDocument, error), present func(readerDocument)) {
-	r.status.note(query.status)
+	r.status.notify(query.status)
 	r.tasks.session(r.documentOperation, read, func(document readerDocument, err error) {
 		if query.available != nil && !query.available() {
 			return
@@ -142,7 +141,7 @@ func (r *readerSurface) load(query *readerQuery, read func(context.Context) (rea
 			return
 		}
 		present(document)
-		r.status.note(strings.ToLower(document.Title))
+		r.status.notify("")
 	})
 }
 
@@ -339,7 +338,7 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	}
 	target := entry.readerTarget(a.transcript.readerWidth(), mode)
 	if target == nil {
-		a.status.note("select a readable transcript entry")
+		a.status.notify("select a readable transcript entry")
 		return
 	}
 	selected := a.transcript.entries[a.transcript.selectedID()] == entry

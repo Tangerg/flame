@@ -10,6 +10,9 @@ import (
 
 func (a *app) Handle(event input.Event) bool {
 	a.observeAttention(event)
+	if key, ok := event.(input.Key); ok && key.Down() {
+		a.status.notify("")
+	}
 	matched, handled := a.matchConfiguredAction(event)
 	if handled {
 		return true

@@ -49,7 +49,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 		return err
 	}
 	bound := d.session.current.Workspace
-	d.status.note("invoking diagnostic tool " + identity)
+	d.status.notify("invoking diagnostic tool " + identity)
 	started := d.tasks.session(diagnosticToolOperation,
 		func(ctx context.Context) (diagnosticInvocationResult, error) {
 			tools, err := d.service.ListDiagnosticTools(ctx)
@@ -74,7 +74,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 				Title: "Diagnostic · " + invocation.tool.Name, Detail: bound.Path,
 				Sections: []toolSection{jsonSection(resultSection, prettyJSON(invocation.result.JSON))},
 			})
-			d.status.note("diagnostic complete · " + invocation.tool.Name)
+			d.status.notify("diagnostic complete · " + invocation.tool.Name)
 		},
 	)
 	if !started {

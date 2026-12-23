@@ -84,9 +84,9 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 		return errors.New("another MCP authorization is running")
 	}
 	if recovering {
-		m.status.note("checking original MCP authorization " + label)
+		m.status.notify("checking original MCP authorization " + label)
 	} else {
-		m.status.note("starting MCP authorization " + label)
+		m.status.notify("starting MCP authorization " + label)
 	}
 	return nil
 }

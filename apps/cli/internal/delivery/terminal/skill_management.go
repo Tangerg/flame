@@ -129,7 +129,7 @@ func (s *skillScreens) changeSkillLifecycle(
 	if name == "" {
 		return errors.New("a skill name is required")
 	}
-	s.status.note(status + " " + name)
+	s.status.notify(status + " " + name)
 	started := s.tasks.admissionMutation(skillOperation,
 		func(ctx context.Context) (string, error) {
 			return name, s.service.SetSkillState(ctx, name, state)
@@ -186,7 +186,7 @@ func (s *skillScreens) PrepareSkillProposalDecision(identity string, verdict ski
 		return errors.New("a proposal name, scope/name or scope/name@version is required")
 	}
 	bound := s.session.current.Workspace
-	s.status.note("loading skill proposal " + identity)
+	s.status.notify("loading skill proposal " + identity)
 	started := s.tasks.session(skillOperation,
 		func(ctx context.Context) (protocol.SkillProposal, error) {
 			proposals, err := s.service.Proposals(ctx, bound.ID)
@@ -240,7 +240,7 @@ func (s *skillScreens) confirmSkillProposalDecision(decision protocol.SkillPropo
 
 func (s *skillScreens) decideSkillProposal(proposal protocol.SkillProposal, verdict skillProposalVerdict) {
 	verb := verdict.progress()
-	s.status.note(verb + " skill proposal " + proposal.Name)
+	s.status.notify(verb + " skill proposal " + proposal.Name)
 	started := s.tasks.admissionMutation(skillOperation,
 		func(ctx context.Context) (protocol.Publication, error) {
 			return s.service.ReviewSkill(ctx, proposal, protocol.SkillDecision(verdict))
