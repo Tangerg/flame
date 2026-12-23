@@ -3,7 +3,12 @@ import type {
   InteractionSubmission,
 } from "@flame/component-sdk";
 import { type PluginCommand } from "@flame/runtime-client";
-import { captureJSONInput, isJSONObject, stringifyJSON } from "@frame/sdk/json";
+import {
+  captureJSONInput,
+  isJSONObject,
+  prettyJSON,
+  stringifyJSON,
+} from "@frame/sdk/json";
 import type { InvocationTarget } from "@flame/runtime-client/wire";
 import type { ActionPayload, SurfaceModel } from "@a2ui/web_core";
 import { operationResultPath } from "../contracts/surfaceData";
@@ -357,7 +362,7 @@ export class InteractionController {
       const intent = this.#commandIntents.get(id);
       if (intent === undefined)
         throw new Error("genui: the captured command intent is unavailable");
-      await this.#review(route, stringifyJSON(input));
+      await this.#review(route, prettyJSON(input));
       if (this.#commands().length) return "idle";
       const { operation, ...binding } = route;
       const command = { operation, input };

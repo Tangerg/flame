@@ -1,6 +1,4 @@
-# Layout and repeated rows
-
-Use a few columns in a Grid. Use a Disclosure for supporting detail.
+# Edit a checklist or line items
 A list template creates one instance per item. Relative bindings edit only
 their own row. Read-only lists under `$/data` cannot host relative edits.
 
@@ -28,10 +26,5 @@ addLabel = Text("Add task")
 completed = Metric("Completed", aggregate($/draft/tasks, "count", "done"))
 ```
 
-Read `references/calculations.md` for comparisons, totals and other draft
-actions. Use the same binding for a value everywhere it appears. Use
-`Event("resetDraft")` to restore the entire initial draft.
-
-Keep icon names literal and give icon-only controls a label. Use Image
-only with existing inline raster data and a meaningful description.
-External images, scripts, arbitrary SVG and links as actions are unavailable.
+Use `aggregate($/draft/items,"sum","price","quantity")` for a weighted total.
+Use `Event("resetDraft")` to restore the entire initial draft.

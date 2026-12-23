@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { A2uiSurface } from "@a2ui/react";
 import {
   defineComponent,
@@ -8,10 +8,18 @@ import {
   type SessionComponentProps,
   type Translate,
 } from "@flame/component-sdk";
-import { CodeBlock, DocumentBody, RecordGroup } from "@flame/ui";
+import {
+  CodeBlock,
+  Disclosure,
+  DocumentBody,
+  Metadata,
+  RecordGroup,
+  Skeleton,
+} from "@flame/ui";
 import { ExpressSurface, type BlockEdits } from "./expressSurface";
 import { InteractionController } from "./interactionController";
 import { InteractionFeedback } from "./interaction";
+import { imageReader } from "./imageReader";
 import { CatalogDisplay } from "./display";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -74,34 +82,55 @@ export const GenUIBlock = defineComponent<
     if (!input || view?.input.identity !== input.identity) return null;
     const visible = view.entry;
     if (
-      visible.invalid ||
+      visible.failure ||
       input.status === "incomplete" ||
       (input.status === "complete" && !input.closed)
     )
       return (
         <RecordGroup>
           <p role="status">
-            {t(visible.invalid ? "block.invalid" : "block.incomplete")}
+            {t(visible.failure ? "block.invalid" : "block.incomplete")}
           </p>
-          <CodeBlock
-            caption={input.language}
-            label={input.language}
-            labels={{
-              copy: t("code.copy"),
-              wrap: t("code.wrap"),
-              unwrap: t("code.unwrap"),
-            }}
-          >
-            {input.text}
-          </CodeBlock>
+          <Disclosure>
+            <Disclosure.Heading>
+              <Disclosure.Trigger>
+                {t("block.source")}
+                <Disclosure.Indicator />
+              </Disclosure.Trigger>
+            </Disclosure.Heading>
+            <Disclosure.Content>
+              <Disclosure.Body>
+                {visible.failure && (
+                  <Metadata>
+                    <code>
+                      {visible.failure.kind} · {visible.failure.detail}
+                    </code>
+                  </Metadata>
+                )}
+                <CodeBlock
+                  caption={input.language}
+                  label={input.language}
+                  labels={{
+                    copy: t("code.copy"),
+                    wrap: t("code.wrap"),
+                    unwrap: t("code.unwrap"),
+                  }}
+                >
+                  {input.text}
+                </CodeBlock>
+              </Disclosure.Body>
+            </Disclosure.Content>
+          </Disclosure>
         </RecordGroup>
       );
     const surface = visible.surface;
-    if (!surface?.componentsModel.has(surface.rootId)) return null;
+    if (!surface?.componentsModel.has(surface.rootId))
+      return <Skeleton style={{ height: "1.25em", width: "60%" }} />;
     return (
       <DisplaySurface
         surface={surface}
         context={context}
+        locale={locale}
         t={t}
         bindings={visible.bindings}
         complete={view.input.status === "complete"}
@@ -115,15 +144,21 @@ const DisplaySurface = memo(function DisplaySurface({
   context,
   bindings,
   complete,
+  locale,
   t,
 }: {
   surface: NonNullable<ExpressSurface["surface"]>;
   context: SessionComponentContext;
   bindings: ExpressSurface["bindings"];
   complete: boolean;
+  locale: string;
   t: Translate;
 }) {
   const closed = bindings !== undefined;
+  const readImage = useMemo(
+    () => (closed && complete ? imageReader(context) : undefined),
+    [closed, complete, context],
+  );
   const operations = complete ? bindings?.operations : undefined;
   const [controller, setController] = useState<InteractionController>();
   useLayoutEffect(() => {
@@ -145,7 +180,13 @@ const DisplaySurface = memo(function DisplaySurface({
         {controller && <InteractionFeedback controller={controller} t={t} />}
         <div inert={!closed} aria-busy={!closed}>
           <CatalogDisplay
-            value={{ controller, keyedLists: bindings?.keyedLists, t }}
+            value={{
+              controller,
+              keyedLists: bindings?.keyedLists,
+              t,
+              locale,
+              readImage,
+            }}
           >
             {/* Resolve forward references in checks once the graph is complete. */}
             <A2uiSurface

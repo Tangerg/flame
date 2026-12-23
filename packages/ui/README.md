@@ -50,6 +50,9 @@ components use its variable groups in inline styles.
 | Read a record in place | `ListRow` and `Disclosure` | Expanded content and any retained editor state |
 | Compare evidence | `ComparisonTable`, `Facts` or `DiffFileList` | Captured values, units and accessible labels |
 | Read long content | `DocumentBody` or `ReadingList` | Stable row IDs, source material and navigation |
+| Explore observations | `Plot` | Series fields, units, exact labels, selection and a table of the values |
+| Explain a shape or process | `Diagram` | Logical geometry, translated description and optional target keys |
+| Review two versions | `TextDiff` | Original and revised text, language extension for code, localized labels |
 | Inspect an image | `EvidenceImage` and `ImageViewport` | Source, dimensions, alt text and labels |
 
 Use a single `FormField` for one labelable input. Use `FormGroup` to name a
@@ -58,6 +61,28 @@ and associate the visible error with it. `FormRow` aligns controls when a
 label wraps and stacks fields in source order at narrow widths. Put the
 primary action with its editing scope and place destructive confirmation
 on the affected object.
+
+## Interactive figures
+
+`Plot` takes named series and ordered rows. Each row pairs a stable key and
+label with one entry per series. A missing entry interrupts a line. Supply
+finite numeric positions in ascending order for number and time axes
+(UTC milliseconds for time). Category plots preserve row order. Values carry
+a display string distinct from the numeric estimate used for geometry.
+A range supplies both endpoints. A category plot of ranges shows horizontal
+intervals. Use the compact presentation for a small trend.
+
+`Diagram` fits a fixed logical view box. Coordinates start at the top left.
+Provide a caption for the relationship. Give each selectable shape a unique
+key and label. Decorations leave underlying targets clickable. Both figures
+use `selectedKey` and `onSelectionChange` for a controlled choice. Passing
+`null` to the callback clears the choice.
+
+`TextDiff` computes a word comparison in the reader's locale. For code it
+uses the Host's diff and source renderers. The changes view copies the
+revision, the original view copies the original. Long results scroll within
+the reader. Both full versions remain available when the edit budget is
+exceeded.
 
 ## Panels and reading
 

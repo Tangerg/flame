@@ -1,7 +1,8 @@
 export const de: Record<string, string> = {
-  "block.invalid": "Diese Ansicht ist ungültig. Der Quelltext folgt unten.",
-  "block.incomplete":
-    "Diese Ansicht ist unvollständig. Der Quelltext folgt unten.",
+  "block.invalid": "Diese Ansicht konnte nicht angezeigt werden.",
+  "block.incomplete": "Die Erstellung der Ansicht wurde unterbrochen.",
+  "block.source": "Quelltext anzeigen",
+  "data.unavailable": "Die Daten sind nicht verfügbar.",
   "list.unfinished":
     "Schließen Sie die Eingabe in dieser Liste ab, bevor Sie einen Eintrag verschieben oder löschen.",
   "number.range": "Geben Sie eine ganze Zahl zwischen {{min}} und {{max}} ein.",
@@ -15,7 +16,22 @@ export const de: Record<string, string> = {
     "Die ausgewählte Zeile „{{key}}“ ist in dieser Ansicht nicht sichtbar.",
   "data.clearSelection": "Auswahl aufheben",
   "data.invalidKeys":
-    "Jede Zeile benötigt für die Auswahl einen eindeutigen, nicht leeren Textschlüssel.",
+    "Jede Zeile benötigt einen eindeutigen Schlüssel vom Typ der Auswahl. Verwende nicht leeren Text oder sichere Ganzzahlen.",
+  "plot.data": "Daten anzeigen",
+  "plot.invalid": "Koordinaten oder Grenzen ungültig. Prüfe die Werte unten.",
+  "plot.capacity": "Zu viele Werte im Diagramm. Filtere zuerst die Daten.",
+  "diagram.unavailable":
+    "Abmessungen oder Koordinaten der Grafik sind ungültig.",
+  "diff.changes": "Änderungen",
+  "diff.original": "Original",
+  "diff.revised": "Überarbeitet",
+  "diff.copyOriginal": "Original kopieren",
+  "diff.copyRevised": "Überarbeitung kopieren",
+  "diff.copied": "Kopiert",
+  "diff.unchanged": "Beide Fassungen sind identisch.",
+  "diff.tooLarge":
+    "Zu viele Änderungen zum Hervorheben. Öffne die einzelnen Fassungen zum Lesen.",
+  "image.loading": "Bild wird geladen…",
   "image.view": "Bild anzeigen",
   "image.zoomIn": "Vergrößern",
   "image.zoomOut": "Verkleinern",

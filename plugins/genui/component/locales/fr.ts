@@ -1,6 +1,8 @@
 export const fr: Record<string, string> = {
-  "block.invalid": "Cette interface est invalide. Voici son code source.",
-  "block.incomplete": "Cette interface est incomplète. Voici son code source.",
+  "block.invalid": "Impossible d’afficher cette interface.",
+  "block.incomplete": "La génération de l’interface a été interrompue.",
+  "block.source": "Afficher le code source",
+  "data.unavailable": "Les données sont indisponibles.",
   "list.unfinished":
     "Terminez la saisie dans cette liste avant de déplacer ou de supprimer un élément.",
   "number.range": "Saisissez un nombre entier entre {{min}} et {{max}}.",
@@ -14,7 +16,22 @@ export const fr: Record<string, string> = {
     "La ligne sélectionnée « {{key}} » est masquée dans cette vue.",
   "data.clearSelection": "Effacer la sélection",
   "data.invalidKeys":
-    "Chaque ligne doit avoir une clé de texte unique et non vide pour la sélection.",
+    "Chaque ligne doit avoir une clé unique du même type que la sélection. Utilisez du texte non vide ou des entiers sûrs.",
+  "plot.data": "Voir les données",
+  "plot.invalid":
+    "Coordonnées ou limites non valides. Vérifiez les valeurs ci-dessous.",
+  "plot.capacity": "Trop de valeurs à afficher. Filtrez les données.",
+  "diagram.unavailable": "Dimensions ou coordonnées du schéma non valides.",
+  "diff.changes": "Modifications",
+  "diff.original": "Original",
+  "diff.revised": "Révision",
+  "diff.copyOriginal": "Copier l’original",
+  "diff.copyRevised": "Copier la révision",
+  "diff.copied": "Copié",
+  "diff.unchanged": "Les versions sont identiques.",
+  "diff.tooLarge":
+    "Trop de modifications à surligner. Ouvrez chaque version pour la lire.",
+  "image.loading": "Chargement de l’image…",
   "image.view": "Afficher l’image",
   "image.zoomIn": "Agrandir",
   "image.zoomOut": "Réduire",

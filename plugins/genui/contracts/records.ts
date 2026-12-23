@@ -15,15 +15,16 @@ import {
 } from "@frame/sdk/json";
 import { z } from "zod3";
 import { compareQuantities, numericOperator, quantity } from "./quantities.ts";
-import { fieldPath, rowFields } from "./surfaceData.ts";
+import { aggregate, derive, groupBy, sequence } from "./projections.ts";
+import { fieldPath, jsonResult, rowFields } from "./surfaceData.ts";
 
 export const selectionSchema = z
   .object({
     field: fieldPath.describe(
-      "Unique, nonempty string key within each record.",
+      "Unique keys matching the selection type. Use nonempty text for IDs or safe integers for samples.",
     ),
-    value: DynamicStringSchema.describe(
-      "The selected key. Bind below /draft in a view.",
+    value: DynamicStringSchema.or(DynamicNumberSchema).describe(
+      "Bind below /draft. Empty text clears a text key. A numeric key stays selected.",
     ),
   })
   .strict();
@@ -56,14 +57,18 @@ export function compareCells(
 
 export function recordKeys(
   items: readonly unknown[],
-  field: string,
+  { field, value }: { field: string; value?: string | number },
   read = rowFields(items),
 ) {
-  const keys = new Map<string, number>();
+  const keys = new Map<string | number, number>();
+  const numeric = typeof value === "number";
   for (const [index, item] of items.entries()) {
     if (!isJSONObject(item)) return;
     const key = read(index, field);
-    if (typeof key !== "string" || !key.trim() || keys.has(key)) return;
+    if (typeof key === "number") {
+      if (!numeric || !Number.isSafeInteger(key)) return;
+    } else if (numeric || typeof key !== "string" || !key.trim()) return;
+    if (keys.has(key)) return;
     keys.set(key, index);
   }
   return keys;
@@ -84,9 +89,10 @@ function contains(items: unknown, value: unknown) {
 const items = DynamicValueSchema.nullable();
 const filterOperator = numericOperator.or(z.enum(["is", "in"]));
 
-// Each operation only selects or reorders existing records. The source
-// inspector follows the items argument back to the owning data path.
+// All projections take the source rows as items, including many-to-one groups.
 const projections = [
+  derive,
+  groupBy,
   createFunctionImplementation(
     {
       name: "search",
@@ -205,6 +211,8 @@ export function sourcePath(rows: unknown): string | undefined {
 
 export const recordFunctions = [
   ...projections,
+  aggregate,
+  sequence,
   createFunctionImplementation(
     {
       name: "lookup",
@@ -216,16 +224,14 @@ export const recordFunctions = [
     ({ items, selection }, context) => {
       if (
         Array.isArray(items) &&
-        typeof selection.value === "string" &&
-        selection.value
+        (typeof selection.value === "string" ||
+          typeof selection.value === "number")
       ) {
         // A nested edit can mutate the source record in place. Publish the
         // same snapshot used to check its key so dependent signals update.
         const read = rowFields(items);
-        const index = recordKeys(items, selection.field, read)?.get(
-          selection.value,
-        );
-        if (index !== undefined) return read(index);
+        const index = recordKeys(items, selection, read)?.get(selection.value);
+        if (index !== undefined) return jsonResult(read(index));
       }
       if (context.isActionExecution)
         throw new A2uiExpressionError(
@@ -246,7 +252,7 @@ export const recordFunctions = [
         .strict(),
     },
     ({ record, field }) =>
-      record ? (rowFields([record])(0, field) ?? null) : null,
+      record ? jsonResult(rowFields([record])(0, field) ?? null) : null,
   ),
   createFunctionImplementation(
     {

@@ -1,0 +1,188 @@
+import { z } from "zod3";
+import {
+  Disclosure,
+  Metadata,
+  Plot,
+  type PlotRow,
+  type PlotSeries,
+} from "@flame/ui";
+import { limits } from "../contracts/capacity";
+import { compareQuantities, quantity } from "../contracts/quantities";
+import { valueText } from "../contracts/records";
+import { DataTable, type RowView } from "./dataViews";
+import { useDisplay } from "./display";
+
+const instant = z.union([
+  z.string().date(),
+  z.string().datetime({ offset: true }),
+]);
+
+// The table retains the raw values. Never round a source decimal or a threshold decision.
+function pointLabel(value: unknown) {
+  if (typeof value === "number" && !Number.isInteger(value)) {
+    const rounded = Number(value.toPrecision(12));
+    if (rounded !== value) return "≈" + rounded;
+  }
+  return String(value);
+}
+
+function magnitude(value: unknown) {
+  const exact = quantity(value);
+  const n = Number(exact);
+  if (
+    !Number.isFinite(n) ||
+    Math.abs(n) > Number.MAX_VALUE / 4 ||
+    (n === 0 && !compareQuantities(exact, 0, "eq"))
+  )
+    return;
+  return n;
+}
+
+type Series = PlotSeries & { field: string; endField?: string };
+
+export function RecordPlot({
+  label,
+  xField,
+  series,
+  axis = "category",
+  threshold,
+  band,
+  compact,
+  ...view
+}: RowView & {
+  label: string;
+  xField: string;
+  series: readonly Series[];
+  axis?: "category" | "number" | "time";
+  threshold?: unknown;
+  band?: { from: unknown; to: unknown; label: string };
+  compact?: boolean;
+}) {
+  const { t, locale } = useDisplay();
+  const missing = t("data.missing");
+  const { onSelect } = view;
+  if (!view.rows.length) return <Metadata>{t("data.empty")}</Metadata>;
+  if (view.rows.length * series.length > limits.jsonNodes)
+    return <Metadata>{t("plot.capacity")}</Metadata>;
+  const rule = magnitude(threshold);
+  const from = magnitude(band?.from);
+  const to = magnitude(band?.to);
+  let invalid =
+    (threshold !== undefined && rule === undefined) ||
+    (band &&
+      (from === undefined ||
+        to === undefined ||
+        compareQuantities(band.from, band.to, "gt")));
+  let hasValue = false;
+  const rows: PlotRow[] = view.rows.map(({ get, id, index }) => {
+    const raw = get(xField);
+    let x: number | undefined;
+    if (axis === "number") x = magnitude(raw);
+    if (axis === "time") {
+      const date = instant.safeParse(raw);
+      if (date.success) x = Date.parse(date.data);
+    }
+    if (axis !== "category" && !Number.isFinite(x)) invalid = true;
+    const values = series.map(({ field, endField }) => {
+      const first = get(field);
+      const last = endField ? get(endField) : undefined;
+      const value = magnitude(first);
+      const end = magnitude(last);
+      if (value === undefined || (endField && end === undefined)) return;
+      if (endField && compareQuantities(first, last, "gt")) invalid = true;
+      hasValue = true;
+      const highlighted =
+        rule !== undefined && compareQuantities(first, threshold, "gte");
+      return {
+        value,
+        end,
+        highlighted,
+        text: endField
+          ? pointLabel(first) + " – " + pointLabel(last)
+          : pointLabel(first),
+      };
+    });
+    return {
+      key: id ?? String(index),
+      label: valueText(raw) ?? missing,
+      x,
+      values,
+    };
+  });
+  if (!invalid && axis !== "category") rows.sort((a, b) => a.x! - b.x!);
+  const columns = [
+    { field: xField, label: xField, kind: "rowHeader" as const },
+    ...series.flatMap(({ field, label, endField }) => [
+      {
+        field,
+        label: endField ? label + " · " + field : label,
+        kind: "quantity" as const,
+      },
+      ...(endField
+        ? [
+            {
+              field: endField,
+              label: label + " · " + endField,
+              kind: "quantity" as const,
+            },
+          ]
+        : []),
+    ]),
+  ];
+  const table = <DataTable {...view} label={label} columns={columns} />;
+  return (
+    <>
+      {invalid || !hasValue ? (
+        <Metadata>
+          {label} · {t(invalid ? "plot.invalid" : "data.empty")}
+        </Metadata>
+      ) : (
+        <Plot
+          label={label}
+          missingLabel={missing}
+          rows={rows}
+          series={series}
+          axis={axis}
+          isCompact={compact}
+          locale={locale}
+          selectedKey={view.selected}
+          onSelectionChange={onSelect && ((key) => onSelect(key ?? ""))}
+          threshold={
+            rule !== undefined
+              ? { value: rule, label: String(threshold) }
+              : undefined
+          }
+          band={
+            band && from !== undefined && to !== undefined
+              ? {
+                  from,
+                  to,
+                  label:
+                    band.label +
+                    " · " +
+                    String(band.from) +
+                    " – " +
+                    String(band.to),
+                }
+              : undefined
+          }
+        />
+      )}
+      {view.indexLabel || invalid || !hasValue ? (
+        table
+      ) : (
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("plot.data")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>{table}</Disclosure.Body>
+          </Disclosure.Content>
+        </Disclosure>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,212 @@
+import {
+  A2uiExpressionError,
+  MAX_DYNAMIC_CHILD_LIST_SIZE,
+  createFunctionImplementation,
+} from "@a2ui/web_core";
+import { DynamicNumberSchema, DynamicValueSchema } from "@a2ui/web_core/v1_0";
+import { isJSONObject } from "@frame/sdk/json";
+import { z } from "zod3";
+import { limits, validateContentCapacity } from "./capacity.ts";
+import {
+  arithmeticOperator,
+  calculate,
+  numeric,
+  operand,
+} from "./quantities.ts";
+import { fieldPath, rowFields } from "./surfaceData.ts";
+
+// Keep provenance out of JSON, searchable fields, action payloads and model data.
+// Only newly created records get an entry. Sorting and filtering keep identity.
+const sources = new WeakMap<object, readonly object[]>();
+
+export function sourceRecords(row: object): readonly object[] {
+  return sources.get(row) ?? [row];
+}
+
+function projected<T extends object>(row: T, inputs: readonly object[]) {
+  sources.set(row, inputs.flatMap(sourceRecords));
+  return row;
+}
+
+const reduction = z
+  .object({
+    items: DynamicValueSchema.nullable(),
+    op: z.enum(["count", "sum", "avg", "min", "max"]),
+    field: fieldPath.optional(),
+    weightField: fieldPath.optional(),
+  })
+  .strict();
+
+function summarize({
+  items,
+  op,
+  field,
+  weightField,
+}: z.infer<typeof reduction>) {
+  if (!Array.isArray(items)) return null;
+  let result = 0;
+  let weights = 0;
+  let found = false;
+  const read = field || weightField ? rowFields(items) : undefined;
+  for (const [index, item] of items.entries()) {
+    const value = field ? read?.(index, field) : item;
+    const weight = weightField ? read?.(index, weightField) : 1;
+    if (op === "count") {
+      if ((!field || value) && weight) result++;
+      continue;
+    }
+    const amount = typeof value === "boolean" ? Number(value) : numeric(value);
+    const factor =
+      typeof weight === "boolean" ? Number(weight) : numeric(weight);
+    if (amount === undefined || factor === undefined) continue;
+    const term = amount * factor;
+    if (op === "min") result = found ? Math.min(result, term) : term;
+    else if (op === "max") result = found ? Math.max(result, term) : term;
+    else result += term;
+    found = true;
+    weights += factor;
+  }
+  if (op === "count") return result;
+  if (!found) return null;
+  return numeric(op === "avg" ? result / weights : result) ?? null;
+}
+
+export const aggregate = createFunctionImplementation(
+  {
+    name: "aggregate",
+    returnType: "any",
+    description:
+      "Reduce items by row-relative field. Count truthy fields or multiply numeric values by weightField. Booleans count as 1 or 0.",
+    schema: reduction,
+  },
+  summarize,
+);
+
+const rowOperand = z.union([
+  z.object({ field: fieldPath }).strict(),
+  ...operand.options,
+]);
+
+function result<T>(rows: T[]) {
+  validateContentCapacity(rows);
+  return rows;
+}
+
+export const derive = createFunctionImplementation(
+  {
+    name: "derive",
+    returnType: "any",
+    description:
+      'Append a new numeric field per row. Operands are numbers, bindings or {field:"price"}.',
+    schema: z
+      .object({
+        items: reduction.shape.items,
+        name: fieldPath.refine((name) => /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name)),
+        op: arithmeticOperator,
+        a: rowOperand,
+        b: rowOperand,
+      })
+      .strict(),
+  },
+  ({ items, name, op, a, b }) => {
+    if (!Array.isArray(items)) return null;
+    const read = rowFields(items);
+    function value(index: number, input: z.infer<typeof rowOperand>) {
+      return input && typeof input === "object" && "field" in input
+        ? read(index, input.field)
+        : input;
+    }
+    return result(
+      items.map((row, i) => {
+        if (!isJSONObject(row) || Object.hasOwn(row, name))
+          throw new A2uiExpressionError(
+            "derive requires records and a fresh field name",
+            "derive",
+          );
+        return projected(
+          { ...row, [name]: calculate(op, value(i, a), value(i, b)) },
+          [row],
+        );
+      }),
+    );
+  },
+);
+
+export const groupBy = createFunctionImplementation(
+  {
+    name: "groupBy",
+    returnType: "any",
+    description:
+      "Group by a nonempty text field in first-seen order. Returns key and value per group.",
+    schema: z
+      .object({
+        items: reduction.shape.items,
+        by: fieldPath,
+        op: reduction.shape.op,
+        field: reduction.shape.field,
+        weightField: reduction.shape.weightField,
+      })
+      .strict(),
+  },
+  ({ items, by, ...options }) => {
+    if (!Array.isArray(items)) return null;
+    const read = rowFields(items);
+    const groups = new Map<string, object[]>();
+    for (const [index, row] of items.entries()) {
+      const key = read(index, by);
+      if (!isJSONObject(row) || typeof key !== "string" || !key.trim())
+        throw new A2uiExpressionError(
+          "groupBy requires a nonempty text key for every record",
+          "groupBy",
+        );
+      const group = groups.get(key);
+      if (group) group.push(row);
+      else groups.set(key, [row]);
+    }
+    return result(
+      Array.from(groups, ([key, rows]) =>
+        projected({ key, value: summarize({ ...options, items: rows }) }, rows),
+      ),
+    );
+  },
+);
+
+export const sequence = createFunctionImplementation(
+  {
+    name: "sequence",
+    returnType: "any",
+    description:
+      "Sample integers from start through end by a nonzero step. Returns records with a numeric value.",
+    schema: z
+      .object({
+        start: DynamicNumberSchema,
+        end: DynamicNumberSchema,
+        step: DynamicNumberSchema.optional(),
+      })
+      .strict(),
+  },
+  ({ start, end, step = 1 }) => {
+    if (
+      typeof start !== "number" ||
+      typeof end !== "number" ||
+      typeof step !== "number" ||
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      !Number.isSafeInteger(step) ||
+      !step
+    )
+      return null;
+    const distance = end - start;
+    const length = Math.floor(distance / step) + 1;
+    if (
+      !Number.isSafeInteger(distance) ||
+      length < 1 ||
+      length > MAX_DYNAMIC_CHILD_LIST_SIZE ||
+      1 + length * 2 > limits.jsonNodes
+    )
+      return null;
+    return result(
+      Array.from({ length }, (_, index) => ({ value: start + index * step })),
+    );
+  },
+);

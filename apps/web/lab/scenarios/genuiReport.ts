@@ -43,11 +43,68 @@ count = Metric("Matching months", aggregate(hits, "count"))
 total = Metric("Total change", aggregate(hits, "sum", "change"), "records")
 average = Metric("Average change", round(aggregate(hits, "avg", "change"), 1), "records")
 table = DataTable("Matching changes", [{field:"month", label:"Month", kind:"rowHeader"}, {field:"change", label:"Change (records)", kind:"quantity"}], hits, choice)
-chart = BarChart("Largest changes first", "month", "change", sort(hits, "change", "desc", "quantity"), choice)
+chart = Plot("Largest changes first", "month", [{kind:"bar",field:"change",label:"Change (records)"}], sort(hits, "change", "desc", "quantity"), _, choice)
 detail = Facts([{label:"Selected month", value:get(current, "month")}, {label:"Change (records)", value:get(current, "change")}], required(current))
 submit = Button(caption, _, Event("followup", {message:"Review this month", payload:{threshold:$/draft/threshold, month:get(current,"month")}}), _, not(areComponentsValid(["parameter"])), _, ?required(current, "Select a matching month."))
 caption = Text("Review selected month")
-line = LineChart("Full period, including months below the threshold", "month", "change", $/data/months, _, $/draft/threshold)
+line = Plot("Full period, including months below the threshold", "month", [{kind:"line",field:"change",label:"Change (records)"}], $/data/months, _, _, $/draft/threshold)
+`;
+
+export const plot = `root = Column([parameter, chart, detail, overview])
+$/data/releases = [{date:"2026-01-30",p50:132,p95:188},{date:"2026-01-02",p50:134,p95:203},{date:"2026-01-01",p50:145,p95:209},{date:"2026-01-12",p50:110},{date:"2026-01-22",p50:104,p95:162}]
+$/draft/date = "2026-01-22"
+$/draft/target = 170
+parameter = Slider("Latency budget (ms)", 100, 240, $/draft/target, 140)
+choice = {field:"date",value:$/draft/date}
+chart = Plot("Request latency by release (ms)", "date", [{field:"p50",label:"Median",kind:"line"},{field:"p95",label:"P95",kind:"line"}], $/data/releases, "time", choice, $/draft/target, {from:100,to:130,label:"Goal"})
+selected = lookup($/data/releases, choice)
+p95 = get(selected,"p95")
+detail = Facts([{label:"Release",value:get(selected,"date")},{label:"Median (ms)",value:get(selected,"p50")},{label:"P95 (ms)",value:select(required(p95),p95,"Not measured")}],required(selected))
+overview = Sparkline("Median by release", "date", "p50", sort($/data/releases, "date", "asc", "text"), choice)
+`;
+
+export const intervals = `root = Column([zone, slots, observations])
+$/draft/offset = 0
+zone = Slider("Shift meeting start (h)", -2, 2, $/draft/offset, 4)
+$/data/windows = [{office:"London",start:8,end:16},{office:"Boston",start:13,end:21}]
+$/data/series = [{x:1,v:8,b:12},{x:5,v:-3,b:6},{x:7,v:4,b:4},{x:12,v:5,b:1}]
+slots = Plot("Working hours (UTC)", "office", [{kind:"range",field:"start",endField:"end",label:"Hours"}], $/data/windows, _, _, _, {from:add(13,$/draft/offset),to:16,label:"Proposed meeting"})
+observations = Plot("Residuals by distance (m)", "x", [{kind:"area",field:"v",label:"Estimate"},{kind:"point",field:"b",label:"Observation"}], $/data/series, "number")
+`;
+
+export const diagram = `root = Column([radius, circle, measurements, request, note])
+$/draft/r = 54
+$/draft/node = "api"
+radius = Slider("Radius", 10, 68, $/draft/r, 58)
+edge = add(150, $/draft/r)
+circle = Diagram("Radius and area", 300, 160, [{kind:"circle",x:150,y:80,r:$/draft/r,tone:"accent"},{kind:"line",x:150,y:80,x2:edge,y2:80},{kind:"point",x:150,y:80},{kind:"arc",x:150,y:80,r:$/draft/r,start:270,end:360,tone:"danger",emphasis:true},{kind:"label",x:add(150,divide($/draft/r,2)),y:69,text:"r"}])
+measurements = Row([diameter, area], "center")
+diameter = Metric("Diameter", multiply(2,$/draft/r), "units")
+area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2), "units²")
+request = Diagram("Select a request stage", 340, 92, [{kind:"rect",x:10,y:16,width:108,height:54,key:"api",label:"API"},{kind:"label",x:64,y:43,text:"API"},{kind:"arrow",x:126,y:43,x2:214,y2:43,emphasis:equals($/draft/node,"db")},{kind:"rect",x:222,y:16,width:108,height:54,key:"db",label:"Storage"},{kind:"label",x:276,y:43,text:"Storage"},{kind:"polyline",points:[{x:276,y:72},{x:276,y:84},{x:64,y:84},{x:64,y:72}]}], {value:$/draft/node})
+note = Text(select(equals($/draft/node,"db"),"Read the record.","Validate the request."), _, _, required($/draft/node))
+`;
+
+export const precision = `root = Column([small,exact])
+small = Plot("Trace concentrations", "id", [{kind:"line",field:"value",label:"Fraction"}], [{id:"A",value:"1e-313"},{id:"B",value:"1.1e-313"}])
+exact = Plot("Counts near the limit", "id", [{kind:"bar",field:"value",label:"Count"}], [{id:"A",value:"9007199254740992"},{id:"B",value:"9007199254740993"}], _, _, "9007199254740993")
+`;
+
+export const comparison = `root = Column([prose, sample, unchanged])
+prose = Diff("Release note", "更新后可能解决预览问题。", "更新后可以正确显示图片预览。")
+sample = Diff("Retry limit", "const attempts = 2;\\nreturn attempts;\\n", "const attempts = 3;\\nreturn attempts;\\n", "ts")
+unchanged = Diff("No edits", "Same", "Same")
+`;
+
+export const images = `root = Column([after, preview, capture, mismatch, absent, future, external])
+$/draft/after = false
+after = Switch("Show revision", $/draft/after)
+preview = Image(select($/draft/after, "input:2", "input:1"), select($/draft/after, "Revised", "Original"))
+capture = Image("tool:capture:1", "Tool capture")
+mismatch = Image("tool:capture:2", "Mislabeled image")
+absent = Image("input:3", "Missing input")
+future = Image("output:1", "Later output")
+external = Image("https://example.invalid/image.png", "External source")
 `;
 
 export const tasks = `root = Column([status, items, controls, statusFilter, remaining, finished])
@@ -117,7 +174,7 @@ table = DataTable("Reported measurements", [
   {field: "measurement/value", label: "Distance (m)", kind: "quantity"},
   {field: "evidence/excerpt", label: "Source text"}, {field: "evidence/revision", label: "Revision"}, {field: "evidence/page", label: "Page"}
 ], $/data/sources)
-chart = BarChart("Measured distance (m)", "label", "measurement/value", $/data/sources)
+chart = Plot("Measured distance (m)", "label", [{kind:"bar",field:"measurement/value",label:"Distance (m)"}], $/data/sources)
 `;
 
 export const local = `root = Column([headline, settings, totals, actions, notice, details, submit])
@@ -209,7 +266,72 @@ export const GENUI_REPORT = [
   "```a2ui render",
   review(false, "Captured delivery review") + "```",
   "You can send a note above or reply in the chat.",
+  "```a2ui render",
+  plot + "```",
   "  ```a2ui render",
   '  root = Text("The review stays in this conversation.")',
   "  ```",
 ].join("\n");
+
+export const plans = `root = Column([hours, total, result, savings, detail, reset])
+$/draft/hours = 12
+hours = Slider("Hours per day", 0, 24, $/draft/hours, 24)
+$/data/prices = [{plan:"A",rate:0.5,offer:2400},{plan:"B",rate:0.8,offer:3000}]
+$/draft/plan = "B"
+cost = derive($/data/prices,"annual","multiply",{field:"rate"},multiply(365,$/draft/hours))
+offers = derive(cost,"savings","subtract",{field:"annual"},{field:"offer"})
+choice = {field:"plan",value:$/draft/plan}
+current = lookup(offers,choice)
+change = get(current,"savings")
+total = Grid([usage,offer],2)
+usage = Metric("Usage per year", round(get(current,"annual"),2), "USD", {label:"vs annual offer",value:get(current,"offer")}, required(current))
+offer = Metric("Fixed annual offer", get(current,"offer"), "USD", _, required(current))
+result = Text(select(compare(change,0,"gt"),"The annual offer costs less.",select(compare(change,0,"lt"),"Pay as you go costs less.","Both cost the same.")), _, _, required(current))
+savings = Plot("Annual savings by plan (USD)", "plan", [{kind:"bar",field:"savings",label:"Savings"}], sort(offers,"savings","desc","quantity"), _, choice)
+detail = Facts([{label:"Plan",value:get(current,"plan")},{label:"Hourly rate (USD)",value:get(current,"rate")}],required(current))
+reset = Button(caption,"borderless",Event("resetDraft"))
+caption = Text("Reset comparison")
+`;
+
+export const teams = `root = Column([days, total, chart, detail, send])
+$/draft/days = 2
+days = NumberField("Days", $/draft/days, 1, 14)
+$/data/shifts = [{team:"Blue",hours:4},{team:"Red",hours:3},{team:"Blue",hours:2}]
+$/draft/team = "Blue"
+choice = {field:"key",value:$/draft/team}
+coverage = derive($/data/shifts,"total","multiply",{field:"hours"},$/draft/days)
+groups = groupBy(coverage,"team","sum","total")
+ranked = sort(groups,"value","asc","quantity")
+current = lookup(ranked,choice)
+total = Metric("Combined hours", aggregate(groups,"sum","value"), "h")
+chart = DataTable("Coverage by team", [{field:"key",label:"Team",kind:"rowHeader"},{field:"value",label:"Hours",kind:"quantity"}], ranked, choice)
+detail = Facts([{label:"Team",value:get(current,"key")},{label:"Hours",value:get(current,"value")}], required(current))
+send = Button(caption, "primary", Event("followup", {message:"Review coverage",payload:{team:get(current,"key"),hours:get(current,"value")}}), ?required(current,"Choose a team."))
+caption = Text("Review selected team")
+`;
+
+export const samples = `root = Column([scale, peak, curve, position, detail])
+$/draft/a = 2
+scale = Slider("Scale factor", 1, 5, $/draft/a, 4)
+squares = derive(sequence(-3,3), "squared", "power", {field:"value"}, 2)
+points = derive(squares, "y", "multiply", {field:"squared"}, $/draft/a)
+peak = Metric("Peak", aggregate(points,"max","y"), "units", {label:"vs unit scale",value:9})
+$/draft/x = 0
+choice = {field:"value",value:$/draft/x}
+curve = Plot("Scaled square", "value", [{kind:"line",field:"y",label:"y"}], points, "number", choice)
+position = Slider("Sample x", -3, 3, $/draft/x, 6)
+current = lookup(points,choice)
+detail = Facts([{label:"x",value:get(current,"value")},{label:"y",value:get(current,"y")}],required(current))
+`;
+
+export const calendar = `root = Column([start, days, results])
+$/draft/start = "2028-02-28"
+$/draft/days = 2
+start = DateTimeInput($/draft/start,true,false,_,_,"Start date")
+days = NumberField("Days", $/draft/days, 0, 30)
+end = addDays($/draft/start,$/draft/days)
+results = Grid([deadline, elapsed, rootValue])
+deadline = Metric("Deadline", end)
+elapsed = Metric("Elapsed", daysBetween($/draft/start,end), "days")
+rootValue = Metric("Square root of days", round(sqrt($/draft/days), 3))
+`;

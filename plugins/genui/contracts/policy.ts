@@ -1,18 +1,14 @@
 import type { SurfaceModel } from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
 import { isJSONObject } from "@frame/sdk/json";
-import {
-  CATALOG_ID,
-  fieldNames,
-  catalog,
-  trustedComponentApis,
-} from "./catalog.ts";
+import { CATALOG_ID, fieldNames, trustedComponentApis } from "./catalog.ts";
 import { actionPattern } from "./operations.ts";
 import { draftListPath, listActions, localActions } from "./functions.ts";
 import { recordKeys } from "./records.ts";
 import { isDraftPath, OPERATION_RESULTS_PATH } from "./surfaceData.ts";
 import {
   InvalidInterface,
+  InterfaceLimit,
   limits,
   validateStructure,
   validateContentCapacity,
@@ -47,7 +43,7 @@ function admitExpressions(
   if (!isJSONObject(value)) return;
   const call = value["@call"] ?? (value === write ? value.call : undefined);
   if (typeof call === "string") {
-    if (!catalog.rendererFunctions.has(call))
+    if (!surface.defaultCatalog?.rendererFunctions.has(call))
       throw new InvalidInterface(`renderer function is not admitted: ${call}`);
     if (value.catalogId !== undefined && value.catalogId !== CATALOG_ID)
       throw new InvalidInterface("catalog is not admitted");
@@ -73,6 +69,8 @@ function admitExpressions(
     admitExpressions(item, surface, write, groupAllowed);
 }
 
+export class InvalidBinding extends InvalidInterface {}
+
 function listTargets(surface: SurfaceModel) {
   const targets = new Set<string>();
   for (const { properties } of surface.componentsModel.values) {
@@ -80,13 +78,13 @@ function listTargets(surface: SurfaceModel) {
     if (!fn || !listWrites.has(fn["@call"] ?? fn.call)) continue;
     const path = draftListPath.safeParse(fn.args?.path);
     if (!path.success)
-      throw new InvalidInterface(
+      throw new InvalidBinding(
         "list operations require a top-level draft list",
       );
     if (targets.has(path.data)) continue;
     const items = surface.dataModel.get<unknown>(path.data);
-    if (!Array.isArray(items) || !recordKeys(items, "id"))
-      throw new InvalidInterface("editable lists require unique string ids");
+    if (!Array.isArray(items) || !recordKeys(items, { field: "id" }))
+      throw new InvalidBinding("editable lists require unique string ids");
     targets.add(path.data);
   }
   return targets;
@@ -108,19 +106,17 @@ function admitBindings(surface: SurfaceModel) {
     const props = component.properties;
     function check(path: unknown) {
       if (typeof path !== "string" || !path || path === ".")
-        throw new InvalidInterface("expected an editable field");
+        throw new InvalidBinding("expected an editable field");
       if (path.startsWith("/")) {
         if (!isDraftPath(path))
-          throw new InvalidInterface("editable values must bind below /draft");
+          throw new InvalidBinding("editable values must bind below /draft");
         if (targets.has(path.split("/", 3).join("/")))
-          throw new InvalidInterface(
-            "edit keyed items through a list template",
-          );
+          throw new InvalidBinding("edit keyed items through a list template");
       } else if (
         scope === "readonly" ||
         (scope === "keyed" && path.split("/")[0] === "id")
       ) {
-        throw new InvalidInterface("expected an editable draft field");
+        throw new InvalidBinding("expected an editable draft field");
       }
     }
     if (fieldNames.has(component.type)) check(props.value?.["@path"]);
@@ -131,11 +127,11 @@ function admitBindings(surface: SurfaceModel) {
     if (isJSONObject(template) && typeof template.path === "string") {
       const path = template.path;
       if (path.includes("//") || path.endsWith("/"))
-        throw new InvalidInterface("expected a canonical template path");
+        throw new InvalidBinding("expected a canonical template path");
       if (path.startsWith("/")) {
         const list = path.split("/", 3).join("/");
         if (targets.has(list) && path !== list)
-          throw new InvalidInterface(
+          throw new InvalidBinding(
             "bind nested lists relative to a keyed item",
           );
         scope = targets.has(path)
@@ -204,6 +200,19 @@ export function admitSurface(
       !properties.enableTime
     )
       throw new InvalidInterface("date or time must be enabled");
+    if (type === trustedComponentApis.diagram.name) {
+      const keys = new Set<string>();
+      for (const shape of properties.shapes) {
+        if (shape.key === undefined) continue;
+        if (!properties.selection || keys.has(shape.key) || !shape.label)
+          throw new InvalidInterface(
+            "selectable shapes need a selection, a label and a unique key",
+          );
+        keys.add(shape.key);
+      }
+      if (properties.selection && !keys.size)
+        throw new InvalidInterface("diagram selection needs a keyed shape");
+    }
     if (properties.action !== undefined) {
       const action = ActionSchema.safeParse(properties.action);
       if (!action.success)
@@ -227,7 +236,7 @@ export function admitSurface(
     }
   }
   if (operations.size > limits.operations)
-    throw new InvalidInterface("too many operations");
+    throw new InterfaceLimit("too many operations");
   return {
     keyedLists: admitBindings(surface),
     operations: followup || operations.size ? operations : undefined,

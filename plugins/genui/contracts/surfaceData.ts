@@ -1,4 +1,10 @@
-import { A2uiDataError, DataModel, RELAXED_PATH_PATTERN } from "@a2ui/web_core";
+import {
+  A2uiDataError,
+  DataModel,
+  RELAXED_PATH_PATTERN,
+  signal,
+} from "@a2ui/web_core";
+import { isJSONObject } from "@frame/sdk/json";
 import { z } from "zod3";
 
 export const OPERATION_RESULTS_PATH = "/data/operations";
@@ -33,4 +39,11 @@ export function rowFields(items: readonly unknown[]) {
     rows.get<unknown>(
       field === undefined ? `/items/${index}` : `/items/${index}/${field}`,
     );
+}
+
+// The SDK treats raw function results with a "value" or "peek" field as
+// signals. Publish JSON records as explicit snapshots so every field survives
+// both reactive evaluation and one-shot action resolution.
+export function jsonResult(value: unknown) {
+  return isJSONObject(value) ? signal(value) : value;
 }

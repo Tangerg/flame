@@ -74,7 +74,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			if err != nil {
 				return nil, err
 			}
-			if !strings.Contains(directory, "flame-genui") || !strings.Contains(directory, "A2UI Express") || strings.Contains(directory, "DataTable(") {
+			if !strings.Contains(directory, "flame-genui") || !strings.Contains(directory, "A2UI Express") || strings.Contains(directory, "DataTable(") || strings.Contains(directory, "Plot(") {
 				return nil, fmt.Errorf("expected only the skill summary in the initial directory: %s", directory)
 			}
 			for _, tool := range request.Tools {
@@ -85,10 +85,21 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			return nil, errors.New("load_skill is missing from the initial request")
 		}
 		body, _ := skill.Output.Text()
-		if skill.IsError || !strings.Contains(body, "a2ui render") || !strings.Contains(body, "references/data.md") || strings.Contains(body, "DataTable(") {
+		if skill.IsError || !strings.Contains(body, "a2ui render") || strings.Contains(body, "DataTable(") || strings.Contains(body, "Plot(") {
 			return nil, fmt.Errorf("missing Express instructions or catalog: %s", body)
 		}
-		var data, actions bool
+		pages := []struct {
+			task     string
+			required []string
+		}{
+			{"explore", []string{"DataTable(", "lookup(", "groupBy("}},
+			{"compare", []string{"Plot(", "derive(", "aggregate("}},
+			{"plot", []string{"Plot(", "Sparkline(", "sequence("}},
+			{"explain", []string{"Diagram("}},
+			{"review", []string{"Diff(", "Image("}},
+			{"actions", []string{operations}},
+		}
+		loaded := make(map[string]string)
 		for _, result := range clonedToolResults(request.Messages) {
 			if result.Name != "read_skill_resource" {
 				continue
@@ -97,20 +108,23 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			if result.IsError {
 				return nil, fmt.Errorf("read GenUI resource: %s", text)
 			}
-			switch {
-			case strings.Contains(text, "DataTable(") && strings.Contains(text, "LineChart("):
-				data = true
-			case strings.Contains(text, operations):
-				actions = true
-			default:
-				return nil, fmt.Errorf("missing chart or action instructions: %s", text)
+			loaded[result.ID] = text
+		}
+		for _, page := range pages {
+			path := "references/" + page.task + ".md"
+			if !strings.Contains(body, path) {
+				return nil, fmt.Errorf("missing GenUI task %s", path)
 			}
-		}
-		if !data {
-			return toolCallResponse(deferredToolCall(request, "find-resource", chat.ToolCall{ID: "data", Name: "read_skill_resource", Arguments: `{"name":"flame-genui","path":"references/data.md"}`})), nil
-		}
-		if !actions {
-			return toolCallResponse(chat.ToolCall{ID: "actions", Name: "read_skill_resource", Arguments: `{"name":"flame-genui","path":"references/actions.md"}`}), nil
+			text, ok := loaded[page.task]
+			if !ok {
+				call := chat.ToolCall{ID: page.task, Name: "read_skill_resource", Arguments: fmt.Sprintf(`{"name":"flame-genui","path":"%s"}`, path)}
+				return toolCallResponse(deferredToolCall(request, "find-resource", call)), nil
+			}
+			for _, required := range page.required {
+				if !strings.Contains(text, required) {
+					return nil, fmt.Errorf("GenUI task %s missing %s", path, required)
+				}
+			}
 		}
 		var installation string
 		for _, result := range clonedToolResults(request.Messages) {
@@ -131,17 +145,13 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			if page.Action != "" {
 				return completedTextResponse(answer(page.Action)), nil
 			}
-			for _, entry := range page.Entries {
-				if entry.Method == reviewUpdateMethod {
-					installation = entry.Installation
-				}
+			if len(page.Entries) != 1 || page.Entries[0].Method != reviewUpdateMethod {
+				return nil, fmt.Errorf("expected only the requested review action: %s", text)
 			}
-			if installation == "" {
-				return nil, fmt.Errorf("review command not in catalog: %s", text)
-			}
+			installation = page.Entries[0].Installation
 		}
 		if installation == "" {
-			return toolCallResponse(deferredToolCall(request, "find-actions", chat.ToolCall{ID: "list-actions", Name: operations, Arguments: "{}"})), nil
+			return toolCallResponse(deferredToolCall(request, "find-actions", chat.ToolCall{ID: "list-actions", Name: operations, Arguments: `{"query":"REVIEWS.update"}`})), nil
 		}
 		args := fmt.Sprintf(`{"installation_id":%q,"contribution":"review-operations","method":%q}`, installation, reviewUpdateMethod)
 		return toolCallResponse(chat.ToolCall{ID: "bind-action", Name: operations, Arguments: args}), nil
@@ -164,7 +174,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	server := installedServerKey(installed.ID, "genui")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Delivery review"}}, fixtureCommandKey("review")).(*protocol.SessionInfo)
-	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Check the supported chart options and show a button for resolving this review."}}, nil)
+	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Check the supported analysis, chart, diagram and comparison options and show a button for resolving this review."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

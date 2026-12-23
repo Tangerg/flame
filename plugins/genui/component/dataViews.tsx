@@ -10,14 +10,19 @@ import {
   Metadata,
   ToggleButton,
 } from "@flame/ui";
-import * as token from "@flame/ui/tokens.stylex";
 import type { TableColumnKind } from "../contracts/catalog";
-import { compareQuantities, quantity } from "../contracts/quantities";
+import { quantity } from "../contracts/quantities";
 import { compareCells, recordKeys, valueText } from "../contracts/records";
+import { sourceRecords } from "../contracts/projections";
 import { rowFields } from "../contracts/surfaceData";
 import { useDisplay } from "./display";
 
-type DataRow = { index: number; id?: string; get(field: string): unknown };
+type DataRow = {
+  index: number;
+  source: string;
+  id?: string;
+  get(field: string): unknown;
+};
 function quantityText(value: unknown): string | undefined {
   const text = valueText(value);
   return text?.trim() ? text : undefined;
@@ -27,8 +32,8 @@ export interface LinkedRows {
   rows?: unknown;
   selection?: {
     field: string;
-    value?: string;
-    setValue: (key: string) => void;
+    value?: string | number;
+    setValue: (key: string | number) => void;
   };
 }
 
@@ -41,24 +46,31 @@ export interface RowView {
 
 function projectRows(
   items: unknown[],
-  keyField?: string,
+  selection?: LinkedRows["selection"],
   original?: ReadonlyMap<unknown, number>,
 ) {
   const read = rowFields(items);
-  const keys = keyField && recordKeys(items, keyField, read);
-  if (keyField && !keys) return;
+  if (selection && !recordKeys(items, selection, read)) return;
   const rows: DataRow[] = [];
   for (const [index, value] of items.entries()) {
     if (!isJSONObject(value)) continue;
     const get = (field: string) => read(index, field);
-    const key = keyField ? get(keyField) : undefined;
-    const sourceIndex = original ? original.get(value) : index;
-    if (sourceIndex === undefined)
-      throw new Error("genui: projected row has no source record");
+    const key = selection ? String(get(selection.field)) : undefined;
+    const source = original
+      ? sourceRecords(value)
+          .map((record) => {
+            const position = original.get(record);
+            if (position === undefined)
+              throw new Error("genui: projected row has no source record");
+            return position;
+          })
+          .join(", ")
+      : String(index);
     rows.push({
       get,
-      id: typeof key === "string" ? key : undefined,
-      index: sourceIndex,
+      id: key,
+      index,
+      source,
     });
   }
   return rows;
@@ -75,7 +87,7 @@ function HiddenSelection({
 }: {
   selection: Signal<unknown>;
   selected: string;
-  clear(): void;
+  clear?: () => void;
 }) {
   const { t } = useDisplay();
   const [first, setFirst] = useState(false);
@@ -96,9 +108,11 @@ function HiddenSelection({
   return (
     <div role="status" style={{ overflowWrap: "anywhere" }}>
       <Metadata>{t("data.hiddenSelection", { key: selected })}</Metadata>{" "}
-      <Button size="sm" variant="ghost" onClick={clear}>
-        {t("data.clearSelection")}
-      </Button>
+      {clear && (
+        <Button size="sm" variant="ghost" onClick={clear}>
+          {t("data.clearSelection")}
+        </Button>
+      )}
     </div>
   );
 }
@@ -119,25 +133,28 @@ export function RowResults({
   render: (view: RowView) => React.ReactNode;
 }) {
   const { t } = useDisplay();
-  const selected = selection?.value;
-  const rows = Array.isArray(data)
-    ? projectRows(data, selection?.field, original)
-    : [];
-  const hidden = selected && !rows?.some((row) => row.id === selected);
+  const selected = valueText(selection?.value);
+  if (!Array.isArray(data)) return <Metadata>{t("data.unavailable")}</Metadata>;
+  const rows = projectRows(data, selection, original);
+  if (!rows) return <Metadata>{t("data.invalidKeys")}</Metadata>;
+  const hidden = selected && !rows.some((row) => row.id === selected);
+  // Shared controls expose string IDs. Convert only validated, homogeneous
+  // keys at this boundary. Numeric inputs such as Slider cannot be cleared.
+  const numeric = typeof selection?.value === "number";
+  function select(id: string) {
+    if (numeric && !id) return;
+    selection?.setValue(numeric ? Number(id) : id);
+  }
   return (
     <>
       {hidden && signal && selection && (
         <HiddenSelection
           selection={signal}
           selected={selected}
-          clear={() => selection.setValue("")}
+          clear={numeric ? undefined : () => select("")}
         />
       )}
-      {!rows ? (
-        <Metadata>{t("data.invalidKeys")}</Metadata>
-      ) : (
-        render({ rows, selected, onSelect: selection?.setValue, indexLabel })
-      )}
+      {render({ rows, selected, onSelect: selection && select, indexLabel })}
     </>
   );
 }
@@ -164,8 +181,9 @@ export function DataTable(
   } = props;
   const [sort, setSort] = useState<{ column: number; descending: boolean }>();
   if (!records.length) return <Metadata>{t("data.empty")}</Metadata>;
-  const rows = records.map(({ get, id, index }) => ({
+  const rows = records.map(({ get, id, index, source }) => ({
     id,
+    source,
     index,
     values: columns.map(({ field }) => get(field)),
   }));
@@ -242,7 +260,7 @@ export function DataTable(
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ values, index, id }) => (
+        {rows.map(({ values, index, id, source }) => (
           <tr key={id ?? index}>
             {values.map((value, j) => {
               const kind = columns[j]?.kind;
@@ -281,239 +299,10 @@ export function DataTable(
                 </ComparisonCell>
               );
             })}
-            {indexLabel && <ComparisonCell numeric>{index}</ComparisonCell>}
+            {indexLabel && <ComparisonCell numeric>{source}</ComparisonCell>}
           </tr>
         ))}
       </tbody>
     </ComparisonTable>
-  );
-}
-
-export type ChartKind = "bar" | "line" | "sparkline";
-type Point = {
-  category: string;
-  value: string;
-  magnitude?: number;
-  id?: string;
-  index: number;
-  active: boolean;
-  above: boolean;
-};
-
-function Trend({
-  points,
-  compact,
-  limit,
-  threshold,
-}: {
-  points: Point[];
-  compact: boolean;
-  limit: number;
-  threshold?: number;
-}) {
-  const height = compact ? 40 : 120;
-  const center = height / 2;
-  const y = (value: number) => center - (value / limit) * (center - 4);
-  const x = (index: number) =>
-    points.length === 1 ? 200 : 5 + (index / (points.length - 1)) * 390;
-  const segments = points.map(({ magnitude }, index) => {
-    if (magnitude === undefined) return "";
-    const move = points[index - 1]?.magnitude === undefined;
-    return (move ? "M" : "L") + x(index) + " " + y(magnitude);
-  });
-  return (
-    <svg
-      aria-hidden="true"
-      width="100%"
-      height={height}
-      viewBox={`0 0 400 ${height}`}
-      preserveAspectRatio="none"
-    >
-      <path d={`M0 ${center} H400`} stroke="currentColor" opacity={0.25} />
-      {threshold !== undefined && Math.abs(threshold) <= limit && (
-        <path
-          d={`M0 ${y(threshold)} H400`}
-          stroke={token.color.warningSoftForeground}
-          strokeDasharray="5 4"
-        />
-      )}
-      <path
-        d={segments.join(" ")}
-        fill="none"
-        stroke={token.color.accent}
-        vectorEffect="non-scaling-stroke"
-        strokeWidth="2"
-      />
-      {points.map(
-        ({ index, magnitude, active, above }, i) =>
-          magnitude !== undefined && (
-            <circle
-              key={index}
-              cx={x(i)}
-              cy={y(magnitude)}
-              r={active ? 4 : 2.5}
-              fill={
-                above ? token.color.warningSoftForeground : token.color.accent
-              }
-              stroke={active ? "currentColor" : "none"}
-              strokeWidth={2}
-            />
-          ),
-      )}
-    </svg>
-  );
-}
-
-function Bar({ point, limit }: { point: Point; limit: number }) {
-  if (point.magnitude === undefined) return null;
-  const negative = point.magnitude < 0;
-  return (
-    <div
-      aria-hidden="true"
-      style={{
-        position: "relative",
-        height: 6,
-        marginBlockEnd: token.space.s2,
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          height: "100%",
-          left: "50%",
-          borderInlineStart: "1px solid currentColor",
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          width: (Math.abs(point.magnitude) / limit) * 50 + "%",
-          ...(negative ? { right: "50%" } : { left: "50%" }),
-          height: "100%",
-          backgroundColor: point.above
-            ? token.color.warningSoftForeground
-            : point.active
-              ? token.color.accent
-              : "currentColor",
-          opacity: point.active ? 1 : negative ? 0.45 : 0.75,
-        }}
-      />
-    </div>
-  );
-}
-
-export function Chart(
-  props: RowView & {
-    label: string;
-    kind: ChartKind;
-    categoryField: string;
-    valueField: string;
-    threshold?: number | string;
-  },
-) {
-  const { t } = useDisplay();
-  const {
-    label,
-    kind,
-    categoryField,
-    valueField,
-    indexLabel,
-    selected,
-    onSelect,
-    threshold: bound,
-    rows: records,
-  } = props;
-  const missing = t("data.missing");
-  if (!records.length) return <Metadata>{t("data.empty")}</Metadata>;
-  const threshold = quantity(bound);
-  const line = Number(threshold);
-  const points = records.map(({ get, index, id }): Point => {
-    const category = valueText(get(categoryField)) ?? missing;
-    const raw = get(valueField);
-    const value = quantityText(raw) ?? missing;
-    const exact = quantity(raw);
-    const magnitude =
-      exact !== undefined && Number.isFinite(Number(exact))
-        ? Number(exact)
-        : undefined;
-    return {
-      category,
-      value,
-      magnitude,
-      index,
-      id,
-      active: !!id && id === selected,
-      above: compareQuantities(exact, threshold, "gte"),
-    };
-  });
-  const limit =
-    points.reduce(
-      (max, { magnitude }) => Math.max(max, Math.abs(magnitude ?? 0)),
-      0,
-    ) || 1;
-  const compact = kind === "sparkline";
-  return (
-    <figure aria-label={label} style={{ margin: 0, minWidth: 0 }}>
-      <figcaption>
-        {label}
-        {threshold !== undefined && <Metadata> ≥ {String(bound)}</Metadata>}
-      </figcaption>
-      {indexLabel && (
-        <Metadata>
-          <code>{categoryField}</code> · <code>{valueField}</code>
-        </Metadata>
-      )}
-      {kind !== "bar" && (
-        <Trend
-          points={points}
-          compact={compact}
-          limit={limit}
-          threshold={Number.isFinite(line) ? line : undefined}
-        />
-      )}
-      <ul
-        className={
-          compact && !indexLabel && !points.some((point) => point.id)
-            ? "sr-only"
-            : undefined
-        }
-        style={{
-          margin: 0,
-          padding: 0,
-          listStyle: "none",
-          display: kind === "bar" ? "block" : "flex",
-          flexWrap: "wrap",
-          gap: token.space.s2,
-        }}
-      >
-        {points.map((point) => {
-          const { id, category, index, value, active, above } = point;
-          const content = (
-            <>
-              {category} · {value}
-              {above && " ≥ " + String(bound)}
-              {indexLabel && " · " + indexLabel + " " + index}
-            </>
-          );
-          return (
-            <li key={id ?? index}>
-              {id ? (
-                <ToggleButton
-                  size="sm"
-                  variant="ghost"
-                  pressed={active}
-                  onPressedChange={(pressed) => onSelect?.(pressed ? id : "")}
-                >
-                  {content}
-                </ToggleButton>
-              ) : (
-                <Metadata>{content}</Metadata>
-              )}
-              {kind === "bar" && <Bar point={point} limit={limit} />}
-            </li>
-          );
-        })}
-      </ul>
-    </figure>
   );
 }

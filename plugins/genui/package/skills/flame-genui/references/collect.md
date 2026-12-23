@@ -1,12 +1,11 @@
-# Forms
+# Collect and validate input
 
 Bind ChoicePicker to an array of stable strings even for a single choice.
 Labels may be localized. Enable filtering for long lists. Use local ISO
 date, time or combined values for DateTimeInput. Supply a label and enable
 at least one of date and time. Supply both flags explicitly. Use calendar comparisons on dates only.
 Reference the input IDs in a button check. `disabled` prevents editing and
-`visible` controls presentation. Both can be dynamic booleans. See
-`references/calculations.md` for conditional expressions.
+`visible` controls presentation. Both can be dynamic booleans. Include only the intended values in the payload.
 
 Use NumberField for a whole-number count such as seats or months. Supply a
 number and static nonnegative integer bounds. Use Slider for exploring a
@@ -27,6 +26,13 @@ send = Button(caption, "primary", Event("followup", {message:"Plan this review",
 caption = Text("Plan review")
 ```
 
+For each field, append checks such as
+`?length($/draft/note,6,_,"Enter at least six characters.")`. Check labels
+and errors should explain how to finish the form. Guard submission with
+`?areComponentsValid(["note"],"Check the note.")` using the component IDs
+of all and only the inputs the action needs in its scope. Hidden fields still
+count. Never use group checks recursively in a field's own checks.
+
 ## Common Component Properties
 
 Properties shared across components (listed in component signatures below when supported; component-specific notes override these):
@@ -38,8 +44,9 @@ Properties shared across components (listed in component signatures below when s
 ## Positional Component Signatures
 
 Use these exact positional signatures to instantiate components. Do not output property keys:
-• ButtonGroup(children, label, visible?)
-  - label: Represents a string
+• CheckBox(label, value, weight? (static), disabled?, visible?, checks? (static))
+  - label: The text to display next to the checkbox.
+  - value: The current state of the checkbox (true for checked, false for unchecked).
 • ChoicePicker(label?, variant? (static), options (static), value, displayStyle? (static), filterable? (static), weight? (static), disabled?, visible?, checks? (static))
   - label: The label for the group of options.
   - variant: A hint for how the choice picker should be displayed and behave. Must be one of: 'multipleSelection', 'mutuallyExclusive'
@@ -60,31 +67,84 @@ Use these exact positional signatures to instantiate components. Do not output p
 • NumberField(label, value, min (static), max (static), weight? (static), disabled?, visible?, checks? (static))
   - label: Represents a string
   - value: A bounded whole-number count below /draft.
-• Search(label, value, placeholder?, weight? (static), disabled?, visible?, checks? (static))
-  - label: The text label for the input field.
-  - value: The value of the text field.
-  - placeholder: The placeholder text for the input field.
 • Switch(label, value, weight? (static), disabled?, visible?, checks? (static))
   - label: The text to display next to the checkbox.
   - value: The current state of the checkbox (true for checked, false for unchecked).
+• TextField(label, value, placeholder?, variant? (static), weight? (static), disabled?, visible?, checks? (static))
+  - label: The text label for the input field.
+  - value: The value of the text field.
+  - placeholder: The placeholder text for the input field.
+  - variant: Number inputs edit strings. Never request secrets. Must be one of: 'longText', 'number', 'shortText'
 
 ## Positional Function Signatures
 
 Use these exact positional signatures to instantiate check rules or logic functions:
+• addDays(date, days)
+  - Description: Shift an ISO calendar date by a whole number of days.
+  - date: Represents a string
+• and(values)
+  - Description: Performs a logical AND operation on a list of boolean values.
+  - values: The list of boolean values to evaluate.
+• areComponentsValid(componentIds)
+  - Description: Check the named inputs in the current data scope, including unfinished edits. Use their IDs as strings.
+• contains(items, value)
+  - Description: Check whether the array contains the exact value.
+  - items: A value that can be a literal, a path, or a function call returning any type.
+  - value: A value that can be a literal, a path, or a function call returning any type.
 • dateEquals(a, b)
-  - Description: Compare valid ISO calendar dates (YYYY-MM-DD).
+  - Description: Compare ISO calendar dates (YYYY-MM-DD).
   - a: Represents a string
   - b: Represents a string
 • dateIsBefore(a, b)
-  - Description: Compare valid ISO calendar dates (YYYY-MM-DD).
+  - Description: Compare ISO calendar dates (YYYY-MM-DD).
   - a: Represents a string
   - b: Represents a string
 • dateIsBeforeOrEqual(a, b)
-  - Description: Compare valid ISO calendar dates (YYYY-MM-DD).
+  - Description: Compare ISO calendar dates (YYYY-MM-DD).
+  - a: Represents a string
+  - b: Represents a string
+• daysBetween(a, b)
+  - Description: Signed calendar days from a to b, or null for invalid dates.
   - a: Represents a string
   - b: Represents a string
 • email(value)
   - Description: Checks that the value is a valid email address.
+• formatDate(value, format)
+  - Description: Formats a timestamp into a string using a pattern.
+  - value: The date to format.
+  - format: A Unicode TR35 date pattern string.
+
+Token Reference:
+- Year: 'yy' (26), 'yyyy' (2026)
+- Month: 'M' (1), 'MM' (01), 'MMM' (Jan), 'MMMM' (January)
+- Day: 'd' (1), 'dd' (01), 'E' (Tue), 'EEEE' (Tuesday)
+- Hour (12h): 'h' (1-12), 'hh' (01-12) - requires 'a' for AM/PM
+- Hour (24h): 'H' (0-23), 'HH' (00-23) - Military Time
+- Minute: 'mm' (00-59)
+- Second: 'ss' (00-59)
+- Period: 'a' (AM/PM)
+
+Examples:
+- 'MMM dd, yyyy' -> 'Jan 16, 2026'
+- 'HH:mm' -> '14:30' (Military)
+- 'h:mm a' -> '2:30 PM'
+- 'EEEE, d MMMM' -> 'Friday, 16 January'
+• formatString(value)
+  - Description: Interpolate paths such as ${/draft/name} in a string.
+• length(value, min?, max?)
+  - Description: Checks string length constraints.
+  - min: The minimum allowed length.
+  - max: The maximum allowed length.
+• not(value)
+  - Description: Performs a logical NOT operation on a boolean value.
+  - value: The boolean value to negate.
+• numeric(value, min?, max?)
+  - Description: Checks numeric range constraints.
+  - min: The minimum allowed value.
+  - max: The maximum allowed value.
+• or(values)
+  - Description: Performs a logical OR operation on a list of boolean values.
+  - values: The list of boolean values to evaluate.
 • regex(value, pattern)
   - Description: Checks that the value matches a regular expression string.
   - pattern: The regular expression to search for in the value. Uses the A2UI regex dialect: a portable subset of ECMAScript pattern syntax in Unicode mode with no flags. Matching is case-sensitive, '.' excludes line terminators, and '^' and '$' match only at the ends of the value. Backreferences, lookbehind, named groups and '\p{...}' are not allowed. Patterns longer than 256 code points or that could backtrack catastrophically are rejected.

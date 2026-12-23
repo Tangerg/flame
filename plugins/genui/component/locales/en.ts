@@ -1,7 +1,8 @@
 export const en: Record<string, string> = {
-  "block.invalid": "This interface is invalid. Its source is shown below.",
-  "block.incomplete":
-    "This interface was interrupted. Its source is shown below.",
+  "block.invalid": "This interface could not be displayed.",
+  "block.incomplete": "Generation stopped before the interface was ready.",
+  "block.source": "View original source",
+  "data.unavailable": "The data is unavailable.",
   "list.unfinished":
     "Finish editing this list before moving or removing an item.",
   "number.range": "Enter a whole number from {{min}} to {{max}}.",
@@ -14,7 +15,22 @@ export const en: Record<string, string> = {
   "data.hiddenSelection": "Selected row {{key}} is outside this view.",
   "data.clearSelection": "Clear selection",
   "data.invalidKeys":
-    "Selection needs a unique, nonempty text key for each row.",
+    "Each row needs a unique key matching the selection type. Use nonempty text or safe integers.",
+  "plot.data": "View data",
+  "plot.invalid":
+    "The coordinates or interval limits are invalid. Check the values below.",
+  "plot.capacity": "Too many values to plot. Filter the records first.",
+  "diagram.unavailable": "The diagram needs valid dimensions and coordinates.",
+  "diff.changes": "Changes",
+  "diff.original": "Original",
+  "diff.revised": "Revised",
+  "diff.copyOriginal": "Copy original",
+  "diff.copyRevised": "Copy revision",
+  "diff.copied": "Copied",
+  "diff.unchanged": "The versions are identical.",
+  "diff.tooLarge":
+    "The changes are too extensive to highlight. Open either version to read it.",
+  "image.loading": "Loading image…",
   "image.view": "View image",
   "image.zoomIn": "Zoom in",
   "image.zoomOut": "Zoom out",

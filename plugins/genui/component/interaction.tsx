@@ -106,6 +106,7 @@ function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
               />
               <CodeBlock
                 language="json"
+                caption={t("interaction.input")}
                 label={t("interaction.input")}
                 labels={{
                   copy: t("code.copy"),

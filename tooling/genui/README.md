@@ -1,0 +1,73 @@
+# Review generated answers
+
+Run this optional evaluation from a prepared checkout. The
+[case set](cases.mjs) pairs each prompt with an expected presentation and
+an observable task for a reviewer. Only the prompt is sent. The scorer reads
+Flame CLI events locally. It never contacts a model, executes actions or
+prints answer text, tool arguments or credentials. Keep raw transcripts
+private and outside version control.
+
+## Capture one answer
+
+Use an isolated Runtime and a fresh workspace with the target provider,
+model, Skills provider and GenUI enabled. Use the same model settings and
+budget when comparing builds. Keep the recorded plugin version alongside the results. A live CLI run creates a Session and can incur
+cost. Run only explicitly authorized cases. Attachments and Reviews require
+the extra setup printed by `--list`. Use test data exclusively.
+
+```sh
+node tooling/genui/evaluate.mjs --list
+id=plans
+prompt=$(node tooling/genui/evaluate.mjs --prompt "$id")
+set -o pipefail
+flame run --output-format streaming-json --max-model-calls 8 "$prompt" |
+  node tooling/genui/evaluate.mjs --score "$id"
+```
+
+Use the regular CLI connection flags and `--file` for attachments. Keep the
+default unattended approval policy for the comparison. Record canceled
+tools separately. A completed Run may have been denied discovery and
+offered only a follow-up message. For the supervised command task use a
+disposable installation and review each read and operation lookup in an
+interactive client. Verify cancellation and confirmation by reading the
+Review from its owner. Keep supervised results separate from CLI runs.
+A failed, interrupted or parked Run counts as an incomplete attempt.
+The report records its outcome and available problem code.
+Preserve the CLI exit status as well as the report. With an existing
+capture, replay without recording timing.
+
+```sh
+node tooling/genui/evaluate.mjs --replay plans < plans.ndjson
+node tooling/genui/evaluate.mjs --summary < reports.ndjson
+```
+
+Keep one JSON report per line and one file per tested build. Compare identical
+case sets. Selection is assessed across completed responses. Admission uses
+completed responses with at least one render fence and requires every such
+block to pass. Missing observations have no timing or token value. Only successful reads of `flame-genui` count toward
+`skillLoads` and `resourceReads`. `resourceErrors` counts unsuccessful
+`read_skill_resource` calls across all Skills because rejected calls may
+omit arguments. Token usage comes from Runtime. Only complete usage contributes to the output
+token median. The CLI pipeline clocks text arrival, the end of the first
+accepted fence and the final snapshot in milliseconds from scorer startup.
+A missing, replaced or non-matching preview cannot supply arrival timing.
+These are transport observations. Verify visible content and first usable
+controls separately in the product.
+
+## Review in the client
+
+Open the recorded Session with the matching installation. Use the report's
+`review` criterion to score the actual result and interaction. Check the
+initial conclusion, units, changed result, hidden selections, reset, source
+inspection and submission as applicable. Review compact and wide layouts,
+keyboard navigation, dark mode and enlarged text. Check plain Markdown
+with the renderer absent. Record task success and visual defects separately
+from parser acceptance. The fence scanner finds candidates, while the
+Markdown renderer decides actual top-level placement. A correct calculation
+or pleasant layout cannot be inferred from parser acceptance alone.
+
+The [UI lab](../../apps/web/lab/README.md) provides reproducible interaction
+cases. Watch the live client during generation to measure time to useful
+information, layout movement and input readiness. Replaying a conversation
+only verifies the settled answer. Keep paid runs and browser interaction
+outside default automated checks.

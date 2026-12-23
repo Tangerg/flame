@@ -1,3 +1,4 @@
+import { DynamicNumberSchema } from "@a2ui/web_core/v1_0";
 import {
   compareJSONNumbers,
   ExactNumber,
@@ -56,4 +57,43 @@ export function numeric(value: unknown): number | undefined {
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
   }
+}
+
+export const operand = z.union([DynamicNumberSchema, z.string(), z.null()]);
+
+export const arithmeticOperator = z.enum([
+  "add",
+  "subtract",
+  "multiply",
+  "divide",
+  "power",
+]);
+
+export function calculate(
+  operation: z.infer<typeof arithmeticOperator>,
+  left: unknown,
+  right: unknown,
+): number | null {
+  const a = numeric(left);
+  const b = numeric(right);
+  if (a === undefined || b === undefined) return null;
+  let result: number;
+  switch (operation) {
+    case "add":
+      result = a + b;
+      break;
+    case "subtract":
+      result = a - b;
+      break;
+    case "multiply":
+      result = a * b;
+      break;
+    case "divide":
+      result = a / b;
+      break;
+    case "power":
+      result = a ** b;
+      break;
+  }
+  return numeric(result) ?? null;
 }
