@@ -68,12 +68,13 @@ export function activeLocale(): Locale {
 }
 
 export function setLocale(loc: Locale): void {
-  if (loc === getLocale()) return;
-  void i18next.changeLanguage(loc);
-  dropProvisionalLocale();
+  // Choosing the detected language is still a choice that outlives a change of it.
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, loc);
   } catch {}
+  if (loc === getLocale()) return;
+  void i18next.changeLanguage(loc);
+  dropProvisionalLocale();
   syncHtmlLang(loc);
   rememberActiveDictionary(loc);
 }

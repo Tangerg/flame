@@ -30,6 +30,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("remembers a chosen language that is already active", () => {
+  setLocale("en");
+  sessionStorage.clear();
+  setLocale("en");
+  expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
+});
+
 it("keeps the chosen translation through withdrawal until the package catalog is known", () => {
   setLocale("zh");
   mountLocaleBundle("zh", "first", chinese)();
