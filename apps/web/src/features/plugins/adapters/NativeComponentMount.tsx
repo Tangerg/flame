@@ -11,8 +11,7 @@ import {
 } from "react";
 import { bindComponent, mount, type Mounted } from "@frame/runtime/react";
 import type { Service } from "@frame/sdk";
-import type { ObjectRef } from "@frame/runtime/protocol";
-import { type Use } from "@frame/runtime/browser";
+import type { ObjectRef, Use } from "@frame/runtime/browser";
 import { releaseComponent, trackComponentWork } from "./componentLifetime";
 import { RpcCancellationError, type ComponentAccess } from "@flame/runtime-client";
 import type { HostComponent, HostContext } from "./componentContext";

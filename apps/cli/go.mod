@@ -6,7 +6,7 @@ require (
 	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.29.0
+	github.com/Tangerg/frame v0.30.0
 	github.com/Tangerg/oolong/extensions/highlight v0.28.3
 	github.com/Tangerg/oolong/extensions/latex v0.31.4
 	github.com/Tangerg/oolong/extensions/markdown v0.35.3

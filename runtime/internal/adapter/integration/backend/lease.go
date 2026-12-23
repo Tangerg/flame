@@ -75,11 +75,16 @@ func (b *Backends) Borrow(ctx context.Context, id mcpserver.ID) (*Lease, error) 
 	if err != nil {
 		return nil, unavailable(id, err)
 	}
-	lease, err := b.borrowBinding(ctx, id, live.plan, live.activation)
+	return b.borrowInstance(ctx, id, live)
+}
+
+// borrowInstance leases the listed instance and never a successor.
+func (b *Backends) borrowInstance(ctx context.Context, id mcpserver.ID, listed *instance) (*Lease, error) {
+	lease, err := b.borrowPlan(ctx, id, listed.plan)
 	if err != nil {
 		return nil, unavailable(id, err)
 	}
-	if lease.process.ID != live.ID {
+	if lease.process.ID != listed.ID {
 		return nil, unavailable(id, errors.Join(ErrUnavailable, lease.Close()))
 	}
 	return lease, nil
@@ -111,13 +116,14 @@ func (b *Backends) BorrowActivation(ctx context.Context, id mcpserver.ID, activa
 		return nil, unavailable(id, ErrUnavailable)
 	}
 	if live != nil {
-		lease, err := b.borrowBinding(ctx, id, live.plan, live.activation)
+		lease, err := b.borrowPlan(ctx, id, live.plan)
 		return lease, unavailable(id, err)
 	}
-	if err := b.awaitRetired(ctx, activation.Binding()); err != nil {
-		return nil, unavailable(id, err)
+	use, err := b.acquireOriginal(ctx, activation)
+	if err != nil {
+		return nil, unavailable(id, plugins.FrameworkError(err))
 	}
-	lease, err := b.borrowBinding(ctx, id, framehost.BindingPlan{}, activation)
+	lease, err := b.open(ctx, id, use)
 	return lease, unavailable(id, err)
 }
 
@@ -157,32 +163,54 @@ func (b *Backends) await(ctx context.Context, id mcpserver.ID, read func(context
 	}
 }
 
-// borrowBinding acquires a fresh plan, or the original binding when plan is zero.
-func (b *Backends) borrowBinding(ctx context.Context, id mcpserver.ID, plan framehost.BindingPlan, activation plugin.Activation) (_ *Lease, err error) {
-	grant, err := b.config.Permission.grant(ctx)
+func (b *Backends) borrowPlan(ctx context.Context, id mcpserver.ID, plan framehost.BindingPlan) (*Lease, error) {
+	config, err := b.useConfig(ctx)
 	if err != nil {
 		return nil, err
 	}
-	config := framehost.UseConfig{Owner: b.config.Lifetime, Scope: grant}
-	var use framehost.Use
-	if plan.Valid() {
-		use, err = b.config.Host.Acquire(ctx, plan, config)
-	} else {
-		use, err = b.config.Host.AcquireRecord(ctx, "", activation.Identity().String(), config)
-	}
+	use, err := b.config.Host.Acquire(ctx, plan, config)
 	if err != nil {
 		return nil, plugins.FrameworkError(err)
 	}
+	return b.open(ctx, id, use)
+}
+
+// acquireOriginal borrows the graph its owner accepted. A stale answer ends one
+// attempt and leaves the record as it was: an instance withdrew while the graph
+// prepared. One successor may take its place. A graph that loses another
+// instance has a process that does not stay up.
+func (b *Backends) acquireOriginal(ctx context.Context, original plugin.Activation) (framehost.Use, error) {
+	use, err := b.acquireRecord(ctx, original)
+	if errors.Is(err, framehost.ErrStaleBinding) {
+		return b.acquireRecord(ctx, original)
+	}
+	return use, err
+}
+
+func (b *Backends) acquireRecord(ctx context.Context, original plugin.Activation) (framehost.Use, error) {
+	if err := b.awaitRetired(ctx, original.Binding()); err != nil {
+		return framehost.Use{}, err
+	}
+	config, err := b.useConfig(ctx)
+	if err != nil {
+		return framehost.Use{}, err
+	}
+	return b.config.Host.AcquireRecord(ctx, "", original.Identity().String(), config)
+}
+
+func (b *Backends) useConfig(ctx context.Context) (framehost.UseConfig, error) {
+	grant, err := b.config.Permission.grant(ctx)
+	return framehost.UseConfig{Owner: b.config.Lifetime, Scope: grant}, err
+}
+
+// open leases an admitted Use, or releases it.
+func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use) (_ *Lease, err error) {
 	defer func() {
 		if err != nil {
 			_, closeErr := use.Close(context.WithoutCancel(ctx))
 			err = plugins.FrameworkError(errors.Join(err, closeErr))
 		}
 	}()
-	return b.open(ctx, id, use)
-}
-
-func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use) (*Lease, error) {
 	installation, found := id.Origin().Installation()
 	if !found {
 		return nil, plugin.ErrInvalid
@@ -262,7 +290,7 @@ func decodeReceipt(method frame.Method, receipt pluginsdk.Receipt, err error) (f
 	if err != nil {
 		return framevalue.JSON{}, true, err
 	}
-	if err := method.ValidateOutput(reply.Bytes()); err != nil {
+	if err := method.ValidateOutput(reply); err != nil {
 		return framevalue.JSON{}, true, errors.Join(frame.ErrContractMismatch, err)
 	}
 	return reply, true, nil

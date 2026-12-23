@@ -26,7 +26,7 @@ func (s *Handler) openRealm(ctx context.Context, in protocol.OpenRealmRequest) (
 		return nil, browserError(err)
 	}
 	return &protocol.RealmOpened{Credential: value.Credential, Realm: protocol.Realm{
-		ID: protocol.PluginBrowserRealmID(value.Realm), Protocol: framebrowser.Protocol, Authority: wireBrowserAuthority(value.Authority),
+		ID: protocol.PluginBrowserRealmID(value.Realm), Protocol: framebrowser.Protocol,
 		ControlEndpoint: value.ControlEndpoint, MaximumMessageBytes: value.MaximumMessageBytes, PreparationCapacity: value.PreparationCapacity,
 		ProofCapacity: value.ProofCapacity, ComponentContract: wireBrowserContract(value.ComponentContract),
 	}}, nil
@@ -59,7 +59,7 @@ func (s *Handler) acquireComponent(ctx context.Context, in protocol.AcquireCompo
 	if err != nil {
 		return nil, browserError(err)
 	}
-	return &protocol.Use{RealmID: in.RealmID, ReleaseID: in.ReleaseID, ComponentID: in.ComponentID, Context: protocol.ComponentContext(value.Effective), Grant: wireBrowserUse(value.Grant)}, nil
+	return &protocol.Use{Context: protocol.ComponentContext(value.Effective), Acquired: wireAcquiredUse(value.Acquired)}, nil
 }
 
 func (s *Handler) verifyComponentContext(ctx context.Context, installation string, target pluginbrowser.ComponentContext) error {
@@ -130,10 +130,6 @@ func browserError(err error) error {
 	}
 }
 
-func wireBrowserAuthority(value framebrowser.Authority) protocol.PluginBrowserAuthority {
-	return protocol.PluginBrowserAuthority{ID: value.ID, Epoch: value.Epoch}
-}
-
 func wireBrowserContract(value frame.ContractRef) protocol.PluginBrowserContractRef {
 	return protocol.PluginBrowserContractRef{
 		Name: value.Name, Version: value.Version,
@@ -143,23 +139,8 @@ func wireBrowserContract(value frame.ContractRef) protocol.PluginBrowserContract
 	}
 }
 
-func wireBrowserUse(value framebrowser.UseGrant) protocol.PluginBrowserUseGrant {
-	objects := make([]protocol.PluginBrowserObjectRef, 0, len(value.Objects))
-	for _, object := range value.Objects {
-		objects = append(objects, protocol.PluginBrowserObjectRef{
-			ObjectID: object.ObjectID,
-			Export: protocol.PluginBrowserLocalExport{
-				InstanceID: object.Export.InstanceID, Name: object.Export.Name,
-				Contract: wireBrowserContract(object.Export.Contract),
-			},
-		})
-	}
-	return protocol.PluginBrowserUseGrant{
-		OperationID: value.OperationID, ParentUseID: value.ParentUseID, ID: value.ID, ApprovalToken: value.ApprovalToken,
-		Authority: wireBrowserAuthority(value.Authority), Realm: protocol.PluginBrowserRealmID(value.Realm),
-		Execution: protocol.PluginBrowserExecution{ID: value.Execution.ID, Generation: value.Execution.Generation},
-		ScopeID:   value.ScopeID, ScopeGeneration: value.ScopeGeneration, Objects: objects,
-	}
+func wireAcquiredUse(value framebrowser.AcquiredUse) protocol.PluginBrowserAcquiredUse {
+	return protocol.PluginBrowserAcquiredUse{ID: value.ID, Owner: protocol.PluginBrowserExitScope(value.Owner), Objects: value.Objects}
 }
 
 func (s *Handler) ListRetention(ctx context.Context, in protocol.ListRetentionRequest) (*protocol.Page[protocol.Retention], error) {

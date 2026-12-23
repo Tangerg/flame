@@ -310,16 +310,11 @@ export type WireTypeName =
   | "PlanStep"
   | "PluginAssetRequest"
   | "PluginBackendRuntime"
-  | "PluginBrowserAuthority"
+  | "PluginBrowserAcquiredUse"
   | "PluginBrowserContractKind"
   | "PluginBrowserContractMode"
   | "PluginBrowserContractRef"
-  | "PluginBrowserExecution"
-  | "PluginBrowserExportDeclaration"
-  | "PluginBrowserLocalExport"
-  | "PluginBrowserObjectRef"
-  | "PluginBrowserScopeRef"
-  | "PluginBrowserUseGrant"
+  | "PluginBrowserExitScope"
   | "PluginCallFailure"
   | "PluginChunk"
   | "PluginClientComponent"
@@ -3321,10 +3316,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
   }, ["componentId", "installationId", "path", "release"]),
   PluginBackendRuntime: enumOf(["native", "node"]),
-  PluginBrowserAuthority: object({
-    epoch: text(),
+  PluginBrowserAcquiredUse: object({
     id: text(),
-  }, ["epoch", "id"]),
+    objects: array(text()),
+    owner: ref(() => CHECKS.PluginBrowserExitScope),
+  }, ["id", "objects", "owner"]),
   PluginBrowserContractKind: enumOf(["service", "point", "event"]),
   PluginBrowserContractMode: enumOf(["native", "portable"]),
   PluginBrowserContractRef: object({
@@ -3334,39 +3330,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     name: text(),
     version: text(),
   }, ["digest", "kind", "mode", "name", "version"]),
-  PluginBrowserExecution: object({
-    generation: text(),
-    id: text(),
-  }, ["generation", "id"]),
-  PluginBrowserExportDeclaration: object({
-    contract: ref(() => CHECKS.PluginBrowserContractRef),
-    name: text(),
-  }, ["contract", "name"]),
-  PluginBrowserLocalExport: object({
-    contract: ref(() => CHECKS.PluginBrowserContractRef),
-    instanceId: text(),
-    name: text(),
-  }, ["contract", "instanceId", "name"]),
-  PluginBrowserObjectRef: object({
-    export: ref(() => CHECKS.PluginBrowserLocalExport),
-    objectId: text(),
-  }, ["export", "objectId"]),
-  PluginBrowserScopeRef: object({
-    scopeGeneration: text(),
-    scopeId: text(),
-  }, ["scopeGeneration", "scopeId"]),
-  PluginBrowserUseGrant: object({
-    approvalToken: text(),
-    authority: ref(() => CHECKS.PluginBrowserAuthority),
-    execution: ref(() => CHECKS.PluginBrowserExecution),
-    id: text(),
-    objects: array(ref(() => CHECKS.PluginBrowserObjectRef)),
-    operationId: text(),
-    parentUseId: text(),
-    realm: text(),
-    scopeGeneration: text(),
-    scopeId: text(),
-  }, ["approvalToken", "authority", "execution", "id", "objects", "operationId", "realm", "scopeGeneration", "scopeId"]),
+  PluginBrowserExitScope: object({
+    executionId: text(),
+    useId: text(),
+  }, ["executionId"]),
   PluginCallFailure: object({
     code: allOf([text(), minLength(1), maxLength(256)]),
     message: text(),
@@ -4031,7 +3998,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     state: ref(() => CHECKS.ReadinessState),
   }, ["ready", "state"]),
   Realm: object({
-    authority: ref(() => CHECKS.PluginBrowserAuthority),
     componentContract: ref(() => CHECKS.PluginBrowserContractRef),
     controlEndpoint: allOf([text(), minLength(1)]),
     id: allOf([text(), minLength(1)]),
@@ -4039,7 +4005,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     preparationCapacity: allOf([integer(), minimum("1")]),
     proofCapacity: allOf([integer(), minimum("1")]),
     protocol: allOf([text(), minLength(1)]),
-  }, ["authority", "componentContract", "controlEndpoint", "id", "maximumMessageBytes", "preparationCapacity", "proofCapacity", "protocol"]),
+  }, ["componentContract", "controlEndpoint", "id", "maximumMessageBytes", "preparationCapacity", "proofCapacity", "protocol"]),
   RealmClosure: object({
     outstanding: integer(),
     realmId: text(),
@@ -5404,13 +5370,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     zone: text(),
   }, []),
   Use: object({
-    componentId: text(),
+    acquired: ref(() => CHECKS.PluginBrowserAcquiredUse),
     context: ref(() => CHECKS.ComponentContext),
-    grant: ref(() => CHECKS.PluginBrowserUseGrant),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-    realmId: text(),
-    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-  }, ["componentId", "context", "grant", "installationId", "realmId", "release"]),
+  }, ["acquired", "context"]),
   Value: object({
     boolean: flag(),
     choiceId: text(),

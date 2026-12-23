@@ -10,7 +10,7 @@ import (
 
 // Frame owns the original effect. Reserve the key before entering Frame,
 // record only public evidence and revalidate the same operation for a
-// direct reply. Neither a Realm credential nor a grant is a replay body.
+// direct reply. Neither a Realm credential nor a Use is a replay body.
 func registerRealmCommand[P, T any](registry *Registry, name Name, goName string, run func(*Handler, context.Context, P) (*T, error), failures ...protocol.ProblemKind) {
 	codes := append([]protocol.ProblemKind{protocol.ErrRealmInvalid, protocol.ErrRecoveryRequired}, failures...)
 	meta := MethodMeta{Name: name, GoName: goName, Result: reflect.TypeFor[*T](), CapabilityRules: requires(protocol.FeaturePlugins), Errors: codes}
@@ -69,7 +69,7 @@ func realmReference(value any) (protocol.Ref, bool) {
 	case *protocol.RealmOpened:
 		return protocol.Ref{Type: "Realm", ID: string(result.Realm.ID)}, true
 	case *protocol.Use:
-		return protocol.Ref{Type: "Use", ID: result.Grant.ID}, true
+		return protocol.Ref{Type: "Use", ID: result.Acquired.ID}, true
 	default:
 		return protocol.Ref{}, false
 	}

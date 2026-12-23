@@ -2,9 +2,10 @@
 
 package protocol
 
-type PluginBrowserAuthority struct {
-	ID    string "json:\"id\""
-	Epoch string "json:\"epoch\""
+type PluginBrowserAcquiredUse struct {
+	ID      string                 "json:\"id\""
+	Owner   PluginBrowserExitScope "json:\"owner\""
+	Objects []string               "json:\"objects\""
 }
 
 type PluginBrowserContractKind string
@@ -25,41 +26,9 @@ type PluginBrowserContractRef struct {
 
 type PluginBrowserDigest string
 
-type PluginBrowserExecution struct {
-	ID         string "json:\"id\""
-	Generation string "json:\"generation\""
-}
-
-type PluginBrowserExportDeclaration struct {
-	Name     string                   "json:\"name\""
-	Contract PluginBrowserContractRef "json:\"contract\""
-}
-
-type PluginBrowserLocalExport struct {
-	InstanceID string "json:\"instanceId\""
-	PluginBrowserExportDeclaration
-}
-
-type PluginBrowserObjectRef struct {
-	Export   PluginBrowserLocalExport "json:\"export\""
-	ObjectID string                   "json:\"objectId\""
+type PluginBrowserExitScope struct {
+	ExecutionID string "json:\"executionId\""
+	UseID       string "json:\"useId,omitempty\""
 }
 
 type PluginBrowserRealmID string
-
-type PluginBrowserScopeRef struct {
-	ScopeID         string "json:\"scopeId\""
-	ScopeGeneration string "json:\"scopeGeneration\""
-}
-
-type PluginBrowserUseGrant struct {
-	OperationID   string                 "json:\"operationId\""
-	ParentUseID   string                 "json:\"parentUseId,omitempty\""
-	ID            string                 "json:\"id\""
-	ApprovalToken string                 "json:\"approvalToken\""
-	Authority     PluginBrowserAuthority "json:\"authority\""
-	Realm         PluginBrowserRealmID   "json:\"realm\""
-	Execution     PluginBrowserExecution "json:\"execution\""
-	PluginBrowserScopeRef
-	Objects []PluginBrowserObjectRef "json:\"objects\""
-}

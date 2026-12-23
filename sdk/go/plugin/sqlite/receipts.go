@@ -39,7 +39,7 @@ func (p CommandPlan[R]) validateOutput(method frame.Method) error {
 	if err != nil {
 		return err
 	}
-	return method.ValidateOutput(value.Bytes())
+	return method.ValidateOutput(value)
 }
 
 func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id string, admitted framevalue.JSON, classify pluginsdk.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (R, error) {

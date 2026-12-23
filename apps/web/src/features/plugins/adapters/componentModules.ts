@@ -18,11 +18,11 @@ import {
   type FlameClient,
 } from "@flame/runtime-client";
 import {
-  type Realm,
   type RealmOpened,
   type ComponentContext as WireContext,
   type PluginClientComponent,
   type PluginInstallation,
+  type Use as AdmittedUse,
 } from "@flame/runtime-client/wire";
 import {
   isComponentDefinition,
@@ -136,7 +136,7 @@ export class ComponentModules {
   #session?: RealmOpened;
   readonly #clientId = crypto.randomUUID();
   readonly #sealKey = crypto.randomUUID();
-  readonly #plans = new WeakMap<PlannedUnit, string>();
+  readonly #executions = new WeakMap<PlannedUnit, string>();
   #runtime?: RealmSession;
   #connection?: Promise<void>;
   #retiring?: Promise<void>;
@@ -240,13 +240,11 @@ export class ComponentModules {
         } else {
           const contract = new Service<SourceComponent>(session.componentContract);
           this.#runtime = connectRealm({
-            authority: session.authority,
-            realm: session.id,
             transport,
             modules: (unit, signal) => this.#openArtifact(unit, signal),
             preparationCapacity: session.preparationCapacity,
             onError: this.report,
-            seal: () => this.#seal(session.authority),
+            seal: () => this.#seal(),
             resume: async () => {
               const rpc = this.#rpc!;
               if (this.#addressDisplaced(rpc.generation))
@@ -265,10 +263,10 @@ export class ComponentModules {
                   "this client cannot share installed component modules",
                 );
               const configuration = componentConfiguration(unit.configurationJson);
-              this.#plans.set(unit, plan.approvalToken);
+              this.#executions.set(unit, plan.executionId);
               const exports = await modules
                 .evaluate(plan, owner)
-                .finally(() => this.#plans.delete(unit))
+                .finally(() => this.#executions.delete(unit))
                 .catch((error: unknown) => {
                   if (
                     error instanceof RealmError &&
@@ -359,14 +357,14 @@ export class ComponentModules {
 
   async #openArtifact(unit: PlannedUnit, signal: AbortSignal) {
     const rpc = this.#rpc;
-    const token = this.#plans.get(unit);
+    const executionId = this.#executions.get(unit);
     const opened = this.#session;
-    if (!rpc || !token || !opened || this.#addressDisplaced(rpc.generation))
+    if (!rpc || !executionId || !opened || this.#addressDisplaced(rpc.generation))
       throw new RealmError("invalid_plan", "component execution has no current Frame plan");
     const { componentId } = componentConfiguration(unit.configurationJson);
     const client = await this.#openClient(rpc.generation, {
       credential: opened.credential,
-      use: `plan.${token}`,
+      use: `plan.${executionId}`,
     });
     try {
       const content = await client.plugins.asset(
@@ -451,13 +449,13 @@ export class ComponentModules {
         ...request,
         realmId: session.id,
         context: captured,
-        ...(parent ? { parentUseId: parent.id } : {}),
+        ...(parent ? { parentUseId: parent.scope.useId } : {}),
       });
-      let effective: WireContext | undefined;
+      let admitted!: AdmittedUse;
       const use = await this.#bootstrap
         .run((owner) =>
           runtime.acquireFrom(async (signal) => {
-            const admitted = await acquireComponent(
+            admitted = await acquireComponent(
               () => {
                 if (
                   this.#phase !== "active" ||
@@ -476,8 +474,7 @@ export class ComponentModules {
               credential,
               signal,
             );
-            effective = admitted.context;
-            return admitted.grant;
+            return admitted.acquired;
           }, owner),
         )
         .catch((error: unknown) => {
@@ -503,26 +500,25 @@ export class ComponentModules {
         const contract = new Service<SourceComponent>(session.componentContract);
         const objects = use.objects.filter(
           (reference) =>
-            reference.export.name === componentExport &&
-            sameContract(reference.export.contract, contract.ref),
+            reference.name === componentExport && sameContract(reference.contract, contract.ref),
         );
         if (objects.length !== 1)
           throw new RealmError(
             "contract_mismatch",
-            "component grant must identify one exact component object",
+            "component Use must hold one exact component object",
           );
         const delegate = await this.#openClient(
           generation,
-          { credential, use: use.id },
+          { credential, use: admitted.acquired.id },
           request,
           AbortSignal.any([mountSignal, scope.lifetime.signal, use.lifetime.signal]),
         );
         use.lifetime.cleanup(() => delegate.close());
-        if (!effective || !("componentMethods" in delegate))
-          throw new RealmError("contract_mismatch", "component grant has no delegated discovery");
+        if (!("componentMethods" in delegate))
+          throw new RealmError("contract_mismatch", "component Use has no delegated discovery");
         return {
           use,
-          ...componentRuntime(delegate, effective),
+          ...componentRuntime(delegate, admitted.context),
           reference: objects[0]!,
           contract,
           flush: () => runtime.flushProofs(),
@@ -612,15 +608,10 @@ export class ComponentModules {
     return this.#retiring;
   }
 
-  async #seal(original: Realm["authority"]): Promise<void> {
+  async #seal(): Promise<void> {
     const rpc = this.#rpc!;
     const { realm: session, credential } = this.#session!;
-    if (
-      this.#addressDisplaced(rpc.generation) ||
-      session.authority.id !== original.id ||
-      session.authority.epoch !== original.epoch
-    )
-      return;
+    if (this.#addressDisplaced(rpc.generation)) return;
     await rpc.client.host.seal(
       { realmId: session.id },
       { credential, idempotencyKey: this.#sealKey },

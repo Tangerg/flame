@@ -1011,7 +1011,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     30_000,
   );
 
-  it("reattaches the accepted component Use when its first grant response is lost", async () => {
+  it("reattaches the accepted component Use when its first response is lost", async () => {
     const panel = await fixture.packageNamed("flame.schedules");
     const component = panel.release.components.find(({ id }) => id === "schedules")!;
     const keys: (string | null)[] = [];
@@ -1021,8 +1021,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "host.acquire") return response;
       keys.push(rpcCommandKey(init?.body));
       if (keys.length !== 1) return response;
-      accepted = ((await response.json()) as { result: { value: Use } }).result.value.grant.id;
-      throw new Error("lost grant after host admission");
+      accepted = ((await response.json()) as { result: { value: Use } }).result.value.acquired.id;
+      throw new Error("lost Use after host admission");
     });
     try {
       const live = await openComponentRealm(
@@ -1314,7 +1314,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       asset(installation.id),
       capture(installation.id),
     );
-    const { session, grant, configurations } = window;
+    const { session, configurations } = window;
     const poll = (input: object) =>
       fetch(new URL(session.controlEndpoint, fixture.baseUrl), {
         method: "POST",
@@ -1322,7 +1322,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
           Authorization: `Bearer ${window.credential}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ method: "poll", input }),
+        body: JSON.stringify({ protocol: session.protocol, method: "poll", input }),
         redirect: "error",
       });
     const malformed = await poll({ after: 1 });
@@ -1343,14 +1343,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         .autoPagingToArray();
     const execution = {
       realmId: session.id,
-      executionId: grant.execution.id,
+      executionId: window.executionId,
       releases: expect.arrayContaining([
         { installationId: installation.id, release: installation.selected.digest },
       ]),
     };
     function obligations(status: string) {
       const entry = { ...execution, status };
-      return expect.arrayContaining([entry, { ...entry, useId: grant.id }]);
+      return expect.arrayContaining([entry, { ...entry, useId: window.use }]);
     }
     expect(await retention()).toEqual(obligations("active"));
     await expect(
@@ -1372,7 +1372,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     const pendingExecution = {
       ...execution,
       realmId: background.session.id,
-      executionId: background.grant.execution.id,
+      executionId: background.executionId,
     };
     expect(await retention(background.session.id)).toEqual([
       { ...pendingExecution, status: "closing" },

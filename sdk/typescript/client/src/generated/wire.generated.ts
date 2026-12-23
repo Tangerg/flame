@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.0ecf120d4fef9c0c450b903a482f92f3126e1f5bf074709d9c4a437a41164e8f";
+export const PROTOCOL_VERSION = "flame.rpc.fe9c58e2b0df48e512269de9d16c33cd3a9045f71c68dc8b7c81cfdf1d1afd6e";
 
 export const ARCHIVE_REVISION = "flame.archive.2";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -2142,9 +2142,10 @@ export interface PluginAssetRequest {
 
 export type PluginBackendRuntime = "native" | "node";
 
-export interface PluginBrowserAuthority {
-  epoch: string;
+export interface PluginBrowserAcquiredUse {
   id: string;
+  objects: string[];
+  owner: PluginBrowserExitScope;
 }
 
 export type PluginBrowserContractKind = "service" | "point" | "event";
@@ -2159,43 +2160,9 @@ export interface PluginBrowserContractRef {
   version: string;
 }
 
-export interface PluginBrowserExecution {
-  generation: string;
-  id: string;
-}
-
-export interface PluginBrowserExportDeclaration {
-  contract: PluginBrowserContractRef;
-  name: string;
-}
-
-export interface PluginBrowserLocalExport {
-  contract: PluginBrowserContractRef;
-  instanceId: string;
-  name: string;
-}
-
-export interface PluginBrowserObjectRef {
-  export: PluginBrowserLocalExport;
-  objectId: string;
-}
-
-export interface PluginBrowserScopeRef {
-  scopeGeneration: string;
-  scopeId: string;
-}
-
-export interface PluginBrowserUseGrant {
-  approvalToken: string;
-  authority: PluginBrowserAuthority;
-  execution: PluginBrowserExecution;
-  id: string;
-  objects: PluginBrowserObjectRef[];
-  operationId: string;
-  parentUseId?: string;
-  realm: string;
-  scopeGeneration: string;
-  scopeId: string;
+export interface PluginBrowserExitScope {
+  executionId: string;
+  useId?: string;
 }
 
 export interface PluginCallFailure {
@@ -2671,7 +2638,6 @@ export interface ReadinessStatus {
 }
 
 export interface Realm {
-  authority: PluginBrowserAuthority;
   componentContract: PluginBrowserContractRef;
   controlEndpoint: string;
   id: string;
@@ -3829,12 +3795,8 @@ export interface UsageReportRequest {
 }
 
 export interface Use {
-  componentId: string;
+  acquired: PluginBrowserAcquiredUse;
   context: ComponentContext;
-  grant: PluginBrowserUseGrant;
-  installationId: string;
-  realmId: string;
-  release: string;
 }
 
 export interface Value {

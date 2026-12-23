@@ -1,4 +1,3 @@
-import { stringifyJSON } from "@frame/sdk/json";
 import { createFlameClient, type FlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
 import type { Realm, PluginClientComponent, PluginInstallation } from "@flame/runtime-client/wire";
@@ -6,10 +5,12 @@ import { type ComponentReference } from "@flame/component-sdk";
 import { componentExport } from "@flame/component-sdk/runtime-profile";
 import {
   PROTOCOL,
-  type CloseProof,
+  type AcquiredUse,
+  type ExitScope,
   type LocalPlan,
+  type Poll,
+  type PollRequest,
   type ReadyReport,
-  type UseGrant,
 } from "@frame/runtime/protocol";
 
 export async function createCompositionTransport(
@@ -44,7 +45,6 @@ export async function createCompositionTransport(
   }
   const credential = "recorded-lab-credential";
   const session: Realm = {
-    authority: { id: "lab-composition", epoch: "1" },
     id: "lab-document",
     protocol: PROTOCOL,
     controlEndpoint: new URL("/lab/composition-control", location.origin).href,
@@ -60,13 +60,7 @@ export async function createCompositionTransport(
     },
   };
   const plan: LocalPlan = {
-    protocol: PROTOCOL,
-    approvalToken: "recorded-composition-plan",
-    authority: session.authority,
-    realm: session.id,
-    execution: { id: "composition", generation: "1" },
-    scopeId: "composition",
-    scopeGeneration: "1",
+    executionId: "composition",
     unit: {
       source: {
         installationId: installation.id,
@@ -85,12 +79,34 @@ export async function createCompositionTransport(
     },
   };
   const prepared = Promise.withResolvers<ReadyReport>();
-  const grants = new Map<string, UseGrant>();
-  let preparation:
-    { status: "idle" | "pending" | "retired" } | { status: "ready"; report: ReadyReport } = {
-    status: "idle",
-  };
+  const uses = new Map<string, AcquiredUse>();
+  let preparation: "idle" | "pending" | "ready" | "retired" = "idle";
   let sealed = false;
+  let revision = 1;
+  let advanced = Promise.withResolvers<void>();
+  function advance() {
+    revision++;
+    advanced.resolve();
+    advanced = Promise.withResolvers();
+  }
+  // Frame reads again as soon as it is answered, so an unchanged projection is held.
+  async function poll({ after }: PollRequest, signal?: AbortSignal | null): Promise<Poll> {
+    if (after === String(revision)) {
+      const { promise, reject } = Promise.withResolvers<never>();
+      const abort = () => reject(signal!.reason);
+      signal?.addEventListener("abort", abort, { once: true });
+      await Promise.race([advanced.promise, promise]).finally(() =>
+        signal?.removeEventListener("abort", abort),
+      );
+    }
+    return {
+      realm: session.id,
+      revision: String(revision),
+      sealed,
+      plans: preparation === "pending" && !sealed ? [plan] : [],
+      fences: sealed ? [{ executionId: plan.executionId }] : [],
+    };
+  }
 
   const base = createFlameClient(createMemoryTransport());
   const client: FlameClient = {
@@ -104,36 +120,32 @@ export async function createCompositionTransport(
         const operationId = options.idempotencyKey;
         if (sealed) throw new Error("composition fixture realm is closed");
         requireSource(request);
-        if (preparation.status === "retired")
-          throw new Error("composition fixture execution is retired");
-        if (preparation.status === "idle") preparation = { status: "pending" };
+        if (preparation === "retired") throw new Error("composition fixture execution is retired");
+        if (preparation === "idle") {
+          preparation = "pending";
+          advance();
+        }
         const report = await prepared.promise;
         if (sealed) throw new Error("composition fixture realm is closed");
-        const grant: UseGrant = {
+        const acquired = {
           id: operationId,
-          operationId: operationId,
-          ...(request.parentUseId ? { parentUseId: request.parentUseId } : {}),
-          approvalToken: `use:${operationId}`,
-          authority: plan.authority,
-          realm: plan.realm,
-          execution: plan.execution,
-          scopeId: plan.scopeId,
-          scopeGeneration: plan.scopeGeneration,
-          objects: report.objects.map(({ object }) => object),
+          owner: {
+            executionId: plan.executionId,
+            ...(request.parentUseId ? { useId: request.parentUseId } : {}),
+          },
+          objects: report.objects.map(({ objectId }) => objectId),
         };
-        grants.set(grant.id, grant);
-        return {
-          ...source,
-          realmId: session.id,
-          context: request.context,
-          grant: { ...structuredClone(grant), objects: [...grant.objects] },
-        };
+        uses.set(acquired.id, acquired);
+        return { context: request.context, acquired };
       },
       seal: async ({ realmId }, options) => {
         if (realmId !== session.id || options.credential !== credential)
           throw new Error("composition fixture authority differs");
-        sealed = true;
-        return { realmId, sealed, outstanding: grants.size };
+        if (!sealed) {
+          sealed = true;
+          advance();
+        }
+        return { realmId, sealed, outstanding: uses.size };
       },
     },
     plugins: {
@@ -180,52 +192,36 @@ export async function createCompositionTransport(
     if (url !== session.controlEndpoint) return originalFetch.call(window, input, init);
     if (new Headers(init?.headers).get("authorization") !== `Bearer ${credential}`)
       throw new Error("composition fixture control credential differs");
-    const message = JSON.parse(String(init?.body)) as { method: string; input: unknown };
-    let result: unknown = null;
-    switch (message.method) {
+    const { method, input: request } = JSON.parse(String(init?.body)) as {
+      method: string;
+      input: unknown;
+    };
+    let result: Poll | null = null;
+    switch (method) {
       case "poll":
-        result = {
-          authority: session.authority,
-          realm: session.id,
-          revision: "1",
-          plans: preparation.status === "pending" && !sealed ? [plan] : [],
-          fences: sealed ? [{ scopeId: plan.scopeId, scopeGeneration: plan.scopeGeneration }] : [],
-        };
+        result = await poll(request as PollRequest, init?.signal);
         break;
-      case "admitPlan":
-        result = {
-          authority: plan.authority,
-          realm: plan.realm,
-          execution: plan.execution,
-          decision: "admitted",
-        };
-        break;
-      case "ready":
-        preparation = { status: "ready", report: message.input as ReadyReport };
-        prepared.resolve(preparation.report);
-        result = { decision: "accepted" };
-        break;
-      case "validateUse": {
-        const grant = message.input as UseGrant;
-        if (stringifyJSON(grant) !== stringifyJSON(grants.get(grant.id)))
-          throw new Error("composition fixture received an unrecorded grant");
+      case "admit": {
+        const { executionId, useId } = request as ExitScope;
+        if (executionId !== plan.executionId || (useId && !uses.has(useId)))
+          throw new Error("composition fixture cannot admit an unrecorded scope");
         break;
       }
+      case "ready":
+        preparation = "ready";
+        prepared.resolve(request as ReadyReport);
+        break;
       case "prove": {
-        const proof = message.input as CloseProof;
-        if (proof.scopeKind === "execution" && preparation.status !== "ready") {
-          preparation = { status: "retired" };
+        const { useId } = request as ExitScope;
+        if (useId) uses.delete(useId);
+        else if (preparation !== "ready") {
+          preparation = "retired";
           prepared.reject(new Error("composition fixture execution retired before publication"));
         }
-        result = {
-          authority: session.authority,
-          closeId: proof.closeId,
-          recorded: true,
-        };
         break;
       }
       default:
-        throw new Error(`unmodelled composition control method: ${message.method}`);
+        throw new Error(`unmodelled composition control method: ${method}`);
     }
     return new Response(JSON.stringify(result), {
       headers: { "Content-Type": "application/json" },

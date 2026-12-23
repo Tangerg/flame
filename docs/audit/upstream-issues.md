@@ -22,6 +22,21 @@ shape and required error fields before decoding payloads. Return to the
 released SDK when upstream supports these guarantees and the MCP integration
 checks pass.
 
+## Frame browser commands after their resource ends
+
+`Bridge.AcquirePlan` and `Bridge.Publish` of Frame v0.30.0 forget an operation
+together with the resource it created. A copy of the request that arrives later
+runs again. It puts a withdrawn publication back or opens a second Use that no
+Runtime closes.
+
+Flame publishes nothing at run time. A late copy of `host.acquire` fails with
+`recovery_required`, because the new Use differs from the recorded one. That Use
+still protects its release until the document seals its realm.
+
+Remove this entry with the first Frame release that contains commit `253c8eb`.
+That release settles a lost acquisition itself, so also remove the receipt lookup
+and the repeated request from [component acquisition](../../apps/web/src/features/plugins/adapters/componentLifetime.ts).
+
 ## A2UI parser dependency
 
 `@a2ui/web_core@0.19.0` and `@a2ui/react@0.17.2` declare `zod@^4.6.6`, but their code still

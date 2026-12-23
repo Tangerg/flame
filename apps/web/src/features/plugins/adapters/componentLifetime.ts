@@ -25,8 +25,8 @@ export function trackComponentWork<P extends Promise<unknown>>(
   return original;
 }
 
-// The owner signal survives the mount, so Frame can accept the original
-// grant even if its caller disappears. A new grant would owe a second proof.
+// The owner signal survives the mount, so Frame can open the original Use even
+// if its caller disappears. A new Use would owe a second proof.
 export async function acquireComponent(
   channel: () => FlameClient,
   namespace: string,
@@ -64,7 +64,7 @@ export async function acquireComponent(
       const original = await acquire();
       if (
         evidence.state === "accepted" &&
-        !receipt?.refs.some((ref) => ref.type === "Use" && ref.id === original.grant.id)
+        !receipt?.refs.some((ref) => ref.type === "Use" && ref.id === original.acquired.id)
       ) {
         throw new RealmError("contract_mismatch", "Frame returned a different Use");
       }

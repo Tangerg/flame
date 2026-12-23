@@ -179,15 +179,11 @@ func (a *attempt) connect(ctx context.Context) (_ *instance, _ mcpserver.Connect
 	var lease *Lease
 	if a.resume != nil {
 		plan = a.resume.plan
-		lease, err = b.borrowBinding(ctx, id, a.resume.plan, a.resume.activation)
-	} else {
-		plan, err = b.config.Plans.BackendPlan(ctx, id)
-		if err == nil {
-			err = b.restoreRetained(ctx, plan)
-		}
-		if err == nil {
-			lease, err = b.borrowBinding(ctx, id, plan, plugin.Activation{})
-		}
+	} else if plan, err = b.config.Plans.BackendPlan(ctx, id); err == nil {
+		err = b.restoreRetained(ctx, plan)
+	}
+	if err == nil {
+		lease, err = b.borrowPlan(ctx, id, plan)
 	}
 	if err != nil {
 		return nil, mcpserver.FailureConnection, err
@@ -249,27 +245,20 @@ func (b *Backends) restoreRetained(ctx context.Context, plan framehost.BindingPl
 	if err != nil {
 		return err
 	}
-	for _, original := range retained {
-		if err := b.awaitRetired(ctx, original); err != nil {
-			return err
-		}
-		identity, err := original.Identity()
+	for _, accepted := range retained {
+		original, err := plugin.NewActivation(accepted)
 		if err != nil {
 			return err
 		}
-		if err := b.restoreRecord(ctx, identity); err != nil {
+		if err := b.restoreOriginal(ctx, original); err != nil {
 			return err
 		}
 	}
-	return b.awaitRetired(ctx, binding)
+	return plugins.FrameworkError(b.awaitRetired(ctx, binding))
 }
 
-func (b *Backends) restoreRecord(ctx context.Context, original framevalue.Digest) error {
-	grant, err := b.config.Permission.grant(ctx)
-	if err != nil {
-		return err
-	}
-	use, err := b.config.Host.AcquireRecord(ctx, "", original.String(), framehost.UseConfig{Owner: b.config.Lifetime, Scope: grant})
+func (b *Backends) restoreOriginal(ctx context.Context, original plugin.Activation) error {
+	use, err := b.acquireOriginal(ctx, original)
 	if errors.Is(err, errBindingNotAccepted) {
 		return nil
 	}
@@ -277,7 +266,7 @@ func (b *Backends) restoreRecord(ctx context.Context, original framevalue.Digest
 		// Cleanup can report cancellation while the original wait and owner are live.
 		interrupted := errors.Join(frame.ContextError(ctx), frame.ContextError(b.config.Lifetime.Context()), b.config.Host.Admission().RecoveryError())
 		cause := plugins.FrameworkError(err)
-		return &restorationFailure{binding: original, refused: interrupted == nil && restorationRefused(cause), cause: errors.Join(cause, interrupted)}
+		return &restorationFailure{binding: original.Identity(), refused: interrupted == nil && restorationRefused(cause), cause: errors.Join(cause, interrupted)}
 	}
 	_, err = use.Close(context.WithoutCancel(ctx))
 	return err
@@ -286,7 +275,7 @@ func (b *Backends) restoreRecord(ctx context.Context, original framevalue.Digest
 func (b *Backends) awaitRetired(ctx context.Context, binding framehost.BindingSnapshot) error {
 	for _, unit := range binding.Units {
 		if err := b.config.Host.WaitUnitDrain(ctx, "", unit.Source.InstallationID, unit.Source.UnitID); err != nil {
-			return plugins.FrameworkError(err)
+			return err
 		}
 	}
 	return nil

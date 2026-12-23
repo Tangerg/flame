@@ -14,7 +14,7 @@ import (
 	framebrowser "github.com/Tangerg/frame/runtime/browser"
 )
 
-// Stop before admitPlan: the browser reads the exact prepared bytes but
+// Stop before admission: the browser reads the exact prepared bytes but
 // never runs code or takes ownership of an exit proof.
 func (r *poMCPRuntime) requireComponentModule(asset protocol.PluginAssetRequest) {
 	t := r.t
@@ -74,7 +74,7 @@ func (r *poMCPRuntime) requireComponentModule(asset protocol.PluginAssetRequest)
 			t.Fatalf("component returned before preparation: %v", err)
 		default:
 		}
-		input := generatedJSON(t, map[string]any{"method": "poll", "input": framebrowser.PollRequest{After: poll.Revision}})
+		input := generatedJSON(t, map[string]any{"protocol": opened.Realm.Protocol, "method": "poll", "input": framebrowser.PollRequest{After: poll.Revision}})
 		req := httptest.NewRequestWithContext(ctx, http.MethodPost, opened.Realm.ControlEndpoint, strings.NewReader(input.String()))
 		req.Header.Set("Authorization", "Bearer "+opened.Credential)
 		out := httptest.NewRecorder()
@@ -87,7 +87,7 @@ func (r *poMCPRuntime) requireComponentModule(asset protocol.PluginAssetRequest)
 		}
 	}
 	plan := poll.Plans[0]
-	loader, err := client.BrowserContext(ctx, opened.Credential, "plan."+plan.ApprovalToken)
+	loader, err := client.BrowserContext(ctx, opened.Credential, "plan."+plan.ExecutionID)
 	if err != nil {
 		t.Fatal(err)
 	}

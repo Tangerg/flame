@@ -61,7 +61,11 @@ func (r *poMCPRuntime) reserveConnectedBackend(installation string) (framehost.U
 	if err != nil {
 		t.Fatal(err)
 	}
-	use, err := r.framework.AcquireUnit(t.Context(), "", instances[0].Source, framehost.UseConfig{Owner: frame.NewLifetime(t.Context()), Scope: scope})
+	plan, err := r.framework.Plan(t.Context(), framehost.PlanRequest{UnitRoots: []frame.UnitRef{instances[0].Source}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	use, err := r.framework.Acquire(t.Context(), plan, framehost.UseConfig{Owner: frame.NewLifetime(t.Context()), Scope: scope})
 	if err != nil {
 		t.Fatal(err)
 	}

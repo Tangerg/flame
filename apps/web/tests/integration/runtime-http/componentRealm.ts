@@ -4,7 +4,12 @@ import { componentExport } from "@flame/component-sdk/runtime-profile";
 import { defineUnit, FrameError, Service } from "@frame/sdk";
 import { connectRealm } from "@frame/runtime/browser";
 import { acquireComponent, releaseComponent } from "@/features/plugins/adapters/componentLifetime";
-import type { PluginAssetRequest, ComponentContext } from "@flame/runtime-client/wire";
+import type {
+  AcquireComponentRequest,
+  ComponentContext,
+  PluginAssetRequest,
+  Use,
+} from "@flame/runtime-client/wire";
 import type { useRuntimeFixture } from "./fixture";
 
 type Fixture = ReturnType<typeof useRuntimeFixture>;
@@ -27,8 +32,6 @@ export async function openComponentRealm(
   let controlCredential = credential;
   const delegate = (use: string) => fixture.createRuntimeClient(undefined, { credential, use });
   const realm = connectRealm({
-    authority: session.authority,
-    realm: session.id,
     proofCapacity: session.proofCapacity,
     transport: {
       endpoint: new URL(session.controlEndpoint, fixture.baseUrl).href,
@@ -64,7 +67,7 @@ export async function openComponentRealm(
         maximumMessageBytes: resumed.realm.maximumMessageBytes,
       };
     },
-    load: async ({ unit, approvalToken }) => {
+    load: async ({ unit, executionId }) => {
       const configuration = JSON.parse(unit.configurationJson);
       if (
         !configuration ||
@@ -74,7 +77,7 @@ export async function openComponentRealm(
       )
         throw new Error("Missing planned component identity");
       configurations.push(configuration);
-      const loader = delegate(`plan.${approvalToken}`);
+      const loader = delegate(`plan.${executionId}`);
       try {
         const module = await loader.plugins.asset({
           installationId: unit.source.installationId,
@@ -99,26 +102,35 @@ export async function openComponentRealm(
       throw new FrameError("contract_mismatch", "components declare no portable imports");
     },
   });
+  const acquire = async (request: AcquireComponentRequest, host = fixture.client) => {
+    let admitted!: Use;
+    const use = await realm.acquireFrom(async (signal) => {
+      admitted = await acquireComponent(
+        () => host,
+        fixture.discovery.scope,
+        request,
+        credential,
+        signal,
+      );
+      return admitted.acquired;
+    }, lifetime.signal);
+    return { ...admitted, use, release: () => releaseComponent(use, () => realm.flushProofs()) };
+  };
   const { installationId, release, componentId } = asset;
   try {
-    const request = { realmId: session.id, installationId, release, componentId, context };
-    const admitted = await acquireComponent(
-      () => options?.host ?? fixture.client,
-      fixture.discovery.scope,
-      request,
-      credential,
-      lifetime.signal,
+    const opened = await acquire(
+      { realmId: session.id, installationId, release, componentId, context },
+      options?.host,
     );
-    const { grant } = admitted;
-    expect(admitted).toMatchObject(request);
-    const use = await realm.accept(grant);
+    const { acquired } = opened;
+    expect(opened.context).toEqual(context);
     const client = await fixture.openBrowserClient(
-      { credential, use: use.id },
+      { credential, use: acquired.id },
       asset,
       undefined,
       options,
     );
-    const access = componentRuntime(client, admitted.context);
+    const access = componentRuntime(client, opened.context);
     const delegated = await client.runtime.describe();
     expect(client.componentMethods).toEqual(delegated.methods);
     expect(delegated.scope).not.toEqual(fixture.discovery.scope);
@@ -129,55 +141,54 @@ export async function openComponentRealm(
     });
     expect(delegated.methods).not.toContain("plugins.install");
     expect(delegated.methods).not.toContain("host.acquire");
-    const releaseUse = () => releaseComponent(use, () => realm.flushProofs());
     return {
       client,
       access,
       delegated,
-      use: use.id,
+      use: acquired.id,
+      executionId: acquired.owner.executionId,
       session,
       configurations,
-      grant,
       credential,
-      releaseUse,
+      releaseUse: opened.release,
       async acquireChild(
         parentUseId: string,
         asset: PluginAssetRequest,
         context: ComponentContext,
       ) {
         const { installationId, release, componentId } = asset;
-        const admitted = await acquireComponent(
-          () => fixture.client,
-          fixture.discovery.scope,
-          { realmId: session.id, installationId, release, componentId, context, parentUseId },
-          credential,
-          lifetime.signal,
-        );
-        const child = await realm.accept(admitted.grant);
-        const releaseChild = () => releaseComponent(child, () => realm.flushProofs());
+        const child = await acquire({
+          realmId: session.id,
+          installationId,
+          release,
+          componentId,
+          context,
+          parentUseId,
+        });
+        const { id } = child.acquired;
         try {
-          const client = await fixture.openBrowserClient({ credential, use: child.id }, asset);
+          const client = await fixture.openBrowserClient({ credential, use: id }, asset);
           return {
-            use: child.id,
+            use: id,
             client,
-            context: admitted.context,
-            access: componentRuntime(client, admitted.context),
+            context: child.context,
+            access: componentRuntime(client, child.context),
             async close() {
               try {
-                await releaseChild();
+                await child.release();
               } finally {
                 await client.close();
               }
             },
           };
         } catch (error) {
-          await releaseChild();
+          await child.release();
           throw error;
         }
       },
       async close() {
         try {
-          await releaseUse();
+          await opened.release();
         } finally {
           await client.close();
           await realm.close();

@@ -92,7 +92,7 @@ func capturePointComposition(ctx context.Context, host framehost.Host, contract 
 	if err != nil {
 		return nil, framehost.BindingPlan{}, err
 	}
-	snapshot, err := host.Snapshot(ctx, point.Ref())
+	snapshot, err := host.Snapshot(ctx, "", point.Ref())
 	if err != nil {
 		return nil, framehost.BindingPlan{}, FrameworkError(err)
 	}
@@ -190,11 +190,12 @@ func activatePointProviders(ctx context.Context, host framehost.Host, providers 
 		if err := host.WaitUnitDrain(ctx, "", provider.InstallationID, provider.UnitID); err != nil {
 			return FrameworkError(err)
 		}
-		if _, err := host.ActivateUnit(ctx, "", provider); err != nil {
-			return FrameworkError(err)
-		}
 	}
-	return nil
+	plan, err := host.Plan(ctx, framehost.PlanRequest{UnitRoots: providers})
+	if err == nil {
+		_, err = host.Activate(ctx, plan)
+	}
+	return FrameworkError(err)
 }
 
 func readPointBinding(contract *plugincontract.Point, candidate framehost.Candidate[framevalue.JSON, framevalue.JSON]) (PointBinding, error) {

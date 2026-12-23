@@ -2,7 +2,6 @@ package pluginbrowser
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"maps"
 	"math"
@@ -20,6 +19,7 @@ import (
 	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/httpguard"
+	"github.com/samber/lo"
 )
 
 type Config struct {
@@ -36,7 +36,7 @@ type Service struct {
 	contract   frame.ContractRef
 	mu         sync.Mutex
 	bindings   map[string]pluginbrowser.Binding
-	protection map[obligation]struct{}
+	protection map[framebrowser.ExitScope]struct{}
 }
 
 func New(config Config) (*Service, error) {
@@ -87,7 +87,7 @@ func (s *Service) Open(ctx context.Context, request pluginbrowser.OpenRequest) (
 		return pluginbrowser.Session{}, frame.ErrInvalid
 	}
 	s.changed()
-	return pluginbrowser.Session{Authority: credentials.Authority, Realm: credentials.Realm, Credential: credentials.Token, ControlEndpoint: s.config.ControlEndpoint, MaximumMessageBytes: int(credentials.MaxMessageBytes), ProofCapacity: s.config.ProofCapacity, PreparationCapacity: s.config.PreparationCapacity, ComponentContract: s.contract}, nil
+	return pluginbrowser.Session{Realm: credentials.Realm, Credential: credentials.Token, ControlEndpoint: s.config.ControlEndpoint, MaximumMessageBytes: int(credentials.MaxMessageBytes), ProofCapacity: s.config.ProofCapacity, PreparationCapacity: s.config.PreparationCapacity, ComponentContract: s.contract}, nil
 }
 
 func (s *Service) Authenticate(ctx context.Context, realm framehost.RealmID) error {
@@ -113,49 +113,34 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 	if err != nil {
 		return empty, err
 	}
-	var parentID string
+	var owner framebrowser.ExitScope
 	if parent != nil {
-		parentID = parent.Grant.ID
+		owner = parent.Acquired.Scope()
 	}
-	token := pluginbrowser.FromContext(ctx).Realm
-	grant, err := s.config.Bridge.AcquirePlan(ctx, token, request.OperationID, plan, parentID)
+	binding.Acquired, err = s.config.Bridge.AcquirePlan(ctx, pluginbrowser.FromContext(ctx).Realm, request.OperationID, plan, owner)
 	if err != nil {
 		return empty, consumerError(err)
 	}
 	s.mu.Lock()
-	if err := s.config.Bridge.ValidateUse(ctx, token, grant); err != nil {
-		s.mu.Unlock()
-		return empty, consumerError(err)
-	}
-	binding.Grant = grant
-	s.bindings[grant.ID] = binding
+	s.bindings[binding.Acquired.ID] = binding
 	s.mu.Unlock()
 	s.changed()
 	return binding, nil
 }
 
+// Use asks Frame to admit the Use again: a request made through it is work the
+// Runtime does there, and only Frame knows whether the Use still serves.
 func (s *Service) Use(ctx context.Context, id string) (pluginbrowser.Binding, error) {
-	token := pluginbrowser.FromContext(ctx).Realm
-	var binding pluginbrowser.Binding
-	for id != "" {
-		s.mu.Lock()
-		current, found := s.bindings[id]
-		s.mu.Unlock()
-		if !found || token == "" {
-			return pluginbrowser.Binding{}, plugin.ErrStale
-		}
-		if err := s.config.Bridge.ValidateUse(ctx, token, current.Grant); err != nil {
-			return pluginbrowser.Binding{}, consumerError(err)
-		}
-		if binding.Grant.ID == "" {
-			binding = current
-			binding.Resources = slices.Clone(current.Resources)
-		}
-		id = current.Grant.ParentUseID
-	}
-	if binding.Grant.ID == "" {
+	s.mu.Lock()
+	binding, found := s.bindings[id]
+	s.mu.Unlock()
+	if !found {
 		return pluginbrowser.Binding{}, plugin.ErrStale
 	}
+	if err := s.config.Bridge.Admit(ctx, pluginbrowser.FromContext(ctx).Realm, binding.Acquired.Scope()); err != nil {
+		return pluginbrowser.Binding{}, consumerError(err)
+	}
+	binding.Resources = slices.Clone(binding.Resources)
 	return binding, nil
 }
 
@@ -163,8 +148,8 @@ func (s *Service) Use(ctx context.Context, id string) (pluginbrowser.Binding, er
 // current pending plan may authorize that exact entry during preparation.
 func (s *Service) AuthorizeModule(ctx context.Context, asset pluginbrowser.Asset) error {
 	credentials := pluginbrowser.FromContext(ctx)
-	token, ok := credentials.Preparation()
-	if !ok || token == "" || credentials.Realm == "" {
+	execution, preparing := credentials.Preparation()
+	if !preparing {
 		return plugin.ErrAssetForbidden
 	}
 	poll, err := s.config.Bridge.Poll(ctx, credentials.Realm, framebrowser.PollRequest{})
@@ -176,7 +161,7 @@ func (s *Service) AuthorizeModule(ctx context.Context, asset pluginbrowser.Asset
 	}
 	for _, plan := range poll.Plans {
 		source := plan.Unit.Source
-		if source.InstallationID == asset.Installation.Host() && source.Release == asset.Digest && source.UnitID == plugins.ComponentUnit(asset.Component) && plan.Unit.Module.Path == asset.Path && subtle.ConstantTimeCompare([]byte(plan.ApprovalToken), []byte(token)) == 1 {
+		if plan.ExecutionID == execution && source.InstallationID == asset.Installation.Host() && source.Release == asset.Digest && source.UnitID == plugins.ComponentUnit(asset.Component) && plan.Unit.Module.Path == asset.Path {
 			return nil
 		}
 	}
@@ -220,12 +205,10 @@ func (s *Service) changed() {
 	s.config.Publish.Notify(invalidation.Notice{Resource: invalidation.Components})
 }
 
-type obligation struct{ execution, use string }
-
 // Control calls, including exit proofs, are owned by Frame. Compare its
-// outstanding obligations after dispatch, without parsing or replaying the
+// outstanding exits after dispatch, without parsing or replaying the
 // control body. This cache can only retire context and invalidate readers.
-// Admission always calls Frame.ValidateUse.
+// Admission always asks Frame.
 func (s *Service) ObserveControl(ctx context.Context) error {
 	changed, err := s.reconcile(ctx)
 	if changed || err != nil {
@@ -241,15 +224,14 @@ func (s *Service) reconcile(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	next := make(map[obligation]struct{}, len(rows))
+	next := make(map[framebrowser.ExitScope]struct{}, len(rows))
 	for _, row := range rows {
-		next[obligation{row.ExecutionID, row.UseID}] = struct{}{}
+		next[row.ExitScope] = struct{}{}
 	}
-	for id, b := range s.bindings {
-		if _, ok := next[obligation{b.Grant.Execution.ID, id}]; !ok {
-			delete(s.bindings, id)
-		}
-	}
+	maps.DeleteFunc(s.bindings, func(_ string, binding pluginbrowser.Binding) bool {
+		_, owed := next[binding.Acquired.Scope()]
+		return !owed
+	})
 	changed := !maps.Equal(s.protection, next)
 	s.protection = next
 	return changed, nil
@@ -260,7 +242,7 @@ func (s *Service) Retained(ctx context.Context) ([]pluginbrowser.Retention, erro
 	if err != nil {
 		return nil, err
 	}
-	fences := make(map[framehost.RealmID]map[framebrowser.ScopeRef]struct{})
+	fences := make(map[framehost.RealmID]map[framebrowser.ExitScope]struct{})
 	for _, row := range rows {
 		if _, known := fences[row.Realm]; known {
 			continue
@@ -279,19 +261,17 @@ func (s *Service) Retained(ctx context.Context) ([]pluginbrowser.Retention, erro
 		if err != nil {
 			return nil, err
 		}
-		scopes := make(map[framebrowser.ScopeRef]struct{}, len(poll.Fences))
-		for _, scope := range poll.Fences {
-			scopes[scope] = struct{}{}
-		}
-		fences[row.Realm] = scopes
+		fences[row.Realm] = lo.Keyify(poll.Fences)
 	}
 	result := make([]pluginbrowser.Retention, 0, len(rows))
 	for _, row := range rows {
 		scopes := fences[row.Realm]
-		_, closing := scopes[row.ScopeRef]
+		_, closing := scopes[row.ExitScope]
+		// The exit of an execution covers its Uses, so its fence names them all.
+		_, covered := scopes[framebrowser.ExitScope{ExecutionID: row.ExecutionID}]
 		result = append(result, pluginbrowser.Retention{
 			Retention:   row,
-			Closing:     closing,
+			Closing:     closing || covered,
 			Unconfirmed: scopes == nil,
 		})
 	}

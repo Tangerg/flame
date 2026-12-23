@@ -120,7 +120,7 @@ func (s *Handler) checkComponentAccess(ctx context.Context) error {
 	if !ok {
 		return nil
 	}
-	if _, err := s.componentUse(ctx, b.Grant.ID); err != nil {
+	if _, err := s.componentUse(ctx, b.Acquired.ID); err != nil {
 		if errors.Is(err, plugin.ErrStale) || errors.Is(err, pluginbrowser.ErrRealm) || errors.Is(err, protocol.ErrComponentInvalid) || errors.Is(err, pluginbrowser.ErrComponent) {
 			return protocol.NewFailure(protocol.ErrForbidden, "the component is no longer authorized", err)
 		}

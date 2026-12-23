@@ -91,13 +91,8 @@ func (r *Registry) ComponentPlan(ctx context.Context, realm framehost.RealmID, i
 	if err != nil {
 		return framehost.BindingPlan{}, plugin.ClientComponent{}, err
 	}
-	plan, err := r.framework.PlanWith(ctx, realm, nil, frame.ExportRef{
-		InstallationID: id.Host(),
-		Release:        digest,
-		UnitID:         ComponentUnit(component),
-		Export:         extension.ComponentExport,
-		Contract:       contract.Ref(),
-	})
+	unit := frame.UnitRef{InstallationID: id.Host(), Release: digest, UnitID: ComponentUnit(component)}
+	plan, err := r.framework.Plan(ctx, framehost.PlanRequest{Realm: realm, Roots: []frame.ExportRef{unit.Export(extension.ComponentExport, contract.Ref())}})
 	return plan, entry, err
 }
 

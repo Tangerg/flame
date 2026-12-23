@@ -58,7 +58,7 @@ func (t Tool) Call(ctx context.Context, invocation toolcontract.Invocation) (_ t
 	}
 	lease := t.held
 	if lease == nil {
-		if lease, err = t.borrowListed(ctx); err != nil {
+		if lease, err = t.backends.borrowInstance(ctx, t.server.ID(), t.instance); err != nil {
 			return toolcontract.Result{}, err
 		}
 		defer func() { err = errors.Join(err, lease.Close()) }()
@@ -91,17 +91,6 @@ func (t Tool) CallActivation(ctx context.Context, activation plugin.Activation, 
 	original := tools[index]
 	original.held = lease
 	return original.Call(ctx, invocation)
-}
-
-func (t Tool) borrowListed(ctx context.Context) (*Lease, error) {
-	lease, err := t.backends.borrowBinding(ctx, t.server.ID(), t.instance.plan, t.instance.activation)
-	if err != nil {
-		return nil, unavailable(t.server.ID(), err)
-	}
-	if lease.process.ID != t.instance.ID {
-		return nil, unavailable(t.server.ID(), errors.Join(ErrUnavailable, lease.Close()))
-	}
-	return lease, nil
 }
 
 // admit refuses a call whose source authority or connection changed after

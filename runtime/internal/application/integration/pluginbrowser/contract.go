@@ -17,7 +17,6 @@ import (
 )
 
 type Session struct {
-	Authority           framebrowser.Authority
 	Realm               framehost.RealmID
 	Credential          string
 	ControlEndpoint     string
@@ -72,7 +71,11 @@ func FromContext(ctx context.Context) Credentials {
 	value, _ := ctx.Value(credentialsKey{}).(Credentials)
 	return value
 }
-func (c Credentials) Preparation() (string, bool) { return strings.CutPrefix(c.Use, "plan.") }
+
+// Preparation names the execution a module is loaded for, before any Use of it exists.
+func (c Credentials) Preparation() (executionID string, preparing bool) {
+	return strings.CutPrefix(c.Use, "plan.")
+}
 
 type ComponentContext struct {
 	Scope                                                                              extension.ComponentScope
@@ -86,12 +89,12 @@ func (parent ComponentContext) Allows(child ComponentContext) bool {
 
 type Binding struct {
 	ComponentRequest
-	// Captures are immutable. Every use still requires the entire live grant chain.
+	// Captures are immutable. Every request still needs Frame to admit the Use.
 	Effective     ComponentContext
 	Resources     []extension.ComponentResource
 	ContextDigest string
 	Contribution  plugin.ContributionID
-	Grant         framebrowser.UseGrant
+	Acquired      framebrowser.AcquiredUse
 }
 
 func (b Binding) Has(resource extension.ComponentResource) bool {
@@ -105,7 +108,7 @@ func (r ComponentRequest) Bind(declaration plugin.ClientComponent, parent *Bindi
 	b := Binding{ComponentRequest: r, Effective: r.Context, Contribution: declaration.Contribution, Resources: slices.Clone(declaration.Resources)}
 	var lineage string
 	if parent != nil {
-		if parent.Grant.ID == "" || parent.Grant.Realm != r.Realm || !parent.Effective.Allows(r.Context) {
+		if parent.Realm != r.Realm || !parent.Effective.Allows(r.Context) {
 			return Binding{}, ErrComponent
 		}
 		b.Effective = parent.Effective
@@ -118,7 +121,7 @@ func (r ComponentRequest) Bind(declaration plugin.ClientComponent, parent *Bindi
 			})
 		}
 	}
-	// A document and its grants are replaceable. A different parent, file,
+	// A document and its Uses are replaceable. A different parent, file,
 	// workspace, history or tool result cannot inherit their receipts.
 	target := b.Effective
 	b.ContextDigest = identity.DigestStrings(lineage, r.Installation.String(), r.Digest.String(), r.Component.String(),

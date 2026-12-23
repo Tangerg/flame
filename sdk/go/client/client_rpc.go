@@ -465,7 +465,7 @@ type browserPrincipal struct {
 
 // BrowserContext confines an original Realm credential to the connection
 // that opened it. A control call has no use. During module preparation
-// the trusted loader supplies "plan." followed by the plan approval token.
+// the trusted loader supplies "plan." followed by the planned execution's ID.
 func (r *Client) BrowserContext(ctx context.Context, credential, use string) (context.Context, error) {
 	if r.runtime != nil || r.scope.Load() == nil || credential == "" {
 		return nil, protocol.ErrForbidden

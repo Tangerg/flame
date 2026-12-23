@@ -34,7 +34,7 @@ type ContentStore interface {
 // this namespace with the accepted intent, before any external write.
 func ContentOwner(ctx context.Context) string {
 	if b, ok := ComponentFrom(ctx); ok && b.Effective.Scope == extension.ComponentScopeFile {
-		return ScopedKey(ctx, "file-use\x00"+b.Grant.ID)
+		return ScopedKey(ctx, "file-use\x00"+b.Acquired.ID)
 	}
 	return ScopedKey(ctx, "content")
 }

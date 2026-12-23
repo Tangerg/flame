@@ -13,7 +13,6 @@ type OpenRealmRequest struct {
 
 type Realm struct {
 	ID                  PluginBrowserRealmID     `json:"id"`
-	Authority           PluginBrowserAuthority   `json:"authority"`
 	Protocol            string                   `json:"protocol"`
 	ControlEndpoint     string                   `json:"controlEndpoint"`
 	MaximumMessageBytes int                      `json:"maximumMessageBytes"`
@@ -47,12 +46,11 @@ type AcquireComponentRequest struct {
 	ParentUseID string               `json:"parentUseId,omitempty"`
 }
 
+// Use holds what the Runtime decided about an acquisition. Its caller already
+// knows which component it asked for.
 type Use struct {
-	ReleaseID
-	RealmID     PluginBrowserRealmID  `json:"realmId"`
-	ComponentID string                `json:"componentId"`
-	Context     ComponentContext      `json:"context"`
-	Grant       PluginBrowserUseGrant `json:"grant"`
+	Context  ComponentContext         `json:"context"`
+	Acquired PluginBrowserAcquiredUse `json:"acquired"`
 }
 
 type SealRealmRequest struct {

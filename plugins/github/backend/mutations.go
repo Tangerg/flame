@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -20,14 +19,14 @@ import (
 
 func decodeWriteReply[R any](method frame.Method, reply []byte) (R, error) {
 	var result R
-	raw, err := pluginsdk.DecodeReply[jsontext.Value](reply)
+	output, err := pluginsdk.DecodeReply[framevalue.JSON](reply)
 	if err != nil {
 		return result, err
 	}
-	if err := method.ValidateOutput(raw); err != nil {
+	if err := method.ValidateOutput(output); err != nil {
 		return result, err
 	}
-	err = framevalue.DecodeValue(raw, &result, "github: retained write result")
+	err = output.Decode(&result)
 	return result, err
 }
 

@@ -708,18 +708,20 @@ prompt or repeat the call on the server's request for load shedding.
 
 Use separate command keys for `host.openRealm`, `host.acquire` and
 `host.seal`. Keep the issued realm credential private. Frame control calls
-to `POST /frame` use that credential as a bearer token. Delegated component
-requests carry `Flame-Realm-Credential` and the acquired `Flame-Use`. Resolve lost
-command replies with their original keys. Sealing ends access to that
-realm. An acquired component cannot retarget its captured source.
-`host.acquire` returns the effective context after parent restrictions.
-Observe `runtime.describe` on that Use to discover its method set.
+to `POST /frame` use that credential as a bearer token and name the `protocol`
+that `host.openRealm` returned. A client built from another Frame release is
+refused. Delegated component requests carry `Flame-Realm-Credential` and the
+acquired `Flame-Use`. Resolve lost command replies with their original keys.
+Sealing ends access to that realm. An acquired component cannot retarget its
+captured source. `host.acquire` returns the Use and its effective context after
+parent restrictions. Observe `runtime.describe` on that Use to discover its
+method set.
 Workspace resources are combined at declaration time and authorized from
 the installed release. An acquisition cannot request additional grants.
 See [component scopes and resources](../sdk/typescript/component/README.md#choose-a-placement).
 The host records the installation, exact release, component and issued
 `contextDigest`. This digest binds the delegated source chain to its business
-target, including file versions and session history. Document, realm, grant
+target, including file versions and session history. Document, realm, Use
 and connection IDs do not change the client’s business identity on reload.
 For a previous use, an owner can pass that `component` and
 `includeResult: false` to `commands.get` for evidence only. This grants
@@ -728,9 +730,9 @@ replies are checked under the original key. If the credential cannot be
 recovered, seal that realm before restarting it.
 
 `plugins.retention` lists each execution and Use still protecting installed
-content. Runtime matches the original scope generation from Frame to the
-fences of that Realm. An execution can remain `closing` after its last Use
-exits. When the Realm can no longer be observed, its obligations remain
+content. A row is `closing` once Frame has asked that Realm for its exit. An
+execution can remain `closing` after its last Use exits. When the Realm can no
+longer be observed, its obligations remain
 `unconfirmed` until Frame records exit evidence. A retained row grants no
 access to a component or its former context.
 

@@ -241,7 +241,7 @@ func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root 
 	if err != nil {
 		return framehost.BindingPlan{}, err
 	}
-	plan, err := host.PlanWith(ctx, "", choices, roots...)
+	plan, err := host.Plan(ctx, framehost.PlanRequest{Roots: roots, Choices: choices})
 	return plan, FrameworkError(err)
 }
 
