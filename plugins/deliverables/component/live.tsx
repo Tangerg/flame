@@ -24,8 +24,7 @@ import {
   RecordGroup,
   Toolbar,
   copyText,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
   Chip,
   Dropdown,
 } from "@flame/ui";
@@ -417,23 +416,23 @@ export function Reconcile<Operation>({
                   [t("draft.theirs"), theirs(result)],
                 ]}
               />
-              <ToggleButtonGroup
+              <SegmentedControl
                 aria-label={t("draft.reconcile.choice")}
-                disallowEmptySelection
-                value={[kept.has(index) ? "mine" : "theirs"]}
-                onValueChange={([value]) => {
-                  if (value === undefined) return;
+                value={kept.has(index) ? "mine" : "theirs"}
+                onValueChange={(value) => {
                   const next = new Set(kept);
                   if (value === "mine") next.add(index);
                   else next.delete(index);
                   setKept(next);
                 }}
               >
-                <ToggleButton value="theirs">
+                <SegmentedControl.Item value="theirs">
                   {t("draft.keepCurrent")}
-                </ToggleButton>
-                <ToggleButton value="mine">{t("draft.keepMine")}</ToggleButton>
-              </ToggleButtonGroup>
+                </SegmentedControl.Item>
+                <SegmentedControl.Item value="mine">
+                  {t("draft.keepMine")}
+                </SegmentedControl.Item>
+              </SegmentedControl>
             </>
           )}
         </RecordGroup>

@@ -7,8 +7,7 @@ import {
   FilterBar,
   Hang,
   Toolbar,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
 } from "@flame/ui";
 import { type SkillSnapshot, type Target } from "./types";
 import { SECTION_VALUES, type SkillsState } from "./useSkills";
@@ -53,21 +52,18 @@ export function SkillCatalogControls({
     <>
       <Toolbar label={t("nav.label")}>
         <Hang>
-          <ToggleButtonGroup
+          <SegmentedControl
             disabled={busy}
             aria-label={t("nav.catalog")}
-            disallowEmptySelection
-            value={[target]}
-            onValueChange={([value]) =>
-              value !== undefined && onNavigate(value as Target)
-            }
+            value={target}
+            onValueChange={onNavigate}
           >
             {SECTION_VALUES.map((value) => (
-              <ToggleButton key={value} value={value}>
+              <SegmentedControl.Item key={value} value={value}>
                 {t(`tab.${value}`)}
-              </ToggleButton>
+              </SegmentedControl.Item>
             ))}
-          </ToggleButtonGroup>
+          </SegmentedControl>
         </Hang>
       </Toolbar>
       <FilterBar

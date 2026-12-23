@@ -64,6 +64,11 @@ export {
   type ToggleButtonProps,
   type ToggleButtonGroupProps,
 } from "./toggle-button";
+export {
+  SegmentedControl,
+  type SegmentedControlProps,
+  type SegmentedControlItemProps,
+} from "./segmented-control";
 export { Alert, type AlertProps } from "./alert";
 export { Chip, type ChipProps } from "./chip";
 export { Badge, type BadgeProps } from "./badge";

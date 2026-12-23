@@ -42,7 +42,8 @@ components use its variable groups in inline styles.
 | Intent | Use | Keep in the caller |
 | --- | --- | --- |
 | Perform an action | `Button` or `Dropdown` | Command, accessible name, pending state and outcome |
-| Choose a value | `Select`, `ChoiceList` or `ToggleButtonGroup` | Selection and validation |
+| Choose a value | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more | Selection and validation |
+| Turn independent options on or off | `Switch`, or `ToggleButtonGroup` for a compact set | Each option's state |
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
 | Adjust a quantity | `NumberField` with `Label`, `Group`, `DecrementButton`, `Input` and `IncrementButton` | Numeric bounds, precision and accessible button names |
 | Show a measured share | `Meter` with `Label`, `Output`, `Track` and `Fill` | Measured value, positive range and handling of unavailable values |

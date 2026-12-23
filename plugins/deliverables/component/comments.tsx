@@ -11,8 +11,7 @@ import {
   RecordSummary,
   TextArea,
   Toolbar,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
   ListRow,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
@@ -303,17 +302,18 @@ export function Comments({
             {t("comments.add")}
           </Button>
           {threads.length > 0 && (
-            <ToggleButtonGroup
+            <SegmentedControl
               aria-label={t("comments.filter")}
-              disallowEmptySelection
-              value={[all ? "all" : "open"]}
-              onValueChange={([value]) =>
-                value !== undefined && setAll(value === "all")
-              }
+              value={all}
+              onValueChange={setAll}
             >
-              <ToggleButton value="open">{t("comments.open")}</ToggleButton>
-              <ToggleButton value="all">{t("comments.all")}</ToggleButton>
-            </ToggleButtonGroup>
+              <SegmentedControl.Item value={false}>
+                {t("comments.open")}
+              </SegmentedControl.Item>
+              <SegmentedControl.Item value={true}>
+                {t("comments.all")}
+              </SegmentedControl.Item>
+            </SegmentedControl>
           )}
           {state.threads?.error && (
             <Callout kind="warning">

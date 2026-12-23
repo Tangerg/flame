@@ -11,8 +11,7 @@ import {
   Switch,
   Tooltip,
   ListBox,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
 } from "@flame/ui";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Refresh, Trash } from "@flame/icons/react";
 import { catalog } from "./catalog";
@@ -183,17 +182,14 @@ export function ComponentLab({
           <span {...stylex.props(styles.brandSubtitle)}>{t("title")}</span>
         </a>
         <div {...stylex.props(styles.headerActions)}>
-          <ToggleButtonGroup
+          <SegmentedControl
             aria-label={t("theme")}
-            disallowEmptySelection
-            value={[selection.theme]}
-            onValueChange={([theme]) =>
-              theme !== undefined && setSelection((previous) => ({ ...previous, theme }))
-            }
+            value={selection.theme}
+            onValueChange={(theme) => setSelection((previous) => ({ ...previous, theme }))}
           >
-            <ToggleButton value="light">{t("light")}</ToggleButton>
-            <ToggleButton value="dark">{t("dark")}</ToggleButton>
-          </ToggleButtonGroup>
+            <SegmentedControl.Item value="light">{t("light")}</SegmentedControl.Item>
+            <SegmentedControl.Item value="dark">{t("dark")}</SegmentedControl.Item>
+          </SegmentedControl>
           <Select
             value={selection.locale}
             onValueChange={(locale) => {
@@ -346,19 +342,17 @@ export function ComponentLab({
           <h1 id="lab-view-title" ref={heading} {...stylex.props(styles.heading)}>
             {selection.mode === "gallery" ? t(panel) : localize(story.title, selection.locale)}
           </h1>
-          <ToggleButtonGroup
+          <SegmentedControl
             aria-label={t("viewMode")}
-            disallowEmptySelection
-            value={[selection.mode]}
-            onValueChange={([mode]) => {
-              if (mode === undefined) return;
+            value={selection.mode}
+            onValueChange={(mode) => {
               if (mode === "inspect") rememberGallery();
               setSelection((previous) => ({ ...previous, mode }));
             }}
           >
-            <ToggleButton value="gallery">{t("gallery")}</ToggleButton>
-            <ToggleButton value="inspect">{t("inspect")}</ToggleButton>
-          </ToggleButtonGroup>
+            <SegmentedControl.Item value="gallery">{t("gallery")}</SegmentedControl.Item>
+            <SegmentedControl.Item value="inspect">{t("inspect")}</SegmentedControl.Item>
+          </SegmentedControl>
         </div>
         {selection.mode === "gallery" ? (
           <div ref={galleryScroll} {...stylex.props(styles.galleryScroll)}>

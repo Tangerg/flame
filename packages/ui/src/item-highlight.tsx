@@ -85,6 +85,9 @@ export function ItemHighlight({
   layoutId: string;
   styles?: StyleXArray<StyleXStyles | null | false>;
 }) {
+  // Motion slides a highlight only when this differs from the last one's, and re-measures a
+  // mounted one only when it changes. Tied to the item, content moving above causes no slide.
+  const item = useId();
   const still = useReducedMotion() || selectionTransition.duration === 0;
   return (
     <anim.span
@@ -92,6 +95,7 @@ export function ItemHighlight({
       data-slot="item-highlight"
       initial={false}
       layoutId={still ? undefined : layoutId}
+      layoutDependency={item}
       transition={still ? reducedSelectionTransition : selectionTransition}
       {...stylex.props(highlight.fill, styles)}
     />

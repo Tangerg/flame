@@ -21,8 +21,7 @@ import {
   ListBox,
   Label,
   Tooltip,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
   ProgressBar,
 } from "@flame/ui";
 import { SelectTrigger } from "@/ui/index";
@@ -93,19 +92,14 @@ const BUTTON_VARIANTS = [
   { variant: "danger-soft", label: "Remove" },
 ] as const;
 
-function ToggleButtonGroupSpecimen() {
+function SegmentedControlSpecimen() {
   const [value, setValue] = useState("trace");
   return (
-    <ToggleButtonGroup
-      aria-label="Diagnostics"
-      disallowEmptySelection
-      value={[value]}
-      onValueChange={([next]) => next !== undefined && setValue(next)}
-    >
-      <ToggleButton value="trace">Trace</ToggleButton>
-      <ToggleButton value="metrics">Metrics</ToggleButton>
-      <ToggleButton value="logs">Logs</ToggleButton>
-    </ToggleButtonGroup>
+    <SegmentedControl aria-label="Diagnostics" value={value} onValueChange={setValue}>
+      <SegmentedControl.Item value="trace">Trace</SegmentedControl.Item>
+      <SegmentedControl.Item value="metrics">Metrics</SegmentedControl.Item>
+      <SegmentedControl.Item value="logs">Logs</SegmentedControl.Item>
+    </SegmentedControl>
   );
 }
 
@@ -273,16 +267,15 @@ function AtomsGallery() {
         <TextButton isPending shape="row">
           Pending text action
         </TextButton>
-        <ToggleButtonGroup
+        <SegmentedControl
           disabled
           aria-label="Unavailable diagnostics"
-          disallowEmptySelection
-          value={["trace"]}
+          value="trace"
           onValueChange={noop}
         >
-          <ToggleButton value="trace">Trace</ToggleButton>
-          <ToggleButton value="metrics">Metrics</ToggleButton>
-        </ToggleButtonGroup>
+          <SegmentedControl.Item value="trace">Trace</SegmentedControl.Item>
+          <SegmentedControl.Item value="metrics">Metrics</SegmentedControl.Item>
+        </SegmentedControl>
         <span id="atoms-disabled-choice">Unavailable choices</span>
         <ChoiceList
           disabled
@@ -408,8 +401,8 @@ function AtomsGallery() {
           </Checkbox>
         </div>
       </Specimen>
-      <Specimen name="toggle-button-group">
-        <ToggleButtonGroupSpecimen />
+      <Specimen name="segmented-control">
+        <SegmentedControlSpecimen />
       </Specimen>
       <Specimen name="slider">
         <Slider value={40} onValueChange={noop}>
@@ -875,7 +868,7 @@ function VisualInputContractFixture() {
           {pending ? "Finish pending submission" : "Mark submission pending"}
         </Button>
         <p role="status">Submissions: {submitted}</p>
-        <ToggleButtonGroupSpecimen />
+        <SegmentedControlSpecimen />
         {(["boxed", "bare", "inline", "well"] as const).map((variant) => (
           <FormField key={variant} label={`${variant} invalid note`}>
             <TextArea

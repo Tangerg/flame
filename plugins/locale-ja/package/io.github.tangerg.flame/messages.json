@@ -464,8 +464,6 @@
   "plugins.errorSource.command": "コマンド",
   "plugins.errorSource.other": "その他",
   "connection.error.invalidUrl": "http:// または https:// で始まる完全なアドレスを入力してください。",
-  "shape.radius.aria": "角丸",
-  "shape.motion.aria": "アニメーション速度",
   "shape.opt.sharp": "シャープ",
   "shape.opt.soft": "ソフト",
   "shape.opt.off": "オフ",

@@ -480,8 +480,6 @@
   "plugins.errorSource.command": "命令",
   "plugins.errorSource.other": "其他",
   "connection.error.invalidUrl": "請輸入以 http:// 或 https:// 開頭的完整位址。",
-  "shape.radius.aria": "圓角",
-  "shape.motion.aria": "動畫速度",
   "shape.opt.sharp": "銳利",
   "shape.opt.soft": "柔和",
   "shape.opt.off": "關閉",

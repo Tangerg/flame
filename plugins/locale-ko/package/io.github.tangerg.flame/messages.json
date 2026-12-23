@@ -464,8 +464,6 @@
   "plugins.errorSource.command": "명령",
   "plugins.errorSource.other": "기타",
   "connection.error.invalidUrl": "http:// 또는 https://로 시작하는 전체 주소를 입력하세요.",
-  "shape.radius.aria": "모서리 반경",
-  "shape.motion.aria": "애니메이션 속도",
   "shape.opt.sharp": "각짐",
   "shape.opt.soft": "부드럽게",
   "shape.opt.off": "끔",

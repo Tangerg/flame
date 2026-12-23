@@ -27,8 +27,7 @@ import {
   RecordSummary,
   RecordBody,
   type Fact,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
   Button,
   Tooltip,
   Icon,
@@ -358,25 +357,22 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
           }
         >
           <Hang>
-            <ToggleButtonGroup
+            <SegmentedControl
               aria-label={t("signal.label")}
-              disallowEmptySelection
-              value={[signal]}
-              onValueChange={([value]) =>
-                value !== undefined && setSignal(value as Signal)
-              }
+              value={signal}
+              onValueChange={setSignal}
             >
               {(["spans", "metrics", "logs"] as const).map((value) => (
-                <ToggleButton key={value} value={value}>
+                <SegmentedControl.Item key={value} value={value}>
                   {read.snapshot
                     ? t("signal.count", {
                         signal: t(`signal.${value}`),
                         count: read.snapshot[value].length,
                       })
                     : t(`signal.${value}`)}
-                </ToggleButton>
+                </SegmentedControl.Item>
               ))}
-            </ToggleButtonGroup>
+            </SegmentedControl>
           </Hang>
         </Toolbar>
       }

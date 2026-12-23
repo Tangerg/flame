@@ -1,11 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { Slider, ToggleButtonGroup, ToggleButton } from "@flame/ui";
-import { useT } from "@/lib/i18n/index";
+import { Slider } from "@flame/ui";
 import {
   PAPER_TEXTURES,
   useAppearance,
   useAppearanceEdit,
 } from "@/features/theme/public/appearance";
+import { SettingChoice } from "@/ui/settings/SettingChoice";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
@@ -17,7 +17,6 @@ const TEXTURE_OPTIONS = PAPER_TEXTURES.map((texture) => ({
 }));
 
 export function PaperTextureSection() {
-  const t = useT();
   const textureField = useSettingsField(APPEARANCE_FIELDS.paperTexture);
   const strengthField = useSettingsField(APPEARANCE_FIELDS.textureStrength);
   const paperTexture = useAppearance((s) => s.paperTexture);
@@ -27,33 +26,16 @@ export function PaperTextureSection() {
 
   return (
     <>
-      <SettingRow label={textureField.label}>
-        <ToggleButtonGroup
-          isDetached
-          className={stylex.props(ss.segmented).className}
-          aria-label={textureField.label}
-          disallowEmptySelection
-          value={[paperTexture]}
-          onValueChange={([next]) => next !== undefined && setPaperTexture(next)}
-        >
-          {TEXTURE_OPTIONS.map((option) => (
-            <ToggleButton
-              key={option.value}
-              ref={
-                option.value === paperTexture
-                  ? (control) => {
-                      textureField.ref.current = control;
-                      if (!hasTexture) strengthField.ref.current = control;
-                    }
-                  : undefined
-              }
-              value={option.value}
-            >
-              {t(option.label)}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
-      </SettingRow>
+      <SettingChoice
+        ref={(control) => {
+          textureField.ref.current = control;
+          if (!hasTexture) strengthField.ref.current = control;
+        }}
+        label={textureField.label}
+        options={TEXTURE_OPTIONS}
+        value={paperTexture}
+        onValueChange={setPaperTexture}
+      />
       {hasTexture && (
         <SettingRow label={strengthField.label}>
           <div {...stylex.props(ss.range)}>

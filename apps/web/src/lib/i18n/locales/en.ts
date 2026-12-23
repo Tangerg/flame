@@ -527,8 +527,6 @@ export const en = {
   "plugins.errorSource.command": "command",
   "plugins.errorSource.other": "other",
   "connection.error.invalidUrl": "Enter a full address starting with http:// or https://.",
-  "shape.radius.aria": "Corner radius",
-  "shape.motion.aria": "Animation speed",
   "shape.opt.sharp": "Sharp",
   "shape.opt.soft": "Soft",
   "shape.opt.off": "Off",

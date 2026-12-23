@@ -21,6 +21,7 @@ import {
   Slider,
   Switch,
   TextArea,
+  SegmentedControl,
   ToggleButton,
   ToggleButtonGroup,
 } from "@flame/ui";
@@ -376,16 +377,32 @@ export const controls = {
         )}
         {!matches.length ? (
           t("data.empty")
+        ) : props.displayStyle === "chips" && !multiple ? (
+          <SegmentedControl
+            aria-labelledby={labelId}
+            aria-describedby={description}
+            value={value[0] ?? null}
+            onValueChange={(next) =>
+              props.setValue(next === null ? [] : [next])
+            }
+            disabled={props.disabled}
+            size="sm"
+          >
+            {matches.map((option) => (
+              <SegmentedControl.Item key={option.value} value={option.value}>
+                {text(option.label)}
+              </SegmentedControl.Item>
+            ))}
+          </SegmentedControl>
         ) : props.displayStyle === "chips" ? (
           <ToggleButtonGroup
             aria-labelledby={labelId}
             aria-describedby={description}
             value={value}
-            multiple={multiple}
-            disallowEmptySelection={!multiple}
+            multiple
             onValueChange={props.setValue}
             disabled={props.disabled}
-            isDetached={multiple}
+            isDetached
             size="sm"
             style={{
               flexWrap: "wrap",

@@ -480,8 +480,6 @@
   "plugins.errorSource.command": "comando",
   "plugins.errorSource.other": "otro",
   "connection.error.invalidUrl": "Introduce una dirección completa que empiece por http:// o https://.",
-  "shape.radius.aria": "Radio de esquina",
-  "shape.motion.aria": "Velocidad de animación",
   "shape.opt.sharp": "Marcadas",
   "shape.opt.soft": "Suaves",
   "shape.opt.off": "Desactivado",

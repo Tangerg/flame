@@ -8,8 +8,7 @@ import {
   PanelSection,
   Toolbar,
   Input,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
 } from "@flame/ui";
 import { type CellValue } from "../contracts/content";
 import {
@@ -417,23 +416,21 @@ export function WorkbookStudio({
           }}
         >
           {layout.sheets.length > 1 && (
-            <ToggleButtonGroup
+            <SegmentedControl
               aria-label={t("sheets.list")}
-              disallowEmptySelection
-              value={[sheet.id]}
-              onValueChange={([value]) => {
-                if (value === undefined) return;
+              value={sheet.id}
+              onValueChange={(value) => {
                 setSheetId(value);
                 edit(undefined);
                 select({ row: 1, column: 1 }, false);
               }}
             >
               {layout.sheets.map((entry) => (
-                <ToggleButton key={entry.id} value={entry.id}>
+                <SegmentedControl.Item key={entry.id} value={entry.id}>
                   {entry.name}
-                </ToggleButton>
+                </SegmentedControl.Item>
               ))}
-            </ToggleButtonGroup>
+            </SegmentedControl>
           )}
           <Input
             aria-label={t("sheets.formula", { ref: focusRef })}

@@ -7,6 +7,7 @@ import {
   Meter,
   NumberField,
   ProgressBar,
+  SegmentedControl,
   Slider,
   Chip,
   ToggleButtonGroup,
@@ -24,29 +25,55 @@ import type { LabExampleProps } from "./story";
 
 const INITIAL_PROGRESS = 40;
 const STEPPED_INCREMENT = 10;
+const SIGNALS = ["trace", "metrics", "logs"] as const;
+
+export function SegmentedControlExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [value, setValue] = useState<(typeof SIGNALS)[number]>("trace");
+  const sizes = variant === views.sizes.id ? (["sm", "md"] as const) : (["md"] as const);
+  return (
+    <div {...stylex.props(styles.stack)}>
+      {sizes.map((size) => (
+        <SegmentedControl
+          key={size}
+          size={size}
+          disabled={variant === views.disabled.id}
+          aria-label={copy.diagnostics}
+          value={value}
+          onValueChange={(next) => {
+            setValue(next);
+            observe("valueChange", next);
+          }}
+        >
+          {SIGNALS.map((signal) => (
+            <SegmentedControl.Item key={signal} value={signal}>
+              {copy[signal]}
+            </SegmentedControl.Item>
+          ))}
+        </SegmentedControl>
+      ))}
+    </div>
+  );
+}
+
 export function ToggleButtonGroupExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const options = [
-    { value: "trace", label: copy.trace },
-    { value: "metrics", label: copy.metrics },
-    { value: "logs", label: copy.logs },
-  ] as const;
-  const [value, setValue] = useState<(typeof options)[number]["value"]>("trace");
+  const [value, setValue] = useState<string[]>(["trace", "logs"]);
   return (
     <ToggleButtonGroup
+      multiple
+      isDetached
       disabled={variant === views.disabled.id}
       aria-label={copy.diagnostics}
-      disallowEmptySelection
-      value={[value]}
-      onValueChange={([next]) => {
-        if (next === undefined) return;
+      value={value}
+      onValueChange={(next) => {
         setValue(next);
-        observe("valueChange", next);
+        observe("valueChange", next.join(", "));
       }}
     >
-      {options.map((option) => (
-        <ToggleButton key={option.value} value={option.value}>
-          {option.label}
+      {SIGNALS.map((signal) => (
+        <ToggleButton key={signal} value={signal}>
+          {copy[signal]}
         </ToggleButton>
       ))}
     </ToggleButtonGroup>

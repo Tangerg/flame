@@ -145,13 +145,32 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SelectExample })),
   },
   {
+    id: "segmented-control",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SegmentedControl", "zh-CN": "分段控件 SegmentedControl" },
+    summary: {
+      en: "Pick one of a few short choices and watch the thumb follow pointer and arrow keys.",
+      "zh-CN": "在少数几个短选项中选择一项，观察滑块随指针与方向键移动。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/segmented-control.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.sizes, views.disabled],
+    load: () =>
+      import("./foundationFeedback").then((module) => ({
+        default: module.SegmentedControlExample,
+      })),
+  },
+  {
     id: "toggle-button-group",
     kind: "component",
     panel: "foundation",
     title: { en: "ToggleButtonGroup", "zh-CN": "切换按钮组 ToggleButtonGroup" },
     summary: {
-      en: "Switch the local selection with real toggle-group keyboard behavior.",
-      "zh-CN": "使用真实切换组键盘行为切换本地选择。",
+      en: "Turn several independent options on or off within one keyboard group.",
+      "zh-CN": "在同一键盘组内，分别打开或关闭多个独立选项。",
     },
     group: groups.controls,
     source: "packages/ui/src/toggle-button.tsx",

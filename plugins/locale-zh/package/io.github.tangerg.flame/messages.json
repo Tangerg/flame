@@ -506,8 +506,6 @@
   "plugins.errorSource.command": "命令",
   "plugins.errorSource.other": "其他",
   "connection.error.invalidUrl": "请输入以 http:// 或 https:// 开头的完整地址。",
-  "shape.radius.aria": "圆角",
-  "shape.motion.aria": "动画速度",
   "shape.opt.sharp": "锐利",
   "shape.opt.soft": "柔和",
   "shape.opt.off": "关闭",

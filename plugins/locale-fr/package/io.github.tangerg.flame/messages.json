@@ -480,8 +480,6 @@
   "plugins.errorSource.command": "commande",
   "plugins.errorSource.other": "autre",
   "connection.error.invalidUrl": "Saisissez une adresse complète commençant par http:// ou https://.",
-  "shape.radius.aria": "Rayon des coins",
-  "shape.motion.aria": "Vitesse d’animation",
   "shape.opt.sharp": "Nets",
   "shape.opt.soft": "Doux",
   "shape.opt.off": "Désactivées",

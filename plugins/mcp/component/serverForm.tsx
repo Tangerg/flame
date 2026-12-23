@@ -22,8 +22,7 @@ import {
   isImeKey,
   RecordForm,
   Input,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
   AlertDialog,
 } from "@flame/ui";
 import type { MCPServer } from "@flame/runtime-client/wire";
@@ -192,20 +191,19 @@ export function ServerForm({
           />
         </FormField>
         <FormGroup label={t("mcp.form.transport.aria")}>
-          <ToggleButtonGroup
+          <SegmentedControl
             disabled={busy}
             aria-label={t("mcp.form.transport.aria")}
-            disallowEmptySelection
-            value={[draft.transport]}
-            onValueChange={([value]) =>
-              value !== undefined && updateDraft("transport", value)
-            }
+            value={draft.transport}
+            onValueChange={(value) => updateDraft("transport", value)}
           >
-            <ToggleButton value="stdio">
+            <SegmentedControl.Item value="stdio">
               {t("mcp.transport.stdio")}
-            </ToggleButton>
-            <ToggleButton value="http">{t("mcp.transport.http")}</ToggleButton>
-          </ToggleButtonGroup>
+            </SegmentedControl.Item>
+            <SegmentedControl.Item value="http">
+              {t("mcp.transport.http")}
+            </SegmentedControl.Item>
+          </SegmentedControl>
         </FormGroup>
       </FormRow>
 

@@ -11,10 +11,9 @@ import {
   isImeKey,
   PanelSection,
   Popover,
+  SegmentedControl,
   vocab,
   Input,
-  ToggleButtonGroup,
-  ToggleButton,
 } from "@flame/ui";
 import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
 import { useRuntime, type RuntimeEndpointRejection } from "@/features/connection/public/endpoint";
@@ -374,25 +373,25 @@ export function ConnectionPane() {
           }}
         >
           <FormGroup label={modeField.label}>
-            <ToggleButtonGroup
+            <SegmentedControl
+              aria-label={modeField.label}
               disabled={registering}
-              isDetached
-              className={stylex.props(ss.segmented).className}
-              disallowEmptySelection
-              value={[registration ? "registered" : "direct"]}
-              onValueChange={([value]) => {
-                if (value === undefined) return;
-                setMode(value);
+              value={registration ? "registered" : "direct"}
+              onValueChange={(next) => {
+                setMode(next);
                 setFailure(null);
               }}
             >
-              <ToggleButton value="direct" ref={registration ? undefined : modeField.ref}>
+              <SegmentedControl.Item value="direct" ref={registration ? undefined : modeField.ref}>
                 {t("settings.connection.direct")}
-              </ToggleButton>
-              <ToggleButton value="registered" ref={registration ? modeField.ref : undefined}>
+              </SegmentedControl.Item>
+              <SegmentedControl.Item
+                value="registered"
+                ref={registration ? modeField.ref : undefined}
+              >
                 {t("settings.connection.registerRemote")}
-              </ToggleButton>
-            </ToggleButtonGroup>
+              </SegmentedControl.Item>
+            </SegmentedControl>
           </FormGroup>
           <FormField label={urlField.label}>
             <Input

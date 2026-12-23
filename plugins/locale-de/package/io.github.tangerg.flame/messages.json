@@ -472,8 +472,6 @@
   "plugins.errorSource.command": "Befehl",
   "plugins.errorSource.other": "Sonstiges",
   "connection.error.invalidUrl": "Geben Sie eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
-  "shape.radius.aria": "Eckenradius",
-  "shape.motion.aria": "Animationsgeschwindigkeit",
   "shape.opt.sharp": "Scharf",
   "shape.opt.soft": "Weich",
   "shape.opt.off": "Aus",

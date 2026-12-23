@@ -1,13 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
-import {
-  Button,
-  Metadata,
-  Toolbar,
-  Chip,
-  ToggleButtonGroup,
-  ToggleButton,
-} from "@flame/ui";
+import { Button, Metadata, Toolbar, Chip, SegmentedControl } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import {
   DEFAULT_PARAGRAPH_STYLE,
@@ -200,19 +193,18 @@ function StyleChoice({
   t: Translate;
 }) {
   return (
-    <ToggleButtonGroup
+    <SegmentedControl
       disabled={disabled}
       aria-label={t("docs.style")}
-      disallowEmptySelection
-      value={[styleOf(value) as ParagraphStyle]}
-      onValueChange={([next]) => next !== undefined && onChange(next)}
+      value={styleOf(value) as ParagraphStyle}
+      onValueChange={onChange}
     >
       {PARAGRAPH_STYLES.map((style) => (
-        <ToggleButton key={style} value={style}>
+        <SegmentedControl.Item key={style} value={style}>
           {t(`docs.style.${style}`)}
-        </ToggleButton>
+        </SegmentedControl.Item>
       ))}
-    </ToggleButtonGroup>
+    </SegmentedControl>
   );
 }
 

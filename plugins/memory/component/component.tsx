@@ -31,8 +31,7 @@ import {
   vocab,
   Label,
   ListBox,
-  ToggleButtonGroup,
-  ToggleButton,
+  SegmentedControl,
   Tooltip,
 } from "@flame/ui";
 import { type CommandPresentation, type Edit, type Scope } from "./types";
@@ -309,20 +308,19 @@ function MemoryToolbar({
   return (
     <Toolbar label={t("nav.label")}>
       <Hang>
-        <ToggleButtonGroup
+        <SegmentedControl
           disabled={locked || editing}
           aria-label={t("segment.label")}
-          disallowEmptySelection
-          value={[scope]}
-          onValueChange={([value]) =>
-            value !== undefined && onScope(value as Scope)
-          }
+          value={scope}
+          onValueChange={onScope}
         >
-          <ToggleButton value="project">
+          <SegmentedControl.Item value="project">
             {t(`segment.${scopeLabel("project")}`)}
-          </ToggleButton>
-          <ToggleButton value="user">{t("segment.user")}</ToggleButton>
-        </ToggleButtonGroup>
+          </SegmentedControl.Item>
+          <SegmentedControl.Item value="user">
+            {t("segment.user")}
+          </SegmentedControl.Item>
+        </SegmentedControl>
       </Hang>
       <Button
         variant={editing ? "outline" : "primary"}
