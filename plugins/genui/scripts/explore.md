@@ -34,8 +34,9 @@ detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",
   button with `?required` and send only the intended fields of that record.
   A missing or ambiguous record stops an action that uses the lookup.
 - Use row-relative fields such as `measurement/value`. Keep identifiers and
-  exact decimals as strings. Give quantities a unit. Missing values differ
-  from zero. Use `is` for exact equality, `in` with selected choices, and
+  exact decimals as strings. Put units in column and detail labels. Each
+  Facts entry takes only `label` and `value`. Missing values differ from
+  zero. Use `is` for exact equality, `in` with selected choices, and
   `gt`, `gte`, `lt`, `lte`, `eq`, `neq` for numeric comparisons.
 - For a threshold use `filter(matches,"distance","gte",$/draft/min)`.
   For a ranked subset use `slice(sort(matches, "distance", "desc", "quantity"), 0, 3)`.
