@@ -1,11 +1,13 @@
 # Edit a checklist or line items
 
-Use a template over a draft list. Each record needs a distinct immutable
+For fixed tasks that only need ticking, use CheckBox with the actual
+task label. Add editing or move buttons only if requested.
+For reorderable tasks, use a template over a draft list. Each record needs a distinct immutable
 string id. Relative bindings edit the current item. An action takes the
 quoted list path and the row's $id. Only @index() depends on position.
 
 ```a2ui render
-root = Column([progress, tasks, reset])
+root = Column([progress, tasks])
 $/draft/tasks = [{id:"design",label:"Sketch",done:false},{id:"review",label:"Review",done:false}]
 count = aggregate($/draft/tasks,"count")
 doneCount = aggregate($/draft/tasks,"count","done")
@@ -19,8 +21,6 @@ up = Button(upLabel, "borderless", move("/draft/tasks", $id, "up"), disabled=equ
 upLabel = Text("Move up")
 down = Button(downLabel, "borderless", move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))
 downLabel = Text("Move down")
-reset = Button(resetLabel, action=Event("resetDraft"))
-resetLabel = Text("Reset tasks")
 ```
 
 Use `append("/draft/tasks",{label:"New task",done:false})` or
@@ -31,9 +31,9 @@ weighted total. ProgressIndicator tracks completed work. Meter shows shares.
 
 ## Additional signatures
 
-• List(children, direction? (static), align? (static), weight? (static), visible?)  direction="vertical"|"horizontal"  align="start"|"center"|"end"|"stretch"
-• CheckBox(label, value, weight? (static), disabled?, visible?, checks? (static))
-• ProgressIndicator(label, value, max?, visible?)
+• List(children, direction?*, align?*, weight?*, visible?)  direction="vertical"|"horizontal"  align="start"|"center"|"end"|"stretch"
+• CheckBox(label, value, weight?*, disabled?, visible?, checks?*)
+• Row(children, justify?*, align?*, weight?*, visible?)  justify="center"|"end"|"spaceAround"|"spaceBetween"|"spaceEvenly"|"start"|"stretch"  align="start"|"center"|"end"|"stretch"
 • ButtonGroup(children, label, visible?)
 • append(path, item)
 • remove(path, id)

@@ -29,9 +29,10 @@ import {
 import { expressions, localActions } from "./functions.ts";
 import { recordFunctions, selectionSchema } from "./records.ts";
 import { actionPattern } from "./operations.ts";
+import { sliderHandle } from "./slider.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v8";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v9";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -271,15 +272,7 @@ const inputs = {
     schema: SliderApi.schema.extend({
       playback: z.enum(["steps", "motion"]).optional(),
       diagram: componentId().optional(),
-      handle: z
-        .object({
-          axis: z.enum(["x", "y", "radius"]),
-          x: z.number().finite(),
-          y: z.number().finite(),
-          scale: z.number().finite().positive().optional(),
-        })
-        .strict()
-        .optional(),
+      handle: sliderHandle.optional(),
     }),
   }),
   switch: control({ name: "Switch", schema: CheckBoxApi.schema }),

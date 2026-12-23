@@ -103,12 +103,10 @@ export function RecordedImage({
   source: string;
   description: string;
 }) {
-  const { readImage, t } = useDisplay();
+  const { images, t } = useDisplay();
   const alt = typeof description === "string" ? description : "";
-  if (typeof source !== "string")
+  if (typeof source !== "string" || images === "unavailable")
     return <ImageNotice label={alt} detail={t("image.unavailable")} />;
-  if (!readImage) return <ImagePlaceholder alt={alt} />;
-  return (
-    <PreviewImage key={source} source={source} alt={alt} read={readImage} />
-  );
+  if (images === "loading") return <ImagePlaceholder alt={alt} />;
+  return <PreviewImage key={source} source={source} alt={alt} read={images} />;
 }

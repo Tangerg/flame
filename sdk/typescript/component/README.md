@@ -197,7 +197,12 @@ and render the public explanation with `failureText`.
 - Render captured results with `@flame/component-sdk/recorded-result`.
   `interaction.submit` sends Agent input referring to the original Run and
   Item. An `accepted` submission identifies the new input. For `unknown`,
-  keep the key and call `recover()` on the original submission.
+  keep the key and call `recover()` on the original submission. Subscribe
+  with `interaction.subscribe` and read `interaction.pending()` on mount
+  and changes. While observing, wait for the receipt. After remounting
+  the same assistant block in the same Runtime, use the current mount's
+  pending handle to recover an unknown receipt. A retired mount cannot
+  submit or recover. Never submit a second input for an unknown receipt.
 - Client effects register commands, composer hints, text-selection actions
   and Session reviews through the context. Return the unregister functions
   on cleanup. `subscribeRootRunSettlements` observes settled Runs.

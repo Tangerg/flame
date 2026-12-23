@@ -370,7 +370,7 @@ class ComponentInstance {
     const component = Object.freeze({ ...this.sources.component });
     const runtime = this.sources.runtime;
     const workspace = this.sources.workspace && capturedWorkspace(this.sources.workspace);
-    const { toolResult, message, blockId } = this.sources;
+    const { toolResult, message, block } = this.sources;
     const origin = toolResult
       ? {
           sessionId: toolResult.sessionId,
@@ -378,13 +378,13 @@ class ComponentInstance {
           runId: toolResult.runId,
           itemId: toolResult.id,
         }
-      : blockId && message?.runId
+      : block && message?.runId
         ? {
             sessionId: message.sessionId,
             historyId: message.historyId,
             runId: message.runId,
             itemId: message.itemId,
-            blockId,
+            block,
           }
         : undefined;
     const context: HostContext = Object.freeze({
@@ -654,7 +654,7 @@ export function RenderingComponent(
     generation,
     file,
     message,
-    blockId,
+    block,
     toolResult,
     submitInput,
     composer,
@@ -683,7 +683,7 @@ export function RenderingComponent(
         generation,
         file,
         message,
-        blockId,
+        block,
         toolResult,
         submitInput,
         composer,
@@ -717,7 +717,7 @@ export function RenderingComponent(
       generation,
       file,
       message,
-      blockId,
+      block,
       toolResult,
       submitInput,
       composer,
@@ -794,7 +794,7 @@ type ComponentSources = Pick<
   sessionId?: string;
   historyId?: string;
   message?: CapturedMessage;
-  blockId?: string;
+  block?: { id: string; identity: object };
   file?: CapturedFile;
   toolResult?: CapturedToolResult;
   submitInput?: SubmitCapturedAgentInput;
@@ -963,6 +963,10 @@ export function InstalledAssistantBlock({
   ...props
 }: InstalledComponentProps & AssistantBlockProps) {
   const submit = useSubmitCapturedAgentInput();
+  const block = useMemo(
+    () => ({ id: input.id, identity: input.identity }),
+    [input.id, input.identity],
+  );
   const message = useMemo<CapturedMessage>(
     () =>
       Object.freeze({
@@ -980,7 +984,7 @@ export function InstalledAssistantBlock({
       sessionId={sessionId}
       historyId={historyId}
       message={message}
-      blockId={input.id}
+      block={block}
       input={input}
       submitInput={input.closed && input.status === "complete" ? submit : undefined}
     />

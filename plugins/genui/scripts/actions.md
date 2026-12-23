@@ -1,7 +1,8 @@
 # Installed plugin actions
 
 Use these steps only for a button that should invoke a real method.
-For a form that continues the conversation use `followup`.
+For a message alone use the collect page. If the user wants no operation
+or provides all the data, skip discovery. Never invoke a method to preview it.
 
 1. Find `genui_operations` with `search_tools`. List methods with a short
    `query` from the plugin name, contribution or method. It matches a
@@ -60,18 +61,3 @@ of the command before confirmation. A hidden key alone is insufficient.
 If discovery is declined or the method cannot be identified, omit its button
 and explain what is missing. A follow-up message cannot authorize a command.
 Never represent a selection as an executed action.
-
-For a plain follow-up, send just the selected record ID. This example makes
-no installed call. An installed command must instead use the captured action
-and its actual input schema from step 3.
-
-```a2ui render
-root = Column([list, send])
-$/data/reviews = [{id:"r1",title:"First draft"},{id:"r2",title:"Second draft"}]
-$/draft/id = ""
-choice = {field:"id",value:$/draft/id}
-list = DataTable("Reviews", [{field:"title",label:"Draft",kind:"rowHeader"}], $/data/reviews, selection=choice)
-current = lookup($/data/reviews, choice)
-send = Button(label, "primary", Event("followup", {message:"Discuss the selected review",payload:{id:get(current,"id")}}), ?required(current,"Choose a review."))
-label = Text("Discuss this review")
-```

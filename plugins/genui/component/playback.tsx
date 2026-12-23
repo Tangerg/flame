@@ -6,37 +6,32 @@ import {
   Play,
   RotateLeft,
 } from "@flame/icons/react";
-import { Button, isConcealed, useContentVisible } from "@flame/ui";
+import { Button, Tooltip, isConcealed, useContentVisible } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
+import type { SliderRange } from "../contracts/slider";
 import { useDisplay } from "./display";
 
 export function Playback({
-  min,
-  max,
-  steps,
+  range,
   value,
   disabled,
   mode,
   onChange,
 }: {
-  min: number;
-  max: number;
-  steps: number;
+  range: SliderRange;
   value: number;
   disabled: boolean;
   mode: "steps" | "motion";
   onChange: (value: number) => void;
 }) {
-  const { t } = useDisplay();
+  const { t, playback } = useDisplay();
   const visible = useContentVisible();
   const toggle = useRef<HTMLButtonElement>(null);
   const [playing, setPlaying] = useState(false);
-  const index = Math.round(((value - min) / (max - min)) * steps);
-  const end = index >= steps;
+  const index = range.index(value);
+  const end = index >= range.steps;
   function move(to: number) {
-    onChange(
-      to <= 0 ? min : to >= steps ? max : min + ((max - min) / steps) * to,
-    );
+    onChange(range.at(to));
   }
   const advance = useEffectEvent(() => {
     const button = toggle.current;
@@ -62,16 +57,12 @@ export function Playback({
     const doc = button.ownerDocument;
     const win = doc.defaultView!;
     const stop = () => setPlaying(false);
-    const interrupt = (event: Event) => {
-      if (!event.composedPath().includes(button)) stop();
-    };
+    playback.current?.stop();
+    playback.current = { button, stop };
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) stop();
     });
     observer.observe(button);
-    // A gesture on a linked chart, a reset or a new input takes precedence.
-    doc.addEventListener("pointerdown", interrupt, true);
-    doc.addEventListener("keydown", interrupt, true);
     doc.addEventListener("visibilitychange", stop);
     win.addEventListener("pagehide", stop);
     const motion = win.matchMedia("(prefers-reduced-motion: reduce)");
@@ -83,13 +74,12 @@ export function Playback({
     return () => {
       win.clearInterval(timer);
       observer.disconnect();
-      doc.removeEventListener("pointerdown", interrupt, true);
-      doc.removeEventListener("keydown", interrupt, true);
+      if (playback.current?.button === button) playback.current = null;
       doc.removeEventListener("visibilitychange", stop);
       win.removeEventListener("pagehide", stop);
       motion.removeEventListener("change", stop);
     };
-  }, [playing, visible, disabled, end, mode]);
+  }, [playing, visible, disabled, end, mode, playback]);
   return (
     <div style={{ display: "flex", gap: token.space.s1, flexWrap: "wrap" }}>
       <Button
@@ -105,7 +95,7 @@ export function Playback({
         {playing ? <Pause /> : <Play />}
         {playing ? t("playback.pause") : t("playback.play")}
       </Button>
-      <Button
+      <Tooltip.Button
         variant="ghost"
         isIconOnly
         size="sm"
@@ -117,8 +107,8 @@ export function Playback({
         }}
       >
         <ChevronLeft />
-      </Button>
-      <Button
+      </Tooltip.Button>
+      <Tooltip.Button
         variant="ghost"
         isIconOnly
         size="sm"
@@ -130,8 +120,8 @@ export function Playback({
         }}
       >
         <ChevronRight />
-      </Button>
-      <Button
+      </Tooltip.Button>
+      <Tooltip.Button
         variant="ghost"
         isIconOnly
         size="sm"
@@ -143,7 +133,7 @@ export function Playback({
         }}
       >
         <RotateLeft />
-      </Button>
+      </Tooltip.Button>
     </div>
   );
 }

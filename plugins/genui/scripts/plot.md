@@ -1,11 +1,11 @@
 # Plot measurements
 
-Use Plot to show relationships that a table alone would hide. Name the unit
-and give every series a short label. Each series uses the same rows and unit.
+Use Plot to show relationships that a table alone would hide. Keep supplied units
+and give each series a short label. Each series uses the same rows and unit.
 Use one of these literal shapes in the series array.
 
-- `{kind:"line",field:"latency",label:"Median"}` for a trend. Use `area` to
-  fill to zero, `point` for independent observations, `bar` for grouped
+- `{kind:"line",field:"latency",label:"Median"}` for a trend. Use `kind:"area"` to
+  fill to zero, `kind:"point"` for separate observations, `kind:"bar"` for grouped
   comparisons with a zero baseline.
 - `{kind:"range",field:"start",endField:"end",label:"Working hours"}` spans two
   numbers per row, in ascending order. A category plot containing only ranges
@@ -13,23 +13,22 @@ Use one of these literal shapes in the series array.
 - Omit the axis for ordered categories. Use `"number"` for proportional
   spacing or `"time"` for ISO dates or timestamps with a zone. Numeric and
   time axes sort observations by position. A missing measure leaves a gap.
+  For scrubbing, bind selection directly. Omit a second slider over missing rows.
 - A threshold draws a rule and marks values at or above it. A band shades
   an interval. Neither removes observations. The reader can expand the exact
   values. Use Sparkline for a compact single trend.
 
 ```a2ui render
-root = Column([target, trend, detail])
+root = Column([target, trend])
 $/data/builds = [{date:"2026-05-01",p50:110,p95:180},{date:"2026-05-02",p50:95,p95:152},{date:"2026-05-21",p50:90,p95:139}]
 $/draft/date = "2026-05-21"
 $/draft/budget = 150
 choice = {field:"date",value:$/draft/date}
 target = Slider("Budget (ms)", 50, 250, $/draft/budget, steps=200)
 trend = Plot("Request latency (ms)", "date", [{kind:"line",field:"p50",label:"Median"},{kind:"line",field:"p95",label:"P95"}], $/data/builds, axis="time", selection=choice, threshold=$/draft/budget, band={from:80,to:120,label:"Target range"})
-selected = lookup($/data/builds, choice)
-detail = Facts([{label:"Build",value:get(selected,"date")},{label:"P95 (ms)",value:get(selected,"p95")}], visible=required(selected))
 ```
 
-Plot already inspects points. With `selection` a number or time axis
+Plot includes inspection and a table. Omit a duplicate table and readout. With `selection` a number or time axis
 also accepts horizontal dragging. Link other views to the same key. Use unique nonempty text keys or unique safe integers.
 Initialize a matching draft value. Use text for IDs. For a numeric sample
 linked to a slider, the step and bounds must match the available samples.
@@ -52,7 +51,7 @@ simulations. For grouped measurements, `groupBy(rows,"team","avg","ms")`
 returns a text `key` and numeric `value` for each team.
 
 ```a2ui render
-root = Column([rate, curve, hours, total])
+root = Column([rate, curve, hours])
 $/draft/rate = 2
 rate = Slider("Units per hour", 1, 5, $/draft/rate, steps=4)
 samples = sequence(0, 24, 2)
@@ -61,7 +60,6 @@ $/draft/hours = 12
 sample = {field:"value",value:$/draft/hours}
 curve = Plot("Estimated output over 24 hours", "value", [{kind:"line",field:"units",label:"Units"}], output, axis="number", selection=sample)
 hours = Slider("Hours", 0, 24, $/draft/hours, steps=12)
-total = Metric("At the selected hour", get(lookup(output,sample),"units"), "units")
 ```
 
 For an animated sweep, give the slider an integer division count and

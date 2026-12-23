@@ -73,11 +73,14 @@ function timeTicks(
   const day = 86_400_000;
   const format = new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
-    ...(duration >= day
+    ...(Math.floor(first / day) !== Math.floor(last / day)
       ? {
           month: "short",
           day: "numeric",
-          year: duration >= 300 * day ? "numeric" : undefined,
+          year:
+            new Date(first).getUTCFullYear() !== new Date(last).getUTCFullYear()
+              ? "numeric"
+              : undefined,
         }
       : {}),
     ...(duration < day * count

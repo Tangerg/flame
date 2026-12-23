@@ -11,8 +11,8 @@ import {
 const root = new URL("../package/skills/flame-genui/", import.meta.url);
 const common = [
   "Column",
-  "Row",
   "Grid",
+  "Tabs",
   "Text",
   "Button",
   "Slider",
@@ -20,6 +20,7 @@ const common = [
   "TextField",
   "Metric",
   "Meter",
+  "ProgressIndicator",
   "Diff",
   "required",
   "add",
@@ -27,13 +28,18 @@ const common = [
   "multiply",
   "divide",
   "round",
+  "min",
+  "max",
+  "abs",
+  "clamp",
+  "lerp",
   "compare",
   "equals",
   "select",
   "formatNumber",
   "formatCurrency",
 ];
-const math = ["power", "sqrt", "clamp", "abs", "min", "max", "mod", "lerp"];
+const math = ["power", "sqrt", "mod"];
 const angles = ["sinDeg", "cosDeg", "atan2Deg"];
 const selected = ["Facts", "lookup", "get"];
 const dates = [
@@ -75,7 +81,7 @@ const tasks = {
     ],
   },
   explore: {
-    goal: "Search, filter, sort exact numbers, group or inspect table rows",
+    goal: "Search, filter, sort, group, copy or inspect table rows",
     entries: [
       ...selected,
       "DataTable",
@@ -111,7 +117,7 @@ const tasks = {
     ],
   },
   explain: {
-    goal: "Draw, drag or animate diagrams and steps",
+    goal: "Diagrams, draggable tracks, traces, geometry, angles or playback",
     entries: [
       ...math,
       "Diagram",
@@ -119,7 +125,6 @@ const tasks = {
       "sequence",
       "derive",
       "ButtonGroup",
-      "Tabs",
       "Divider",
       "Icon",
       "Badge",
@@ -130,7 +135,7 @@ const tasks = {
     ],
   },
   review: {
-    goal: "Review recorded images or code",
+    goal: "Recorded images and revisions",
     entries: ["Image", "Switch", "Card", "Dialog", "Disclosure"],
   },
   collect: {
@@ -153,11 +158,11 @@ const tasks = {
     ],
   },
   checklist: {
-    goal: "Editable checklists, ordering, progress or totals",
+    goal: "Editable checklists and reordering",
     entries: [
       "List",
       "CheckBox",
-      "ProgressIndicator",
+      "Row",
       "ButtonGroup",
       "append",
       "remove",
@@ -204,7 +209,7 @@ function section(names) {
 const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
   name: "flame-genui",
   description:
-    "Give users controls directly in the reply when they want to adjust values, compare options, filter, search, sort or select records, switch views, explore charts, animate a diagram, step through a process, edit checklists or fill in forms. Use this even if they never mention UI. A2UI Express requires no code execution or workspace. Use Markdown for static answers.",
+    "Use A2UI Express when readers want to change values, shift dates, explore data, compare options, filter, sort, select, drag a diagram, control playback, edit lists, fill forms or toggle original and revised text in the reply. No code execution or workspace needed. Use Markdown for fixed answers.",
 });
 
 // The SDK's short signatures omit literal choices. Read them from its JSON
@@ -217,7 +222,7 @@ for (const [line, name] of skill.content.matchAll(/^• ([\w@]+)\(.*\)$/gm)) {
   const properties =
     schema.components[name]?.properties ??
     schema.functions[name]?.properties.args.properties;
-  const parts = [line];
+  const parts = [line.replaceAll(" (static)", "*")];
   for (const [key, { enum: values }] of Object.entries(properties ?? {})) {
     if (values)
       parts.push(

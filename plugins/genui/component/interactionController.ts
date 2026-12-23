@@ -3,12 +3,7 @@ import type {
   InteractionSubmission,
 } from "@flame/component-sdk";
 import { type PluginCommand } from "@flame/runtime-client";
-import {
-  captureJSONInput,
-  isJSONObject,
-  prettyJSON,
-  stringifyJSON,
-} from "@frame/sdk/json";
+import { captureJSONInput, isJSONObject, stringifyJSON } from "@frame/sdk/json";
 import type { InvocationTarget } from "@flame/runtime-client/wire";
 import type { ActionPayload, SurfaceModel } from "@a2ui/web_core";
 import { operationResultPath } from "../contracts/surfaceData";
@@ -18,41 +13,30 @@ import type { Operation } from "../contracts/operations";
 import { recordedOperations } from "./recordedOperations";
 
 type ReviewContent =
-  | { binding: InvocationTarget; input: string }
-  | { message: string; input: string };
+  | { binding: InvocationTarget; input: Record<string, unknown> }
+  | { message: string; input: unknown };
 type Review = ReviewContent & {
   approve(): void;
   cancel(): void;
 };
-type RecoveryView = { label: string; key: string };
-type FollowupRecovery = RecoveryView & {
-  recover(): Promise<void>;
-};
-
-type ForegroundView =
-  | { status: "idle" }
-  | { status: "running" }
-  | { status: "review"; review: Review }
-  | { status: "failed"; error: unknown }
-  | { status: "complete" };
-
+type RecoveryView = { label?: string; key: string };
+type Outcome = "idle" | "received" | "completed" | "sent";
 type Foreground =
-  | ForegroundView
-  | { status: "followupUnconfirmed"; recovery: FollowupRecovery };
-type Outcome = "idle" | "complete";
+  | { status: Outcome }
+  | { status: "running" | "unavailable" }
+  | { status: "review"; review: Review }
+  | { status: "failed"; error: unknown };
+
 type InteractionView = Readonly<
-  ForegroundView | { status: "unknown"; recoveries: readonly RecoveryView[] }
+  Foreground | { status: "unknown"; recoveries: readonly RecoveryView[] }
 >;
 
 const initializing = { status: "running" } as const;
 
-class UnconfirmedFollowup extends Error {
-  constructor(
-    readonly recovery: FollowupRecovery,
-    cause?: unknown,
-  ) {
-    super("genui: recover the original action before continuing", { cause });
-  }
+function submissionOutcome(result: InteractionSubmission): Outcome {
+  if (result.status === "retired")
+    throw new Error("genui: the original conversation input was retired");
+  return result.status === "accepted" ? "sent" : "idle";
 }
 
 class CanceledReview extends Error {}
@@ -82,6 +66,9 @@ export class InteractionController {
     this.#signal.addEventListener("abort", () => events.unsubscribe(), {
       once: true,
     });
+    const release = context.interaction?.subscribe(this.#project);
+    if (release)
+      this.#signal.addEventListener("abort", release, { once: true });
     if (ids.size) void this.#initialize(ids);
     else {
       this.#operations = new Map();
@@ -123,9 +110,11 @@ export class InteractionController {
     if (this.#signal.aborted) return;
     const foreground = this.#foreground;
     let view: InteractionView;
-    if (foreground.status === "followupUnconfirmed") {
-      const { label, key } = foreground.recovery;
-      view = { status: "unknown", recoveries: [{ label, key }] };
+    const input = this.#context.interaction?.pending();
+    if (input?.status === "observing") {
+      view = { status: "running" };
+    } else if (input?.status === "unknown") {
+      view = { status: "unknown", recoveries: [{ key: input.idempotencyKey }] };
     } else if (
       foreground.status === "running" ||
       foreground.status === "review"
@@ -141,7 +130,7 @@ export class InteractionController {
           view = {
             status: "unknown",
             recoveries: originals.map(({ id, command }) => ({
-              label: id,
+              label: this.#operations?.get(id)?.binding.operation ?? id,
               key: command.idempotencyKey,
             })),
           };
@@ -164,6 +153,10 @@ export class InteractionController {
       const operations = await this.#context.track(() =>
         recordedOperations(this.#context, ids, signal),
       );
+      if (!operations) {
+        this.#publish({ status: "unavailable" });
+        return;
+      }
       const commands = [...operations.values()].filter(
         ({ kind }) => kind === "command",
       );
@@ -220,7 +213,8 @@ export class InteractionController {
         throw new Error(
           "genui: followup requires explicit message and payload",
         );
-      const payloadJSON = stringifyJSON(payload);
+      const input = captureJSONInput(payload);
+      const payloadJSON = stringifyJSON(input);
       if (
         new TextEncoder().encode(message + payloadJSON).byteLength >
         limits.followupBytes
@@ -228,16 +222,13 @@ export class InteractionController {
         throw new Error("genui: followup exceeds model context capacity");
       // A query response can contain fields the user never saw. Review the
       // actual next-turn message before any installed data leaves this block.
-      if (this.#operations?.size)
-        await this.#review({ message, input: payloadJSON });
-      await this.#followup(
+      if (this.#operations?.size) await this.#review({ message, input });
+      return submissionOutcome(
         await this.#context.interaction.submit({
           action: message,
           payloadJSON,
         }),
-        name,
       );
-      return "complete";
     });
   }
 
@@ -248,13 +239,7 @@ export class InteractionController {
       this.#publish({ status: await run() });
     } catch (error) {
       if (this.#signal.aborted) return;
-      if (error instanceof UnconfirmedFollowup)
-        this.#publish({
-          status: "followupUnconfirmed",
-          recovery: error.recovery,
-        });
-      else if (error instanceof CanceledReview)
-        this.#publish({ status: "idle" });
+      if (error instanceof CanceledReview) this.#publish({ status: "idle" });
       else this.#publish({ status: "failed", error });
     }
   }
@@ -263,12 +248,10 @@ export class InteractionController {
     const view = this.#view;
     if (view.status !== "unknown") return;
     if (!view.recoveries.some((entry) => entry.key === key)) return;
-    const foreground = this.#foreground;
     await this.#guard(async () => {
-      if (foreground.status === "followupUnconfirmed") {
-        await foreground.recovery.recover();
-        return "complete";
-      }
+      const input = this.#context.interaction?.pending();
+      if (input?.status === "unknown" && input.idempotencyKey === key)
+        return submissionOutcome(await input.recover());
       const original = this.#commands().find(
         ({ command }) => command.idempotencyKey === key,
       );
@@ -280,28 +263,6 @@ export class InteractionController {
         ),
       );
     });
-  }
-
-  async #followup(result: InteractionSubmission, label: string): Promise<void> {
-    this.#signal.throwIfAborted();
-    if (result.status === "unknown") {
-      const recovery: FollowupRecovery = {
-        label,
-        key: result.idempotencyKey,
-        recover: async () => {
-          let settled: InteractionSubmission;
-          try {
-            settled = await result.recover();
-          } catch (cause) {
-            throw new UnconfirmedFollowup(recovery, cause);
-          }
-          await this.#followup(settled, label);
-        },
-      };
-      throw new UnconfirmedFollowup(recovery);
-    }
-    if (result.status === "retired")
-      throw new Error("genui: the original conversation input was retired");
   }
 
   async #intent(id: string): Promise<string> {
@@ -366,7 +327,7 @@ export class InteractionController {
       const intent = this.#commandIntents.get(id);
       if (intent === undefined)
         throw new Error("genui: the captured command intent is unavailable");
-      await this.#review({ binding: route, input: prettyJSON(input) });
+      await this.#review({ binding: route, input });
       if (this.#commands().length) return "idle";
       const { operation, ...binding } = route;
       const command = { operation, input };
@@ -424,7 +385,7 @@ export class InteractionController {
       });
       signal.throwIfAborted();
       model.set(path, { status: "success", data });
-      return "complete";
+      return this.#commandIntents.has(id) ? "completed" : "received";
     } catch (cause) {
       signal.throwIfAborted();
       if (

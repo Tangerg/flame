@@ -84,14 +84,18 @@ use `selectedKey` and `onSelectionChange` for a controlled choice. Passing
 
 With a selection handler, number and time plots support horizontal
 scrubbing to the nearest observation. A drag commits its last sample.
-A click still toggles the selection. Vertical touch gestures scroll.
+A click toggles an observed point. Gaps remain readable during preview.
+Supply localized `labels` for missing observations, previews, selection and
+keyboard instructions. The legend keeps a committed choice visible while
+exploring other samples. Vertical touch gestures scroll.
 
 A Diagram can include a filled polygon, dashed lines, dimension and callout
 labels or an angle with its own degree label. A controlled `handle` is a
-keyboard-accessible slider. Its origin is in view-box coordinates. The
-value times its scale offsets x or y. A radius handle moves to the right
-of its center and tracks pointer distance from that center. Supply one
-bounded value and step from the associated control.
+keyboard-accessible slider. Pass `start`, `end` and the fixed `cross`
+coordinate in view-box units. The first two map to `min` and `max` in
+either direction. A radius handle also takes its horizontal `center` and
+tracks pointer distance from that center. The owner supplies a bounded
+value and keyboard step and snaps changes using the associated control.
 
 `TextDiff` computes a word comparison in the reader's locale. For code it
 uses the Host's diff and source renderers. The changes view copies the

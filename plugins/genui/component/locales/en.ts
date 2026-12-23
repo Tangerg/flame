@@ -1,4 +1,37 @@
 export const en: Record<string, string> = {
+  "block.preview": "Building the interactive view…",
+  "block.stopped": "The reply stopped. You can still use this view locally.",
+  "block.wait": "You can edit now. Actions unlock when the reply finishes.",
+  "block.syntax":
+    "The interface has a syntax error. Ask for a corrected block.",
+  "block.catalog":
+    "An element or option is unsupported. Ask for a simpler view.",
+  "block.binding":
+    "Some inputs or data references are invalid. Ask for a corrected block.",
+  "block.capacity":
+    "This view exceeds the display limits. Ask for a smaller selection.",
+  "block.policy":
+    "This view violates the rendering rules. You can inspect its source.",
+  "data.copyMetric": "Copy {{label}}",
+  "data.copyFacts": "Copy details",
+  "data.actions": "Actions for {{label}}",
+  "data.copyTable": "Copy table as Markdown",
+  "data.copyRow": "Copy selected row as Markdown",
+  "data.hideSource": "Hide value sources",
+  "data.invalidRows": "Each row must be a record.",
+  "plot.preview": "Preview",
+  "plot.selected": "Selected",
+  "plot.navigate": "Preview with arrow keys. Press Enter or Space to select.",
+  "plot.noMeasures": "No measured values to plot. Check the data below.",
+  "interaction.received": "Query results received.",
+  "interaction.completed": "Command result received.",
+  "interaction.sent": "Message sent to this conversation.",
+  "interaction.unavailable":
+    "The recorded operation is unavailable. External actions are disabled.",
+  "interaction.details": "Technical details",
+  "interaction.contribution": "Contribution ID",
+  "interaction.release": "Release digest",
+  "interaction.digest": "Contract digest",
   "playback.play": "Play",
   "playback.pause": "Pause",
   "playback.previous": "Previous step",
@@ -8,7 +41,6 @@ export const en: Record<string, string> = {
   "interaction.messageDescription":
     "Check the message and data that will be sent to this conversation.",
   "interaction.sendMessage": "Send message",
-  "block.invalid": "This interface could not be displayed.",
   "block.incomplete": "Generation stopped before the interface was ready.",
   "block.source": "View original source",
   "data.noTotal": "No total to divide by",
@@ -23,7 +55,8 @@ export const en: Record<string, string> = {
   "choice.label": "Options",
   "choice.filter": "Filter options",
   "date.label": "Date or time",
-  "data.hiddenSelection": "Selected row {{key}} is outside this view.",
+  "data.hiddenSelection": "The selected row is outside this view.",
+  "data.selectRow": "Select row {{number}}",
   "data.clearSelection": "Clear selection",
   "data.invalidKeys":
     "Each row needs a unique key matching the selection type. Use nonempty text or safe integers.",
@@ -37,7 +70,7 @@ export const en: Record<string, string> = {
   "diff.revised": "Revised",
   "diff.copyOriginal": "Copy original",
   "diff.copyRevised": "Copy revision",
-  "diff.copied": "Copied",
+  "copy.done": "Copied",
   "diff.unchanged": "The versions are identical.",
   "diff.tooLarge":
     "The changes are too extensive to highlight. Open either version to read it.",
@@ -51,7 +84,6 @@ export const en: Record<string, string> = {
   "dialog.close": "Close",
   "interaction.running": "Waiting for the operation…",
   "interaction.failed": "The operation failed.",
-  "interaction.complete": "Action accepted.",
   "interaction.unknown":
     "The original action hasn’t been confirmed. Recover it before submitting again.",
   "interaction.recover": "Recover original action",

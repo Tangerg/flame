@@ -425,7 +425,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     30_000,
   );
 
-  it("keeps the assistant block origin and exact payload on a followup", async () => {
+  it("recovers the same assistant followup with its exact payload after remount", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
     const seed = await fixture.client.runs.start({
@@ -440,10 +440,28 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         item.state === "settled" && item.body.type === "message" && item.body.blocks.length > 0,
     );
     if (!assistant) throw new Error("missing delivered answer");
-    const web = openWebSession(fixture.client, sessionId);
+    let lost = false;
+    let offline = true;
+    const dispatched: string[] = [];
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (offline && lost && method === "commands.get")
+        throw new Error("receipt lookup interrupted");
+      const response = await fetch(url, init);
+      if (method === "runs.start") {
+        dispatched.push(rpcCommandKey(init?.body) ?? "");
+        if (offline) {
+          await response.text();
+          lost = true;
+          throw new Error("accepted assistant input reply interrupted");
+        }
+      }
+      return response;
+    });
+    const web = openWebSession(client, sessionId);
     const unbind = bindAgentSession(
       web.agent.sessionDependencies(),
-      () => fixture.client,
+      () => client,
       sessionId,
       () => {},
     );
@@ -461,21 +479,38 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const synchronize = web.agent.dependencies.view.getSession(sessionId)?.synchronize;
       if (!synchronize) throw new Error("missing session binding");
       await within(synchronize("after-live"), "the assistant source session");
-      const interaction = captureInteraction(
-        fixture.client,
-        (id, input, signal) => submitCapturedAgentInput(web.agent.dependencies, id, input, signal),
-        {
-          sessionId,
-          historyId: seed.historyId,
-          runId: seed.runId,
-          itemId: assistant.id,
-          blockId: "review-block",
-        },
-        scope.abortSignal,
-        scope.track,
-      );
+      const block = { id: "review-block", identity: Object.freeze({}) };
+      const mount = (signal: AbortSignal) =>
+        captureInteraction(
+          client,
+          (id, input, signal) =>
+            submitCapturedAgentInput(web.agent.dependencies, id, input, signal),
+          { sessionId, historyId: seed.historyId, runId: seed.runId, itemId: assistant.id, block },
+          signal,
+          scope.track,
+        );
+      const first = new AbortController();
       const payloadJSON = '{"id":9007199254740993}';
-      const result = await interaction.submit({ action: "E2E_RUN review", payloadJSON });
+      const original = await mount(first.signal).submit({ action: "E2E_RUN review", payloadJSON });
+      if (original.status !== "unknown") throw new Error("expected an unresolved assistant input");
+      first.abort();
+      await expect(Promise.resolve().then(original.recover)).rejects.toThrow();
+      const current = mount(scope.abortSignal);
+      const pending = current.pending();
+      if (pending?.status !== "unknown") throw new Error("lost the pending assistant input");
+      expect(pending.idempotencyKey).toBe(original.idempotencyKey);
+      await expect(
+        Promise.resolve().then(() => current.submit({ action: "duplicate", payloadJSON })),
+      ).rejects.toThrow();
+      offline = false;
+      const transitions: string[] = [];
+      const unsubscribe = current.subscribe(() =>
+        transitions.push(current.pending()?.status ?? "settled"),
+      );
+      const result = await pending.recover();
+      unsubscribe();
+      expect(transitions).toEqual(["observing", "settled"]);
+      expect(dispatched).toEqual([original.idempotencyKey]);
       if (result.status !== "accepted") throw new Error("the followup was not accepted");
       await awaitRun(fixture.client, {
         sessionId,
@@ -503,6 +538,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       await stopKernel(host);
       unbind();
       web.dispose();
+      await client.close();
       await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30000);

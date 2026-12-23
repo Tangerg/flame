@@ -28,7 +28,8 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
     overflowWrap: "anywhere",
   },
-  title: { fontWeight: weight.medium },
+  title: { fontWeight: weight.medium, marginBlockEnd: space.s1 },
+  selected: { color: color.foreground, fontWeight: weight.medium },
   key: {
     display: "flex",
     flexWrap: "wrap",
@@ -56,21 +57,26 @@ const styles = stylex.create({
 
 export interface PlotProps extends PlotData {
   label: string;
-  missingLabel: string;
+  labels: {
+    missing: string;
+    preview: string;
+    selected: string;
+    navigate: string;
+  };
   selectedKey?: string;
   onSelectionChange?: (key: string | null) => void;
 }
 
 type Layout = ReturnType<typeof plotLayout>;
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 function shorten(label: string, capacity: number) {
   let length = 0;
-  let result = "";
-  for (const letter of label) {
-    length += /[^\x00-\xff]/u.test(letter) ? 1 : 0.62;
-    if (length > capacity)
-      return Array.from(result).slice(0, -1).join("") + "…";
-    result += letter;
+  let end = 0;
+  for (const { segment, index } of graphemes.segment(label)) {
+    length += /[^\x00-\xff]/u.test(segment) ? 1 : 0.62;
+    if (length <= capacity - 1) end = index + segment.length;
+    if (length > capacity) return label.slice(0, end) + "…";
   }
   return label;
 }
@@ -93,20 +99,27 @@ function Axes({ layout: l, font }: { layout: Layout; font: number }) {
       ))}
       {yTicks.map(({ at, label }, i) => (
         <text key={i} x={left - 6} y={at} textAnchor="end" dy="0.32em">
+          <title>{label}</title>
           {shorten(label, (left - 6) / font)}
         </text>
       ))}
       {xTicks.map(({ at, label }, i) => {
-        const width = (right - left) / xTicks.length;
+        // Bound every label by the midpoints to its neighbors, including
+        // irregular time ticks and a single centered observation.
+        const previous = xTicks[i - 1];
+        const next = xTicks[i + 1];
+        const before = previous ? (at - previous.at) / 2 : at - left;
+        const after = next ? (next.at - at) / 2 : right - at;
         const anchor =
-          at - left < width * 0.4
-            ? "start"
-            : right - at < width * 0.4
-              ? "end"
-              : "middle";
+          before < after / 2 ? "start" : after < before / 2 ? "end" : "middle";
+        const width =
+          anchor === "middle"
+            ? 2 * Math.min(before, after)
+            : Math.max(before, after);
         return (
           <text key={i} x={at} y={bottom + font * 1.45} textAnchor={anchor}>
-            {shorten(label, width / font)}
+            <title>{label}</title>
+            {shorten(label, width / font - 0.4)}
           </text>
         );
       })}
@@ -265,6 +278,7 @@ export function Plot(props: PlotProps) {
     rows,
     series,
     label,
+    labels,
     axis,
     band,
     threshold,
@@ -299,11 +313,12 @@ export function Plot(props: PlotProps) {
   const current = rows.findIndex((row) => row.key === cursor);
   const selected = rows.findIndex((row) => row.key === selectedKey);
   const focused = current >= 0 ? current : Math.max(0, selected);
-  const active =
-    hover ?? (cursor !== undefined ? rows[focused]?.key : selectedKey);
-  const readout =
-    rows.find((row) => row.key === active) ??
-    (isCompact ? rows.at(-1) : undefined);
+  const preview =
+    rows.find((row) => row.key === hover) ??
+    (cursor !== undefined ? rows[focused] : undefined);
+  const chosen = rows[selected];
+  const active = preview ?? chosen;
+  const readout = active ?? (isCompact ? rows.at(-1) : undefined);
   const scrub =
     !!onSelectionChange &&
     (axis === "number" || axis === "time") &&
@@ -311,8 +326,13 @@ export function Plot(props: PlotProps) {
   const press = useRef<{ id: number; x: number; dragged: boolean } | undefined>(
     undefined,
   );
-  const select = (key: string) =>
-    onSelectionChange?.(key === selectedKey ? null : key);
+  function selectable(row: PlotRow) {
+    return !scrub || row.values.some((value) => value !== undefined);
+  }
+  function select(row: PlotRow) {
+    if (selectable(row))
+      onSelectionChange?.(row.key === selectedKey ? null : row.key);
+  }
   function nearest(event: MouseEvent<SVGSVGElement>, skipGaps = false) {
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - bounds.left;
@@ -337,7 +357,7 @@ export function Plot(props: PlotProps) {
         best = i;
       }
     });
-    return rows[best]?.key;
+    return rows[best];
   }
   return (
     <figure {...stylex.props(styles.root)} data-slot="plot">
@@ -347,6 +367,8 @@ export function Plot(props: PlotProps) {
         role="listbox"
         aria-label={label}
         aria-readonly={!onSelectionChange}
+        aria-orientation={layout.intervals ? "vertical" : "horizontal"}
+        aria-description={onSelectionChange ? labels.navigate : undefined}
         aria-activedescendant={
           cursor !== undefined ? id + "-" + focused : undefined
         }
@@ -378,12 +400,13 @@ export function Plot(props: PlotProps) {
             if (!drag.dragged && Math.abs(event.clientX - drag.x) < 4) return;
             drag.dragged = true;
             setHover(undefined);
-            const key = nearest(event, true);
-            if (key !== undefined) {
-              setCursor(key);
-              if (key !== selectedKey) onSelectionChange?.(key);
+            const row = nearest(event, true);
+            if (row) {
+              setCursor(row.key);
+              if (row.key !== selectedKey) onSelectionChange?.(row.key);
             }
-          } else if (event.pointerType !== "touch") setHover(nearest(event));
+          } else if (event.pointerType !== "touch")
+            setHover(nearest(event)?.key);
         }}
         onPointerLeave={() => setHover(undefined)}
         onPointerCancel={() => {
@@ -398,10 +421,11 @@ export function Plot(props: PlotProps) {
             press.current = undefined;
             return;
           }
-          const key = event.detail === 0 ? rows[focused]?.key : nearest(event);
-          if (key !== undefined) {
-            setCursor(key);
-            select(key);
+          const row = event.detail === 0 ? rows[focused] : nearest(event);
+          if (row) {
+            setHover(undefined);
+            setCursor(row.key);
+            select(row);
           }
         }}
         onKeyDown={(event) => {
@@ -423,7 +447,7 @@ export function Plot(props: PlotProps) {
               break;
             case "Enter":
             case " ":
-              if (!event.repeat && rows[focused]) select(rows[focused].key);
+              if (!event.repeat && rows[focused]) select(rows[focused]);
               break;
             default:
               return;
@@ -443,6 +467,7 @@ export function Plot(props: PlotProps) {
                 id={id + "-" + i}
                 role="option"
                 aria-selected={i === selected}
+                aria-disabled={!selectable(row) || undefined}
                 aria-label={[
                   row.label,
                   ...series.map((s, j) => {
@@ -452,7 +477,7 @@ export function Plot(props: PlotProps) {
                         ? " ≥ " + threshold.label
                         : "";
                     return (
-                      s.label + " " + (value?.text ?? props.missingLabel) + rule
+                      s.label + " " + (value?.text ?? labels.missing) + rule
                     );
                   }),
                 ].join(", ")}
@@ -463,7 +488,7 @@ export function Plot(props: PlotProps) {
                   layout={layout}
                   series={series}
                   selected={i === selected}
-                  active={row.key === active}
+                  active={row === active}
                 />
               </g>
             ))}
@@ -471,7 +496,17 @@ export function Plot(props: PlotProps) {
         )}
       </svg>
       <div {...stylex.props(styles.key)} data-copyable="">
-        {readout && <strong>{readout.label}</strong>}
+        {chosen && (
+          <span {...stylex.props(styles.selected)}>
+            {labels.selected} · <bdi>{chosen.label}</bdi>
+          </span>
+        )}
+        {readout && readout !== chosen && (
+          <strong>
+            {preview && onSelectionChange && labels.preview + " · "}
+            <bdi>{readout.label}</bdi>
+          </strong>
+        )}
         {series.map((s, j) => (
           <span key={j}>
             {!isCompact && (
@@ -510,7 +545,7 @@ export function Plot(props: PlotProps) {
               (readout.values[j]?.highlighted ? (
                 <strong>{" " + readout.values[j].text}</strong>
               ) : (
-                " " + (readout.values[j]?.text ?? props.missingLabel)
+                " " + (readout.values[j]?.text ?? labels.missing)
               ))}
           </span>
         ))}

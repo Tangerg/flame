@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
+import { isJSONObject, prettyJSON, stringifyJSON } from "@frame/sdk/json";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   CodeBlock,
+  Disclosure,
   Facts,
   Metadata,
   RecordGroup,
@@ -25,18 +27,17 @@ export function InteractionFeedback({
   );
   return (
     <>
-      {view.status === "running" && (
+      {(view.status === "running" ||
+        view.status === "unavailable" ||
+        view.status === "received" ||
+        view.status === "completed" ||
+        view.status === "sent") && (
         <p role="status" aria-live="polite">
-          {t("interaction.running")}
+          {t(`interaction.${view.status}`)}
         </p>
       )}
       {view.status === "failed" && (
         <p role="alert">{failureText(view.error, t("interaction.failed"))}</p>
-      )}
-      {view.status === "complete" && (
-        <p role="status" aria-live="polite">
-          {t("interaction.complete")}
-        </p>
       )}
       {view.status === "unknown" && (
         <RecordGroup>
@@ -44,7 +45,7 @@ export function InteractionFeedback({
           {view.recoveries.map(({ key, label }) => (
             <div key={key}>
               <Metadata>
-                {label} · {key}
+                {label ?? t("interaction.sendMessage")} · {key}
               </Metadata>
               <Button
                 onClick={() => void controller.recover(key)}
@@ -76,6 +77,24 @@ function InteractionConfirmation({
   t: Translate;
 }) {
   const command = "binding" in review;
+  const fields = isJSONObject(review.input) ? Object.entries(review.input) : [];
+  const flat =
+    fields.length > 0 &&
+    fields.every(([, value]) => !Array.isArray(value) && !isJSONObject(value));
+  const exact = (
+    <CodeBlock
+      language="json"
+      caption={t("interaction.input")}
+      label={t("interaction.input")}
+      labels={{
+        copy: t("code.copy"),
+        wrap: t("code.wrap"),
+        unwrap: t("code.unwrap"),
+      }}
+    >
+      {prettyJSON(review.input)}
+    </CodeBlock>
+  );
   return (
     <Modal
       open
@@ -102,15 +121,17 @@ function InteractionConfirmation({
               </Modal.Description>
               {command ? (
                 <>
-                  <RecordBody>
-                    {review.binding.source.contract} ·{" "}
-                    {review.binding.source.release}
-                  </RecordBody>
+                  <RecordBody>{review.binding.source.contract}</RecordBody>
                   <Facts
+                    layout="rows"
                     values={[
                       [
                         t("interaction.installation"),
-                        review.binding.source.installationId,
+                        review.binding.target.scope === "installation" &&
+                        review.binding.target.reference ===
+                          review.binding.source.installationId
+                          ? undefined
+                          : review.binding.source.installationId,
                       ],
                       [t("interaction.method"), review.binding.operation],
                       [
@@ -123,18 +144,51 @@ function InteractionConfirmation({
               ) : (
                 <RecordBody>{review.message}</RecordBody>
               )}
-              <CodeBlock
-                language="json"
-                caption={t("interaction.input")}
-                label={t("interaction.input")}
-                labels={{
-                  copy: t("code.copy"),
-                  wrap: t("code.wrap"),
-                  unwrap: t("code.unwrap"),
-                }}
-              >
-                {review.input}
-              </CodeBlock>
+              {flat ? (
+                <Facts
+                  layout="rows"
+                  values={fields.map(([name, value]) => [
+                    name,
+                    <code>{stringifyJSON(value)}</code>,
+                  ])}
+                />
+              ) : (
+                exact
+              )}
+              {(flat || command) && (
+                <Disclosure>
+                  <Disclosure.Heading>
+                    <Disclosure.Trigger>
+                      {t("interaction.details")}
+                      <Disclosure.Indicator />
+                    </Disclosure.Trigger>
+                  </Disclosure.Heading>
+                  <Disclosure.Content>
+                    <Disclosure.Body>
+                      {command && (
+                        <Facts
+                          layout="rows"
+                          values={[
+                            [
+                              t("interaction.release"),
+                              review.binding.source.release,
+                            ],
+                            [
+                              t("interaction.contribution"),
+                              review.binding.source.contributionId,
+                            ],
+                            [
+                              t("interaction.digest"),
+                              review.binding.source.contractDigest,
+                            ],
+                          ]}
+                        />
+                      )}
+                      {flat && exact}
+                    </Disclosure.Body>
+                  </Disclosure.Content>
+                </Disclosure>
+              )}
             </Modal.Body>
             <Modal.Footer>
               <Button onClick={review.cancel} variant="secondary">

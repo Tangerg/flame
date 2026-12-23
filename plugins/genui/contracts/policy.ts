@@ -2,6 +2,7 @@ import type { SurfaceModel } from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
 import { isJSONObject } from "@frame/sdk/json";
 import { CATALOG_ID, fieldNames, trustedComponentApis } from "./catalog.ts";
+import { handleTrack, sliderRange } from "./slider.ts";
 import { actionPattern } from "./operations.ts";
 import { draftListPath, listActions, localActions } from "./functions.ts";
 import { recordKeys, sourcePath } from "./records.ts";
@@ -217,17 +218,27 @@ export function admitSurface(
     if (type === trustedComponentApis.operationResult.name)
       results.add(properties.actionId);
     if (properties.rows !== undefined) checkRows(properties.rows);
-    if (type === trustedComponentApis.slider.name) {
-      const span = properties.max - (properties.min ?? 0);
-      if (!(span > 0) || !Number.isFinite(span))
-        throw new InvalidInterface(
-          "slider maximum must exceed its minimum by a finite amount",
-        );
-      const { handle, playback, steps } = properties;
+    if (type === trustedComponentApis.button.name) {
+      // Copying, selecting or editing a nested result must never activate
+      // the button's action. Only passive labels can name a command.
+      const child = surface.componentsModel.get(properties.child);
       if (
-        playback &&
-        (!Number.isSafeInteger(steps) || steps < 1 || span / steps === 0)
+        child?.type !== trustedComponentApis.text.name &&
+        !(
+          child?.type === trustedComponentApis.icon.name &&
+          child.properties.label
+        )
       )
+        throw new InvalidInterface("buttons require text or a labeled icon");
+    }
+    if (type === trustedComponentApis.slider.name) {
+      const { handle, playback, steps } = properties;
+      const range = sliderRange(properties.min ?? 0, properties.max, steps);
+      if (!range)
+        throw new InvalidInterface(
+          "slider divisions must span a finite, increasing range",
+        );
+      if (playback && !steps)
         throw new InvalidBinding("playback needs a discrete slider");
       const target =
         properties.diagram && surface.componentsModel.get(properties.diagram);
@@ -239,19 +250,16 @@ export function admitSurface(
       if (handle) {
         if (!target)
           throw new InvalidBinding("a slider handle requires a diagram");
-        const min = properties.min ?? 0;
-        const scale = handle.scale ?? 1;
         const { width, height } = target.properties;
-        const vertical = handle.axis === "y";
-        const offset = vertical ? handle.y : handle.x;
-        const limit = vertical ? height : width;
-        const fixed = vertical ? handle.x : handle.y;
+        const { axis, start, end, cross } = handleTrack(handle, range);
+        const limit = axis === "y" ? height : width;
         if (
-          (handle.axis === "radius" && min < 0) ||
-          offset + min * scale < 0 ||
-          offset + properties.max * scale > limit ||
-          fixed < 0 ||
-          fixed > (vertical ? width : height)
+          (axis === "radius" && range.min < 0) ||
+          Math.fround(start) === Math.fround(end) ||
+          Math.min(start, end) < 0 ||
+          Math.max(start, end) > limit ||
+          cross < 0 ||
+          cross > (axis === "y" ? width : height)
         )
           throw new InvalidBinding(
             "the full handle range must fit inside the diagram",

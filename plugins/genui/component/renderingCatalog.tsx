@@ -7,13 +7,8 @@ import {
   useA2uiSurface,
   type ReactCatalogComponent,
 } from "@a2ui/react";
-import {
-  type ComponentApi,
-  type ComponentContext as A2uiContext,
-  type ResolvedChildRef,
-} from "@a2ui/web_core";
-import { sourcePath } from "../contracts/records";
-import { isDraftPath, operationResultPath } from "../contracts/surfaceData";
+import { type ComponentApi, type ResolvedChildRef } from "@a2ui/web_core";
+import { operationResultPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,6 +28,7 @@ import {
   Alert,
   Button,
   ButtonGroup,
+  Card,
   Chip,
   Disclosure,
   TextDiff,
@@ -44,7 +40,7 @@ import {
   RecordHeading,
   Tabs,
   TileGrid,
-  ToggleButton,
+  Separator,
 } from "@flame/ui";
 import {
   catalogFunctions,
@@ -52,18 +48,13 @@ import {
   trustedComponentApis,
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
-import { text, useDisplay, useInteractions, type Renderers } from "./display";
+import { text, useDisplay, usePreference, type Renderers } from "./display";
 import { controls } from "./controls";
 import { readings, tileInlineSize } from "./readings";
 import { diagram } from "./diagram";
 import { RecordPlot } from "./plot";
 import { RecordedImage } from "./recordedImage";
-import {
-  DataTable,
-  RowResults,
-  type LinkedRows,
-  type RowView,
-} from "./dataViews";
+import { DataTable, displayRows } from "./dataViews";
 
 const icons = {
   add: Plus,
@@ -177,130 +168,6 @@ function createReactComponents<Components extends Record<string, ComponentApi>>(
   return implementations;
 }
 
-type RenderRows = (view: RowView) => React.ReactNode;
-
-function SourcedRows({
-  context,
-  resolved,
-  rows,
-  children,
-}: {
-  context: A2uiContext;
-  resolved: string;
-  rows: unknown;
-  children: (
-    records: unknown,
-    original?: ReadonlyMap<unknown, number>,
-    indexLabel?: string,
-  ) => React.ReactNode;
-}) {
-  const { dataContext, componentModel } = context;
-  const source = useSignalValue(dataContext.dataModel.getSignal(resolved));
-  const [inspecting, inspect] = useState(false);
-  const { t } = useDisplay();
-  const binding = useInteractions(inspecting)?.sourceOf(resolved);
-  const expression = componentModel.properties.rows;
-  const derived = expression?.["@call"] !== undefined;
-  // React props contain copies. Resolve against the SDK's current records
-  // for source identity and for in-place edits of nested draft fields.
-  const records = !derived
-    ? source
-    : inspecting || isDraftPath(resolved)
-      ? dataContext.resolveDynamicValue(expression)
-      : rows;
-  const original =
-    inspecting && derived && Array.isArray(source)
-      ? new Map(source.map((record, index) => [record, index]))
-      : undefined;
-  return (
-    <>
-      {children(records, original, inspecting ? t("data.index") : undefined)}
-      <ToggleButton
-        size="sm"
-        variant="ghost"
-        pressed={inspecting}
-        onPressedChange={inspect}
-      >
-        {t("data.source")}
-      </ToggleButton>
-      {inspecting && (
-        <div style={{ overflowWrap: "anywhere" }}>
-          <Metadata>
-            <code>{resolved}</code>
-          </Metadata>
-          {binding && (
-            <>
-              <Metadata>
-                {t("interaction.method")} · {binding.operation}
-              </Metadata>
-              <Metadata>
-                {t("interaction.installation")} ·{" "}
-                {binding.source.installationId} ·{" "}
-                {binding.source.contributionId}
-              </Metadata>
-            </>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-function displayRows(
-  context: A2uiContext,
-  { rows, selection }: LinkedRows,
-  render: RenderRows,
-) {
-  const { dataContext, componentModel } = context;
-  const { properties } = componentModel;
-  const selected = properties.selection?.value?.["@path"];
-  const signal =
-    typeof selected === "string"
-      ? dataContext.dataModel.getSignal(dataContext.resolvePath(selected))
-      : undefined;
-  const path = sourcePath(properties.rows);
-  function show(
-    data: unknown,
-    original?: ReadonlyMap<unknown, number>,
-    indexLabel?: string,
-  ) {
-    return (
-      <RowResults
-        data={data}
-        selection={selection}
-        signal={signal}
-        original={original}
-        indexLabel={indexLabel}
-        render={render}
-      />
-    );
-  }
-  return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "minmax(0, 1fr)",
-        gap: token.space.s1,
-        minWidth: 0,
-        maxWidth: "100%",
-        overflowWrap: "anywhere",
-      }}
-    >
-      {path === undefined ? (
-        show(rows)
-      ) : (
-        <SourcedRows
-          context={context}
-          resolved={dataContext.resolvePath(path)}
-          rows={rows}
-        >
-          {show}
-        </SourcedRows>
-      )}
-    </div>
-  );
-}
-
 export function displayCatalog(locale: string) {
   return createCatalog(components, catalogFunctions(locale));
 }
@@ -322,19 +189,26 @@ const components = createReactComponents(trustedComponentApis, {
       {useChildren(props.children, buildChild)}
     </TileGrid>
   ),
-  disclosure: ({ props, buildChild }) => (
-    <Disclosure defaultOpen={props.expanded}>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {text(props.label)}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>{buildChild(props.child)}</Disclosure.Body>
-      </Disclosure.Content>
-    </Disclosure>
-  ),
+  disclosure: ({ props, buildChild, context }) => {
+    const [expanded, change] = usePreference(
+      context,
+      "expanded",
+      !!props.expanded,
+    );
+    return (
+      <Disclosure open={expanded} onOpenChange={change}>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {text(props.label)}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>{buildChild(props.child)}</Disclosure.Body>
+        </Disclosure.Content>
+      </Disclosure>
+    );
+  },
   icon: ({ props }) => (
     <span
       role={props.label ? "img" : undefined}
@@ -365,7 +239,7 @@ const components = createReactComponents(trustedComponentApis, {
           revised: t("diff.revised"),
           copyOriginal: t("diff.copyOriginal"),
           copyRevised: t("diff.copyRevised"),
-          copied: t("diff.copied"),
+          copied: t("copy.done"),
           unchanged: t("diff.unchanged"),
           tooLarge: t("diff.tooLarge"),
         }}
@@ -410,7 +284,8 @@ const components = createReactComponents(trustedComponentApis, {
         whiteSpace: "pre-wrap",
         overflowWrap: "anywhere",
         flexGrow: props.weight,
-        fontSize: props.variant === "caption" ? token.fontSize.uiXs : undefined,
+        fontSize: props.variant === "caption" ? token.fontSize.uiSm : undefined,
+        color: props.variant === "caption" ? token.color.muted : undefined,
       }}
     >
       <ReactMarkdown
@@ -473,38 +348,23 @@ const components = createReactComponents(trustedComponentApis, {
     </div>
   ),
   card: ({ props, buildChild }) => (
-    <RecordGroup style={{ flexGrow: props.weight }}>
-      {buildChild(props.child)}
-    </RecordGroup>
+    <Card
+      variant="secondary"
+      style={{ minWidth: 0, maxWidth: "100%", flexGrow: props.weight }}
+    >
+      <Card.Content>{buildChild(props.child)}</Card.Content>
+    </Card>
   ),
   divider: ({ props }) => (
-    <hr
-      aria-orientation={props.axis ?? "horizontal"}
-      style={
-        props.axis === "vertical"
-          ? {
-              alignSelf: "stretch",
-              height: "auto",
-              border: 0,
-              borderInlineStart: `1px solid ${token.surface.separator}`,
-              flexGrow: props.weight,
-            }
-          : {
-              width: "100%",
-              border: 0,
-              borderBlockStart: `1px solid ${token.surface.separator}`,
-              flexGrow: props.weight,
-            }
-      }
-    />
+    <Separator orientation={props.axis} style={{ flexGrow: props.weight }} />
   ),
 
-  tabs: ({ props, buildChild }) => {
-    const [value, setValue] = useState(0);
+  tabs: ({ props, context, buildChild }) => {
+    const [value, setValue] = usePreference(context, "tab", 0);
     const { t } = useDisplay();
     return (
       <Tabs
-        style={{ flexGrow: props.weight }}
+        style={{ flexGrow: props.weight, minWidth: 0, maxWidth: "100%" }}
         value={value}
         onValueChange={setValue}
       >
