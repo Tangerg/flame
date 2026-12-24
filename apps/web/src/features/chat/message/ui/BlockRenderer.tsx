@@ -1,4 +1,3 @@
-import { AttachmentBlock } from "@/features/chat/message/ui/cards/index";
 import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { space } from "@flame/ui/tokens.stylex";
@@ -13,12 +12,9 @@ import {
 import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 import { ApprovalCard } from "@/features/chat/message/ui/cards/index";
-import { Citations } from "@/features/chat/message/ui/cards/index";
 import { CompactionBlock } from "@/features/chat/message/ui/cards/index";
-import { ImageBlock } from "@/features/chat/message/ui/cards/index";
 import { QuestionCard } from "@/features/chat/message/ui/cards/index";
 import { ReasoningBlock } from "@/features/chat/message/ui/cards/index";
-import { ReferenceBlock } from "@/features/chat/message/ui/cards/index";
 import {
   ToolCard,
   ToolGroup,
@@ -46,6 +42,11 @@ import {
   DelegatedRunStatus,
 } from "@/features/chat/message/ui/DelegatedRunLink";
 import { NarrativeWave } from "@/features/chat/message/ui/NarrativeWave";
+import {
+  AttachedRows,
+  isAttached,
+  type AttachedItem,
+} from "@/features/chat/message/ui/MessageAttachments";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 import { activityLine, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
@@ -53,7 +54,6 @@ export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
   arrival: { position: "relative" },
-  promptImages: { display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: space.s2 },
   // Delegated runs sit under the tool's label column as its children.
   delegatedRuns: { paddingInlineStart: space.s6 },
 });
@@ -105,7 +105,6 @@ function renderBlock(
   facts: TurnFacts,
   ctx: BlockCtx,
   inlineRenderer?: ToolResultRendererSpec,
-  imageNumber?: number,
 ) {
   switch (block.kind) {
     case "text":
@@ -117,19 +116,14 @@ function renderBlock(
             assistant={block.assistant}
             itemId={block.itemId}
           />
-          {block.citations && <Citations citations={block.citations} />}
         </div>
       );
 
     case "image":
-      return <ImageBlock key={key} mime={block.mime} data={block.data} imageNumber={imageNumber} />;
-
     case "attachment":
-      return <AttachmentBlock key={key} file={block} />;
     case "restricted":
-      return <ReferenceBlock key={key} label={block.reason} text="" />;
     case "reference":
-      return <ReferenceBlock key={key} label={block.label} text={block.text} />;
+      return <AttachedRows key={key} items={[{ id: String(key), block }]} />;
 
     case "tool":
       return renderToolBlock(facts.toolCalls[block.itemId], facts, ctx, inlineRenderer);
@@ -167,7 +161,6 @@ function renderUnit(
   facts: TurnFacts,
   ctx: BlockCtx,
   standaloneResults?: ReadonlyMap<string, StandaloneToolResult>,
-  imageNumber?: number,
 ) {
   if (unit.kind === "wave")
     return (
@@ -203,7 +196,7 @@ function renderUnit(
     unit.inlineResult && toolId !== undefined
       ? standaloneResults?.get(toolId)?.renderer
       : undefined;
-  return renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer, imageNumber);
+  return renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer);
 }
 
 const SETTLED_APPROVAL_SELECTOR = `[data-slot="${SETTLED_APPROVAL_SLOT}"]`;
@@ -211,13 +204,20 @@ const SETTLED_APPROVAL_SELECTOR = `[data-slot="${SETTLED_APPROVAL_SLOT}"]`;
 const standingTool = (name: string) =>
   lookupExtensionByKey(TOOL_STANDING_SURFACE, name) !== undefined;
 
-function imageNumbersByBlockIndex(blocks: readonly ContentBlock[]) {
-  const numbers = new Map<number, number>();
-  blocks.forEach((block, index) => {
-    if (block.kind === "image") numbers.set(index, numbers.size + 1);
-  });
-  if (numbers.size === 1) numbers.clear();
-  return numbers;
+function attachedUnit(unit: MessageRenderUnit): AttachedItem | undefined {
+  if (unit.kind === "block" && isAttached(unit.block))
+    return { id: String(unit.index), block: unit.block };
+}
+
+/** Attachments that follow one another share their rows. */
+function unitGroups(units: readonly MessageRenderUnit[]): MessageRenderUnit[][] {
+  const groups: MessageRenderUnit[][] = [];
+  for (const unit of units) {
+    const last = groups.at(-1);
+    if (last && attachedUnit(unit) && attachedUnit(last[0]!)) last.push(unit);
+    else groups.push([unit]);
+  }
+  return groups;
 }
 
 export function renderMessageBlocks(
@@ -233,17 +233,14 @@ export function renderMessageBlocks(
     retainActivity(anchor: string): void;
   },
 ) {
-  const system = message.role === "system";
   const rowKey = messageRowKey(message);
-  const blocks = system
-    ? message.blocks
+  if (message.role === "system")
+    return message.blocks.map((block, index) => renderBlock(block, index, facts, ctx));
+
+  const user = message.role === "user";
+  const blocks = user
+    ? message.blocks.filter((block) => !isAttached(block))
     : narratedBlocks(message.blocks, facts.toolCalls, standingTool);
-  const imageNumbers = imageNumbersByBlockIndex(blocks);
-  if (system) {
-    return blocks.map((block, index) =>
-      renderBlock(block, index, facts, ctx, undefined, imageNumbers.get(index)),
-    );
-  }
 
   const standaloneResults = new Map<string, StandaloneToolResult>();
   for (const block of blocks) {
@@ -275,12 +272,12 @@ export function renderMessageBlocks(
         return unit.units;
       return [unit];
     });
-  const renderPositionedUnit = (
-    unit: MessageRenderUnit,
-    previous: MessageRenderUnit | undefined,
-  ) => {
+  const groups = unitGroups(units);
+  const rendered = groups.map((group, position) => {
+    const unit = group[0]!;
+    const previous = groups[position - 1]?.at(-1);
+    const attached = group.flatMap((member) => attachedUnit(member) ?? []);
     const anchor = renderUnitAnchor(message.id, unit);
-    const imageNumber = unit.kind === "block" ? imageNumbers.get(unit.index) : undefined;
     const inlineReply =
       message.role === "assistant" &&
       unit.kind === "block" &&
@@ -322,39 +319,14 @@ export function renderMessageBlocks(
           ).className
         }
       >
-        {renderUnit(message.id, unit, facts, ctx, standaloneResults, imageNumber)}
+        {attached.length > 0 ? (
+          <AttachedRows items={attached} />
+        ) : (
+          renderUnit(message.id, unit, facts, ctx, standaloneResults)
+        )}
       </motion.div>
     );
-  };
-  if (message.role !== "user")
-    return units.map((unit, index) => renderPositionedUnit(unit, units[index - 1]));
-
-  const sections: { kind?: ContentBlock["kind"]; units: MessageRenderUnit[] }[] = [];
-  for (const unit of units) {
-    const kind = unit.kind === "block" ? unit.block.kind : undefined;
-    const last = sections.at(-1);
-    if ((kind === "text" || kind === "image") && last?.kind === kind) last.units.push(unit);
-    else sections.push({ kind, units: [unit] });
-  }
-  return sections.map(({ kind, units: section }, index) => {
-    const first = section[0]!;
-    const previous = sections[index - 1]?.units.at(-1);
-    if (kind !== "text" && kind !== "image") return renderPositionedUnit(first, previous);
-
-    const images = kind === "image";
-    const children = section.map((unit, offset) =>
-      renderPositionedUnit(unit, images ? undefined : section[offset - 1]),
-    );
-    return (
-      <div
-        key={renderUnitKey(rowKey, first)}
-        {...stylex.props(
-          seamStep[unitSeam(previous, first) ?? "none"],
-          images && styles.promptImages,
-        )}
-      >
-        {images ? children : <UserMessageFold>{children}</UserMessageFold>}
-      </div>
-    );
   });
+  if (!user || rendered.length === 0) return rendered;
+  return [<UserMessageFold key="text">{rendered}</UserMessageFold>];
 }

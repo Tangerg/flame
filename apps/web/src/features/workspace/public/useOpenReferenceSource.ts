@@ -24,12 +24,16 @@ export function useOpenReferenceSource() {
   return async (
     source: FileReference | TranscriptSource | InstalledViewTarget,
     origin?: HTMLElement,
-    signal = new AbortController().signal,
+    { quote, signal = new AbortController().signal }: { quote?: string; signal?: AbortSignal } = {},
   ) => {
     if (signal.aborted) return;
     try {
       if (!("kind" in source)) {
-        workspace.navigation.openView(source.view, { target: source.target, origin, source: source.source ?? null });
+        workspace.navigation.openView(source.view, {
+          target: source.target,
+          origin,
+          source: source.source ?? null,
+        });
         return;
       }
       if (source.sessionId && agent.getActiveSessionId() !== source.sessionId) {
@@ -56,7 +60,7 @@ export function useOpenReferenceSource() {
         showTranscript(source.sessionId);
       }
       if (source.kind === "tool") expandTool(source.itemId, true);
-      reveal({ kind: "quote", sessionId: source.sessionId, source });
+      reveal({ kind: "quote", sessionId: source.sessionId, source, text: quote });
     } catch {
       if (!signal.aborted) messages.notify("error", t("reference.sourceUnavailable"));
     }

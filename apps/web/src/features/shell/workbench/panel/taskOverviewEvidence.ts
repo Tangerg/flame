@@ -1,31 +1,18 @@
-import type { ContentBlock } from "@/features/agent/public/contentBlock";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import type { ToolCall } from "@/features/agent/public/sessionView";
+import { isAttached, type AttachedItem } from "@/features/chat/public/message/rendering";
 import { subagentEntries } from "@/features/chat/public/message/subagents";
 import { tupleKey } from "@/lib/tupleKey";
-
-export type TaskSource = {
-  id: string;
-  block: Extract<ContentBlock, { kind: "image" | "reference" | "attachment" }>;
-  imageNumber?: number;
-};
 
 export function taskOverviewEvidence(rows: readonly TranscriptRow[]) {
   const successfulTools = new Map<string, ToolCall>();
   const children = subagentEntries(rows);
-  const sources: TaskSource[] = [];
-  let imageNumber = 0;
+  const sources: AttachedItem[] = [];
 
   for (const { message, facts } of rows) {
     if (message.role === "user") {
       message.blocks.forEach((block, index) => {
-        if (block.kind !== "reference" && block.kind !== "image" && block.kind !== "attachment")
-          return;
-        sources.push({
-          id: tupleKey(message.id, String(index)),
-          block,
-          imageNumber: block.kind === "image" ? ++imageNumber : undefined,
-        });
+        if (isAttached(block)) sources.push({ id: tupleKey(message.id, String(index)), block });
       });
     }
     for (const tool of Object.values(facts.toolCalls)) {

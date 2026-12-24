@@ -47,7 +47,10 @@ function quoteReference({
   if (source.kind === "tool-output")
     return { label: excerpt(body), text: block };
   const { reference } = source;
-  return { label: reference, text: `\`${reference}\`\n${block}` };
+  return {
+    label: reference.slice(reference.lastIndexOf("/") + 1),
+    text: `\`${reference}\`\n${block}`,
+  };
 }
 
 export function SelectionQuote({ context, locale }: PluginComponentProps) {

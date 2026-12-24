@@ -1,4 +1,4 @@
-import type { Citation, Field, Content } from "@flame/runtime-client/wire";
+import type { Field, Content } from "@flame/runtime-client/wire";
 
 export type DraftFile = { kind: "attachment"; content: Content; label: string; data?: string };
 export type DraftPart =
@@ -48,7 +48,6 @@ interface ContentBlockMap {
   text: {
     kind: "text";
     text: string;
-    citations?: Citation[];
     assistant?: AssistantTextSource;
     status: BlockStatus;
     itemId?: string;

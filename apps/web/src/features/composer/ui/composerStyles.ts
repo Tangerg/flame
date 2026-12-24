@@ -1,12 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { color, fontSize, leading, motion, space, surface, weight } from "@flame/ui/tokens.stylex";
+
+const TILE = "calc(var(--spacing) * 14)";
+
 export const composerStyles = stylex.create({
   surface: { maxHeight: "var(--composer-surface-limit, none)" },
   editorInset: {
-    "--draft-travel": {
-      default: "min(var(--composer-editor-top), var(--composer-editor-bottom))",
-      ":has([data-slot=composer-attachments])": "0px",
-    },
+    "--draft-travel": "min(var(--composer-editor-top), var(--composer-editor-bottom))",
     display: "flex",
     cursor: "text",
     minHeight: 0,
@@ -19,6 +19,8 @@ export const composerStyles = stylex.create({
     paddingInlineStart: "var(--composer-editor-start)",
     paddingInlineEnd: "var(--composer-editor-end)",
   },
+  // A growing draft would run into what is attached above it.
+  editorBelowTray: { "--draft-travel": "0px" },
   editor: { minHeight: "1.5lh", maxHeight: "6lh" },
   cornerAction: {
     "--button-radius": "var(--shape-pill)",
@@ -53,55 +55,73 @@ export const composerStyles = stylex.create({
   },
   tray: {
     cursor: "auto",
-    display: "flex",
+    display: "grid",
     flexShrink: 0,
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: space.s1_5,
+    gridTemplateRows: "minmax(0, 0fr)",
+    transitionProperty: "grid-template-rows",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeOut,
+  },
+  trayOpen: { gridTemplateRows: "minmax(0, 1fr)" },
+  trayClip: { minHeight: 0, minWidth: 0, overflow: "clip", overflowClipMargin: space.s1 },
+  // Its padding leaves room for the focus rings that scrolling would cut off.
+  trayBody: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
     maxHeight: "calc(var(--spacing) * 44)",
     overflowY: "auto",
     overscrollBehavior: "contain",
-    paddingTop: space.s1,
-    paddingBottom: space.s1,
+    marginBlockStart: "calc(var(--spacing) * -1)",
+    marginInline: "calc(var(--spacing) * -1)",
+    paddingBlockStart: space.s1,
+    paddingInline: space.s1,
+    paddingBlockEnd: space.s2,
   },
-  attachment: { minWidth: 0 },
-  attachmentFailure: {
-    display: "flex",
-    flexBasis: "100%",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: space.s2,
+  attachmentRow: {
+    display: { default: "flex", ":empty": "none" },
+    flexWrap: "wrap",
+    gap: space.s1_5,
   },
-  attachmentFailureText: {
-    minWidth: 0,
-    overflowWrap: "anywhere",
-    color: color.muted,
-    fontSize: fontSize.uiSm,
-    lineHeight: leading.body,
-  },
-  attachmentFailureAction: { flexShrink: 0 },
-  thumb: {
-    padding: space.s1,
-    borderRadius: "calc(var(--composer-attachment-radius) + var(--spacing))",
-    outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
-  },
-  thumbOpen: {
-    display: "block",
-    height: space.s12,
-    width: space.s12,
+  attachment: { display: "flex", minWidth: 0 },
+  tile: {
+    position: "relative",
+    display: "grid",
+    placeItems: "center",
+    width: TILE,
+    height: TILE,
     overflow: "hidden",
     borderRadius: "var(--composer-attachment-radius)",
+    backgroundColor: surface.surfaceSecondary,
+    outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
+  },
+  tileOpen: {
+    display: "block",
+    width: "100%",
+    height: "100%",
     borderWidth: 0,
+    borderRadius: "inherit",
     padding: 0,
     backgroundColor: "transparent",
     cursor: "zoom-in",
   },
-  thumbImage: { display: "block", height: "100%", width: "100%", objectFit: "cover" },
-  referenceText: {
-    maxHeight: "60dvh",
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-    lineHeight: leading.body,
+  tileImage: { display: "block", width: "100%", height: "100%", objectFit: "cover" },
+  tileRemove: {
+    position: "absolute",
+    insetBlockStart: space.s1,
+    insetInlineEnd: space.s1,
+    display: "grid",
+    placeItems: "center",
+    width: space.s5,
+    height: space.s5,
+    borderWidth: 0,
+    borderRadius: "var(--shape-pill)",
+    padding: 0,
+    backgroundColor: surface.mediaScrim,
+    color: color.onMedia,
+    transitionProperty: "opacity",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeState,
   },
 
   dropCue: {

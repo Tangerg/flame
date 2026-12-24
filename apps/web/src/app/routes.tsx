@@ -15,7 +15,7 @@ export function createMainRoute(host: ClientHost, navigation: Navigator) {
     const open = useEffectEvent((link: URL, signal: AbortSignal) => {
       const transcript = readTranscriptSource(link);
       if (transcript) {
-        void openSource(transcript, undefined, signal);
+        void openSource(transcript, undefined, { signal });
         return;
       }
 

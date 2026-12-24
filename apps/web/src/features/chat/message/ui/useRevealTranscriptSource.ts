@@ -61,7 +61,7 @@ export function useRevealTranscriptSource({
     };
     if (rowKey) {
       const shown = quote
-        ? revealTranscriptSource(list, rowKey, quote.source, attempt.signal)
+        ? revealTranscriptSource(list, rowKey, quote.source, attempt.signal, quote.text)
         : revealTranscriptRunResult(list, rowKey, attempt.signal);
       void shown.then(settle, () => settle(false));
     } else settle(false);

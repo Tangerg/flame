@@ -17,14 +17,34 @@ import { popoverVariants } from "./popover.styles";
 import { SurfaceContext } from "./surface-context";
 
 const slots = popoverVariants();
+// Long enough to cross the gap between the trigger and its popover.
+const HOVER_CLOSE_DELAY = 100;
 
-export type PopoverProps<Payload = unknown> = BasePopover.Root.Props<Payload>;
+export type PopoverProps<Payload = unknown> =
+  BasePopover.Root.Props<Payload> & {
+    /** Also opens while the pointer rests on the trigger, leaving the focus alone. */
+    openOnHover?: boolean;
+    /** What a press of the trigger does in place of opening. */
+    onPress?: (trigger: HTMLElement) => void;
+  };
 
 function PopoverRoot<Payload = unknown>({
   children,
+  openOnHover,
+  onPress,
   ...props
 }: PopoverProps<Payload>) {
   const retirement = useHiddenRootRetirement(props);
+  const pressed: Partial<BasePopover.Trigger.Props> | undefined = onPress && {
+    "aria-haspopup": undefined,
+    "aria-expanded": undefined,
+    "aria-controls": undefined,
+    onClick(event) {
+      event.preventBaseUIHandler();
+      retirement.actionsRef.current?.close();
+      onPress(event.currentTarget);
+    },
+  };
   return (
     <BasePopover.Root {...props} {...retirement}>
       {typeof children === "function"
@@ -35,6 +55,9 @@ function PopoverRoot<Payload = unknown>({
             child.type !== PopoverTrigger &&
             child.type !== BasePopover.Trigger ? (
               <BasePopover.Trigger
+                openOnHover={openOnHover}
+                closeDelay={openOnHover ? HOVER_CLOSE_DELAY : undefined}
+                {...pressed}
                 render={child as ReactElement<Record<string, unknown>>}
               />
             ) : (

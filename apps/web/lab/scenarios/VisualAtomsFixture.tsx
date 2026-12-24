@@ -409,11 +409,12 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="reference-chip-kbd">
         <div {...stylex.props(styles.row)}>
-          <ReferenceChip icon="file" onClose={noop} closeLabel="Remove">
+          <ReferenceChip icon="file" onClick={noop} onRemove={noop} removeLabel="Remove">
             main.go
           </ReferenceChip>
-          <ReferenceChip kind="attached" icon="image">
-            screenshot.png
+          <ReferenceChip icon="image">screenshot.png</ReferenceChip>
+          <ReferenceChip icon="alert" failed onRemove={noop} removeLabel="Remove">
+            Couldn’t read notes.png
           </ReferenceChip>
           <Kbd>⌘</Kbd>
           <Kbd>K</Kbd>

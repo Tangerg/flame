@@ -10,137 +10,164 @@ import {
   type,
   weight,
 } from "@flame/ui/tokens.stylex";
-import { ButtonPrimitive, Chip as UIChip, Tooltip, useClampedText, vocab } from "@flame/ui";
+import {
+  ButtonPrimitive,
+  Chip as UIChip,
+  Spinner,
+  Tooltip,
+  useClampedText,
+  vocab,
+  type ButtonPrimitiveProps,
+} from "@flame/ui";
 import { Icon, type IconName } from "@/ui/icons/index";
+import { TextLink } from "@/ui/atoms/text-link";
 import { useT } from "@/lib/i18n/index";
+
+const PRESSABLE = ":has(> :is(a, button):first-child:hover)";
+const PEEKED = ":has(> [data-popup-open])";
 
 const chipStyles = stylex.create({
   chip: {
+    "--chip-bg": {
+      [PEEKED]: surface.defaultHover,
+      "@media (hover: hover)": { [PRESSABLE]: surface.defaultHover },
+    },
     maxWidth: "100%",
     minHeight: "max(var(--control-height-sm), var(--control-target-min))",
     borderRadius: radius.button,
     "corner-shape": "round",
-    gap: space.s1_5,
-    paddingBlock: 0,
-    paddingInlineStart: space.s2_5,
-    paddingInlineEnd: space.s1,
+    gap: 0,
+    padding: 0,
     fontWeight: weight.regular,
     outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
-  },
-  value: {
-    maxWidth: "220px",
-  },
-  closeBox: {
-    display: "grid",
-    height: space.s6,
-    width: space.s6,
-    flexShrink: 0,
-    placeItems: "center",
-    borderWidth: 0,
-    padding: 0,
-    backgroundColor: {
-      default: "transparent",
-      "@media (hover: hover)": { ":hover": surface.defaultHover },
-    },
-    color: { default: color.muted, "@media (hover: hover)": { ":hover": color.foreground } },
-    transitionProperty: "background-color, color",
-    transitionDuration: motion.fast,
+    transitionProperty: "background-color",
+    transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
   },
+  value: { maxWidth: "240px" },
   face: {
     display: "inline-flex",
     minWidth: 0,
     alignSelf: "stretch",
     alignItems: "center",
     gap: space.s1_5,
+    paddingInline: space.s2_5,
+    color: "inherit",
   },
+  beforeClose: { paddingInlineEnd: space.s1 },
   open: {
     borderWidth: 0,
+    borderRadius: "inherit",
     backgroundColor: "transparent",
-    padding: 0,
-    color: {
-      default: color.foregroundSoft,
-      "@media (hover: hover)": { ":hover": color.foreground },
-    },
     cursor: "var(--cursor-interactive)",
-    transitionProperty: "color",
-    transitionDuration: motion.color,
+    textDecoration: "none",
+  },
+  mark: { color: color.muted },
+  closeBox: {
+    display: "grid",
+    height: space.s6,
+    width: space.s6,
+    flexShrink: 0,
+    placeItems: "center",
+    marginInlineEnd: space.s0_5,
+    borderWidth: 0,
+    padding: 0,
+    backgroundColor: {
+      default: "transparent",
+      "@media (hover: hover)": { ":hover": surface.hover },
+    },
+    color: { default: color.muted, "@media (hover: hover)": { ":hover": color.foreground } },
+    transitionProperty: "background-color, color",
+    transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },
 });
 
-interface Props {
-  icon?: IconName;
+interface ChipProps extends Omit<
+  ButtonPrimitiveProps,
+  "children" | "className" | "style" | "render" | "title"
+> {
+  icon: IconName;
   children: string;
-  title?: string;
-  onClose?: () => void;
-  onOpen?: () => void;
-  kind?: "reference" | "attached";
-  closeLabel?: string;
+  /** Says what a press does. `false` leaves the chip to a popover of its own. */
+  hint?: string | false;
+  /** Makes the chip a link to a web page. */
+  href?: string;
+  failed?: boolean;
+  onRemove?: () => void;
+  removeLabel?: string;
 }
 
+/** One attached thing. The remaining props belong to its face, so a popover can take it as its trigger. */
 export function Chip({
   icon,
   children,
-  title,
-  onClose,
-  onOpen,
-  kind = "reference",
-  closeLabel,
-}: Props) {
+  hint,
+  href,
+  failed,
+  onRemove,
+  removeLabel,
+  ...face
+}: ChipProps) {
   const t = useT();
   const valueRef = useRef<HTMLSpanElement>(null);
   const clipped = useClampedText(valueRef, children);
-  const tooltipLabel = clipped ? children : title;
+  const tip = hint === false ? undefined : clipped ? children : hint;
   const valueId = useId();
   const closeLabelId = `${valueId}-close`;
-  const removeLabel = closeLabel ?? t("common.remove");
-  const face = (
+  const closeLabel = removeLabel ?? t("common.remove");
+  const content = (
     <>
-      {icon && <Icon name={icon} size="sm" />}
-      <UIChip.Label ref={valueRef} id={valueId} {...stylex.props(chipStyles.value, vocab.truncate)}>
-        {children}
-      </UIChip.Label>
+      {face.isPending ? (
+        <Spinner size="sm" color="current" />
+      ) : (
+        <span {...stylex.props(!failed && chipStyles.mark, vocab.firstLine)}>
+          <Icon name={icon} size="sm" />
+        </span>
+      )}
+      <span ref={valueRef} id={valueId} {...stylex.props(chipStyles.value, vocab.truncate)}>
+        <bdi>{children}</bdi>
+      </span>
     </>
   );
+  const styles = [chipStyles.face, onRemove && chipStyles.beforeClose];
   return (
     <UIChip
-      variant={kind === "reference" ? "soft" : "secondary"}
-      color={kind === "reference" ? "accent" : "default"}
-      data-kind={kind}
+      variant="secondary"
+      color={failed ? "danger" : "default"}
       {...stylex.props(chipStyles.chip, type.uiSm)}
     >
-      <Tooltip disabled={!tooltipLabel}>
-        {onOpen ? (
+      <Tooltip disabled={!tip}>
+        {href ? (
+          <TextLink href={href} {...stylex.props(styles, chipStyles.open)}>
+            {content}
+          </TextLink>
+        ) : face.onClick ? (
           <ButtonPrimitive
-            type="button"
+            {...face}
             aria-labelledby={valueId}
-            onClick={onOpen}
-            {...stylex.props(chipStyles.face, chipStyles.open)}
+            {...stylex.props(styles, chipStyles.open)}
           >
-            {face}
+            {content}
           </ButtonPrimitive>
         ) : (
-          <span {...stylex.props(chipStyles.face)}>{face}</span>
+          <span {...stylex.props(styles)}>{content}</span>
         )}
-        <Tooltip.Content>
-          <>{tooltipLabel}</>
-        </Tooltip.Content>
+        <Tooltip.Content>{tip}</Tooltip.Content>
       </Tooltip>
-      {onClose && (
+      {onRemove && (
         <Tooltip>
           <ButtonPrimitive
-            type="button"
             {...stylex.props(chipStyles.closeBox, corner.pill)}
-            onClick={onClose}
+            onClick={onRemove}
             aria-labelledby={`${closeLabelId} ${valueId}`}
           >
-            <Icon name="x" size="sm" />
+            <Icon name="x" size="xs" />
             <span id={closeLabelId} className="sr-only">
-              {removeLabel}
+              {closeLabel}
             </span>
           </ButtonPrimitive>
-          <Tooltip.Content>{removeLabel}</Tooltip.Content>
+          <Tooltip.Content>{closeLabel}</Tooltip.Content>
         </Tooltip>
       )}
     </UIChip>

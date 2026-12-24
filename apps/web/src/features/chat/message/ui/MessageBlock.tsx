@@ -35,6 +35,7 @@ import { stepEnter } from "@/lib/motion";
 import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
 import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMenu";
 import { renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
+import { isAttached, MessageAttachments } from "@/features/chat/message/ui/MessageAttachments";
 import {
   closestDelegatedRun,
   delegatedRunOpener,
@@ -368,7 +369,12 @@ function MessageBlockInner({
       )}
     </AnimatePresence>
   );
-  if (content.length === 0)
+  const attached = isUser
+    ? msg.blocks.flatMap((block, index) =>
+        isAttached(block) ? [{ id: String(index), block }] : [],
+      )
+    : [];
+  if (content.length === 0 && attached.length === 0)
     return (
       <>
         {changed}
@@ -376,7 +382,7 @@ function MessageBlockInner({
       </>
     );
 
-  const body = (
+  const body = content.length > 0 && (
     <MessageContentBody user={isUser} itemId={isUser && msg.runId ? msg.id : undefined}>
       {content}
     </MessageContentBody>
@@ -403,7 +409,12 @@ function MessageBlockInner({
       {isUser ? (
         <>
           <div {...stylex.props(reveal.host, messageStyles.prompt)}>
-            {body}
+            <div {...stylex.props(messageStyles.promptContent)}>
+              {attached.length > 0 && (
+                <MessageAttachments items={attached} pictures="small" align="end" />
+              )}
+              {body}
+            </div>
             {actions}
           </div>
           <SteerInputStatus

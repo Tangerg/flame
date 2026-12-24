@@ -9,6 +9,8 @@ import {
   type TranscriptSource,
 } from "@/ui/agent/transcript-source";
 import { BLOCK_ANCHOR_ATTR, itemBlockAnchor } from "../application/renderUnitAnchor";
+import { quotedRange } from "./quotedRange";
+import { revealUserMessageFold } from "./UserMessageFold";
 
 export function transcriptInterruptMessageId(rows: readonly TranscriptRow[], itemId: string) {
   return rows.find(({ message }) =>
@@ -116,24 +118,70 @@ export function transcriptSourceRowKey(
   return row && messageRowKey(row.message);
 }
 
-export function revealTranscriptSource(
+export async function revealTranscriptSource(
   list: ReadingListHandle,
   rowKey: string,
   source: TranscriptSource,
   signal: AbortSignal,
+  quote?: string,
 ) {
   const id = CSS.escape(source.itemId);
-  const selector =
-    source.kind === "tool"
-      ? `[${TRANSCRIPT_TOOL_ITEM}="${id}"] [data-slot="agent-activity-trigger"]`
-      : `[${TRANSCRIPT_MESSAGE_ITEM}="${id}"]`;
-  return revealTranscriptTarget(
+  if (source.kind === "tool")
+    return revealTranscriptTarget(
+      list,
+      rowKey,
+      `[${TRANSCRIPT_TOOL_ITEM}="${id}"] [data-slot="agent-activity-trigger"]`,
+      signal,
+    );
+  const selector = `[${TRANSCRIPT_MESSAGE_ITEM}="${id}"]`;
+  if (quote && selectQuote(list, selector, quote, "onScreen")) return true;
+  const revealed = await revealTranscriptTarget(
     list,
     rowKey,
     selector,
     signal,
-    source.kind === "message" ? `[${TRANSCRIPT_SESSION}]` : undefined,
+    `[${TRANSCRIPT_SESSION}]`,
   );
+  if (revealed && quote) selectQuote(list, selector, quote);
+  return revealed;
+}
+
+/** Selects the quoted words again, in the middle of the transcript unless they already show. */
+function selectQuote(
+  list: ReadingListHandle,
+  selector: string,
+  quote: string,
+  only?: "onScreen",
+): boolean {
+  const viewport = list.getScrollableNode();
+  const message = viewport?.querySelector<HTMLElement>(selector);
+  const range = message && !isConcealed(message) && quotedRange(message, quote);
+  if (!viewport || !message || !range) return false;
+  const fold = message.querySelector<HTMLElement>('[data-slot="user-message-fold"]');
+  if (fold && !only) revealUserMessageFold(fold, range);
+  const frame = viewport.getBoundingClientRect();
+  const insets = getComputedStyle(viewport);
+  const top = frame.top + (parseFloat(insets.scrollPaddingTop) || 0);
+  const bottom = frame.bottom - (parseFloat(insets.scrollPaddingBottom) || 0);
+  const words = range.getBoundingClientRect();
+  if (words.top < top || words.bottom > bottom) {
+    if (only) return false;
+    const above = Math.max(0, (bottom - top - words.height) / 2);
+    void list.scrollToOffset({
+      offset: Math.max(0, viewport.scrollTop + words.top - top - above),
+      animated: false,
+    });
+  }
+  message.closest<HTMLElement>(`[${TRANSCRIPT_SESSION}]`)?.focus({ preventScroll: true });
+  message.ownerDocument
+    .getSelection()
+    ?.setBaseAndExtent(
+      range.startContainer,
+      range.startOffset,
+      range.endContainer,
+      range.endOffset,
+    );
+  return true;
 }
 
 async function revealTranscriptTarget(

@@ -57,8 +57,15 @@ export const messageStyles = stylex.create({
   },
 
   body: { minWidth: 0, textWrap: "pretty", lineHeight: leading.prose, color: color.foreground },
-  bubble: {
+  promptContent: {
     gridArea: "message",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-end",
+    gap: space.s2,
+    minWidth: 0,
+  },
+  bubble: {
     maxInlineSize: "min(100cqi, max(75cqi, 24rem))",
     backgroundColor: "var(--app-user-message-surface)",
     paddingInline: space.s4,

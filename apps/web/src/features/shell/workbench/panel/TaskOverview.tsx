@@ -47,11 +47,7 @@ import {
 } from "@/features/agent/public/conversation";
 import { useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { useContextUsage } from "@/features/chat/public/contextUsage";
-import {
-  AttachmentBlock,
-  ImageBlock,
-  ReferenceBlock,
-} from "@/features/chat/public/message/rendering";
+import { MessageAttachments } from "@/features/chat/public/message/rendering";
 import { delegatedRunSummary } from "@/features/chat/public/message/subagents";
 import { InlineToolResult, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
@@ -67,7 +63,7 @@ import {
   useWorkspaceDock,
 } from "@/features/workspace/public/navigation";
 import { EnvironmentDetails } from "./SessionEnvironment";
-import { taskOverviewEvidence, type TaskSource } from "./taskOverviewEvidence";
+import { taskOverviewEvidence } from "./taskOverviewEvidence";
 import { formatTaskHandoff } from "./taskHandoff";
 import { useHistoryLoading } from "./historyLoading";
 
@@ -75,15 +71,7 @@ export const TASK_OVERVIEW_ID = "task-overview";
 export const TASK_OVERVIEW_ICON = "clipboard-list";
 
 const RESULT_BATCH = 3;
-
-function sourceRow({ id, block, imageNumber }: TaskSource) {
-  if (block.kind === "attachment") return <AttachmentBlock key={id} file={block} />;
-  return block.kind === "image" ? (
-    <ImageBlock key={id} mime={block.mime} data={block.data} imageNumber={imageNumber} record />
-  ) : (
-    <ReferenceBlock key={id} label={block.label} text={block.text} record />
-  );
-}
+const SOURCE_BATCH = 6;
 
 const styles = stylex.create({
   summary: {
@@ -362,10 +350,8 @@ export function TaskOverview() {
       <Slot name="session.summary" />
       {evidence.sources.length > 0 && (
         <PanelSection title={t("taskOverview.sources")}>
-          <RecordGroup variant="list">
-            {evidence.sources.slice(0, RESULT_BATCH).map(sourceRow)}
-          </RecordGroup>
-          {evidence.sources.length > RESULT_BATCH && (
+          <MessageAttachments items={evidence.sources.slice(0, SOURCE_BATCH)} pictures="tile" />
+          {evidence.sources.length > SOURCE_BATCH && (
             <Disclosure>
               <Disclosure.Heading>
                 <Disclosure.Trigger>
@@ -375,9 +361,10 @@ export function TaskOverview() {
               </Disclosure.Heading>
               <Disclosure.Content>
                 <Disclosure.Body>
-                  <RecordGroup variant="list">
-                    {evidence.sources.slice(RESULT_BATCH).map(sourceRow)}
-                  </RecordGroup>
+                  <MessageAttachments
+                    items={evidence.sources.slice(SOURCE_BATCH)}
+                    pictures="tile"
+                  />
                 </Disclosure.Body>
               </Disclosure.Content>
             </Disclosure>

@@ -11,14 +11,7 @@ const FADE_MASK = `linear-gradient(to bottom, #000 calc(100% - ${FADE_LINES}lh),
 
 const styles = stylex.create({
   frame: { position: "relative" },
-  folded: {
-    maxHeight: {
-      default: `${FOLDED_LINES}lh`,
-      ':not([data-folded]):has([data-message-reference] > [role="region"]:is([data-open], [data-ending-style]))':
-        "none",
-    },
-    overflow: "hidden",
-  },
+  folded: { maxHeight: `${FOLDED_LINES}lh`, overflow: "hidden" },
   fade: {
     maskImage: FADE_MASK,
     WebkitMaskImage: FADE_MASK,

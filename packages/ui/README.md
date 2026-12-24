@@ -275,6 +275,9 @@ trigger disappears on activation.
 - Let the innermost overlay handle Escape. A tooltip explains a control.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.
+- A `Popover` with `openOnHover` previews what its trigger stands for and
+  leaves the focus alone. Give it `onPress` when pressing the trigger goes
+  somewhere, and show nothing there that only a pointer could reach.
 - Give a `Dropdown.Item` its key in `shortcut`. A command that moves focus runs
   in `onAfterClose`, once the menu has let go of it.
 - Use `Tooltip.Button` for a short action hint. It shares the button's

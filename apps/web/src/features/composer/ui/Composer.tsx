@@ -52,19 +52,13 @@ export function Composer({
   const inputRef = useRef<HTMLDivElement>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
-  const attachmentNames = useMemo(
-    () => draftAttachmentNames([...before, ...after], t),
-    [before, after, t],
-  );
+  const attachments = useMemo(() => [...before, ...after], [before, after]);
+  const attachmentNames = useMemo(() => draftAttachmentNames(attachments, t), [attachments, t]);
   const onAddImages = composer.useAddImageFiles();
   const onAddPaste = composer.useAddPaste();
-  const attachmentActions = {
-    attachmentNames,
-    composerInput: inputRef,
-    onRemove: composer.useRemoveAttachment(),
-    onEditText: composer.useEditTextAttachment(),
-    onMoveTextToEditor: composer.useMoveTextToEditor(),
-  };
+  const onRemove = composer.useRemoveAttachment();
+  const onEditText = composer.useEditTextAttachment();
+  const onMoveTextToEditor = composer.useMoveTextToEditor();
   const { messages } = useNotifications();
   const handleDrop = (files: File[], intake: ComposerImageIntake) => {
     if (files.length === 0) {
@@ -117,7 +111,10 @@ export function Composer({
       >
         {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
         <div
-          {...stylex.props(composerStyles.editorInset)}
+          {...stylex.props(
+            composerStyles.editorInset,
+            attachments.length > 0 && composerStyles.editorBelowTray,
+          )}
           onMouseDown={(event) => {
             if (event.target !== event.currentTarget || event.button !== 0 || draftLoading) return;
             event.preventDefault();
@@ -126,7 +123,14 @@ export function Composer({
         >
           <ComposerPersistenceNotice />
           {!draftLoading && <PendingSubmissions />}
-          <ComposerAttachments parts={before} {...attachmentActions} />
+          <ComposerAttachments
+            parts={attachments}
+            attachmentNames={attachmentNames}
+            composerInput={inputRef}
+            onRemove={onRemove}
+            onEditText={onEditText}
+            onMoveTextToEditor={onMoveTextToEditor}
+          />
           {draftLoading ? (
             <SkeletonText label={t("common.loading")} />
           ) : (
@@ -139,7 +143,6 @@ export function Composer({
               acceptsImages={acceptsImages}
             />
           )}
-          <ComposerAttachments parts={after} {...attachmentActions} />
         </div>
         <div
           id={warningId}

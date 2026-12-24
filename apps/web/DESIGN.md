@@ -197,9 +197,13 @@ selected default with a check. The toolbar still reflects read-only
 restrictions on the current session.
 
 A narrow or short window gives suggestions and the tray their own
-scrolling space. Keep attachments in authored order when
-folding long text. Name each review and remove action with its attachment.
-Check two references to different passages of the same file.
+scrolling space.
+
+Attachments stand above the draft and above the sent message: pictures
+first, then a row of chips, each in authored order. Resting the pointer on a
+chip shows the text it carries. Pressing it goes to where that text came from
+and selects the quoted words again. Name each remove action with its
+attachment. Check two references to different passages of the same file.
 
 The model picker marks the exact current selection and retains an unavailable
 model ID. Search across provider, name and ID. Match a whole name or ID

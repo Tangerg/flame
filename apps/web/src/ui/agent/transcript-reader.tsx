@@ -27,7 +27,7 @@ type TranscriptReveal = { sessionId: string } & (
     }
   | { kind: "runOutcome" | "runResult"; runId: string }
   | { kind: "childFailure"; runId: string }
-  | { kind: "quote"; source: TranscriptSource }
+  | { kind: "quote"; source: TranscriptSource; text?: string }
 );
 
 const TranscriptReaderContext = createContext<{
