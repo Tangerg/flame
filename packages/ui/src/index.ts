@@ -1,4 +1,5 @@
 export { Button, type ButtonProps } from "./button";
+export { BackButton } from "./back-button";
 export { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 export { ButtonGroup, type ButtonGroupProps } from "./button-group";
 export { Spinner, type SpinnerProps } from "./spinner";

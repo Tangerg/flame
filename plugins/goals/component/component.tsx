@@ -99,7 +99,7 @@ function ObjectiveEditor({
         isIconOnly
         size="sm"
       >
-        <Icon glyph={Pencil} size="xs" />
+        <Icon glyph={Pencil} />
       </Tooltip.Button>
       <DialogPresence>
         {edit && (

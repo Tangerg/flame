@@ -349,7 +349,7 @@ function RuleForget({
         {...stylex.props(vocab.hold)}
         size="sm"
       >
-        <Icon glyph={iconGlyph("x")} size="xs" />
+        <Icon glyph={iconGlyph("x")} />
       </Button>
       <Tooltip.Content>{name}</Tooltip.Content>
     </Tooltip>

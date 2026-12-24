@@ -100,7 +100,7 @@ export function ImagePreview({
               size="lg"
               {...stylex.props(mediaButton.tray)}
             >
-              <Icon glyph={X} size="md" />
+              <Icon glyph={X} />
             </Button>
             <Tooltip.Content>{labels.close}</Tooltip.Content>
           </Tooltip>

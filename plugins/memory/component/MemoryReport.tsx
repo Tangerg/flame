@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Brain } from "@flame/icons/react";
+import { Bookmark } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
@@ -87,7 +87,7 @@ export function MemoryReport({
       )}
       {page && !matching.length && (
         <EmptyState
-          icon={Brain}
+          icon={Bookmark}
           size="compact"
           title={t(
             rows.length

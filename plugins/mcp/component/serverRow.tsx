@@ -133,7 +133,7 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
           isIconOnly
           size="sm"
         >
-          <Icon glyph={Pencil} size="sm" />
+          <Icon glyph={Pencil} />
         </Button>
         <Tooltip.Content>
           {t("mcp.edit", { server: server.name })}

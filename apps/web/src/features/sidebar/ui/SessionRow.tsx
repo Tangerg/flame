@@ -144,7 +144,7 @@ export function SessionRow({
                         {formatRelative(locale, session.time)}
                       </time>
                     </span>
-                    {project && <Fact icon="blocks">{project}</Fact>}
+                    {project && <Fact icon="project">{project}</Fact>}
                     {session.workspacePath && <Fact icon="folder">{session.workspacePath}</Fact>}
                   </span>
                 </Tooltip.Content>

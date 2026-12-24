@@ -373,7 +373,7 @@ function AtomsGallery() {
         <SelectTrigger
           label="gpt-5 · high"
           purpose="Model"
-          leading={<Icon name="sparkle" size="sm" />}
+          leading={<Icon name="spark" size="sm" />}
         />
         <SelectTrigger label="Disabled selection" purpose="Model" disabled />
         <SelectTrigger label="Pending selection" purpose="Model" isPending />

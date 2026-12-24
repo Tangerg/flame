@@ -130,7 +130,7 @@ function McpServersPane({
                 isIconOnly
                 isPending={state.servers.phase === "loading"}
               >
-                <Icon glyph={Refresh} size="md" />
+                <Icon glyph={Refresh} />
               </Tooltip.Button>
             </>
           }

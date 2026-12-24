@@ -99,7 +99,7 @@ export function ScheduleControls({
             isIconOnly
             isPending={read.loading}
           >
-            <Icon glyph={Refresh} size="md" />
+            <Icon glyph={Refresh} />
           </Tooltip.Button>
         </Toolbar>
       }

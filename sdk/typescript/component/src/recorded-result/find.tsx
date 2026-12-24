@@ -118,7 +118,7 @@ export function FindField({
           isIconOnly
           size="sm"
         >
-          <Icon glyph={X} size="xs" />
+          <Icon glyph={X} />
         </Button>
         <Tooltip.Content>{t("find.close")}</Tooltip.Content>
       </Tooltip>

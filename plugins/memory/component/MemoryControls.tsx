@@ -78,7 +78,7 @@ export function MemoryControls({
             isIconOnly
             isPending={read.loading}
           >
-            <Icon glyph={Refresh} size="md" />
+            <Icon glyph={Refresh} />
           </Tooltip.Button>
         </>
       }
@@ -117,7 +117,7 @@ function FilterMenu({
         variant={active ? "tertiary" : "ghost"}
         isIconOnly
       >
-        <Icon glyph={ListFilter} size="md" />
+        <Icon glyph={ListFilter} />
       </Tooltip.Button>
       <Dropdown.Popover placement="bottom end">
         <Dropdown.Menu aria-label={t("filters.label")}>

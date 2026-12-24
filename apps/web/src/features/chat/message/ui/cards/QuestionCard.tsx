@@ -588,7 +588,7 @@ export function QuestionCard({ request, status, questions, answered, answers, di
                     isIconOnly
                     size="sm"
                   >
-                    <Icon name="chevron-left" size="xs" />
+                    <Icon name="chevron-left" />
                   </Button>
                   <Tooltip.Content>{t("question.action.previous")}</Tooltip.Content>
                 </Tooltip>
@@ -605,7 +605,7 @@ export function QuestionCard({ request, status, questions, answered, answers, di
                     isIconOnly
                     size="sm"
                   >
-                    <Icon name="chevron-right" size="xs" />
+                    <Icon name="chevron-right" />
                   </Button>
                   <Tooltip.Content>{t("question.action.next")}</Tooltip.Content>
                 </Tooltip>

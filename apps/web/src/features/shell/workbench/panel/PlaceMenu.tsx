@@ -80,7 +80,7 @@ export function PlaceMenu({
             >
               {options.map(({ id, name, label, title }) => (
                 <Dropdown.Item key={id} id={id} textValue={name} title={title}>
-                  <Icon name={icon} size="sm" className={stylex.props(vocab.muted).className} />
+                  <Icon name={icon} className={stylex.props(vocab.muted).className} />
                   {label}
                   <Dropdown.ItemIndicator
                     placement="end"
@@ -91,7 +91,7 @@ export function PlaceMenu({
             </Dropdown.Section>
           ) : (
             <Dropdown.Item disabled>
-              <Icon name={icon} size="sm" className={stylex.props(vocab.faint).className} />
+              <Icon name={icon} className={stylex.props(vocab.faint).className} />
               <span>{t("common.loading")}</span>
             </Dropdown.Item>
           )}
@@ -102,7 +102,7 @@ export function PlaceMenu({
               else settle(action.run);
             }}
           >
-            <Icon name={action.icon} size="sm" className={stylex.props(vocab.muted).className} />
+            <Icon name={action.icon} className={stylex.props(vocab.muted).className} />
             <span>{action.label}</span>
           </Dropdown.Item>
         </Dropdown.Menu>

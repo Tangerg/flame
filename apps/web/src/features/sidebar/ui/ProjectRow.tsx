@@ -33,7 +33,7 @@ export function ProjectRow({
       active={active}
       aria-current={active ? "page" : undefined}
       onClick={onOpen}
-      icon="blocks"
+      icon="project"
       revealOverflow
       leadingAction={
         hasSessions && (

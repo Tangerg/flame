@@ -281,7 +281,7 @@ export function ScheduleEditor({
               isPending={currentModels?.loading && !busy}
               onClick={() => setModelRefresh((value) => value + 1)}
             >
-              <Icon glyph={Refresh} size="md" />
+              <Icon glyph={Refresh} />
             </Tooltip.Button>
           }
           value={selectedKey}

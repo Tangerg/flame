@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
-import { ArrowLeft, ChevronLeft, Refresh } from "@flame/icons/react";
+import { ChevronLeft, Refresh } from "@flame/icons/react";
 import {
   Button,
   CodeBlock,
@@ -30,6 +30,7 @@ import {
   Toolbar,
   Tooltip,
   useContentVisible,
+  BackButton,
 } from "@flame/ui";
 import type { Handoff, Setup } from "@flame/runtime-client/wire";
 import type { HandoffFile } from "./handoffFiles";
@@ -196,7 +197,7 @@ export function WorktreePage({
               }
             >
               <Button variant="ghost" size="sm" onClick={back}>
-                <Icon glyph={ArrowLeft} size="sm" />
+                <Icon glyph={ChevronLeft} size="sm" />
                 {t("changes")}
               </Button>
             </Toolbar>
@@ -217,19 +218,11 @@ export function WorktreePage({
               )
             }
           >
-            <Tooltip>
-              <Button
-                aria-label={t("back")}
-                onClick={back}
-                disabled={staging === "sending"}
-                variant="ghost"
-                isIconOnly
-                size="sm"
-              >
-                <Icon glyph={ChevronLeft} size="sm" />
-              </Button>
-              <Tooltip.Content>{t("back")}</Tooltip.Content>
-            </Tooltip>
+            <BackButton
+              label={t("back")}
+              onClick={back}
+              disabled={staging === "sending"}
+            />
             <PanelTitle
               ref={heading}
               tabIndex={-1}
@@ -304,7 +297,7 @@ export function WorktreePage({
                       variant="ghost"
                       isIconOnly
                     >
-                      <Icon glyph={Refresh} size="md" />
+                      <Icon glyph={Refresh} />
                     </Tooltip.Button>
                     {accepted.files.length > 0 && (
                       <Button

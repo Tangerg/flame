@@ -268,9 +268,24 @@ trigger disappears on activation.
   for fills, boundaries, spacing and typography. Hosts set `data-theme` and
   override base variables. Shared defaults live in the `components` cascade
   layer. Merge part overrides through the component's `styles` contract.
-- Use [icon scale](src/icon-scale.ts) for the control's size. The icon
-  package chooses the optical drawing. Respect reduced motion even for
-  hover and selection highlights.
+- Leave an icon at its default 16px in buttons, menus and rows. Use `sm`
+  beside small text and in a control that sits inside a row, `xs` for a
+  chevron or a close mark in a chip or tab, and `lg` for a large round action.
+  The icon package chooses the optical drawing for the
+  [size](src/icon-scale.ts).
+- Give one meaning one icon, and an icon one meaning.
+
+  | Meaning | Icon |
+  | --- | --- |
+  | Project, plugin | `Briefcase`, `Plug` |
+  | Subagent, thinking, skill | `Bot`, `Brain`, `BookOpen` |
+  | A command and its output | `Terminal` |
+  | Open beside the conversation | `PanelRight` |
+  | Open in another application | `ExternalLink` |
+  | Back to the list, leave the page | `BackButton`, `ArrowLeft` |
+  | Reload, run again, restore | `Refresh`, `RotateRight`, `History` |
+
+- Respect reduced motion even for hover and selection highlights.
 
 ## Verify
 

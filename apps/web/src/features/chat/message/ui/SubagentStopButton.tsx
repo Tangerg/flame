@@ -50,7 +50,7 @@ export function SubagentStopButton({
         isIconOnly
         size="sm"
       >
-        <Icon glyph={iconGlyph("stop")} size="sm" />
+        <Icon glyph={iconGlyph("stop")} />
       </Button>
       <Tooltip.Content>
         {stoppingTurn

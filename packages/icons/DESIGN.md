@@ -24,6 +24,18 @@ Let round objects overshoot square ones. Position a mark in the usable
 space below a fold, above a binding or inside a frame. Simplify detail
 at the smaller size while preserving open counters.
 
+Corners follow one scale, measured on the centerline. Choose the step by the
+shorter side of the shape, or by the longer side of an open path.
+
+| Shape | 16px master | 24px master |
+| --- | --- | --- |
+| Frame | 1.5 from 8 wide | 2.25 from 12 wide |
+| Part | 1 from 5 wide | 1.5 from 7.5 wide |
+| Detail, or a mark inside a base | 0.75 | 1.125 |
+
+Never round a corner by more than a third of the side it ends. Circles, pills,
+letters and arrowheads keep their own curves.
+
 Use `currentColor`. Thin crowded intersections locally. Separate overlapping
 objects in the paths so the gap works on any background. Keep complete
 contours under cancellation marks. Use the shared diagonal `slash` for off

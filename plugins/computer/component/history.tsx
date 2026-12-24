@@ -48,7 +48,7 @@ export function ConsoleHistory({
           variant="ghost"
           isIconOnly
         >
-          <Icon glyph={Refresh} size="md" />
+          <Icon glyph={Refresh} />
         </Tooltip.Button>
       }
     >
@@ -102,7 +102,7 @@ export function ConsoleHistory({
                       variant="ghost"
                       isIconOnly
                     >
-                      <Icon glyph={Refresh} size="md" />
+                      <Icon glyph={Refresh} />
                     </Tooltip.Button>
                   )}
                 </Disclosure.Heading>

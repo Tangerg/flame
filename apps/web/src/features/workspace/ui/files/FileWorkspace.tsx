@@ -1,9 +1,8 @@
-import { ChevronLeft } from "@flame/icons/react";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { use, useLayoutEffect, useRef } from "react";
-import { Button, Tooltip, Icon } from "@flame/ui";
+import { Button, Tooltip, Icon, BackButton } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
 import { openLocalFile, revealLocalPath } from "@/features/workspace/application/localFileActions";
 import { useT } from "@/lib/i18n/index";
@@ -114,7 +113,6 @@ export function FileWorkspace() {
               >
                 <Icon
                   glyph={iconGlyph(browser.disclosure?.expanded ? "sidebar-close" : "sidebar-open")}
-                  size="sm"
                 />
               </Button>
               <Tooltip.Content>
@@ -122,22 +120,11 @@ export function FileWorkspace() {
               </Tooltip.Content>
             </Tooltip>
           ) : !inspecting ? (
-            <Tooltip>
-              <Button
-                ref={backRef}
-                aria-label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
-                data-chrome-focus=""
-                onClick={() => workspaceAccess.navigation.closeFile(viewId, folder?.id)}
-                variant="ghost"
-                isIconOnly
-                size="sm"
-              >
-                <Icon glyph={ChevronLeft} size="sm" />
-              </Button>
-              <Tooltip.Content>
-                {t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
-              </Tooltip.Content>
-            </Tooltip>
+            <BackButton
+              ref={backRef}
+              label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
+              onClick={() => workspaceAccess.navigation.closeFile(viewId, folder?.id)}
+            />
           ) : undefined
         }
         fileActions={fileActions}

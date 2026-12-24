@@ -169,7 +169,7 @@ export function ReviewNote({
             isIconOnly
             onClick={onRemove}
           >
-            <Icon glyph={Trash} size="sm" />
+            <Icon glyph={Trash} />
           </Tooltip.Button>
         </span>
       </div>

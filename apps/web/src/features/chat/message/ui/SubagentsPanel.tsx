@@ -1,4 +1,3 @@
-import { ChevronLeft } from "@flame/icons/react";
 import type { ReadingListHandle } from "@flame/ui";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
@@ -44,16 +43,7 @@ import { ScrollArea } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
 import { ContentVisibility, useContentVisible } from "@/ui/index";
-import {
-  EmptyState,
-  RecordBody,
-  toneInk,
-  vocab,
-  isConcealed,
-  Button,
-  Tooltip,
-  Icon,
-} from "@flame/ui";
+import { EmptyState, RecordBody, toneInk, vocab, isConcealed, BackButton } from "@flame/ui";
 import { AgentJumpToBottom } from "@/ui/agent/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
 import { layout, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
@@ -311,20 +301,11 @@ export function SubagentsPanel() {
     >
       {selectedId && (
         <header data-slot="subagent-header" {...stylex.props(styles.header)}>
-          <Tooltip>
-            <Button
-              ref={backRef}
-              aria-label={t("subagents.all")}
-              data-chrome-focus=""
-              onClick={() => openWorkspaceSubagentRun(workspaceAccess, null)}
-              variant="ghost"
-              isIconOnly
-              size="sm"
-            >
-              <Icon glyph={ChevronLeft} size="sm" />
-            </Button>
-            <Tooltip.Content>{t("subagents.all")}</Tooltip.Content>
-          </Tooltip>
+          <BackButton
+            ref={backRef}
+            label={t("subagents.all")}
+            onClick={() => openWorkspaceSubagentRun(workspaceAccess, null)}
+          />
           {summary && (
             <div {...stylex.props(styles.summary)}>
               <ScrollArea

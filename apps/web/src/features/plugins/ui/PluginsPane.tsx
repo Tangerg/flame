@@ -226,7 +226,7 @@ function ErrorEntry({ err }: { err: PluginError }) {
               isIconOnly
               size="sm"
             >
-              <Icon name="copy" size="xs" />
+              <Icon name="copy" />
             </Button>
             <Tooltip.Content>{t("plugins.copyError")}</Tooltip.Content>
           </Tooltip>

@@ -128,7 +128,7 @@ export function ChangesToolbar({
               isIconOnly
               isPending={refreshing}
             >
-              <Icon glyph={Ellipsis} size="md" />
+              <Icon glyph={Ellipsis} />
             </Tooltip.Button>
             <Dropdown.Popover placement="bottom end" offset={6}>
               <Dropdown.Menu aria-label={t("more")}>

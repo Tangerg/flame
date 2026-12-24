@@ -146,7 +146,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                   ref={manageTrigger}
                   aria-label={manageLabel}
                 >
-                  <Icon name="more" size="sm" />
+                  <Icon name="more" />
                 </Button>
                 <Dropdown.Popover placement="bottom end" aria-label={manageLabel}>
                   <Dropdown.Menu>

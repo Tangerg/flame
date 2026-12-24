@@ -193,7 +193,7 @@ function ObservationRow({
             onClick={() => elsewhere && open(elsewhere)}
             style={elsewhere ? undefined : { visibility: "hidden" }}
           >
-            <Icon glyph={ArrowUpRight} size="md" />
+            <Icon glyph={ArrowUpRight} />
           </Tooltip.Button>
         )}
       </Disclosure.Heading>

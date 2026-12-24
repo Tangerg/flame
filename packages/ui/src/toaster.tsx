@@ -208,7 +208,7 @@ export function Toaster({
                           isIconOnly
                           size="sm"
                         >
-                          <Icon glyph={X} size="xs" />
+                          <Icon glyph={X} />
                         </Button>
                       }
                     />

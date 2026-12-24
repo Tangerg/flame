@@ -186,7 +186,6 @@ export const RateResponse = defineComponent<
             >
               <Icon
                 glyph={rating === choices.positive ? ThumbsUp : ThumbsDown}
-                size="sm"
               />
             </Button>
             <Tooltip.Content>

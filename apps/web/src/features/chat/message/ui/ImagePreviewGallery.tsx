@@ -264,7 +264,7 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
                   size="lg"
                   {...stylex.props(mediaButton.tray)}
                 >
-                  <Icon glyph={iconGlyph("download")} size="md" />
+                  <Icon glyph={iconGlyph("download")} />
                 </Button>
                 <Tooltip.Content>{t("message.image.download")}</Tooltip.Content>
               </Tooltip>
@@ -277,7 +277,7 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
                   size="lg"
                   {...stylex.props(mediaButton.tray)}
                 >
-                  <Icon glyph={iconGlyph("x")} size="md" />
+                  <Icon glyph={iconGlyph("x")} />
                 </Button>
                 <Tooltip.Content>{t("message.image.close")}</Tooltip.Content>
               </Tooltip>
@@ -310,7 +310,7 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
                 isIconOnly
                 size="lg"
               >
-                <Icon glyph={iconGlyph("chevron-left")} size="md" />
+                <Icon glyph={iconGlyph("chevron-left")} />
               </Button>
               <Tooltip.Content>{t("message.image.previous")}</Tooltip.Content>
             </Tooltip>
@@ -328,7 +328,7 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
                 isIconOnly
                 size="lg"
               >
-                <Icon glyph={iconGlyph("chevron-right")} size="md" />
+                <Icon glyph={iconGlyph("chevron-right")} />
               </Button>
               <Tooltip.Content>{t("message.image.next")}</Tooltip.Content>
             </Tooltip>

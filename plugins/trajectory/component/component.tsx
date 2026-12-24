@@ -178,7 +178,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
               isIconOnly
               isPending={read.loading === "first"}
             >
-              <Icon glyph={Refresh} size="md" />
+              <Icon glyph={Refresh} />
             </Tooltip.Button>
           }
         >

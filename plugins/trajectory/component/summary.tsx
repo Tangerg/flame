@@ -1,10 +1,10 @@
 import type { Translate } from "@flame/component-sdk";
 import {
   Activity,
-  Archive,
   Bot,
   CircleInfo,
   Cpu,
+  Fold,
   ListChecks,
   MessageQuestion,
   Server,
@@ -32,7 +32,7 @@ const ITEM_GLYPHS: Record<ItemKind, IconGlyph> = {
   question: MessageQuestion,
   planReview: ListChecks,
   notice: CircleInfo,
-  compaction: Archive,
+  compaction: Fold,
 };
 
 function glyph(row: ObservationRow): IconGlyph {

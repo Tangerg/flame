@@ -87,7 +87,7 @@ export function SessionProblemBanner() {
               isIconOnly
               size="sm"
             >
-              <Icon name="x" size="xs" />
+              <Icon name="x" />
             </Button>
             <Tooltip.Content>{t("runError.action.dismiss")}</Tooltip.Content>
           </Tooltip>

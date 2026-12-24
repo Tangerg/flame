@@ -13,7 +13,7 @@ import { localize, type LabExampleProps } from "./story";
 
 const NAVIGATION_ROWS = [
   { id: "overview", label: messages.samples.overview, icon: "folder" },
-  { id: "tasks", label: messages.samples.tasks, icon: "list" },
+  { id: "tasks", label: messages.samples.tasks, icon: "list-checks" },
   { id: "history", label: messages.samples.history, icon: "chat" },
 ] as const;
 

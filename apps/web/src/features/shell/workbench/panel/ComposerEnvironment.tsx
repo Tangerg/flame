@@ -151,7 +151,7 @@ function ProjectChoice({ place, projectId }: { place: StartingPlace; projectId: 
   const name = project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown");
   if (place.fixed)
     return (
-      <Fact icon="blocks" label={t("projects.home.title")}>
+      <Fact icon="project" label={t("projects.home.title")}>
         {name}
       </Fact>
     );
@@ -160,7 +160,7 @@ function ProjectChoice({ place, projectId }: { place: StartingPlace; projectId: 
   return (
     <PlaceMenu
       label={t("projects.home.title")}
-      icon="blocks"
+      icon="project"
       placement="top start"
       trigger={
         <Button
@@ -169,7 +169,7 @@ function ProjectChoice({ place, projectId }: { place: StartingPlace; projectId: 
           variant="ghost"
           size="sm"
         >
-          <Icon name="blocks" size="sm" className={stylex.props(vocab.hold).className} />
+          <Icon name="project" size="sm" className={stylex.props(vocab.hold).className} />
           <bdi {...stylex.props(vocab.truncate)}>{name}</bdi>
           <MenuMark />
         </Button>

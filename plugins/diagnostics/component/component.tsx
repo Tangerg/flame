@@ -8,7 +8,7 @@ import {
   type TelemetrySnapshot,
   useTranslator,
 } from "@flame/component-sdk";
-import { Activity, ListX, Refresh } from "@flame/icons/react";
+import { Bug, ListX, Refresh } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
@@ -132,7 +132,7 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                   isIconOnly
                   size="md"
                 >
-                  <Icon glyph={Refresh} size="md" />
+                  <Icon glyph={Refresh} />
                 </Tooltip.Button>
                 <Tooltip.Button
                   aria-label={t("clear")}
@@ -142,7 +142,7 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                   isIconOnly
                   size="md"
                 >
-                  <Icon glyph={ListX} size="md" />
+                  <Icon glyph={ListX} />
                 </Tooltip.Button>
               </>
             }
@@ -215,7 +215,7 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                 }
               />
             ) : (
-              <EmptyState icon={Activity} title={t("empty")} />
+              <EmptyState icon={Bug} title={t("empty")} />
             )
           }
           t={t}

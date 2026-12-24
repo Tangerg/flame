@@ -388,7 +388,7 @@ function Search({
             isIconOnly
             size="sm"
           >
-            <Icon glyph={ChevronUp} size="xs" />
+            <Icon glyph={ChevronUp} />
           </Button>
           <Tooltip.Content>{`${t("prev")} (⇧⏎)`}</Tooltip.Content>
         </Tooltip>
@@ -402,7 +402,7 @@ function Search({
             isIconOnly
             size="sm"
           >
-            <Icon glyph={ChevronDown} size="xs" />
+            <Icon glyph={ChevronDown} />
           </Button>
           <Tooltip.Content>{`${t("next")} (⏎)`}</Tooltip.Content>
         </Tooltip>
@@ -414,7 +414,7 @@ function Search({
             isIconOnly
             size="sm"
           >
-            <Icon glyph={X} size="xs" />
+            <Icon glyph={X} />
           </Button>
           <Tooltip.Content>{`${reader.closeLabel} (Esc)`}</Tooltip.Content>
         </Tooltip>

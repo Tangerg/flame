@@ -227,7 +227,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
                     isIconOnly
                     isPending={read.loading}
                   >
-                    <Icon glyph={Refresh} size="md" />
+                    <Icon glyph={Refresh} />
                   </Tooltip.Button>
                 )
               }

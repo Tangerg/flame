@@ -105,7 +105,7 @@ export function ReviewJump({
         size="sm"
         isIconOnly
       >
-        <Icon glyph={FileSearch} size="md" />
+        <Icon glyph={FileSearch} />
       </Tooltip.Button>
       <Popover.Content
         aria-label={labels.open}

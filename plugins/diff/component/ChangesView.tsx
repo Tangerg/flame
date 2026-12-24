@@ -14,7 +14,7 @@ import {
   type Translate,
   type WorkspaceComponentContext,
 } from "@flame/component-sdk";
-import { ExternalLink, FileDiff, MessagePlus } from "@flame/icons/react";
+import { FileDiff, MessagePlus, PanelRight } from "@flame/icons/react";
 import {
   Button,
   Checkbox,
@@ -404,7 +404,7 @@ export function ChangesView({
               isIconOnly
               onClick={(event) => openFile(path, event.currentTarget)}
             >
-              <Icon glyph={ExternalLink} size="sm" />
+              <Icon glyph={PanelRight} />
             </Tooltip.Button>
           )}
           {canComment && patch !== undefined && (
@@ -418,7 +418,7 @@ export function ChangesView({
                 commentOn(path);
               }}
             >
-              <Icon glyph={MessagePlus} size="sm" />
+              <Icon glyph={MessagePlus} />
             </Tooltip.Button>
           )}
         </>

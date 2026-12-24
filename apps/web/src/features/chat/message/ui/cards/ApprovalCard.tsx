@@ -314,7 +314,7 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
                         <Dropdown.Menu>
                           {remember.map((choice) => (
                             <Dropdown.Item key={choice.id} onClick={() => approve(choice.id)}>
-                              <Icon name={scopes[choice.scope].icon} size="sm" />
+                              <Icon name={scopes[choice.scope].icon} />
                               {t(scopes[choice.scope].label)}
                             </Dropdown.Item>
                           ))}

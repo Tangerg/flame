@@ -149,7 +149,7 @@ function ProvidersPane({
             isIconOnly
             isPending={state.providers.phase === "loading"}
           >
-            <Icon glyph={Refresh} size="md" />
+            <Icon glyph={Refresh} />
           </Tooltip.Button>
         }
       />

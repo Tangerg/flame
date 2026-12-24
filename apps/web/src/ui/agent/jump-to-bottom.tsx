@@ -101,7 +101,7 @@ export function AgentJumpToBottom({
               inspectingRequest ? styles.requestOrigin : styles.shown,
             )}
           >
-            <Icon name="users" size="md" full />
+            <Icon name="bot" full />
             {child.label}
           </Button>
         )}

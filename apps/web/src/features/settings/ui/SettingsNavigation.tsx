@@ -1,4 +1,3 @@
-import { ChevronLeft } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   useContext,
@@ -36,8 +35,7 @@ import {
   useContentVisible,
   useHoverTrackItem,
   vocab,
-  Button,
-  Tooltip,
+  BackButton,
 } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
 import { SectionLabel } from "@/ui/atoms/section-label";
@@ -518,18 +516,7 @@ export function SettingsNavigation({
           titleSlot &&
           createPortal(
             <>
-              <Tooltip>
-                <Button
-                  aria-label={returnLabel}
-                  onClick={onReturn}
-                  variant="ghost"
-                  isIconOnly
-                  size="sm"
-                >
-                  <Icon glyph={ChevronLeft} size="sm" />
-                </Button>
-                <Tooltip.Content>{returnLabel}</Tooltip.Content>
-              </Tooltip>
+              <BackButton label={returnLabel} onClick={onReturn} />
               <span title={detailTitle} {...stylex.props(vocab.truncate)}>
                 {detailTitle}
               </span>

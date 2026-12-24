@@ -3658,9 +3658,9 @@ export const families = [
   {
     name: "briefcase",
     component: "Briefcase",
-    label: "briefcase",
+    label: "Briefcase",
     group: "Objects",
-    tags: ["work", "business"],
+    tags: ["work", "business", "project"],
   },
   {
     name: "shopping-bag",

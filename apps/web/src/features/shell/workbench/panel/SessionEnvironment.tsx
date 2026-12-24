@@ -117,7 +117,7 @@ export function EnvironmentDetails({
                 isPending={feedback.state === "busy"}
                 size="sm"
               >
-                <Icon name="folder-open" size="sm" />
+                <Icon name="folder-open" />
               </Button>
               <Tooltip.Content>{t("session.environment.openFolder")}</Tooltip.Content>
             </Tooltip>

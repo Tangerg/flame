@@ -141,7 +141,7 @@ export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
       isIconOnly
       {...stylex.props(styles.trigger)}
     >
-      <Icon name={TASK_OVERVIEW_ICON} size="md" />
+      <Icon name={TASK_OVERVIEW_ICON} />
       {/* The header's run status already says when the turn waits. */}
       {hasChildFailure && (
         <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />

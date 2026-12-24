@@ -1,13 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
-import { ChevronLeft } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
   DialogPresence,
   EmptyState,
   Hang,
-  Icon,
   isImeKey,
   Notice,
   Panel,
@@ -15,8 +13,8 @@ import {
   PanelTitle,
   SegmentedControl,
   Toolbar,
-  Tooltip,
   vocab,
+  BackButton,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import {
@@ -137,15 +135,7 @@ function Archive({
       controls={
         opened ? (
           <Toolbar label={t("report.scope.label")}>
-            <Tooltip.Button
-              aria-label={t("report.back")}
-              onClick={archive.close}
-              variant="ghost"
-              isIconOnly
-              size="sm"
-            >
-              <Icon glyph={ChevronLeft} size="sm" />
-            </Tooltip.Button>
+            <BackButton label={t("report.back")} onClick={archive.close} />
             <PanelTitle
               ref={heading}
               tabIndex={-1}

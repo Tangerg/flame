@@ -260,7 +260,7 @@ function ImageThumb({
           isIconOnly
           size="sm"
         >
-          <Icon glyph={iconGlyph("x")} size="sm" />
+          <Icon glyph={iconGlyph("x")} />
         </Button>
         <Tooltip.Content>{t("composer.removeImage", { name })}</Tooltip.Content>
       </Tooltip>

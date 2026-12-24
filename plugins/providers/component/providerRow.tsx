@@ -149,7 +149,7 @@ export function ProviderRow({
                         disabled={busy}
                         onClick={() => requestRemoval("key")}
                       >
-                        <Icon glyph={Trash} size="md" />
+                        <Icon glyph={Trash} />
                       </Tooltip.Button>
                     )
                   }

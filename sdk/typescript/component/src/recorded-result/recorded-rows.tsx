@@ -188,7 +188,7 @@ export function RecordedRows({
                 isIconOnly
                 size="sm"
               >
-                <Icon glyph={Search} size="xs" />
+                <Icon glyph={Search} />
               </Button>
               <Tooltip.Content>{t("find.open")}</Tooltip.Content>
             </Tooltip>

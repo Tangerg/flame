@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowLeft, Check, CircleInfo, Plus } from "@flame/icons/react";
+import { Check, ChevronLeft, CircleInfo, Plus } from "@flame/icons/react";
 import { Button } from "./button";
 import { floatingRow } from "./option-row";
 import { isImeKey } from "./keyboard";
@@ -668,7 +668,7 @@ export function RankedCatalogPicker({
                 size="sm"
                 onClick={() => setDetails(undefined)}
               >
-                <Icon glyph={ArrowLeft} size="sm" />
+                <Icon glyph={ChevronLeft} size="sm" />
               </Button>
               <h2 {...stylex.props(styles.detailTitle, type.uiMd)}>
                 {details.title}

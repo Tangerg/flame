@@ -144,7 +144,7 @@ function EditableRows<Row extends ArgumentRow>({
             variant="ghost"
             isIconOnly
           >
-            <Icon glyph={X} size="sm" />
+            <Icon glyph={X} />
           </Tooltip.Button>
         </div>
       ))}

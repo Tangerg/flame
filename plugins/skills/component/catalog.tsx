@@ -90,7 +90,7 @@ export function SkillCatalogControls({
             isIconOnly
             isPending={loading}
           >
-            <Icon glyph={Refresh} size="md" />
+            <Icon glyph={Refresh} />
           </Tooltip.Button>
         }
       />

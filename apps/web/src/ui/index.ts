@@ -1,4 +1,4 @@
-export { Icon, knownIconName } from "@/ui/icons/icon";
+export { Icon } from "@/ui/icons/icon";
 export { fileIconName } from "@/ui/icons/fileIcon";
 export type { IconName } from "@/ui/icons/icon";
 

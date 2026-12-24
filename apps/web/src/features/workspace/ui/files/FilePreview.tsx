@@ -201,7 +201,7 @@ function FilePreviewActions({
           isIconOnly
           size="sm"
         >
-          <Icon name="copy" size="sm" />
+          <Icon name="copy" />
         </Button>
         <Tooltip.Content>{t("file.copyPath")}</Tooltip.Content>
       </Tooltip>
@@ -214,7 +214,7 @@ function FilePreviewActions({
             isIconOnly
             size="sm"
           >
-            <Icon name="folder-open" size="sm" />
+            <Icon name="folder-open" />
           </Button>
           <Tooltip.Content>{t("file.reveal")}</Tooltip.Content>
         </Tooltip>

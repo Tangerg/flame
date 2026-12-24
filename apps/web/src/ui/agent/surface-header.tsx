@@ -65,7 +65,7 @@ export function AgentDockToggle({
       size="sm"
     >
       <GlyphSwap
-        rest={<Icon glyph={iconGlyph("panel-r")} size="md" />}
+        rest={<Icon glyph={iconGlyph("panel-r")} />}
         hover={
           <Icon
             glyph={iconGlyph(open ? "sidebar-close" : "sidebar-open")}
@@ -104,7 +104,7 @@ export function AgentDrawerToggle({
       size="sm"
     >
       <GlyphSwap
-        rest={<Icon glyph={iconGlyph("panel-l")} size="md" />}
+        rest={<Icon glyph={iconGlyph("panel-l")} />}
         hover={<Icon glyph={iconGlyph(collapsed ? "sidebar-open" : "sidebar-close")} size="md" />}
       />
     </Tooltip.Button>

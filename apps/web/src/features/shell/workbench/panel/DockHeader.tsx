@@ -70,15 +70,13 @@ export function DockHeader({
               isIconOnly
               size="sm"
             >
-              <Icon glyph={iconGlyph("plus")} size="md" />
+              <Icon glyph={iconGlyph("plus")} />
             </Tooltip.Button>
           )}
         />
       )}
       <span {...stylex.props(sh.spacer)} />
-      {returnAction && (
-        <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />
-      )}
+      {returnAction && <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />}
       {canFill && (
         <Tooltip.Button
           placement="bottom"
@@ -88,7 +86,7 @@ export function DockHeader({
           isIconOnly
           size="sm"
         >
-          <Icon glyph={iconGlyph(filling ? "minimize" : "maximize")} size="md" />
+          <Icon glyph={iconGlyph(filling ? "minimize" : "maximize")} />
         </Tooltip.Button>
       )}
     </AgentSurfaceHeader>

@@ -1,5 +1,5 @@
 import { type RefObject } from "react";
-import { Refresh, ChevronLeft } from "@flame/icons/react";
+import { Refresh } from "@flame/icons/react";
 import { type Translate } from "@flame/component-sdk";
 import {
   DocumentBody,
@@ -11,6 +11,7 @@ import {
   Button,
   Tooltip,
   Icon,
+  BackButton,
 } from "@flame/ui";
 import { type SkillDetail } from "@flame/runtime-client/wire";
 import { type SkillsState } from "./useSkills";
@@ -41,24 +42,13 @@ export function SkillDocumentToolbar({
             isPending={opened.loading}
             size="md"
           >
-            <Icon glyph={Refresh} size="md" />
+            <Icon glyph={Refresh} />
           </Button>
           <Tooltip.Content>{t("document.refresh")}</Tooltip.Content>
         </Tooltip>
       }
     >
-      <Tooltip>
-        <Button
-          aria-label={t("document.back")}
-          onClick={onBack}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon glyph={ChevronLeft} size="sm" />
-        </Button>
-        <Tooltip.Content>{t("document.back")}</Tooltip.Content>
-      </Tooltip>
+      <BackButton label={t("document.back")} onClick={onBack} />
       <PanelTitle id={titleId} size="sm" aria-level={2}>
         {opened.skill.name}
       </PanelTitle>

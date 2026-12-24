@@ -11,7 +11,7 @@ export function ReturnButton({ label, onReturn }: { label: string; onReturn: () 
       size="sm"
       isIconOnly
     >
-      <Icon glyph={iconGlyph("arrow-left")} size="md" />
+      <Icon glyph={iconGlyph("arrow-left")} />
     </Tooltip.Button>
   );
 }

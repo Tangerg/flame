@@ -99,7 +99,7 @@ export function NotificationsBadge() {
         isIconOnly
         size="sm"
       >
-        <Icon glyph={iconGlyph("bell")} size="sm" />
+        <Icon glyph={iconGlyph("bell")} />
         {badge && (
           <Badge color="accent" variant="primary" size="sm" placement="top-right">
             {badge}
@@ -133,7 +133,7 @@ export function NotificationsBadge() {
                       isIconOnly
                       size="sm"
                     >
-                      <Icon glyph={iconGlyph("settings")} size="sm" />
+                      <Icon glyph={iconGlyph("settings")} />
                     </Button>
                     <Tooltip.Content>{t("notifications.settings")}</Tooltip.Content>
                   </Tooltip>
@@ -150,7 +150,7 @@ export function NotificationsBadge() {
                       isIconOnly
                       size="sm"
                     >
-                      <Icon glyph={iconGlyph("trash")} size="sm" />
+                      <Icon glyph={iconGlyph("trash")} />
                     </Button>
                     <Tooltip.Content>{t("notifications.clearAll")}</Tooltip.Content>
                   </Tooltip>
@@ -259,7 +259,7 @@ function NotificationRow({
             isIconOnly
             size="sm"
           >
-            <Icon glyph={iconGlyph("check")} size="xs" />
+            <Icon glyph={iconGlyph("check")} />
           </Button>
           <Tooltip.Content>{t("notifications.markRead")}</Tooltip.Content>
         </Tooltip>

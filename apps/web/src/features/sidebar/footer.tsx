@@ -48,7 +48,7 @@ function ThemeToggle() {
           exit={{ opacity: 0, scale: 0.25, filter: "blur(4px)" }}
           transition={glyphSwapTransition}
         >
-          <Icon name={isLight ? "moon" : "sun"} size="sm" />
+          <Icon name={isLight ? "moon" : "sun"} />
         </motion.span>
       </AnimatePresence>
     </Tooltip.Button>
