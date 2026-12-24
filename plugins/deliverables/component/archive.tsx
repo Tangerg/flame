@@ -15,7 +15,6 @@ import {
   SearchField,
   Select,
   Toolbar,
-  ListBox,
 } from "@flame/ui";
 import {
   formatSchema,
@@ -159,47 +158,25 @@ export function ArchiveList({
   return (
     <PanelSection title={t("list.title")}>
       <Toolbar label={t("list.filters")}>
-        <SearchField value={search} onClear={() => setSearch("")}>
-          <SearchField.Group>
-            <SearchField.SearchIcon />
-            <SearchField.Input
-              ref={searchFieldRef}
-              aria-label={t("list.search")}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <SearchField.ClearButton aria-label={t("common.clearSearch")} />
-          </SearchField.Group>
-        </SearchField>
+        <SearchField
+          ref={searchFieldRef}
+          aria-label={t("list.search")}
+          clearLabel={t("common.clearSearch")}
+          value={search}
+          onValueChange={setSearch}
+        />
         <Select
+          aria-label={t("list.format")}
           value={format}
-          onValueChange={(value) => value !== null && setFormat(value)}
-          items={[
+          onValueChange={setFormat}
+          options={[
             { value: ALL_FORMATS, label: t("list.all") },
             ...formatSchema.options.map((value) => ({
               value,
               label: t(`format.${value}`),
             })),
           ]}
-        >
-          <Select.Trigger aria-label={t("list.format")}>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item
-                  id={option.value}
-                  textValue={option.label}
-                  disabled={option.disabled}
-                >
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+        />
       </Toolbar>
       <ArchiveReadStatus read={state.list} t={t} />
       <RecordGroup variant="list" hidden={!entries.length}>
@@ -360,31 +337,11 @@ export function RevisionHistory({
     <>
       <ArchiveReadStatus read={state.history} t={t} />
       <Select
+        aria-label={t("history.choose")}
         value={selection.revision}
-        onValueChange={(revision) =>
-          revision !== null && state.open({ id: selection.id, revision })
-        }
-        items={revisionChoices(revisions, selection.revision, dateTime, t)}
-      >
-        <Select.Trigger aria-label={t("history.choose")}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item
-                id={option.value}
-                textValue={option.label}
-                disabled={option.disabled}
-              >
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+        onValueChange={(revision) => state.open({ id: selection.id, revision })}
+        options={revisionChoices(revisions, selection.revision, dateTime, t)}
+      />
       {document && document.revision.id !== document.document.head && (
         <Button
           disabled={state.blocked}

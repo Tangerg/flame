@@ -33,7 +33,6 @@ import {
   TextArea,
   vocab,
   Input,
-  ListBox,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -348,33 +347,15 @@ function Review({
           {selected && (
             <>
               <Select
-                value={selected.id}
+                aria-label={t("revision")}
                 disabled={busy || loading}
-                onValueChange={(value) => value !== null && setRevision(value)}
-                items={state.versions.map(({ id, baseSha, headSha }) => ({
+                value={selected.id}
+                onValueChange={setRevision}
+                options={state.versions.map(({ id, baseSha, headSha }) => ({
                   value: id,
                   label: `${baseSha.slice(0, 12)} → ${headSha.slice(0, 12)}`,
                 }))}
-              >
-                <Select.Trigger aria-label={t("revision")}>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+              />
               {stale && (
                 <p role="status">
                   {t("stalePublish", { sha: state.currentHead.slice(0, 12) })}
@@ -670,32 +651,14 @@ function FindingForm({
         />
       </FormField>
       <Select
+        aria-label={t("side")}
         value={side}
-        onValueChange={(value) => value !== null && setSide(value)}
-        items={[
+        onValueChange={setSide}
+        options={[
           { value: "LEFT", label: t("base") },
           { value: "RIGHT", label: t("head") },
         ]}
-      >
-        <Select.Trigger aria-label={t("side")}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item
-                id={option.value}
-                textValue={option.label}
-                disabled={option.disabled}
-              >
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+      />
       <FormField label={t("summary")}>
         <TextArea
           value={summary}

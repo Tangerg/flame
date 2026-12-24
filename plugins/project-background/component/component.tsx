@@ -26,7 +26,6 @@ import {
   PanelSection,
   PanelTitle,
   Input,
-  Label,
 } from "@flame/ui";
 
 import { en } from "./locales/en";
@@ -211,16 +210,11 @@ function BackgroundWork({
                 }}
               >
                 <Checkbox
+                  disabled={disabled}
                   checked={draft.paused}
                   onCheckedChange={(paused) => setDraft({ ...draft, paused })}
-                  disabled={disabled}
                 >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    <Label>{t("pause")}</Label>
-                  </Checkbox.Content>
+                  {t("pause")}
                 </Checkbox>
                 <FormRow>
                   <FormField label={t("maxActive")}>

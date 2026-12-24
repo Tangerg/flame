@@ -2,12 +2,11 @@ import * as stylex from "@stylexjs/stylex";
 import { MENU_SURFACE } from "./control-surface";
 import { color, space, surface, type } from "./tokens.stylex";
 
-export type RowLayout =
-  "grid" | "flex" | "glyph" | "pick" | "pickWide" | "pickPlain";
+type RowLayout = "grid" | "flex" | "glyph" | "pick" | "pickWide" | "pickPlain";
 
 type RowSize = "sm" | "md" | "lg";
 
-export const floatingRowStyles = stylex.create({
+const floatingRowStyles = stylex.create({
   base: { width: "100%", alignItems: "center" },
   grid: { display: "grid" },
   flex: { display: "flex" },

@@ -15,7 +15,6 @@ import {
   Button,
   FormActions,
   FormField,
-  FormGroup,
   FormRow,
   isImeKey,
   RecordForm,
@@ -187,13 +186,12 @@ export function ServerForm({
               onChange={(e) => updateDraft("name", e.target.value)}
             />
           </FormField>
-          <FormGroup
+          <FormField
             label={t("mcp.form.transport.aria")}
             error={edit.transportBlocked && t("mcp.form.clearFirst")}
           >
             <SegmentedControl
               disabled={busy}
-              aria-label={t("mcp.form.transport.aria")}
               value={draft.transport}
               onValueChange={(value) => updateDraft("transport", value)}
             >
@@ -204,7 +202,7 @@ export function ServerForm({
                 {t("mcp.transport.http")}
               </SegmentedControl.Item>
             </SegmentedControl>
-          </FormGroup>
+          </FormField>
         </FormRow>
 
         {draft.transport === "stdio" && (

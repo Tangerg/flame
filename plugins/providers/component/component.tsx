@@ -134,19 +134,12 @@ function ProvidersPane({
       <FilterBar
         label={t("title")}
         search={
-          <SearchField value={filter} onClear={() => setFilter("")}>
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input
-                aria-label={t("providers.filter")}
-                placeholder={t("providers.filter")}
-                onChange={(event) => setFilter(event.currentTarget.value)}
-              />
-              <SearchField.ClearButton
-                aria-label={t("providers.filter.clear")}
-              />
-            </SearchField.Group>
-          </SearchField>
+          <SearchField
+            aria-label={t("providers.filter")}
+            clearLabel={t("providers.filter.clear")}
+            value={filter}
+            onValueChange={setFilter}
+          />
         }
         actions={
           <Tooltip.Button

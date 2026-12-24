@@ -8,7 +8,6 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
-import { FieldContext } from "./field-text";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
@@ -112,9 +111,7 @@ function PopoverContent({
           finalFocus={visible ? finalFocus : false}
           className={composeClassName(slots.base, className)}
         >
-          <FieldContext value={null}>
-            <SurfaceContext value>{children}</SurfaceContext>
-          </FieldContext>
+          <SurfaceContext value>{children}</SurfaceContext>
         </BasePopover.Popup>
       </BasePopover.Positioner>
     </BasePopover.Portal>

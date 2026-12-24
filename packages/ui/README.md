@@ -1,10 +1,10 @@
 # Flame UI
 
 `@flame/ui` provides the controls and reading surfaces shared by Flame and
-installed React components. It implements the HeroUI v3 vocabulary on Base UI
-and React Aria Components. Keep primitive imports, event handling and focus
-management inside this package. The design reference and theme variables
-are licensed under [Apache-2.0](LICENSE-HeroUI).
+installed React components. It builds HeroUI v3's look on Base UI and React
+Aria Components. Keep primitive imports, event handling and focus management
+inside this package. The design reference and theme variables are licensed
+under [Apache-2.0](LICENSE-HeroUI).
 
 ## Use a control
 
@@ -37,18 +37,42 @@ Hosts compiling StyleX select the `stylex` condition for shared and local styles
 in the same transform. Both can read `@flame/ui/tokens.stylex`. Portable
 components use its variable groups in inline styles.
 
+## Name a control
+
+A control is one element. Its `FormField` names it, describes it and marks it
+invalid, so the control repeats none of that. Outside a field, a `Checkbox` or
+`Switch` takes its name as children, and any other control an `aria-label`.
+
+```tsx
+<FormField label="Status" error={problem}>
+  <Select value={status} onValueChange={setStatus} options={statuses} />
+</FormField>
+
+<Checkbox checked={included} onCheckedChange={setIncluded}>
+  Include details
+</Checkbox>
+```
+
+`className` and `style` place the whole control. The `ref`, `id` and every
+other attribute belong to the element that takes focus.
+
+When a `Switch` asks its owner for the change, return the promise from
+`onCheckedChange`. The switch keeps its place and the user's focus until the
+promise settles.
+
 ## Choose a pattern
 
 | Intent | Use | Keep in the caller |
 | --- | --- | --- |
 | Perform an action | `Button` or `Dropdown` | Command, accessible name, pending state and outcome |
-| Choose a value | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more | Selection and validation |
+| Choose a value | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more | Options, selection and validation |
 | Turn independent options on or off | `Switch`, or `ToggleButtonGroup` for a compact set | Each option's state |
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
-| Adjust a quantity | `NumberField` with `Label`, `Group`, `DecrementButton`, `Input` and `IncrementButton` | Numeric bounds, precision and accessible button names |
+| Adjust a quantity | `NumberField`, or `Slider` when the position says more than the figure | Bounds, precision and names for the step buttons |
+| Take a file from the disk | `FileField` | Accepted types, checks on the file and wording |
 | Choose which figure to examine | `StatSwitch` | The figures, how they are written and what follows the choice |
-| Show a measured share | `Meter` with `Label`, `Output`, `Track` and `Fill` | Measured value, positive range and handling of unavailable values |
-| Show task completion | `ProgressBar` with the same parts | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
+| Show a measured share | `Meter` | Measured value, positive range and handling of unavailable values |
+| Show task completion | `ProgressBar` | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Follow work through its steps | `Steps` | Order, each step's status and that status in words |
 | Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
 | Say what came of an action | `Notice` | What happened, its status and the way forward |
@@ -64,11 +88,12 @@ components use its variable groups in inline styles.
 
 ## Forms and feedback
 
-Use a single `FormField` for one labelable input. Use `FormGroup` to name a
-group while preserving individual option names. Say what the control expects
-in `hint` and what to correct in `error`. The error takes the hint's line,
-describes the control and marks it invalid. A command on the value, such as
-Browse, goes in `action`. `FormRow` aligns controls when a label wraps and
+Use a `FormField` for one control, including a `SegmentedControl` or a
+`ChoiceList` with one choice. Use a `FormGroup` for several controls that keep
+their own names. Say what the control expects in `hint` and what to correct in
+`error`. The error takes the hint's line, describes the control and marks it
+invalid. A command on the value, such as Browse, goes in `action`. `FormRow`
+aligns controls when a label wraps and
 stacks fields in source order at narrow widths. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell.

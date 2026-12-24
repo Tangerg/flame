@@ -91,30 +91,24 @@ export function FindField({
         minWidth: 0,
       }}
     >
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <SearchField value={value} onClear={() => onChange("")}>
-          <SearchField.Group>
-            <SearchField.SearchIcon />
-            <SearchField.Input
-              ref={fieldRef}
-              aria-label={fieldLabel}
-              placeholder={fieldLabel}
-              onChange={(event) => onChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  onEnter &&
-                  !isImeKey(event.nativeEvent)
-                ) {
-                  event.preventDefault();
-                  onEnter(event.shiftKey);
-                }
-              }}
-            />
-            <SearchField.ClearButton aria-label={t("common.clearSearch")} />
-          </SearchField.Group>
-        </SearchField>
-      </div>
+      <SearchField
+        ref={fieldRef}
+        aria-label={fieldLabel}
+        clearLabel={t("common.clearSearch")}
+        value={value}
+        onValueChange={onChange}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            onEnter &&
+            !isImeKey(event.nativeEvent)
+          ) {
+            event.preventDefault();
+            onEnter(event.shiftKey);
+          }
+        }}
+        style={{ flex: 1, minWidth: 0 }}
+      />
       {status}
       <Tooltip>
         <Button

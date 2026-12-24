@@ -9,7 +9,6 @@ import {
   RecordBody,
   RecordGroup,
   Toolbar,
-  Label,
 } from "@flame/ui";
 import { canonicalJSON, parseJSON, projectNumbers } from "@frame/sdk/json";
 import { METHODS } from "../contracts/methods";
@@ -125,12 +124,7 @@ function SuggestionCard<T, Operation>({
             setChosen(next);
           }}
         >
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <Label>{describe(operation)}</Label>
-          </Checkbox.Content>
+          {describe(operation)}
         </Checkbox>
       ))}
       {elsewhere && <Callout kind="note">{t("suggestions.elsewhere")}</Callout>}

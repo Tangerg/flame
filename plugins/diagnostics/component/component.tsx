@@ -113,20 +113,14 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
           <FilterBar
             label={t("controls.label")}
             search={
-              <SearchField value={text} onClear={() => setText("")}>
-                <SearchField.Group>
-                  <SearchField.SearchIcon />
-                  <SearchField.Input
-                    ref={input}
-                    aria-label={t("search.label")}
-                    placeholder={t("search.placeholder")}
-                    onChange={(event) => setText(event.target.value)}
-                  />
-                  <SearchField.ClearButton
-                    aria-label={t("common.clearSearch")}
-                  />
-                </SearchField.Group>
-              </SearchField>
+              <SearchField
+                ref={input}
+                aria-label={t("search.label")}
+                placeholder={t("search.placeholder")}
+                clearLabel={t("common.clearSearch")}
+                value={text}
+                onValueChange={setText}
+              />
             }
             actions={
               <>

@@ -6,7 +6,6 @@ import {
   Metadata,
   Select,
   vocab,
-  ListBox,
   Modal,
   ChoiceList,
   ChoiceOption,
@@ -205,7 +204,7 @@ export function SessionForkDialog({
                   multiple={false}
                   value={[location]}
                   values={choices.map(({ value }) => value)}
-                  labelledBy={locationLabel}
+                  aria-labelledby={locationLabel}
                   pending={submitting || sharedFolderChanged}
                   onValueChange={([value]) => {
                     const next = choices.find((entry) => entry.value === value)?.value;
@@ -243,34 +242,15 @@ export function SessionForkDialog({
                       <FormField label={t("session.fork.chooseWorktree")}>
                         <Select
                           placeholder={t("session.fork.chooseWorktree")}
-                          value={selectedWorktree?.id ?? null}
                           disabled={submitting}
+                          value={selectedWorktree?.id ?? null}
                           onValueChange={setExistingId}
-                          items={existing.map((tree) => ({
+                          options={existing.map((tree) => ({
                             value: tree.id,
                             label: existingLabels.get(tree.path) ?? tree.path,
                             title: tree.path,
                           }))}
-                        >
-                          <Select.Trigger aria-label={t("session.fork.chooseWorktree")}>
-                            <Select.Value />
-                            <Select.Indicator />
-                          </Select.Trigger>
-                          <Select.Popover>
-                            <ListBox>
-                              {(option) => (
-                                <ListBox.Item
-                                  id={option.value}
-                                  textValue={option.label}
-                                  disabled={option.disabled}
-                                >
-                                  {option.label}
-                                  <ListBox.ItemIndicator />
-                                </ListBox.Item>
-                              )}
-                            </ListBox>
-                          </Select.Popover>
-                        </Select>
+                        />
                       </FormField>
                     ) : (
                       <Metadata role="status">{t("session.fork.noWorktrees")}</Metadata>

@@ -209,17 +209,6 @@ function lineAt(content: Element, node: Node): HTMLElement | null {
   return line && content.contains(line) ? line : null;
 }
 
-// These are live Range endpoints, not a second selection or a selected-row window.
-export function readerSelectionLines(content: Element | null): number[] {
-  if (!content) return [];
-  const range = selectedRange(content);
-  if (!range) return [];
-  return [range.startContainer, range.endContainer].flatMap((node) => {
-    const line = lineAt(content, node);
-    return line ? [lineIndex(line)] : [];
-  });
-}
-
 // A boundary between lines sits at the source start, end, or the next line.
 function boundaryOffset(
   content: Element,

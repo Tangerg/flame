@@ -14,7 +14,7 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
-import { FieldContext, HeaderContext } from "./field-text";
+import { HeaderContext } from "./menu-text";
 import { usePressFeedback } from "./press-feedback";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
@@ -152,7 +152,7 @@ function DropdownPopover({
           className={composeClassName(slots.popover, className)}
         >
           <PositionerContext value={BaseMenu.Positioner}>
-            <FieldContext value={null}>{children}</FieldContext>
+            {children}
           </PositionerContext>
         </BaseMenu.Popup>
       </Positioner>

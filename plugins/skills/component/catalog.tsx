@@ -71,22 +71,15 @@ export function SkillCatalogControls({
         label={t("controls.label")}
         search={
           <SearchField
-            value={search}
-            onClear={() => onSearch("")}
+            id="search"
+            ref={searchField}
+            aria-label={t("search.label")}
+            placeholder={t("search.placeholder")}
+            clearLabel={t("common.clearSearch")}
             disabled={unavailable}
-          >
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input
-                ref={searchField}
-                id="search"
-                aria-label={t("search.label")}
-                placeholder={t("search.placeholder")}
-                onChange={(event) => onSearch(event.target.value)}
-              />
-              <SearchField.ClearButton aria-label={t("common.clearSearch")} />
-            </SearchField.Group>
-          </SearchField>
+            value={search}
+            onValueChange={onSearch}
+          />
         }
         actions={
           <Tooltip.Button

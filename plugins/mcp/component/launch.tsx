@@ -1,15 +1,9 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
-import { FormField, FormRow, Select, ListBox, Label } from "@flame/ui";
+import { FormField, FormRow, Select, type SelectOption } from "@flame/ui";
 import type { MCPSettings } from "./settings";
 import type { LaunchSelection } from "./import";
 import { ReadStatus } from "./feedback";
-
-interface Choice {
-  value: string;
-  label: string;
-  disabled?: boolean;
-}
 
 function Picker({
   label,
@@ -22,38 +16,18 @@ function Picker({
   label: string;
   hint?: ReactNode;
   value: string;
-  choices: Choice[];
+  choices: SelectOption<string>[];
   busy: boolean;
   onChange: (key: string) => void;
 }) {
   return (
     <FormField label={label} hint={hint}>
       <Select
-        items={choices}
-        value={value}
         disabled={busy}
-        onValueChange={(next) => next !== null && onChange(next)}
-      >
-        <Select.Trigger aria-label={label}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {choices.map((choice) => (
-              <ListBox.Item
-                key={choice.value}
-                id={choice.value}
-                textValue={choice.label}
-                disabled={choice.disabled}
-              >
-                <Label>{choice.label}</Label>
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            ))}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+        value={value}
+        onValueChange={onChange}
+        options={choices}
+      />
     </FormField>
   );
 }

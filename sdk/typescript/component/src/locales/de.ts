@@ -15,6 +15,8 @@ export const de: Record<string, string> = {
   "common.checkResult": "Ergebnis prüfen",
   "common.clearSearch": "Suche löschen",
   "common.clearFilters": "Filter zurücksetzen",
+  "common.chooseFile": "Datei auswählen…",
+  "common.removeFile": "Datei entfernen",
   "common.page": "Seite {{page}}",
   "common.previousPage": "Vorherige Seite",
   "common.nextPage": "Nächste Seite",

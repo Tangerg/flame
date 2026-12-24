@@ -1,227 +1,164 @@
-import { Search, X } from "@flame/icons/react";
-import { Field as BaseField } from "@base-ui/react/field";
 import { Input as BaseInput } from "@base-ui/react/input";
+import { Search, X } from "@flame/icons/react";
 import {
-  createContext,
-  use,
   useCallback,
-  useMemo,
   useRef,
-  useState,
   type ComponentPropsWithRef,
-  type RefObject,
+  type CSSProperties,
+  type ReactNode,
 } from "react";
 import { clsx } from "clsx";
-import { CloseButton, type CloseButtonProps } from "./close-button";
-import { composeClassName } from "./class-name";
-import { BASE_FIELD, FieldContext } from "./field-text";
+import { CloseButton } from "./close-button";
 import { isImeKey } from "./keyboard";
-import { useFieldVariant } from "./surface-context";
+import { useRetainedFocus } from "./retained-focus";
 import {
-  searchFieldVariants,
+  searchFieldClasses,
   type SearchFieldVariants,
 } from "./search-field.styles";
+import { useFieldVariant } from "./surface-context";
 
-interface SearchState {
-  slots: ReturnType<typeof searchFieldVariants>;
-  value: string;
-  setValue(value: string, event: Event): void;
-  clear(event: Event): void;
-  input: RefObject<HTMLInputElement | null>;
+interface SearchBoxProps extends SearchFieldVariants {
+  /** The props of whichever input owns the text. */
+  input: ComponentPropsWithRef<"input">;
+  onClear(): void;
+  clearLabel?: string;
+  children?: ReactNode;
   invalid?: boolean;
   disabled?: boolean;
+  className?: string;
+  style?: CSSProperties;
 }
 
-const SearchContext = createContext<SearchState | null>(null);
-
-function useSearch(): SearchState {
-  const state = use(SearchContext);
-  if (!state)
-    throw new Error("SearchField parts must render inside SearchField");
-  return state;
+/** A search field around an input that a combobox or a field already drives. */
+export function SearchBox({
+  input: { ref, onKeyDown, ...input },
+  onClear,
+  clearLabel,
+  children,
+  invalid = false,
+  disabled = false,
+  variant,
+  className,
+  style,
+}: SearchBoxProps) {
+  const field = useRef<HTMLInputElement>(null);
+  // An inline ref detaches on every render, so a dialog closing in that commit would find
+  // the caller's ref empty and lose focus.
+  const attach = useCallback(
+    (element: HTMLInputElement | null) => {
+      field.current = element;
+      if (typeof ref === "function") return ref(element);
+      if (ref) ref.current = element;
+    },
+    [ref],
+  );
+  const empty = !input.value;
+  return (
+    <div
+      data-slot="search-field"
+      style={style}
+      className={clsx(
+        searchFieldClasses.group({
+          variant: useFieldVariant(variant),
+          invalid,
+          disabled,
+        }),
+        className,
+      )}
+    >
+      <Search aria-hidden="true" className={searchFieldClasses.icon} />
+      <input
+        {...input}
+        ref={attach}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          // As in a native search field, Escape empties it and an empty one lets Escape pass.
+          if (
+            event.defaultPrevented ||
+            event.key !== "Escape" ||
+            empty ||
+            input.readOnly ||
+            isImeKey(event.nativeEvent)
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          onClear();
+        }}
+        className={searchFieldClasses.input(Boolean(clearLabel))}
+      />
+      {children}
+      {clearLabel && (
+        <CloseButton
+          aria-label={clearLabel}
+          tabIndex={-1}
+          disabled={empty}
+          onClick={() => {
+            onClear();
+            field.current?.focus();
+          }}
+          className={searchFieldClasses.clear(empty)}
+        >
+          <X size={14} />
+        </CloseButton>
+      )}
+    </div>
+  );
 }
 
 export interface SearchFieldProps
   extends
-    Omit<ComponentPropsWithRef<typeof BaseField.Root>, "onChange">,
+    Omit<
+      ComponentPropsWithRef<"input">,
+      "children" | "defaultValue" | "onChange" | "type" | "value"
+    >,
     SearchFieldVariants {
-  value?: string;
-  defaultValue?: string;
-  onValueChange?(value: string, event: Event): void;
-  /** Runs after the clear button or Escape empties the field. */
-  onClear?(): void;
+  value: string;
+  onValueChange(value: string): void;
+  /** Names the button that empties the field; without it only Escape does. */
+  clearLabel?: string;
+  /** What the search came to, at the end of the field. */
+  children?: ReactNode;
 }
 
-function SearchFieldRoot({
+/** `className` and `style` place the whole field; everything else is the input's. */
+export function SearchField({
+  children,
   className,
-  fullWidth,
-  variant,
-  value,
-  defaultValue = "",
+  clearLabel,
+  disabled = false,
   onValueChange,
-  onClear,
-  invalid,
-  disabled,
+  placeholder,
+  style,
+  value,
+  variant,
   ...props
 }: SearchFieldProps) {
-  const [uncontrolled, setUncontrolled] = useState(defaultValue);
-  const current = value ?? uncontrolled;
-  const input = useRef<HTMLInputElement>(null);
-  const resolvedVariant = useFieldVariant(variant);
-  const slots = useMemo(
-    () => searchFieldVariants({ fullWidth, variant: resolvedVariant }),
-    [fullWidth, resolvedVariant],
-  );
-  const state = useMemo<SearchState>(() => {
-    const setValue = (next: string, event: Event) => {
-      if (value === undefined) setUncontrolled(next);
-      onValueChange?.(next, event);
-    };
-    return {
-      slots,
-      value: current,
-      setValue,
-      clear(event) {
-        setValue("", event);
-        onClear?.();
-      },
-      input,
-      invalid,
-      disabled,
-    };
-  }, [slots, current, value, onValueChange, onClear, invalid, disabled]);
-  return (
-    <SearchContext value={state}>
-      <FieldContext value={BASE_FIELD}>
-        <BaseField.Root
-          data-slot="search-field"
-          data-empty={current === "" ? "" : undefined}
-          invalid={invalid}
-          disabled={disabled}
-          {...props}
-          className={composeClassName(
-            (state) => slots.base(state.valid === false),
-            className,
-          )}
-        />
-      </FieldContext>
-    </SearchContext>
-  );
-}
-
-function SearchFieldGroup({
-  className,
-  ...props
-}: ComponentPropsWithRef<"div">) {
-  const { slots, invalid, disabled } = useSearch();
-  return (
-    <div
-      role="group"
-      data-slot="search-field-group"
-      data-invalid={invalid ? "" : undefined}
-      data-disabled={disabled ? "" : undefined}
-      {...props}
-      className={clsx(slots.group(invalid, disabled), className)}
-    />
-  );
-}
-
-function SearchFieldInput({
-  className,
-  onKeyDown,
-  ref,
-  ...props
-}: Omit<ComponentPropsWithRef<typeof BaseInput>, "value" | "defaultValue">) {
-  const search = useSearch();
-  const { slots, value, setValue, input } = search;
-  // An inline ref detaches on every render, so a dialog closing in that commit would find
-  // the caller's ref empty and lose focus.
-  const attach = useCallback(
-    (node: HTMLInputElement | null) => {
-      input.current = node;
-      if (typeof ref === "function") return ref(node);
-      if (ref) ref.current = node;
-    },
-    [input, ref],
-  );
+  const input = useRetainedFocus({ ...props, disabled });
   return (
     <BaseInput
       type="search"
-      data-slot="search-field-input"
       autoCapitalize="none"
       autoCorrect="off"
       spellCheck={false}
-      {...props}
-      ref={attach}
+      {...input}
+      placeholder={placeholder ?? props["aria-label"]}
       value={value}
-      onValueChange={(next, details) => setValue(next, details.event)}
-      onKeyDown={(event) => {
-        onKeyDown?.(event);
-        // React Aria's search field clears on Escape and lets an empty one pass Escape on.
-        if (
-          event.defaultPrevented ||
-          event.key !== "Escape" ||
-          value === "" ||
-          isImeKey(event.nativeEvent)
-        )
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        search.clear(event.nativeEvent);
-      }}
-      className={composeClassName(slots.input(), className)}
-    />
-  );
-}
-
-function SearchFieldSearchIcon({
-  className,
-  ...props
-}: ComponentPropsWithRef<"svg">) {
-  const { slots } = useSearch();
-  return (
-    <Search
-      data-slot="search-field-search-icon"
-      {...props}
-      className={clsx(slots.searchIcon(), className)}
-    />
-  );
-}
-
-function SearchFieldClearButton({
-  children,
-  className,
-  onClick,
-  ...props
-}: CloseButtonProps) {
-  const search = useSearch();
-  return (
-    <CloseButton
-      data-slot="search-field-clear-button"
-      slot="clear"
-      tabIndex={-1}
-      disabled={search.value === ""}
-      {...props}
-      onClick={(event) => {
-        onClick?.(event);
-        if (event.defaultPrevented) return;
-        search.clear(event.nativeEvent);
-        search.input.current?.focus();
-      }}
-      className={composeClassName(
-        search.slots.clearButton(search.value === ""),
-        className,
+      onValueChange={(next) => onValueChange(next)}
+      render={(element, state) => (
+        <SearchBox
+          input={element}
+          onClear={() => onValueChange("")}
+          clearLabel={clearLabel}
+          invalid={state.valid === false}
+          disabled={state.disabled || disabled}
+          variant={variant}
+          className={className}
+          style={style}
+        >
+          {children}
+        </SearchBox>
       )}
-    >
-      {children ?? <X data-slot="close-button-icon" size={14} />}
-    </CloseButton>
+    />
   );
 }
-
-export const SearchField = Object.assign(SearchFieldRoot, {
-  Root: SearchFieldRoot,
-  Group: SearchFieldGroup,
-  Input: SearchFieldInput,
-  SearchIcon: SearchFieldSearchIcon,
-  ClearButton: SearchFieldClearButton,
-});

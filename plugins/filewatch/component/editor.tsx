@@ -11,7 +11,6 @@ import {
   Button,
   FormField,
   Input,
-  ListBox,
   Modal,
   Select,
   TextArea,
@@ -205,29 +204,14 @@ function DestinationField({
   return (
     <FormField label={label}>
       <Select
-        value={String(chosen)}
         disabled={disabled}
-        onValueChange={(value) => value !== null && onChange(Number(value))}
-        items={names.map((name, index) => ({
+        value={String(chosen)}
+        onValueChange={(value) => onChange(Number(value))}
+        options={names.map((name, index) => ({
           value: String(index),
           label: name,
         }))}
-      >
-        <Select.Trigger aria-label={label}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item id={option.value} textValue={option.label}>
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+      />
     </FormField>
   );
 }

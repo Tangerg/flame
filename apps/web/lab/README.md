@@ -15,7 +15,7 @@ npm run lab --workspace @flame/web
 Vite opens `http://127.0.0.1:4174/lab/`. Select a story by search or use a
 captured link:
 
-- `/lab/?panel=foundation&story=text-field&variant=styles&mode=inspect`
+- `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.

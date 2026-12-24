@@ -53,8 +53,7 @@ export const en = {
   "import.open": "Import native file",
   "import.help":
     "Import DOCX, XLSX, PPTX or PDF. The original native bytes are retained as an immutable revision.",
-  "import.file": "Choose native file",
-  "import.filename": "Local filename",
+  "import.file": "File",
   "import.hashing": "Verifying local file identity…",
   "import.limit": "Choose a nonempty file of at most {{maximum}} MiB.",
   "import.readRequired": "Read the current upload state before continuing.",
@@ -62,7 +61,7 @@ export const en = {
   "import.mismatch":
     "Reselect the original file: its size and SHA-256 must match this upload.",
   "import.resuming":
-    "Selected upload {{id}} · {{received}} bytes acknowledged.",
+    "This continues upload {{id}}, which already has {{received}}.",
   "import.actions": "Import actions",
   "import.new": "Start a separate upload",
   "import.resume": "Resume and import",
@@ -75,12 +74,12 @@ export const en = {
   "import.stagedActions": "Staged upload actions",
   "import.select": "Resume this upload",
   "import.discard": "Discard staged bytes",
-  "file.size": "Size in bytes",
+  "file.size": "Size",
   "file.hash": "SHA-256",
   "revision.processing": "Processing evidence",
   "transfer.title": "File transfer",
-  "transfer.bytes": "Acknowledged bytes",
-  "transfer.progress": "{{received}} / {{total}} bytes",
+  "transfer.bytes": "Received",
+  "transfer.progress": "{{received}} of {{total}}",
   "transfer.cancel": "Stop download",
   "edit.title": "Edit this revision",
   "edit.help":

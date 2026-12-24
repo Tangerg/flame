@@ -4,6 +4,7 @@ import { Bell } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
+  FormField,
   Meter,
   NumberField,
   ProgressBar,
@@ -13,19 +14,16 @@ import {
   Chip,
   ToggleButtonGroup,
   ToggleButton,
-  Label,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
-import {
-  foundationControlSizes,
-  foundationTones,
-  foundationViews as views,
-} from "./foundationVariants";
+import { foundationTones, foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
 
 const INITIAL_PROGRESS = 40;
 const STEPPED_INCREMENT = 10;
+const BAR_SIZES = ["sm", "md"] as const;
+const SHARES = [0, 1, 2] as const;
 const SIGNALS = ["trace", "metrics", "logs"] as const;
 
 export function SegmentedControlExample({ variant, locale, observe }: LabExampleProps) {
@@ -85,25 +83,24 @@ export function NumberFieldExample({ variant, locale, observe }: LabExampleProps
   const copy = foundationMessages[locale];
   const [value, setValue] = useState<number | null>(3);
   return (
-    <NumberField
-      value={value}
-      min={1}
-      max={12}
-      locale={locale}
-      invalid={variant === views.invalid.id}
-      disabled={variant === views.disabled.id}
-      onValueChange={(next) => {
-        setValue(next);
-        observe("valueChange", next);
-      }}
+    <FormField
+      label={copy.value}
+      error={variant === views.invalid.id ? copy.outOfRange : undefined}
     >
-      <Label>{copy.value}</Label>
-      <NumberField.Group>
-        <NumberField.DecrementButton aria-label={copy.decrease} />
-        <NumberField.Input />
-        <NumberField.IncrementButton aria-label={copy.increase} />
-      </NumberField.Group>
-    </NumberField>
+      <NumberField
+        value={value}
+        min={1}
+        max={12}
+        locale={locale}
+        decreaseLabel={copy.decrease}
+        increaseLabel={copy.increase}
+        disabled={variant === views.disabled.id}
+        onValueChange={(next) => {
+          setValue(next);
+          observe("valueChange", next);
+        }}
+      />
+    </FormField>
   );
 }
 
@@ -113,18 +110,14 @@ export function SliderExample({ variant, locale, observe }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
       <Slider
+        aria-label={copy.volume}
         value={value}
         step={variant === views.stepped.id ? STEPPED_INCREMENT : 1}
         onValueChange={(next) => {
           setValue(next);
           observe("valueChange", next);
         }}
-      >
-        <Slider.Track>
-          <Slider.Fill />
-          <Slider.Thumb aria-label={copy.volume} />
-        </Slider.Track>
-      </Slider>
+      />
       <output {...stylex.props(styles.value)} aria-label={copy.value}>
         {value}
       </output>
@@ -151,27 +144,17 @@ export function ProgressExample({ locale, observe }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
       <Slider
+        aria-label={copy.value}
         value={value}
         onValueChange={(next) => {
           setValue(next);
           observe("valueChange", next);
         }}
-      >
-        <Slider.Track>
-          <Slider.Fill />
-          <Slider.Thumb aria-label={copy.value} />
-        </Slider.Track>
-      </Slider>
-      {foundationControlSizes.map((size) => (
+      />
+      {BAR_SIZES.map((size) => (
         <div key={size} {...stylex.props(styles.stack)}>
           <span {...stylex.props(styles.label)}>{size}</span>
-          <ProgressBar size={size} value={value} locale={locale}>
-            <Label>{copy.progress}</Label>
-            <ProgressBar.Output />
-            <ProgressBar.Track>
-              <ProgressBar.Fill />
-            </ProgressBar.Track>
-          </ProgressBar>
+          <ProgressBar label={copy.progress} size={size} value={value} locale={locale} />
         </div>
       ))}
     </div>
@@ -181,14 +164,20 @@ export function ProgressExample({ locale, observe }: LabExampleProps) {
 export function MeterExample({ locale }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
-      {foundationControlSizes.map((size, index) => (
-        <Meter key={size} size={size} value={index} max={2} locale={locale}>
-          <Label>{foundationMessages[locale].storage}</Label>
-          <Meter.Output />
-          <Meter.Track>
-            <Meter.Fill />
-          </Meter.Track>
-        </Meter>
+      {BAR_SIZES.map((size) => (
+        <div key={size} {...stylex.props(styles.stack)}>
+          <span {...stylex.props(styles.label)}>{size}</span>
+          {SHARES.map((used) => (
+            <Meter
+              key={used}
+              label={foundationMessages[locale].storage}
+              size={size}
+              value={used}
+              max={2}
+              locale={locale}
+            />
+          ))}
+        </div>
       ))}
     </div>
   );

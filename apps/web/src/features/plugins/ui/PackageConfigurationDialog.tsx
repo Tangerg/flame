@@ -472,18 +472,13 @@ function ComponentSwitches({
           <div key={name} {...stylex.props(styles.toggle, type.uiMd)}>
             <span>{name}</span>
             <Switch
-              checked={change ?? enabled}
+              aria-label={name}
               disabled={busy}
+              checked={change ?? enabled}
               onCheckedChange={(checked) => {
                 onChange(updateDraft(changes, name, checked === enabled ? undefined : checked));
               }}
-            >
-              <Switch.Content aria-label={name}>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-              </Switch.Content>
-            </Switch>
+            />
           </div>
         );
       })}

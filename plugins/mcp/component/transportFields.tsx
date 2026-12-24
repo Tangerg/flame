@@ -75,13 +75,12 @@ function ClearStoredSecret({
   return (
     <div style={split}>
       <span>{label}</span>
-      <Switch checked={clear} onCheckedChange={onChange} disabled={disabled}>
-        <Switch.Content aria-label={label}>
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
-        </Switch.Content>
-      </Switch>
+      <Switch
+        aria-label={label}
+        disabled={disabled}
+        checked={clear}
+        onCheckedChange={onChange}
+      />
     </div>
   );
 }

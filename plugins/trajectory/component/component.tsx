@@ -38,15 +38,11 @@ import {
   FormActions,
   FormField,
   Notice,
-  RecordExcerpt,
-  RecordMeta,
-  RecordSummary,
   SearchField,
   FilterBar,
   Select,
   Toolbar,
   Input,
-  ListBox,
   Tooltip,
   Icon,
 } from "@flame/ui";
@@ -164,21 +160,15 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
         <FilterBar
           label={t("controls.label")}
           search={
-            <SearchField value={search} onClear={() => setSearch("")}>
-              <SearchField.Group>
-                <SearchField.SearchIcon />
-                <SearchField.Input
-                  ref={searchElement}
-                  id="search"
-                  aria-label={t("search.label")}
-                  placeholder={t("search.placeholder")}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                <SearchField.ClearButton
-                  aria-label={t("common.clearFilters")}
-                />
-              </SearchField.Group>
-            </SearchField>
+            <SearchField
+              id="search"
+              ref={searchElement}
+              aria-label={t("search.label")}
+              placeholder={t("search.placeholder")}
+              clearLabel={t("common.clearFilters")}
+              value={search}
+              onValueChange={setSearch}
+            />
           }
           actions={
             <Tooltip.Button
@@ -193,77 +183,28 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
           }
         >
           <Select
+            id="kind"
+            aria-label={t("kind.label")}
             value={kind}
-            onValueChange={(value) => value !== null && setKind(value)}
-            items={KIND_FILTERS.map((value) => ({
+            onValueChange={setKind}
+            options={KIND_FILTERS.map((value) => ({
               value,
               label: t(`kind.${value}`),
+              detail:
+                accepted &&
+                String(recordsOf(accepted.page.items, value).length),
             }))}
-          >
-            <Select.Trigger aria-label={t("kind.label")} id="kind">
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {KIND_FILTERS.map((value) => (
-                  <ListBox.Item
-                    key={value}
-                    id={value}
-                    textValue={t(`kind.${value}`)}
-                  >
-                    <span style={{ flex: 1 }}>{t(`kind.${value}`)}</span>
-                    {accepted && (
-                      <RecordMeta>
-                        {recordsOf(accepted.page.items, value).length}
-                      </RecordMeta>
-                    )}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                ))}
-              </ListBox>
-            </Select.Popover>
-          </Select>
+          />
           <Select
+            id="run"
+            aria-label={t("run.label")}
+            aria-description={
+              runOptions.find((item) => item.value === run)?.description
+            }
             value={run}
-            onValueChange={(value) => value !== null && setRun(value)}
-            items={runOptions}
-          >
-            <Select.Trigger
-              aria-label={t("run.label")}
-              aria-description={
-                runOptions.find((item) => item.value === run)?.description
-              }
-              id="run"
-            >
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {runOptions.map(({ value, label, description }) => (
-                  <ListBox.Item
-                    key={value}
-                    id={value}
-                    textValue={description ?? label}
-                  >
-                    {description ? (
-                      <RecordSummary
-                        title={label}
-                        description={
-                          <RecordExcerpt lines={1}>{description}</RecordExcerpt>
-                        }
-                        size="sm"
-                      />
-                    ) : (
-                      label
-                    )}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                ))}
-              </ListBox>
-            </Select.Popover>
-          </Select>
+            onValueChange={setRun}
+            options={runOptions}
+          />
         </FilterBar>
       }
     >

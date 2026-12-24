@@ -1,14 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { checkmarkClass, controlStyles } from "./control.styles";
-const styles = stylex.create({
+/** One choice in a popup list, whether a menu or a select owns it. */
+export const optionItemStyles = stylex.create({
   item: {
     "@layer components": {
       position: "relative",
       display: "flex",
-      width: {
-        default: "100%",
-        ':where(*) [data-slot="label"]': "fit-content",
-      },
+      width: "100%",
       minHeight: "var(--option-popup-row-height, 2.25rem)",
       alignItems: "center",
       justifyContent: "start",
@@ -22,53 +20,25 @@ const styles = stylex.create({
       WebkitTapHighlightColor: "transparent",
       cursor: "var(--cursor-interactive)",
       transition: "transform var(--dur-fast, 150ms) var(--ease-out-quart)",
-      pointerEvents: {
-        ':where(*) [data-slot="label"]': "none",
-        ':where(*) [data-slot="description"]': "none",
-      },
-      // A label here names one choice in a list; it does not head a field.
-      fontWeight: {
-        ':where(*) [data-slot="label"]': 400,
-      },
-      maxWidth: {
-        ':where(*) [data-slot="label"]': "100%",
-      },
-      minWidth: {
-        ':where(*) [data-slot="label"]': 0,
-        ':where(*) > :has([data-slot="label"])': 0,
-      },
-      userSelect: {
-        ':where(*) [data-slot="label"]': "none",
-        ':where(*) [data-slot="description"]': "none",
-      },
-      overflowWrap: {
-        ':where(*) [data-slot="label"]': "break-word",
-      },
-      textWrap: {
-        ':where(*) [data-slot="description"]': "wrap",
-      },
-      flexShrink: {
-        ":where(*) > svg": 0,
-      },
+      userSelect: "none",
+      flexShrink: { ":where(*) > svg": 0 },
       transform: {
         ':where(:not(:disabled, [data-disabled], [aria-disabled="true"])):active':
           "scale(0.98)",
       },
       backgroundColor: {
-        "@media (hover: hover)": {
-          ":hover": "var(--default)",
-        },
+        "@media (hover: hover)": { ":hover": "var(--default)" },
       },
     },
   },
-  pressed: {
-    "@layer components": { transform: "scale(0.98)" },
-  },
+  highlighted: { "@layer components": { backgroundColor: "var(--default)" } },
+  pressed: { "@layer components": { transform: "scale(0.98)" } },
+});
+
+const styles = stylex.create({
   menuItem: {
     "@layer components": {
-      willChange: {
-        ":active": "transform",
-      },
+      willChange: { ":active": "transform" },
       paddingInlineStart: {
         ':has([data-slot="menu-item-indicator"]:not([data-placement="end"]))':
           "1.75rem",
@@ -77,13 +47,20 @@ const styles = stylex.create({
         ':has([data-slot="submenu-indicator"], [data-slot="menu-item-indicator"][data-placement="end"])':
           "1.75rem",
       },
-    },
-  },
-  listItem: {
-    "@layer components": {
-      paddingInlineEnd: {
-        ':has([data-slot="list-box-item-indicator"])': "1.75rem",
+      // A label here names one choice in a list; it does not head a field.
+      ':where(*) [data-slot="label"]': {
+        width: "fit-content",
+        minWidth: 0,
+        maxWidth: "100%",
+        fontWeight: 400,
+        overflowWrap: "break-word",
+        pointerEvents: "none",
       },
+      ':where(*) [data-slot="description"]': {
+        textWrap: "wrap",
+        pointerEvents: "none",
+      },
+      ':where(*) > :has([data-slot="label"])': { minWidth: 0 },
     },
   },
   danger: {
@@ -92,11 +69,6 @@ const styles = stylex.create({
         default: "var(--danger-soft-foreground)",
         ':where(*) [data-slot="label"]': "var(--danger-soft-foreground)",
       },
-    },
-  },
-  highlighted: {
-    "@layer components": {
-      backgroundColor: "var(--default)",
     },
   },
   indicator: {
@@ -110,27 +82,12 @@ const styles = stylex.create({
       translate: "0 -50%",
       alignItems: "center",
       justifyContent: "center",
+      color: "var(--muted)",
       transition: "color 250ms",
     },
   },
-  listIndicator: {
-    "@layer components": {
-      insetInlineEnd: "0.5rem",
-      color: "var(--default-foreground)",
-    },
-  },
-  menuIndicator: {
-    "@layer components": {
-      insetInlineStart: "0.5rem",
-      color: "var(--muted)",
-    },
-  },
-  menuEndIndicator: {
-    "@layer components": {
-      insetInlineEnd: "0.5rem",
-      color: "var(--muted)",
-    },
-  },
+  startIndicator: { "@layer components": { insetInlineStart: "0.5rem" } },
+  endIndicator: { "@layer components": { insetInlineEnd: "0.5rem" } },
   dot: {
     "@layer components": {
       width: "0.4375rem",
@@ -147,67 +104,40 @@ const styles = stylex.create({
         "scale 250ms cubic-bezier(0.4, 0, 0.2, 1), opacity 250ms cubic-bezier(0.4, 0, 0.2, 1)",
     },
   },
-  visibleDot: {
-    "@layer components": {
-      scale: 1,
-      opacity: 1,
-    },
-  },
+  visibleDot: { "@layer components": { scale: 1, opacity: 1 } },
 });
+
 export interface OptionItemVariants {
   variant?: "default" | "danger";
 }
-type ItemState = {
-  disabled: boolean;
-  highlighted: boolean;
-};
-export function listboxItemVariants({ variant }: OptionItemVariants = {}) {
-  const danger = variant === "danger";
-  return {
-    item: (state: ItemState, pressed: boolean) =>
-      stylex.props(
-        styles.item,
-        styles.listItem,
-        danger && styles.danger,
-        state.highlighted && styles.highlighted,
-        pressed && !state.disabled && styles.pressed,
-        state.disabled && controlStyles.disabled,
-        controlStyles.reduceTransition,
-      ).className,
-    indicator: () =>
-      stylex.props(
-        styles.indicator,
-        styles.listIndicator,
-        danger && styles.danger,
-        controlStyles.reduceTransition,
-      ).className,
-    checkmark: checkmarkClass,
-  };
-}
+
 export function menuItemVariants({ variant }: OptionItemVariants = {}) {
   const danger = variant === "danger";
   return {
-    item: (state: ItemState, pressed: boolean) =>
+    item: (
+      { disabled, highlighted }: { disabled: boolean; highlighted: boolean },
+      pressed: boolean,
+    ) =>
       stylex.props(
-        styles.item,
+        optionItemStyles.item,
         styles.menuItem,
         danger && styles.danger,
-        state.highlighted && styles.highlighted,
-        pressed && !state.disabled && styles.pressed,
-        state.disabled && controlStyles.disabled,
+        highlighted && optionItemStyles.highlighted,
+        pressed && !disabled && optionItemStyles.pressed,
+        disabled && controlStyles.disabled,
         controlStyles.reduceTransition,
       ).className,
     indicator: (placement: "start" | "end" = "start") =>
       stylex.props(
         styles.indicator,
-        placement === "end" ? styles.menuEndIndicator : styles.menuIndicator,
+        placement === "end" ? styles.endIndicator : styles.startIndicator,
         danger && styles.danger,
         controlStyles.reduceTransition,
       ).className,
     submenuIndicator: () =>
       stylex.props(
         styles.indicator,
-        styles.menuEndIndicator,
+        styles.endIndicator,
         controlStyles.reduceTransition,
       ).className,
     checkmark: checkmarkClass,

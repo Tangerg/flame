@@ -21,7 +21,6 @@ import {
   PanelHeader,
   PanelSection,
   Toolbar,
-  Label,
 } from "@flame/ui";
 import { CreateForm } from "./authoring";
 import {
@@ -190,6 +189,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
         state={state}
         feedback={feedback}
         onOpen={openForReading}
+        locale={locale}
         t={t}
       />
       {state.link?.status === "failed" && (
@@ -225,7 +225,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
           </Disclosure.Heading>
           <Disclosure.Content keepMounted>
             <Disclosure.Body>
-              <ImportForm state={state} t={t} />
+              <ImportForm state={state} locale={locale} t={t} />
             </Disclosure.Body>
           </Disclosure.Content>
         </Disclosure>
@@ -365,6 +365,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
           catalogError={catalogError}
           dateTime={dateTime}
           preview={previewFirst ? undefined : preview}
+          locale={locale}
           t={t}
         />
       )}
@@ -401,12 +402,7 @@ function ViewedRevision({
           }
         }}
       >
-        <Checkbox.Content>
-          <Checkbox.Control>
-            <Checkbox.Indicator />
-          </Checkbox.Control>
-          <Label>{t("viewed.done")}</Label>
-        </Checkbox.Content>
+        {t("viewed.done")}
       </Checkbox>
       {error && (
         <Callout kind="warning">

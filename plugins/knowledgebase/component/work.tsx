@@ -18,8 +18,6 @@ import {
   Select,
   TextArea,
   Input,
-  ListBox,
-  Label,
 } from "@flame/ui";
 import type {
   MethodInputs,
@@ -481,12 +479,7 @@ export function WorkReview({
                 checked
                 onCheckedChange={(checked) => selectClaim(claim, checked)}
               >
-                <Checkbox.Content>
-                  <Checkbox.Control>
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <Label>{claimLabel(claim)}</Label>
-                </Checkbox.Content>
+                {claimLabel(claim)}
               </Checkbox>
             ))}
             {currentClaims.map(({ id, revision, statement }) => {
@@ -499,12 +492,7 @@ export function WorkReview({
                   )}
                   onCheckedChange={(checked) => selectClaim(choice, checked)}
                 >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    <Label>{claimLabel(choice)}</Label>
-                  </Checkbox.Content>
+                  {claimLabel(choice)}
                 </Checkbox>
               );
             })}
@@ -514,33 +502,13 @@ export function WorkReview({
               <Select
                 value={provider ?? null}
                 onValueChange={(installationId) =>
-                  installationId !== null &&
                   setDraft({
                     ...draft,
                     artifact: { ...draft.artifact, installationId },
                   })
                 }
-                items={providers.map((id) => ({ value: id, label: id }))}
-              >
-                <Select.Trigger aria-label={t.provider}>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+                options={providers.map((id) => ({ value: id, label: id }))}
+              />
             </FormField>
           )}
           <FormField label={t.artifact}>

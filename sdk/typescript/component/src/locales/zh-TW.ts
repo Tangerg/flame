@@ -13,6 +13,8 @@ export const zhTW: Record<string, string> = {
   "common.checkResult": "核對結果",
   "common.clearSearch": "清除搜尋",
   "common.clearFilters": "清除篩選",
+  "common.chooseFile": "選擇檔案…",
+  "common.removeFile": "移除檔案",
   "common.page": "第 {{page}} 頁",
   "common.previousPage": "上一頁",
   "common.nextPage": "下一頁",

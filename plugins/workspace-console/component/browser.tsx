@@ -429,27 +429,18 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               }}
             >
               <SearchField
+                aria-label={t("find")}
                 variant="secondary"
-                style={styles.addressField}
                 value={query}
                 onValueChange={(value) => {
                   setQuery(value);
                   setNoMatch(false);
                 }}
+                style={styles.addressField}
               >
-                <SearchField.Group>
-                  <SearchField.SearchIcon />
-                  <SearchField.Input
-                    aria-label={t("find")}
-                    placeholder={t("find")}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                  />
-                  <span role="status" style={styles.findStatus}>
-                    {noMatch && query ? t("empty") : ""}
-                  </span>
-                </SearchField.Group>
+                <span role="status" style={styles.findStatus}>
+                  {noMatch && query ? t("empty") : ""}
+                </span>
               </SearchField>
               <Tooltip.Button
                 type="submit"

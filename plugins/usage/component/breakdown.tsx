@@ -6,7 +6,6 @@ import {
   EmptyState,
   Facts,
   FilterBar,
-  ListBox,
   PanelSection,
   SearchField,
   Select,
@@ -116,58 +115,33 @@ export function Breakdown({
       title={t("breakdown.title")}
       actions={
         <Select
+          aria-label={t("group.label")}
           variant="secondary"
           value={group}
           onValueChange={(value) => {
-            if (value === null) return;
             setFilter("");
             reset();
             onGroupChange(value as Grouping);
           }}
-          items={GROUPS.map((value) => ({
+          options={GROUPS.map((value) => ({
             value,
             label: t(`group.${value}`),
           }))}
-        >
-          <Select.Trigger aria-label={t("group.label")}>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item
-                  id={option.value}
-                  textValue={option.label}
-                  disabled={option.disabled}
-                >
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+        />
       }
     >
       {!byDay && (items.length >= WORTH_SEARCHING || filter) && (
         <FilterBar
           label={t("controls.label")}
           search={
-            <SearchField value={filter} onClear={() => setFilter("")}>
-              <SearchField.Group>
-                <SearchField.SearchIcon />
-                <SearchField.Input
-                  ref={input}
-                  aria-label={t("filter.label")}
-                  placeholder={t("filter.placeholder")}
-                  onChange={(event) => setFilter(event.target.value)}
-                />
-                <SearchField.ClearButton
-                  aria-label={t("common.clearFilters")}
-                />
-              </SearchField.Group>
-            </SearchField>
+            <SearchField
+              ref={input}
+              aria-label={t("filter.label")}
+              placeholder={t("filter.placeholder")}
+              clearLabel={t("common.clearFilters")}
+              value={filter}
+              onValueChange={setFilter}
+            />
           }
         />
       )}

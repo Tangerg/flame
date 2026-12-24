@@ -10,7 +10,6 @@ import {
   RecordGroup,
   Select,
   Toolbar,
-  ListBox,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";
@@ -182,33 +181,15 @@ function ReviewHistory({
           {!reviews.length && <Metadata>{t("review.none")}</Metadata>}
           {reviews.length > 0 && (
             <Select
+              aria-label={t("review.choose")}
               placeholder={t("review.choose")}
               value={reviewId ?? null}
-              onValueChange={(value) => value !== null && setReviewId(value)}
-              items={reviews.map((entry) => ({
+              onValueChange={setReviewId}
+              options={reviews.map((entry) => ({
                 value: entry.id,
                 label: `${entry.createdAt} · ${entry.id.slice(0, 12)}`,
               }))}
-            >
-              <Select.Trigger aria-label={t("review.choose")}>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {(option) => (
-                    <ListBox.Item
-                      id={option.value}
-                      textValue={option.label}
-                      disabled={option.disabled}
-                    >
-                      {option.label}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  )}
-                </ListBox>
-              </Select.Popover>
-            </Select>
+            />
           )}
           {reviewId && (
             <ReviewRecord
@@ -282,33 +263,15 @@ export function EvidencePanel({
       {!renders.length && <Metadata>{t("preview.notRendered")}</Metadata>}
       {hasRenderChoices && (
         <Select
+          aria-label={t("preview.renderChoice")}
           placeholder={t("preview.renderChoice")}
           value={renderId ?? null}
-          onValueChange={(value) => value !== null && setRenderId(value)}
-          items={renders.map((entry) => ({
+          onValueChange={setRenderId}
+          options={renders.map((entry) => ({
             value: entry.id,
             label: `${entry.createdAt} · ${entry.id.slice(0, 12)}`,
           }))}
-        >
-          <Select.Trigger aria-label={t("preview.renderChoice")}>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item
-                  id={option.value}
-                  textValue={option.label}
-                  disabled={option.disabled}
-                >
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+        />
       )}
       {read?.loading && (
         <Metadata role="status">{t("common.loading")}</Metadata>

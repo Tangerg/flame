@@ -17,8 +17,6 @@ import {
   Select,
   Toolbar,
   Input,
-  ListBox,
-  Label,
 } from "@flame/ui";
 import {
   fieldChoices,
@@ -80,8 +78,8 @@ function ChoiceSet({
       {options.map((option) => (
         <Checkbox
           key={option.value}
-          checked={selected.includes(option.value)}
           disabled={disabled}
+          checked={selected.includes(option.value)}
           onCheckedChange={(checked) =>
             update(
               checked
@@ -90,12 +88,7 @@ function ChoiceSet({
             )
           }
         >
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <Label>{option.label}</Label>
-          </Checkbox.Content>
+          {option.label}
         </Checkbox>
       ))}
     </FormSection>
@@ -111,36 +104,18 @@ function BooleanSelect({
 }: ControlProps<boolean> & { t: Translate }) {
   return (
     <Select
-      value={value === undefined ? "unset" : value ? "true" : "false"}
+      aria-label={title}
       disabled={disabled}
+      value={value === undefined ? "unset" : value ? "true" : "false"}
       onValueChange={(selected) =>
         update(selected === "unset" ? undefined : selected === "true")
       }
-      items={[
+      options={[
         { value: "unset", label: t("approval.choose") },
         { value: "true", label: t("approval.true") },
         { value: "false", label: t("approval.false") },
       ]}
-    >
-      <Select.Trigger aria-label={title}>
-        <Select.Value />
-        <Select.Indicator />
-      </Select.Trigger>
-      <Select.Popover>
-        <ListBox>
-          {(option) => (
-            <ListBox.Item
-              id={option.value}
-              textValue={option.label}
-              disabled={option.disabled}
-            >
-              {option.label}
-              <ListBox.ItemIndicator />
-            </ListBox.Item>
-          )}
-        </ListBox>
-      </Select.Popover>
-    </Select>
+    />
   );
 }
 
@@ -155,38 +130,20 @@ function ChoiceSelect({
   const selected = options.findIndex((option) => option.value === value);
   return (
     <Select
-      value={selected < 0 ? "" : String(selected)}
+      aria-label={title}
       disabled={disabled}
+      value={selected < 0 ? "" : String(selected)}
       onValueChange={(selected) =>
         update(selected === "" ? undefined : options[Number(selected)]!.value)
       }
-      items={[
+      options={[
         { value: "", label: t("approval.choose") },
         ...options.map((option, index) => ({
           value: String(index),
           label: option.label,
         })),
       ]}
-    >
-      <Select.Trigger aria-label={title}>
-        <Select.Value />
-        <Select.Indicator />
-      </Select.Trigger>
-      <Select.Popover>
-        <ListBox>
-          {(option) => (
-            <ListBox.Item
-              id={option.value}
-              textValue={option.label}
-              disabled={option.disabled}
-            >
-              {option.label}
-              <ListBox.ItemIndicator />
-            </ListBox.Item>
-          )}
-        </ListBox>
-      </Select.Popover>
-    </Select>
+    />
   );
 }
 

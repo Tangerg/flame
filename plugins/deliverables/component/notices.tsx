@@ -5,6 +5,7 @@ import {
   Callout,
   CodeBlock,
   Disclosure,
+  formatBytes,
   handoffFocus,
   Metadata,
   RecordBody,
@@ -149,11 +150,13 @@ export function Notices({
   state,
   feedback,
   onOpen,
+  locale,
   t,
 }: {
   state: DeliverablesState;
   feedback: RefObject<HTMLElement | null>;
   onOpen: OpenForReading;
+  locale: string;
   t: Translate;
 }) {
   const notice = state.notice;
@@ -212,8 +215,8 @@ export function Notices({
           <Metadata>
             {state.transfer.filename} ·{" "}
             {t("transfer.progress", {
-              received: state.transfer.received,
-              total: state.transfer.total,
+              received: formatBytes(locale, state.transfer.received),
+              total: formatBytes(locale, state.transfer.total),
             })}
           </Metadata>
           <Button

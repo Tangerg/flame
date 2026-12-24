@@ -40,22 +40,15 @@ export function PaperTextureSection() {
         <SettingRow label={strengthField.label}>
           <div {...stylex.props(ss.range)}>
             <Slider
+              ref={(input) => {
+                strengthField.ref.current = input;
+              }}
+              aria-label={strengthField.label}
               value={strength}
               min={1}
               max={5}
-              step={1}
               onValueChange={setPaperTextureStrength}
-            >
-              <Slider.Track>
-                <Slider.Fill />
-                <Slider.Thumb
-                  aria-label={strengthField.label}
-                  inputRef={(input) => {
-                    strengthField.ref.current = input;
-                  }}
-                />
-              </Slider.Track>
-            </Slider>
+            />
             <span {...stylex.props(ss.readout, typeStep.uiMd)}>{strength}</span>
           </div>
         </SettingRow>

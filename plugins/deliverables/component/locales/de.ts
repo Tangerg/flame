@@ -55,8 +55,7 @@ export const de = {
   "import.open": "Native Datei importieren",
   "import.help":
     "DOCX, XLSX, PPTX oder PDF importieren. Originalbytes bleiben als unveränderliche Revision erhalten.",
-  "import.file": "Native Datei auswählen",
-  "import.filename": "Lokaler Dateiname",
+  "import.file": "Datei",
   "import.hashing": "Lokale Datei wird geprüft…",
   "import.limit": "Eine nicht leere Datei bis {{maximum}} MiB auswählen.",
   "import.readRequired":
@@ -65,7 +64,8 @@ export const de = {
     "Dieser zwischengespeicherte Upload ist nicht mehr verfügbar.",
   "import.mismatch":
     "Originaldatei erneut auswählen: Größe und SHA-256 müssen übereinstimmen.",
-  "import.resuming": "Upload {{id}} gewählt · {{received}} Bytes bestätigt.",
+  "import.resuming":
+    "Setzt Upload {{id}} fort; {{received}} sind bereits angekommen.",
   "import.actions": "Importaktionen",
   "import.new": "Separaten Upload beginnen",
   "import.resume": "Fortsetzen und importieren",
@@ -78,12 +78,12 @@ export const de = {
   "import.stagedActions": "Aktionen für zwischengespeicherte Uploads",
   "import.select": "Diesen Upload fortsetzen",
   "import.discard": "Zwischengespeicherte Bytes verwerfen",
-  "file.size": "Größe in Bytes",
+  "file.size": "Größe",
   "file.hash": "SHA-256",
   "revision.processing": "Verarbeitungsnachweise",
   "transfer.title": "Dateiübertragung",
-  "transfer.bytes": "Bestätigte Bytes",
-  "transfer.progress": "{{received}} / {{total}} Bytes",
+  "transfer.bytes": "Empfangen",
+  "transfer.progress": "{{received}} von {{total}}",
   "transfer.cancel": "Download stoppen",
   "edit.title": "Diese Revision bearbeiten",
   "edit.help":

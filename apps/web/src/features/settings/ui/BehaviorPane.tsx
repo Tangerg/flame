@@ -27,16 +27,11 @@ export function BehaviorPane() {
     <SettingsGroup className={stylex.props(settingStyles.alignedRows).className}>
       <SettingRow label={activitySteps.label}>
         <Switch
+          ref={activitySteps.ref}
+          aria-label={activitySteps.label}
           checked={showActivitySteps}
           onCheckedChange={setShowActivitySteps}
-          ref={activitySteps.ref}
-        >
-          <Switch.Content aria-label={activitySteps.label}>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-          </Switch.Content>
-        </Switch>
+        />
       </SettingRow>
       <SettingChoice
         ref={streaming.ref}

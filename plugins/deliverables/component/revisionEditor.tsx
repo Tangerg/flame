@@ -14,7 +14,6 @@ import {
   RecordGroup,
   Select,
   TextArea,
-  ListBox,
   Input,
   vocab,
 } from "@flame/ui";
@@ -159,40 +158,21 @@ export function RevisionEditor({
             }}
           >
             <Select
-              value={mode}
+              aria-label={t("edit.mode")}
               disabled={disabled}
+              value={mode}
               onValueChange={(value) => {
-                if (value === null) return;
                 setMode(value as EditMode);
                 setError(undefined);
               }}
-              items={[
+              options={[
                 { value: "item", label: t("edit.itemMode") },
                 ...(format === "docx"
                   ? [{ value: "append", label: t("edit.append") }]
                   : []),
                 { value: "advanced", label: t("author.advanced") },
               ]}
-            >
-              <Select.Trigger aria-label={t("edit.mode")}>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {(option) => (
-                    <ListBox.Item
-                      id={option.value}
-                      textValue={option.label}
-                      disabled={option.disabled}
-                    >
-                      {option.label}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  )}
-                </ListBox>
-              </Select.Popover>
-            </Select>
+            />
             {mode === "advanced" ? (
               <RecordGroup>
                 <FormField label={t("edit.operations")}>
@@ -218,71 +198,34 @@ export function RevisionEditor({
               <RecordGroup>
                 {mode === "item" && (
                   <Select
+                    aria-label={t("edit.item")}
                     placeholder={t("edit.item")}
-                    value={selected || null}
                     disabled={disabled}
-                    onValueChange={(value) => value !== null && choose(value)}
-                    items={editable.map((entry) => ({
+                    value={selected || null}
+                    onValueChange={choose}
+                    options={editable.map((entry) => ({
                       value: entry.id,
                       label: `${entry.id}: ${entry.text.slice(0, 90)}`,
                     }))}
-                  >
-                    <Select.Trigger aria-label={t("edit.item")}>
-                      <Select.Value />
-                      <Select.Indicator />
-                    </Select.Trigger>
-                    <Select.Popover>
-                      <ListBox>
-                        {(option) => (
-                          <ListBox.Item
-                            id={option.value}
-                            textValue={option.label}
-                            disabled={option.disabled}
-                          >
-                            {option.label}
-                            <ListBox.ItemIndicator />
-                          </ListBox.Item>
-                        )}
-                      </ListBox>
-                    </Select.Popover>
-                  </Select>
+                  />
                 )}
                 {target && (
                   <Source label={t("edit.original")} value={target.text} />
                 )}
                 {target?.kind === "cell" && (
                   <Select
-                    value={valueType}
+                    aria-label={t("edit.valueType")}
                     disabled={disabled}
+                    value={valueType}
                     onValueChange={(value) => {
-                      if (value === null) return;
                       setValueType(value);
                       if (value === "boolean") setText("false");
                     }}
-                    items={CELL_VALUE_TYPES.map((value) => ({
+                    options={CELL_VALUE_TYPES.map((value) => ({
                       value,
                       label: t(`cell.${value}`),
                     }))}
-                  >
-                    <Select.Trigger aria-label={t("edit.valueType")}>
-                      <Select.Value />
-                      <Select.Indicator />
-                    </Select.Trigger>
-                    <Select.Popover>
-                      <ListBox>
-                        {(option) => (
-                          <ListBox.Item
-                            id={option.value}
-                            textValue={option.label}
-                            disabled={option.disabled}
-                          >
-                            {option.label}
-                            <ListBox.ItemIndicator />
-                          </ListBox.Item>
-                        )}
-                      </ListBox>
-                    </Select.Popover>
-                  </Select>
+                  />
                 )}
                 <ItemValueField
                   target={target}
@@ -343,65 +286,29 @@ function ItemValueField({
   if (target?.kind === "page")
     return (
       <Select
-        value={draft.degrees}
+        aria-label={t("edit.rotation")}
         disabled={disabled}
-        onValueChange={(value) => value !== null && onDegrees(value)}
-        items={PAGE_ROTATIONS.map((value) => ({
+        value={draft.degrees}
+        onValueChange={onDegrees}
+        options={PAGE_ROTATIONS.map((value) => ({
           value: String(value),
           label: `${value}°`,
         }))}
-      >
-        <Select.Trigger aria-label={t("edit.rotation")}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item
-                id={option.value}
-                textValue={option.label}
-                disabled={option.disabled}
-              >
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+      />
     );
   if (target?.kind === "cell" && draft.valueType === "blank") return null;
   if (target?.kind === "cell" && draft.valueType === "boolean")
     return (
       <Select
-        value={draft.text === "true" ? "true" : "false"}
+        aria-label={t("edit.value")}
         disabled={disabled}
-        onValueChange={(value) => value !== null && onText(value)}
-        items={[
+        value={draft.text === "true" ? "true" : "false"}
+        onValueChange={onText}
+        options={[
           { value: "true", label: t("yes") },
           { value: "false", label: t("no") },
         ]}
-      >
-        <Select.Trigger aria-label={t("edit.value")}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item
-                id={option.value}
-                textValue={option.label}
-                disabled={option.disabled}
-              >
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+      />
     );
   return (
     <FormField

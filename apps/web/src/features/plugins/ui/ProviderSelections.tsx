@@ -1,7 +1,7 @@
 import { sourceKey } from "../application/sourceKey";
 import { useState, useSyncExternalStore } from "react";
 import { type PluginInstallation, type Role, type BindingChoice } from "@flame/runtime-client/wire";
-import { Button, PanelSection, Select, Toolbar, Alert, Icon, ListBox } from "@flame/ui";
+import { Button, PanelSection, Select, Toolbar, Alert } from "@flame/ui";
 import { DataError, DataView } from "@/ui/index";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { SettingsGroup } from "@/ui/settings/SettingsGroup";
@@ -123,33 +123,19 @@ function ProviderRole({
     >
       <Toolbar label={role}>
         <Select
+          aria-label={t("packages.providers.chooseFor", { role })}
           placeholder={t("packages.providers.choose")}
+          disabled={stale || busy || !!unconfirmed || operations.signal.aborted}
           value={draft ?? chosenKey}
           onValueChange={(value) => setDraftChoice({ source: commands, version, value })}
-          disabled={stale || busy || !!unconfirmed || operations.signal.aborted}
-          items={[
+          options={[
             { value: clear, label: t("packages.providers.unselected") },
             ...candidates.map((source) => ({
               value: sourceKey(source),
               label: `${name(source)} · ${source.contributionId} · ${source.installationId}`,
             })),
           ]}
-        >
-          <Select.Trigger aria-label={t("packages.providers.chooseFor", { role })}>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+        />
         {candidate !== undefined && draft !== chosenKey && (
           <Button
             disabled={stale || !!unconfirmed || operations.signal.aborted}

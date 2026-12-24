@@ -91,17 +91,12 @@ function McpServersPane({
         <FilterBar
           label={t("title")}
           search={
-            <SearchField value={filter} onClear={() => setFilter("")}>
-              <SearchField.Group>
-                <SearchField.SearchIcon />
-                <SearchField.Input
-                  aria-label={t("mcp.filter")}
-                  placeholder={t("mcp.filter")}
-                  onChange={(event) => setFilter(event.currentTarget.value)}
-                />
-                <SearchField.ClearButton aria-label={t("mcp.filter.clear")} />
-              </SearchField.Group>
-            </SearchField>
+            <SearchField
+              aria-label={t("mcp.filter")}
+              clearLabel={t("mcp.filter.clear")}
+              value={filter}
+              onValueChange={setFilter}
+            />
           }
           actions={
             <>

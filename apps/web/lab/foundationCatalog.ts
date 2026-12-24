@@ -43,10 +43,10 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.IconOnlyButtonExample })),
   },
   {
-    id: "text-field",
+    id: "input",
     kind: "component",
     panel: "foundation",
-    title: { en: "TextField", "zh-CN": "单行输入 TextField" },
+    title: { en: "Input", "zh-CN": "单行输入 Input" },
     summary: {
       en: "Edit a shared draft across variant and validation comparisons.",
       "zh-CN": "在样式与验证状态的对照中编辑同一份预览草稿。",
@@ -56,8 +56,7 @@ export const foundationStories: readonly LabStory[] = [
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
     variants: [views.styles, views.states],
-    load: () =>
-      import("./foundationControls").then((module) => ({ default: module.TextFieldExample })),
+    load: () => import("./foundationControls").then((module) => ({ default: module.InputExample })),
   },
   {
     id: "text-area",
@@ -82,14 +81,14 @@ export const foundationStories: readonly LabStory[] = [
     panel: "foundation",
     title: { en: "SearchField", "zh-CN": "搜索框 SearchField" },
     summary: {
-      en: "Filter local examples and exercise clear, Escape, disabled and pending behavior.",
-      "zh-CN": "筛选本地示例，检查清除、Escape、禁用及处理中行为。",
+      en: "Filter local examples and exercise clear, Escape and disabled behavior.",
+      "zh-CN": "筛选本地示例，检查清除、Escape 与禁用行为。",
     },
     group: groups.controls,
     source: "packages/ui/src/search-field.tsx",
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
-    variants: [views.editable, views.disabled, views.pending],
+    variants: [views.editable, views.disabled],
     load: () =>
       import("./foundationControls").then((module) => ({ default: module.SearchExample })),
   },
@@ -116,14 +115,14 @@ export const foundationStories: readonly LabStory[] = [
     panel: "foundation",
     title: { en: "Switch", "zh-CN": "开关 Switch" },
     summary: {
-      en: "Observe real checked changes, keyboard activation and disabled feedback.",
-      "zh-CN": "观察真实状态变更、键盘激活与禁用反馈。",
+      en: "Observe checked changes, keyboard activation, and a change waiting for its owner.",
+      "zh-CN": "观察状态变更、键盘激活，以及等待结果时的变更。",
     },
     group: groups.controls,
     source: "packages/ui/src/switch.tsx",
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
-    variants: [views.editable, views.disabled],
+    variants: [views.editable, views.disabled, views.pending],
     load: () =>
       import("./foundationControls").then((module) => ({ default: module.SwitchExample })),
   },
@@ -186,7 +185,7 @@ export const foundationStories: readonly LabStory[] = [
     id: "number-field",
     kind: "component",
     panel: "foundation",
-    title: { en: "Number field", "zh-CN": "数字输入 NumberField" },
+    title: { en: "NumberField", "zh-CN": "数字输入 NumberField" },
     summary: {
       en: "Type a count or step through the range with buttons and arrow keys.",
       "zh-CN": "直接输入数量，或用按钮、方向键在范围内增减。",
@@ -198,6 +197,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.editable, views.disabled, views.invalid],
     load: () =>
       import("./foundationFeedback").then((module) => ({ default: module.NumberFieldExample })),
+  },
+  {
+    id: "file-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileField", "zh-CN": "文件选择 FileField" },
+    summary: {
+      en: "Choose one file from disk, replace it, or take it out again.",
+      "zh-CN": "从磁盘选择一个文件，再替换或移除它。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/file-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.disabled, views.invalid],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.FileFieldExample })),
   },
   {
     id: "slider",
@@ -242,7 +258,7 @@ export const foundationStories: readonly LabStory[] = [
       "zh-CN": "对照用量为零、一半和全部用完时的读数。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/meter.tsx",
+    source: "packages/ui/src/progress-bar.tsx",
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
     variants: [views.sizes],
@@ -254,8 +270,8 @@ export const foundationStories: readonly LabStory[] = [
     panel: "foundation",
     title: { en: "ProgressBar", "zh-CN": "进度条 ProgressBar" },
     summary: {
-      en: "Drive all three sizes from one local value and localized percentage.",
-      "zh-CN": "用同一个本地值驱动三种尺寸与本地化百分比。",
+      en: "Drive both sizes from one local value and localized percentage.",
+      "zh-CN": "用同一个本地值驱动两种尺寸与本地化百分比。",
     },
     group: groups.feedback,
     source: "packages/ui/src/progress-bar.tsx",

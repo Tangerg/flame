@@ -4,17 +4,17 @@ import {
   Button,
   Callout,
   Facts,
+  FileField,
   Form,
   FormActions,
   FormField,
-  FormGroup,
   FormRow,
+  formatBytes,
   Metadata,
-  RecordBody,
+  Notice,
   RecordGroup,
   Select,
   Toolbar,
-  ListBox,
   Input,
 } from "@flame/ui";
 import {
@@ -46,10 +46,10 @@ type ImportState = Pick<
 const ACCEPTED_FILES = FORMATS.map((format) => `.${format}`).join(",");
 
 type FileSelection =
-  | { kind: "empty" }
-  | { kind: "hashing" }
+  | { kind: "empty"; file?: undefined }
+  | { kind: "hashing"; file: File }
   | { kind: "chosen"; file: File; sha256: string }
-  | { kind: "rejected"; error: string };
+  | { kind: "rejected"; file: File; error: string };
 
 type Submission =
   | { kind: "idle" }
@@ -125,48 +125,25 @@ async function appendRemaining(
   return true;
 }
 
-function SelectionStatus({
-  selection,
-  t,
-}: {
-  selection: FileSelection;
-  t: Translate;
-}) {
-  if (selection.kind === "hashing")
-    return <Metadata role="status">{t("import.hashing")}</Metadata>;
-  if (selection.kind !== "chosen") return null;
-  return (
-    <Facts
-      values={[
-        [t("import.filename"), selection.file.name],
-        [t("file.size"), String(selection.file.size)],
-        [t("file.hash"), selection.sha256],
-      ]}
-    />
-  );
-}
-
 function SubmissionFeedback({
-  error,
   submission,
+  locale,
   t,
 }: {
-  error: string | undefined;
   submission: Submission;
+  locale: string;
   t: Translate;
 }) {
   return (
     <>
-      {error && (
-        <Callout kind="warning">
-          <RecordBody>{error}</RecordBody>
-        </Callout>
+      {submission.kind === "failed" && (
+        <Notice status="danger">{submission.error}</Notice>
       )}
       {submission.kind === "transferring" && submission.progress && (
         <Metadata role="status">
           {t("transfer.progress", {
-            received: submission.progress.received,
-            total: submission.progress.total,
+            received: formatBytes(locale, submission.progress.received),
+            total: formatBytes(locale, submission.progress.total),
           })}
         </Metadata>
       )}
@@ -177,7 +154,15 @@ function SubmissionFeedback({
   );
 }
 
-export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
+export function ImportForm({
+  state,
+  locale,
+  t,
+}: {
+  state: ImportState;
+  locale: string;
+  t: Translate;
+}) {
   const [title, setTitle] = useState("");
   const [format, setFormat] = useState<Format>("docx");
   const [provenance, setProvenance] = useState(emptyProvenance);
@@ -192,12 +177,6 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
   const transferring = submission.kind === "transferring";
   const blocked = state.blocked || transferring || selection.kind === "hashing";
   const selected = uploads.find((upload) => upload.id === uploadId);
-  const error =
-    selection.kind === "rejected"
-      ? selection.error
-      : submission.kind === "failed"
-        ? submission.error
-        : undefined;
 
   async function choose(file?: File) {
     hashingRequest.current?.abort();
@@ -211,12 +190,13 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
     if (!file.size || file.size > LIMITS.fileBytes) {
       setSelection({
         kind: "rejected",
+        file,
         error: t("import.limit", { maximum: LIMITS.fileBytes / 1024 / 1024 }),
       });
       return;
     }
     const signal = AbortSignal.any([state.signal, request.signal]);
-    setSelection({ kind: "hashing" });
+    setSelection({ kind: "hashing", file });
     try {
       const digest = await sha256(new Uint8Array(await file.arrayBuffer()));
       if (signal.aborted) return;
@@ -234,7 +214,7 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
       );
     } catch (cause) {
       if (!signal.aborted)
-        setSelection({ kind: "rejected", error: failureText(cause) });
+        setSelection({ kind: "rejected", file, error: failureText(cause) });
     }
   }
 
@@ -308,14 +288,19 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
           void submit();
         }}
       >
-        <FormField label={t("import.file")}>
-          <input
-            type="file"
+        <FormField
+          label={t("import.file")}
+          hint={selection.kind === "hashing" ? t("import.hashing") : undefined}
+          error={selection.kind === "rejected" ? selection.error : undefined}
+        >
+          <FileField
             accept={ACCEPTED_FILES}
+            placeholder={t("common.chooseFile")}
+            clearLabel={t("common.removeFile")}
+            locale={locale}
             disabled={blocked}
-            onChange={(event) => {
-              void choose(event.target.files?.[0]);
-            }}
+            value={selection.file}
+            onValueChange={(file) => void choose(file)}
           />
         </FormField>
         <FormRow>
@@ -327,43 +312,23 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
               onChange={(event) => setTitle(event.target.value)}
             />
           </FormField>
-          <FormGroup label={t("author.format")}>
+          <FormField label={t("author.format")}>
             <Select
-              value={format}
               disabled={blocked}
+              value={format}
               onValueChange={(value) => setFormat(formatSchema.parse(value))}
-              items={FORMATS.map((value) => ({
+              options={FORMATS.map((value) => ({
                 value,
                 label: t(`format.${value}`),
               }))}
-            >
-              <Select.Trigger aria-label={t("author.format")}>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {(option) => (
-                    <ListBox.Item
-                      id={option.value}
-                      textValue={option.label}
-                      disabled={option.disabled}
-                    >
-                      {option.label}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  )}
-                </ListBox>
-              </Select.Popover>
-            </Select>
-          </FormGroup>
+            />
+          </FormField>
         </FormRow>
-        <SelectionStatus selection={selection} t={t} />
         {selected && (
           <Callout kind="note">
             {t("import.resuming", {
               id: selected.id.slice(0, 12),
-              received: String(selected.received),
+              received: formatBytes(locale, Number(selected.received)),
             })}
           </Callout>
         )}
@@ -376,7 +341,7 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
         <FormActions
           label={t("import.actions")}
           feedback={
-            <SubmissionFeedback error={error} submission={submission} t={t} />
+            <SubmissionFeedback submission={submission} locale={locale} t={t} />
           }
         >
           {uploadId && (
@@ -411,7 +376,10 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
                   [t("file.hash"), upload.sha256],
                   [
                     t("transfer.bytes"),
-                    `${String(upload.received)} / ${String(upload.size)}`,
+                    t("transfer.progress", {
+                      received: formatBytes(locale, Number(upload.received)),
+                      total: formatBytes(locale, Number(upload.size)),
+                    }),
                   ],
                 ]}
               />

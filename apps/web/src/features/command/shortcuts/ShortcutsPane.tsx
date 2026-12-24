@@ -376,18 +376,15 @@ export function ShortcutsPane() {
         <FilterBar
           label={t("settings.pane.shortcuts")}
           search={
-            <SearchField value={query} onClear={() => setQuery("")} disabled={editingActive}>
-              <SearchField.Group>
-                <SearchField.SearchIcon />
-                <SearchField.Input
-                  ref={filter}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t("shortcuts.filter")}
-                  aria-label={t("shortcuts.filterAria")}
-                />
-                <SearchField.ClearButton aria-label={t("common.clearSearch")} />
-              </SearchField.Group>
-            </SearchField>
+            <SearchField
+              ref={filter}
+              aria-label={t("shortcuts.filterAria")}
+              placeholder={t("shortcuts.filter")}
+              clearLabel={t("common.clearSearch")}
+              disabled={editingActive}
+              value={query}
+              onValueChange={setQuery}
+            />
           }
           actions={
             Object.keys(overrides).length > 0 && (

@@ -24,7 +24,6 @@ import {
   SearchField,
   TextArea,
   Chip,
-  Label,
   Input,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
@@ -50,17 +49,13 @@ export function PanelExample({ variant, locale, observe }: LabExampleProps) {
         <FilterBar
           label={copy.filters}
           search={
-            <SearchField value={search} onClear={() => change("")}>
-              <SearchField.Group>
-                <SearchField.SearchIcon />
-                <SearchField.Input
-                  onChange={(event) => change(event.target.value)}
-                  aria-label={copy.search}
-                  placeholder={copy.searchPlaceholder}
-                />
-                <SearchField.ClearButton aria-label={copy.clear} />
-              </SearchField.Group>
-            </SearchField>
+            <SearchField
+              aria-label={copy.search}
+              placeholder={copy.searchPlaceholder}
+              clearLabel={copy.clear}
+              value={search}
+              onValueChange={change}
+            />
           }
         />
       }
@@ -130,19 +125,14 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
           <FormGroup label={copy.review}>
             <Checkbox
               checked={reviewed}
-              className={stylex.props(styles.fieldChoice).className}
               onCheckedChange={(next) => {
                 setReviewed(next);
                 setSaved(false);
                 observe("reviewedChange", next);
               }}
+              className={stylex.props(styles.fieldChoice).className}
             >
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                <Label>{copy.accept}</Label>
-              </Checkbox.Content>
+              {copy.accept}
             </Checkbox>
           </FormGroup>
         </FormRow>

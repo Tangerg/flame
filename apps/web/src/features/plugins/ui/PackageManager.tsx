@@ -54,7 +54,6 @@ import {
   TextEditorDialog,
   useContentVisible,
   Alert,
-  Label,
   Modal,
   ListRow,
 } from "@flame/ui";
@@ -131,12 +130,13 @@ function IsolationPreference({
 }) {
   const field = useSettingsField(REQUIRE_ISOLATION_FIELD);
   return (
-    <Checkbox {...field} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange}>
-      <Checkbox.Content>
-        <Checkbox.Control>
-          <Checkbox.Indicator />
-        </Checkbox.Control>
-      </Checkbox.Content>
+    <Checkbox
+      ref={field.ref}
+      disabled={disabled}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+    >
+      {field.label}
     </Checkbox>
   );
 }
@@ -323,17 +323,12 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
               search={
                 retained &&
                 operations && (
-                  <SearchField value={filter} onClear={() => setFilter("")}>
-                    <SearchField.Group>
-                      <SearchField.SearchIcon />
-                      <SearchField.Input
-                        aria-label={filterLabel}
-                        placeholder={filterLabel}
-                        onChange={(event) => setFilter(event.target.value)}
-                      />
-                      <SearchField.ClearButton aria-label={t("packages.filter.clear")} />
-                    </SearchField.Group>
-                  </SearchField>
+                  <SearchField
+                    aria-label={filterLabel}
+                    clearLabel={t("packages.filter.clear")}
+                    value={filter}
+                    onValueChange={setFilter}
+                  />
                 )
               }
               actions={

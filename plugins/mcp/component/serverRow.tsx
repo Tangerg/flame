@@ -115,20 +115,11 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
   const actions = server.editable && (
     <>
       <Switch
-        checked={server.enabled}
+        aria-label={t("mcp.enable.aria", { server: server.name })}
         disabled={busy || signingIn}
-        onCheckedChange={(value) =>
-          void settings.setEnabled(context, target, value)
-        }
-      >
-        <Switch.Content
-          aria-label={t("mcp.enable.aria", { server: server.name })}
-        >
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
-        </Switch.Content>
-      </Switch>
+        checked={server.enabled}
+        onCheckedChange={(value) => settings.setEnabled(context, target, value)}
+      />
       <Tooltip>
         <Button
           aria-label={t("mcp.edit", { server: server.name })}

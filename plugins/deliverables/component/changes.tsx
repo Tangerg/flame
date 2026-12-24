@@ -9,7 +9,6 @@ import {
   RecordGroup,
   RecordSummary,
   Select,
-  ListBox,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { PARAGRAPH_STYLES } from "../contracts/content";
@@ -180,36 +179,16 @@ export function RevisionChanges<T, Operation>({
           ) : (
             <>
               <Select
+                aria-label={t("changes.base")}
                 value={comparison.base}
-                onValueChange={(value) =>
-                  value !== null && comparison.choose(value)
-                }
-                items={comparison.choices.map(({ id, revision }) => ({
+                onValueChange={(value) => comparison.choose(value)}
+                options={comparison.choices.map(({ id, revision }) => ({
                   value: id,
                   label: revision
                     ? revisionLabel(revision, dateTime, t)
                     : id.slice(0, 12),
                 }))}
-              >
-                <Select.Trigger aria-label={t("changes.base")}>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+              />
               {comparison.read?.error && (
                 <Callout kind="warning">
                   {comparison.read.error}{" "}

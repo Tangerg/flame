@@ -47,11 +47,11 @@ const focusedChoiceOrDetails =
 
 const styles = stylex.create({
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
-  searchBox: { flexShrink: 0 },
-  searchGroup: {
+  search: {
+    flexShrink: 0,
     borderRadius: radius.menu,
+    "--search-field-inset": space.s2,
   },
-  searchIcon: { marginInlineStart: space.s2 },
 
   rowText: { minWidth: 0 },
   rowLine: {
@@ -310,42 +310,6 @@ function catalogTrigger(
         <Icon glyph={Plus} size="sm" />
       </Button>
     )
-  );
-}
-
-function CatalogSearchField({
-  placeholder,
-  clearLabel,
-  value,
-  input,
-  onClear,
-  onValueChange,
-}: {
-  placeholder: string;
-  clearLabel: string;
-  value: string;
-  input: ComponentProps<typeof SearchField.Input>;
-  onClear?: () => void;
-  onValueChange?: (value: string) => void;
-}) {
-  return (
-    <SearchField
-      variant="secondary"
-      value={value}
-      onClear={onClear}
-      onValueChange={onValueChange}
-      {...stylex.props(styles.searchBox)}
-    >
-      <SearchField.Group {...stylex.props(styles.searchGroup)}>
-        <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />
-        <SearchField.Input
-          {...input}
-          aria-label={placeholder}
-          placeholder={placeholder}
-        />
-        <SearchField.ClearButton aria-label={clearLabel} />
-      </SearchField.Group>
-    </SearchField>
   );
 }
 
@@ -627,16 +591,16 @@ export function RankedCatalogPicker({
           }}
           className={stylex.props(styles.rankedBody).className}
         >
-          <CatalogSearchField
-            value={query}
-            placeholder={placeholder}
+          <SearchField
+            ref={searchRef}
+            variant="secondary"
+            aria-label={placeholder}
+            aria-controls={listId}
             clearLabel={clearLabel}
+            value={query}
             onValueChange={updateQuery}
-            input={{
-              ref: searchRef,
-              "aria-controls": listId,
-              onKeyDown: navigateFromSearch,
-            }}
+            onKeyDown={navigateFromSearch}
+            {...stylex.props(styles.search)}
           />
           <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>
             {feedback}

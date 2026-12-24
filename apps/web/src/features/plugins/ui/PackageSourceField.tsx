@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import type { CatalogEntry } from "@flame/runtime-client/wire";
-import { Button, FormField, Metadata, ListBox, Select } from "@flame/ui";
+import { Button, FormField, Metadata, Select } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { tupleKey } from "@/lib/tupleKey";
 import { DataError, HiddenFileInput } from "@/ui/index";
@@ -51,32 +51,17 @@ export function PackageSourceField({
       <FormField label={t("packages.source")}>
         <Select
           placeholder={t(current ? "packages.source" : "packages.loading")}
-          value={catalog ? entryKey(catalog) : null}
           disabled={disabled || !entries.length}
-          items={entries.map((entry) => ({
-            value: entryKey(entry),
-            label: `${entry.name} · ${entry.version} · ${entry.catalogId}`,
-          }))}
+          value={catalog ? entryKey(catalog) : null}
           onValueChange={(id) => {
             const entry = entries.find((row) => entryKey(row) === id);
             if (entry) onChange(entry);
           }}
-        >
-          <Select.Trigger aria-label={t("packages.source")}>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item id={option.value} textValue={option.label}>
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+          options={entries.map((entry) => ({
+            value: entryKey(entry),
+            label: `${entry.name} · ${entry.version} · ${entry.catalogId}`,
+          }))}
+        />
       </FormField>
       {current?.error != null && <DataError failure={current.error} size="compact" />}
       <HiddenFileInput

@@ -15,6 +15,8 @@ export const ja: Record<string, string> = {
   "common.checkResult": "結果を確認",
   "common.clearSearch": "検索をクリア",
   "common.clearFilters": "絞り込みをクリア",
+  "common.chooseFile": "ファイルを選択…",
+  "common.removeFile": "ファイルを外す",
   "common.page": "{{page}} ページ",
   "common.previousPage": "前のページ",
   "common.nextPage": "次のページ",

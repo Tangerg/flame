@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, Label, ListBox, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { providerDisplayName } from '@flame/ui/provider-labels';
 import assert from 'node:assert/strict';
@@ -67,7 +67,7 @@ const imageLabels = {fit: 'Fit image', actualSize: 'Center at actual size', view
 console.log(renderToStaticMarkup(h(EvidenceImage, {src: 'captured-page.png', alt: 'Captured page', labels: imageLabels})));
 console.log(renderToStaticMarkup(h(ImageViewport, {image: {src: 'captured-page.png', alt: 'Captured page'}, label: 'Expanded captured page', labels: imageLabels})));
 console.log(renderToStaticMarkup(h(CalloutLabelsProvider, {labels: {note: '宿主说明', tip: 'Host tip', important: 'Host important', warning: 'Host warning', caution: 'Host caution'}}, h(Callout, {kind: 'note'}, 'Independent Callout body'))));
-console.log(renderToStaticMarkup(h(ProgressBar, {value: 3, max: 4, locale: 'en'}, h(Label, null, 'Review coverage'), h(ProgressBar.Output), h(ProgressBar.Track, null, h(ProgressBar.Fill)))));
+console.log(renderToStaticMarkup(h(ProgressBar, {label: 'Review coverage', value: 3, max: 4, locale: 'en'})));
 console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
 const currentFile = 'work/production/current/index.ts';
@@ -82,17 +82,15 @@ const report = renderToStaticMarkup(h(ScrollFrame, {contentElement: h('table')},
 assert.match(report, /<table\\b[^>]*>/);
 assert.doesNotMatch(report, /<table\\b[^>]*role="presentation"/);
 assert.match(report, /Cycle distance/);
-const items = [{value: 'review', label: 'Review'}];
-const select = (props, placeholder) => h(Select, {value: null, items, onValueChange() {}}, h(Select.Trigger, props, h(Select.Value, {placeholder}), h(Select.Indicator)), h(Select.Popover, null, h(ListBox, null, (item) => h(ListBox.Item, {id: item.value, textValue: item.label}, item.label))));
-console.log(renderToStaticMarkup(select({'aria-label': 'Choose provider for review.role'}, 'Choose provider')));
+console.log(renderToStaticMarkup(h(Select, {'aria-label': 'Choose provider for review.role', placeholder: 'Choose provider', value: null, options: [{value: 'review', label: 'Review'}], onValueChange() {}})));
 console.log(renderToStaticMarkup(h(FontScaleProvider, {fontSize: 18},
   h(Button, null, 'Review'),
   h(DiffStat, {added: 18, removed: 6}),
   h(Button, {isIconOnly: true, variant: 'ghost', 'aria-label': 'Memory'}, h(Icon, {glyph: Brain, size: 'md'})),
   h(ToggleButtonGroup, {value: ['list'], disallowEmptySelection: true, 'aria-label': 'View mode'}, h(ToggleButton, {value: 'list'}, 'List'), h(ToggleButton, {value: 'grid'}, 'Grid')),
-  h(Switch, {checked: true, onCheckedChange() {}}, h(Switch.Content, {'aria-label': 'Enable memory'}, h(Switch.Control, null, h(Switch.Thumb)))),
-  h(Checkbox, {checked: true, onCheckedChange() {}}, h(Checkbox.Content, {'aria-label': 'Select evidence-receipt-7f3c9a1e'}, h(Checkbox.Control, null, h(Checkbox.Indicator)))),
-  h(Slider, {value: 40, onValueChange() {}}, h(Slider.Track, null, h(Slider.Fill), h(Slider.Thumb, {'aria-label': 'Contrast'}))),
+  h(Switch, {'aria-label': 'Enable memory', checked: true, onCheckedChange() {}}),
+  h(Checkbox, {'aria-label': 'Select evidence-receipt-7f3c9a1e', checked: true, onCheckedChange() {}}),
+  h(Slider, {'aria-label': 'Contrast', value: 40, onValueChange() {}}),
   h(Visibility),
   h(ContentVisibility, {visible: false}, h(ContentVisibility, {visible: true}, h(Visibility))))));
 `,

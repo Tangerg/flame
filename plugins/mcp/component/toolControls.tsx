@@ -116,55 +116,41 @@ export function ToolControls({
                       <div style={choice}>
                         <span>{t("mcp.tools.enabled")}</span>
                         <Switch
-                          checked={tool.exposure.enabled}
+                          aria-label={t("mcp.tools.enable.aria", {
+                            tool: tool.name,
+                          })}
                           disabled={busy || tools.phase !== "ready"}
+                          checked={tool.exposure.enabled}
                           onCheckedChange={(on) =>
-                            void settings.setExposure(context, tool, on)
+                            settings.setExposure(context, tool, on)
                           }
-                        >
-                          <Switch.Content
-                            aria-label={t("mcp.tools.enable.aria", {
-                              tool: tool.name,
-                            })}
-                          >
-                            <Switch.Control>
-                              <Switch.Thumb />
-                            </Switch.Control>
-                          </Switch.Content>
-                        </Switch>
+                        />
                       </div>
                       <div style={choice}>
                         <span>{t("mcp.tools.autoApprove")}</span>
                         <Switch
-                          checked={
-                            settings.autoApproveRule(server, tool.name)
-                              ?.stale === false
-                          }
+                          aria-label={t("mcp.tools.autoApprove.aria", {
+                            tool: tool.name,
+                          })}
                           disabled={
                             busy ||
                             rules.phase !== "ready" ||
                             state.identities.phase !== "ready" ||
                             !settings.identity(server, tool.name)
                           }
+                          checked={
+                            settings.autoApproveRule(server, tool.name)
+                              ?.stale === false
+                          }
                           onCheckedChange={(on) =>
-                            void settings.setAutoApprove(
+                            settings.setAutoApprove(
                               context,
                               server,
                               tool.name,
                               on,
                             )
                           }
-                        >
-                          <Switch.Content
-                            aria-label={t("mcp.tools.autoApprove.aria", {
-                              tool: tool.name,
-                            })}
-                          >
-                            <Switch.Control>
-                              <Switch.Thumb />
-                            </Switch.Control>
-                          </Switch.Content>
-                        </Switch>
+                        />
                       </div>
                     </div>
                   }

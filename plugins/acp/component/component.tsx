@@ -18,7 +18,6 @@ import {
   Select,
   TextArea,
   Input,
-  ListBox,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -274,38 +273,18 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         >
           <FormField label={t.agent}>
             <Select
-              value={agentID}
               disabled={locked || profiles.length === 0}
+              value={agentID}
               onValueChange={(value) => {
-                if (value === null) return;
                 setAgentID(value);
                 setSessions(undefined);
                 setNativeId("");
               }}
-              items={profiles.map((profile) => ({
+              options={profiles.map((profile) => ({
                 value: profile.id,
                 label: profile.name,
               }))}
-            >
-              <Select.Trigger aria-label={t.agent}>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {(option) => (
-                    <ListBox.Item
-                      id={option.value}
-                      textValue={option.label}
-                      disabled={option.disabled}
-                    >
-                      {option.label}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  )}
-                </ListBox>
-              </Select.Popover>
-            </Select>
+            />
           </FormField>
           <FormField label={t.directory}>
             <Input

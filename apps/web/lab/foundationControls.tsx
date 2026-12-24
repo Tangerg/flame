@@ -1,17 +1,16 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Bell } from "@flame/icons/react";
 import {
   Badge,
   Button,
   Checkbox,
+  FileField,
   FormField,
   SearchField,
   Select,
   Switch,
   TextArea,
-  ListBox,
-  Label,
   vocab,
   Input,
   Tooltip,
@@ -29,6 +28,9 @@ import type { LabExampleProps } from "./story";
 const CONTROL_STATES = [views.editable, views.disabled, views.pending] as const;
 const FIELD_VARIANTS = ["primary", "secondary"] as const;
 const UNREAD_NOTIFICATIONS = 3;
+const OWNER_ANSWERS_MS = 2000;
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function ButtonExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
@@ -144,27 +146,19 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-export function TextFieldExample({ variant, locale, observe }: LabExampleProps) {
+export function InputExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [value, setValue] = useState(variant === views.states.id ? "" : copy.draft);
-  const feedback = useId();
   const change = (next: string) => {
     setValue(next);
     observe("valueChange.length", next.length);
   };
   if (variant === views.states.id) {
-    const invalid = value.trim().length === 0;
     return (
       <div {...stylex.props(styles.stack)}>
-        <FormField label={copy.name}>
-          <Input
-            value={value}
-            aria-describedby={invalid ? feedback : undefined}
-            onChange={(event) => change(event.target.value)}
-            aria-invalid={invalid || undefined}
-          />
+        <FormField label={copy.name} error={value.trim() ? undefined : copy.invalid}>
+          <Input value={value} onChange={(event) => change(event.target.value)} />
         </FormField>
-        {invalid && <p id={feedback}>{copy.invalid}</p>}
         {CONTROL_STATES.map((state) => (
           <FormField key={state.id} label={state.title[locale]}>
             <Input
@@ -261,20 +255,13 @@ export function SearchExample({ variant, locale, observe }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
       <SearchField
-        value={value}
-        onClear={() => change("")}
+        aria-label={copy.search}
+        placeholder={copy.searchPlaceholder}
+        clearLabel={copy.clear}
         disabled={variant === views.disabled.id}
-      >
-        <SearchField.Group>
-          <SearchField.SearchIcon />
-          <SearchField.Input
-            onChange={(event) => change(event.target.value)}
-            aria-label={copy.search}
-            placeholder={copy.searchPlaceholder}
-          />
-          <SearchField.ClearButton aria-label={copy.clear} />
-        </SearchField.Group>
-      </SearchField>
+        value={value}
+        onValueChange={change}
+      />
       {examples.length ? (
         <ul {...stylex.props(styles.list)}>
           {examples.map((label) => (
@@ -288,24 +275,45 @@ export function SearchExample({ variant, locale, observe }: LabExampleProps) {
   );
 }
 
+export function FileFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [file, setFile] = useState<File | undefined>(
+    () => new File([new Uint8Array(48_200)], copy.sampleFile),
+  );
+  return (
+    <FormField
+      label={copy.file}
+      error={variant === views.invalid.id ? copy.fileRejected : undefined}
+    >
+      <FileField
+        accept=".xlsx"
+        placeholder={copy.chooseFile}
+        clearLabel={copy.removeFile}
+        locale={locale}
+        disabled={variant === views.disabled.id}
+        value={file}
+        onValueChange={(next) => {
+          setFile(next);
+          observe("valueChange", next?.name ?? null);
+        }}
+      />
+    </FormField>
+  );
+}
+
 export function CheckboxExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [checked, setChecked] = useState(false);
   return (
     <Checkbox
-      checked={checked}
       disabled={variant === views.disabled.id}
+      checked={checked}
       onCheckedChange={(next) => {
         setChecked(next);
         observe("checkedChange", next);
       }}
     >
-      <Checkbox.Content>
-        <Checkbox.Control>
-          <Checkbox.Indicator />
-        </Checkbox.Control>
-        <Label>{copy.includeDetails}</Label>
-      </Checkbox.Content>
+      {copy.includeDetails}
     </Checkbox>
   );
 }
@@ -314,31 +322,23 @@ export function SwitchExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [checked, setChecked] = useState(false);
   return (
-    <div {...stylex.props(styles.row)}>
-      <span>{copy.enableNotifications}</span>
-      <Switch
-        checked={checked}
-        disabled={variant === views.disabled.id}
-        onCheckedChange={(next) => {
-          setChecked(next);
-          observe("checkedChange", next);
-        }}
-      >
-        <Switch.Content aria-label={copy.enableNotifications}>
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
-        </Switch.Content>
-      </Switch>
-    </div>
+    <Switch
+      disabled={variant === views.disabled.id}
+      checked={checked}
+      onCheckedChange={async (next) => {
+        if (variant === views.pending.id) await delay(OWNER_ANSWERS_MS);
+        setChecked(next);
+        observe("checkedChange", next);
+      }}
+    >
+      {copy.enableNotifications}
+    </Switch>
   );
 }
 
 export function SelectExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [value, setValue] = useState<string | null>(null);
-  const feedback = useId();
-  const invalid = variant === views.invalid.id && value === null;
   const options = [
     { value: "ready", label: copy.ready },
     { value: "review", label: copy.review },
@@ -355,61 +355,27 @@ export function SelectExample({ variant, locale, observe }: LabExampleProps) {
           <div key={appearance} {...stylex.props(styles.pair)}>
             <span {...stylex.props(styles.label)}>{appearance}</span>
             <Select
+              aria-label={`${copy.status} · ${appearance}`}
               placeholder={copy.status}
               variant={appearance}
               value={value}
-              onValueChange={(value) => value !== null && change(value)}
-              items={options}
-            >
-              <Select.Trigger aria-label={`${copy.status} · ${appearance}`}>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {(option) => (
-                    <ListBox.Item
-                      id={option.value}
-                      textValue={option.label}
-                      disabled={option.disabled}
-                    >
-                      {option.label}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  )}
-                </ListBox>
-              </Select.Popover>
-            </Select>
+              onValueChange={change}
+              options={options}
+            />
           </div>
         ))}
       </div>
     );
+  const missing = variant === views.invalid.id && value === null;
   return (
-    <div {...stylex.props(styles.stack)}>
+    <FormField label={copy.status} error={missing ? copy.selectRequired : undefined}>
       <Select
         placeholder={copy.status}
-        value={value}
-        onValueChange={(value) => value !== null && change(value)}
         disabled={variant === views.disabled.id}
-        invalid={invalid}
-        items={options}
-      >
-        <Select.Trigger aria-label={copy.status} aria-describedby={invalid ? feedback : undefined}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
-      {invalid && <p id={feedback}>{copy.selectRequired}</p>}
-    </div>
+        value={value}
+        onValueChange={change}
+        options={options}
+      />
+    </FormField>
   );
 }

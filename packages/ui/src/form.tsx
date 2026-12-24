@@ -27,8 +27,6 @@ const styles = stylex.create({
     gridTemplateColumns: "minmax(0,1fr) auto",
     columnGap: layout.controlGap,
   },
-  // Shares the field's tracks, which a form row aligns across its columns.
-  fieldControl: { gridTemplateRows: "subgrid", gridRow: "span 2" },
   fieldBody: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
@@ -36,7 +34,12 @@ const styles = stylex.create({
     gap: layout.labelGap,
     minWidth: 0,
   },
-  fieldLabel: { color: color.foregroundSoft, fontWeight: weight.medium },
+  fieldLabel: {
+    gridColumn: "1 / -1",
+    justifySelf: "start",
+    color: color.foregroundSoft,
+    fontWeight: weight.medium,
+  },
   fieldAction: { gridColumn: "2", gridRow: "2" },
   // Starts under the label, not under the control's own padding.
   fieldMessage: { gridColumn: "1 / -1", margin: 0, padding: 0 },
@@ -241,7 +244,10 @@ type FormFieldProps = FieldMessages & { children: ReactNode } & (
     | { label?: undefined; action?: undefined }
   );
 
-/** Its messages describe the control, and an error marks it invalid. */
+/**
+ * Its label names the control, its messages describe it and an error marks it
+ * invalid, so the control repeats none of them.
+ */
 export function FormField({
   label,
   hint,
@@ -255,15 +261,17 @@ export function FormField({
       invalid={Boolean(error)}
       {...stylex.props(styles.field, Boolean(action) && styles.fieldWithAction)}
     >
-      {label === undefined ? (
-        <div {...stylex.props(styles.fieldBody)}>{children}</div>
-      ) : (
-        // Anything else inside the label would become part of the control's name.
-        <label {...stylex.props(styles.field, styles.fieldControl)}>
-          <span {...stylex.props(styles.fieldLabel, type.uiSm)}>{label}</span>
-          <span {...stylex.props(styles.fieldBody)}>{children}</span>
-        </label>
+      {label !== undefined && (
+        // A native label would also press the control: a select would open.
+        <BaseField.Label
+          nativeLabel={false}
+          render={<span />}
+          {...stylex.props(styles.fieldLabel, type.uiSm)}
+        >
+          {label}
+        </BaseField.Label>
       )}
+      <div {...stylex.props(styles.fieldBody)}>{children}</div>
       {action && <div {...stylex.props(styles.fieldAction)}>{action}</div>}
       {error ? (
         <BaseField.Error match {...errorProps()}>

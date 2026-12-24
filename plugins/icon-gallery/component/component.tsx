@@ -13,7 +13,6 @@ import {
   Tile,
   TileGrid,
   FilterBar,
-  ListBox,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -57,48 +56,24 @@ export function Gallery({ locale }: PluginComponentProps) {
         <FilterBar
           label={t("filters.label")}
           search={
-            <SearchField value={filter} onClear={() => setFilter("")}>
-              <SearchField.Group>
-                <SearchField.SearchIcon />
-                <SearchField.Input
-                  aria-label={t("filter.label")}
-                  placeholder={t("filter.placeholder")}
-                  onChange={(event) => setFilter(event.target.value)}
-                />
-                <SearchField.ClearButton
-                  aria-label={t("common.clearFilters")}
-                />
-              </SearchField.Group>
-            </SearchField>
+            <SearchField
+              aria-label={t("filter.label")}
+              placeholder={t("filter.placeholder")}
+              clearLabel={t("common.clearFilters")}
+              value={filter}
+              onValueChange={setFilter}
+            />
           }
         >
           <Select
+            aria-label={t("category.label")}
             value={group}
-            onValueChange={(value) => value !== null && setGroup(value)}
-            items={[
+            onValueChange={setGroup}
+            options={[
               { value: "", label: t("category.all") },
               ...groups.map((value) => ({ value, label: value })),
             ]}
-          >
-            <Select.Trigger aria-label={t("category.label")}>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {(option) => (
-                  <ListBox.Item
-                    id={option.value}
-                    textValue={option.label}
-                    disabled={option.disabled}
-                  >
-                    {option.label}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                )}
-              </ListBox>
-            </Select.Popover>
-          </Select>
+          />
         </FilterBar>
       }
     >

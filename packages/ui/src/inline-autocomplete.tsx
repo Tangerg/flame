@@ -1,7 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useRef, type ReactElement, type ReactNode, type Ref } from "react";
 import { guardComboboxEnter } from "./combobox-enter";
-import { SearchField } from "./search-field";
+import { SearchBox } from "./search-field";
 
 interface InlineAutocompleteProps<T> {
   inputRef?: Ref<HTMLInputElement>;
@@ -17,8 +17,7 @@ interface InlineAutocompleteProps<T> {
   children?: ReactNode;
   classNames?: {
     header?: string;
-    group?: string;
-    icon?: string;
+    field?: string;
     list?: string;
   };
 }
@@ -54,25 +53,13 @@ export function InlineAutocomplete<T extends { id: string }>({
           ref={inputRef}
           onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
           render={({ defaultValue: _defaultValue, ...input }) => (
-            <SearchField
+            <SearchBox
               variant="secondary"
-              value={
-                "value" in input && typeof input.value === "string"
-                  ? input.value
-                  : value
-              }
+              input={{ ...input, placeholder, "aria-label": placeholder }}
               onClear={() => onValueChange("")}
-            >
-              <SearchField.Group className={classNames?.group}>
-                <SearchField.SearchIcon className={classNames?.icon} />
-                <SearchField.Input
-                  {...input}
-                  placeholder={placeholder}
-                  aria-label={placeholder}
-                />
-                <SearchField.ClearButton aria-label={clearLabel} />
-              </SearchField.Group>
-            </SearchField>
+              clearLabel={clearLabel}
+              className={classNames?.field}
+            />
           )}
         />
       </div>

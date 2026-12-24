@@ -16,10 +16,7 @@ import {
   Notice,
   RecordHeading,
   Select,
-  type ListBoxItemData,
-  ListBox,
-  Label,
-  Description,
+  type SelectOption,
 } from "@flame/ui";
 import type { ProviderSettings, Read, RoleKind } from "./settings";
 import { CommandFeedback } from "./feedback";
@@ -71,16 +68,11 @@ function roleChoices(kind: RoleKind, state: Snapshot): Choice[] {
 
 const DEFAULT_ROLE = "default";
 
-interface RoleOption extends ListBoxItemData {
-  value: string;
-  detail?: string;
-}
-
 function roleOptions(
   choices: Choice[],
   unsetLabel: string,
   unlisted: ModelRef | undefined,
-): RoleOption[] {
+): SelectOption<string>[] {
   const rows = unlisted
     ? [...choices, { ...unlisted, label: unlisted.model }]
     : choices;
@@ -99,7 +91,7 @@ function roleOptions(
       const value = choiceKey(choice);
       const provider = providerDisplayName(choice.provider);
       const ambiguous = (labelCounts.get(labelKey(choice)) ?? 0) > 1;
-      const detail = [
+      const description = [
         showProvider ? (ambiguous ? choice.provider : provider) : undefined,
         ambiguous && choice.model !== choice.label ? choice.model : undefined,
       ]
@@ -108,7 +100,7 @@ function roleOptions(
       return {
         value,
         label: choice.label,
-        detail: detail || undefined,
+        description: description || undefined,
         disabled: value === unlistedKey,
       };
     }),
@@ -271,41 +263,15 @@ export function RoleSection({
             ) : (
               <>
                 <Select
-                  value={value}
+                  aria-label={title}
+                  aria-describedby={descriptionId}
                   disabled={options.length === 1 || Boolean(command)}
-                  onValueChange={(value) => value !== null && pick(value)}
-                  items={options}
-                >
-                  <Select.Trigger
-                    aria-label={title}
-                    aria-describedby={descriptionId}
-                  >
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover>
-                    <ListBox>
-                      {options.map((option) => (
-                        <ListBox.Item
-                          key={option.value}
-                          id={option.value}
-                          textValue={option.label}
-                          disabled={option.disabled}
-                        >
-                          <div style={column}>
-                            <Label>{option.label}</Label>
-                            {option.detail && (
-                              <Description>{option.detail}</Description>
-                            )}
-                          </div>
-                          <ListBox.ItemIndicator />
-                        </ListBox.Item>
-                      ))}
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
+                  value={value}
+                  onValueChange={pick}
+                  options={options}
+                />
                 <span id={descriptionId} hidden>
-                  {[selected?.label, selected?.detail, catalogNotice]
+                  {[selected?.label, selected?.description, catalogNotice]
                     .filter(Boolean)
                     .join(" ")}
                 </span>

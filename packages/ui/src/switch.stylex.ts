@@ -1,113 +1,45 @@
+import type { Switch } from "@base-ui/react/switch";
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
 import { thumbPress } from "./thumb-press.stylex";
 
-const operableContent =
-  '[data-slot="switch-content"]:not(:disabled, [data-disabled], [aria-disabled="true"], [aria-readonly="true"])';
-
 export const toggle = stylex.defineMarker();
-export const toggleFocus = stylex.defineMarker();
+
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
 const styles = stylex.create({
   root: {
-    "@layer components": {
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "start",
-      gap: "0.25rem",
-      "--switch-thumb-scale": {
-        default: 1,
-        [`:has(> ${operableContent}:active)`]: thumbPress.scale,
-      },
-      cursor: {
-        default: "var(--cursor-interactive)",
-        ':where(*) > :is([data-slot="description"], [data-slot="field-error"])':
-          "default",
-      },
-      WebkitTapHighlightColor: "transparent",
-      width: {
-        ':where(*) > :is([data-slot="description"], [data-slot="field-error"])':
-          "100%",
-      },
-      minWidth: {
-        ':where(*) > :is([data-slot="description"], [data-slot="field-error"])': 0,
-      },
-      paddingInlineStart: {
-        ':where(*) > :is([data-slot="description"], [data-slot="field-error"])':
-          "calc(var(--switch-width) + 0.75rem)",
-      },
-      userSelect: {
-        ':where(*) > :is([data-slot="description"], [data-slot="field-error"])':
-          "none",
-      },
-      margin: {
-        ':where(*) > [data-slot="field-error"]': 0,
-      },
-      paddingBlock: {
-        ':where(*) > [data-slot="field-error"]': 0,
-      },
-      paddingInlineEnd: {
-        ':where(*) > [data-slot="field-error"]': 0,
-      },
-      fontSize: {
-        ':where(*) > [data-slot="field-error"]': "0.75rem",
-      },
-      color: {
-        ':where(*) > [data-slot="field-error"]': "var(--muted)",
-      },
-    },
-  },
-  pressed: {
-    "@layer components": {
-      "--switch-thumb-scale": {
-        default: 1,
-        [`:has(> ${operableContent})`]: thumbPress.scale,
-      },
-    },
-  },
-  sm: {
-    "@layer components": {
-      "--switch-width": "2rem",
-      "--switch-height": "1rem",
-      "--switch-thumb-width": "1.03125rem",
-      "--switch-edge": "var(--radius)",
-      "--switch-thumb-radius": "calc(var(--radius) * 0.75)",
-    },
-  },
-  md: {
     "@layer components": {
       "--switch-width": "2.5rem",
       "--switch-height": "1.25rem",
       "--switch-thumb-width": "1.375rem",
-      "--switch-edge": "calc(var(--radius) * 1.5)",
-      "--switch-thumb-radius": "var(--radius)",
-    },
-  },
-  lg: {
-    "@layer components": {
-      "--switch-width": "3rem",
-      "--switch-height": "1.5rem",
-      "--switch-thumb-width": "1.71875rem",
-      "--switch-edge": "calc(var(--radius) * 1.5)",
-      "--switch-thumb-radius": "calc(var(--radius) * 1.5)",
-    },
-  },
-  content: {
-    "@layer components": {
-      position: "relative",
-      display: "inline-flex",
-      cursor: "inherit",
+      "--switch-thumb-scale": {
+        default: 1,
+        ':not([aria-disabled="true"], [aria-readonly="true"]):active':
+          thumbPress.scale,
+      },
+      display: "flex",
+      width: "fit-content",
+      flexShrink: 0,
       alignItems: "center",
       gap: "0.75rem",
+      minWidth: 0,
       fontSize: "0.875rem",
       lineHeight: "var(--control-line-height-sm)",
       fontWeight: 500,
       color: "var(--foreground)",
+      cursor: "var(--cursor-interactive)",
       outline: "none",
       userSelect: "none",
       WebkitTapHighlightColor: "transparent",
     },
   },
-  control: {
+  labeled: { "@layer components": { flexShrink: 1 } },
+  pressed: {
+    "@layer components": { "--switch-thumb-scale": thumbPress.scale },
+  },
+  pending: { "@layer components": { cursor: "progress" } },
+  track: {
     "@layer components": {
       "--switch-fill": "var(--default)",
       "--switch-fill-hover":
@@ -117,7 +49,7 @@ const styles = stylex.create({
       flexShrink: 0,
       alignItems: "center",
       overflow: "hidden",
-      borderRadius: "var(--switch-edge)",
+      borderRadius: "calc(var(--radius) * 1.5)",
       width: "var(--switch-width)",
       height: "var(--switch-height)",
       backgroundColor: {
@@ -126,14 +58,14 @@ const styles = stylex.create({
         [stylex.when.ancestor(":active", toggle)]: "var(--switch-fill-hover)",
       },
       boxShadow: {
-        [stylex.when.ancestor(":focus-visible", toggleFocus)]:
+        [stylex.when.ancestor(":focus-visible", toggle)]:
           "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
       },
       transition:
         "background-color 250ms ease, box-shadow 150ms var(--ease-out)",
     },
   },
-  checkedControl: {
+  checkedTrack: {
     "@layer components": {
       "--switch-fill": "var(--accent)",
       "--switch-fill-hover": "var(--accent-hover)",
@@ -143,13 +75,15 @@ const styles = stylex.create({
     "@layer components": {
       position: "relative",
       display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
       marginInlineStart: "0.125rem",
       insetInlineStart: 0,
       width: "var(--switch-thumb-width)",
       height: "calc(var(--switch-height) - 0.25rem)",
       backgroundColor: "#fff",
       color: "#000",
-      borderRadius: "var(--switch-thumb-radius)",
+      borderRadius: "var(--radius)",
       boxShadow: "var(--field-shadow)",
       transform: "translateZ(0)",
       scale: {
@@ -175,49 +109,49 @@ const styles = stylex.create({
         "color-mix(in oklab, var(--default-foreground) 20%, transparent)",
     },
   },
-  disabledCheckedThumb: {
-    "@layer components": {
-      opacity: 0.4,
-    },
+  disabledCheckedThumb: { "@layer components": { opacity: 0.4 } },
+  // Most changes settle before anyone could read a spinner, so only a slow one shows it.
+  progress: {
+    width: "0.75rem",
+    height: "0.75rem",
   },
-  icon: {
-    "@layer components": {
-      display: "flex",
-      width: "100%",
-      height: "100%",
-      alignItems: "center",
-      justifyContent: "center",
-    },
+  progressMark: {
+    display: "inline-flex",
+    animationName: appear,
+    animationDuration: "150ms",
+    animationDelay: "250ms",
+    animationFillMode: "backwards",
   },
 });
-export interface SwitchVariants {
-  size?: "sm" | "md" | "lg";
-}
-export function switchVariants({ size = "md" }: SwitchVariants = {}) {
-  return {
-    base: (disabled?: boolean, pressed?: boolean) =>
-      stylex.props(
-        toggle,
-        styles.root,
-        styles[size],
-        pressed && styles.pressed,
-        disabled && controlStyles.disabled,
-      ).className,
-    content: () => stylex.props(styles.content, toggleFocus).className,
-    control: (checked: boolean) =>
-      stylex.props(
-        styles.control,
-        checked && styles.checkedControl,
-        controlStyles.reduceTransition,
-      ).className,
-    thumb: (checked: boolean, disabled?: boolean) =>
-      stylex.props(
-        styles.thumb,
-        checked && styles.checkedThumb,
-        disabled &&
-          (checked ? styles.disabledCheckedThumb : styles.disabledThumb),
-        controlStyles.reduceTransition,
-      ).className,
-    icon: () => stylex.props(styles.icon).className,
-  };
-}
+
+export const switchProgress = stylex.props(styles.progress);
+export const switchProgressMark = stylex.props(styles.progressMark);
+
+export const switchClasses = {
+  root: (
+    { disabled, readOnly }: Switch.Root.State,
+    { labeled, pressed }: { labeled: boolean; pressed: boolean },
+  ) =>
+    stylex.props(
+      toggle,
+      styles.root,
+      labeled && styles.labeled,
+      pressed && !disabled && !readOnly && styles.pressed,
+      readOnly && styles.pending,
+      disabled && controlStyles.disabled,
+    ).className,
+  track: ({ checked }: Switch.Root.State) =>
+    stylex.props(
+      styles.track,
+      checked && styles.checkedTrack,
+      controlStyles.reduceTransition,
+    ).className,
+  thumb: ({ checked, disabled }: Switch.Root.State) =>
+    stylex.props(
+      styles.thumb,
+      checked && styles.checkedThumb,
+      disabled &&
+        (checked ? styles.disabledCheckedThumb : styles.disabledThumb),
+      controlStyles.reduceTransition,
+    ).className,
+};

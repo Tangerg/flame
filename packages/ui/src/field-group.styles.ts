@@ -3,20 +3,6 @@ import * as stylex from "@stylexjs/stylex";
 const autofill = ":is(:-webkit-autofill, :autofill)";
 
 export const fieldGroupStyles = stylex.create({
-  root: {
-    "@layer components": {
-      display: "flex",
-      flexDirection: "column",
-      gap: "0.25rem",
-      ':where(*) [data-slot="label"]': { width: "fit-content" },
-    },
-  },
-  fullWidth: { "@layer components": { width: "100%" } },
-  invalidRoot: {
-    "@layer components": {
-      ':where(*) [data-slot="description"]': { display: "none" },
-    },
-  },
   group: {
     "@layer components": {
       "--group-field-fill": "var(--field-background, var(--default))",
@@ -32,7 +18,7 @@ export const fieldGroupStyles = stylex.create({
         ":focus-within": "var(--group-field-focus-fill)",
       },
       position: "relative",
-      display: "inline-flex",
+      display: "flex",
       height:
         "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
       alignItems: "center",

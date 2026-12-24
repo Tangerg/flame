@@ -54,7 +54,6 @@ export function NotificationSettings({
   );
   const [preferences, setPreferences] = useState(readPreferences);
   const [error, setError] = useState<string>();
-  const [requesting, setRequesting] = useState(false);
   const permissionHintId = useId();
   const failed = useCallback(
     (failure: unknown) => {
@@ -82,12 +81,10 @@ export function NotificationSettings({
     }
   };
   const updateSystemNotifications = async (value: boolean) => {
-    if (requesting) return;
     if (!value || authorization === "granted") {
       change("systemNotifications", value);
       return;
     }
-    setRequesting(true);
     setError(undefined);
     try {
       if ((await channel.requestAuthorization()) === "granted") {
@@ -95,8 +92,6 @@ export function NotificationSettings({
       }
     } catch (failure) {
       failed(failure);
-    } finally {
-      if (!context.signal.aborted) setRequesting(false);
     }
   };
   const blocked = authorization === "denied" || authorization === "unsupported";
@@ -123,26 +118,17 @@ export function NotificationSettings({
               }
               actions={
                 <Switch
+                  aria-label={t("settings.notifications")}
+                  aria-describedby={
+                    permissionHint ? permissionHintId : undefined
+                  }
+                  disabled={blocked}
                   checked={
                     authorization === "granted" &&
                     preferences.systemNotifications
                   }
-                  disabled={blocked || requesting}
-                  onCheckedChange={(value) => {
-                    void updateSystemNotifications(value);
-                  }}
-                >
-                  <Switch.Content
-                    aria-label={t("settings.notifications")}
-                    aria-describedby={
-                      permissionHint ? permissionHintId : undefined
-                    }
-                  >
-                    <Switch.Control>
-                      <Switch.Thumb />
-                    </Switch.Control>
-                  </Switch.Content>
-                </Switch>
+                  onCheckedChange={updateSystemNotifications}
+                />
               }
             />
           </ListRow>
@@ -151,15 +137,10 @@ export function NotificationSettings({
               title={t("settings.completionSound")}
               actions={
                 <Switch
+                  aria-label={t("settings.completionSound")}
                   checked={preferences.completionSound}
                   onCheckedChange={(value) => change("completionSound", value)}
-                >
-                  <Switch.Content aria-label={t("settings.completionSound")}>
-                    <Switch.Control>
-                      <Switch.Thumb />
-                    </Switch.Control>
-                  </Switch.Content>
-                </Switch>
+                />
               }
             />
           </ListRow>

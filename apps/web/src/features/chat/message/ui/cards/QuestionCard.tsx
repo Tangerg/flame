@@ -446,7 +446,7 @@ export function QuestionCard({ request, status, questions, answered, answers, di
                   multiple={activeQuestion.multiple}
                   value={activeDraft.selected}
                   values={activeQuestion.options.map((option) => option.id)}
-                  labelledBy={promptId}
+                  aria-labelledby={promptId}
                   disabled={!runtimeAvailable}
                   numbered
                   pending={actions.disabled}

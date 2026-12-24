@@ -278,11 +278,8 @@ export function AgentActivityDisclosure({
           id={triggerId}
           tooltip={tooltipLabel ? { label: tooltipLabel, disabled: !labelClipped } : undefined}
           className={
-            stylex.props(
-              styles.trigger,
-              skin.trigger,
-              preview != null && styles.triggerFit,
-            ).className
+            stylex.props(styles.trigger, skin.trigger, preview != null && styles.triggerFit)
+              .className
           }
         >
           <ActivityMark icon={icon} leading={leading} tone={tone} shell={shell} />
@@ -325,13 +322,7 @@ export function AgentActivityDisclosure({
           </div>
         )}
       </div>
-      {progress && (
-        <ProgressBar value={progress.value} aria-label={progress.label} size="sm">
-          <ProgressBar.Track>
-            <ProgressBar.Fill />
-          </ProgressBar.Track>
-        </ProgressBar>
-      )}
+      {progress && <ProgressBar value={progress.value} aria-label={progress.label} size="sm" />}
       {feedback}
       {disclosable && (
         <ActivityPanel

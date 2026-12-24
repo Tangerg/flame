@@ -1,134 +1,16 @@
+import type { Select } from "@base-ui/react/select";
 import * as stylex from "@stylexjs/stylex";
+import { controlStyles } from "./control.styles";
+import { descriptionVariants } from "./description.styles";
+import { optionItemStyles } from "./option-item.styles";
 import {
   optionPopupStyles,
-  overlayPlacement,
   overlayMotion,
-  type OverlayState,
+  overlayPlacement,
 } from "./overlay.styles";
-import { controlStyles } from "./control.styles";
+import { color, type } from "./tokens.stylex";
+
 const styles = stylex.create({
-  base: {
-    "@layer components": {
-      display: "flex",
-      flexDirection: "column",
-      gap: "0.25rem",
-      width: {
-        ':where(*) [data-slot="label"]': "fit-content",
-      },
-    },
-  },
-  clearButton: {
-    "@layer components": {
-      position: {
-        default: "relative",
-        "::after": "absolute",
-      },
-      isolation: "isolate",
-      display: "inline-flex",
-      width: {
-        default: "1.25rem",
-        ':where(*) [data-slot="select-clear-button-icon"]': "0.875rem",
-      },
-      height: {
-        default: "1.25rem",
-        ':where(*) [data-slot="select-clear-button-icon"]': "0.875rem",
-      },
-      flexShrink: 0,
-      transformOrigin: "center",
-      transform: {
-        default: "translateZ(0)",
-        ":active": "scale(0.93)",
-      },
-      alignItems: "center",
-      justifyContent: "center",
-      alignSelf: "center",
-      borderRadius: "calc(var(--radius) * 1.5)",
-      backgroundColor: {
-        default: "transparent",
-        "@media (hover: hover)": {
-          ":hover": "var(--default-hover)",
-        },
-      },
-      padding: "0.25rem",
-      color: "var(--muted)",
-      userSelect: "none",
-      "-webkit-tap-highlight-color": "transparent",
-      cursor: "var(--cursor-interactive)",
-      inset: {
-        "::after": "-0.125rem",
-      },
-      content: {
-        "::after": '""',
-      },
-      transition: {
-        ":not([data-empty])": "opacity 150ms var(--ease-smooth)",
-      },
-      transitionProperty: {
-        ':not([data-empty]):is([data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": {
-          ':not([data-empty]):not(:is([data-reduce-motion="true"], [data-reduce-motion="true"] *))':
-            "none",
-        },
-      },
-      pointerEvents: {
-        ":is([data-empty])": "none",
-      },
-      opacity: {
-        ":is([data-empty])": 0,
-      },
-    },
-  },
-  indicator: {
-    "@layer components": {
-      position: "absolute",
-      insetBlock: 0,
-      insetInlineEnd: "0.5rem",
-      marginBlock: "auto",
-      display: "flex",
-      flexShrink: 0,
-      alignItems: "center",
-      justifyContent: "center",
-      color: "var(--field-placeholder, var(--muted))",
-      transition:
-        "rotate 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1)",
-    },
-  },
-  popover: {
-    "@layer components": {
-      minWidth: "var(--anchor-width)",
-      // A long option wraps or shortens instead of drawing the list across the window.
-      maxWidth: "min(26rem, var(--available-width))",
-      transformOrigin: "var(--transform-origin)",
-      padding: 0,
-      fontSize: ".875rem",
-      lineHeight: "var(--control-line-height-sm)",
-      outlineStyle: {
-        ":focus-visible": "none",
-        ':where(*) [data-slot="list-box"]': "none",
-      },
-      fill: {
-        ':where(*) [data-slot="popover-overlay-arrow"]': "var(--overlay)",
-      },
-      rotate: {
-        ':where(*) [data-slot="popover-overlay-arrow"]':
-          "var(--overlay-arrow-rotation, none)",
-      },
-      paddingInline: {
-        ':where(*) [data-slot="list-box-item"]': "0.625rem",
-      },
-      paddingInlineEnd: {
-        ':where(*) [data-slot="list-box-item"]:has([data-slot="list-box-item-indicator"])':
-          "1.75rem",
-      },
-      transitionProperty: {
-        ':where(*) [data-slot="list-box"]:not([aria-multiselectable="true"]) [data-slot="list-box-item-indicator"]':
-          "none",
-        ':where(*) [data-slot="list-box"]:not([aria-multiselectable="true"]) [data-slot="list-box-item-indicator"] [data-slot="list-box-item-indicator--checkmark"]':
-          "none",
-      },
-    },
-  },
   trigger: {
     "@layer components": {
       "--select-fill": "var(--field-background, var(--default))",
@@ -139,7 +21,7 @@ const styles = stylex.create({
         "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
       position: "relative",
       isolation: "isolate",
-      display: "inline-flex",
+      display: "flex",
       minHeight:
         "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
       borderRadius: "var(--field-radius)",
@@ -147,27 +29,18 @@ const styles = stylex.create({
       borderWidth: "var(--field-border-width, var(--border-width))",
       borderColor: {
         default: "var(--field-border)",
-        "@media (hover: hover)": {
-          ':hover:not(:has([data-slot="select-clear-button"]:hover))':
-            "var(--field-border-hover)",
-        },
+        "@media (hover: hover)": { ":hover": "var(--field-border-hover)" },
         ":focus-visible": "var(--field-border-focus)",
       },
       backgroundColor: {
         default: "var(--select-fill)",
-        "@media (hover: hover)": {
-          ':hover:not(:has([data-slot="select-clear-button"]:hover))':
-            "var(--select-hover-fill)",
-        },
+        "@media (hover: hover)": { ":hover": "var(--select-hover-fill)" },
         ":focus-visible": "var(--select-focus-fill)",
       },
       paddingInlineStart: "0.75rem",
+      paddingInlineEnd: "1.75rem",
       paddingBlock:
         "min(0.5rem, max(0px, calc((var(--control-height-md, 2.25rem) - 1lh) / 2)))",
-      paddingInlineEnd: {
-        default: "0.75rem",
-        ':has([data-slot="select-indicator"])': "1.75rem",
-      },
       fontSize: "0.875rem",
       lineHeight: "var(--control-line-height-sm)",
       color: "var(--field-foreground, var(--foreground))",
@@ -185,30 +58,7 @@ const styles = stylex.create({
       cursor: "var(--cursor-interactive)",
     },
   },
-  value: {
-    "@layer components": {
-      flex: "1 1 0%",
-      textAlign: "start",
-      fontSize: "var(--field-text-size, 0.875rem)",
-      lineHeight: "var(--control-line-height-sm)",
-      overflowWrap: "break-word",
-      color: "currentcolor",
-      display: {
-        ':where(*) [data-slot="list-box-item-indicator"]': "none",
-      },
-    },
-  },
-  fullWidth: {
-    "@layer components": {
-      width: "100%",
-    },
-  },
-  triggerFullWidth: {
-    "@layer components": {
-      width: "100%",
-    },
-  },
-  triggerSecondary: {
+  secondary: {
     "@layer components": {
       "--select-fill": "var(--fill)",
       "--select-hover-fill": "var(--fill-hover)",
@@ -216,7 +66,7 @@ const styles = stylex.create({
       "--select-shadow": "0 0 transparent",
     },
   },
-  triggerInvalid: {
+  invalid: {
     "@layer components": {
       "--select-fill": "var(--select-focus-fill)",
       "--select-focus-ring": "0 0 0 2px var(--danger)",
@@ -225,11 +75,14 @@ const styles = stylex.create({
       outline: "1px solid var(--danger)",
     },
   },
-  invalid: {
+  value: {
     "@layer components": {
-      ':where(*) [data-slot="description"]': {
-        display: "none",
-      },
+      flex: "1 1 0%",
+      textAlign: "start",
+      fontSize: "var(--field-text-size, 0.875rem)",
+      lineHeight: "var(--control-line-height-sm)",
+      overflowWrap: "break-word",
+      color: "currentcolor",
     },
   },
   placeholder: {
@@ -237,56 +90,128 @@ const styles = stylex.create({
       color: "var(--field-placeholder, var(--muted))",
     },
   },
-  openIndicator: {
+  indicator: {
     "@layer components": {
-      rotate: "180deg",
+      position: "absolute",
+      insetBlock: 0,
+      insetInlineEnd: "0.5rem",
+      marginBlock: "auto",
+      display: "flex",
+      flexShrink: 0,
+      alignItems: "center",
+      justifyContent: "center",
+      color: "var(--field-placeholder, var(--muted))",
+      transition:
+        "rotate 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1)",
     },
   },
+  openIndicator: { "@layer components": { rotate: "180deg" } },
+  popup: {
+    "@layer components": {
+      minWidth: "var(--anchor-width)",
+      // A long option wraps instead of drawing the list across the window.
+      maxWidth: "min(26rem, var(--available-width))",
+      maxHeight: "var(--available-height)",
+      transformOrigin: "var(--transform-origin)",
+      fontSize: "0.875rem",
+      lineHeight: "var(--control-line-height-sm)",
+      outline: "none",
+    },
+  },
+  list: {
+    "@layer components": {
+      position: "relative",
+      display: "flex",
+      flexDirection: "column",
+      gap: "0.25rem",
+      padding: "var(--option-popup-inset)",
+      outline: "none",
+    },
+  },
+  option: {
+    "@layer components": {
+      flexShrink: 0,
+      paddingInlineStart: "0.625rem",
+      paddingInlineEnd: "1.75rem",
+    },
+  },
+  copy: {
+    flex: "1 1 auto",
+    minWidth: 0,
+    overflowWrap: "anywhere",
+  },
+  description: {
+    display: "-webkit-box",
+    overflow: "hidden",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 2,
+  },
+  detail: {
+    flexShrink: 0,
+    color: color.muted,
+    fontVariantNumeric: "tabular-nums",
+  },
+  mark: {
+    position: "absolute",
+    top: "50%",
+    insetInlineEnd: "0.5rem",
+    width: "1rem",
+    translate: "0 -50%",
+  },
 });
+
 export interface SelectVariants {
-  fullWidth?: boolean;
   variant?: "primary" | "secondary";
 }
-export function selectVariants({
-  fullWidth,
-  variant = "primary",
-}: SelectVariants = {}) {
+
+/** The trigger's look, which a picker with its own popup wears too. */
+export function selectVariants({ variant = "primary" }: SelectVariants = {}) {
   return {
-    base: (invalid?: boolean) =>
+    trigger: ({
+      disabled,
+      invalid,
+    }: { disabled?: boolean; invalid?: boolean } = {}) =>
       stylex.props(
-        styles.base,
-        fullWidth && styles.fullWidth,
+        styles.trigger,
+        variant === "secondary" && styles.secondary,
         invalid && styles.invalid,
+        disabled && controlStyles.disabled,
+        controlStyles.reduceTransition,
       ).className,
-    clearButton: () => stylex.props(styles.clearButton).className,
+    value: (placeholder?: boolean) =>
+      stylex.props(styles.value, placeholder && styles.placeholder).className,
     indicator: (open?: boolean) =>
       stylex.props(
         styles.indicator,
         open && styles.openIndicator,
         controlStyles.reduceTransition,
       ).className,
-    popover: (state?: OverlayState) =>
-      stylex.props(
-        optionPopupStyles.surface,
-        styles.popover,
-        overlayPlacement(state?.side),
-        overlayMotion(state),
-      ).className,
-    trigger: (
-      state: {
-        disabled?: boolean;
-        invalid?: boolean;
-      } = {},
-    ) =>
-      stylex.props(
-        styles.trigger,
-        fullWidth && styles.triggerFullWidth,
-        variant === "secondary" && styles.triggerSecondary,
-        state.invalid && styles.triggerInvalid,
-        state.disabled && controlStyles.disabled,
-        controlStyles.reduceTransition,
-      ).className,
-    value: (placeholder?: boolean) =>
-      stylex.props(styles.value, placeholder && styles.placeholder).className,
   };
 }
+
+export const selectListClasses = {
+  popup: (state: Select.Popup.State) =>
+    stylex.props(
+      optionPopupStyles.surface,
+      styles.popup,
+      overlayPlacement(state.side),
+      overlayMotion(state),
+    ).className,
+  list: stylex.props(styles.list, optionPopupStyles.list).className,
+  option: ({ disabled, highlighted }: Select.Item.State, pressed: boolean) =>
+    stylex.props(
+      optionItemStyles.item,
+      styles.option,
+      highlighted && optionItemStyles.highlighted,
+      pressed && !disabled && optionItemStyles.pressed,
+      disabled && controlStyles.disabled,
+      controlStyles.reduceTransition,
+    ).className,
+  copy: stylex.props(styles.copy).className,
+  description: [
+    descriptionVariants(),
+    stylex.props(styles.description).className,
+  ].join(" "),
+  detail: stylex.props(styles.detail, type.uiXs).className,
+  mark: stylex.props(styles.mark).className,
+};

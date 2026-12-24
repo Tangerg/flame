@@ -2,8 +2,7 @@ import { type Ref, useMemo } from "react";
 import { useTheme } from "@/features/theme/public/theme";
 import * as stylex from "@stylexjs/stylex";
 import { SelectTrigger } from "@/ui/index";
-import { Switch, ListBox, Dropdown } from "@flame/ui";
-import { Select, vocab } from "@flame/ui";
+import { Dropdown, Select, type SelectOption, Switch, vocab } from "@flame/ui";
 import {
   UI_FONT_SIZE_DEFAULT_PX,
   UI_FONT_SIZE_MAX_PX,
@@ -127,11 +126,7 @@ const SIZE_VALUES = Array.from(
 
 const SIZE_RESET = "default";
 
-interface FontSizeOption {
-  value: string;
-  label: string;
-  detail?: string;
-}
+type SizeChoice = number | typeof SIZE_RESET;
 
 function FontSizePicker({
   value,
@@ -141,7 +136,7 @@ function FontSizePicker({
   ref,
 }: {
   value: number | null;
-  options: readonly FontSizeOption[];
+  options: readonly SelectOption<SizeChoice>[];
   onChange(value: number | null): void;
   label: string;
   ref: Ref<HTMLButtonElement>;
@@ -153,32 +148,13 @@ function FontSizePicker({
         {t("settings.font.sizeShort")}
       </span>
       <Select
-        value={value === null ? SIZE_RESET : String(value)}
-        onValueChange={(next) =>
-          next !== null && onChange(next === SIZE_RESET ? null : Number(next))
-        }
-        items={options}
-      >
-        <Select.Trigger aria-label={label} ref={ref} {...stylex.props(fsx.sizeTrigger)}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {options.map((option) => (
-              <ListBox.Item key={option.value} id={option.value} textValue={option.label}>
-                <span {...stylex.props(fsx.defaultOption)}>
-                  <span>{option.label}</span>
-                  {option.detail && (
-                    <span {...stylex.props(fsx.defaultStatus, typeStep.uiXs)}>{option.detail}</span>
-                  )}
-                </span>
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            ))}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+        ref={ref}
+        aria-label={label}
+        value={value ?? SIZE_RESET}
+        onValueChange={(next) => onChange(next === SIZE_RESET ? null : next)}
+        options={options}
+        {...stylex.props(fsx.sizeTrigger)}
+      />
     </div>
   );
 }
@@ -198,25 +174,25 @@ export function FontSection() {
   const { setUiFont, setCodeFont, setFontSize, setCodeFontSize, setFontSmoothing } =
     useAppearanceEdit();
 
-  const codeSizeOptions = [
+  const codeSizeOptions: SelectOption<SizeChoice>[] = [
     {
       value: SIZE_RESET,
       label: t("settings.font.followsInterface"),
       detail: t("settings.font.sizeValue", { size: uiTypeLadder(fontSize).code }),
     },
     ...CODE_SIZE_VALUES.map((size) => ({
-      value: String(size),
+      value: size,
       label: t("settings.font.sizeValue", { size }),
     })),
   ];
-  const sizeOptions = [
+  const sizeOptions: SelectOption<SizeChoice>[] = [
     {
       value: SIZE_RESET,
       label: t("settings.font.default"),
       detail: t("settings.font.sizeValue", { size: UI_FONT_SIZE_DEFAULT_PX }),
     },
     ...SIZE_VALUES.map((size) => ({
-      value: String(size),
+      value: size,
       label: t("settings.font.sizeValue", { size }),
     })),
   ];
@@ -260,13 +236,12 @@ export function FontSection() {
         </SettingRow>
       </div>
       <SettingRow label={smoothingField.label}>
-        <Switch checked={fontSmoothing} onCheckedChange={setFontSmoothing} ref={smoothingField.ref}>
-          <Switch.Content aria-label={smoothingField.label}>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-          </Switch.Content>
-        </Switch>
+        <Switch
+          ref={smoothingField.ref}
+          aria-label={smoothingField.label}
+          checked={fontSmoothing}
+          onCheckedChange={setFontSmoothing}
+        />
       </SettingRow>
     </>
   );

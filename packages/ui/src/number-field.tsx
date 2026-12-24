@@ -1,13 +1,11 @@
-import { Field as BaseField } from "@base-ui/react/field";
 import { NumberField as BaseNumberField } from "@base-ui/react/number-field";
 import { Minus, Plus } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { createContext, use, type ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { composeClassName } from "./class-name";
 import { controlStyles } from "./control.styles";
 import type { InputVariants } from "./field-control.styles";
 import { fieldGroupStyles as field } from "./field-group.styles";
-import { BASE_FIELD, FieldContext } from "./field-text";
 import { useFieldVariant } from "./surface-context";
 
 const styles = stylex.create({
@@ -40,147 +38,116 @@ const styles = stylex.create({
       transition: "background-color 150ms var(--ease-out)",
     },
   },
-  decrement: { "@layer components": { borderInlineEndWidth: 1 } },
-  increment: { "@layer components": { borderInlineStartWidth: 1 } },
+  decrease: { "@layer components": { borderInlineEndWidth: 1 } },
+  increase: { "@layer components": { borderInlineStartWidth: 1 } },
 });
 
-const VariantContext = createContext<InputVariants["variant"]>(undefined);
+type FieldProps = Pick<
+  BaseNumberField.Root.Props,
+  | "allowOutOfRange"
+  | "className"
+  | "disabled"
+  | "format"
+  | "locale"
+  | "max"
+  | "min"
+  | "required"
+  | "smallStep"
+  | "snapOnStep"
+  | "step"
+  | "style"
+>;
 
 export interface NumberFieldProps
-  extends ComponentPropsWithRef<typeof BaseNumberField.Root>, InputVariants {
-  invalid?: boolean;
+  extends
+    Omit<
+      ComponentPropsWithRef<typeof BaseNumberField.Input>,
+      keyof FieldProps | "defaultValue" | "render" | "value"
+    >,
+    FieldProps,
+    Pick<InputVariants, "variant"> {
+  value: number | null;
+  onValueChange(value: number | null): void;
+  decreaseLabel: string;
+  increaseLabel: string;
 }
 
-function NumberFieldRoot({
+const stepClass =
+  (side: "decrease" | "increase") =>
+  ({ disabled }: { disabled: boolean }) =>
+    stylex.props(
+      styles.step,
+      styles[side],
+      disabled && controlStyles.disabled,
+      controlStyles.reduceTransition,
+    ).className;
+
+/** `className` and `style` place the whole field; everything else is the input's. */
+export function NumberField({
+  allowOutOfRange,
   className,
+  decreaseLabel,
   disabled,
-  invalid,
-  fullWidth,
+  format,
+  increaseLabel,
+  locale,
+  max,
+  min,
+  onValueChange,
+  required,
+  smallStep,
+  snapOnStep,
+  step,
+  style,
+  value,
   variant,
   ...props
 }: NumberFieldProps) {
   const fill = useFieldVariant(variant);
   return (
-    <BaseField.Root
-      invalid={invalid}
+    <BaseNumberField.Root
+      data-slot="number-field"
+      allowOutOfRange={allowOutOfRange}
       disabled={disabled}
-      {...stylex.props(fullWidth && field.fullWidth)}
-    >
-      <VariantContext value={fill}>
-        <FieldContext value={BASE_FIELD}>
-          <BaseNumberField.Root
-            data-slot="number-field"
-            disabled={disabled}
-            {...props}
-            className={composeClassName(
-              (state) =>
-                stylex.props(
-                  field.root,
-                  state.valid === false && field.invalidRoot,
-                ).className,
-              className,
-            )}
-          />
-        </FieldContext>
-      </VariantContext>
-    </BaseField.Root>
-  );
-}
-
-function NumberFieldGroup({
-  className,
-  ...props
-}: ComponentPropsWithRef<typeof BaseNumberField.Group>) {
-  const variant = use(VariantContext);
-  return (
-    <BaseNumberField.Group
-      data-slot="number-field-group"
-      {...props}
+      format={format}
+      locale={locale}
+      max={max}
+      min={min}
+      onValueChange={(next) => onValueChange(next)}
+      required={required}
+      smallStep={smallStep}
+      snapOnStep={snapOnStep}
+      step={step}
+      style={style}
+      value={value}
       className={composeClassName(
         (state) =>
           stylex.props(
             field.group,
-            variant === "secondary" && field.secondary,
+            fill === "secondary" && field.secondary,
             state.valid === false && field.invalidGroup,
             state.disabled && controlStyles.disabled,
             controlStyles.reduceTransition,
           ).className,
         className,
       )}
-    />
-  );
-}
-
-function NumberFieldInput({
-  className,
-  ...props
-}: ComponentPropsWithRef<typeof BaseNumberField.Input>) {
-  return (
-    <BaseNumberField.Input
-      data-slot="number-field-input"
-      {...props}
-      className={composeClassName(
-        stylex.props(field.input, styles.input).className,
-        className,
-      )}
-    />
-  );
-}
-
-function NumberFieldDecrementButton({
-  className,
-  children,
-  ...props
-}: ComponentPropsWithRef<typeof BaseNumberField.Decrement>) {
-  return (
-    <BaseNumberField.Decrement
-      data-slot="number-field-decrement-button"
-      {...props}
-      className={composeClassName(
-        (state) =>
-          stylex.props(
-            styles.step,
-            styles.decrement,
-            state.disabled && controlStyles.disabled,
-            controlStyles.reduceTransition,
-          ).className,
-        className,
-      )}
     >
-      {children ?? <Minus size={16} aria-hidden="true" />}
-    </BaseNumberField.Decrement>
+      <BaseNumberField.Decrement
+        aria-label={decreaseLabel}
+        className={stepClass("decrease")}
+      >
+        <Minus size={16} aria-hidden="true" />
+      </BaseNumberField.Decrement>
+      <BaseNumberField.Input
+        {...props}
+        {...stylex.props(field.input, styles.input)}
+      />
+      <BaseNumberField.Increment
+        aria-label={increaseLabel}
+        className={stepClass("increase")}
+      >
+        <Plus size={16} aria-hidden="true" />
+      </BaseNumberField.Increment>
+    </BaseNumberField.Root>
   );
 }
-
-function NumberFieldIncrementButton({
-  className,
-  children,
-  ...props
-}: ComponentPropsWithRef<typeof BaseNumberField.Increment>) {
-  return (
-    <BaseNumberField.Increment
-      data-slot="number-field-increment-button"
-      {...props}
-      className={composeClassName(
-        (state) =>
-          stylex.props(
-            styles.step,
-            styles.increment,
-            state.disabled && controlStyles.disabled,
-            controlStyles.reduceTransition,
-          ).className,
-        className,
-      )}
-    >
-      {children ?? <Plus size={16} aria-hidden="true" />}
-    </BaseNumberField.Increment>
-  );
-}
-
-export const NumberField = Object.assign(NumberFieldRoot, {
-  Root: NumberFieldRoot,
-  Group: NumberFieldGroup,
-  Input: NumberFieldInput,
-  DecrementButton: NumberFieldDecrementButton,
-  IncrementButton: NumberFieldIncrementButton,
-});

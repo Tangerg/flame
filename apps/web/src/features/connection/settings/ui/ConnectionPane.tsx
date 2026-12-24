@@ -6,7 +6,6 @@ import {
   Button,
   FormActions,
   FormField,
-  FormGroup,
   FormRow,
   isConcealed,
   isImeKey,
@@ -355,9 +354,8 @@ export function ConnectionPane() {
             void submit(event.currentTarget.ownerDocument.activeElement);
           }}
         >
-          <FormGroup label={modeField.label}>
+          <FormField label={modeField.label}>
             <SegmentedControl
-              aria-label={modeField.label}
               disabled={registering}
               value={registration ? "registered" : "direct"}
               onValueChange={(next) => {
@@ -375,7 +373,7 @@ export function ConnectionPane() {
                 {t("settings.connection.registerRemote")}
               </SegmentedControl.Item>
             </SegmentedControl>
-          </FormGroup>
+          </FormField>
           <FormField label={urlField.label} error={urlError && rejectionMessage(urlError, t)}>
             <Input
               ref={urlField.ref}

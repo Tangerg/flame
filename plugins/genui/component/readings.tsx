@@ -108,15 +108,7 @@ function BoundedReading({
     );
   }
   const Bar = progress ? ProgressBar : Meter;
-  return (
-    <Bar value={amount} max={total} locale={locale}>
-      <Label>{label}</Label>
-      <Bar.Output />
-      <Bar.Track>
-        <Bar.Fill />
-      </Bar.Track>
-    </Bar>
-  );
+  return <Bar label={label} value={amount} max={total} locale={locale} />;
 }
 
 export const readings = {

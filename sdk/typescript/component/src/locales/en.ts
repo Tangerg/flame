@@ -14,6 +14,8 @@ export const en: Record<string, string> = {
   "common.checkResult": "Check the result",
   "common.clearSearch": "Clear search",
   "common.clearFilters": "Clear filters",
+  "common.chooseFile": "Choose a file…",
+  "common.removeFile": "Remove file",
   "common.page": "Page {{page}}",
   "common.previousPage": "Previous page",
   "common.nextPage": "Next page",

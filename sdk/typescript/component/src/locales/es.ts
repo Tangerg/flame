@@ -15,6 +15,8 @@ export const es: Record<string, string> = {
   "common.checkResult": "Comprobar el resultado",
   "common.clearSearch": "Borrar búsqueda",
   "common.clearFilters": "Borrar filtros",
+  "common.chooseFile": "Elegir un archivo…",
+  "common.removeFile": "Quitar archivo",
   "common.page": "Página {{page}}",
   "common.previousPage": "Página anterior",
   "common.nextPage": "Página siguiente",

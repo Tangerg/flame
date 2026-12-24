@@ -21,7 +21,6 @@ import {
   copyText,
   imageSizeFromBytes,
   type PixelSize,
-  ListBox,
   Chip,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
@@ -232,32 +231,14 @@ export function RenderedPages({
             {t("previous")}
           </Button>
           <Select
+            aria-label={t("preview.pageLabel")}
             value={String(page)}
             onValueChange={(value) => setPage(Number(value))}
-            items={report.pages.map((entry) => ({
+            options={report.pages.map((entry) => ({
               value: String(entry.number),
               label: t("common.page", { page: entry.number }),
             }))}
-          >
-            <Select.Trigger aria-label={t("preview.pageLabel")}>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {(option) => (
-                  <ListBox.Item
-                    id={option.value}
-                    textValue={option.label}
-                    disabled={option.disabled}
-                  >
-                    {option.label}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                )}
-              </ListBox>
-            </Select.Popover>
-          </Select>
+          />
           <Button
             disabled={position < 0 || !nextPage}
             onClick={() => {
@@ -381,39 +362,21 @@ export function RenderedPages({
               }}
             >
               <Select
-                value={verdict}
+                aria-label={t("review.verdict")}
                 disabled={state.blocked}
+                value={verdict}
                 onValueChange={(value) => {
                   setVerdict(value as typeof verdict);
                   setSent(false);
                 }}
-                items={[
+                options={[
                   {
                     value: "changes_requested",
                     label: t("review.changes_requested"),
                   },
                   { value: "accepted", label: t("review.accepted") },
                 ]}
-              >
-                <Select.Trigger aria-label={t("review.verdict")}>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+              />
               <FormField label={t("review.notes")}>
                 <TextArea
                   value={notes}

@@ -3,7 +3,7 @@ export type QuoteSource =
   | { readonly kind: "message" }
   | { readonly kind: "tool-output" };
 
-export type QuoteKind = QuoteSource["kind"];
+type QuoteKind = QuoteSource["kind"];
 
 const SOURCE = "data-quote-source";
 const PATH = "data-quote-path";
@@ -28,7 +28,11 @@ export function quoteSourceProps(source: QuoteSource): Record<string, string> {
   return { [SOURCE]: source.kind, [PATH]: source.path };
 }
 
-export function markQuoteLine(element: Element, line: number, endLine?: number): void {
+export function markQuoteLine(
+  element: Element,
+  line: number,
+  endLine?: number,
+): void {
   element.setAttribute(LINE, String(line));
   if (endLine !== undefined) element.setAttribute(END_LINE, String(endLine));
 }
@@ -37,7 +41,7 @@ export function quoteLineRangeProps(startLine: number, endLine: number) {
   return { [LINE]: startLine, [END_LINE]: endLine };
 }
 
-export interface QuotedReader {
+interface QuotedReader {
   readonly host: HTMLElement;
   readonly source: QuoteSource;
 }
@@ -49,7 +53,9 @@ function closestQuoteMarker(node: Node, attribute: string): HTMLElement | null {
   const marker = element?.closest<HTMLElement>(`[${attribute}]`);
   if (marker) return marker;
   const root = node.getRootNode();
-  return root instanceof ShadowRoot ? closestQuoteMarker(root.host, attribute) : null;
+  return root instanceof ShadowRoot
+    ? closestQuoteMarker(root.host, attribute)
+    : null;
 }
 
 export function quotedReaderOf(node: Node): QuotedReader | null {
@@ -64,7 +70,9 @@ export function quotedReaderOf(node: Node): QuotedReader | null {
   return { host, source: { kind, path } };
 }
 
-export function quotedLineRangeOf(node: Node): [startLine: number, endLine: number] | null {
+export function quotedLineRangeOf(
+  node: Node,
+): [startLine: number, endLine: number] | null {
   const marker = closestQuoteMarker(node, LINE);
   if (!marker) return null;
   const startLine = Number(marker.getAttribute(LINE));

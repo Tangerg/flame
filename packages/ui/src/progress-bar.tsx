@@ -1,89 +1,75 @@
+import { Meter as BaseMeter } from "@base-ui/react/meter";
 import { Progress as BaseProgress } from "@base-ui/react/progress";
-import { createContext, use, type ComponentPropsWithRef } from "react";
-import { composeClassName } from "./class-name";
-import { FieldContext } from "./field-text";
+import type { ReactNode } from "react";
 import {
-  progressBarVariants,
+  progressBarClasses,
   type ProgressBarVariants,
 } from "./progress-bar.styles";
 
-const ProgressContext = createContext(progressBarVariants());
+/** A label heads the bar beside the value; a bar without one names itself for assistive technology. */
+type Name =
+  | { label: ReactNode; "aria-label"?: undefined }
+  | { label?: undefined; "aria-label": string };
 
-const PROGRESS_FIELD = { Label: BaseProgress.Label };
+type Reading = Name &
+  ProgressBarVariants & {
+    max?: number;
+    locale?: Intl.LocalesArgument;
+  };
 
-export interface ProgressBarProps
-  extends
-    Omit<ComponentPropsWithRef<typeof BaseProgress.Root>, "color">,
-    ProgressBarVariants {}
+export type ProgressBarProps = Reading & {
+  /** `null` while the end is unknown. */
+  value: number | null;
+};
 
-function ProgressBarRoot({
-  className,
-  color,
-  size,
-  ...props
-}: ProgressBarProps) {
-  const slots = progressBarVariants({ color, size });
+/** How far work has come. */
+export function ProgressBar({ label, size, ...props }: ProgressBarProps) {
   return (
-    <ProgressContext value={slots}>
-      <FieldContext value={PROGRESS_FIELD}>
-        <BaseProgress.Root
-          data-slot="progress-bar"
-          {...props}
-          className={composeClassName(slots.base(), className)}
-        />
-      </FieldContext>
-    </ProgressContext>
-  );
-}
-
-function ProgressBarOutput({
-  className,
-  ...props
-}: ComponentPropsWithRef<typeof BaseProgress.Value>) {
-  const slots = use(ProgressContext);
-  return (
-    <BaseProgress.Value
-      data-slot="progress-bar-output"
+    <BaseProgress.Root
+      data-slot="progress-bar"
       {...props}
-      className={composeClassName(slots.output(), className)}
-    />
-  );
-}
-
-function ProgressBarTrack({
-  className,
-  ...props
-}: ComponentPropsWithRef<typeof BaseProgress.Track>) {
-  const slots = use(ProgressContext);
-  return (
-    <BaseProgress.Track
-      data-slot="progress-bar-track"
-      {...props}
-      className={composeClassName(slots.track(), className)}
-    />
-  );
-}
-
-function ProgressBarFill({
-  className,
-  ...props
-}: ComponentPropsWithRef<typeof BaseProgress.Indicator>) {
-  const slots = use(ProgressContext);
-  return (
-    <BaseProgress.Indicator
-      data-slot="progress-bar-fill"
-      {...props}
-      className={composeClassName(
-        (state) => slots.fill(state.status === "indeterminate"),
-        className,
+      className={progressBarClasses.root}
+    >
+      {label && (
+        <>
+          <BaseProgress.Label className={progressBarClasses.label}>
+            {label}
+          </BaseProgress.Label>
+          <BaseProgress.Value className={progressBarClasses.value} />
+        </>
       )}
-    />
+      <BaseProgress.Track className={progressBarClasses.track(size)}>
+        <BaseProgress.Indicator
+          className={(state) =>
+            progressBarClasses.fill(state.status === "indeterminate")
+          }
+        />
+      </BaseProgress.Track>
+    </BaseProgress.Root>
   );
 }
 
-export const ProgressBar = Object.assign(ProgressBarRoot, {
-  Root: ProgressBarRoot,
-  Output: ProgressBarOutput,
-  Track: ProgressBarTrack,
-  Fill: ProgressBarFill,
-});
+export type MeterProps = Reading & { value: number };
+
+/** How much of a known whole is taken. */
+export function Meter({ label, size, ...props }: MeterProps) {
+  return (
+    <BaseMeter.Root
+      data-slot="meter"
+      {...props}
+      className={progressBarClasses.root}
+    >
+      {label && (
+        <>
+          <BaseMeter.Label className={progressBarClasses.label}>
+            {label}
+          </BaseMeter.Label>
+          <BaseMeter.Value className={progressBarClasses.value} />
+        </>
+      )}
+      <BaseMeter.Track className={progressBarClasses.track(size)}>
+        <BaseMeter.Indicator className={progressBarClasses.fill(false)} />
+      </BaseMeter.Track>
+    </BaseMeter.Root>
+  );
+}

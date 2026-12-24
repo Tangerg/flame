@@ -20,7 +20,6 @@ import {
   Facts,
   Icon,
   isImeKey,
-  ListBox,
   Metadata,
   Notice,
   Panel,
@@ -511,34 +510,16 @@ function DiffLayoutActions({
   return (
     <>
       <Select
+        aria-label={t("layout")}
         value={layout}
         onValueChange={(value) =>
           onChange(value === "split" ? "split" : "unified")
         }
-        items={[
+        options={[
           { value: "unified", label: t("unified") },
           { value: "split", label: t("split") },
         ]}
-      >
-        <Select.Trigger aria-label={t("layout")}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item
-                id={option.value}
-                textValue={option.label}
-                disabled={option.disabled}
-              >
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+      />
       <CodeWrapButton
         labels={{ wrap: t("common.wrap"), unwrap: t("common.unwrap") }}
       />

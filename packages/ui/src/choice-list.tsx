@@ -1,5 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import { type KeyboardEvent, type ReactNode, type Ref } from "react";
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   color,
   corner,
@@ -125,12 +130,13 @@ const styles = stylex.create({
   },
 });
 
-interface ChoiceListProps {
+interface ChoiceListProps extends Pick<
+  ComponentProps<"div">,
+  "aria-describedby" | "aria-label" | "aria-labelledby"
+> {
   multiple: boolean;
   value: string[];
   values: readonly string[];
-  labelledBy: string;
-  describedBy?: string;
   bleed?: boolean;
   disabled?: boolean;
   numbered?: boolean;
@@ -143,14 +149,13 @@ export function ChoiceList({
   multiple,
   value,
   values,
-  labelledBy,
-  describedBy,
   bleed = true,
   disabled,
   numbered,
   pending,
   onValueChange,
   children,
+  ...aria
 }: ChoiceListProps) {
   const selectNumberedChoice = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
@@ -178,8 +183,7 @@ export function ChoiceList({
   };
 
   const shared = {
-    "aria-labelledby": labelledBy,
-    "aria-describedby": describedBy,
+    ...aria,
     className: stylex.props(styles.list, bleed && styles.bleed).className,
     disabled,
     "aria-disabled": pending ? true : undefined,

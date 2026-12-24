@@ -366,23 +366,14 @@ function Search({
     >
       <style>{highlights.stylesheet()}</style>
       <SearchField
+        ref={inputRef}
+        aria-label={t("label")}
+        placeholder={t("placeholder")}
         variant="secondary"
         value={query}
         onValueChange={changeQuery}
         style={styles.field}
-      >
-        <SearchField.Group>
-          <SearchField.SearchIcon />
-          <SearchField.Input
-            ref={inputRef}
-            aria-label={t("label")}
-            placeholder={t("placeholder")}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-        </SearchField.Group>
-      </SearchField>
+      />
       <div style={styles.actions}>
         <span role="status" style={styles.count}>
           {total > 0 ? `${activeIndex + 1} / ${total}` : query ? "0 / 0" : ""}

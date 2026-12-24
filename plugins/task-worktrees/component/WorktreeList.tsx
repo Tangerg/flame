@@ -7,7 +7,6 @@ import {
   formatRelative,
   Hang,
   Icon,
-  ListBox,
   Notice,
   Panel,
   PanelHeader,
@@ -80,28 +79,11 @@ export function WorktreeList({
             {scopes.length > 0 && (
               <Hang>
                 <Select
+                  aria-label={t("repository")}
                   value={scope}
-                  onValueChange={(value) => value !== null && onScope(value)}
-                  items={scopes}
-                >
-                  <Select.Trigger aria-label={t("repository")}>
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover>
-                    <ListBox>
-                      {(option) => (
-                        <ListBox.Item
-                          id={option.value}
-                          textValue={option.label}
-                        >
-                          {option.label}
-                          <ListBox.ItemIndicator />
-                        </ListBox.Item>
-                      )}
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
+                  onValueChange={onScope}
+                  options={scopes}
+                />
               </Hang>
             )}
             {create}

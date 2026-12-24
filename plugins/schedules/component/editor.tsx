@@ -9,8 +9,6 @@ import {
   Icon,
   Select,
   TextArea,
-  ListBox,
-  Label,
   Input,
   Tooltip,
   vocab,
@@ -124,30 +122,11 @@ function ChoiceField({
   return (
     <FormField label={label} hint={hint} error={error} action={action}>
       <Select
-        value={value}
         disabled={disabled}
-        onValueChange={(next) => next !== null && onChange(next)}
-        items={options}
-      >
-        <Select.Trigger aria-label={label}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item
-                id={option.value}
-                textValue={option.label}
-                disabled={option.disabled}
-              >
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+        value={value}
+        onValueChange={onChange}
+        options={options}
+      />
     </FormField>
   );
 }
@@ -388,16 +367,11 @@ export function ScheduleEditor({
                   />
                 </FormRow>
                 <Checkbox
-                  checked={draft.enabled}
                   disabled={busy}
+                  checked={draft.enabled}
                   onCheckedChange={(value) => patch("enabled", value)}
                 >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    <Label>{t("status.enabled")}</Label>
-                  </Checkbox.Content>
+                  {t("status.enabled")}
                 </Checkbox>
               </Modal.Body>
               <Modal.Footer>

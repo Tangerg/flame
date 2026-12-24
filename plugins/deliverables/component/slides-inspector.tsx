@@ -9,7 +9,6 @@ import {
   RecordGroup,
   Select,
   Toolbar,
-  ListBox,
 } from "@flame/ui";
 import {
   CHART_LEGEND_POSITIONS,
@@ -129,35 +128,15 @@ export function ElementInspector({
       )}
       {legend && savedLegend && (
         <Select
-          value={legend}
+          aria-label={t("slides.chart.legend")}
           disabled={!editable}
-          onValueChange={(position) =>
-            position !== null && onLegend(savedLegend, position)
-          }
-          items={CHART_LEGEND_POSITIONS.map((value) => ({
+          value={legend}
+          onValueChange={(position) => onLegend(savedLegend, position)}
+          options={CHART_LEGEND_POSITIONS.map((value) => ({
             value,
             label: t(`slides.chart.legend.${value}`),
           }))}
-        >
-          <Select.Trigger aria-label={t("slides.chart.legend")}>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item
-                  id={option.value}
-                  textValue={option.label}
-                  disabled={option.disabled}
-                >
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+        />
       )}
       {element.chart && original?.chart && (
         <ChartFields

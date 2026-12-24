@@ -14,12 +14,12 @@ export function ContrastSection() {
   return (
     <SettingRow label={field.label}>
       <div {...stylex.props(ss.range)}>
-        <Slider value={contrast} min={0} max={100} onValueChange={setContrast}>
-          <Slider.Track>
-            <Slider.Fill />
-            <Slider.Thumb aria-label={field.label} inputRef={field.ref} />
-          </Slider.Track>
-        </Slider>
+        <Slider
+          ref={field.ref}
+          aria-label={field.label}
+          value={contrast}
+          onValueChange={setContrast}
+        />
         <span {...stylex.props(ss.readout, typeStep.uiMd)}>{contrast}</span>
       </div>
     </SettingRow>

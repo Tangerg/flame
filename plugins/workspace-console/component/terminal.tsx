@@ -643,33 +643,23 @@ function TerminalPane({
           }}
         >
           <SearchField
+            ref={findInput}
+            aria-label={t("find")}
             variant="secondary"
-            style={{ flex: 1, minWidth: 0 }}
             value={query}
-            onValueChange={(value) => find(value)}
+            onValueChange={find}
+            autoFocus
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || isImeKey(event.nativeEvent)) return;
+              event.preventDefault();
+              find(query, event.shiftKey);
+            }}
+            style={{ flex: 1, minWidth: 0 }}
           >
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input
-                ref={findInput}
-                autoFocus
-                aria-label={t("find")}
-                placeholder={t("find")}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                onFocus={(event) => event.currentTarget.select()}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" || isImeKey(event.nativeEvent))
-                    return;
-                  event.preventDefault();
-                  find(query, event.shiftKey);
-                }}
-              />
-              <span role="status" style={styles.findStatus}>
-                {found ? "" : t("empty")}
-              </span>
-            </SearchField.Group>
+            <span role="status" style={styles.findStatus}>
+              {found ? "" : t("empty")}
+            </span>
           </SearchField>
           <Tooltip.Button
             size="sm"

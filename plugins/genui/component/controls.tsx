@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import type { ComponentContext } from "@a2ui/web_core";
 import {
@@ -37,76 +38,33 @@ import {
   listAction,
 } from "../contracts/policy";
 
-const fieldLayout = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0,1fr)",
-  gap: token.layout.labelGap,
+const placement = {
   minWidth: 0,
   maxWidth: "100%",
-  alignContent: "start",
   overflowWrap: "anywhere",
 } as const;
 
-function FieldErrors({
-  id,
+/** A generated field with whatever its checks found wrong. */
+function Field({
+  weight,
+  width,
+  label,
   errors,
+  children,
 }: {
-  id: string;
+  weight?: number;
+  width?: string;
+  label?: string;
   errors?: readonly string[];
+  children: ReactNode;
 }) {
   const { preview } = useDisplay();
-  if (preview || !errors?.length) return null;
   return (
-    <span
-      id={id}
-      role="alert"
-      style={{
-        color: token.color.dangerSoftForeground,
-        fontSize: token.fontSize.uiSm,
-        overflowWrap: "anywhere",
-      }}
-    >
-      {errors.join(" ")}
-    </span>
-  );
-}
-
-function Filter({
-  label,
-  value,
-  onChange,
-  disabled,
-  placeholder,
-  description,
-  invalid,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  disabled?: boolean;
-  placeholder?: string;
-  description?: string;
-  invalid?: boolean;
-}) {
-  const { t } = useDisplay();
-  return (
-    <SearchField
-      value={value}
-      onValueChange={onChange}
-      disabled={disabled}
-      invalid={invalid}
-    >
-      <Label>{label}</Label>
-      <SearchField.Group>
-        <SearchField.SearchIcon />
-        <SearchField.Input
-          aria-label={label}
-          aria-describedby={description}
-          placeholder={placeholder}
-        />
-        <SearchField.ClearButton aria-label={t("common.clearSearch")} />
-      </SearchField.Group>
-    </SearchField>
+    <div style={{ ...placement, flexGrow: weight, width }}>
+      <FormField label={label} error={preview ? undefined : errors?.join(" ")}>
+        {children}
+      </FormField>
+    </div>
   );
 }
 
@@ -213,240 +171,219 @@ export const controls = {
         >
           {buildChild(props.child)}
         </Button>
-        {failure && <FieldErrors id={id} errors={[failure]} />}
+        {failure && (
+          <span
+            id={id}
+            role="alert"
+            style={{
+              ...placement,
+              color: token.color.dangerSoftForeground,
+              fontSize: token.fontSize.uiSm,
+            }}
+          >
+            {failure}
+          </span>
+        )}
       </>
     );
   },
   textField: ({ props, context }) => {
-    const id = useId();
-    const value = text(props.value ?? "");
     const { ref, issue, check } = useInputValidity(context);
-    const errors = issue ? [issue] : props.validationErrors;
     const field = {
-      value,
+      value: text(props.value ?? ""),
       placeholder:
         props.placeholder === undefined ? undefined : text(props.placeholder),
-      "aria-invalid": props.isValid === false || !!issue || undefined,
       disabled: props.disabled,
-      "aria-describedby": errors?.length ? id : undefined,
     };
     return (
-      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
-        <FormField label={text(props.label)}>
-          {props.variant === "longText" ? (
-            <TextArea
-              {...field}
-              onChange={(event) => props.setValue(event.target.value)}
-            />
-          ) : (
-            <Input
-              {...field}
-              ref={ref}
-              type={props.variant === "number" ? "number" : "text"}
-              step={props.variant === "number" ? "any" : undefined}
-              onChange={(event) => {
-                check(event.currentTarget);
-                props.setValue(event.currentTarget.value);
-              }}
-            />
-          )}
-        </FormField>
-        <FieldErrors id={id} errors={errors} />
-      </div>
+      <Field
+        weight={props.weight}
+        label={text(props.label)}
+        errors={issue ? [issue] : props.validationErrors}
+      >
+        {props.variant === "longText" ? (
+          <TextArea
+            {...field}
+            onChange={(event) => props.setValue(event.target.value)}
+          />
+        ) : (
+          <Input
+            {...field}
+            ref={ref}
+            type={props.variant === "number" ? "number" : "text"}
+            step={props.variant === "number" ? "any" : undefined}
+            onChange={(event) => {
+              check(event.currentTarget);
+              props.setValue(event.currentTarget.value);
+            }}
+          />
+        )}
+      </Field>
     );
   },
-  checkbox: ({ props }) => {
-    const id = useId();
-    const errors = props.validationErrors ?? [];
-    return (
-      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
-        <FormField>
-          <Checkbox
-            checked={props.value === true}
-            disabled={props.disabled}
-            onCheckedChange={props.setValue}
-          >
-            <Checkbox.Content aria-describedby={errors.length ? id : undefined}>
-              <Checkbox.Control>
-                <Checkbox.Indicator />
-              </Checkbox.Control>
-              <Label>{text(props.label)}</Label>
-            </Checkbox.Content>
-          </Checkbox>
-        </FormField>
-        <FieldErrors id={id} errors={errors} />
-      </div>
-    );
-  },
-
-  switch: ({ props }) => {
-    const id = useId();
-    return (
-      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
-        <Switch
-          checked={props.value === true}
-          disabled={props.disabled}
-          onCheckedChange={props.setValue}
-        >
-          <Switch.Content
-            aria-describedby={props.validationErrors?.length ? id : undefined}
-          >
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            <Label>{text(props.label)}</Label>
-          </Switch.Content>
-        </Switch>
-        <FieldErrors id={id} errors={props.validationErrors} />
-      </div>
-    );
-  },
+  checkbox: ({ props }) => (
+    <Field weight={props.weight} errors={props.validationErrors}>
+      <Checkbox
+        checked={props.value === true}
+        disabled={props.disabled}
+        onCheckedChange={props.setValue}
+      >
+        {text(props.label)}
+      </Checkbox>
+    </Field>
+  ),
+  switch: ({ props }) => (
+    <Field weight={props.weight} errors={props.validationErrors}>
+      <Switch
+        checked={props.value === true}
+        disabled={props.disabled}
+        onCheckedChange={props.setValue}
+      >
+        {text(props.label)}
+      </Switch>
+    </Field>
+  ),
   search: ({ props }) => {
-    const id = useId();
+    const { t } = useDisplay();
     return (
-      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
-        <Filter
-          label={text(props.label)}
-          value={text(props.value ?? "")}
+      <Field
+        weight={props.weight}
+        label={text(props.label)}
+        errors={props.validationErrors}
+      >
+        <SearchField
           placeholder={props.placeholder}
-          onChange={props.setValue}
+          clearLabel={t("common.clearSearch")}
           disabled={props.disabled}
-          invalid={props.isValid === false}
-          description={props.validationErrors?.length ? id : undefined}
+          value={text(props.value ?? "")}
+          onValueChange={props.setValue}
         />
-        <FieldErrors id={id} errors={props.validationErrors} />
-      </div>
+      </Field>
     );
   },
   dateTimeInput: ({ props, context }) => {
     const { t } = useDisplay();
-    const id = useId();
-    const value = text(props.value ?? "");
     const { ref, issue, check } = useInputValidity(context);
-    const errors = issue ? [issue] : props.validationErrors;
     const type = props.enableTime
       ? props.enableDate
         ? "datetime-local"
         : "time"
       : "date";
     return (
-      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
-        <FormField label={props.label ?? t("date.label")}>
-          <Input
-            ref={ref}
-            type={type}
-            value={value}
-            onChange={(event) => {
-              check(event.currentTarget);
-              props.setValue(event.currentTarget.value);
-            }}
-            min={props.min}
-            max={props.max}
-            disabled={props.disabled}
-            aria-invalid={props.isValid === false || !!issue || undefined}
-            aria-describedby={errors?.length ? id : undefined}
-          />
-        </FormField>
-        <FieldErrors id={id} errors={errors} />
-      </div>
+      <Field
+        weight={props.weight}
+        label={props.label ?? t("date.label")}
+        errors={issue ? [issue] : props.validationErrors}
+      >
+        <Input
+          ref={ref}
+          type={type}
+          value={text(props.value ?? "")}
+          onChange={(event) => {
+            check(event.currentTarget);
+            props.setValue(event.currentTarget.value);
+          }}
+          min={props.min}
+          max={props.max}
+          disabled={props.disabled}
+        />
+      </Field>
     );
   },
   choicePicker: ({ props }) => {
-    const { t } = useDisplay();
-    const id = useId();
-    const labelId = useId();
+    const { t, preview } = useDisplay();
     const [search, setSearch] = useState("");
     const multiple = props.variant === "multipleSelection";
     const value = props.value ?? [];
+    const label = props.label ?? t("choice.label");
     const matches = props.options.filter((option) =>
       text(option.label)
         .toLocaleLowerCase()
         .includes(search.trim().toLocaleLowerCase()),
     );
-    const description = props.validationErrors?.length ? id : undefined;
     return (
-      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
-        <Label id={labelId}>{props.label ?? t("choice.label")}</Label>
-        {props.filterable && (
-          <Filter
-            label={t("choice.filter")}
-            value={search}
-            onChange={setSearch}
-            disabled={props.disabled}
-          />
-        )}
-        {!matches.length ? (
-          t("data.empty")
-        ) : props.displayStyle === "chips" && !multiple ? (
-          <SegmentedControl
-            aria-labelledby={labelId}
-            aria-describedby={description}
-            value={value[0] ?? null}
-            onValueChange={(next) =>
-              props.setValue(next === null ? [] : [next])
-            }
-            disabled={props.disabled}
-            size="sm"
-          >
-            {matches.map((option) => (
-              <SegmentedControl.Item key={option.value} value={option.value}>
-                {text(option.label)}
-              </SegmentedControl.Item>
-            ))}
-          </SegmentedControl>
-        ) : props.displayStyle === "chips" ? (
-          <ToggleButtonGroup
-            aria-labelledby={labelId}
-            aria-describedby={description}
-            value={value}
-            multiple
-            onValueChange={props.setValue}
-            disabled={props.disabled}
-            isDetached
-            size="sm"
-            style={{
-              flexWrap: "wrap",
-              justifyContent: "start",
-              maxWidth: "100%",
-            }}
-          >
-            {matches.map((option) => (
-              <ToggleButton key={option.value} value={option.value}>
-                {text(option.label)}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        ) : (
-          <ChoiceList
-            bleed={false}
-            labelledBy={labelId}
-            describedBy={description}
-            value={value}
-            values={props.options.map((option) => option.value)}
-            multiple={multiple}
-            onValueChange={props.setValue}
-            disabled={props.disabled}
-          >
-            {matches.map((option) => (
-              <ChoiceOption
-                key={option.value}
-                value={option.value}
-                label={text(option.label)}
-                multiple={multiple}
-                selected={value.includes(option.value)}
-              >
-                {text(option.label)}
-              </ChoiceOption>
-            ))}
-          </ChoiceList>
-        )}
-        <FieldErrors id={id} errors={props.validationErrors} />
+      <div style={{ ...placement, flexGrow: props.weight }}>
+        <FormGroup
+          label={label}
+          error={preview ? undefined : props.validationErrors?.join(" ")}
+        >
+          {props.filterable && (
+            <SearchField
+              aria-label={t("choice.filter")}
+              clearLabel={t("common.clearSearch")}
+              disabled={props.disabled}
+              value={search}
+              onValueChange={setSearch}
+            />
+          )}
+          {!matches.length ? (
+            t("data.empty")
+          ) : props.displayStyle === "chips" && !multiple ? (
+            <SegmentedControl
+              aria-label={label}
+              value={value[0] ?? null}
+              onValueChange={(next) =>
+                props.setValue(next === null ? [] : [next])
+              }
+              disabled={props.disabled}
+              size="sm"
+            >
+              {matches.map((option) => (
+                <SegmentedControl.Item key={option.value} value={option.value}>
+                  {text(option.label)}
+                </SegmentedControl.Item>
+              ))}
+            </SegmentedControl>
+          ) : props.displayStyle === "chips" ? (
+            <ToggleButtonGroup
+              aria-label={label}
+              value={value}
+              multiple
+              onValueChange={props.setValue}
+              disabled={props.disabled}
+              isDetached
+              size="sm"
+              style={{
+                flexWrap: "wrap",
+                justifyContent: "start",
+                maxWidth: "100%",
+              }}
+            >
+              {matches.map((option) => (
+                <ToggleButton key={option.value} value={option.value}>
+                  {text(option.label)}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          ) : (
+            <ChoiceList
+              bleed={false}
+              aria-label={label}
+              value={value}
+              values={props.options.map((option) => option.value)}
+              multiple={multiple}
+              onValueChange={props.setValue}
+              disabled={props.disabled}
+            >
+              {matches.map((option) => (
+                <ChoiceOption
+                  key={option.value}
+                  value={option.value}
+                  label={text(option.label)}
+                  multiple={multiple}
+                  selected={value.includes(option.value)}
+                >
+                  {text(option.label)}
+                </ChoiceOption>
+              ))}
+            </ChoiceList>
+          )}
+        </FormGroup>
       </div>
     );
   },
   numberField: ({ props, context }) => {
     const { t } = useDisplay();
-    const id = useId();
     const label = text(props.label);
     const { min, max } = props;
     const count = props.value ?? null;
@@ -468,28 +405,26 @@ export const controls = {
           : t("number.range", { min, max }),
       discard,
     );
-    const errors = issue ? [issue] : props.validationErrors;
     return (
-      <div
-        style={{
-          ...fieldLayout,
-          flexGrow: props.weight,
-          width: "min(100%, 16rem)",
-        }}
+      <Field
+        weight={props.weight}
+        width="min(100%, 16rem)"
+        label={label}
+        errors={issue ? [issue] : props.validationErrors}
       >
         <NumberField
-          fullWidth
+          ref={ref}
+          decreaseLabel={t("number.decrease", { label })}
+          increaseLabel={t("number.increase", { label })}
           min={min}
           max={max}
-          step={1}
-          smallStep={1}
           snapOnStep
+          smallStep={1}
           format={{ useGrouping: false, numberingSystem: "latn" }}
           allowOutOfRange
           required
           value={rejected ?? count}
           disabled={props.disabled}
-          invalid={!!issue || props.isValid === false}
           onValueChange={(value) => {
             if (value !== null && !allowed(value)) {
               setRejected(value);
@@ -503,43 +438,27 @@ export const controls = {
               value,
             );
           }}
-        >
-          <Label>{label}</Label>
-          <NumberField.Group>
-            <NumberField.DecrementButton
-              aria-label={t("number.decrease", { label })}
-            />
-            <NumberField.Input
-              ref={ref}
-              aria-describedby={errors?.length ? id : undefined}
-              onChange={(event) => {
-                check(event.currentTarget);
-              }}
-              onKeyDown={(event) => {
-                if (
-                  rejected === undefined ||
-                  event.key !== "Escape" ||
-                  isImeKey(event.nativeEvent)
-                )
-                  return;
-                event.preventDefault();
-                event.stopPropagation();
-                discard(event.currentTarget);
-              }}
-              onPaste={(event) => event.preventBaseUIHandler()}
-            />
-            <NumberField.IncrementButton
-              aria-label={t("number.increase", { label })}
-            />
-          </NumberField.Group>
-        </NumberField>
-        <FieldErrors id={id} errors={errors} />
-      </div>
+          onChange={(event) => {
+            check(event.currentTarget);
+          }}
+          onKeyDown={(event) => {
+            if (
+              rejected === undefined ||
+              event.key !== "Escape" ||
+              isImeKey(event.nativeEvent)
+            )
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            discard(event.currentTarget);
+          }}
+          onPaste={(event) => event.preventBaseUIHandler()}
+        />
+      </Field>
     );
   },
   slider: ({ props, context, buildChild }) => {
-    const { t } = useDisplay();
-    const id = useId();
+    const { t, preview } = useDisplay();
     const min = props.min ?? 0;
     const value = props.value ?? min;
     const range = sliderRange(min, props.max, props.steps);
@@ -561,9 +480,8 @@ export const controls = {
             ),
       () => setEdit(undefined),
     );
-    const invalid = props.isValid === false || !!issue;
     const errors = issue ? [issue] : props.validationErrors;
-    const describedBy = errors?.length ? id : undefined;
+    const error = preview ? undefined : errors?.join(" ");
     if (!range) return null;
     function move(next: number) {
       if (!range || !Number.isFinite(next)) return;
@@ -575,7 +493,10 @@ export const controls = {
     return (
       <div
         style={{
-          ...fieldLayout,
+          ...placement,
+          display: "grid",
+          gridTemplateColumns: "minmax(0,1fr)",
+          gap: token.layout.labelGap,
           width: props.diagram ? "100%" : "min(100%, 30rem)",
           flexGrow: props.weight,
         }}
@@ -600,7 +521,7 @@ export const controls = {
             {buildChild(props.diagram)}
           </DiagramHandle>
         )}
-        <FormGroup label={label}>
+        <FormGroup label={label} error={error}>
           <div
             style={{
               display: "grid",
@@ -611,28 +532,19 @@ export const controls = {
             }}
           >
             <Slider
+              aria-label={label}
               min={min}
               max={props.max}
               step={range.step}
               value={value}
               disabled={props.disabled}
               onValueChange={move}
-            >
-              <Slider.Track>
-                <Slider.Fill />
-                <Slider.Thumb
-                  aria-label={label}
-                  aria-invalid={invalid || undefined}
-                  aria-describedby={describedBy}
-                />
-              </Slider.Track>
-            </Slider>
+            />
             <Input
               ref={ref}
               disabled={props.disabled}
               type="number"
               aria-label={t("slider.exact", { label })}
-              aria-describedby={describedBy}
               min={min}
               max={props.max}
               step={props.steps ? range.step : "any"}
@@ -666,7 +578,7 @@ export const controls = {
                 event.stopPropagation();
                 setEdit(undefined);
               }}
-              aria-invalid={invalid || undefined}
+              aria-invalid={Boolean(error) || undefined}
             />
           </div>
         </FormGroup>
@@ -679,7 +591,6 @@ export const controls = {
             onChange={props.setValue}
           />
         )}
-        <FieldErrors id={id} errors={errors} />
       </div>
     );
   },

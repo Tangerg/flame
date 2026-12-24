@@ -12,7 +12,6 @@ import {
   Select,
   Toolbar,
   Tooltip,
-  ListBox,
 } from "@flame/ui";
 import { templates } from "./templates";
 import {
@@ -48,18 +47,14 @@ export function ScheduleControls({
     <FilterBar
       label={t("controls.label")}
       search={
-        <SearchField value={search} onClear={() => filterPage("")}>
-          <SearchField.Group>
-            <SearchField.SearchIcon />
-            <SearchField.Input
-              ref={searchElement}
-              aria-label={t("search.label")}
-              placeholder={t("search.placeholder")}
-              onChange={(event) => filterPage(event.target.value)}
-            />
-            <SearchField.ClearButton aria-label={t("common.clearSearch")} />
-          </SearchField.Group>
-        </SearchField>
+        <SearchField
+          ref={searchElement}
+          aria-label={t("search.label")}
+          placeholder={t("search.placeholder")}
+          clearLabel={t("common.clearSearch")}
+          value={search}
+          onValueChange={filterPage}
+        />
       }
       actions={
         <Toolbar label={t("actions.label")}>
@@ -110,32 +105,14 @@ export function ScheduleControls({
       }
     >
       <Select
+        aria-label={t("status.label")}
         value={status}
-        onValueChange={(value) => value !== null && filterPage(search, value)}
-        items={SCHEDULE_FILTERS.map((value) => ({
+        onValueChange={(value) => filterPage(search, value)}
+        options={SCHEDULE_FILTERS.map((value) => ({
           value,
           label: t(`status.${value}`),
         }))}
-      >
-        <Select.Trigger aria-label={t("status.label")}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item
-                id={option.value}
-                textValue={option.label}
-                disabled={option.disabled}
-              >
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+      />
     </FilterBar>
   );
 }

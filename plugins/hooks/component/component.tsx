@@ -168,7 +168,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
           trusted,
         }),
       );
-      void observe({ original, running: true }, original);
+      return observe({ original, running: true }, original);
     } catch (error) {
       setCommandError(failureText(error));
     }
@@ -247,16 +247,11 @@ export function Hooks({ context, locale }: PluginComponentProps) {
                         description={t("trust.sub")}
                         actions={
                           <Switch
+                            aria-label={t("trust.aria")}
+                            disabled={Boolean(command)}
                             checked={snapshot.trusted}
-                            disabled={Boolean(command) || read.loading}
                             onCheckedChange={trust}
-                          >
-                            <Switch.Content aria-label={t("trust.aria")}>
-                              <Switch.Control>
-                                <Switch.Thumb />
-                              </Switch.Control>
-                            </Switch.Content>
-                          </Switch>
+                          />
                         }
                       />
                     </ListRow>

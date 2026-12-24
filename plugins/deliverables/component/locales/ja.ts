@@ -54,8 +54,7 @@ export const ja = {
   "import.open": "ネイティブファイルを取り込む",
   "import.help":
     "DOCX・XLSX・PPTX・PDF を取り込みます。元のバイト列は変更不能な版として保持されます。",
-  "import.file": "ネイティブファイルを選択",
-  "import.filename": "ローカルファイル名",
+  "import.file": "ファイル",
   "import.hashing": "ローカルファイルを照合中…",
   "import.limit": "空でない {{maximum}} MiB 以下のファイルを選択してください。",
   "import.readRequired": "続行前に現在のアップロード状態を確認してください。",
@@ -63,7 +62,7 @@ export const ja = {
   "import.mismatch":
     "元のファイルを選び直してください。サイズと SHA-256 が一致する必要があります。",
   "import.resuming":
-    "アップロード {{id}} を選択 · {{received}} バイト確認済み。",
+    "アップロード {{id}} を再開します。受信済みは {{received}} です。",
   "import.actions": "取り込み操作",
   "import.new": "別のアップロードを開始",
   "import.resume": "再開して取り込む",
@@ -76,12 +75,12 @@ export const ja = {
   "import.stagedActions": "一時アップロード操作",
   "import.select": "このアップロードを再開",
   "import.discard": "一時データを破棄",
-  "file.size": "サイズ（バイト）",
+  "file.size": "サイズ",
   "file.hash": "SHA-256",
   "revision.processing": "処理の証跡",
   "transfer.title": "ファイル転送",
-  "transfer.bytes": "確認済みバイト",
-  "transfer.progress": "{{received}} / {{total}} バイト",
+  "transfer.bytes": "受信済み",
+  "transfer.progress": "{{received}} / {{total}}",
   "transfer.cancel": "ダウンロードを停止",
   "edit.title": "この版を編集",
   "edit.help":

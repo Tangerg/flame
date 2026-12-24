@@ -435,6 +435,7 @@ export function ChangesView({
         patch !== undefined && (
           <Tooltip>
             <Checkbox
+              aria-label={t("file.viewed")}
               checked={done}
               onCheckedChange={(checked) => {
                 fold(path, undefined);
@@ -447,13 +448,7 @@ export function ChangesView({
                     : undefined,
                 );
               }}
-            >
-              <Checkbox.Content aria-label={t("file.viewed")}>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-              </Checkbox.Content>
-            </Checkbox>
+            />
             <Tooltip.Content>{t("file.viewed")}</Tooltip.Content>
           </Tooltip>
         )

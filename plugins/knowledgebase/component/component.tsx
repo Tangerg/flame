@@ -19,6 +19,7 @@ import { projectNumber, type JSONNumber } from "@frame/sdk/json";
 import type { MutationPromise, Project } from "@flame/runtime-client";
 import {
   Button,
+  FileField,
   FormActions,
   FormField,
   Metadata,
@@ -33,7 +34,6 @@ import {
   TextArea,
   handoffFocus,
   useCopy,
-  ListBox,
   Input,
   vocab,
 } from "@flame/ui";
@@ -279,7 +279,6 @@ function Research({
   const [refresh, setRefresh] = useState(0);
   const [retry, setRetry] = useState<() => void>();
   const [file, setFile] = useState<File>();
-  const fileControl = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
   const [statement, setStatement] = useState("");
   const [reason, setReason] = useState("");
@@ -475,7 +474,6 @@ function Research({
         }),
         (header) => {
           setFile(undefined);
-          if (fileControl.current) fileControl.current.value = "";
           setTitle("");
           setMaterial({
             ...scope,
@@ -549,12 +547,14 @@ function Research({
           ))}
         </RecordGroup>
         <FormField label={t("file")}>
-          <input
-            ref={fileControl}
-            type="file"
+          <FileField
             accept=".txt,.md,text/plain,text/markdown"
+            placeholder={t("common.chooseFile")}
+            clearLabel={t("common.removeFile")}
+            locale={locale}
             disabled={mutable}
-            onChange={(event) => setFile(event.target.files?.[0])}
+            value={file}
+            onValueChange={setFile}
           />
         </FormField>
         <FormField label={t("materialTitle")}>
@@ -1077,34 +1077,16 @@ function MoveMaterial({
   return (
     <FormActions label={t("move")}>
       <Select
+        aria-label={t("targetProject")}
         placeholder={t("targetProject")}
-        value={selection ?? null}
-        onValueChange={(value) => value !== null && setSelection(value)}
         disabled={disabled}
-        items={projects.map((value) => ({
+        value={selection ?? null}
+        onValueChange={setSelection}
+        options={projects.map((value) => ({
           value: value.id,
           label: value.name,
         }))}
-      >
-        <Select.Trigger aria-label={t("targetProject")}>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {(option) => (
-              <ListBox.Item
-                id={option.value}
-                textValue={option.label}
-                disabled={option.disabled}
-              >
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Select.Popover>
-      </Select>
+      />
       <Button
         disabled={disabled || !selection}
         onClick={() => {

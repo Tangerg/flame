@@ -7,7 +7,6 @@ import {
   Disclosure,
   FormField,
   Input,
-  ListBox,
   Metadata,
   RecordGroup,
   Select,
@@ -64,27 +63,14 @@ function Choice({
 }) {
   return (
     <Select
+      aria-label={label}
+      placeholder={label}
       value={value || null}
-      items={options}
       onValueChange={(id) => {
         if (id) change(id);
       }}
-    >
-      <Select.Trigger aria-label={label}>
-        {value ? <Select.Value /> : label}
-        <Select.Indicator />
-      </Select.Trigger>
-      <Select.Popover>
-        <ListBox>
-          {(option) => (
-            <ListBox.Item id={option.value} textValue={option.label}>
-              {option.label}
-              <ListBox.ItemIndicator />
-            </ListBox.Item>
-          )}
-        </ListBox>
-      </Select.Popover>
-    </Select>
+      options={options}
+    />
   );
 }
 

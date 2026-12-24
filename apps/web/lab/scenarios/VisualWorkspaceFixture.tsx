@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Checkbox, Label } from "@flame/ui";
+import { Checkbox } from "@flame/ui";
 import { TextButton } from "@/ui/index";
 import { Slot } from "@/extensions/host/Slot";
 import { AppToaster } from "@/features/notifications/toaster/index";
@@ -36,12 +36,7 @@ function WorkspaceStateSidebar({
       <div {...stylex.props(fx.footGap)} />
       <div {...stylex.props(fx.listFoot, fx.ink)}>
         <Checkbox checked={observeLayout} onCheckedChange={onObserveLayoutChange}>
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <Label>Observe layout</Label>
-          </Checkbox.Content>
+          Observe layout
         </Checkbox>
       </div>
       {directoryState === "refresh-error" && (

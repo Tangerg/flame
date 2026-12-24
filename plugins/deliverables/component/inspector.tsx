@@ -7,6 +7,7 @@ import {
   Facts,
   FormActions,
   FormField,
+  formatBytes,
   Metadata,
   RecordBody,
   RecordGroup,
@@ -14,7 +15,6 @@ import {
   SearchField,
   Select,
   Toolbar,
-  ListBox,
   Input,
   ListRow,
 } from "@flame/ui";
@@ -60,24 +60,14 @@ function StructuredContent({
             <Callout kind="note">{t("content.truncated")}</Callout>
           )}
           <SearchField
+            aria-label={t("content.search")}
+            clearLabel={t("common.clearSearch")}
             value={search}
-            onClear={() => {
-              setSearch("");
+            onValueChange={(value) => {
+              setSearch(value);
               setPage(0);
             }}
-          >
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input
-                aria-label={t("content.search")}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(0);
-                }}
-              />
-              <SearchField.ClearButton aria-label={t("common.clearSearch")} />
-            </SearchField.Group>
-          </SearchField>
+          />
           <RecordGroup variant="list" hidden={!shown.length}>
             {shown.map((item) => {
               const preview = contentPreview(item.text);
@@ -352,6 +342,7 @@ export function Inspector({
   catalog,
   catalogError,
   dateTime,
+  locale,
   preview,
   t,
 }: {
@@ -361,6 +352,7 @@ export function Inspector({
   catalog?: FormatCatalog;
   catalogError?: string;
   dateTime: Intl.DateTimeFormat;
+  locale: string;
   preview?: ReactNode;
   t: Translate;
 }) {
@@ -391,7 +383,10 @@ export function Inspector({
                 t("revision.operation"),
                 t(`operation.${document.revision.operation}`),
               ],
-              [t("file.size"), String(document.revision.size)],
+              [
+                t("file.size"),
+                formatBytes(locale, Number(document.revision.size)),
+              ],
             ]}
           />
           <Toolbar label={t("export.actions")}>
@@ -424,35 +419,15 @@ export function Inspector({
             {document.revision.format === "xlsx" && (
               <>
                 <Select
+                  aria-label={t("author.sheet")}
                   placeholder={t("author.sheet")}
                   value={sheetPart ?? null}
-                  onValueChange={(value) =>
-                    value !== null && setCSVSheet(value)
-                  }
-                  items={sheets.map((sheet) => ({
+                  onValueChange={setCSVSheet}
+                  options={sheets.map((sheet) => ({
                     value: sheet.id,
                     label: sheet.text,
                   }))}
-                >
-                  <Select.Trigger aria-label={t("author.sheet")}>
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover>
-                    <ListBox>
-                      {(option) => (
-                        <ListBox.Item
-                          id={option.value}
-                          textValue={option.label}
-                          disabled={option.disabled}
-                        >
-                          {option.label}
-                          <ListBox.ItemIndicator />
-                        </ListBox.Item>
-                      )}
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
+                />
                 <Button
                   disabled={state.blocked || !!state.transfer || !sheetPart}
                   onClick={() => {

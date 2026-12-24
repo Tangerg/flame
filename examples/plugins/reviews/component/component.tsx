@@ -16,7 +16,6 @@ import {
   RecordGroup,
   Select,
   Toolbar,
-  ListBox,
 } from "@flame/ui";
 import {
   bindOperations,
@@ -360,6 +359,8 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
             </Metadata>
             <Toolbar label={`Change ${review.title}`}>
               <Select
+                aria-label="New status"
+                disabled={locked}
                 value={status}
                 onValueChange={(value) => {
                   const selected = reviewStatuses.find(
@@ -367,28 +368,8 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
                   );
                   if (selected !== undefined) setStatus(selected);
                 }}
-                disabled={locked}
-                items={statusOptions}
-              >
-                <Select.Trigger aria-label="New status">
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+                options={statusOptions}
+              />
               <Button
                 disabled={locked || loading || review.status === status}
                 onClick={() => change(review)}

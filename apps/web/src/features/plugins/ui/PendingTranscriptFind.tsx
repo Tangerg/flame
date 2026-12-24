@@ -29,6 +29,7 @@ function FindOnRegistration({ sessionId }: { sessionId: string }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [opening, setOpening] = useState<{ restoreFocus(): boolean } | null>(null);
+  const [query, setQuery] = useState("");
   const [composing, setComposing] = useState(false);
   const candidates = useMemo(() => {
     const ids = new Set<string>();
@@ -64,6 +65,7 @@ function FindOnRegistration({ sessionId }: { sessionId: string }) {
       const origin = document.activeElement;
       const restore =
         origin instanceof HTMLElement ? composer?.captureEditorFocusReturn(origin) : null;
+      setQuery("");
       setOpening({
         restoreFocus() {
           if (!(origin instanceof HTMLElement) || !origin.isConnected || isConcealed(origin))
@@ -100,39 +102,37 @@ function FindOnRegistration({ sessionId }: { sessionId: string }) {
   if (!opening) return null;
   const loading = t("common.loading");
   return (
-    <SearchField variant="secondary" style={{ paddingBlock: space.s1_5 }}>
-      <SearchField.Group>
-        <SearchField.SearchIcon />
-        <SearchField.Input
-          ref={input}
-          autoFocus
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          aria-label={t("tools.family.search")}
-          placeholder={loading}
-          onBlur={() => {
+    <div style={{ paddingBlock: space.s1_5 }}>
+      <SearchField
+        ref={input}
+        aria-label={t("tools.family.search")}
+        placeholder={loading}
+        variant="secondary"
+        value={query}
+        onValueChange={setQuery}
+        autoFocus
+        onBlur={() => {
+          setOpening(null);
+          setComposing(false);
+        }}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
+        onKeyDown={(event) => {
+          if (isImeKey(event.nativeEvent)) return;
+          if (matchesKeyboardEvent(event.nativeEvent, FIND)) {
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.select();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
             setOpening(null);
-            setComposing(false);
-          }}
-          onCompositionStart={() => setComposing(true)}
-          onCompositionEnd={() => setComposing(false)}
-          onKeyDown={(event) => {
-            if (isImeKey(event.nativeEvent)) return;
-            if (matchesKeyboardEvent(event.nativeEvent, FIND)) {
-              event.preventDefault();
-              event.stopPropagation();
-              event.currentTarget.select();
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              setOpening(null);
-              opening.restoreFocus();
-            }
-          }}
-        />
+            opening.restoreFocus();
+          }
+        }}
+      >
         <Spinner size="sm" aria-label={loading} style={{ marginInlineEnd: space.s2 }} />
-      </SearchField.Group>
-    </SearchField>
+      </SearchField>
+    </div>
   );
 }

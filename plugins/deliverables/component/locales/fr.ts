@@ -55,8 +55,7 @@ export const fr = {
   "import.open": "Importer un fichier natif",
   "import.help":
     "Importez DOCX, XLSX, PPTX ou PDF. Les octets d’origine sont conservés dans une révision immuable.",
-  "import.file": "Choisir un fichier natif",
-  "import.filename": "Nom du fichier local",
+  "import.file": "Fichier",
   "import.hashing": "Vérification du fichier local…",
   "import.limit": "Choisissez un fichier non vide de {{maximum}} Mio maximum.",
   "import.readRequired": "Lisez l’état actuel du transfert avant de continuer.",
@@ -64,7 +63,7 @@ export const fr = {
   "import.mismatch":
     "Sélectionnez le fichier d’origine : sa taille et son SHA-256 doivent correspondre.",
   "import.resuming":
-    "Transfert {{id}} sélectionné · {{received}} octets confirmés.",
+    "Reprend le transfert {{id}}, qui a déjà reçu {{received}}.",
   "import.actions": "Actions d’importation",
   "import.new": "Commencer un autre transfert",
   "import.resume": "Reprendre et importer",
@@ -78,12 +77,12 @@ export const fr = {
   "import.stagedActions": "Actions du transfert temporaire",
   "import.select": "Reprendre ce transfert",
   "import.discard": "Supprimer les données temporaires",
-  "file.size": "Taille en octets",
+  "file.size": "Taille",
   "file.hash": "SHA-256",
   "revision.processing": "Preuves du traitement",
   "transfer.title": "Transfert de fichier",
-  "transfer.bytes": "Octets confirmés",
-  "transfer.progress": "{{received}} / {{total}} octets",
+  "transfer.bytes": "Reçu",
+  "transfer.progress": "{{received}} sur {{total}}",
   "transfer.cancel": "Arrêter le téléchargement",
   "edit.title": "Modifier cette révision",
   "edit.help":

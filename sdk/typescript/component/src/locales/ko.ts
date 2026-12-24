@@ -15,6 +15,8 @@ export const ko: Record<string, string> = {
   "common.checkResult": "결과 확인",
   "common.clearSearch": "검색 지우기",
   "common.clearFilters": "필터 지우기",
+  "common.chooseFile": "파일 선택…",
+  "common.removeFile": "파일 제거",
   "common.page": "{{page}}페이지",
   "common.previousPage": "이전 페이지",
   "common.nextPage": "다음 페이지",

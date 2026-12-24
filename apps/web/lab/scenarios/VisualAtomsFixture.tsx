@@ -18,8 +18,6 @@ import {
   vocab,
   Alert,
   Chip,
-  ListBox,
-  Label,
   Tooltip,
   SegmentedControl,
   ProgressBar,
@@ -45,7 +43,6 @@ import {
   EmptyState,
   SearchField,
   TextArea,
-  TextField,
   Toolbar,
   DiffStat,
   Popover,
@@ -109,7 +106,7 @@ function ChoiceSpecimen({ multiple }: { multiple: boolean }) {
       multiple={multiple}
       value={value}
       values={values}
-      labelledBy="atoms-choice"
+      aria-labelledby="atoms-choice"
       numbered={!multiple}
       onValueChange={setValue}
     >
@@ -166,16 +163,12 @@ function AtomsGallery() {
             <FilterBar
               label="Memory controls"
               search={
-                <SearchField value={search}>
-                  <SearchField.Group>
-                    <SearchField.SearchIcon />
-                    <SearchField.Input
-                      onChange={(event) => setSearch(event.target.value)}
-                      aria-label="Search memory"
-                      placeholder="Recorded text or ID"
-                    />
-                  </SearchField.Group>
-                </SearchField>
+                <SearchField
+                  aria-label="Search memory"
+                  placeholder="Recorded text or ID"
+                  value={search}
+                  onValueChange={setSearch}
+                />
               }
               actions={
                 <Toolbar label="Memory actions">
@@ -198,32 +191,14 @@ function AtomsGallery() {
               }
             >
               <Select
+                aria-label="Memory status"
                 value={status}
-                onValueChange={(value) => value !== null && setStatus(value)}
-                items={[
+                onValueChange={setStatus}
+                options={[
                   { value: "pending", label: "Pending review" },
                   { value: "active", label: "Active" },
                 ]}
-              >
-                <Select.Trigger aria-label="Memory status">
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+              />
             </FilterBar>
           }
         >
@@ -236,10 +211,10 @@ function AtomsGallery() {
       <Specimen name="form-alignment">
         <FormRow>
           <FormField label="Short label">
-            <Input aria-label="Short form value" defaultValue="One line" />
+            <Input defaultValue="One line" />
           </FormField>
           <FormField label="A longer translated field label that wraps onto several lines">
-            <Input aria-label="Long form value" defaultValue="One line" />
+            <Input defaultValue="One line" />
           </FormField>
         </FormRow>
       </Specimen>
@@ -280,7 +255,7 @@ function AtomsGallery() {
           multiple={false}
           value={[]}
           values={["unavailable"]}
-          labelledBy="atoms-disabled-choice"
+          aria-labelledby="atoms-disabled-choice"
           onValueChange={noop}
         >
           <ChoiceOption
@@ -341,61 +316,22 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="switch">
         <div {...stylex.props(styles.row)}>
-          <Switch checked={false} onCheckedChange={noop}>
-            <Switch.Content aria-label="Off">
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
-          <Switch checked onCheckedChange={noop}>
-            <Switch.Content aria-label="On">
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
-          <Switch checked={false} disabled onCheckedChange={noop}>
-            <Switch.Content aria-label="Off disabled">
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
-          <Switch checked disabled onCheckedChange={noop}>
-            <Switch.Content aria-label="On disabled">
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
+          <Switch aria-label="Off" checked={false} onCheckedChange={noop} />
+          <Switch aria-label="On" checked onCheckedChange={noop} />
+          <Switch aria-label="Off disabled" disabled checked={false} onCheckedChange={noop} />
+          <Switch aria-label="On disabled" disabled checked onCheckedChange={noop} />
         </div>
       </Specimen>
       <Specimen name="checkbox">
         <div {...stylex.props(styles.column)}>
           <Checkbox checked={false} onCheckedChange={noop}>
-            <Checkbox.Content>
-              <Checkbox.Control>
-                <Checkbox.Indicator />
-              </Checkbox.Control>
-              <Label>Unchecked</Label>
-            </Checkbox.Content>
+            Unchecked
           </Checkbox>
           <Checkbox checked onCheckedChange={noop}>
-            <Checkbox.Content>
-              <Checkbox.Control>
-                <Checkbox.Indicator />
-              </Checkbox.Control>
-              <Label>Checked</Label>
-            </Checkbox.Content>
+            Checked
           </Checkbox>
-          <Checkbox checked={false} disabled onCheckedChange={noop}>
-            <Checkbox.Content>
-              <Checkbox.Control>
-                <Checkbox.Indicator />
-              </Checkbox.Control>
-              <Label>Disabled</Label>
-            </Checkbox.Content>
+          <Checkbox disabled checked={false} onCheckedChange={noop}>
+            Disabled
           </Checkbox>
         </div>
       </Specimen>
@@ -403,12 +339,7 @@ function AtomsGallery() {
         <SegmentedControlSpecimen />
       </Specimen>
       <Specimen name="slider">
-        <Slider value={40} onValueChange={noop}>
-          <Slider.Track>
-            <Slider.Fill />
-            <Slider.Thumb aria-label="Volume" />
-          </Slider.Track>
-        </Slider>
+        <Slider aria-label="Volume" value={40} onValueChange={noop} />
       </Specimen>
       <Specimen name="choice-list-single">
         <span id="atoms-choice" hidden>
@@ -429,16 +360,12 @@ function AtomsGallery() {
             aria-invalid={true || undefined}
           />
           <Input defaultValue="Disabled" disabled aria-label="Disabled" />
-          <SearchField value={search}>
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search…"
-                aria-label="Search"
-              />
-            </SearchField.Group>
-          </SearchField>
+          <SearchField
+            aria-label="Search"
+            placeholder="Search…"
+            value={search}
+            onValueChange={setSearch}
+          />
           <TextArea placeholder="Write a note" aria-label="Note" />
         </div>
       </Specimen>
@@ -451,26 +378,12 @@ function AtomsGallery() {
         <SelectTrigger label="Disabled selection" purpose="Model" disabled />
         <SelectTrigger label="Pending selection" purpose="Model" isPending />
         <Select
+          aria-label="Disabled status"
           disabled
           value="pending"
           onValueChange={noop}
-          items={[{ value: "pending", label: "Pending review" }]}
-        >
-          <Select.Trigger aria-label="Disabled status">
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+          options={[{ value: "pending", label: "Pending review" }]}
+        />
       </Specimen>
       <Specimen name="dropdown">
         <Dropdown>
@@ -527,16 +440,8 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="progress">
         <div {...stylex.props(styles.column, styles.fill)}>
-          <ProgressBar value={40} aria-label="Bar">
-            <ProgressBar.Track>
-              <ProgressBar.Fill />
-            </ProgressBar.Track>
-          </ProgressBar>
-          <ProgressBar value={70} aria-label="Row" size="sm">
-            <ProgressBar.Track>
-              <ProgressBar.Fill />
-            </ProgressBar.Track>
-          </ProgressBar>
+          <ProgressBar value={40} aria-label="Bar" />
+          <ProgressBar value={70} aria-label="Row" size="sm" />
           <Loader text="Loading" />
         </div>
       </Specimen>
@@ -812,33 +717,21 @@ function VisualInputContractFixture() {
             Reset notes
           </Button>
         </form>
-        <SearchField value={search} onClear={() => setSearch("")}>
-          <SearchField.Group>
-            <SearchField.SearchIcon />
-            <SearchField.Input
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label="Editable search"
-            />
-            <SearchField.ClearButton aria-label="Clear editable search" />
-          </SearchField.Group>
-        </SearchField>
-        {(["disabled", "readOnly", "pending"] as const).map((state) => (
+        <SearchField
+          aria-label="Editable search"
+          clearLabel="Clear editable search"
+          value={search}
+          onValueChange={setSearch}
+        />
+        {(["disabled", "readOnly"] as const).map((state) => (
           <SearchField
+            key={state}
+            aria-label={`${state} search`}
+            clearLabel={`Clear ${state} search`}
             value="fixed"
-            onClear={() => {
-              throw new Error("Immutable search cleared");
-            }}
-          >
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input
-                key={state}
-                {...{ [state]: true }}
-                aria-label={`${state} search`}
-              />
-              <SearchField.ClearButton aria-label={`Clear ${state} search`} />
-            </SearchField.Group>
-          </SearchField>
+            onValueChange={noop}
+            {...{ [state]: true }}
+          />
         ))}
       </section>
       <section {...stylex.props(styles.column)}>

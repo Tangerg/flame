@@ -179,7 +179,7 @@ function TooltipArrow({
   );
 }
 
-export function OverlayArrow() {
+function OverlayArrow() {
   return (
     <svg
       data-slot="overlay-arrow"

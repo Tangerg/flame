@@ -51,21 +51,14 @@ export function MemoryControls({
       label={t("controls.label")}
       search={
         <SearchField
+          id="search"
+          ref={filters.searchElement}
+          aria-label={t("search.label")}
+          placeholder={t("search.placeholder")}
+          clearLabel={t("common.clearSearch")}
           value={filters.search}
-          onClear={() => filters.setSearch("")}
-        >
-          <SearchField.Group>
-            <SearchField.SearchIcon />
-            <SearchField.Input
-              id="search"
-              ref={filters.searchElement}
-              aria-label={t("search.label")}
-              placeholder={t("search.placeholder")}
-              onChange={(event) => filters.setSearch(event.target.value)}
-            />
-            <SearchField.ClearButton aria-label={t("common.clearSearch")} />
-          </SearchField.Group>
-        </SearchField>
+          onValueChange={(value) => filters.setSearch(value)}
+        />
       }
       actions={
         <>

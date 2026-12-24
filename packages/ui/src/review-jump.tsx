@@ -22,7 +22,7 @@ const styles = stylex.create({
     borderRadius: radius.floatingPanel,
   },
   header: { flexShrink: 0, padding: layout.menuInset },
-  group: { borderRadius: radius.menu },
+  field: { borderRadius: radius.menu },
   list: {
     flex: 1,
     minHeight: 0,
@@ -125,7 +125,7 @@ export function ReviewJump({
           results={results}
           classNames={{
             header: slot(styles.header),
-            group: slot(styles.group),
+            field: slot(styles.field),
             list: slot(styles.list),
           }}
           emptyContent={

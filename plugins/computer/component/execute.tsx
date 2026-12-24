@@ -19,7 +19,6 @@ import {
   TextArea,
   Toolbar,
   vocab,
-  ListBox,
 } from "@flame/ui";
 import type { ExecuteInput, Surface } from "./types";
 import { LIMITS } from "../contracts/limits";
@@ -231,33 +230,15 @@ function ExecuteForm({
       )}
       <RecordGroup hidden={!editing}>
         <Select
-          value={tool}
+          aria-label={t("execute.tool")}
           disabled={!ready || pending}
+          value={tool}
           onValueChange={(value) => {
             setTool(value as ExecuteInput["tool"]);
             setArgumentsJSON("{}");
           }}
-          items={ENGINE_TOOLS.map((value) => ({ value, label: value }))}
-        >
-          <Select.Trigger aria-label={t("execute.tool")}>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {(option) => (
-                <ListBox.Item
-                  id={option.value}
-                  textValue={option.label}
-                  disabled={option.disabled}
-                >
-                  {option.label}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+          options={ENGINE_TOOLS.map((value) => ({ value, label: value }))}
+        />
         <FormField label={t("execute.arguments")} error={error}>
           <TextArea
             ref={editor}

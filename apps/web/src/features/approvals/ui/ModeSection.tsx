@@ -104,8 +104,8 @@ function ModeChoices({
         multiple={false}
         value={[mode]}
         values={allowed}
-        labelledBy={labelId}
-        describedBy={scopeId}
+        aria-labelledby={labelId}
+        aria-describedby={scopeId}
         pending={pending !== null}
         onValueChange={([next]) => {
           if (next !== undefined) onChange(next as ApprovalMode);

@@ -106,8 +106,8 @@ const styles = stylex.create({
   header: { paddingBlock: `${space.s4} ${space.s2}` },
   searchField: {
     borderRadius: "var(--settings-rail-radius)",
+    "--search-field-inset": space.s2,
   },
-  searchIcon: { marginInlineStart: space.s2 },
   list: {
     display: "flex",
     minHeight: 0,
@@ -267,8 +267,7 @@ function SettingsRailSearch({
       results={search.results}
       classNames={{
         header: stylex.props(styles.railInset, styles.header).className,
-        group: stylex.props(styles.searchField).className,
-        icon: stylex.props(styles.searchIcon).className,
+        field: stylex.props(styles.searchField).className,
         list: stylex.props(styles.list, styles.railInset).className,
       }}
       emptyContent={
