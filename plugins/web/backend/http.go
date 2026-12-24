@@ -19,6 +19,7 @@ type requests struct {
 
 const (
 	refusalFetchNotConfigured  = "fetch_not_configured"
+	refusalHostUnreachable     = "host_unreachable"
 	refusalHTTPUnconfigured    = "http_unconfigured"
 	refusalRequestRejected     = "request_rejected"
 	refusalResponseTooLarge    = "response_too_large"
@@ -61,18 +62,29 @@ func (r *requests) execute(ctx context.Context, command frame.Invocation, reques
 	return encoded.Decode()
 }
 
-// perform refuses only a request the client never sent; any later failure may
-// follow an effect at the server and stays unconfirmed.
 func (r *requests) perform(ctx context.Context, request httpreq.Request) (httpreq.Response, error) {
 	if r.client == nil {
 		return httpreq.Response{}, &frame.Refusal{Code: refusalHTTPUnconfigured, Message: "web: configure http-allowed-hosts before making HTTP requests"}
 	}
 	response, err := r.client.Do(ctx, &request)
 	if errors.Is(err, httpreq.ErrNotSent) {
-		return httpreq.Response{}, &frame.Refusal{Code: refusalRequestRejected, Message: err.Error()}
+		return httpreq.Response{}, unsentRefusal(err)
 	}
 	if err != nil {
 		return httpreq.Response{}, err
 	}
 	return *response, nil
+}
+
+// The text of a connection error can name internal addresses, which are not for
+// the model.
+func unsentRefusal(cause error) *frame.Refusal {
+	switch {
+	case errors.Is(cause, httpreq.ErrAddressNotAllowed):
+		return &frame.Refusal{Code: refusalRequestRejected, Message: httpreq.ErrAddressNotAllowed.Error()}
+	case errors.Is(cause, httpreq.ErrNoConnection):
+		return &frame.Refusal{Code: refusalHostUnreachable, Message: httpreq.ErrNoConnection.Error()}
+	default:
+		return &frame.Refusal{Code: refusalRequestRejected, Message: cause.Error()}
+	}
 }

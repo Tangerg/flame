@@ -80,7 +80,7 @@ func (d *agentDashboard) dispatchIn(workspace string) {
 
 func (s *sessionCenterPane) focusOverview() {
 	d := s.dashboard
-	d.selectTarget(agentTarget{sessionID: d.previewID})
+	d.selectTarget(agentTarget{sessionID: s.previewID})
 	if err := s.picker.Query().Element().RequestFocusFirst(); err != nil {
 		d.notice("focus agent list: " + err.Error())
 	}
@@ -184,7 +184,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 			d.review()
 		default:
 			d.help = false
-			d.selectTarget(agentTarget{sessionID: d.previewID})
+			d.selectTarget(agentTarget{sessionID: s.previewID})
 			d.focusEditor()
 		}
 	case action == agentBack:
@@ -256,7 +256,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	}
 	if editing {
 		if d.editor.Controller().Empty() && (key.Is(input.Up, 0) || key.Is(input.Down, 0)) {
-			d.selectTarget(agentTarget{sessionID: d.previewID})
+			d.selectTarget(agentTarget{sessionID: s.previewID})
 			return s.picker.List().Bindings().Handle(key)
 		}
 		return false

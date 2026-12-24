@@ -262,15 +262,16 @@ func (d *shellCatalog) footer(theme kit.Theme) scene.Element {
 			if !ok || !mouse.Presses(input.ButtonLeft) {
 				return event.Result(false)
 			}
-			bar, ok := event.Read(&shown)
+			type shellTarget struct {
+				id     string
+				action keymap.Action
+			}
+			target, _ := event.Read(&shown, func(bar panel) shellTarget {
+				return shellTarget{bar.id, controlAt(bar.controls, mouse.Pos)}
+			})
 			sh, _ := d.picker.List().Current()
-			if ok && sh.ID == bar.id && d.dialog.Foreground() {
-				for _, control := range bar.controls {
-					if mouse.Pos.In(control.area) {
-						d.do(control.action)
-						break
-					}
-				}
+			if target.action != "" && sh.ID == target.id && d.dialog.Foreground() {
+				d.do(target.action)
 			}
 			return event.Result(true)
 		},

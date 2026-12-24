@@ -6,14 +6,14 @@ require (
 	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.32.0
-	github.com/Tangerg/oolong/extensions/highlight v0.28.4
-	github.com/Tangerg/oolong/extensions/latex v0.31.6
-	github.com/Tangerg/oolong/extensions/markdown v0.36.1
-	github.com/Tangerg/oolong/extensions/mermaid v0.30.3
-	github.com/Tangerg/oolong/ui v0.46.0
-	github.com/Tangerg/scope/httpguard v0.85.0
-	github.com/Tangerg/scope/tools v0.85.0
+	github.com/Tangerg/frame v0.32.1
+	github.com/Tangerg/oolong/extensions/highlight v0.28.5
+	github.com/Tangerg/oolong/extensions/latex v0.31.7
+	github.com/Tangerg/oolong/extensions/markdown v0.36.2
+	github.com/Tangerg/oolong/extensions/mermaid v0.30.4
+	github.com/Tangerg/oolong/ui v0.47.0
+	github.com/Tangerg/scope/httpguard v0.87.0
+	github.com/Tangerg/scope/tools v0.87.0
 	github.com/mattn/go-shellwords v1.0.18
 	github.com/muesli/cancelreader v0.2.2
 	github.com/spf13/cobra v1.10.2
@@ -27,9 +27,9 @@ require (
 
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
-	github.com/Tangerg/go-sdk v1.9.1-scope.14 // indirect
-	github.com/Tangerg/scope/core v0.85.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.85.0 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.16 // indirect
+	github.com/Tangerg/scope/core v0.87.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.87.0 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect
@@ -37,10 +37,10 @@ require (
 	github.com/bluekeyes/go-gitdiff v0.9.0 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.7 // indirect
 	github.com/buger/jsonparser v1.7.0 // indirect
-	github.com/charmbracelet/x/ansi v0.12.1 // indirect
+	github.com/charmbracelet/x/ansi v0.12.2 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
-	github.com/dlclark/regexp2/v2 v2.15.0 // indirect
+	github.com/dlclark/regexp2/v2 v2.16.1 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/faustbrian/go-ecma-regexp/v2 v2.0.2 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
@@ -48,9 +48,9 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
-	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
+	github.com/lucasb-eyer/go-colorful v1.5.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/mattn/go-runewidth v0.0.33 // indirect
+	github.com/mattn/go-runewidth v0.0.34 // indirect
 	github.com/ncruces/go-strftime v1.2.2 // indirect
 	github.com/pb33f/go-yaml v0.2.0 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.2 // indirect
@@ -75,10 +75,10 @@ require (
 	modernc.org/libc v1.83.3 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.2 // indirect
-	tuios.dev/cell v0.0.0-20261221063549-c593cfbd7425 // indirect
-	tuios.dev/cellstr v0.0.0-20261221063549-c593cfbd7425 // indirect
-	tuios.dev/plot v0.2.3-0.20261221063549-c593cfbd7425 // indirect
-	tuios.dev/sketch v0.4.1-0.20261221063549-c593cfbd7425 // indirect
+	tuios.dev/cell v0.0.0-20261224082240-7df257f73449 // indirect
+	tuios.dev/cellstr v0.0.0-20261224082240-7df257f73449 // indirect
+	tuios.dev/plot v0.2.3-0.20261224082240-7df257f73449 // indirect
+	tuios.dev/sketch v0.4.1-0.20261224082240-7df257f73449 // indirect
 )
 
 replace github.com/Tangerg/flame/packages/local-runtime => ../../packages/local-runtime

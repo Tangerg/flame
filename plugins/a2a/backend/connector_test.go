@@ -253,6 +253,23 @@ func TestLostMutationRepliesNeverResend(t *testing.T) {
 	}
 }
 
+func TestUnreachableAgentRefusesTheSend(t *testing.T) {
+	remote := newRemoteFixture(t)
+	closed := httptest.NewServer(http.NotFoundHandler())
+	remote.advertised = closed.URL + "/rpc"
+	closed.Close()
+	spec := remote.spec()
+	spec.AllowedRPCOrigins = []string{closed.URL}
+	c := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), spec)
+	command := agentCommand(t, testContracts(t).Send.Method().Name(), "unreachable", inputValue(t, wire.SendRequest{Agent: "research", Message: "work"}))
+	for range 2 {
+		_, err := callAgentCommand(t.Context(), c.send, command)
+		if refusal, refused := frame.RefusalOf(err); !refused || refusal.Code != refusalAgentUnreachable {
+			t.Fatalf("a send that found no connection stayed unconfirmed: %v", err)
+		}
+	}
+}
+
 func TestInterruptedDiscoveryLeavesNoRemoteSendToRecover(t *testing.T) {
 	remote := newRemoteFixture(t)
 	barrier := remote.pauseNextDiscovery()

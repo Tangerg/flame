@@ -34,6 +34,7 @@ type sessionCenterPane struct {
 	theme          kit.Theme
 	picker         *picker[conversation.Session]
 	catalog        sessionCatalog
+	previewID      string
 	preview        *sessionPreview
 	previewFailure string
 	dashboard      *agentDashboard
@@ -115,17 +116,9 @@ func (s *sessionCenterPane) title() string {
 	return "Sessions"
 }
 
-func (s *sessionCenterPane) replaceCatalogRows(catalog sessionCatalog) bool {
+func (s *sessionCenterPane) replaceCatalogRows(catalog sessionCatalog) {
 	s.catalog = catalog
-	rows, _ := s.matches(s.picker.Query().Text())
-	// A write and its event can deliver the same rows in consecutive reads.
-	// Replacing them would revoke the presented selection until the next frame.
-	if slices.EqualFunc(rows, s.picker.List().Items(), conversation.Session.Equal) {
-		s.Element().Invalidate()
-		return false
-	}
 	s.refreshRows()
-	return true
 }
 
 // A refreshed picker starts at its first row. The session and the view that were
@@ -285,10 +278,12 @@ func (b *sessionBrowser) refreshPreview() {
 	}
 	pane := b.pane
 	selected, ok := pane.picker.List().Current()
+	changed := pane.previewID != selected.ID
+	if changed {
+		pane.previewID, pane.preview, pane.previewFailure = selected.ID, nil, ""
+	}
 	if pane.dashboard != nil {
-		pane.selectAgent(selected)
-	} else {
-		pane.preview, pane.previewFailure = nil, ""
+		pane.selectAgent(selected, changed)
 	}
 	if !ok {
 		b.tasks.operations.Cancel(sessionPreviewOperation)

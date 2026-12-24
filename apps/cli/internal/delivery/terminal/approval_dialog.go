@@ -47,10 +47,13 @@ type approvalPane struct {
 }
 
 type approvalShortcut struct {
-	field    *approvalChoices
-	revision uint64
-	index    int
-	area     image.Rectangle
+	approvalOffer
+	area image.Rectangle
+}
+
+type approvalOffer struct {
+	field  *approvalChoices
+	action approvalAction
 }
 
 func (action approvalAction) answer(reason string, override *conversation.ToolArgumentOverride) conversation.ApprovalAnswer {
@@ -144,11 +147,11 @@ const approvalColumnGap = 2
 // verdict names a decision that the visible options do not: one that scrolled
 // away, or one that now applies to edited arguments. The link leads to the
 // opposite decision when that is out of view.
-func (a *approvalPane) verdict(width int) (decision, link text.Line, index int) {
+func (a *approvalPane) verdict(width int) (decision, link text.Line, opposite approvalAction) {
 	if a.choice != nil && (a.edited || !a.choice.shows(a.choice.Selected())) {
 		decision = a.decision()
 	}
-	index, link = a.oppositeOnce()
+	opposite, link = a.oppositeOnce()
 	room := max(width-a.risk.Width()-approvalColumnGap, 0)
 	decision = decision.Truncate(room, a.theme.Glyphs.Ellipsis)
 	if len(decision) != 0 && len(link) != 0 {
@@ -157,7 +160,7 @@ func (a *approvalPane) verdict(width int) (decision, link text.Line, index int) 
 	if a.merged || decision.Width()+link.Width() > room {
 		link = nil
 	}
-	return decision, link, index
+	return decision, link, opposite
 }
 
 func (a *approvalPane) verdictWidth(width int) int {
@@ -177,13 +180,13 @@ func (a *approvalPane) headingRows(width int) int {
 
 func (a *approvalPane) drawHeading(frame scene.Frame) {
 	width, height := frame.Size()
-	decision, link, index := a.verdict(width)
+	decision, link, opposite := a.verdict(width)
 	left := max(width-a.verdictWidth(width), 0)
 	var shortcut approvalShortcut
 	x := width
 	if len(link) != 0 {
 		x -= link.Width()
-		shortcut = approvalShortcut{a.choice, a.choice.Revision(), index, grid.Area(x, 0, link.Width(), 1)}
+		shortcut = approvalShortcut{approvalOffer{a.choice, opposite}, grid.Area(x, 0, link.Width(), 1)}
 		link.Draw(frame.View, x, 0)
 		x -= approvalColumnGap
 	}
@@ -202,25 +205,25 @@ func (a *approvalPane) drawHeading(frame scene.Frame) {
 	append(a.risk.Clone(), summary...).Truncate(left, a.theme.Glyphs.Ellipsis).Draw(column, 0, 0)
 }
 
-func (a *approvalPane) oppositeOnce() (int, text.Line) {
+func (a *approvalPane) oppositeOnce() (approvalAction, text.Line) {
 	if a.choice == nil {
-		return 0, nil
+		return approvalAction{}, nil
 	}
 	chosen := a.choice.action()
 	if chosen.decision == "" {
-		return 0, nil
+		return approvalAction{}, nil
 	}
 	for i := range a.choice.Len() {
 		other, _ := a.choice.At(i)
 		if other.decision != "" && other.decision != chosen.decision && other.remember == "" {
 			if a.choice.shows(i) {
-				return 0, nil
+				return approvalAction{}, nil
 			}
 			label := strings.ToLower(other.heading(a.theme, a.edited).String())
-			return i, text.Of(fmt.Sprintf("[%d %s]", i+1, label), a.theme.Accent)
+			return other, text.Of(fmt.Sprintf("[%d %s]", i+1, label), a.theme.Accent)
 		}
 	}
-	return 0, nil
+	return approvalAction{}, nil
 }
 
 func (a *approvalPane) clickDecision(event scene.Event) scene.EventResult {
@@ -228,18 +231,23 @@ func (a *approvalPane) clickDecision(event scene.Event) scene.EventResult {
 	if !ok || !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
-	link, ok := event.Read(&a.shortcut)
-	if !ok || !mouse.Pos.In(link.area) {
+	offer, _ := event.Read(&a.shortcut, func(shown approvalShortcut) approvalOffer {
+		if !mouse.Pos.In(shown.area) {
+			return approvalOffer{}
+		}
+		return shown.approvalOffer
+	})
+	if offer.field == nil {
 		return event.Result(false)
 	}
-	if link.field != a.choice || link.revision != a.choice.Revision() {
+	if offer.field != a.choice {
 		return event.Result(true)
 	}
 	if err := a.choice.Element().RequestFocusFirst(); err != nil {
 		a.notify("could not focus the approval decision: " + err.Error())
 		return event.Result(true)
 	}
-	a.choice.Select(link.index)
+	a.choice.choose(offer.action)
 	return event.Result(true)
 }
 

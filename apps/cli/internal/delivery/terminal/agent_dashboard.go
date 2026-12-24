@@ -47,7 +47,6 @@ type agentDashboard struct {
 	stopRun         func(conversation.Session, string)
 	notice          func(string)
 
-	previewID        string
 	previewWorkspace string
 	activeRunID      string
 	waiting          []conversation.Interrupt
@@ -76,7 +75,7 @@ func (a *app) showDashboard() {
 	}
 	d.stopRun = func(session conversation.Session, runID string) {
 		active := func() bool {
-			if d.previewID != session.ID || d.activeRunID != runID {
+			if b.pane.previewID != session.ID || d.activeRunID != runID {
 				return false
 			}
 			return session.ID != d.currentID || a.runs.conversation().RunID() == runID &&
@@ -105,17 +104,16 @@ func (b *sessionBrowser) dashboardOpen() bool {
 	return b.dialog != nil && b.dialog.Open() && b.pane.dashboard != nil
 }
 
-func (s *sessionCenterPane) selectAgent(selected conversation.Session) {
+func (s *sessionCenterPane) selectAgent(selected conversation.Session, changed bool) {
 	d := s.dashboard
 	if d.previewWorkspace != selected.Workspace.Path {
 		d.previewWorkspace = selected.Workspace.Path
-		if d.target.sessionID != "" && d.previewID == selected.ID {
+		if d.target.sessionID != "" && !changed {
 			d.editor.popup.Refresh()
 		}
 	}
-	if d.previewID != selected.ID {
+	if changed {
 		lostTarget := d.target.sessionID != "" && d.editor.Element().FocusedWithin() && !d.editor.Controller().Empty()
-		d.previewID, s.preview, s.previewFailure = selected.ID, nil, ""
 		d.activeRunID = ""
 		d.waiting = nil
 		if d.target.workspace == "" {

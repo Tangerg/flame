@@ -221,10 +221,23 @@ func (p *promptView) historyPanel() scene.Element {
 			if !ok || !mouse.Presses(input.ButtonLeft) || p.composer.recall == nil {
 				return event.Result(false)
 			}
-			preview, ok := event.Read(&shown)
-			if i := mouse.Pos.Y - 1; ok && preview.owner == p.composer.recall && i >= 0 && i < len(preview.rows) {
-				*p.composer.recall = preview.rows[i].cursor
-				p.recallMessage(preview.rows[i].message)
+			type target struct {
+				owner  *promptHistoryCursor
+				offset int
+			}
+			var entry historyEntry
+			chosen, _ := event.Read(&shown, func(preview panel) target {
+				i := mouse.Pos.Y - 1
+				if i < 0 || i >= len(preview.rows) {
+					return target{}
+				}
+				entry = preview.rows[i]
+				offset, _ := entry.cursor.Position()
+				return target{preview.owner, offset}
+			})
+			if chosen.owner == p.composer.recall {
+				*p.composer.recall = entry.cursor
+				p.recallMessage(entry.message)
 			}
 			return event.Result(true)
 		},

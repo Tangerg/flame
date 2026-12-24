@@ -24,7 +24,7 @@ checks pass.
 
 ## Frame claims of a stored release
 
-`Store.Acquire` of Frame v0.32.0 reads and hashes every file of a release before
+`Store.Acquire` of Frame v0.32.1 reads and hashes every file of a release before
 it returns the claim. Each claim repeats this, even while another one holds the
 same release. A caller that needs a single file pays for all of them: on Apple
 silicon the claim of a 66 MB release takes 31 ms, and reading one 61 KB file
@@ -40,7 +40,7 @@ that way.
 
 ## Frame copies of an executable
 
-The runner of Frame v0.32.0 writes a private copy of the executable for each
+The runner of Frame v0.32.1 writes a private copy of the executable for each
 process and removes it after the exit. macOS checks every new executable file on
 its first run, which takes longer the larger the file is. On Apple silicon the
 first run of a copy takes 0.96 s for Node (147 MB), 0.51 s for a 65 MB program and
@@ -54,7 +54,7 @@ Remove this entry when the runner reuses one verified copy per digest.
 ## Scope Delegate answers
 
 `interaction.DecodeToolSettlement` reads the result of a Tool from its settled
-Effect. Scope v0.85.0 has no such reading for a Delegate. It renders that
+Effect. Scope v0.87.0 has no such reading for a Delegate. It renders that
 result inside the Interaction, and only `ProjectHistory` returns it from the
 complete log.
 
@@ -104,7 +104,7 @@ reassignment, and immediately pressing Command+K to open session search.
 
 ## Oolong line breaks in Chinese prose
 
-Oolong UI v0.46.0 prefers spaces when wrapping a line, then falls back to
+Oolong UI v0.47.0 prefers spaces when wrapping a line, then falls back to
 grapheme boundaries. In a narrow transcript this can leave closing punctuation
 alone on a row. For example, `text.Of("甲乙。", grid.Style{}).Wrap(4)` produces
 `甲乙` and `。`. Inserting breaks in the Markdown source would change the text
@@ -121,7 +121,7 @@ selected and copying restores the original paragraph.
 
 ## Oolong tab stops
 
-`text.TabStop` is fixed at eight cells through Oolong UI v0.46.0. Go code in a
+`text.TabStop` is fixed at eight cells through Oolong UI v0.47.0. Go code in a
 reply, a file preview or a diff indents twice as far as readers expect and
 wraps early in a narrow terminal. Expanding tabs before rendering would put
 spaces into copied code.
@@ -132,7 +132,7 @@ still contains tabs.
 
 ## Oolong match reveal
 
-In Oolong UI v0.46.0, `Transcript.RevealMatch` finds its target by the text of
+In Oolong UI v0.47.0, `Transcript.RevealMatch` finds its target by the text of
 the item. When that item changes, the target is dropped: a match in view no
 longer stays there across a resize, and a step taken since the last frame never
 scrolls. `RevealBlock` survives the same change. In a log that keeps growing,
@@ -144,25 +144,9 @@ after the rescan. Remove that record when Oolong keeps a revealed match until
 the next scroll command. Select a row of a running command, wait for new
 output, press `n`, then make the window smaller.
 
-## Oolong clicks during a repaint
-
-Oolong UI v0.46.0 drops a press that arrives while the next frame is prepared or
-written, although the frame it was aimed at is still on the screen. While a frame
-is pending, `Root.CaptureInput` ties the press to that frame only, and during a
-write `Writer.WrittenAt` knows no frame. A program that repaints every 16 ms lost
-about 2 of 100 presses on Apple silicon.
-
-In Flame, a click can do nothing while a reply streams or the first screen
-settles. A terminal test that clicks as soon as it sees a label can fail for the
-same reason, more often on a slow machine.
-
-Remove this entry when Oolong delivers such a press if both frames show the same
-target under the pointer. To check, repaint one row on every frame, press a
-control in another row 300 times and count the presses that arrive.
-
 ## Oolong editor reflow
 
-In Oolong UI v0.46.0, place the caret near the end of a wrapped draft in
+In Oolong UI v0.47.0, place the caret near the end of a wrapped draft in
 a height-limited editor, then narrow the window. The caret can leave the
 viewport as earlier lines wrap. Setting the cursor again splits the undo
 group even if the position is unchanged.
@@ -175,7 +159,7 @@ restored after a history preview.
 
 ## Oolong picker refresh
 
-`Picker.Refresh` of Oolong UI v0.46.0 starts the list over: the cursor moves to
+`Picker.Refresh` of Oolong UI v0.47.0 starts the list over: the cursor moves to
 the first row, the view to the top, and subscribers hear of it. `List.SetItems`
 keeps the cursor on its item, but a picker with a Source refuses it.
 

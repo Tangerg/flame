@@ -73,9 +73,8 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Lost ||
-		finished.Run.Outcome.LossReason != protocol.LossUnresolvedEffects ||
-		len(finished.Run.Outcome.Unresolved) != 1 || finished.Run.Outcome.Unresolved[0].Problem == nil || !strings.Contains(finished.Run.Outcome.Unresolved[0].Problem.Message, "hooks") {
+	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed || len(finished.Run.Outcome.Unresolved) != 0 ||
+		finished.Run.Outcome.Problem == nil || !strings.Contains(finished.Run.Outcome.Problem.Message, "hooks") {
 		t.Fatalf("unreadable compaction policy did not stop the Run: %+v", finished.Run.Outcome)
 	}
 	_, summaries, _, _ := longRun.Snapshot()

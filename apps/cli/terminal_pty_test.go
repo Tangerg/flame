@@ -1874,7 +1874,8 @@ func TestInteractiveSessionClosedByAnUnknownResultMovesUnsentPrompts(t *testing.
 		case <-fail:
 		case <-r.Context().Done():
 		}
-		w.WriteHeader(http.StatusInternalServerError)
+		// The connection ends without an answer.
+		panic(http.ErrAbortHandler)
 	})
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")

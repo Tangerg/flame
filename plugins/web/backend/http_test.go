@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -147,8 +148,12 @@ func TestHTTPHostGrantDoesNotAuthorizePrivateAddresses(t *testing.T) {
 	t.Cleanup(server.Close)
 	requests, method, _ := httpFixture(t, httpreq.ClientConfig{AllowedHosts: []string{server.Listener.Addr().String()}})
 	_, err := requests.execute(httpCommand(t, method, "private-address", httpInput(t, httpreq.Request{URL: server.URL})))
-	if err == nil || calls.Load() != 0 {
-		t.Fatalf("host grant bypassed private address policy: calls=%d error=%v", calls.Load(), err)
+	refusal, refused := frame.RefusalOf(err)
+	if !refused || calls.Load() != 0 {
+		t.Fatalf("private address was not refused: calls=%d error=%v", calls.Load(), err)
+	}
+	if strings.Contains(refusal.Message, server.Listener.Addr().String()) {
+		t.Fatalf("refusal names the internal address: %q", refusal.Message)
 	}
 }
 

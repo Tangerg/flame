@@ -45,19 +45,19 @@ require (
 require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.32.0
-	github.com/Tangerg/go-sdk v1.9.1-scope.14
-	github.com/Tangerg/scope/agent v0.85.0
-	github.com/Tangerg/scope/core v0.85.0
-	github.com/Tangerg/scope/httpguard v0.85.0
-	github.com/Tangerg/scope/jsonschema v0.85.0
-	github.com/Tangerg/scope/mcp v0.85.0
-	github.com/Tangerg/scope/models/catalog v0.85.0
-	github.com/Tangerg/scope/otel v0.85.0
-	github.com/Tangerg/scope/otel/agent v0.85.0
-	github.com/Tangerg/scope/skills v0.85.0
-	github.com/Tangerg/scope/tools v0.85.0
-	github.com/Tangerg/scope/tools/skills v0.85.0
+	github.com/Tangerg/frame v0.32.1
+	github.com/Tangerg/go-sdk v1.9.1-scope.16
+	github.com/Tangerg/scope/agent v0.87.0
+	github.com/Tangerg/scope/core v0.87.0
+	github.com/Tangerg/scope/httpguard v0.87.0
+	github.com/Tangerg/scope/jsonschema v0.87.0
+	github.com/Tangerg/scope/mcp v0.87.0
+	github.com/Tangerg/scope/models/catalog v0.87.0
+	github.com/Tangerg/scope/otel v0.87.0
+	github.com/Tangerg/scope/otel/agent v0.87.0
+	github.com/Tangerg/scope/skills v0.87.0
+	github.com/Tangerg/scope/tools v0.87.0
+	github.com/Tangerg/scope/tools/skills v0.87.0
 	github.com/Tangerg/sse v0.4.0
 	github.com/coder/websocket v1.8.17
 	github.com/fsnotify/fsnotify v1.10.1

@@ -111,6 +111,15 @@ func (c *approvalChoices) action() approvalAction {
 	return chosen
 }
 
+func (c *approvalChoices) choose(action approvalAction) {
+	for i := range c.Len() {
+		if option, _ := c.At(i); option == action {
+			c.Select(i)
+			return
+		}
+	}
+}
+
 // size counts every option and, for an edited request, the keys below them.
 func (c *approvalChoices) size() int {
 	if c.edited {

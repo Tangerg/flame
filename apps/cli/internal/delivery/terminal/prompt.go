@@ -221,9 +221,9 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	width, height := frame.Size()
 	review := p.interrupts.shortcut()
 	// A one-row panel still shows the keyboard hint.
-	staged := p.footer.Stage(frame, promptFooter{review: review})
+	staged := p.footer.Stage(frame, promptFooter{footerControls: footerControls{review: review}})
 	if height <= 1 {
-		footer := promptFooter{review: review}
+		footer := promptFooter{footerControls: footerControls{review: review}}
 		editor, label := p.editorArea(image.Pt(width, height), footer.review)
 		footer.editor = editor
 		if label != "" {
@@ -314,12 +314,55 @@ type footerControl struct {
 	area   image.Rectangle
 }
 
-type promptFooter struct {
-	editor   image.Rectangle
-	paste    *pastePreview
+func controlAt(controls []footerControl, pos image.Point) keymap.Action {
+	for _, control := range controls {
+		if pos.In(control.area) {
+			return control.action
+		}
+	}
+	return ""
+}
+
+type footerControls struct {
 	review   reviewShortcut
 	query    string
 	controls []footerControl
+}
+
+// footerTarget has only what its action depends on, because a click during a write
+// counts when the old and the new frame give the same one.
+type footerTarget struct {
+	action keymap.Action
+	review reviewShortcut
+	query  string
+}
+
+func (f footerControls) at(pos image.Point) footerTarget {
+	target := footerTarget{action: controlAt(f.controls, pos)}
+	switch {
+	case target.action == openReview:
+		target.review = f.review
+	case target.searches():
+		target.query = f.query
+	}
+	return target
+}
+
+func (t footerTarget) searches() bool {
+	switch t.action {
+	case searchTranscript, nextMatch, previousMatch, clearSearch:
+		return true
+	default:
+		return false
+	}
+}
+
+func (t footerTarget) current(query string) bool { return !t.searches() || t.query == query }
+
+type promptFooter struct {
+	footerControls
+	editor image.Rectangle
+	paste  *pastePreview
 }
 
 func (p *promptView) escapeClearsSearch() bool {
@@ -383,7 +426,7 @@ func (p *promptView) drawSearchControls(query string, width int, add func(keymap
 
 func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool, review reviewShortcut) promptFooter {
 	width, height := frame.Size()
-	footer := promptFooter{editor: p.box.InnerRect(image.Pt(width, height)), review: review}
+	footer := promptFooter{editor: p.box.InnerRect(image.Pt(width, height)), footerControls: footerControls{review: review}}
 	if p.pasteCollapsed() {
 		footer.paste = p.paste
 	}
@@ -482,18 +525,30 @@ func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
 	if !ok || !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
-	shown, ok := event.Read(&p.footer)
-	if !ok || !mouse.Pos.In(shown.editor) {
+	type editorSpot struct {
+		inside bool
+		at     image.Point
+		paste  *pastePreview
+	}
+	spot, _ := event.Read(&p.footer, func(footer promptFooter) editorSpot {
+		if !mouse.Pos.In(footer.editor) {
+			return editorSpot{}
+		}
+		return editorSpot{true, mouse.Pos.Sub(footer.editor.Min), footer.paste}
+	})
+	if !spot.inside {
 		return event.Result(false)
 	}
-	preview, folded := event.Read(&p.draftPreview)
-	if shown.paste != nil || folded {
-		if shown.paste != nil {
-			if shown.paste != p.paste || !p.pasteCollapsed() {
+	unchanged, folded := event.Read(&p.draftPreview, func(draft base.EditTarget) bool {
+		return draft.Current(p.composer.Controller())
+	})
+	if spot.paste != nil || folded {
+		if spot.paste != nil {
+			if spot.paste != p.paste || !p.pasteCollapsed() {
 				return event.Result(true)
 			}
 			p.expandPaste()
-		} else if !preview.Current(p.composer.Controller()) {
+		} else if !unchanged {
 			return event.Result(true)
 		}
 		if err := p.composer.Controller().Element().RequestFocus(); err != nil {
@@ -501,14 +556,18 @@ func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
 		}
 		return event.Result(true)
 	}
-	if suggestion, ok := event.Read(&p.suggestion); ok && mouse.Pos.Y == shown.editor.Min.Y {
-		x := mouse.Pos.X - shown.editor.Min.X - text.Width(p.theme.Glyphs.Prompt())
-		if x >= suggestion.start && x < suggestion.end {
-			p.useSuggestion(suggestion)
-			return event.Result(true)
+	suggestion, _ := event.Read(&p.suggestion, func(shown shownSuggestion) promptSuggestion {
+		x := spot.at.X - text.Width(p.theme.Glyphs.Prompt())
+		if spot.at.Y != 0 || x < shown.start || x >= shown.end {
+			return promptSuggestion{}
 		}
+		return shown.promptSuggestion
+	})
+	if suggestion.suffix == "" {
+		return event.Result(false)
 	}
-	return event.Result(false)
+	p.useSuggestion(suggestion)
+	return event.Result(true)
 }
 
 func (p *promptView) resumeReview() {
@@ -522,30 +581,21 @@ func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 	if !ok || !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
-	if footer, shown := event.Read(&p.footer); shown {
-		for _, control := range footer.controls {
-			if !mouse.Pos.In(control.area) {
-				continue
-			}
-			if control.action == openReview {
-				p.interrupts.resumeReview(footer.review)
-				return event.Result(true)
-			}
-			if footer.query != "" && footer.query != p.transcript.search.Query() {
-				return event.Result(true)
-			}
-			switch control.action {
-			case searchTranscript, nextMatch, previousMatch, clearSearch:
-				if p.transcript.Focused() {
-					p.read(control.action)
-					return event.Result(true)
-				}
-			}
-			p.activate(control.action)
-			return event.Result(true)
-		}
+	target, _ := event.Read(&p.footer, func(footer promptFooter) footerTarget { return footer.at(mouse.Pos) })
+	if !target.current(p.transcript.search.Query()) {
+		return event.Result(true)
 	}
-	return event.Result(false)
+	switch {
+	case target.action == "":
+		return event.Result(false)
+	case target.action == openReview:
+		p.interrupts.resumeReview(target.review)
+	case target.searches() && p.transcript.Focused():
+		p.read(target.action)
+	default:
+		p.activate(target.action)
+	}
+	return event.Result(true)
 }
 
 func firstKey(keys *keymap.Map, action keymap.Action, earlier ...*keymap.Map) string {

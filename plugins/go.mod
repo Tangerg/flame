@@ -6,9 +6,9 @@ require (
 	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/auth v0.24.8 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
-	github.com/Tangerg/go-sdk v1.9.1-scope.14 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.16 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
-	github.com/anthropics/anthropic-sdk-go/v2 v2.25.0 // indirect
+	github.com/anthropics/anthropic-sdk-go/v2 v2.27.0 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.15 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.15 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15 // indirect
@@ -31,7 +31,7 @@ require (
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.6.1 // indirect
 	github.com/ncruces/go-strftime v1.2.2 // indirect
-	github.com/openai/openai-go/v4 v4.15.0 // indirect
+	github.com/openai/openai-go/v4 v4.16.1 // indirect
 	github.com/pb33f/go-yaml v0.2.0 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.2 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
@@ -39,9 +39,9 @@ require (
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/standard-webhooks/standard-webhooks/libraries v1.4.2 // indirect
-	github.com/tidwall/gjson v1.21.3 // indirect
-	github.com/tidwall/match v1.2.0 // indirect
-	github.com/tidwall/pretty v1.3.1 // indirect
+	github.com/tidwall/gjson v1.22.1 // indirect
+	github.com/tidwall/match v1.2.2 // indirect
+	github.com/tidwall/pretty v1.4.0 // indirect
 	github.com/tidwall/sjson v1.2.12 // indirect
 	github.com/ysmood/gson v0.7.3 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
@@ -56,7 +56,7 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/api v0.319.0 // indirect
 	google.golang.org/genai v1.85.0 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	modernc.org/libc v1.83.3 // indirect
@@ -69,37 +69,37 @@ require (
 require (
 	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.32.0
-	github.com/Tangerg/scope/a2a v0.85.0
-	github.com/Tangerg/scope/core v0.85.0
-	github.com/Tangerg/scope/httpguard v0.85.0
-	github.com/Tangerg/scope/jsonschema v0.85.0
-	github.com/Tangerg/scope/models/alibaba v0.85.0
-	github.com/Tangerg/scope/models/anthropic v0.85.0
-	github.com/Tangerg/scope/models/azureopenai v0.85.0
-	github.com/Tangerg/scope/models/catalog v0.85.0
-	github.com/Tangerg/scope/models/deepseek v0.85.0
-	github.com/Tangerg/scope/models/fireworks v0.85.0
-	github.com/Tangerg/scope/models/google v0.85.0
-	github.com/Tangerg/scope/models/groq v0.85.0
-	github.com/Tangerg/scope/models/huggingface v0.85.0
-	github.com/Tangerg/scope/models/minimax v0.85.0
-	github.com/Tangerg/scope/models/mistral v0.85.0
-	github.com/Tangerg/scope/models/moonshot v0.85.0
-	github.com/Tangerg/scope/models/openai v0.85.0
-	github.com/Tangerg/scope/models/openrouter v0.85.0
-	github.com/Tangerg/scope/models/perplexity v0.85.0
-	github.com/Tangerg/scope/models/protocol/anthropic v0.85.0
-	github.com/Tangerg/scope/models/protocol/openai v0.85.0
-	github.com/Tangerg/scope/models/together v0.85.0
-	github.com/Tangerg/scope/models/xai v0.85.0
-	github.com/Tangerg/scope/models/xiaomi v0.85.0
-	github.com/Tangerg/scope/models/zhipu v0.85.0
-	github.com/Tangerg/scope/otel v0.85.0
-	github.com/Tangerg/scope/skills v0.85.0
-	github.com/Tangerg/scope/tools v0.85.0
-	github.com/Tangerg/scope/tools/web/jina v0.85.0
-	github.com/Tangerg/scope/tools/web/tavily v0.85.0
+	github.com/Tangerg/frame v0.32.1
+	github.com/Tangerg/scope/a2a v0.87.0
+	github.com/Tangerg/scope/core v0.87.0
+	github.com/Tangerg/scope/httpguard v0.87.0
+	github.com/Tangerg/scope/jsonschema v0.87.0
+	github.com/Tangerg/scope/models/alibaba v0.87.0
+	github.com/Tangerg/scope/models/anthropic v0.87.0
+	github.com/Tangerg/scope/models/azureopenai v0.87.0
+	github.com/Tangerg/scope/models/catalog v0.87.0
+	github.com/Tangerg/scope/models/deepseek v0.87.0
+	github.com/Tangerg/scope/models/fireworks v0.87.0
+	github.com/Tangerg/scope/models/google v0.87.0
+	github.com/Tangerg/scope/models/groq v0.87.0
+	github.com/Tangerg/scope/models/huggingface v0.87.0
+	github.com/Tangerg/scope/models/minimax v0.87.0
+	github.com/Tangerg/scope/models/mistral v0.87.0
+	github.com/Tangerg/scope/models/moonshot v0.87.0
+	github.com/Tangerg/scope/models/openai v0.87.0
+	github.com/Tangerg/scope/models/openrouter v0.87.0
+	github.com/Tangerg/scope/models/perplexity v0.87.0
+	github.com/Tangerg/scope/models/protocol/anthropic v0.87.0
+	github.com/Tangerg/scope/models/protocol/openai v0.87.0
+	github.com/Tangerg/scope/models/together v0.87.0
+	github.com/Tangerg/scope/models/xai v0.87.0
+	github.com/Tangerg/scope/models/xiaomi v0.87.0
+	github.com/Tangerg/scope/models/zhipu v0.87.0
+	github.com/Tangerg/scope/otel v0.87.0
+	github.com/Tangerg/scope/skills v0.87.0
+	github.com/Tangerg/scope/tools v0.87.0
+	github.com/Tangerg/scope/tools/web/jina v0.87.0
+	github.com/Tangerg/scope/tools/web/tavily v0.87.0
 	github.com/a2aproject/a2a-go/v2 v2.9.0
 	github.com/coder/websocket v1.8.17
 	github.com/creack/pty v1.1.24

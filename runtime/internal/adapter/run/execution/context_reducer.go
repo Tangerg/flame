@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"slices"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 
@@ -57,10 +55,20 @@ func newInteractionModelContextReducer(
 	}
 }
 
+// The model call is never made without its context, so a step that got no answer
+// leaves nothing to find out: every failure here is a definite one.
 func (i *interactionModelContextReducer) PrepareContext(
 	ctx context.Context,
 	preparation interaction.ContextInvocation,
-) (_ interaction.PreparedContext, err error) {
+) (interaction.PreparedContext, error) {
+	prepared, err := i.prepare(ctx, preparation)
+	if failure, ok := errors.AsType[*run.FailureError](err); ok {
+		err = errors.Join(err, i.session.rememberModelFailure(preparation.Effect.ID().Process, failure))
+	}
+	return prepared, coreinvocation.PrerequisiteFailed.Reconcile(err)
+}
+
+func (i *interactionModelContextReducer) prepare(ctx context.Context, preparation interaction.ContextInvocation) (interaction.PreparedContext, error) {
 	request := preparation.Request()
 	invocation := modelSource(preparation.Effect, preparation.Sequence())
 	if i == nil || i.session == nil || request == nil || !invocation.valid() {
@@ -72,16 +80,6 @@ func (i *interactionModelContextReducer) PrepareContext(
 	if err := i.session.commitRejectedToolFeedback(ctx, invocation, request); err != nil {
 		return interaction.PreparedContext{}, err
 	}
-	defer func() {
-		if err != nil {
-			if failure, ok := errors.AsType[*run.FailureError](err); ok && failure.Kind == run.FailureModelCallLimit {
-				err = &coreinvocation.Failure{Kind: coreinvocation.FailureFailed, Cause: errors.Join(err, i.session.rememberModelFailure(invocation.effect.Process, failure))}
-			}
-			err = coreinvocation.PrerequisiteCompleted.Reconcile(err)
-			i.session.effectFailures.record(invocation.effect, err)
-			i.session.lifetime.wakeUnknown()
-		}
-	}()
 	if err := i.validateContextSources(ctx, request); err != nil {
 		return interaction.PreparedContext{}, err
 	}
@@ -200,7 +198,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 		// Scope derives the visible tools from the retained conversation.
 		request, err = preparation.RequestFor(prepared)
 		if err != nil {
-			return interaction.PreparedContext{}, &coreinvocation.Failure{Kind: coreinvocation.FailureFailed, Cause: err}
+			return interaction.PreparedContext{}, err
 		}
 	}
 	request.Messages = append(request.Messages, contextView.tail...)
@@ -324,16 +322,10 @@ var _ interaction.ContextPreparer = (*interactionModelContextReducer)(nil)
 
 func (i *interactionModelContextReducer) prepareInput(calling context.Context, request *corechat.Request) (*corechat.Request, error) {
 	if len(i.session.modelInputs) == 0 {
-		if err := i.session.selectedChat.AdmitInput(request); err != nil {
-			return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureFailed, Cause: err}
-		}
-		return request, nil
+		return request, i.session.selectedChat.AdmitInput(request)
 	}
 	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.modelInputs, i.start.ModelSelection, request)
 	if err != nil {
-		if _, definite := frame.RefusalOf(err); definite {
-			return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureFailed, Cause: err}
-		}
 		return nil, err
 	}
 	if err := i.session.selectedChat.AdmitRequest(calling, transformed); err != nil {

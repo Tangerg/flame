@@ -226,17 +226,20 @@ type providerCounter struct{ use *providerUse }
 
 func (p *providerCounter) CountInputTokens(ctx context.Context, request *chat.Request) (int64, error) {
 	if err := request.Validate(); err != nil {
-		return 0, err
+		return 0, notExecuted(err)
 	}
 	method, err := modelprovider.CountMethod()
 	if err != nil {
-		return 0, err
+		return 0, notExecuted(err)
 	}
 	result, err := providerMethod(ctx, p.use, method, uuid.NewString(), modelprovider.ChatRequest{Handle: p.use.handle, Request: *request.Clone()})
 	if err != nil {
-		return 0, err
+		return 0, exchangeFailure(err)
 	}
-	if err := errors.Join(result.Validate(), providerFailure(result.Failure)); err != nil {
+	if err := result.Validate(); err != nil {
+		return 0, unconfirmedProvider(err)
+	}
+	if err := providerFailure(result.Failure); err != nil {
 		return 0, err
 	}
 	return *result.Count, nil

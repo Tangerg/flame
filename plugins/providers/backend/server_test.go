@@ -307,9 +307,9 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 				{"rejected", http.StatusBadRequest, modelprovider.ProviderRejected, coreinvocation.FailureFailed},
 				{"missing-model", http.StatusNotFound, modelprovider.ProviderRejected, coreinvocation.FailureFailed},
 				{"limited", http.StatusTooManyRequests, modelprovider.RateLimited, coreinvocation.FailureFailed},
-				{"timeout", http.StatusRequestTimeout, modelprovider.Timeout, coreinvocation.FailureUnknown},
-				{"overloaded", http.StatusServiceUnavailable, modelprovider.ProviderUnavailable, coreinvocation.FailureUnknown},
-				{"redirected", http.StatusTemporaryRedirect, modelprovider.ProviderRejected, coreinvocation.FailureUnknown},
+				{"timeout", http.StatusRequestTimeout, modelprovider.Timeout, coreinvocation.FailureFailed},
+				{"overloaded", http.StatusServiceUnavailable, modelprovider.ProviderUnavailable, coreinvocation.FailureFailed},
+				{"redirected", http.StatusTemporaryRedirect, modelprovider.ProviderRejected, coreinvocation.FailureFailed},
 				{"recovered", http.StatusOK, "", coreinvocation.FailureNone},
 			} {
 				status.Store(outcome.status)

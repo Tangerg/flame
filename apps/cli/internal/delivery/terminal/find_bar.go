@@ -32,13 +32,7 @@ type findBar struct {
 	field   *base.Editor
 	config  findConfig
 	prompts *interruptPrompts
-	footer  scene.Snapshot[findFooter]
-}
-
-type findFooter struct {
-	revision uint64
-	review   reviewShortcut
-	controls []footerControl
+	footer  scene.Snapshot[footerControls]
 }
 
 func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *findBar {
@@ -180,7 +174,7 @@ func (p *findBar) do(action keymap.Action) {
 
 func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 	search, content := p.config.target()
-	shown := findFooter{revision: p.field.Revision(), review: p.prompts.shortcut()}
+	shown := footerControls{query: search.Query(), review: p.prompts.shortcut()}
 	width := shown.review.draw(frame.View, 0, theme, &shown.controls)
 	status, style := "", theme.Accent
 	view := content.Layout()
@@ -233,17 +227,15 @@ func (p *findBar) click(event scene.Event) scene.EventResult {
 	if !ok || !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
-	if shown, ok := event.Read(&p.footer); ok && p.bar.FocusedWithin() && shown.revision == p.field.Revision() {
-		for _, control := range shown.controls {
-			if mouse.Pos.In(control.area) {
-				if control.action == openReview {
-					p.prompts.resumeReview(shown.review)
-				} else {
-					p.do(control.action)
-				}
-				break
-			}
-		}
+	target, _ := event.Read(&p.footer, func(footer footerControls) footerTarget { return footer.at(mouse.Pos) })
+	search, _ := p.config.target()
+	if !p.bar.FocusedWithin() || !target.current(search.Query()) {
+		return event.Result(true)
+	}
+	if target.action == openReview {
+		p.prompts.resumeReview(target.review)
+	} else {
+		p.do(target.action)
 	}
 	return event.Result(true)
 }

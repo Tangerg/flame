@@ -63,11 +63,12 @@ func (b *brandBanner) element(a *app) scene.Element {
 			if !ok {
 				return event.Result(false)
 			}
-			area, shown := event.Read(&b.menu)
-			var action keymap.Action
-			if shown && mouse.Action != input.MouseLeave && mouse.Pos.In(area) {
-				action = welcomeActions[mouse.Pos.Y-area.Min.Y].key
-			}
+			action, _ := event.Read(&b.menu, func(area image.Rectangle) keymap.Action {
+				if mouse.Action == input.MouseLeave || !mouse.Pos.In(area) {
+					return ""
+				}
+				return welcomeActions[mouse.Pos.Y-area.Min.Y].key
+			})
 			if b.hovered != action {
 				b.hovered = action
 				banner.Invalidate()

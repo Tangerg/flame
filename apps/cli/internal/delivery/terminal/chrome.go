@@ -18,6 +18,7 @@ import (
 
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -426,14 +427,18 @@ func (a *app) liveOutputLabel() string {
 }
 
 func (a *app) statusPanel() scene.Element {
-	type statusFrame struct {
-		session           *sessionContextLease
-		run, condition    string
-		entry             *transcriptEntry
-		stop, live, usage image.Rectangle
-		shells            image.Rectangle
+	const openShells, openUsage keymap.Action = "shells", "usage"
+	type statusTarget struct {
+		session        *sessionContextLease
+		action         keymap.Action
+		run, condition string
+		entry          *transcriptEntry
 	}
-	var shown scene.Snapshot[statusFrame]
+	type statusControl struct {
+		statusTarget
+		area image.Rectangle
+	}
+	var shown scene.Snapshot[[]statusControl]
 	canStop := func() bool {
 		current := a.runs.conversation()
 		return current.Phase() == conversation.Running && current.CancelCondition() != "" && a.runs.following() &&
@@ -442,64 +447,66 @@ func (a *app) statusPanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
 			w, _ := frame.Size()
-			panel := statusFrame{session: a.lifecycle.state.context}
+			var controls []statusControl
+			add := func(area image.Rectangle, target statusTarget) {
+				target.session = a.lifecycle.state.context
+				controls = append(controls, statusControl{target, area})
+			}
+			place := func(label string, target statusTarget) {
+				area := grid.Area(w-text.Width(label), 0, text.Width(label), 1)
+				frame.Text(area.Min.X, 0, label, a.status.theme.Muted)
+				add(area, target)
+				w = area.Min.X - 2
+			}
 			current := a.runs.conversation()
 			if w >= 24 && current.Busy() && !a.prompts.parked() {
-				panel.run, panel.condition = current.RunID(), current.CancelCondition()
 				if a.settings.UI.Mouse && canStop() {
-					const label = "[stop]"
-					panel.stop = grid.Area(w-len(label), 0, len(label), 1)
-					frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Muted)
-					w = panel.stop.Min.X - 2
+					place("[stop]", statusTarget{action: cancelRun, run: current.RunID(), condition: current.CancelCondition()})
 				}
 				if entry := a.transcript.liveEntry(); entry != nil {
-					link := a.liveOutputLabel()
-					if size := text.Width(link); size > 0 && w >= size+24 {
-						panel.entry = entry
-						panel.live = grid.Area(w-size, 0, size, 1)
-						frame.Text(panel.live.Min.X, 0, link, a.status.theme.Muted)
-						w = panel.live.Min.X - 2
+					if link := a.liveOutputLabel(); link != "" && w >= text.Width(link)+24 {
+						place(link, statusTarget{action: showLiveOutput, entry: entry})
 					}
 				}
 			}
 			if running := a.shellPicker.running(); running > 0 {
-				label := "[" + countedNoun(running, "shell") + "]"
-				if w >= len(label)+24 {
-					panel.shells = grid.Area(w-len(label), 0, len(label), 1)
-					frame.Text(panel.shells.Min.X, 0, label, a.status.theme.Muted)
-					w = panel.shells.Min.X - 2
+				if label := "[" + countedNoun(running, "shell") + "]"; w >= len(label)+24 {
+					place(label, statusTarget{action: openShells})
 				}
 			}
-			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.bar.Alive())
-			shown.Stage(frame, panel)
+			add(a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.bar.Alive()), statusTarget{action: openUsage})
+			shown.Stage(frame, controls)
 		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
 			if !ok || !mouse.Presses(input.ButtonLeft) {
 				return event.Result(false)
 			}
-			panel, ok := event.Read(&shown)
-			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() {
-				return event.Result(true)
-			}
-			if mouse.Pos.In(panel.shells) {
-				a.showShells()
-				return event.Result(true)
-			}
-			if mouse.Pos.In(panel.usage) {
-				a.runCommand("usage", "", func() {})
-				return event.Result(true)
-			}
-			// A queued turn may have started since these buttons were drawn.
-			current := a.runs.conversation()
-			if panel.run == current.RunID() && panel.condition == current.CancelCondition() {
-				switch {
-				case mouse.Pos.In(panel.stop) && canStop():
-					a.runs.cancel()
-				case mouse.Pos.In(panel.live):
-					if entry := a.transcript.liveEntry(); entry == panel.entry {
-						a.readEntry(entry, readerOutput)
+			target, _ := event.Read(&shown, func(controls []statusControl) statusTarget {
+				for _, control := range controls {
+					if mouse.Pos.In(control.area) {
+						return control.statusTarget
 					}
+				}
+				return statusTarget{}
+			})
+			if !a.lifecycle.state.context.current(target.session) || a.prompts.parked() {
+				return event.Result(true)
+			}
+			switch target.action {
+			case openShells:
+				a.showShells()
+			case openUsage:
+				a.runCommand("usage", "", func() {})
+			case cancelRun:
+				// A queued turn may have started since the button was drawn.
+				current := a.runs.conversation()
+				if target.run == current.RunID() && target.condition == current.CancelCondition() && canStop() {
+					a.runs.cancel()
+				}
+			case showLiveOutput:
+				if entry := a.transcript.liveEntry(); entry == target.entry {
+					a.readEntry(entry, readerOutput)
 				}
 			}
 			return event.Result(true)

@@ -14,8 +14,6 @@ export const compactionSummaryMarker = "E2E_COMPACTION_SUMMARY";
 
 export const compactionRecoveryMarker = "E2E_COMPACTION_RECOVERY";
 
-export const unavailableProviderStatus = 503;
-
 const compactionContextBytes = 256 * 1024;
 
 const compactionContextUnit = "context ";

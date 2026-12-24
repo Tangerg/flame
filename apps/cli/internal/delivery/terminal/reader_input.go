@@ -51,6 +51,9 @@ func (r *readerPane) handleGesture(gesture base.TranscriptGesture) {
 		return
 	}
 	r.copyNotice = ""
+	if gesture.Changed {
+		return
+	}
 	content := r.content.Layout()
 	if top, _, ok := content.Extent(gesture.Block); ok {
 		r.selection.SelectLine(content, base.Point{Row: top + gesture.Row})
@@ -62,22 +65,26 @@ func (r *readerPane) clickFooter(event scene.Event) scene.EventResult {
 	if !ok || !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
-	footer, ok := event.Read(&r.footer)
-	if !ok {
-		return event.Result(false)
+	type readerTarget struct {
+		footerTarget
+		readerSelection
 	}
-	for _, control := range footer.controls {
-		if mouse.Pos.In(control.area) {
-			start, end := r.selection.Range()
-			if control.action == openReview {
-				r.prompts.resumeReview(footer.review)
-			} else if footer.content == r.content && footer.query == r.search.Query() && footer.start == start && footer.end == end {
-				r.do(control.action)
-			}
-			return event.Result(true)
+	target, _ := event.Read(&r.footer, func(footer readerFooter) readerTarget {
+		target := readerTarget{footerTarget: footer.at(mouse.Pos)}
+		if target.action != "" && target.action != openReview {
+			target.readerSelection = footer.readerSelection
 		}
+		return target
+	})
+	switch {
+	case target.action == "":
+		return event.Result(false)
+	case target.action == openReview:
+		r.prompts.resumeReview(target.review)
+	case target.readerSelection == r.selected() && target.current(r.search.Query()):
+		r.do(target.action)
 	}
-	return event.Result(false)
+	return event.Result(true)
 }
 
 func (r *readerPane) do(action keymap.Action) bool {

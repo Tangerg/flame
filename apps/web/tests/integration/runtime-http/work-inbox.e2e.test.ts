@@ -1,7 +1,7 @@
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import { expect, it } from "vitest";
 import { readWorkInboxRuns } from "../../../../../plugins/knowledgebase/component/workInboxRuns";
-import { createProviderGate, unavailableProviderStatus } from "./fakeProvider";
+import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { awaitRun, within } from "./observation";
 
@@ -18,9 +18,7 @@ it("reports older failed runs by session title and distinguishes an incomplete s
 
   const title = "Older session needing attention";
   const session = await runtime.sessions.create({ title, workspaceId: fixture.workspaceId });
-  const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", {
-    failure: unavailableProviderStatus,
-  });
+  const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", { failure: "lostReply" });
   fixture.providerGate = gate;
   const failed = await runtime.runs.start({
     target: await fixture.startTarget(asSessionId(session.card.session.id)),

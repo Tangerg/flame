@@ -46,8 +46,11 @@ export class ContributionScope<Owner extends LifetimeContext = LifetimeContext> 
     const { signal } = this.lifetime;
     const cancellation = caller ? AbortSignal.any([signal, caller]) : signal;
     cancellation.throwIfAborted();
-    const work = start(cancellation);
-    void this.lifetime.track(() => Promise.allSettled([work]));
+    let work!: P;
+    void this.lifetime.track(() => {
+      work = start(cancellation);
+      return Promise.allSettled([work]);
+    });
     return work;
   };
 

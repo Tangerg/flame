@@ -254,6 +254,66 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 	}
 }
 
+func TestDefiniteProviderFailureLeavesTheSessionReady(t *testing.T) {
+	var respond http.HandlerFunc
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) { respond(w, request) }))
+	t.Cleanup(upstream.Close)
+	refuse := func(status int) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "not now", status) }
+	}
+	cfg := testRuntimeConfig(t)
+	cfg.modelProviders = nil
+	cfg.defaultSelection = testsupport.MustModelSelection("openai", completedResponsesModel)
+	cfg.maintenance = noMaintenance{}
+	r := poMCPOpen(t, cfg)
+	activateModelProviders(r)
+	r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, "openai").Version,
+		Provider:   "openai",
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("test-key")},
+		BaseURL:    protocol.Set(upstream.URL),
+	}, fixtureCommandKey("configure-provider"))
+
+	for _, test := range []struct {
+		name    string
+		respond http.HandlerFunc
+		problem string
+	}{
+		{name: "unavailable", respond: refuse(http.StatusServiceUnavailable), problem: protocol.ProblemProviderUnavailable},
+		{name: "gateway timeout", respond: refuse(http.StatusGatewayTimeout), problem: protocol.ProblemTimeout},
+		{name: "failure stated in the stream", problem: protocol.ProblemProviderUnavailable, respond: func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", `{"type":"response.failed","response":{"id":"response","status":"failed","error":{"code":"server_error","message":"overloaded"}}}`)
+		}},
+		{name: "no connection", problem: protocol.ProblemProviderUnavailable},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if respond = test.respond; respond == nil {
+				upstream.Close()
+			}
+			ctx := t.Context()
+			session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Answer the question."}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			current := awaitBoundary(t, events, test.name).Info.Current
+			if current.Latest == nil || current.Latest.Outcome == nil {
+				t.Fatalf("Run did not settle: %+v", current)
+			}
+			outcome := current.Latest.Outcome
+			if outcome.Kind != runoutcome.Failed || outcome.Problem == nil || outcome.Problem.Code != test.problem {
+				t.Fatalf("Run outcome = %+v, want failure %s", outcome, test.problem)
+			}
+			if len(outcome.Unresolved) != 0 || !current.Start.Allowed {
+				t.Fatalf("a definite failure blocked the session: %+v, start = %+v", outcome, current.Start)
+			}
+		})
+	}
+}
+
 func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	const providerID = "openai-compatible"
 	stream, err := modelprovider.StreamMethod()

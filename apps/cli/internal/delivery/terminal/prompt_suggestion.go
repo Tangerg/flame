@@ -119,11 +119,11 @@ func (p *promptView) acceptSuggestion(key input.Key) bool {
 		return false
 	}
 	shown, ok := p.suggestion.Presented(p.composer.Controller().Element())
-	return ok && p.useSuggestion(shown)
+	return ok && p.useSuggestion(shown.promptSuggestion)
 }
 
-func (p *promptView) useSuggestion(shown shownSuggestion) bool {
-	if shown.suffix == "" || shown.promptSuggestion != p.suggest() {
+func (p *promptView) useSuggestion(shown promptSuggestion) bool {
+	if shown.suffix == "" || shown != p.suggest() {
 		return false
 	}
 	p.composer.Controller().Insert(shown.suffix)

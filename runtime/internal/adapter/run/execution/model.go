@@ -188,7 +188,7 @@ func (o *observedInteractionModel) endpoint(ctx context.Context, callID string) 
 
 func (o *observedInteractionModel) stopFailedCall(ctx context.Context, invocation modelCallSource, cause, projectionErr error) error {
 	if projectionErr == nil {
-		if cause != nil && !errors.Is(cause, context.Canceled) && !errors.Is(cause, context.DeadlineExceeded) {
+		if ctx.Err() == nil && !errors.Is(cause, context.Canceled) {
 			if err := o.session.rememberModelFailure(invocation.effect.Process, cause); err != nil {
 				return errors.Join(cause, err)
 			}

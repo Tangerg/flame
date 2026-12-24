@@ -125,11 +125,7 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 			if intent == openSessionCatalog {
 				b.dialog.Show()
 			}
-			if !b.pane.replaceCatalogRows(catalog) {
-				if selected, ok := b.pane.picker.List().Current(); ok {
-					b.loadPreview(selected.ID)
-				}
-			}
+			b.pane.replaceCatalogRows(catalog)
 			if intent == openSessionCatalog && b.dashboardOpen() && len(b.pendingOpenings()) > 0 {
 				b.catalogNotice("pending new agents · ctrl+y review")
 			}

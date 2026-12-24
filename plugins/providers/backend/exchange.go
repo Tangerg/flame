@@ -7,9 +7,7 @@ import (
 	"math"
 	"net"
 	"net/http"
-	"net/http/httptrace"
 	"strconv"
-	"sync/atomic"
 	"time"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -63,12 +61,11 @@ func (s *store) call(ctx context.Context, request modelprovider.ChatRequest) (mo
 	if request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID {
 		return modelprovider.ChatResult{Failure: notExecuted(errors.New("model provider: captured model cannot change"))}, leave, nil
 	}
-	ctx, dispatch := traceDispatch(ctx)
 	response, err := entry.chat.Call(ctx, request.Request.Clone())
 	if err == nil && response == nil {
 		err = errors.New("model provider: missing response")
 	}
-	return modelprovider.ChatResult{Response: response, Failure: dispatch.failure(err)}, leave, nil
+	return modelprovider.ChatResult{Response: response, Failure: failure(err)}, leave, nil
 }
 
 func (s *store) count(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.TokenCount, func(), error) {
@@ -79,13 +76,12 @@ func (s *store) count(ctx context.Context, request modelprovider.ChatRequest) (m
 	if entry.count == nil || (request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID) {
 		return modelprovider.TokenCount{Failure: notExecuted(errors.New("model provider: captured counter is unavailable"))}, leave, nil
 	}
-	ctx, dispatch := traceDispatch(ctx)
 	count, err := entry.count.CountInputTokens(ctx, request.Request.Clone())
 	if err == nil && count < 0 {
 		err = errors.New("model provider: negative input count")
 	}
 	if err != nil {
-		return modelprovider.TokenCount{Failure: dispatch.failure(err)}, leave, nil
+		return modelprovider.TokenCount{Failure: failure(err)}, leave, nil
 	}
 	return modelprovider.TokenCount{Count: &count}, leave, nil
 }
@@ -98,12 +94,11 @@ func (s *store) embed(ctx context.Context, request modelprovider.EmbeddingReques
 	if request.Request.Options.Model != entry.modelID {
 		return modelprovider.EmbeddingResult{Failure: notExecuted(errors.New("model provider: captured model cannot change"))}, leave, nil
 	}
-	ctx, dispatch := traceDispatch(ctx)
 	response, err := entry.embed.Call(ctx, request.Request.Clone())
 	if err == nil && response == nil {
 		err = errors.New("model provider: missing embedding response")
 	}
-	return modelprovider.EmbeddingResult{Response: response, Failure: dispatch.failure(err)}, leave, nil
+	return modelprovider.EmbeddingResult{Response: response, Failure: failure(err)}, leave, nil
 }
 
 func (s *store) stream(ctx context.Context, invocation frame.Invocation, request modelprovider.ChatRequest, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
@@ -115,39 +110,12 @@ func (s *store) stream(ctx context.Context, invocation frame.Invocation, request
 		if entry.stream == nil || (request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID) {
 			return modelprovider.StreamReceipt{Failure: notExecuted(errors.New("model provider: captured stream is unavailable"))}, leave, nil
 		}
-		ctx, dispatch := traceDispatch(ctx)
 		sequence := entry.stream.Stream(httpguard.WithEventStream(ctx), request.Request.Clone())
 		receipt, err := pluginsdk.ForwardModelStream(ctx, sequence, send, func(response *chat.Response, cause error) (modelprovider.StreamReceipt, error) {
-			return modelprovider.NewStreamReceipt(response, dispatch.failure(cause))
+			return modelprovider.NewStreamReceipt(response, failure(cause))
 		})
 		return receipt, leave, err
 	})
-}
-
-type dispatchTrace struct {
-	acquisitions atomic.Uint64
-	connected    atomic.Bool
-}
-
-func traceDispatch(ctx context.Context) (context.Context, *dispatchTrace) {
-	trace := &dispatchTrace{}
-	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
-		GetConn: func(string) { trace.acquisitions.Add(1) },
-		GotConn: func(httptrace.GotConnInfo) { trace.connected.Store(true) },
-	}), trace
-}
-
-// A transport error alone says nothing about earlier writes. Only a failed
-// dial on the sole connection acquisition proves this exchange never left
-// the client. Pool reuse, redirected calls and lost replies stay uncertain.
-func (d *dispatchTrace) failure(err error) *modelprovider.Failure {
-	result := failure(err)
-	if result != nil && result.Execution == coreinvocation.FailureUnknown && d.acquisitions.Load() == 1 && !d.connected.Load() {
-		if op, found := errors.AsType[*net.OpError](err); found && op.Op == "dial" {
-			result.Execution = coreinvocation.FailureNotExecuted
-		}
-	}
-	return result
 }
 
 func notExecuted(err error) *modelprovider.Failure {
@@ -176,11 +144,7 @@ func failure(err error) *modelprovider.Failure {
 	case errors.Is(err, errModelExchangeRedirect):
 		result.Kind = modelprovider.ProviderRejected
 	case answered:
-		kind, evidence := httpFailure(matched.HTTPStatus())
-		result.Kind = kind
-		if result.Execution == coreinvocation.FailureUnknown {
-			result.Execution = evidence
-		}
+		result.Kind = httpFailure(matched.HTTPStatus())
 		if result.Kind == modelprovider.RateLimited || result.Kind == modelprovider.ProviderUnavailable {
 			result.RetryAfterMillis = retryAfterMillis(matched.HTTPHeader(), time.Now())
 		}
@@ -195,22 +159,19 @@ func failure(err error) *modelprovider.Failure {
 	return result
 }
 
-// A final refusal settles this single exchange as failed. It does not prove
-// that no request was sent. A timeout or gateway failure leaves dispatch open.
-func httpFailure(status int) (modelprovider.FailureKind, coreinvocation.FailureKind) {
+// A provider can also state its failure in the body of a successful response.
+func httpFailure(status int) modelprovider.FailureKind {
 	switch {
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return modelprovider.InvalidCredentials, coreinvocation.FailureFailed
+		return modelprovider.InvalidCredentials
 	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout:
-		return modelprovider.Timeout, coreinvocation.FailureUnknown
+		return modelprovider.Timeout
 	case status == http.StatusTooManyRequests:
-		return modelprovider.RateLimited, coreinvocation.FailureFailed
-	case status >= http.StatusInternalServerError:
-		return modelprovider.ProviderUnavailable, coreinvocation.FailureUnknown
-	case status >= http.StatusBadRequest:
-		return modelprovider.ProviderRejected, coreinvocation.FailureFailed
+		return modelprovider.RateLimited
+	case status >= http.StatusBadRequest && status < http.StatusInternalServerError:
+		return modelprovider.ProviderRejected
 	default:
-		return modelprovider.Internal, coreinvocation.FailureUnknown
+		return modelprovider.ProviderUnavailable
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 )
@@ -140,19 +141,26 @@ func (a *app) hintPanel() scene.Element {
 			if !ok || !mouse.Presses(input.ButtonLeft) {
 				return event.Result(false)
 			}
-			shown, _ := event.Read(&hints)
-			for _, control := range shown.controls {
-				if !mouse.Pos.In(control.area) {
-					continue
-				}
-				if t := a.transcript; control.action == showShortcuts {
-					a.ShowShortcuts()
-				} else if t.Focused() && shown.entry == t.entries[t.selectedID()] {
-					a.handleTranscriptAction(control.action)
-				}
-				return event.Result(true)
+			type hintTarget struct {
+				action keymap.Action
+				entry  *transcriptEntry
 			}
-			return event.Result(false)
+			target, _ := event.Read(&hints, func(shown promptHints) hintTarget {
+				target := hintTarget{action: controlAt(shown.controls, mouse.Pos)}
+				if target.action != "" && target.action != showShortcuts {
+					target.entry = shown.entry
+				}
+				return target
+			})
+			switch t := a.transcript; {
+			case target.action == "":
+				return event.Result(false)
+			case target.action == showShortcuts:
+				a.ShowShortcuts()
+			case t.Focused() && target.entry == t.entries[t.selectedID()]:
+				a.handleTranscriptAction(target.action)
+			}
+			return event.Result(true)
 		},
 	})
 }
@@ -171,16 +179,26 @@ func (a *app) headerPanel() scene.Element {
 			if !ok || !mouse.Presses(input.ButtonLeft) {
 				return event.Result(false)
 			}
-			header, ok := event.Read(&shown)
-			if !ok || !header.session.current(a.lifecycle.state.context) {
-				return event.Result(true)
+			type headerTarget struct {
+				session *sessionContextLease
+				changes bool
+				origin  entryOrigin
 			}
+			target, _ := event.Read(&shown, func(header headerFrame) headerTarget {
+				target := headerTarget{session: header.session, changes: mouse.Pos.In(header.changes)}
+				if mouse.Pos.In(header.pin) {
+					target.origin = header.origin
+				}
+				return target
+			})
 			switch {
-			case mouse.Pos.In(header.changes):
+			case !target.session.current(a.lifecycle.state.context):
+				return event.Result(true)
+			case target.changes:
 				a.showWorkspaceChanges()
 				return event.Result(true)
-			case mouse.Pos.In(header.pin) && header.origin.block != "":
-				a.goToTurn(header.origin)
+			case target.origin.block != "":
+				a.goToTurn(target.origin)
 				return event.Result(true)
 			}
 			return event.Result(false)
@@ -201,7 +219,10 @@ func (a *app) planPanel() scene.Element {
 			if !ok || !mouse.Presses(input.ButtonLeft) {
 				return event.Result(false)
 			}
-			if session, ok := event.Read(&shown); ok && session.current(a.lifecycle.state.context) {
+			current, _ := event.Read(&shown, func(session *sessionContextLease) bool {
+				return session.current(a.lifecycle.state.context)
+			})
+			if current {
 				a.showPlan()
 			}
 			return event.Result(true)

@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/scope/httpguard"
 	"github.com/a2aproject/a2a-go/v2/a2a"
 )
 
@@ -35,6 +36,7 @@ type taskBinding struct {
 const (
 	refusalAgentChanged      = "agent_changed"
 	refusalAgentUnconfigured = "agent_unconfigured"
+	refusalAgentUnreachable  = "agent_unreachable"
 	refusalDiscoveryFailed   = "discovery_failed"
 	refusalEndpointRejected  = "endpoint_rejected"
 	refusalTaskUnavailable   = "task_unavailable"
@@ -98,9 +100,10 @@ func (c *connector) send(ctx context.Context, command frame.Invocation, request 
 	if !prepared.NewlyAdmitted() {
 		return prepared.Replay()
 	}
-	remote, err := client.SendMessage(ctx, message)
+	calling, sent := httpguard.WithSendTrace(ctx)
+	remote, err := client.SendMessage(calling, message)
 	if err != nil {
-		return wire.Result{}, &remoteError{operation: "send", cause: err}
+		return complete(ctx, prepared, wire.Result{}, callFailure(ctx, "send", sent(), err))
 	}
 	result, err := project(id, request.Agent, remote)
 	if err != nil {
@@ -179,9 +182,10 @@ func (c *connector) cancel(ctx context.Context, command frame.Invocation, reques
 		return complete(ctx, prepared, wire.Result{}, &frame.Refusal{Code: refusalEndpointRejected, Message: "a2a: original endpoint cannot be admitted"})
 	}
 	defer func() { err = errors.Join(err, client.Destroy()) }()
-	task, err := client.CancelTask(ctx, &a2a.CancelTaskRequest{ID: binding.TaskID})
+	calling, sent := httpguard.WithSendTrace(ctx)
+	task, err := client.CancelTask(calling, &a2a.CancelTaskRequest{ID: binding.TaskID})
 	if err != nil {
-		return wire.Result{}, &remoteError{operation: "cancel", cause: err}
+		return complete(ctx, prepared, wire.Result{}, callFailure(ctx, "cancel", sent(), err))
 	}
 	result, err := binding.project(request.RequestID, task)
 	if err != nil {
@@ -264,6 +268,15 @@ func complete(ctx context.Context, prepared *pluginstorage.Admission[wire.Result
 		return wire.Result{}, err
 	}
 	return encoded.Decode()
+}
+
+// callFailure refuses only a request that found no connection. The agent may
+// have acted on any other one.
+func callFailure(ctx context.Context, operation string, sent bool, cause error) error {
+	if sent || ctx.Err() != nil {
+		return &remoteError{operation: operation, cause: cause}
+	}
+	return &frame.Refusal{Code: refusalAgentUnreachable, Message: "a2a: the agent could not be reached and received nothing"}
 }
 
 func invalidRequest() error {

@@ -21,7 +21,7 @@ type agentReview struct {
 
 func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 	b := a.sessions
-	if d.previewID == d.currentID {
+	if b.pane.previewID == d.currentID {
 		b.dismissCatalog()
 		if parked := a.prompts.shortcut().dialog; parked != nil {
 			a.prompts.returnToForm(parked)
@@ -37,12 +37,12 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		b.refreshPreview()
 		return
 	}
-	if _, pending := b.workbench.PendingResume(d.previewID); pending {
+	if _, pending := b.workbench.PendingResume(b.pane.previewID); pending {
 		b.catalogNotice("open the agent to reconcile its previous answers")
 		return
 	}
 	session, selected := b.pane.picker.List().PresentedCurrent()
-	if !selected || session.ID != d.previewID {
+	if !selected || session.ID != b.pane.previewID {
 		b.refreshPreview()
 		return
 	}

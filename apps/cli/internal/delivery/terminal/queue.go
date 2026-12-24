@@ -55,6 +55,10 @@ func (a *app) queuePanel() scene.Element {
 		session *sessionContextLease
 		rows    []authoring.QueueEntryID
 	}
+	type queueTarget struct {
+		session *sessionContextLease
+		entry   authoring.QueueEntryID
+	}
 	var shown scene.Snapshot[queueFrame]
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.queueView.HeightForWidth),
@@ -75,12 +79,18 @@ func (a *app) queuePanel() scene.Element {
 			if !ok || !mouse.Presses(input.ButtonLeft) {
 				return event.Result(false)
 			}
-			panel, ok := event.Read(&shown)
-			if !ok || !a.lifecycle.state.context.current(panel.session) || a.prompts.parked() {
+			target, _ := event.Read(&shown, func(panel queueFrame) queueTarget {
+				target := queueTarget{session: panel.session}
+				if i := mouse.Pos.Y - 1; i >= 0 && i < len(panel.rows) {
+					target.entry = panel.rows[i]
+				}
+				return target
+			})
+			if !a.lifecycle.state.context.current(target.session) || a.prompts.parked() {
 				return event.Result(true)
 			}
-			if i := mouse.Pos.Y - 1; i >= 0 && i < len(panel.rows) {
-				a.queueEditor.editWaiting(panel.rows[i])
+			if target.entry != "" {
+				a.queueEditor.editWaiting(target.entry)
 			} else {
 				a.queueEditor.ShowQueue()
 			}

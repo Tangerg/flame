@@ -82,13 +82,21 @@ type readerPane struct {
 	footer       scene.Snapshot[readerFooter]
 }
 
-type readerFooter struct {
+// readerSelection is what the reader's own actions apply to.
+type readerSelection struct {
 	content    *base.Transcript
-	review     reviewShortcut
 	start, end base.TextPoint
-	query      string
-	rows       int
-	controls   []footerControl
+}
+
+func (r *readerPane) selected() readerSelection {
+	start, end := r.selection.Range()
+	return readerSelection{r.content, start, end}
+}
+
+type readerFooter struct {
+	footerControls
+	readerSelection
+	rows int
 }
 
 func newReaderPane(theme kit.Theme, syntax highlight.Renderer, look markdown.Look, clipboard base.Clipboard) *readerPane {
@@ -240,8 +248,7 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 	}
 	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
 	r.search.shown(frame, r.content, window, rows)
-	footer := readerFooter{content: r.content, query: r.search.Query(), rows: rows}
-	footer.start, footer.end = r.selection.Range()
+	footer := readerFooter{footerControls{query: r.search.Query()}, r.selected(), rows}
 	if height > 0 && !finding {
 		r.drawFooter(frame.View, window, &footer)
 	}

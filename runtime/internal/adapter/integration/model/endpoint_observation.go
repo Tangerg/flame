@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"iter"
 	"time"
 
@@ -255,12 +254,9 @@ func (m *streamedEndpoint) abandon(ctx context.Context, invocation modelref.Endp
 	}
 }
 
-// Deltas already reached the caller, so a provider claiming non-execution is unknown.
 func settledResponse(accumulated *chat.ResponseAccumulator, err error) (*chat.Response, error) {
-	if accumulated.HasDeltas() && coreinvocation.ClassifyFailure(err) == coreinvocation.FailureNotExecuted {
-		err = &coreinvocation.Failure{
-			Kind: coreinvocation.FailureUnknown, Cause: fmt.Errorf("model: provider reported non-execution after emitting deltas: %w", err),
-		}
+	if accumulated.HasDeltas() {
+		err = coreinvocation.OutputObserved.Reconcile(err)
 	}
 	response, responseErr := accumulated.Response()
 	if responseErr != nil {

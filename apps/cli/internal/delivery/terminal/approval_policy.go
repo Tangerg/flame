@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -119,12 +118,7 @@ func (p *approvalScreens) refresh() {
 			}
 			if p.modes.dialog.Open() {
 				items := p.choices()
-				// Opening the picker also refreshes it. Replacing identical rows
-				// would revoke the visible Enter target until the next frame.
-				if previous.defaults.Version != result.defaults.Version || previous.session.Version != result.session.Version ||
-					!slices.Equal(items, p.modes.picker.List().Items()) {
-					p.modes.picker.List().SetItems(items)
-				}
+				p.modes.picker.List().SetItems(items)
 				p.presentModes(items, previous.session.Version == "")
 			}
 		})

@@ -16,7 +16,15 @@ import (
 
 type sidebarFrame struct {
 	session *sessionContextLease
-	actions []func()
+	rows    []sidebarTarget
+}
+
+// sidebarTarget is where a row leads. Only one of the fields is set.
+type sidebarTarget struct {
+	action  keymap.Action
+	turn    entryOrigin
+	changes bool
+	file    string
 }
 
 func (a *app) turnSidebar() scene.Element {
@@ -30,19 +38,42 @@ func (a *app) turnSidebar() scene.Element {
 			if !ok || !mouse.Presses(input.ButtonLeft) {
 				return event.Result(false)
 			}
-			panel, ok := event.Read(&shown)
-			if !ok || !a.lifecycle.state.context.current(panel.session) {
-				return event.Result(true)
+			type sessionTarget struct {
+				session *sessionContextLease
+				sidebarTarget
 			}
-			if y := mouse.Pos.Y; y >= 0 && y < len(panel.actions) && mouse.Pos.X >= 2 && panel.actions[y] != nil {
-				panel.actions[y]()
+			target, _ := event.Read(&shown, func(panel sidebarFrame) sessionTarget {
+				target := sessionTarget{session: panel.session}
+				if y := mouse.Pos.Y; y >= 0 && y < len(panel.rows) && mouse.Pos.X >= 2 {
+					target.sidebarTarget = panel.rows[y]
+				}
+				return target
+			})
+			if a.lifecycle.state.context.current(target.session) {
+				a.openSidebarTarget(target.sidebarTarget)
 			}
 			return event.Result(true)
 		},
 	})
 }
 
-func (a *app) drawSidebar(view grid.View) []func() {
+func (a *app) openSidebarTarget(target sidebarTarget) {
+	switch {
+	case target.action != "":
+		a.handleConfiguredAction(target.action)
+	case target.turn != (entryOrigin{}):
+		a.goToTurn(target.turn)
+	case target.changes:
+		a.showWorkspaceChanges()
+	case target.file != "" && !a.prompts.parked():
+		a.screens.inspection.showDiff(workspace.DiffRequest{
+			Workspace: a.lifecycle.state.current.Workspace.Path, Path: target.file,
+			Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
+		})
+	}
+}
+
+func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 	w, h := view.Size()
 	if w < 3 || h < 3 {
 		return nil
@@ -54,13 +85,13 @@ func (a *app) drawSidebar(view grid.View) []func() {
 	}
 	w -= 2
 	view = view.Sub(grid.Area(2, 0, w, h))
-	rows := make([]func(), h)
+	rows := make([]sidebarTarget, h)
 	end := h
 	hint := func(action keymap.Action, label string) {
 		end--
 		keys := firstKey(a.keys.application, action)
 		kit.Split{Start: text.Of(label, theme.Muted), End: text.Of(keys, theme.Subtle)}.Draw(view.Sub(grid.Area(0, end, w, 1)))
-		rows[end] = func() { a.handleConfiguredAction(action) }
+		rows[end] = sidebarTarget{action: action}
 	}
 	if !a.prompts.parked() && h >= 6 {
 		hint(showTimeline, "Full timeline")
@@ -69,7 +100,7 @@ func (a *app) drawSidebar(view grid.View) []func() {
 	if n := min(a.activity.HeightForWidth(w), end-3); n >= 2 {
 		a.activity.Draw(view.Sub(grid.Area(0, 0, w, n)))
 		for i := range n {
-			rows[i] = a.showPlan
+			rows[i] = sidebarTarget{action: showPlan}
 		}
 		y = n + 1
 	}
@@ -82,7 +113,7 @@ func (a *app) drawSidebar(view grid.View) []func() {
 	turns := t.turns()
 	heading := fmt.Sprintf("Recent turns  %d", len(turns))
 	kit.Split{Start: text.Of(heading, theme.Heading), End: text.Of(firstKey(a.keys.application, jumpTurn)+" find", theme.Muted)}.Draw(view.Sub(grid.Area(0, y, w, 1)))
-	rows[y] = func() { a.handleConfiguredAction(jumpTurn) }
+	rows[y] = sidebarTarget{action: jumpTurn}
 	y++
 	selected := t.selectedID()
 	if selected == 0 && !t.scroll.FollowingEnd() {
@@ -104,8 +135,7 @@ func (a *app) drawSidebar(view grid.View) []func() {
 			prefix, style = theme.Glyphs.Marker+" ", theme.Accent
 		}
 		text.Of(prefix+statusLineText(line), style).Truncate(w, theme.Glyphs.Ellipsis).Draw(view, 0, y)
-		origin := turn.origin
-		rows[y] = func() { a.goToTurn(origin) }
+		rows[y] = sidebarTarget{turn: turn.origin}
 		y++
 	}
 	return rows
@@ -117,14 +147,13 @@ func (a *app) showWorkspaceChanges() {
 	}
 }
 
-func (a *app) drawChangedFiles(view grid.View, rows []func()) {
+func (a *app) drawChangedFiles(view grid.View, rows []sidebarTarget) {
 	w, _ := view.Size()
 	theme := a.appearance.theme
 	changes := a.header.changes
-	root := a.lifecycle.state.current.Workspace.Path
 	title := fmt.Sprintf("Changes  %d", len(changes))
 	kit.Split{Start: text.Of(title, theme.Heading), End: text.Of("/changes", theme.Accent)}.Draw(view.Sub(grid.Area(0, 0, w, 1)))
-	rows[0] = a.showWorkspaceChanges
+	rows[0] = sidebarTarget{changes: true}
 	for i, change := range changes[:len(rows)-1] {
 		stat := change.Stat()
 		if stat == "" {
@@ -134,12 +163,6 @@ func (a *app) drawChangedFiles(view grid.View, rows []func()) {
 			Start: text.Of(statusLineText(change.Path), theme.Text), End: text.Of(stat, theme.Muted),
 			Gap: 1, Ellipsis: theme.Glyphs.Ellipsis,
 		}.Draw(view.Sub(grid.Area(0, i+1, w, 1)))
-		rows[i+1] = func() {
-			if !a.prompts.parked() {
-				a.screens.inspection.showDiff(workspace.DiffRequest{
-					Workspace: root, Path: change.Path, Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
-				})
-			}
-		}
+		rows[i+1] = sidebarTarget{file: change.Path}
 	}
 }

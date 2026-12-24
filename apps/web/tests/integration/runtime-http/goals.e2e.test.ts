@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { asRunId, asSessionId, RpcError } from "@flame/runtime-client";
-import { createProviderGate, unavailableProviderStatus } from "./fakeProvider";
+import { createProviderGate } from "./fakeProvider";
 import { awaitRun, watchGoal, within, sessionKey, answerText } from "./observation";
 import { installationTarget } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
@@ -14,9 +14,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     const sessionId = asSessionId(card.session.id);
     const address = { sessionId, historyId: card.session.historyId };
     const { version: slotVersion } = await client.goals.get(address);
-    const gate = createProviderGate("E2E_GOAL_QUEUED_BEFORE_FAILURE", {
-      failure: unavailableProviderStatus,
-    });
+    const gate = createProviderGate("E2E_GOAL_QUEUED_BEFORE_FAILURE", { failure: "lostReply" });
     fixture.providerGate = gate;
     try {
       const started = await client.runs.start({
