@@ -40,7 +40,9 @@ backend.implement(
     });
   },
 );
-backend.tool(
+// This fixture retains nothing, so a lost answer leaves the call unknown.
+backend.toolReceipts(() => ({}));
+backend.commandTool(
   {
     name: "usage_probe",
     title: "Read usage details",

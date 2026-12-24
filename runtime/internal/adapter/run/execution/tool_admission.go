@@ -23,19 +23,18 @@ func (o *observedInteractionTool) authorizationRequest(callID string, arguments 
 	return ToolAuthorizationRequest{
 		SessionID: o.start.SessionID, WorkspaceCWD: o.start.WorkspaceCWD,
 		CallID: callID, Tool: o.ref, Title: definition.Title, QualifiedName: definition.Name != o.ref.ModelName(),
-		SourceFingerprint: o.sourceFingerprint, InputSchema: string(o.binding.Contract().Definition().InputSchema.JSON()), Arguments: arguments,
+		SourceFingerprint: o.sourceFingerprint, InputSchema: string(definition.InputSchema.JSON()), Arguments: arguments,
 		FileMutation: fileMutationScope(o.inner, arguments, o.start.CWD),
 	}
 }
 
 func (o *observedInteractionTool) bindCall(arguments tool.Arguments, admission toolcontract.Admission) (preparedCall, error) {
-	contract := o.binding.Contract()
-	invocation, err := contract.Prepare(toolcontract.Request{Name: contract.Name(), Arguments: arguments.Canonical()}, admission)
+	invocation, err := o.contract.Prepare(toolcontract.Request{Name: o.contract.Name(), Arguments: arguments.Canonical()}, admission)
+	if rejection, rejected := toolcontract.ClassifyInputRejection(err); rejected {
+		return refuseCall(arguments, "invalid effective arguments: "+rejection.Message()), nil
+	}
 	if err != nil {
-		if rejection, ok := toolcontract.ClassifyInputRejection(err); ok {
-			return refuseCall(arguments, "invalid effective arguments: "+rejection.Message())
-		}
-		return preparedCall{}, hostFailure(fmt.Errorf("execution: prepare Tool %q invocation: %w", contract.Name(), err))
+		return preparedCall{}, fmt.Errorf("prepare the invocation: %w", err)
 	}
 	return preparedCall{arguments: arguments, invocation: invocation}, nil
 }
@@ -43,16 +42,16 @@ func (o *observedInteractionTool) bindCall(arguments tool.Arguments, admission t
 func (o *observedInteractionTool) admit(ctx context.Context, callID string, arguments tool.Arguments, admission toolcontract.Admission) (toolAdmission, error) {
 	hook, err := o.hooks.BeforeToolUse(ctx, InteractionToolHookInput{
 		SessionID: o.start.SessionID, CWD: o.start.CWD, WorkspaceCWD: o.start.WorkspaceCWD,
-		ToolName: o.binding.Contract().Name(), Arguments: arguments,
+		ToolName: o.contract.Name(), Arguments: arguments,
 	})
 	if err != nil {
-		return toolAdmission{}, hostFailure(fmt.Errorf("execution: run pre-Tool hook: %w", err))
+		return toolAdmission{}, fmt.Errorf("run the hooks before it: %w", err)
 	}
 	if hook.arguments != nil {
 		arguments = *hook.arguments
 	}
 	if hook.reason != "" {
-		return deniedAdmission(arguments, hook.reason)
+		return toolAdmission{call: refuseCall(arguments, hook.reason)}, nil
 	}
 	call, err := o.bindCall(arguments, admission)
 	if err != nil || call.failure != nil {
@@ -61,29 +60,24 @@ func (o *observedInteractionTool) admit(ctx context.Context, callID string, argu
 	request := o.authorizationRequest(callID, arguments)
 	request.RequireApproval = hook.requireApproval
 	decision, err := o.authorize(ctx, &request)
+	if errors.Is(err, tool.ErrInvalidArguments) {
+		return toolAdmission{call: refuseCall(arguments, "invalid effective arguments: "+run.Diagnostic(err))}, nil
+	}
 	if err != nil {
-		if errors.Is(err, tool.ErrInvalidArguments) {
-			return deniedAdmission(arguments, "invalid effective arguments: "+run.Diagnostic(err))
-		}
-		return toolAdmission{}, hostFailure(fmt.Errorf("execution: authorize Tool %q: %w", o.binding.Contract().Name(), err))
+		return toolAdmission{}, fmt.Errorf("authorize it: %w", err)
 	}
 	if decision.reason != "" {
-		return deniedAdmission(arguments, decision.reason)
+		return toolAdmission{call: refuseCall(arguments, decision.reason)}, nil
 	}
 	if decision.approval != nil {
 		if err := validateToolApprovalPrompt(request, *decision.approval); err != nil {
-			return toolAdmission{}, hostFailure(err)
+			return toolAdmission{}, err
 		}
 		return toolAdmission{call: call, prompt: decision.approval, forced: request.RequireApproval}, nil
 	}
 	// Passing a required approval means a remembered rule approved this script.
 	call.approved = request.RequireApproval || request.ScriptRequiresApproval
 	return toolAdmission{call: call}, nil
-}
-
-func deniedAdmission(arguments tool.Arguments, reason string) (toolAdmission, error) {
-	call, err := refuseCall(arguments, reason)
-	return toolAdmission{call: call}, err
 }
 
 func (o *observedInteractionTool) authorize(ctx context.Context, request *ToolAuthorizationRequest) (ToolAuthorizationDecision, error) {

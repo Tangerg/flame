@@ -5,7 +5,8 @@ export type FailurePhase =
   | "service"
   | "uncaught exception"
   | "unhandled rejection"
-  | "cleanup";
+  | "cleanup"
+  | "call";
 
 const maximumDiagnosticBytes = 8 << 10;
 const maximumErrors = 16;

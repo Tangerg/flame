@@ -22,6 +22,7 @@ import {
   type Provider,
 } from "@frame/sdk/node";
 import type { Capability, Method } from "./contract.ts";
+import { failureDiagnostic } from "./diagnostic.ts";
 import type { CommandReply } from "./reply.ts";
 import type {
   CallOutputCitation,
@@ -139,6 +140,11 @@ export type ToolMedia = ReadonlyWire<CallOutputMedia>;
 // An absent result means the backend retains no outcome for the call.
 export type ToolReceipt = ReadonlyWire<MethodOutputs["receipt"]>;
 
+// Returns undefined for a call the backend never admitted.
+type ToolReceiptReader = (
+  request: ReceiptRequest,
+) => Awaitable<ToolReceipt | undefined>;
+
 // A JSON Schema whose instances are objects, as Scope requires of Tool input.
 export interface ObjectSchema {
   readonly type: "object";
@@ -151,9 +157,12 @@ export interface ToolDescriptor {
   readonly description: string;
   readonly inputSchema: ObjectSchema;
   readonly outputSchema?: ObjectSchema;
-  // Omitted for a Tool whose effect is neither safe nor idempotent.
-  readonly effect?: "safe" | "idempotent";
 }
+
+type ToolHandler = (
+  context: CallContext,
+  input: unknown,
+) => Awaitable<ToolResult>;
 
 export type StreamFrame<C, R> =
   { kind: "chunk"; value: C } | { kind: "result"; value: R };
@@ -183,13 +192,11 @@ interface Bound {
 }
 
 interface BoundTool {
+  readonly kind: "query" | "command";
   readonly definition: unknown;
   readonly admitInput: (value: unknown) => unknown;
   readonly admitOutput?: (value: unknown) => unknown;
-  readonly handler: (
-    context: CallContext,
-    input: unknown,
-  ) => Awaitable<ToolResult>;
+  readonly handler: ToolHandler;
 }
 
 export function requirementSlot(
@@ -225,15 +232,33 @@ export function originalCommand(context: CallContext): CommandEvidence {
   return context.command;
 }
 
+function toolFailure(
+  failureKind: NonNullable<ToolResult["failureKind"]>,
+  text: string,
+): ToolResult {
+  return { output: { content: [{ kind: "text", text }] }, failureKind };
+}
+
 export function refusedTool(
   refusal: Pick<Refusal, "code" | "message">,
 ): ToolResult {
-  return {
-    output: {
-      content: [{ kind: "text", text: refusal.code + ": " + refusal.message }],
-    },
-    failureKind: "rejected",
-  };
+  return toolFailure("rejected", refusal.code + ": " + refusal.message);
+}
+
+// Only a refusal's message is public. The log names the category and location
+// of the cause the caller cannot read.
+function report(cause: unknown, signal: AbortSignal): void {
+  const hidden = cause instanceof Refusal ? cause.cause : cause;
+  if (hidden !== undefined && !signal.aborted)
+    process.stderr.write(failureDiagnostic("call", hidden));
+}
+
+// Frame would report any other error as an unknown outcome, which ends the
+// whole Run tree as lost.
+function failedTool(name: string, cause: unknown): ToolResult {
+  return cause instanceof Refusal
+    ? refusedTool(cause)
+    : toolFailure("failed", `tool "${name}" failed`);
 }
 
 // A backend is the Frame unit `backend/<name>`. Besides its contributions it
@@ -246,8 +271,11 @@ export class Backend {
   readonly #requirements = new Map<string, Capability>();
   readonly #methods = new Map<string, Bound>();
   readonly #tools = new Map<string, BoundTool>();
+  // The command Tools still running. Frame answers a canceled caller before
+  // the command has ended.
+  readonly #running = new Map<string, Promise<void>>();
   #receipts?: ReceiptReader;
-  #toolReceipts?: (request: ReceiptRequest) => Awaitable<ToolReceipt>;
+  #toolReceipts?: ToolReceiptReader;
   #setup?: (context: SetupContext) => Awaitable<void>;
   #served = false;
 
@@ -321,13 +349,24 @@ export class Backend {
     this.#register({ method, decode, stream: handler as Bound["stream"] });
   }
 
-  tool(
+  // A query changes nothing, so an error of it is a failure the model reads.
+  queryTool(descriptor: ToolDescriptor, handler: ToolHandler): void {
+    this.#tool("query", descriptor, handler);
+  }
+
+  // A command leaves a receipt, the only evidence of what an interrupted call
+  // did. After an error that is not a refusal, that receipt decides.
+  commandTool(descriptor: ToolDescriptor, handler: ToolHandler): void {
+    this.#tool("command", descriptor, handler);
+  }
+
+  #tool(
+    kind: BoundTool["kind"],
     descriptor: ToolDescriptor,
-    handler: (context: CallContext, input: unknown) => Awaitable<ToolResult>,
+    handler: ToolHandler,
   ): void {
     this.#assertOpen();
-    const { name, title, description, effect, inputSchema, outputSchema } =
-      descriptor;
+    const { name, title, description, inputSchema, outputSchema } = descriptor;
     if (
       !validName(name) ||
       this.#tools.has(name) ||
@@ -340,11 +379,12 @@ export class Backend {
     const input = freezeJSON(inputSchema);
     const output = freezeJSON(outputSchema);
     this.#tools.set(name, {
+      kind,
       definition: {
         name,
         title,
         description,
-        ...(effect === undefined ? {} : { effect }),
+        ...(kind === "query" ? { effect: "safe" } : {}),
         input_schema: input,
         ...(output === undefined ? {} : { output_schema: output }),
       },
@@ -360,9 +400,7 @@ export class Backend {
     this.#receipts = handler;
   }
 
-  toolReceipts(
-    handler: (request: ReceiptRequest) => Awaitable<ToolReceipt>,
-  ): void {
+  toolReceipts(handler: ToolReceiptReader): void {
     this.#assertOpen();
     this.#toolReceipts = handler;
   }
@@ -393,12 +431,24 @@ export class Backend {
     input: unknown,
     frame: FrameCallContext<unknown>,
   ): Promise<unknown> {
-    frame.signal.throwIfAborted();
-    const context = callContext(frame, bound.method.descriptor.name, input);
-    const decoded = bound.decode(input);
-    if (bound.handler) return await bound.handler(context, decoded);
+    try {
+      frame.signal.throwIfAborted();
+      const context = callContext(frame, bound.method.descriptor.name, input);
+      const decoded = bound.decode(input);
+      if (bound.handler) return await bound.handler(context, decoded);
+      return await this.#stream(bound.stream!(context, decoded), frame);
+    } catch (cause) {
+      report(cause, frame.signal);
+      throw cause;
+    }
+  }
+
+  async #stream(
+    parts: AsyncIterable<StreamFrame<unknown, unknown>>,
+    frame: FrameCallContext<unknown>,
+  ): Promise<unknown> {
     let final: { value: unknown } | undefined;
-    for await (const part of bound.stream!(context, decoded)) {
+    for await (const part of parts) {
       if (final)
         throw new Error("plugin: stream continued after its final result");
       if (part.kind === "result") final = { value: part.value };
@@ -419,50 +469,89 @@ export class Backend {
     try {
       admitted = bound.admitInput(call.arguments);
     } catch (cause) {
-      return {
-        output: {
-          content: [
-            {
-              kind: "text",
-              text:
-                cause instanceof Error
-                  ? cause.message
-                  : "invalid Tool arguments",
-            },
-          ],
-        },
-        failureKind: "rejected",
-      };
+      return toolFailure(
+        "rejected",
+        cause instanceof Error ? cause.message : "invalid Tool arguments",
+      );
     }
     const context = callContext(frame, call.name, admitted, call.context);
-    let result: ToolResult;
+    if (bound.kind === "command")
+      return this.#callCommand(bound, context, admitted);
     try {
-      result = await bound.handler(context, admitted);
+      return await this.#runTool(bound, context, admitted);
     } catch (cause) {
-      if (cause instanceof Refusal) return refusedTool(cause);
-      throw cause;
+      report(cause, context.signal);
+      return failedTool(call.name, cause);
     }
+  }
+
+  async #runTool(
+    bound: BoundTool,
+    context: CallContext,
+    input: unknown,
+  ): Promise<ToolResult> {
+    const result = await bound.handler(context, input);
     if (result.failureKind === undefined && bound.admitOutput)
       bound.admitOutput(result.output.details);
     return result;
   }
 
+  async #callCommand(
+    bound: BoundTool,
+    context: CallContext,
+    input: unknown,
+  ): Promise<ToolResult> {
+    const { id, method, inputDigest } = originalCommand(context);
+    if (this.#running.has(id))
+      throw new Error("plugin: the command is still running");
+    const ended = Promise.withResolvers<void>();
+    this.#running.set(id, ended.promise);
+    try {
+      // A receipt read before the command began has already answered that it
+      // never took effect.
+      context.signal.throwIfAborted();
+      return await this.#runTool(bound, context, input);
+    } catch (cause) {
+      report(cause, context.signal);
+      if (cause instanceof Refusal) return refusedTool(cause);
+      const receipt = await this.#toolReceipts!({ id, method, inputDigest });
+      if (!receipt) return failedTool(method, cause);
+      if (!receipt.result) throw cause;
+      return receipt.result;
+    } finally {
+      this.#running.delete(id);
+      ended.resolve();
+    }
+  }
+
+  // A caller asks for a receipt after its call returned. Frame has then aborted
+  // a call that is still running, so one that has not begun cannot take effect.
+  async #toolReceipt(value: unknown): Promise<ToolReceipt> {
+    const request = receiptRequest(value);
+    if (this.#tools.get(request.method)?.kind !== "command") return {};
+    await this.#running.get(request.id);
+    const receipt = await this.#toolReceipts!(request);
+    return (
+      receipt ?? {
+        result: toolFailure("failed", "the call ended before it took effect"),
+      }
+    );
+  }
+
   #toolHandlers() {
+    const tools = [...this.#tools.values()];
+    if (!this.#toolReceipts && tools.some(({ kind }) => kind === "command"))
+      throw new Error("plugin: command Tools require toolReceipts");
     const catalog = freezeJSON({
       ...(this.#toolSummary === undefined
         ? {}
         : { summary: this.#toolSummary }),
-      tools: [...this.#tools.values()].map((tool) => tool.definition),
+      tools: tools.map((tool) => tool.definition),
     });
-    const receipts = this.#toolReceipts;
     return toolsContract.implement({
       list: () => catalog,
       call: (input, frame) => this.#callTool(input, frame),
-      receipt: (request) => {
-        if (!receipts)
-          throw new Error("plugin: backend retains no Tool outcome");
-        return receipts(receiptRequest(request));
-      },
+      receipt: (request) => this.#toolReceipt(request),
     });
   }
 

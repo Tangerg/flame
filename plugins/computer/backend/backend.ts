@@ -110,7 +110,7 @@ export function createBackend(
   backend.receipts((request) => receipts.receipt(request));
   backend.toolReceipts((request) => receipts.toolReceipt(request));
 
-  backend.tool(
+  backend.queryTool(
     {
       name: "context",
       title: "Read computer session details",
@@ -119,7 +119,6 @@ export function createBackend(
         "Start here before using computer_js or computer_reset. Read the instructions and the js and js_reset schemas in tools. Copy session_id, worker_id and surface_digest exactly. Refresh this context after a reset, a session or worker change, or loss of the full instructions.\n\n" +
         "Only the user can open a time-limited session in the Computer use view. Check host to identify the computer running Flame. It may differ from the user's chat device.",
       inputSchema: z.toJSONSchema(schemas.empty) as { type: "object" },
-      effect: "safe",
     },
     (context) => {
       context.signal.throwIfAborted();
@@ -184,7 +183,7 @@ export function createBackend(
     },
   ] as const) {
     const input = z.strictObject({ ...identity, arguments: args });
-    backend.tool(
+    backend.commandTool(
       {
         name,
         title,

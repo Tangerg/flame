@@ -4,6 +4,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -22,7 +23,7 @@ type toolCallCapture struct {
 }
 
 type toolCallCaptureWire struct {
-	Receipt           *toolReceiptEvidence `json:"receipt,omitzero"`
+	Receipt           *toolReceiptEvidence `json:"receipt"`
 	ProcessID         scoperun.ProcessID   `json:"processId"`
 	CallID            string               `json:"callId"`
 	ModelCallSequence uint64               `json:"modelCallSequence"`
@@ -108,29 +109,42 @@ func (t toolCallCapture) validate() error {
 	return nil
 }
 
-func (i *interactionSession) rememberToolMetadata(metadata toolCallMetadata) error {
-	if err := metadata.validate(); err != nil {
+// captureToolCall holds how a call entered the product until its result is
+// published. A Delegate call holds its own start.
+func (i *interactionSession) captureToolCall(capture toolCallCapture) error {
+	if err := capture.validate(); err != nil {
 		return err
 	}
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
+	if _, duplicate := i.state.toolMetadata[capture.Start.CallID]; duplicate {
+		return errors.New("execution: Tool call has already started")
+	}
 	if i.state.toolMetadata == nil {
 		i.state.toolMetadata = make(map[string]toolCallMetadata)
 	}
-	if previous, duplicate := i.state.toolMetadata[metadata.Start.CallID]; duplicate {
-		if previous.Receipt == nil || previous.presentation != nil || metadata.presentation == nil ||
-			previous.Start != metadata.Start || previous.MemberID != metadata.MemberID || previous.ProcessID != metadata.ProcessID {
-			return errors.New("execution: pending call metadata already exists")
-		}
-		metadata.toolCallCapture = previous.toolCallCapture
-	}
-	i.state.toolMetadata[metadata.Start.CallID] = metadata
+	i.state.toolMetadata[capture.Start.CallID] = toolCallMetadata{toolCallCapture: capture}
 	return nil
 }
 
-// toolResult projects a settled call to the fact that publishes it. Scope
-// settles some calls directly, including canceled delegates: then only the
-// committed output is public, and a Tool failure's cause stays diagnostic.
+func (i *interactionSession) presentToolCall(callID string, presentation runs.ToolPresentation) {
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
+	metadata := i.state.toolMetadata[callID]
+	metadata.presentation = &presentation
+	i.state.toolMetadata[callID] = metadata
+}
+
+// suspendToolCall forgets a call that asks for input: the answer starts it again.
+func (i *interactionSession) suspendToolCall(callID string) {
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
+	delete(i.state.toolMetadata, callID)
+}
+
+// toolResult projects a settled call to the fact that publishes it. A call that
+// never ran or that Scope settled itself has no presentation: its committed
+// output is all there is to show.
 func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, runs.ToolResultCommitted, error) {
 	entry, member := call.entry, i.executorMember(call.process)
 	start, presentation, err := i.settledStart(call, member)
@@ -148,11 +162,9 @@ func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, 
 		}
 	}
 	published := *presentation
-	switch detail, _ := entry.Result.Output.Text(); entry.Disposition {
-	case interaction.ResultRejected:
-		published.Failure = &tool.Failure{Kind: tool.FailureRejected, Detail: detail}
-	case interaction.ResultFailed:
-		published.Failure = &tool.Failure{Kind: tool.FailureExecution, Detail: detail}
+	if kind := call.failureKind(); kind != "" {
+		detail, _ := entry.Result.Output.Text()
+		published.Failure = &tool.Failure{Kind: kind, Detail: detail}
 	}
 	encoded, err := json.Marshal(entry, json.Deterministic(true))
 	if err != nil {
@@ -165,29 +177,28 @@ func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, 
 	}, nil
 }
 
-// settledStart finds how a settled call entered the product: as its Tool
-// prepared it or, for a proposal Scope rejected before any Tool observed it, as
-// the captured offer names it.
+// settledStart finds how a settled call entered the product: as it started or,
+// for a proposal nothing started, as the captured offer names it.
 func (i *interactionSession) settledStart(call settledCall, member runs.ExecutorMember) (runs.ToolCallStarted, *runs.ToolPresentation, error) {
+	if call.delegate != nil {
+		return call.delegate.toolStart(), nil, nil
+	}
 	identity, err := call.identity()
 	if err != nil {
 		return runs.ToolCallStarted{}, nil, err
 	}
 	i.state.mu.Lock()
-	metadata, prepared := i.state.toolMetadata[identity.String()]
+	metadata, started := i.state.toolMetadata[identity.String()]
 	i.state.mu.Unlock()
-	if prepared {
+	if started {
 		if metadata.MemberID != member.MemberID || metadata.ProcessID != call.process {
 			return runs.ToolCallStarted{}, nil, errors.New("execution: result metadata belongs to another member")
-		}
-		if metadata.presentation == nil && metadata.Receipt != nil {
-			return runs.ToolCallStarted{}, nil, errors.New("execution: captured Tool settled without its presentation")
 		}
 		return metadata.Start, metadata.presentation, nil
 	}
 	proposed := call.entry.Call
-	if call.entry.Disposition != interaction.ResultRejected {
-		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: known Tool result %q lost its product metadata", proposed.ID)
+	if call.entry.Disposition == interaction.ResultSucceeded {
+		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: successful Tool call %q never started", proposed.ID)
 	}
 	start := runs.ToolCallStarted{
 		CallID: identity.String(), SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
@@ -214,12 +225,14 @@ func (i *interactionSession) settledStart(call settledCall, member runs.Executor
 	return start, nil, nil
 }
 
-func (i *interactionSession) retirePublishedToolMetadata(facts []runs.ExecutorEvent) {
+// retireToolCalls drops what a committed step made useless. A receipt stays past
+// its result, because a recovery that replays the call has to find it.
+func (i *interactionSession) retireToolCalls(change treeChange, published []runs.ExecutorEvent) {
 	i.state.mu.Lock()
 	var delegates []*managedDelegateCall
-	for _, fact := range facts {
-		result, published := fact.Payload.(runs.ToolResultCommitted)
-		if !published {
+	for _, fact := range published {
+		result, settled := fact.Payload.(runs.ToolResultCommitted)
+		if !settled {
 			continue
 		}
 		id := result.Start.CallID
@@ -235,6 +248,9 @@ func (i *interactionSession) retirePublishedToolMetadata(facts []runs.ExecutorEv
 				break
 			}
 		}
+	}
+	for _, exit := range change.records[scoperun.Exited]() {
+		maps.DeleteFunc(i.state.toolMetadata, func(_ string, metadata toolCallMetadata) bool { return metadata.ProcessID == exit.Process })
 	}
 	i.state.mu.Unlock()
 	for _, managed := range delegates {
@@ -254,20 +270,20 @@ func (i *interactionSession) retireToolReceiptPrefix(memberID string) {
 	}
 }
 
-func decodeToolCalls(values []toolCallCaptureWire, processes handoffProgress) (map[string]toolCallMetadata, error) {
-	metadata := make(map[string]toolCallMetadata, len(values))
+func decodeRecoverableToolCalls(values []toolCallCaptureWire, processes handoffProgress) (map[string]toolCallCapture, error) {
+	recoverable := make(map[string]toolCallCapture, len(values))
 	previous := ""
 	for _, encoded := range values {
 		member, found := processes.member(encoded.ProcessID)
-		if !found || encoded.CallID <= previous {
-			return nil, errors.New("execution: noncanonical or foreign Tool metadata")
+		if !found || encoded.CallID <= previous || encoded.Receipt == nil {
+			return nil, errors.New("execution: noncanonical, foreign or unrecoverable Tool call")
 		}
-		value := encoded.capture(member)
-		if err := value.validate(); err != nil {
+		capture := encoded.capture(member)
+		if err := capture.validate(); err != nil {
 			return nil, err
 		}
-		previous = value.Start.CallID
-		metadata[previous] = toolCallMetadata{toolCallCapture: value}
+		previous = capture.Start.CallID
+		recoverable[previous] = capture
 	}
-	return metadata, nil
+	return recoverable, nil
 }

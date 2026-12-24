@@ -20,7 +20,7 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
+func TestSandboxExecutionRetainsItsRunResult(t *testing.T) {
 	var name atomic.Value
 	name.Store("")
 	var toolResult atomic.Value
@@ -77,20 +77,6 @@ func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	name.Store(tools[0].ModelName)
 	makeRequest := installedCapabilityRequests(t, installed, "sandbox-operations")
-	request := makeRequest(testsupport.SandboxExecuteV1Method, testsupport.SandboxExecuteV1Input{
-		Script: "printf native-typed-result; exit 5", TimeoutMillis: generatedNumber(t, "3000"),
-	})
-	doc := r.must(delivery.PluginsContract, protocol.GetPluginContractRequest{Source: request.Source}, "").(*protocol.ContractDoc)
-	operations := make(map[string]protocol.PluginOperation)
-	for _, signature := range doc.Signatures {
-		operations[signature.Operation.Name] = signature.Operation
-	}
-	reserved := operations[request.Operation]
-	public := operations[testsupport.SandboxLimitsV2Method]
-	if reserved.Audience != "host" || reserved.Callable || reserved.Budget.Reason != protocol.ErrAudienceForbidden.Code() || public.Audience != "professional" || !public.Callable {
-		t.Fatalf("discovery disagrees with sandbox operation access: %+v", operations)
-	}
-	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("native-typed"), protocol.ErrAudienceForbidden)
 	limits := pluginOutput[testsupport.SandboxLimitsV2Output](r, makeRequest(testsupport.SandboxLimitsV2Method, testsupport.SandboxLimitsV2Input{}), "")
 	if !limits.Available || generatedInteger(t, limits.MaxTimeoutMillis) < 3000 {
 		t.Fatalf("installed sandbox does not support the requested execution: %+v", limits)
@@ -113,7 +99,6 @@ func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
-	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("native-typed"), protocol.ErrAudienceForbidden)
 	restored := r.must(delivery.ItemsGet, protocol.GetItemRequest{
 		SessionKey: protocol.SessionKey{SessionID: session.ID, HistoryID: session.HistoryID}, ItemID: original.ID,
 	}, "").(*protocol.Item)

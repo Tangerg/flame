@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/codeintel/internal/analyzer"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type lspInput struct {
@@ -124,21 +123,15 @@ type lspRunner struct {
 	analyzer *analyzer.Analyzer
 }
 
-func newQuery(ci *analyzer.Analyzer) (toolcontract.Tool, error) {
-	t := &lspRunner{analyzer: ci}
-	return pluginsdk.NewTool[lspInput, string](
-		pluginsdk.ToolConfig{Name: "lsp", Title: "Look up code symbols and diagnostics", Description: lspDescription, Effect: toolcontract.EffectSafe},
-		func(ctx context.Context, input lspInput) (string, error) {
-			result, err := t.query(ctx, input)
-			return result, pluginsdk.DefiniteToolFailure(err)
-		},
-	)
+func newQuery(ci *analyzer.Analyzer) (pluginsdk.Tool, error) {
+	runner := &lspRunner{analyzer: ci}
+	return pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: "lsp", Title: "Look up code symbols and diagnostics", Description: lspDescription}, runner.query)
 }
 
 func (l *lspRunner) query(ctx context.Context, in lspInput) (string, error) {
 	query, err := in.normalize()
 	if err != nil {
-		return "", pluginsdk.DefiniteToolFailure(err)
+		return "", err
 	}
 	captured, err := pluginsdk.ToolContextFromContext(ctx)
 	if err != nil {

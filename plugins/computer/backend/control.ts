@@ -10,7 +10,6 @@ import {
   parseJSON,
   originalCommand,
   type CallContext,
-  type CommandReply,
   type Invocation,
   type ToolResult,
 } from "@flame/backend-sdk";
@@ -45,6 +44,7 @@ import { Session } from "./session";
 import type { Configuration } from "./configuration";
 import { Cua } from "./cua";
 import { refusal } from "./refusal";
+import { deliverable } from "./tool-result";
 
 export type EngineConnection = Pick<Engine, "surface" | "call" | "close">;
 export type ConnectEngine = (
@@ -257,17 +257,34 @@ export class Control {
       return admitted.record;
     }
     try {
-      let reply: CommandReply;
+      let value: unknown;
       try {
-        reply = { value: await action(original.id) };
+        value = await action(original.id);
       } catch (cause) {
-        if (!(cause instanceof Refusal)) throw cause;
-        reply = { failure: { code: cause.code, message: cause.message } };
+        const failure = this.#refused(original.id, cause, context.signal);
+        const { code, message } = failure;
+        this.#receipts.settle(original, { failure: { code, message } });
+        throw failure;
       }
-      return this.#receipts.settle(original, reply);
+      return this.#receipts.settle(original, { value });
     } finally {
       this.#changed();
     }
+  }
+
+  // An operation that was never dispatched left the desktop unchanged. The
+  // outcome of any other one stays with its receipt.
+  #refused(id: string, cause: unknown, signal: AbortSignal): Refusal {
+    if (cause instanceof Refusal) return cause;
+    if (this.#receipts.read(id)?.dispatched) throw cause;
+    const failure = signal.aborted
+      ? refusal("canceled", "computer operation canceled before dispatch")
+      : refusal(
+          "operation_failed",
+          "computer operation failed before dispatch",
+        );
+    failure.cause = cause;
+    return failure;
   }
 
   async #command<T>(
@@ -581,12 +598,12 @@ export class Control {
       }
       context.signal.throwIfAborted();
       resource.lifetime.signal.throwIfAborted();
-      this.#receipts.markDispatched(id);
       return engine.call(input.tool, args, {
         sessionId: resource.session.id,
         turnId: randomUUID(),
         callId: id,
         signal: AbortSignal.any([context.signal, resource.lifetime.signal]),
+        onDispatch: () => this.#receipts.markDispatched(id),
       });
     });
     resource.work = work;
@@ -603,12 +620,7 @@ export class Control {
       return result;
     } catch (cause) {
       this.#retire(resource, "engine");
-      if (cause instanceof Refusal && !this.#receipts.read(id)?.dispatched)
-        throw cause;
-      throw new Error(
-        "computer: original external operation outcome remains unconfirmed",
-        { cause },
-      );
+      throw cause;
     } finally {
       this.#changed();
     }
@@ -622,9 +634,8 @@ export class Control {
   }
 
   async tool(context: CallContext, input: ToolInput): Promise<ToolResult> {
-    const outcome = await this.#invoke(
-      context,
-      async (id) => (await this.#execute(context, input, id)).result,
+    const outcome = await this.#invoke(context, async (id) =>
+      deliverable((await this.#execute(context, input, id)).result),
     );
     if (outcome.kind !== "tool") throw new Error("computer: expected a Tool");
     return outcome.result;

@@ -220,7 +220,7 @@ func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 		return reduction{}, fmt.Errorf("%w: retain unsettled model output: %w", errReducerInvariant, err)
 	}
 	out.commit.ModelInvocations = modelInvocations
-	if err := r.abandonTools(&out); err != nil {
+	if err := r.abandonTools(&out, ended.Ending); err != nil {
 		return reduction{}, fmt.Errorf("%w: abandon tools: %w", errReducerInvariant, err)
 	}
 	terminal, err := r.finishedRun(ended.Ending, ended.unresolvedEffects)

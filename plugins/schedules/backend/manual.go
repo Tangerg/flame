@@ -14,6 +14,7 @@ import (
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -36,7 +37,7 @@ func (t toolCommands) run(ctx context.Context, command frame.Invocation, input w
 }
 
 func (t toolCommands) captureManual(ctx context.Context, invocation framecall.Invocation, command frame.Invocation, input wire.ItemInput) (result schedule.RunReference, err error) {
-	receipt, err := pluginstorage.ReadReceipt(ctx, t.db, pluginsdk.ReceiptRequest{
+	receipt, _, err := pluginstorage.ReadReceipt(ctx, t.db, pluginsdk.ReceiptRequest{
 		ID: pluginsdk.CommandID(command.CommandID()), Method: command.Member(), InputDigest: command.Input().Digest(),
 	})
 	if err != nil {
@@ -51,7 +52,7 @@ func (t toolCommands) captureManual(ctx context.Context, invocation framecall.In
 	}
 	admission := manualAdmission{store: t.store, command: command, scheduleID: input.ID, invocation: invocation, scope: runs.scope}
 	if err := t.db.RunInTx(ctx, func(ctx context.Context) error { return admission.admit(ctx, t.db) }); err != nil {
-		return result, errors.Join(frame.ErrOutcomeUnknown, err)
+		return result, err
 	}
 	if admission.refusal != nil {
 		return result, admission.refusal
@@ -63,7 +64,9 @@ func (t toolCommands) captureManual(ctx context.Context, invocation framecall.In
 	if captured.Invocation() != invocation || captured.CommandID() != command.CommandID() || captured.ScheduleID() != input.ID {
 		return result, errors.New("schedules: manual request differs from its original capture")
 	}
-	return runs.dispatchManual(ctx, t.store, captured, admission.prepared)
+	// The worker would finish a captured run anyway, so the caller can no longer
+	// interrupt it.
+	return runs.dispatchManual(context.WithoutCancel(ctx), t.store, captured, admission.prepared)
 }
 
 func (h remoteRuns) dispatchManual(ctx context.Context, store *sqlite.ScheduleStore, request schedule.ManualRun, command *pluginstorage.Admission[schedule.RunReference]) (schedule.RunReference, error) {
@@ -71,6 +74,9 @@ func (h remoteRuns) dispatchManual(ctx context.Context, store *sqlite.ScheduleSt
 		return command.ReplayWith(decodeRunReference)
 	}
 	reference, err := h.admit(ctx, request)
+	if problem, refused := hostRefusal(err); refused {
+		return refuseManual(ctx, command, problem)
+	}
 	if err != nil {
 		return schedule.RunReference{}, err
 	}
@@ -78,6 +84,17 @@ func (h remoteRuns) dispatchManual(ctx context.Context, store *sqlite.ScheduleSt
 		return schedule.RunReference{}, err
 	}
 	return reference, nil
+}
+
+func refuseManual(ctx context.Context, command *pluginstorage.Admission[schedule.RunReference], problem protocol.FailureData) (schedule.RunReference, error) {
+	reply, err := pluginsdk.EncodeReply(schedule.RunReference{}, &frame.Refusal{Code: problem.Code, Message: problem.Message}, nil)
+	if err != nil {
+		return schedule.RunReference{}, err
+	}
+	if err := command.SettleExternal(ctx, reply, nil); err != nil {
+		return schedule.RunReference{}, err
+	}
+	return reply.Decode()
 }
 
 type manualAdmission struct {

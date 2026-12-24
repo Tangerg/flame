@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
@@ -109,8 +108,10 @@ func (b *scheduleScanner) resumeCaptured(ctx context.Context, request schedule.R
 		return err
 	case schedule.Occurrence:
 		ref, err := b.host.admit(ctx, run)
-		if errors.Is(err, protocol.ErrWorkspaceUnavailable) {
-			return errors.Join(err, b.server.store.RefuseOccurrence(ctx, run, protocol.ErrWorkspaceUnavailable.Code()))
+		// A pending occurrence holds back the next one, so only a host that may
+		// admit the same one later keeps it pending.
+		if problem, refused := hostRefusal(err); refused && !admitsLater(problem) {
+			return errors.Join(err, b.server.store.RefuseOccurrence(ctx, run, problem.Code))
 		}
 		if err != nil {
 			return err

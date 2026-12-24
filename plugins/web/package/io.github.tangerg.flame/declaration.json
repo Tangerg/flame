@@ -4,7 +4,6 @@
     {
       "id": "web",
       "runtime": "native",
-      "receiptDatabase": "web.db",
       "entry": "bin/web"
     }
   ],

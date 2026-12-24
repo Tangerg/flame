@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/a2aproject/a2a-go/v2/a2a"
@@ -195,7 +194,7 @@ func TestEndpointAuthorityAndRedirectsAreEnforcedBeforeFollowing(t *testing.T) {
 			}
 			_, retryErr := callAgentCommand(t.Context(), c.send, agentCommand(t, contracts.Send.Method().Name(), "request", input))
 			if attack.redirectsRPC {
-				if !errors.Is(retryErr, pluginstorage.ErrCommandUnconfirmed) || rpcCalls.Load() != 1 {
+				if !errors.Is(retryErr, frame.ErrOutcomeUnknown) || rpcCalls.Load() != 1 {
 					t.Fatalf("redirect lost mutation evidence: %v calls=%d", retryErr, rpcCalls.Load())
 				}
 			} else if refusal, ok := frame.RefusalOf(retryErr); !ok || refusal.Code != "discovery_failed" || rpcCalls.Load() != 0 {

@@ -16,7 +16,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/process"
-	"github.com/Tangerg/scope/core/tool"
 	"github.com/google/uuid"
 )
 
@@ -67,7 +66,7 @@ type Prepared struct {
 	Contributions map[string][]frame.Implementation
 	// ToolSummary is the first thing a model reads about Tools before loading them.
 	ToolSummary string
-	Tools       []tool.Tool
+	Tools       []pluginsdk.Tool
 	// Receipts is nil when the backend retains no command outcome; a lost reply
 	// then stays unknown.
 	Receipts pluginsdk.ReceiptReader
@@ -211,8 +210,8 @@ func (u Unit) open(ctx context.Context, setup Setup, exports map[string]frame.Ca
 
 func serveReceipts(contract frame.Capability, read pluginsdk.ReceiptReader) (frame.Service, error) {
 	if read == nil {
-		read = func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
-			return pluginsdk.Receipt{}, errors.New("backend: no command outcome is retained")
+		read = func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, bool, error) {
+			return pluginsdk.Receipt{}, false, errors.New("backend: no command outcome is retained")
 		}
 	}
 	method, err := pluginsdk.ReceiptMethod()
@@ -223,7 +222,9 @@ func serveReceipts(contract frame.Capability, read pluginsdk.ReceiptReader) (fra
 		if err := request.Validate(); err != nil {
 			return pluginsdk.Receipt{}, err
 		}
-		return read(ctx, request)
+		// The command may still be running, so its absence proves nothing yet.
+		receipt, _, err := read(ctx, request)
+		return receipt, err
 	})
 	if err != nil {
 		return frame.Service{}, err

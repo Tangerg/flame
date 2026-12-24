@@ -5,11 +5,11 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/plugins/codeintel/internal/analyzer"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/codeintel"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/scope/core/tool"
 )
 
 const toolSummary = "Navigate workspace code with language servers: definitions, references, symbols and diagnostics."
@@ -49,7 +49,7 @@ func newUnit(analysis *analyzer.Analyzer, formatting formatter) (backend.Unit, e
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{"code-intelligence": {formatDocument, inspection}},
 				ToolSummary:   toolSummary,
-				Tools:         []tool.Tool{lsp},
+				Tools:         []pluginsdk.Tool{lsp},
 			}, nil
 		},
 	}, nil

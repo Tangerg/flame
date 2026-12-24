@@ -51,6 +51,19 @@ backend takes 1.2 s.
 
 Remove this entry when the runner reuses one verified copy per digest.
 
+## Frame outcome of a failed query
+
+Frame v0.32.1 returns `ErrOutcomeUnknown` for every unclassified handler error,
+for a query as well as for a command. Over a process the caller reads `the request
+failed and may have taken effect`. A query has no effect that could be unknown.
+
+Runtime calls the providers of plans, goals and skills this way, and an unknown
+outcome would end the Run as lost. [`queryError`](../../runtime/internal/adapter/integration/backend/lease.go)
+drops the claim and says that the provider could not answer.
+
+Remove it when a failed query no longer matches `ErrOutcomeUnknown`. Check a
+provider query that returns a plain error and one whose process exits first.
+
 ## Scope Delegate answers
 
 `interaction.DecodeToolSettlement` reads the result of a Tool from its settled

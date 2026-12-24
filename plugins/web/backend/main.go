@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/scope/tools/httpreq"
@@ -19,7 +20,7 @@ func configuredKey(name string) (apiKey, error) {
 	return newAPIKey(&value)
 }
 
-func run(ctx context.Context, database string) (err error) {
+func run(ctx context.Context, data string) (err error) {
 	jina, err := configuredKey("JINA_API_KEY")
 	if err != nil {
 		return err
@@ -28,7 +29,7 @@ func run(ctx context.Context, database string) (err error) {
 	if err != nil {
 		return err
 	}
-	store, err := openStore(ctx, database)
+	store, err := openStore(ctx, filepath.Join(data, "pages.db"))
 	if err != nil {
 		return err
 	}
@@ -56,7 +57,7 @@ func run(ctx context.Context, database string) (err error) {
 			return errors.New("web: HTTP_ALLOWED_HOSTS must be a JSON array of hosts")
 		}
 	}
-	requests, err := newRequests(store.db, httpreq.ClientConfig{AllowedHosts: allowedHosts})
+	requests, err := newRequests(httpreq.ClientConfig{AllowedHosts: allowedHosts})
 	if err != nil {
 		return err
 	}
@@ -67,4 +68,4 @@ func run(ctx context.Context, database string) (err error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.MainWithReceipts("web", run) }
+func main() { backend.Main("web", run) }

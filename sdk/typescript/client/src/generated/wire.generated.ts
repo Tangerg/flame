@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.719cee8beb28ff9fd4be111c25139b61f523b4668bf7efce175c710b48fb4642";
+export const PROTOCOL_VERSION = "flame.rpc.ebc86ee32b3ab3ae762d4d3e807eaa4f634a2ceb9ac4c5a0a17e5fbeb699f1ae";
 
 export const ARCHIVE_REVISION = "flame.archive.3";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -824,6 +824,7 @@ export interface CommandOutputPage {
   hasMore: boolean;
   nextOffset: number;
   offset: number;
+  problem?: string;
   shellId?: string;
   status?: string;
 }

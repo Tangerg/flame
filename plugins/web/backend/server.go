@@ -10,31 +10,30 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/httpreq"
 	"github.com/Tangerg/scope/tools/web"
 )
 
-func readTool[P, R any](config pluginsdk.ToolConfig, read func(context.Context, P) (R, error)) (tool.Tool, error) {
-	config.Effect = tool.EffectSafe
-	return pluginsdk.NewTool(config, func(ctx context.Context, input P) (R, error) {
+func readTool[P, R any](config pluginsdk.ToolConfig, read func(context.Context, P) (R, error)) (pluginsdk.Tool, error) {
+	return pluginsdk.NewQueryTool(config, func(ctx context.Context, input P) (R, error) {
 		result, err := read(ctx, input)
-		if err == nil {
-			return result, nil
-		}
-		if ctx.Err() != nil {
-			return result, errors.Join(err, frame.ContextError(ctx))
-		}
-		kind, message := tool.FailureKindFailed, "web: read failed"
-		if refusal, known := frame.RefusalOf(pluginsdk.Refuse(err, classify)); known {
-			kind, message = tool.FailureKindRejected, refusal.Message
-		}
-		failure, failureErr := tool.NewFailure(tool.FailureConfig{Kind: kind, Output: tool.NewTextOutput(message), Cause: err})
-		return result, errors.Join(failure, failureErr)
+		return result, readFailure(err)
 	})
+}
+
+// A provider's error can name credentials or internal addresses, which are not
+// for the model.
+func readFailure(err error) error {
+	err = pluginsdk.Refuse(err, classify)
+	if _, refused := frame.RefusalOf(err); err == nil || refused {
+		return err
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("web: the host did not answer in time")
+	}
+	return errors.New("web: read failed")
 }
 
 const (
@@ -88,6 +87,10 @@ type requestArgs struct {
 	TimeoutMS int               `json:"timeout_ms,omitzero" jsonschema:"minimum=1,maximum=120000" jsonschema_description:"Time limit in milliseconds, up to 120000. Defaults to 30000."`
 }
 
+func (a requestArgs) request() httpreq.Request {
+	return httpreq.Request{URL: a.URL, Method: httpreq.Method(a.Method), Headers: a.Headers, Query: a.Query, TimeoutMS: a.TimeoutMS}
+}
+
 func newUnit(research *research, requests *requests) (backend.Unit, error) {
 	if research == nil || requests == nil {
 		return backend.Unit{}, errors.New("web: research and request owners are required")
@@ -96,7 +99,7 @@ func newUnit(research *research, requests *requests) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	tools, err := webTools(contracts, research, requests)
+	tools, err := webTools(research, requests)
 	if err != nil {
 		return backend.Unit{}, err
 	}
@@ -112,13 +115,12 @@ func newUnit(research *research, requests *requests) (backend.Unit, error) {
 				Contributions: map[string][]frame.Implementation{contribution: methods},
 				ToolSummary:   toolSummary,
 				Tools:         tools,
-				Receipts:      pluginstorage.Receipts(requests.db),
 			}, nil
 		},
 	}, nil
 }
 
-func webTools(contracts rpc.Contracts, research *research, requests *requests) ([]tool.Tool, error) {
+func webTools(research *research, requests *requests) ([]pluginsdk.Tool, error) {
 	search, err := readTool(pluginsdk.ToolConfig{Name: searchTool, Title: "Search the web", Description: searchDescription}, func(ctx context.Context, args searchArgs) (wire.SearchResponse, error) {
 		return research.searchWeb(ctx, args.request())
 	})
@@ -133,24 +135,17 @@ func webTools(contracts rpc.Contracts, research *research, requests *requests) (
 	if err != nil {
 		return nil, err
 	}
-	request, err := requests.tool(contracts.Request.Method().Name())
+	request, err := readTool(pluginsdk.ToolConfig{Name: requestTool, Title: "Send an HTTP request", Description: requestDescription}, func(ctx context.Context, args requestArgs) (httpreq.Response, error) {
+		return requests.send(ctx, args.request())
+	})
 	if err != nil {
 		return nil, err
 	}
-	return []tool.Tool{search, fetch, readPage, request}, nil
-}
-
-func (requests *requests) tool(method string) (tool.Tool, error) {
-	return pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: requestTool, Title: "Send an HTTP request", Description: requestDescription}, pluginsdk.ToolCommand[requestArgs, httpreq.Response]{
-		Method: method,
-		Execute: func(ctx context.Context, invocation frame.Invocation, args requestArgs) (httpreq.Response, error) {
-			return requests.execute(ctx, invocation, httpreq.Request{URL: args.URL, Method: httpreq.Method(args.Method), Headers: args.Headers, Query: args.Query, TimeoutMS: args.TimeoutMS})
-		},
-	})
+	return []pluginsdk.Tool{search, fetch, readPage, request}, nil
 }
 
 func implementMethods(contracts rpc.Contracts, research *research, requests *requests) ([]frame.Implementation, error) {
-	request, requestErr := contracts.Request.ImplementInvocation(requests.execute)
+	request, requestErr := contracts.Request.ImplementQuery(requests.send)
 	search, searchErr := contracts.Search.ImplementQuery(func(ctx context.Context, input web.SearchRequest) (wire.SearchResponse, error) {
 		response, err := research.searchWeb(ctx, input)
 		return response, pluginsdk.Refuse(err, classify)

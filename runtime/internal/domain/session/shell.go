@@ -37,9 +37,12 @@ type ShellExit struct {
 }
 
 type ShellOutput struct {
-	ShellID    string
-	Text       string
-	Dropped    bool
+	ShellID string
+	Text    string
+	Dropped bool
+	// Fault is why the log ends early or why a process may remain. The page is
+	// what the log holds either way.
+	Fault      error
 	Offset     int64
 	NextOffset int64
 	HasMore    bool

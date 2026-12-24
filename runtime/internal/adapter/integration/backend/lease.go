@@ -17,6 +17,7 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/frame/sdk/go/wire"
 )
 
 // Lease holds one Frame Use of a backend instance. Every call through it runs
@@ -57,6 +58,42 @@ func (l *Lease) Call(ctx context.Context, export string, call func(context.Conte
 	defer release()
 	return framehost.BorrowExport(ctx, l.use, source, call)
 }
+
+// Query runs call like Call, for a query of the export.
+func (l *Lease) Query(ctx context.Context, export string, call func(context.Context, frame.Service) error, scoped ...frame.Implementation) error {
+	return queryError(ctx, export, l.Call(ctx, export, call, scoped...))
+}
+
+// queryError corrects how a call of name that changes nothing failed. Frame
+// claims an unknown outcome for every call it cannot answer, but such a call has
+// none to lose.
+func queryError(ctx context.Context, name string, err error) error {
+	if !errors.Is(err, frame.ErrOutcomeUnknown) {
+		return err
+	}
+	if ended := frame.ContextError(ctx); ended != nil {
+		return ended
+	}
+	return &queryFailure{name: name, cause: err}
+}
+
+type queryFailure struct {
+	name  string
+	cause error
+}
+
+func (f *queryFailure) Error() string {
+	if _, answered := errors.AsType[*wire.Problem](f.cause); answered {
+		return f.name + " could not answer; the log of its plugin has the reason"
+	}
+	return f.name + " could not answer: " + f.cause.Error()
+}
+
+func (f *queryFailure) Is(target error) bool {
+	return target != frame.ErrOutcomeUnknown && errors.Is(f.cause, target)
+}
+
+func (f *queryFailure) As(target any) bool { return errors.As(f.cause, target) }
 
 func (l *Lease) export(name string) (frame.ExportRef, bool) {
 	sources := l.use.Sources()
@@ -270,7 +307,7 @@ func (l *Lease) Receipt(ctx context.Context, method frame.Method, input frameval
 		return framevalue.JSON{}, false, err
 	}
 	var receipt pluginsdk.Receipt
-	err = l.Call(ctx, sdkbackend.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
+	err = l.Query(ctx, sdkbackend.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
 		var err error
 		receipt, err = read.Query(ctx, receipts, request)
 		return err
@@ -301,17 +338,21 @@ func decodeReceipt(method frame.Method, receipt pluginsdk.Receipt, err error) (f
 // command identity. Model Tools have a separate, namespaced receipt protocol.
 func Invoke[P, R any](ctx context.Context, lease *Lease, contribution plugin.ContributionID, method frame.TypedMethod[P, R], input P, scoped ...frame.Implementation) (R, error) {
 	var value R
-	err := lease.Call(ctx, contribution.String(), func(ctx context.Context, service frame.Service) error {
-		var err error
-		if method.Method().Kind() == frame.Query {
+	if method.Method().Kind() == frame.Query {
+		err := lease.Query(ctx, contribution.String(), func(ctx context.Context, service frame.Service) error {
+			var err error
 			value, err = method.Query(ctx, service, input)
-		} else {
-			invocation, found := framecall.InvocationFrom(ctx)
-			if !found {
-				return frame.ErrInvalid
-			}
-			value, err = method.Command(ctx, service, invocation.ID, input)
+			return err
+		}, scoped...)
+		return value, err
+	}
+	err := lease.Call(ctx, contribution.String(), func(ctx context.Context, service frame.Service) error {
+		invocation, found := framecall.InvocationFrom(ctx)
+		if !found {
+			return frame.ErrInvalid
 		}
+		var err error
+		value, err = method.Command(ctx, service, invocation.ID, input)
 		return err
 	}, scoped...)
 	return value, err

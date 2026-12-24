@@ -46,6 +46,25 @@ the binding, register it once, and regenerate the
 The [generated reference](../contract/API_REFERENCE.md) lists methods.
 [Contract tests](../internal/arch) check the exported binding and generated files.
 
+### How a Tool call ends
+
+An unknown outcome ends the whole Run tree as `lost` and holds its Session, so
+only [execution](../internal/adapter/run/execution/tool.go) decides that a model's
+Tool call has one.
+
+- A call that did not start is refused, whatever kept it from starting: a stop,
+  an unreadable hook file or an unavailable reviewer.
+- A Tool that ran has ended with its result or its error. The model reads the
+  error as a definite failure, including the part that was done before it.
+- The outcome is unknown only if a Tool with effects returns an error that
+  asserts `frame.ErrOutcomeUnknown`. An installed Tool asserts it after its
+  receipt left the end open, and an external MCP server after a request that was
+  sent and never answered.
+
+A Run that ends leaves some calls without a result.
+[`UnansweredToolCall`](../internal/application/agent/runs/unanswered_tool_call.go)
+says how they ended, for the transcript and for the model.
+
 ### When a reply is lost
 
 1. Find the original namespace, method, key and admitted input. A different

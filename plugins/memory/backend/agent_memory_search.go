@@ -9,8 +9,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/scope/jsonschema"
 
-	toolcontract "github.com/Tangerg/scope/core/tool"
-
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 )
 
@@ -44,24 +42,24 @@ type agentMemorySearcher struct {
 	search toolSearch
 }
 
-func newAgentMemorySearch(search toolSearch) (toolcontract.Tool, error) {
-	return pluginsdk.NewTool[agentMemorySearchRequest, memoryResults](agentMemorySearchDefinition(), (&agentMemorySearcher{search: search}).run)
+func newAgentMemorySearch(search toolSearch) (pluginsdk.Tool, error) {
+	return pluginsdk.NewQueryTool(agentMemorySearchDefinition(), (&agentMemorySearcher{search: search}).run)
 }
 
 func agentMemorySearchDefinition() pluginsdk.ToolConfig {
 	return pluginsdk.ToolConfig{
-		Name: rpc.ModelCallerPolicy().SearchToolName, Title: "Search saved memories", Effect: toolcontract.EffectSafe, Description: agentMemorySearchDescription,
+		Name: rpc.ModelCallerPolicy().SearchToolName, Title: "Search saved memories", Description: agentMemorySearchDescription,
 	}
 }
 
 func (a *agentMemorySearcher) run(ctx context.Context, req agentMemorySearchRequest) (memoryResults, error) {
 	query, limit, err := req.normalized()
 	if err != nil {
-		return memoryResults{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", rpc.ModelCallerPolicy().SearchToolName, err))
+		return memoryResults{}, fmt.Errorf("%s: %w", rpc.ModelCallerPolicy().SearchToolName, err)
 	}
 	items, err := a.search.Search(ctx, query, limit)
 	if err != nil {
-		return memoryResults{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", rpc.ModelCallerPolicy().SearchToolName, err))
+		return memoryResults{}, fmt.Errorf("%s: %w", rpc.ModelCallerPolicy().SearchToolName, err)
 	}
 	return memorySearchResults(items), nil
 }

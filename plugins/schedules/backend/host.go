@@ -79,6 +79,23 @@ func (h remoteRuns) admit(ctx context.Context, request schedule.RunRequest) (sch
 	return schedule.RunReference{SessionID: destination.SessionID.String(), RunID: destination.RunID.String()}, nil
 }
 
+// hostRefusal is the host's answer that it started no Run. A problem that sends
+// the caller to look up an earlier command leaves that open.
+func hostRefusal(err error) (protocol.FailureData, bool) {
+	failure, answered := errors.AsType[protocol.Failure](err)
+	if !answered {
+		return protocol.FailureData{}, false
+	}
+	problem := failure.Problem()
+	return problem, problem.Recovery != protocol.RecoverLookup
+}
+
+// admitsLater holds for a host that is busy, and for a Project that is paused or
+// has reached a limit of its background work.
+func admitsLater(problem protocol.FailureData) bool {
+	return problem.Recovery == protocol.RecoverWait || problem.Code == protocol.ErrTriggerBlocked.Code()
+}
+
 func (h remoteRuns) Notify(ctx context.Context, contribution string) error {
 	return h.client.InvalidateContribution(ctx, protocol.InvalidateContributionRequest{Source: h.source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 }

@@ -154,7 +154,7 @@ func runtimeGlob(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	limit := lo.FromPtrOr(request.MaxResults, workspaceapp.DefaultGrepLimit)
 	entries, err := files.SearchFiles(ctx, root, path, request.Pattern)
 	if errors.Is(err, pathpkg.ErrBadPattern) {
-		return runtimePathSearchResponse{}, searchFailure(fmt.Errorf("toolset: invalid glob pattern %q: %w", request.Pattern, err))
+		return runtimePathSearchResponse{}, fmt.Errorf("toolset: invalid glob pattern %q: %w", request.Pattern, err)
 	}
 	if err != nil {
 		return runtimePathSearchResponse{}, fmt.Errorf("toolset: glob workspace: %w", err)
@@ -199,7 +199,7 @@ func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	}
 	pattern, err := regexp.Compile(request.Pattern)
 	if err != nil {
-		return runtimeSearchResponse{}, searchFailure(fmt.Errorf("toolset: invalid grep pattern: %w", err))
+		return runtimeSearchResponse{}, fmt.Errorf("toolset: invalid grep pattern: %w", err)
 	}
 	path, err := runtimeSearchPath(root.Path(), request.Path)
 	if err != nil {
@@ -238,25 +238,19 @@ func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	return response, nil
 }
 
-// searchFailure reports a request the model can correct. Any other search error
-// stays a fault that Scope settles without detail, since it can name host paths.
-func searchFailure(cause error) error {
-	return toolcontract.FailureFromCause(toolcontract.FailureKindFailed, cause)
-}
-
 func validateRuntimeSearchText(value string, limit int, field string) error {
 	if value == "" {
-		return searchFailure(fmt.Errorf("toolset: %s is required", field))
+		return fmt.Errorf("toolset: %s is required", field)
 	}
 	if len(value) > limit || !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
-		return searchFailure(fmt.Errorf("toolset: invalid %s", field))
+		return fmt.Errorf("toolset: invalid %s", field)
 	}
 	return nil
 }
 
 func runtimeSearchPath(root, requested string) (string, error) {
 	if len(requested) > maxRuntimeSearchPathBytes || !utf8.ValidString(requested) || strings.ContainsRune(requested, 0) {
-		return "", searchFailure(errors.New("toolset: invalid search path"))
+		return "", errors.New("toolset: invalid search path")
 	}
 	if root == "" || !filepath.IsAbs(root) {
 		return "", errors.New("toolset: search root must be absolute")
@@ -277,10 +271,10 @@ func runtimeSearchPath(root, requested string) (string, error) {
 		return "", fmt.Errorf("toolset: compare search path %q: %w", requested, err)
 	}
 	if !inside {
-		return "", searchFailure(fmt.Errorf("%w: %q", workspaceapp.ErrPathOutsideRoot, requested))
+		return "", fmt.Errorf("%w: %q", workspaceapp.ErrPathOutsideRoot, requested)
 	}
 	if _, statErr := os.Stat(target); errors.Is(statErr, os.ErrNotExist) {
-		return "", searchFailure(fmt.Errorf("toolset: search path %q does not exist", requested))
+		return "", fmt.Errorf("toolset: search path %q does not exist", requested)
 	} else if statErr != nil {
 		return "", fmt.Errorf("toolset: inspect search path %q: %w", requested, statErr)
 	}

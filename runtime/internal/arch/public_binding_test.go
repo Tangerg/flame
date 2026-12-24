@@ -42,7 +42,6 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 	sqlitebase "github.com/Tangerg/frame/runtime/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 var _ = flameruntime.Open
@@ -169,7 +168,7 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
 			t.Fatalf("owned command = %v, %v", value, err)
 		}
 	}
-	receipt, err := pluginstorage.ReadReceipt(t.Context(), db, pluginsdk.ReceiptRequest{ID: "original", Method: "records.update", InputDigest: input.Digest()})
+	receipt, _, err := pluginstorage.ReadReceipt(t.Context(), db, pluginsdk.ReceiptRequest{ID: "original", Method: "records.update", InputDigest: input.Digest()})
 	if err != nil || !receipt.HasReply() {
 		t.Fatalf("public owner read = %+v, %v", receipt, err)
 	}
@@ -184,7 +183,7 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := pluginsdk.ServeTools("Manage records.", []toolcontract.Tool{command}, pluginstorage.Receipts(db))
+	tools, err := pluginsdk.ServeTools("Manage records.", []pluginsdk.Tool{command}, pluginstorage.Receipts(db))
 	if err != nil {
 		t.Fatal(err)
 	}

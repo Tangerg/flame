@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -15,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
@@ -52,28 +55,29 @@ func (t Tool) InstallationActivation() (plugin.Activation, error) {
 	return t.instance.activation, nil
 }
 
-func (t Tool) Call(ctx context.Context, invocation toolcontract.Invocation) (_ toolcontract.Result, err error) {
+func (t Tool) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	if err := t.admit(ctx); err != nil {
 		return toolcontract.Result{}, err
 	}
-	lease := t.held
-	if lease == nil {
-		if lease, err = t.backends.borrowInstance(ctx, t.server.ID(), t.instance); err != nil {
-			return toolcontract.Result{}, err
-		}
-		defer func() { err = errors.Join(err, lease.Close()) }()
+	if t.held != nil {
+		return t.held.callTool(ctx, t, invocation)
 	}
+	lease, err := t.backends.borrowInstance(ctx, t.server.ID(), t.instance)
+	if err != nil {
+		return toolcontract.Result{}, err
+	}
+	defer lease.finish(ctx)
 	return lease.callTool(ctx, t, invocation)
 }
 
 // CallActivation calls the Tool through the original binding a waiting
 // execution captured, provided that binding still lists the same contract.
-func (t Tool) CallActivation(ctx context.Context, activation plugin.Activation, invocation toolcontract.Invocation) (_ toolcontract.Result, err error) {
+func (t Tool) CallActivation(ctx context.Context, activation plugin.Activation, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	lease, err := t.backends.BorrowActivation(ctx, t.server.ID(), activation)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	defer func() { err = errors.Join(err, lease.Close()) }()
+	defer lease.finish(ctx)
 	if lease.fingerprint != t.server.AuthorityFingerprint() {
 		return toolcontract.Result{}, plugin.ErrStale
 	}
@@ -93,18 +97,19 @@ func (t Tool) CallActivation(ctx context.Context, activation plugin.Activation, 
 	return original.Call(ctx, invocation)
 }
 
+// A failed cleanup cannot change how a call ended.
+func (l *Lease) finish(ctx context.Context) {
+	if err := l.Close(); err != nil {
+		slog.WarnContext(ctx, "backend: release the instance of a Tool call", telemetry.MCPServer(l.id.String()), telemetry.Error(err))
+	}
+}
+
 // admit refuses a call whose source authority or connection changed after
 // the model saw the Tool.
 func (t Tool) admit(ctx context.Context) error {
-	if err := frame.ContextError(ctx); err != nil {
-		return err
-	}
 	current, found, err := t.backends.config.Servers.Definition(ctx, t.server.ID())
-	if cause := frame.ContextError(ctx); cause != nil {
-		return errors.Join(err, cause)
-	}
 	if err != nil {
-		return failed(err, "current source authority could not be verified")
+		return fmt.Errorf("current source authority could not be verified: %w", err)
 	}
 	if !found || !current.Enabled {
 		return rejected("source authority is no longer admitted")
@@ -125,7 +130,7 @@ func (t Tool) admit(ctx context.Context) error {
 	return nil
 }
 
-func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontract.Invocation) (_ toolcontract.Result, err error) {
+func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	installation, _ := l.id.Origin().Installation()
 	captured, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()})
 	if err != nil {
@@ -151,26 +156,63 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 	}
 	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{InstallationID: installation.String(), Release: snapshot.Selected.Digest().String()}})
 	if release != nil {
-		defer func() { err = errors.Join(err, release()) }()
-	}
-	id, err := pluginsdk.ToolCallCommandID(captured.ID)
-	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	methods, err := pluginsdk.NewToolMethods()
-	if err != nil {
-		return toolcontract.Result{}, err
+		defer func() {
+			if err := release(); err != nil {
+				slog.WarnContext(ctx, "backend: release what a Tool call carried", telemetry.MCPServer(l.id.String()), telemetry.Error(err))
+			}
+		}()
 	}
 	var result pluginsdk.ToolResult
-	err = l.Call(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+	// A command can outlive its canceled call and still needs its host.
+	err = l.Call(context.WithoutCancel(ctx), sdkbackend.ToolsExport, func(held context.Context, tools frame.Service) error {
 		var err error
-		result, err = methods.Call.Command(ctx, tools, id, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: toolContext})
+		result, err = sendToolCall(ctx, held, tools, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: toolContext})
 		return err
 	}, scoped...)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	return result.ToolOutcome()
+}
+
+// toolReceiptWait bounds how long a stopped call waits for its command to end.
+const toolReceiptWait = 15 * time.Second
+
+// sendToolCall ends with calling, but reads the receipt of a command whose
+// answer was lost for as long as held allows.
+func sendToolCall(calling, held context.Context, tools frame.Service, callID string, effect toolcontract.Effect, call pluginsdk.ToolCall) (pluginsdk.ToolResult, error) {
+	var zero pluginsdk.ToolResult
+	methods, err := pluginsdk.NewToolMethods()
+	if err != nil {
+		return zero, err
+	}
+	command, err := pluginsdk.ToolCallCommandID(callID)
+	if err != nil {
+		return zero, err
+	}
+	admitted, err := framevalue.ParseJSON(call.Arguments)
+	if err != nil {
+		return zero, err
+	}
+	if err := frame.ContextError(calling); err != nil {
+		return zero, err
+	}
+	sending, stop := within(calling, held)
+	defer stop()
+	result, err := methods.Call.Command(sending, tools, command, call)
+	if effect == toolcontract.EffectSafe {
+		return result, queryError(calling, call.Name, err)
+	}
+	if !errors.Is(err, frame.ErrOutcomeUnknown) {
+		return result, err
+	}
+	waiting, cancel := context.WithTimeout(held, toolReceiptWait)
+	defer cancel()
+	retained, receiptErr := pluginsdk.ReadToolReceipt(waiting, tools, callID, call.Name, admitted)
+	if receiptErr != nil || retained == nil {
+		return zero, errors.Join(err, receiptErr)
+	}
+	return *retained, nil
 }
 
 // tools lists the instance's Tools under the source descriptor that admitted it.
@@ -189,7 +231,7 @@ func (l *Lease) tools(ctx context.Context, server mcpserver.Server) ([]Tool, err
 		return nil, err
 	}
 	var catalog pluginsdk.ToolCatalog
-	err = l.Call(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+	err = l.Query(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 		var err error
 		catalog, err = methods.List.Query(ctx, tools, struct{}{})
 		return err
@@ -323,17 +365,5 @@ func restoredSources(refs []domaintool.Ref) ([]mcpserver.ID, map[domaintool.Ref]
 }
 
 func rejected(reason string) error {
-	failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{Kind: toolcontract.FailureKindRejected, Output: toolcontract.NewTextOutput(reason)})
-	if err != nil {
-		return err
-	}
-	return failure
-}
-
-func failed(cause error, reason string) error {
-	failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{Kind: toolcontract.FailureKindFailed, Cause: cause, Output: toolcontract.NewTextOutput(reason)})
-	if err != nil {
-		return err
-	}
-	return failure
+	return toolcontract.FailureFromCause(toolcontract.FailureKindRejected, errors.New(reason))
 }

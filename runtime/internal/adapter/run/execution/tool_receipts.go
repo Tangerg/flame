@@ -115,11 +115,9 @@ func (i *interactionSession) investigateToolReceipt(ctx context.Context, request
 }
 
 func (i *interactionSession) publishToolReceipt(ctx context.Context, request scoperun.EffectRequest, owner *observedInteractionTool, capture toolCallCapture, receipt pluginsdk.ToolResult) (bool, error) {
-	result, outcomeErr := receipt.ToolOutcome()
-	projection, err := owner.projectToolResult(result.Output, outcomeErr, nil)
-	if err != nil {
-		return false, err
-	}
+	result, outcomeErr := owner.outcome(receipt.ToolOutcome())
+	failure, _ := toolcontract.ClassifyFailure(outcomeErr)
+	projection := owner.projectToolResult(result.Output, failure, nil)
 	state := interaction.ResultSucceeded
 	switch projection.failure.Kind() {
 	case toolcontract.FailureKindRejected:
@@ -127,9 +125,7 @@ func (i *interactionSession) publishToolReceipt(ctx context.Context, request sco
 	case toolcontract.FailureKindFailed:
 		state = interaction.ResultFailed
 	}
-	if err := i.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture, presentation: &projection.presentation}); err != nil {
-		return false, err
-	}
+	i.presentToolCall(capture.Start.CallID, projection.presentation)
 	settlement, err := interaction.SettleToolResult(i.state.deployments.interactions[request.ProgramRef()], request, toolcontract.Result{Output: projection.output}, state)
 	if err != nil {
 		return false, err

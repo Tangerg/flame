@@ -15,7 +15,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
@@ -32,11 +31,11 @@ type trackedReader struct {
 func (r trackedReader) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOutput, error) {
 	path, err := resolveRootPath(r.root, input.Path)
 	if err != nil {
-		return fs.ReadOutput{}, definiteFailure(ctx, fmt.Errorf("track read path: %w", err))
+		return fs.ReadOutput{}, fmt.Errorf("track read path: %w", err)
 	}
 	before, err := statReadableFile(r.root, path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fs.ReadOutput{}, definiteFailure(ctx, fmt.Errorf("track read %s: %w", input.Path, err))
+		return fs.ReadOutput{}, fmt.Errorf("track read %s: %w", input.Path, err)
 	}
 	result, err := r.next.Read(ctx, input)
 	if err != nil {
@@ -47,14 +46,14 @@ func (r trackedReader) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOut
 	after, exists, err := observeFile(ctx, r.root, path)
 	if err != nil {
 		r.tracker.forget(session, target)
-		return fs.ReadOutput{}, definiteFailure(ctx, fmt.Errorf("track read %s: %w", input.Path, err))
+		return fs.ReadOutput{}, fmt.Errorf("track read %s: %w", input.Path, err)
 	}
 	// Matching path observations alone miss a replacement restored before
 	// this check. Only the actual read can identify the bytes it consumed.
 	read := contentFingerprint(result.SourceSHA256)
 	if !exists || !filesystem.SameVersion(before, after.info) || read != after.fingerprint {
 		r.tracker.forget(session, target)
-		return fs.ReadOutput{}, definiteFailure(ctx, fmt.Errorf("track read %s: file changed while reading; read it again", input.Path))
+		return fs.ReadOutput{}, fmt.Errorf("track read %s: file changed while reading; read it again", input.Path)
 	}
 	if !readAuthorityWithheld(ctx) {
 		r.tracker.record(session, target, read)
@@ -69,22 +68,15 @@ func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *filesyste
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 		paths, err := mutationPaths(inner, invocation)
 		if err != nil {
-			err = fmt.Errorf("inspect mutation paths before applying patch: %w", err)
-			return toolcontract.Result{}, definiteFailure(ctx, err)
+			return toolcontract.Result{}, fmt.Errorf("inspect mutation paths before applying patch: %w", err)
 		}
 		sessionID := executionctx.SessionID(ctx)
 		admitted, blocked, err := admitMutationPaths(ctx, tr, root, sessionID, paths)
 		if err != nil {
-			return toolcontract.Result{}, definiteFailure(ctx, err)
+			return toolcontract.Result{}, err
 		}
 		if blocked != "" {
-			failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{
-				Kind: toolcontract.FailureKindRejected, Output: toolcontract.NewTextOutput(blocked),
-			})
-			if err != nil {
-				return toolcontract.Result{}, definiteFailure(ctx, err)
-			}
-			return toolcontract.Result{}, definiteFailure(ctx, failure)
+			return toolcontract.Result{}, rejected(blocked)
 		}
 		// A change spends the read it relied on, so a concurrent change of the
 		// same file must read again.
@@ -118,13 +110,8 @@ func restoreUnchangedReads(ctx context.Context, tr *readTracker, root *filesyste
 	}
 }
 
-// definiteFailure classifies a failure a decorator establishes itself: it
-// changed nothing, unless the context ended, which leaves the outcome open.
-func definiteFailure(ctx context.Context, cause error) error {
-	if canceled := frame.ContextError(ctx); canceled != nil {
-		return errors.Join(cause, canceled)
-	}
-	return pluginsdk.DefiniteToolFailure(cause)
+func rejected(reason string) error {
+	return toolcontract.FailureFromCause(toolcontract.FailureKindRejected, errors.New(reason))
 }
 
 func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRoot, sessionID identity.SessionID, paths []string) ([]admittedMutation, string, error) {

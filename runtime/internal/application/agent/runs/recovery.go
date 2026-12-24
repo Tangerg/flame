@@ -17,8 +17,6 @@ import (
 	"github.com/samber/lo"
 )
 
-const lostToolResult = "tool result unavailable because execution state was lost"
-
 type RecoveryStore interface {
 	ToolResultPublications
 	ListRecoveryCandidates(ctx context.Context) ([]rundomain.Run, error)

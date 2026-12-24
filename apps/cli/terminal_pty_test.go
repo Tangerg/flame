@@ -568,7 +568,7 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	writeTerminalInput(t, session, "\t here")
 	waitForVisibleTerminalText(t, session, "keep draft here!", "enter send")
 	for _, block := range readPTYSession(t, connection).Transcript {
-		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled && strings.Contains(tool.Output, "read only") {
+		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled && strings.Contains(tool.Feedback, "read only") {
 			quitInteractiveSession(t, session)
 			return
 		}

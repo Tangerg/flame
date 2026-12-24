@@ -4,41 +4,6 @@ package testsupport
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type SandboxExecuteV1OutputStatus string
-
-const (
-	SandboxExecuteV1OutputStatusCompleted SandboxExecuteV1OutputStatus = "completed"
-	SandboxExecuteV1OutputStatusTimedOut  SandboxExecuteV1OutputStatus = "timed_out"
-)
-
-func (SandboxExecuteV1OutputStatus) JSONSchemaEnum() []string {
-	return []string{string(SandboxExecuteV1OutputStatusCompleted), string(SandboxExecuteV1OutputStatusTimedOut)}
-}
-
-type SandboxOutputEncoding string
-
-const (
-	SandboxOutputEncodingUtf8   SandboxOutputEncoding = "utf8"
-	SandboxOutputEncodingBase64 SandboxOutputEncoding = "base64"
-)
-
-func (SandboxOutputEncoding) JSONSchemaEnum() []string {
-	return []string{string(SandboxOutputEncodingUtf8), string(SandboxOutputEncodingBase64)}
-}
-
-type SandboxExecuteV1Input struct {
-	Script        string            `json:"script"`
-	TimeoutMillis framevalue.Number `json:"timeoutMillis"`
-}
-
-type SandboxExecuteV1Output struct {
-	DurationMillis framevalue.Number            `json:"durationMillis"`
-	ExitCode       framevalue.Number            `json:"exitCode"`
-	Status         SandboxExecuteV1OutputStatus `json:"status"`
-	Stderr         *SandboxOutput               `json:"stderr"`
-	Stdout         *SandboxOutput               `json:"stdout"`
-}
-
 type SandboxLimitsV2Input struct {
 }
 
@@ -50,13 +15,6 @@ type SandboxLimitsV2Output struct {
 	RetainedBytesPerStream framevalue.Number `json:"retainedBytesPerStream"`
 }
 
-type SandboxOutput struct {
-	Content  string                `json:"content"`
-	Encoding SandboxOutputEncoding `json:"encoding"`
-}
-
-const SandboxCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Execute a bounded /bin/sh script in a new private native sandbox workspace. Writes stay in that workspace, the configured home is hidden, network is denied and child environment is scrubbed. No CPU or memory quota is promised. Replaying the original command returns its saved outcome; unknown work is never re-executed.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"script\":{\"description\":\"Self-contained /bin/sh script, up to 64 KiB. Include any input data it needs.\",\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"timeoutMillis\":{\"description\":\"Time limit in milliseconds, from 1 to 30000. The script stops when the time runs out.\",\"maximum\":30000,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"script\",\"timeoutMillis\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.sandbox/execute.v1\",\"output\":{\"$defs\":{\"Output\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"encoding\":{\"enum\":[\"utf8\",\"base64\"],\"type\":\"string\"}},\"required\":[\"encoding\",\"content\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"durationMillis\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"exitCode\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"status\":{\"enum\":[\"completed\",\"timed_out\"],\"type\":\"string\"},\"stderr\":{\"$ref\":\"#/$defs/Output\"},\"stdout\":{\"$ref\":\"#/$defs/Output\"}},\"required\":[\"status\",\"exitCode\",\"durationMillis\",\"stdout\",\"stderr\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Inspect native backend availability and the actual script, timeout and retained-output limits. Availability does not substitute for successful confinement at execution.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.sandbox/limits.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"available\":{\"type\":\"boolean\"},\"maxScriptBytes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"maxTimeoutMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"platform\":{\"type\":\"string\"},\"retainedBytesPerStream\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"available\",\"platform\",\"maxScriptBytes\",\"maxTimeoutMillis\",\"retainedBytesPerStream\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.sandbox.v1\",\"scope\":\"installation\"}"
-
-const SandboxExecuteV1Method = "flame.sandbox/execute.v1"
+const SandboxCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Inspect native backend availability and the actual script, timeout and retained-output limits. Availability does not substitute for successful confinement at execution.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.sandbox/limits.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"available\":{\"type\":\"boolean\"},\"maxScriptBytes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"maxTimeoutMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"platform\":{\"type\":\"string\"},\"retainedBytesPerStream\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"available\",\"platform\",\"maxScriptBytes\",\"maxTimeoutMillis\",\"retainedBytesPerStream\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.sandbox.v1\",\"scope\":\"installation\"}"
 
 const SandboxLimitsV2Method = "flame.sandbox/limits.v2"

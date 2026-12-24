@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
@@ -136,14 +135,12 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 	}
 	slot, err := c.goals.Slot(ctx, sessionID)
 	var created goal.Goal
-	committing := false
 	if err == nil {
 		// Nobody chose a model for this Goal, so its Runs follow the Session's
 		// selection rather than a copy of the model this Run happens to use.
 		err = c.goals.Start(ctx, goals.StartCommand{HistoryID: slot.HistoryID, SlotVersion: slot.Tag(),
 			SessionID: sessionID, Objective: args.Objective, Capabilities: executionctx.RunCapabilities(ctx),
 		}, func(ctx context.Context, write func(context.Context) (goal.Goal, error)) error {
-			committing = true
 			return c.transact(ctx, func(tx context.Context) (err error) {
 				created, err = write(tx)
 				return err
@@ -164,10 +161,8 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 		return goalResult{Message: "The project is archived, so no goal was created."}, nil
 	case errors.Is(err, goal.ErrStale):
 		return goalResult{Message: "The goal changed at the same time. Check it with get_goal before trying again."}, nil
-	case !committing:
-		return goalResult{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.CreateGoal, err))
 	default:
-		return goalResult{}, err
+		return goalResult{}, fmt.Errorf("%s: %w", builtincontract.CreateGoal, err)
 	}
 }
 
@@ -178,7 +173,7 @@ func (g *getter) get(ctx context.Context, _ getArgs) (goalResult, error) {
 	}
 	current, ok, err := g.goals.Current(ctx, sessionID)
 	if err != nil {
-		return goalResult{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.GetGoal, err))
+		return goalResult{}, fmt.Errorf("%s: %w", builtincontract.GetGoal, err)
 	}
 	if !ok {
 		return goalResult{Message: "This session has no goal."}, nil
@@ -209,13 +204,13 @@ func (o *outcomeReporter) report(ctx context.Context, args reportArgs) (string, 
 	case errors.Is(err, goals.ErrOutcomeReason):
 		return "Omit reason when reporting completed.", nil
 	default:
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ReportGoalOutcome, err))
+		return "", fmt.Errorf("%s: %w", builtincontract.ReportGoalOutcome, err)
 	}
 	switch err := o.goals.Commit(ctx, decided); {
 	case errors.Is(err, goal.ErrStale):
 		return "The goal changed at the same time. Check it with get_goal before reporting again.", nil
 	case err != nil:
-		return "", err
+		return "", fmt.Errorf("%s: %w", builtincontract.ReportGoalOutcome, err)
 	case args.Outcome == goals.OutcomeCompleted:
 		return "Reported the goal as completed. It stops after this turn.", nil
 	default:

@@ -31,3 +31,8 @@ the command. An unexpected failure leaves its outcome unknown. Only the original
 backend's [receipt](../../sdk/go/plugin/README.md#outcomes-and-receipts) can
 settle it, so an update waits for unconfirmed commands. The installation's
 current release reads every settled receipt.
+
+An operation that changes nothing outside is a query and keeps no receipt. Its
+failure is definite. Runtime reads the receipt of a model's write Tool as soon as
+its answer is lost, also when the user stops the Run. The call stays unknown only
+if the backend admitted it and holds no reply.

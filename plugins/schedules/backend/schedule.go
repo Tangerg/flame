@@ -8,8 +8,6 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 const (
@@ -52,8 +50,8 @@ type createScheduleArgs struct {
 	TimeZone        string `json:"time_zone,omitempty" jsonschema_description:"IANA time zone, such as Asia/Shanghai. Defaults to this computer's time zone."`
 }
 
-func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
-	list, err := pluginsdk.NewTool[wire.ListInput, wire.Page](pluginsdk.ToolConfig{Name: listSchedulesTool, Title: "List schedules", Description: listSchedulesDescription}, t.list)
+func buildSchedules(t toolCommands) ([]pluginsdk.Tool, error) {
+	list, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listSchedulesTool, Title: "List schedules", Description: listSchedulesDescription}, t.list)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +73,7 @@ func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []toolcontract.Tool{list, create, update, deleteSchedule, manualRun}, nil
+	return []pluginsdk.Tool{list, create, update, deleteSchedule, manualRun}, nil
 }
 
 func (in createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedule.Draft, error) {

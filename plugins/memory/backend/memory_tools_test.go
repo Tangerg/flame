@@ -78,7 +78,7 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 		if tool.FailureKind(result.FailureKind) != tool.FailureKindRejected {
 			t.Fatalf("delete without an exact revision (%v): %+v", revision, result)
 		}
-		if receipt, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], id, deleteMemoryTool, input); err != nil || receipt != nil {
+		if receipt, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], id, deleteMemoryTool, input); err != nil || receipt == nil || receipt.FailureKind != tool.FailureKindFailed {
 			t.Fatalf("invalid deletion reached the command store: %+v, %v", receipt, err)
 		}
 	}

@@ -77,7 +77,7 @@ func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, rele
 	}
 	_, remote, _ := ref.MCP()
 	var result *pluginsdk.ToolResult
-	err = lease.Call(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+	err = lease.Query(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 		var err error
 		result, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, remote.String(), admitted)
 		return err

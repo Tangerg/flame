@@ -45,10 +45,12 @@ requirement slot whose planned providers arrive in `SetupContext.requirements`.
 Setup failures begin closing the resources acquired for that activation;
 register cleanup with `defer`.
 
-Register each model Tool with `backend.tool`. Its descriptor requires a
-stable `name`, a short action `title` for people, a `description` whose
-first line explains when to use it, and an object `inputSchema`. Use
-`toolSummary` on the backend for the directory's one-sentence overview.
+A model Tool is a query or a command. Register one that changes nothing with
+`backend.queryTool` and any other with `backend.commandTool`, which needs
+`toolReceipts`. The descriptor requires a stable `name`, a short action `title`
+for people, a `description` whose first line explains when to use it, and an
+object `inputSchema`. Use `toolSummary` on the backend for the directory's
+one-sentence overview.
 
 A model Tool call's `context.toolContext.cwd` follows the Run's execution
 directory, including an isolated worktree. Use the captured `project` identity
@@ -59,13 +61,27 @@ receive frozen evidence in `context.command`. Use `originalCommand(context)`
 to require it. Its `id`, `kind`, published `method`, canonical `input` and
 `inputDigest` identify the request before application decoding or argument
 rewrites. Queries never acquire command evidence. Register `receipts` and
-`toolReceipts` to return retained outcomes after a lost reply. Return `{}` for
-an unknown Tool outcome. A command reader returns the original `CommandReply`
-or `undefined` when there is no retained outcome. The SDK encodes the receipt
-for Runtime. Rebuild backends with the current SDK when upgrading the
-receipt contract. Use `admitReply` at the
+`toolReceipts` to return retained outcomes after a lost reply. A command reader
+returns the original `CommandReply` or `undefined` when there is no retained
+outcome. The SDK encodes the receipt for Runtime. Rebuild backends with the
+current SDK when upgrading the receipt contract. Use `admitReply` at the
 storage boundary and `decodeReply` to return its value or throw the retained
 refusal. The application decides what to retain and when to settle.
+
+A Tool that throws a `Refusal` rejects the call with its public message. Any
+other error of a query is a failure that names only the Tool; its error category
+and source location go to stderr. After such an error of a command, its Tool
+receipt decides how the call ended:
+
+| `toolReceipts` returns | Outcome                                  |
+| ---------------------- | ---------------------------------------- |
+| `{ result }`           | The original result                      |
+| `undefined`            | A failure: the call never took effect    |
+| `{}`                   | Unknown, which ends the Run tree as lost |
+
+Return `undefined` only for a call the backend never admitted. Settle a command
+even when its call was canceled. Runtime reads the receipt after a call whose
+answer was lost, and the SDK first waits for a call that is still running.
 
 A successful Tool returns `{ output }`. A refused invocation carries
 `failureKind: "rejected"`. Use `refusedTool(reply.failure)` to publish a

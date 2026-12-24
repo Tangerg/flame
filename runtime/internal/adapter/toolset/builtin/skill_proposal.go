@@ -2,15 +2,12 @@ package builtin
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
@@ -69,7 +66,7 @@ func (p *proposer) run(ctx context.Context, input proposalArgs) (proposalResult,
 		return proposalResult{}, fmt.Errorf("%s: no attached Run workspace", builtincontract.ProposeSkill)
 	}
 	if err := input.Scope.Validate(); err != nil {
-		return proposalResult{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: scope must be repository or user: %w", builtincontract.ProposeSkill, err))
+		return proposalResult{}, fmt.Errorf("%s: scope must be repository or user: %w", builtincontract.ProposeSkill, err)
 	}
 	proposal := skills.Proposal{
 		Scope:         input.Scope,
@@ -79,16 +76,13 @@ func (p *proposer) run(ctx context.Context, input proposalArgs) (proposalResult,
 		Origin:        skills.ProposalOriginRequested,
 		SourceSession: sessionID.String(),
 	}
-	if validateErr := proposal.Validate(); validateErr != nil {
-		return proposalResult{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: invalid proposal: %w", builtincontract.ProposeSkill, validateErr))
+	if err := proposal.Validate(); err != nil {
+		return proposalResult{}, fmt.Errorf("%s: invalid proposal: %w", builtincontract.ProposeSkill, err)
 	}
-	ref, err := p.proposals.SubmitProposal(ctx, cwd, proposal)
+	// A sent proposal is seen through: its provider would keep it anyway.
+	ref, err := p.proposals.SubmitProposal(context.WithoutCancel(ctx), cwd, proposal)
 	if err != nil {
-		err = fmt.Errorf("%s: submit proposal: %w", builtincontract.ProposeSkill, err)
-		if !errors.Is(err, plugin.ErrCommandUnconfirmed) {
-			err = pluginsdk.DefiniteToolFailure(err)
-		}
-		return proposalResult{}, err
+		return proposalResult{}, fmt.Errorf("%s: submit proposal: %w", builtincontract.ProposeSkill, err)
 	}
 	return proposalResult{
 		Status:   proposalStatusPendingReview,

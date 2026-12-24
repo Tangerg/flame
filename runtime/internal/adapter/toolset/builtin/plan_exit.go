@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 
 	"github.com/samber/lo"
@@ -92,7 +91,7 @@ func (e *exiter) answered(ctx context.Context, question transcript.Question) (st
 		return "", err
 	}
 	if !changed {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the plan or Plan mode changed before the approval took effect", builtincontract.ExitPlanMode))
+		return "", errors.New("the plan or Plan mode changed before the approval took effect")
 	}
 	return fmt.Sprintf("The user approved the plan and Plan mode is off; approval mode is %s again. Carry out the plan.", restored), nil
 }

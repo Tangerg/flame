@@ -122,7 +122,11 @@ func leasedInvocation(ctx context.Context, closeLease func() error, invoke plugi
 
 func invokeExport(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, send frame.Send[framevalue.JSON], scoped ...frame.Implementation) (framevalue.JSON, error) {
 	var result framevalue.JSON
-	err := lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
+	call := lease.Call
+	if invocation.Kind() == frame.Query {
+		call = lease.Query
+	}
+	err := call(ctx, export, func(ctx context.Context, service frame.Service) error {
 		var err error
 		if send == nil {
 			result, err = service.Invoke(ctx, invocation)

@@ -100,14 +100,17 @@ func (c *connector) send(ctx context.Context, command frame.Invocation, request 
 	if !prepared.NewlyAdmitted() {
 		return prepared.Replay()
 	}
+	// The receipt promises an outcome from here on, so the caller can no longer
+	// interrupt the command.
+	ctx = context.WithoutCancel(ctx)
 	calling, sent := httpguard.WithSendTrace(ctx)
 	remote, err := client.SendMessage(calling, message)
 	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, callFailure(ctx, "send", sent(), err))
+		return complete(ctx, prepared, wire.Result{}, callFailure("send", sent(), err))
 	}
 	result, err := project(id, request.Agent, remote)
 	if err != nil {
-		return wire.Result{}, err
+		return complete(ctx, prepared, wire.Result{}, unusableAnswer("message", err))
 	}
 	encoded, err := pluginsdk.EncodeReply(result, nil, nil)
 	if err != nil {
@@ -173,6 +176,7 @@ func (c *connector) cancel(ctx context.Context, command frame.Invocation, reques
 	if !prepared.NewlyAdmitted() {
 		return prepared.Replay()
 	}
+	ctx = context.WithoutCancel(ctx)
 	binding, selected, err := c.binding(ctx, request.RequestID)
 	if err != nil {
 		return complete(ctx, prepared, wire.Result{}, err)
@@ -185,11 +189,11 @@ func (c *connector) cancel(ctx context.Context, command frame.Invocation, reques
 	calling, sent := httpguard.WithSendTrace(ctx)
 	task, err := client.CancelTask(calling, &a2a.CancelTaskRequest{ID: binding.TaskID})
 	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, callFailure(ctx, "cancel", sent(), err))
+		return complete(ctx, prepared, wire.Result{}, callFailure("cancel", sent(), err))
 	}
 	result, err := binding.project(request.RequestID, task)
 	if err != nil {
-		return wire.Result{}, err
+		return complete(ctx, prepared, wire.Result{}, unusableAnswer("cancellation", err))
 	}
 	return complete(ctx, prepared, result, nil)
 }
@@ -270,13 +274,20 @@ func complete(ctx context.Context, prepared *pluginstorage.Admission[wire.Result
 	return encoded.Decode()
 }
 
-// callFailure refuses only a request that found no connection. The agent may
-// have acted on any other one.
-func callFailure(ctx context.Context, operation string, sent bool, cause error) error {
-	if sent || ctx.Err() != nil {
-		return &remoteError{operation: operation, cause: cause}
+// callFailure tells apart what became of a request: the agent never received
+// it, answered it with an error, or left it unanswered and may still act on it.
+func callFailure(operation string, sent bool, cause error) error {
+	if !sent {
+		return &frame.Refusal{Code: refusalAgentUnreachable, Message: "a2a: the agent could not be reached and received nothing"}
 	}
-	return &frame.Refusal{Code: refusalAgentUnreachable, Message: "a2a: the agent could not be reached and received nothing"}
+	if answer, answered := errors.AsType[*a2a.Error](cause); answered {
+		return &pluginsdk.Unconfirmed{Message: "a2a: the agent answered the " + operation + " request with an error: " + answer.Message}
+	}
+	return &remoteError{operation: operation, cause: cause}
+}
+
+func unusableAnswer(received string, cause error) error {
+	return &pluginsdk.Unconfirmed{Message: "a2a: the agent received the " + received + ", but its answer is unusable: " + cause.Error()}
 }
 
 func invalidRequest() error {

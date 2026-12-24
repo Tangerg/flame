@@ -9,7 +9,6 @@ import (
 	"time"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/samber/lo"
 )
@@ -199,11 +198,15 @@ func (w waitingCancellationBuilder) validate() error {
 	return nil
 }
 
+func (w waitingCancellationBuilder) ending() rundomain.Ending {
+	return rundomain.Canceled{Detail: w.reason}
+}
+
 func (w waitingCancellationBuilder) terminalProjection() ([]rundomain.Replacement, error) {
 	var terminalRuns []rundomain.Replacement
 	for _, member := range w.plan.targetSubtree {
 		replacement, err := member.Replace().Terminate(rundomain.Termination{
-			Ending: rundomain.Canceled{Detail: w.reason}, FinishedAt: w.finishedAt,
+			Ending: w.ending(), FinishedAt: w.finishedAt,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("runs: cancel waiting Run %q: %w", member.ID(), err)
@@ -215,19 +218,16 @@ func (w waitingCancellationBuilder) terminalProjection() ([]rundomain.Replacemen
 
 func (w waitingCancellationBuilder) settleWaitingItems() ([]transcript.Replacement, error) {
 	terminalItems := make([]transcript.Replacement, 0, len(w.plan.withdrawn)+len(w.plan.canceledTools))
+	failure := UnansweredToolCall(w.ending())
 	for _, item := range w.plan.withdrawn {
-		change, err := item.Withdraw(transcript.ResolutionOwnerCancel, w.finishedAt, &tool.Failure{Kind: tool.FailureExecution, Detail: w.reason})
+		change, err := item.Withdraw(transcript.ResolutionOwnerCancel, w.finishedAt, failure)
 		if err != nil {
 			return nil, fmt.Errorf("runs: withdraw subtree request %q: %w", item.ID(), err)
 		}
 		terminalItems = append(terminalItems, change)
 	}
 	for _, item := range w.plan.canceledTools {
-		itemFailure := tool.Failure{
-			Kind:   tool.FailureExecution,
-			Detail: w.reason,
-		}
-		itemReplacement, err := item.AbandonToolCall(&itemFailure, w.finishedAt)
+		itemReplacement, err := item.AbandonToolCall(failure, w.finishedAt)
 		if err != nil {
 			return nil, fmt.Errorf("runs: settle waiting Item %q: %w", item.ID(), err)
 		}

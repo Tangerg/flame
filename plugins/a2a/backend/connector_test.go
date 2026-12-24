@@ -195,7 +195,7 @@ func TestTaskBindingSurvivesRestartAndCardReplacement(t *testing.T) {
 	if err != nil || replayed != original {
 		t.Fatalf("original receipt changed: %+v %v", replayed, err)
 	}
-	receipt, err := pluginstorage.ReadReceipt(t.Context(), c.db, pluginsdk.ReceiptRequest{ID: "send-original", Method: contracts.Send.Method().Name(), InputDigest: input.Digest()})
+	receipt, _, err := pluginstorage.ReadReceipt(t.Context(), c.db, pluginsdk.ReceiptRequest{ID: "send-original", Method: contracts.Send.Method().Name(), InputDigest: input.Digest()})
 	if err != nil || !receipt.HasReply() {
 		t.Fatalf("durable receipt: %+v %v", receipt, err)
 	}
@@ -240,7 +240,7 @@ func TestLostMutationRepliesNeverResend(t *testing.T) {
 				t.Fatal(err)
 			}
 			c = newTestConnector(t, path, remote.spec())
-			if _, err := invoke(c); !errors.Is(err, pluginstorage.ErrCommandUnconfirmed) {
+			if _, err := invoke(c); !errors.Is(err, frame.ErrOutcomeUnknown) {
 				t.Fatalf("pending retry: %v", err)
 			}
 			remote.mu.Lock()

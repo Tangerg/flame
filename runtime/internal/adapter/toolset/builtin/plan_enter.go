@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/samber/lo"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
@@ -41,11 +40,11 @@ func (e *enterer) enter(ctx context.Context, _ enterArgs) (string, error) {
 		err = plugin.ErrUnavailable
 	}
 	if err != nil {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.EnterPlanMode, err))
+		return "", fmt.Errorf("%s: %w", builtincontract.EnterPlanMode, err)
 	}
 	changed, err := e.modes.EnterPlanMode(ctx, executionctx.SessionID(ctx))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%s: %w", builtincontract.EnterPlanMode, err)
 	}
 	if !changed {
 		return "The session is already in Plan mode. Keep investigating, and write the plan with set_plan.", nil

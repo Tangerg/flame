@@ -12,7 +12,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/skills"
@@ -233,12 +232,12 @@ func (d *Discovery) search(_ context.Context, args builtincontract.SearchToolsAr
 	switch {
 	case len(args.Names) != 0:
 		if args.Query != "" || args.Limit != nil {
-			return result, pluginsdk.DefiniteToolFailure(errors.New("search_tools: pass names alone, or query with an optional limit"))
+			return result, errors.New("search_tools: pass names alone, or query with an optional limit")
 		}
 		seen := make(map[string]struct{}, len(args.Names))
 		for _, name := range args.Names {
 			if !tool.ValidModelName(name) {
-				return result, pluginsdk.DefiniteToolFailure(errors.New("search_tools: copy one exact tool name per array entry from the directory"))
+				return result, errors.New("search_tools: copy one exact tool name per array entry from the directory")
 			}
 			if _, duplicate := seen[name]; duplicate {
 				continue
@@ -257,7 +256,7 @@ func (d *Discovery) search(_ context.Context, args builtincontract.SearchToolsAr
 			return result, nil
 		}
 	default:
-		return result, pluginsdk.DefiniteToolFailure(errors.New("search_tools: supply names or a nonempty query"))
+		return result, errors.New("search_tools: supply names or a nonempty query")
 	}
 	for _, match := range matches {
 		result.Names = append(result.Names, match.name)

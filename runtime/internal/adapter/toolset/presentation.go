@@ -59,6 +59,7 @@ type commandExecutionResult struct {
 	NextOffset int64           `json:"next_offset"`
 	HasMore    bool            `json:"has_more_output"`
 	Dropped    bool            `json:"output_dropped"`
+	Problem    string          `json:"problem"`
 }
 
 func presentCommandResult(result tool.Result) tool.Result {
@@ -79,7 +80,7 @@ func presentCommandResult(result tool.Result) tool.Result {
 	}
 	presentation := builtincontract.CommandResult{Output: output, ExitCode: raw.ExitCode}
 	if raw.Offset != nil {
-		presentation.Page = &builtincontract.CommandOutputPage{ShellID: raw.ShellID, Status: raw.Status, Offset: *raw.Offset, NextOffset: raw.NextOffset, HasMore: raw.HasMore, Dropped: raw.Dropped}
+		presentation.Page = &builtincontract.CommandOutputPage{ShellID: raw.ShellID, Status: raw.Status, Offset: *raw.Offset, NextOffset: raw.NextOffset, HasMore: raw.HasMore, Dropped: raw.Dropped, Problem: raw.Problem}
 	}
 	return projectResult(result, presentation)
 }

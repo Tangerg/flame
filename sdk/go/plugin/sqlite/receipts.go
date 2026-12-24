@@ -12,13 +12,13 @@ import (
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/tool"
 )
 
 const CommandsSchema = `CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, method TEXT NOT NULL, business_input_json TEXT NOT NULL CHECK(json_valid(business_input_json)), reply TEXT CHECK(reply IS NULL OR json_valid(reply)));
 CREATE VIEW IF NOT EXISTS flame_receipts AS SELECT id,method,business_input_json AS input,NULL AS digest,reply FROM commands`
 
-var ErrCommandUnconfirmed = errors.New("managed plugin: command outcome is unconfirmed")
+// ErrCommandUnconfirmed reports an admitted command that retains no reply.
+var ErrCommandUnconfirmed = fmt.Errorf("managed plugin: command is unconfirmed: %w", frame.ErrOutcomeUnknown)
 
 // The callback only persists the decision; a write error cannot become a refusal.
 type CommandPlan[R any] struct {
@@ -55,7 +55,7 @@ func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id 
 	return Invoke(ctx, db, invocation, classify, func(ctx context.Context) (CommandPlan[R], error) {
 		var input P
 		if err := admitted.Decode(&input); err != nil {
-			return CommandPlan[R]{}, errors.Join(frame.ErrOutcomeUnknown, err)
+			return CommandPlan[R]{}, err
 		}
 		return prepare(ctx, input)
 	})
@@ -63,6 +63,8 @@ func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id 
 
 // Invoke keeps the original Frame input for replay. A typed handler can
 // prepare from its own projection without encoding that projection as intent.
+// The effect and its receipt commit together, so only a commit whose result is
+// unknown leaves the outcome unknown.
 func Invoke[R any](ctx context.Context, db framesqlite.Database, invocation frame.Invocation, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
 	var zero R
 	if !db.Valid() || invocation.Kind() != frame.Command || prepare == nil {
@@ -96,11 +98,11 @@ func Invoke[R any](ctx context.Context, db framesqlite.Database, invocation fram
 		_, err = connection.ExecContext(ctx, `INSERT INTO commands(id,method,business_input_json,reply) VALUES(?,?,?,?)`, id, method, admitted.String(), reply)
 		return err
 	})
+	if errors.Is(err, framesqlite.ErrIndeterminate) {
+		return zero, errors.Join(ErrCommandUnconfirmed, err)
+	}
 	if err != nil {
-		if errors.Is(err, framesqlite.ErrIndeterminate) {
-			return zero, errors.Join(frame.ErrOutcomeUnknown, ErrCommandUnconfirmed, err)
-		}
-		return zero, errors.Join(frame.ErrOutcomeUnknown, err)
+		return zero, err
 	}
 	return pluginsdk.DecodeReply[R]([]byte(reply))
 }
@@ -129,9 +131,9 @@ func executeCommandPlan[R any](ctx context.Context, db framesqlite.Database, cla
 	return plan.reply, nil
 }
 
-func CommandTool[P, R any](db framesqlite.Database, config pluginsdk.ToolConfig, method string, classify pluginsdk.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (tool.Tool, error) {
+func CommandTool[P, R any](db framesqlite.Database, config pluginsdk.ToolConfig, method string, classify pluginsdk.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (pluginsdk.Tool, error) {
 	if !db.Valid() || prepare == nil {
-		return nil, errors.New("managed plugin: command Tool requires a database and preparation")
+		return pluginsdk.Tool{}, errors.New("managed plugin: command Tool requires a database and preparation")
 	}
 	return pluginsdk.NewCommandTool(config, pluginsdk.ToolCommand[P, R]{
 		Method: method,
@@ -156,10 +158,7 @@ func CommandImplementation[P, R any](db framesqlite.Database, method frame.Typed
 			if err != nil {
 				return CommandPlan[R]{}, err
 			}
-			if err := plan.validateOutput(definition); err != nil {
-				return CommandPlan[R]{}, errors.Join(frame.ErrOutcomeUnknown, err)
-			}
-			return plan, nil
+			return plan, plan.validateOutput(definition)
 		})
 	})
 }
@@ -174,40 +173,40 @@ func validateCommandIdentity(db framesqlite.Database, method, id string) error {
 	return nil
 }
 
-func ReadReceipt(ctx context.Context, db framesqlite.Database, input pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
+func ReadReceipt(ctx context.Context, db framesqlite.Database, input pluginsdk.ReceiptRequest) (receipt pluginsdk.Receipt, admitted bool, err error) {
 	if !db.Valid() {
-		return pluginsdk.Receipt{}, errors.New("managed plugin: database is required")
+		return receipt, false, errors.New("managed plugin: database is required")
 	}
 	if err := input.Validate(); err != nil {
-		return pluginsdk.Receipt{}, err
+		return receipt, false, err
 	}
 	var stored storedCommand
-	err := db.Read(ctx, func(reader framesqlite.Reader) error {
+	err = db.Read(ctx, func(reader framesqlite.Reader) error {
 		var err error
 		stored, err = readStoredCommand(ctx, reader, string(input.ID))
 		return err
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return pluginsdk.Receipt{}, nil
+		return receipt, false, nil
 	}
 	if err != nil {
-		return pluginsdk.Receipt{}, err
+		return receipt, false, err
 	}
-	admitted, err := framevalue.ParseJSON([]byte(stored.input))
+	original, err := framevalue.ParseJSON([]byte(stored.input))
 	if err != nil {
-		return pluginsdk.Receipt{}, err
+		return receipt, true, err
 	}
-	if stored.method != input.Method || admitted.Digest() != input.InputDigest {
-		return pluginsdk.Receipt{}, frame.ErrConflict
+	if stored.method != input.Method || original.Digest() != input.InputDigest {
+		return receipt, true, frame.ErrConflict
 	}
-	if stored.reply == nil {
-		return pluginsdk.Receipt{}, nil
+	if stored.reply != nil {
+		receipt.Reply = []byte(*stored.reply)
 	}
-	return pluginsdk.Receipt{Reply: []byte(*stored.reply)}, nil
+	return receipt, true, nil
 }
 
 func Receipts(db framesqlite.Database) pluginsdk.ReceiptReader {
-	return func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
+	return func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, bool, error) {
 		return ReadReceipt(ctx, db, request)
 	}
 }

@@ -90,6 +90,7 @@ function scope(
     turnId,
     callId: "original-call-1",
     signal,
+    onDispatch() {},
   };
 }
 

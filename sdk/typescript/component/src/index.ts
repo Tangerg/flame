@@ -183,7 +183,7 @@ export interface CapturedToolResult {
   readonly fn: string;
   readonly fnKind?: "path" | "prose";
   readonly args: string;
-  readonly status: "running" | "ok" | "err" | "denied";
+  readonly status: "running" | "ok" | "err" | "canceled" | "denied";
   readonly resultShape?: ResultShape;
   readonly changes?: readonly RecordedFileChange[];
   readonly hits?: number;
@@ -197,6 +197,7 @@ export interface CapturedToolResult {
     readonly nextOffset: number;
     readonly hasMore: boolean;
     readonly dropped: boolean;
+    readonly problem?: string;
   };
   readonly result?: string;
   readonly command?: string;

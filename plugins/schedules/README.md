@@ -52,9 +52,12 @@ reply updates the catalog in the same transaction, including after restart.
 Runtime accepts a Session and Run together and retains that acceptance after
 deletion. Only Runtime assigns these identities. A lost reply is recovered
 from the original command receipt through `commands.get`.
-A definite cron refusal for an unavailable workspace settles that occurrence
-and lets the next one use the current definition. Uncertainty keeps the
-original occurrence pending. Do not create a replacement command to recover it.
+A refusal, such as a missing workspace, model or project, settles that
+occurrence and lets the next one use the current definition. A temporary
+problem, an uncertain answer, and a project that is paused or has reached a
+limit of its background work keep the original occurrence pending. A manual run
+ends with any refusal, because it was asked for now. Do not create a replacement
+command to recover an uncertain one.
 
 ## Development
 

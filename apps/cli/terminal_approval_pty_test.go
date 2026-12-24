@@ -70,7 +70,7 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 	writeTerminalInput(t, session, "、4")
 	waitForVisibleTerminalText(t, session, "检查第3、4项")
 	for _, block := range readPTYSession(t, connection).Transcript {
-		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled && strings.Contains(tool.Output, "read only please") {
+		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled && strings.Contains(tool.Feedback, "read only please") {
 			quitInteractiveSession(t, session)
 			return
 		}
@@ -295,7 +295,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	snapshot := readPTYSession(t, connection)
 	for _, block := range snapshot.Transcript {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" {
-			if tool.Status != conversation.ToolCanceled || !strings.Contains(tool.Output, feedback) {
+			if tool.Status != conversation.ToolCanceled || !strings.Contains(tool.Feedback, feedback) {
 				t.Fatalf("denied shell = %+v", tool)
 			}
 			quitInteractiveSession(t, session)

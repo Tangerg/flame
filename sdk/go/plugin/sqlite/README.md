@@ -30,12 +30,12 @@ unscoped read enters `Database.Read` or `Database.RunReadSnapshot`; rows and
 connection capabilities must be consumed before that callback returns.
 
 The classifier is used only during preparation. A mutation, cancellation, receipt
-write or transaction failure returns `frame.ErrOutcomeUnknown` and cannot
-be reclassified by the transport, even when its error chain contains a business
-refusal. Frame rolls back the complete write-set or fences its database if commit
-acknowledgement is indeterminate. An indeterminate command also returns
-`ErrCommandUnconfirmed`. The original retained receipt is the only evidence that
-can establish the outcome after reopening.
+write or transaction failure rolls the complete write-set back, so the command
+never took effect and retains no receipt. When the commit acknowledgement is
+indeterminate, Frame fences its database and the command returns
+`ErrCommandUnconfirmed`, which asserts `frame.ErrOutcomeUnknown`. The original
+retained receipt is then the only evidence that can establish the outcome after
+reopening.
 
 `CommandImplementation` consumes the typed input supplied by Frame.
 `CommandTool` consumes the Tool's typed projection of its model arguments.
@@ -50,7 +50,8 @@ again. Reusing an identity with a changed method or original input is
 its absence never authorizes an external retry.
 
 `ReadReceipt` and `Receipts` project the original method/input binding
-without entering the command. Use `errors.Is` for identity conflicts instead of
+without entering the command, and report separately whether the database ever
+admitted it. Use `errors.Is` for identity conflicts instead of
 matching error strings or importing Runtime internals.
 
 ## Commands with external work
@@ -69,8 +70,8 @@ if !admission.NewlyAdmitted() {
 }
 ```
 
-`Replay` decodes a settled success or refusal and returns `ErrCommandUnconfirmed`
-when no receipt was observed. Use `ReplayWith` for a Tool's stricter result decoder.
+`Replay` decodes a settled reply and returns `ErrCommandUnconfirmed` when no
+receipt was observed. Use `ReplayWith` for a Tool's stricter result decoder.
 `ResumeCommand[R]` reads an existing admission without creating work. Recovery can
 inspect `Input()` and `Settled()` before reconciling pending work against the
 original external owner. When a captured request and its admission arrive

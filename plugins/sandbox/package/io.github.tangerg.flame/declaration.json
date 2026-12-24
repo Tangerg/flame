@@ -4,7 +4,6 @@
     {
       "id": "sandbox",
       "runtime": "native",
-      "receiptDatabase": "sandbox.db",
       "entry": "bin/sandbox"
     }
   ],

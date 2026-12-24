@@ -15,6 +15,7 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 func decodeWriteReply[R any](method frame.Method, reply []byte) (R, error) {
@@ -44,6 +45,9 @@ func mutate[P, R any](ctx context.Context, c *connector, method frame.Method, in
 	if !prepared.NewlyAdmitted() {
 		return prepared.ReplayWith(func(reply []byte) (R, error) { return decodeWriteReply[R](method, reply) })
 	}
+	// The receipt promises an outcome from here on, so the caller can no longer
+	// interrupt the write.
+	ctx = context.WithoutCancel(ctx)
 	value, outcomeErr := call(ctx, input)
 	return settleWriteReply(ctx, prepared, method, value, outcomeErr)
 }
@@ -56,7 +60,7 @@ func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Admissi
 	}
 	result, replyErr := decodeWriteReply[R](method, reply.JSON().Bytes())
 	if outcomeErr == nil && replyErr != nil {
-		return zero, replyErr
+		return settleWriteReply(ctx, command, method, zero, unusableAnswer(replyErr))
 	}
 	if err := command.SettleExternal(ctx, reply, nil); err != nil {
 		return zero, err
@@ -89,6 +93,8 @@ func addWrite[P, R any](o *operations, c *connector, method frame.TypedMethod[P,
 	o.add(implementCommand(method, execute))
 }
 
+// sendWrite tells apart what became of a write: GitHub never received it,
+// answered it, or left it unanswered and may still apply it.
 func (c *connector) sendWrite(ctx context.Context, method, path string, payload any, status int) (body []byte, err error) {
 	if !c.credential.configured() {
 		return nil, refused(refusalCredentialRequired, "a configured token is required for writes")
@@ -103,7 +109,8 @@ func (c *connector) sendWrite(ctx context.Context, method, path string, payload 
 			return nil, invalidInput("write payload exceeds one MiB")
 		}
 	}
-	request, err := http.NewRequestWithContext(ctx, method, apiOrigin+path, bytes.NewReader(encoded))
+	calling, sent := httpguard.WithSendTrace(ctx)
+	request, err := http.NewRequestWithContext(calling, method, apiOrigin+path, bytes.NewReader(encoded))
 	if err != nil {
 		return nil, err
 	}
@@ -113,21 +120,28 @@ func (c *connector) sendWrite(ctx context.Context, method, path string, payload 
 	c.identify(request)
 	request.Header.Set("Content-Type", "application/json")
 	upstream, err := c.http.Do(request)
+	if err != nil && !sent() {
+		return nil, refused(refusalUnreachable, "GitHub could not be reached and received nothing")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("github: write request: %w", err)
 	}
-	defer func() { err = errors.Join(err, upstream.Body.Close()) }()
+	defer upstream.Body.Close()
 	if upstream.StatusCode != status {
 		return nil, writeRefusal(upstream)
 	}
 	body, err = io.ReadAll(io.LimitReader(upstream.Body, maxResponseBytes+1))
 	if err != nil {
-		return nil, err
+		return nil, unusableAnswer(err)
 	}
 	if len(body) > maxResponseBytes {
-		return nil, errors.New("github: write acknowledgement exceeds four MiB")
+		return nil, unusableAnswer(errors.New("it exceeds four MiB"))
 	}
 	return body, nil
+}
+
+func unusableAnswer(cause error) error {
+	return &pluginsdk.Unconfirmed{Message: "github: GitHub accepted the write, but its answer is unusable: " + cause.Error()}
 }
 
 func writeRefusal(upstream *http.Response) error {
@@ -145,7 +159,7 @@ func writeRefusal(upstream *http.Response) error {
 	case http.StatusMethodNotAllowed:
 		return refused(refusalNotAllowed, "GitHub does not allow this operation on the current resource")
 	default:
-		return fmt.Errorf("github: unconfirmed write HTTP status %d", upstream.StatusCode)
+		return &pluginsdk.Unconfirmed{Message: fmt.Sprintf("github: GitHub answered with HTTP status %d; the write may have been applied", upstream.StatusCode)}
 	}
 }
 
@@ -156,11 +170,15 @@ func writeValue[W, R any](ctx context.Context, c *connector, method, path string
 		return zero, err
 	}
 	if string(bytes.TrimSpace(body)) == "null" {
-		return zero, errors.New("github: write acknowledgement must be an object")
+		return zero, unusableAnswer(errors.New("it must be an object"))
 	}
 	var wire W
 	if err := json.Unmarshal(body, &wire); err != nil {
-		return zero, err
+		return zero, unusableAnswer(err)
 	}
-	return admit(wire)
+	result, err := admit(wire)
+	if err != nil {
+		return zero, unusableAnswer(err)
+	}
+	return result, nil
 }

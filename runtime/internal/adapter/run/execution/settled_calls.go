@@ -5,16 +5,33 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-// settledCall is the result of one Tool call a model response proposed.
+// settledCall is the result of one Tool call a model response proposed. The
+// result of a stopped call reached a process that had already ended.
 type settledCall struct {
 	process  scoperun.ProcessID
 	sequence uint64
 	entry    interaction.ResultEntry
+	delegate *managedDelegateCall
+	stopped  bool
+}
+
+func (s settledCall) failureKind() tool.FailureKind {
+	switch {
+	case s.entry.Disposition == interaction.ResultSucceeded:
+		return ""
+	case s.stopped:
+		return tool.FailureCanceled
+	case s.entry.Disposition == interaction.ResultRejected:
+		return tool.FailureRejected
+	default:
+		return tool.FailureExecution
+	}
 }
 
 func (s settledCall) identity() (runs.InvocationID, error) {
@@ -58,7 +75,12 @@ func (i *interactionSession) settledCalls(ctx context.Context, change treeChange
 	if err != nil {
 		return nil, nil, err
 	}
-	return append(calls, answers...), aborted, nil
+	calls = append(calls, answers...)
+	for index, call := range calls {
+		caller, _ := change.before.inspection.Process(call.process)
+		calls[index].stopped = caller.Status == scoperun.StatusDraining
+	}
+	return calls, aborted, nil
 }
 
 // toolSettlement reads the result a settled Tool Effect established. An Unknown
@@ -129,7 +151,7 @@ func (m *managedDelegateCall) answerIn(rounds []interaction.RoundResults) (settl
 		}
 		for _, entry := range round.Entries() {
 			if entry.ToolCallIndex == m.toolCallIndex {
-				return settledCall{process: m.identity.parentID, sequence: m.modelCallSequence, entry: entry}, true
+				return settledCall{process: m.identity.parentID, sequence: m.modelCallSequence, entry: entry, delegate: m}, true
 			}
 		}
 	}

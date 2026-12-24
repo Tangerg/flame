@@ -26,7 +26,7 @@ func TerminalConversation(
 	if err != nil || open.Empty() {
 		return nil, err
 	}
-	return open.Close(terminalToolResult(ending), results)
+	return open.Close(UnansweredToolCall(ending).Detail, results)
 }
 
 // SettledToolRound answers the newest response once every call it proposed has
@@ -59,22 +59,4 @@ func openToolRound(
 		return nil, nil, fmt.Errorf("runs: read exact Tool results of Run %q: %w", runID, err)
 	}
 	return open, results, nil
-}
-
-func terminalToolResult(ending run.Ending) string {
-	switch ending := ending.(type) {
-	case run.Canceled:
-		if ending.Detail != "" {
-			return "tool call canceled before completion: " + ending.Detail
-		}
-		return "tool call canceled before completion"
-	case run.TimedOut:
-		return "tool call did not complete before the run timed out"
-	case run.Lost:
-		return lostToolResult
-	case run.Failed:
-		return "tool call did not complete because the run failed"
-	default:
-		return "tool call ended without a result before the run finished"
-	}
 }

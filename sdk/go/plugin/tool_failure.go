@@ -1,32 +1,51 @@
 package plugin
 
 import (
-	"context"
 	"errors"
+	"strings"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/core/tool"
 )
 
-// Only a call that provably performed no external mutation may settle as a
-// definite failure. The Host reads an unclassified Tool error as an unprovable
-// outcome and settles the whole Run tree as lost. Cancellation is returned
-// unchanged; it is never model feedback.
-func DefiniteToolFailure(cause error) error {
-	if cause == nil || errors.Is(cause, context.Canceled) || errors.Is(cause, context.DeadlineExceeded) {
-		return cause
+// ToolFailure states how a failed model Tool call ended. The model reads the
+// error as a definite failure. Only a Tool with effects can leave its outcome
+// unknown, and only through an error that asserts frame.ErrOutcomeUnknown,
+// because an unknown outcome ends the whole Run tree as lost. A cancellation
+// asserts nothing, and an Unconfirmed tells the model what it has to check.
+func ToolFailure(effect tool.Effect, err error) error {
+	if err == nil {
+		return nil
 	}
-	if _, known := toolcontract.ClassifyFailure(cause); known {
-		return cause
-	}
-	return toolcontract.FailureFromCause(toolcontract.FailureKindFailed, cause)
-}
-
-func RefusedToolFailure(err error) error {
-	refusal, known := frame.RefusalOf(err)
-	if !known {
+	_, ended := errors.AsType[*Unconfirmed](err)
+	if !ended && effect != tool.EffectSafe && errors.Is(err, frame.ErrOutcomeUnknown) {
 		return err
 	}
-	failure, failureErr := toolcontract.NewFailure(toolcontract.FailureConfig{Kind: toolcontract.FailureKindRejected, Output: toolcontract.NewTextOutput(refusal.Message), Cause: err})
-	return errors.Join(failure, failureErr)
+	return endedFailure(err)
+}
+
+func endedFailure(err error) error {
+	if _, known := tool.ClassifyFailure(err); known {
+		return err
+	}
+	if refusal, refused := frame.RefusalOf(err); refused {
+		return toolFailure(tool.FailureKindRejected, refusal.Message, err)
+	}
+	message := err.Error()
+	if partial, known := tool.ClassifyCallError(err); known {
+		if done, textual := partial.Evidence().Text(); textual && done != "" {
+			message += "\nDone before the error: " + done
+		}
+	}
+	return toolFailure(tool.FailureKindFailed, message, err)
+}
+
+// Scope rejects a failure whose text is not valid UTF-8, which would leave an
+// ended call unknown.
+func toolFailure(kind tool.FailureKind, message string, cause error) error {
+	failure, err := tool.NewFailure(tool.FailureConfig{Kind: kind, Output: tool.NewTextOutput(strings.ToValidUTF8(message, "\uFFFD")), Cause: cause})
+	if err != nil {
+		return errors.Join(cause, err)
+	}
+	return failure
 }

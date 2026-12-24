@@ -11,8 +11,6 @@ import (
 	"syscall"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
@@ -138,19 +136,13 @@ func verifyWorkspacePath(root *filesystemRoot) error {
 
 func withWorkspacePath(inner toolcontract.Tool, root *filesystemRoot) toolcontract.Tool {
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-		if cause := frame.ContextError(ctx); cause != nil {
-			return toolcontract.Result{}, cause
-		}
 		if err := verifyWorkspacePath(root); err != nil {
-			return toolcontract.Result{}, pluginsdk.DefiniteToolFailure(err)
+			return toolcontract.Result{}, err
 		}
 		out, err := next.Call(ctx, invocation)
 		if err != nil {
-			return out, errors.Join(err, frame.ContextError(ctx))
+			return out, err
 		}
-		if err := verifyWorkspacePath(root); err != nil {
-			return toolcontract.Result{}, pluginsdk.DefiniteToolFailure(err)
-		}
-		return out, nil
+		return out, verifyWorkspacePath(root)
 	})
 }

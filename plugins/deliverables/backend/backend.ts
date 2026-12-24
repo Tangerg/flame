@@ -5,9 +5,9 @@ import { isAbsolute, join } from "node:path";
 import {
   Backend,
   Capability,
-  Refusal,
   canonicalJSON,
   parseJSON,
+  refusedTool,
   type CallContext,
 } from "@flame/backend-sdk";
 import descriptor, {
@@ -128,55 +128,43 @@ export function createBackend(
     if (!tool)
       throw new Error(`deliverables: model method ${operation} has no Tool`);
     const model = modelInput(tool.input);
-    backend.tool(
-      {
-        name: tool.name,
-        title: tool.title,
-        description: tool.description,
-        inputSchema: model.schema,
-        ...(method.descriptor.kind === "query"
-          ? { effect: "safe" as const }
-          : {}),
-      },
-      async (context, value) => {
-        const decoded = {
-          ...model.decode(value),
-          ...(projectScoped.has(operation) ? runProject(context) : {}),
-        };
-        try {
-          context.signal.throwIfAborted();
-          if (method.descriptor.kind === "query") {
-            const result = await queryProjection(
-              application,
-              operation,
-              decoded,
-              context.signal,
-            );
-            return toolResult({ value: result.retained }, result.model);
-          }
-          const result = await application.command(context, operation, decoded);
-          return toolResult(
-            { value: result },
-            commandProjection(operation, result),
-          );
-        } catch (cause) {
-          if (cause instanceof Refusal)
-            return toolResult({
-              failure: { code: cause.code, message: cause.message },
-            });
-          throw cause;
-        }
-      },
-    );
+    const tooling = {
+      name: tool.name,
+      title: tool.title,
+      description: tool.description,
+      inputSchema: model.schema,
+    };
+    const decode = (context: CallContext, value: unknown) => ({
+      ...model.decode(value),
+      ...(projectScoped.has(operation) ? runProject(context) : {}),
+    });
+    if (method.descriptor.kind === "query")
+      backend.queryTool(tooling, async (context, value) => {
+        const { retained, model } = await queryProjection(
+          application,
+          operation,
+          decode(context, value),
+          context.signal,
+        );
+        return toolResult(retained, model);
+      });
+    else
+      backend.commandTool(tooling, async (context, value) => {
+        const result = await application.command(
+          context,
+          operation,
+          decode(context, value),
+        );
+        return toolResult(result, commandProjection(operation, result));
+      });
   }
   const page = modelInput(viewPage.input);
-  backend.tool(
+  backend.queryTool(
     {
       name: viewPage.name,
       title: viewPage.title,
       description: viewPage.description,
       inputSchema: page.schema,
-      effect: "safe",
     },
     (context, value) => {
       context.signal.throwIfAborted();
@@ -199,17 +187,19 @@ export function createBackend(
       };
     },
   );
-  backend.receipts((request) => archive.receipt(request, "command"));
+  backend.receipts((request) => archive.receipt(request, "command")?.reply);
   backend.toolReceipts((request) => {
-    const reply = archive.receipt(request, "tool");
-    if (!reply) return {};
+    const receipt = archive.receipt(request, "tool");
+    if (!receipt?.reply) return receipt && {};
+    const { reply } = receipt;
     return {
-      result: toolResult(
-        reply,
-        "value" in reply
-          ? commandProjection(request.method, reply.value)
-          : undefined,
-      ),
+      result:
+        "failure" in reply
+          ? refusedTool(reply.failure)
+          : toolResult(
+              reply.value,
+              commandProjection(request.method, reply.value),
+            ),
     };
   });
   const artifactInput = z.strictObject({

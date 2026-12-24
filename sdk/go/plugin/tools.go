@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	frame "github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/tool"
 )
 
@@ -60,113 +61,205 @@ func ToolsCapability() (frame.Capability, error) {
 	return methods.capability, err
 }
 
+// Tool is one model Tool a backend serves. A query changes nothing. A command
+// leaves a receipt, the only evidence of what an interrupted call did.
+type Tool struct {
+	binding tool.Binding
+	receipt commandReceipt
+}
+
 type commandReceipt struct {
 	method string
 	decode func([]byte) (tool.Result, error)
 }
 
-type servedTool struct {
-	binding tool.Binding
-	receipt commandReceipt
-}
+func (t Tool) Definition() tool.Definition { return t.binding.Contract().Definition() }
 
-// ServeTools answers a Tool call with Scope's result or classified failure.
-// Any other failure leaves the call's outcome unknown. Without receipts the
-// backend cannot serve a command Tool.
-func ServeTools(summary string, tools []tool.Tool, read ReceiptReader) (frame.Service, error) {
+func (t Tool) command() bool { return t.receipt.decode != nil }
+
+// ServeTools answers a call with the result or failure the model reads. The
+// outcome stays unknown only for a command whose receipt shows that it was
+// admitted and holds no reply. Without receipts the backend cannot serve a
+// command.
+func ServeTools(summary string, tools []Tool, read ReceiptReader) (frame.Service, error) {
 	methods, err := NewToolMethods()
 	if err != nil {
 		return frame.Service{}, err
 	}
-	bindings := make(map[string]servedTool, len(tools))
-	definitions := make([]tool.Definition, 0, len(tools))
-	for _, executable := range tools {
-		binding, err := tool.Bind(executable)
-		if err != nil {
+	server := &toolServer{tools: make(map[string]Tool, len(tools)), read: read, commands: attempts{running: make(map[string]chan struct{})}}
+	catalog := ToolCatalog{Summary: summary, Tools: make([]tool.Definition, 0, len(tools))}
+	for _, served := range tools {
+		definition := served.Definition()
+		if err := definition.Validate(); err != nil {
 			return frame.Service{}, err
 		}
-		name := binding.Contract().Name()
-		if _, exists := bindings[name]; exists {
-			return frame.Service{}, fmt.Errorf("plugin: duplicate Tool %q", name)
+		if _, exists := server.tools[definition.Name]; exists {
+			return frame.Service{}, fmt.Errorf("plugin: duplicate Tool %q", definition.Name)
 		}
-		entry := servedTool{binding: binding}
-		if command, ok := executable.(interface{ receipt() commandReceipt }); ok {
-			if read == nil {
-				return frame.Service{}, fmt.Errorf("plugin: command Tool %q requires a receipt reader", name)
-			}
-			entry.receipt = command.receipt()
+		if served.command() && read == nil {
+			return frame.Service{}, fmt.Errorf("plugin: command Tool %q requires a receipt reader", definition.Name)
 		}
-		bindings[name] = entry
-		definitions = append(definitions, binding.Contract().Definition())
+		server.tools[definition.Name] = served
+		catalog.Tools = append(catalog.Tools, definition)
 	}
-	catalog := ToolCatalog{Summary: summary, Tools: definitions}
 	list, listErr := methods.List.ImplementQuery(func(context.Context, struct{}) (ToolCatalog, error) {
 		return catalog, nil
 	})
-	call, callErr := methods.Call.ImplementCommand(func(ctx context.Context, id string, call ToolCall) (ToolResult, error) {
-		entry, found := bindings[call.Name]
-		if !found {
-			return ToolResult{}, &frame.Refusal{Code: unknownToolCode, Message: "plugin: unknown Tool"}
-		}
-		return callTool(ctx, entry.binding, id, call)
-	})
-	receipt, receiptErr := methods.Receipt.ImplementQuery(func(ctx context.Context, request ReceiptRequest) (ToolReceipt, error) {
-		entry := bindings[request.Method]
-		if entry.receipt.decode == nil {
-			return ToolReceipt{}, nil
-		}
-		request.Method = entry.receipt.method
-		stored, err := read(ctx, request)
-		if err != nil || !stored.HasReply() {
-			return ToolReceipt{}, err
-		}
-		result, err := entry.receipt.decode(stored.Reply)
-		if err == nil {
-			err = entry.binding.Contract().ValidateResult(result)
-		}
-		outcome, err := servedResult(result, err)
-		if err != nil {
-			return ToolReceipt{}, err
-		}
-		return ToolReceipt{Result: &outcome}, nil
-	})
+	call, callErr := methods.Call.ImplementCommand(server.call)
+	receipt, receiptErr := methods.Receipt.ImplementQuery(server.receipt)
 	if err := errors.Join(listErr, callErr, receiptErr); err != nil {
 		return frame.Service{}, err
 	}
 	return frame.Implement(methods.capability, list, call, receipt)
 }
 
-func callTool(ctx context.Context, binding tool.Binding, id string, call ToolCall) (ToolResult, error) {
-	ctx, err := WithToolContext(ctx, call.Context)
+type toolServer struct {
+	tools    map[string]Tool
+	read     ReceiptReader
+	commands attempts
+}
+
+func (s *toolServer) call(ctx context.Context, id string, call ToolCall) (ToolResult, error) {
+	served, found := s.tools[call.Name]
+	if !found {
+		return ToolResult{}, &frame.Refusal{Code: unknownToolCode, Message: "plugin: unknown Tool"}
+	}
+	ctx, invocation, err := served.prepare(ctx, id, call)
+	if err != nil {
+		return servedResult(tool.Result{}, endedFailure(err))
+	}
+	if served.command() {
+		return s.callCommand(ctx, served, invocation)
+	}
+	result, err := served.binding.Call(ctx, invocation)
+	return servedResult(result, ToolFailure(tool.EffectSafe, err))
+}
+
+func (s *toolServer) callCommand(ctx context.Context, served Tool, invocation tool.Invocation) (ToolResult, error) {
+	id := string(invocation.IdempotencyKey())
+	input, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
+	if err != nil {
+		return servedResult(tool.Result{}, endedFailure(err))
+	}
+	ended, err := s.commands.begin(id)
 	if err != nil {
 		return ToolResult{}, err
 	}
-	invocation, err := binding.Contract().Prepare(tool.Request{Name: call.Name, Arguments: string(call.Arguments)}, tool.Admission{IdempotencyKey: tool.IdempotencyKey(id)})
-	if err != nil {
-		rejection, public := tool.ClassifyInputRejection(err)
-		if !public {
-			return ToolResult{}, err
-		}
-		return ToolResult{Output: tool.NewTextOutput(rejection.Message()), FailureKind: tool.FailureKindRejected}, nil
+	defer ended()
+	// A receipt read before the command began has already answered that it never
+	// took effect.
+	if err := frame.ContextError(ctx); err != nil {
+		return servedResult(tool.Result{}, endedFailure(err))
 	}
-	return servedResult(binding.Call(ctx, invocation))
+	result, err := served.binding.Call(ctx, invocation)
+	if _, refused := frame.RefusalOf(err); err == nil || refused {
+		return servedResult(result, ToolFailure(tool.EffectUnsafe, err))
+	}
+	retained, readErr := s.retained(context.WithoutCancel(ctx), served, ReceiptRequest{ID: CommandID(id), InputDigest: input.Digest()}, err)
+	if readErr != nil || retained == nil {
+		return ToolResult{}, errors.Join(frame.ErrOutcomeUnknown, err, readErr)
+	}
+	return *retained, nil
+}
+
+var errNeverAdmitted = errors.New("the call ended before it took effect")
+
+// A caller asks for a receipt after its call returned. Frame has then canceled
+// a call that is still running, so one that has not begun cannot take effect.
+func (s *toolServer) receipt(ctx context.Context, request ReceiptRequest) (ToolReceipt, error) {
+	served, found := s.tools[request.Method]
+	if !found || !served.command() {
+		return ToolReceipt{}, nil
+	}
+	if err := s.commands.wait(ctx, string(request.ID)); err != nil {
+		return ToolReceipt{}, err
+	}
+	result, err := s.retained(ctx, served, request, errNeverAdmitted)
+	return ToolReceipt{Result: result}, err
+}
+
+// retained reads how a command Tool ended from its receipt, or nil while that
+// is unknown. cause explains a command that never took effect.
+func (s *toolServer) retained(ctx context.Context, served Tool, request ReceiptRequest, cause error) (*ToolResult, error) {
+	request.Method = served.receipt.method
+	receipt, admitted, err := s.read(ctx, request)
+	if errors.Is(err, frame.ErrConflict) {
+		// The identity belongs to another command, so this one was never admitted.
+		admitted, err = false, nil
+	}
+	if err != nil || admitted && !receipt.HasReply() {
+		return nil, err
+	}
+	var result tool.Result
+	err = endedFailure(cause)
+	if admitted {
+		result, err = served.receipt.decode(receipt.Reply)
+		if err == nil {
+			err = served.binding.Contract().ValidateResult(result)
+		}
+	}
+	outcome, err := servedResult(result, ToolFailure(tool.EffectUnsafe, err))
+	if err != nil {
+		return nil, err
+	}
+	return &outcome, nil
+}
+
+func (t Tool) prepare(ctx context.Context, id string, call ToolCall) (context.Context, tool.Invocation, error) {
+	ctx, err := WithToolContext(ctx, call.Context)
+	if err != nil {
+		return ctx, tool.Invocation{}, err
+	}
+	invocation, err := t.binding.Contract().Prepare(tool.Request{Name: call.Name, Arguments: string(call.Arguments)}, tool.Admission{IdempotencyKey: tool.IdempotencyKey(id)})
+	if rejection, public := tool.ClassifyInputRejection(err); public {
+		err = toolFailure(tool.FailureKindRejected, rejection.Message(), err)
+	}
+	return ctx, invocation, err
 }
 
 func servedResult(result tool.Result, err error) (ToolResult, error) {
-	if err != nil {
-		failure, known := tool.ClassifyFailure(err)
-		if !known {
-			return ToolResult{}, err
-		}
+	if failure, definite := tool.ClassifyFailure(err); definite {
 		return ToolResult{Output: failure.Output(), FailureKind: failure.Kind()}, nil
 	}
-	if result.InputRequest != nil {
-		return ToolResult{}, errors.New("plugin: Tool requested input the call cannot continue")
+	return ToolResult{Output: result.Output}, err
+}
+
+// attempts are the commands still running in this process. Frame answers a
+// canceled caller before the command has ended.
+type attempts struct {
+	mu      sync.Mutex
+	running map[string]chan struct{}
+}
+
+func (a *attempts) begin(id string) (end func(), err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if _, active := a.running[id]; active {
+		return nil, fmt.Errorf("%w: plugin: command %s is still running", frame.ErrOutcomeUnknown, id)
 	}
-	if err := result.Output.Validate(); err != nil {
-		return ToolResult{}, err
+	ended := make(chan struct{})
+	a.running[id] = ended
+	return func() {
+		a.mu.Lock()
+		delete(a.running, id)
+		a.mu.Unlock()
+		close(ended)
+	}, nil
+}
+
+func (a *attempts) wait(ctx context.Context, id string) error {
+	a.mu.Lock()
+	ended, active := a.running[id]
+	a.mu.Unlock()
+	if !active {
+		return nil
 	}
-	return ToolResult{Output: result.Output}, nil
+	select {
+	case <-ended:
+		return nil
+	case <-ctx.Done():
+		return frame.ContextError(ctx)
+	}
 }
 
 // ToolCallCommandID derives the command identity Runtime gives a model Tool call.

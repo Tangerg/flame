@@ -20,23 +20,23 @@ type ToolConfig struct {
 	Name        string
 	Title       string
 	Description string
-	Effect      tool.Effect
 }
 
-// NewTool builds a model Tool over wire types. Published Flame JSON is
-// camelCase while every Tool the model reads is snake_case, so the wire types
-// stay the single owner of each field and only their names are projected.
-// The projection follows the wire schema: map keys and opaque values keep
-// their spelling.
-func NewTool[P, R any](config ToolConfig, function func(context.Context, P) (R, error)) (tool.Tool, error) {
-	if function == nil {
-		return nil, fmt.Errorf("plugin: Tool %q requires a function", config.Name)
+// NewQueryTool builds a model Tool that changes nothing over wire types.
+// Published Flame JSON is camelCase while every Tool the model reads is
+// snake_case, so the wire types stay the single owner of each field and only
+// their names are projected. The projection follows the wire schema: map keys
+// and opaque values keep their spelling.
+func NewQueryTool[P, R any](config ToolConfig, query func(context.Context, P) (R, error)) (Tool, error) {
+	if query == nil {
+		return Tool{}, fmt.Errorf("plugin: Tool %q requires a query", config.Name)
 	}
-	model, err := newModelTool[P, R](config)
+	model, err := newModelTool[P, R](config, tool.EffectSafe)
 	if err != nil {
-		return nil, err
+		return Tool{}, err
 	}
-	return functionTool[P, R]{model, function}, nil
+	binding, err := tool.Bind(queryTool[P, R]{model, query})
+	return Tool{binding: binding}, err
 }
 
 // ToolCommand shares Frame's typed invocation handler with the model Tool.
@@ -49,21 +49,27 @@ type ToolCommand[P, R any] struct {
 	DecodeReply func([]byte) (R, error)
 }
 
-func NewCommandTool[P, R any](config ToolConfig, command ToolCommand[P, R]) (tool.Tool, error) {
+// NewCommandTool builds a model Tool over the wire types of NewQueryTool whose
+// command leaves a receipt. After an error that is not a refusal, that receipt
+// decides whether the command took effect.
+func NewCommandTool[P, R any](config ToolConfig, command ToolCommand[P, R]) (Tool, error) {
 	if !frame.ValidName(command.Method) || command.Execute == nil {
-		return nil, fmt.Errorf("plugin: Tool %q requires a command method and handler", config.Name)
+		return Tool{}, fmt.Errorf("plugin: Tool %q requires a command method and handler", config.Name)
 	}
 	if command.DecodeReply == nil {
 		command.DecodeReply = DecodeReply[R]
 	}
-	model, err := newModelTool[P, R](config)
+	model, err := newModelTool[P, R](config, tool.EffectUnsafe)
 	if err != nil {
-		return nil, err
+		return Tool{}, err
 	}
-	return commandTool[P, R]{model, command}, nil
+	binding, err := tool.Bind(commandTool[P, R]{model, command})
+	return Tool{binding: binding, receipt: commandReceipt{method: command.Method, decode: func(reply []byte) (tool.Result, error) {
+		return model.result(command.DecodeReply(reply))
+	}}}, err
 }
 
-func newModelTool[P, R any](config ToolConfig) (*modelTool[P, R], error) {
+func newModelTool[P, R any](config ToolConfig, effect tool.Effect) (*modelTool[P, R], error) {
 	if strings.TrimSpace(config.Title) == "" || strings.TrimSpace(config.Description) == "" {
 		return nil, fmt.Errorf("plugin: Tool %q requires a title and description", config.Name)
 	}
@@ -72,7 +78,7 @@ func newModelTool[P, R any](config ToolConfig) (*modelTool[P, R], error) {
 		return nil, fmt.Errorf("plugin: Tool %q signature: %w", config.Name, err)
 	}
 	definition := tool.Definition{
-		Name: config.Name, Title: config.Title, Description: config.Description, Effect: config.Effect,
+		Name: config.Name, Title: config.Title, Description: config.Description, Effect: effect,
 		InputSchema: signature.InputSchema(), OutputSchema: signature.OutputSchema(),
 	}
 	var input, output *projection
@@ -121,9 +127,9 @@ type modelTool[P, R any] struct {
 	signature  tool.Signature[P, R]
 }
 
-type functionTool[P, R any] struct {
+type queryTool[P, R any] struct {
 	*modelTool[P, R]
-	function func(context.Context, P) (R, error)
+	query func(context.Context, P) (R, error)
 }
 
 type commandTool[P, R any] struct {
@@ -162,21 +168,16 @@ func (t modelTool[P, R]) decode(invocation tool.Invocation) (P, error) {
 	return input, nil
 }
 
-func (t functionTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
-	if err := ctx.Err(); err != nil {
-		return tool.Result{}, err
-	}
+func (t queryTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
 	input, err := t.decode(invocation)
 	if err != nil {
-		return tool.Result{}, err
+		return tool.Result{}, ToolFailure(tool.EffectSafe, err)
 	}
-	return t.result(t.function(ctx, input))
+	result, err := t.result(t.query(ctx, input))
+	return result, ToolFailure(tool.EffectSafe, err)
 }
 
 func (t commandTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
-	if err := ctx.Err(); err != nil {
-		return tool.Result{}, err
-	}
 	input, err := t.decode(invocation)
 	if err != nil {
 		return tool.Result{}, err
@@ -189,17 +190,7 @@ func (t commandTool[P, R]) Call(ctx context.Context, invocation tool.Invocation)
 	if err != nil {
 		return tool.Result{}, err
 	}
-	return t.outcome(t.command.Execute(ctx, command, input))
-}
-
-func (t commandTool[P, R]) receipt() commandReceipt {
-	return commandReceipt{method: t.command.Method, decode: func(reply []byte) (tool.Result, error) {
-		return t.outcome(t.command.DecodeReply(reply))
-	}}
-}
-
-func (t commandTool[P, R]) outcome(value R, err error) (tool.Result, error) {
-	return t.result(value, RefusedToolFailure(err))
+	return t.result(t.command.Execute(ctx, command, input))
 }
 
 func (t modelTool[P, R]) result(value R, err error) (tool.Result, error) {

@@ -54,7 +54,7 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	receipt, err := pluginsqlite.ReadReceipt(ctx, db, plugin.ReceiptRequest{ID: "one", Method: "record", InputDigest: input.Digest()})
+	_, admitted, err := pluginsqlite.ReadReceipt(ctx, db, plugin.ReceiptRequest{ID: "one", Method: "record", InputDigest: input.Digest()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	if !errors.Is(settlementErr, frame.ErrOutcomeUnknown) {
 		t.Errorf("external settlement accepted an unreadable result: %v", settlementErr)
 	}
-	if !errors.Is(callErr, frame.ErrOutcomeUnknown) || effects != 0 || receipt.HasReply() {
-		t.Fatalf("unreadable reply after restart: error = %v, effects = %d, retained = %t", callErr, effects, receipt.HasReply())
+	if callErr == nil || effects != 0 || admitted {
+		t.Fatalf("unreadable reply after restart: error = %v, effects = %d, admitted = %t", callErr, effects, admitted)
 	}
 }

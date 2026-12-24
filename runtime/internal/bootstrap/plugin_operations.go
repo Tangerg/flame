@@ -32,6 +32,5 @@ func hostOperations() (*plugins.HostOperations, error) {
 		plugins.Reservation{Contract: pluginsdk.FeedbackReference},
 		plugins.Reservation{Contract: extension.WebContract},
 		plugins.Reservation{Contract: extension.MemoryContract, Method: memorycontract.ContextV1Method},
-		plugins.Reservation{Contract: extension.SandboxContract, Method: extension.SandboxExecute},
 	)
 }

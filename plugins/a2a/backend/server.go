@@ -12,8 +12,6 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-
-	"github.com/Tangerg/scope/core/tool"
 )
 
 const (
@@ -72,12 +70,12 @@ func newUnit(connector *connector) (backend.Unit, error) {
 	}, nil
 }
 
-func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
-	agents, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: listAgentsTool, Title: "List remote agents", Description: listAgentsDescription}, c.list)
+func (c *connector) tools(contracts rpc.Contracts) ([]pluginsdk.Tool, error) {
+	agents, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listAgentsTool, Title: "List remote agents", Description: listAgentsDescription}, c.list)
 	if err != nil {
 		return nil, err
 	}
-	status, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: getTaskTool, Title: "Check a remote task", Description: getTaskDescription}, c.statusTool)
+	status, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: getTaskTool, Title: "Check a remote task", Description: getTaskDescription}, c.status)
 	if err != nil {
 		return nil, err
 	}
@@ -93,22 +91,7 @@ func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []tool.Tool{agents, send, status, cancel}, nil
-}
-
-func (c *connector) statusTool(ctx context.Context, input wire.TaskRequest) (wire.Result, error) {
-	result, err := c.status(ctx, input)
-	if err == nil {
-		return result, nil
-	}
-	if ctx.Err() != nil {
-		return result, errors.Join(err, frame.ContextError(ctx))
-	}
-	kind := tool.FailureKindFailed
-	if _, refused := frame.RefusalOf(err); refused {
-		kind = tool.FailureKindRejected
-	}
-	return result, tool.FailureFromCause(kind, err)
+	return []pluginsdk.Tool{agents, send, status, cancel}, nil
 }
 
 func (c *connector) implementMethods(contracts rpc.Contracts) ([]frame.Implementation, error) {

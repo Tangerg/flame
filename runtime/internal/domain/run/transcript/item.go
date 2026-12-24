@@ -172,21 +172,21 @@ func (i Item) FailToolCall(
 	return i.settleToolCall(invocation, offload, &failure, ItemIncomplete, executionStartedAt, finishedAt)
 }
 
-func (i Item) AbandonToolCall(failure *tool.Failure, finishedAt time.Time) (Replacement, error) {
+func (i Item) AbandonToolCall(failure tool.Failure, finishedAt time.Time) (Replacement, error) {
 	call, ok := i.body.(ToolCallBody)
 	if !ok {
 		return Replacement{}, errors.New("transcript: only a ToolCall can be abandoned")
 	}
-	return i.settleToolCall(call.Invocation, nil, failure, ItemIncomplete, time.Time{}, finishedAt)
+	return i.settleToolCall(call.Invocation, nil, &failure, ItemIncomplete, time.Time{}, finishedAt)
 }
 
 func (i Item) AbandonStartedToolCall(
 	invocation ToolInvocation,
-	failure *tool.Failure,
+	failure tool.Failure,
 	executionStartedAt time.Time,
 	finishedAt time.Time,
 ) (Replacement, error) {
-	return i.settleToolCall(invocation, nil, failure, ItemIncomplete, executionStartedAt, finishedAt)
+	return i.settleToolCall(invocation, nil, &failure, ItemIncomplete, executionStartedAt, finishedAt)
 }
 
 func (i Item) ResolveToolApproval(resolution approval.Resolution, stamp DecisionStamp) (Replacement, error) {
@@ -223,7 +223,7 @@ func (i Item) decided(body Body, stamp DecisionStamp) (Replacement, error) {
 	return i.replacedBy(RestoreItem(ItemSnapshot{Identity: i.identity, Status: i.status, Body: body, Decision: stamp}))
 }
 
-func (i Item) Withdraw(by ResolutionOwner, at time.Time, failure *tool.Failure) (Replacement, error) {
+func (i Item) Withdraw(by ResolutionOwner, at time.Time, failure tool.Failure) (Replacement, error) {
 	if i.decision.By != "" || by == ResolutionOwnerUser || by == "" {
 		return Replacement{}, errors.New("transcript: invalid withdrawal")
 	}

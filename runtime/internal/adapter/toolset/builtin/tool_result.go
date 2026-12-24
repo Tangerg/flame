@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 	"github.com/samber/lo"
@@ -55,18 +54,18 @@ func NewToolResultReader(store ToolResultStore) (toolcontract.Tool, error) {
 func (t *toolResultReader) read(ctx context.Context, a toolResultReadArgs) (string, error) {
 	sessionID := executionctx.SessionID(ctx)
 	if sessionID.IsZero() {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: no active session", builtincontract.ReadToolResult))
+		return "", fmt.Errorf("%s: no active session", builtincontract.ReadToolResult)
 	}
 	id, err := transcript.ParseToolResultID(a.ResultID)
 	if err != nil {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: copy result_id exactly from the marker: %w", builtincontract.ReadToolResult, err))
+		return "", fmt.Errorf("%s: copy result_id exactly from the marker: %w", builtincontract.ReadToolResult, err)
 	}
 	body, found, err := t.store.Fetch(ctx, sessionID, id)
 	if err != nil {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ReadToolResult, err))
+		return "", fmt.Errorf("%s: %w", builtincontract.ReadToolResult, err)
 	}
 	if !found {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: no tool result has result_id %s", builtincontract.ReadToolResult, a.ResultID))
+		return "", fmt.Errorf("%s: no tool result has result_id %s", builtincontract.ReadToolResult, a.ResultID)
 	}
 
 	start := min(a.OffsetBytes, len(body))
@@ -80,7 +79,7 @@ func (t *toolResultReader) read(ctx context.Context, a toolResultReadArgs) (stri
 	}
 	if end == start && start < len(body) {
 		_, size := utf8.DecodeRuneInString(body[start:])
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: limit_bytes must be at least %d to read the next character at byte %d", builtincontract.ReadToolResult, size, start))
+		return "", fmt.Errorf("%s: limit_bytes must be at least %d to read the next character at byte %d", builtincontract.ReadToolResult, size, start)
 	}
 	header := fmt.Sprintf("[Bytes %d–%d of %d]\n", start, end, len(body))
 	if end < len(body) {

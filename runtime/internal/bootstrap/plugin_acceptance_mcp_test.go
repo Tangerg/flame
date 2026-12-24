@@ -25,6 +25,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
@@ -397,7 +398,13 @@ func poMCPRemote(t *testing.T, names ...string) string {
 func poMCPRemoteHandler(t *testing.T, names ...string) http.Handler {
 	t.Helper()
 	remote := sdk.NewServer(&sdk.Implementation{Name: "fixture", Version: "1"}, nil)
-	for _, executable := range echoTools(t, names...) {
+	for _, name := range names {
+		executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: name, Description: "Fixture tool " + name}, func(_ context.Context, input valueInput) (string, error) {
+			return input.Value, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := scopemcp.Register(remote, bindRegisteredTool(t, executable)); err != nil {
 			t.Fatal(err)
 		}
@@ -405,28 +412,13 @@ func poMCPRemoteHandler(t *testing.T, names ...string) http.Handler {
 	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil)
 }
 
-// echoTools returns Tools named names that return their value argument.
-func echoTools(t *testing.T, names ...string) []toolcontract.Tool {
-	t.Helper()
-	tools := make([]toolcontract.Tool, 0, len(names))
-	for _, name := range names {
-		executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: name, Description: "Fixture tool " + name}, func(_ context.Context, input struct {
-			Value string `json:"value"`
-		}) (string, error) {
-			return input.Value, nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		tools = append(tools, executable)
-	}
-	return tools
-}
-
 // echoUnit is an installed backend named name whose Tools echo their value.
 func echoUnit(t *testing.T, name string, tools ...string) backend.Unit {
 	t.Helper()
-	echoes := echoTools(t, tools...)
+	echoes := make([]pluginsdk.Tool, 0, len(tools))
+	for _, tool := range tools {
+		echoes = append(echoes, valueTool(tool, func(value string) string { return value }))
+	}
 	return backend.Unit{Name: name, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 		return backend.Prepared{ToolSummary: "Fixture tools that echo their value.", Tools: echoes}, nil
 	}}

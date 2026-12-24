@@ -75,6 +75,7 @@ const (
 	refusalRateLimited        = "rate_limited"
 	refusalResponseTooLarge   = "response_too_large"
 	refusalUnauthorized       = "unauthorized"
+	refusalUnreachable        = "unreachable"
 	refusalUnsupportedFile    = "unsupported_file"
 )
 

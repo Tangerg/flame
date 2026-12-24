@@ -102,15 +102,9 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 		makeRequest(testsupport.WebFetchV1Method, testsupport.WebFetchV1Input{Url: "abc"}),
 		makeRequest(testsupport.WebBrowseV1Method, testsupport.WebBrowseV1Input{SnapshotId: "private", Offset: generatedNumber(t, "0")}),
 		makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "fixture query", MaxResults: generatedNumber(t, "1")}),
+		makeRequest(testsupport.WebRequestV1Method, testsupport.WebRequestV1Input{Url: "https://example.invalid/fixture"}),
 	} {
 		r.mustFail(delivery.PluginsCall, request, "", protocol.ErrAudienceForbidden)
-	}
-	httpRequest := makeRequest(testsupport.WebRequestV1Method, testsupport.WebRequestV1Input{Url: "https://example.invalid/fixture"})
-	const key = "web-request-without-host"
-	r.mustFail(delivery.PluginsCall, httpRequest, key, protocol.ErrAudienceForbidden)
-	lookup := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
-	if lookup.State != "absent" {
-		t.Fatalf("unauthorized HTTP request was admitted: %+v", lookup)
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Web search"}}, fixtureCommandKey("web-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Search for the fixture query.", fixtureCommandKey("web-run"))

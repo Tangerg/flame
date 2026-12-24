@@ -21,7 +21,11 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { originalToolResult, type OriginalToolResult } from "./tool-result";
+import {
+  lostResult,
+  originalToolResult,
+  type OriginalToolResult,
+} from "./tool-result";
 import { EngineProcess, type EngineConfig } from "./engineProcess";
 import { LIMITS } from "../contracts/limits";
 import {
@@ -63,6 +67,8 @@ export interface EngineCallScope {
   turnId: string;
   callId: string;
   signal: AbortSignal;
+  // Called once, before the engine receives anything of the operation.
+  onDispatch(): void;
 }
 
 export interface EngineResult {
@@ -341,6 +347,7 @@ export class Engine {
       requested > MAX_TIMER_MS - RESULT_MARGIN_MS
     )
       throw new Error("computer: engine timeout exceeds timer capacity");
+    scope.onDispatch();
     this.#process.beginTurn(scope);
     const deadline = new ExecutionDeadline(
       Math.max(CALL_MS, requested + RESULT_MARGIN_MS),
@@ -435,6 +442,13 @@ export class Engine {
     }
     // A later cleanup failure cannot revoke an already observed action result.
     if (result !== undefined) return { result, cleanup };
+    // The turn and the process have ended, so nothing of the operation is left
+    // running.
+    if (cleanup === "ended")
+      return {
+        result: lostResult("The operation ended without a result."),
+        cleanup,
+      };
     throw failure;
   }
 

@@ -8,6 +8,7 @@ export type RefusalCode =
   | "assessment_not_found"
   | "asset_not_found"
   | "canceled"
+  | "command_failed"
   | "cursor_not_found"
   | "document_capacity"
   | "document_not_found"

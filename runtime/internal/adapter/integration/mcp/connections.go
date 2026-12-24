@@ -136,10 +136,12 @@ const clientProtocolVersion = "v0.1.0"
 
 func newClient(changed func(context.Context, *sdk.ToolListChangedRequest)) *sdk.Client {
 	// One admitted external invocation permits one call, including under load shedding.
-	return sdk.NewClient(&sdk.Implementation{Name: identity.ProductName, Version: clientProtocolVersion}, &sdk.ClientOptions{
+	client := sdk.NewClient(&sdk.Implementation{Name: identity.ProductName, Version: clientProtocolVersion}, &sdk.ClientOptions{
 		ToolListChangedHandler: changed,
 		MultiRoundTrip:         &sdk.MultiRoundTripOptions{Disabled: true},
 	})
+	client.AddSendingMiddleware(markUnanswered)
+	return client
 }
 
 func (c *connections) find(name mcpserver.ID) *server {

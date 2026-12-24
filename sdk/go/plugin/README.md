@@ -142,65 +142,79 @@ Use `errors.Join` for independent failures, such as a write and its cleanup.
 
 The backend owns its business database and command receipts. The same identity
 and input return the original outcome; a changed input under that identity is
-`frame.ErrConflict`. `EncodeReply` seals a success or refusal in an immutable
-`EncodedReply[T]`. It verifies that a successful value can be read back as
-`T` before the owner commits the effect. Pass this reply to SQLite directly.
-Use `reply.JSON()` for custom storage or `reply.Decode()` for the typed outcome.
-`DecodeReply[T]` reads retained bytes containing exactly one `value`
-or `failure` through the Frame wire model. A refusal needs both a code and a
-string message. Use `framevalue.JSON` for nullable output. A pointer denotes
-omission, and a missing required field cannot become a zero value during
-replay. An invalid stored reply leaves the outcome unknown. Preserve the
-evidence and do not repeat the effect.
+`frame.ErrConflict`. `EncodeReply` seals a success, a refusal or an
+`Unconfirmed` in an immutable `EncodedReply[T]`. It verifies that a successful
+value can be read back as `T` before the owner commits the effect. Pass this
+reply to SQLite directly. Use `reply.JSON()` for custom storage or
+`reply.Decode()` for the typed outcome. `DecodeReply[T]` reads retained bytes
+containing exactly one `value`, `failure` or `unconfirmed` through the Frame wire
+model. A refusal needs both a code and a string message. Use `framevalue.JSON`
+for nullable output. A pointer denotes omission, and a missing required field
+cannot become a zero value during replay. An invalid stored reply leaves the
+outcome unknown. Preserve the evidence and do not repeat the effect.
 
-`Prepared.Receipts` answers the `receipts` export's
-lookup by original command identity, method and input digest. Return
-`plugin.Receipt{Reply: reply.Bytes()}` for a retained outcome and
-`plugin.Receipt{}` when the outcome is unknown. Readers use `HasReply()`
-before decoding. [`plugin/sqlite`](sqlite/README.md) implements both sides
-against a private SQLite file. Rebuild installed backends with the current
-receipt contract when updating Runtime.
+Return `&plugin.Unconfirmed{Message: message}` when a remote system answered
+without saying whether the write took effect, such as an HTTP 502 for a request
+it had received. The command has ended, so its receipt settles. A typed caller
+still reads an unknown outcome, while the model reads the message and can check
+the remote state. A request nobody answered has not ended. Leave it without a
+reply.
+
+`Prepared.Receipts` looks up a command by its original identity, method and
+input digest. Return `plugin.Receipt{Reply: reply.Bytes()}` for a retained
+outcome and `plugin.Receipt{}` for an admitted command without a reply. Report
+`admitted` as false only for a command the backend never admitted. Readers use
+`HasReply()` before decoding. [`plugin/sqlite`](sqlite/README.md) implements
+both sides against a private SQLite file. Rebuild installed backends with the
+current receipt contract when updating Runtime.
 
 ## Tools
 
-`plugin.NewTool` takes a `plugin.ToolConfig` and a typed function. Give the
-Tool a stable `Name`, a short action `Title` for people and a `Description`
-whose first line explains when to use it. The model sees arguments and
-results in snake_case. Published wire types keep their camelCase keys.
-`Prepared.Tools` and `ToolSummary` become the `tools` export.
+A Tool is a query or a command. `plugin.NewQueryTool` takes a
+`plugin.ToolConfig` and a typed function that changes nothing. Runtime can call
+such a Tool from `run_script`, and each call still passes Runtime's ordinary
+approval. `plugin.NewCommandTool` takes a `plugin.ToolCommand[P, R]` and needs
+`Prepared.Receipts`. Give the Tool a stable `Name`, a short action `Title` for
+people and a `Description` whose first line explains when to use it. The model
+sees arguments and results in snake_case. Published wire types keep their
+camelCase keys. `Prepared.Tools` and `ToolSummary` become the `tools` export.
 
-`ToolResult.FailureKind` uses Scope's `tool.FailureKind` directly. Retain
-the reported kind and output, even when the output is empty. A private
-diagnostic stays with the reporting process. A missing reply leaves the
-outcome unknown.
+Return ordinary errors. A refusal rejects the call, and any other error of a
+query is a failure whose text the model reads, including a cancellation. After
+such an error of a command, its receipt decides how the call ended:
 
-Use `plugin.NewCommandTool` with `plugin.ToolCommand[P, R]` for retained commands.
-Its `Execute` callback has Frame's typed invocation signature. Use the supplied
-`P` for the decision and the invocation's original arguments for the receipt.
-A model Tool and a matching Frame command can share the handler. A Tool with a
-narrower public input maps that input to its business request at the boundary.
-An owner-specific reply decoder can check the retained result before replay.
+| Receipt                    | Outcome                                    |
+| -------------------------- | ------------------------------------------ |
+| A result or refusal        | The original result or refusal             |
+| An `Unconfirmed`           | A failure with its message                 |
+| Never admitted             | A failure with the text of the error       |
+| Admitted without a reply   | Unknown, which ends the Run tree as lost   |
+
+Therefore see an external write through once it was sent, and settle it even
+when the call was canceled. Runtime reads the receipt after a call whose answer
+was lost. The SDK first waits for a call that is still running, so the receipt
+states how it ended. `ReadToolReceipt` returns a nil result while the outcome is
+unknown, and its error describes the read itself. The receipt query cannot
+execute the command.
+
+`Execute` has Frame's typed invocation signature. Use the supplied `P` for the
+decision and the invocation's original arguments for the receipt. A model Tool
+and a matching Frame command can share the handler, and live and recovered
+replies share one model projection. A Tool with a narrower public input maps
+that input to its business request at the boundary. An owner-specific reply
+decoder can check the retained result before replay.
+
+Both the live reply and a retained `ToolResult` carry the same public `output`
+and optional `failureKind`, Scope's `tool.FailureKind` (`rejected` or `failed`).
+Success omits the kind. Retain the reported kind and output, even when the
+output is empty. A private diagnostic stays with the reporting process. Use
+`ToolOutcome` to restore the Scope outcome.
 
 `ToolContextFromContext` returns the captured `SessionID` and the Run's
 execution directory in `CWD`, including
 an isolated worktree. Use the captured `Project` identity for project data.
 A backend granted the original workspace also receives `WorkspaceCWD`. Its
 absence leaves that directory undisclosed.
-
-A Tool that changes nothing declares Scope's safe effect. Runtime trusts that
-annotation only from installed packages: such a Tool may be replayed during
-recovery and called from `run_script`, and each call still passes Runtime's
-ordinary approval. A command Tool requires `Prepared.Receipts`. The SDK resolves
-the Tool name to the registered method and reads the original reply through the
-same reader as the business command. Live and recovered replies share one model
-projection. The receipt query cannot execute the command.
-
-Scope owns the distinction between a refused call and an unsuccessful outcome.
-Both the live reply and a retained `ToolResult` carry the same public `output`
-and optional `failureKind` (`rejected` or `failed`). Success omits the kind.
-`ReadToolReceipt` returns a nil result when there is no proof of settlement.
-A query error describes the read itself. Use `ToolOutcome` on a proven result
-to restore the Scope outcome.
 
 ## Host methods
 

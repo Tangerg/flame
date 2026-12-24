@@ -108,8 +108,8 @@ func projectTool(id acp.ToolCallID, tool *conversation.ToolCall, status acp.Tool
 	if len(tool.ResultJSON) != 0 {
 		call.RawOutput = acp.OptValue(json.RawMessage(tool.ResultJSON))
 	}
-	if tool.Output != "" {
-		call.Content = []acp.ToolCallContent{&acp.Content{Content: &acp.TextContent{Text: tool.Output}}}
+	if reply := tool.Reply(); reply != "" {
+		call.Content = []acp.ToolCallContent{&acp.Content{Content: &acp.TextContent{Text: reply}}}
 	}
 	return call
 }

@@ -2,13 +2,11 @@ package builtin
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/samber/lo"
 
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -54,13 +52,10 @@ func (s *setter) set(ctx context.Context, args setArgs) (string, error) {
 	sessionID := executionctx.SessionID(ctx)
 	next, err := s.plans.Author(ctx, sessionID, args.steps())
 	if err != nil {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.SetPlan, err))
+		return "", fmt.Errorf("%s: %w", builtincontract.SetPlan, err)
 	}
 	if err := s.plans.Commit(ctx, sessionID, next); err != nil {
-		if errors.Is(err, plandomain.ErrRevisionConflict) {
-			err = pluginsdk.DefiniteToolFailure(err)
-		}
-		return "", err
+		return "", fmt.Errorf("%s: %w", builtincontract.SetPlan, err)
 	}
 	state := next.State()
 	if rendered := planpresentation.Render(state.Document().Steps); rendered != "" {

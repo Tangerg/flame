@@ -6,7 +6,6 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
@@ -19,7 +18,7 @@ type store struct {
 var errStoredSnapshot = errors.New("web: invalid stored snapshot")
 
 func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := sqlite.OpenSchema(ctx, path, []string{`CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, content TEXT NOT NULL CHECK(json_valid(content)))`, pluginstorage.CommandsSchema})
+	db, err := sqlite.OpenSchema(ctx, path, []string{`CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, content TEXT NOT NULL CHECK(json_valid(content)))`})
 	if err != nil {
 		return nil, err
 	}

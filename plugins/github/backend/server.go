@@ -15,8 +15,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-
-	"github.com/Tangerg/scope/core/tool"
 )
 
 const toolSummary = "Read and update GitHub issues, pull requests and reviews, and inspect CI checks and repository files."
@@ -110,22 +108,11 @@ func classify(err error) (string, bool) {
 	return "", false
 }
 
-func toolQuery[P, R any](config pluginsdk.ToolConfig, call func(context.Context, P) (R, error)) (tool.Tool, error) {
-	config.Effect = tool.EffectSafe
-	return pluginsdk.NewTool(config, func(ctx context.Context, input P) (R, error) {
-		result, err := call(ctx, input)
-		if _, refused := frame.RefusalOf(pluginsdk.Refuse(err, classify)); !refused {
-			return result, err
-		}
-		return result, tool.FailureFromCause(tool.FailureKindRejected, err)
-	})
-}
-
 const contribution = "github-operations"
 
 type operations struct {
 	implementations []frame.Implementation
-	tools           []tool.Tool
+	tools           []pluginsdk.Tool
 	failures        []error
 }
 
@@ -134,11 +121,15 @@ func (o *operations) add(implementation frame.Implementation, err error) {
 	o.failures = append(o.failures, err)
 }
 
-func implementQuery[P, R any](method frame.TypedMethod[P, R], call func(context.Context, P) (R, error)) (frame.Implementation, error) {
-	return method.ImplementQuery(func(ctx context.Context, input P) (R, error) {
+func classified[P, R any](call func(context.Context, P) (R, error)) func(context.Context, P) (R, error) {
+	return func(ctx context.Context, input P) (R, error) {
 		result, err := call(ctx, input)
 		return result, pluginsdk.Refuse(err, classify)
-	})
+	}
+}
+
+func implementQuery[P, R any](method frame.TypedMethod[P, R], call func(context.Context, P) (R, error)) (frame.Implementation, error) {
+	return method.ImplementQuery(classified(call))
 }
 
 func implementCommand[P, R any](method frame.TypedMethod[P, R], call func(context.Context, frame.Invocation, P) (R, error)) (frame.Implementation, error) {
@@ -149,7 +140,7 @@ func implementCommand[P, R any](method frame.TypedMethod[P, R], call func(contex
 }
 
 func addRead[P, R any](o *operations, method frame.TypedMethod[P, R], config pluginsdk.ToolConfig, call func(context.Context, P) (R, error)) {
-	modelTool, err := toolQuery(config, call)
+	modelTool, err := pluginsdk.NewQueryTool(config, classified(call))
 	o.tools = append(o.tools, modelTool)
 	o.failures = append(o.failures, err)
 	o.add(implementQuery(method, call))

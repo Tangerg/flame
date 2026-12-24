@@ -21,7 +21,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/content"
-	"github.com/Tangerg/scope/core/tool"
 )
 
 const (
@@ -173,58 +172,36 @@ func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, e
 }
 
 // The model reads only the documents of the Project its Run captured.
-func knowledgeTools(library *library) ([]tool.Tool, error) {
-	search, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: searchTool, Title: "Search the knowledge base", Description: searchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolSearchInput) ([]knowledge.Match, error) {
-		project, err := runProject(ctx)
+func projectTool[P, R any](config pluginsdk.ToolConfig, read func(ctx context.Context, project string, input P) (R, error)) (pluginsdk.Tool, error) {
+	return pluginsdk.NewQueryTool(config, func(ctx context.Context, input P) (R, error) {
+		captured, err := pluginsdk.ToolContextFromContext(ctx)
 		if err != nil {
-			return nil, err
+			var zero R
+			return zero, err
 		}
-		return modelResult(library.search(ctx, wire.SearchInput{Query: input.Query, Limit: cmp.Or(input.Limit, defaultModelPassages), Project: project}))
+		result, err := read(ctx, captured.Project, input)
+		return result, pluginsdk.Refuse(err, classify)
 	})
-	if err != nil {
-		return nil, err
-	}
-	list, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: listDocumentsTool, Title: "List knowledge base documents", Description: listDocumentsDescription, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Summary, error) {
-		project, err := runProject(ctx)
-		if err != nil {
-			return nil, err
-		}
+}
+
+func knowledgeTools(library *library) ([]pluginsdk.Tool, error) {
+	search, searchErr := projectTool(pluginsdk.ToolConfig{Name: searchTool, Title: "Search the knowledge base", Description: searchDescription}, func(ctx context.Context, project string, input wire.ToolSearchInput) ([]knowledge.Match, error) {
+		return library.search(ctx, wire.SearchInput{Query: input.Query, Limit: cmp.Or(input.Limit, defaultModelPassages), Project: project})
+	})
+	list, listErr := projectTool(pluginsdk.ToolConfig{Name: listDocumentsTool, Title: "List knowledge base documents", Description: listDocumentsDescription}, func(ctx context.Context, project string, _ struct{}) ([]knowledge.Summary, error) {
 		return library.store.summaries(ctx, project)
 	})
-	if err != nil {
-		return nil, err
-	}
-	read, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: readDocumentTool, Title: "Read a knowledge base document", Description: readDocumentDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolReadInput) (wire.DocumentRead, error) {
-		project, err := runProject(ctx)
-		if err != nil {
-			return wire.DocumentRead{}, err
-		}
-		return modelResult(library.readForModel(ctx, project, input))
+	read, readErr := projectTool(pluginsdk.ToolConfig{Name: readDocumentTool, Title: "Read a knowledge base document", Description: readDocumentDescription}, library.readForModel)
+	table, tableErr := projectTool(pluginsdk.ToolConfig{Name: readTableTool, Title: "Read a document table", Description: readTableDescription}, func(ctx context.Context, project string, input wire.ToolTableInput) (wire.TableRead, error) {
+		return library.readTable(ctx, wire.TableInput{Project: project, ID: input.ID, Revision: input.Revision, TableSelection: knowledge.TableSelection{Header: input.Header, Ranges: input.Ranges}})
 	})
-	if err != nil {
-		return nil, err
-	}
-	table, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: readTableTool, Title: "Read a document table", Description: readTableDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolTableInput) (wire.TableRead, error) {
-		project, err := runProject(ctx)
-		if err != nil {
-			return wire.TableRead{}, err
-		}
-		return modelResult(library.readTable(ctx, wire.TableInput{Project: project, ID: input.ID, Revision: input.Revision, TableSelection: knowledge.TableSelection{Header: input.Header, Ranges: input.Ranges}}))
+	work, workErr := projectTool(pluginsdk.ToolConfig{Name: readResearchTool, Title: "Read reviewed research", Description: readResearchDescription}, func(ctx context.Context, project string, input wire.ToolWorkInput) (wire.WorkView, error) {
+		return library.readWork(ctx, wire.WorkRead{Project: project, WorkSelection: wire.WorkSelection(input)})
 	})
-	if err != nil {
+	if err := errors.Join(searchErr, listErr, readErr, tableErr, workErr); err != nil {
 		return nil, err
 	}
-	work, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: readResearchTool, Title: "Read reviewed research", Description: readResearchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolWorkInput) (wire.WorkView, error) {
-		project, err := runProject(ctx)
-		if err != nil {
-			return wire.WorkView{}, err
-		}
-		return modelResult(library.readWork(ctx, wire.WorkRead{Project: project, WorkSelection: wire.WorkSelection(input)}))
-	})
-	if err != nil {
-		return nil, err
-	}
-	return []tool.Tool{search, list, read, table, work}, nil
+	return []pluginsdk.Tool{search, list, read, table, work}, nil
 }
 
 func requireHuman(ctx context.Context) error {
@@ -236,18 +213,6 @@ func requireHuman(ctx context.Context) error {
 		return errHumanRequired
 	}
 	return nil
-}
-
-func runProject(ctx context.Context) (string, error) {
-	captured, err := pluginsdk.ToolContextFromContext(ctx)
-	return captured.Project, err
-}
-
-func modelResult[T any](value T, err error) (T, error) {
-	if _, refused := frame.RefusalOf(pluginsdk.Refuse(err, classify)); !refused {
-		return value, err
-	}
-	return value, tool.FailureFromCause(tool.FailureKindRejected, err)
 }
 
 func (l *library) contribute(ctx context.Context, input pluginsdk.ModelContextRequest) (pluginsdk.ModelContextResult, error) {

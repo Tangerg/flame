@@ -268,9 +268,11 @@ export function projectToolCall(
         ? "denied"
         : item.state === "open"
           ? "running"
-          : item.state === "settled" && !problem
-            ? "ok"
-            : "err",
+          : item.state === "canceled"
+            ? "canceled"
+            : item.state === "settled" && !problem
+              ? "ok"
+              : "err",
     // Runtime repeats the code where it has nothing more to say.
     error: problem?.message === problem?.code ? undefined : problem?.message,
     approvalDecision,

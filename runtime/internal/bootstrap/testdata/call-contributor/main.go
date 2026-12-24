@@ -93,8 +93,6 @@ func run(ctx context.Context) error {
 	return backend.Serve(ctx, unit)
 }
 
-type receiptReader = func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error)
-
 func contractOf(selected mode) (*plugincontract.Capability, error) {
 	switch selected {
 	case outerObserver, innerObserver:
@@ -113,7 +111,7 @@ func contractOf(selected mode) (*plugincontract.Capability, error) {
 	}
 }
 
-func implement(selected mode, trace string, setup backend.Setup) ([]frame.Implementation, receiptReader, error) {
+func implement(selected mode, trace string, setup backend.Setup) ([]frame.Implementation, pluginsdk.ReceiptReader, error) {
 	switch selected {
 	case outerObserver, innerObserver:
 		implementations, err := observer{layer: selected, trace: trace, host: setup.Host}.implement()
@@ -225,7 +223,7 @@ func droppingStreamContract() (frame.TypedStreamingMethod[struct{}, string, bool
 	return method, contract, nil
 }
 
-func implementDroppingStream(trace string) ([]frame.Implementation, receiptReader, error) {
+func implementDroppingStream(trace string) ([]frame.Implementation, pluginsdk.ReceiptReader, error) {
 	method, _, err := droppingStreamContract()
 	if err != nil {
 		return nil, nil, err
@@ -242,8 +240,8 @@ func implementDroppingStream(trace string) ([]frame.Implementation, receiptReade
 		os.Exit(29)
 		return false, nil
 	})
-	receipts := func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
-		return pluginsdk.Receipt{}, record(ctx, trace, map[string]string{"phase": "receipt", "id": string(request.ID)})
+	receipts := func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, bool, error) {
+		return pluginsdk.Receipt{}, true, record(ctx, trace, map[string]string{"phase": "receipt", "id": string(request.ID)})
 	}
 	return []frame.Implementation{implementation}, receipts, err
 }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	rpc "github.com/Tangerg/flame/plugins/schedules/internal/contract"
@@ -133,10 +132,7 @@ type toolCommands struct {
 
 func (t toolCommands) list(ctx context.Context, in wire.ListInput) (wire.Page, error) {
 	page, err := listSchedules(ctx, t.store, in)
-	if err != nil {
-		return wire.Page{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", listSchedulesTool, err))
-	}
-	return page, nil
+	return page, pluginsdk.Refuse(err, classify)
 }
 
 func (t toolCommands) create(ctx context.Context, input createScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {

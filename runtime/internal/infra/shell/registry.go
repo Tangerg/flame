@@ -260,7 +260,8 @@ func (s *Registry) Retain(sh *Shell) (session.ShellOutput, error) {
 }
 
 // Collect observes the foreground result before the registry can expose its log
-// to another caller. Only output still needed after this read gets a handle.
+// to another caller. Only output still needed after this read, and a command
+// that cannot be released yet, gets a handle.
 func (s *Registry) Collect(sh *Shell) (session.ShellOutput, error) {
 	return s.collect(sh, false)
 }
@@ -272,15 +273,11 @@ func (s *Registry) collect(sh *Shell, keep bool) (session.ShellOutput, error) {
 		return session.ShellOutput{}, session.ErrShellNotFound
 	}
 	output, err := sh.ReadOutput(0)
-	if !keep && output.Exit != nil && !output.HasMore && sh.cleanup == nil {
-		releaseErr := sh.releaseLog()
-		if releaseErr == nil {
-			delete(s.shells, sh.id)
-			s.mu.Unlock()
-			output.ShellID = ""
-			return output, err
-		}
-		err = errors.Join(err, releaseErr)
+	if err == nil && !keep && output.Exit != nil && !output.HasMore && sh.release() == nil {
+		delete(s.shells, sh.id)
+		s.mu.Unlock()
+		output.ShellID = ""
+		return output, nil
 	}
 	sh.retained = true
 	s.mu.Unlock()
@@ -359,10 +356,11 @@ func (s *Registry) ObserveOutput(sessionID, id string, offset int64) (session.Sh
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 	page, err := sh.readOutputLocked(offset)
-	// Spool failure requests cancellation. Only process settlement may
-	// announce the exit, so keep observers armed until that happens.
-	if page.ShellID == "" || page.Exit != nil || page.HasMore || err != nil && !page.Dropped {
-		return sh.snapshotLocked(), page, nil, err
+	if err != nil {
+		return session.Shell{}, session.ShellOutput{}, nil, err
+	}
+	if page.Exit != nil || page.HasMore {
+		return sh.snapshotLocked(), page, nil, nil
 	}
 	return sh.snapshotLocked(), page, sh.outputChangedLocked(), nil
 }
@@ -519,7 +517,9 @@ func (s *Shell) finish(info string, code int, signal string, killed bool, cleanu
 	s.mu.Lock()
 	ended := time.Now()
 	s.exit = session.ShellExit{Info: info, Code: code, Signal: signal, Killed: killed, Duration: ended.Sub(s.started), EndedAt: ended.UTC()}
-	s.cleanup = cleanup
+	if cleanup != nil {
+		s.cleanup = fmt.Errorf("a process of the command may still be running: %w", cleanup)
+	}
 	close(s.done)
 	s.signalOutputLocked()
 	s.mu.Unlock()
@@ -537,7 +537,7 @@ func (s *Shell) RequestStop() (bool, error) {
 	s.mu.Unlock()
 	s.cancel()
 	if err := s.process.stop(); err != nil {
-		return true, fmt.Errorf("shell: stop %q: %w", s.id, err)
+		return true, fmt.Errorf("the command could not be stopped: %w", err)
 	}
 	return true, nil
 }

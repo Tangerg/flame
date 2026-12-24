@@ -20,18 +20,11 @@ func withPathGuard(inner toolcontract.Tool, root *filesystemRoot) toolcontract.T
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 		paths, err := mutationPaths(inner, invocation)
 		if err != nil {
-			err = fmt.Errorf("inspect mutation paths: %w", err)
-			return toolcontract.Result{}, definiteFailure(ctx, err)
+			return toolcontract.Result{}, fmt.Errorf("inspect mutation paths: %w", err)
 		}
 		for _, path := range paths {
 			if refusal, ok := guardMutationPath(root, path); !ok {
-				failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{
-					Kind: toolcontract.FailureKindRejected, Output: toolcontract.NewTextOutput(refusal),
-				})
-				if err != nil {
-					return toolcontract.Result{}, definiteFailure(ctx, err)
-				}
-				return toolcontract.Result{}, definiteFailure(ctx, failure)
+				return toolcontract.Result{}, rejected(refusal)
 			}
 		}
 		return next.Call(ctx, invocation)

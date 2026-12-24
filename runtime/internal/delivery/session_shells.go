@@ -94,42 +94,28 @@ func (s *Handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 		}
 	}
 	read := func(at int64) (session.Shell, session.ShellOutput, <-chan struct{}, error) {
-		return s.sessionShells.ObserveOutput(id.String(), in.ShellID, at)
+		shell, page, changed, err := s.sessionShells.ObserveOutput(id.String(), in.ShellID, at)
+		return shell, page, changed, wireShellError(err, protocol.ErrUnavailable, "the shell output is unreadable")
 	}
-	initial, first, ready, readErr := read(offset)
-	if first.ShellID == "" {
-		return nil, nil, wireShellError(readErr)
+	initial, first, ready, err := read(offset)
+	if err != nil {
+		return nil, nil, err
 	}
 	ack := &protocol.ShellStart{Shell: presentShell(initial), From: strconv.FormatInt(offset, 10)}
 	// Each observer drains the original spool. A known exit never skips the
 	// remaining pages, and an empty first page acknowledges the current tail.
 	return ack, func(yield func(protocol.ShellEvent, error) bool) {
-		current, page, changed, err := initial, first, ready, readErr
-		firstPage := true
-		for ctx.Err() == nil {
-			if page.ShellID == "" {
-				yield(protocol.ShellEvent{}, wireShellError(err))
-				return
-			}
+		current, page, changed := initial, first, ready
+		for firstPage := true; ctx.Err() == nil; firstPage = false {
 			data := protocol.ShellData{ShellID: page.ShellID, Offset: strconv.FormatInt(page.Offset, 10), Next: strconv.FormatInt(page.NextOffset, 10), Channel: protocol.ShellCombined, Bytes: []byte(page.Text), HasMore: page.HasMore}
-			if page.HasMore && page.NextOffset == page.Offset {
-				yield(protocol.ShellEvent{}, protocol.NewFailure(protocol.ErrUnavailable, "the shell output is unreadable", err))
-				return
-			}
 			if (firstPage || len(data.Bytes) > 0) && !yield(protocol.ShellEvent{Data: &data}, nil) {
 				return
 			}
-			firstPage = false
 			if !page.HasMore {
-				if err != nil && page.Exit == nil && changed == nil {
-					yield(protocol.ShellEvent{}, protocol.NewFailure(protocol.ErrUnavailable, "shell output cannot be observed", err))
-					return
-				}
 				if page.Exit != nil {
 					final := presentShell(current)
-					exit := &protocol.ShellExit{ShellID: page.ShellID, Next: data.Next, State: final.State, ExitCode: final.ExitCode, Signal: final.Signal}
-					exit.EndedAt = page.Exit.EndedAt
-					if err != nil {
+					exit := &protocol.ShellExit{ShellID: page.ShellID, Next: data.Next, State: final.State, ExitCode: final.ExitCode, Signal: final.Signal, EndedAt: page.Exit.EndedAt}
+					if page.Fault != nil {
 						exit.Problem = new(protocol.NewFailure(protocol.ErrOutcomeUnknown, "shell output or process cleanup could not be confirmed").Problem())
 					}
 					yield(protocol.ShellEvent{Exit: exit}, nil)
@@ -141,7 +127,11 @@ func (s *Handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 				case <-changed:
 				}
 			}
-			current, page, changed, err = read(page.NextOffset)
+			var err error
+			if current, page, changed, err = read(page.NextOffset); err != nil {
+				yield(protocol.ShellEvent{}, err)
+				return
+			}
 		}
 	}, nil
 }
@@ -153,7 +143,7 @@ func (s *Handler) stopShell(ctx context.Context, in protocol.ShellKey) (*protoco
 	}
 	shell, _, err := s.sessionShells.Stop(sessionID.String(), in.ShellID)
 	if err != nil {
-		return nil, wireShellError(err)
+		return nil, wireShellError(err, protocol.ErrOutcomeUnknown, "the command could not be stopped")
 	}
 	return new(presentShell(shell)), nil
 }
@@ -180,13 +170,15 @@ func (s *Handler) releaseShell(ctx context.Context, in protocol.ReleaseShellRequ
 	return &protocol.Removed{ID: in.ShellID, RemovedAt: time.Now().UTC()}, nil
 }
 
-func wireShellError(err error) error {
+func wireShellError(err error, other protocol.ProblemKind, message string) error {
 	switch {
+	case err == nil:
+		return nil
 	case errors.Is(err, session.ErrShellNotFound):
 		return protocol.NewFailure(protocol.ErrOutputReleased, "the shell is unavailable in this session", err)
 	case errors.Is(err, session.ErrShellOffset):
 		return protocol.NewFailure(protocol.ErrOffsetInvalid, err.Error(), err)
 	default:
-		return protocol.NewFailure(protocol.ErrOutcomeUnknown, "shell state could not be confirmed", err)
+		return protocol.NewFailure(other, message, err)
 	}
 }

@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -205,6 +206,14 @@ func (t ToolCall) Builtin() builtin.Name {
 		return builtin.Name(t.Name)
 	}
 	return ""
+}
+
+// Reply is what the call returned, or why it ended without a result.
+func (t ToolCall) Reply() string {
+	if t.Problem != nil {
+		return cmp.Or(strings.TrimSpace(t.Problem.Message), t.Problem.Code)
+	}
+	return t.Output
 }
 
 func (t ToolCall) Clone() ToolCall {

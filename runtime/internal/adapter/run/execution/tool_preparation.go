@@ -30,35 +30,22 @@ type preparedCall struct {
 	approved bool
 }
 
-func (p preparedCall) runs() bool { return p.failure == nil && p.input == nil }
-
-func refuseCall(arguments tool.Arguments, reason string) (preparedCall, error) {
-	failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{
-		Kind: toolcontract.FailureKindRejected, Output: toolcontract.NewTextOutput(reason),
-	})
-	if err != nil {
-		return preparedCall{}, hostFailure(err)
-	}
-	return preparedCall{arguments: arguments, failure: failure}, nil
+func refuseCall(arguments tool.Arguments, reason string) preparedCall {
+	return preparedCall{arguments: arguments, failure: refused(reason)}
 }
 
-func (o *observedInteractionTool) prepare(
-	ctx context.Context,
-	bound toolcontract.Invocation,
-	callID string,
-) (preparedCall, error) {
+// prepare returns the call to run, the input it needs first, or the decision
+// that refuses it. An error is a fault that kept the call from being decided.
+func (o *observedInteractionTool) prepare(ctx context.Context, bound toolcontract.Invocation, call toolDispatch) (preparedCall, error) {
+	callID, arguments := call.id.String(), call.proposed
 	admission := toolcontract.Admission{IdempotencyKey: bound.IdempotencyKey()}
 	if continued, ok := bound.Continuation(); ok {
-		return o.resumePreparedTool(ctx, callID, continued, admission)
-	}
-	arguments, err := tool.ParseArguments(bound.Arguments())
-	if err != nil {
-		return preparedCall{}, err
+		return o.resumePreparedTool(callID, continued, admission)
 	}
 	if len(o.session.toolProposals) > 0 {
-		proposed, err := o.proposedArguments(ctx, callID, o.binding.Contract().Name(), arguments)
+		proposed, err := o.proposedArguments(ctx, callID, arguments)
 		if err != nil {
-			return preparedCall{}, err
+			return preparedCall{}, fmt.Errorf("prepare its arguments: %w", err)
 		}
 		arguments = proposed
 	}
@@ -67,13 +54,13 @@ func (o *observedInteractionTool) prepare(
 		return admitted.call, err
 	}
 	if !slices.Contains(o.start.InterruptTypes, run.InterruptApproval) {
-		return refuseCall(admitted.call.arguments, "approval input is unavailable for this Run")
+		return refuseCall(admitted.call.arguments, "approval input is unavailable for this Run"), nil
 	}
 	input, err := runinput.Request(ctx, *admitted.prompt)
 	return preparedCall{input: input}, err
 }
 
-func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID, name string, arguments tool.Arguments) (tool.Arguments, error) {
+func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID string, arguments tool.Arguments) (tool.Arguments, error) {
 	activations, err := o.session.callComposition.Activations(ctx, o.session.compositionBindings())
 	if err != nil {
 		return tool.Arguments{}, err
@@ -89,20 +76,20 @@ func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID,
 	if err != nil {
 		return tool.Arguments{}, err
 	}
-	proposal, err := o.session.callComposition.PrepareToolProposal(calling, o.session.toolProposals, corechat.ToolCall{ID: callID, Name: name, Arguments: arguments.Canonical()})
+	proposal, err := o.session.callComposition.PrepareToolProposal(calling, o.session.toolProposals, corechat.ToolCall{ID: callID, Name: o.contract.Name(), Arguments: arguments.Canonical()})
 	if err != nil {
 		return tool.Arguments{}, err
 	}
 	return tool.ParseArguments(proposal.Arguments)
 }
 
-func (o *observedInteractionTool) resumePreparedTool(ctx context.Context, callID string, continued toolcontract.Continuation, admission toolcontract.Admission) (preparedCall, error) {
+func (o *observedInteractionTool) resumePreparedTool(callID string, continued toolcontract.Continuation, admission toolcontract.Admission) (preparedCall, error) {
 	interrupt, resolution, err := runinput.Resolve(continued)
 	if err != nil {
 		return preparedCall{}, err
 	}
 	storedName, arguments := interrupt.ToolCall()
-	if storedName != o.binding.Contract().Name() {
+	if storedName != o.contract.Name() {
 		return preparedCall{}, errors.New("execution: continued Tool input belongs to another Tool")
 	}
 	switch prompt := interrupt.(type) {
@@ -111,7 +98,7 @@ func (o *observedInteractionTool) resumePreparedTool(ctx context.Context, callID
 		return o.bindCall(arguments, admission)
 	case runs.ApprovalPrompt:
 		if err := validateToolApprovalPrompt(o.authorizationRequest(callID, arguments), prompt); err != nil {
-			return preparedCall{}, hostFailure(err)
+			return preparedCall{}, err
 		}
 		return o.resolveToolApproval(arguments, resolution, admission)
 	default:
@@ -125,18 +112,19 @@ func (o *observedInteractionTool) resolveToolApproval(arguments tool.Arguments, 
 		return preparedCall{}, errors.New("execution: expected Tool approval answer")
 	}
 	if verdict.Decision() != approval.Allow {
-		return refuseCall(arguments, refusalReason(verdict.Reason(), userRefusal))
+		return refuseCall(arguments, refusalReason(verdict.Reason(), userRefusal)), nil
 	}
 	arguments = verdict.EffectiveArguments(arguments)
 	call, err := o.bindCall(arguments, admission)
 	if err != nil || call.failure != nil {
 		return call, err
 	}
-	if _, err := o.ref.ApprovalSubject(arguments); err != nil {
-		if errors.Is(err, tool.ErrInvalidArguments) {
-			return refuseCall(arguments, "invalid effective arguments: "+run.Diagnostic(err))
-		}
-		return preparedCall{}, hostFailure(fmt.Errorf("execution: derive approved Tool subject: %w", err))
+	_, err = o.ref.ApprovalSubject(arguments)
+	if errors.Is(err, tool.ErrInvalidArguments) {
+		return refuseCall(arguments, "invalid effective arguments: "+run.Diagnostic(err)), nil
+	}
+	if err != nil {
+		return preparedCall{}, fmt.Errorf("derive its approved subject: %w", err)
 	}
 	call.approved = true
 	return call, nil

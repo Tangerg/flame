@@ -204,8 +204,8 @@ func (t *textRenderer) toolHeader(call *conversation.ToolCall) {
 }
 
 func (t *textRenderer) toolBody(call *conversation.ToolCall) {
-	if call.Output != "" {
-		lines := strings.Split(strings.TrimRight(call.Output, "\n"), "\n")
+	if reply := call.Reply(); reply != "" {
+		lines := strings.Split(strings.TrimRight(reply, "\n"), "\n")
 		shown := min(len(lines), maxToolOutputLines)
 		for _, l := range lines[:shown] {
 			t.line("  │ " + l)

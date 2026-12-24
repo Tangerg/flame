@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
@@ -225,7 +224,7 @@ func (projection *parkedTerminalItemProjection) projectInterrupt(
 	if (request.open.Type() == rundomain.InterruptQuestion) != (item.Kind() == transcript.QuestionItem) {
 		return fmt.Errorf("sessions: pending prompt %q changed kind", item.ID())
 	}
-	change, err := item.Withdraw(by, owner.finishedAt, owner.abandonmentFailure())
+	change, err := item.Withdraw(by, owner.finishedAt, runs.UnansweredToolCall(owner.ending))
 	if err != nil {
 		return fmt.Errorf("sessions: withdraw prompt %q: %w", item.ID(), err)
 	}
@@ -261,7 +260,7 @@ func (p parkedRunTerminalization) terminalDrainedItem(item transcript.Item) (tra
 	}
 	switch item.Status() {
 	case transcript.ItemRunning:
-		settled, err := item.AbandonToolCall(p.abandonmentFailure(), p.finishedAt)
+		settled, err := item.AbandonToolCall(runs.UnansweredToolCall(p.ending), p.finishedAt)
 		if err != nil {
 			return transcript.Replacement{}, fmt.Errorf(
 				"sessions: terminalize parked ToolCall %q: %w",
@@ -277,15 +276,5 @@ func (p parkedRunTerminalization) terminalDrainedItem(item transcript.Item) (tra
 			item.ID(),
 			item.Status(),
 		)
-	}
-}
-
-func (p parkedRunTerminalization) abandonmentFailure() *tool.Failure {
-	if _, lost := p.ending.(rundomain.Lost); !lost {
-		return nil
-	}
-	return &tool.Failure{
-		Kind:   tool.FailureExecution,
-		Detail: "tool call abandoned because its run could not be resumed",
 	}
 }

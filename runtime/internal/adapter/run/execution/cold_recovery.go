@@ -157,8 +157,8 @@ func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionChec
 		if invocation.RunID != active.Run.ID() || invocation.SegmentID != active.Run.ActiveSegmentID() {
 			continue
 		}
-		metadata, found := checkpoint.toolMetadata[invocation.CallID]
-		if !found || metadata.Receipt == nil {
+		metadata, found := checkpoint.recoverableCalls[invocation.CallID]
+		if !found {
 			return nil, false, nil
 		}
 		item, found := active.Items[invocation.ItemID]
@@ -197,10 +197,7 @@ func (i interactionCheckpointState) recoverableReceipts() (map[scoperun.EffectID
 	inspection := i.tree.inspection
 	rootID := inspection.Root
 	proofs := make(map[scoperun.EffectID]toolCallCapture)
-	for _, metadata := range i.toolMetadata {
-		if metadata.Receipt == nil {
-			continue
-		}
+	for _, metadata := range i.recoverableCalls {
 		if metadata.MemberID != rootID.String() {
 			return nil, nil
 		}
@@ -208,7 +205,7 @@ func (i interactionCheckpointState) recoverableReceipts() (map[scoperun.EffectID
 		if _, duplicate := proofs[id]; duplicate {
 			return nil, errors.New("execution: duplicate retained Tool effect identity")
 		}
-		proofs[id] = metadata.toolCallCapture
+		proofs[id] = metadata
 	}
 	if len(proofs) == 0 {
 		return nil, nil
@@ -311,7 +308,7 @@ func (i *interactionSession) validateCapturedTools(inspection scoperun.TreeInspe
 		if !owner.matchesReceipt(*metadata.Receipt) {
 			return errors.New("execution: captured Tool owner is unavailable")
 		}
-		if _, err := owner.binding.Contract().Prepare(toolcontract.Request{Name: metadata.Start.ToolName, Arguments: metadata.Start.Input.Arguments().Canonical()}, toolcontract.Admission{}); err != nil {
+		if _, err := owner.contract.Prepare(toolcontract.Request{Name: metadata.Start.ToolName, Arguments: metadata.Start.Input.Arguments().Canonical()}, toolcontract.Admission{}); err != nil {
 			return fmt.Errorf("execution: validate captured effective arguments: %w", err)
 		}
 	}

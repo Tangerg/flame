@@ -54,13 +54,17 @@ func (s *Shell) Write(p []byte) (int, error) {
 	if int64(n) < allowed && err == nil {
 		err = io.ErrShortWrite
 	}
-	if allowed < int64(len(p)) && err == nil {
-		err = errors.New("shell: output spool capacity reached; command stopped with retained output")
+	switch {
+	case err != nil:
+		s.outputErr = fmt.Errorf("the command was stopped because its output could not be saved: %w", err)
+	case requested < int64(len(p)):
+		s.outputErr = fmt.Errorf("the command was stopped because it wrote more than %d MiB of output", maxShellOutputBytes>>20)
+	case allowed < requested:
+		s.outputErr = fmt.Errorf("the command was stopped because all saved command output reached %d MiB", maxRetainedOutputBytes>>20)
+	default:
+		return n, nil
 	}
-	if err != nil {
-		s.outputErr = fmt.Errorf("shell: record output: %w", err)
-		s.cancel()
-	}
+	s.cancel()
 	return n, s.outputErr
 }
 
@@ -99,22 +103,17 @@ func (s *Shell) readOutputLocked(offset int64) (session.ShellOutput, error) {
 	if s.log == nil || s.logReleased {
 		return session.ShellOutput{}, session.ErrShellNotFound
 	}
-	output := session.ShellOutput{ShellID: s.id, Dropped: s.outputErr != nil, Offset: offset, Exit: s.observedExit()}
 	data := make([]byte, min(maxOutputPageBytes, s.logBytes-offset))
-	var readErr error
 	if len(data) > 0 {
-		var n int
-		n, readErr = s.log.ReadAt(data, offset)
-		data = data[:n]
+		if _, err := s.log.ReadAt(data, offset); err != nil {
+			return session.ShellOutput{}, fmt.Errorf("shell: read saved output: %w", err)
+		}
 	}
-	output.Text = string(data)
-	output.NextOffset = offset + int64(len(data))
-	output.HasMore = output.NextOffset < s.logBytes
-	var cleanupErr error
-	if output.Exit != nil {
-		cleanupErr = s.cleanup
-	}
-	return output, errors.Join(cleanupErr, s.outputErr, readErr)
+	next := offset + int64(len(data))
+	return session.ShellOutput{
+		ShellID: s.id, Text: string(data), Dropped: s.outputErr != nil, Fault: errors.Join(s.outputErr, s.cleanup),
+		Offset: offset, NextOffset: next, HasMore: next < s.logBytes, Exit: s.observedExit(),
+	}, nil
 }
 
 func (s *Shell) releaseLog() error {

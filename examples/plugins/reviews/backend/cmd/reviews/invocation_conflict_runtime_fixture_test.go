@@ -99,7 +99,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 		t.Fatalf("expected distinct prior Tool and typed identities: %v", priorIDs)
 	}
 	for _, id := range priorIDs {
-		retained, err := pluginstorage.ReadReceipt(t.Context(), store.db, pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: contracts.Update.Method().Name(), InputDigest: admitted.Digest()})
+		retained, _, err := pluginstorage.ReadReceipt(t.Context(), store.db, pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: contracts.Update.Method().Name(), InputDigest: admitted.Digest()})
 		if err != nil || !retained.HasReply() {
 			t.Fatalf("original private receipt lost: %+v, %v", retained, err)
 		}

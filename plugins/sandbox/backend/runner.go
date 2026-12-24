@@ -3,56 +3,27 @@ package main
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"runtime"
 
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	processsandbox "github.com/Tangerg/flame/sdk/go/sandbox"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
-	frame "github.com/Tangerg/frame/sdk/go"
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 
-type runner struct {
-	db      sqlite.Database
-	scratch string
+type runner struct{ scratch string }
+
+func (runner) limits(context.Context, struct{}) (wire.Limits, error) {
+	return wire.Limits{Available: processsandbox.Available(), Platform: runtime.GOOS, MaxScriptBytes: sandbox.MaxScriptBytes, MaxTimeoutMillis: sandbox.MaxTimeoutMillis, RetainedBytesPerStream: processsandbox.MaxCommandOutputBytes}, nil
 }
 
-func newRunner(db sqlite.Database, scratch string) (*runner, error) {
-	if !db.Valid() || !filepath.IsAbs(scratch) {
-		return nil, errors.New("sandbox: private database and absolute scratch directory are required")
-	}
-	return &runner{db: db, scratch: scratch}, nil
-}
-
-func (r *runner) limits() wire.Limits {
-	return wire.Limits{Available: processsandbox.Available(), Platform: runtime.GOOS, MaxScriptBytes: sandbox.MaxScriptBytes, MaxTimeoutMillis: sandbox.MaxTimeoutMillis, RetainedBytesPerStream: processsandbox.MaxCommandOutputBytes}
-}
-
-func (r *runner) execute(ctx context.Context, command frame.Invocation, input wire.ExecuteInput) (sandbox.Result, error) {
-	method, id, original := command.Member(), command.CommandID(), command.Input()
-	prepared, err := pluginstorage.AdmitCommand[sandbox.Result](ctx, r.db, method, id, original, nil)
-	if err != nil {
-		return sandbox.Result{}, err
-	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.ReplayWith(readOutcome)
-	}
+// execute changes nothing outside the workspace it removes, so a script that
+// was interrupted leaves no outcome to look up.
+func (r runner) execute(ctx context.Context, input wire.ExecuteInput) (result sandbox.Result, err error) {
 	program, err := sandbox.NewProgram(input.Script, input.TimeoutMillis)
 	if err != nil {
-		return r.complete(ctx, prepared, sandbox.Result{}, err)
-	}
-	result, err := r.run(ctx, program)
-	return r.complete(ctx, prepared, result, err)
-}
-
-func (r *runner) run(ctx context.Context, program sandbox.Program) (result sandbox.Result, err error) {
-	if !processsandbox.Available() {
-		return sandbox.Result{}, processsandbox.ErrUnavailable
+		return sandbox.Result{}, err
 	}
 	workspace, err := processsandbox.New(ctx, processsandbox.Config{BaseDir: r.scratch, RestrictReads: true}, "")
 	if err != nil {
@@ -69,36 +40,8 @@ func (r *runner) run(ctx context.Context, program sandbox.Program) (result sandb
 		return sandbox.Result{}, err
 	}
 	status := sandbox.Completed
-	if output.CancellationObserved && errors.Is(limited.Err(), context.DeadlineExceeded) {
+	if output.CancellationObserved {
 		status = sandbox.TimedOut
 	}
 	return sandbox.Result{Status: status, ExitCode: output.ExitCode, DurationMillis: output.Duration.Milliseconds(), Stdout: sandbox.Capture(output.Stdout), Stderr: sandbox.Capture(output.Stderr)}, nil
-}
-
-func (r *runner) complete(ctx context.Context, prepared *pluginstorage.Admission[sandbox.Result], result sandbox.Result, operationErr error) (sandbox.Result, error) {
-	if operationErr == nil {
-		if err := result.Validate(); err != nil {
-			return sandbox.Result{}, err
-		}
-	}
-	reply, err := pluginsdk.EncodeReply(result, operationErr, classify)
-	if err != nil {
-		return sandbox.Result{}, err
-	}
-	if err := prepared.SettleExternal(ctx, reply, nil); err != nil {
-		return sandbox.Result{}, err
-	}
-	return readOutcome(reply.JSON().Bytes())
-}
-
-func readOutcome(encoded []byte) (sandbox.Result, error) {
-	result, err := pluginsdk.DecodeReply[sandbox.Result](encoded)
-	if err != nil {
-		return sandbox.Result{}, err
-	}
-	return result, result.Validate()
-}
-
-func openStore(ctx context.Context, path string) (sqlite.Database, error) {
-	return sqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema})
 }

@@ -20,7 +20,7 @@ import (
 
 func TestBrowseChecksTheArchiveAfterServingAPage(t *testing.T) {
 	data := t.TempDir()
-	store, err := openStore(t.Context(), filepath.Join(data, "web.db"))
+	store, err := openStore(t.Context(), filepath.Join(data, "pages.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestBrowseChecksTheArchiveAfterServingAPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requests, err := newRequests(store.db, httpreq.ClientConfig{})
+	requests, err := newRequests(httpreq.ClientConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

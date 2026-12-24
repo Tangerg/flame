@@ -11,27 +11,22 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	var executions atomic.Int32
-	executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: "record", Description: "Record a review"}, func(_ context.Context, input struct {
-		Value string `json:"value"`
-	}) (string, error) {
+	record := valueTool("record", func(value string) string {
 		executions.Add(1)
-		return input.Value, nil
+		return value
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	reviews := backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
-		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []toolcontract.Tool{executable}}, nil
+		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []pluginsdk.Tool{record}}, nil
 	}}
 	var connections atomic.Int32
 	address := listenTestBackend(t, func(ctx context.Context, connection net.Conn) {

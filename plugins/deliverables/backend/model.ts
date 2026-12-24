@@ -1,9 +1,4 @@
-import {
-  canonicalJSON,
-  parseJSON,
-  type CommandReply,
-  type ToolResult,
-} from "@flame/backend-sdk";
+import { canonicalJSON, parseJSON, type ToolResult } from "@flame/backend-sdk";
 import { projectNumbers } from "@frame/sdk/json";
 import { z } from "zod";
 import { REVISION_TOOLS } from "../contracts/methods";
@@ -957,15 +952,8 @@ export async function queryProjection(
 
 // Text is the bounded model projection; structured content remains the exact
 // original result. Recovery calls this same pure projection over the original receipt.
-export function toolResult(
-  reply: CommandReply,
-  modelValue?: unknown,
-): ToolResult {
-  const retained = "value" in reply ? { value: reply.value } : reply;
-  let model: unknown =
-    "value" in reply
-      ? { value: modelValue === undefined ? reply.value : modelValue }
-      : reply;
+export function toolResult(value: unknown, modelValue: unknown): ToolResult {
+  let model: unknown = { value: modelValue };
   if (size(model) > MODEL_LIMITS.textBytes)
     model = {
       projected: true,
@@ -978,8 +966,5 @@ export function toolResult(
     throw new Error(
       "deliverables: model projection exceeded its byte capacity",
     );
-  return {
-    output: { content: [{ kind: "text" as const, text }], details: retained },
-    ...("failure" in reply ? { failureKind: "rejected" } : {}),
-  };
+  return { output: { content: [{ kind: "text", text }], details: { value } } };
 }

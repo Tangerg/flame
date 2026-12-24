@@ -7,7 +7,6 @@ import (
 	"time"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -263,11 +262,8 @@ func validateAbandonedToolReplacement(replacement transcript.Replacement, finish
 	if !present || replacement.Expected().Status() != transcript.ItemRunning {
 		return errors.New("tool Item is not a running ToolCall")
 	}
-	if state.Status() != transcript.ItemIncomplete {
+	if state.Status() != transcript.ItemIncomplete || call.Failure == nil {
 		return errors.New("tool replacement is not abandoned")
-	}
-	if call.Failure == nil || call.Failure.Kind != tool.FailureExecution {
-		return errors.New("tool replacement has an invalid failure")
 	}
 	if !call.FinishedAt.Equal(finishedAt) {
 		return errors.New("tool replacement finishes at another time than its Run")

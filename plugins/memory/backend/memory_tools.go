@@ -14,7 +14,6 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
-	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 )
 
@@ -121,12 +120,12 @@ type memoryTools struct {
 	coordinator *coordination.Coordinator
 }
 
-func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Database) ([]tool.Tool, error) {
+func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Database) ([]pluginsdk.Tool, error) {
 	if coordinator == nil || !db.Valid() {
 		return nil, errors.New("memory: coordinator and database are required")
 	}
 	t := memoryTools{coordinator: coordinator}
-	list, err := pluginsdk.NewTool[listMemoryArgs, memoryPage](pluginsdk.ToolConfig{Name: listMemoriesTool, Title: "List saved memories", Effect: tool.EffectSafe, Description: listMemoriesDescription}, t.list)
+	list, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listMemoriesTool, Title: "List saved memories", Description: listMemoriesDescription}, t.list)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +145,7 @@ func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Data
 	if err != nil {
 		return nil, err
 	}
-	return []tool.Tool{list, add, update, remove, review}, nil
+	return []pluginsdk.Tool{list, add, update, remove, review}, nil
 }
 
 func memoryToolContext(ctx context.Context) (coordination.Location, string, error) {
@@ -160,15 +159,15 @@ func memoryToolContext(ctx context.Context) (coordination.Location, string, erro
 func (t memoryTools) list(ctx context.Context, input listMemoryArgs) (memoryPage, error) {
 	location, _, err := memoryToolContext(ctx)
 	if err != nil {
-		return memoryPage{}, pluginsdk.DefiniteToolFailure(err)
+		return memoryPage{}, err
 	}
 	limit, err := pagination.ParseLimit(input.Limit)
 	if err != nil {
-		return memoryPage{}, pluginsdk.DefiniteToolFailure(err)
+		return memoryPage{}, err
 	}
 	page, err := t.coordinator.List(ctx, coordination.ListInput{Scope: input.Scope, Location: location, Cursor: input.Cursor, Limit: limit})
 	if err != nil {
-		return memoryPage{}, pluginsdk.DefiniteToolFailure(err)
+		return memoryPage{}, err
 	}
 	return memoryPage{Memories: memorySearchResults(page.Rows).Memories, NextCursor: page.NextCursor, Capacity: agentmemory.MaxVisiblePerTarget}, nil
 }

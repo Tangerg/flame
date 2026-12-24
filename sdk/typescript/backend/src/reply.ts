@@ -1,8 +1,7 @@
 import { Refusal, validName } from "@frame/sdk";
 import { exactFields } from "@frame/sdk/node";
 
-// A retained reply is the original value or the original refusal, the same
-// envelope the Go SDK's EncodeReply writes.
+// A retained reply is the original value or the original refusal.
 export type CommandReply =
   | { readonly value: unknown }
   | { readonly failure: { readonly code: string; readonly message: string } };

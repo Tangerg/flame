@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -45,6 +44,7 @@ const (
 	argumentsSection = "Proposed arguments"
 	requestSection   = "Request"
 	problemSection   = "Problem"
+	reasonSection    = "Reason"
 	resultSection    = "Result"
 )
 
@@ -194,7 +194,7 @@ func invocationPreview(name builtin.Name, arguments []byte) toolSection {
 			Reason string `json:"reason"`
 		}
 		if json.Unmarshal(arguments, &outcome) == nil {
-			return toolSection{Title: "Reason", Style: toolSectionParagraph, Text: outcome.Reason}
+			return toolSection{Title: reasonSection, Style: toolSectionParagraph, Text: outcome.Reason}
 		}
 	}
 	return toolSection{}
@@ -314,12 +314,10 @@ func outputPageMetadata(page builtin.CommandOutputPage) []string {
 	if page.Dropped {
 		metadata = append(metadata, "output recording failed; retained bytes are incomplete")
 	}
+	if page.Problem != "" {
+		metadata = append(metadata, page.Problem)
+	}
 	return metadata
-}
-
-// toolProblem leaves the error code to the details; the row says it failed.
-func toolProblem(call conversation.ToolCall) string {
-	return cmp.Or(strings.TrimSpace(call.Problem.Message), call.Problem.Code)
 }
 
 func toolRejected(call conversation.ToolCall) bool {
@@ -327,8 +325,7 @@ func toolRejected(call conversation.ToolCall) bool {
 }
 
 func rejectionSection(call conversation.ToolCall) toolSection {
-	title := "Reason"
-	text := call.Problem.Message
+	title, text := reasonSection, call.Problem.Message
 	if call.Status == conversation.ToolCanceled {
 		title, text = "Feedback", call.Feedback
 	}
@@ -336,7 +333,7 @@ func rejectionSection(call conversation.ToolCall) toolSection {
 }
 
 func hasCommandOutput(call conversation.ToolCall) bool {
-	// A rejected call can carry feedback in Output even though no process ran.
+	// A rejected call started no process.
 	return !toolRejected(call) && call.Builtin().ResultShape() == extension.ResultShapeCommand
 }
 
@@ -359,10 +356,9 @@ func toolSections(call conversation.ToolCall, preview toolSection, detail toolDe
 		sections = append(sections, preview)
 	}
 	rejected := toolRejected(call)
-	hasOutput := !rejected && strings.TrimSpace(call.Output) != ""
+	answered := !rejected && strings.TrimSpace(call.Reply()) != ""
 	var output toolSection
-	// A failed call carries its problem as output too.
-	if hasOutput && call.Problem == nil && !hasCommandOutput(call) && (preview.empty() || !repeatsKnownResult(call, detail)) {
+	if strings.TrimSpace(call.Output) != "" && !hasCommandOutput(call) && (preview.empty() || !repeatsKnownResult(call, detail)) {
 		output = toolOutputSection(call)
 		sections = append(sections, output)
 	}
@@ -372,7 +368,11 @@ func toolSections(call conversation.ToolCall, preview toolSection, detail toolDe
 			sections = append(sections, reason)
 		}
 	case call.Problem != nil && detail != fullToolDetail:
-		sections = append(sections, toolSection{Title: problemSection, Style: toolSectionParagraph, Text: toolProblem(call)})
+		title := problemSection
+		if call.Status == conversation.ToolCanceled {
+			title = reasonSection
+		}
+		sections = append(sections, toolSection{Title: title, Style: toolSectionParagraph, Text: call.Reply()})
 	case call.Problem != nil:
 		encoded, err := json.Marshal(call.Problem, json.Deterministic(true))
 		if err != nil {
@@ -380,7 +380,7 @@ func toolSections(call conversation.ToolCall, preview toolSection, detail toolDe
 		}
 		sections = append(sections, jsonSection(problemSection, prettyJSON(encoded)))
 	}
-	if detail == fullToolDetail || (preview.empty() && !hasOutput) {
+	if detail == fullToolDetail || (preview.empty() && !answered) {
 		if call.ArgumentsText != "" {
 			sections = append(sections, toolSection{Title: argumentsSection, Style: toolSectionCode, Text: call.ArgumentsText})
 		} else if len(call.ArgumentsJSON) != 0 {
@@ -392,7 +392,7 @@ func toolSections(call conversation.ToolCall, preview toolSection, detail toolDe
 			sections = append(sections, toolSection{Title: requestSection, Style: toolSectionCode, Text: strings.Join(metadata, "\n")})
 		}
 	}
-	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput && !rejected && !hasCommandOutput(call)) {
+	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !answered && !rejected && !hasCommandOutput(call)) {
 		raw := prettyJSON(call.ResultJSON)
 		if output.Text != raw {
 			sections = append(sections, jsonSection(resultSection, raw))

@@ -79,7 +79,7 @@ type interactionCheckpointState struct {
 	modelObservers   []plugins.ContributionBinding
 	toolGroups       map[domaintool.Group]toolset.Capture
 	options          corechat.Options
-	toolMetadata     map[string]toolCallMetadata
+	recoverableCalls map[string]toolCallCapture
 	history          scoperun.Log
 	tree             *executionTree
 	handoff          interactionHandoff
@@ -202,7 +202,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint pending inputs: %w", err)
 	}
-	metadata, err := decodeToolCalls(wire.ToolCalls, handoff.progress)
+	recoverableCalls, err := decodeRecoverableToolCalls(wire.ToolCalls, handoff.progress)
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
@@ -215,7 +215,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 		state.restrictedTools = &restrictions
 	}
 	state.contextByProcess, state.instructions, state.options = contextByProcess, instructions, wire.Options.Clone()
-	state.pendingInputs, state.toolMetadata = pendingInputs, metadata
+	state.pendingInputs, state.recoverableCalls = pendingInputs, recoverableCalls
 	return state, nil
 }
 

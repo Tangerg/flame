@@ -75,10 +75,6 @@ func (i *interactionSession) reserveChildRun(ctx context.Context, managed *manag
 	if err := i.commitFact(ctx, parent, managed.toolStart()); err != nil {
 		return runs.ChildRunBinding{}, fmt.Errorf("execution: commit Delegate call start: %w", err)
 	}
-	capture := toolCallCapture{MemberID: parent.MemberID, ProcessID: managed.identity.parentID, Start: managed.toolStart()}
-	if err := i.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture}); err != nil {
-		return runs.ChildRunBinding{}, err
-	}
 	member := runs.ExecutorMember{
 		MemberID: relation.String(), ParentID: parent.MemberID,
 		SpawnCallID: managed.call.ID,

@@ -188,6 +188,7 @@ func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 	}
 	response, err := h.base.RoundTrip(request)
 	if response != nil {
+		recordCallStatus(request, response)
 		httpguard.FrameLimit{MaxBytes: maxMCPResponseFrameBytes, TooLarge: errMCPResponseFrameTooLarge}.Limit(response, httpguard.BodyDocumentOrEvents)
 	}
 	return response, err

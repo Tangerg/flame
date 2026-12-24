@@ -224,8 +224,8 @@ func (t *toolBlock) preview(row *toolRow) kit.Stack {
 		}
 		return kit.Stack{kit.Label{Text: reason.Title + format.Separator + statusLineText(reason.Text), Style: t.theme.Warning, Ellipsis: t.theme.Glyphs.Ellipsis}}
 	}
-	if call.Problem != nil {
-		return kit.Stack{kit.Label{Text: statusLineText(toolProblem(call)), Style: t.theme.Danger, Ellipsis: t.theme.Glyphs.Ellipsis}}
+	if call.Status == conversation.ToolError && call.Problem != nil {
+		return kit.Stack{kit.Label{Text: statusLineText(call.Reply()), Style: t.theme.Danger, Ellipsis: t.theme.Glyphs.Ellipsis}}
 	}
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
 		return nil
@@ -563,7 +563,7 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 		switch section.Title {
 		case contentSectionTitle, instructionSpeaker:
 			untitled = true
-		case resultSection, problemSection:
+		case resultSection, problemSection, reasonSection:
 			// The row above already introduces the only thing it holds.
 			untitled = len(sections) == 1
 		}

@@ -37,16 +37,16 @@ func (i *interactionSession) captureCheckpointPayload(
 ) ([]byte, error) {
 	i.state.mu.Lock()
 	pendingInputs := maps.Clone(i.state.pendingInputs)
-	metadata := make([]toolCallCaptureWire, 0, len(i.state.toolMetadata))
-	for _, value := range i.state.toolMetadata {
-		if value.Receipt != nil || value.presentation == nil {
-			metadata = append(metadata, value.wire())
+	var recoverable []toolCallCaptureWire
+	for _, call := range i.state.toolMetadata {
+		if _, held := inspection.Process(call.ProcessID); held && call.Receipt != nil {
+			recoverable = append(recoverable, call.wire())
 		}
 	}
-	slices.SortFunc(metadata, func(left, right toolCallCaptureWire) int {
+	i.state.mu.Unlock()
+	slices.SortFunc(recoverable, func(left, right toolCallCaptureWire) int {
 		return strings.Compare(left.CallID, right.CallID)
 	})
-	i.state.mu.Unlock()
 
 	instructions, err := interactionInstructionContext(i.start.WorkingContext)
 	if err != nil {
@@ -73,7 +73,7 @@ func (i *interactionSession) captureCheckpointPayload(
 		ModelContexts:  new(contributionBindingsWire(i.modelContexts)),
 		ModelInputs:    new(contributionBindingsWire(i.modelInputs)),
 		ToolGroups:     toolGroups,
-		ToolCalls:      metadata,
+		ToolCalls:      recoverable,
 		Options:        new(executionOptions(i.start.ModelSelection, i.start.Options)),
 		Handoff:        handoff,
 		Instructions:   &instructions,

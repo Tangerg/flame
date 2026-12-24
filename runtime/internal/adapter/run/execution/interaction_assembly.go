@@ -305,7 +305,7 @@ func toolIdentities(tools []toolcontract.Tool, observed map[domaintool.Ref]*obse
 		if err != nil {
 			return nil, err
 		}
-		identities = append(identities, toolConfigurationIdentity{Definition: owner.binding.Contract().Definition(), Reference: ref.String(), SourceFingerprint: owner.sourceFingerprint.String(), Activation: activation.Identity().String()})
+		identities = append(identities, toolConfigurationIdentity{Definition: owner.Definition(), Reference: ref.String(), SourceFingerprint: owner.sourceFingerprint.String(), Activation: activation.Identity().String()})
 	}
 	return identities, nil
 }

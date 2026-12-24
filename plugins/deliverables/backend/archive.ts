@@ -133,6 +133,18 @@ function conflict(): never {
   );
 }
 
+function failedCommand(cause: unknown, signal: AbortSignal): Refusal {
+  if (cause instanceof Refusal) return cause;
+  const failure = signal.aborted
+    ? refusal("canceled", "deliverable command canceled before publication")
+    : refusal(
+        "command_failed",
+        "deliverable command failed before publication",
+      );
+  failure.cause = cause;
+  return failure;
+}
+
 export class Archive {
   readonly #db: Database;
 
@@ -281,19 +293,14 @@ export class Archive {
         }),
       );
     } catch (cause) {
-      const outcome =
-        signal.aborted && cause === signal.reason
-          ? refusal(
-              "canceled",
-              "deliverable command canceled before publication",
-            )
-          : cause;
-      if (outcome instanceof Refusal)
-        this.#db.transaction(() =>
-          this.#settle(original.id, {
-            failure: { code: outcome.code, message: outcome.message },
-          }),
-        );
+      // A publication commits together with its receipt, so a command that
+      // failed has published nothing.
+      const outcome = failedCommand(cause, signal);
+      this.#db.transaction(() =>
+        this.#settle(original.id, {
+          failure: { code: outcome.code, message: outcome.message },
+        }),
+      );
       throw outcome;
     }
   }
@@ -308,10 +315,11 @@ export class Archive {
       );
   }
 
+  // Returns undefined for a command the archive never admitted.
   receipt(
     request: ReceiptRequest,
     kind: Original["kind"],
-  ): CommandReply | undefined {
+  ): { readonly reply?: CommandReply } | undefined {
     const row = this.#db
       .prepare("SELECT * FROM commands WHERE id=?")
       .get(request.id);
@@ -322,7 +330,7 @@ export class Archive {
       row.digest !== request.inputDigest
     )
       conflict();
-    return this.#reply(row);
+    return { reply: this.#reply(row) };
   }
 
   document(id: string): Document {

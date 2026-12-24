@@ -20,6 +20,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -91,6 +93,17 @@ const (
 	testManifestPath    = "plugin.json"
 	testDeclarationPath = "io.github.tangerg.flame/declaration.json"
 )
+
+type valueInput struct {
+	Value string `json:"value"`
+}
+
+// valueTool is a read-only Tool of an installed backend that answers its value
+// argument.
+func valueTool(name string, answer func(string) string) pluginsdk.Tool {
+	return testsupport.Must(pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: name, Title: name, Description: "Fixture tool " + name},
+		func(_ context.Context, input valueInput) (string, error) { return answer(input.Value), nil }))
+}
 
 // serveTestBackend serves unit from the test process and returns its managed
 // backend entry.

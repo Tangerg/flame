@@ -19,7 +19,7 @@ import (
 var (
 	ErrCommandConflict    = errors.New("plugin: command binding conflicts")
 	ErrReceiptUnavailable = errors.New("plugin: original command result is unavailable")
-	ErrCommandUnconfirmed = errors.New("plugin: command outcome is unconfirmed")
+	ErrCommandUnconfirmed = fmt.Errorf("plugin: command outcome is unconfirmed: %w", frame.ErrOutcomeUnknown)
 	ErrCommandRetired     = errors.New("plugin: command retired before dispatch")
 )
 

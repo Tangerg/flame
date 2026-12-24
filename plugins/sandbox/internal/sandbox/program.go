@@ -65,28 +65,3 @@ type Result struct {
 	Stdout         Output `json:"stdout"`
 	Stderr         Output `json:"stderr"`
 }
-
-func (r Result) Validate() error {
-	if (r.Status != Completed && r.Status != TimedOut) || r.DurationMillis < 0 {
-		return errors.New("sandbox: invalid captured execution result")
-	}
-	for _, output := range []Output{r.Stdout, r.Stderr} {
-		var raw []byte
-		switch output.Encoding {
-		case UTF8:
-			raw = []byte(output.Content)
-		case Base64:
-			var err error
-			raw, err = base64.StdEncoding.DecodeString(output.Content)
-			if err != nil {
-				return errors.New("sandbox: invalid captured output encoding")
-			}
-		default:
-			return errors.New("sandbox: invalid captured output encoding")
-		}
-		if Capture(raw) != output {
-			return errors.New("sandbox: noncanonical captured output")
-		}
-	}
-	return nil
-}

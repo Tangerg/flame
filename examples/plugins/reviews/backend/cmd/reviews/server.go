@@ -122,8 +122,8 @@ func modelUpdate(result reviews.UpdateResult, err error) (reviews.UpdateResult, 
 	return reviews.UpdateResult{}, failure
 }
 
-func (s reviewService) modelTools() ([]tool.Tool, error) {
-	list, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: listReviewsTool, Title: "List reviews", Description: s.contracts.List.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
+func (s reviewService) modelTools() ([]pluginsdk.Tool, error) {
+	list, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listReviewsTool, Title: "List reviews", Description: s.contracts.List.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
 		return s.read(ctx)
 	})
 	if err != nil {
@@ -144,13 +144,13 @@ func (s reviewService) modelTools() ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	analyze, err := pluginsdk.NewTool(pluginsdk.ToolConfig{Name: analyzeReviewTool, Title: "Analyze a review", Description: s.contracts.Analyzers.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
+	analyze, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: analyzeReviewTool, Title: "Analyze a review", Description: s.contracts.Analyzers.Method().Descriptor().Description}, func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
 		return s.analyze(ctx)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return []tool.Tool{list, update, analyze}, nil
+	return []pluginsdk.Tool{list, update, analyze}, nil
 }
 
 func (s reviewService) implementations() ([]frame.Implementation, error) {

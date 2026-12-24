@@ -124,6 +124,7 @@ export function commandToolResult(raw: unknown): CommandResult | undefined {
           dropped: rawPage.dropped,
           ...(typeof rawPage.shellId === "string" ? { shellId: rawPage.shellId } : {}),
           ...(typeof rawPage.status === "string" ? { status: rawPage.status } : {}),
+          ...(typeof rawPage.problem === "string" ? { problem: rawPage.problem } : {}),
         }
       : undefined;
   if (output === undefined && exitCode === undefined) return undefined;

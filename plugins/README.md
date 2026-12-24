@@ -180,10 +180,14 @@ and the description helps the model choose and use it.
 - Leave out implementation vocabulary: receipts, recovery, captures,
   digests, Frame, Runtime internals, vendor names, and byte budgets the
   model cannot act on. Say what the model should do instead.
+- Register a Tool that changes nothing outside as a query and any other as a
+  command: `pluginsdk.NewQueryTool` and `pluginsdk.NewCommandTool` in Go,
+  `queryTool` and `commandTool` in TypeScript. A command needs receipts. A query
+  can be stopped at any time, and scripts may call it.
 - Spell Tool arguments and result keys in snake_case, as built-in tools do,
   and use those names in descriptions. Published contracts keep camelCase:
-  Go servers register Tools with `pluginsdk.NewTool`, which projects the
-  wire types; TypeScript servers rename keys at the Tool handler. A payload
+  the Go constructors project the wire types; TypeScript servers rename keys
+  at the Tool handler. A payload
   the model writes verbatim, such as the document in `content`, keeps
   its own vocabulary.
 - Write model-facing Tool descriptions at Tool registration. A method

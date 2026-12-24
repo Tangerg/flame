@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -56,7 +55,7 @@ func (t *questionTool[Args]) Call(ctx context.Context, invocation toolcontract.I
 	}
 	request, err := t.request(ctx, invocation, args)
 	if err != nil {
-		return toolcontract.Result{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", t.definition.Name, err))
+		return toolcontract.Result{}, fmt.Errorf("%s: %w", t.definition.Name, err)
 	}
 	return toolcontract.Result{InputRequest: request}, nil
 }
@@ -92,7 +91,7 @@ func (t *questionTool[Args]) settle(ctx context.Context, continued toolcontract.
 	}
 	text, err := t.questioner.answered(ctx, question)
 	if err != nil {
-		return toolcontract.Result{}, err
+		return toolcontract.Result{}, fmt.Errorf("%s: %w", t.definition.Name, err)
 	}
 	output, err := t.signature.Encode(text)
 	return toolcontract.Result{Output: output}, err

@@ -55,10 +55,11 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
           {t("tool.state.failed")}
         </span>
       );
+    case "canceled":
     case "denied":
       return (
         <span data-slot="tool-status" {...stylex.props(vocab.muted)}>
-          {t("tool.state.denied")}
+          {t(status === "denied" ? "tool.state.denied" : "tool.meta.stopped")}
         </span>
       );
     case "ok":

@@ -131,9 +131,10 @@ export function ToolPreview({
   const match = toolRenderers(renderers, inspected);
   const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
   const own = raw || renderer ? undefined : ownResult(tool);
+  const stopped = tool.status === "canceled";
   // Some failures return the same diagnostic as both the error and the copyable result.
   const showReason =
-    declined || (tool.status === "err" && (own || renderer || reason !== tool.result));
+    declined || ((stopped || tool.status === "err") && (own || renderer || reason !== tool.result));
   return (
     <>
       {expandedPath !== undefined && (
@@ -152,7 +153,7 @@ export function ToolPreview({
       {showReason && reason && (
         <p
           data-copyable=""
-          {...stylex.props(styles.reason, declined && vocab.muted, typeStep.uiSm)}
+          {...stylex.props(styles.reason, (declined || stopped) && vocab.muted, typeStep.uiSm)}
         >
           {reason}
         </p>

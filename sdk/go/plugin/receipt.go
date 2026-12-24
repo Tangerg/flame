@@ -11,6 +11,7 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/jsonschema"
+	"github.com/samber/lo"
 )
 
 const ReceiptsReference = "io.github.tangerg.flame/receipts"
@@ -48,14 +49,17 @@ func (r ReceiptRequest) Validate() error {
 	return nil
 }
 
-// Receipt carries the original EncodeReply envelope. An absent reply leaves the outcome unknown.
+// Receipt carries the original EncodeReply envelope. Without a reply nobody has
+// learned how the command ended.
 type Receipt struct {
 	Reply jsontext.Value `json:"reply,omitzero"`
 }
 
 func (r Receipt) HasReply() bool { return len(r.Reply) != 0 }
 
-type ReceiptReader func(context.Context, ReceiptRequest) (Receipt, error)
+// ReceiptReader reads what the backend retains of a command. It reports false
+// for a command the backend never admitted.
+type ReceiptReader func(context.Context, ReceiptRequest) (receipt Receipt, admitted bool, err error)
 
 var receiptMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReceiptRequest, Receipt], frame.MethodConfig{Name: "get", Kind: frame.Query, Description: "Read the retained reply of a command whose answer was lost."})
 
@@ -100,9 +104,21 @@ func Refuse(err error, classify Classifier) error {
 	return refusal
 }
 
+// Unconfirmed ends a command whose owner was answered without learning whether
+// the command took effect. A typed caller keeps an unknown outcome, while the
+// model reads the message and decides what to check.
+type Unconfirmed struct {
+	Message string `json:"message"`
+}
+
+func (u *Unconfirmed) Error() string { return u.Message }
+
+func (*Unconfirmed) Is(target error) bool { return target == frame.ErrOutcomeUnknown }
+
 type replyEnvelope[T any] struct {
-	Value   T              `json:"value,omitzero"`
-	Failure *frame.Refusal `json:"failure,omitzero"`
+	Value       T              `json:"value,omitzero"`
+	Failure     *frame.Refusal `json:"failure,omitzero"`
+	Unconfirmed *Unconfirmed   `json:"unconfirmed,omitzero"`
 }
 
 // EncodedReply holds only the immutable envelope validated for T.
@@ -116,11 +132,13 @@ func (r EncodedReply[T]) JSON() framevalue.JSON { return r.document }
 
 func (r EncodedReply[T]) Decode() (T, error) { return DecodeReply[T](r.document.Bytes()) }
 
-// EncodeReply retains a settled outcome. Only a refusal is a definite failure;
-// encoding any other failure would claim a possibly committed effect did not happen.
+// EncodeReply retains how a command ended. Any failure other than a refusal or
+// an Unconfirmed names no end, so it is returned instead of retained.
 func EncodeReply[T any](value T, err error, classify Classifier) (EncodedReply[T], error) {
 	envelope := replyEnvelope[*T]{Value: &value}
-	if err != nil {
+	if unconfirmed, ended := errors.AsType[*Unconfirmed](err); ended {
+		envelope = replyEnvelope[*T]{Unconfirmed: unconfirmed}
+	} else if err != nil {
 		refusal, refused := frame.RefusalOf(Refuse(err, classify))
 		if !refused {
 			return EncodedReply[T]{}, err
@@ -147,8 +165,11 @@ func DecodeReply[T any](data []byte) (T, error) {
 	if err := framevalue.DecodeValue(data, &decoded, "plugin: reply"); err != nil {
 		return zero, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
-	if (len(decoded.Value) == 0) == (decoded.Failure == nil) {
-		return zero, fmt.Errorf("%w: plugin: reply requires exactly one value or failure", frame.ErrOutcomeUnknown)
+	if lo.Count([]bool{len(decoded.Value) != 0, decoded.Failure != nil, decoded.Unconfirmed != nil}, true) != 1 {
+		return zero, fmt.Errorf("%w: plugin: reply requires exactly one end", frame.ErrOutcomeUnknown)
+	}
+	if decoded.Unconfirmed != nil {
+		return zero, decoded.Unconfirmed
 	}
 	if decoded.Failure != nil {
 		if err := decoded.Failure.Validate(); err != nil {

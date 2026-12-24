@@ -13,26 +13,21 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	var calls atomic.Int32
-	executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: "record", Description: "Record a review"}, func(_ context.Context, input struct {
-		Value string `json:"value"`
-	}) (string, error) {
+	record := valueTool("record", func(value string) string {
 		calls.Add(1)
-		return input.Value, nil
+		return value
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	reviews := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
-		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []toolcontract.Tool{executable}}, nil
+		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []pluginsdk.Tool{record}}, nil
 	}})
 	cfg := testRuntimeConfig(t)
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {

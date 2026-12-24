@@ -1,64 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "ExecuteV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "script": {
-          "description": "Self-contained /bin/sh script, up to 64 KiB. Include any input data it needs.",
-          "maxLength": 65536,
-          "minLength": 1,
-          "type": "string"
-        },
-        "timeoutMillis": {
-          "description": "Time limit in milliseconds, from 1 to 30000. The script stops when the time runs out.",
-          "maximum": 30000,
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "script",
-        "timeoutMillis"
-      ],
-      "type": "object"
-    },
-    "ExecuteV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "durationMillis": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "exitCode": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "status": {
-          "enum": [
-            "completed",
-            "timed_out"
-          ],
-          "type": "string"
-        },
-        "stderr": {
-          "$ref": "#/$defs/Output"
-        },
-        "stdout": {
-          "$ref": "#/$defs/Output"
-        }
-      },
-      "required": [
-        "status",
-        "exitCode",
-        "durationMillis",
-        "stdout",
-        "stderr"
-      ],
-      "type": "object"
-    },
     "LimitsV2Input": {
       "additionalProperties": false,
       "properties": {},
@@ -95,26 +37,6 @@
         "maxScriptBytes",
         "maxTimeoutMillis",
         "retainedBytesPerStream"
-      ],
-      "type": "object"
-    },
-    "Output": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "type": "string"
-        },
-        "encoding": {
-          "enum": [
-            "utf8",
-            "base64"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "encoding",
-        "content"
       ],
       "type": "object"
     }

@@ -342,11 +342,13 @@ export class Receipts {
     return original.state === "settled" ? original.reply : undefined;
   }
 
-  toolReceipt(request: ReceiptRequest): ToolReceipt {
+  // Returns undefined for a call the engine never received.
+  toolReceipt(request: ReceiptRequest): ToolReceipt | undefined {
     const original = this.#original(request);
-    if (!original) return {};
+    if (!original) return undefined;
     if (original.kind !== "tool") conflict();
-    return original.state === "settled" ? { result: original.result } : {};
+    if (original.state === "settled") return { result: original.result };
+    return original.dispatched ? {} : undefined;
   }
 
   list(input: { before?: string; limit: number }): ReceiptPage {

@@ -12,7 +12,6 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/scope/core/tool"
 )
 
 const toolSummary = "Read a live terminal or browser page the user shared from the Dock."
@@ -63,7 +62,7 @@ func run(ctx context.Context, directory string) (err error) {
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{contract.Export: {channel}},
 				ToolSummary:   toolSummary,
-				Tools:         []tool.Tool{terminal, browser},
+				Tools:         []pluginsdk.Tool{terminal, browser},
 			}, nil
 		},
 	})
@@ -73,11 +72,9 @@ type shareInput struct {
 	Reference string `json:"reference" jsonschema:"required" jsonschema_description:"Share reference from the user's message."`
 }
 
-func (c *console) readTool(surface string, config pluginsdk.ToolConfig) (tool.Tool, error) {
-	config.Effect = tool.EffectSafe
-	return pluginsdk.NewTool(config, func(ctx context.Context, input shareInput) (observation, error) {
-		result, err := c.inspect(ctx, surface, input.Reference)
-		return result, pluginsdk.RefusedToolFailure(err)
+func (c *console) readTool(surface string, config pluginsdk.ToolConfig) (pluginsdk.Tool, error) {
+	return pluginsdk.NewQueryTool(config, func(ctx context.Context, input shareInput) (observation, error) {
+		return c.inspect(ctx, surface, input.Reference)
 	})
 }
 

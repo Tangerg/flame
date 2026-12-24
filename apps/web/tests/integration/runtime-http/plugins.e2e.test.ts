@@ -415,36 +415,33 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     });
   }, 30000);
 
-  it("discloses native sandbox signatures without granting host execution", async () => {
-    const sandbox = await fixture.packageNamed("flame.sandbox");
-    const { source } = sandbox.release.contributions.find(
-      (entry) => entry.id === "sandbox-operations",
+  it("discloses a provider operation reserved for the host without granting it", async () => {
+    const memory = await fixture.packageNamed("flame.memory");
+    const { source } = memory.release.contributions.find(
+      (entry) => entry.id === "memory-provider",
     )!;
     const doc = await fixture.client.plugins.contract({ source });
     expect(doc.source).toEqual(source);
-    const execute = doc.signatures!.find(
-      (entry) => entry.operation.name === "flame.sandbox/execute.v1",
-    )!;
-    expect(execute).toMatchObject({
+    const signature = (name: string) =>
+      doc.signatures!.find((entry) => entry.operation.name === name)!;
+    const reserved = signature("flame.memory/context.v1");
+    expect(reserved).toMatchObject({
       source,
-      operation: { audience: "host", callable: false, kind: "command" },
+      operation: { audience: "host", callable: false, kind: "query" },
       input: expect.any(Object),
       output: expect.any(Object),
     });
-    const limits = doc.signatures!.find(
-      (entry) => entry.operation.name === "flame.sandbox/limits.v2",
-    )!;
-    expect(limits.operation).toMatchObject({
+    expect(signature("flame.memory/list.v3").operation).toMatchObject({
       audience: "professional",
       callable: true,
       kind: "query",
     });
     await expect(
-      fixture.client.plugins.invoke({
+      fixture.client.plugins.call({
         source,
-        operation: execute.operation.name,
-        target: { scope: "installation", reference: sandbox.id },
-        input: { script: "true" },
+        operation: reserved.operation.name,
+        target: { scope: "installation", reference: memory.id },
+        input: { project: "fixture", query: "fixture", embeddingSpace: "" },
       }),
     ).rejects.toMatchObject({ data: { code: "audience_forbidden" } });
     await expect(

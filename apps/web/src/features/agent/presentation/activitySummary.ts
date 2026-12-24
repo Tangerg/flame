@@ -67,18 +67,24 @@ export function isLookupTool(tool: Pick<ToolCall, "source">): boolean {
 // Steps the agent takes for itself. A summary leaves them out beside anything else.
 const HOUSEKEEPING = new Set<Activity>(["output", "lookUp"]);
 
-const OUTCOMES = ["running", "ok", "err", "denied"] as const satisfies ToolCall["status"][];
+const OUTCOMES = [
+  "running",
+  "ok",
+  "err",
+  "canceled",
+  "denied",
+] as const satisfies ToolCall["status"][];
 
 /** What came of several calls. One that worked speaks for all of them. */
 export function activityStatus(tools: readonly ToolCall[]): ToolCall["status"] {
   return OUTCOMES.find((status) => tools.some((tool) => tool.status === status)) ?? "ok";
 }
 
-// These took place even when they failed.
+// These took place even when they failed or were stopped.
 const ATTEMPTS = new Set<Activity>(["run", "delegate", "call"]);
 
 function tookEffect(tool: ToolCall): boolean {
-  if (tool.status === "err") return ATTEMPTS.has(toolActivity(tool));
+  if (tool.status === "err" || tool.status === "canceled") return ATTEMPTS.has(toolActivity(tool));
   return tool.status !== "denied";
 }
 

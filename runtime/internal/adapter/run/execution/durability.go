@@ -165,7 +165,7 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 		child.mu.Unlock()
 		i.modelFailures.forget(child.childProcessID)
 	}
-	i.retirePublishedToolMetadata(settled.fact.Facts)
+	i.retireToolCalls(change, settled.fact.Facts)
 	return nil
 }
 

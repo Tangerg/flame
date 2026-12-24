@@ -1241,6 +1241,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     hasMore: flag(),
     nextOffset: integer(),
     offset: integer(),
+    problem: text(),
     shellId: text(),
     status: text(),
   }, ["dropped", "hasMore", "nextOffset", "offset"]),

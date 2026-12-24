@@ -18,6 +18,7 @@ import (
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -39,17 +40,12 @@ func activateDeferredSkillTool(t *testing.T, host *Instance) {
 
 func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) {
 	var remoteCalls atomic.Int32
-	executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: "record", Description: "Record a review"}, func(_ context.Context, input struct {
-		Value string `json:"value"`
-	}) (string, error) {
+	record := valueTool("record", func(value string) string {
 		remoteCalls.Add(1)
-		return "recorded " + input.Value, nil
+		return "recorded " + value
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	reviewBackend := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
-		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []toolcontract.Tool{executable}}, nil
+		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []pluginsdk.Tool{record}}, nil
 	}})
 
 	cfg := testRuntimeConfig(t)

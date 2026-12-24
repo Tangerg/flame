@@ -437,7 +437,7 @@ func callBoundProvider[P, R any](ctx context.Context, use *providerUse, method f
 	}
 	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
 	value, err := backend.Invoke(ctx, borrowed, use.binding.ContributionID, method, input)
-	if err == nil || method.Method().Kind() == frame.Query || !errors.Is(err, frame.ErrOutcomeUnknown) {
+	if !errors.Is(err, frame.ErrOutcomeUnknown) {
 		return value, err
 	}
 	original, found, receiptErr := backend.ReadReceipt(ctx, borrowed, method, input)

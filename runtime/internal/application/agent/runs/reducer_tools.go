@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -98,10 +99,11 @@ func (r *reducer) takeTools() []*openTool {
 	return ordered
 }
 
-func (r *reducer) abandonTools(out *reduction) error {
+func (r *reducer) abandonTools(out *reduction, ending run.Ending) error {
+	failure := UnansweredToolCall(ending)
 	for _, drained := range r.resume.remainingDrainedTools() {
 		item := r.resume.callItems[drained.CallID]
-		settlement, err := item.AbandonToolCall(nil, r.now())
+		settlement, err := item.AbandonToolCall(failure, r.now())
 		if err != nil {
 			return fmt.Errorf("abandon resumed tool call %q: %w", drained.CallID, err)
 		}
@@ -110,7 +112,7 @@ func (r *reducer) abandonTools(out *reduction) error {
 	}
 	for _, ref := range r.takeTools() {
 		finishedAt := r.now()
-		settlement, err := ref.item.AbandonStartedToolCall(ref.attemptInvocation, nil, ref.attemptStartedAt, finishedAt)
+		settlement, err := ref.item.AbandonStartedToolCall(ref.attemptInvocation, failure, ref.attemptStartedAt, finishedAt)
 		if err != nil {
 			return err
 		}

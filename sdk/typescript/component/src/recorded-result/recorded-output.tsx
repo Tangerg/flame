@@ -243,6 +243,7 @@ function pageNotice(page: OutputPage | undefined, t: Translate) {
   else if (page.hasMore) notices.push(t("output.firstPart"));
   if (page.dropped) notices.push(t("output.incomplete"));
   if (page.status === "still running") notices.push(t("output.running"));
+  if (page.problem) notices.push(page.problem);
   return notices.join(" · ") || undefined;
 }
 

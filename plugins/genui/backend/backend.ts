@@ -71,7 +71,7 @@ export function createBackend(): Backend {
   backend.onSetup((context) => {
     runtime = context.runtime;
   });
-  backend.tool(
+  backend.queryTool(
     {
       name: OPERATIONS_TOOL,
       title: "Look up interface actions",
@@ -80,7 +80,6 @@ export function createBackend(): Backend {
         "List methods with a query when the plugin or action is known. To select one, pass only its installation_id, contribution, method and applicable target. Copy the returned action into the event name and use the method's input schema for its context.\n\n" +
         "Selecting an action does not run it or grant access. Use only when the user will invoke a plugin from the interface.",
       inputSchema: z.toJSONSchema(request) as { type: "object" },
-      effect: "safe",
     },
     async (context, input) => {
       if (!runtime)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -21,7 +22,7 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 				settled <- struct{}{}
 				return context.Cause(ctx)
 			}
-			tools := echoTools(t, "record")
+			tools := []pluginsdk.Tool{valueTool("record", func(value string) string { return value })}
 			reviews := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(ctx context.Context, _ backend.Setup) (backend.Prepared, error) {
 				if blockedPhase == "prepare" {
 					return backend.Prepared{}, block(ctx)

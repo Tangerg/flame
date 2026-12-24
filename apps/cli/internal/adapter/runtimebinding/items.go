@@ -337,8 +337,9 @@ func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 		}
 	}
 	if problem := body.Problem; problem != nil {
+		// The text a failed call returned is its problem.
 		tool.Problem = problem.Clone()
-		tool.Output, tool.FirstLine = problem.Message, 0
+		tool.Output, tool.FirstLine = "", 0
 	}
 	return tool, nil
 }

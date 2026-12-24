@@ -115,12 +115,12 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 	ctx = operation.Adopt(ctx, id.String(), extension.Model, s.member.MemberID)
 	admitted, err := target.admit(ctx, id.String(), arguments, toolcontract.Admission{})
 	if err != nil {
-		return toolset.ScriptToolCall{}, err
+		admitted.call = preparedCall{arguments: arguments, failure: neverRan(ctx, err)}
 	}
 	arguments = admitted.call.arguments
 	settled.Arguments = &arguments
 	if admitted.call.failure != nil {
-		settled.Settlement, _ = scriptFailure(admitted.call.failure)
+		settled.Settlement, _, _ = scriptFailure(admitted.call.failure)
 		return settled, nil
 	}
 	if admitted.prompt != nil && (admitted.forced || !s.approved) {
@@ -131,44 +131,36 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected, Message: message}
 		return settled, nil
 	}
-	result, callErr := target.binding.Call(ctx, admitted.call.invocation)
-	if callErr == nil && result.InputRequest != nil {
+	result, err := target.run(ctx, admitted.call.invocation)
+	if err == nil && result.InputRequest != nil {
 		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected,
 			Message: fmt.Sprintf("%s asks for input, which a script cannot give", call.Tool)}
 		return settled, nil
 	}
 	var failureKind toolcontract.FailureKind
-	if callErr != nil {
-		settled.Settlement, result.Output = scriptFailure(callErr)
-		if settled.Settlement.Status == builtincontract.ScriptCallRejected {
-			return settled, nil
-		}
-		failureKind = toolcontract.FailureKindFailed
+	if err != nil {
+		settled.Settlement, result.Output, failureKind = scriptFailure(err)
 	} else {
-		settled.Settlement, err = scriptSuccess(result.Output)
-		if err != nil {
-			return settled, err
-		}
+		settled.Settlement = scriptSuccess(result.Output)
 	}
-	target.runAfterToolUseHook(ctx, id.String(), call.Tool, arguments, result.Output, failureKind)
+	if failureKind != toolcontract.FailureKindRejected {
+		target.runAfterToolUseHook(ctx, id, arguments, result.Output, failureKind)
+	}
 	return settled, nil
 }
 
-func scriptFailure(callErr error) (codemode.Settlement, toolcontract.Output) {
-	failure, known := toolcontract.ClassifyFailure(callErr)
-	if !known {
-		return codemode.Settlement{Status: builtincontract.ScriptCallFailed, Message: run.Diagnostic(callErr)}, toolcontract.Output{}
-	}
-	status := builtincontract.ScriptCallFailed
+// A script calls only Tools without effects, so every failure is definite.
+func scriptFailure(err error) (codemode.Settlement, toolcontract.Output, toolcontract.FailureKind) {
+	failure, _ := toolcontract.ClassifyFailure(err)
+	output, status := failure.Output(), builtincontract.ScriptCallFailed
 	if failure.Kind() == toolcontract.FailureKindRejected {
 		status = builtincontract.ScriptCallRejected
 	}
-	output := failure.Output()
 	message, _ := output.Text()
-	return codemode.Settlement{Status: status, Message: message}, output
+	return codemode.Settlement{Status: status, Message: message}, output, failure.Kind()
 }
 
-func scriptSuccess(output toolcontract.Output) (codemode.Settlement, error) {
+func scriptSuccess(output toolcontract.Output) codemode.Settlement {
 	var value jsontext.Value
 	var err error
 	switch text, textual := output.Text(); {
@@ -180,9 +172,9 @@ func scriptSuccess(output toolcontract.Output) (codemode.Settlement, error) {
 		value, err = json.Marshal(output.Content)
 	}
 	if err != nil {
-		return codemode.Settlement{}, fmt.Errorf("execution: encode script call result: %w", err)
+		return codemode.Settlement{Status: builtincontract.ScriptCallFailed, Message: "the call ended, but a script cannot read its result: " + run.Diagnostic(err)}
 	}
-	return codemode.Settlement{Status: builtincontract.ScriptCallSucceeded, Value: value}, nil
+	return codemode.Settlement{Status: builtincontract.ScriptCallSucceeded, Value: value}
 }
 
 func scriptCallID(caller runs.InvocationID, index int) (runs.InvocationID, error) {

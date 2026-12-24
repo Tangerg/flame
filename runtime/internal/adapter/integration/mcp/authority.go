@@ -3,11 +3,11 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
-	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -43,29 +43,15 @@ func (t authorizedTool) Call(ctx context.Context, invocation toolcontract.Invoca
 }
 
 func (t authorizedTool) verifySource(ctx context.Context) error {
-	if err := frame.ContextError(ctx); err != nil {
-		return err
-	}
 	current, found, err := t.pool.registry.Definition(ctx, t.source.server.ID())
-	if cause := frame.ContextError(ctx); cause != nil {
-		return errors.Join(err, cause)
-	}
 	if err != nil {
-		failure, failureErr := toolcontract.NewFailure(toolcontract.FailureConfig{Kind: toolcontract.FailureKindFailed, Cause: err, Output: toolcontract.NewTextOutput("current source authority could not be verified")})
-		if failureErr != nil {
-			return failureErr
-		}
-		return failure
+		return fmt.Errorf("current source authority could not be verified: %w", err)
 	}
 	if !found || !current.Enabled {
 		return rejected("source authority is no longer admitted")
 	}
 	if err := current.Validate(); err != nil {
-		failure, failureErr := toolcontract.NewFailure(toolcontract.FailureConfig{Kind: toolcontract.FailureKindFailed, Cause: err, Output: toolcontract.NewTextOutput("current source configuration could not be verified")})
-		if failureErr != nil {
-			return failureErr
-		}
-		return failure
+		return fmt.Errorf("current source configuration could not be verified: %w", err)
 	}
 	if !t.source.server.SameConnection(current) {
 		return rejected("source configuration is no longer current")
@@ -74,11 +60,7 @@ func (t authorizedTool) verifySource(ctx context.Context) error {
 }
 
 func rejected(reason string) error {
-	failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{Kind: toolcontract.FailureKindRejected, Output: toolcontract.NewTextOutput(reason)})
-	if err != nil {
-		return err
-	}
-	return failure
+	return toolcontract.FailureFromCause(toolcontract.FailureKindRejected, errors.New(reason))
 }
 
 func (p *Pool) authorizedTools(catalog []Executable) []Tool {

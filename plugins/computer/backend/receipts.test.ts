@@ -181,7 +181,7 @@ it("retains exact metadata and structured object members after reopening", () =>
     }
     const reopened = new Receipts(database, limits);
     try {
-      const output = reopened.toolReceipt(record).result?.output;
+      const output = reopened.toolReceipt(record)?.result?.output;
       expect(output?.content?.[1]?.metadata?.["mcp/content"]).toStrictEqual({
         type: "resource",
         resource: { uri: "urn:doc", _meta: {} },
@@ -250,7 +250,7 @@ it.each([
       }
       receipts = new Receipts(database, limits);
       try {
-        expect(receipts.toolReceipt(refused).result?.failureKind).toBe(
+        expect(receipts.toolReceipt(refused)?.result?.failureKind).toBe(
           "rejected",
         );
         expect(receipts.toolReceipt(failed)).toEqual({

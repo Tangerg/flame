@@ -13,6 +13,7 @@ type CommandOutputPage struct {
 	NextOffset int64  `json:"nextOffset"`
 	HasMore    bool   `json:"hasMore"`
 	Dropped    bool   `json:"dropped"`
+	Problem    string `json:"problem,omitempty"`
 }
 
 type SearchResult struct {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
@@ -13,16 +14,17 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/agent/interaction"
-	scoperun "github.com/Tangerg/scope/agent/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -31,7 +33,7 @@ type observedInteractionTool struct {
 	receiptRelease    *framevalue.Digest
 	sourceFingerprint framevalue.Digest
 	inner             toolcontract.Tool
-	binding           toolcontract.Binding
+	contract          toolcontract.Contract
 	session           *interactionSession
 	authorizer        interactionToolAuthorizer
 	hooks             interactionToolHooks
@@ -42,7 +44,7 @@ type observedInteractionTool struct {
 }
 
 func (o *observedInteractionTool) Definition() toolcontract.Definition {
-	return o.binding.Contract().Definition()
+	return o.contract.Definition()
 }
 
 func (o *observedInteractionTool) Unwrap() toolcontract.Tool { return o.inner }
@@ -53,61 +55,44 @@ func (*observedInteractionTool) ConcurrencyPolicy() func(toolcontract.Invocation
 	return nil
 }
 
-func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.Invocation) (result toolcontract.Result, err error) {
-	if err := o.session.awaitDispatchSegment(ctx); err != nil {
-		return toolcontract.Result{}, err
-	}
-	invocation, dispatched := interaction.ToolInvocationFromContext(ctx)
-	call := invocation.ToolCall()
-	if !dispatched || invocation.IdempotencyKey() != bound.IdempotencyKey() || call.Name != o.Definition().Name {
-		return toolcontract.Result{}, errors.New("execution: Tool invocation differs from its dispatch")
-	}
-	defer func() { o.recordUnknownEffect(invocation, err) }()
-	identity, err := toolInvocationID(invocation)
+// Call decides how a model Tool call ended. Only a Tool that ran can leave its
+// outcome unknown, and only by saying so. Whatever kept a call from starting
+// refuses it.
+func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.Invocation) (toolcontract.Result, error) {
+	call, err := o.dispatched(ctx, bound)
 	if err != nil {
-		return toolcontract.Result{}, err
+		return toolcontract.Result{}, neverRan(ctx, err)
 	}
-	callID := identity.String()
-	process := invocation.Effect.ID().Process
-	member, hasCaller := o.session.toolCallMember(process)
-	if !hasCaller {
-		return toolcontract.Result{}, errors.New("execution: Tool call has no calling Interaction member")
-	}
-	ctx = runExecutionContext(ctx, o.session.scope, o.start)
-	ctx = o.session.modelCallContext(ctx, member, callID)
-	ctx = operation.Adopt(ctx, callID, extension.Model, member.MemberID)
-	ctx = runinput.WithCapabilities(ctx, o.start.InterruptTypes)
-	prepared, err := o.prepare(ctx, bound, callID)
+	ctx = o.callContext(ctx, call)
+	prepared, err := o.prepare(ctx, bound, call)
 	if err != nil {
-		return toolcontract.Result{}, err
+		prepared = preparedCall{arguments: call.proposed, failure: neverRan(ctx, err)}
 	}
 	if prepared.input != nil {
 		return toolcontract.Result{InputRequest: prepared.input}, nil
 	}
-	arguments := prepared.arguments
-
-	start := runs.ToolCallStarted{
-		CallID: callID, ModelCallSequence: invocation.ModelCallSequence(),
-		ToolCallIndex: invocation.ToolCallIndex(), SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref, SourceFingerprint: o.sourceFingerprint,
-		Input: transcript.AdmittedInput(arguments), SafetyClass: o.ref.SafetyClass(),
+	binding, err := o.commitStart(ctx, call, prepared)
+	if err != nil && prepared.failure == nil {
+		prepared.failure = neverRan(ctx, err)
 	}
-	binding, err := o.commitStart(ctx, invocation, member, start, prepared.runs())
-	if err != nil {
+	if prepared.failure != nil {
+		return toolcontract.Result{}, prepared.failure
+	}
+	ctx, mutatedPaths := toolset.TrackFileMutations(ctx)
+	ran, err := o.perform(ctx, call, binding, prepared)
+	if err == nil && ran.InputRequest != nil {
+		o.session.suspendToolCall(call.id.String())
+		return ran, nil
+	}
+	failure, ended := toolcontract.ClassifyFailure(err)
+	if err != nil && !ended {
+		o.session.effectFailures.record(call.invocation.Effect.ID(), err)
 		return toolcontract.Result{}, err
 	}
-	executed, err := o.execute(ctx, identity, member, binding, prepared)
-	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	if executed.failure == nil && executed.result.InputRequest != nil {
-		return toolcontract.Result{InputRequest: executed.result.InputRequest}, nil
-	}
-	projection, err := o.projectToolResult(executed.result.Output, executed.failure, executed.mutatedPaths)
-	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	if err := o.settle(ctx, member, process, start, arguments, projection); err != nil {
-		return toolcontract.Result{}, err
+	projection := o.projectToolResult(ran.Output, failure, mutatedPaths())
+	o.session.presentToolCall(call.id.String(), projection.presentation)
+	if projection.failure.Kind() != toolcontract.FailureKindRejected {
+		o.runAfterToolUseHook(ctx, call.id, prepared.arguments, projection.output, projection.failure.Kind())
 	}
 	if projection.failure != nil {
 		return toolcontract.Result{}, projection.failure
@@ -115,100 +100,99 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	return toolcontract.Result{Output: projection.output}, nil
 }
 
-type toolExecution struct {
-	result       toolcontract.Result
-	mutatedPaths []string
-	failure      error
+func refused(reason string) error {
+	return toolcontract.FailureFromCause(toolcontract.FailureKindRejected, errors.New(strings.ToValidUTF8(reason, "\uFFFD")))
 }
 
-// A call its preparation refused keeps that failure and runs nothing.
-func (o *observedInteractionTool) execute(
-	ctx context.Context,
-	identity runs.InvocationID,
-	member runs.ExecutorMember,
-	binding runs.ToolBinding,
-	prepared preparedCall,
-) (toolExecution, error) {
-	if !prepared.runs() {
-		return toolExecution{failure: prepared.failure}, nil
+// neverRan refuses a call that a fault or a stop kept from starting. What the
+// cause asserts about its own operation says nothing about the Tool.
+func neverRan(ctx context.Context, cause error) error {
+	if ctx.Err() != nil {
+		return refused("the call was stopped before it ran")
 	}
-	if name, ok := o.ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
-		ctx = executionctx.WithToolOutput(ctx, binding, func(text string) bool {
-			return o.session.lifetime.offer(runs.ExecutorEvent{
-				Member: member, Payload: runs.ToolOutputDelta{CallID: identity.String(), Text: text},
-			})
-		})
-	}
-	if o.scriptCatalog != nil {
-		tools, err := o.scriptTools(identity, member, prepared.arguments, prepared.approved)
-		if err != nil {
-			return toolExecution{}, hostFailure(err)
-		}
-		ctx = toolset.WithScriptTools(ctx, tools)
-	}
-	ctx, changedPaths := toolset.TrackFileMutations(ctx)
-	ran, err := o.binding.Call(ctx, prepared.invocation)
-	return toolExecution{result: ran, mutatedPaths: changedPaths(), failure: err}, nil
+	return refused("the call did not run: " + run.Diagnostic(cause))
 }
 
-func (o *observedInteractionTool) recordUnknownEffect(invocation interaction.ToolInvocation, err error) {
-	if err == nil {
-		return
-	}
-	if _, known := toolcontract.ClassifyFailure(err); known {
-		return
-	}
-	o.session.effectFailures.record(invocation.Effect.ID(), err)
-	o.session.lifetime.wakeUnknown()
+// toolDispatch is one call as Scope dispatched it.
+type toolDispatch struct {
+	invocation interaction.ToolInvocation
+	id         runs.InvocationID
+	member     runs.ExecutorMember
+	proposed   tool.Arguments
 }
 
-func (o *observedInteractionTool) commitStart(ctx context.Context, invocation interaction.ToolInvocation, member runs.ExecutorMember, start runs.ToolCallStarted, captures bool) (runs.ToolBinding, error) {
-	var started runs.ExecutionFact = start
-	if o.receiptRelease != nil && captures {
+func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcontract.Invocation) (toolDispatch, error) {
+	if err := o.session.awaitDispatchSegment(ctx); err != nil {
+		return toolDispatch{}, err
+	}
+	invocation, dispatched := interaction.ToolInvocationFromContext(ctx)
+	if !dispatched || invocation.IdempotencyKey() != bound.IdempotencyKey() || invocation.ToolCall().Name != o.contract.Name() {
+		return toolDispatch{}, errors.New("execution: Tool invocation differs from its dispatch")
+	}
+	id, err := toolInvocationID(invocation)
+	if err != nil {
+		return toolDispatch{}, err
+	}
+	member, hasCaller := o.session.toolCallMember(invocation.Effect.ID().Process)
+	if !hasCaller {
+		return toolDispatch{}, errors.New("execution: Tool call has no calling Interaction member")
+	}
+	proposed, err := tool.ParseArguments(bound.Arguments())
+	if err != nil {
+		return toolDispatch{}, err
+	}
+	return toolDispatch{invocation: invocation, id: id, member: member, proposed: proposed}, nil
+}
+
+func (o *observedInteractionTool) callContext(ctx context.Context, call toolDispatch) context.Context {
+	id := call.id.String()
+	ctx = runExecutionContext(ctx, o.session.scope, o.start)
+	ctx = o.session.modelCallContext(ctx, call.member, id)
+	ctx = operation.Adopt(ctx, id, extension.Model, call.member.MemberID)
+	return runinput.WithCapabilities(ctx, o.start.InterruptTypes)
+}
+
+// commitStart captures how the call enters the product before publishing it, so
+// its result finds the same start however the call ends.
+func (o *observedInteractionTool) commitStart(ctx context.Context, call toolDispatch, prepared preparedCall) (runs.ToolBinding, error) {
+	effect, proposal := call.invocation.Effect.ID(), call.invocation.ToolCall()
+	capture := toolCallCapture{
+		MemberID: call.member.MemberID, ProcessID: effect.Process,
+		Start: runs.ToolCallStarted{
+			CallID: call.id.String(), ModelCallSequence: call.invocation.ModelCallSequence(), ToolCallIndex: call.invocation.ToolCallIndex(),
+			SourceCallID: proposal.ID, ToolName: proposal.Name, Title: o.Definition().Title,
+			Source: o.ref, SourceFingerprint: o.sourceFingerprint,
+			Input: transcript.AdmittedInput(prepared.arguments), SafetyClass: o.ref.SafetyClass(),
+		},
+	}
+	recoverable := o.receiptRelease != nil && prepared.failure == nil
+	if recoverable {
+		capture.Receipt = &toolReceiptEvidence{EffectID: effect, Release: *o.receiptRelease, Authority: o.sourceFingerprint}
+	}
+	if err := o.session.captureToolCall(capture); err != nil {
+		return runs.ToolBinding{}, err
+	}
+	var started runs.ExecutionFact = capture.Start
+	if recoverable {
 		var err error
-		started, err = o.capturePreparedTool(ctx, invocation, member, start)
+		started, err = o.recoverableStart(ctx, capture.Start)
 		if err != nil {
 			return runs.ToolBinding{}, err
 		}
 	}
-	binding, err := o.session.publishFact(ctx, member, started)
-	if err != nil {
-		return runs.ToolBinding{}, o.projectionFailure(fmt.Errorf("execution: commit Tool call start: %w", err))
-	}
-	return binding, nil
+	return o.session.publishFact(ctx, call.member, started)
 }
 
-func (o *observedInteractionTool) settle(ctx context.Context, member runs.ExecutorMember, processID scoperun.ProcessID, start runs.ToolCallStarted, arguments tool.Arguments, projection projectedToolResult) error {
-	metadata := toolCallMetadata{
-		toolCallCapture: toolCallCapture{MemberID: member.MemberID, ProcessID: processID, Start: start},
-		presentation:    &projection.presentation,
-	}
-	if err := o.session.rememberToolMetadata(metadata); err != nil {
-		return o.projectionFailure(err)
-	}
-	if projection.failure.Kind() == toolcontract.FailureKindRejected {
-		return nil
-	}
-	o.runAfterToolUseHook(ctx, start.CallID, start.ToolName, arguments, projection.output, projection.failure.Kind())
-	return nil
-}
-
-func (o *observedInteractionTool) capturePreparedTool(ctx context.Context, invocation interaction.ToolInvocation, member runs.ExecutorMember, start runs.ToolCallStarted) (runs.ToolCallPrepared, error) {
-	effect := invocation.Effect.ID()
-	proof := toolReceiptEvidence{
-		EffectID: effect, Release: *o.receiptRelease, Authority: o.sourceFingerprint,
-	}
-	capture := toolCallCapture{MemberID: member.MemberID, ProcessID: effect.Process, Start: start, Receipt: &proof}
-	if err := o.session.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture}); err != nil {
-		return runs.ToolCallPrepared{}, o.projectionFailure(err)
-	}
+// recoverableStart adds what a later Runtime needs to ask the original source
+// how the call ended.
+func (o *observedInteractionTool) recoverableStart(ctx context.Context, start runs.ToolCallStarted) (runs.ToolCallPrepared, error) {
 	inspection, err := o.session.inspectCommittedTree(ctx)
 	if err != nil {
-		return runs.ToolCallPrepared{}, o.projectionFailure(err)
+		return runs.ToolCallPrepared{}, err
 	}
 	checkpoint, err := o.session.executorCheckpoint(inspection)
 	if err != nil {
-		return runs.ToolCallPrepared{}, o.projectionFailure(err)
+		return runs.ToolCallPrepared{}, err
 	}
 	server, _, _ := start.Source.MCP()
 	installation, _ := server.Origin().Installation()
@@ -223,72 +207,108 @@ func (o *observedInteractionTool) capturePreparedTool(ctx context.Context, invoc
 	return runs.ToolCallPrepared{Start: start, Context: checkpoint, Caller: caller}, nil
 }
 
+func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch, binding runs.ToolBinding, prepared preparedCall) (toolcontract.Result, error) {
+	if name, ok := o.ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
+		ctx = executionctx.WithToolOutput(ctx, binding, func(text string) bool {
+			return o.session.lifetime.offer(runs.ExecutorEvent{
+				Member: call.member, Payload: runs.ToolOutputDelta{CallID: call.id.String(), Text: text},
+			})
+		})
+	}
+	if o.scriptCatalog != nil {
+		tools, err := o.scriptTools(call.id, call.member, prepared.arguments, prepared.approved)
+		if err != nil {
+			return toolcontract.Result{}, neverRan(ctx, err)
+		}
+		ctx = toolset.WithScriptTools(ctx, tools)
+	}
+	return o.run(ctx, prepared.invocation)
+}
+
+func (o *observedInteractionTool) run(ctx context.Context, admitted toolcontract.Invocation) (toolcontract.Result, error) {
+	result, err := o.inner.Call(ctx, admitted)
+	if stopped := ctx.Err(); stopped != nil && errors.Is(err, stopped) && o.contract.Effect() == toolcontract.EffectSafe {
+		// A Tool that changes nothing left nothing else to report.
+		err = errors.New("the call was stopped before it returned a result")
+	}
+	return o.outcome(result, err)
+}
+
+// outcome reads how a call ended from what its Tool returned, now or in the
+// receipt it kept.
+func (o *observedInteractionTool) outcome(result toolcontract.Result, err error) (toolcontract.Result, error) {
+	if err == nil {
+		err = o.contract.ValidateResult(result)
+	}
+	if err != nil {
+		return toolcontract.Result{}, pluginsdk.ToolFailure(o.contract.Effect(), err)
+	}
+	return result, nil
+}
+
 type projectedToolResult struct {
 	output       toolcontract.Output
 	presentation runs.ToolPresentation
 	failure      *toolcontract.Failure
 }
 
-func (o *observedInteractionTool) projectToolResult(output toolcontract.Output, callErr error, mutatedPaths []string) (projectedToolResult, error) {
-	failure, knownFailure := toolcontract.ClassifyFailure(callErr)
-	if callErr != nil {
-		if !knownFailure {
-			return projectedToolResult{}, callErr
-		}
+// projectToolResult renders the end of a call for the model and the product. The
+// call has ended even if they cannot hold its result, which then fails it.
+func (o *observedInteractionTool) projectToolResult(output toolcontract.Output, failure *toolcontract.Failure, mutatedPaths []string) projectedToolResult {
+	if failure != nil {
 		output = failure.Output()
 	}
-	if err := output.Validate(); err != nil {
-		return projectedToolResult{}, err
+	projection, err := o.presentOutput(output, failure)
+	if err != nil {
+		unrecorded := pluginsdk.ToolFailure(toolcontract.EffectSafe, fmt.Errorf("the tool ended, but its result cannot be recorded: %w", err))
+		failure, _ = toolcontract.ClassifyFailure(unrecorded)
+		projection = projectedToolResult{output: failure.Output(), failure: failure}
 	}
+	projection.presentation.MutatedPaths = mutatedPaths
+	return projection
+}
+
+func (o *observedInteractionTool) presentOutput(output toolcontract.Output, failure *toolcontract.Failure) (projectedToolResult, error) {
 	output = modeladapter.WithoutToolResultReferences(output)
-	modelOutput := output
-	presentation := runs.ToolPresentation{MutatedPaths: mutatedPaths}
-	if failure == nil || failure.Kind() == toolcontract.FailureKindFailed {
+	projection := projectedToolResult{output: output, failure: failure}
+	if failure.Kind() != toolcontract.FailureKindRejected {
 		var err error
 		name, _ := o.ref.BuiltIn()
-		modelOutput, presentation.Offload, err = o.offloadPolicy.project(name, output)
-		if err != nil {
-			return projectedToolResult{}, fmt.Errorf("execution: project offloaded Tool result: %w", err)
-		}
-	}
-	structuredOutput := modelOutput
-	if presentation.Offload != nil && presentation.Offload.Ref.ModelOnly {
-		structuredOutput = output
-	}
-	parsed, present, err := runtimeToolResult(structuredOutput)
-	if err != nil {
-		return projectedToolResult{}, err
-	}
-	if present {
-		presentation.Result = new(toolset.Present(o.ref, parsed))
-	}
-	if failure != nil {
-		// Scope settles a failure from Failure.Output, so the projection goes there.
-		failure, err = toolcontract.NewFailure(toolcontract.FailureConfig{
-			Kind: failure.Kind(), Output: modelOutput, Cause: callErr,
-		})
+		projection.output, projection.presentation.Offload, err = o.offloadPolicy.project(name, output)
 		if err != nil {
 			return projectedToolResult{}, err
 		}
 	}
-	return projectedToolResult{output: modelOutput, presentation: presentation, failure: failure}, nil
-}
-
-func (o *observedInteractionTool) projectionFailure(cause error) error {
-	o.session.lifetime.wakeUnknown()
-	return hostFailure(cause)
+	structured := projection.output
+	if offload := projection.presentation.Offload; offload != nil && offload.Ref.ModelOnly {
+		structured = output
+	}
+	parsed, present, err := runtimeToolResult(structured)
+	if err != nil {
+		return projectedToolResult{}, err
+	}
+	if present {
+		projection.presentation.Result = new(toolset.Present(o.ref, parsed))
+	}
+	if failure != nil {
+		// Scope settles a failure from Failure.Output, so the projection goes there.
+		projection.failure, err = toolcontract.NewFailure(toolcontract.FailureConfig{
+			Kind: failure.Kind(), Output: projection.output, Cause: failure,
+		})
+	}
+	return projection, err
 }
 
 func (o *observedInteractionTool) runAfterToolUseHook(
 	ctx context.Context,
-	callID string,
-	name string,
+	callID runs.InvocationID,
 	arguments tool.Arguments,
 	output toolcontract.Output,
 	failureKind toolcontract.FailureKind,
 ) {
 	hookCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auxiliaryOperationTimeout)
 	defer cancel()
+	name := o.contract.Name()
 	result, err := hookToolOutput(output)
 	if err == nil {
 		err = o.hooks.AfterToolUse(hookCtx, InteractionToolHookInput{
@@ -298,7 +318,7 @@ func (o *observedInteractionTool) runAfterToolUseHook(
 	}
 	if err != nil {
 		slog.ErrorContext(hookCtx, "execution: post-tool hook failed",
-			telemetry.SessionID(o.start.SessionID), telemetry.ToolName(name), telemetry.ToolCallID(callID), telemetry.Error(err),
+			telemetry.SessionID(o.start.SessionID), telemetry.ToolName(name), telemetry.ToolCallID(callID.String()), telemetry.Error(err),
 		)
 	}
 }
@@ -389,7 +409,7 @@ func (w toolWrapping) observe(ctx context.Context, executable toolcontract.Tool)
 		return nil, err
 	}
 	observed := &observedInteractionTool{
-		ref: ref, sourceFingerprint: fingerprint, inner: executable, binding: binding, session: w.session,
+		ref: ref, sourceFingerprint: fingerprint, inner: executable, contract: binding.Contract(), session: w.session,
 		authorizer: w.config.ToolAuthorizer,
 		hooks:      w.config.ToolHooks, offloadPolicy: w.offloadPolicy,
 		start: w.start,

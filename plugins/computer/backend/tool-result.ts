@@ -302,6 +302,29 @@ function projectContent(content: ContentBlock): ToolBlock | undefined {
   return part;
 }
 
+// An operation that ended without a readable result still performed the actions
+// that came before.
+export function lostResult(reason: string): OriginalToolResult {
+  return {
+    content: [
+      {
+        type: "text",
+        text: `${reason} Actions it already performed remain. Read computer_context and inspect the current state before repeating any.`,
+      },
+    ],
+    isError: true,
+  };
+}
+
+export function deliverable(result: OriginalToolResult): OriginalToolResult {
+  try {
+    toolResult(result);
+    return result;
+  } catch {
+    return lostResult("The operation ended, but its result is unreadable.");
+  }
+}
+
 export function toolResult(value: unknown): ToolResult {
   const result = originalToolResult.parse(value);
   const content = result.content.flatMap((value) => {

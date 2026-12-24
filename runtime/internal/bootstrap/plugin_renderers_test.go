@@ -33,14 +33,14 @@ func TestInstalledRenderersPublishToolAndFileSelectors(t *testing.T) {
 			}
 			shaped = true
 		}
-		if value.ID == "grep" {
+		if value.ID == "shell" {
 			component = value
 		}
 	}
 	if !shaped {
 		t.Fatal("installed package has no structural result selector")
 	}
-	if component.Selector == nil || component.Selector.Kind != extension.RendererBuiltInTool || component.Selector.Name != "grep" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
+	if component.Selector == nil || component.Selector.Kind != extension.RendererBuiltInTool || component.Selector.Name != "shell" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
 		t.Fatalf("selector: %+v", component)
 	}
 	files := r.installAndInspect(filepath.Join(firstPartyPackages, "file-renderers"), fixtureCommandKey("install-files"))
