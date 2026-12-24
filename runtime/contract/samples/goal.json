@@ -28,9 +28,7 @@
   "historyId": "hist_01",
   "author": {
     "installationId": "f630f241-28b4-4fba-89bb-ddac2710a683",
-    "release": "7d3999b582e66565fedb775d0031dc017302b35f1784c68afb72801136247e68",
     "contributionId": "goals",
-    "contract": "flame.goal-workflow.v2",
     "contractDigest": "1072cfccccf5a5a51662342662b3b2a44adc043594a4833c59bbd3c25fe608b5"
   },
   "model": {
