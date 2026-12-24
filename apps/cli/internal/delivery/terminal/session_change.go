@@ -17,14 +17,24 @@ type sessionChange struct {
 	created  bool
 }
 
+func (c *sessionChange) acknowledgement() string {
+	if c.receipt == nil || c.receipt.evident {
+		return ""
+	}
+	return c.receipt.summary()
+}
+
 type sessionChangeText struct {
 	working   string
 	committed string
+	// The opened page shows an evident change without an acknowledgement.
+	evident bool
 }
 
 type sessionChangeReceipt struct {
 	session conversation.Session
 	action  string
+	evident bool
 }
 
 type sessionMutationResult struct {
@@ -64,7 +74,7 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source ses
 			l.settleSessionChange(err)
 			return
 		}
-		receipt := &sessionChangeReceipt{session: committed.session, action: text.committed}
+		receipt := &sessionChangeReceipt{session: committed.session, action: text.committed, evident: text.evident}
 		l.state.change.receipt = receipt
 		if source == openCreatedSession {
 			l.state.change.created = true

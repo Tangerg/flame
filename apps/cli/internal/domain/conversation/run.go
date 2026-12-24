@@ -115,10 +115,9 @@ type Approval struct {
 
 type Question struct {
 	ReviewTarget
-	Title   string          `json:"title"`
-	Fields  []QuestionField `json:"fields"`
-	Answers [][]string      `json:"answers"`
-	Plan    *protocol.Plan  `json:"plan,omitzero"`
+	Title  string          `json:"title"`
+	Fields []QuestionField `json:"fields"`
+	Plan   *protocol.Plan  `json:"plan,omitzero"`
 }
 
 type QuestionKind string

@@ -16,8 +16,11 @@ func writeSessionTranscript(w io.Writer, snapshot conversation.SessionSnapshot) 
 	for _, run := range snapshot.Runs {
 		renderer.scope.members[run.ID] = run.Lineage
 	}
-	for _, block := range snapshot.Transcript {
+	for _, block := range conversation.Readable(snapshot.Transcript) {
 		renderer.finish(block)
+	}
+	for _, interrupt := range snapshot.Interrupts {
+		renderer.showInterrupt(interrupt)
 	}
 	return renderer.Close()
 }

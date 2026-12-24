@@ -69,9 +69,11 @@ type Block struct {
 	Images          []InlineImage
 	UserPrompt      string
 	// Title names what a notice records. An ordinary notice has none.
-	Title    string
-	Text     string
+	Title string
+	Text  string
+	// Question waits for the user. Record replaces it afterwards.
 	Question *Question
+	Record   *QuestionRecord
 	Tool     *ToolCall
 }
 
@@ -106,6 +108,9 @@ func (b Block) Clone() Block {
 		question := cloneQuestion(*b.Question)
 		b.Question = &question
 	}
+	if b.Record != nil {
+		b.Record = new(b.Record.Clone())
+	}
 	if b.Tool != nil {
 		tool := b.Tool.Clone()
 		b.Tool = &tool
@@ -120,7 +125,7 @@ func (b Block) Equal(other Block) bool {
 		!slices.Equal(b.Attachments, other.Attachments) || !equalInlineImages(b.Images, other.Images) {
 		return false
 	}
-	return equalOptionalValue(b.Question, other.Question) && equalOptionalValue(b.Tool, other.Tool)
+	return equalOptionalValue(b.Question, other.Question) && equalOptionalValue(b.Record, other.Record) && equalOptionalValue(b.Tool, other.Tool)
 }
 
 type InlineImage struct {
@@ -206,6 +211,11 @@ func (t ToolCall) Builtin() builtin.Name {
 		return builtin.Name(t.Name)
 	}
 	return ""
+}
+
+func (t ToolCall) AsksUser() bool {
+	name := t.Builtin()
+	return name == builtin.AskUser || name == builtin.ExitPlanMode
 }
 
 // Reply is what the call returned, or why it ended without a result.

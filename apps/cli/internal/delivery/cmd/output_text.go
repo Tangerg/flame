@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"strconv"
@@ -87,11 +88,9 @@ func (t *textRenderer) Update(update conversation.SessionUpdate) error {
 		t.err = fmt.Errorf("render text snapshot: %w", err)
 		return t.err
 	}
-	for _, block := range snapshot.Transcript {
-		if t.scope.contains(block.RunID) {
-			if block.Status != conversation.BlockStatusRunning {
-				t.finish(block)
-			}
+	for _, block := range conversation.Readable(snapshot.Transcript) {
+		if t.scope.contains(block.RunID) && block.Status != conversation.BlockStatusRunning {
+			t.finish(block)
 		}
 	}
 	if snapshot.Plan != nil && t.planVersion != snapshot.Plan.Version {
@@ -132,10 +131,7 @@ func (t *textRenderer) renderCompletedBlock(b conversation.Block, text string) {
 	case conversation.BlockTool:
 		t.tool(b)
 	case conversation.BlockQuestion:
-		if b.Question != nil {
-			t.shown[conversation.BlockKey(b.RunID, b.ID)] = struct{}{}
-			t.interrupted(*b.Question)
-		}
+		t.answered(*b.Record)
 	case conversation.BlockNotice:
 		t.blank()
 		if b.Title != "" {
@@ -288,15 +284,28 @@ func (t *textRenderer) interrupted(interrupt conversation.Interrupt) {
 	switch item := interrupt.(type) {
 	case conversation.Approval:
 		t.line("? " + item.Title)
-		t.block("  ", strings.Join(item.Reasons, ", "))
+		if item.Tool != nil {
+			t.block("  ", textToolPrimary(item.Tool))
+		}
+		t.block("  ", format.ApprovalReasons(item.Reasons))
 	case conversation.Question:
 		t.line("? " + item.Title)
-		for index, field := range item.Fields {
+		for _, field := range item.Fields {
 			t.line("  - " + field.Prompt)
-			if item.Answered() {
-				t.line("    answer: " + strings.Join(item.Answers[index], ", "))
-			}
 		}
+	}
+}
+
+func (t *textRenderer) answered(record conversation.QuestionRecord) {
+	t.blank()
+	for _, answer := range record.Answers {
+		t.block("? ", answer.Question)
+		if record.Decision == protocol.DecisionAnswer {
+			t.block("  ", cmp.Or(answer.Answer, "skipped"))
+		}
+	}
+	if verdict := record.Verdict(); verdict != "" {
+		t.block("! ", verdict)
 	}
 }
 

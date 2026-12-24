@@ -78,7 +78,7 @@ func TestTerminalLocalCommandsFollowPluginAndSessionLifetimes(t *testing.T) {
 		t.Fatalf("unloading worker stopped its neighbor: %v", err)
 	}
 	invokeTerminalAction(t, host, "/fork Next session")
-	host.Shows(t, "session · Next session")
+	host.Shows(t, "Flame  Next session")
 	waitForExit(neighbor)
 	last := start("neighbor")
 	stop()

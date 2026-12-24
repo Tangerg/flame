@@ -39,11 +39,8 @@ func presentMarkdown(speaker string) func(blockPresentation, conversation.Block)
 	}
 }
 
-func presentQuestion(p blockPresentation, block conversation.Block) []grid.Drawable {
-	if block.Question == nil {
-		return nil
-	}
-	return []grid.Drawable{newQuestionBlock(p.theme, *block.Question)}
+func presentQuestionRecord(p blockPresentation, block conversation.Block) []grid.Drawable {
+	return []grid.Drawable{newQuestionRecord(p.theme, *block.Record)}
 }
 
 func presentNotice(p blockPresentation, block conversation.Block) []grid.Drawable {

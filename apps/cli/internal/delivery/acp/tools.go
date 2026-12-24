@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -49,7 +49,7 @@ func (p *projection) requestPermission(ctx context.Context, approval conversatio
 		return conversation.ApprovalAnswer{}, err
 	}
 	call := projectTool(id, approval.Tool, acp.ToolCallStatusPending)
-	call.Content = append(call.Content, &acp.Content{Content: &acp.TextContent{Text: strings.Join(approval.Reasons, ", ")}})
+	call.Content = append(call.Content, &acp.Content{Content: &acp.TextContent{Text: format.ApprovalReasons(approval.Reasons)}})
 	response, err := p.session.RequestPermission(ctx, &acp.RequestPermissionParams{
 		ToolCall: toolUpdate(call),
 		Options: []acp.PermissionOption{

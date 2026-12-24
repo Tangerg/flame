@@ -17,9 +17,6 @@ func validateInterrupt(interrupt Interrupt) error {
 	case Approval:
 		return item.Validate()
 	case Question:
-		if item.Answered() {
-			return errors.New("interrupt question already has accepted answers")
-		}
 		return item.Validate()
 	case nil:
 		return errors.New("interrupt is nil")
@@ -108,13 +105,8 @@ func (q Question) Validate() error {
 	if strings.TrimSpace(q.Title) == "" {
 		problems = append(problems, errors.New("title is empty"))
 	}
-	contract, contractErr := q.AnswerContract()
-	if contractErr != nil {
-		problems = append(problems, contractErr)
-	} else if q.Answered() {
-		if err := contract.Validate(q.Answers); err != nil {
-			problems = append(problems, fmt.Errorf("accepted answer: %w", err))
-		}
+	if _, err := q.AnswerContract(); err != nil {
+		problems = append(problems, err)
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("question: %w", err)
@@ -122,16 +114,11 @@ func (q Question) Validate() error {
 	return nil
 }
 
-func (q Question) Answered() bool { return q.Answers != nil }
-
 func (q Question) Clone() Question { return cloneQuestion(q) }
 
 func (q Question) Equal(other Question) bool {
 	return q.ReviewTarget == other.ReviewTarget && equalPlans(q.Plan, other.Plan) && q.Title == other.Title &&
-		q.Answered() == other.Answered() &&
-		slices.EqualFunc(q.Fields, other.Fields, func(left, right QuestionField) bool {
-			return left.Equal(right)
-		}) && equalAnswerValues(q.Answers, other.Answers)
+		slices.EqualFunc(q.Fields, other.Fields, QuestionField.Equal)
 }
 
 func (q QuestionField) Validate() error {
@@ -263,11 +250,10 @@ func cloneQuestion(question Question) Question {
 	for i := range question.Fields {
 		question.Fields[i].Options = slices.Clone(question.Fields[i].Options)
 	}
-	question.Answers = CloneAnswers(question.Answers)
 	return question
 }
 
-func CloneAnswers(values [][]string) [][]string {
+func cloneAnswers(values [][]string) [][]string {
 	if values == nil {
 		return nil
 	}
@@ -299,7 +285,7 @@ func CloneAnswer(answer Answer) Answer {
 		return item
 	case QuestionAnswer:
 		cloned := item
-		cloned.Values = CloneAnswers(item.Values)
+		cloned.Values = cloneAnswers(item.Values)
 		return cloned
 	default:
 		return nil

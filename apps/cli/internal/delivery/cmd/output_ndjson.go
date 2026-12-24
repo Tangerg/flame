@@ -78,18 +78,19 @@ type generationParamsJSON struct {
 }
 
 type blockFrame struct {
-	ID              string            `json:"id"`
-	RunID           string            `json:"runId,omitzero"`
-	Status          string            `json:"status"`
-	Kind            string            `json:"kind"`
-	CreatedAt       time.Time         `json:"createdAt,omitzero"`
-	Redacted        bool              `json:"redacted,omitzero"`
-	DroppedMessages int               `json:"droppedMessages,omitzero"`
-	Text            string            `json:"text,omitzero"`
-	Attachments     []attachmentFrame `json:"attachments,omitzero"`
-	Images          []imageFrame      `json:"images,omitzero"`
-	Question        *interruptJSON    `json:"question,omitzero"`
-	Tool            *toolFrame        `json:"tool,omitzero"`
+	ID              string                       `json:"id"`
+	RunID           string                       `json:"runId,omitzero"`
+	Status          string                       `json:"status"`
+	Kind            string                       `json:"kind"`
+	CreatedAt       time.Time                    `json:"createdAt,omitzero"`
+	Redacted        bool                         `json:"redacted,omitzero"`
+	DroppedMessages int                          `json:"droppedMessages,omitzero"`
+	Text            string                       `json:"text,omitzero"`
+	Attachments     []attachmentFrame            `json:"attachments,omitzero"`
+	Images          []imageFrame                 `json:"images,omitzero"`
+	Question        *interruptJSON               `json:"question,omitzero"`
+	Record          *conversation.QuestionRecord `json:"record,omitzero"`
+	Tool            *toolFrame                   `json:"tool,omitzero"`
 }
 
 type attachmentFrame struct {
@@ -146,7 +147,6 @@ type interruptJSON struct {
 	Tool      *toolFrame          `json:"tool,omitzero"`
 	Risk      protocol.RiskLevel  `json:"risk,omitzero"`
 	Fields    []questionFieldJSON `json:"fields,omitzero"`
-	Answers   [][]string          `json:"answers,omitempty"`
 }
 
 type questionFieldJSON struct {
@@ -279,7 +279,7 @@ func encodeInterrupt(interrupt conversation.Interrupt) *interruptJSON {
 	case conversation.Question:
 		out := &interruptJSON{
 			Kind: "question", RequestID: item.RequestID, RunID: item.RunID, ItemID: item.ItemID,
-			Title: item.Title, Answers: conversation.CloneAnswers(item.Answers),
+			Title: item.Title,
 		}
 		if item.Plan != nil {
 			out.Kind = "planReview"
@@ -307,7 +307,7 @@ func (n *ndjsonRenderer) Close() error { return n.err }
 func encodeBlock(b conversation.Block) *blockFrame {
 	out := &blockFrame{
 		ID: b.ID, RunID: b.RunID, Status: string(b.Status), Kind: string(b.Kind),
-		CreatedAt: b.CreatedAt, Redacted: b.Redacted, DroppedMessages: b.DroppedMessages, Text: b.Text,
+		CreatedAt: b.CreatedAt, Redacted: b.Redacted, DroppedMessages: b.DroppedMessages, Text: b.Text, Record: b.Record,
 	}
 	for _, attachment := range b.Attachments {
 		out.Attachments = append(out.Attachments, attachmentFrame{

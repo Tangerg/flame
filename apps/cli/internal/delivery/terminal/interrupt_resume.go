@@ -9,6 +9,7 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -203,7 +204,7 @@ func approvalPreviewContent(preview *protocol.ApprovalPreview, edited bool, err 
 	}
 	proposal := preview.Proposal
 	arguments := prettyJSON(proposal.Arguments)
-	paragraphs := []string{approvalRisk(proposal.Risk.Level) + "  " + approvalReasons(proposal.Risk.Reasons)}
+	paragraphs := []string{approvalRisk(proposal.Risk.Level) + "  " + format.ApprovalReasons(proposal.Risk.Reasons)}
 	if rule := preview.Rule; rule != nil {
 		effect, subject := rememberedRule(*rule, arguments)
 		paragraphs = append(paragraphs, effect, subject)

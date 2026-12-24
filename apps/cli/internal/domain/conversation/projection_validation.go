@@ -139,7 +139,7 @@ func (b Block) validateProjection() error {
 	case BlockTool:
 		return b.validateToolProjection()
 	default:
-		if b.Question != nil {
+		if b.Question != nil || b.Record != nil {
 			return fmt.Errorf("%s block %s carries a question projection", b.Kind, b.ID)
 		}
 		if b.Tool != nil {
@@ -150,8 +150,14 @@ func (b Block) validateProjection() error {
 }
 
 func (b Block) validateQuestionProjection() error {
-	if b.Question == nil {
-		return fmt.Errorf("question block %s has no question projection", b.ID)
+	if (b.Question == nil) == (b.Record == nil) {
+		return fmt.Errorf("question block %s needs either an open question or its record", b.ID)
+	}
+	if b.Record != nil {
+		if err := b.Record.Validate(); err != nil {
+			return fmt.Errorf("block %s: %w", b.ID, err)
+		}
+		return nil
 	}
 	if b.Question.ItemID != b.ID {
 		return fmt.Errorf("question block %s carries item id %s", b.ID, b.Question.ItemID)

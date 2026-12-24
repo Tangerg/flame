@@ -329,12 +329,9 @@ func planStepMark(theme kit.Theme, status protocol.PlanStatus) (string, grid.Sty
 }
 
 func (a *activityView) HeightForWidth(width int) int {
-	if len(a.items) == 0 || width < activityMinWidth {
+	// A finished plan has nothing left to follow.
+	if done, _ := activityProgress(a.items); done == len(a.items) || width < activityMinWidth {
 		return 0
-	}
-	// A finished plan has nothing left to follow; keep its count within reach.
-	if done, _ := activityProgress(a.items); done == len(a.items) {
-		return 1
 	}
 	maximum := activityMaxRows
 	if width < narrowActivityWidth {

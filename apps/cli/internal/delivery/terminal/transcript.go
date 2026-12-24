@@ -20,29 +20,28 @@ const minimumTranscriptRetain = 4
 type transcriptView struct {
 	blockPresentation
 
-	surface          *kit.Transcript
-	content          *base.Transcript
-	scroll           *base.Scroll
-	selection        *base.Selection
-	pane             *scene.Group
-	reader           *readerSurface
-	headerTurn       turnChoice
-	headerColumns    int
-	rowsBelow        int
-	search           readingSearch
-	retain           int
-	details          bool
-	clipboard        base.Clipboard
-	entries          map[base.BlockID]*transcriptEntry
-	onCopy           func(error)
-	openOutput       func(*transcriptEntry)
-	keys             *keymap.Map
-	tools            map[string]liveTool
-	textStreams      map[string]*liveText
-	pendingQuestions map[string]trackedQuestion
-	history          transcriptHistory
-	activeToolGroup  *toolEntry
-	media            *transcriptMedia
+	surface         *kit.Transcript
+	content         *base.Transcript
+	scroll          *base.Scroll
+	selection       *base.Selection
+	pane            *scene.Group
+	reader          *readerSurface
+	headerTurn      turnChoice
+	headerColumns   int
+	rowsBelow       int
+	search          readingSearch
+	retain          int
+	details         bool
+	clipboard       base.Clipboard
+	entries         map[base.BlockID]*transcriptEntry
+	onCopy          func(error)
+	openOutput      func(*transcriptEntry)
+	keys            *keymap.Map
+	tools           map[string]liveTool
+	textStreams     map[string]*liveText
+	history         transcriptHistory
+	activeToolGroup *toolEntry
+	media           *transcriptMedia
 }
 
 const (
@@ -146,8 +145,7 @@ func newTranscriptView(appearance terminalAppearance, retain int, details bool, 
 		retain: max(retain, minimumTranscriptRetain), details: details,
 		clipboard: media.runtime.Clipboard(), entries: make(map[base.BlockID]*transcriptEntry),
 		tools: make(map[string]liveTool), textStreams: make(map[string]*liveText),
-		pendingQuestions: make(map[string]trackedQuestion),
-		history:          newTranscriptHistory(),
+		history: newTranscriptHistory(),
 	}
 	c.search.folds = c.searchFolds
 	c.resetWindow()
@@ -469,27 +467,21 @@ func (t *transcriptView) projectEntry(id base.BlockID) {
 	entry.lead = t.leadAt(entry, index)
 	t.publishEntry(id, entry)
 	// Opening or folding this entry also changes the space under it.
-	for index++; index < t.content.Len(); index++ {
+	if index++; index < t.content.Len() {
 		nextID := t.content.ItemAt(index).ID()
 		next := t.entries[nextID]
-		if next.hidden() {
-			continue
-		}
 		if lead := leadAfter(entry, next); lead != next.lead {
 			next.lead = lead
 			t.publishEntry(nextID, next)
 		}
-		return
 	}
 }
 
 func (t *transcriptView) leadAt(entry *transcriptEntry, index int) entryLead {
-	for index--; index >= 0; index-- {
-		if previous := t.entries[t.content.ItemAt(index).ID()]; !previous.hidden() {
-			return leadAfter(previous, entry)
-		}
+	if index == 0 {
+		return leadAfter(nil, entry)
 	}
-	return leadAfter(nil, entry)
+	return leadAfter(t.entries[t.content.ItemAt(index-1).ID()], entry)
 }
 
 func (t *transcriptView) newEntry(content grid.Drawable, origin entryOrigin) *transcriptEntry {
@@ -527,7 +519,6 @@ func (t *transcriptView) Reset() {
 	clear(t.textStreams)
 	t.search.begin(t.content, "")
 	clear(t.tools)
-	clear(t.pendingQuestions)
 	t.history.Reset()
 	t.activeToolGroup = nil
 }

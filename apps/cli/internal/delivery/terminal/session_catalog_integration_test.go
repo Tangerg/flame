@@ -58,7 +58,7 @@ func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
 		t.Fatal("terminal refused to open the selected session")
 	}
 	close(release)
-	host.Shows(t, "session · "+title)
+	host.Shows(t, "Flame  "+title)
 }
 
 func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
@@ -134,7 +134,7 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open the selected Session")
 	}
-	host.Shows(t, "session · "+older.Title)
+	host.Shows(t, "Flame  "+older.Title)
 }
 
 type heldSessionCatalog struct {

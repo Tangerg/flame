@@ -200,7 +200,7 @@ func (l *sessionLifecycle) RelocateSession(path string) error {
 }
 
 func (l *sessionLifecycle) startSessionInWorkspace(workspace string) {
-	text := sessionChangeText{working: "creating session in " + workspace, committed: "created session"}
+	text := sessionChangeText{working: "creating session in " + workspace, committed: "created session", evident: true}
 	if l.state.freshness == sessionMissing {
 		text = sessionChangeText{working: "current session missing · creating a replacement", committed: "created replacement session"}
 	}

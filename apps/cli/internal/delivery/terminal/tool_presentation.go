@@ -124,6 +124,9 @@ func toolLabel(call conversation.ToolCall) string {
 	case builtin.CategoryRead, builtin.CategorySearch:
 		return joinActions([]toolAction{lookup(call)})
 	case builtin.CategoryTask:
+		if call.Builtin() == builtin.AskUser {
+			return "Question"
+		}
 		return toolPrimary(call.Summary, call.Name)
 	default:
 		return toolKindLabel(call.Name, strings.TrimSpace(call.Summary))

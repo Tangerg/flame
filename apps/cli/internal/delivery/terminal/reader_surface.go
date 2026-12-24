@@ -340,7 +340,7 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	}
 	target := entry.readerTarget(a.transcript.readerWidth(), mode)
 	if target == nil {
-		a.status.notify("select a readable transcript entry")
+		a.status.notify("nothing to read here")
 		return
 	}
 	selected := a.transcript.entries[a.transcript.selectedID()] == entry

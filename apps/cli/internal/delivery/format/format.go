@@ -124,3 +124,32 @@ func Usage(usage conversation.Usage) string {
 	}
 	return strings.Join(parts, "  ")
 }
+
+// ApprovalReasons words the causes the Runtime publishes as codes.
+func ApprovalReasons(reasons []string) string {
+	labels := make([]string, 0, len(reasons))
+	for _, reason := range reasons {
+		switch reason {
+		case "hook":
+			reason = "a hook asked for review"
+		case "workspaceCommand":
+			reason = "runs in the workspace"
+		case "workspaceWrite":
+			reason = "writes to the workspace"
+		case "networkAccess":
+			reason = "uses the network"
+		case "externalTool":
+			reason = "external tool"
+		case "outsideWorkspace":
+			reason = "reaches outside the workspace"
+		case "unknownMutation":
+			reason = "unknown effects"
+		case "catastrophicCommand":
+			reason = "likely to cause serious damage"
+		case "scriptTools":
+			reason = "can call other tools"
+		}
+		labels = append(labels, reason)
+	}
+	return strings.Join(labels, ", ")
+}

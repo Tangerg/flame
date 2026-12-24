@@ -36,7 +36,7 @@ func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot
 		runs[run.ID] = run
 	}
 	turn := ""
-	for _, block := range snapshot.Transcript {
+	for _, block := range conversation.Readable(snapshot.Transcript) {
 		if next := cmp.Or(runs[block.RunID].Lineage.RootRunID(), block.RunID); next != turn {
 			view.endTurn(runs[turn], false)
 			turn = next
@@ -56,9 +56,6 @@ func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot
 		view.endTurn(runs[turn], false)
 	}
 	view.endTurn(latest, snapshot.Session.Sealed())
-	if err := view.reconcilePendingQuestions(snapshot.Interrupts); err != nil {
-		return fmt.Errorf("restore pending questions: %w", err)
-	}
 	view.showAwaitedDecisions(snapshot.Interrupts)
 	view.SealToolGroups()
 	return nil

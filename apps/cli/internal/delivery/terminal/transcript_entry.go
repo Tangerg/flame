@@ -82,12 +82,6 @@ func leadAfter(previous, next *transcriptEntry) entryLead {
 	return entryLead{gap: 1}
 }
 
-// hidden reports a question that the decision sheet shows instead.
-func (e *transcriptEntry) hidden() bool {
-	question, ok := e.content.(*questionBlock)
-	return ok && !question.answered()
-}
-
 // showing is the entry as published: the same place with frozen content.
 func (e *transcriptEntry) showing(content grid.Drawable) *transcriptEntry {
 	return &transcriptEntry{content: content, subagent: e.subagent, heading: e.heading, lead: e.lead}
@@ -160,9 +154,6 @@ func (t *transcriptEntry) body(width int) kit.Indent {
 }
 
 func (t *transcriptEntry) view(width int) kit.Stack {
-	if t.hidden() {
-		return nil
-	}
 	body := t.body(width)
 	if !t.lead.headed {
 		return kit.Stack{kit.Gap(t.lead.gap), body}

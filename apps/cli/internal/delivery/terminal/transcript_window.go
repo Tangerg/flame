@@ -59,8 +59,6 @@ func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
 		// Freeze the presentation before publication so drawing and search cannot
 		// observe a later change to a live tool call.
 		return value.view()
-	case *questionBlock:
-		return newQuestionBlock(value.theme, value.question)
 	case *userMessageBlock:
 		copied := *value
 		return &copied

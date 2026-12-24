@@ -193,5 +193,4 @@ func (t *transcriptView) rejectLivePresentation() {
 		t.content.Complete(live.id)
 	}
 	clear(t.tools)
-	t.finishPendingQuestions("")
 }

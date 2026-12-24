@@ -22,23 +22,7 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 	}
 	t.sealToolGroup()
 	for part, item := range rendered {
-		question, isPendingQuestion := item.(*questionBlock)
-		isPendingQuestion = isPendingQuestion && !question.answered()
-		key := ""
-		if isPendingQuestion {
-			key = conversation.BlockKey(block.RunID, block.ID)
-			if _, exists := t.pendingQuestions[key]; exists {
-				return fmt.Errorf("terminal transcript: question block %s completed twice", block.ID)
-			}
-		}
-		state := settledEntry
-		if isPendingQuestion {
-			state = liveEntry
-		}
-		id := t.place(t.newEntry(item, entryOrigin{run: block.RunID, block: block.ID, part: part}), state)
-		if isPendingQuestion {
-			t.pendingQuestions[key] = trackedQuestion{runID: block.RunID, id: id, block: question}
-		}
+		t.place(t.newEntry(item, entryOrigin{run: block.RunID, block: block.ID, part: part}), settledEntry)
 	}
 	return nil
 }
@@ -100,7 +84,7 @@ func (t *transcriptView) sealToolGroup() {
 func (t *transcriptView) showAwaitedDecisions(interrupts []conversation.Interrupt) {
 	for key, live := range t.tools {
 		row := &live.block.rows[live.index]
-		if awaiting := awaitedFromUser(interrupts, live.runID, key, row.call.Builtin()); row.awaiting != awaiting {
+		if awaiting := awaitedFromUser(interrupts, live.runID, key, row.call); row.awaiting != awaiting {
 			row.awaiting = awaiting
 			live.block.refresh(row)
 			t.projectEntry(live.id)
@@ -110,7 +94,7 @@ func (t *transcriptView) showAwaitedDecisions(interrupts []conversation.Interrup
 
 // awaitedFromUser names what a tool needs from the user. An approval points at
 // its tool; a question is an item of its own beside the tool that asked it.
-func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, tool builtin.Name) string {
+func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, call conversation.ToolCall) string {
 	for _, interrupt := range interrupts {
 		switch request := interrupt.(type) {
 		case conversation.Approval:
@@ -119,10 +103,10 @@ func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, too
 			}
 		case conversation.Question:
 			switch {
-			case request.RunID != runID:
-			case request.Plan == nil && tool == builtin.AskUser:
+			case request.RunID != runID || !call.AsksUser():
+			case request.Plan == nil:
 				return "your answer"
-			case request.Plan != nil && tool == builtin.ExitPlanMode:
+			case call.Builtin() == builtin.ExitPlanMode:
 				return "your review"
 			}
 		}
@@ -200,7 +184,7 @@ func (p blockPresentation) present(block conversation.Block) ([]grid.Drawable, e
 	case conversation.BlockReasoning:
 		present = presentMarkdown(reasoningSpeaker)
 	case conversation.BlockQuestion:
-		present = presentQuestion
+		present = presentQuestionRecord
 	case conversation.BlockTool:
 		if block.Tool == nil {
 			return nil, fmt.Errorf("terminal transcript: tool block %s has no call", block.ID)

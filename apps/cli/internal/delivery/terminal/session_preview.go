@@ -60,7 +60,7 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 	if warning := outcomeWarning(latest.Outcome); warning != "" {
 		add(warning, theme.Warning)
 	}
-	for _, block := range slices.Backward(snapshot.Transcript) {
+	for _, block := range slices.Backward(conversation.Readable(snapshot.Transcript)) {
 		if block.RunID != latest.ID || block.Redacted {
 			continue
 		}
@@ -72,14 +72,14 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 			continue
 		}
 		switch block.Kind {
-		case conversation.BlockAssistant, conversation.BlockError, conversation.BlockNotice, conversation.BlockTool:
+		case conversation.BlockAssistant, conversation.BlockError, conversation.BlockNotice, conversation.BlockQuestion, conversation.BlockTool:
 			var err error
 			if preview.activity, err = presentation.present(block); err != nil {
 				return nil, err
 			}
 			if tool, ok := preview.activity[0].(*toolBlock); ok {
 				key := conversation.BlockKey(block.RunID, block.ID)
-				tool.rows[0].awaiting = awaitedFromUser(snapshot.Interrupts, block.RunID, key, block.Tool.Builtin())
+				tool.rows[0].awaiting = awaitedFromUser(snapshot.Interrupts, block.RunID, key, *block.Tool)
 				tool.refresh(&tool.rows[0])
 			}
 		}

@@ -21,15 +21,10 @@ func reviewTarget(request protocol.Request) conversation.ReviewTarget {
 	return target
 }
 
-const (
-	questionTitle   = "Question"
-	planReviewTitle = "Plan review"
-)
-
 func projectQuestion(request protocol.Request) (conversation.Question, error) {
-	q := conversation.Question{ReviewTarget: reviewTarget(request), Title: questionTitle}
+	q := conversation.Question{ReviewTarget: reviewTarget(request), Title: "Question"}
 	if request.Kind == protocol.RequestPlanReview {
-		q.Title = planReviewTitle
+		q.Title = "Plan review"
 		q.Plan = conversation.ClonePlan(request.Options.Plan)
 		if q.Plan == nil {
 			return q, runtimeContractViolation("plan review has no plan")
@@ -72,59 +67,52 @@ func projectQuestion(request protocol.Request) (conversation.Question, error) {
 	return q, q.Validate()
 }
 
-// settledQuestion puts each question beside its answer. Runtime joins the
-// questions line by line and omits the skipped ones from its result, so they
-// pair up only while every question is one line.
-func settledQuestion(body protocol.ItemBody) string {
+// questionRecord pairs each question with its answer. Runtime joins the
+// questions line by line and leaves the skipped ones out of its result, so
+// several of them pair up only while each is one line.
+func questionRecord(item protocol.Item) conversation.QuestionRecord {
+	record := conversation.QuestionRecord{Kind: protocol.RequestQuestion}
 	var values []protocol.Value
-	outcome := "Not answered"
-	for _, resolution := range body.Decisions {
-		switch protocol.AnswerDecision(resolution.Decision) {
-		case protocol.DecisionAnswer:
-			values, outcome = resolution.Values, ""
-		case protocol.DecisionDecline:
-			outcome = "Declined"
+	for _, resolution := range item.Body.Decisions {
+		if resolution.ResolvedBy == protocol.ResolvedByOwner {
+			record.Decision, record.Reason, values = protocol.AnswerDecision(resolution.Decision), resolution.Reason, resolution.Values
 		}
 	}
-	questions, answers := strings.Split(body.Prompt, "\n"), body.Result
+	if item.Kind == protocol.ItemPlanReview {
+		record.Kind = protocol.RequestPlanReview
+		return record
+	}
+	prompt, results := item.Body.Prompt, item.Body.Result
+	questions := []string{prompt}
+	if len(values) > 1 {
+		questions = strings.Split(prompt, "\n")
+	}
 	if len(values) != len(questions) {
-		lines := []string{body.Prompt}
-		for _, answer := range answers {
-			lines = append(lines, "  "+answer.Text)
+		given := make([]string, len(results))
+		for i, result := range results {
+			given[i] = result.Text
 		}
-		if outcome != "" {
-			lines = append(lines, "  "+outcome)
-		}
-		return strings.Join(lines, "\n")
+		record.Answers = []conversation.RecordedAnswer{{Question: prompt, Answer: strings.Join(given, "\n")}}
+		return record
 	}
-	lines := make([]string, 0, 2*len(questions))
-	for index, value := range values {
-		answer := "Skipped"
-		if len(answers) > 0 && (value.Text != nil || value.ChoiceID != "" || len(value.ChoiceIDs) > 0 || value.CustomText != nil) {
-			answer = strings.TrimPrefix(answers[0].Text, questions[index]+" · ")
-			answers = answers[1:]
+	for i, value := range values {
+		answer := conversation.RecordedAnswer{Question: questions[i]}
+		if len(results) > 0 && (value.Text != nil || value.ChoiceID != "" || len(value.ChoiceIDs) > 0 || value.CustomText != nil) {
+			answer.Answer = withoutLabel(results[0].Text, questions[i])
+			results = results[1:]
 		}
-		lines = append(lines, questions[index], "  "+answer)
+		record.Answers = append(record.Answers, answer)
 	}
-	return strings.Join(lines, "\n")
+	return record
 }
 
-func settledPlanReview(body protocol.ItemBody) string {
-	outcome := "Not reviewed"
-	for _, resolution := range body.Decisions {
-		switch protocol.AnswerDecision(resolution.Decision) {
-		case protocol.DecisionApprovePlan:
-			outcome = "Approved"
-		case protocol.DecisionRequestChanges:
-			outcome = "Changes requested"
-		case protocol.DecisionRejectPlan:
-			outcome = "Rejected"
-		}
-		if resolution.Reason != "" {
-			outcome += " · " + resolution.Reason
-		}
+// A result opens with the question or with the short header that stands for it.
+func withoutLabel(result, question string) string {
+	if answer, found := strings.CutPrefix(result, question+" · "); found {
+		return answer
 	}
-	return outcome
+	_, answer, _ := strings.Cut(result, " · ")
+	return answer
 }
 
 func projectRequest(req protocol.Request, block conversation.Block) (conversation.Interrupt, error) {

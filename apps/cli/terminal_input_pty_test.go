@@ -812,7 +812,7 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 		writeTerminalInput(t, s, query)
 		waitForVisibleTerminalText(t, s, query, "❯ ○ Untitled "+id[4:12], "No runs yet")
 		writeTerminalInput(t, s, "\r")
-		waitForVisibleTerminalText(t, s, "session · Untitled "+id[4:12], prompt, hint)
+		waitForVisibleTerminalText(t, s, prompt, hint)
 	}
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "discarded note\x03")

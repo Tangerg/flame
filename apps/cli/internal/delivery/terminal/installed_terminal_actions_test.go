@@ -84,7 +84,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	if !host.Press(input.Down) || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the import confirmation")
 	}
-	host.Shows(t, "session · "+original)
+	host.Shows(t, "imported session · "+original)
 	snapshot, err = connection.GetSession(t.Context(), source.ID)
 	if err != nil || snapshot.Session.Title != original {
 		t.Fatalf("confirmed import did not restore the original archive: %q, %v", snapshot.Session.Title, err)

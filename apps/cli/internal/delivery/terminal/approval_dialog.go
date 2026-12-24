@@ -6,6 +6,7 @@ import (
 	"image"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -367,34 +368,6 @@ func approvalRisk(level protocol.RiskLevel) string {
 	return strings.ToUpper(name[:min(1, len(name))]) + name[min(1, len(name)):] + " risk"
 }
 
-func approvalReasons(reasons []string) string {
-	labels := make([]string, 0, len(reasons))
-	for _, reason := range reasons {
-		switch reason {
-		case "hook":
-			reason = "a hook asked for review"
-		case "workspaceCommand":
-			reason = "runs in the workspace"
-		case "workspaceWrite":
-			reason = "writes to the workspace"
-		case "networkAccess":
-			reason = "uses the network"
-		case "externalTool":
-			reason = "external tool"
-		case "outsideWorkspace":
-			reason = "reaches outside the workspace"
-		case "unknownMutation":
-			reason = "unknown effects"
-		case "catastrophicCommand":
-			reason = "likely to cause serious damage"
-		case "scriptTools":
-			reason = "can call other tools"
-		}
-		labels = append(labels, reason)
-	}
-	return strings.Join(labels, ", ")
-}
-
 func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previous conversation.Answer) {
 	p.approval = &approval
 	var feedback string
@@ -415,7 +388,7 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 		riskStyle = p.theme.Danger
 	}
 	p.approvalPane.risk = text.Of(approvalRisk(approval.Risk)+"  ", riskStyle)
-	p.approvalPane.summary = text.Of(approvalReasons(approval.Reasons), p.theme.Text)
+	p.approvalPane.summary = text.Of(format.ApprovalReasons(approval.Reasons), p.theme.Text)
 	detail := []text.Line{append(p.approvalPane.risk.Clone(), p.approvalPane.summary...)}
 	if problem := p.review.SubmissionFailure(); problem != "" {
 		p.approvalPane.summary = text.Of(statusLineText(problem), p.theme.Danger)
@@ -435,7 +408,7 @@ func (p *interruptPrompts) approvalSummary() string {
 		}
 	}
 	return strings.Join(nonEmptyStrings([]string{
-		problem, p.review.SubmissionFailure(), approvalReasons(p.approval.Reasons),
+		problem, p.review.SubmissionFailure(), format.ApprovalReasons(p.approval.Reasons),
 	}), "\n")
 }
 

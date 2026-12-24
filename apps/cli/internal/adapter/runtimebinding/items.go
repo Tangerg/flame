@@ -195,17 +195,15 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 		b.Kind, b.Tool, b.CreatedAt = conversation.BlockTool, &tool, time.Time{}
 		b.Status = tool.Status.BlockStatus()
 	case protocol.BodyPrompt:
+		b.Kind = conversation.BlockQuestion
 		if request != nil {
-			q, err := projectQuestion(*request)
+			question, err := projectQuestion(*request)
 			if err != nil {
 				return conversation.Block{}, err
 			}
-			b.Kind, b.Question = conversation.BlockQuestion, &q
+			b.Question = &question
 		} else {
-			b.Kind, b.Title, b.Text = conversation.BlockNotice, questionTitle, settledQuestion(body)
-			if item.Kind == protocol.ItemPlanReview {
-				b.Title, b.Text = planReviewTitle, settledPlanReview(body)
-			}
+			b.Record = new(questionRecord(item))
 		}
 	case protocol.BodyCompaction:
 		b.Kind, b.Title, b.Text = conversation.BlockNotice, "Context compacted", cmp.Or(body.Summary, body.Reason)

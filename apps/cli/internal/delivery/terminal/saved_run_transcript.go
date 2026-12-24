@@ -41,7 +41,7 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 		prose:  true, alternate: "details",
 	}
 	details := readerDocument{Title: document.Title, Detail: facts(run.ID), alternate: "conversation"}
-	for _, block := range blocks {
+	for _, block := range conversation.Readable(blocks) {
 		presentation.speaker = history.Speaker(block)
 		rendered, err := presentation.present(block)
 		if err != nil {

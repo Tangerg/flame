@@ -67,7 +67,7 @@ func TestTerminalForkSupersedesTheSourceSessionRefresh(t *testing.T) {
 		}
 	}
 	close(releaseFork)
-	host.Shows(t, "session · "+forkTitle)
+	host.Shows(t, "Flame  "+forkTitle)
 }
 
 func TestTerminalCanOpenTheCommittedForkAfterOpeningStops(t *testing.T) {
@@ -110,7 +110,7 @@ func verifyCommittedForkOpening(t *testing.T, cancelOpening bool) {
 	}
 	host.Shows(t, "search sessions")
 	openSessionByTitle(t, host, title, "No runs yet")
-	host.Shows(t, "session · "+title)
+	host.Shows(t, "Flame  "+title)
 	page, err := connection.ListSessions(ctx, conversation.SessionQuery{Search: title})
 	if err != nil {
 		t.Fatal(err)

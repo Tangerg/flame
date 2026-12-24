@@ -100,7 +100,6 @@ func (l *sessionLifecycle) forkSession(request conversation.ForkSession) {
 
 func (l *sessionLifecycle) switchSession(id string) {
 	if id == l.state.current.ID && l.state.freshness != sessionMissing {
-		l.root.message("already in " + displayTitle(l.state.current))
 		return
 	}
 	l.runSessionChange("loading session", attachSession,
@@ -271,7 +270,7 @@ func (l *sessionLifecycle) installSnapshot(snapshot conversation.SessionSnapshot
 	}
 	l.install(installation)
 	if l.state.change != nil && l.runs.conversation().Phase() == conversation.Idle {
-		l.root.message("session · " + displayTitle(snapshot.Session))
+		l.root.message(l.state.change.acknowledgement())
 	}
 	var notices []string
 	if recovery := installation.authoring.Rollback; recovery != nil {

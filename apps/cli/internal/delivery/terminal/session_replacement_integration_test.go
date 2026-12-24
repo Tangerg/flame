@@ -68,7 +68,11 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open the committed replacement")
 	}
-	host.Shows(t, "session · "+displayTitle(replacement))
+	store := currentStore()
+	waitForTerminalState(t, ctx, "the draft in the replacement", func() (bool, error) {
+		draft, _ := store.Draft(replacement.ID)
+		return draft.Text == draftText, nil
+	})
 	host.Shows(t, draftText)
 	if _, err := connection.GetSession(ctx, source.ID); !errors.Is(err, conversation.ErrNotFound) {
 		t.Fatalf("deleted source read returned %v", err)
@@ -76,10 +80,6 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	page, err := connection.ListSessions(ctx, conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != replacement.ID {
 		t.Fatalf("Runtime Sessions = %+v, error = %v, want only %s", page.Items, err, replacement.ID)
-	}
-	store := currentStore()
-	if draft, _ := store.Draft(replacement.ID); draft.Text != draftText {
-		t.Fatalf("replacement draft = %q, want %q", draft.Text, draftText)
 	}
 	if _, exists := store.Draft(source.ID); exists {
 		t.Fatal("the deleted Session still owns the transferred draft")

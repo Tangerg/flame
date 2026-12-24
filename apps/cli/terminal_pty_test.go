@@ -951,7 +951,7 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 	writeTerminalInput(t, session, "j")
 	waitForVisibleTerminalText(t, session, "No runs yet", "Documentation")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "session · Documentation", "Ask flame")
+	waitForVisibleTerminalText(t, session, "Flame  Documentation", "Ask flame")
 	active, err := connection.GetSession(t.Context(), source.ID)
 	if err != nil || active.Session.Status != protocol.SessionStatusRunning {
 		t.Fatalf("left session = %+v, %v", active.Session, err)
@@ -2011,6 +2011,18 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 
 	connection := observePTYRuntime(t, hosted.remote)
 	pending := stagePTYReview(t, session, connection, "exercise interrupt review", true)
+	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token})
+	id := readPTYSession(t, connection).Session.ID
+	requireSaved := func(lines ...string) {
+		t.Helper()
+		saved := string(runTestBinary(t, binary, env, "sessions", "show", id))
+		for _, line := range lines {
+			if !strings.Contains(saved, line+"\n") {
+				t.Fatalf("saved session has no %q:\n%s", line, saved)
+			}
+		}
+	}
+	requireSaved("  printf original", "  - Choose platform")
 
 	minimal := ptytest.Size{Cols: 1, Rows: 1}
 	if err := session.Resize(minimal); err != nil {
@@ -2065,8 +2077,8 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if !edited || !answered {
 		t.Fatalf("persisted edited shell = %v, reviewed question answers = %v", edited, answered)
 	}
-	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token})
-	rules := decodeCommandJSON[protocol.RuleSet](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", snapshot.Session.ID, "--json"), "approval rules")
+	requireSaved("? Choose platform\n  Darwin")
+	rules := decodeCommandJSON[protocol.RuleSet](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", id, "--json"), "approval rules")
 	if len(rules.Data) != 1 || rules.Data[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Data[0].Subject.Value != "printf edited" {
 		t.Fatalf("remembered shell scope and subject = %+v", rules.Data)
 	}
@@ -2137,7 +2149,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 			t.Fatal(err)
 		}
 		for _, block := range blocks {
-			if block.Question != nil && len(block.Question.Answers) > 0 || block.Tool != nil && block.Tool.Name == "shell" && strings.Contains(block.Tool.Output, "original") {
+			if block.Record != nil && block.Record.Decision != "" || block.Tool != nil && block.Tool.Name == "shell" && strings.Contains(block.Tool.Output, "original") {
 				t.Fatalf("canceled review committed a decision: %+v", block)
 			}
 		}
@@ -2159,7 +2171,11 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 }
 
 func reviewedChoices(block conversation.Block, checks string) bool {
-	return block.Kind == conversation.BlockNotice && block.Text == "Describe intent\n  ship safely\nChoose platform\n  Darwin\nChoose checks\n  "+checks
+	return block.Record != nil && slices.Equal(block.Record.Answers, []conversation.RecordedAnswer{
+		{Question: "Describe intent", Answer: "ship safely"},
+		{Question: "Choose platform", Answer: "Darwin"},
+		{Question: "Choose checks", Answer: checks},
+	})
 }
 
 func confirmEditedApproval(t *testing.T, session *ptytest.Session) {

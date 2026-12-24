@@ -171,9 +171,6 @@ func countedNoun(count int, noun string) string {
 func (r *runs) enqueueDeferredPrompt() {
 	r.composer.replaceDraft(authoring.Message{})
 	r.syncQueue()
-	if r.runtimeChangeBlocksRunAdmission() {
-		r.link.message("queued behind runtime change")
-	}
 }
 
 func (r *runs) drainQueue() bool {
@@ -330,7 +327,7 @@ func (r *runs) queueSendBlocked() error {
 		return errSessionRequiredForPrompt
 	}
 	if !r.blocksAdmission() && r.runtimeChangeBlocksRunAdmission() {
-		return errors.New("wait for the pending runtime change before sending a queued prompt")
+		return errors.New("the session is still updating · try again in a moment")
 	}
 	return nil
 }

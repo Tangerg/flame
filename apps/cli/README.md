@@ -254,7 +254,7 @@ fewer always hide the sidebar.
 
 In the full reader, rendered Markdown uses a centered column
 up to 120 cells wide. Markdown source, diffs and logs use the full width.
-The plan above the composer folds to its count once every step is done.
+The plan above the composer leaves the page once every step is done.
 Click the plan in either layout, press
 `F7` or run `/view-plan` to read and search all steps. The reader follows plan
 updates from Runtime. Click the Git change count in the header or run
