@@ -77,7 +77,6 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	}
 	p.keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
 	p.keys.SetPressOnly(reviewDetails, true)
-	p.keys.Bind(otherAnswer, input.Chord{Rune: 'z'})
 	p.approvalPane = approvalPane{
 		theme: cfg.theme, detail: kit.NewParagraph("", cfg.theme.Text),
 		inspect: p.showReviewDetails, notify: p.run.message,

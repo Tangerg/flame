@@ -478,16 +478,15 @@ An approval, question or plan review takes the composer's place, with its keys
 below it. The conversation ends above it, and the mouse wheel still scrolls it
 there. Press `Ctrl+F` for the full request or question and its options. In that
 reader, `Ctrl+F` searches the content and `Esc` returns to the form. On a choice
-list, use the arrows, `j` / `k` or the displayed numbers `1` through `9`. Numbers
+list, use the arrows or the displayed numbers `1` through `9`. Numbers
 select one choice or toggle a check. Press `Enter` to submit the step. When
 several requests wait together, the frame counts them. A last step then pairs
 each request with your answer and sends nothing until you submit it. A request
 from a subagent names its task.
 
 A choice that takes words has room for them on its own row. Select it and type,
-press `Tab` or click there. While you write, digits, `j` and `k` are text, and
-`Up` / `Down` go on through the choices. `z` goes straight to Other, where you
-write your own answer to a question.
+press `Tab` or click there. While you write, digits are text, and `Up` / `Down`
+go on through the choices. Under Other you write your own answer to a question.
 
 A plan review lists the steps above the decision. To request changes, select
 that choice and describe them. A reason is optional when you reject the plan.
@@ -512,18 +511,18 @@ it with its scope. When the opposite decision is out of sight, click it in
 the heading to select it for this request only.
 Press `Enter` to submit. Before a remembered decision or an edit applies,
 confirm what the rule covers or the arguments that will run.
-Unless you are denying the request, `e` opens the tool arguments. Save with
+**Edit arguments first** opens the tool arguments. Save with
 `Ctrl+S` to compare the replacement with the original. The choices then say
 which of the two they cover. Allowing uses the edited arguments and any
 remembered rule applies to that request. Denying applies to the original
 request and discards the edits. If the preview fails, the form keeps the
 edit and shows the reason. Press `Ctrl+F` for details, including the list of
-editable fields if Runtime rejected a field change. Press `e` to revise the
-edit or `Ctrl+R` to restore the original arguments and default choice. Neither
-action submits the decision.
+editable fields if Runtime rejected a field change. Choose **Edit arguments
+again** to revise the edit or press `Ctrl+R` to restore the original arguments
+and default choice. Neither action submits the decision.
 
 Feedback goes with a denial. Type it on a Deny row, or press `Tab` first if it
-starts with a digit, `j` or `k`. `Ctrl+C` on the approval form denies once with
+starts with a digit. `Ctrl+C` on the approval form denies once with
 the current feedback. In the argument editor or a mode confirmation, it closes
 that layer and leaves the approval pending.
 
@@ -541,7 +540,7 @@ follow the shortcut shown next to the request.
 A request can also come up just as you start to type. Text typed or pasted at
 its choices goes on in your draft, so the `Enter` that ends a message queues it
 and never answers the request. Only a choice that takes words, such as a denial,
-keeps them.
+keeps them. No letter is a shortcut there.
 
 While the request waits, `Enter` on a follow-up queues it for a later turn.
 An empty prompt leaves the queue alone. Finish the review before running

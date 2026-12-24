@@ -40,7 +40,7 @@ func (c *confirmPrompt) chooseWhile(question, content string, admitted func() bo
 		options = append(options, base.Option[int]{Label: action.label, Value: i + 1})
 	}
 	choice := base.NewSelect(base.SelectConfig[int]{OptionsConfig: base.OptionsConfig[int]{
-		Items: options, Keys: reviewListKeys(base.DefaultListKeys()), Look: c.theme, Row: drawOption[int](c.theme),
+		Items: options, Look: c.theme, Row: drawOption[int](c.theme),
 	}})
 	var dialog *dialogFrame
 	dismiss := func() {

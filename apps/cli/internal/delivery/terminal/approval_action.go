@@ -44,6 +44,9 @@ func (action approvalAction) label(edited bool) (verdict, scope string) {
 			verdict = "Deny original"
 		}
 	default:
+		if edited {
+			return "Edit arguments again", ""
+		}
 		return "Edit arguments first", ""
 	}
 	if action.remember == "" {

@@ -26,7 +26,7 @@ func newApprovalChoices(
 	c, theme := &approvalChoices{approval: approval, edited: a.edited}, a.theme
 	c.scope = max(0, slices.IndexFunc(approval.Remember, func(choice protocol.RememberChoice) bool { return choice.Scope == scope }))
 	options := approvalOptions(approval, c.scope)
-	keys := reviewListKeys(base.DefaultListKeys())
+	keys := base.DefaultListKeys()
 	// Enter answers the request, wherever its verdict has scrolled to.
 	keys.Rebind(base.Activate)
 	c.List = base.NewList(base.ListConfig[approvalAction]{RowsConfig: base.RowsConfig[approvalAction]{

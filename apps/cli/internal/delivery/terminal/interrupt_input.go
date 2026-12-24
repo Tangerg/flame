@@ -15,7 +15,6 @@ const (
 	reviewDetails    keymap.Action = "details"
 	switchScope      keymap.Action = "switch-scope"
 	restoreArguments keymap.Action = "restore-arguments"
-	otherAnswer      keymap.Action = "other"
 )
 
 func numberedLabel(index int, label string) string {
@@ -25,13 +24,9 @@ func numberedLabel(index int, label string) string {
 	return fmt.Sprintf("%d. %s", index+1, label)
 }
 
-func reviewListKeys(keys *keymap.Map) *keymap.Map {
-	keys.Bind(base.SelectNext, input.Chord{Rune: 'j'})
-	keys.Bind(base.SelectPrev, input.Chord{Rune: 'k'})
-	return keys
-}
-
-// approvalKey reads the keys that act on an approval before its form does.
+// approvalKey reads the keys that act on an approval before its form does. No
+// letter is among them, because the request can come up under a message that is
+// being typed.
 func (p *interruptPrompts) approvalKey(key input.Key) bool {
 	pane := &p.approvalPane
 	if key.Transition != input.Press || pane.form == nil {
@@ -78,10 +73,6 @@ func (p *interruptPrompts) approvalKey(key input.Key) bool {
 			}
 			choice.setScope(choice.scope + step)
 		}
-		return true
-	}
-	if key.Typed() == "e" && !choice.rows.takesWords() {
-		p.openApprovalArgumentEditor()
 		return true
 	}
 	return false
@@ -131,9 +122,7 @@ func (p *interruptPrompts) questionKey(question *questionForm, key input.Key) bo
 	}
 	choosing := question.choosing()
 	if _, handled := runBound(p.keys, key, func(action keymap.Action) bool {
-		switch {
-		case !choosing:
-		case action == base.Submit && question.lacksWords(), action == otherAnswer && question.worded == customQuestionChoice():
+		if choosing && action == base.Submit && question.lacksWords() {
 			return p.focusWords(question.words)
 		}
 		return p.openReviewDetails(action)

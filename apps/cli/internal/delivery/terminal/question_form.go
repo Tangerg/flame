@@ -86,7 +86,7 @@ func (p *interruptPrompts) offer(form *questionForm, response *questionResponse,
 		return mark + max(min(widest, width/2-mark), text.Width(items[row].Label))
 	}}
 	config := base.OptionsConfig[questionChoice]{
-		Items: items, Keys: reviewListKeys(keys), Look: p.theme, Row: p.questionRow(rows, options, free, taken),
+		Items: items, Keys: keys, Look: p.theme, Row: p.questionRow(rows, options, free, taken),
 	}
 	if multiple {
 		form.multiple = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{Initial: response.multiple, OptionsConfig: config})
