@@ -1,4 +1,4 @@
-import { failureText, type Translate } from "@flame/component-sdk";
+import { type Translate } from "@flame/component-sdk";
 import { Callout, Disclosure, Facts, Metadata } from "@flame/ui";
 import {
   formatCatalogSchema,
@@ -20,13 +20,13 @@ export function readCatalog(
       engines: engineCatalogSchema.parse(JSON.parse(value.enginesJSON)),
     };
   } catch (error) {
-    return { error: failureText(error) };
+    return { error };
   }
 }
 
 export function inspectRevision(document: DocumentRead | undefined): {
   value?: Inspection;
-  error?: string;
+  error?: unknown;
 } {
   if (!document) return {};
   try {
@@ -37,7 +37,7 @@ export function inspectRevision(document: DocumentRead | undefined): {
       );
     return { value };
   } catch (error) {
-    return { error: failureText(error) };
+    return { error };
   }
 }
 

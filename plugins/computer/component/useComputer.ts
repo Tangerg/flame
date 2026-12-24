@@ -10,7 +10,6 @@ import {
 import {
   bindOperations,
   CursorPager,
-  failureText,
   type WorkbenchContext,
   type PageDirection,
 } from "@flame/component-sdk";
@@ -28,7 +27,7 @@ import { useComputerCommands } from "./useComputerCommands";
 type Read<T> = {
   value?: T;
   loading: boolean;
-  error?: string;
+  error?: unknown;
 };
 
 export function useComputer(context: WorkbenchContext) {
@@ -63,7 +62,7 @@ export function useComputer(context: WorkbenchContext) {
     Read<OperationRecord> & { id: string }
   >();
   const [watchError, setWatchError] = useState<
-    { kind: "ended" } | { kind: "failed"; message: string }
+    { kind: "ended" } | { kind: "failed"; error: unknown }
   >();
   const [watchVersion, setWatchVersion] = useState(0);
   const [surfaceVersion, setSurfaceVersion] = useState(0);
@@ -87,7 +86,7 @@ export function useComputer(context: WorkbenchContext) {
         setInspection((previous) => ({
           value: previous?.value,
           loading: false,
-          error: failureText(error),
+          error,
         }));
     }
   }, [operations, setInspection, signal]);
@@ -113,7 +112,7 @@ export function useComputer(context: WorkbenchContext) {
             id,
             value: previous?.id === id ? previous.value : undefined,
             loading: false,
-            error: failureText(error),
+            error,
           }));
       }
     },
@@ -147,7 +146,7 @@ export function useComputer(context: WorkbenchContext) {
       })
       .catch((error: unknown) => {
         if (!lifetime.aborted) {
-          setWatchError({ kind: "failed", message: failureText(error) });
+          setWatchError({ kind: "failed", error });
           setInspection((previous) => ({
             value: previous?.value,
             loading: false,
@@ -199,8 +198,7 @@ export function useComputer(context: WorkbenchContext) {
         setSurfaceRead({ value, loading: false });
       })
       .catch((error: unknown) => {
-        if (!lifetime.aborted)
-          setSurfaceRead({ loading: false, error: failureText(error) });
+        if (!lifetime.aborted) setSurfaceRead({ loading: false, error });
       });
     return () => request.abort();
   }, [

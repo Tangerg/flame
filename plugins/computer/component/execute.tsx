@@ -154,7 +154,7 @@ function ExecuteForm({
         argumentsJSON,
       });
     } catch (cause) {
-      setError(failureText(cause));
+      setError(failureText(cause, t));
       editor.current?.focus();
     }
   }
@@ -285,9 +285,9 @@ export function ManualExecution({
   return (
     <PanelSection title={t("execute.title")}>
       {surface?.loading && <p role="status">{t("context.reading")}</p>}
-      {surface?.error && (
+      {surface?.error !== undefined && (
         <div role="alert">
-          <RecordBody>{surface.error}</RecordBody>
+          <RecordBody>{failureText(surface.error, t)}</RecordBody>
         </div>
       )}
       <ExecuteForm

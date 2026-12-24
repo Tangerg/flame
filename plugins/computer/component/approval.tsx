@@ -281,7 +281,7 @@ export function ApprovalForm({
     [approval.requestJSON],
   );
   const [draft, setDraft] = useState(() => initialValues(permission));
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<unknown>();
   const [submitted, setSubmitted] = useState(false);
   const lifetime = useMemo(() => new AbortController(), []);
   useEffect(() => () => lifetime.abort(), [lifetime]);
@@ -310,7 +310,7 @@ export function ApprovalForm({
       )
         setSubmitted(true);
     } catch (cause) {
-      if (!lifetime.signal.aborted) setError(failureText(cause));
+      if (!lifetime.signal.aborted) setError(cause);
     }
   }
 
@@ -328,9 +328,9 @@ export function ApprovalForm({
         />
       )}
       {native?.subtitle && <Callout kind="warning">{native.subtitle}</Callout>}
-      {error && (
+      {error !== undefined && (
         <div role="alert">
-          <RecordBody>{error}</RecordBody>
+          <RecordBody>{failureText(error, t)}</RecordBody>
         </div>
       )}
       {submitted && <p role="status">{t("approval.sent")}</p>}

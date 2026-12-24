@@ -176,7 +176,7 @@ function CheckoutChecks({
   t: Translation;
 }) {
   const [page, setPage] = useState<CheckPage>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>();
   const { repository } = review;
   useEffect(() => {
     const request = new AbortController();
@@ -188,13 +188,14 @@ function CheckoutChecks({
           if (!signal.aborted) setPage(result);
         },
         (cause) => {
-          if (!signal.aborted) setError(failureText(cause));
+          if (!signal.aborted) setError(cause);
         },
       );
     return () => request.abort();
   }, [head, operations, repository]);
 
-  if (error) return <Metadata role="status">{error}</Metadata>;
+  if (error !== undefined)
+    return <Metadata role="status">{failureText(error, t)}</Metadata>;
   if (!page) return <Metadata role="status">{t("checksLoading")}</Metadata>;
   const rows = page.checkRuns.filter((check) => check.headSha === head);
   const partial =

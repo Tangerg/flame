@@ -68,7 +68,6 @@ const english = {
   pinned: "Open reviewed revision",
   latest: "Open latest editable deliverable",
   retry: "Check original command",
-  error: "Unable to read or save research work.",
 };
 const chinese: typeof english = {
   title: "研究交付",
@@ -91,7 +90,6 @@ const chinese: typeof english = {
   pinned: "打开已验收版本",
   latest: "打开最新可编辑交付",
   retry: "查询原命令",
-  error: "无法读取或保存研究工作。",
 };
 
 const empty = {
@@ -127,7 +125,7 @@ export function WorkReview({
   const [visible, setVisible] = useState<Work>();
   const [providers, setProviders] = useState<string[]>([]);
   const [draft, setDraft] = useState(empty);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<unknown>();
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [recover, setRecover] = useState<MutationPromise<Receipt>>();
@@ -162,11 +160,11 @@ export function WorkReview({
             );
         },
         (cause) => {
-          if (!reader.signal.aborted) setError(failureText(cause) ?? t.error);
+          if (!reader.signal.aborted) setError(cause);
         },
       );
     return () => reader.abort();
-  }, [context, refresh, reload, t.error]);
+  }, [context, refresh, reload]);
   useEffect(() => {
     const reader = new AbortController();
     setVisible(undefined);
@@ -188,11 +186,11 @@ export function WorkReview({
           }
         },
         (cause) => {
-          if (!reader.signal.aborted) setError(failureText(cause) ?? t.error);
+          if (!reader.signal.aborted) setError(cause);
         },
       );
     return () => reader.abort();
-  }, [context, selection, operations, project, refresh, reload, t.error]);
+  }, [context, selection, operations, project, refresh, reload]);
 
   const currentClaims =
     claims?.filter((claim) => claim.state === "current") ?? [];
@@ -246,7 +244,7 @@ export function WorkReview({
       setRecover(undefined);
       if (!context.signal.aborted) openWork(original);
     } catch (cause) {
-      setError(failureText(cause) ?? t.error);
+      setError(cause);
       setRecover(mutationSettlementIsUnknown(cause) ? command : undefined);
     } finally {
       setBusy(false);
@@ -260,7 +258,7 @@ export function WorkReview({
       context,
       { ...work.artifact, revision },
       origin,
-    )?.catch((cause) => setError(failureText(cause) ?? t.error));
+    )?.catch(setError);
   }
   function editAcceptance(work: Work) {
     if (!work.artifact || !work.method || !work.evidence) return;
@@ -279,7 +277,9 @@ export function WorkReview({
 
   return (
     <PanelSection title={t.title}>
-      {error && <p role="alert">{error}</p>}
+      {error !== undefined && (
+        <p role="alert">{failureText(error, translate)}</p>
+      )}
       <FormActions label={t.title}>
         {items.map((item) => (
           <Button

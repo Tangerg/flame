@@ -89,7 +89,7 @@ export function MaterialTable({
       );
       if (!reader.signal.aborted) setResult(table);
     } catch (failure) {
-      if (!reader.signal.aborted) setError(failureText(failure));
+      if (!reader.signal.aborted) setError(failureText(failure, t));
     } finally {
       if (!reader.signal.aborted) setBusy(false);
     }

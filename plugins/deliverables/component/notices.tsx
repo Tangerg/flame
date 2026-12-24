@@ -1,5 +1,5 @@
 import { type RefObject } from "react";
-import { codeLabels, type Translate } from "@flame/component-sdk";
+import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -128,7 +128,9 @@ export function PendingCommands({
                           {
                             idempotencyKey: command.id,
                             method: command.method,
-                            error: command.error?.text,
+                            error:
+                              command.error &&
+                              failureText(command.error.cause, t),
                           },
                           null,
                           2,
@@ -163,7 +165,7 @@ export function Notices({
   return (
     <RecordGroup ref={feedback} tabIndex={-1} aria-live="polite">
       {notice?.kind === "error" && (
-        <Callout kind="warning">{notice.text}</Callout>
+        <Callout kind="warning">{failureText(notice.error, t)}</Callout>
       )}
       {notice?.kind === "canceled" && (
         <Metadata>

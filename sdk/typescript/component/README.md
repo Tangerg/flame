@@ -59,9 +59,11 @@ const reports = useRuntimeSnapshot(
 );
 ```
 
-Keep showing the last value when a later read fails and say that it may be out
-of date. After a command, `adopt` shows its reply before the read it causes.
-Pass no topics to read something that never changes.
+Keep showing the last value when a later read fails. `SnapshotStatus` fills in
+for the first value, says that the last one may be out of date, and gives the
+reason a read failed with a way to try again. After a command, `adopt` shows its
+reply before the read it causes. Pass no topics to read something that never
+changes.
 
 ## Write the text
 
@@ -72,6 +74,12 @@ the wordings that mean the same in every view under `common.*` keys, such as
 particular to it. `codeLabels(t)` and `imageLabels(t)` name the controls of
 the shared code and image viewers. `modelOptions(models)` offers models in a
 `Select` and adds the provider or ID where two would read the same.
+
+Keep the error of a read or a command as it was thrown, and word it where it is
+shown. `failureText(error, t)` says why in the reader's language, or in the
+words of the plugin that refused. `problemText(problem, t)` does the same for a
+problem that the Runtime has recorded, such as the outcome of a Run. The Host
+has the words for every code of the Runtime, so a catalog needs none for them.
 
 ## Choose a placement
 
@@ -209,7 +217,7 @@ leaves the action unresolved. Never resubmit the current draft to check it.
 
 Use `observeRecovery` for a particular command's outcome or `authoring(name)`
 for a stable editing intent. Branch on `isErrorType` or `OperationFailure`
-and render the public explanation with `failureText`.
+and show any other reason with `failureText(error, t)`.
 
 ## Use Host capabilities
 

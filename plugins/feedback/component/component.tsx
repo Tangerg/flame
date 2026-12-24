@@ -194,7 +194,7 @@ export const RateResponse = defineComponent<
           </Tooltip>
         ))}
         {state.failure != null && (
-          <span role="alert">{failureText(state.failure, t("failed"))}</span>
+          <span role="alert">{failureText(state.failure, t, t("failed"))}</span>
         )}
       </>
     );

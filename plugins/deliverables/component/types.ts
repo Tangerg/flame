@@ -31,7 +31,7 @@ export type Notice =
       revision?: Revision;
     }
   | { kind: "canceled"; method: CommandMethod }
-  | { kind: "error"; text: string }
+  | { kind: "error"; error: unknown }
   | {
       kind: "save";
       result: FileSaveResult;

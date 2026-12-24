@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { createContext, use, useMemo } from "react";
 import type { CodeActionLabels, EvidenceImageLabels } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -21,6 +21,11 @@ export type Translate = (
 // own catalog holds only what is particular to it.
 const COMMON: Catalogs = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
+/** The host's words for keys that no catalog has: the codes of the Runtime, as `rpcError.*`. */
+export const HostWordings = createContext<(key: string) => string | undefined>(
+  () => undefined,
+);
+
 const inLocale = (catalogs: Catalogs, locale: string) =>
   catalogs[locale] ?? catalogs[locale.split("-")[0]!];
 
@@ -31,6 +36,7 @@ const inLocale = (catalogs: Catalogs, locale: string) =>
 export function createTranslator(
   catalogs: Catalogs,
   locale: string,
+  host?: (key: string) => string | undefined,
 ): Translate {
   const base = { ...COMMON.en, ...catalogs.en };
   const active: Catalog = {
@@ -54,7 +60,12 @@ export function createTranslator(
           : `${key}_other`;
     }
     const template =
-      active[lookup] ?? base[lookup] ?? active[key] ?? base[key] ?? key;
+      active[lookup] ??
+      base[lookup] ??
+      active[key] ??
+      base[key] ??
+      host?.(key) ??
+      key;
     return params
       ? template.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => {
           if (!(name in params)) return whole;
@@ -68,7 +79,11 @@ export function createTranslator(
 }
 
 export function useTranslator(catalogs: Catalogs, locale: string): Translate {
-  return useMemo(() => createTranslator(catalogs, locale), [catalogs, locale]);
+  const host = use(HostWordings);
+  return useMemo(
+    () => createTranslator(catalogs, locale, host),
+    [catalogs, locale, host],
+  );
 }
 
 export function codeLabels(

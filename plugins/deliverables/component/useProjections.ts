@@ -1,9 +1,5 @@
 import { useCallback, useMemo } from "react";
-import {
-  failureText,
-  useContextState,
-  type WorkbenchContext,
-} from "@flame/component-sdk";
+import { useContextState, type WorkbenchContext } from "@flame/component-sdk";
 import { stringifyJSON } from "@frame/sdk/json";
 import type { MethodInputs, MethodOutputs } from "./methods.generated";
 import { METHODS } from "../contracts/methods";
@@ -19,7 +15,7 @@ type Projection<K extends ViewMethod> = {
   input: MethodInputs[K];
   value?: MethodOutputs[K];
   loading: boolean;
-  error?: string;
+  error?: unknown;
 };
 type Projections = { [K in ViewMethod]?: Projection<K> };
 // Reads of one document's pages keep their value while the same document reads again.
@@ -106,7 +102,7 @@ export function useProjections(
                 input: existing[method]?.input ?? input,
                 value: existing[method]?.value ?? partial,
                 loading: false,
-                error: failureText(error),
+                error,
               },
             };
           });

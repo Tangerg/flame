@@ -1,4 +1,3 @@
-import { failureText } from "@flame/component-sdk";
 import { encodeTarget, parseTarget, type RenderTarget } from "./targets";
 
 export interface Selection {
@@ -14,7 +13,10 @@ interface DocumentSelection extends Selection {
 
 interface NavigationSnapshot {
   readonly selection?: DocumentSelection;
-  readonly link?: { status: "opening" } | { status: "failed"; message: string };
+  readonly link?:
+    | { status: "opening" }
+    | { status: "unknown"; target: string }
+    | { status: "failed"; error: unknown };
 }
 
 function sameSelection(a?: Selection, b?: Selection): boolean {
@@ -100,7 +102,7 @@ export class DocumentNavigation {
     if (!target) {
       this.#publish({
         ...this.#view,
-        link: { status: "failed", message: value },
+        link: { status: "unknown", target: value },
       });
       return;
     }
@@ -121,10 +123,7 @@ export class DocumentNavigation {
         });
     } catch (error) {
       if (!signal.aborted)
-        this.#publish({
-          ...this.#view,
-          link: { status: "failed", message: failureText(error) },
-        });
+        this.#publish({ ...this.#view, link: { status: "failed", error } });
     } finally {
       if (this.#pendingLink === request) this.#pendingLink = undefined;
     }

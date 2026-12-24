@@ -104,7 +104,7 @@ export function useHandoff({
         refuse(
           isErrorType(error, "workspace_changed")
             ? t("destinationMoved", { repository, commit })
-            : failureText(error, t("failed")),
+            : failureText(error, t),
         ),
     );
     return () => stop.abort();

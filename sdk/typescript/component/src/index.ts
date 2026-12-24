@@ -14,14 +14,15 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import type {
-  FlameClient,
-  FileComponentRuntime,
-  SessionRuntime,
-  ToolResultRuntime,
-  WorkbenchRuntime,
-  WorkspaceRuntime,
-  CatalogEvent,
+import {
+  RpcConnectionError,
+  type FlameClient,
+  type FileComponentRuntime,
+  type SessionRuntime,
+  type ToolResultRuntime,
+  type WorkbenchRuntime,
+  type WorkspaceRuntime,
+  type CatalogEvent,
 } from "@flame/runtime-client";
 import { type IconGlyph, type QuoteSource, useContentVisible } from "@flame/ui";
 import type {
@@ -51,13 +52,15 @@ export type {
 export { mutationSettlementIsUnknown } from "@flame/runtime-client";
 export { isErrorType } from "@flame/runtime-client";
 export { modelKey, modelOptions, type ModelRef } from "./modelOptions";
-export { failureText } from "./errorText";
+export { failureText, problemText } from "./errorText";
+export { SnapshotStatus } from "./snapshotStatus";
 export { CursorPager, type PageDirection } from "./cursorPager";
 export { CommandActivity } from "./commandActivity";
 export { bindOperations } from "./operations";
 export {
   codeLabels,
   createTranslator,
+  HostWordings,
   imageLabels,
   useTranslator,
   type Catalog,
@@ -756,7 +759,7 @@ export function useSessionOpener(
   const [opening, startOpening] = useTransition();
   const [failure, setFailure] = useContextState<{
     readonly sessionId: string;
-    readonly text: string;
+    readonly error?: unknown;
   }>(context);
   const open =
     openSession &&
@@ -765,12 +768,21 @@ export function useSessionOpener(
         setFailure(undefined);
         try {
           if ((await openSession(sessionId, options)) === "missing")
-            setFailure({ sessionId, text: t("common.sessionMissing") });
+            setFailure({ sessionId });
         } catch (error) {
-          setFailure({ sessionId, text: failureText(error) });
+          setFailure({ sessionId, error });
         }
       }));
-  return { open, opening, failure };
+  return {
+    open,
+    opening,
+    failure: failure && {
+      sessionId: failure.sessionId,
+      text: failure.error
+        ? failureText(failure.error, t)
+        : t("common.sessionMissing"),
+    },
+  };
 }
 
 export function contributionTopic(
@@ -798,7 +810,8 @@ export async function watchRuntimeTopics(
     while (!signal.aborted) {
       const event = await events.next();
       if (signal.aborted) return;
-      if (event.done) throw new Error("Runtime observation ended unexpectedly");
+      if (event.done)
+        throw new RpcConnectionError("Runtime observation ended unexpectedly");
       changed(event.value);
     }
   } finally {
@@ -849,8 +862,8 @@ export function useRuntimeSnapshot<T>(
   const [state, setState] = useContextState<{
     readonly value?: T;
     readonly loading: boolean;
-    readonly unread?: string;
-    readonly unwatched?: string;
+    readonly unread?: unknown;
+    readonly unwatched?: unknown;
   }>(context);
   const [attempt, setAttempt] = useState(0);
   const visible = useContentVisible();
@@ -878,7 +891,7 @@ export function useRuntimeSnapshot<T>(
         .track(() => latest(signal))
         .then(
           (value) => ({ value }),
-          (error) => ({ unread: failureText(error) }),
+          (unread: unknown) => ({ unread }),
         )
         .then((settled) => {
           reading = false;
@@ -899,7 +912,7 @@ export function useRuntimeSnapshot<T>(
         setState((current) => ({
           loading: false,
           ...current,
-          unwatched: failureText(error),
+          unwatched: error,
         })),
       );
     const once = new AbortController();

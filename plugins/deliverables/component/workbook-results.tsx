@@ -190,7 +190,7 @@ export function WorkbookResults({
   const [range, setRange] = useState("A1");
   const [repeatRevision, setRepeatRevision] = useState<string>();
   const [retry, setRetry] = useState(0);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>();
   const [source, setSource] = useState<{
     revision: Revision;
     layout: WorkbookLayout;
@@ -201,7 +201,7 @@ export function WorkbookResults({
     if (!open) return;
     const controller = new AbortController();
     const lifetime = AbortSignal.any([signal, controller.signal]);
-    setError("");
+    setError(undefined);
     setEntries(undefined);
     setSource(undefined);
     async function read() {
@@ -245,7 +245,7 @@ export function WorkbookResults({
         });
     }
     void state.context.track(read).catch((reason) => {
-      if (!lifetime.aborted) setError(failureText(reason));
+      if (!lifetime.aborted) setError(reason);
     });
     return () => controller.abort();
   }, [
@@ -373,14 +373,18 @@ export function WorkbookResults({
               />
             ) : (
               <Metadata>
-                {entries ? t("cells.empty") : !error && t("common.loading")}
+                {entries
+                  ? t("cells.empty")
+                  : error === undefined && t("common.loading")}
               </Metadata>
             )}
             <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
               {t("common.refresh")}
             </Button>
           </Toolbar>
-          {error && <Callout kind="warning">{error}</Callout>}
+          {error !== undefined && (
+            <Callout kind="warning">{failureText(error, t)}</Callout>
+          )}
           {active && (
             <>
               <Toolbar label={t("cells.source")}>

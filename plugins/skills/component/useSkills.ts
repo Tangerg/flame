@@ -28,7 +28,7 @@ type Opened = { row: HTMLElement } & (
 
 export interface Listed<T> {
   items?: readonly T[];
-  error?: string;
+  error?: unknown;
 }
 
 interface Snapshot {
@@ -85,7 +85,7 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
           return await read();
         } catch (error) {
           if (isOff(error)) throw error;
-          return { ...last, error: failureText(error) } as T;
+          return { ...last, error } as T;
         }
       };
       try {
@@ -121,7 +121,7 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
     return isErrorType(error, "proposal_changed") ||
       isErrorType(error, "source_changed")
       ? { text: t("refused.changed") }
-      : { title: t("change.failed"), text: failureText(error) };
+      : { title: t("change.failed"), text: failureText(error, t) };
   }
 
   /** `settle` shows what the answer changed, and says what is still wrong with it. */

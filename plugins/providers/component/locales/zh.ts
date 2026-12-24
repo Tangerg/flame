@@ -59,9 +59,6 @@ export const zh: Record<string, string> = {
   "providers.role.unlisted": "当前模型未收录在目录中。",
   "providers.setup.done": "提供方已就绪。关闭设置即可返回——你的草稿仍在。",
   "providers.roles.heading": "模型角色",
-  "rpcError.invalid_credentials":
-    "提供方拒绝了该 API 密钥——请在提供方设置里检查。",
-  "rpcError.timeout": "请求模型提供方超时——检查网络后重试。",
   title: "模型提供方",
   "providers.embedding.noPreset": "已配置的提供方没有预设的嵌入模型。",
 };

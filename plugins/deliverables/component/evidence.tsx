@@ -30,7 +30,7 @@ function useAssessment(
   const [read, setRead] = useState<{
     id: string;
     value?: Assessment;
-    error?: string;
+    error?: unknown;
     loading: boolean;
   }>();
   const { operations, signal } = state;
@@ -61,8 +61,7 @@ function useAssessment(
         setRead({ id, value, loading: false });
       })
       .catch((error: unknown) => {
-        if (!lifetime.aborted)
-          setRead({ id, error: failureText(error), loading: false });
+        if (!lifetime.aborted) setRead({ id, error, loading: false });
       });
     return () => request.abort();
   }, [operations, signal, documentId, revision, hash, id]);
@@ -98,16 +97,17 @@ function ReviewRecord({
         );
       return { report };
     } catch (error) {
-      return { error: failureText(error) };
+      return { error };
     }
   }, [read?.value, document.revision.id, document.revision.sha256]);
+  const failure = read?.error ?? parsed?.error;
   return (
     <RecordGroup>
       {read?.loading && (
         <Metadata role="status">{t("common.loading")}</Metadata>
       )}
-      {(read?.error || parsed?.error) && (
-        <Callout kind="warning">{read?.error ?? parsed?.error}</Callout>
+      {failure !== undefined && (
+        <Callout kind="warning">{failureText(failure, t)}</Callout>
       )}
       {parsed?.report && (
         <>
@@ -135,7 +135,7 @@ function renderReport(
   revision: DocumentRead["revision"],
 ):
   | { report: RenderReport; error?: undefined }
-  | { report?: undefined; error: string } {
+  | { report?: undefined; error: unknown } {
   try {
     if (assessment.kind !== "render")
       throw new Error("deliverables: assessment is not a render");
@@ -151,7 +151,7 @@ function renderReport(
       );
     return { report };
   } catch (error) {
-    return { error: failureText(error) };
+    return { error };
   }
 }
 
@@ -232,6 +232,7 @@ export function EvidencePanel({
     () => read?.value && renderReport(read.value, document.revision),
     [read?.value, document.revision],
   );
+  const failure = read?.error ?? (parsed || undefined)?.error;
   return (
     <RecordGroup>
       <Toolbar label={t("preview.actions")}>
@@ -276,8 +277,8 @@ export function EvidencePanel({
       {read?.loading && (
         <Metadata role="status">{t("common.loading")}</Metadata>
       )}
-      {(read?.error || parsed?.error) && (
-        <Callout kind="warning">{read?.error ?? parsed?.error}</Callout>
+      {failure !== undefined && (
+        <Callout kind="warning">{failureText(failure, t)}</Callout>
       )}
       {read?.value && parsed?.report && (
         <RenderedPages

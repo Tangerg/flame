@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  failureText,
   contributionTopic,
   watchRuntimeTopics,
   type WorkbenchContext,
@@ -18,7 +17,7 @@ export function useInboxRead<T>(
   topics: Topics,
   read: (signal: AbortSignal) => PromiseLike<T>,
 ) {
-  const [snapshot, setSnapshot] = useState<{ value?: T; error?: string }>({});
+  const [snapshot, setSnapshot] = useState<{ value?: T; error?: unknown }>({});
   useEffect(() => {
     const observer = new AbortController();
     const signal = AbortSignal.any([observer.signal, context.signal]);
@@ -34,8 +33,8 @@ export function useInboxRead<T>(
           (value) => {
             if (!request.aborted) setSnapshot({ value });
           },
-          (cause) => {
-            if (!request.aborted) setSnapshot({ error: failureText(cause) });
+          (error) => {
+            if (!request.aborted) setSnapshot({ error });
           },
         );
     }
@@ -52,9 +51,9 @@ export function useInboxRead<T>(
           refresh,
         ),
       )
-      .catch((cause) => {
+      .catch((error) => {
         active?.abort();
-        if (!signal.aborted) setSnapshot({ error: failureText(cause) });
+        if (!signal.aborted) setSnapshot({ error });
       });
     return () => observer.abort();
   }, [context, topics, read]);

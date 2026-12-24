@@ -1,5 +1,3 @@
-import { failureText } from "./errorText";
-
 export type PageDirection = "next" | "previous";
 
 interface PageValue {
@@ -10,11 +8,14 @@ type PageRead<T> = Readonly<
   { cursors: readonly string[] } & (
     | { loading: true; value?: T; error?: never }
     | { loading: false; value: T; error?: never }
-    | { loading: false; value?: T; error: string }
+    | { loading: false; value?: T; error: unknown }
   )
 >;
 
-type ReadPage<T> = (before: string | undefined, signal: AbortSignal) => Promise<T>;
+type ReadPage<T> = (
+  before: string | undefined,
+  signal: AbortSignal,
+) => Promise<T>;
 
 export class CursorPager<T extends PageValue> {
   // Background invalidation follows the requested cursor while a read retains the old page.
@@ -70,7 +71,7 @@ export class CursorPager<T extends PageValue> {
       if (!signal.aborted) this.#publish({ value, cursors, loading: false });
     } catch (error) {
       if (!signal.aborted)
-        this.#publish({ ...retained, loading: false, error: failureText(error) });
+        this.#publish({ ...retained, loading: false, error });
     } finally {
       if (this.#request === request) this.#request = undefined;
     }

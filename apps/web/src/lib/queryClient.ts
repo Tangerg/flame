@@ -1,4 +1,4 @@
-import { runtimeFailure } from "@/lib/rpcErrors";
+import { runtimeFailure } from "@flame/runtime-client";
 import { QueryClient, type QueryFilters } from "@tanstack/react-query";
 export const queryClient = new QueryClient({
   defaultOptions: {

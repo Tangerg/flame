@@ -1,6 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
-import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
+import {
+  SnapshotStatus,
+  useTranslator,
+  type PluginComponentProps,
+} from "@flame/component-sdk";
 import { Eye } from "@flame/icons/react";
 import {
   Button,
@@ -88,20 +92,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
       <p role="status" {...stylex.props(vocab.spoken)}>
         {watch.said}
       </p>
-      {!read && !reading.error && <p role="status">{t("common.loading")}</p>}
-      {reading.error && (
-        <Notice
-          status="danger"
-          title={t(read ? "common.outOfDate" : "read.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: reading.reload,
-            isPending: reading.loading,
-          }}
-        >
-          {reading.error}
-        </Notice>
-      )}
+      <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
       {!task && feedback}
       {read &&
         (trigger ? (

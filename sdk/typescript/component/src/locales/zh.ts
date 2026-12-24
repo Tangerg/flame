@@ -9,6 +9,7 @@ export const zh: Record<string, string> = {
   "common.retry": "重试",
   "common.loading": "正在加载…",
   "common.outOfDate": "无法重新读取，显示的可能不是最新内容。",
+  "common.failed": "操作未能完成。",
   "common.commandUnknown": "上一条命令的结果未知，核对后才能继续。",
   "common.checkResult": "核对结果",
   "common.search": "搜索",

@@ -5,7 +5,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { failureText } from "@flame/component-sdk";
 import {
   METHODS as DECLARATIONS,
   type MethodInputs,
@@ -96,7 +95,7 @@ export function useDeliverableCommands({
   const [errors, setErrors] = useState<
     ReadonlyMap<
       string,
-      { action: "submit" | "recover" | "retire"; text: string }
+      { action: "submit" | "recover" | "retire"; cause: unknown }
     >
   >(() => new Map());
   useEffect(() => {
@@ -120,13 +119,8 @@ export function useDeliverableCommands({
     action: "submit" | "recover" | "retire",
   ) {
     if (originalCommand(id, method)?.state === "recoverable") {
-      const cause = error instanceof Error ? error.cause : undefined;
-      setErrors((previous) =>
-        new Map(previous).set(id, {
-          action,
-          text: failureText(cause ?? error),
-        }),
-      );
+      const cause = (error instanceof Error && error.cause) || error;
+      setErrors((previous) => new Map(previous).set(id, { action, cause }));
     } else fail(error);
   }
 

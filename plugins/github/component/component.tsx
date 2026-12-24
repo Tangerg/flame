@@ -178,9 +178,9 @@ function Review({
   const [state, setState] = useState<Work>();
   const [revision, setRevision] = useState(target.revision);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [readError, setReadError] = useState<string>();
-  const [observationError, setObservationError] = useState<string>();
-  const [writeError, setWriteError] = useState<string>();
+  const [readError, setReadError] = useState<unknown>();
+  const [observationError, setObservationError] = useState<unknown>();
+  const [writeError, setWriteError] = useState<unknown>();
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -207,7 +207,7 @@ function Review({
         },
         (error) => {
           if (signal.aborted) return;
-          setReadError(failureText(error));
+          setReadError(error);
           setLoading(false);
         },
       );
@@ -216,7 +216,7 @@ function Review({
       context,
       { topics: [contributionTopic(context)] },
       refresh,
-      (error) => setObservationError(failureText(error)),
+      setObservationError,
     );
     return () => {
       stop();
@@ -234,7 +234,7 @@ function Review({
     try {
       accept(await command);
     } catch (error) {
-      setWriteError(failureText(error));
+      setWriteError(error);
       if (mutationSettlementIsUnknown(error))
         setRecover(() => () => {
           void apply(command.retry(), accept);
@@ -278,7 +278,7 @@ function Review({
       const receipt = await original.recover();
       setMessage(t("published", { id: String(receipt.id) }));
     } catch (error) {
-      setWriteError(failureText(error));
+      setWriteError(error);
     } finally {
       setBusy(false);
     }
@@ -298,11 +298,16 @@ function Review({
     <PanelSection
       title={selected?.title ?? `${target.repository} #${target.number}`}
     >
-      {readError && <p role="alert">{readError}</p>}
-      {observationError && <p role="alert">{observationError}</p>}
-      {writeError && <p role="alert">{writeError}</p>}
+      {[readError, observationError, writeError].map(
+        (error, index) =>
+          error !== undefined && (
+            <p key={index} role="alert">
+              {failureText(error, t)}
+            </p>
+          ),
+      )}
       {message && <p role="status">{message}</p>}
-      {!state && !readError && <p role="status">{t("loading")}</p>}
+      {!state && readError === undefined && <p role="status">{t("loading")}</p>}
       {state && (
         <>
           <FormActions label={t("revision")}>
@@ -549,8 +554,8 @@ function Review({
                 disabled={
                   busy ||
                   loading ||
-                  !!readError ||
-                  !!observationError ||
+                  readError !== undefined ||
+                  observationError !== undefined ||
                   !!stale ||
                   !!recover ||
                   publications.length > 0

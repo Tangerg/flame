@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -189,9 +189,9 @@ export function RevisionChanges<T, Operation>({
                     : id.slice(0, 12),
                 }))}
               />
-              {comparison.read?.error && (
+              {comparison.read?.error !== undefined && (
                 <Callout kind="warning">
-                  {comparison.read.error}{" "}
+                  {failureText(comparison.read.error, t)}{" "}
                   <Button onClick={live.retry} variant="ghost">
                     {t("common.retry")}
                   </Button>
@@ -199,7 +199,7 @@ export function RevisionChanges<T, Operation>({
               )}
               {before && after
                 ? children(before, after)
-                : !comparison.read?.error && (
+                : comparison.read?.error === undefined && (
                     <Metadata role="status">{t("changes.loading")}</Metadata>
                   )}
             </>

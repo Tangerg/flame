@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { SnapshotStatus, type Translate } from "@flame/component-sdk";
 import { GitBranch, Plus } from "@flame/icons/react";
 import {
   Button,
@@ -7,7 +7,6 @@ import {
   formatRelative,
   Hang,
   Icon,
-  Notice,
   Panel,
   PanelHeader,
   RecordButton,
@@ -49,7 +48,7 @@ export function WorktreeList({
   t: Translate;
   locale: string;
   worktrees: readonly Worktree[] | undefined;
-  reading: { error?: string; loading: boolean; reload(): void };
+  reading: { error?: unknown; loading: boolean; reload(): void };
   /** Why the chosen repositories have no worktree. */
   emptyReason: string | undefined;
   scope: string;
@@ -92,22 +91,11 @@ export function WorktreeList({
       }
     >
       {feedback}
-      {reading.error && (
-        <Notice
-          status="danger"
-          title={t(worktrees ? "common.outOfDate" : "read.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: reading.reload,
-            isPending: reading.loading,
-          }}
-        >
-          {reading.error}
-        </Notice>
-      )}
-      {!worktrees && !reading.error && (
-        <p role="status">{t("common.loading")}</p>
-      )}
+      <SnapshotStatus
+        snapshot={{ ...reading, value: worktrees }}
+        failed={t("read.failed")}
+        t={t}
+      />
       {none ? (
         <EmptyState
           icon={GitBranch}

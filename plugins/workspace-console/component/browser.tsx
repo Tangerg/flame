@@ -100,7 +100,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     address.current?.focus();
     address.current?.select();
   }
-  const native = useWebKit(context, t("unavailable"), (state) => {
+  const native = useWebKit(context, t, (state) => {
     if (state.focusAddress) focusAddress();
     if (state.found !== undefined) setNoMatch(!state.found);
     if (state.selection !== undefined) {
@@ -132,12 +132,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   });
   const { preview, run } = native;
 
-  const labels = {
-    unavailable: t("unavailable"),
-    stalled: t("stalled"),
-    share: t("browser"),
-    composerUnavailable: t("composerUnavailable"),
-  };
   const { state, send, open, close } = useConsoleChannel(
     context,
     "browser",
@@ -159,7 +153,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         );
       }
     },
-    labels,
+    t,
   );
   const chromeReady = state?.phase === "ready";
   const ready = chromeReady || !!preview;

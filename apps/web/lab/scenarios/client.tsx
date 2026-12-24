@@ -2,7 +2,6 @@ import { type NotificationFeed } from "@/features/notifications/public/notificat
 import { createMessageSave } from "@/app/messageSave";
 import { createGoals } from "@/features/goal/application/goals";
 import { GoalProvider } from "@/features/goal/public/goals";
-import { ApplicationCalloutLabels } from "@/app/calloutLabels";
 import { type ReactNode } from "react";
 import { type FlameClient } from "@flame/runtime-client";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
@@ -141,29 +140,27 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <GoalProvider value={goals.access}>
-        <ApplicationCalloutLabels>
-          <ThemeProvider value={theme.access}>
-            <RuntimeProvider value={runtime}>
-              <agent.Provider>
-                <ComposerProvider value={composer.access}>
-                  <WorkspaceProvider value={workspace.access}>
-                    <WorkingDirectoryProvider value={directory.access}>
-                      <ProjectsProvider value={projects.access}>
-                        <MessageSaveContext value={messageSave}>
-                          <NotificationProvider value={notifications.access}>
-                            <InstalledPluginsProvider value={installedPlugins.access}>
-                              {children}
-                            </InstalledPluginsProvider>
-                          </NotificationProvider>
-                        </MessageSaveContext>
-                      </ProjectsProvider>
-                    </WorkingDirectoryProvider>
-                  </WorkspaceProvider>
-                </ComposerProvider>
-              </agent.Provider>
-            </RuntimeProvider>
-          </ThemeProvider>
-        </ApplicationCalloutLabels>
+        <ThemeProvider value={theme.access}>
+          <RuntimeProvider value={runtime}>
+            <agent.Provider>
+              <ComposerProvider value={composer.access}>
+                <WorkspaceProvider value={workspace.access}>
+                  <WorkingDirectoryProvider value={directory.access}>
+                    <ProjectsProvider value={projects.access}>
+                      <MessageSaveContext value={messageSave}>
+                        <NotificationProvider value={notifications.access}>
+                          <InstalledPluginsProvider value={installedPlugins.access}>
+                            {children}
+                          </InstalledPluginsProvider>
+                        </NotificationProvider>
+                      </MessageSaveContext>
+                    </ProjectsProvider>
+                  </WorkingDirectoryProvider>
+                </WorkspaceProvider>
+              </ComposerProvider>
+            </agent.Provider>
+          </RuntimeProvider>
+        </ThemeProvider>
       </GoalProvider>
     );
   }

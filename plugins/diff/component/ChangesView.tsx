@@ -484,7 +484,7 @@ export function ChangesView({
     ),
     detail: withoutGit
       ? undefined
-      : failureText(failure.cause, t("read.failedDetail")),
+      : failureText(failure.cause, t, t("read.failedDetail")),
   };
   const shown = settled || !failed;
   const retry = {

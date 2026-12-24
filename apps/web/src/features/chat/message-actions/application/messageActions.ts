@@ -3,7 +3,7 @@ import { type AgentAccess } from "@/features/agent/public/agent";
 import { type Message } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
-import { describeRpcError } from "@/lib/rpcErrors";
+import { rpcErrorText } from "@/lib/rpcErrors";
 
 import { type RollbackScope } from "@/features/agent/public/session";
 import { type RequestDraftReplacementConfirmation } from "@/features/composer/public/draft";
@@ -20,7 +20,7 @@ import {
 export type { RollbackScope };
 
 function reportRollbackError(notifications: NotificationFeed, err: unknown): void {
-  const copy = describeRpcError(err);
+  const copy = rpcErrorText(err);
   if (!copy) console.error("[message] rollback failed:", err);
   notifications.notify("error", copy ?? t("session.error.rollback"), { source: "session" });
 }
@@ -48,7 +48,7 @@ export function regenerateMessage(
     .then((result) => {
       if (result.status === "notReady") {
         recoverDraft(result.userInput, result.draftId, result.acknowledge);
-        const copy = result.refusal && describeRpcError(result.refusal.error);
+        const copy = result.refusal && rpcErrorText(result.refusal.error);
         notifications.notify(
           result.refusal ? "error" : "info",
           copy ?? t("session.regenerate.notReady"),

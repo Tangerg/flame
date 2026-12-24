@@ -10,6 +10,7 @@ export const ja: Record<string, string> = {
   "common.loading": "読み込み中…",
   "common.outOfDate":
     "再読み込みできませんでした。表示内容が最新でない可能性があります。",
+  "common.failed": "操作を完了できませんでした。",
   "common.commandUnknown":
     "直前のコマンドの結果が不明です。確認すると続行できます。",
   "common.checkResult": "結果を確認",

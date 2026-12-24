@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -316,9 +316,10 @@ export function Comments({
               </SegmentedControl.Item>
             </SegmentedControl>
           )}
-          {state.threads?.error && (
+          {state.threads?.error !== undefined && (
             <Callout kind="warning">
-              {t("annotations.incomplete")} {state.threads.error}{" "}
+              {t("annotations.incomplete")}{" "}
+              {failureText(state.threads.error, t)}{" "}
               <Button variant="ghost" onClick={() => void state.refresh()}>
                 {t("common.refresh")}
               </Button>
@@ -339,8 +340,8 @@ export function Comments({
                 />
               ))}
             </RecordGroup>
-          ) : state.threads?.error ? null : !state.threads?.value ||
-            state.threads.loading ? (
+          ) : state.threads?.error !== undefined ? null : !state.threads
+              ?.value || state.threads.loading ? (
             <Metadata>{t("common.loading")}</Metadata>
           ) : (
             <Metadata>

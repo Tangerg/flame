@@ -37,7 +37,7 @@ export function InteractionFeedback({
       )}
       {view.status === "failed" && (
         <Notice status="danger">
-          {failureText(view.error, t("interaction.failed"))}
+          {failureText(view.error, t, t("interaction.failed"))}
         </Notice>
       )}
       {view.status === "unknown" &&

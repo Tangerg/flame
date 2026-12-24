@@ -178,10 +178,10 @@ function BackgroundWork({
       <PanelSection title={t("settings")}>
         <Metadata>{t("project", { id: projectId })}</Metadata>
         {activity?.error !== undefined && (
-          <p role="alert">{failureText(activity.error, t("loadFailed"))}</p>
+          <p role="alert">{failureText(activity.error, t, t("loadFailed"))}</p>
         )}
         {saveState && saveState.phase !== "saving" && (
-          <p role="alert">{failureText(saveState.error, t("saveFailed"))}</p>
+          <p role="alert">{failureText(saveState.error, t, t("saveFailed"))}</p>
         )}
         {data ? (
           <>

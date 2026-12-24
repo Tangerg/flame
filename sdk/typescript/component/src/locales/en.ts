@@ -9,6 +9,7 @@ export const en: Record<string, string> = {
   "common.retry": "Retry",
   "common.loading": "Loading…",
   "common.outOfDate": "Couldn’t refresh, so this may be out of date.",
+  "common.failed": "The operation could not be completed.",
   "common.commandUnknown":
     "The result of the last command is unknown. Check it to continue.",
   "common.checkResult": "Check the result",

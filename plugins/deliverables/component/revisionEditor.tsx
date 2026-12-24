@@ -135,7 +135,7 @@ export function RevisionEditor({
         (revision) => state.selectRevision(revision, captured),
       );
     } catch (cause) {
-      if (!state.signal.aborted) setError(failureText(cause));
+      if (!state.signal.aborted) setError(failureText(cause, t));
     }
   }
 

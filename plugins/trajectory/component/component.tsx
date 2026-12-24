@@ -220,7 +220,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
             onClick: () => void load(error.after),
           }}
         >
-          {failureText(error.cause)}
+          {failureText(error.cause, t)}
         </Notice>
       )}
       {accepted && (
@@ -276,7 +276,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
 }
 
 type Rename =
-  | { phase: "editing"; refusal?: string }
+  | { phase: "editing"; refusal?: unknown }
   | { phase: "saving" }
   | {
       phase: "unknown";
@@ -336,7 +336,7 @@ export function RenameSession({
           if (context.signal.aborted) return;
         }
       }
-      setRename({ phase: "editing", refusal: failureText(error) });
+      setRename({ phase: "editing", refusal: error });
       return;
     }
     if (!context.signal.aborted) close();
@@ -394,9 +394,9 @@ export function RenameSession({
             isPending: rename.checking,
           }}
         />
-      ) : rename.phase === "editing" && rename.refusal ? (
+      ) : rename.phase === "editing" && rename.refusal !== undefined ? (
         <Notice status="danger" title={t("rename.failure")}>
-          {rename.refusal}
+          {failureText(rename.refusal, t)}
         </Notice>
       ) : (
         base.version !== session.version && (

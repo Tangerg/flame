@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  failureText,
   type PluginComponentProps,
   useRuntimeSnapshot,
   useTranslator,
@@ -93,8 +94,10 @@ export function Usage({ context, locale }: PluginComponentProps) {
         </Toolbar>
       }
     >
-      {!days && !error && <p role="status">{t("common.loading")}</p>}
-      {error && (
+      {!days && error === undefined && (
+        <p role="status">{t("common.loading")}</p>
+      )}
+      {error !== undefined && (
         <Notice
           status="danger"
           title={t(days ? `status.stale.${days.period}` : "read.failed")}
@@ -107,7 +110,7 @@ export function Usage({ context, locale }: PluginComponentProps) {
             isPending: daily.loading || breakdown.loading,
           }}
         >
-          {error}
+          {failureText(error, t)}
         </Notice>
       )}
       {days && days.totals.coverage.possible === 0 && (

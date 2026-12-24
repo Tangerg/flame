@@ -10,6 +10,7 @@ export const ko: Record<string, string> = {
   "common.loading": "불러오는 중…",
   "common.outOfDate":
     "다시 읽을 수 없어 표시된 내용이 최신이 아닐 수 있습니다.",
+  "common.failed": "작업을 완료하지 못했습니다.",
   "common.commandUnknown":
     "마지막 명령의 결과를 알 수 없습니다. 확인해야 계속할 수 있습니다.",
   "common.checkResult": "결과 확인",

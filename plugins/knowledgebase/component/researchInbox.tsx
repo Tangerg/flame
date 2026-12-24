@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import {
+  failureText,
   useSessionOpener,
   type WorkbenchContext,
   type ComponentSessionOpenOptions,
@@ -154,7 +155,7 @@ export function ResearchInbox({
     }) ?? [];
   const notices = researchNotices(project, claims, materials, t);
   if (
-    !readError &&
+    readError === undefined &&
     !activity?.policy.paused &&
     !notices.length &&
     !pending.length
@@ -163,7 +164,9 @@ export function ResearchInbox({
 
   return (
     <PanelSection title={t("inboxTitle")}>
-      {readError && <Metadata role="alert">{readError}</Metadata>}
+      {readError !== undefined && (
+        <Metadata role="alert">{failureText(readError, t)}</Metadata>
+      )}
       {activity?.policy.paused && <Metadata>{t("inboxPaused")}</Metadata>}
       <ResearchNoticeRows context={context} notices={notices} />
       {pending.map(({ runId, sessionId, trigger, state }) => (

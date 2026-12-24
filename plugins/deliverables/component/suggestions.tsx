@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -195,9 +195,10 @@ export function Suggestions<T, Operation>({
   const pending = entries.filter((entry) => entry.status === "pending");
   const settled = entries.filter((entry) => entry.status !== "pending");
   const failure = state.suggestions?.error;
-  if (!entries.length && !failure) return null;
+  const failed = failure !== undefined;
+  if (!entries.length && !failed) return null;
   return (
-    <Disclosure defaultOpen={!!pending.length || !!failure}>
+    <Disclosure defaultOpen={!!pending.length || failed}>
       <Disclosure.Heading>
         <Disclosure.Trigger>
           {t("suggestions.title", { count: pending.length })}
@@ -206,9 +207,9 @@ export function Suggestions<T, Operation>({
       </Disclosure.Heading>
       <Disclosure.Content>
         <Disclosure.Body>
-          {failure && (
+          {failed && (
             <Callout kind="warning">
-              {t("annotations.incomplete")} {failure}{" "}
+              {t("annotations.incomplete")} {failureText(failure, t)}{" "}
               <Button variant="ghost" onClick={() => void state.refresh()}>
                 {t("common.refresh")}
               </Button>

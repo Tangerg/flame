@@ -63,7 +63,7 @@ export type LiveState = Pick<
   | "threads"
 >;
 
-export type ProjectionRead<T> = { value?: T; error?: string };
+export type ProjectionRead<T> = { value?: T; error?: unknown };
 
 type ProjectionMethod = (typeof METHODS)["slides" | "sheets" | "blocks"];
 
@@ -93,9 +93,7 @@ function useProjection<T>(
           throw new Error("deliverables: projection differs from its revision");
         return { value: schema.parse(JSON.parse(result.layoutJSON)) };
       })
-      .catch((error: unknown): ProjectionRead<T> => ({
-        error: failureText(error),
-      }))
+      .catch((error: unknown): ProjectionRead<T> => ({ error }))
       .then((read) => {
         active.current = undefined;
         if (!lifetime.aborted)
@@ -464,6 +462,7 @@ export function RevisionNotices<T, Operation>({
   reconcile(base: T, current: T): ReactNode;
 }) {
   const { viewed, head, draft, pending, read, baseRead } = live;
+  const failure = read?.error ?? baseRead?.error;
   return (
     <>
       {viewed !== head && !draft && !live.switching && (
@@ -493,9 +492,9 @@ export function RevisionNotices<T, Operation>({
           )}
         </RecordGroup>
       )}
-      {(read?.error || baseRead?.error) && (
+      {failure !== undefined && (
         <Callout kind="warning">
-          {read?.error ?? baseRead?.error}{" "}
+          {failureText(failure, t)}{" "}
           <Button onClick={live.retry} variant="ghost">
             {t("common.retry")}
           </Button>

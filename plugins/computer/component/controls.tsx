@@ -1,6 +1,6 @@
 import { METHODS } from "../contracts/methods";
 import { type RefObject } from "react";
-import { type Translate } from "@flame/component-sdk";
+import { failureText, type Translate } from "@flame/component-sdk";
 import { Refresh } from "@flame/icons/react";
 import {
   Button,
@@ -123,24 +123,24 @@ export function ConsoleFeedback({
   return (
     <>
       {state.read?.loading && <p role="status">{t("reading")}</p>}
-      {state.read?.error && (
+      {state.read?.error !== undefined && (
         <div role="alert">
           <Metadata>{t("read.failed")}</Metadata>
-          <RecordBody>{state.read.error}</RecordBody>
+          <RecordBody>{failureText(state.read.error, t)}</RecordBody>
         </div>
       )}
       {state.watchError && (
         <Callout kind="warning">
           <RecordBody>{t("watch.failed")}</RecordBody>
           {state.watchError.kind === "failed" && (
-            <RecordBody>{state.watchError.message}</RecordBody>
+            <RecordBody>{failureText(state.watchError.error, t)}</RecordBody>
           )}
         </Callout>
       )}
       {state.notice && (
         <p role={state.notice.kind === "error" ? "alert" : "status"}>
           {state.notice.kind === "error"
-            ? state.notice.text
+            ? failureText(state.notice.error, t)
             : t("command.accepted", {
                 action: commandLabel(state.notice.method, t),
               })}
@@ -158,7 +158,9 @@ export function ConsoleFeedback({
                     : "command.running",
                 )}
               </p>
-              {command.error && <RecordBody>{command.error}</RecordBody>}
+              {command.error !== undefined && (
+                <RecordBody>{failureText(command.error, t)}</RecordBody>
+              )}
               {command.state === "recoverable" && (
                 <Button
                   onClick={() => void state.recover(command.id)}

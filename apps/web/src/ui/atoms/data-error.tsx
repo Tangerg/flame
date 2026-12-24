@@ -1,7 +1,7 @@
 import { iconGlyph, type IconName } from "@/ui/icons/index";
 import { type CSSProperties, type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
-import { isUnsupportedMethod } from "@/lib/rpcErrors";
+import { failureText, isUnsupportedMethod } from "@/lib/rpcErrors";
 import { handoffFocus, Button } from "@flame/ui";
 import { EmptyState, type EmptyStateAlign, type EmptyStateSize } from "@flame/ui/empty-state";
 export interface UnsupportedConfig {
@@ -55,7 +55,7 @@ export function DataError({
       icon={iconGlyph("alert")}
       tone="danger"
       title={title ?? t("dataView.error.title")}
-      sub={sub ?? t("dataView.error.sub")}
+      sub={sub ?? failureText(failure, t("rpcError.unreachable"))}
       size={size}
       align={align}
       style={style}

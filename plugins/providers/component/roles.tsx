@@ -287,10 +287,10 @@ function ModelCatalogStatus({
     return <p role="status">{t("common.loading")}</p>;
   const issues =
     read.phase === "failed"
-      ? [failureText(read.error)]
+      ? [failureText(read.error, t)]
       : (read.data?.failures ?? []).map(
           ({ provider, error }) =>
-            `${providerDisplayName(provider)}: ${failureText(error)}`,
+            `${providerDisplayName(provider)}: ${failureText(error, t)}`,
         );
   if (!issues.length) return null;
   return (

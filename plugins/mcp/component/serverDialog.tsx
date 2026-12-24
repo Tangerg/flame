@@ -78,7 +78,7 @@ export function ServerDialog({
     messageOf(name) {
       const kind = problems[name]?.kind;
       if (!kind)
-        return name === refusedField ? { error: failureText(refusal) } : {};
+        return name === refusedField ? { error: failureText(refusal, t) } : {};
       const message = t(`mcp.form.${name}.${kind}`);
       if (attempted || kind === "invalid") return { error: message };
       return kind === "retargeted" ? { hint: message } : {};

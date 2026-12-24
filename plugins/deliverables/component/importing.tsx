@@ -214,7 +214,7 @@ export function ImportForm({
       );
     } catch (cause) {
       if (!signal.aborted)
-        setSelection({ kind: "rejected", file, error: failureText(cause) });
+        setSelection({ kind: "rejected", file, error: failureText(cause, t) });
     }
   }
 
@@ -268,7 +268,7 @@ export function ImportForm({
       );
     } catch (cause) {
       if (!state.signal.aborted)
-        setSubmission({ kind: "failed", error: failureText(cause) });
+        setSubmission({ kind: "failed", error: failureText(cause, t) });
     } finally {
       if (!state.signal.aborted) {
         setSubmission((current) =>
@@ -362,8 +362,8 @@ export function ImportForm({
           </Button>
         </FormActions>
       </Form>
-      {state.uploads?.error && (
-        <Callout kind="warning">{state.uploads.error}</Callout>
+      {state.uploads?.error !== undefined && (
+        <Callout kind="warning">{failureText(state.uploads.error, t)}</Callout>
       )}
       {uploads.length > 0 && (
         <RecordGroup aria-label={t("import.staged")}>

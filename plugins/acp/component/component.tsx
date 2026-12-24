@@ -4,6 +4,7 @@ import {
   bindOperations,
   failureText,
   contributionTopic,
+  useTranslator,
   watchRuntimeTopics,
   type PluginComponentProps,
 } from "@flame/component-sdk";
@@ -61,7 +62,6 @@ const english = {
   retry: "Check original command",
   diff: "Read workspace diff",
   clean: "The workspace has no Git changes.",
-  error: "ACP request failed.",
 };
 const chinese: typeof english = {
   title: "ACP 会话",
@@ -87,11 +87,11 @@ const chinese: typeof english = {
   retry: "查询原命令",
   diff: "查看工作目录差异",
   clean: "工作目录没有 Git 改动。",
-  error: "ACP 请求失败。",
 };
 
 export function ACPSessions({ context, locale }: PluginComponentProps) {
   const t = locale.startsWith("zh") ? chinese : english;
+  const words = useTranslator({}, locale);
   const ops = useMemo(() => {
     if (!context.binding)
       throw new Error("ACP sessions require their own installation");
@@ -116,8 +116,8 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   const [message, setMessage] = useState("");
   const [diff, setDiff] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [readError, setReadError] = useState("");
+  const [error, setError] = useState<unknown>();
+  const [readError, setReadError] = useState<unknown>();
   useSyncExternalStore(ops.subscribeCommands, ops.commandsVersion);
   const originals = context.signal.aborted
     ? []
@@ -134,12 +134,11 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
           if (!controller.signal.aborted) setCatalog(result);
         },
         (error) => {
-          if (!controller.signal.aborted)
-            setError(failureText(error) ?? t.error);
+          if (!controller.signal.aborted) setError(error);
         },
       );
     return () => controller.abort();
-  }, [context, ops, t.error]);
+  }, [context, ops]);
 
   useEffect(
     () =>
@@ -165,10 +164,10 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
           (result) => {
             if (reading.aborted) return;
             setCurrent(result);
-            setReadError("");
+            setReadError(undefined);
           },
           (cause) => {
-            if (!reading.aborted) setReadError(failureText(cause) ?? t.error);
+            if (!reading.aborted) setReadError(cause);
           },
         );
     };
@@ -182,34 +181,34 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         ),
       )
       .catch((cause) => {
-        if (!watching.aborted) setReadError(failureText(cause) ?? t.error);
+        if (!watching.aborted) setReadError(cause);
       });
     return () => {
       subscription.abort();
       reader?.abort();
     };
-  }, [context, id, ops, t.error]);
+  }, [context, id, ops]);
 
   const active = current?.id === id ? current : undefined;
   const turn = active?.turn;
   const locked = busy || originals.some((entry) => entry.state === "active");
   async function find(cursor?: string) {
     setBusy(true);
-    setError("");
+    setError(undefined);
     try {
       const page = await context.track((signal) =>
         ops.query(list, { cwd: directory, agentId: agentID, cursor }, signal),
       );
       setSessions(page);
     } catch (cause) {
-      setError(failureText(cause) ?? t.error);
+      setError(cause);
     } finally {
       setBusy(false);
     }
   }
   async function settle(command: Promise<Session>, origin?: HTMLElement) {
     setBusy(true);
-    setError("");
+    setError(undefined);
     try {
       const accepted = await command;
       if (accepted.id !== id) {
@@ -220,7 +219,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       }
       setMessage("");
     } catch (cause) {
-      setError(failureText(cause) ?? t.error);
+      setError(cause);
     } finally {
       setBusy(false);
     }
@@ -234,7 +233,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     );
   }
   async function showDiff(session: Session) {
-    setError("");
+    setError(undefined);
     try {
       const { runtime } = context;
       const result = await context.track(async (signal) => {
@@ -257,7 +256,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
           .join(""),
       );
     } catch (cause) {
-      setError(failureText(cause) ?? t.error);
+      setError(cause);
     }
   }
 
@@ -375,7 +374,9 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
             )}
           </>
         )}
-        {(error || readError) && <p role="alert">{error || readError}</p>}
+        {(error ?? readError) !== undefined && (
+          <p role="alert">{failureText(error ?? readError, words)}</p>
+        )}
         {originals.map(
           (entry) =>
             entry.state === "recoverable" && (
@@ -390,7 +391,9 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
               </Button>
             ),
         )}
-        {id && !active && !readError && <p role="status">{t.connecting}</p>}
+        {id && !active && readError === undefined && (
+          <p role="status">{t.connecting}</p>
+        )}
       </PanelSection>
       {active && (
         <PanelSection title={t.progress}>

@@ -82,7 +82,7 @@ export function ProjectReviewLinks({
     text: string;
     revision: Links["revision"];
   }>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>();
   useSyncExternalStore(author.subscribeCommands, author.commandsVersion);
   const original = author.originalCommand();
 
@@ -97,7 +97,7 @@ export function ProjectReviewLinks({
               : next,
           );
       } catch (cause) {
-        if (!signal.aborted) setError(failureText(cause));
+        if (!signal.aborted) setError(cause);
       }
     },
     [operations, projectId],
@@ -110,7 +110,7 @@ export function ProjectReviewLinks({
   }, [refresh]);
 
   async function settle(start: () => Promise<unknown> | undefined) {
-    setError("");
+    setError(undefined);
     try {
       const attempt = start();
       if (!attempt) return;
@@ -119,13 +119,13 @@ export function ProjectReviewLinks({
       edit(undefined);
       await refresh(context.signal);
     } catch (cause) {
-      if (!context.signal.aborted) setError(failureText(cause));
+      if (!context.signal.aborted) setError(cause);
     }
   }
 
   return (
     <PanelSection title={t("links")}>
-      {error && <p role="alert">{error}</p>}
+      {error !== undefined && <p role="alert">{failureText(error, t)}</p>}
       {links && links.links.length > 0 && (
         <ul>
           {links.links.map((reference) => (
@@ -185,7 +185,7 @@ export function ProjectReviewLinks({
               type="button"
               onClick={() => {
                 edit(undefined);
-                setError("");
+                setError(undefined);
                 void refresh(context.signal);
               }}
               disabled={original !== undefined}

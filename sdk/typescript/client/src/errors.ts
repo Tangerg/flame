@@ -102,6 +102,12 @@ export class RpcConnectionError extends RpcTransportError {
   }
 }
 
+/** What the Runtime itself said about a failure, in reply to a call or to an HTTP request. */
+export function runtimeFailure(error: unknown): FailureData | undefined {
+  if (error instanceof RpcError) return error.data;
+  if (error instanceof RpcTransportError) return error.problem?.failure;
+}
+
 /** A valid change missed its predecessor. Discard previews and request a new snapshot. */
 export class SessionGapError extends Error {
   readonly requestId?: string;

@@ -11,7 +11,7 @@ import { MotionConfig } from "motion/react";
 import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
 import { useMotionScale, useUiFontSize } from "@/lib/appearance";
 import { queryClient } from "@/lib/queryClient";
-import { ApplicationCalloutLabels } from "./calloutLabels";
+import { ApplicationWordings } from "./wordings";
 
 // Both the application root and separately owned native component roots use
 // these pure presentation providers. Starting the private UI kernel stays in App.
@@ -35,7 +35,7 @@ export function ApplicationSurface({
         <FontScaleProvider fontSize={fontSize}>
           <CodeHighlighting>
             <FileIconContext value={fileIconGlyph}>
-              <ApplicationCalloutLabels>{content}</ApplicationCalloutLabels>
+              <ApplicationWordings>{content}</ApplicationWordings>
             </FileIconContext>
           </CodeHighlighting>
         </FontScaleProvider>

@@ -59,9 +59,6 @@ export const zhTW: Record<string, string> = {
   "providers.role.unlisted": "目前的模型未收錄在目錄中。",
   "providers.setup.done": "供應商已就緒。關閉設定即可返回——你的草稿仍在。",
   "providers.roles.heading": "模型角色",
-  "rpcError.invalid_credentials":
-    "供應商拒絕了該 API 金鑰——請在供應商設定裡檢查。",
-  "rpcError.timeout": "請求模型供應商逾時——檢查網路後重試。",
   title: "模型供應商",
   "providers.embedding.noPreset": "已設定的供應商未提供預設的嵌入模型。",
 };

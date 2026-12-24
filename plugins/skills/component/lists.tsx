@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
-import { type Translate } from "@flame/component-sdk";
+import { SnapshotStatus, type Translate } from "@flame/component-sdk";
 import { BookOpen } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
   ListRow,
-  Notice,
   PanelSection,
   RecordButton,
   RecordExcerpt,
@@ -48,19 +47,11 @@ function List<T extends Described>({
   const shown = items?.filter((item) => matches(item, query));
   return (
     <>
-      {error && (
-        <Notice
-          status="danger"
-          title={t(items ? "common.outOfDate" : "read.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: reading.reload,
-            isPending: reading.loading,
-          }}
-        >
-          {error}
-        </Notice>
-      )}
+      <SnapshotStatus
+        snapshot={{ ...reading, value: items, error }}
+        failed={t("read.failed")}
+        t={t}
+      />
       {shown &&
         (shown.length ? (
           children(shown)

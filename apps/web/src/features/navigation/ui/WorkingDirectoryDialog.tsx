@@ -16,7 +16,7 @@ import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
 import { type DirectorySelection } from "@/features/navigation/application/workingDirectoryPicker";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useT } from "@/lib/i18n/index";
-import { describeRpcError } from "@/lib/rpcErrors";
+import { rpcErrorText } from "@/lib/rpcErrors";
 
 export function WorkingDirectoryDialog() {
   const selection = useWorkingDirectory().useSelection();
@@ -43,7 +43,7 @@ function FolderDialog({
         error.kind !== "folder" && (
           <Notice status="danger">
             {error.kind === "request"
-              ? (describeRpcError(error.cause) ?? t("runtime.connection.unavailable"))
+              ? (rpcErrorText(error.cause) ?? t("runtime.connection.unavailable"))
               : t("session.error.chooseWorkingDirectory")}
           </Notice>
         )

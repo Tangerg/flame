@@ -43,7 +43,7 @@ export function ReadFailure({
       title={retained && t("common.outOfDate")}
       action={{ label: t("common.retry"), onClick: retry }}
     >
-      {failureText(error)}
+      {failureText(error, t)}
     </Notice>
   );
 }
@@ -79,12 +79,12 @@ export function CommandFeedback({
           isPending: command.checking,
         }}
       >
-        {failureText(command.error)}
+        {failureText(command.error, t)}
       </Notice>
     );
   if (!feedback) return null;
   if (feedback.kind === "error")
-    return <Notice status="danger">{failureText(feedback.error)}</Notice>;
+    return <Notice status="danger">{failureText(feedback.error, t)}</Notice>;
   const { status, message } =
     OUTCOMES[feedback.kind === "tested" ? feedback.outcome : feedback.kind];
   return <Notice status={status}>{t(message)}</Notice>;

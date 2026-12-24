@@ -53,14 +53,13 @@ export function NotificationSettings({
     channel.authorization,
   );
   const [preferences, setPreferences] = useState(readPreferences);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<unknown>();
   const permissionHintId = useId();
   const failed = useCallback(
     (failure: unknown) => {
-      if (!context.signal.aborted)
-        setError(failureText(failure, t("settings.failed")));
+      if (!context.signal.aborted) setError(failure);
     },
-    [context.signal, t],
+    [context.signal],
   );
   useEffect(() => {
     const refreshAuthorization = () => {
@@ -101,9 +100,9 @@ export function NotificationSettings({
       : t(`settings.notifications.authorization.${authorization}`);
   return (
     <>
-      {error && (
+      {error !== undefined && (
         <div role="alert">
-          <RecordBody>{error}</RecordBody>
+          <RecordBody>{failureText(error, t, t("settings.failed"))}</RecordBody>
         </div>
       )}
       <PanelSection title={t("settings.background")}>

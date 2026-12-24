@@ -2,7 +2,6 @@ import { createMessageSave } from "@/app/messageSave";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { createGoals } from "@/features/goal/application/goals";
 import { GoalProvider } from "@/features/goal/public/goals";
-import { ApplicationCalloutLabels } from "@/app/calloutLabels";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { ThemeProvider } from "@/features/theme/public/theme";
 import { createNotifications } from "@/features/notifications/adapters/notifications";
@@ -150,29 +149,27 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
   function ApplicationContext({ children }: { children: ReactNode }) {
     return (
       <GoalProvider value={goals.access}>
-        <ApplicationCalloutLabels>
-          <ThemeProvider value={theme.access}>
-            <RuntimeProvider value={connection.access}>
-              <agent.Provider>
-                <ComposerProvider value={composer.access}>
-                  <WorkspaceProvider value={workspace.access}>
-                    <WorkingDirectoryProvider value={directory.access}>
-                      <ProjectsProvider value={projects.access}>
-                        <MessageSaveContext value={messageSave}>
-                          <NotificationProvider value={notifications.access}>
-                            <InstalledPluginsProvider value={installedPlugins.access}>
-                              {children}
-                            </InstalledPluginsProvider>
-                          </NotificationProvider>
-                        </MessageSaveContext>
-                      </ProjectsProvider>
-                    </WorkingDirectoryProvider>
-                  </WorkspaceProvider>
-                </ComposerProvider>
-              </agent.Provider>
-            </RuntimeProvider>
-          </ThemeProvider>
-        </ApplicationCalloutLabels>
+        <ThemeProvider value={theme.access}>
+          <RuntimeProvider value={connection.access}>
+            <agent.Provider>
+              <ComposerProvider value={composer.access}>
+                <WorkspaceProvider value={workspace.access}>
+                  <WorkingDirectoryProvider value={directory.access}>
+                    <ProjectsProvider value={projects.access}>
+                      <MessageSaveContext value={messageSave}>
+                        <NotificationProvider value={notifications.access}>
+                          <InstalledPluginsProvider value={installedPlugins.access}>
+                            {children}
+                          </InstalledPluginsProvider>
+                        </NotificationProvider>
+                      </MessageSaveContext>
+                    </ProjectsProvider>
+                  </WorkingDirectoryProvider>
+                </WorkspaceProvider>
+              </ComposerProvider>
+            </agent.Provider>
+          </RuntimeProvider>
+        </ThemeProvider>
       </GoalProvider>
     );
   }

@@ -90,7 +90,7 @@ function PageImage({
     id: string;
     url?: string;
     size?: PixelSize;
-    error?: string;
+    error?: unknown;
   }>();
   const { operations, signal } = state;
   useEffect(() => {
@@ -113,8 +113,7 @@ function PageImage({
         });
       })
       .catch((error: unknown) => {
-        if (!lifetime.aborted)
-          setRead({ id: asset.id, error: failureText(error) });
+        if (!lifetime.aborted) setRead({ id: asset.id, error });
       });
     return () => {
       request.abort();
@@ -132,15 +131,20 @@ function PageImage({
   const current = read?.id === asset.id ? read : undefined;
   return (
     <RecordGroup aria-label={t("common.page", { page })}>
-      {!current?.url && !current?.error && (
+      {!current?.url && current?.error === undefined && (
         <Metadata role="status">{t("preview.loading")}</Metadata>
       )}
-      {current?.error && <Callout kind="warning">{current.error}</Callout>}
+      {current?.error !== undefined && (
+        <Callout kind="warning">{failureText(current.error, t)}</Callout>
+      )}
       {current?.url && (
         <RecordGroup
           onLoadCapture={loaded}
           onErrorCapture={() =>
-            setRead({ id: asset.id, error: t("preview.imageFailed") })
+            setRead({
+              id: asset.id,
+              error: new Error(t("preview.imageFailed")),
+            })
           }
         >
           <EvidenceImage

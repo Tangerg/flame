@@ -9,6 +9,7 @@ export const zhTW: Record<string, string> = {
   "common.retry": "重試",
   "common.loading": "正在載入…",
   "common.outOfDate": "無法重新讀取，顯示的可能不是最新內容。",
+  "common.failed": "操作未能完成。",
   "common.commandUnknown": "上一條命令的結果未知，核對後才能繼續。",
   "common.checkResult": "核對結果",
   "common.search": "搜尋",

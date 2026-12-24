@@ -178,7 +178,7 @@ export function CreateForm({
         },
       );
     } catch (cause) {
-      if (!state.signal.aborted) setError(failureText(cause));
+      if (!state.signal.aborted) setError(failureText(cause, t));
     }
   }
 
@@ -288,7 +288,7 @@ export function CreateForm({
                   });
                   setError(undefined);
                 } catch (cause) {
-                  setError(failureText(cause));
+                  setError(failureText(cause, t));
                 }
               }}
               variant="ghost"

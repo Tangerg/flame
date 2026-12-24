@@ -1,4 +1,4 @@
-import type { Translate } from "@flame/component-sdk";
+import { problemText, type Translate } from "@flame/component-sdk";
 import type { ItemBody, Outcome, TokenUsage } from "@flame/runtime-client/wire";
 import type { Fact } from "@flame/ui";
 import type { ObservationRow } from "./evidence";
@@ -9,8 +9,11 @@ import { duration, readable, type RecordEntry } from "./recordFacts";
 function outcomeProblems(outcome: Outcome | undefined, t: Translate) {
   switch (outcome?.kind) {
     case "failed":
-    case "timedOut":
-      return [outcome.problem.message];
+    case "timedOut": {
+      const { code, message } = outcome.problem;
+      const text = problemText(outcome.problem, t);
+      return message === code || message === text ? [text] : [text, message];
+    }
     case "canceled":
       return [outcome.detail];
     case "lost":

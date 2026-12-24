@@ -1,4 +1,4 @@
-import { failureText, type WorkbenchContext } from "@flame/component-sdk";
+import type { WorkbenchContext } from "@flame/component-sdk";
 import { asSessionId, RpcError } from "@flame/runtime-client";
 import type { Request, Run } from "@flame/runtime-client/wire";
 
@@ -41,10 +41,8 @@ export async function readWorkInboxRuns(
       }),
   ]);
   signal.throwIfAborted();
-  const failures = new Set(
-    checked.flatMap((result) =>
-      result.status === "rejected" ? [failureText(result.reason)] : [],
-    ),
+  const failures = checked.flatMap((result): unknown[] =>
+    result.status === "rejected" ? [result.reason] : [],
   );
 
   const sessionIds = new Set([
@@ -60,7 +58,7 @@ export async function readWorkInboxRuns(
     } catch (error) {
       signal.throwIfAborted();
       if (!(error instanceof RpcError && error.data.code === "not_found"))
-        failures.add(failureText(error));
+        failures.push(error);
     }
   }
   return {
@@ -75,6 +73,6 @@ export async function readWorkInboxRuns(
       state,
       title: titles.get(run.sessionId),
     })),
-    failures: [...failures],
+    failures,
   };
 }

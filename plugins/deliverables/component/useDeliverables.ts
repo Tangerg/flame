@@ -8,7 +8,6 @@ import {
 } from "react";
 import {
   CursorPager,
-  failureText,
   useContextState,
   contributionTopic,
   observeRuntimeSnapshot,
@@ -131,7 +130,7 @@ export function useDeliverables(context: WorkbenchContext) {
     [setNotice, signal],
   );
   const fail = useCallback(
-    (error: unknown) => tell({ kind: "error", text: failureText(error) }),
+    (error: unknown) => tell({ kind: "error", error }),
     [tell],
   );
 

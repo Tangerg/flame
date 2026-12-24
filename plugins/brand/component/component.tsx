@@ -51,7 +51,7 @@ export function Brand({ context, locale }: PluginComponentProps) {
   const copy = useCopy(hex, t("copyHex"));
   const saving = useRef(false);
   const [savingID, setSavingID] = useState<string>();
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<unknown>();
 
   async function download(asset: (typeof assets)[number]) {
     if (saving.current || context.signal.aborted) return;
@@ -65,7 +65,7 @@ export function Brand({ context, locale }: PluginComponentProps) {
         bytes: pngBytes(asset.source),
       });
     } catch (error) {
-      if (!context.signal.aborted) setFailure(failureText(error));
+      if (!context.signal.aborted) setFailure(error);
     } finally {
       saving.current = false;
       if (!context.signal.aborted) setSavingID(undefined);
@@ -74,9 +74,9 @@ export function Brand({ context, locale }: PluginComponentProps) {
 
   return (
     <>
-      {failure && (
+      {failure !== undefined && (
         <p role="alert">
-          {t("downloadFailed")} {failure}
+          {t("downloadFailed")} {failureText(failure, t)}
         </p>
       )}
       <PanelSection title={t("assets")}>

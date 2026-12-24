@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import {
+  SnapshotStatus,
   useRuntimeSnapshot,
   useSessionOpener,
   type Translate,
@@ -77,7 +78,7 @@ export function SkillDocument({
   ...text
 }: TextProps & { context: WorkbenchContext; skill: Skill }) {
   // The list follows the file; its next version is read here once it is listed.
-  const { value, error, loading, reload } = useRuntimeSnapshot(
+  const reading = useRuntimeSnapshot(
     context,
     [],
     (signal) =>
@@ -92,23 +93,10 @@ export function SkillDocument({
       ),
     skill.version,
   );
+  const { value } = reading;
   return (
     <>
-      {error ? (
-        <Notice
-          status="danger"
-          title={t(value ? "common.outOfDate" : "document.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: reload,
-            isPending: loading,
-          }}
-        >
-          {error}
-        </Notice>
-      ) : (
-        !value && <p role="status">{t("common.loading")}</p>
-      )}
+      <SnapshotStatus snapshot={reading} failed={t("document.failed")} t={t} />
       {value && (
         <SkillText
           {...value}

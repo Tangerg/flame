@@ -14,6 +14,7 @@ export {
   SessionGapError,
   RpcTransportError,
   RpcCancellationError,
+  runtimeFailure,
 } from "./errors";
 export { asItemId, asRunId, asSessionId } from "./ids";
 export type { ItemId, RunId, SessionId } from "./ids";

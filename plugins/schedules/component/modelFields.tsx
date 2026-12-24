@@ -25,7 +25,7 @@ const DEFAULT = "default";
 interface Offered {
   models: ModelInfo[];
   /** Providers whose models could not be read, with the reason. */
-  failed: ReadonlyMap<string, string>;
+  failed: ReadonlyMap<string, unknown>;
 }
 
 export function ModelFields({
@@ -52,7 +52,7 @@ export function ModelFields({
         signal,
       );
       const failed = new Map(
-        failures.map(({ provider, error }) => [provider, failureText(error)]),
+        failures.map(({ provider, error }) => [provider, error]),
       );
       const kept = previous?.models.filter(({ provider }) =>
         failed.has(provider),
@@ -66,11 +66,13 @@ export function ModelFields({
   const efforts = [...(model?.capabilities.efforts ?? [])];
   if (value.reasoningEffort && !efforts.includes(value.reasoningEffort))
     efforts.push(value.reasoningEffort);
-  const problems = reading.error
-    ? [reading.error]
-    : [...(failed ?? [])].map(
-        ([provider, reason]) => `${providerDisplayName(provider)}: ${reason}`,
-      );
+  const problems =
+    reading.error !== undefined
+      ? [failureText(reading.error, t)]
+      : [...(failed ?? [])].map(
+          ([provider, reason]) =>
+            `${providerDisplayName(provider)}: ${failureText(reason, t)}`,
+        );
   const missing =
     chosen !== DEFAULT && !model && failed && !failed.has(value.provider);
   return (

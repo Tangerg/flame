@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState } from "react";
 import {
+  SnapshotStatus,
   useSessionOpener,
   useTranslator,
   type PluginComponentProps,
@@ -148,20 +149,7 @@ function SchedulesPanel({
       <p role="status" {...stylex.props(vocab.spoken)}>
         {schedules.said}
       </p>
-      {!items && !reading.error && <p role="status">{t("common.loading")}</p>}
-      {reading.error && (
-        <Notice
-          status="danger"
-          title={t(items ? "common.outOfDate" : "read.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: reading.reload,
-            isPending: reading.loading,
-          }}
-        >
-          {reading.error}
-        </Notice>
-      )}
+      <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
       {!inDialog && !beside && notice}
       {items && shown && (
         <ScheduleList

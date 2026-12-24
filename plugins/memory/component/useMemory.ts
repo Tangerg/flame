@@ -104,7 +104,9 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
   const read = reading.value;
   // The other scope's memories stand until this one's have been read.
   const items =
-    read?.subject === subject || !reading.error ? read?.items : undefined;
+    read?.subject === subject || reading.error === undefined
+      ? read?.items
+      : undefined;
 
   const [task, setTask] = useContextState<Task>(context);
   const [sent, setSent] = useContextState<Sent>(context);
@@ -121,7 +123,7 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
       return { text: t(REFUSED[code]), conflict: code === REVISION_CONFLICT };
     return {
       title: t("change.failed"),
-      text: failureText(error),
+      text: failureText(error, t),
       unknown: mutationSettlementIsUnknown(error),
     };
   }

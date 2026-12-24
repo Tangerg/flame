@@ -178,7 +178,7 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                   : undefined
               }
             >
-              {failureText(error.cause)}
+              {failureText(error.cause, t)}
             </Notice>
           )}
         </>

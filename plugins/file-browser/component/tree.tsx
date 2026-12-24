@@ -261,6 +261,7 @@ function DirectoryFeedback({
         <p role="alert">
           {failureText(
             directory.error,
+            t,
             t(last ? "refreshFailed" : "readFailed"),
           )}
         </p>
@@ -548,7 +549,7 @@ function FilteredTree() {
       status={
         error ? (
           <>
-            <p role="alert">{failureText(error, t("searchFailed"))}</p>
+            <p role="alert">{failureText(error, t, t("searchFailed"))}</p>
             <Button onClick={() => void refetch()} variant="ghost" size="sm">
               {t("common.retry")}
             </Button>
@@ -837,7 +838,7 @@ function TreeViewport() {
                 void files
                   .reveal?.(menuPath)
                   .catch((error: unknown) =>
-                    setFailure(failureText(error, t("revealFailed"))),
+                    setFailure(failureText(error, t, t("revealFailed"))),
                   )
               }
             >

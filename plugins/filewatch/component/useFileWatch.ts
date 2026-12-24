@@ -162,12 +162,12 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
       setSaid(t(settings.trigger ? "said.saved" : "said.stopped"));
     } catch (error) {
       setProblem({
-        text: failureText(error),
+        text: failureText(error, t),
         unknown: mutationSettlementIsUnknown(error),
       });
       if (error instanceof OperationFailure && error.code === REVISION_CONFLICT)
         await adoptLatest().catch((cause) =>
-          setProblem({ text: failureText(cause) }),
+          setProblem({ text: failureText(cause, t) }),
         );
     }
   }

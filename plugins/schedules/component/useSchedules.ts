@@ -122,7 +122,7 @@ export function useSchedules(
       return { text: t(REFUSED[code]), conflict: code === REVISION_CONFLICT };
     return {
       title: t(method === METHODS.runNow ? "run.failed" : "change.failed"),
-      text: failureText(error),
+      text: failureText(error, t),
       unknown: mutationSettlementIsUnknown(error),
     };
   }

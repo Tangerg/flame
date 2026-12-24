@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import type { WorkbenchContext, Translate } from "@flame/component-sdk";
+import {
+  failureText,
+  problemText,
+  type WorkbenchContext,
+  type Translate,
+} from "@flame/component-sdk";
 import { asSessionId } from "@flame/runtime-client";
 import type { Outcome } from "@flame/runtime-client/wire";
 import {
@@ -32,11 +37,11 @@ import { listWork, readWork } from "./work";
 
 type InboxProps = { context: WorkbenchContext; t: Translate };
 
-function outcomeDetail(outcome?: Outcome) {
+function outcomeDetail(t: Translate, outcome?: Outcome) {
   switch (outcome?.kind) {
     case "failed":
     case "timedOut":
-      return outcome.problem.message;
+      return problemText(outcome.problem, t);
     case "canceled":
     case "lost":
       return outcome.detail;
@@ -63,7 +68,10 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
   const hasRuns = Boolean(
     runs.value?.requests.length || runs.value?.issues.length,
   );
-  const failures = runs.error ? [runs.error] : (runs.value?.failures ?? []);
+  const failed = runs.error === undefined ? runs.value?.failures : [runs.error];
+  const failures = [
+    ...new Set(failed?.map((failure) => failureText(failure, t))),
+  ];
 
   return (
     <Panel
@@ -139,7 +147,9 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
         )}
       </PanelSection>
       <PanelSection title={t("inboxProjects")}>
-        {projects.error && <Metadata role="alert">{projects.error}</Metadata>}
+        {projects.error !== undefined && (
+          <Metadata role="alert">{failureText(projects.error, t)}</Metadata>
+        )}
         {projects.value?.map((project) => (
           <Disclosure key={project.id}>
             <Disclosure.Heading>
@@ -155,7 +165,7 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
             </Disclosure.Content>
           </Disclosure>
         ))}
-        {!projects.error && !projects.value?.length && (
+        {projects.error === undefined && !projects.value?.length && (
           <Metadata>
             {t(projects.value ? "inboxNoProjects" : "loading")}
           </Metadata>
@@ -183,11 +193,12 @@ function RunReview({ context, t, runId }: InboxProps & { runId: string }) {
     [context.runtime, runId],
   );
   const { value, error } = useInboxRead(context, runTopics, read);
-  if (error) return <Metadata role="alert">{error}</Metadata>;
+  if (error !== undefined)
+    return <Metadata role="alert">{failureText(error, t)}</Metadata>;
   if (!value) return <Metadata>{t("loading")}</Metadata>;
   const { run, session } = value;
   const state = workInboxAttention(run);
-  const problem = outcomeDetail(run.outcome);
+  const problem = outcomeDetail(t, run.outcome);
   return (
     <RecordGroup>
       <RecordBody>
@@ -233,7 +244,8 @@ function ProjectReview({
     [context.runtime, operations, project],
   );
   const { value, error } = useInboxRead(context, researchTopics, read);
-  if (error) return <Metadata role="alert">{error}</Metadata>;
+  if (error !== undefined)
+    return <Metadata role="alert">{failureText(error, t)}</Metadata>;
   if (!value) return <Metadata>{t("loading")}</Metadata>;
   const notices = researchNotices(project, value.claims, value.materials, t);
   for (const work of value.work) {

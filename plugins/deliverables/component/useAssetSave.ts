@@ -1,9 +1,5 @@
 import { useCallback, useMemo } from "react";
-import {
-  failureText,
-  useContextState,
-  type WorkbenchContext,
-} from "@flame/component-sdk";
+import { useContextState, type WorkbenchContext } from "@flame/component-sdk";
 import { METHODS } from "../contracts/methods";
 import type { Asset, Notice } from "./types";
 import type { DeliverableOperations } from "./operations";
@@ -59,8 +55,7 @@ export function useAssetSave(
         if (!signal.aborted)
           tell({ kind: "save", result, filename: asset.filename });
       } catch (error) {
-        if (!lifetime.aborted)
-          tell({ kind: "error", text: failureText(error) });
+        if (!lifetime.aborted) tell({ kind: "error", error });
       } finally {
         saving.active = false;
         saving.controller = undefined;

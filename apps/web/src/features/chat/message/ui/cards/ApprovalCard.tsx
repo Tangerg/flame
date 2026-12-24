@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useLayoutEffect, useRef } from "react";
 import { motion } from "motion/react";
+import { runtimeFailure } from "@flame/runtime-client";
 import type { ApprovalPreview } from "@flame/runtime-client/wire";
 import { describeApprovalSubject } from "@/features/agent/public/approvalPolicy";
 import { type ApprovalRequest } from "@/features/agent/public/hitl";
@@ -10,7 +11,7 @@ import { useMotion } from "@/lib/motion";
 import { Icon, Surface } from "@/ui/index";
 import { retainDraftFocus } from "@/ui/agent/index";
 import { Button, ButtonGroup, Dropdown, isImeKey, vocab } from "@flame/ui";
-import { describeRpcError, runtimeFailure } from "@/lib/rpcErrors";
+import { rpcErrorText } from "@/lib/rpcErrors";
 import { useApprovalCardActions } from "../../application/approvalCardActions";
 import { ApprovalArgsEditor } from "./ApprovalArgsEditor";
 import { ApprovalProposal } from "./ApprovalProposal";
@@ -114,7 +115,7 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
   const editing = !!editor.draft;
   const conflict = !!review?.conflicts.length;
   const failureCode = failure && runtimeFailure(failure.error)?.code;
-  const failureText = failure && (describeRpcError(failure.error) ?? t("approval.preview.failed"));
+  const failureText = failure && (rpcErrorText(failure.error) ?? t("approval.preview.failed"));
   const argumentError =
     editing && (failureCode === "edit_forbidden" || failureCode === "invalid_params");
   const returning = useRef(false);

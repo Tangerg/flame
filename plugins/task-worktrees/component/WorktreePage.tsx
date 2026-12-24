@@ -266,7 +266,7 @@ export function WorktreePage({
         <>
           {session?.error !== undefined && (
             <Notice status="danger" title={t("sessionFailed")}>
-              {failureText(session.error)}
+              {failureText(session.error, t)}
             </Notice>
           )}
           {feedback}

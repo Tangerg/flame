@@ -37,7 +37,7 @@ export function ReadFailure({
       title={title ?? (read.data !== undefined && t("common.outOfDate"))}
       action={{ label: t("common.retry"), onClick: retry }}
     >
-      {failureText(read.error)}
+      {failureText(read.error, t)}
     </Notice>
   );
 }
@@ -79,7 +79,7 @@ export function CommandFeedback({
           isPending: command.checking,
         }}
       >
-        {failureText(command.error)}
+        {failureText(command.error, t)}
       </Notice>
     );
   if (feedback?.kind === "error") {
@@ -89,7 +89,7 @@ export function CommandFeedback({
       isErrorType(error, "source_changed");
     return (
       <Notice status="danger" title={refusalTitle}>
-        {changed ? t("mcp.refused.changed") : failureText(error)}
+        {changed ? t("mcp.refused.changed") : failureText(error, t)}
       </Notice>
     );
   }

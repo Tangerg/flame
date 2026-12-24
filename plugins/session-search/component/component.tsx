@@ -95,7 +95,7 @@ interface Catalog {
     workspaces: readonly Workspace[];
     readAt: number;
   };
-  failure?: { detail?: string; retrying?: boolean };
+  failure?: { error?: unknown; retrying?: boolean };
 }
 
 export function SessionSearch({ context, locale }: PluginComponentProps) {
@@ -111,7 +111,7 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const queryRef = useRef<HTMLInputElement>(null);
-  const [openFailure, setOpenFailure] = useContextState<{ detail?: string }>(
+  const [openFailure, setOpenFailure] = useContextState<{ error?: unknown }>(
     context,
   );
   const [catalog, setCatalog] = useContextState<Catalog>(context);
@@ -127,7 +127,7 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
     [snapshot, t],
   );
   const problem = openFailure
-    ? { message: t("unavailable"), detail: openFailure.detail }
+    ? { message: t("unavailable"), error: openFailure.error }
     : catalog?.failure
       ? {
           message: snapshot
@@ -138,7 +138,7 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
                 }).format(snapshot.readAt),
               })
             : t("failed"),
-          detail: catalog.failure.detail,
+          error: catalog.failure.error,
         }
       : undefined;
 
@@ -157,10 +157,10 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
     const stop = new AbortController();
     const watching = AbortSignal.any([signal, stop.signal]);
     let previousRead: AbortController | undefined;
-    const fail = (reason?: unknown) =>
+    const fail = (error?: unknown) =>
       setCatalog((current) => ({
         snapshot: current?.snapshot,
-        failure: { detail: failureText(reason, "") || undefined },
+        failure: { error },
       }));
     const refresh = () => {
       previousRead?.abort();
@@ -227,10 +227,10 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
           {t("common.retry")}
         </Button>
       </div>
-      {problem.detail && (
+      {problem.error !== undefined && (
         <details>
           <summary>{t("common.technicalDetails")}</summary>
-          <p style={styles.failureDetails}>{problem.detail}</p>
+          <p style={styles.failureDetails}>{failureText(problem.error, t)}</p>
         </details>
       )}
     </div>
@@ -267,11 +267,9 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
               key: id,
               onSelect: () => {
                 if (!openSession) return;
-                const unavailable = (failure?: unknown) => {
+                const unavailable = (error?: unknown) => {
                   if (signal.aborted) return;
-                  setOpenFailure({
-                    detail: failureText(failure, "") || undefined,
-                  });
+                  setOpenFailure({ error });
                   setOpen(true);
                 };
                 void openSession(id).then((outcome) => {

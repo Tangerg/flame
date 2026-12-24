@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import {
   failureText,
+  problemText,
   useSessionOpener,
   type Translate,
   type WorkbenchContext,
@@ -78,7 +79,7 @@ export function History({
   }, [shown]);
   return (
     <>
-      {runs.error && (
+      {runs.error !== undefined && (
         <Notice
           status="warning"
           title={t("history.unread")}
@@ -88,7 +89,7 @@ export function History({
             isPending: runs.loading,
           }}
         >
-          {runs.error}
+          {failureText(runs.error, t)}
         </Notice>
       )}
       {Array.from(days, ([day, entries]) => (
@@ -207,7 +208,7 @@ function ObservationRow({
             title={title}
             problem={
               run?.outcome?.kind === "failed"
-                ? run.outcome.problem.message
+                ? problemText(run.outcome.problem, t)
                 : undefined
             }
           />
@@ -230,7 +231,7 @@ function Capture({
 }) {
   const [read, setRead] = useState<{
     capture?: MethodOutputs[typeof METHODS.event]["capture"];
-    error?: string;
+    error?: unknown;
   }>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -240,7 +241,7 @@ function Capture({
         if (!reader.signal.aborted) setRead({ capture });
       },
       (error) => {
-        if (!reader.signal.aborted) setRead({ error: failureText(error) });
+        if (!reader.signal.aborted) setRead({ error });
       },
     );
     return () => reader.abort();
@@ -250,7 +251,7 @@ function Capture({
     <RecordGroup>
       {problem && <RecordBody>{problem}</RecordBody>}
       {!read && <p role="status">{t("common.loading")}</p>}
-      {error && (
+      {error !== undefined && (
         <Notice
           status="danger"
           action={{
@@ -258,7 +259,7 @@ function Capture({
             onClick: () => setAttempt((current) => current + 1),
           }}
         >
-          {error}
+          {failureText(error, t)}
         </Notice>
       )}
       {capture?.kind === "resync" && (

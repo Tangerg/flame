@@ -10,6 +10,7 @@ export const de: Record<string, string> = {
   "common.loading": "Wird geladen…",
   "common.outOfDate":
     "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
+  "common.failed": "Der Vorgang konnte nicht abgeschlossen werden.",
   "common.commandUnknown":
     "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",
   "common.checkResult": "Ergebnis prüfen",

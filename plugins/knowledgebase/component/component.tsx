@@ -112,7 +112,7 @@ function useResearchRead<K extends typeof readClaim | typeof readMaterial>(
   method: K,
   request: MethodInputs[K] | undefined,
   refresh: number,
-  onError: (message: string) => void,
+  onError: (error: unknown) => void,
   matches: (request: MethodInputs[K], displayed: MethodOutputs[K]) => boolean,
 ) {
   const [read, setRead] = useState<{
@@ -139,7 +139,7 @@ function useResearchRead<K extends typeof readClaim | typeof readMaterial>(
           setRead({ operations, refresh, request, value });
       },
       (failure) => {
-        if (!reader.signal.aborted) onError(failureText(failure));
+        if (!reader.signal.aborted) onError(failure);
       },
     );
     return () => reader.abort();
@@ -181,7 +181,7 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
   const [read, setRead] = useState<{
     id: string;
     project?: Project;
-    error?: string;
+    error?: unknown;
   }>();
   useEffect(
     () =>
@@ -212,8 +212,7 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
           if (!reader.signal.aborted) setRead({ id: projectId, project });
         },
         (error) => {
-          if (!reader.signal.aborted)
-            setRead({ id: projectId, error: failureText(error) });
+          if (!reader.signal.aborted) setRead({ id: projectId, error });
         },
       );
     return () => reader.abort();
@@ -235,8 +234,8 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
           arrival={arrival}
           t={t}
         />
-      ) : read?.id === projectId && read?.error ? (
-        <p role="alert">{read.error}</p>
+      ) : read?.id === projectId && read?.error !== undefined ? (
+        <p role="alert">{failureText(read.error, t)}</p>
       ) : (
         <Metadata>{t(projectId ? "loading" : "chooseProject")}</Metadata>
       )}
@@ -272,7 +271,7 @@ function Research({
   });
   const [citedReading, setCitedReading] = useState<MaterialReading>();
   const [opened, setOpened] = useState<MethodInputs[typeof readClaim]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [retry, setRetry] = useState<() => void>();
@@ -387,7 +386,7 @@ function Research({
         ),
       )
       .catch((failure) => {
-        if (!signal.aborted) setError(failureText(failure));
+        if (!signal.aborted) setError(failure);
       });
     return () => subscription.abort();
   }, [context]);
@@ -417,7 +416,7 @@ function Research({
         setLoadedClaims(nextResults);
       },
       (failure) => {
-        if (!reader.signal.aborted) setError(failureText(failure));
+        if (!reader.signal.aborted) setError(failure);
       },
     );
     return () => reader.abort();
@@ -434,7 +433,7 @@ function Research({
       onSuccess(await pending);
       setRefresh((current) => current + 1);
     } catch (failure) {
-      setError(failureText(failure));
+      setError(failure);
       if (mutationSettlementIsUnknown(failure))
         setRetry(() => () => {
           void settle(pending.retry(), onSuccess);
@@ -482,7 +481,7 @@ function Research({
         },
       );
     } catch (failure) {
-      setError(failureText(failure));
+      setError(failure);
     } finally {
       setBusy(false);
     }
@@ -498,7 +497,7 @@ function Research({
 
   return (
     <>
-      {error && <p role="alert">{error}</p>}
+      {error !== undefined && <p role="alert">{failureText(error, t)}</p>}
       <ResearchInbox
         context={context}
         project={project.id}
@@ -1048,7 +1047,7 @@ function MoveMaterial({
 }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selection, setSelection] = useState<string>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<unknown>();
   useEffect(() => {
     const reader = new AbortController();
     void context
@@ -1063,12 +1062,12 @@ function MoveMaterial({
             setProjects(values.filter((value) => value.id !== project));
         },
         (failure) => {
-          if (!reader.signal.aborted) setError(failureText(failure));
+          if (!reader.signal.aborted) setError(failure);
         },
       );
     return () => reader.abort();
   }, [context.runtime, context.signal, context.track, project]);
-  if (error) return <p role="alert">{error}</p>;
+  if (error !== undefined) return <p role="alert">{failureText(error, t)}</p>;
   if (projects.length === 0) return null;
   return (
     <FormActions label={t("move")}>

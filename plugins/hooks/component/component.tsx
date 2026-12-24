@@ -40,14 +40,14 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 type Read = {
   loading: boolean;
   accepted?: { result: HookCatalog; workspaceId: string };
-  error?: string;
+  error?: unknown;
 };
 // One trust command at a time; an unknown settlement keeps its original
 // command until a check through the same idempotency key settles it.
 type Command = {
   original: MutationPromise<HookCatalog>;
   running: boolean;
-  unknown?: string;
+  unknown?: unknown;
 };
 const literal = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 
@@ -57,10 +57,10 @@ export function Hooks({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const [read, setRead] = useState<Read>({ loading: true });
   const reading = useRef<AbortController>(undefined);
-  const [observationError, setObservationError] = useState<string>();
+  const [observationError, setObservationError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
   const [command, setCommand] = useState<Command>();
-  const [commandError, setCommandError] = useState<string>();
+  const [commandError, setCommandError] = useState<unknown>();
   const refresh = useCallback(
     async (workspaceId: string) => {
       if (componentSignal.aborted) return;
@@ -77,11 +77,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
           setRead({ loading: false, accepted: { result, workspaceId } });
       } catch (error) {
         if (!signal.aborted)
-          setRead((previous) => ({
-            ...previous,
-            loading: false,
-            error: failureText(error),
-          }));
+          setRead((previous) => ({ ...previous, loading: false, error }));
       }
     },
     [runtime, track, componentSignal],
@@ -104,16 +100,12 @@ export function Hooks({ context, locale }: PluginComponentProps) {
             topics: [{ name: "hooks", workspaceId: id }],
           },
           () => void refresh(id),
-          (error) => setObservationError(failureText(error)),
+          setObservationError,
         );
       },
       (error) => {
         if (!signal.aborted)
-          setRead((previous) => ({
-            ...previous,
-            loading: false,
-            error: failureText(error),
-          }));
+          setRead((previous) => ({ ...previous, loading: false, error }));
       },
     );
     return () => {
@@ -131,7 +123,8 @@ export function Hooks({ context, locale }: PluginComponentProps) {
   ]);
 
   function retry() {
-    if (observationError || !read.accepted) setAttempt((value) => value + 1);
+    if (observationError !== undefined || !read.accepted)
+      setAttempt((value) => value + 1);
     else void refresh(read.accepted.workspaceId);
   }
 
@@ -148,11 +141,11 @@ export function Hooks({ context, locale }: PluginComponentProps) {
         setCommand({
           original: command.original,
           running: false,
-          unknown: failureText(error),
+          unknown: error,
         });
       else {
         setCommand(undefined);
-        setCommandError(failureText(error));
+        setCommandError(error);
       }
     }
   }
@@ -170,7 +163,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
       );
       return observe({ original, running: true }, original);
     } catch (error) {
-      setCommandError(failureText(error));
+      setCommandError(error);
     }
   }
   function check(command: Command) {
@@ -184,21 +177,21 @@ export function Hooks({ context, locale }: PluginComponentProps) {
   return (
     <>
       {read.loading && !snapshot && <p role="status">{t("common.loading")}</p>}
-      {readError && (
+      {readError !== undefined && (
         <Notice
           status="danger"
           title={t(snapshot ? "common.outOfDate" : "read.failed")}
           action={{ label: t("common.retry"), onClick: retry }}
         >
-          {readError}
+          {failureText(readError, t)}
         </Notice>
       )}
-      {commandError && (
+      {commandError !== undefined && (
         <Notice status="danger" title={t("error.trust")}>
-          {commandError}
+          {failureText(commandError, t)}
         </Notice>
       )}
-      {command?.unknown && (
+      {command?.unknown !== undefined && (
         <Notice
           status="warning"
           title={t("common.commandUnknown")}
@@ -208,7 +201,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
             isPending: command.running,
           }}
         >
-          {command.unknown}
+          {failureText(command.unknown, t)}
         </Notice>
       )}
       {snapshot &&

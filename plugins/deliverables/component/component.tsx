@@ -192,9 +192,12 @@ function Workspace({ context, locale }: PluginComponentProps) {
         locale={locale}
         t={t}
       />
-      {state.link?.status === "failed" && (
+      {state.link && state.link.status !== "opening" && (
         <Callout kind="warning">
-          {t("link.unavailable")} {state.link.message}
+          {t("link.unavailable")}{" "}
+          {state.link.status === "failed"
+            ? failureText(state.link.error, t)
+            : state.link.target}
         </Callout>
       )}
       <PendingCommands state={state} feedback={feedback} t={t} />
@@ -202,7 +205,9 @@ function Workspace({ context, locale }: PluginComponentProps) {
         hidden={!archiveOpen}
         style={archiveOpen ? { display: "contents" } : undefined}
       >
-        {catalogError && <Callout kind="warning">{catalogError}</Callout>}
+        {catalogError !== undefined && (
+          <Callout kind="warning">{failureText(catalogError, t)}</Callout>
+        )}
         <Disclosure>
           <Disclosure.Heading>
             <Disclosure.Trigger>
@@ -386,7 +391,7 @@ function ViewedRevision({
     state.context,
     document.revision.id,
   );
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<unknown>();
   if (viewed === undefined) return null;
   return (
     <>
@@ -398,15 +403,15 @@ function ViewedRevision({
             setViewed(checked);
             setError(undefined);
           } catch (failure) {
-            setError(failureText(failure));
+            setError(failure);
           }
         }}
       >
         {t("viewed.done")}
       </Checkbox>
-      {error && (
+      {error !== undefined && (
         <Callout kind="warning">
-          {t("viewed.failed")} {error}
+          {t("viewed.failed")} {failureText(error, t)}
         </Callout>
       )}
     </>
@@ -420,7 +425,8 @@ function useStudioDocument(state: DeliverablesState): DocumentRead | undefined {
   const [last, setLast] = useState(document);
   if (document && document !== last) setLast(document);
   if (document) return document;
-  return !state.read?.error && last?.document.id === state.selection?.id
+  return state.read?.error === undefined &&
+    last?.document.id === state.selection?.id
     ? last
     : undefined;
 }

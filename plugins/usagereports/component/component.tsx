@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
+import {
+  SnapshotStatus,
+  useTranslator,
+  type PluginComponentProps,
+} from "@flame/component-sdk";
 import { Trash } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -166,20 +170,7 @@ function Archive({
         </>
       }
     >
-      {!reports && !reading.error && <p role="status">{t("common.loading")}</p>}
-      {reading.error && (
-        <Notice
-          status="danger"
-          title={t(reports ? "common.outOfDate" : "read.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: reading.reload,
-            isPending: reading.loading,
-          }}
-        >
-          {reading.error}
-        </Notice>
-      )}
+      <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
       {reports &&
         (reports.length ? (
           <SavedReports

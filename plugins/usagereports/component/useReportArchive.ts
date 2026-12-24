@@ -77,7 +77,7 @@ export function useReportArchive(context: BoundContext, t: Translate) {
         text:
           error instanceof OperationFailure && error.code === ARCHIVE_CAPACITY
             ? t("capture.full", { max: LIMITS.maxReports })
-            : failureText(error),
+            : failureText(error, t),
         unknown: mutationSettlementIsUnknown(error),
       });
     }

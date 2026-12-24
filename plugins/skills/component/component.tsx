@@ -1,6 +1,10 @@
 import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
+import {
+  SnapshotStatus,
+  useTranslator,
+  type PluginComponentProps,
+} from "@flame/component-sdk";
 import { BookOpen } from "@flame/icons/react";
 import {
   Button,
@@ -163,24 +167,11 @@ export function Skills({ context, locale }: PluginComponentProps) {
           <p role="status" {...stylex.props(vocab.spoken)}>
             {skills.said}
           </p>
-          {reading.error && (
-            <Notice
-              status="danger"
-              title={t(lists ? "common.outOfDate" : "read.failed")}
-              action={{
-                label: t("common.retry"),
-                onClick: reading.reload,
-                isPending: reading.loading,
-              }}
-            >
-              {reading.error}
-            </Notice>
-          )}
+          <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
           {(opened || !beside) && feedback}
         </>
       }
     >
-      {!lists && !reading.error && <p role="status">{t("common.loading")}</p>}
       {lists &&
         (lists.off ? (
           <EmptyState

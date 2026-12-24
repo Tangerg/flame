@@ -1,4 +1,4 @@
-import { type Translate } from "@flame/component-sdk";
+import { failureText, type Translate } from "@flame/component-sdk";
 import { Refresh } from "@flame/icons/react";
 import {
   Button,
@@ -53,9 +53,9 @@ export function ConsoleHistory({
       }
     >
       {state.history?.loading && <p role="status">{t("history.reading")}</p>}
-      {state.history?.error && (
+      {state.history?.error !== undefined && (
         <div role="alert">
-          <RecordBody>{state.history.error}</RecordBody>
+          <RecordBody>{failureText(state.history.error, t)}</RecordBody>
         </div>
       )}
       {state.history?.value && !entries.length && (
@@ -117,14 +117,16 @@ export function ConsoleHistory({
                         {result.loading && (
                           <p role="status">{t("history.reading")}</p>
                         )}
-                        {result.error && (
+                        {result.error !== undefined && (
                           <div role="alert">
                             {result.value && (
                               <Callout kind="warning">
                                 {t("result.stale")}
                               </Callout>
                             )}
-                            <RecordBody>{result.error}</RecordBody>
+                            <RecordBody>
+                              {failureText(result.error, t)}
+                            </RecordBody>
                           </div>
                         )}
                         {result.value && (

@@ -1,5 +1,5 @@
 import { useState, type Ref } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -68,7 +68,7 @@ export function ArchiveReadStatus({
   read,
   t,
 }: {
-  read?: { loading: boolean; value?: unknown; error?: string };
+  read?: { loading: boolean; value?: unknown; error?: unknown };
   t: Translate;
 }) {
   return (
@@ -76,7 +76,9 @@ export function ArchiveReadStatus({
       {read?.loading && !read.value && (
         <Metadata role="status">{t("common.loading")}</Metadata>
       )}
-      {read?.error && <Callout kind="warning">{read.error}</Callout>}
+      {read?.error !== undefined && (
+        <Callout kind="warning">{failureText(read.error, t)}</Callout>
+      )}
     </>
   );
 }

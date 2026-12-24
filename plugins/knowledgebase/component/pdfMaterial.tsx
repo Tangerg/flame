@@ -1,10 +1,6 @@
 import { useState } from "react";
 import { projectNumber } from "@frame/sdk/json";
-import {
-  failureText,
-  type WorkbenchContext,
-  type Translate,
-} from "@flame/component-sdk";
+import { type WorkbenchContext, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Disclosure,
@@ -150,7 +146,7 @@ export function PDFPageActions({
   disabled: boolean;
   t: Translate;
   onSave: (correction: PageCorrection, onCommitted: () => void) => void;
-  onError: (error: string | undefined) => void;
+  onError: (error: unknown) => void;
 }) {
   const [draft, setDraft] = useState<PageCorrection>();
   const original = document?.document.pdf;
@@ -167,7 +163,7 @@ export function PDFPageActions({
             void openResearchDocument(context, original, event.currentTarget, {
               id: original.render,
               page,
-            })?.catch((cause) => onError(failureText(cause)));
+            })?.catch(onError);
           }}
           variant="ghost"
         >

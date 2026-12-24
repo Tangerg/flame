@@ -434,7 +434,7 @@ function CommandFeedback({
           isPending: command.checking,
         }}
       >
-        {command.error !== undefined && failureText(command.error)}
+        {command.error !== undefined && failureText(command.error, t)}
       </Notice>
     );
   if (command.phase === "sending" && command.operation === "create")
@@ -443,7 +443,7 @@ function CommandFeedback({
   const known = knownProblem(command, t);
   return (
     <Notice status="danger" title={known === undefined && t("failed")}>
-      {known ?? failureText(command.error)}
+      {known ?? failureText(command.error, t)}
     </Notice>
   );
 }

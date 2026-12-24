@@ -3,7 +3,7 @@ import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
-import { describeRpcError } from "@/lib/rpcErrors";
+import { rpcErrorText } from "@/lib/rpcErrors";
 
 import {
   type AgentSteerSubmission,
@@ -64,7 +64,7 @@ export function steerRunningTurn(
         if (owner.isCurrent())
           agentAccess.notifications.notify(
             "error",
-            describeRpcError(error) ?? t("session.error.steer"),
+            rpcErrorText(error) ?? t("session.error.steer"),
             { source: "session" },
           );
         throw error;
@@ -178,7 +178,7 @@ function observeSteer(
           if (owner.isCurrent())
             agentAccess.notifications.notify(
               "error",
-              describeRpcError(error) ?? t("session.error.steer"),
+              rpcErrorText(error) ?? t("session.error.steer"),
               { source: "session" },
             );
         }

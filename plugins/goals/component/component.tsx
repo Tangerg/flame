@@ -26,7 +26,7 @@ import {
 import { catalogs } from "./catalogs";
 
 type Edit = Pick<GoalEditorInput, "goalId" | "version"> & { draft: string };
-type Refusal = { reason: "stale" } | { reason: "other"; text: string };
+type Refusal = { reason: "stale" } | { reason: "other"; error: unknown };
 
 export function GoalEditor({
   context,
@@ -84,7 +84,7 @@ function ObjectiveEditor({
         setRefusal(
           isErrorType(error, "goal_stale")
             ? { reason: "stale" }
-            : { reason: "other", text: failureText(error, t("failed")) },
+            : { reason: "other", error },
         );
       }
     });
@@ -108,7 +108,9 @@ function ObjectiveEditor({
             title={t("edit")}
             feedback={
               refusal?.reason === "other" ? (
-                <Notice status="danger">{refusal.text}</Notice>
+                <Notice status="danger">
+                  {failureText(refusal.error, t, t("failed"))}
+                </Notice>
               ) : (
                 replaced && (
                   <Notice status="warning" title={t("conflict")}>

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { type Translate } from "@flame/component-sdk";
+import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -348,9 +348,9 @@ export function Inspector({
 }: {
   state: DeliverablesState;
   document: DocumentRead;
-  inspection: { value?: Inspection; error?: string };
+  inspection: { value?: Inspection; error?: unknown };
   catalog?: FormatCatalog;
-  catalogError?: string;
+  catalogError?: unknown;
   dateTime: Intl.DateTimeFormat;
   locale: string;
   preview?: ReactNode;
@@ -449,9 +449,11 @@ export function Inspector({
             )}
           </Toolbar>
           <Metadata>{t("export.help")}</Metadata>
-          {catalogError && <Callout kind="warning">{catalogError}</Callout>}
-          {inspection.error && (
-            <Callout kind="warning">{inspection.error}</Callout>
+          {catalogError !== undefined && (
+            <Callout kind="warning">{failureText(catalogError, t)}</Callout>
+          )}
+          {inspection.error !== undefined && (
+            <Callout kind="warning">{failureText(inspection.error, t)}</Callout>
           )}
           {inspection.value && (
             <>

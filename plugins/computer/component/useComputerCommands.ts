@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { isJSONObject, parseJSON } from "@frame/sdk/json";
-import { bindOperations, failureText } from "@flame/component-sdk";
+import { bindOperations } from "@flame/component-sdk";
 import { METHODS } from "../contracts/methods";
 import {
   METHODS as declarations,
@@ -28,7 +28,7 @@ const commandMethods = (Object.keys(declarations) as Method[]).filter(
 type Operations = ReturnType<
   typeof bindOperations<MethodInputs, MethodOutputs, MethodChunks>
 >;
-type CommandDetail = { target?: string; error?: string };
+type CommandDetail = { target?: string; error?: unknown };
 type ResourceCoordinates = {
   sessionId?: unknown;
   workerId?: unknown;
@@ -84,7 +84,8 @@ export function useComputerCommands(
     () => new Map(),
   );
   const [notice, setNotice] = useState<
-    { kind: "success"; method: CommandMethod } | { kind: "error"; text: string }
+    | { kind: "success"; method: CommandMethod }
+    | { kind: "error"; error: unknown }
   >();
 
   const updateDetail = useCallback((id: string, detail: CommandDetail) => {
@@ -123,10 +124,7 @@ export function useComputerCommands(
             setDetails((previous) => {
               const detail = previous.get(id);
               if (detail?.error !== undefined) return previous;
-              return new Map(previous).set(id, {
-                ...detail,
-                error: failureText(error),
-              });
+              return new Map(previous).set(id, { ...detail, error });
             });
         });
     }
@@ -171,12 +169,11 @@ export function useComputerCommands(
       await execute();
     } catch (error) {
       if (signal.aborted) return false;
-      const text = failureText(error);
       const retained = operations
         .commands(method)
         .find((command) => command.idempotencyKey === id);
-      if (retained?.state === "recoverable") updateDetail(id, { error: text });
-      else setNotice({ kind: "error", text });
+      if (retained?.state === "recoverable") updateDetail(id, { error });
+      else setNotice({ kind: "error", error });
       return false;
     }
     if (signal.aborted) return false;
@@ -201,8 +198,7 @@ export function useComputerCommands(
       updateDetail(result.idempotencyKey, { target });
       return await observe(result.idempotencyKey, method, () => result);
     } catch (error) {
-      if (!signal.aborted)
-        setNotice({ kind: "error", text: failureText(error) });
+      if (!signal.aborted) setNotice({ kind: "error", error });
       return false;
     }
   }
@@ -216,8 +212,7 @@ export function useComputerCommands(
       if (original?.state === "recoverable")
         await observe(id, original.method, () => original.recover(signal));
     } catch (error) {
-      if (!signal.aborted)
-        setNotice({ kind: "error", text: failureText(error) });
+      if (!signal.aborted) setNotice({ kind: "error", error });
     }
   }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type BrowserPreview,
   type BrowserPreviewState,
+  type Translate,
   type WorkbenchContext,
   failureText,
   useContextState,
@@ -9,7 +10,7 @@ import {
 
 export function useWebKit(
   context: WorkbenchContext,
-  unavailable: string,
+  t: Translate,
   received: (page: BrowserPreviewState) => void,
 ) {
   const active = useRef<AbortController | null>(null);
@@ -60,7 +61,7 @@ export function useWebKit(
     } catch (err) {
       if (!attempt.signal.aborted) {
         close();
-        setError(failureText(err, unavailable));
+        setError(failureText(err, t, t("unavailable")));
       }
     } finally {
       if (active.current === attempt) setOpening(false);
@@ -73,10 +74,10 @@ export function useWebKit(
       setError(undefined);
       void task.catch((err) => {
         if (lifetime && !lifetime.signal.aborted)
-          setError(failureText(err, unavailable));
+          setError(failureText(err, t, t("unavailable")));
       });
     },
-    [setError, unavailable],
+    [setError, t],
   );
   return {
     available: !!create,

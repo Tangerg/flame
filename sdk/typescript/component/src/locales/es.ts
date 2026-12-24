@@ -10,6 +10,7 @@ export const es: Record<string, string> = {
   "common.loading": "Cargando…",
   "common.outOfDate":
     "No se pudo actualizar. Lo que ves puede estar desactualizado.",
+  "common.failed": "No se pudo completar la operación.",
   "common.commandUnknown":
     "Se desconoce el resultado del último comando. Compruébalo para continuar.",
   "common.checkResult": "Comprobar el resultado",

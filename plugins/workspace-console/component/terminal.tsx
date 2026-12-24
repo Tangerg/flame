@@ -324,12 +324,6 @@ function TerminalPane({
   const terminal = useRef<Terminal | null>(null);
   const fit = useRef<FitAddon | null>(null);
   const lastSize = useRef<string>("");
-  const labels = {
-    unavailable: t("unavailable"),
-    stalled: t("stalled"),
-    share: t("terminal"),
-    composerUnavailable: t("composerUnavailable"),
-  };
   const { state, send, open, close } = useConsoleChannel(
     context,
     "terminal",
@@ -352,7 +346,7 @@ function TerminalPane({
         );
       }
     },
-    labels,
+    t,
   );
   const ready = state?.phase === "ready";
   const connectionButton = useRef<HTMLButtonElement>(null);
@@ -393,7 +387,7 @@ function TerminalPane({
     } catch (error) {
       if (!attempt.signal.aborted) {
         cancelReminder();
-        setFeedback(failureText(error, t("noNotify")));
+        setFeedback(failureText(error, t, t("noNotify")));
       }
     } finally {
       if (!attempt.signal.aborted) setAsking(false);
@@ -418,7 +412,7 @@ function TerminalPane({
       })
       .catch((error) => {
         if (!context.signal.aborted)
-          setFeedback(failureText(error, t("noNotify")));
+          setFeedback(failureText(error, t, t("noNotify")));
       });
   });
 

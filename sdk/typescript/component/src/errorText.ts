@@ -1,6 +1,35 @@
+import { RpcTransportError, runtimeFailure } from "@flame/runtime-client";
+import type { FailureData } from "@flame/runtime-client/wire";
+import type { Translate } from "./translate";
+
+const words = (t: Translate, code: string) => {
+  const key = `rpcError.${code}`;
+  const text = t(key);
+  return text === key ? undefined : text;
+};
+
+/** What a problem that the Runtime reports or has recorded means to the person. */
+export function problemText(problem: FailureData, t: Translate): string {
+  if (problem.plugin) return problem.plugin.message;
+  const { code, field, message } = problem;
+  // The Runtime often says no more than the code, and otherwise in English.
+  const text = words(t, code);
+  if (!text) return message;
+  // Of a rejected field only its own sentence tells what is wrong.
+  const detail =
+    code === "invalid_params" && message !== code ? message : field;
+  return detail ? `${text} (${detail})` : text;
+}
+
+/** Why something failed, whatever was thrown. */
 export function failureText(
   error: unknown,
-  fallback = "The operation could not be completed.",
+  t: Translate,
+  fallback = t("common.failed"),
 ): string {
-  return error instanceof Error ? error.message : fallback;
+  const problem = runtimeFailure(error);
+  if (problem) return problemText(problem, t);
+  const unanswered =
+    error instanceof RpcTransportError && words(t, "unreachable");
+  return unanswered || (error instanceof Error ? error.message : fallback);
 }

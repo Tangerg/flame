@@ -4,6 +4,7 @@ import {
   bindOperations,
   failureText,
   useContextState,
+  type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
@@ -178,23 +179,18 @@ export function useConsoleChannel(
   context: WorkbenchContext,
   surface: Surface,
   receive: (message: ConsoleEvent) => void,
-  labels: {
-    unavailable: string;
-    stalled: string;
-    share: string;
-    composerUnavailable: string;
-  },
+  t: Translate,
 ) {
   const active = useRef<AbortController | null>(null);
   const token = useRef<string | undefined>(undefined);
   const connection = useRef<WebSocket | null>(null);
-  const stalled = useRef(labels.stalled);
+  const stalled = useRef(t("stalled"));
   const onEvent = useRef(receive);
   const [state, setState] = useContextState<ChannelState>(context);
   useEffect(() => {
-    stalled.current = labels.stalled;
+    stalled.current = t("stalled");
     onEvent.current = receive;
-  }, [receive, labels.stalled]);
+  }, [receive, t]);
   useEffect(() => () => active.current?.abort(), [context.signal]);
 
   const send = useCallback(
@@ -253,7 +249,7 @@ export function useConsoleChannel(
           let displayedDocument: number | undefined;
           const events = consoleEvents(surface, () => {
             if (!signal.aborted)
-              setState({ phase: "closed", error: labels.unavailable });
+              setState({ phase: "closed", error: t("unavailable") });
             attempt.abort();
           });
           const closer = () => {
@@ -312,7 +308,7 @@ export function useConsoleChannel(
                         ? "read_terminal"
                         : "read_browser_page";
                     const accepted = context.composer?.addReference({
-                      label: labels.share,
+                      label: t(surface),
                       text:
                         "The user shared the live Dock " +
                         (surface === "terminal"
@@ -328,7 +324,7 @@ export function useConsoleChannel(
                       send({ type: "share", enabled: false });
                       setState({
                         phase: "ready",
-                        error: labels.composerUnavailable,
+                        error: t("composerUnavailable"),
                       });
                       break;
                     }
@@ -356,7 +352,7 @@ export function useConsoleChannel(
             } catch (error) {
               setState({
                 phase: "closed",
-                error: failureText(error, labels.unavailable),
+                error: failureText(error, t, t("unavailable")),
               });
               attempt.abort();
             }
@@ -376,7 +372,7 @@ export function useConsoleChannel(
                         (previous?.phase === "closed" ||
                         (e.wasClean && events.ready)
                           ? undefined
-                          : labels.unavailable),
+                          : t("unavailable")),
                     },
               );
             }
@@ -388,7 +384,7 @@ export function useConsoleChannel(
         if (!attempt.signal.aborted) {
           setState({
             phase: "closed",
-            error: failureText(error, labels.unavailable),
+            error: failureText(error, t, t("unavailable")),
           });
         }
       })

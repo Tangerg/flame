@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
-import { useRuntimeSnapshot, type Translate } from "@flame/component-sdk";
+import {
+  SnapshotStatus,
+  useRuntimeSnapshot,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   ConfirmDialog,
   type ConfirmDialogProps,
   Disclosure,
   Facts,
-  Notice,
   RecordButton,
   RecordGroup,
   RecordMeta,
@@ -106,29 +109,13 @@ export function SavedReport({
   fmt: Formatters;
 }) {
   // A saved report never changes, so there is nothing to follow.
-  const { value, error, loading, reload } = useRuntimeSnapshot(
-    context,
-    [],
-    (signal) => operations.query(METHODS.get, { id: header.id }, signal),
+  const reading = useRuntimeSnapshot(context, [], (signal) =>
+    operations.query(METHODS.get, { id: header.id }, signal),
   );
-  const summary = value?.summary;
+  const summary = reading.value?.summary;
   return (
     <>
-      {error ? (
-        <Notice
-          status="danger"
-          title={t("report.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: reload,
-            isPending: loading,
-          }}
-        >
-          {error}
-        </Notice>
-      ) : (
-        !summary && <p role="status">{t("common.loading")}</p>
-      )}
+      <SnapshotStatus snapshot={reading} failed={t("report.failed")} t={t} />
       {summary && (
         <>
           <RecordGroup aria-label={t("totals.label")}>

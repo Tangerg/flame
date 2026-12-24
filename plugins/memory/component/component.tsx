@@ -1,5 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
+import {
+  SnapshotStatus,
+  useTranslator,
+  type PluginComponentProps,
+} from "@flame/component-sdk";
 import {
   DialogPresence,
   Notice,
@@ -81,20 +85,11 @@ export function Memory({ context, locale }: PluginComponentProps) {
       <p role="status" {...stylex.props(vocab.spoken)}>
         {memory.said}
       </p>
-      {!items && !reading.error && <p role="status">{t("common.loading")}</p>}
-      {reading.error && (
-        <Notice
-          status="danger"
-          title={t(items ? "common.outOfDate" : "read.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: reading.reload,
-            isPending: reading.loading,
-          }}
-        >
-          {reading.error}
-        </Notice>
-      )}
+      <SnapshotStatus
+        snapshot={{ ...reading, value: items }}
+        failed={t("read.failed")}
+        t={t}
+      />
       {!task && !beside && notice}
       {items && shown && (
         <MemoryList
