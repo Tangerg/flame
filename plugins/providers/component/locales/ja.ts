@@ -1,76 +1,85 @@
 export const ja: Record<string, string> = {
-  "providers.unavailable": "プロバイダーを利用できません",
-  "providers.connection.remove": "保存済みの接続を削除",
-  "providers.connection.remove.title": "保存済みの接続を削除しますか？",
-  "providers.connection.remove.body":
-    "Flame は {{provider}} の保存済みベース URL と API キーを削除します。",
-  "providers.connection.removed": "保存済みの接続を削除しました。",
-  "providers.apiKey.replace": "API キーを置き換え…",
-  "providers.apiKey.clear": "保存済みキーを削除",
-  "providers.apiKey.clear.title": "保存済みキーを削除しますか？",
-  "providers.apiKey.clear.body":
-    "{{provider}} の保存済み API キーが失われます。再接続するには貼り付け直す必要があります。",
-  "providers.apiKey.aria": "{{provider}} の API キー",
-  "providers.baseUrl.mount":
-    "ゲートウェイのマウント先を入力してください。SDK は {{suffix}} を追加します。",
-  "providers.baseUrl.apiBase":
-    "ゲートウェイのバージョンパスを含む完全な API ベース URL を指定してください。",
-  "providers.baseUrl.appends":
-    "SDK は {{suffix}} を追加します。実際の API パスは {{path}} です。",
-  "providers.baseUrl.suffix":
-    "エンドポイントのパスは {{suffix}} で終わる必要があります。",
-  "providers.baseUrl.invalid":
-    "認証情報、クエリ、フラグメントを含まない HTTP(S) URL を入力してください。",
-  "providers.baseUrl.aria": "{{provider}} のベース URL",
-  "providers.key": "API キー設定済み",
-  "providers.testOutcome.unknown": "接続テストの結果は不明です。",
-  "providers.test": "テスト",
-  "providers.testing": "テスト中…",
-  "providers.connectionOk": "接続は正常です",
-  "providers.models.error": "モデルを読み込めませんでした。",
-  "providers.filter": "プロバイダーを検索…",
-  "providers.filter.clear": "プロバイダー検索をクリア",
-  "providers.filter.empty": "「{{query}}」に一致するプロバイダーはありません。",
-  "providers.configured": "設定済みのプロバイダー",
-  "providers.available": "追加できるプロバイダー",
-  "providers.empty": "プロバイダーがありません",
-  "providers.empty.sub":
-    "Runtime はサポートされている LLM プロバイダーを報告していません。",
-  "providers.managed": "管理対象",
-  "providers.unlink": "管理キーのリンクを解除",
-  "providers.unlink.title": "管理キーのリンクを解除しますか？",
-  "providers.unlink.body":
-    "{{provider}} の参照を削除します。管理キーは保持されます。",
-  "providers.fromEnv": "環境変数から",
-  "providers.utility.title": "補助モデル",
-  "providers.utility.desc": "要約、タイトル、事実抽出に使うモデルです。",
-  "providers.utility.main": "Runtime の既定モデルを使用",
-  "providers.embedding.title": "埋め込みモデル",
-  "providers.embedding.desc": "エージェントメモリのランキングを改善します。",
-  "providers.embedding.off": "オフ",
-  "providers.embedding.none":
-    "OpenAI など、埋め込みに対応したプロバイダーを追加してください。",
-  "providers.testOutcome.notConfigured":
-    "先にプロバイダーの設定を完了してください。",
-  "providers.testOutcome.failed":
-    "プロバイダーに接続できないか、テストリクエストが拒否されました。",
-  "providers.apiKey.label": "API キー",
-  "providers.baseUrl.label": "ベース URL",
-  "providers.baseUrl.labelRequired": "ベース URL · 必須",
-  "providers.baseUrl.required":
-    "このプロバイダーを保存するにはベース URL が必要です。",
-  "providers.saveAndTest": "保存してテスト",
-  "providers.saved": "保存しました",
-  "providers.role.loadError":
-    "この設定を読み込めないため、現在の値は不明です。",
-  "providers.role.stale":
-    "最後に取得した値を表示しています（更新に失敗しました）。",
-  "providers.notConfigured": "未設定",
-  "providers.role.unlisted": "現在のモデルはカタログに掲載されていません。",
-  "providers.setup.done":
-    "プロバイダーの準備ができました。設定を閉じると戻れます。下書きはそのままです。",
-  "providers.roles.heading": "モデルの役割",
   title: "モデルプロバイダー",
-  "providers.embedding.noPreset":
-    "設定済みのプロバイダーには、プリセットの埋め込みモデルがありません。",
+  "providers.search": "プロバイダーを検索",
+  "providers.search.none": "一致するプロバイダーはありません",
+  "providers.none": "有効なプラグインにモデルプロバイダーがありません",
+  "providers.unread": "プロバイダーを読み込めませんでした",
+  "providers.ready":
+    "プロバイダーの準備ができました。設定を閉じると戻れます。下書きはそのままです。",
+  "providers.said.saved": "保存しました。",
+  "providers.said.disconnected": "接続を削除しました。",
+  "providers.refused.changed":
+    "その間に変更されました。最新の内容を確認して、もう一度お試しください。",
+  "providers.group.configured": "設定済み",
+  "providers.group.available": "追加できるもの",
+  "providers.group.unavailable": "利用不可",
+  "providers.group.unavailable.reason":
+    "有効なプラグインでは提供されなくなりました。",
+  "providers.incomplete": "設定が未完了",
+  "providers.key.env": "キーは環境変数から",
+  "providers.key.managed": "管理対象のキー",
+  "providers.enable.named": "{{provider}} を使用",
+  "providers.actions": "{{provider}} のその他の操作",
+  "providers.connect": "接続",
+  "providers.connect.named": "{{provider}} に接続",
+  "providers.edit.title": "{{provider}} の接続を編集",
+  "providers.disconnect": "接続を削除",
+  "providers.disconnect.named": "{{provider}} の接続を削除",
+  "providers.disconnect.title": "{{provider}} の接続を削除しますか？",
+  "providers.disconnect.stored":
+    "API キーを含む保存済みの接続情報が削除されます。再接続するにはキーの入力が必要です。",
+  "providers.disconnect.managed":
+    "ここでは管理対象のキーを使用しなくなります。キー自体は残ります。",
+  "providers.disconnect.address": "保存済みのベース URL が削除されます。",
+  "providers.test": "接続をテスト",
+  "providers.test.again": "もう一度テスト",
+  "providers.test.running": "テスト中…",
+  "providers.test.reachable": "接続は正常です",
+  "providers.test.invalidCredentials":
+    "プロバイダーが API キーを受け付けませんでした。",
+  "providers.test.notConfigured":
+    "プロバイダーの設定が完了していないか、オフになっています。",
+  "providers.test.timedOut": "プロバイダーから時間内に応答がありませんでした。",
+  "providers.test.failed":
+    "プロバイダーに接続できないか、テストリクエストが拒否されました。",
+  "providers.test.unknown": "テストの結果は不明です。",
+  "providers.models.unread": "モデルを読み込めませんでした",
+  "providers.form.apiKey": "API キー",
+  "providers.form.apiKey.stored":
+    "キーは保存済みです。空欄のままにすると引き続き使用します。",
+  "providers.form.apiKey.managed":
+    "管理対象のキーを使用中です。空欄のままにすると引き続き使用します。",
+  "providers.form.apiKey.env":
+    "環境変数のキーを使用中です。ここに入力すると、そのキーに切り替わります。",
+  "providers.form.apiKey.missing": "API キーを入力してください。",
+  "providers.form.apiKey.retargeted":
+    "ベース URL が変わりました。API キーを入力し直してください。",
+  "providers.form.apiKey.refused":
+    "このキーは使用できません。キーとベース URL を確認してください。",
+  "providers.form.baseUrl": "ベース URL",
+  "providers.form.baseUrl.optional":
+    "ゲートウェイやプロキシを使う場合にのみ入力します。",
+  "providers.form.baseUrl.version":
+    "/v1 などのバージョンパスを含む、完全な API アドレスを入力してください。",
+  "providers.form.baseUrl.mount":
+    "{{suffix}} は不要です。リクエスト時に自動で追加されます。",
+  "providers.form.baseUrl.sends": "リクエストの送信先は {{address}} です。",
+  "providers.form.baseUrl.suffix":
+    "アドレスは {{suffix}} で終わる必要があります。",
+  "providers.form.baseUrl.missing": "ベース URL を入力してください。",
+  "providers.form.baseUrl.invalid":
+    "http:// または https:// で始まるアドレスを入力してください。ユーザー名、クエリ、フラグメントは使えません。",
+  "providers.roles": "モデルの役割",
+  "providers.role.unread": "読み込めませんでした",
+  "providers.role.off":
+    "このモデルは使用できません。プロバイダーが未接続か、オフになっています。",
+  "providers.role.unlisted": "プロバイダーのモデル一覧にありません。",
+  "providers.utility": "補助モデル",
+  "providers.utility.use": "要約、タイトル、事実の抽出に使います。",
+  "providers.utility.unset": "Runtime の既定モデル",
+  "providers.embedding": "埋め込みモデル",
+  "providers.embedding.use": "関連するメモリをより正確に見つけます。",
+  "providers.embedding.unset": "オフ",
+  "providers.embedding.none":
+    "先に、OpenAI など埋め込みモデルのあるプロバイダーに接続してください。",
 };

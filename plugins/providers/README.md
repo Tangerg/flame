@@ -22,8 +22,8 @@ selection.
    resolved against the exact admitted provider release and endpoint for
    chat, embeddings, discovery and probes. Unlinking removes the reference
    without deleting the operator’s key.
-2. Open the `model-providers` settings entry to save credentials, test the
-   connection and choose utility or embedding roles. A stored credential
+2. Open the `model-providers` settings entry to connect a provider and choose
+   the utility and embedding models. A stored credential
    takes precedence over `FLAME_APIKEY` for the launch provider.
    `FLAME_BASEURL` also scopes the process key to that endpoint. See
    [Runtime configuration](../../runtime/config/config.example.yaml).
@@ -37,9 +37,10 @@ such as `{"https://resource.openai.azure.com/openai/v1":["team-chat"]}`.
 Discovery matches the normalized origin and escaped path. Declare a resource
 once. Verification reads its `/openai/v1/models` endpoint.
 
-**Test connection** uses model discovery when supported. A successful empty
+Saving a connection tests it. **Test connection** repeats the test of what is
+saved. It uses model discovery when supported. A successful empty
 catalog confirms reachability. Stream-only profiles such as DeepSeek perform
-a model exchange using the default model. A probe describes the tested draft.
+a model exchange using the default model.
 Removing a saved connection clears its endpoint and API key in one command.
 Reconcile an uncertain write before editing that resource again.
 

@@ -9,7 +9,6 @@ export { reveal } from "@/ui/atoms/reveal";
 export { HiddenFileInput } from "@/ui/atoms/hidden-file-input";
 export { Loader } from "@/ui/atoms/loader";
 export { Gauge } from "@/ui/atoms/gauge";
-export { ProviderIcon } from "@/ui/atoms/provider-icon";
 export { ScrollArea } from "@/ui/atoms/scroll-area";
 export { SectionLabel } from "@/ui/atoms/section-label";
 export { SelectTrigger } from "@/ui/atoms/select-trigger";

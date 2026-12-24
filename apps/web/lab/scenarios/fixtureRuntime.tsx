@@ -18,6 +18,7 @@ import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { isVisualMcpState } from "./mcpArchive";
+import { isVisualProviderState } from "./providerArchive";
 import { isVisualSkillState } from "./skillArchive";
 import { isVisualMemoryState } from "./memoryArchive";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -261,6 +262,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualMcpState(requested) ? requested : undefined;
     };
 
+    const requestedProviders = () => {
+      const requested = query.get("providers");
+      return isVisualProviderState(requested) ? requested : undefined;
+    };
+
     const requestedScheduleCommand = () => {
       const requested = query.get("schedules");
       return isVisualScheduleCommand(requested) ? requested : undefined;
@@ -291,6 +297,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         skills: requestedSkills(),
         memory: requestedMemory(),
         mcp: requestedMcp(),
+        providers: requestedProviders(),
       });
       const client = createFlameClient(transport, { capabilities: () => capabilities });
       await loadPluginsForTest(

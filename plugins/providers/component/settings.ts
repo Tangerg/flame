@@ -1,115 +1,95 @@
 import {
   mutationSettlementIsUnknown,
-  type WorkbenchContext,
-  type ComponentSource,
   observeRuntimeSnapshot,
+  type ComponentSource,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
   readConfiguredModelCatalog,
-  type WorkbenchRuntime,
   type ModelCatalog,
   type MutationPromise,
+  type WorkbenchRuntime,
 } from "@flame/runtime-client";
-import type { Provider, Probe, RoleModel } from "@flame/runtime-client/wire";
-import { ProviderCredentialsDraft } from "./draft";
+import type {
+  Probe,
+  Provider,
+  RoleModel,
+  UpdateProviderRequest,
+} from "@flame/runtime-client/wire";
+import type { ProviderEdit } from "./edit";
 
-type SettingsContext = Pick<
+export type SettingsContext = Pick<
   WorkbenchContext,
   "component" | "runtime" | "runtimeIdentity" | "signal" | "track"
 >;
 
-export type Feedback =
-  | { kind: "saved" }
-  | { kind: "connectionRemoved" }
-  | { kind: "tested"; outcome: Probe["state"] }
-  | { kind: "error"; error: unknown };
-export type ConnectionRemoval = "key" | "connection";
-export type Command =
-  | { phase: "running" }
-  /** It was never answered. `checking` asks what became of it. */
-  | { phase: "unknown"; error: unknown; checking?: boolean };
-export type Read<T> =
-  | { readonly phase: "loading"; readonly data?: T }
-  | { readonly phase: "failed"; readonly data?: T; readonly error: unknown }
-  | { readonly phase: "ready"; readonly data: T };
-interface Results {
+export interface Read<T> {
+  readonly value?: T;
+  /** The last read failed. An earlier value stands. */
+  readonly error?: unknown;
+  readonly loading: boolean;
+}
+
+export type RoleKind = RoleModel["role"];
+const ROLES = ["utility", "embedding"] as const satisfies readonly RoleKind[];
+
+interface Values {
   providers: Provider[];
   models: ModelCatalog;
   utility: RoleModel;
   embedding: RoleModel;
 }
-type ReadKey = keyof Results;
+type Reads = { readonly [K in keyof Values]: Read<Values[K]> };
 
-const ROLE_KINDS = ["utility", "embedding"] as const;
-export type RoleKind = (typeof ROLE_KINDS)[number];
+/** A command until it has worked. */
+export type Command =
+  | { readonly phase: "running" }
+  | { readonly phase: "refused"; readonly error: unknown }
+  | {
+      /** It was never answered. */
+      readonly phase: "unknown";
+      readonly error: unknown;
+      readonly isChecking: boolean;
+      /** Asks what became of it. */
+      check(context: SettingsContext): Promise<boolean>;
+    };
 
-function isRoleKind(resource: string): resource is RoleKind {
-  return (ROLE_KINDS as readonly string[]).includes(resource);
-}
-interface Snapshot {
-  readonly providers: Read<Provider[]>;
-  readonly models: Read<ModelCatalog>;
-  readonly utility: Read<RoleModel>;
-  readonly embedding: Read<RoleModel>;
-  readonly observationFailure?: { readonly error: unknown };
-  readonly drafts: ReadonlyMap<string, ProviderCredentialsDraft>;
+interface Snapshot extends Reads {
+  /** The page no longer hears of changes. */
+  readonly unwatched?: unknown;
+  /** By provider ID, model role or tested version. */
   readonly commands: ReadonlyMap<string, Command>;
-  readonly feedback: ReadonlyMap<string, Feedback>;
-  readonly probing: ReadonlySet<string>;
-}
-interface CommandObservation {
-  read(recover: boolean, context: SettingsContext): Promise<() => void>;
-  readonly submission?: CredentialSubmission;
+  /** By tested version, so a changed provider has none. */
+  readonly outcomes: ReadonlyMap<string, Probe["state"]>;
 }
 
-interface CredentialSubmission {
-  readonly providerId: string;
-  readonly revision: symbol | undefined;
-  settle(): void;
-}
+export const testOf = ({ id, version }: Provider) => `${id}@${version}`;
 
-type TrackedCommand = Command & { readonly observation: CommandObservation };
-
-interface SettingsState extends Omit<Snapshot, "commands"> {
-  readonly commands: ReadonlyMap<string, TrackedCommand>;
-}
-
-export const providerResource = (id: string) =>
-  JSON.stringify(["provider", id]);
-
-function loadingSnapshot(): SettingsState {
-  return {
-    providers: { phase: "loading" },
-    models: { phase: "loading" },
-    utility: { phase: "loading" },
-    embedding: { phase: "loading" },
-    drafts: new Map(),
-    commands: new Map(),
-    feedback: new Map(),
-    probing: new Set(),
-  };
-}
+const UNREAD = { loading: true } as const;
+const initial = (): Snapshot => ({
+  providers: UNREAD,
+  models: UNREAD,
+  utility: UNREAD,
+  embedding: UNREAD,
+  commands: new Map(),
+  outcomes: new Map(),
+});
 
 export class ProviderSettings {
-  readonly #runtimeIdentity: object;
-  readonly #component: ComponentSource["component"];
-  readonly #signal: AbortSignal;
+  readonly #source: ComponentSource;
   readonly #listeners = new Set<() => void>();
-  readonly #reads = new Map<ReadKey, AbortController>();
-  #snapshot = loadingSnapshot();
+  readonly #reads = new Map<keyof Values, AbortController>();
+  #snapshot = initial();
 
   constructor(source: ComponentSource) {
     source.signal.throwIfAborted();
-    this.#runtimeIdentity = source.runtimeIdentity;
-    this.#component = source.component;
-    this.#signal = source.signal;
-    this.#signal.addEventListener(
+    this.#source = source;
+    source.signal.addEventListener(
       "abort",
       () => {
-        for (const controller of this.#reads.values()) controller.abort();
+        for (const read of this.#reads.values()) read.abort();
         this.#reads.clear();
-        this.#snapshot = loadingSnapshot();
-        this.#publish();
+        this.#update(initial());
       },
       { once: true },
     );
@@ -123,382 +103,254 @@ export class ProviderSettings {
 
   observe(context: SettingsContext) {
     this.#assert(context);
-    if (this.#snapshot.observationFailure) {
-      this.#snapshot = { ...this.#snapshot, observationFailure: undefined };
-      this.#publish();
-    }
+    // What an earlier visit was told has been read.
+    this.#update({
+      unwatched: undefined,
+      outcomes: new Map(),
+      commands: new Map(
+        [...this.#snapshot.commands].filter(
+          ([, { phase }]) => phase !== "refused",
+        ),
+      ),
+    });
     return observeRuntimeSnapshot(
       {
         runtime: context.runtime,
-        signal: AbortSignal.any([context.signal, this.#signal]),
+        signal: AbortSignal.any([context.signal, this.#source.signal]),
         track: context.track,
       },
       { topics: [{ name: "models" }] },
-      (signal) => this.refresh(context, signal),
-      (error) => {
-        this.#snapshot = { ...this.#snapshot, observationFailure: { error } };
-        this.#publish();
+      (signal) => {
+        for (const key of ["providers", "models", ...ROLES] as const)
+          this.read(context, key, signal);
       },
+      (error) => this.#update({ unwatched: error }),
     );
   }
 
-  refresh(context: SettingsContext, signal = context.signal) {
-    for (const key of ["providers", "models", ...ROLE_KINDS] as const)
-      this.refreshRead(context, key, signal);
-  }
-
-  refreshRead<K extends ReadKey>(
+  read<K extends keyof Values>(
     context: SettingsContext,
     key: K,
     parent = context.signal,
   ) {
-    if (this.#signal.aborted || context.signal.aborted || parent.aborted)
+    if (this.#source.signal.aborted || context.signal.aborted || parent.aborted)
       return;
     this.#assert(context);
-    this.#cancelRead(key);
+    this.#reads.get(key)?.abort();
     const controller = new AbortController();
     this.#reads.set(key, controller);
     const signal = AbortSignal.any([
       controller.signal,
-      this.#signal,
+      this.#source.signal,
       context.signal,
       parent,
     ]);
-    this.#snapshot = {
-      ...this.#snapshot,
-      [key]: { phase: "loading", data: this.#snapshot[key].data },
-    };
-    this.#publish();
-    void context.track(async () => {
-      try {
-        const data = await readers[key](context.runtime, signal);
-        if (signal.aborted) return;
-        const previous = this.#snapshot.providers.data;
-        this.#snapshot = {
-          ...this.#snapshot,
-          [key]: { phase: "ready", data },
-        };
-        if (key === "providers" && previous) {
-          const next = this.#snapshot.providers.data;
-          const drafts = new Map(this.#snapshot.drafts);
-          for (const row of previous) {
-            const current = next?.find(({ id }) => id === row.id);
-            const source = row.profile?.source;
-            const selected = current?.profile?.source;
-            if (
-              !selected ||
-              selected.installationId !== source?.installationId ||
-              selected.release !== source.release ||
-              selected.contributionId !== source.contributionId
-            ) {
-              drafts.delete(row.id);
-              this.#feedback(providerResource(row.id));
-            }
-          }
-          this.#snapshot = { ...this.#snapshot, drafts };
-        }
-      } catch (error) {
-        if (!signal.aborted)
-          this.#snapshot = {
-            ...this.#snapshot,
-            [key]: { phase: "failed", data: this.#snapshot[key].data, error },
-          };
-      } finally {
+    this.#show(key, { ...this.#read(key), loading: true });
+    void context
+      .track(() => READERS[key](context.runtime, signal))
+      .then(
+        (value): Read<Values[K]> => ({ value, loading: false }),
+        (error: unknown): Read<Values[K]> => ({
+          value: this.#read(key).value,
+          error,
+          loading: false,
+        }),
+      )
+      .then((read) => {
         if (this.#reads.get(key) === controller) this.#reads.delete(key);
-        if (!signal.aborted) this.#publish();
-      }
+        if (!signal.aborted) this.#show(key, read);
+      });
+  }
+
+  /** Saves a connection, then finds out whether it works. */
+  async save(context: SettingsContext, edit: ProviderEdit): Promise<boolean> {
+    const request = edit.toUpdate();
+    return (
+      !request ||
+      this.#change(context, request, (context, provider) => {
+        if (provider.enabled && provider.configured)
+          void this.test(context, provider);
+      })
+    );
+  }
+
+  setEnabled(
+    context: SettingsContext,
+    { id, version }: Provider,
+    enabled: boolean,
+  ) {
+    return this.#change(context, { provider: id, version, enabled });
+  }
+
+  /** Takes away what is saved for a provider: its key and its address. */
+  disconnect(context: SettingsContext, { id, version }: Provider) {
+    return this.#change(context, {
+      provider: id,
+      version,
+      credential: { op: "clear" },
+      baseUrl: null,
     });
   }
 
-  edit(
-    context: SettingsContext,
-    provider: Provider,
-    draft: ProviderCredentialsDraft,
-  ) {
-    this.#assert(context);
-    const resource = providerResource(provider.id);
-    // A value equal to the current provider may be a correction to a pending save.
-    const savingCredentials =
-      this.#snapshot.commands.get(resource)?.observation.submission !==
-      undefined;
-    this.#storeDraft(
-      provider.id,
-      savingCredentials ? draft : draft.rebase(provider),
-    );
-    this.#feedback(resource);
-    this.#publish();
-  }
-
-  save(
-    context: SettingsContext,
-    provider: Provider,
-    submitted: ProviderCredentialsDraft,
-  ) {
-    this.#assert(context);
-    if (this.#snapshot.probing.has(provider.id)) return Promise.resolve(false);
-    return this.#save(context, provider, submitted);
-  }
-
-  #save(
-    context: SettingsContext,
-    provider: Provider,
-    submitted: ProviderCredentialsDraft,
-    applied?: (value: Provider) => void,
-  ) {
-    return this.#command(
+  test(context: SettingsContext, provider: Provider) {
+    const tested = testOf(provider);
+    const { id, version } = provider;
+    return this.#send(
       context,
-      providerResource(provider.id),
-      () => context.runtime.providers.update(submitted.toUpdate(provider)),
-      {
-        providerId: provider.id,
-        revision: submitted.revision,
-        settle: () => {
-          const current = this.#snapshot.drafts.get(provider.id) ?? submitted;
-          this.#storeDraft(provider.id, current.settle(submitted));
-          if (current.revision === submitted.revision)
-            this.#feedback(providerResource(provider.id), { kind: "saved" });
-        },
-      },
-      applied,
-    );
-  }
-
-  removeSaved(
-    context: SettingsContext,
-    selection: Provider,
-    removal: ConnectionRemoval,
-  ) {
-    const provider = selection.id;
-    this.#assert(context);
-    if (this.#snapshot.probing.has(provider)) return Promise.resolve(false);
-    const resource = providerResource(provider);
-    const revision = this.#snapshot.drafts.get(provider)?.revision;
-    const connection = removal === "connection";
-    return this.#command(
-      context,
-      resource,
-      () =>
-        context.runtime.providers.update({
-          provider,
-          version: selection.version,
-          credential: { op: "clear" },
-          ...(connection ? { baseUrl: null } : {}),
+      tested,
+      () => context.runtime.providers.test({ provider: id, version }),
+      (_, { state }) =>
+        this.#update({
+          outcomes: new Map(this.#snapshot.outcomes).set(tested, state),
         }),
-      connection
-        ? {
-            providerId: provider,
-            revision,
-            settle: () => {
-              if (this.#snapshot.drafts.get(provider)?.revision === revision)
-                this.#feedback(resource, { kind: "connectionRemoved" });
-            },
-          }
-        : undefined,
     );
-  }
-
-  /** What became of the last command stops speaking once its reader moves on. */
-  dismissFeedback(resource: string) {
-    this.#feedback(resource);
-    this.#publish();
   }
 
   setRole(context: SettingsContext, next: RoleModel) {
-    return this.#command(context, next.role, () =>
-      context.runtime.models.setRole(next),
+    const { role, version } = next;
+    return this.#send(
+      context,
+      role,
+      () => context.runtime.models.setRole(next),
+      (context, saved) => {
+        if (this.#snapshot[role].value?.version === version)
+          this.#show(role, { value: saved, loading: false });
+        this.read(context, role);
+      },
     );
   }
 
-  async test(
+  /** Its last command is under way or unanswered, which holds back the next one. */
+  isHeld(resource: string): boolean {
+    const phase = this.#snapshot.commands.get(resource)?.phase;
+    return phase === "running" || phase === "unknown";
+  }
+
+  /** Why a command was refused no longer matters once its reader moves on. */
+  dismissRefusal(resource: string) {
+    if (this.#snapshot.commands.get(resource)?.phase === "refused")
+      this.#command(resource);
+  }
+
+  // An answer stands until the next read. It replaces only the version its command
+  // was sent for, because a read may have seen more by the time it arrives.
+  #change(
     context: SettingsContext,
-    provider: Provider,
-    draft: ProviderCredentialsDraft,
+    request: UpdateProviderRequest,
+    changed?: (context: SettingsContext, provider: Provider) => void,
   ) {
-    this.#assert(context);
-    const resource = providerResource(provider.id);
-    if (
-      this.#snapshot.commands.has(resource) ||
-      this.#snapshot.probing.has(provider.id)
-    )
-      return;
-    const probing = new Set(this.#snapshot.probing).add(provider.id);
-    this.#snapshot = { ...this.#snapshot, probing };
-    this.#feedback(resource);
-    this.#publish();
-    const revision = this.#snapshot.drafts.get(provider.id)?.revision;
-    let version = provider.version;
-    try {
-      if (
-        draft.dirty(provider) &&
-        !(await this.#save(context, provider, draft, (saved) => {
-          version = saved.version;
-        }))
-      )
-        return;
-      context.signal.throwIfAborted();
-      this.#feedback(resource);
-      this.#publish();
-      await this.#command(
-        context,
-        resource,
-        () =>
-          context.runtime.providers.test({ provider: provider.id, version }),
-        undefined,
-        (result) => {
-          if (this.#snapshot.drafts.get(provider.id)?.revision === revision)
-            this.#feedback(resource, { kind: "tested", outcome: result.state });
-        },
-      );
-    } catch (error) {
-      if (
-        !this.#signal.aborted &&
-        !context.signal.aborted &&
-        this.#snapshot.drafts.get(provider.id)?.revision === revision
-      )
-        this.#feedback(resource, { kind: "error", error });
-    } finally {
-      if (!this.#signal.aborted) {
-        const probing = new Set(this.#snapshot.probing);
-        probing.delete(provider.id);
-        this.#snapshot = { ...this.#snapshot, probing };
-        this.#publish();
-      }
-    }
+    return this.#send(
+      context,
+      request.provider,
+      () => context.runtime.providers.update(request),
+      (context, provider) => {
+        const { providers } = this.#snapshot;
+        this.#show("providers", {
+          ...providers,
+          value: providers.value?.map((other) =>
+            other.id === provider.id && other.version === request.version
+              ? provider
+              : other,
+          ),
+        });
+        this.read(context, "providers");
+        changed?.(context, provider);
+      },
+    );
   }
 
-  recover(context: SettingsContext, resource: string) {
-    this.#assert(context);
-    const command = this.#snapshot.commands.get(resource);
-    if (command?.phase !== "unknown" || command.checking) return;
-    return this.#observe(context, resource, {
-      ...command,
-      checking: true,
-    });
-  }
-
-  #command<T>(
+  /** Resolves to whether the command worked. */
+  #send<T>(
     context: SettingsContext,
     resource: string,
     execute: () => MutationPromise<T>,
-    submission?: CredentialSubmission,
-    applied?: (result: T) => void,
-  ) {
+    accept: (context: SettingsContext, answer: T) => void,
+  ): Promise<boolean> {
     this.#assert(context);
-    if (this.#snapshot.commands.has(resource)) return Promise.resolve(false);
-    this.#feedback(resource);
-    try {
-      const original = context.track(execute);
-      const observation: CommandObservation = {
-        submission,
-        async read(recover, observer) {
-          const result = await (recover
-            ? observer.track(() => original.retry({ signal: observer.signal }))
-            : original);
-          return () => applied?.(result);
-        },
-      };
-      return this.#observe(context, resource, {
-        phase: "running",
-        observation,
-      });
-    } catch (error) {
-      this.#feedback(resource, { kind: "error", error });
-      this.#publish();
-      return Promise.resolve(false);
-    }
-  }
-
-  async #observe(
-    context: SettingsContext,
-    resource: string,
-    command: TrackedCommand,
-  ) {
-    const { observation } = command;
-    const recover = command.phase === "unknown";
-    this.#setCommand(resource, command);
-    this.#publish();
-    let apply: () => void;
-    try {
-      apply = await observation.read(recover, context);
-    } catch (error) {
-      if (this.#snapshot.commands.get(resource) !== command) return false;
-      if (
-        mutationSettlementIsUnknown(error) ||
-        (recover && context.signal.aborted)
-      )
-        this.#setCommand(resource, { phase: "unknown", observation, error });
-      else {
-        const submitted = observation.submission;
-        if (
-          !submitted ||
-          this.#snapshot.drafts.get(submitted.providerId)?.revision ===
-            submitted.revision
-        )
-          this.#feedback(resource, { kind: "error", error });
-        this.#setCommand(resource);
+    if (this.isHeld(resource)) return Promise.resolve(false);
+    const original = context.track(execute);
+    const unanswered = (error: unknown, isChecking = false): Command => ({
+      phase: "unknown",
+      error,
+      isChecking,
+      check: (context) => {
+        this.#assert(context);
+        return settle(
+          context,
+          context.track(() => original.retry({ signal: context.signal })),
+          unanswered(error, true),
+        );
+      },
+    });
+    const settle = async (
+      context: SettingsContext,
+      answer: Promise<T>,
+      command: Command,
+    ) => {
+      this.#command(resource, command);
+      const isCurrent = () => this.#snapshot.commands.get(resource) === command;
+      let value: T;
+      try {
+        value = await answer;
+      } catch (error) {
+        if (!isCurrent()) return false;
+        const isUnanswered =
+          mutationSettlementIsUnknown(error) ||
+          (command.phase === "unknown" && context.signal.aborted);
+        this.#command(
+          resource,
+          isUnanswered ? unanswered(error) : { phase: "refused", error },
+        );
+        return false;
       }
-      this.#publish();
-      return false;
-    }
-    if (this.#snapshot.commands.get(resource) !== command) return false;
-    this.#setCommand(resource);
-    observation.submission?.settle();
-    apply();
-    this.#publish();
-    if (isRoleKind(resource)) this.refreshRead(context, resource);
-    else {
-      this.refreshRead(context, "providers");
-      this.refreshRead(context, "models");
-    }
-    return true;
+      if (!isCurrent()) return false;
+      this.#command(resource);
+      accept(context, value);
+      return true;
+    };
+    return settle(context, original, { phase: "running" });
   }
 
   #assert(context: SettingsContext) {
-    this.#signal.throwIfAborted();
+    this.#source.signal.throwIfAborted();
     context.signal.throwIfAborted();
+    const { component, runtimeIdentity } = this.#source;
     if (
-      context.runtimeIdentity !== this.#runtimeIdentity ||
-      context.component.installationId !== this.#component.installationId ||
-      context.component.release !== this.#component.release ||
-      context.component.componentId !== this.#component.componentId
+      context.runtimeIdentity !== runtimeIdentity ||
+      context.component.installationId !== component.installationId ||
+      context.component.release !== component.release ||
+      context.component.componentId !== component.componentId
     )
       throw new Error("provider settings belong to another installed source");
   }
 
-  #cancelRead(key: ReadKey) {
-    this.#reads.get(key)?.abort();
-    this.#reads.delete(key);
+  #read<K extends keyof Values>(key: K): Read<Values[K]> {
+    const reads: Reads = this.#snapshot;
+    return reads[key];
   }
 
-  #storeDraft(providerId: string, draft: ProviderCredentialsDraft) {
-    const drafts = new Map(this.#snapshot.drafts).set(providerId, draft);
-    this.#snapshot = { ...this.#snapshot, drafts };
+  #show<K extends keyof Values>(key: K, read: Read<Values[K]>) {
+    this.#update({ [key]: read });
   }
 
-  #setCommand(resource: string, value?: TrackedCommand) {
+  #command(resource: string, value?: Command) {
     const commands = new Map(this.#snapshot.commands);
     if (value) commands.set(resource, value);
     else commands.delete(resource);
-    this.#snapshot = { ...this.#snapshot, commands };
+    this.#update({ commands });
   }
 
-  #feedback(resource: string, value?: Feedback) {
-    const feedback = new Map(this.#snapshot.feedback);
-    if (value) feedback.set(resource, value);
-    else feedback.delete(resource);
-    this.#snapshot = { ...this.#snapshot, feedback };
-  }
-
-  #publish() {
+  #update(change: Partial<Snapshot>) {
+    this.#snapshot = { ...this.#snapshot, ...change };
     for (const listener of this.#listeners) listener();
   }
 }
 
-const readers: {
-  [K in ReadKey]: (
+const READERS: {
+  readonly [K in keyof Values]: (
     client: WorkbenchRuntime,
     signal: AbortSignal,
-  ) => Promise<Results[K]>;
+  ) => Promise<Values[K]>;
 } = {
   providers: async (client, signal) =>
     client.providers.list({}, signal).autoPagingToArray(),

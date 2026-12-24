@@ -1,76 +1,84 @@
 export const de: Record<string, string> = {
-  "providers.unavailable": "Anbieter nicht verfügbar",
-  "providers.connection.remove": "Gespeicherte Verbindung entfernen",
-  "providers.connection.remove.title": "Gespeicherte Verbindung entfernen?",
-  "providers.connection.remove.body":
-    "Flame entfernt die gespeicherte Basis-URL und den API-Schlüssel für {{provider}}.",
-  "providers.connection.removed": "Gespeicherte Verbindung entfernt.",
-  "providers.apiKey.replace": "API-Schlüssel ersetzen…",
-  "providers.apiKey.clear": "Gespeicherten Schlüssel entfernen",
-  "providers.apiKey.clear.title": "Gespeicherten Schlüssel entfernen?",
-  "providers.apiKey.clear.body":
-    "{{provider}} verliert seinen gespeicherten API-Schlüssel. Zum erneuten Verbinden musst du ihn wieder einfügen.",
-  "providers.apiKey.aria": "{{provider}} API-Schlüssel",
-  "providers.baseUrl.mount":
-    "Gib den Gateway-Pfad an. Das SDK hängt {{suffix}} an.",
-  "providers.baseUrl.apiBase":
-    "Gib die vollständige API-Basis einschließlich des Versionspfads des Gateways an.",
-  "providers.baseUrl.appends":
-    "Das SDK hängt {{suffix}} an. Der API-Pfad lautet {{path}}.",
-  "providers.baseUrl.suffix": "Der Endpunktpfad muss auf {{suffix}} enden.",
-  "providers.baseUrl.invalid":
-    "Verwende eine HTTP(S)-URL ohne Zugangsdaten, Abfrage oder Fragment.",
-  "providers.baseUrl.aria": "{{provider}} Basis-URL",
-  "providers.key": "API-Schlüssel konfiguriert",
-  "providers.testOutcome.unknown":
-    "Das Ergebnis des Verbindungstests ist unbekannt.",
-  "providers.test": "Testen",
-  "providers.testing": "Test läuft…",
-  "providers.connectionOk": "Verbindung OK",
-  "providers.models.error": "Modelle konnten nicht geladen werden.",
-  "providers.filter": "Anbieter suchen…",
-  "providers.filter.clear": "Anbietersuche leeren",
-  "providers.filter.empty": "Keine Anbieter passen zu „{{query}}“.",
-  "providers.configured": "Konfigurierte Anbieter",
-  "providers.available": "Verfügbare Anbieter",
-  "providers.empty": "Keine Anbieter",
-  "providers.empty.sub": "Die Runtime meldet keine unterstützten LLM-Anbieter.",
-  "providers.managed": "Verwaltet",
-  "providers.unlink": "Schlüsselverknüpfung entfernen",
-  "providers.unlink.title": "Verknüpfung zum verwalteten Schlüssel entfernen?",
-  "providers.unlink.body":
-    "Der Verweis für {{provider}} wird entfernt. Der verwaltete Schlüssel bleibt erhalten.",
-  "providers.fromEnv": "Aus Umgebung",
-  "providers.utility.title": "Hilfsmodell",
-  "providers.utility.desc":
-    "Modell für Zusammenfassungen, Titel und Faktenextraktion.",
-  "providers.utility.main": "Runtime-Standard verwenden",
-  "providers.embedding.title": "Embedding-Modell",
-  "providers.embedding.desc": "Verbessert das Ranking im Agent-Memory.",
-  "providers.embedding.off": "Aus",
-  "providers.embedding.none":
-    "Füge einen Anbieter mit Embedding-Unterstützung hinzu, etwa OpenAI.",
-  "providers.testOutcome.notConfigured":
-    "Schließe zuerst die Anbieterkonfiguration ab.",
-  "providers.testOutcome.failed":
-    "Der Anbieter war nicht erreichbar oder hat die Testanfrage abgelehnt.",
-  "providers.apiKey.label": "API-Schlüssel",
-  "providers.baseUrl.label": "Basis-URL",
-  "providers.baseUrl.labelRequired": "Basis-URL · erforderlich",
-  "providers.baseUrl.required":
-    "Dieser Anbieter braucht eine Basis-URL, bevor er gespeichert werden kann.",
-  "providers.saveAndTest": "Speichern & testen",
-  "providers.saved": "Gespeichert",
-  "providers.role.loadError":
-    "Diese Einstellung konnte nicht geladen werden, ihr aktueller Wert ist unbekannt.",
-  "providers.role.stale":
-    "Zeigt den zuletzt bekannten Wert – die Aktualisierung ist fehlgeschlagen.",
-  "providers.notConfigured": "Nicht konfiguriert",
-  "providers.role.unlisted": "Das aktuelle Modell steht nicht im Katalog.",
-  "providers.setup.done":
-    "Ein Anbieter ist bereit. Schließe die Einstellungen, um zurückzukehren – dein Entwurf ist noch da.",
-  "providers.roles.heading": "Modellrollen",
   title: "Modellanbieter",
-  "providers.embedding.noPreset":
-    "Für die konfigurierten Anbieter ist kein voreingestelltes Embedding-Modell verfügbar.",
+  "providers.search": "Anbieter durchsuchen",
+  "providers.search.none": "Keine passenden Anbieter",
+  "providers.none": "Kein aktiviertes Plugin bietet Modellanbieter an",
+  "providers.unread": "Anbieter konnten nicht geladen werden",
+  "providers.ready":
+    "Ein Anbieter ist bereit. Schließe die Einstellungen, um zurückzukehren – dein Entwurf ist noch da.",
+  "providers.said.saved": "Gespeichert.",
+  "providers.said.disconnected": "Verbindung entfernt.",
+  "providers.refused.changed":
+    "Das wurde inzwischen geändert. Prüfe die neueste Version und versuche es erneut.",
+  "providers.group.configured": "Eingerichtet",
+  "providers.group.available": "Verfügbar",
+  "providers.group.unavailable": "Nicht verfügbar",
+  "providers.group.unavailable.reason":
+    "Kein aktiviertes Plugin bietet sie mehr an.",
+  "providers.incomplete": "Einrichtung unvollständig",
+  "providers.key.env": "Schlüssel aus der Umgebung",
+  "providers.key.managed": "Verwalteter Schlüssel",
+  "providers.enable.named": "{{provider}} verwenden",
+  "providers.actions": "Weitere Aktionen für {{provider}}",
+  "providers.connect": "Verbinden",
+  "providers.connect.named": "{{provider}} verbinden",
+  "providers.edit.title": "{{provider}}-Verbindung bearbeiten",
+  "providers.disconnect": "Verbindung entfernen",
+  "providers.disconnect.named": "{{provider}}-Verbindung entfernen",
+  "providers.disconnect.title": "{{provider}}-Verbindung entfernen?",
+  "providers.disconnect.stored":
+    "Alles Gespeicherte wird gelöscht, auch der API-Schlüssel. Zum erneuten Verbinden brauchst du ihn wieder.",
+  "providers.disconnect.managed":
+    "Flame verwendet den verwalteten Schlüssel hier nicht mehr. Der Schlüssel selbst bleibt erhalten.",
+  "providers.disconnect.address": "Die gespeicherte Basis-URL wird gelöscht.",
+  "providers.test": "Verbindung testen",
+  "providers.test.again": "Erneut testen",
+  "providers.test.running": "Test läuft…",
+  "providers.test.reachable": "Verbindung OK",
+  "providers.test.invalidCredentials":
+    "Der Anbieter hat den API-Schlüssel abgelehnt.",
+  "providers.test.notConfigured":
+    "Der Anbieter ist nicht vollständig eingerichtet oder ausgeschaltet.",
+  "providers.test.timedOut": "Der Anbieter hat nicht rechtzeitig geantwortet.",
+  "providers.test.failed":
+    "Der Anbieter war nicht erreichbar oder hat die Testanfrage abgelehnt.",
+  "providers.test.unknown": "Das Testergebnis ist unbekannt.",
+  "providers.models.unread": "Modelle konnten nicht geladen werden",
+  "providers.form.apiKey": "API-Schlüssel",
+  "providers.form.apiKey.stored":
+    "Ein Schlüssel ist gespeichert. Lass das Feld leer, um ihn zu behalten.",
+  "providers.form.apiKey.managed":
+    "Ein verwalteter Schlüssel wird verwendet. Lass das Feld leer, um ihn zu behalten.",
+  "providers.form.apiKey.env":
+    "Der Schlüssel kommt aus der Umgebung. Ein hier eingegebener wird stattdessen verwendet.",
+  "providers.form.apiKey.missing": "Gib einen API-Schlüssel ein.",
+  "providers.form.apiKey.retargeted":
+    "Die Basis-URL hat sich geändert. Gib den API-Schlüssel erneut ein.",
+  "providers.form.apiKey.refused":
+    "Dieser Schlüssel kann nicht verwendet werden. Prüfe den Schlüssel und die Basis-URL.",
+  "providers.form.baseUrl": "Basis-URL",
+  "providers.form.baseUrl.optional":
+    "Nur für ein Gateway oder einen Proxy nötig.",
+  "providers.form.baseUrl.version":
+    "Gib die vollständige API-Adresse samt Versionspfad wie /v1 ein.",
+  "providers.form.baseUrl.mount":
+    "Lass {{suffix}} weg. Es wird bei jeder Anfrage ergänzt.",
+  "providers.form.baseUrl.sends": "Anfragen gehen an {{address}}.",
+  "providers.form.baseUrl.suffix": "Die Adresse muss auf {{suffix}} enden.",
+  "providers.form.baseUrl.missing": "Gib die Basis-URL ein.",
+  "providers.form.baseUrl.invalid":
+    "Gib eine Adresse ein, die mit http:// oder https:// beginnt, ohne Benutzername, Abfrage oder Fragment.",
+  "providers.roles": "Modellrollen",
+  "providers.role.unread": "Nicht geladen",
+  "providers.role.off":
+    "Dieses Modell ist nicht nutzbar: Sein Anbieter ist nicht verbunden oder ausgeschaltet.",
+  "providers.role.unlisted": "Der Anbieter führt dieses Modell nicht auf.",
+  "providers.utility": "Hilfsmodell",
+  "providers.utility.use": "Für Zusammenfassungen, Titel und Faktenextraktion.",
+  "providers.utility.unset": "Runtime-Standard",
+  "providers.embedding": "Embedding-Modell",
+  "providers.embedding.use": "Findet passende Erinnerungen zuverlässiger.",
+  "providers.embedding.unset": "Aus",
+  "providers.embedding.none":
+    "Verbinde zuerst einen Anbieter mit Embedding-Modell, etwa OpenAI.",
 };

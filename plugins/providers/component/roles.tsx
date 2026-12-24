@@ -1,309 +1,137 @@
-import type { ModelCatalog } from "@flame/runtime-client";
-import * as token from "@flame/ui/tokens.stylex";
-import { providerDisplayName } from "@flame/ui/provider-labels";
-import { useId, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
-  failureText,
   modelKey,
   modelOptions,
   type ModelRef,
-  type WorkbenchContext,
   type Translate,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
-  Button,
+  FormField,
   FormRow,
   ListRow,
-  Metadata,
-  Notice,
   RecordHeading,
   Select,
   type SelectOption,
 } from "@flame/ui";
-import type { ProviderSettings, Read, RoleKind } from "./settings";
 import { CommandFeedback } from "./feedback";
-const column = {
-  display: "grid",
-  minWidth: 0,
-  gap: token.layout.fieldGap,
-} as const;
-type Choice = ModelRef & { name: string };
+import type { ProviderSettings, RoleKind } from "./settings";
+
 type Snapshot = ReturnType<ProviderSettings["getSnapshot"]>;
+type Choice = ModelRef & { name: string };
 
-const ROLES = {
-  utility: {
-    title: "providers.utility.title",
-    description: "providers.utility.desc",
-    unset: "providers.utility.main",
-  },
-  embedding: {
-    title: "providers.embedding.title",
-    description: "providers.embedding.desc",
-    unset: "providers.embedding.off",
-  },
-} as const satisfies Record<RoleKind, Record<string, string>>;
+const UNSET = "unset";
 
-// A utility role may use any listed model; an embedding role uses the preset
-// embedding model of a configured provider that can embed.
-function roleChoices(kind: RoleKind, state: Snapshot): Choice[] {
-  if (kind === "utility") return state.models.data?.models ?? [];
-  return (state.providers.data ?? []).flatMap(
-    ({ id, enabled, configured, profile }) => {
-      const model = profile?.defaultEmbeddingModel;
-      return enabled && configured && profile?.embeddingCapable && model
-        ? [{ provider: id, model, name: model }]
-        : [];
-    },
-  );
+/** Undefined until they have been read. */
+function roleChoices(
+  role: RoleKind,
+  { providers, models }: Snapshot,
+): Choice[] | undefined {
+  if (role === "utility") return models.value?.models;
+  return providers.value?.flatMap(({ id, enabled, configured, profile }) => {
+    const model = profile?.defaultEmbeddingModel;
+    return enabled && configured && profile?.embeddingCapable && model
+      ? [{ provider: id, model, name: model }]
+      : [];
+  });
 }
 
-const DEFAULT_ROLE = "default";
-
-function roleOptions(
-  choices: Choice[],
-  unsetLabel: string,
-  unlisted: ModelRef | undefined,
-): SelectOption<string>[] {
-  return [
-    { value: DEFAULT_ROLE, label: unsetLabel },
-    ...modelOptions(
-      unlisted ? [...choices, { ...unlisted, name: unlisted.model }] : choices,
-    ).map((option) => ({
-      ...option,
-      disabled: unlisted && option.value === modelKey(unlisted),
-    })),
-  ];
-}
-
-function RoleNotes({
-  t,
-  kind,
-  stale,
-  unavailable,
-  catalogNotice,
-  choiceCount,
-  embeddingProviderCount,
-}: {
-  t: Translate;
-  kind: RoleKind;
-  stale: boolean;
-  unavailable: boolean;
-  catalogNotice?: string;
-  choiceCount: number;
-  embeddingProviderCount: number;
-}) {
-  return (
-    <>
-      {stale && <Metadata>{t("providers.role.stale")}</Metadata>}
-      {unavailable && <Metadata>{t("providers.notConfigured")}</Metadata>}
-      {catalogNotice && <Metadata>{catalogNotice}</Metadata>}
-      {kind === "embedding" && choiceCount === 0 && (
-        <Metadata>
-          {t(
-            embeddingProviderCount
-              ? "providers.embedding.noPreset"
-              : "providers.embedding.none",
-          )}
-        </Metadata>
-      )}
-    </>
-  );
-}
-
-function RolePending({
-  t,
-  title,
-  failed,
-  onRetry,
-}: {
-  t: Translate;
-  title: string;
-  failed: boolean;
-  onRetry(): void;
-}) {
-  if (!failed)
-    return (
-      <Button disabled aria-label={title} variant="tertiary">
-        {t("common.loading")}
-      </Button>
-    );
-  return (
-    <Notice
-      status="danger"
-      action={{ label: t("common.retry"), onClick: onRetry }}
-    >
-      {t("providers.role.loadError")}
-    </Notice>
-  );
-}
-
-export function RoleSection({
-  kind,
+export function RoleRow({
+  role,
   context,
   settings,
+  onSaved,
   t,
 }: {
-  kind: RoleKind;
+  role: RoleKind;
   context: WorkbenchContext;
   settings: ProviderSettings;
+  onSaved(): void;
   t: Translate;
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
-  const read = state[kind];
-  const role = read.data;
-  const descriptionId = useId();
-  const known = role !== undefined && state.providers.data !== undefined;
-  const labels = ROLES[kind];
-  const title = t(labels.title);
-  const saved = role?.model ?? undefined;
-  const configured =
-    state.providers.data?.filter(
-      (provider) => provider.enabled && provider.configured,
-    ) ?? [];
-  const embeddingProviders = configured.filter(
-    (provider) => provider.profile?.embeddingCapable,
+  const [picked, setPicked] = useState<string>();
+  const { providers, models } = state;
+  const setting = state[role].value;
+  const command = state.commands.get(role);
+  const listed = roleChoices(role, state);
+  const isRead = setting !== undefined && listed !== undefined;
+  const isUnread = [state[role], role === "utility" ? models : providers].some(
+    ({ error }) => error !== undefined,
   );
-  const choices = roleChoices(kind, state);
-  const value = saved ? modelKey(saved) : DEFAULT_ROLE;
-  const unlisted =
-    saved && !choices.some((choice) => modelKey(choice) === value)
-      ? saved
-      : undefined;
-  const options = roleOptions(choices, t(labels.unset), unlisted);
-  const selected = options.find((option) => option.value === value);
-  const command = state.commands.get(kind);
-  const feedback = state.feedback.get(kind);
-  const failed = read.phase === "failed" || state.providers.phase === "failed";
-  const pick = (value: string) => {
-    const choice = choices.find((choice) => modelKey(choice) === value);
-    if (role && (value === DEFAULT_ROLE || choice))
-      void settings.setRole(context, {
-        role: kind,
-        version: role.version,
-        model: choice
-          ? { provider: choice.provider, model: choice.model }
-          : null,
-      });
-  };
-  const unavailable =
-    saved !== undefined &&
-    !configured.some((provider) => provider.id === saved.provider);
-  const catalogReady =
-    kind === "embedding"
-      ? state.providers.phase === "ready"
-      : state.models.phase === "ready" &&
-        !state.models.data.failures.some(
-          ({ provider }) => provider === saved?.provider,
-        );
-  const catalogNotice =
-    unlisted && !unavailable && read.phase === "ready" && catalogReady
-      ? t("providers.role.unlisted")
-      : undefined;
-  return (
-    <ListRow aria-busy={command?.phase === "running" || undefined}>
-      <div data-focus-unit="">
-        <FormRow>
-          <div style={column}>
-            <RecordHeading title={title} description={t(labels.description)} />
-            {known && (
-              <RoleNotes
-                t={t}
-                kind={kind}
-                stale={failed}
-                unavailable={unavailable}
-                catalogNotice={catalogNotice}
-                choiceCount={choices.length}
-                embeddingProviderCount={embeddingProviders.length}
-              />
-            )}
-          </div>
-          <div style={column}>
-            {!known ? (
-              <RolePending
-                t={t}
-                title={title}
-                failed={failed}
-                onRetry={() => {
-                  settings.refreshRead(context, kind);
-                  settings.refreshRead(context, "providers");
-                }}
-              />
-            ) : (
-              <>
-                <Select
-                  aria-label={title}
-                  aria-describedby={descriptionId}
-                  disabled={options.length === 1 || Boolean(command)}
-                  value={value}
-                  onValueChange={pick}
-                  options={options}
-                  search={{
-                    label: t("common.search"),
-                    empty: t("common.noMatches"),
-                  }}
-                />
-                <span id={descriptionId} hidden>
-                  {[selected?.label, selected?.description, catalogNotice]
-                    .filter(Boolean)
-                    .join(" ")}
-                </span>
-                {command?.phase === "running" && (
-                  <p role="status">{t("common.saving")}</p>
-                )}
-              </>
-            )}
-            {kind === "utility" && (
-              <ModelCatalogStatus
-                read={state.models}
-                t={t}
-                refresh={() => settings.refreshRead(context, "models")}
-              />
-            )}
-            <CommandFeedback
-              context={context}
-              settings={settings}
-              resource={kind}
-              command={command}
-              feedback={feedback}
-              t={t}
-            />
-          </div>
-        </FormRow>
-      </div>
-    </ListRow>
-  );
-}
+  const choices = listed ?? [];
+  const chosen = setting?.model ?? undefined;
+  const saved = chosen ? modelKey(chosen) : UNSET;
+  const isListed = choices.some((choice) => modelKey(choice) === saved);
+  const title = t(`providers.${role}`);
 
-function ModelCatalogStatus({
-  read,
-  refresh,
-  t,
-}: {
-  read: Read<ModelCatalog>;
-  refresh(): void;
-  t: Translate;
-}) {
-  if (read.data === undefined && read.phase === "loading")
-    return <p role="status">{t("common.loading")}</p>;
-  const issues =
-    read.phase === "failed"
-      ? [failureText(read.error, t)]
-      : (read.data?.failures ?? []).map(
-          ({ provider, error }) =>
-            `${providerDisplayName(provider)}: ${failureText(error, t)}`,
-        );
-  if (!issues.length) return null;
+  const message = () => {
+    if (!chosen)
+      return {
+        hint:
+          role === "embedding" &&
+          !choices.length &&
+          t("providers.embedding.none"),
+      };
+    const { provider } = chosen;
+    const isUsable = providers.value?.some(
+      ({ id, enabled, configured }) => id === provider && enabled && configured,
+    );
+    if (!isUsable) return { error: t("providers.role.off") };
+    const isCatalogRead = !models.value?.failures.some(
+      (failed) => failed.provider === provider,
+    );
+    return {
+      hint: !isListed && isCatalogRead && t("providers.role.unlisted"),
+    };
+  };
+
+  const options: SelectOption<string>[] = [
+    { value: UNSET, label: t(`providers.${role}.unset`) },
+    ...modelOptions(
+      chosen && !isListed
+        ? [...choices, { ...chosen, name: chosen.model }]
+        : choices,
+    ).map((option) => ({
+      ...option,
+      disabled: !isListed && option.value === saved,
+    })),
+  ];
+
+  async function pick(value: string) {
+    const choice = choices.find((choice) => modelKey(choice) === value);
+    setPicked(value);
+    const { version } = setting!;
+    const model = choice
+      ? { provider: choice.provider, model: choice.model }
+      : null;
+    if (await settings.setRole(context, { role, version, model })) onSaved();
+  }
+
   return (
-    <Notice
-      status="danger"
-      title={t("providers.models.error")}
-      action={{ label: t("common.retry"), onClick: refresh }}
-    >
-      {issues.map((issue) => (
-        <span key={issue} style={{ display: "block" }}>
-          {issue}
-        </span>
-      ))}
-    </Notice>
+    <ListRow>
+      <FormRow>
+        <RecordHeading title={title} description={t(`providers.${role}.use`)} />
+        <FormField {...(isRead && message())}>
+          <Select
+            aria-label={title}
+            disabled={!isRead || options.length === 1 || settings.isHeld(role)}
+            placeholder={t(
+              isUnread ? "providers.role.unread" : "common.loading",
+            )}
+            value={
+              isRead ? (command?.phase === "running" && picked) || saved : null
+            }
+            onValueChange={(value) => void pick(value)}
+            options={options}
+            search={{
+              label: t("common.search"),
+              empty: t("common.noMatches"),
+            }}
+          />
+        </FormField>
+      </FormRow>
+      <CommandFeedback context={context} command={command} t={t} />
+    </ListRow>
   );
 }

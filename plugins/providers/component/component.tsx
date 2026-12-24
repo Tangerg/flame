@@ -1,31 +1,44 @@
+import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import {
   defineComponent,
+  SnapshotStatus,
   type WorkbenchContext,
   useTranslator,
 } from "@flame/component-sdk";
-import * as token from "@flame/ui/tokens.stylex";
+import type { Provider } from "@flame/runtime-client/wire";
 import { providerDisplayName } from "@flame/ui/provider-labels";
-import { Refresh, Server } from "@flame/icons/react";
+import { Server } from "@flame/icons/react";
 import {
+  Button,
+  ConfirmDialog,
+  DialogPresence,
   EmptyState,
   FilterBar,
-  Metadata,
+  Notice,
   PanelSection,
+  PinnedList,
   RecordGroup,
   SearchField,
-  Tooltip,
-  Icon,
+  useFocusReturn,
+  vocab,
 } from "@flame/ui";
-import { ProviderSettings } from "./settings";
-import { ProviderRow } from "./providerRow";
-import { RoleSection } from "./roles";
-import { ReadFailure } from "./feedback";
+import { ConnectionDialog } from "./connectionDialog";
+import { CommandFeedback } from "./feedback";
+import {
+  ProviderRow,
+  standingOf,
+  type ProviderTask,
+  type Standing,
+} from "./providerRow";
+import { RoleRow } from "./roles";
+import { ProviderSettings, testOf } from "./settings";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -36,23 +49,7 @@ import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
-const column = {
-  display: "grid",
-  minWidth: 0,
-  gap: token.layout.fieldGap,
-} as const;
-const groupHeading = {
-  margin: 0,
-  paddingInline: token.space.s3,
-  paddingBlockStart: token.space.s2,
-  color: token.color.muted,
-  fontSize: token.fontSize.uiSm,
-  fontWeight: token.weight.semibold,
-} as const;
-const roleSection = {
-  paddingInline: token.space.s3,
-  marginBlock: token.layout.contentGap,
-} as const;
+
 export const Providers = defineComponent((source) => {
   const settings = new ProviderSettings(source);
   return function ProviderSettingsView({ context, locale }) {
@@ -61,6 +58,15 @@ export const Providers = defineComponent((source) => {
     );
   };
 });
+
+const describes = ({ id }: Provider, query: string) =>
+  [id, providerDisplayName(id)].join("\n").toLowerCase().includes(query);
+
+/** What a removal takes away, by where the key came from. */
+const removalOf = ({ credentialSource }: Provider) =>
+  credentialSource === "stored" || credentialSource === "managed"
+    ? credentialSource
+    : "address";
 
 function ProvidersPane({
   context,
@@ -74,150 +80,205 @@ function ProvidersPane({
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const t = useTranslator(CATALOGS, locale);
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState("");
   const observe = useEffectEvent(() => settings.observe(context));
   useEffect(() => observe(), [settings, context.signal, attempt]);
-  const providers = state.providers.data;
-  const query = filter.trim();
-  const needle = query.toLowerCase();
-  const rows = (providers ?? []).map((provider) => ({
-    provider,
-    matches:
-      provider.id.toLowerCase().includes(needle) ||
-      providerDisplayName(provider.id).toLowerCase().includes(needle),
-  }));
-  const configured = rows.filter(({ provider }) => provider.configured);
-  const available = rows.filter(
-    ({ provider }) => provider.profile && !provider.configured,
+  const [task, setTask] = useState<{
+    kind: ProviderTask;
+    provider: Provider;
+  }>();
+  const [said, setSaid] = useState<string>();
+  const [search, setSearch] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const controls = useRef(new Map<string, HTMLButtonElement>());
+  const { openedFrom, finalFocus } = useFocusReturn();
+
+  const { providers, models, utility, embedding, commands, outcomes } = state;
+  const listed = providers.value;
+  const usable = listed?.filter(
+    ({ enabled, configured }) => enabled && configured,
   );
-  const unavailable = rows.filter(({ provider }) => !provider.profile);
-  const hasMatches = rows.some(({ matches }) => matches);
-  const hasConfigured = configured.length > 0;
-  const unset = providers !== undefined && !hasConfigured;
-  const [onboarding, setOnboarding] = useState({ settings, cameUnset: false });
-  if (onboarding.settings !== settings)
-    setOnboarding({ settings, cameUnset: unset });
-  else if (unset && !onboarding.cameUnset)
-    setOnboarding({ settings, cameUnset: true });
-  const renderProvider = ({ provider, matches }: (typeof rows)[number]) => (
-    <div key={`provider:${provider.id}`} hidden={!matches}>
-      <ProviderRow
-        context={context}
-        settings={settings}
-        provider={provider}
-        t={t}
-      />
-    </div>
+  const [cameToConnect, setCameToConnect] = useState(false);
+  if (usable?.length === 0 && !cameToConnect) setCameToConnect(true);
+  const isReady =
+    cameToConnect &&
+    usable?.some((provider) => outcomes.get(testOf(provider)) === "reachable");
+
+  const query = search.trim().toLowerCase();
+  const { configured, available, unavailable } = Object.groupBy(
+    (listed ?? []).filter((provider) => describes(provider, query)),
+    (provider) => standingOf(provider) ?? "absent",
   );
-  const modelRoles = (
-    <div key="roles" style={roleSection} hidden={Boolean(query)}>
-      <PanelSection title={t("providers.roles.heading")}>
+  const hasRoles =
+    !query &&
+    (Boolean(usable?.length) ||
+      Boolean(utility.value?.model ?? embedding.value?.model));
+
+  const latest = task && listed?.find(({ id }) => id === task.provider.id);
+  const reads = [providers, utility, embedding, models];
+
+  const open = (provider: Provider) => (kind: ProviderTask) => {
+    openedFrom(controls.current.get(provider.id)!);
+    setSaid(undefined);
+    setTask({ kind, provider });
+  };
+  const close = () => setTask(undefined);
+  const finish = (outcome: string) => {
+    close();
+    setSaid(outcome);
+  };
+
+  const group = (standing: Standing, members: Provider[] | undefined) =>
+    members && (
+      <PanelSection
+        title={t(`providers.group.${standing}`)}
+        description={
+          standing === "unavailable" && t("providers.group.unavailable.reason")
+        }
+      >
         <RecordGroup variant="list">
-          <RoleSection
-            kind="utility"
-            context={context}
-            settings={settings}
-            t={t}
-          />
-          <RoleSection
-            kind="embedding"
-            context={context}
-            settings={settings}
-            t={t}
-          />
+          {members.map((provider) => {
+            const { id } = provider;
+            return (
+              <ProviderRow
+                key={id}
+                context={context}
+                settings={settings}
+                provider={provider}
+                isOpen={task?.provider.id === id}
+                open={open(provider)}
+                control={(control) => {
+                  if (control) controls.current.set(id, control);
+                  else controls.current.delete(id);
+                }}
+                t={t}
+              />
+            );
+          })}
         </RecordGroup>
       </PanelSection>
-    </div>
-  );
+    );
+
   return (
-    <div style={column}>
-      <FilterBar
-        label={t("title")}
-        search={
-          <SearchField
-            aria-label={t("providers.filter")}
-            clearLabel={t("providers.filter.clear")}
-            value={filter}
-            onValueChange={setFilter}
-          />
-        }
-        actions={
-          <Tooltip.Button
-            aria-label={t("common.refresh")}
-            onClick={() => setAttempt((value) => value + 1)}
-            variant="ghost"
-            isIconOnly
-            isPending={state.providers.phase === "loading"}
-          >
-            <Icon glyph={Refresh} />
-          </Tooltip.Button>
-        }
+    <PinnedList
+      controls={
+        <FilterBar
+          label={t("title")}
+          search={
+            <SearchField
+              ref={field}
+              aria-label={t("providers.search")}
+              placeholder={t("providers.search")}
+              clearLabel={t("common.clearSearch")}
+              value={search}
+              onValueChange={setSearch}
+            />
+          }
+        />
+      }
+    >
+      <p role="status" {...stylex.props(vocab.spoken)}>
+        {said}
+      </p>
+      <SnapshotStatus
+        snapshot={{
+          value: listed,
+          error:
+            reads.find(({ error }) => error !== undefined)?.error ??
+            state.unwatched,
+          loading: reads.some(({ loading }) => loading),
+          reload: () => setAttempt((count) => count + 1),
+        }}
+        failed={t("providers.unread")}
+        t={t}
       />
-      {onboarding.settings === settings &&
-        onboarding.cameUnset &&
-        providers !== undefined &&
-        !unset && <p role="status">{t("providers.setup.done")}</p>}
-      {state.observationFailure !== undefined && (
-        <ReadFailure
-          error={state.observationFailure.error}
-          t={t}
-          retry={() => setAttempt((value) => value + 1)}
-        />
-      )}
-      {state.providers.phase === "failed" && (
-        <ReadFailure
-          error={state.providers.error}
-          retained={providers !== undefined}
-          t={t}
-          retry={() => settings.refreshRead(context, "providers")}
-        />
-      )}
-      {providers === undefined ? (
-        state.providers.phase === "loading" && (
-          <p role="status">{t("common.loading")}</p>
-        )
-      ) : providers.length ? (
-        <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>
-          {!hasMatches && t("providers.filter.empty", { query })}
-        </Metadata>
-      ) : (
+      {isReady && <Notice status="success">{t("providers.ready")}</Notice>}
+      {listed && !configured && !available && !unavailable && (
         <EmptyState
           icon={Server}
-          title={t("providers.empty")}
-          sub={t("providers.empty.sub")}
+          size="compact"
+          title={t(query ? "providers.search.none" : "providers.none")}
+          action={
+            query && (
+              <Button
+                variant="tertiary"
+                size="sm"
+                onClick={() => {
+                  setSearch("");
+                  field.current?.focus();
+                }}
+              >
+                {t("common.clearSearch")}
+              </Button>
+            )
+          }
         />
       )}
-      <RecordGroup variant="list">
-        {/* Keep rows in one keyed list so configuring a provider preserves its open editor. */}
-        {[
-          <h2
-            key="configured"
-            style={groupHeading}
-            hidden={!configured.some(({ matches }) => matches)}
+      {group("configured", configured)}
+      {hasRoles && (
+        <PanelSection title={t("providers.roles")}>
+          <RecordGroup variant="list">
+            {(["utility", "embedding"] as const).map((role) => (
+              <RoleRow
+                key={role}
+                role={role}
+                context={context}
+                settings={settings}
+                onSaved={() => setSaid(t("providers.said.saved"))}
+                t={t}
+              />
+            ))}
+          </RecordGroup>
+        </PanelSection>
+      )}
+      {group("available", available)}
+      {group("unavailable", unavailable)}
+      <DialogPresence>
+        {task?.kind === "connect" && (
+          <ConnectionDialog
+            context={context}
+            settings={settings}
+            provider={latest ?? task.provider}
+            finalFocus={() =>
+              controls.current.get(task.provider.id) ?? finalFocus()
+            }
+            t={t}
+            onDone={() => finish(t("providers.said.saved"))}
+            onClose={close}
+          />
+        )}
+        {task?.kind === "disconnect" && (
+          <ConfirmDialog
+            open
+            title={t("providers.disconnect.title", {
+              provider: providerDisplayName(task.provider.id),
+            })}
+            description={t(`providers.disconnect.${removalOf(task.provider)}`)}
+            confirmLabel={t("providers.disconnect")}
+            cancelLabel={t("common.cancel")}
+            destructive
+            isPending={commands.get(task.provider.id)?.phase === "running"}
+            disabled={settings.isHeld(task.provider.id)}
+            finalFocus={() =>
+              controls.current.get(task.provider.id) ?? finalFocus()
+            }
+            onConfirm={async () => {
+              if (await settings.disconnect(context, latest ?? task.provider))
+                finish(t("providers.said.disconnected"));
+            }}
+            onCancel={() => {
+              settings.dismissRefusal(task.provider.id);
+              close();
+            }}
           >
-            {t("providers.configured")}
-          </h2>,
-          ...configured.map(renderProvider),
-          hasConfigured && modelRoles,
-          <h2
-            key="available"
-            style={groupHeading}
-            hidden={!available.some(({ matches }) => matches)}
-          >
-            {t("providers.available")}
-          </h2>,
-          ...available.map(renderProvider),
-          <h2
-            key="unavailable"
-            style={groupHeading}
-            hidden={!unavailable.some(({ matches }) => matches)}
-          >
-            {t("providers.unavailable")}
-          </h2>,
-          ...unavailable.map(renderProvider),
-          !hasConfigured && modelRoles,
-        ]}
-      </RecordGroup>
-    </div>
+            <CommandFeedback
+              context={context}
+              command={commands.get(task.provider.id)}
+              onSettled={() => finish(t("providers.said.disconnected"))}
+              t={t}
+            />
+          </ConfirmDialog>
+        )}
+      </DialogPresence>
+    </PinnedList>
   );
 }

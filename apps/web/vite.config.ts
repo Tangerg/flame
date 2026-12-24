@@ -34,10 +34,6 @@ const CHUNK_RULES: readonly (readonly [chunk: string, paths: readonly string[]])
   ["vendor", ["node_modules/zustand"]],
   ["base-ui", ["node_modules/@base-ui"]],
   ["tanstack", ["node_modules/@tanstack"]],
-  // Brand marks are deliberately NOT named here. The composer pulls in the ten it
-  // draws with whatever imports them, and the icon gallery globs the whole catalogue
-  // behind a lazy route; naming the package would put that glob on the startup path,
-  // which is the one place its own laziness cannot reach.
   // Markdown pipeline — eager: every rendered message goes through it.
   [
     "markdown",

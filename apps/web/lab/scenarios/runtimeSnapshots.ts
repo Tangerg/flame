@@ -1,5 +1,6 @@
-import { type ModelInfo, type Provider, type RoleModel } from "@flame/runtime-client/wire";
+import { type ModelInfo } from "@flame/runtime-client/wire";
 import { VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW } from "./agentFixtureFacts";
+import { VISUAL_PROVIDERS, type VisualModelFacts } from "./providerArchive";
 const catalogEntry = {
   default: false,
   deprecated: false,
@@ -41,6 +42,34 @@ export const VISUAL_MODELS: ModelInfo[] = [
   },
   {
     ...catalogEntry,
+    model: "deepseek-chat",
+    provider: "deepseek",
+    name: "DeepSeek Chat",
+    default: true,
+    capabilities: {
+      ...catalogEntry.capabilities,
+      input: ["text"],
+      output: ["text"],
+      tools: true,
+    },
+    limits: { context: "128000" },
+  },
+  {
+    ...catalogEntry,
+    model: "kimi-k3",
+    provider: "moonshot",
+    name: "Kimi K3",
+    default: true,
+    capabilities: {
+      ...catalogEntry.capabilities,
+      input: ["text", "image"],
+      output: ["text"],
+      tools: true,
+    },
+    limits: { context: "262144" },
+  },
+  {
+    ...catalogEntry,
     model: "qwen-mt-plus",
     provider: "alibaba",
     name: "Qwen MT Plus",
@@ -49,56 +78,8 @@ export const VISUAL_MODELS: ModelInfo[] = [
   },
 ];
 
-const profileFacts = {
-  endpoint: "configurable",
-  credentialRequired: true,
-  source: {
-    installationId: "66666666-6666-4666-8666-666666666666",
-    release: "b".repeat(64),
-    contributionId: "model-provider",
-    contract: "flame.model-provider.v1",
-    contractDigest: "c".repeat(64),
-  },
-} as const;
-const VISUAL_PROVIDERS: Provider[] = [
-  {
-    enabled: true,
-    id: "openai",
-    version: "openai",
-    name: "OpenAI",
-    baseUrl: "https://api.openai.com/v1",
-    credential: { configured: true },
-    credentialSource: "stored",
-
-    configured: true,
-    profile: {
-      ...profileFacts,
-      embeddingCapable: true,
-      defaultEmbeddingModel: "text-embedding-3-large",
-    },
-  },
-  {
-    enabled: true,
-    id: "anthropic",
-    version: "anthropic",
-    name: "Anthropic",
-    credential: { configured: false },
-    baseUrl: "https://api.anthropic.com",
-
-    configured: false,
-    profile: { ...profileFacts, embeddingCapable: false },
-  },
-];
-
-export interface VisualModelFacts {
-  providers: Provider[];
-  models: ModelInfo[];
-  utility: RoleModel;
-  embedding: RoleModel;
-}
-
 export const VISUAL_MODEL_FACTS: VisualModelFacts = {
-  providers: VISUAL_PROVIDERS,
+  providers: [...VISUAL_PROVIDERS],
   models: VISUAL_MODELS,
   utility: {
     role: "utility",
@@ -124,15 +105,17 @@ export const SCROLLING_MODEL_FACTS: VisualModelFacts = {
 const LONG_MODEL_NAME = "Research model for detailed workspace analysis with extended context";
 const LONG_MODEL_ID = "workspace-analysis-2026-10-extended-context";
 export const LONG_MODEL_FACTS: VisualModelFacts = {
-  providers: VISUAL_PROVIDERS.map((provider) => ({
-    ...provider,
-    configured: true,
-    profile: {
-      ...profileFacts,
-      embeddingCapable: true,
-      defaultEmbeddingModel: `${provider.id}-embedding-default`,
-    },
-  })),
+  providers: VISUAL_PROVIDERS.filter(({ id }) => ["openai", "anthropic"].includes(id)).map(
+    (provider) => ({
+      ...provider,
+      configured: true,
+      profile: provider.profile && {
+        ...provider.profile,
+        embeddingCapable: true,
+        defaultEmbeddingModel: `${provider.id}-embedding-default`,
+      },
+    }),
+  ),
   models: [
     { ...catalogEntry, provider: "openai", model: LONG_MODEL_ID, name: LONG_MODEL_NAME },
     { ...catalogEntry, provider: "openai", model: "research-one", name: "Research model" },

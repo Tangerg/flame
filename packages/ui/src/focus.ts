@@ -62,6 +62,11 @@ function heirsOf(element: HTMLElement): HTMLElement[] {
   ];
 }
 
+/** Scrolls no further than it takes to show the record of a place, or the place itself. */
+export function reveal(place: HTMLElement) {
+  (place.closest(RECORD) ?? place).scrollIntoView({ block: "nearest" });
+}
+
 function firstPresented(places: readonly HTMLElement[]) {
   const place = places.find(
     (candidate) =>

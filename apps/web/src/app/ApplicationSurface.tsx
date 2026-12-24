@@ -4,8 +4,10 @@ import {
   type CopyReceipt,
   FileIconContext,
   FontScaleProvider,
+  ProviderGlyphContext,
 } from "@flame/ui";
 import { fileIconGlyph } from "@/ui/icons/fileIcon";
+import { providerGlyph } from "@/ui/icons/providerIcon";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
@@ -35,7 +37,9 @@ export function ApplicationSurface({
         <FontScaleProvider fontSize={fontSize}>
           <CodeHighlighting>
             <FileIconContext value={fileIconGlyph}>
-              <ApplicationWordings>{content}</ApplicationWordings>
+              <ProviderGlyphContext value={providerGlyph}>
+                <ApplicationWordings>{content}</ApplicationWordings>
+              </ProviderGlyphContext>
             </FileIconContext>
           </CodeHighlighting>
         </FontScaleProvider>

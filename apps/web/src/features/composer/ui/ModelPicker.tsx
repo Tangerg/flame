@@ -9,12 +9,13 @@ import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
 import { type Translate, useT } from "@/lib/i18n/index";
-import { Icon, ProviderIcon } from "@/ui/index";
+import { Icon } from "@/ui/index";
 import {
   RankedCatalogPicker,
   type CatalogPickerGroup,
   Alert,
   Button,
+  ProviderIcon,
   ToggleButtonGroup,
   ToggleButton,
   Tooltip,
@@ -98,7 +99,7 @@ function modelGroups(
         carriesImages && model.rejectsInput("image")
           ? t("composer.attachImage.unsupported")
           : undefined,
-      leading: showProvider ? <ProviderIcon provider={model.provider} size="md" /> : undefined,
+      leading: showProvider ? <ProviderIcon provider={model.provider} /> : undefined,
       keywords: [model.provider, model.id, providerName],
       active: model.provider === selection?.provider && model.id === selection.modelId,
     };

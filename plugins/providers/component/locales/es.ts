@@ -1,78 +1,83 @@
 export const es: Record<string, string> = {
-  "providers.unavailable": "Proveedor no disponible",
-  "providers.connection.remove": "Quitar conexión guardada",
-  "providers.connection.remove.title": "¿Quitar la conexión guardada?",
-  "providers.connection.remove.body":
-    "Flame eliminará la URL base y la clave de API guardadas para {{provider}}.",
-  "providers.connection.removed": "Se quitó la conexión guardada.",
-  "providers.apiKey.replace": "Reemplazar clave de API…",
-  "providers.apiKey.clear": "Quitar clave guardada",
-  "providers.apiKey.clear.title": "¿Quitar la clave guardada?",
-  "providers.apiKey.clear.body":
-    "{{provider}} pierde su clave de API guardada. Tendrás que volver a pegarla para reconectar.",
-  "providers.apiKey.aria": "Clave de API de {{provider}}",
-  "providers.baseUrl.mount":
-    "Introduce la ruta de la pasarela. El SDK añade {{suffix}}.",
-  "providers.baseUrl.apiBase":
-    "Usa la base completa de la API, incluida la ruta de versión de la pasarela.",
-  "providers.baseUrl.appends":
-    "El SDK añade {{suffix}}. La ruta de la API es {{path}}.",
-  "providers.baseUrl.suffix": "La ruta debe terminar en {{suffix}}.",
-  "providers.baseUrl.invalid":
-    "Introduce una URL HTTP(S) sin credenciales, consulta ni fragmento.",
-  "providers.baseUrl.aria": "URL base de {{provider}}",
-  "providers.key": "Clave de API configurada",
-  "providers.testOutcome.unknown":
-    "Se desconoce el resultado de la prueba de conexión.",
-  "providers.test": "Probar",
-  "providers.testing": "Probando…",
-  "providers.connectionOk": "Conexión correcta",
-  "providers.models.error": "No se pudieron cargar los modelos.",
-  "providers.filter": "Buscar proveedores…",
-  "providers.filter.clear": "Borrar la búsqueda de proveedores",
-  "providers.filter.empty": "Ningún proveedor coincide con «{{query}}».",
-  "providers.configured": "Proveedores configurados",
-  "providers.available": "Proveedores que puedes añadir",
-  "providers.empty": "Sin proveedores",
-  "providers.empty.sub":
-    "El Runtime no informa proveedores de LLM compatibles.",
-  "providers.managed": "Gestionada",
-  "providers.unlink": "Desvincular la clave gestionada",
-  "providers.unlink.title": "¿Desvincular la clave gestionada?",
-  "providers.unlink.body":
-    "Se quitará la referencia de {{provider}}. La clave gestionada se conservará.",
-  "providers.fromEnv": "Del entorno",
-  "providers.utility.title": "Modelo auxiliar",
-  "providers.utility.desc":
-    "Modelo para resúmenes, títulos y extracción de hechos.",
-  "providers.utility.main": "Usar el modelo predeterminado de Runtime",
-  "providers.embedding.title": "Modelo de embeddings",
-  "providers.embedding.desc":
-    "Mejora la clasificación de la memoria del agente.",
-  "providers.embedding.off": "Desactivado",
-  "providers.embedding.none":
-    "Añade un proveedor compatible con embeddings, como OpenAI.",
-  "providers.testOutcome.notConfigured":
-    "Completa primero la configuración del proveedor.",
-  "providers.testOutcome.failed":
-    "No se pudo contactar al proveedor, o rechazó la petición de prueba.",
-  "providers.apiKey.label": "Clave de API",
-  "providers.baseUrl.label": "URL base",
-  "providers.baseUrl.labelRequired": "URL base · obligatoria",
-  "providers.baseUrl.required":
-    "Este proveedor necesita una URL base para guardarse.",
-  "providers.saveAndTest": "Guardar y probar",
-  "providers.saved": "Guardado",
-  "providers.role.loadError":
-    "No se pudo cargar este ajuste, así que su valor actual es desconocido.",
-  "providers.role.stale":
-    "Se muestra el último valor conocido: la actualización falló.",
-  "providers.notConfigured": "Sin configurar",
-  "providers.role.unlisted": "El modelo actual no figura en el catálogo.",
-  "providers.setup.done":
-    "Hay un proveedor listo. Cierra Ajustes para volver: tu borrador sigue ahí.",
-  "providers.roles.heading": "Funciones de modelo",
   title: "Proveedores de modelos",
-  "providers.embedding.noPreset":
-    "Los proveedores configurados no ofrecen ningún modelo de embeddings predefinido.",
+  "providers.search": "Buscar proveedores",
+  "providers.search.none": "Ningún proveedor coincide",
+  "providers.none": "Ningún plugin activado ofrece proveedores de modelos",
+  "providers.unread": "No se pudieron cargar los proveedores",
+  "providers.ready":
+    "Hay un proveedor listo. Cierra Ajustes para volver: tu borrador sigue ahí.",
+  "providers.said.saved": "Guardado.",
+  "providers.said.disconnected": "Conexión eliminada.",
+  "providers.refused.changed":
+    "Esto cambió entretanto. Revisa la versión más reciente e inténtalo de nuevo.",
+  "providers.group.configured": "Configurados",
+  "providers.group.available": "Disponibles",
+  "providers.group.unavailable": "No disponibles",
+  "providers.group.unavailable.reason": "Ningún plugin activado los ofrece ya.",
+  "providers.incomplete": "Configuración incompleta",
+  "providers.key.env": "Clave del entorno",
+  "providers.key.managed": "Clave gestionada",
+  "providers.enable.named": "Usar {{provider}}",
+  "providers.actions": "Más acciones para {{provider}}",
+  "providers.connect": "Conectar",
+  "providers.connect.named": "Conectar {{provider}}",
+  "providers.edit.title": "Editar la conexión de {{provider}}",
+  "providers.disconnect": "Eliminar conexión",
+  "providers.disconnect.named": "Eliminar la conexión de {{provider}}",
+  "providers.disconnect.title": "¿Eliminar la conexión de {{provider}}?",
+  "providers.disconnect.stored":
+    "Se elimina todo lo guardado, incluida la clave de API. La necesitarás para volver a conectar.",
+  "providers.disconnect.managed":
+    "Flame deja de usar aquí la clave gestionada. La clave en sí se conserva.",
+  "providers.disconnect.address": "Se elimina la URL base guardada.",
+  "providers.test": "Probar conexión",
+  "providers.test.again": "Probar de nuevo",
+  "providers.test.running": "Probando…",
+  "providers.test.reachable": "Conexión correcta",
+  "providers.test.invalidCredentials": "El proveedor rechazó la clave de API.",
+  "providers.test.notConfigured":
+    "El proveedor no está bien configurado o está desactivado.",
+  "providers.test.timedOut": "El proveedor no respondió a tiempo.",
+  "providers.test.failed":
+    "No se pudo contactar con el proveedor, o rechazó la petición de prueba.",
+  "providers.test.unknown": "Se desconoce el resultado de la prueba.",
+  "providers.models.unread": "No se pudieron cargar sus modelos",
+  "providers.form.apiKey": "Clave de API",
+  "providers.form.apiKey.stored":
+    "Hay una clave guardada. Déjalo vacío para conservarla.",
+  "providers.form.apiKey.managed":
+    "Se usa una clave gestionada. Déjalo vacío para conservarla.",
+  "providers.form.apiKey.env":
+    "La clave viene del entorno. Si escribes otra aquí, se usará esa.",
+  "providers.form.apiKey.missing": "Escribe una clave de API.",
+  "providers.form.apiKey.retargeted":
+    "La URL base cambió. Vuelve a escribir la clave de API.",
+  "providers.form.apiKey.refused":
+    "Esta clave no se puede usar. Revisa la clave y la URL base.",
+  "providers.form.baseUrl": "URL base",
+  "providers.form.baseUrl.optional":
+    "Solo hace falta con una pasarela o un proxy.",
+  "providers.form.baseUrl.version":
+    "Escribe la dirección completa de la API, con su ruta de versión, como /v1.",
+  "providers.form.baseUrl.mount":
+    "No incluyas {{suffix}}: se añade a cada petición.",
+  "providers.form.baseUrl.sends": "Las peticiones se envían a {{address}}.",
+  "providers.form.baseUrl.suffix": "La dirección debe terminar en {{suffix}}.",
+  "providers.form.baseUrl.missing": "Escribe la URL base.",
+  "providers.form.baseUrl.invalid":
+    "Escribe una dirección que empiece por http:// o https://, sin usuario, consulta ni fragmento.",
+  "providers.roles": "Funciones de modelo",
+  "providers.role.unread": "No se pudo cargar",
+  "providers.role.off":
+    "Este modelo no se puede usar: su proveedor no está conectado o está desactivado.",
+  "providers.role.unlisted": "El proveedor no incluye este modelo en su lista.",
+  "providers.utility": "Modelo auxiliar",
+  "providers.utility.use": "Para resúmenes, títulos y extracción de hechos.",
+  "providers.utility.unset": "Modelo predeterminado de Runtime",
+  "providers.embedding": "Modelo de embeddings",
+  "providers.embedding.use":
+    "Encuentra con más precisión los recuerdos relevantes.",
+  "providers.embedding.unset": "Desactivado",
+  "providers.embedding.none":
+    "Conecta primero un proveedor con modelo de embeddings, como OpenAI.",
 };

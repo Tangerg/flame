@@ -19,6 +19,7 @@ import { composeClassName } from "./class-name";
 import { CloseButton, type CloseButtonProps } from "./close-button";
 import { STATUS_ICON } from "./status-icon";
 import { ContentVisibilityContext } from "./content-visibility";
+import { reveal } from "./focus";
 import { isImeKey } from "./keyboard";
 import { DialogPresenceContext } from "./dialog-presence";
 import { usePressFeedback } from "./press-feedback";
@@ -236,7 +237,7 @@ function dialogComponent<Variants extends DialogVariants>(
         {...props}
         finalFocus={
           owner.visible
-            ? finalFocus
+            ? shownFinalFocus(finalFocus)
             : (closeType) =>
                 hiddenOwnerFinalFocus(
                   finalFocus,
@@ -332,6 +333,20 @@ function dialogComponent<Variants extends DialogVariants>(
     Footer: part("footer"),
     CloseTrigger,
   });
+}
+
+// What a dialog was opened for can move out of sight before it closes, and
+// Base UI returns the focus without scrolling.
+function shownFinalFocus(finalFocus: FinalFocus): FinalFocus {
+  if (!finalFocus || finalFocus === true) return finalFocus;
+  return (closeType) => {
+    const target =
+      typeof finalFocus === "function"
+        ? finalFocus(closeType)
+        : finalFocus.current;
+    if (target instanceof HTMLElement) reveal(target);
+    return target;
+  };
 }
 
 // Base UI returns focus to the opener, which lives in a hidden owner; focusing it would land in

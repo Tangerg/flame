@@ -1,74 +1,82 @@
 export const en: Record<string, string> = {
-  "providers.unavailable": "Provider unavailable",
-  "providers.connection.remove": "Remove saved connection",
-  "providers.connection.remove.title": "Remove the saved connection?",
-  "providers.connection.remove.body":
-    "Flame will remove the saved base URL and API key for {{provider}}.",
-  "providers.connection.removed": "Saved connection removed.",
-  "providers.apiKey.replace": "Replace API key…",
-  "providers.apiKey.clear": "Remove stored key",
-  "providers.apiKey.clear.title": "Remove the stored key?",
-  "providers.apiKey.clear.body":
-    "{{provider}} loses its saved API key. You’ll need to paste it again to reconnect.",
-  "providers.apiKey.aria": "{{provider}} API key",
-  "providers.baseUrl.mount":
-    "Enter the gateway mount. The SDK appends {{suffix}}.",
-  "providers.baseUrl.apiBase":
-    "Use the complete API base, including the gateway’s version path.",
-  "providers.baseUrl.appends":
-    "The SDK appends {{suffix}}. The resulting API path is {{path}}.",
-  "providers.baseUrl.suffix": "The endpoint path must end with {{suffix}}.",
-  "providers.baseUrl.invalid":
-    "Enter an HTTP(S) URL without credentials, query, or fragment.",
-  "providers.baseUrl.aria": "{{provider}} base URL",
-  "providers.key": "API key configured",
-  "providers.testOutcome.unknown": "The connection test outcome is unknown.",
-  "providers.managed": "Managed",
-  "providers.unlink": "Unlink managed key",
-  "providers.unlink.title": "Unlink the managed key?",
-  "providers.unlink.body":
-    "This removes the reference for {{provider}}. The operator’s key is unchanged.",
-  "providers.fromEnv": "From environment",
-  "providers.test": "Test",
-  "providers.testing": "Testing…",
-  "providers.connectionOk": "Connection OK",
-  "providers.models.error": "Couldn’t load models.",
-  "providers.filter": "Find providers…",
-  "providers.filter.clear": "Clear provider search",
-  "providers.filter.empty": "No providers match “{{query}}”.",
-  "providers.configured": "Configured providers",
-  "providers.available": "Providers you can add",
-  "providers.empty": "No providers",
-  "providers.empty.sub": "The Runtime reports no supported LLM providers.",
-  "providers.utility.title": "Utility model",
-  "providers.utility.desc": "Model for summaries, titles, and fact extraction.",
-  "providers.utility.main": "Use Runtime default",
-  "providers.embedding.title": "Embedding model",
-  "providers.embedding.desc": "Improves Agent memory ranking.",
-  "providers.embedding.off": "Off",
-  "providers.embedding.none":
-    "Add a provider that supports embeddings, such as OpenAI.",
-  "providers.testOutcome.notConfigured":
-    "Finish configuring the provider first.",
-  "providers.testOutcome.failed":
-    "The provider couldn’t be reached, or it rejected the test request.",
-  "providers.apiKey.label": "API key",
-  "providers.baseUrl.label": "Base URL",
-  "providers.baseUrl.labelRequired": "Base URL · required",
-  "providers.baseUrl.required":
-    "This provider needs a base URL before it can be saved.",
-  "providers.saveAndTest": "Save & test",
-  "providers.saved": "Saved",
-  "providers.role.loadError":
-    "Couldn’t load this setting, so its current value is unknown.",
-  "providers.role.stale":
-    "Showing the last known value — refreshing it failed.",
-  "providers.notConfigured": "Not configured",
-  "providers.role.unlisted": "The current model isn’t listed in the catalog.",
-  "providers.setup.done":
-    "A provider is ready. Close Settings to return — your draft is still there.",
-  "providers.roles.heading": "Model roles",
   title: "Model providers",
-  "providers.embedding.noPreset":
-    "No preset embedding model is available for the configured providers.",
+  "providers.search": "Search providers",
+  "providers.search.none": "No matching providers",
+  "providers.none": "No enabled plugin offers model providers",
+  "providers.unread": "Couldn’t load providers",
+  "providers.ready":
+    "A provider is ready. Close Settings to return — your draft is still there.",
+  "providers.said.saved": "Saved.",
+  "providers.said.disconnected": "Connection removed.",
+  "providers.refused.changed":
+    "This changed in the meantime. Check the latest version and try again.",
+  "providers.group.configured": "Configured",
+  "providers.group.available": "Available",
+  "providers.group.unavailable": "Unavailable",
+  "providers.group.unavailable.reason":
+    "No enabled plugin offers them anymore.",
+  "providers.incomplete": "Setup incomplete",
+  "providers.key.env": "Key from the environment",
+  "providers.key.managed": "Managed key",
+  "providers.enable.named": "Use {{provider}}",
+  "providers.actions": "More actions for {{provider}}",
+  "providers.connect": "Connect",
+  "providers.connect.named": "Connect {{provider}}",
+  "providers.edit.title": "Edit the {{provider}} connection",
+  "providers.disconnect": "Remove connection",
+  "providers.disconnect.named": "Remove the {{provider}} connection",
+  "providers.disconnect.title": "Remove the {{provider}} connection?",
+  "providers.disconnect.stored":
+    "Everything saved for it is deleted, including the API key. You’ll need the key again to reconnect.",
+  "providers.disconnect.managed":
+    "Flame stops using the managed key here. The key itself is kept.",
+  "providers.disconnect.address": "The saved base URL is deleted.",
+  "providers.test": "Test connection",
+  "providers.test.again": "Test again",
+  "providers.test.running": "Testing…",
+  "providers.test.reachable": "Connection OK",
+  "providers.test.invalidCredentials": "The provider rejected the API key.",
+  "providers.test.notConfigured":
+    "The provider isn’t fully set up, or it’s turned off.",
+  "providers.test.timedOut": "The provider didn’t answer in time.",
+  "providers.test.failed":
+    "The provider couldn’t be reached, or it rejected the test request.",
+  "providers.test.unknown": "The result of the test is unknown.",
+  "providers.models.unread": "Couldn’t load its models",
+  "providers.form.apiKey": "API key",
+  "providers.form.apiKey.stored":
+    "A key is saved. Leave this empty to keep it.",
+  "providers.form.apiKey.managed":
+    "A managed key is in use. Leave this empty to keep it.",
+  "providers.form.apiKey.env":
+    "The key comes from the environment. A key entered here is used instead.",
+  "providers.form.apiKey.missing": "Enter an API key.",
+  "providers.form.apiKey.retargeted":
+    "The base URL changed. Enter the API key again.",
+  "providers.form.apiKey.refused":
+    "This key can’t be used here. Check the key and the base URL.",
+  "providers.form.baseUrl": "Base URL",
+  "providers.form.baseUrl.optional": "Only needed for a gateway or proxy.",
+  "providers.form.baseUrl.version":
+    "Enter the complete API address, including its version path such as /v1.",
+  "providers.form.baseUrl.mount":
+    "Leave out {{suffix}}. It is added to every request.",
+  "providers.form.baseUrl.sends": "Requests go to {{address}}.",
+  "providers.form.baseUrl.suffix": "The address must end with {{suffix}}.",
+  "providers.form.baseUrl.missing": "Enter the base URL.",
+  "providers.form.baseUrl.invalid":
+    "Enter an address that starts with http:// or https://, without a user name, query or fragment.",
+  "providers.roles": "Model roles",
+  "providers.role.unread": "Couldn’t load",
+  "providers.role.off":
+    "This model can’t be used: its provider isn’t connected or is turned off.",
+  "providers.role.unlisted": "The provider doesn’t list this model.",
+  "providers.utility": "Utility model",
+  "providers.utility.use": "For summaries, titles and fact extraction.",
+  "providers.utility.unset": "Runtime default",
+  "providers.embedding": "Embedding model",
+  "providers.embedding.use": "Finds the memories that matter more reliably.",
+  "providers.embedding.unset": "Off",
+  "providers.embedding.none":
+    "Connect a provider with an embedding model first, such as OpenAI.",
 };

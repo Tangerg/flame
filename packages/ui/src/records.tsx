@@ -8,7 +8,6 @@ import {
   layout,
   radius,
   space,
-  surface,
   type,
   weight,
   rowInset,
@@ -312,12 +311,14 @@ export function RecordGroup({
   );
 }
 export function RecordHeading({
+  icon,
   title,
   description,
   status,
   titleActions,
   actions,
 }: {
+  icon?: IconGlyph;
   title: ReactNode;
   description?: ReactNode;
   status?: ReactNode;
@@ -338,6 +339,7 @@ export function RecordHeading({
   );
   return (
     <div {...stylex.props(styles.heading)}>
+      {icon && <Icon glyph={icon} {...stylex.props(styles.summaryGlyph)} />}
       <div {...stylex.props(styles.headingCopy)}>
         {titleActions ? (
           <div {...stylex.props(styles.headingTitleRow)}>

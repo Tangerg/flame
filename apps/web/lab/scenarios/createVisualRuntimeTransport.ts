@@ -26,6 +26,10 @@ import {
   type TestMCPServerRequest,
   type UpdateMCPServerRequest,
   type ListModelsRequest,
+  type ListProvidersRequest,
+  type RoleModel,
+  type TestProviderRequest,
+  type UpdateProviderRequest,
   type ListRunsRequest,
   type SessionCard,
   type SessionInfo,
@@ -59,7 +63,7 @@ import {
   VISUAL_PLUGIN_PROVIDERS,
 } from "./componentSnapshots";
 
-import { VISUAL_MODEL_FACTS, type VisualModelFacts } from "./runtimeSnapshots";
+import { VISUAL_MODEL_FACTS } from "./runtimeSnapshots";
 import { VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { VISUAL_DIRECTORY_PATH } from "./workspaceFixtureStates";
 import discovery from "@flame/runtime-client/testing/samples/method.runtime.describe.resp.json";
@@ -84,13 +88,18 @@ import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import { VisualSkills, type VisualSkillState } from "./skillArchive";
 import { VisualMcp, type VisualMcpState } from "./mcpArchive";
 import { VisualMemory, type VisualMemoryState } from "./memoryArchive";
+import {
+  type VisualModelFacts,
+  VisualProviders,
+  type VisualProviderState,
+} from "./providerArchive";
 import { type VisualArchiveState, VisualUsageReports } from "./usageReportArchive";
 
 interface VisualRuntimeFacts {
   snapshot: RuntimeAgentSessionSnapshot;
   capabilities: ServerCapabilities;
   approval: Policy;
-  models: VisualModelFacts;
+  providers: VisualProviders;
   mcp: VisualMcp;
   skills: VisualSkills;
   sessionCatalog: readonly SessionCard[];
@@ -108,9 +117,6 @@ function recordedWorktrees({ worktrees }: VisualRuntimeFacts): VisualWorktrees {
   if (!worktrees) throw new Error("This visual Runtime has no recorded worktrees");
   return worktrees;
 }
-
-// Mutations the recorded Runtime refuses so a screen shows its failure path.
-const REFUSED_METHODS: ReadonlySet<string> = new Set(["models.setRole"]);
 
 type RecordedResponse = (
   params: unknown,
@@ -288,12 +294,12 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     skills.setState(params as Parameters<typeof skills.setState>[0]),
   "skills.review": (params, { skills }) =>
     skills.review(params as Parameters<typeof skills.review>[0]),
-  "providers.list": (_, { models }) => ({ items: models.providers }),
-  "models.list": (params, { models }) => {
-    const { provider } = params as ListModelsRequest;
-    return { items: models.models.filter((model) => model.provider === provider) };
-  },
-  "models.role": (params, { models }) => models[(params as GetModelRoleRequest).role],
+  "providers.list": (params, { providers }) => providers.list(params as ListProvidersRequest),
+  "providers.update": (params, { providers }) => providers.update(params as UpdateProviderRequest),
+  "providers.test": (params, { providers }) => providers.test(params as TestProviderRequest),
+  "models.list": (params, { providers }) => providers.models(params as ListModelsRequest),
+  "models.role": (params, { providers }) => providers.role(params as GetModelRoleRequest),
+  "models.setRole": (params, { providers }) => providers.setRole(params as RoleModel),
   "host.executables": (_, { mcp }) => mcp.programs(),
   "tools.list": (_, { mcp }) => mcp.catalog(),
   "mcp.servers": (_, { mcp }) => mcp.servers(),
@@ -352,6 +358,7 @@ export function createVisualRuntimeTransport(
   configuration: {
     failUsageRefresh?: boolean;
     modelFacts?: VisualModelFacts;
+    providers?: VisualProviderState;
     mcp?: VisualMcpState;
     skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
@@ -363,7 +370,6 @@ export function createVisualRuntimeTransport(
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
-  const models = structuredClone(configuration.modelFacts ?? VISUAL_MODEL_FACTS);
   const unanswered = new Map<string, CommandLookup>();
   const watches = new Map<
     TransportRequest["id"],
@@ -372,7 +378,7 @@ export function createVisualRuntimeTransport(
   const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
   const publish = (
-    name: "workspace" | "contribution" | "tasks" | "skills" | "mcp" | "policy",
+    name: "workspace" | "contribution" | "tasks" | "skills" | "mcp" | "policy" | "models",
     source?: Source,
   ) => {
     for (const [rpcId, watch] of watches) {
@@ -420,6 +426,11 @@ export function createVisualRuntimeTransport(
   );
   const skills = new VisualSkills(configuration.skills ?? {}, () => publish("skills"));
   const mcp = new VisualMcp(configuration.mcp, publish);
+  const providers = new VisualProviders(
+    configuration.modelFacts ?? VISUAL_MODEL_FACTS,
+    configuration.providers,
+    () => publish("models"),
+  );
   const backends = new Map<string, { call(request: CallPluginRequest): unknown }>([
     [VISUAL_MEMORY_BINDING.installationId, memory],
     [VISUAL_SCHEDULES_BINDING.installationId, schedules],
@@ -427,11 +438,6 @@ export function createVisualRuntimeTransport(
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
   ]);
   const answer = (request: TransportRequest, signal?: AbortSignal): unknown => {
-    if (REFUSED_METHODS.has(request.method))
-      throw new VisualRefusal(
-        "method_not_found",
-        `Visual Runtime has no response for "${request.method}"`,
-      );
     if (
       refuseSevenDayRead &&
       request.method === "usage.report" &&
@@ -463,7 +469,7 @@ export function createVisualRuntimeTransport(
         snapshot,
         capabilities,
         approval,
-        models,
+        providers,
         mcp,
         skills,
         sessionCatalog:
@@ -530,6 +536,7 @@ export function createVisualRuntimeTransport(
             data: {
               code,
               recovery: PROBLEM_RECOVERY[code],
+              ...(PROBLEM_RECOVERY[code] === "wait" && { retryAfterMs: 1000 }),
               message,
               recorded,
               plugin,

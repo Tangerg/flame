@@ -105,6 +105,11 @@ export { type IconSize, iconSizePx, iconScaleCssVariables } from "./icon-scale";
 export { type IconGlyph, FontScaleProvider, Icon } from "./font-scale";
 export { FileFilter } from "./file-filter";
 export { FileIcon, FileIconContext } from "./file-icon";
+export {
+  ProviderGlyphContext,
+  ProviderIcon,
+  useProviderGlyph,
+} from "./provider-icon";
 export { FileName } from "./file-name";
 export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";

@@ -1,73 +1,83 @@
 export const ko: Record<string, string> = {
-  "providers.unavailable": "제공업체를 사용할 수 없음",
-  "providers.connection.remove": "저장된 연결 삭제",
-  "providers.connection.remove.title": "저장된 연결을 삭제할까요?",
-  "providers.connection.remove.body":
-    "Flame이 {{provider}}의 저장된 기본 URL과 API 키를 삭제합니다.",
-  "providers.connection.removed": "저장된 연결을 삭제했습니다.",
-  "providers.apiKey.replace": "API 키 교체…",
-  "providers.apiKey.clear": "저장된 키 제거",
-  "providers.apiKey.clear.title": "저장된 키를 제거할까요?",
-  "providers.apiKey.clear.body":
-    "{{provider}}의 저장된 API 키가 사라집니다. 다시 연결하려면 키를 다시 붙여넣어야 합니다.",
-  "providers.apiKey.aria": "{{provider}} API 키",
-  "providers.baseUrl.mount":
-    "게이트웨이 마운트 주소를 입력하세요. SDK가 {{suffix}}을(를) 추가합니다.",
-  "providers.baseUrl.apiBase":
-    "게이트웨이의 버전 경로를 포함한 전체 API 기본 주소를 입력하세요.",
-  "providers.baseUrl.appends":
-    "SDK가 {{suffix}}을(를) 추가합니다. 최종 API 경로는 {{path}}입니다.",
-  "providers.baseUrl.suffix":
-    "엔드포인트 경로는 {{suffix}}(으)로 끝나야 합니다.",
-  "providers.baseUrl.invalid":
-    "인증 정보, 쿼리 또는 프래그먼트가 없는 HTTP(S) URL을 입력하세요.",
-  "providers.baseUrl.aria": "{{provider}} 기본 URL",
-  "providers.key": "API 키 설정됨",
-  "providers.testOutcome.unknown": "연결 테스트 결과를 확인할 수 없습니다.",
-  "providers.test": "테스트",
-  "providers.testing": "테스트 중…",
-  "providers.connectionOk": "연결 정상",
-  "providers.models.error": "모델을 불러올 수 없습니다.",
-  "providers.filter": "공급자 검색…",
-  "providers.filter.clear": "공급자 검색 지우기",
-  "providers.filter.empty": "“{{query}}”에 일치하는 공급자가 없습니다.",
-  "providers.configured": "구성된 제공자",
-  "providers.available": "추가할 수 있는 제공자",
-  "providers.empty": "제공자 없음",
-  "providers.empty.sub": "Runtime이 지원되는 LLM 제공자를 보고하지 않습니다.",
-  "providers.managed": "관리형",
-  "providers.unlink": "관리형 키 연결 해제",
-  "providers.unlink.title": "관리형 키 연결을 해제할까요?",
-  "providers.unlink.body":
-    "{{provider}}의 키 참조를 제거합니다. 관리형 키는 그대로 유지됩니다.",
-  "providers.fromEnv": "환경 변수에서",
-  "providers.utility.title": "보조 모델",
-  "providers.utility.desc": "요약, 제목, 사실 추출용 모델입니다.",
-  "providers.utility.main": "Runtime 기본 모델 사용",
-  "providers.embedding.title": "임베딩 모델",
-  "providers.embedding.desc": "에이전트 메모리 순위를 개선합니다.",
-  "providers.embedding.off": "끔",
-  "providers.embedding.none":
-    "OpenAI처럼 임베딩을 지원하는 제공자를 추가하세요.",
-  "providers.testOutcome.notConfigured": "먼저 제공자 구성을 완료하세요.",
-  "providers.testOutcome.failed":
-    "제공자에 연결할 수 없거나 테스트 요청이 거부됐습니다.",
-  "providers.apiKey.label": "API 키",
-  "providers.baseUrl.label": "기본 URL",
-  "providers.baseUrl.labelRequired": "기본 URL · 필수",
-  "providers.baseUrl.required": "이 제공자를 저장하려면 기본 URL이 필요합니다.",
-  "providers.saveAndTest": "저장 후 테스트",
-  "providers.saved": "저장됨",
-  "providers.role.loadError":
-    "이 설정을 불러올 수 없어 현재 값을 알 수 없습니다.",
-  "providers.role.stale":
-    "마지막으로 확인된 값을 표시 중입니다 — 새로 고침에 실패했습니다.",
-  "providers.notConfigured": "미설정",
-  "providers.role.unlisted": "현재 모델은 카탈로그에 등록되어 있지 않습니다.",
-  "providers.setup.done":
-    "제공자가 준비되었습니다. 설정을 닫고 돌아가면 초안이 그대로 있습니다.",
-  "providers.roles.heading": "모델 역할",
   title: "모델 제공자",
-  "providers.embedding.noPreset":
-    "구성된 제공자에 사전 설정된 임베딩 모델이 없습니다.",
+  "providers.search": "제공자 검색",
+  "providers.search.none": "일치하는 제공자가 없습니다",
+  "providers.none": "모델 제공자를 지원하는 활성 플러그인이 없습니다",
+  "providers.unread": "제공자를 불러올 수 없습니다",
+  "providers.ready":
+    "제공자가 준비되었습니다. 설정을 닫고 돌아가면 초안이 그대로 있습니다.",
+  "providers.said.saved": "저장되었습니다.",
+  "providers.said.disconnected": "연결을 제거했습니다.",
+  "providers.refused.changed":
+    "그사이 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도하세요.",
+  "providers.group.configured": "설정됨",
+  "providers.group.available": "추가 가능",
+  "providers.group.unavailable": "사용할 수 없음",
+  "providers.group.unavailable.reason":
+    "활성 플러그인에서 더 이상 제공하지 않습니다.",
+  "providers.incomplete": "설정 미완료",
+  "providers.key.env": "환경 변수의 키 사용",
+  "providers.key.managed": "관리형 키",
+  "providers.enable.named": "{{provider}} 사용",
+  "providers.actions": "{{provider}}에 대한 추가 작업",
+  "providers.connect": "연결",
+  "providers.connect.named": "{{provider}} 연결",
+  "providers.edit.title": "{{provider}} 연결 편집",
+  "providers.disconnect": "연결 제거",
+  "providers.disconnect.named": "{{provider}} 연결 제거",
+  "providers.disconnect.title": "{{provider}} 연결을 제거할까요?",
+  "providers.disconnect.stored":
+    "API 키를 포함해 저장된 연결 정보가 모두 삭제됩니다. 다시 연결하려면 키를 입력해야 합니다.",
+  "providers.disconnect.managed":
+    "여기서 관리형 키를 더 이상 사용하지 않습니다. 키 자체는 유지됩니다.",
+  "providers.disconnect.address": "저장된 기본 URL이 삭제됩니다.",
+  "providers.test": "연결 테스트",
+  "providers.test.again": "다시 테스트",
+  "providers.test.running": "테스트 중…",
+  "providers.test.reachable": "연결 정상",
+  "providers.test.invalidCredentials": "제공자가 API 키를 거부했습니다.",
+  "providers.test.notConfigured":
+    "제공자 설정이 완료되지 않았거나 꺼져 있습니다.",
+  "providers.test.timedOut": "제공자가 제시간에 응답하지 않았습니다.",
+  "providers.test.failed":
+    "제공자에 연결할 수 없거나 테스트 요청이 거부되었습니다.",
+  "providers.test.unknown": "테스트 결과를 알 수 없습니다.",
+  "providers.models.unread": "모델을 불러올 수 없습니다",
+  "providers.form.apiKey": "API 키",
+  "providers.form.apiKey.stored":
+    "저장된 키가 있습니다. 비워 두면 그대로 사용합니다.",
+  "providers.form.apiKey.managed":
+    "관리형 키를 사용 중입니다. 비워 두면 그대로 사용합니다.",
+  "providers.form.apiKey.env":
+    "환경 변수의 키를 사용 중입니다. 여기에 입력하면 그 키를 대신 사용합니다.",
+  "providers.form.apiKey.missing": "API 키를 입력하세요.",
+  "providers.form.apiKey.retargeted":
+    "기본 URL이 바뀌었습니다. API 키를 다시 입력하세요.",
+  "providers.form.apiKey.refused":
+    "이 키는 사용할 수 없습니다. 키와 기본 URL을 확인하세요.",
+  "providers.form.baseUrl": "기본 URL",
+  "providers.form.baseUrl.optional":
+    "게이트웨이나 프록시를 사용할 때만 입력합니다.",
+  "providers.form.baseUrl.version":
+    "/v1 같은 버전 경로를 포함한 전체 API 주소를 입력하세요.",
+  "providers.form.baseUrl.mount":
+    "{{suffix}}은(는) 쓰지 마세요. 요청할 때 자동으로 추가됩니다.",
+  "providers.form.baseUrl.sends": "요청은 {{address}}(으)로 전송됩니다.",
+  "providers.form.baseUrl.suffix": "주소는 {{suffix}}(으)로 끝나야 합니다.",
+  "providers.form.baseUrl.missing": "기본 URL을 입력하세요.",
+  "providers.form.baseUrl.invalid":
+    "http:// 또는 https://로 시작하는 주소를 입력하세요. 사용자 이름, 쿼리, 프래그먼트는 쓸 수 없습니다.",
+  "providers.roles": "모델 역할",
+  "providers.role.unread": "불러올 수 없음",
+  "providers.role.off":
+    "이 모델은 사용할 수 없습니다. 제공자가 연결되지 않았거나 꺼져 있습니다.",
+  "providers.role.unlisted": "제공자의 모델 목록에 없습니다.",
+  "providers.utility": "보조 모델",
+  "providers.utility.use": "요약, 제목, 사실 추출에 사용합니다.",
+  "providers.utility.unset": "Runtime 기본 모델",
+  "providers.embedding": "임베딩 모델",
+  "providers.embedding.use": "관련 있는 메모리를 더 정확하게 찾습니다.",
+  "providers.embedding.unset": "끔",
+  "providers.embedding.none":
+    "먼저 OpenAI처럼 임베딩 모델이 있는 제공자를 연결하세요.",
 };

@@ -7,8 +7,8 @@ import {
   createHttpTransport,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
-import { ProviderCredentialsDraft } from "../../../../../plugins/providers/component/draft";
-import { ProviderSettings } from "../../../../../plugins/providers/component/settings";
+import { ProviderEdit } from "../../../../../plugins/providers/component/edit";
+import { ProviderSettings, testOf } from "../../../../../plugins/providers/component/settings";
 import { readModelCatalog } from "@/features/providers/adapters/runtimeDataProviders";
 import { readFile } from "node:fs/promises";
 import { installationTarget } from "@/features/plugins/adapters/packages";
@@ -590,7 +590,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     });
   });
 
-  it("keeps later edits and the latest provider read while an earlier save is pending", async () => {
+  it("keeps a newer provider when an earlier save is answered late, and tests what is saved on it", async () => {
     const providerId = "openai";
     const initialAddress = fixture.providerBaseUrl;
     await fixture.client.providers.update({
@@ -640,40 +640,42 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
         return operation(lifetime.signal);
       },
     };
-    const settings = new ProviderSettings({ ...context, runtimeIdentity: client });
-    const submitted = ProviderCredentialsDraft.initial().withBaseURL(submittedAddress);
+    const settings = new ProviderSettings(context);
     const expectedRead = Promise.withResolvers<void>();
+    const tested = Promise.withResolvers<string>();
     const observedAddresses: string[] = [];
     const stopObserving = settings.subscribe(() => {
-      const view = settings.getSnapshot().providers;
-      const address = view.data?.find((provider) => provider.id === providerId)?.baseUrl;
-      if (address !== undefined) observedAddresses.push(address);
-      if (view.phase === "ready" && address === concurrentAddress) expectedRead.resolve();
+      const { providers, outcomes } = settings.getSnapshot();
+      const provider = providers.value?.find(({ id }) => id === providerId);
+      if (provider?.baseUrl) observedAddresses.push(provider.baseUrl);
+      if (!providers.loading && provider?.baseUrl === concurrentAddress) expectedRead.resolve();
+      const outcome = provider && outcomes.get(testOf(provider));
+      if (outcome) tested.resolve(outcome);
     });
-    settings.edit(context, initial, submitted);
-    const saving = settings.save(context, initial, submitted);
+    const saving = settings.save(context, new ProviderEdit(initial, { baseUrl: submittedAddress }));
     try {
       await within(committed.promise, "provider update acknowledgement");
-      const saved = await readProvider();
-      expect(saved.baseUrl).toBe(submittedAddress);
-      settings.edit(context, initial, submitted.withBaseURL(initialAddress));
+      expect((await readProvider()).baseUrl).toBe(submittedAddress);
       const concurrent = await fixture.client.providers.update({
         ...(await providerTarget(fixture.client, providerId)),
         baseUrl: concurrentAddress,
       });
-      settings.refreshRead(context, "providers");
+      settings.read(context, "providers");
       await within(expectedRead.promise, "the newer provider setting");
       release.resolve();
       await expect(saving).resolves.toBe(true);
       expect(observedAddresses).toContain(concurrentAddress);
       expect(observedAddresses).not.toContain(submittedAddress);
 
-      const later = settings.getSnapshot().drafts.get(providerId);
-      expect(later?.baseURL(concurrent)).toBe(initialAddress);
-      if (!later) throw new Error("expected the later address edit");
-      expect(later.dirty(concurrent)).toBe(true);
-      await expect(settings.save(context, concurrent, later)).resolves.toBe(true);
+      const later = new ProviderEdit(concurrent, {
+        baseUrl: initialAddress,
+        apiKey: "catalog-test-key",
+      });
+      await expect(settings.save(context, later)).resolves.toBe(true);
       expect((await readProvider()).baseUrl).toBe(initialAddress);
+      await expect(within(tested.promise, "the test of the saved connection")).resolves.toBe(
+        "reachable",
+      );
     } finally {
       release.resolve();
       await saving;
@@ -683,6 +685,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       await fixture.client.providers.update({
         ...(await providerTarget(fixture.client, providerId)),
         baseUrl: initialAddress,
+        credential: { op: "clear" },
       });
     }
   }, 30_000);

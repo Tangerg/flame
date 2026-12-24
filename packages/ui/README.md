@@ -29,7 +29,8 @@ host's React and UI providers. Supply translated callout titles through
 Use `FileIcon` for workspace entries. Pass the entry type for folders and
 symbolic links, and `expanded` for an open folder. The host supplies its path
 resolver through `FileIconContext` so installed components and file previews
-use the same language and file type recognition.
+use the same language and file type recognition. `ProviderIcon` shows a model
+provider with the marks that the host supplies through `ProviderGlyphContext`.
 
 Use the [public exports](src/index.ts) for components and [package exports](package.json)
 for subpaths. Ordinary imports load compiled JavaScript and declarations.
@@ -145,7 +146,8 @@ Render either one only while it is open, inside a `DialogPresence`. It keeps
 what the dialog showed last while the dialog leaves. Focus then returns to the
 control that opened it. When a menu item opened it, or the command takes the
 record away, `useFocusReturn` names the control and falls back to the next
-record. Compose a `Modal` for something to read.
+record. A record that moved out of sight meanwhile is scrolled back into it.
+Compose a `Modal` for something to read.
 
 ## Lists of records
 
