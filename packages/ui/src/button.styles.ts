@@ -135,6 +135,7 @@ const styles = stylex.create({
       "--button-bg": "var(--default)",
       "--button-bg-hover": "var(--default-hover)",
       "--button-bg-pressed": "var(--default-hover)",
+      "--button-fg": "var(--default-foreground)",
     },
   },
   ghost: {

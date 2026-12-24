@@ -20,7 +20,7 @@ const styles = stylex.create({
       alignItems: "center",
       justifyContent: "center",
       gap: "0.5rem",
-      borderRadius: "var(--radius-3xl)",
+      borderRadius: "var(--button-radius, var(--radius-3xl))",
       paddingInline: "1rem",
       fontSize: "0.875rem",
       lineHeight: "var(--control-line-height-sm)",
