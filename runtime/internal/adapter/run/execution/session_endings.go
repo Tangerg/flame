@@ -78,7 +78,7 @@ func terminationEnding(termination scoperun.Termination) run.Ending {
 	case scoperun.TerminationCauseContractFailure, scoperun.TerminationCausePanic:
 		failure, _ := termination.Failure()
 		return failed(run.FailureInternal, run.Diagnostic(errors.New(failure.Message())))
-	case scoperun.TerminationCauseRuntimeKill:
+	case scoperun.TerminationCauseKill:
 		return failed(run.FailureInternal, termination.Reason())
 	default:
 		return failed(run.FailureInternal, "executor returned an unknown terminal cause")

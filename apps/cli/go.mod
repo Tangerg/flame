@@ -12,8 +12,8 @@ require (
 	github.com/Tangerg/oolong/extensions/markdown v0.36.1
 	github.com/Tangerg/oolong/extensions/mermaid v0.30.3
 	github.com/Tangerg/oolong/ui v0.45.0
-	github.com/Tangerg/scope/httpguard v0.81.0
-	github.com/Tangerg/scope/tools v0.81.0
+	github.com/Tangerg/scope/httpguard v0.85.0
+	github.com/Tangerg/scope/tools v0.85.0
 	github.com/mattn/go-shellwords v1.0.18
 	github.com/muesli/cancelreader v0.2.2
 	github.com/spf13/cobra v1.10.2
@@ -28,7 +28,7 @@ require (
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
 	github.com/Tangerg/go-sdk v1.9.1-scope.14 // indirect
-	github.com/Tangerg/scope/core v0.81.0 // indirect
+	github.com/Tangerg/scope/core v0.85.0 // indirect
 	github.com/Tangerg/scope/jsonschema v0.85.0 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect

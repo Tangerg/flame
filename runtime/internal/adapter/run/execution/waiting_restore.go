@@ -96,7 +96,10 @@ func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuati
 	if !found {
 		return interactionCheckpointState{}, fmt.Errorf("%w: execution tree head is missing", runs.ErrExecutorStateLost)
 	}
-	checkpoint.tree, err = readExecutionTree(ctx, i.config.ExecutionTrees, head, rootID)
+	checkpoint.history, err = readExecutionHistory(ctx, i.config.ExecutionTrees, head, rootID)
+	if err == nil {
+		checkpoint.tree, err = newExecutionTree(head, checkpoint.history)
+	}
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
 	}

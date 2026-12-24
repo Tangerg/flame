@@ -13,19 +13,19 @@ import (
 
 // Exited is the transition. A draining parent can reap a child in the
 // same append, leaving only its unresolved effects in the inspection.
-func (i *interactionSession) terminalFacts(tree *executionTree, records []scoperun.Record) ([]runs.ExecutorEvent, []*managedDelegateCall, error) {
-	var facts []runs.ExecutorEvent
-	var children []*managedDelegateCall
-	unknown, err := i.unknownExecutionEffects(tree.inspection)
+func (i *interactionSession) terminalFacts(change treeChange) ([]runs.ExecutorEvent, []*managedDelegateCall, error) {
+	exits := change.records[scoperun.Exited]()
+	if len(exits) == 0 {
+		return nil, nil, nil
+	}
+	unknown, err := i.unknownExecutionEffects(change.after.inspection)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, record := range records {
-		exit, ok := record.(scoperun.Exited)
-		if !ok {
-			continue
-		}
-		if exit.Process != tree.log.Root {
+	var facts []runs.ExecutorEvent
+	var children []*managedDelegateCall
+	for _, exit := range exits {
+		if exit.Process != i.rootID {
 			i.state.mu.Lock()
 			managed := i.state.delegateChildren[exit.Process]
 			i.state.mu.Unlock()
@@ -34,11 +34,11 @@ func (i *interactionSession) terminalFacts(tree *executionTree, records []scoper
 			}
 			children = append(children, managed)
 		}
-		start, found := capturedStart(tree.log, exit.Process)
+		process, found := change.before.inspection.Process(exit.Process)
 		if !found {
 			return nil, nil, fmt.Errorf("execution: process %s exited without a committed start", exit.Process)
 		}
-		duration := i.segmentClock.duration(start.At, exit.At)
+		duration := i.segmentClock.duration(process.StartedAt, exit.At)
 		member := i.executorMember(exit.Process)
 		fact, err := i.terminalFact(exit.Process, exit.Termination, unknown, duration)
 		if err != nil {

@@ -57,18 +57,19 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if err := o.session.awaitDispatchSegment(ctx); err != nil {
 		return toolcontract.Result{}, err
 	}
-	invocation, attribution, err := o.attributedInvocation(ctx, bound)
-	if err != nil {
-		return toolcontract.Result{}, err
+	invocation, dispatched := interaction.ToolInvocationFromContext(ctx)
+	call := invocation.ToolCall()
+	if !dispatched || invocation.IdempotencyKey() != bound.IdempotencyKey() || call.Name != o.Definition().Name {
+		return toolcontract.Result{}, errors.New("execution: Tool invocation differs from its dispatch")
 	}
 	defer func() { o.recordUnknownEffect(invocation, err) }()
-	call := invocation.ToolCall()
-	identity, err := logicalToolCallID(attribution.Reference().Process, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call.ID, call.Name)
+	identity, err := toolInvocationID(invocation)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	callID := identity.String()
-	member, hasCaller := o.session.toolCallMember(invocation.ProcessID())
+	process := invocation.Effect.ID().Process
+	member, hasCaller := o.session.toolCallMember(process)
 	if !hasCaller {
 		return toolcontract.Result{}, errors.New("execution: Tool call has no calling Interaction member")
 	}
@@ -86,8 +87,8 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	arguments := prepared.arguments
 
 	start := runs.ToolCallStarted{
-		CallID: callID, ModelCallSequence: attribution.ModelCallSequence(),
-		ToolCallIndex: attribution.ToolCallIndex(), SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref, SourceFingerprint: o.sourceFingerprint,
+		CallID: callID, ModelCallSequence: invocation.ModelCallSequence(),
+		ToolCallIndex: invocation.ToolCallIndex(), SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref, SourceFingerprint: o.sourceFingerprint,
 		Input: transcript.AdmittedInput(arguments), SafetyClass: o.ref.SafetyClass(),
 	}
 	binding, err := o.commitStart(ctx, invocation, member, start, prepared.runs())
@@ -105,7 +106,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	if err := o.settle(ctx, member, invocation.ProcessID(), start, arguments, projection); err != nil {
+	if err := o.settle(ctx, member, process, start, arguments, projection); err != nil {
 		return toolcontract.Result{}, err
 	}
 	if projection.failure != nil {
@@ -157,7 +158,7 @@ func (o *observedInteractionTool) recordUnknownEffect(invocation interaction.Too
 	if _, known := toolcontract.ClassifyFailure(err); known {
 		return
 	}
-	o.session.effectFailures.record(invocation.EffectID(), err)
+	o.session.effectFailures.record(invocation.Effect.ID(), err)
 	o.session.lifetime.wakeUnknown()
 }
 
@@ -193,18 +194,19 @@ func (o *observedInteractionTool) settle(ctx context.Context, member runs.Execut
 }
 
 func (o *observedInteractionTool) capturePreparedTool(ctx context.Context, invocation interaction.ToolInvocation, member runs.ExecutorMember, start runs.ToolCallStarted) (runs.ToolCallPrepared, error) {
+	effect := invocation.Effect.ID()
 	proof := toolReceiptEvidence{
-		EffectID: invocation.EffectID(), Release: *o.receiptRelease, Authority: o.sourceFingerprint,
+		EffectID: effect, Release: *o.receiptRelease, Authority: o.sourceFingerprint,
 	}
-	capture := toolCallCapture{MemberID: member.MemberID, ProcessID: invocation.ProcessID(), Start: start, Receipt: &proof}
+	capture := toolCallCapture{MemberID: member.MemberID, ProcessID: effect.Process, Start: start, Receipt: &proof}
 	if err := o.session.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture}); err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
-	tree, err := o.session.committedTree(ctx)
+	inspection, err := o.session.inspectCommittedTree(ctx)
 	if err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
-	checkpoint, err := o.session.executorCheckpoint(tree.inspection)
+	checkpoint, err := o.session.executorCheckpoint(inspection)
 	if err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
@@ -275,22 +277,6 @@ func (o *observedInteractionTool) projectToolResult(output toolcontract.Output, 
 func (o *observedInteractionTool) projectionFailure(cause error) error {
 	o.session.lifetime.wakeUnknown()
 	return hostFailure(cause)
-}
-
-func (o *observedInteractionTool) attributedInvocation(
-	ctx context.Context,
-	bound toolcontract.Invocation,
-) (interaction.ToolInvocation, interaction.ToolAttribution, error) {
-	invocation, ok := interaction.ToolInvocationFromContext(ctx)
-	if !ok || invocation.IdempotencyKey() != bound.IdempotencyKey() || invocation.ToolCall().Name != o.Definition().Name {
-		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, errors.New("execution: Tool invocation differs from its dispatch")
-	}
-	tree, err := o.session.committedTree(ctx)
-	if err != nil {
-		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, err
-	}
-	attribution, err := o.session.toolAttribution(tree, invocation.ProgramRef(), invocation.EffectID())
-	return invocation, attribution, err
 }
 
 func (o *observedInteractionTool) runAfterToolUseHook(

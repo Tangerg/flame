@@ -207,9 +207,8 @@ func TestDeepSeekRequestRefusalDoesNotReachProvider(t *testing.T) {
 	}
 
 	request := providerRequest(handle.Handle)
-	for i := range 17 {
-		request.Request.Options.Stop = append(request.Request.Options.Stop, fmt.Sprintf("end%d", i))
-	}
+	// DeepSeek ignores a temperature while it thinks, so Scope refuses the request.
+	request.Request.Options.Temperature = new(0.7)
 	reply, err := method.Command(providerContext(t), owner.service, "unsupported-options", request)
 	if err != nil || calls.Load() != 0 || reply.Failure == nil ||
 		reply.Failure.Kind != modelprovider.ProviderRejected || reply.Failure.Execution != coreinvocation.FailureNotExecuted {

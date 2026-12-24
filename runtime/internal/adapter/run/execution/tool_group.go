@@ -14,7 +14,7 @@ import (
 
 type interactionToolGroup struct {
 	manifest  toolset.Manifest
-	tools     interaction.ToolSet
+	entries   []interaction.ToolEntry
 	authority string
 	observed  map[domaintool.Ref]*observedInteractionTool
 }
@@ -33,16 +33,11 @@ func (i *InteractionExecutor) bindInteractionToolGroup(ctx context.Context, mani
 		return interactionToolGroup{}, err
 	}
 	group.authority = scoperun.ComputeDigest(configuration).String()
-	entries := make([]interaction.ToolEntry, 0, len(visible)+len(deferred))
 	for _, executable := range visible {
-		entries = append(entries, interaction.ToolEntry{Tool: executable, Loading: chat.ToolLoadingEager})
+		group.entries = append(group.entries, interaction.ToolEntry{Tool: executable, Loading: chat.ToolLoadingEager})
 	}
 	for _, executable := range deferred {
-		entries = append(entries, interaction.ToolEntry{Tool: executable, Loading: chat.ToolLoadingDeferred})
-	}
-	group.tools, err = interaction.NewToolSet(interaction.ToolSetConfig{Entries: entries})
-	if err != nil {
-		return interactionToolGroup{}, err
+		group.entries = append(group.entries, interaction.ToolEntry{Tool: executable, Loading: chat.ToolLoadingDeferred})
 	}
 	return group, nil
 }

@@ -24,12 +24,12 @@ func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, 
 	if i.state.processHandle() == nil {
 		return 0, runs.ErrExecutorNotLive
 	}
-	tree, err := i.committedTree(ctx)
+	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
 		return 0, err
 	}
 	resolved := 0
-	for _, snapshot := range tree.inspection.Processes {
+	for _, snapshot := range inspection.Processes {
 		if snapshot.Status.Terminal() {
 			continue
 		}
@@ -40,7 +40,7 @@ func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, 
 			if pending.Outcome.Status() != scoperun.SettlementStatusUnknown {
 				continue
 			}
-			confirmed, err := i.investigateToolReceipt(ctx, tree, pending.Request)
+			confirmed, err := i.investigateToolReceipt(ctx, pending.Request)
 			if err != nil {
 				return resolved, err
 			}
@@ -52,18 +52,12 @@ func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, 
 	return resolved, nil
 }
 
-func (i *interactionSession) retainedToolReceipt(tree *executionTree, request scoperun.EffectRequest) (toolCallCapture, *observedInteractionTool, error) {
-	dispatch, err := interaction.DecodeDispatchIntent(request.Effect())
-	_, toolEffect := dispatch.(interaction.ToolCallIntent)
-	if err != nil || !toolEffect {
+func (i *interactionSession) retainedToolReceipt(request scoperun.EffectRequest) (toolCallCapture, *observedInteractionTool, error) {
+	invocation, found, err := i.toolInvocation(request)
+	if err != nil || !found {
 		return toolCallCapture{}, nil, err
 	}
-	attribution, err := i.toolAttribution(tree, request.ProgramRef(), request.ID())
-	if err != nil {
-		return toolCallCapture{}, nil, err
-	}
-	call := attribution.ToolCall()
-	identity, err := logicalToolCallID(attribution.Reference().Process, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call.ID, call.Name)
+	identity, err := toolInvocationID(invocation)
 	if err != nil {
 		return toolCallCapture{}, nil, err
 	}
@@ -86,8 +80,8 @@ func (o *observedInteractionTool) matchesReceipt(proof toolReceiptEvidence) bool
 	return o != nil && o.receiptRelease != nil && *o.receiptRelease == proof.Release && o.sourceFingerprint == proof.Authority
 }
 
-func (i *interactionSession) investigateToolReceipt(ctx context.Context, tree *executionTree, request scoperun.EffectRequest) (bool, error) {
-	metadata, owner, err := i.retainedToolReceipt(tree, request)
+func (i *interactionSession) investigateToolReceipt(ctx context.Context, request scoperun.EffectRequest) (bool, error) {
+	metadata, owner, err := i.retainedToolReceipt(request)
 	if err != nil || owner == nil {
 		return false, err
 	}
@@ -136,14 +130,11 @@ func (i *interactionSession) publishToolReceipt(ctx context.Context, request sco
 	if err := i.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture, presentation: &projection.presentation}); err != nil {
 		return false, err
 	}
-	settlement, err := interaction.SettleToolResult(i.state.deployments.interactions[request.ProgramRef()].program, request, toolcontract.Result{Output: projection.output}, state)
+	settlement, err := interaction.SettleToolResult(i.state.deployments.interactions[request.ProgramRef()], request, toolcontract.Result{Output: projection.output}, state)
 	if err != nil {
 		return false, err
 	}
-	process, found := i.engine.Process(request.ID().Process)
-	if !found {
-		return false, errors.New("execution: Unknown Effect owner is unavailable")
-	}
+	process := i.engine.Process(request.ID().Process)
 	err = process.ResolveUnknownEffect(ctx, request.ID(), settlement)
 	if errors.Is(err, scoperun.ErrProcessFinished) {
 		result, awaitErr := process.Await(ctx)

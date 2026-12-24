@@ -34,7 +34,7 @@ type interactionSession struct {
 	engine         *scoperun.Runtime
 	deltas         chan scoperun.Delta
 	deltaFlush     chan chan struct{}
-	treeCache      atomic.Pointer[executionTree]
+	latestChange   atomic.Pointer[treeChange]
 
 	lifetime               interactionLifetime
 	state                  interactionState
@@ -329,7 +329,7 @@ func (i *interactionSession) publishFact(
 func (i *interactionSession) await() {
 	joinCtx, cancelJoin := i.lifetime.publicationContext(i.lifetime.execution)
 	defer cancelJoin()
-	result, err := i.state.process.Await(joinCtx)
+	result, err := i.awaitExit(joinCtx, i.state.process)
 	i.stopReconciliation()
 	if err == nil {
 		ending := i.endingForProcess(result.ProcessID(), result.Termination())
@@ -350,9 +350,8 @@ func (i *interactionSession) reportProjectionFailure(err error) {
 }
 
 func (i *interactionSession) publishProjectionFailure(cause error) {
-	var stopped *scoperun.RuntimeError
-	if errors.As(cause, &stopped) {
-		if err := i.publishRuntimeFailure(cause, stopped); err == nil {
+	if detail, stopped := writerFailure(cause); stopped {
+		if err := i.publishRuntimeFailure(cause, detail); err == nil {
 			return
 		} else {
 			cause = errors.Join(cause, err)

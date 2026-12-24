@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 func (e *Effects) CommitExecutionTree(ctx context.Context, tree runs.ExecutionTreeCommit) error {
@@ -120,7 +121,9 @@ func (e *Effects) reconcileExecutionTreeEvents(readCtx context.Context, commits 
 		var confirmed bool
 		var lookupErr error
 		if last[commit.RunID].EndsRun() {
-			confirmed, lookupErr = e.executionTrees.ExecutionResultCommitted(readCtx, commit.SessionID, receipt)
+			var published scoperun.Digest
+			published, confirmed, lookupErr = e.executionTrees.PublishedResult(readCtx, commit.SessionID, receipt.CallID)
+			confirmed = confirmed && published == receipt.Digest
 		} else {
 			confirmed, lookupErr = e.runState.ResultPublicationCommitted(readCtx, commit.SessionID, commit.RunID, commit.SegmentID, receipt)
 		}

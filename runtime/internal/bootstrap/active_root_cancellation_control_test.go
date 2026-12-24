@@ -293,7 +293,7 @@ func registerCancelControlGate(t *testing.T, root bool) cancelControlGate {
 				return nil, err
 			}
 			control, ok := history.Entries[len(history.Entries)-1].Record.(scoperun.ControlRequested)
-			if !ok || (control.Process == history.Root) != root || control.Kind != scoperun.ControlCancel {
+			if !ok || (control.Process == history.Root) != root || control.Kind != scoperun.ControlKindCancel {
 				return nil, nil
 			}
 			switch waitingChildHostControls(history, control.Process.String()) {

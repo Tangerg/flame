@@ -101,7 +101,7 @@ func (i *interactionSession) captureHumanInputBarrier(
 	if err != nil || len(interruptions) == 0 {
 		return scoperun.TreeInspection{}, nil, false, err
 	}
-	tree, held, err := root.TryQuiesce(ctx, inspection, interactionBarrierPauseReason)
+	held, err := root.TryQuiesce(ctx, inspection, interactionBarrierPauseReason)
 	if errors.Is(err, scoperun.ErrProcessFinished) {
 		return scoperun.TreeInspection{}, nil, false, nil
 	}
@@ -109,26 +109,13 @@ func (i *interactionSession) captureHumanInputBarrier(
 		return scoperun.TreeInspection{}, nil, false, err
 	}
 	// Quiescence commits the pause after the observed waiting state.
-	paused, err := tree.Inspect()
+	paused, err := i.inspectCommittedTree(ctx)
 	return paused, interruptions, err == nil, err
 }
 
 func hasWaitingBarrier(inspection scoperun.TreeInspection, root scoperun.ProcessID) bool {
 	member, found := inspection.Process(root)
 	return found && member.Status == scoperun.StatusWaiting && externallyAddressedWait(inspection)
-}
-
-// One inspection: per-member reads would compose an answer from different moments.
-func (i *interactionSession) inspectTree(ctx context.Context) (scoperun.TreeInspection, bool) {
-	root := i.state.processHandle()
-	if root == nil {
-		return scoperun.TreeInspection{}, false
-	}
-	inspection, err := i.inspectCommittedTree(ctx)
-	if err != nil {
-		return scoperun.TreeInspection{}, false
-	}
-	return inspection, true
 }
 
 func externallyAddressedWait(inspection scoperun.TreeInspection) bool {
@@ -143,22 +130,21 @@ func externallyAddressedWait(inspection scoperun.TreeInspection) bool {
 func (i *interactionSession) pendingInputs(inspection scoperun.TreeInspection) []interaction.PendingToolInput {
 	var inputs []interaction.PendingToolInput
 	for _, program := range i.state.deployments.interactions {
-		inputs = append(inputs, interaction.PendingToolInputs(program.program, inspection)...)
+		inputs = append(inputs, interaction.PendingToolInputs(program, inspection)...)
 	}
 	return inputs
 }
 
-// Siblings can declare the same process-local WaitKey.
-func inputRequestID(process scoperun.ProcessID, wait scoperun.WaitKey) string {
-	return "input:" + scoperun.ComputeDigest([]byte(process.String()+"\x00"+wait.String())).String()
+func inputRequestID(wait scoperun.WaitID) string {
+	return "input:" + scoperun.ComputeDigest([]byte(wait.String())).String()
 }
 
 func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspection) ([]runs.MemberInterruption, error) {
 	pendingInputs := i.pendingInputs(inspection)
 	interruptions := make([]runs.MemberInterruption, 0, len(pendingInputs))
 	for _, pending := range pendingInputs {
-		processID := pending.ProcessID()
-		member, bound := i.toolCallMember(processID)
+		wait := pending.WaitID()
+		member, bound := i.toolCallMember(wait.Process)
 		if !bound {
 			continue
 		}
@@ -167,7 +153,7 @@ func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspect
 			return nil, fmt.Errorf("decode Interaction member %s prompt: %w", member.MemberID, err)
 		}
 		interruptions = append(interruptions, runs.MemberInterruption{
-			MemberID: member.MemberID, RequestID: inputRequestID(processID, pending.WaitKey()), Interrupt: prompt,
+			MemberID: member.MemberID, RequestID: inputRequestID(wait), Interrupt: prompt,
 		})
 	}
 	slices.SortFunc(interruptions, func(left, right runs.MemberInterruption) int {
@@ -203,48 +189,27 @@ func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.E
 	return ids, nil
 }
 
-func (i *interactionSession) pausedProcessIDs(ctx context.Context) ([]scoperun.ProcessID, error) {
-	inspection, err := i.inspectCommittedTree(ctx)
-	if err != nil {
-		return nil, err
-	}
-	retired := i.retiredSubtrees()
-	paused := make([]scoperun.ProcessID, 0)
-	for _, snapshot := range inspection.Processes {
-		if snapshot.Status == scoperun.StatusPaused && !retired.contains(snapshot.ID) {
-			paused = append(paused, snapshot.ID)
-		}
-	}
-	return paused, nil
-}
-
-func (i *interactionSession) resumePausedProcesses(
-	ctx context.Context,
-	processIDs []scoperun.ProcessID,
-) error {
-	// Every member is proved paused from one inspection before any of them is
-	// resumed, so a member that already left the boundary cannot be discovered
-	// half way through resuming its siblings.
-	inspection, readable := i.inspectTree(ctx)
-	if !readable {
+// resumeTree ends the pause that holds the tree, which one at the root does for
+// every member. A release cut short by a crash may already have ended it.
+func (i *interactionSession) resumeTree(ctx context.Context) error {
+	root := i.state.processHandle()
+	if root == nil {
 		return runs.ErrExecutorNotLive
 	}
-	processes := make([]*scoperun.Handle[scoperun.Payload], len(processIDs))
-	for index, processID := range processIDs {
-		member, inspected := inspection.Process(processID)
-		if !inspected || member.Status != scoperun.StatusPaused {
-			return fmt.Errorf("execution: Interaction member %s left its paused boundary (status=%s, inspected=%t, root=%s)", processID, member.Status, inspected, inspection.Root)
-		}
-		process, found := i.engine.Process(processID)
-		if !found {
-			return fmt.Errorf("execution: paused Interaction member %s is unavailable", processID)
-		}
-		processes[index] = process
+	inspection, err := i.inspectCommittedTree(ctx)
+	if err != nil {
+		return err
 	}
-	for index, process := range processes {
-		if err := process.Resume(ctx); err != nil {
-			return fmt.Errorf("execution: resume Interaction member %s: %w", processIDs[index], err)
-		}
+	if !treeHeld(inspection) {
+		return nil
+	}
+	if err := root.Resume(ctx); err != nil {
+		return fmt.Errorf("execution: resume Interaction tree: %w", err)
 	}
 	return nil
+}
+
+func treeHeld(inspection scoperun.TreeInspection) bool {
+	root, _ := inspection.Process(inspection.Root)
+	return root.Paused
 }

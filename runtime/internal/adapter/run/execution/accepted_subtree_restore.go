@@ -17,41 +17,23 @@ type subtreeCancellationRestore struct {
 func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState) (runs.ExecutionContinuation, error) {
 	inspection := checkpoint.tree.inspection
 	retired := retiredSubtrees{s.control.Target: {}}
-	if _, _, err := acceptedReleaseBoundary(checkpoint.handoff, inspection, retired); err != nil {
-		if s.disposition == runs.WaitingSubtreeResumesRunning && checkpoint.handoff.rootID == inspection.Root {
-			admitted, afterExit, evidenceErr := recordedWaitingSubtreeCancellation(checkpoint.tree.log, s.control)
-			if evidenceErr != nil {
-				return runs.ExecutionContinuation{}, evidenceErr
-			}
-			if admitted && survivedScopeResume(checkpoint.handoff, retired, afterExit) {
-				return runs.ExecutionContinuation{}, runs.ErrSubtreeCancellationReleased
-			}
+	if err := acceptedReleaseBoundary(checkpoint.handoff, inspection, retired); err != nil {
+		// Only a settled cancellation releases the tree, so a survivor that went on
+		// leaves nothing of it to restore.
+		if s.disposition == runs.WaitingSubtreeResumesRunning && checkpoint.handoff.rootID == inspection.Root && !treeHeld(inspection) {
+			return runs.ExecutionContinuation{}, runs.ErrSubtreeCancellationReleased
 		}
 		return runs.ExecutionContinuation{}, err
 	}
-	exited := make(map[string]bool, len(retired))
-	for _, entry := range checkpoint.tree.log.Entries {
-		if record, ok := entry.Record.(scoperun.Exited); ok && retired.contains(record.Process) {
-			exited[record.Process.String()] = true
-		}
-	}
 	continuation.Members = slices.DeleteFunc(slices.Clone(continuation.Members), func(member runs.ExecutionMember) bool {
-		return exited[member.MemberID]
+		id, err := scoperun.ParseProcessID(member.MemberID)
+		if err != nil || !retired.contains(id) {
+			return false
+		}
+		process, held := inspection.Process(id)
+		return !held || process.Status.Terminal()
 	})
 	return runs.NewExecutionContinuation(continuation)
-}
-
-func survivedScopeResume(cut interactionHandoff, retired retiredSubtrees, afterExit []scoperun.Entry) bool {
-	for _, entry := range afterExit {
-		control, ok := entry.Record.(scoperun.ControlRequested)
-		if !ok || control.Kind != scoperun.ControlResume || retired.contains(control.Process) {
-			continue
-		}
-		if prior, ok := cut.progress[control.Process]; ok && prior.Status == scoperun.StatusPaused {
-			return true
-		}
-	}
-	return false
 }
 
 func (s subtreeCancellationRestore) retireProjection(session *interactionSession) {
@@ -121,11 +103,7 @@ func (s stagedSubtreeCancellation) Settle(ctx context.Context) error {
 		s.session.startWorkers()
 		return nil
 	}
-	paused, err := s.session.pausedProcessIDs(ctx)
-	if err != nil {
-		return err
-	}
 	s.session.releaseContinuation()
 	s.session.startWorkers()
-	return s.session.resumePausedProcesses(ctx, paused)
+	return s.session.resumeTree(ctx)
 }

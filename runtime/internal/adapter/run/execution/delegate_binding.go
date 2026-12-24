@@ -27,7 +27,6 @@ type managedDelegateCall struct {
 	mu sync.Mutex
 
 	identity           delegateCallIdentity
-	parentRelation     scoperun.ProcessID
 	source             tool.Ref
 	target             scoperun.ProgramRef
 	call               corechat.ToolCall
@@ -46,6 +45,12 @@ func (m *managedDelegateCall) projected() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.segmentProjected
+}
+
+func (m *managedDelegateCall) answered() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.parentToolFinished
 }
 
 func (s *interactionState) projectedDelegate(processID scoperun.ProcessID) bool {
@@ -94,12 +99,12 @@ func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
 		// The surviving parent is still owed the canceled child's result.
 		// Skip only calls whose owner is inside a retired subtree, including
 		// calls issued by the member's internal Interaction process.
-		if retired.contains(managed.parentRelation) {
+		parent := managed.identity.parentID
+		if retired.contains(parent) {
 			continue
 		}
 		managed.mu.Lock()
-		finished := managed.parentToolFinished
-		parent, start := managed.parentRelation, managed.toolStart()
+		finished, start := managed.parentToolFinished, managed.toolStart()
 		managed.mu.Unlock()
 		if !finished {
 			reopened = append(reopened, reopenedTool{member: i.executorMember(parent), start: start})
@@ -143,22 +148,15 @@ func (i *interactionSession) registerDelegateCalls(
 	if err != nil {
 		return err
 	}
-	toolCallIndex := uint32(0)
-	for _, part := range message.Parts {
-		if part.Kind != corechat.PartToolCall || part.ToolCall == nil {
-			continue
-		}
-		call := *part.ToolCall
+	for index, call := range message.ToolCalls() {
 		target, managed := deployments.delegateTarget(invocation.program, call.Name)
 		if !managed {
-			toolCallIndex++
 			continue
 		}
 		arguments, err := decodeDelegateCall(call, target.Descriptor())
 		if err != nil {
-			// Agent Framework applies the same Descriptor contract before creating a child
-			// Effect and returns an ordinary Tool error for malformed input.
-			toolCallIndex++
+			// Scope applies the same contract before it starts a child and answers
+			// malformed input with an ordinary Tool error.
 			continue
 		}
 		childKey, err := interaction.DelegateChildKey(invocation.sequence, call)
@@ -169,16 +167,16 @@ func (i *interactionSession) registerDelegateCalls(
 			parentID: invocation.effect.Process, childKey: childKey,
 		}
 		callID, err := logicalToolCallID(
-			invocation.effect.Process, invocation.sequence, toolCallIndex, call.ID, call.Name,
+			invocation.effect.Process, invocation.sequence, uint32(index), call.ID, call.Name,
 		)
 		if err != nil {
 			return err
 		}
 		managedCall := &managedDelegateCall{
 			source:   deployments.delegateSource,
-			identity: identity, parentRelation: invocation.effect.Process, target: target.ProgramRef(),
+			identity: identity, target: target.Ref(),
 			call: call, arguments: arguments,
-			modelCallSequence: invocation.sequence, toolCallIndex: toolCallIndex,
+			modelCallSequence: invocation.sequence, toolCallIndex: uint32(index),
 			callID: callID,
 		}
 		i.state.mu.Lock()
@@ -191,7 +189,6 @@ func (i *interactionSession) registerDelegateCalls(
 		}
 		i.state.delegateCalls[identity] = managedCall
 		i.state.mu.Unlock()
-		toolCallIndex++
 	}
 	return nil
 }
@@ -247,14 +244,11 @@ func (i *interactionSession) executorMemberByProcessID(processID scoperun.Proces
 	i.state.mu.Lock()
 	managed := i.state.delegateChildren[owner]
 	i.state.mu.Unlock()
-	managed.mu.Lock()
-	parent, spawn := managed.parentRelation, managed.call.ID
-	managed.mu.Unlock()
-	parentMember, found := i.executorMemberByProcessID(parent)
+	parent, found := i.executorMemberByProcessID(managed.identity.parentID)
 	if !found {
 		return runs.ExecutorMember{}, false
 	}
-	return runs.ExecutorMember{MemberID: owner.String(), ParentID: parentMember.MemberID, SpawnCallID: spawn}, true
+	return runs.ExecutorMember{MemberID: owner.String(), ParentID: parent.MemberID, SpawnCallID: managed.call.ID}, true
 }
 
 func (i *interactionSession) toolCallMember(processID scoperun.ProcessID) (runs.ExecutorMember, bool) {

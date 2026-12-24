@@ -27,28 +27,34 @@ type interactionLifetime struct {
 	stopExecution   context.CancelFunc
 	reconciling     context.Context
 	stopReconciling context.CancelFunc
-	events          chan runs.ExecutorEvent
-	done            chan struct{}
-	releasing       context.Context
-	stopRelease     context.CancelFunc
-	unknownWake     chan struct{}
-	stateWake       chan struct{}
-	releaseOnce     sync.Once
-	finishOnce      sync.Once
-	publication     sync.RWMutex
-	workers         sync.WaitGroup
-	reconcilers     sync.WaitGroup
+	// writing ends with the append that found another writer on the tree.
+	writing     context.Context
+	stopWriting context.CancelCauseFunc
+	events      chan runs.ExecutorEvent
+	done        chan struct{}
+	releasing   context.Context
+	stopRelease context.CancelFunc
+	unknownWake chan struct{}
+	stateWake   chan struct{}
+	releaseOnce sync.Once
+	finishOnce  sync.Once
+	publication sync.RWMutex
+	workers     sync.WaitGroup
+	reconcilers sync.WaitGroup
 }
 
 func newInteractionLifetime(parent context.Context) interactionLifetime {
 	lifetime, stop := context.WithCancel(parent)
 	reconciling, stopReconciling := context.WithCancel(lifetime)
 	releasing, stopRelease := context.WithCancel(context.WithoutCancel(parent))
+	writing, stopWriting := context.WithCancelCause(context.WithoutCancel(parent))
 	return interactionLifetime{
 		execution:       lifetime,
 		stopExecution:   stop,
 		reconciling:     reconciling,
 		stopReconciling: stopReconciling,
+		writing:         writing,
+		stopWriting:     stopWriting,
 		events:          make(chan runs.ExecutorEvent, interactionEventBuffer),
 		done:            make(chan struct{}),
 		releasing:       releasing,

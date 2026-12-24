@@ -10,8 +10,8 @@ import (
 )
 
 type interactionHandoffWire struct {
-	Processes handoffProgress              `json:"processes"`
-	Inputs    []interactionInputTargetWire `json:"inputs,omitempty"`
+	Processes handoffProgress   `json:"processes"`
+	Inputs    []scoperun.WaitID `json:"inputs,omitempty"`
 }
 
 type handoffProgress map[scoperun.ProcessID]processProgress
@@ -22,15 +22,9 @@ type processProgress struct {
 	PreparedEffects uint64          `json:"preparedEffects"`
 }
 
-type interactionInputTargetWire struct {
-	ProcessID scoperun.ProcessID `json:"processId"`
-	WaitKey   scoperun.WaitKey   `json:"waitKey"`
-}
-
 type interactionInputTarget struct {
-	memberID  scoperun.ProcessID
-	waitKey   scoperun.WaitKey
-	processID scoperun.ProcessID
+	memberID scoperun.ProcessID
+	wait     scoperun.WaitID
 }
 
 type interactionHandoff struct {
@@ -65,27 +59,21 @@ func (i *interactionSession) encodeInteractionHandoff(inspection scoperun.TreeIn
 	}
 	wire := &interactionHandoffWire{Processes: progress}
 	for _, input := range i.pendingInputs(inspection) {
-		target, found := inspection.Process(input.ProcessID())
-		if !found || target.Status != scoperun.StatusPaused {
+		wait := input.WaitID()
+		if progress[wait.Process].Status != scoperun.StatusPaused {
 			continue
 		}
-		member, owned := progress.member(target.ID)
+		member, owned := progress.member(wait.Process)
 		if !owned || progress[member].Status != scoperun.StatusPaused || i.state.projectedDelegate(member) {
 			continue
 		}
-		value := interactionInputTargetWire{ProcessID: target.ID, WaitKey: input.WaitKey()}
-		wire.Inputs = append(wire.Inputs, value)
+		wire.Inputs = append(wire.Inputs, wait)
 	}
-	slices.SortFunc(wire.Inputs, compareInputTargets)
+	slices.SortFunc(wire.Inputs, compareWaits)
 	return wire, nil
 }
 
-func compareInputTargets(a, b interactionInputTargetWire) int {
-	if order := strings.Compare(a.ProcessID.String(), b.ProcessID.String()); order != 0 {
-		return order
-	}
-	return strings.Compare(a.WaitKey.String(), b.WaitKey.String())
-}
+func compareWaits(a, b scoperun.WaitID) int { return strings.Compare(a.String(), b.String()) }
 
 func (p handoffProgress) root() (scoperun.ProcessID, error) {
 	var root scoperun.ProcessID
@@ -119,18 +107,15 @@ func decodeInteractionHandoff(wire *interactionHandoffWire) (interactionHandoff,
 		return interactionHandoff{}, err
 	}
 	handoff := interactionHandoff{rootID: root, progress: wire.Processes, inputs: make(map[string]interactionInputTarget, len(wire.Inputs))}
-	for index, value := range wire.Inputs {
-		if !value.WaitKey.Valid() || index > 0 && compareInputTargets(wire.Inputs[index-1], value) >= 0 {
+	for index, wait := range wire.Inputs {
+		if !wait.Valid() || index > 0 && compareWaits(wire.Inputs[index-1], wait) >= 0 {
 			return interactionHandoff{}, errors.New("handoff inputs are not canonical")
 		}
-		process := value.ProcessID
-		member, found := handoff.progress.member(process)
-		if !found || handoff.progress[member].Status != scoperun.StatusPaused || handoff.progress[process].Status != scoperun.StatusPaused {
+		member, found := handoff.progress.member(wait.Process)
+		if !found || handoff.progress[member].Status != scoperun.StatusPaused || handoff.progress[wait.Process].Status != scoperun.StatusPaused {
 			return interactionHandoff{}, errors.New("handoff input target is outside the paused members")
 		}
-		handoff.inputs[inputRequestID(process, value.WaitKey)] = interactionInputTarget{
-			memberID: member, processID: process, waitKey: value.WaitKey,
-		}
+		handoff.inputs[inputRequestID(wait)] = interactionInputTarget{memberID: member, wait: wait}
 	}
 	return handoff, nil
 }

@@ -6,140 +6,65 @@ import (
 	"slices"
 
 	"github.com/Tangerg/scope/agent/interaction"
-	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
 
+// commitRejectedToolFeedback publishes the results of calls that Scope rejected
+// with their whole round. It answers them without an Effect, so the request that
+// carries the answers is the first commit to hold them.
 func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, preparation modelCallSource, request *chat.Request) error {
 	if preparation.sequence < 2 {
 		return nil
 	}
-	tree, err := i.committedTree(ctx)
-	if err != nil {
-		return err
-	}
-	calls, settled, err := i.unexecutedProposals(tree, preparation.effect.Process, preparation.sequence-1)
-	if err != nil || len(calls) == 0 {
-		return err
-	}
-	pending, err := i.rejectedFeedback(ctx, preparation.effect.Process, preparation.sequence-1, calls, settled, latestToolFeedback(request.Messages))
-	if err != nil {
-		return err
-	}
-	for _, result := range pending {
-		if err := i.commitFact(ctx, result.member, result.committed); err != nil {
+	calls, results := latestToolRound(request.Messages)
+	for index, proposed := range calls {
+		call := settledCall{
+			process: preparation.effect.Process, sequence: preparation.sequence - 1,
+			entry: interaction.ResultEntry{ToolCallIndex: uint32(index), Call: proposed, Disposition: interaction.ResultRejected},
+		}
+		identity, err := call.identity()
+		if err != nil {
+			return err
+		}
+		_, published, err := i.executionTrees.PublishedResult(ctx, i.start.SessionID, identity.String())
+		if err != nil {
+			return err
+		}
+		if published {
+			continue
+		}
+		var answered bool
+		call.entry.Result, answered = results[proposed.ID]
+		if !answered || call.entry.Result.Name != proposed.Name {
+			return errors.New("execution: canonical context lost a proposed Tool's feedback")
+		}
+		if !call.entry.Result.IsError {
+			return errors.New("execution: unexecuted Tool proposal has successful feedback")
+		}
+		member, result, err := i.toolResult(call)
+		if err != nil {
+			return err
+		}
+		if err := i.commitFact(ctx, member, result); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func committedModelResponse(history scoperun.Log, process scoperun.ProcessID, sequence uint64) (*chat.Response, error) {
-	settlements := make(map[scoperun.EffectID]scoperun.Settlement)
-	for _, entry := range slices.Backward(history.Entries) {
-		switch record := entry.Record.(type) {
-		case scoperun.EffectSettled:
-			if record.ID.Process == process {
-				settlements[record.ID] = record.Outcome
-			}
-		case scoperun.Stepped:
-			if record.Process != process {
-				continue
-			}
-			for declared := range record.Intents() {
-				dispatch, err := interaction.DecodeDispatchIntent(declared.Effect)
-				if err != nil {
-					return nil, err
-				}
-				if intent, found := dispatch.(interaction.ModelCallIntent); !found || intent.Sequence != sequence {
-					continue
-				}
-				settlement, err := interaction.DecodeModelSettlement(settlements[declared.ID])
-				return settlement.Response, err
+// latestToolRound returns the calls of the newest model response and the
+// results that answer them.
+func latestToolRound(messages []chat.Message) ([]chat.ToolCall, map[string]chat.ToolResult) {
+	results := make(map[string]chat.ToolResult)
+	for _, message := range slices.Backward(messages) {
+		if message.Role == chat.RoleAssistant {
+			return message.ToolCalls(), results
+		}
+		for _, part := range message.Parts {
+			if part.ToolResult != nil {
+				results[part.ToolResult.ID] = *part.ToolResult
 			}
 		}
 	}
 	return nil, nil
-}
-
-func (i *interactionSession) rejectedFeedback(
-	ctx context.Context,
-	process scoperun.ProcessID,
-	sequence uint64,
-	calls []chat.ToolCall,
-	settled map[uint32]bool,
-	results map[string]chat.ToolResult,
-) ([]toolResultFact, error) {
-	var pending []toolResultFact
-	for index, call := range calls {
-		if settled[uint32(index)] {
-			continue
-		}
-		result, found := results[call.ID]
-		if !found || result.Name != call.Name {
-			return nil, errors.New("execution: canonical context lost a proposed Tool's feedback")
-		}
-		if !result.IsError {
-			return nil, errors.New("execution: unexecuted Tool proposal has successful feedback")
-		}
-		entry := interaction.ResultEntry{ToolCallIndex: uint32(index), Call: call, Result: result, Disposition: interaction.ResultRejected}
-		projection, _, err := i.pendingToolResult(ctx, process, sequence, entry)
-		if err != nil {
-			return nil, err
-		}
-		if projection != nil {
-			pending = append(pending, *projection)
-		}
-	}
-	return pending, nil
-}
-
-func (i *interactionSession) unexecutedProposals(tree *executionTree, process scoperun.ProcessID, sequence uint64) ([]chat.ToolCall, map[uint32]bool, error) {
-	response, err := committedModelResponse(tree.log, process, sequence)
-	if err != nil {
-		return nil, nil, err
-	}
-	if response == nil || response.Message == nil {
-		return nil, nil, errors.New("execution: context preparation lost its preceding model response")
-	}
-	calls := response.Message.ToolCalls()
-	if len(calls) == 0 {
-		return nil, nil, nil
-	}
-	start, found := capturedStart(tree.log, process)
-	program, owned := i.state.deployments.interactions[start.Program]
-	if !found || !owned {
-		return nil, nil, errors.New("execution: proposed Tools have no committed Interaction program")
-	}
-	projected, err := tree.projection(program)
-	if err != nil {
-		return nil, nil, err
-	}
-	settled := make(map[uint32]bool)
-	for _, round := range projected.SettledResults() {
-		if round.ProcessID() == process && round.ModelCallSequence() == sequence {
-			for _, entry := range round.Entries() {
-				settled[entry.ToolCallIndex] = true
-			}
-		}
-	}
-	if len(settled) == len(calls) {
-		return nil, nil, nil
-	}
-	return calls, settled, nil
-}
-
-func latestToolFeedback(messages []chat.Message) map[string]chat.ToolResult {
-	results := make(map[string]chat.ToolResult)
-	for _, message := range messages {
-		if message.Role == chat.RoleAssistant {
-			clear(results)
-		}
-		for _, part := range message.Parts {
-			if part.ToolResult != nil {
-				results[part.ToolResult.ID] = part.ToolResult.Clone()
-			}
-		}
-	}
-	return results
 }

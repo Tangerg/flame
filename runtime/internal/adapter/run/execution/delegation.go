@@ -10,13 +10,13 @@ import (
 const defaultDelegateDepth = 4
 
 func compileDelegatedInteraction(
-	compiler *scoperun.Compiler,
+	build scoperun.Build,
 	name, revision string,
 	inner scoperun.Program[interaction.Input, interaction.Output],
 	instructions []corechat.Message,
 	options corechat.Options,
 ) (scoperun.Program[delegateInput, interaction.Output], error) {
-	return workflow.Adapt(compiler, workflow.AdaptConfig{
+	return workflow.Adapt(build, workflow.AdaptConfig{
 		Name: name, Description: delegateDescription, Revision: revision,
 		Configuration: struct {
 			Instructions []corechat.Message

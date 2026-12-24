@@ -160,7 +160,7 @@ func (i *InteractionExecutor) assembleInteraction(
 	}
 	session.deltas = make(chan scoperun.Delta, i.policy.deltaBufferCapacity)
 	session.engine, err = scoperun.New(session.lifetime.execution, scoperun.Config{
-		Store: storeTelemetry.Store(session), Build: i.buildID.String(),
+		Store: storeTelemetry.Store(session), Build: scoperun.Build(i.buildID.String()),
 		ProcessAdmitter: scoperun.ProcessAdmitterFunc(session.admitProcess),
 		Deltas:          session.deltas, TreeLimits: interactionTreeLimits(start),
 	})

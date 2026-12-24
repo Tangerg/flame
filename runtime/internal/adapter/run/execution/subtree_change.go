@@ -109,14 +109,10 @@ func (i *interactionWaitingSubtreeChange) Continue(ctx context.Context) error {
 	}
 	i.state = interactionWaitingSubtreeChangeContinued
 	i.session.segmentClock.start()
-	paused, err := i.session.pausedProcessIDs(ctx)
-	if err != nil {
-		return fmt.Errorf("execution: inspect applied waiting Interaction subtree: %w", err)
-	}
 	if err := i.session.acceptSubtreeContinuation(i); err != nil {
 		return err
 	}
-	if err := i.session.resumePausedProcesses(ctx, paused); err != nil {
+	if err := i.session.resumeTree(ctx); err != nil {
 		return fmt.Errorf("execution: continue applied waiting Interaction subtree: %w", err)
 	}
 	return nil
@@ -183,56 +179,17 @@ func (i *interactionSession) settleWaitingSubtree(ctx context.Context, control s
 	defer cancel()
 	ctx, cancelDeadline := context.WithTimeout(ctx, executionCleanupTimeout)
 	defer cancelDeadline()
-	targetID := control.Target
-	target, found := i.engine.Process(targetID)
-	tree, err := i.committedTree(ctx)
-	if err != nil {
-		return err
+	target := i.engine.Process(control.Target)
+	// A restart repeats the request: the target keeps the termination it first got.
+	err := target.Cancel(runExecutionContext(ctx, i.scope, i.start), control)
+	if err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
+		return fmt.Errorf("execution: cancel waiting Interaction subtree: %w", err)
 	}
-	admitted, afterExit, err := recordedWaitingSubtreeCancellation(tree.log, control)
-	if err != nil || afterExit != nil {
-		return err
-	}
-	if !found {
-		return fmt.Errorf("execution: waiting subtree target %s is unavailable", targetID)
-	}
-	if !admitted {
-		if err := target.Cancel(runExecutionContext(ctx, i.scope, i.start), control); err != nil {
-			return fmt.Errorf("execution: cancel waiting Interaction subtree: %w", err)
-		}
-	}
-	result, err := target.Await(ctx)
+	result, err := i.awaitExit(ctx, target)
 	if err != nil {
 		return fmt.Errorf("execution: join canceled Interaction subtree: %w", err)
 	}
-	return confirmWaitingSubtreeCancellation(control, result.Termination())
-}
-
-func recordedWaitingSubtreeCancellation(tree scoperun.Log, control scoperun.Cancellation) (admitted bool, afterExit []scoperun.Entry, err error) {
-	targetID := control.Target
-	for index, entry := range tree.Entries {
-		switch record := entry.Record.(type) {
-		case scoperun.ControlRequested:
-			if record.Process != targetID || record.Kind != scoperun.ControlCancel {
-				continue
-			}
-			if record.CorrelationID != control.CorrelationID {
-				return false, nil, fmt.Errorf("execution: waiting subtree %s has another cancellation owner", targetID)
-			}
-			admitted = true
-		case scoperun.Exited:
-			if record.Process == targetID {
-				if err := confirmWaitingSubtreeCancellation(control, record.Termination); err != nil {
-					return admitted, nil, err
-				}
-				return admitted, tree.Entries[index+1:], nil
-			}
-		}
-	}
-	return admitted, nil, nil
-}
-
-func confirmWaitingSubtreeCancellation(control scoperun.Cancellation, termination scoperun.Termination) error {
+	termination := result.Termination()
 	if termination.Cause() != scoperun.TerminationCauseHostCancellation || termination.CorrelationID() != control.CorrelationID {
 		return fmt.Errorf("execution: waiting Interaction subtree %s finished with cause %s", control.Target, termination.Cause())
 	}

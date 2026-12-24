@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -25,24 +27,12 @@ type interactionDeploymentSet struct {
 	delegatesByParent   map[scoperun.ProgramRef]map[string]scoperun.Program[scoperun.Payload, scoperun.Payload]
 	managedChildren     map[scoperun.ProgramRef]struct{}
 	interactionChildren map[scoperun.ProgramRef]struct{}
-	interactions        map[scoperun.ProgramRef]compiledInteraction
-	// Checkpoints resolve immutable Contracts through their captured Program,
-	// so another Tool group cannot lend its schemas.
-	toolSets      map[scoperun.ProgramRef]interaction.ToolSet
-	observedTools map[scoperun.ProgramRef]map[domaintool.Ref]*observedInteractionTool
+	interactions        map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]
+	observedTools       map[scoperun.ProgramRef]map[domaintool.Ref]*observedInteractionTool
 }
 
-type compiledInteraction struct {
-	program   scoperun.Program[interaction.Input, interaction.Output]
-	projector *interaction.HistoryProjector
-}
-
-func newCompiledInteraction(program scoperun.Program[interaction.Input, interaction.Output]) (compiledInteraction, error) {
-	projector, err := interaction.NewHistoryProjector(program)
-	if err != nil {
-		return compiledInteraction{}, err
-	}
-	return compiledInteraction{program: program, projector: projector}, nil
+func (i *interactionDeploymentSet) interactionRefs() []scoperun.ProgramRef {
+	return slices.Collect(maps.Keys(i.interactions))
 }
 
 func (i *interactionDeploymentSet) close() error {
@@ -143,8 +133,7 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 			delegateSource:      delegateSource,
 			toolGroups:          make(map[domaintool.Group]interactionToolGroup),
 			interactionChildren: make(map[scoperun.ProgramRef]struct{}),
-			interactions:        make(map[scoperun.ProgramRef]compiledInteraction),
-			toolSets:            make(map[scoperun.ProgramRef]interaction.ToolSet),
+			interactions:        make(map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]),
 			observedTools:       make(map[scoperun.ProgramRef]map[domaintool.Ref]*observedInteractionTool),
 			delegatesByParent:   make(map[scoperun.ProgramRef]map[string]scoperun.Program[scoperun.Payload, scoperun.Payload]),
 			managedChildren:     make(map[scoperun.ProgramRef]struct{}),
@@ -185,7 +174,7 @@ func (i *interactionDeploymentBuilder) build(ctx context.Context) (*interactionD
 			return nil, err
 		}
 		if depth > 0 {
-			i.deployments.managedChildren[deployment.ProgramRef()] = struct{}{}
+			i.deployments.managedChildren[deployment.Ref()] = struct{}{}
 		}
 		next = deployment
 	}
@@ -199,9 +188,9 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	}
 	group, definitionName, definitionDescription := i.layerIdentity(depth)
 	bound := i.deployments.toolGroups[group]
-	delegates, err := i.delegateLayer(depth, next)
+	tools, err := i.toolLayer(bound, next)
 	if err != nil {
-		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, err
+		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: offer Tools at depth %d: %w", depth, err)
 	}
 	configuration, err := i.executor.interactionConfiguration(i.session, group, bound.authority, uint32(depth), i.instructions)
 	if err != nil {
@@ -218,20 +207,16 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	config := interaction.Config{
 		Name: definitionName, Description: definitionDescription,
 		Revision: i.executor.buildID.String() + ":" + scoperun.ComputeDigest(configuration).String(),
-		Model:    model, ContextPreparer: contextPreparer, Tools: bound.tools, Delegates: delegates,
+		Model:    model, ContextPreparer: contextPreparer, Tools: tools,
 		CompletionValidator: validateConversationOutput,
 	}
-	program, err := interaction.Compile(i.session.engine.Compiler(), config)
+	build := i.session.engine.Build()
+	program, err := interaction.Compile(build, config)
 	if err != nil {
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: compile Interaction at depth %d: %w", depth, err)
 	}
-	reference := program.ProgramRef()
-	compiled, err := newCompiledInteraction(program)
-	if err != nil {
-		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: bind Interaction history at depth %d: %w", depth, err)
-	}
-	i.deployments.interactions[reference] = compiled
-	i.deployments.toolSets[reference] = bound.tools
+	reference := program.Ref()
+	i.deployments.interactions[reference] = program
 	i.deployments.observedTools[reference] = bound.observed
 	if next.Valid() {
 		i.deployments.delegatesByParent[reference] = map[string]scoperun.Program[scoperun.Payload, scoperun.Payload]{
@@ -242,7 +227,7 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	if depth > 0 {
 		i.deployments.managedChildren[reference] = struct{}{}
 		i.deployments.interactionChildren[reference] = struct{}{}
-		adapted, err := compileDelegatedInteraction(i.session.engine.Compiler(),
+		adapted, err := compileDelegatedInteraction(build,
 			fmt.Sprintf("flame.runtime.delegated_task.depth%d", depth),
 			config.Revision, program, i.instructions, delegatedExecutionOptions(i.session.start))
 		if err != nil {
@@ -276,21 +261,24 @@ func delegatedDefinitionName(depth int) string {
 	return fmt.Sprintf("%s.delegate.depth%d", interactionDefinitionName, depth)
 }
 
-func (i *interactionDeploymentBuilder) delegateLayer(
-	depth int,
-	next scoperun.Program[scoperun.Payload, scoperun.Payload],
-) ([]interaction.Delegate, error) {
-	if !next.Valid() {
-		return nil, nil
+// toolLayer offers a depth its Tool group and, above the deepest one, the
+// Delegate that starts the next.
+func (i *interactionDeploymentBuilder) toolLayer(group interactionToolGroup, next scoperun.Program[scoperun.Payload, scoperun.Payload]) (interaction.ToolSet, error) {
+	entries := slices.Clone(group.entries)
+	if next.Valid() {
+		delegate, err := interaction.NewDelegate(interaction.DelegateConfig{
+			Name: i.deployments.delegateSource.ModelName(), Description: delegateDescription,
+			Child: scoperun.ChildBinding{Program: next},
+		})
+		if err != nil {
+			return interaction.ToolSet{}, err
+		}
+		entries = append(entries, interaction.ToolEntry{Delegate: delegate, Loading: corechat.ToolLoadingEager})
 	}
-	delegate, err := interaction.NewDelegate(interaction.DelegateConfig{
-		Name: i.deployments.delegateSource.ModelName(), Description: delegateDescription,
-		Child: scoperun.ChildBinding{Program: next},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("execution: build Delegate at depth %d: %w", depth, err)
+	if len(entries) == 0 {
+		return interaction.ToolSet{}, nil
 	}
-	return []interaction.Delegate{delegate}, nil
+	return interaction.NewToolSet(interaction.ToolSetConfig{Entries: entries})
 }
 
 func interactionTreeLimits(start runs.RootExecutionStart) scoperun.TreeLimits {

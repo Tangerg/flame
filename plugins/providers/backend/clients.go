@@ -133,7 +133,7 @@ var providers = mustProviderCatalog(
 	bundledProvider(providerXiaomi, apiMount, xiaomi.ModelV26Pro, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
 		return xiaomi.NewChatCompletions(ctx, xiaomi.ChatCompletionsConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 	}),
-	bundledProvider(providerZhipu, apiMount, zhipu.ModelGLM52, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
+	bundledProvider(providerZhipu, apiMount, zhipu.ModelGLM54, func(ctx context.Context, s clientSpec, o chat.Options) (chat.Model, error) {
 		return zhipu.NewChatCompletions(ctx, zhipu.ChatCompletionsConfig{APIKey: s.apiKey, DefaultOptions: o, BaseURL: s.baseURL, HTTPClient: s.httpClient, MaxRetries: singleAttempt()})
 	}).withEmbedding(zhipu.ModelEmbedding3, buildZhipuEmbeddingModel),
 
@@ -157,19 +157,14 @@ type anthropicCacheControl struct {
 const anthropicEphemeralCache = "ephemeral"
 
 func buildAnthropicModel(ctx context.Context, spec clientSpec, opts chat.Options) (chat.Model, error) {
-	var defaults chat.Options
-	if err := defaults.Extensions.Set(anthropicprotocol.RequestExtensionKey, anthropicRequestFields{
+	if err := opts.Extensions.Set(anthropicprotocol.RequestExtensionKey, anthropicRequestFields{
 		CacheControl: anthropicCacheControl{Type: anthropicEphemeralCache},
 	}); err != nil {
 		return nil, err
 	}
-	options, err := defaults.Resolve(opts)
-	if err != nil {
-		return nil, err
-	}
 	return anthropic.NewMessages(ctx, anthropic.MessagesConfig{
 		APIKey:         spec.apiKey,
-		DefaultOptions: options,
+		DefaultOptions: opts,
 		BaseURL:        spec.baseURL,
 		HTTPClient:     spec.httpClient,
 		MaxRetries:     singleAttempt(),
@@ -221,9 +216,9 @@ func buildOpenAICompatibleModel(ctx context.Context, spec clientSpec, opts chat.
 		HTTPClient:     spec.httpClient,
 		MaxRetries:     singleAttempt(),
 	}, openaiprotocol.DialectConfig{
-		Provider:        string(providerOpenAICompatible),
-		TokenLimitField: openaiprotocol.TokenLimitMaxCompletionTokens,
-		PrepareRequest:  openaiprotocol.RequestStreamUsage,
+		Provider:           string(providerOpenAICompatible),
+		TokenLimitField:    openaiprotocol.TokenLimitMaxCompletionTokens,
+		RequestStreamUsage: true,
 	})
 }
 

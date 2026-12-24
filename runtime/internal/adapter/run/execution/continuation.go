@@ -29,7 +29,7 @@ func (i *InteractionExecutor) BeginContinuation(
 	if err != nil {
 		return err
 	}
-	release, err := session.prepareContinuationRelease(ctx, answers)
+	planned, err := session.prepareContinuationRelease(ctx, answers)
 	if err != nil {
 		return err
 	}
@@ -44,13 +44,11 @@ func (i *InteractionExecutor) BeginContinuation(
 			return err
 		}
 	}
-	if err := session.deliverContinuationAnswers(ctx, release.answers); err != nil {
+	if err := session.deliverContinuationAnswers(ctx, planned); err != nil {
 		return err
 	}
-	if len(release.paused) > 0 {
-		if err := session.resumePausedProcesses(ctx, release.paused); err != nil {
-			return err
-		}
+	if err := session.resumeTree(ctx); err != nil {
+		return err
 	}
 	session.releaseContinuation()
 	if restore {
@@ -59,25 +57,20 @@ func (i *InteractionExecutor) BeginContinuation(
 	return nil
 }
 
-type continuationRelease struct {
-	paused  []scoperun.ProcessID
-	answers []continuationAnswer
-}
-
 func (i *interactionSession) prepareContinuationRelease(
 	ctx context.Context,
 	answers []runs.InterruptAnswer,
-) (continuationRelease, error) {
+) ([]continuationAnswer, error) {
 	i.state.mu.Lock()
 	checkpoint := i.state.waitingCheckpoint.Clone()
 	i.state.mu.Unlock()
 	checkpointState, err := decodeExecutorCheckpoint(checkpoint)
 	if err != nil {
-		return continuationRelease{}, fmt.Errorf("%w: decode staged Interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
+		return nil, fmt.Errorf("%w: decode staged Interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
 	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
-		return continuationRelease{}, err
+		return nil, err
 	}
 	return planContinuationRelease(checkpointState.handoff, inspection, i.retiredSubtrees(), answers)
 }
@@ -89,22 +82,13 @@ type continuationAnswer struct {
 	payload scoperun.Payload
 }
 
-func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeInspection, retired retiredSubtrees, answers []runs.InterruptAnswer) (continuationRelease, error) {
-	paused, started, err := acceptedReleaseBoundary(cut, inspection, retired)
-	if err != nil {
-		return continuationRelease{}, err
+func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeInspection, retired retiredSubtrees, answers []runs.InterruptAnswer) ([]continuationAnswer, error) {
+	if err := acceptedReleaseBoundary(cut, inspection, retired); err != nil {
+		return nil, err
 	}
-	planned, err := continuationAnswers(cut, inspection, retired, answers, started)
-	if err != nil {
-		return continuationRelease{}, err
-	}
-	return continuationRelease{paused: paused, answers: planned}, nil
-}
-
-func continuationAnswers(cut interactionHandoff, inspection scoperun.TreeInspection, retired retiredSubtrees, answers []runs.InterruptAnswer, releaseStarted bool) ([]continuationAnswer, error) {
 	targets := make(map[string]interactionInputTarget)
 	for request, target := range cut.inputs {
-		if !retired.contains(target.processID) {
+		if !retired.contains(target.wait.Process) {
 			targets[request] = target
 		}
 	}
@@ -115,7 +99,7 @@ func continuationAnswers(cut interactionHandoff, inspection scoperun.TreeInspect
 	if err != nil {
 		return nil, err
 	}
-	if releaseStarted && len(waits) != 0 {
+	if !treeHeld(inspection) && len(waits) != 0 {
 		return nil, fmt.Errorf("%w: release started with unanswered inputs", runs.ErrExecutorStateLost)
 	}
 	plans := make([]continuationAnswer, 0, len(answers))
@@ -157,9 +141,8 @@ func continuationWaits(inspection scoperun.TreeInspection, retired retiredSubtre
 			continue
 		}
 		for _, wait := range process.Waits {
-			requestID := inputRequestID(process.ID, wait.Key)
-			target, found := targets[requestID]
-			if !found || target.processID != process.ID || target.waitKey != wait.Key {
+			requestID := inputRequestID(wait.Key.ID(process.ID))
+			if _, found := targets[requestID]; !found {
 				return nil, fmt.Errorf("%w: current input differs from its accepted target", runs.ErrExecutorStateLost)
 			}
 			waits[requestID] = wait
@@ -172,6 +155,10 @@ func (i *interactionSession) deliverContinuationAnswers(
 	ctx context.Context,
 	answers []continuationAnswer,
 ) error {
+	root := i.state.processHandle()
+	if root == nil {
+		return runs.ErrExecutorNotLive
+	}
 	deliveryContext := runExecutionContext(ctx, i.scope, i.start)
 	slices.SortFunc(answers, func(a, b continuationAnswer) int {
 		if order := strings.Compare(a.answer.MemberID, b.answer.MemberID); order != 0 {
@@ -180,13 +167,9 @@ func (i *interactionSession) deliverContinuationAnswers(
 		return strings.Compare(a.answer.RequestID, b.answer.RequestID)
 	})
 	for _, answer := range answers {
-		process, found := i.engine.Process(answer.target.processID)
-		if !found {
-			return fmt.Errorf("%w: answered Interaction input is unavailable", runs.ErrExecutorStateLost)
-		}
 		// Scope retains the Wait's answer receipt across writer recovery and log compaction.
-		if err := process.Answer(deliveryContext, answer.target.waitKey, answer.payload); err != nil {
-			return fmt.Errorf("execution: answer Interaction wait %s on %s: %w", answer.target.waitKey, answer.target.processID, err)
+		if err := root.Answer(deliveryContext, answer.target.wait, answer.payload); err != nil {
+			return fmt.Errorf("execution: answer Interaction wait %s: %w", answer.target.wait, err)
 		}
 	}
 	return nil

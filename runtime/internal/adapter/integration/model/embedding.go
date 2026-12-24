@@ -114,7 +114,10 @@ func (e *Embedder) Embed(ctx context.Context, texts []string) ([][]float32, erro
 func projectEmbeddingVectors(response *embedding.Response) ([][]float32, error) {
 	vectors := make([][]float32, len(response.Outputs))
 	for index, output := range response.Outputs {
-		vector := corevector.Coordinates[float32](corevector.Float32(output.Embedding))
+		vector := make(corevector.Coordinates[float32], len(output.Embedding))
+		for component, value := range output.Embedding {
+			vector[component] = float32(value)
+		}
 		if err := vector.Validate(); err != nil {
 			return nil, fmt.Errorf("model: embedding output %d exceeds float32 range: %w", index, err)
 		}

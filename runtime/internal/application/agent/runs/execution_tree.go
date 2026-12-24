@@ -107,7 +107,8 @@ func (entries ExecutionEntries) Decode() ([]scoperun.Entry, error) {
 }
 
 type ExecutionTreeStore interface {
-	ExecutionResultCommitted(context.Context, identity.SessionID, ResultReceipt) (bool, error)
+	// PublishedResult reports the digest of the result a call has published.
+	PublishedResult(ctx context.Context, sessionID identity.SessionID, callID string) (scoperun.Digest, bool, error)
 	LoadExecutionTree(context.Context, identity.SessionID, string) (ExecutionTreeHead, bool, error)
 	ReadExecutionEntries(context.Context, ExecutionTreeHead, scoperun.LSN) (ExecutionEntries, error)
 	SaveExecutionTree(context.Context, ExecutionTreeUpdate) error

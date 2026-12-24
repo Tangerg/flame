@@ -11,12 +11,12 @@ import (
 )
 
 func (i *InteractionExecutor) PrepareContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) error {
-	release, err := i.checkContinuation(ctx, continuation, answers)
+	planned, err := i.checkContinuation(ctx, continuation, answers)
 	if err != nil {
 		return err
 	}
-	for _, planned := range release.answers {
-		if !planned.wait.Valid() {
+	for _, answer := range planned {
+		if !answer.wait.Valid() {
 			return fmt.Errorf("%w: new answer has no current wait", runs.ErrExecutorStateLost)
 		}
 	}
@@ -28,31 +28,31 @@ func (i *InteractionExecutor) ValidateAcceptedContinuation(ctx context.Context, 
 	return err
 }
 
-func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) (continuationRelease, error) {
+func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) ([]continuationAnswer, error) {
 	if err := ctx.Err(); err != nil {
-		return continuationRelease{}, err
+		return nil, err
 	}
 	if err := continuation.Validate(); err != nil {
-		return continuationRelease{}, err
+		return nil, err
 	}
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
-		return continuationRelease{}, fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
+		return nil, fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
 	}
 	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
 	if _, err := i.session(ref); errors.Is(err, runs.ErrExecutorNotLive) {
 		if err := validateRestoreWorkspace(continuation); err != nil {
-			return continuationRelease{}, err
+			return nil, err
 		}
 	} else if err != nil {
-		return continuationRelease{}, err
+		return nil, err
 	}
 	checkpoint, err := i.loadCheckpointTree(ctx, continuation)
 	if err != nil {
-		return continuationRelease{}, err
+		return nil, err
 	}
 	retired, err := continuationRetiredProcesses(checkpoint.handoff, continuation.Members)
 	if err != nil {
-		return continuationRelease{}, err
+		return nil, err
 	}
 	return planContinuationRelease(checkpoint.handoff, checkpoint.tree.inspection, retired, answers)
 }

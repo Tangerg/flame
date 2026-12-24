@@ -11,14 +11,13 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) admittedSteers(root scoperun.ProcessID, records []scoperun.Record) ([]runs.CommandAcceptance, error) {
+func (i *interactionSession) admittedSteers(change treeChange) ([]runs.CommandAcceptance, error) {
 	i.state.mu.Lock()
 	pending := maps.Clone(i.state.pendingInputs)
 	i.state.mu.Unlock()
 	var accepted []runs.CommandAcceptance
-	for _, record := range records {
-		admission, ok := record.(scoperun.SignalAdmitted)
-		if !ok || admission.Process != root {
+	for _, admission := range change.records[scoperun.SignalAdmitted]() {
+		if admission.Process != i.rootID {
 			continue
 		}
 		steer, found := pending[admission.Signal.ID()].(runs.PreparedSteer)

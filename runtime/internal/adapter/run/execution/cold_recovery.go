@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 
+	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -80,7 +81,7 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 func (i *InteractionExecutor) loadRetainedRootCheckpoint(ctx context.Context, root run.Run) (runs.ExecutorCheckpoint, interactionCheckpointState, bool, error) {
 	start := interactionStartID(root.SessionID(), root.ID())
 	if !start.Valid() {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, scoperun.ErrInvalidStart
+		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, scoperun.ErrInvalidStartID
 	}
 	rootID := start.Root()
 	retained, err := i.config.ExecutionTrees.LoadCheckpoint(ctx, rootID.String())
@@ -130,16 +131,16 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 			resultErr = errors.Join(resultErr, i.discardInteraction(session))
 		}
 	}()
-	if err := session.restorable(ctx, checkpoint.tree.log); err != nil {
+	if err := session.restorable(ctx, checkpoint.tree.segment); err != nil {
 		if errors.Is(err, runs.ErrExecutorStateLost) {
 			return runs.RecoveryUnavailable{}, nil
 		}
 		return nil, err
 	}
-	if err := session.verifySettledTools(ctx, checkpoint.tree, plan.proofs, plan.tools); err != nil {
+	if err := session.verifySettledTools(ctx, plan.proofs, plan.tools); err != nil {
 		return nil, err
 	}
-	if err := session.validateCapturedTools(checkpoint.tree, plan.proofs); err != nil {
+	if err := session.validateCapturedTools(checkpoint.tree.inspection, plan.proofs); err != nil {
 		return nil, err
 	}
 	session.stageRecovery(checkpoint, interactionBoundaryRecovery)
@@ -239,46 +240,23 @@ func receiptsBoundRecovery(inspection scoperun.TreeInspection, rootID scoperun.P
 	return true
 }
 
-func (i *interactionSession) verifySettledTools(ctx context.Context, tree *executionTree, proofs map[scoperun.EffectID]toolCallCapture, open []runs.RecoveredTool) error {
-	unverified := make(map[string]struct{}, len(proofs))
-	for _, metadata := range proofs {
-		unverified[metadata.Start.CallID] = struct{}{}
-	}
+func (i *interactionSession) verifySettledTools(ctx context.Context, proofs map[scoperun.EffectID]toolCallCapture, open []runs.RecoveredTool) error {
+	attempts := make(map[string]struct{}, len(open))
 	for _, call := range open {
-		delete(unverified, call.Invocation.CallID)
+		attempts[call.Invocation.CallID] = struct{}{}
 	}
-	if len(unverified) == 0 {
-		return nil
-	}
-	rounds, err := i.settledToolResults(tree)
-	if err != nil {
-		return err
-	}
-	for _, round := range rounds {
-		for _, entry := range round.Entries() {
-			identity, err := logicalToolCallID(round.ProcessID(), round.ModelCallSequence(), entry.ToolCallIndex, entry.Call.ID, entry.Call.Name)
-			if err != nil {
-				return err
-			}
-			if _, required := unverified[identity.String()]; !required {
-				continue
-			}
-			receipt, err := resultReceipt(identity, entry)
-			if err != nil {
-				return err
-			}
-			committed, err := i.executionTrees.ExecutionResultCommitted(ctx, i.scope.SessionID, receipt)
-			if err != nil {
-				return err
-			}
-			if !committed {
-				return errors.New("execution: settled Tool has no publication receipt")
-			}
-			delete(unverified, identity.String())
+	for _, metadata := range proofs {
+		callID := metadata.Start.CallID
+		if _, attempted := attempts[callID]; attempted {
+			continue
 		}
-	}
-	if len(unverified) != 0 {
-		return errors.New("execution: captured Tool has neither its original attempt nor a settlement")
+		_, published, err := i.executionTrees.PublishedResult(ctx, i.scope.SessionID, callID)
+		if err != nil {
+			return err
+		}
+		if !published {
+			return errors.New("execution: captured Tool has neither its original attempt nor a published result")
+		}
 	}
 	return nil
 }
@@ -307,9 +285,9 @@ func (i *InteractionExecutor) originalSourcesAvailable(ctx context.Context, chec
 // validateCapturedTools checks each retained Tool against the compiled Program:
 // its request must still execute the captured proposal, and its effective
 // arguments must still satisfy the Tool's contract.
-func (i *interactionSession) validateCapturedTools(tree *executionTree, proofs map[scoperun.EffectID]toolCallCapture) error {
+func (i *interactionSession) validateCapturedTools(inspection scoperun.TreeInspection, proofs map[scoperun.EffectID]toolCallCapture) error {
 	for id, metadata := range proofs {
-		process, found := tree.inspection.Process(id.Process)
+		process, found := inspection.Process(id.Process)
 		if !found {
 			return errors.New("execution: retained Tool process is missing")
 		}
@@ -317,15 +295,15 @@ func (i *interactionSession) validateCapturedTools(tree *executionTree, proofs m
 			if pending.Request.ID() != id {
 				continue
 			}
-			attribution, err := i.toolAttribution(tree, pending.Request.ProgramRef(), id)
+			invocation, err := interaction.ToolInvocationFromRequest(pending.Request)
 			if err != nil {
 				return err
 			}
-			call := attribution.ToolCall()
-			if attribution.Reference().Process != tree.log.Root ||
-				attribution.ModelCallSequence() != metadata.Start.ModelCallSequence ||
-				attribution.ToolCallIndex() != metadata.Start.ToolCallIndex ||
-				call.ID != metadata.Start.SourceCallID || call.Name != metadata.Start.ToolName {
+			identity, err := toolInvocationID(invocation)
+			if err != nil {
+				return err
+			}
+			if invocation.Reference().Process != inspection.Root || identity.String() != metadata.Start.CallID {
 				return errors.New("execution: retained request differs from its captured attribution")
 			}
 		}

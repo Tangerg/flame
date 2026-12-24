@@ -162,9 +162,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 			t.Fatalf("unexpected retained cancellation after Scope release: %+v, %v", accepted, err)
 		}
 		waitForSignal(t, continued, "released parent's unconfirmed model turn")
-		if controls := waitingChildHostControls(readWaitingChildScopeLog(t, home), marker.ChildMember); controls != 1 {
-			t.Fatalf("Scope accepted %d cancellation controls for the original child", controls)
-		}
+		requireOriginalChildCancellation(t, home, marker)
 		data, err := json.Marshal(marker)
 		if err != nil {
 			t.Fatal(err)
@@ -258,9 +256,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("the original child cancellation did not survive: %+v, %v", canceled, err)
 	}
-	if controls := waitingChildHostControls(readWaitingChildScopeLog(t, home), marker.ChildMember); controls != 1 {
-		t.Fatalf("Scope accepted %d cancellation controls for the original child", controls)
-	}
+	requireOriginalChildCancellation(t, home, marker)
 	close(finish)
 	waitForProtocolRunTerminal(t, runtimeCtx, api, marker.RootID)
 	parent, err = api.query[*protocol.RunDetail](runtimeCtx, "runs.get", getRunRequest(t, api, marker.RootID))
@@ -308,11 +304,25 @@ func readWaitingChildScopeLog(t *testing.T, home string) scoperun.Log {
 	return log
 }
 
+// The control accepted before a crash decides how the child ends.
+func requireOriginalChildCancellation(t *testing.T, home string, marker waitingChildCancellationMarker) {
+	t.Helper()
+	for _, entry := range readWaitingChildScopeLog(t, home).Entries {
+		if exit, ok := entry.Record.(scoperun.Exited); ok && exit.Process.String() == marker.ChildMember {
+			if exit.Termination.Cause() != scoperun.TerminationCauseHostCancellation || exit.Termination.CorrelationID() != "waiting:"+marker.ChildID {
+				t.Fatalf("the child ended for another reason: %s %q", exit.Termination.Cause(), exit.Termination.CorrelationID())
+			}
+			return
+		}
+	}
+	t.Fatal("the canceled child has not ended")
+}
+
 func waitingChildHostControls(log scoperun.Log, memberID string) int {
 	var count int
 	for _, entry := range log.Entries {
 		if control, ok := entry.Record.(scoperun.ControlRequested); ok &&
-			control.Kind == scoperun.ControlCancel && control.Process.String() == memberID {
+			control.Kind == scoperun.ControlKindCancel && control.Process.String() == memberID {
 			count++
 		}
 	}

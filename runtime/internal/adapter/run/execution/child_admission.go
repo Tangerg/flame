@@ -24,7 +24,7 @@ func (i *interactionSession) admitProcess(
 		return err
 	}
 	if relation.Depth() == 0 {
-		if admission.ProgramRef() != deployments.root.ProgramRef() {
+		if admission.ProgramRef() != deployments.root.Ref() {
 			return errors.New("execution: Interaction root admission changed Deployment")
 		}
 		if relation != i.rootID {
@@ -45,15 +45,13 @@ func (i *interactionSession) admitDelegateChild(ctx context.Context, admission s
 	relation := admission.ProcessID()
 	parentID, _ := relation.Parent()
 	childKey, _ := relation.Key()
-	i.state.mu.Lock()
-	managed := i.state.delegateCalls[delegateCallIdentity{parentID: parentID, childKey: childKey}]
-	i.state.mu.Unlock()
+	managed := i.delegateCall(parentID, childKey)
 	if managed == nil {
 		return errors.New("execution: child admission has no durably observed Delegate call")
 	}
 	managed.mu.Lock()
 	defer managed.mu.Unlock()
-	if managed.target != admission.ProgramRef() || managed.parentRelation != parentID {
+	if managed.target != admission.ProgramRef() {
 		return errors.New("execution: child admission differs from its Delegate binding")
 	}
 	if managed.admission.Valid() {
@@ -73,11 +71,11 @@ func (i *interactionSession) admitDelegateChild(ctx context.Context, admission s
 }
 
 func (i *interactionSession) reserveChildRun(ctx context.Context, managed *managedDelegateCall, relation scoperun.ProcessID) (runs.ChildRunBinding, error) {
-	parent := i.executorMember(managed.parentRelation)
+	parent := i.executorMember(managed.identity.parentID)
 	if err := i.commitFact(ctx, parent, managed.toolStart()); err != nil {
 		return runs.ChildRunBinding{}, fmt.Errorf("execution: commit Delegate call start: %w", err)
 	}
-	capture := toolCallCapture{MemberID: parent.MemberID, ProcessID: managed.parentRelation, Start: managed.toolStart()}
+	capture := toolCallCapture{MemberID: parent.MemberID, ProcessID: managed.identity.parentID, Start: managed.toolStart()}
 	if err := i.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture}); err != nil {
 		return runs.ChildRunBinding{}, err
 	}

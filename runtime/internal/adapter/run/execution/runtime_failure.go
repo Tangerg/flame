@@ -11,7 +11,15 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) publishRuntimeFailure(cause error, stopped *scoperun.RuntimeError) error {
+// writerFailure returns why this session's writer stopped before its tree exited.
+func writerFailure(cause error) (error, bool) {
+	if stopped, found := errors.AsType[*scoperun.WriterError](cause); found {
+		return stopped.Unwrap(), true
+	}
+	return cause, treeTakenOver(cause)
+}
+
+func (i *interactionSession) publishRuntimeFailure(cause, detail error) error {
 	ctx, cancel := i.lifetime.publicationContext(context.Background())
 	defer cancel()
 	if err := i.engine.Close(ctx); err != nil {
@@ -28,7 +36,7 @@ func (i *interactionSession) publishRuntimeFailure(cause error, stopped *scoperu
 	why := unresolvedCause{
 		cause:          run.UnresolvedAtRuntimeFailure,
 		reason:         run.Diagnostic(cause),
-		fallbackDetail: run.Diagnostic(stopped.Unwrap()),
+		fallbackDetail: run.Diagnostic(detail),
 	}
 	for _, owner := range i.runtimeFailureOwners(inspection) {
 		member, found := i.executorMemberByProcessID(owner)
@@ -64,7 +72,7 @@ func (i *interactionSession) unknownExecutionEffects(inspection scoperun.TreeIns
 func (i *interactionSession) observeHeldEffects(inspection scoperun.TreeInspection, include func(scoperun.PendingEffect) bool) ([]unresolvedExecutionEffect, error) {
 	var held []unresolvedExecutionEffect
 	for _, process := range inspection.Processes {
-		for _, pending := range slices.Concat(process.PendingEffects, process.ReapedUnknown) {
+		for _, pending := range slices.Concat(process.PendingEffects, process.ReapedEffects) {
 			if !include(pending) {
 				continue
 			}
@@ -104,8 +112,8 @@ func (i *interactionSession) observeUnresolvedEffect(pending scoperun.PendingEff
 	if err != nil {
 		return observation, err
 	}
-	if settlement.Failure != "" {
-		i.effectFailures.record(observation.id, errors.New(settlement.Failure))
+	if settlement.Diagnostic != "" {
+		i.effectFailures.record(observation.id, errors.New(settlement.Diagnostic))
 	}
 	return observation, nil
 }

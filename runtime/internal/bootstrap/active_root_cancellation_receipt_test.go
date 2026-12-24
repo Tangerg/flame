@@ -285,7 +285,7 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("load original execution head: %+v, %v", previous, err)
 	}
-	batch, err := scoperun.NewBatch(history.Root, history.Epoch(), history.Head(), scoperun.Activated{})
+	batch, err := scoperun.NewBatch(history.Root, history.Epoch(), history.Head(), scoperun.Activated{Writer: "newer-writer"})
 	if err != nil {
 		t.Fatal(err)
 	}

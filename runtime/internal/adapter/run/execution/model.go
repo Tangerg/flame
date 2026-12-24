@@ -232,7 +232,7 @@ func (o *observedInteractionModel) begin(
 	if err := o.session.awaitDispatchSegment(ctx); err != nil {
 		return modelDispatch{}, err
 	}
-	invocation, intent, err := dispatchedModelCall(ctx)
+	invocation, dispatched, err := dispatchedModelCall(ctx)
 	if err != nil {
 		return modelDispatch{}, err
 	}
@@ -243,7 +243,7 @@ func (o *observedInteractionModel) begin(
 			err = &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 		}
 	}()
-	prepared, err := decodePreparedAnnotation(intent)
+	prepared, err := decodePreparedAnnotation(dispatched.Intent())
 	if err != nil {
 		return modelDispatch{}, err
 	}
@@ -268,7 +268,7 @@ func (o *observedInteractionModel) begin(
 	var inputs runs.InputDispatch
 	if process == o.session.rootID {
 		inputs.Opening = invocation.sequence == 1
-		inputs.Items, err = o.session.commitAppliedInputs(ctx, member, intent.AppliedSteerSignalIDs)
+		inputs.Items, err = o.session.commitAppliedInputs(ctx, member, dispatched.Steers())
 		if err != nil {
 			return modelDispatch{}, err
 		}

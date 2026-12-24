@@ -67,15 +67,15 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 
 	// A requested cancellation commits the moment it is submitted, so preparation
 	// decides against the parked cut and leaves submission to Apply.
-	if _, found := i.engine.Process(targetID); !found {
-		return runs.PreparedWaitingSubtreeCancellation{}, errors.New("execution: waiting subtree target is unavailable")
-	}
-	tree, err := i.committedTree(ctx)
+	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, fmt.Errorf("execution: capture waiting Interaction subtree: %w", err)
 	}
-	canceled := i.canceledSubtree(tree.inspection, targetID)
-	checkpoint, err := i.executorCheckpoint(tree.inspection)
+	if target, held := inspection.Process(targetID); !held || target.Status.Terminal() {
+		return runs.PreparedWaitingSubtreeCancellation{}, errors.New("execution: waiting subtree target is unavailable")
+	}
+	canceled := i.canceledSubtree(inspection, targetID)
+	checkpoint, err := i.executorCheckpoint(inspection)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
@@ -83,7 +83,7 @@ func (i *interactionSession) prepareWaitingSubtreeCancellation(
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
-	interruptions, err := i.memberInterruptions(tree.inspection)
+	interruptions, err := i.memberInterruptions(inspection)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}

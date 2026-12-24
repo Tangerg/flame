@@ -11,8 +11,7 @@ import (
 )
 
 func (i *interactionSession) consumeTelemetry(ctx context.Context) {
-	process := i.state.processHandle()
-	if process == nil {
+	if i.state.processHandle() == nil {
 		return
 	}
 	observing, stop := context.WithCancel(ctx)
@@ -24,7 +23,7 @@ func (i *interactionSession) consumeTelemetry(ctx context.Context) {
 		}
 		// Scope's terminal stream has a committed end and can finish reading
 		// it after executor release. A retired waiting tree has no such end.
-		inspection, err := process.Inspect(observing)
+		inspection, err := i.engine.Inspect(observing, i.rootID)
 		if err != nil {
 			if observing.Err() == nil && !errors.Is(err, scoperun.ErrTreeNotFound) {
 				slog.ErrorContext(observing, "execution: inspect retired Interaction", telemetry.Error(err))
@@ -32,7 +31,7 @@ func (i *interactionSession) consumeTelemetry(ctx context.Context) {
 			stop()
 			return
 		}
-		root, _ := inspection.Process(process.ID())
+		root, _ := inspection.Process(i.rootID)
 		if !root.Status.Terminal() {
 			stop()
 		}
@@ -44,7 +43,7 @@ func (i *interactionSession) consumeTelemetry(ctx context.Context) {
 			slog.ErrorContext(ctx, "execution: close Interaction log observer", telemetry.Error(err))
 		}
 	}()
-	if _, err := i.telemetry.Consume(observing, process, 0); err != nil && observing.Err() == nil {
+	if _, err := i.telemetry.Consume(observing, i.engine, i.rootID, 0); err != nil && observing.Err() == nil {
 		slog.ErrorContext(observing, "execution: observe Interaction log", telemetry.Error(err))
 	}
 }

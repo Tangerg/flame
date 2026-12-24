@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 
+	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
@@ -22,6 +23,11 @@ func modelInvocationID(invocation modelCallSource) (runs.InvocationID, error) {
 	_, _ = digest.Write([]byte{0})
 	_, _ = digest.Write([]byte(strconv.FormatUint(invocation.sequence, 10)))
 	return parsedInvocationID(modelInvocationNamespace, digest.Sum(nil), invocation.sequence)
+}
+
+func toolInvocationID(invocation interaction.ToolInvocation) (runs.InvocationID, error) {
+	call := invocation.ToolCall()
+	return logicalToolCallID(invocation.Reference().Process, invocation.ModelCallSequence(), invocation.ToolCallIndex(), call.ID, call.Name)
 }
 
 func logicalToolCallID(

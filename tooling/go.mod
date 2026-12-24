@@ -5,17 +5,17 @@ go 1.27.5
 require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/Tangerg/go-sdk v1.9.1-scope.14 // indirect
-	github.com/Tangerg/scope/agent v0.81.0 // indirect
-	github.com/Tangerg/scope/core v0.81.0 // indirect
-	github.com/Tangerg/scope/httpguard v0.81.0 // indirect
+	github.com/Tangerg/scope/agent v0.85.0 // indirect
+	github.com/Tangerg/scope/core v0.85.0 // indirect
+	github.com/Tangerg/scope/httpguard v0.85.0 // indirect
 	github.com/Tangerg/scope/jsonschema v0.85.0 // indirect
-	github.com/Tangerg/scope/mcp v0.81.0 // indirect
-	github.com/Tangerg/scope/models/catalog v0.81.0 // indirect
-	github.com/Tangerg/scope/otel v0.81.0 // indirect
-	github.com/Tangerg/scope/otel/agent v0.81.0 // indirect
-	github.com/Tangerg/scope/skills v0.81.0 // indirect
-	github.com/Tangerg/scope/tools v0.81.0 // indirect
-	github.com/Tangerg/scope/tools/skills v0.81.0 // indirect
+	github.com/Tangerg/scope/mcp v0.85.0 // indirect
+	github.com/Tangerg/scope/models/catalog v0.85.0 // indirect
+	github.com/Tangerg/scope/otel v0.85.0 // indirect
+	github.com/Tangerg/scope/otel/agent v0.85.0 // indirect
+	github.com/Tangerg/scope/skills v0.85.0 // indirect
+	github.com/Tangerg/scope/tools v0.85.0 // indirect
+	github.com/Tangerg/scope/tools/skills v0.85.0 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/bluekeyes/go-gitdiff v0.9.0 // indirect

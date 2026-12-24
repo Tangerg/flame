@@ -8,38 +8,39 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
 
-type resultOwner struct {
+type toolPublication struct {
 	runID     identity.RunID
 	segmentID identity.SegmentID
+	digest    scoperun.Digest
 }
 
-func (db *database) resultOwner(ctx context.Context, sessionID identity.SessionID, receipt runs.ResultReceipt) (*resultOwner, error) {
-	var owner resultOwner
-	var session identity.SessionID
+func (db *database) toolPublication(ctx context.Context, sessionID identity.SessionID, callID string) (toolPublication, bool, error) {
+	var publication toolPublication
 	var digest string
-	err := db.connection(ctx).QueryRowContext(ctx, `SELECT session_id, run_id, segment_id, result_digest
-		FROM tool_invocations WHERE call_id = ? AND result_digest IS NOT NULL`, receipt.CallID).
-		Scan(&session, &owner.runID, &owner.segmentID, &digest)
+	err := db.connection(ctx).QueryRowContext(ctx, `SELECT run_id, segment_id, result_digest
+		FROM tool_invocations WHERE session_id = ? AND call_id = ? AND result_digest IS NOT NULL`, sessionID, callID).
+		Scan(&publication.runID, &publication.segmentID, &digest)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+		return toolPublication{}, false, nil
+	}
+	if err == nil {
+		publication.digest, err = scoperun.ParseDigest(digest)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: read Tool publication: %w", err)
+		return toolPublication{}, false, fmt.Errorf("sqlite: read Tool publication: %w", err)
 	}
-	if session != sessionID || digest != receipt.Digest.String() {
-		return nil, errors.New("sqlite: Tool publication belongs to another Session or content")
-	}
-	return &owner, nil
+	return publication, true, nil
 }
 
 // A retained execution tree can outlive the Segment that produced a result.
-func (s *ExecutorCheckpointStore) ExecutionResultCommitted(ctx context.Context, sessionID identity.SessionID, receipt runs.ResultReceipt) (bool, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) (bool, error) {
-		owner, err := s.db.resultOwner(ctx, sessionID, receipt)
-		return owner != nil, err
+func (s *ExecutorCheckpointStore) PublishedResult(ctx context.Context, sessionID identity.SessionID, callID string) (scoperun.Digest, bool, error) {
+	return scopedPair(ctx, s.db.read, func(ctx context.Context) (scoperun.Digest, bool, error) {
+		publication, found, err := s.db.toolPublication(ctx, sessionID, callID)
+		return publication.digest, found, err
 	})
 }
 
@@ -48,12 +49,12 @@ func (r *RunStore) ResultPublicationCommitted(ctx context.Context, sessionID ide
 		if err := r.RequireActiveSegment(ctx, sessionID, runID, segmentID); err != nil {
 			return false, err
 		}
-		owner, err := r.db.resultOwner(ctx, sessionID, receipt)
-		if err != nil || owner == nil {
+		publication, found, err := r.db.toolPublication(ctx, sessionID, receipt.CallID)
+		if err != nil || !found {
 			return false, err
 		}
-		if owner.runID != runID || owner.segmentID != segmentID {
-			return false, errors.New("sqlite: Tool publication belongs to another Run or Segment")
+		if publication != (toolPublication{runID: runID, segmentID: segmentID, digest: receipt.Digest}) {
+			return false, errors.New("sqlite: Tool publication belongs to another Run, Segment or content")
 		}
 		return true, nil
 	})

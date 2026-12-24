@@ -112,11 +112,18 @@ The public boundary exposes the Session history and Run. Segment identities
 stay within the execution lifecycle.
 
 An execution tree's durable head identifies the exact committed batch. Two
-writers can propose different records at the same position in one epoch.
-[Readers](../internal/adapter/run/execution/log_cache.go) use the log and
-inspection from a single matching head. An append may compute the next
-inspection privately, but only the commit makes it visible. Recovery checks
-that same head before activating the bindings it inspected.
+writers can propose different records at the same position in one epoch. A
+[committed position](../internal/adapter/run/execution/execution_tree.go)
+keeps the recovery segment and its inspection under one head, and every reader
+starts from the head in the store. An append may compute the next position
+privately, but only the commit makes it visible. Recovery checks that same
+head before activating the bindings it inspected.
+
+A commit reads what it settles from its own batch, because every settled Effect
+was pending at the position before it. Its cost does not grow with the history.
+The complete log is read only to restore a tree and to
+[answer a Delegate](../internal/adapter/run/execution/settled_calls.go) whose
+child has ended.
 
 Approval requests arrive before dispatch. Tools already in progress at the
 barrier retain their Item identities for resumption, including tools that
@@ -128,7 +135,8 @@ the same open request and Item.
   capacity to decide whether to compact. Capture the provider, model, options
   and source that will execute the operation.
 - **While waiting** retain the tree, its build identity, members, input requests,
-  Items and approvals. Resume and subtree cancellation address the captured
+  Items and approvals. One pause at the root holds the whole tree, and ending it
+  releases every member. Resume and subtree cancellation address the captured
   requests. The [handoff](../internal/adapter/run/execution/handoff.go) stores
   progress by Scope process ID. Each path defines its ancestors. The nearest
   member on that path owns a wait, and the process and wait key identify its

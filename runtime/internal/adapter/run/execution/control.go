@@ -64,13 +64,9 @@ func (i *interactionSession) awaitDispatchSegment(ctx context.Context) error {
 }
 
 func (i *interactionSession) stopModelProcess(ctx context.Context, processID scoperun.ProcessID) error {
-	process, found := i.engine.Process(processID)
-	if !found {
-		return fmt.Errorf("execution: model process %s is unavailable", processID)
-	}
 	controlCtx, cancel := i.lifetime.publicationContext(ctx)
 	defer cancel()
-	if err := process.Cancel(controlCtx, scoperun.Cancellation{Target: processID, Reason: modelProcessStopReason, CorrelationID: modelStopCorrelation}); err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
+	if err := i.engine.Process(processID).Cancel(controlCtx, scoperun.Cancellation{Target: processID, Reason: modelProcessStopReason, CorrelationID: modelStopCorrelation}); err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
 		return fmt.Errorf("execution: stop model process: %w", err)
 	}
 	return nil
@@ -181,14 +177,10 @@ func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.Re
 	if err != nil {
 		return err
 	}
-	process, found := i.engine.Process(i.rootID)
-	if !found {
-		return fmt.Errorf("%w: root Interaction Process is unavailable", runs.ErrExecutorStateLost)
-	}
 	i.state.mu.Lock()
 	i.state.pendingInputs[signal.ID()] = input
 	i.state.mu.Unlock()
-	if _, err := process.DeliverSignals(runExecutionContext(ctx, i.scope, i.start), signal); err != nil {
+	if _, err := i.engine.Process(i.rootID).DeliverSignals(runExecutionContext(ctx, i.scope, i.start), signal); err != nil {
 		return fmt.Errorf("execution: deliver Resume input Signal: %w", err)
 	}
 	return nil

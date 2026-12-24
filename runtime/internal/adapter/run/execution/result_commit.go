@@ -1,7 +1,6 @@
 package execution
 
 import (
-	"context"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -13,7 +12,6 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
 )
 
 type toolCallCapture struct {
@@ -130,110 +128,101 @@ func (i *interactionSession) rememberToolMetadata(metadata toolCallMetadata) err
 	return nil
 }
 
-type toolResultFact struct {
-	member    runs.ExecutorMember
-	committed runs.ToolResultCommitted
-}
-
-func (f toolResultFact) event() runs.ExecutorEvent {
-	return runs.ExecutorEvent{Member: f.member, Payload: f.committed}
-}
-
-func (i *interactionSession) pendingToolResult(ctx context.Context, process scoperun.ProcessID, sequence uint64, entry interaction.ResultEntry) (*toolResultFact, runs.InvocationID, error) {
-	id, err := logicalToolCallID(process, sequence, entry.ToolCallIndex, entry.Call.ID, entry.Call.Name)
+// toolResult projects a settled call to the fact that publishes it. Scope
+// settles some calls directly, including canceled delegates: then only the
+// committed output is public, and a Tool failure's cause stays diagnostic.
+func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, runs.ToolResultCommitted, error) {
+	entry, member := call.entry, i.executorMember(call.process)
+	start, presentation, err := i.settledStart(call, member)
 	if err != nil {
-		return nil, id, err
+		return runs.ExecutorMember{}, runs.ToolResultCommitted{}, err
 	}
-	receipt, err := resultReceipt(id, entry)
-	if err != nil {
-		return nil, id, err
-	}
-	// Overlapping cuts may include calls whose presentation has already been retired.
-	committed, err := i.executionTrees.ExecutionResultCommitted(ctx, i.start.SessionID, receipt)
-	if err != nil || committed {
-		return nil, id, err
-	}
-	projection, err := i.toolResultProjection(process, sequence, entry, receipt)
-	return projection, id, err
-}
-
-func (i *interactionSession) toolResultProjection(relation scoperun.ProcessID, sequence uint64, entry interaction.ResultEntry, receipt runs.ResultReceipt) (*toolResultFact, error) {
-	member := i.executorMember(relation)
-	i.state.mu.Lock()
-	metadata, prepared := i.state.toolMetadata[receipt.CallID]
-	i.state.mu.Unlock()
-	start := runs.ToolCallStarted{
-		CallID: receipt.CallID, SourceCallID: entry.Call.ID, ModelCallSequence: sequence,
-		ToolCallIndex: entry.ToolCallIndex, ToolName: entry.Call.Name, Input: transcript.RejectedInput(entry.Call.Arguments),
-	}
-	var presentation runs.ToolPresentation
-	if prepared {
-		if metadata.MemberID != member.MemberID || metadata.ProcessID != relation {
-			return nil, errors.New("execution: result metadata belongs to another member")
-		}
-		start = metadata.Start
-		if metadata.presentation != nil {
-			presentation = *metadata.presentation
-		} else if metadata.Receipt != nil {
-			return nil, errors.New("execution: captured Tool settled without its presentation")
-		}
-	} else if entry.Disposition != interaction.ResultRejected {
-		return nil, fmt.Errorf("execution: known Tool result %q lost its product metadata", entry.Call.ID)
-	} else {
-		// Scope rejects invalid proposals before the executable observes them.
-		// Only the captured offer can identify the tool behind that name.
-		deployments, err := i.state.boundDeployments()
-		if err != nil {
-			return nil, err
-		}
-		group := tool.GroupRoot
-		if member.Child() {
-			group = tool.GroupDelegated
-		}
-		for ref, observed := range deployments.toolGroups[group].observed {
-			definition := observed.Definition()
-			if definition.Name == entry.Call.Name {
-				start.Source, start.SourceFingerprint, start.Title = ref, observed.sourceFingerprint, definition.Title
-				break
-			}
-		}
-		if len(deployments.delegatesByParent) > 0 && entry.Call.Name == deployments.delegateSource.ModelName() {
-			start.Source = deployments.delegateSource
-			name, _ := start.Source.BuiltIn()
-			start.Title = name.Title()
-		}
-	}
-	if metadata.presentation == nil {
+	if presentation == nil {
+		presentation = new(runs.ToolPresentation)
 		result, present, err := runtimeToolResult(entry.Result.Output)
 		if err != nil {
-			return nil, err
+			return runs.ExecutorMember{}, runs.ToolResultCommitted{}, err
 		}
 		if present {
 			presentation.Result = &result
 		}
 	}
-	// Scope settles some calls directly, including canceled delegates. Only
-	// the committed output is public. A Tool failure's cause is diagnostic.
-	switch entry.Disposition {
+	published := *presentation
+	switch detail, _ := entry.Result.Output.Text(); entry.Disposition {
 	case interaction.ResultRejected:
-		detail, _ := entry.Result.Output.Text()
-		presentation.Failure = &tool.Failure{Kind: tool.FailureRejected, Detail: detail}
+		published.Failure = &tool.Failure{Kind: tool.FailureRejected, Detail: detail}
 	case interaction.ResultFailed:
-		detail, _ := entry.Result.Output.Text()
-		presentation.Failure = &tool.Failure{Kind: tool.FailureExecution, Detail: detail}
+		published.Failure = &tool.Failure{Kind: tool.FailureExecution, Detail: detail}
 	}
-	return &toolResultFact{member: member, committed: runs.ToolResultCommitted{
+	encoded, err := json.Marshal(entry, json.Deterministic(true))
+	if err != nil {
+		return runs.ExecutorMember{}, runs.ToolResultCommitted{}, fmt.Errorf("execution: encode Tool result: %w", err)
+	}
+	return member, runs.ToolResultCommitted{
 		Start:        start,
-		Presentation: presentation,
-		Publication:  runs.ResultPublication{Digest: receipt.Digest, ModelResult: entry.Result.Clone()},
-	}}, nil
+		Presentation: published,
+		Publication:  runs.ResultPublication{Digest: scoperun.ComputeDigest(encoded), ModelResult: entry.Result.Clone()},
+	}, nil
 }
 
-func (i *interactionSession) retirePublishedToolMetadata(identities []runs.InvocationID) {
+// settledStart finds how a settled call entered the product: as its Tool
+// prepared it or, for a proposal Scope rejected before any Tool observed it, as
+// the captured offer names it.
+func (i *interactionSession) settledStart(call settledCall, member runs.ExecutorMember) (runs.ToolCallStarted, *runs.ToolPresentation, error) {
+	identity, err := call.identity()
+	if err != nil {
+		return runs.ToolCallStarted{}, nil, err
+	}
+	i.state.mu.Lock()
+	metadata, prepared := i.state.toolMetadata[identity.String()]
+	i.state.mu.Unlock()
+	if prepared {
+		if metadata.MemberID != member.MemberID || metadata.ProcessID != call.process {
+			return runs.ToolCallStarted{}, nil, errors.New("execution: result metadata belongs to another member")
+		}
+		if metadata.presentation == nil && metadata.Receipt != nil {
+			return runs.ToolCallStarted{}, nil, errors.New("execution: captured Tool settled without its presentation")
+		}
+		return metadata.Start, metadata.presentation, nil
+	}
+	proposed := call.entry.Call
+	if call.entry.Disposition != interaction.ResultRejected {
+		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: known Tool result %q lost its product metadata", proposed.ID)
+	}
+	start := runs.ToolCallStarted{
+		CallID: identity.String(), SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
+		ToolCallIndex: call.entry.ToolCallIndex, ToolName: proposed.Name, Input: transcript.RejectedInput(proposed.Arguments),
+	}
+	deployments, err := i.state.boundDeployments()
+	if err != nil {
+		return runs.ToolCallStarted{}, nil, err
+	}
+	group := tool.GroupRoot
+	if member.Child() {
+		group = tool.GroupDelegated
+	}
+	for ref, observed := range deployments.toolGroups[group].observed {
+		if definition := observed.Definition(); definition.Name == proposed.Name {
+			start.Source, start.SourceFingerprint, start.Title = ref, observed.sourceFingerprint, definition.Title
+			break
+		}
+	}
+	if len(deployments.delegatesByParent) > 0 && proposed.Name == deployments.delegateSource.ModelName() {
+		name, _ := deployments.delegateSource.BuiltIn()
+		start.Source, start.Title = deployments.delegateSource, name.Title()
+	}
+	return start, nil, nil
+}
+
+func (i *interactionSession) retirePublishedToolMetadata(facts []runs.ExecutorEvent) {
 	i.state.mu.Lock()
 	var delegates []*managedDelegateCall
-	for _, identity := range identities {
-		id := identity.String()
+	for _, fact := range facts {
+		result, published := fact.Payload.(runs.ToolResultCommitted)
+		if !published {
+			continue
+		}
+		id := result.Start.CallID
 		if metadata := i.state.toolMetadata[id]; metadata.Receipt != nil {
 			metadata.presentation = nil
 			i.state.toolMetadata[id] = metadata
@@ -241,7 +230,7 @@ func (i *interactionSession) retirePublishedToolMetadata(identities []runs.Invoc
 			delete(i.state.toolMetadata, id)
 		}
 		for _, managed := range i.state.delegateCalls {
-			if managed.callID == identity {
+			if managed.callID.String() == id {
 				delegates = append(delegates, managed)
 				break
 			}
@@ -281,18 +270,4 @@ func decodeToolCalls(values []toolCallCaptureWire, processes handoffProgress) (m
 		metadata[previous] = toolCallMetadata{toolCallCapture: value}
 	}
 	return metadata, nil
-}
-
-func resultReceipt(identity runs.InvocationID, entry interaction.ResultEntry) (runs.ResultReceipt, error) {
-	data, err := json.Marshal(struct {
-		Reference   string                        `json:"reference,omitempty"`
-		Index       uint32                        `json:"index"`
-		Call        corechat.ToolCall             `json:"call"`
-		Result      corechat.ToolResult           `json:"result"`
-		Disposition interaction.ResultDisposition `json:"disposition"`
-	}{entry.Reference.String(), entry.ToolCallIndex, entry.Call, entry.Result, entry.Disposition}, json.Deterministic(true))
-	if err != nil {
-		return runs.ResultReceipt{}, err
-	}
-	return runs.ResultReceipt{CallID: identity.String(), Digest: scoperun.ComputeDigest(data)}, nil
 }

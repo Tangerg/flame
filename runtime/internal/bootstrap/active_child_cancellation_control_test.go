@@ -223,7 +223,7 @@ func childHostCancelControls(history scoperun.Log) int {
 	var controls int
 	for _, entry := range history.Entries {
 		if control, ok := entry.Record.(scoperun.ControlRequested); ok && control.Process != history.Root &&
-			control.Kind == scoperun.ControlCancel {
+			control.Kind == scoperun.ControlKindCancel {
 			controls++
 		}
 	}

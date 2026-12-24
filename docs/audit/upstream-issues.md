@@ -51,14 +51,19 @@ backend takes 1.2 s.
 
 Remove this entry when the runner reuses one verified copy per digest.
 
-## Frame and Scope JSON Schema releases
+## Scope Delegate answers
 
-Frame v0.31.0 reads `jsonschema.ResourceURIPattern`, which Scope removed in
-`jsonschema/v0.82.0`. A module that selects Frame v0.31.0 together with Scope
-v0.82.0 or later does not compile.
+`interaction.DecodeToolSettlement` reads the result of a Tool from its settled
+Effect. Scope v0.85.0 has no such reading for a Delegate. It renders that
+result inside the Interaction, and only `ProjectHistory` returns it from the
+complete log.
 
-Runtime and the Go SDK need both, so Flame stays on Scope v0.81.0. Upgrade Scope
-with the first Frame release that owns that pattern, and remove this entry.
+Flame stores each result with the commit that settles it, so it reads the whole
+log when a [Delegate's child ends](../../runtime/internal/adapter/run/execution/settled_calls.go).
+The cost grows with the log for every Delegate, not for every round.
+
+Remove the history read when Scope can render the answer from the ended child.
+Check a Delegate that completes, fails, is canceled and cannot start.
 
 ## A2UI parser dependency
 

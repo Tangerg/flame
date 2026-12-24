@@ -57,10 +57,6 @@ func newInteractionModelContextReducer(
 	}
 }
 
-func (i *interactionModelContextReducer) PreparationTrigger() func(uint64, *corechat.Request) bool {
-	return func(uint64, *corechat.Request) bool { return true }
-}
-
 func (i *interactionModelContextReducer) PrepareContext(
 	ctx context.Context,
 	preparation interaction.ContextInvocation,
