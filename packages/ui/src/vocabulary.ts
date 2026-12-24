@@ -43,6 +43,18 @@ export const vocab = stylex.create({
     },
   },
   strong: { fontWeight: weight.semibold },
+  // Read out by assistive technology; what is on screen already shows it.
+  spoken: {
+    position: "absolute",
+    width: "1px",
+    height: "1px",
+    margin: "-1px",
+    padding: 0,
+    borderWidth: 0,
+    overflow: "hidden",
+    clipPath: "inset(50%)",
+    whiteSpace: "nowrap",
+  },
 
   ink: { color: color.foreground },
   soft: { color: color.foregroundSoft },

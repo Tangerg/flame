@@ -86,12 +86,14 @@ export function PDFImport({
       </Disclosure.Heading>
       <Disclosure.Content>
         <Disclosure.Body>
-          <FormField label={t("pdfReference")}>
+          <FormField
+            label={t("pdfReference")}
+            error={invalid && t("pdfInvalidReference")}
+          >
             <TextArea
               value={reference}
               rows={3}
               disabled={disabled}
-              aria-invalid={invalid || undefined}
               onChange={(event) => {
                 setReference(event.target.value);
                 setFirstPageText("");
@@ -99,9 +101,6 @@ export function PDFImport({
               }}
             />
           </FormField>
-          {invalid && (
-            <Metadata role="alert">{t("pdfInvalidReference")}</Metadata>
-          )}
           <FormField label={t("pdfFirstPageText")}>
             <TextArea
               value={firstPageText}

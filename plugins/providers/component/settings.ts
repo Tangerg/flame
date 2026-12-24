@@ -25,7 +25,9 @@ export type Feedback =
   | { kind: "error"; error: unknown };
 export type ConnectionRemoval = "key" | "connection";
 export type Command =
-  { phase: "running" } | { phase: "unknown"; error: unknown };
+  | { phase: "running" }
+  /** It was never answered. `checking` asks what became of it. */
+  | { phase: "unknown"; error: unknown; checking?: boolean };
 export type Read<T> =
   | { readonly phase: "loading"; readonly data?: T }
   | { readonly phase: "failed"; readonly data?: T; readonly error: unknown }
@@ -361,8 +363,11 @@ export class ProviderSettings {
   recover(context: SettingsContext, resource: string) {
     this.#assert(context);
     const command = this.#snapshot.commands.get(resource);
-    if (command?.phase !== "unknown") return;
-    return this.#observe(context, resource, command.observation, true);
+    if (command?.phase !== "unknown" || command.checking) return;
+    return this.#observe(context, resource, {
+      ...command,
+      checking: true,
+    });
   }
 
   #command<T>(
@@ -386,7 +391,10 @@ export class ProviderSettings {
           return () => applied?.(result);
         },
       };
-      return this.#observe(context, resource, observation, false);
+      return this.#observe(context, resource, {
+        phase: "running",
+        observation,
+      });
     } catch (error) {
       this.#feedback(resource, { kind: "error", error });
       this.#publish();
@@ -397,17 +405,17 @@ export class ProviderSettings {
   async #observe(
     context: SettingsContext,
     resource: string,
-    observation: CommandObservation,
-    recover: boolean,
+    command: TrackedCommand,
   ) {
-    const running: TrackedCommand = { phase: "running", observation };
-    this.#setCommand(resource, running);
+    const { observation } = command;
+    const recover = command.phase === "unknown";
+    this.#setCommand(resource, command);
     this.#publish();
     let apply: () => void;
     try {
       apply = await observation.read(recover, context);
     } catch (error) {
-      if (this.#snapshot.commands.get(resource) !== running) return false;
+      if (this.#snapshot.commands.get(resource) !== command) return false;
       if (
         mutationSettlementIsUnknown(error) ||
         (recover && context.signal.aborted)
@@ -426,7 +434,7 @@ export class ProviderSettings {
       this.#publish();
       return false;
     }
-    if (this.#snapshot.commands.get(resource) !== running) return false;
+    if (this.#snapshot.commands.get(resource) !== command) return false;
     this.#setCommand(resource);
     observation.submission?.settle();
     apply();

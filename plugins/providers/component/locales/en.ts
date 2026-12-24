@@ -80,10 +80,9 @@ export const en: Record<string, string> = {
   refresh: "Refresh",
   retry: "Retry",
   "command.uncertain":
-    "The original command outcome isn’t confirmed. Reconcile it before issuing another command or changing catalogs.",
-  "command.reconcile": "Reconcile original command",
-  "command.confirmed": "Original outcome confirmed",
-  "read.retained": "The last accepted read is retained.",
+    "The result of the last command is unknown. Check it to continue.",
+  "command.reconcile": "Check the result",
+  "read.retained": "Couldn’t refresh, so this may be out of date.",
   close: "Close",
   "providers.embedding.noPreset":
     "No preset embedding model is available for the configured providers.",

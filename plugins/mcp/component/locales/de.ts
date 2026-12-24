@@ -112,10 +112,10 @@ export const de: Record<string, string> = {
   "common.cancel": "Abbrechen",
   "common.close": "Schließen",
   "command.uncertain":
-    "Das Ergebnis des ursprünglichen Befehls ist nicht bestätigt. Gleiche es ab, bevor du einen weiteren Befehl ausführst oder den Katalog wechselst.",
-  "command.reconcile": "Ursprünglichen Befehl abgleichen",
-  "command.confirmed": "Ursprüngliches Ergebnis bestätigt",
-  "read.retained": "Die letzte akzeptierte Lesung bleibt erhalten.",
+    "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",
+  "command.reconcile": "Ergebnis prüfen",
+  "read.retained":
+    "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
   "mcp.import.unsupportedTransport":
     "Nicht unterstützter „type“ für Server „{{server}}“. Verwende „stdio“ oder „http“.",
   "mcp.import.headerConflict":

@@ -265,7 +265,16 @@ export function LeaseForm({
   return (
     <PanelSection title={t("open.title")} description={t("open.help")}>
       <FormRow>
-        <FormField label={t("open.lease")}>
+        <FormField
+          label={t("open.lease")}
+          error={
+            invalid &&
+            t("open.invalid", {
+              minimum: String(LIMITS.minLeaseSeconds),
+              maximum: String(LIMITS.maxLeaseSeconds),
+            })
+          }
+        >
           <Input
             value={value}
             inputMode="numeric"
@@ -273,18 +282,9 @@ export function LeaseForm({
               onChange(event.target.value);
             }}
             disabled={disabled}
-            aria-invalid={invalid || undefined}
           />
         </FormField>
       </FormRow>
-      {invalid && (
-        <p role="alert">
-          {t("open.invalid", {
-            minimum: String(LIMITS.minLeaseSeconds),
-            maximum: String(LIMITS.maxLeaseSeconds),
-          })}
-        </p>
-      )}
       <FormActions label={t("open.title")}>
         <Button variant="primary" disabled={disabled} onClick={onOpen}>
           {t("open.action")}

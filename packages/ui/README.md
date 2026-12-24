@@ -51,6 +51,7 @@ components use its variable groups in inline styles.
 | Show task completion | `ProgressBar` with the same parts | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Follow work through its steps | `Steps` | Order, each step's status and that status in words |
 | Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
+| Say what came of an action | `Notice` | What happened, its status and the way forward |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger | Expanded content and any retained editor state |
 | Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |
@@ -60,13 +61,27 @@ components use its variable groups in inline styles.
 | Review two versions | `TextDiff` | Original and revised text, language extension for code, localized labels |
 | Inspect an image | `EvidenceImage` and `ImageViewport` | Source, dimensions, alt text and labels |
 
+## Forms and feedback
+
 Use a single `FormField` for one labelable input. Use `FormGroup` to name a
-group while preserving individual option names. Set `invalid` on the field
-and associate the visible error with it. `FormRow` aligns controls when a
-label wraps and stacks fields in source order at narrow widths. Put the
-primary action with its editing scope. ChoiceList rows extend into the
-surrounding gutter so their marks align with the text. Set `bleed={false}`
-inside an unpadded surface or a grid cell.
+group while preserving individual option names. Say what the control expects
+in `hint` and what to correct in `error`. The error takes the hint's line,
+describes the control and marks it invalid. A command on the value, such as
+Browse, goes in `action`. `FormRow` aligns controls when a label wraps and
+stacks fields in source order at narrow widths. ChoiceList rows extend into
+the surrounding gutter so their marks align with the text. Set
+`bleed={false}` inside an unpadded surface or a grid cell.
+
+Wrap the fields in a `form` whose primary action is the submit button, so
+Enter saves. In a dialog the way out comes first as a `tertiary` button,
+beside one `primary` or `danger` action.
+
+Show what came of a command where it was sent. A refusal about one field is
+that field's `error`; move focus there. Anything else is a `Notice` at the
+top of the dialog, beside the row or above the list. Its `status` decides how
+it is announced. Give it a title only when the text explains it further, and
+the way forward as its `action`. Keep what was entered. A success the view
+already shows needs no notice; announce it with `vocab.spoken`.
 
 ## Lists of records
 
@@ -190,7 +205,8 @@ trigger disappears on activation.
   skips the initial wait. `Tooltip.ButtonGroup` shares that timing and a
   placement across a row. Each hint stays anchored to its own button.
 - Choose a button's height with `size` alone. One line makes exactly that
-  height, with or without an icon or a border, so neighbors line up.
+  height, with or without an icon or a border, so neighbors line up. A field
+  of one line is as tall as an `md` button.
 - Preserve focus while a button is pending. `Button` centers its spinner over
   a plain text label while retaining the label's width and accessible name.
   Use the control's disabled semantics to block repeat activation. A focused

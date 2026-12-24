@@ -59,16 +59,6 @@ const styles = stylex.create({
       },
     },
   },
-  disabledHelp: {
-    "@layer components": {
-      ':where(*) :is([data-slot="label"], [data-slot="description"], [data-slot="field-error"])':
-        {
-          opacity: "var(--disabled-opacity)",
-          cursor: "var(--cursor-disabled)",
-          pointerEvents: "none",
-        },
-    },
-  },
   content: {
     "@layer components": {
       position: "relative",
@@ -228,11 +218,8 @@ export interface CheckboxVariants {
 export function checkboxVariants({ variant }: CheckboxVariants = {}) {
   return {
     base: (disabled?: boolean) =>
-      stylex.props(
-        checkbox,
-        styles.root,
-        disabled && [controlStyles.disabled, styles.disabledHelp],
-      ).className,
+      stylex.props(checkbox, styles.root, disabled && controlStyles.disabled)
+        .className,
     content: () => stylex.props(styles.content, checkboxFocus).className,
     control: (checked: boolean, indeterminate?: boolean, invalid?: boolean) => {
       const marked = checked || indeterminate;

@@ -305,3 +305,4 @@ export {
 
 export { codeSyntaxColors } from "./code-syntax";
 export { ImageNotice } from "./image-notice";
+export { Notice, type NoticeAction, type NoticeProps } from "./notice";

@@ -6,6 +6,8 @@ export const controlStyles = stylex.create({
       opacity: "var(--disabled-opacity)",
       cursor: "var(--cursor-disabled)",
       pointerEvents: "none",
+      // The control dims as a whole, so its parts must not dim again.
+      ":where(*) *": { "--disabled-opacity": 1 },
     },
   },
   inert: { "@layer components": { pointerEvents: "none" } },

@@ -82,10 +82,10 @@ export const ja: Record<string, string> = {
   refresh: "更新",
   retry: "再試行",
   "command.uncertain":
-    "元のコマンドの結果は未確認です。別のコマンドを実行したりカタログを切り替えたりする前に照合してください。",
-  "command.reconcile": "元のコマンドを照合",
-  "command.confirmed": "元の結果を確認済み",
-  "read.retained": "最後に受け入れた読み取りを保持しています。",
+    "直前のコマンドの結果が不明です。確認すると続行できます。",
+  "command.reconcile": "結果を確認",
+  "read.retained":
+    "再読み込みできませんでした。表示内容が最新でない可能性があります。",
   close: "閉じる",
   "providers.embedding.noPreset":
     "設定済みのプロバイダーには、プリセットの埋め込みモデルがありません。",

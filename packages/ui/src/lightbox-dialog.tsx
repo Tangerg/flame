@@ -17,6 +17,8 @@ import { scrollReaderWithLocalArrow } from "./reader-selection";
 import { useContentVisible } from "./content-visibility";
 import { MODAL_SCRIM, modalPanel } from "./floating-surface";
 import { CloseButton } from "./close-button";
+import { vocab } from "./vocabulary";
+
 const styles = stylex.create({
   figure: {
     width: "fit-content",
@@ -73,17 +75,6 @@ const styles = stylex.create({
     padding: 0,
   },
   dismiss: { cursor: "zoom-out" },
-  srOnly: {
-    position: "absolute",
-    width: "1px",
-    height: "1px",
-    padding: 0,
-    margin: "-1px",
-    overflow: "hidden",
-    clipPath: "inset(50%)",
-    whiteSpace: "nowrap",
-    borderWidth: 0,
-  },
 });
 
 interface LightboxBaseProps {
@@ -201,7 +192,7 @@ export function LightboxDialog(props: LightboxDialogProps) {
             </>
           ) : (
             <>
-              <DialogPrimitive.Title {...stylex.props(styles.srOnly)}>
+              <DialogPrimitive.Title {...stylex.props(vocab.spoken)}>
                 {title}
               </DialogPrimitive.Title>
               {children}

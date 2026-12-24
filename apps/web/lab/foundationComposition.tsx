@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
@@ -95,7 +95,6 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
   const [reviewed, setReviewed] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [saved, setSaved] = useState(false);
-  const feedback = useId();
   const nameValid = name.trim().length > 0;
   const invalid = !nameValid && (submitted || variant === views.invalid.id);
   return (
@@ -113,24 +112,20 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
     >
       <FormSection title={copy.formTitle} description={copy.formDescription}>
         <FormRow>
-          <FormField label={copy.name}>
+          <FormField
+            label={copy.name}
+            hint={copy.nameHint}
+            error={invalid ? copy.invalid : undefined}
+          >
             <Input
               ref={nameInput}
               value={name}
-              aria-label={copy.name}
-              aria-describedby={invalid ? feedback : undefined}
               onChange={(event) => {
                 setName(event.target.value);
                 setSaved(false);
                 observe("nameChange.length", event.target.value.length);
               }}
-              aria-invalid={invalid || undefined}
             />
-            {invalid && (
-              <span id={feedback} role="alert">
-                {copy.invalid}
-              </span>
-            )}
           </FormField>
           <FormGroup label={copy.review}>
             <Checkbox

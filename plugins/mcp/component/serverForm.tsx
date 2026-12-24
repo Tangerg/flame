@@ -1,7 +1,6 @@
 import {
   useEffect,
   useEffectEvent,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,7 +9,6 @@ import {
 import {
   MAXIMUM_MCP_HANDSHAKE_MS,
   type MCPServerTarget,
-  type MCPTransport,
 } from "@flame/runtime-client/wire";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import {
@@ -32,7 +30,6 @@ import { MCPServerEdit, type MCPServerFields } from "./draft";
 import { MCPSettings, editorKey } from "./settings";
 import { CommandFeedback } from "./feedback";
 import {
-  FieldIssue,
   HttpFields,
   LITERAL_INPUT,
   StdioFields,
@@ -128,15 +125,11 @@ export function ServerForm({
       presented.current = false;
     };
   }, []);
-  const timeoutInvalid = edit.handshakeMs === undefined;
-  const timeoutErrorId = useId();
-  const panelId = useId();
+  const saving = state.commands.get(key)?.phase === "running";
+  // Tool-policy work and an unanswered save lock the server too.
   const busy = settings.busy(key);
-  // Tool-policy work locks this server without being a form submission.
-  const saving = state.commands.has(key);
-  const blocked = busy && !saving;
   const probing = state.probing.has(key);
-  const writeBlocked = blocked || probing;
+  const writeBlocked = probing || (busy && !saving);
   const [deleteTarget, setDeleteTarget] = useState<MCPServerTarget>();
   const cancel = () => {
     settings.discardDraft(context, key);
@@ -175,154 +168,153 @@ export function ServerForm({
         cancel();
       }}
     >
-      <FormRow>
-        <FormField label={t("mcp.form.name.aria")}>
-          <Input
-            ref={isEdit ? undefined : firstField}
-            type="text"
-            required
-            aria-label={t("mcp.form.name.aria")}
-            {...LITERAL_INPUT}
-            value={draft.name}
-            disabled={isEdit}
-            onChange={(e) => updateDraft("name", e.target.value)}
-            readOnly={busy}
-            aria-disabled={busy || undefined}
-          />
-        </FormField>
-        <FormGroup label={t("mcp.form.transport.aria")}>
-          <SegmentedControl
-            disabled={busy}
-            aria-label={t("mcp.form.transport.aria")}
-            value={draft.transport}
-            onValueChange={(value) => updateDraft("transport", value)}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (valid && !writeBlocked) void onSave();
+        }}
+        style={{ display: "contents" }}
+      >
+        <FormRow>
+          <FormField label={t("mcp.form.name.aria")}>
+            <Input
+              ref={isEdit ? undefined : firstField}
+              type="text"
+              required
+              {...LITERAL_INPUT}
+              value={draft.name}
+              disabled={isEdit || busy}
+              onChange={(e) => updateDraft("name", e.target.value)}
+            />
+          </FormField>
+          <FormGroup
+            label={t("mcp.form.transport.aria")}
+            error={edit.transportBlocked && t("mcp.form.clearFirst")}
           >
-            <SegmentedControl.Item value="stdio">
-              {t("mcp.transport.stdio")}
-            </SegmentedControl.Item>
-            <SegmentedControl.Item value="http">
-              {t("mcp.transport.http")}
-            </SegmentedControl.Item>
-          </SegmentedControl>
-        </FormGroup>
-      </FormRow>
-
-      {edit.transportBlocked && (
-        <FieldIssue shown id={panelId} message={t("mcp.form.clearFirst")} />
-      )}
-      {draft.transport === "stdio" && (
-        <LaunchPicker
-          context={context}
-          settings={settings}
-          t={t}
-          busy={busy}
-          selection={draft}
-          onChange={(selection) => {
-            settings.edit(
-              context,
-              key,
-              edit
-                .with("executable", selection.executable)
-                .with("workspaceId", selection.workspaceId ?? ""),
-            );
-          }}
-        />
-      )}
-      <ServerTransportFields
-        t={t}
-        edit={edit}
-        busy={busy}
-        firstField={isEdit ? firstField : undefined}
-        stored={storedSecrets(edit.original)}
-        updateDraft={updateDraft}
-      />
-
-      <FormRow>
-        <FormField label={t("mcp.form.timeout")}>
-          <Input
-            type="number"
-            min={1}
-            step={1}
-            max={MAXIMUM_MCP_HANDSHAKE_MS}
-            inputMode="numeric"
-            aria-describedby={timeoutInvalid ? timeoutErrorId : undefined}
-            aria-label={t("mcp.form.timeout")}
-            value={draft.timeoutMs}
-            onChange={(e) => updateDraft("timeoutMs", e.target.value)}
-
-            aria-invalid={timeoutInvalid || undefined}
-            readOnly={busy}
-            aria-disabled={busy || undefined}
-          />
-          <FieldIssue
-            id={timeoutErrorId}
-            shown={timeoutInvalid}
-            message={t("mcp.form.timeout.invalid", {
-              maximum: MAXIMUM_MCP_HANDSHAKE_MS,
-            })}
-          />
-        </FormField>
-
-        <FormField label={t("mcp.form.description.aria")}>
-          <Input
-            type="text"
-            aria-label={t("mcp.form.description.aria")}
-            value={draft.description}
-            onChange={(e) => updateDraft("description", e.target.value)}
-            readOnly={busy}
-            aria-disabled={busy || undefined}
-          />
-        </FormField>
-      </FormRow>
-
-      <FormActions
-        label={t(isEdit ? "mcp.save" : "mcp.add")}
-        auxiliaryAction={
-          isEdit && (
-            <Button
-              disabled={writeBlocked || saving}
-              onClick={() => setDeleteTarget(edit.target)}
-              variant="danger-soft"
-              size="sm"
+            <SegmentedControl
+              disabled={busy}
+              aria-label={t("mcp.form.transport.aria")}
+              value={draft.transport}
+              onValueChange={(value) => updateDraft("transport", value)}
             >
-              {t("mcp.delete")}
-            </Button>
-          )
-        }
-        feedback={
-          <CommandFeedback
+              <SegmentedControl.Item value="stdio">
+                {t("mcp.transport.stdio")}
+              </SegmentedControl.Item>
+              <SegmentedControl.Item value="http">
+                {t("mcp.transport.http")}
+              </SegmentedControl.Item>
+            </SegmentedControl>
+          </FormGroup>
+        </FormRow>
+
+        {draft.transport === "stdio" && (
+          <LaunchPicker
             context={context}
             settings={settings}
-            resource={key}
             t={t}
-            onSettled={() => {
-              if (presented.current) close(onDone);
+            busy={busy}
+            selection={draft}
+            onChange={(selection) => {
+              settings.edit(
+                context,
+                key,
+                edit
+                  .with("executable", selection.executable)
+                  .with("workspaceId", selection.workspaceId ?? ""),
+              );
             }}
           />
-        }
-      >
-        <Button
-          disabled={!valid || blocked || saving}
-          onClick={() => void onTest()}
-          variant="outline"
-          size="sm"
-          isPending={probing}
+        )}
+        <ServerTransportFields
+          t={t}
+          edit={edit}
+          busy={busy}
+          firstField={isEdit ? firstField : undefined}
+          stored={storedSecrets(edit.original)}
+          updateDraft={updateDraft}
+        />
+
+        <FormRow>
+          <FormField
+            label={t("mcp.form.timeout")}
+            error={
+              edit.handshakeMs === undefined &&
+              t("mcp.form.timeout.invalid", {
+                maximum: MAXIMUM_MCP_HANDSHAKE_MS,
+              })
+            }
+          >
+            <Input
+              type="number"
+              min={1}
+              step={1}
+              max={MAXIMUM_MCP_HANDSHAKE_MS}
+              inputMode="numeric"
+              value={draft.timeoutMs}
+              onChange={(e) => updateDraft("timeoutMs", e.target.value)}
+              disabled={busy}
+            />
+          </FormField>
+
+          <FormField label={t("mcp.form.description.aria")}>
+            <Input
+              type="text"
+              value={draft.description}
+              onChange={(e) => updateDraft("description", e.target.value)}
+              disabled={busy}
+            />
+          </FormField>
+        </FormRow>
+
+        <FormActions
+          label={t(isEdit ? "mcp.save" : "mcp.add")}
+          auxiliaryAction={
+            isEdit && (
+              <Button
+                disabled={busy || probing}
+                onClick={() => setDeleteTarget(edit.target)}
+                variant="danger-soft"
+                size="sm"
+              >
+                {t("mcp.delete")}
+              </Button>
+            )
+          }
+          feedback={
+            <CommandFeedback
+              context={context}
+              settings={settings}
+              resource={key}
+              t={t}
+              onSettled={() => {
+                if (presented.current) close(onDone);
+              }}
+            />
+          }
         >
-          {probing ? t("mcp.testing") : t("mcp.test")}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={cancel}>
-          {t("common.cancel")}
-        </Button>
-        <Button
-          disabled={!valid || writeBlocked}
-          onClick={() => void onSave()}
-          variant="primary"
-          size="sm"
-          isPending={saving}
-        >
-          {saveLabel(t, saving, isEdit)}
-        </Button>
-      </FormActions>
+          <Button
+            disabled={!valid || busy}
+            onClick={() => void onTest()}
+            variant="outline"
+            size="sm"
+            isPending={probing}
+          >
+            {probing ? t("mcp.testing") : t("mcp.test")}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={cancel}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            disabled={!valid || writeBlocked}
+            variant="primary"
+            size="sm"
+            isPending={saving}
+          >
+            {saveLabel(t, saving, isEdit)}
+          </Button>
+        </FormActions>
+      </form>
       {server && (
         <AlertDialog
           open={deleteTarget !== undefined}

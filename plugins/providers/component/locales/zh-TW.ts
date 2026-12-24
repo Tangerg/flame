@@ -69,11 +69,9 @@ export const zhTW: Record<string, string> = {
   reading: "正在載入…",
   refresh: "重新整理",
   retry: "重試",
-  "command.uncertain":
-    "原始命令的結果未確認。在發出另一條命令或切換目錄前請先核對。",
-  "command.reconcile": "核對原始命令",
-  "command.confirmed": "原始結果已確認",
-  "read.retained": "保留上次接受的讀取。",
+  "command.uncertain": "上一條命令的結果未知，核對後才能繼續。",
+  "command.reconcile": "核對結果",
+  "read.retained": "無法重新讀取，顯示的可能不是最新內容。",
   close: "關閉",
   "providers.embedding.noPreset": "已設定的供應商未提供預設的嵌入模型。",
 };

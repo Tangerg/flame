@@ -191,7 +191,7 @@ function InteractionConfirmation({
               )}
             </Modal.Body>
             <Modal.Footer>
-              <Button onClick={review.cancel} variant="secondary">
+              <Button onClick={review.cancel} variant="tertiary">
                 {t("interaction.cancel")}
               </Button>
               <Button variant="primary" onClick={review.approve}>

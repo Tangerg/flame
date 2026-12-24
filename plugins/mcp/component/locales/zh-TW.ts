@@ -99,11 +99,9 @@ export const zhTW: Record<string, string> = {
   "mcpStatus.mcp_dial_failed": "連不上這個伺服器——檢查命令或 URL 後重試。",
   "common.cancel": "取消",
   "common.close": "關閉",
-  "command.uncertain":
-    "原始命令的結果未確認。在發出另一條命令或切換目錄前請先核對。",
-  "command.reconcile": "核對原始命令",
-  "command.confirmed": "原始結果已確認",
-  "read.retained": "保留上次接受的讀取。",
+  "command.uncertain": "上一條命令的結果未知，核對後才能繼續。",
+  "command.reconcile": "核對結果",
+  "read.retained": "無法重新讀取，顯示的可能不是最新內容。",
   "mcp.import.unsupportedTransport":
     "伺服器「{{server}}」的「type」不受支援，請使用「stdio」或「http」。",
   "mcp.import.headerConflict":

@@ -26,8 +26,11 @@ const styles = stylex.create({
         ":focus": "var(--field-border-focus)",
       },
       backgroundColor: "var(--field-current-fill)",
+      minHeight:
+        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
       paddingInline: "0.75rem",
-      paddingBlock: "0.5rem",
+      paddingBlock:
+        "min(0.5rem, max(0px, calc((var(--control-height-md, 2.25rem) - 1lh) / 2)))",
       fontSize: {
         default: "1rem",
         "@media (min-width: 40rem)": "0.875rem",
@@ -65,6 +68,12 @@ const styles = stylex.create({
         ":is(:-webkit-autofill, :autofill)":
           "var(--field-foreground, var(--foreground))",
       },
+      // NumberField is the control with steppers.
+      appearance: {
+        ':is([type="number"])': "textfield",
+        "::-webkit-inner-spin-button": "none",
+      },
+      margin: { "::-webkit-inner-spin-button": 0 },
     },
   },
   secondary: {
@@ -87,7 +96,6 @@ const styles = stylex.create({
   },
   textarea: {
     "@layer components": {
-      minHeight: 38,
       resize: "vertical",
     },
   },

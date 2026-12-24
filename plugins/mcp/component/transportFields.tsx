@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import {
+  type CSSProperties,
   type ReactNode,
   type RefObject,
-  useId,
   useLayoutEffect,
   useRef,
 } from "react";
@@ -49,47 +49,17 @@ const pair = {
   gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)",
 };
 
-const entryHeight = "max(var(--control-height-sm), var(--control-target-min))";
+// The add button's text starts where the rows start.
+const hanging = { "--ghost-hang": 1 } as CSSProperties;
 
-const entryArea = {
-  minHeight: entryHeight,
-  lineHeight: token.leading.tight,
-  paddingBlock: `max(0px, calc((${entryHeight} - 1lh) / 2 - ${token.edge.control}))`,
-  resize: "none",
-} as const;
+// One line until its value needs more.
+const entryArea = { resize: "none" } as const;
 
 export const LITERAL_INPUT = {
   autoCapitalize: "none",
   autoCorrect: "off",
   spellCheck: false,
 } as const;
-
-export function FieldIssue({
-  id,
-  shown,
-  message,
-}: {
-  id: string;
-  shown: boolean;
-  message: string;
-}) {
-  if (!shown) return null;
-  return (
-    <span
-      id={id}
-      role="alert"
-      style={{ color: token.color.dangerSoftForeground }}
-    >
-      {message}
-    </span>
-  );
-}
-
-function FieldWarning({ message }: { message: string }) {
-  return (
-    <span style={{ color: token.color.warningSoftForeground }}>{message}</span>
-  );
-}
 
 function ClearStoredSecret({
   label,
@@ -164,26 +134,22 @@ function EditableRows<Row extends ArgumentRow>({
               rows.map((entry) => (entry.id === row.id ? value : entry)),
             ),
           )}
-          <Tooltip>
-            <Button
-              disabled={busy}
-              aria-label={removeLabel}
-              onClick={() => {
-                nextFocus.current =
-                  rows[index + 1]?.id ?? rows[index - 1]?.id ?? "add";
-                onChange(rows.filter((entry) => entry.id !== row.id));
-              }}
-              variant="ghost"
-              isIconOnly
-              size="sm"
-            >
-              <Icon glyph={X} size="sm" />
-            </Button>
-            <Tooltip.Content>{removeLabel}</Tooltip.Content>
-          </Tooltip>
+          <Tooltip.Button
+            disabled={busy}
+            aria-label={removeLabel}
+            onClick={() => {
+              nextFocus.current =
+                rows[index + 1]?.id ?? rows[index - 1]?.id ?? "add";
+              onChange(rows.filter((entry) => entry.id !== row.id));
+            }}
+            variant="ghost"
+            isIconOnly
+          >
+            <Icon glyph={X} size="sm" />
+          </Tooltip.Button>
         </div>
       ))}
-      <div>
+      <div style={hanging}>
         <Button
           ref={add}
           variant="ghost"
@@ -218,7 +184,6 @@ function CredentialRows({
   stored: boolean;
   onChange(value: SecretEdit<readonly PairRow[]>): void;
 }) {
-  const id = useId();
   const isHeader = field === "headers";
   const key = isHeader ? "mcp.form.headers" : "mcp.form.env";
   const draft = edit.fields[field];
@@ -231,11 +196,15 @@ function CredentialRows({
     ? edit.headersNeedDisposition
     : edit.environmentNeedsDisposition;
 
+  const retargeted = isHeader
+    ? "mcp.form.headers.originChanged"
+    : "mcp.form.env.targetChanged";
   return (
     <FormGroup
       label={t(key)}
-      aria-invalid={invalid || undefined}
-      aria-describedby={invalid ? id : undefined}
+      error={
+        invalid ? t(`${key}.invalid`) : mustReplace ? t(retargeted) : undefined
+      }
     >
       {!clear && (
         <EditableRows
@@ -264,11 +233,7 @@ function CredentialRows({
                 onChange={(event) =>
                   update({ ...row, name: event.currentTarget.value })
                 }
-                readOnly={busy}
-                aria-disabled={busy || undefined}
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="none"
+                disabled={busy}
                 {...stylex.props(vocab.mono)}
               />
               {isHeader ? (
@@ -282,11 +247,7 @@ function CredentialRows({
                   onChange={(event) =>
                     update({ ...row, value: event.currentTarget.value })
                   }
-                  readOnly={busy}
-                  aria-disabled={busy || undefined}
-                  spellCheck={false}
-                  autoCorrect="off"
-                  autoCapitalize="none"
+                  disabled={busy}
                   {...stylex.props(vocab.mono)}
                 />
               ) : (
@@ -300,11 +261,7 @@ function CredentialRows({
                   onChange={(event) =>
                     update({ ...row, value: event.currentTarget.value })
                   }
-                  readOnly={busy}
-                  aria-disabled={busy || undefined}
-                  spellCheck={false}
-                  autoCorrect="off"
-                  autoCapitalize="none"
+                  disabled={busy}
                   {...stylex.props(vocab.mono, vocab.autosize)}
                 />
               )}
@@ -312,22 +269,12 @@ function CredentialRows({
           )}
         />
       )}
-      <FieldIssue id={id} shown={invalid} message={t(`${key}.invalid`)} />
       {stored && (
         <ClearStoredSecret
           label={t(`${key}.clear`)}
           clear={clear}
           disabled={busy}
           onChange={(checked) => onChange(checked ? CLEAR : PRESERVE)}
-        />
-      )}
-      {mustReplace && (
-        <FieldWarning
-          message={t(
-            isHeader
-              ? "mcp.form.headers.originChanged"
-              : "mcp.form.env.targetChanged",
-          )}
         />
       )}
     </FormGroup>
@@ -355,22 +302,22 @@ export function StdioFields({
   const draft = edit.fields;
   return (
     <>
-      {edit.original?.connection.transport === "stdio" &&
-        !edit.original.connection.args && (
-          <ClearStoredSecret
-            label={t("mcp.form.args.replace")}
-            disabled={busy}
-            clear={draft.args !== undefined}
-            onChange={(replace) =>
-              updateDraft("args", replace ? [] : undefined)
-            }
-          />
-        )}
-      {edit.argumentsRequired && (
-        <FieldWarning message={t("mcp.form.args.required")} />
-      )}
-      {draft.args && (
-        <FormGroup label={t("mcp.form.args")}>
+      <FormGroup
+        label={t("mcp.form.args")}
+        error={edit.argumentsRequired && t("mcp.form.args.required")}
+      >
+        {edit.original?.connection.transport === "stdio" &&
+          !edit.original.connection.args && (
+            <ClearStoredSecret
+              label={t("mcp.form.args.replace")}
+              disabled={busy}
+              clear={draft.args !== undefined}
+              onChange={(replace) =>
+                updateDraft("args", replace ? [] : undefined)
+              }
+            />
+          )}
+        {draft.args && (
           <EditableRows
             rows={draft.args}
             busy={busy}
@@ -388,17 +335,13 @@ export function StdioFields({
                 onChange={(event) =>
                   update({ ...row, value: event.currentTarget.value })
                 }
-                readOnly={busy}
-                aria-disabled={busy || undefined}
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="none"
+                disabled={busy}
                 {...stylex.props(vocab.mono, vocab.autosize)}
               />
             )}
           />
-        </FormGroup>
-      )}
+        )}
+      </FormGroup>
       <CredentialRows
         t={t}
         edit={edit}
@@ -432,22 +375,21 @@ export function HttpFields({
           ref={firstField}
           type="text"
           required
-          aria-label={t("mcp.form.url.aria")}
           {...LITERAL_INPUT}
           value={draft.url}
           onChange={(e) => updateDraft("url", e.target.value)}
-          readOnly={busy}
-          aria-disabled={busy || undefined}
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="none"
+          disabled={busy}
           {...stylex.props(vocab.mono)}
         />
       </FormField>
-      <FormField label={t("mcp.form.auth.aria")}>
+      <FormField
+        label={t("mcp.form.auth.aria")}
+        error={
+          edit.authorizationNeedsDisposition && t("mcp.form.auth.originChanged")
+        }
+      >
         <Input
           type="password"
-          aria-label={t("mcp.form.auth.aria")}
           {...LITERAL_INPUT}
           autoComplete="off"
           value={
@@ -465,8 +407,7 @@ export function HttpFields({
               ? "mcp.form.auth.keep"
               : "mcp.form.auth.placeholder",
           )}
-          readOnly={busy}
-          aria-disabled={busy || undefined}
+          disabled={busy}
         />
       </FormField>
       {authorizationStored && (
@@ -478,9 +419,6 @@ export function HttpFields({
             updateDraft("authorization", clear ? CLEAR : PRESERVE)
           }
         />
-      )}
-      {edit.authorizationNeedsDisposition && (
-        <FieldWarning message={t("mcp.form.auth.originChanged")} />
       )}
       <CredentialRows
         t={t}

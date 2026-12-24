@@ -99,11 +99,9 @@ export const zh: Record<string, string> = {
   "mcpStatus.mcp_dial_failed": "连不上这个服务器——检查命令或 URL 后重试。",
   "common.cancel": "取消",
   "common.close": "关闭",
-  "command.uncertain":
-    "原始命令的结果未确认。在发出另一条命令或切换目录前请先核对。",
-  "command.reconcile": "核对原始命令",
-  "command.confirmed": "原始结果已确认",
-  "read.retained": "保留上次接受的读取。",
+  "command.uncertain": "上一条命令的结果未知，核对后才能继续。",
+  "command.reconcile": "核对结果",
+  "read.retained": "无法重新读取，显示的可能不是最新内容。",
   "mcp.import.unsupportedTransport":
     "服务器“{{server}}”的“type”不受支持，请使用“stdio”或“http”。",
   "mcp.import.headerConflict":

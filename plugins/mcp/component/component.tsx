@@ -29,7 +29,7 @@ import { MCPSettings } from "./settings";
 import { ServerRow } from "./serverRow";
 import { ServerForm } from "./serverForm";
 import { JsonImport } from "./jsonImport";
-import { ReadStatus } from "./feedback";
+import { ReadFailure, ReadStatus } from "./feedback";
 
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -107,7 +107,6 @@ function McpServersPane({
             <>
               <Button
                 variant="primary"
-                size="sm"
                 disabled={adding !== null}
                 focusableWhenDisabled
                 aria-expanded={adding !== null}
@@ -118,19 +117,15 @@ function McpServersPane({
                 {t("mcp.add")}
               </Button>
               <JsonImport context={context} settings={settings} t={t} />
-              <Tooltip>
-                <Button
-                  aria-label={t("refresh")}
-                  onClick={() => setAttempt((value) => value + 1)}
-                  variant="ghost"
-                  isIconOnly
-                  isPending={state.servers.phase === "loading"}
-                  size="sm"
-                >
-                  <Icon glyph={Refresh} size="sm" />
-                </Button>
-                <Tooltip.Content>{t("refresh")}</Tooltip.Content>
-              </Tooltip>
+              <Tooltip.Button
+                aria-label={t("refresh")}
+                onClick={() => setAttempt((value) => value + 1)}
+                variant="ghost"
+                isIconOnly
+                isPending={state.servers.phase === "loading"}
+              >
+                <Icon glyph={Refresh} size="md" />
+              </Tooltip.Button>
             </>
           }
         />
@@ -152,7 +147,7 @@ function McpServersPane({
         </div>
       )}
       {state.observationFailure && (
-        <ReadStatus
+        <ReadFailure
           read={{ phase: "failed", error: state.observationFailure.error }}
           retry={() => setAttempt((n) => n + 1)}
           t={t}

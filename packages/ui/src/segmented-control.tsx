@@ -50,7 +50,7 @@ const styles = stylex.create({
       "max(var(--control-height-md, 2rem), var(--control-target-min, 0px))",
   },
   fullWidth: { display: "flex", width: "100%" },
-  unavailable: { opacity: "var(--control-disabled-opacity)" },
+  unavailable: { opacity: "var(--disabled-opacity)" },
   segment: {
     position: "relative",
     display: "inline-flex",

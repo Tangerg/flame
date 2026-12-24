@@ -82,10 +82,10 @@ export const de: Record<string, string> = {
   refresh: "Aktualisieren",
   retry: "Erneut versuchen",
   "command.uncertain":
-    "Das Ergebnis des ursprünglichen Befehls ist nicht bestätigt. Gleiche es ab, bevor du einen weiteren Befehl ausführst oder den Katalog wechselst.",
-  "command.reconcile": "Ursprünglichen Befehl abgleichen",
-  "command.confirmed": "Ursprüngliches Ergebnis bestätigt",
-  "read.retained": "Die letzte akzeptierte Lesung bleibt erhalten.",
+    "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",
+  "command.reconcile": "Ergebnis prüfen",
+  "read.retained":
+    "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
   close: "Schließen",
   "providers.embedding.noPreset":
     "Für die konfigurierten Anbieter ist kein voreingestelltes Embedding-Modell verfügbar.",

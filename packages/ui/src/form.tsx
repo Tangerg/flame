@@ -1,14 +1,12 @@
+import { Field as BaseField } from "@base-ui/react/field";
 import * as stylex from "@stylexjs/stylex";
-import {
-  useId,
-  type AriaAttributes,
-  type ComponentPropsWithRef,
-  type ReactNode,
-} from "react";
+import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { CARD_SURFACE } from "./control-surface";
+import { descriptionVariants } from "./description.styles";
+import { fieldErrorVariants } from "./field-error.styles";
 import { Metadata } from "./panel";
-import { color, layout, space, type, weight } from "./tokens.stylex";
+import { color, layout, type, weight } from "./tokens.stylex";
 
 const styles = stylex.create({
   actions: {
@@ -20,20 +18,28 @@ const styles = stylex.create({
   },
   field: {
     display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
     alignContent: "start",
     gap: layout.labelGap,
     minWidth: 0,
   },
+  fieldWithAction: {
+    gridTemplateColumns: "minmax(0,1fr) auto",
+    columnGap: layout.controlGap,
+  },
+  // Shares the field's tracks, which a form row aligns across its columns.
+  fieldControl: { gridTemplateRows: "subgrid", gridRow: "span 2" },
   fieldBody: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
     alignContent: "start",
     gap: layout.labelGap,
     minWidth: 0,
-    // The leading field's fill bleeds by the row inset (see TextField `hang`).
-    "--field-hang": space.s3,
   },
   fieldLabel: { color: color.foregroundSoft, fontWeight: weight.medium },
+  fieldAction: { gridColumn: "2", gridRow: "2" },
+  // Starts under the label, not under the control's own padding.
+  fieldMessage: { gridColumn: "1 / -1", margin: 0, padding: 0 },
   form: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
@@ -63,15 +69,19 @@ const styles = stylex.create({
     minWidth: 0,
   },
   formMainActions: { marginInlineStart: "auto", justifyContent: "flex-end" },
+  // Tracks shared through a subgrid stretch when its gap differs from the
+  // row's, so the row takes the field's gap and each field adds the rest.
   formRow: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,12rem),1fr))",
     alignItems: "start",
-    rowGap: layout.fieldGap,
-    // Each column's field fill hangs by the row inset; widen the gap by it so
-    // neighbouring fills keep the field gap between them.
-    columnGap: `calc(${layout.fieldGap} + ${space.s3})`,
+    columnGap: layout.fieldGap,
+    rowGap: layout.labelGap,
+    marginBlockStart: `calc(${layout.labelGap} - ${layout.fieldGap})`,
     minWidth: 0,
+    ":where(*) > *": {
+      marginBlockStart: `calc(${layout.fieldGap} - ${layout.labelGap})`,
+    },
   },
   formSection: { margin: 0, padding: 0, borderWidth: 0, minWidth: 0 },
   legend: {
@@ -195,42 +205,97 @@ export function RecordForm({
   );
 }
 
+interface FieldMessages {
+  /** What the control expects. */
+  hint?: ReactNode;
+  /** What to correct. It takes the hint's line. */
+  error?: ReactNode;
+}
+
+const hintProps = () => {
+  const styled = stylex.props(styles.fieldMessage);
+  return {
+    ...styled,
+    "data-slot": "description",
+    className: clsx(descriptionVariants(), styled.className),
+  };
+};
+
+const errorProps = () => {
+  const styled = stylex.props(styles.fieldMessage);
+  return {
+    ...styled,
+    "data-slot": "field-error",
+    role: "alert",
+    className: clsx(fieldErrorVariants(), styled.className),
+  };
+};
+
+type FormFieldProps = FieldMessages & { children: ReactNode } & (
+    | {
+        label: string;
+        /** A command on the value, beside the control. */
+        action?: ReactNode;
+      }
+    // A sole field its surface's title already names.
+    | { label?: undefined; action?: undefined }
+  );
+
+/** Its messages describe the control, and an error marks it invalid. */
 export function FormField({
   label,
+  hint,
+  error,
+  action,
   children,
-}: {
-  label?: string;
-  children: ReactNode;
-}) {
-  // A sole field its surface's title already names keeps the labelled alignment.
-  if (label === undefined)
-    return (
-      <div data-slot="form-field" {...stylex.props(styles.fieldBody)}>
-        {children}
-      </div>
-    );
+}: FormFieldProps) {
   return (
-    <label data-slot="form-field" {...stylex.props(styles.field)}>
-      <span {...stylex.props(styles.fieldLabel, type.uiSm)}>{label}</span>
-      <span {...stylex.props(styles.fieldBody)}>{children}</span>
-    </label>
+    <BaseField.Root
+      data-slot="form-field"
+      invalid={Boolean(error)}
+      {...stylex.props(styles.field, Boolean(action) && styles.fieldWithAction)}
+    >
+      {label === undefined ? (
+        <div {...stylex.props(styles.fieldBody)}>{children}</div>
+      ) : (
+        // Anything else inside the label would become part of the control's name.
+        <label {...stylex.props(styles.field, styles.fieldControl)}>
+          <span {...stylex.props(styles.fieldLabel, type.uiSm)}>{label}</span>
+          <span {...stylex.props(styles.fieldBody)}>{children}</span>
+        </label>
+      )}
+      {action && <div {...stylex.props(styles.fieldAction)}>{action}</div>}
+      {error ? (
+        <BaseField.Error match {...errorProps()}>
+          {error}
+        </BaseField.Error>
+      ) : (
+        hint && (
+          <BaseField.Description {...hintProps()}>{hint}</BaseField.Description>
+        )
+      )}
+    </BaseField.Root>
   );
 }
 
+/** Its messages describe the group. Each control inside keeps its own validity. */
 export function FormGroup({
   label,
+  hint,
+  error,
   children,
-  ...props
-}: {
+}: FieldMessages & {
   label: string;
   children: ReactNode;
-} & Pick<AriaAttributes, "aria-invalid" | "aria-describedby">) {
+}) {
   const labelId = useId();
+  const messageId = useId();
+  const message = error || hint;
   return (
     <div
-      {...props}
       role="group"
       aria-labelledby={labelId}
+      aria-describedby={message ? messageId : undefined}
       data-focus-unit=""
       data-slot="form-field"
       {...stylex.props(styles.field)}
@@ -239,6 +304,11 @@ export function FormGroup({
         {label}
       </span>
       <div {...stylex.props(styles.fieldBody)}>{children}</div>
+      {message && (
+        <div id={messageId} {...(error ? errorProps() : hintProps())}>
+          {message}
+        </div>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   Button,
   Disclosure,
   Metadata,
+  Notice,
   RecordBody,
   RecordMeta,
   RecordSummary,
@@ -205,16 +206,14 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
           </a>
         )}
         {authorization?.problem?.code === "effect_unresolved" && (
-          <div role="status">
-            <RecordBody>{t("mcp.signIn.unconfirmed")}</RecordBody>
-          </div>
+          <Notice status="warning">{t("mcp.signIn.unconfirmed")}</Notice>
         )}
         {authorization?.finishedAt &&
           authorization.state !== "connected" &&
           authorization.problem?.code !== "effect_unresolved" && (
-            <div role="alert">
-              <RecordBody>{t("mcpStatus.mcp_authorization_failed")}</RecordBody>
-            </div>
+            <Notice status="danger">
+              {t("mcpStatus.mcp_authorization_failed")}
+            </Notice>
           )}
         {observation && (
           <ReadStatus

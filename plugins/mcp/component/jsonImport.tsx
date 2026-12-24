@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useEffectEvent,
-  useId,
   useMemo,
   useLayoutEffect,
   useRef,
@@ -14,9 +13,17 @@ import {
   type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
-import * as token from "@flame/ui/tokens.stylex";
 import { FileBraces } from "@flame/icons/react";
-import { Button, Icon, RecordBody, TextArea, vocab, Modal } from "@flame/ui";
+import {
+  Button,
+  FormField,
+  Icon,
+  Modal,
+  Notice,
+  RecordBody,
+  TextArea,
+  vocab,
+} from "@flame/ui";
 import {
   McpImportError,
   type McpImportIssue,
@@ -26,10 +33,6 @@ import {
 import { LaunchPicker } from "./launch";
 import { IMPORT, type MCPSettings } from "./settings";
 import { CommandFeedback } from "./feedback";
-const editorStyle = {
-  maxHeight: "100%",
-  minHeight: `calc(1lh + ${token.space.s4} + ${token.edge.control} * 2)`,
-} as const;
 const EXAMPLE = JSON.stringify(
   {
     mcpServers: {
@@ -65,8 +68,10 @@ export function JsonImport({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<{ invalid: boolean; text: string }>();
   const field = useRef<HTMLTextAreaElement>(null);
-  const errorRef = useRef<HTMLDivElement>(null);
-  const errorId = useId();
+  const errorRef = useRef<HTMLElement>(null);
+  const setErrorElement = (element: HTMLElement | null) => {
+    errorRef.current = element;
+  };
   const command = state.commands.get(IMPORT);
   const busy = command !== undefined;
   const [selections, setSelections] = useState(
@@ -110,7 +115,6 @@ export function JsonImport({
     <>
       <Button
         variant="ghost"
-        size="sm"
         disabled={command?.phase === "running"}
         onClick={() => setOpen(true)}
       >
@@ -134,27 +138,31 @@ export function JsonImport({
                   <Modal.Heading>{t("mcp.import")}</Modal.Heading>
                 </Modal.Header>
                 <Modal.Body>
-                  <TextArea
-                    aria-label={t("mcp.import.config")}
-                    ref={field}
-                    style={editorStyle}
-                    value={state.importText}
-                    onChange={(event) => {
-                      setError(undefined);
-                      setSelections(new Map());
-                      settings.setImportText(context, event.target.value);
-                    }}
-                    rows={10}
-                    aria-describedby={error?.invalid ? errorId : undefined}
-                    placeholder={EXAMPLE}
-                    aria-invalid={error?.invalid || undefined}
-                    readOnly={busy}
-                    aria-disabled={busy || undefined}
-                    spellCheck={false}
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    {...stylex.props(vocab.mono)}
-                  />
+                  <FormField
+                    error={
+                      error?.invalid && (
+                        <span ref={setErrorElement}>{error.text}</span>
+                      )
+                    }
+                  >
+                    <TextArea
+                      aria-label={t("mcp.import.config")}
+                      ref={field}
+                      value={state.importText}
+                      onChange={(event) => {
+                        setError(undefined);
+                        setSelections(new Map());
+                        settings.setImportText(context, event.target.value);
+                      }}
+                      rows={10}
+                      placeholder={EXAMPLE}
+                      disabled={busy}
+                      spellCheck={false}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      {...stylex.props(vocab.mono)}
+                    />
+                  </FormField>
                   {!completed &&
                     programs.map(({ name, process }) => (
                       <div key={name}>
@@ -186,15 +194,10 @@ export function JsonImport({
                       })}
                     </RecordBody>
                   )}
-                  {error && (
-                    <div
-                      ref={errorRef}
-                      id={errorId}
-                      role="alert"
-                      style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}
-                    >
+                  {error && !error.invalid && (
+                    <Notice ref={setErrorElement} status="danger">
                       {error.text}
-                    </div>
+                    </Notice>
                   )}
                   <CommandFeedback
                     context={context}
@@ -203,20 +206,14 @@ export function JsonImport({
                     t={t}
                   />
                   {completed && (
-                    <div role="status">
-                      <RecordBody>
-                        {t("mcp.import.ok", { count: progress.total })}
-                      </RecordBody>
-                    </div>
+                    <Notice status="success">
+                      {t("mcp.import.ok", { count: progress.total })}
+                    </Notice>
                   )}
                 </Modal.Body>
                 <Modal.Footer>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setOpen(false)}
-                  >
-                    {t("common.cancel")}
+                  <Button variant="tertiary" onClick={() => setOpen(false)}>
+                    {t(completed ? "common.close" : "common.cancel")}
                   </Button>
                   <Button
                     type="submit"

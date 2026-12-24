@@ -1,6 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
-import * as token from "@flame/ui/tokens.stylex";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import type { Translate } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
@@ -38,19 +36,11 @@ export function EndpointField({
   change: (draft: ProviderCredentialsDraft) => void;
   t: Translate;
 }) {
-  const hintId = useId();
-  const errorId = useId();
   const hint = pathHint(
     provider.profile?.endpointPolicy,
     draft.endpointPath(provider),
     t,
   );
-  const issue =
-    error === "required"
-      ? t("providers.baseUrl.required")
-      : error === "invalid"
-        ? t("providers.baseUrl.invalid")
-        : undefined;
   return (
     <FormField
       label={t(
@@ -58,6 +48,10 @@ export function EndpointField({
           ? "providers.baseUrl.labelRequired"
           : "providers.baseUrl.label",
       )}
+      hint={hint}
+      error={
+        error === "suffix" ? hint : error && t(`providers.baseUrl.${error}`)
+      }
     >
       <Input
         type="text"
@@ -65,30 +59,15 @@ export function EndpointField({
         aria-label={t("providers.baseUrl.aria", {
           provider: providerDisplayName(provider.id),
         })}
-        aria-describedby={
-          [feedback, hint ? hintId : undefined, issue ? errorId : undefined]
-            .filter(Boolean)
-            .join(" ") || undefined
-        }
+        aria-describedby={feedback}
         value={draft.baseURL(provider)}
         onChange={(event) => change(draft.withBaseURL(event.target.value))}
         placeholder={provider.profile?.endpointPolicy?.example}
-        aria-invalid={error !== undefined || undefined}
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="none"
         {...stylex.props(vocab.mono)}
       />
-      {hint && (
-        <span id={hintId} style={{ color: token.color.muted }}>
-          {hint}
-        </span>
-      )}
-      {issue && (
-        <span id={errorId} style={{ color: token.color.dangerSoftForeground }}>
-          {issue}
-        </span>
-      )}
     </FormField>
   );
 }

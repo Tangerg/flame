@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { use, useLayoutEffect, useState } from "react";
 import { StatusDot } from "@/ui/index";
 import {
+  Alert,
   Button,
   FormActions,
   FormField,
@@ -33,7 +34,6 @@ import { face, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { settingStyles as ss } from "@/ui/settings/settingStyles";
 const cp = stylex.create({
   form: { display: "grid", gap: layout.fieldGap, minWidth: 0 },
-  credential: { display: "grid", gap: layout.labelGap, minWidth: 0 },
   profile: { display: "grid", gap: space.s1, minWidth: 0 },
   value: { minWidth: 0, overflowWrap: "anywhere" },
   details: {
@@ -87,20 +87,6 @@ function rejectionMessage(reason: RuntimeEndpointRejection, translate: Translate
   }
 }
 
-function ConnectionError({ reason }: { reason: RuntimeEndpointRejection }) {
-  const t = useT();
-  return (
-    <span
-      id="runtime-connection-error"
-      role="alert"
-      {...stylex.props(vocab.lineTight, vocab.danger, typeStep.uiSm)}
-    >
-      <StatusDot tone="err" />
-      <span>{rejectionMessage(reason, t)}</span>
-    </span>
-  );
-}
-
 function RuntimeServiceStatus({
   service,
   endpoint,
@@ -129,9 +115,7 @@ function RuntimeServiceStatus({
         <bdi {...stylex.props(cp.value, typeStep.uiMd)}>{label}</bdi>
         <div {...stylex.props(vocab.line, vocab.muted, typeStep.uiSm)}>
           <StatusDot tone={STATUS_TONE[phase]} />
-          <span id="runtime-connection-status" aria-live="polite">
-            {t(status)}
-          </span>
+          <span aria-live="polite">{t(status)}</span>
         </div>
       </div>
       <div {...stylex.props(ss.lineWrap)}>
@@ -329,7 +313,6 @@ export function ConnectionPane() {
   const tokenStoredForDraft = editingCurrentEndpoint && tokenStored;
   const tokenProblem = runtimeTokenProblem(service, tokenStored);
   const draftTokenProblem = editingCurrentEndpoint && tokenDraft === null ? tokenProblem : null;
-  const tokenRejected = tokenStoredForDraft && draftTokenProblem !== null;
   const tokenHint =
     tokenDraft === null
       ? tokenStoredForDraft && usingDefaultConnection
@@ -393,68 +376,51 @@ export function ConnectionPane() {
               </SegmentedControl.Item>
             </SegmentedControl>
           </FormGroup>
-          <FormField label={urlField.label}>
+          <FormField label={urlField.label} error={urlError && rejectionMessage(urlError, t)}>
             <Input
               ref={urlField.ref}
               id="runtime-base-url"
               type="text"
               inputMode="url"
-              aria-label={urlField.label}
               value={url}
               onChange={(event) => {
                 setUrl(event.currentTarget.value);
                 if (urlError || tokenError === "token_required" || actionError === "trust_failed")
                   setFailure(null);
               }}
-              aria-describedby={urlError ? "runtime-connection-error" : undefined}
               placeholder={defaultEndpoint}
-              aria-invalid={urlError !== null || undefined}
-              readOnly={registering}
-              aria-disabled={registering || undefined}
+              disabled={registering}
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="none"
               {...stylex.props(vocab.mono)}
             />
-            {urlError && <ConnectionError reason={urlError} />}
           </FormField>
-          <div {...stylex.props(cp.credential)}>
-            <FormField label={tokenField.label}>
-              <Input
-                ref={tokenField.ref}
-                id="runtime-local-token"
-                type="password"
-                autoComplete="off"
-                aria-label={tokenField.label}
-                aria-describedby={[
-                  "runtime-token-hint",
-                  draftTokenProblem ? "runtime-connection-status" : null,
-                  tokenError ? "runtime-connection-error" : null,
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                value={tokenDraft ?? ""}
-                onChange={(event) => updateTokenDraft(event.currentTarget.value)}
-                placeholder={
-                  tokenDraft === null && tokenStoredForDraft
-                    ? t("settings.connection.tokenReplace")
-                    : undefined
-                }
-                spellCheck={false}
-                aria-invalid={tokenError !== null || tokenRejected || undefined}
-                readOnly={registering}
-                aria-disabled={registering || undefined}
-              />
-              {tokenError && <ConnectionError reason={tokenError} />}
-            </FormField>
-            <p
-              id="runtime-token-hint"
-              aria-live="polite"
-              {...stylex.props(vocab.muted, typeStep.uiSm)}
-            >
-              {t(tokenHint)}
-            </p>
-          </div>
+          <FormField
+            label={tokenField.label}
+            hint={<span aria-live="polite">{t(tokenHint)}</span>}
+            error={
+              tokenError
+                ? rejectionMessage(tokenError, t)
+                : draftTokenProblem && t(draftTokenProblem)
+            }
+          >
+            <Input
+              ref={tokenField.ref}
+              id="runtime-local-token"
+              type="password"
+              autoComplete="off"
+              value={tokenDraft ?? ""}
+              onChange={(event) => updateTokenDraft(event.currentTarget.value)}
+              placeholder={
+                tokenDraft === null && tokenStoredForDraft
+                  ? t("settings.connection.tokenReplace")
+                  : undefined
+              }
+              spellCheck={false}
+              disabled={registering}
+            />
+          </FormField>
           {registration && (
             <FormRow>
               <FormField label={remoteNameField.label}>
@@ -466,8 +432,7 @@ export function ConnectionPane() {
                     if (actionError === "trust_failed") setFailure(null);
                   }}
                   maxLength={80}
-                  readOnly={registering}
-                  aria-disabled={registering || undefined}
+                  disabled={registering}
                 />
               </FormField>
               <FormField label={knownStoreField.label}>
@@ -478,8 +443,7 @@ export function ConnectionPane() {
                     setKnownStore(event.currentTarget.value);
                     if (actionError === "trust_failed") setFailure(null);
                   }}
-                  readOnly={registering}
-                  aria-disabled={registering || undefined}
+                  disabled={registering}
                   spellCheck={false}
                   autoCorrect="off"
                   autoCapitalize="none"
@@ -490,7 +454,16 @@ export function ConnectionPane() {
           )}
           <FormActions
             label={submitLabel}
-            feedback={actionError && <ConnectionError reason={actionError} />}
+            feedback={
+              actionError && (
+                <Alert status="danger">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Description>{rejectionMessage(actionError, t)}</Alert.Description>
+                  </Alert.Content>
+                </Alert>
+              )
+            }
             auxiliaryAction={
               <>
                 <Button

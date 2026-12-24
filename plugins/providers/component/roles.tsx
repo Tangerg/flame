@@ -1,7 +1,7 @@
 import type { ModelCatalog } from "@flame/runtime-client";
 import * as token from "@flame/ui/tokens.stylex";
 import { providerDisplayName } from "@flame/ui/provider-labels";
-import { useId, useSyncExternalStore, type CSSProperties } from "react";
+import { useId, useSyncExternalStore } from "react";
 import {
   failureText,
   type WorkbenchContext,
@@ -13,7 +13,7 @@ import {
   FormRow,
   ListRow,
   Metadata,
-  RecordBody,
+  Notice,
   RecordHeading,
   Select,
   type ListBoxItemData,
@@ -28,12 +28,6 @@ const column = {
   minWidth: 0,
   gap: token.layout.fieldGap,
 } as const;
-// The control sits in a FormRow's second column like the provider forms above it: the
-// Select's fill hangs by the row bleed so its text starts on that column's label line.
-const control = {
-  ...column,
-  "--field-hang": token.space.s3,
-} as CSSProperties;
 type ModelRef = { provider: string; model: string };
 type Choice = ModelRef & { label: string };
 const choiceKey = (value: ModelRef) =>
@@ -174,16 +168,9 @@ function RolePending({
       </Button>
     );
   return (
-    <>
-      <p role="alert">{t("providers.role.loadError")}</p>
-      <Button
-        aria-label={`${t("retry")} · ${title}`}
-        onClick={onRetry}
-        variant="ghost"
-      >
-        {t("retry")}
-      </Button>
-    </>
+    <Notice status="danger" action={{ label: t("retry"), onClick: onRetry }}>
+      {t("providers.role.loadError")}
+    </Notice>
   );
 }
 
@@ -267,7 +254,7 @@ export function RoleSection({
               />
             )}
           </div>
-          <div style={control}>
+          <div style={column}>
             {!known ? (
               <RolePending
                 t={t}
@@ -357,27 +344,25 @@ function ModelCatalogStatus({
 }) {
   if (read.data === undefined && read.phase === "loading")
     return <p role="status">{t("reading")}</p>;
-  const issue =
+  const issues =
     read.phase === "failed"
-      ? failureText(read.error)
-      : read.data?.failures
-          .map(
-            ({ provider, error }) =>
-              `${providerDisplayName(provider)}: ${failureText(error)}`,
-          )
-          .join("\n");
-  if (!issue) return null;
+      ? [failureText(read.error)]
+      : (read.data?.failures ?? []).map(
+          ({ provider, error }) =>
+            `${providerDisplayName(provider)}: ${failureText(error)}`,
+        );
+  if (!issues.length) return null;
   return (
-    <div role="alert">
-      <RecordBody>
-        {t("providers.models.error")} {issue}
-      </RecordBody>
-      {read.phase === "failed" && read.data !== undefined && (
-        <Metadata>{t("read.retained")}</Metadata>
-      )}
-      <Button onClick={refresh} variant="ghost">
-        {t("retry")}
-      </Button>
-    </div>
+    <Notice
+      status="danger"
+      title={t("providers.models.error")}
+      action={{ label: t("retry"), onClick: refresh }}
+    >
+      {issues.map((issue) => (
+        <span key={issue} style={{ display: "block" }}>
+          {issue}
+        </span>
+      ))}
+    </Notice>
   );
 }

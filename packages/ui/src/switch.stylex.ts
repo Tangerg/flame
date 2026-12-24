@@ -169,16 +169,6 @@ const styles = stylex.create({
         "0 0 5px rgb(0 0 0 / 0.02), 0 2px 10px rgb(0 0 0 / 0.06), 0 0 1px rgb(0 0 0 / 0.3)",
     },
   },
-  disabledHelp: {
-    "@layer components": {
-      ':where(*) :is([data-slot="label"], [data-slot="description"], [data-slot="field-error"])':
-        {
-          opacity: "var(--disabled-opacity)",
-          cursor: "var(--cursor-disabled)",
-          pointerEvents: "none",
-        },
-    },
-  },
   disabledThumb: {
     "@layer components": {
       backgroundColor:
@@ -211,7 +201,7 @@ export function switchVariants({ size = "md" }: SwitchVariants = {}) {
         styles.root,
         styles[size],
         pressed && styles.pressed,
-        disabled && [controlStyles.disabled, styles.disabledHelp],
+        disabled && controlStyles.disabled,
       ).className,
     content: () => stylex.props(styles.content, toggleFocus).className,
     control: (checked: boolean) =>
@@ -224,8 +214,8 @@ export function switchVariants({ size = "md" }: SwitchVariants = {}) {
       stylex.props(
         styles.thumb,
         checked && styles.checkedThumb,
-        disabled && styles.disabledThumb,
-        disabled && checked && styles.disabledCheckedThumb,
+        disabled &&
+          (checked ? styles.disabledCheckedThumb : styles.disabledThumb),
         controlStyles.reduceTransition,
       ).className,
     icon: () => stylex.props(styles.icon).className,

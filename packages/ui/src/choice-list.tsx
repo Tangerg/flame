@@ -55,7 +55,7 @@ const styles = stylex.create({
     opacity: {
       default: null,
       ':is(:disabled, [aria-disabled="true"], [data-disabled])':
-        "var(--control-disabled-opacity)",
+        "var(--disabled-opacity)",
     },
   },
   rowChosen: {

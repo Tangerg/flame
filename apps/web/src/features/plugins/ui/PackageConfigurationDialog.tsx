@@ -1,6 +1,6 @@
 import { installationTarget } from "../adapters/packages";
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
-import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { parseJSON } from "@frame/sdk/json";
 import { checkRequest, RpcProtocolError } from "@flame/runtime-client";
@@ -24,24 +24,12 @@ import {
   Alert,
   Modal,
 } from "@flame/ui";
-import { color, layout, type } from "@flame/ui/tokens.stylex";
+import { layout, type } from "@flame/ui/tokens.stylex";
 import { useT, type Translate } from "@/lib/i18n/index";
 
 const styles = stylex.create({
   sections: { gap: layout.sectionGap },
-  input: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    rowGap: layout.labelGap,
-    minWidth: 0,
-  },
-  inputWithAction: {
-    gridTemplateColumns: "minmax(0, 1fr) auto",
-    alignItems: "end",
-    columnGap: layout.contentGap,
-  },
   multiline: { maxHeight: "6lh" },
-  fieldError: { gridColumn: "1 / -1", color: color.dangerSoftForeground, overflowWrap: "anywhere" },
   editorSwitch: { marginInlineEnd: "auto" },
   toggle: {
     display: "flex",
@@ -171,7 +159,6 @@ export function PackageConfigurationDialog({
   const body = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLDivElement>(null);
   const jsonField = useRef<HTMLTextAreaElement>(null);
-  const jsonErrorId = useId();
   const [jsonError, setJsonError] = useState("");
   const draft = edit?.draft;
   const mode = draft?.kind;
@@ -312,40 +299,26 @@ export function PackageConfigurationDialog({
                   </>
                 )}
                 {edit && json && (
-                  <div {...stylex.props(styles.input)}>
-                    <FormField label={t("packages.configuration.jsonChanges")}>
-                      <TextArea
-                        ref={jsonField}
-                        name="configurationChanges"
-                        rows={12}
-                        value={json.source}
-                        aria-describedby={jsonError ? jsonErrorId : undefined}
-                        onChange={(event) => {
-                          setJsonError("");
-                          onChange({
-                            ...edit,
-                            draft: { kind: "json", source: event.target.value },
-                          });
-                        }}
-                        aria-invalid={!!jsonError || undefined}
-                        readOnly={busy}
-                        aria-disabled={busy || undefined}
-                        spellCheck={false}
-                        autoCorrect="off"
-                        autoCapitalize="none"
-                        {...stylex.props(vocab.mono)}
-                      />
-                    </FormField>
-                    {jsonError && (
-                      <span
-                        id={jsonErrorId}
-                        role="alert"
-                        {...stylex.props(styles.fieldError, type.uiSm)}
-                      >
-                        {jsonError}
-                      </span>
-                    )}
-                  </div>
+                  <FormField label={t("packages.configuration.jsonChanges")} error={jsonError}>
+                    <TextArea
+                      ref={jsonField}
+                      name="configurationChanges"
+                      rows={12}
+                      value={json.source}
+                      onChange={(event) => {
+                        setJsonError("");
+                        onChange({
+                          ...edit,
+                          draft: { kind: "json", source: event.target.value },
+                        });
+                      }}
+                      disabled={busy}
+                      spellCheck={false}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      {...stylex.props(vocab.mono)}
+                    />
+                  </FormField>
                 )}
                 {error && (
                   <Alert ref={errorMessage} status="danger">
@@ -372,7 +345,7 @@ export function PackageConfigurationDialog({
                     )}
                   </Button>
                 )}
-                <Button type="button" disabled={busy} onClick={onClose} variant="secondary">
+                <Button type="button" disabled={busy} onClick={onClose} variant="tertiary">
                   {t("common.cancel")}
                 </Button>
                 <Button
@@ -408,7 +381,6 @@ function ConfigurationInput({
   onChange(change?: SecretEdit): void;
 }) {
   const t = useT();
-  const errorId = useId();
   const original = !input.secret && initial?.state === "value" ? initial.value : undefined;
   const stored = original !== undefined || initial?.state === "configured";
   const clearing = change?.op === "clear";
@@ -425,10 +397,7 @@ function ConfigurationInput({
     name: input.id,
     value,
     placeholder,
-    "aria-invalid": invalid || undefined,
-    "aria-describedby": invalid ? errorId : undefined,
-    readOnly: busy,
-    "aria-disabled": busy || undefined,
+    disabled: busy,
     autoComplete: "off",
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const text = event.target.value;
@@ -436,48 +405,45 @@ function ConfigurationInput({
     },
   };
   return (
-    <div {...stylex.props(styles.input, stored && styles.inputWithAction)}>
-      <FormField label={label}>
-        {!input.secret ? (
-          <TextArea
-            {...field}
-            rows={1}
-            {...stylex.props(vocab.mono, vocab.autosize, styles.multiline)}
-          />
-        ) : (
-          <Input
-            {...field}
-            type={input.secret ? "password" : "text"}
-            {...stylex.props(vocab.mono)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && isImeKey(event.nativeEvent)) event.preventDefault();
-            }}
-          />
-        )}
-      </FormField>
-      {stored && (
-        <Button
-          type="button"
-          disabled={busy}
-          aria-label={t(
-            clearing
-              ? "packages.configuration.keepValueFor"
-              : "packages.configuration.clearValueFor",
-            { name: input.id },
-          )}
-          onClick={() => onChange(clearing ? undefined : { op: "clear" })}
-          variant="ghost"
-          size="sm"
-        >
-          {t(clearing ? "packages.configuration.keepValue" : "plugins.clear")}
-        </Button>
+    <FormField
+      label={label}
+      error={invalid && t("packages.configuration.valueTooLong")}
+      action={
+        stored && (
+          <Button
+            type="button"
+            disabled={busy}
+            aria-label={t(
+              clearing
+                ? "packages.configuration.keepValueFor"
+                : "packages.configuration.clearValueFor",
+              { name: input.id },
+            )}
+            onClick={() => onChange(clearing ? undefined : { op: "clear" })}
+            variant="ghost"
+          >
+            {t(clearing ? "packages.configuration.keepValue" : "plugins.clear")}
+          </Button>
+        )
+      }
+    >
+      {input.secret ? (
+        <Input
+          {...field}
+          type="password"
+          {...stylex.props(vocab.mono)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && isImeKey(event.nativeEvent)) event.preventDefault();
+          }}
+        />
+      ) : (
+        <TextArea
+          {...field}
+          rows={1}
+          {...stylex.props(vocab.mono, vocab.autosize, styles.multiline)}
+        />
       )}
-      {invalid && (
-        <span id={errorId} role="alert" {...stylex.props(styles.fieldError, type.uiSm)}>
-          {t("packages.configuration.valueTooLong")}
-        </span>
-      )}
-    </div>
+    </FormField>
   );
 }
 

@@ -1,13 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
-import {
-  FormField,
-  FormRow,
-  Select,
-  ListBox,
-  Label,
-  RecordBody,
-} from "@flame/ui";
+import { FormField, FormRow, Select, ListBox, Label } from "@flame/ui";
 import type { MCPSettings } from "./settings";
 import type { LaunchSelection } from "./import";
 import { ReadStatus } from "./feedback";
@@ -20,19 +13,21 @@ interface Choice {
 
 function Picker({
   label,
+  hint,
   value,
   choices,
   busy,
   onChange,
 }: {
   label: string;
+  hint?: ReactNode;
   value: string;
   choices: Choice[];
   busy: boolean;
   onChange: (key: string) => void;
 }) {
   return (
-    <FormField label={label}>
+    <FormField label={label} hint={hint}>
       <Select
         items={choices}
         value={value}
@@ -101,12 +96,12 @@ export function LaunchPicker({
         t={t}
         retry={() => settings.readLaunch(context)}
       />
-      {launch.phase === "ready" && !available && (
-        <RecordBody>{t("mcp.form.program.none")}</RecordBody>
-      )}
       <FormRow>
         <Picker
           label={t("mcp.form.program")}
+          hint={
+            launch.phase === "ready" && !available && t("mcp.form.program.none")
+          }
           choices={[
             {
               value: "unselected",

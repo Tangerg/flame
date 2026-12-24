@@ -40,7 +40,6 @@ interface TextEditorDialogProps extends Pick<
   busy?: boolean;
   error?: string;
   feedbackBody?: ReactNode;
-  invalid?: boolean;
   saveDisabled?: boolean;
   onSave: () => void;
   font?: "sans" | "mono";
@@ -63,7 +62,6 @@ export function TextEditorDialog({
   busy = false,
   error,
   feedbackBody,
-  invalid = false,
   saveDisabled = false,
   onSave,
   font = "sans",
@@ -124,9 +122,7 @@ export function TextEditorDialog({
                     value={value}
                     onKeyDown={submitShortcut}
                     onChange={(event) => onChange(event.target.value)}
-                    aria-invalid={invalid || undefined}
-                    readOnly={busy}
-                    aria-disabled={busy || undefined}
+                    disabled={busy}
                     {...stylex.props(
                       vocab.autosize,
                       literal && vocab.mono,
@@ -158,7 +154,7 @@ export function TextEditorDialog({
                 )}
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="tertiary"
                   disabled={busy}
                   onClick={() => onOpenChange(false)}
                 >

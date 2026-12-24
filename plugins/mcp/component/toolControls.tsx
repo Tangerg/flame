@@ -13,7 +13,7 @@ import {
 } from "@flame/ui";
 
 import type { MCPSettings } from "./settings";
-import { ReadStatus } from "./feedback";
+import { ReadFailure, ReadStatus } from "./feedback";
 const column = {
   display: "grid",
   minWidth: 0,
@@ -64,13 +64,13 @@ export function ToolControls({
   const busy = settings.busy(key) || state.probing.has(key);
   return (
     <div style={column}>
-      <ReadStatus
+      <ReadFailure
         read={state.identities}
         title={t("mcp.error.loadAutoApproveRules")}
         t={t}
         retry={() => settings.readRules(context)}
       />
-      <ReadStatus
+      <ReadFailure
         read={rules}
         title={t("mcp.error.loadAutoApproveRules")}
         t={t}

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { DataView } from "@/ui/atoms/data-view";
 import { FilePath } from "@/ui/atoms/file-path";
-import { Alert, Button } from "@flame/ui";
+import { Notice } from "@flame/ui";
 import { businessMessages as messages } from "./businessMessages";
 import { businessStyles as styles } from "./businessStyles";
 import { businessVariant, dataVariants, messageVariants } from "./businessVariants";
@@ -58,14 +58,14 @@ export function DataExample({ variant, locale, observe }: LabExampleProps) {
 export function MessageExample({ variant, locale, observe }: LabExampleProps) {
   const scenario = businessVariant(messageVariants, variant);
   return (
-    <Alert status={scenario.status}>
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Description>{localize(messages.samples[scenario.id], locale)}</Alert.Description>
-      </Alert.Content>
-      <Button size="sm" variant="tertiary" onClick={() => observe("message.inspect", scenario.id)}>
-        {localize(messages.samples.inspect, locale)}
-      </Button>
-    </Alert>
+    <Notice
+      status={scenario.status}
+      action={{
+        label: localize(messages.samples.inspect, locale),
+        onClick: () => observe("message.inspect", scenario.id),
+      }}
+    >
+      {localize(messages.samples[scenario.id], locale)}
+    </Notice>
   );
 }

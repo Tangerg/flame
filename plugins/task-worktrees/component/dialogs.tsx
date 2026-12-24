@@ -109,7 +109,7 @@ export function CreateWorktree({
                 </FormField>
               </Modal.Body>
               <Modal.Footer>
-                <Button variant="secondary" onClick={onClose}>
+                <Button variant="tertiary" onClick={onClose}>
                   {t("cancel")}
                 </Button>
                 <Button

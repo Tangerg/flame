@@ -79,10 +79,9 @@ export const ko: Record<string, string> = {
   refresh: "새로 고침",
   retry: "다시 시도",
   "command.uncertain":
-    "원래 명령의 결과가 확인되지 않았습니다. 다른 명령을 실행하거나 카탈로그를 전환하기 전에 조정하세요.",
-  "command.reconcile": "원래 명령 대조",
-  "command.confirmed": "원래 결과 확인됨",
-  "read.retained": "마지막으로 수락된 읽기를 유지합니다.",
+    "마지막 명령의 결과를 알 수 없습니다. 확인해야 계속할 수 있습니다.",
+  "command.reconcile": "결과 확인",
+  "read.retained": "다시 읽을 수 없어 표시된 내용이 최신이 아닐 수 있습니다.",
   close: "닫기",
   "providers.embedding.noPreset":
     "구성된 제공자에 사전 설정된 임베딩 모델이 없습니다.",

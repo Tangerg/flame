@@ -19,7 +19,6 @@ import {
   PanelSection,
   RecordGroup,
   SearchField,
-  Button,
   Tooltip,
   Icon,
 } from "@flame/ui";
@@ -150,19 +149,15 @@ function ProvidersPane({
           </SearchField>
         }
         actions={
-          <Tooltip>
-            <Button
-              aria-label={t("refresh")}
-              onClick={() => setAttempt((value) => value + 1)}
-              variant="ghost"
-              isIconOnly
-              isPending={state.providers.phase === "loading"}
-              size="md"
-            >
-              <Icon glyph={Refresh} size="md" />
-            </Button>
-            <Tooltip.Content>{t("refresh")}</Tooltip.Content>
-          </Tooltip>
+          <Tooltip.Button
+            aria-label={t("refresh")}
+            onClick={() => setAttempt((value) => value + 1)}
+            variant="ghost"
+            isIconOnly
+            isPending={state.providers.phase === "loading"}
+          >
+            <Icon glyph={Refresh} size="md" />
+          </Tooltip.Button>
         }
       />
       {onboarding.settings === settings &&

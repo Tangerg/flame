@@ -69,11 +69,9 @@ export const zh: Record<string, string> = {
   reading: "正在加载…",
   refresh: "刷新",
   retry: "重试",
-  "command.uncertain":
-    "原始命令的结果未确认。在发出另一条命令或切换目录前请先核对。",
-  "command.reconcile": "核对原始命令",
-  "command.confirmed": "原始结果已确认",
-  "read.retained": "保留上次接受的读取。",
+  "command.uncertain": "上一条命令的结果未知，核对后才能继续。",
+  "command.reconcile": "核对结果",
+  "read.retained": "无法重新读取，显示的可能不是最新内容。",
   close: "关闭",
   "providers.embedding.noPreset": "已配置的提供方没有预设的嵌入模型。",
 };

@@ -108,10 +108,10 @@ export const es: Record<string, string> = {
   "common.cancel": "Cancelar",
   "common.close": "Cerrar",
   "command.uncertain":
-    "El resultado del comando original no está confirmado. Concílialo antes de emitir otro comando o cambiar de catálogo.",
-  "command.reconcile": "Conciliar el comando original",
-  "command.confirmed": "Resultado original confirmado",
-  "read.retained": "Se conserva la última lectura aceptada.",
+    "Se desconoce el resultado del último comando. Compruébalo para continuar.",
+  "command.reconcile": "Comprobar el resultado",
+  "read.retained":
+    "No se pudo actualizar. Lo que ves puede estar desactualizado.",
   "mcp.import.invalidName":
     "El nombre del servidor «{{server}}» no cumple las reglas de Runtime. Corrige la clave y vuelve a intentarlo.",
   "mcp.import.unsupportedTransport":

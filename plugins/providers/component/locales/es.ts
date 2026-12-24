@@ -84,10 +84,10 @@ export const es: Record<string, string> = {
   refresh: "Actualizar",
   retry: "Reintentar",
   "command.uncertain":
-    "El resultado del comando original no está confirmado. Concílialo antes de emitir otro comando o cambiar de catálogo.",
-  "command.reconcile": "Conciliar el comando original",
-  "command.confirmed": "Resultado original confirmado",
-  "read.retained": "Se conserva la última lectura aceptada.",
+    "Se desconoce el resultado del último comando. Compruébalo para continuar.",
+  "command.reconcile": "Comprobar el resultado",
+  "read.retained":
+    "No se pudo actualizar. Lo que ves puede estar desactualizado.",
   close: "Cerrar",
   "providers.embedding.noPreset":
     "Los proveedores configurados no ofrecen ningún modelo de embeddings predefinido.",

@@ -30,7 +30,12 @@ export type Read<T> =
   | { phase: "failed"; data?: T; error: unknown };
 type Command =
   | { readonly phase: "running" }
-  | { readonly phase: "unknown"; readonly error: unknown };
+  /** It was never answered. `checking` asks what became of it. */
+  | {
+      readonly phase: "unknown";
+      readonly error: unknown;
+      readonly checking?: boolean;
+    };
 type ActiveCommand = Command & { readonly batch: CommandBatch };
 export type Feedback =
   | { kind: "error"; error: unknown }
@@ -552,8 +557,9 @@ export class MCPSettings {
   recover(context: SettingsContext, key: string) {
     this.#assert(context);
     const command = this.#snapshot.commands.get(key);
-    if (command?.phase !== "unknown") return Promise.resolve(false);
-    return this.#run(context, key, command.batch);
+    if (command?.phase !== "unknown" || command.checking)
+      return Promise.resolve(false);
+    return this.#run(context, key, { ...command, checking: true });
   }
   #start(context: SettingsContext, key: string, batch: CommandBatch) {
     this.#assert(context);
@@ -568,17 +574,17 @@ export class MCPSettings {
     )
       return Promise.resolve(false);
     this.#feedback(key);
-    return this.#run(context, key, batch);
+    return this.#run(context, key, { phase: "running", batch });
   }
-  async #run(context: SettingsContext, key: string, batch: CommandBatch) {
-    const running: ActiveCommand = { phase: "running", batch };
-    this.#command(key, running);
+  async #run(context: SettingsContext, key: string, command: ActiveCommand) {
+    const { batch } = command;
+    this.#command(key, command);
     while (!batch.complete) {
       let result: unknown;
       try {
         result = await batch.observe(context);
       } catch (error) {
-        if (this.#snapshot.commands.get(key) !== running) return false;
+        if (this.#snapshot.commands.get(key) !== command) return false;
         const observationCanceled =
           context.signal.aborted && error === context.signal.reason;
         if (
@@ -595,9 +601,12 @@ export class MCPSettings {
         }
         return false;
       }
-      if (this.#snapshot.commands.get(key) !== running) return false;
+      if (this.#snapshot.commands.get(key) !== command) return false;
       batch.accept(context, result);
-      if (!batch.complete) this.#publish();
+      if (!batch.complete) {
+        command = { phase: "running", batch };
+        this.#command(key, command);
+      }
     }
     this.#command(key);
     if (!context.signal.aborted) this.refresh(context);

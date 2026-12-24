@@ -1,18 +1,13 @@
-import * as token from "@flame/ui/tokens.stylex";
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import {
   failureText,
   type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
-import { Alert, Button, Metadata, RecordBody } from "@flame/ui";
-import type { Feedback, Read, MCPSettings } from "./settings";
-const column = {
-  display: "grid",
-  minWidth: 0,
-  gap: token.layout.contentGap,
-} as const;
-export function ReadStatus<T>({
+import { Notice } from "@flame/ui";
+import type { Read, MCPSettings } from "./settings";
+
+export function ReadFailure<T>({
   read,
   title,
   t,
@@ -23,34 +18,25 @@ export function ReadStatus<T>({
   t: Translate;
   retry(): void;
 }) {
-  const [focused, setFocused] = useState(false);
-  const failure = read?.phase === "failed" ? read : undefined;
-  const pending = !read || read.phase === "loading";
-  if (!failure && !focused)
-    return pending && read?.data === undefined ? (
-      <p role="status">{t("reading")}</p>
-    ) : null;
+  if (read?.phase !== "failed") return null;
   return (
-    <div
-      role={failure ? "alert" : undefined}
-      data-focus-unit={failure ? true : undefined}
-      style={column}
+    <Notice
+      status="danger"
+      title={title ?? (read.data !== undefined && t("read.retained"))}
+      action={{ label: t("retry"), onClick: retry }}
     >
-      {failure && title && <strong>{title}</strong>}
-      {failure && <RecordBody>{failureText(failure.error)}</RecordBody>}
-      {failure?.data !== undefined && <Metadata>{t("read.retained")}</Metadata>}
-      <Button
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onClick={retry}
-        variant="ghost"
-        isPending={pending}
-      >
-        {t(failure ? "retry" : pending ? "reading" : "refresh")}
-      </Button>
-    </div>
+      {failureText(read.error)}
+    </Notice>
   );
 }
+
+export function ReadStatus<T>(props: Parameters<typeof ReadFailure<T>>[0]) {
+  const { read, t } = props;
+  if (!read || (read.phase === "loading" && read.data === undefined))
+    return <p role="status">{t("reading")}</p>;
+  return <ReadFailure {...props} />;
+}
+
 export function CommandFeedback({
   context,
   settings,
@@ -65,49 +51,37 @@ export function CommandFeedback({
   onSettled?(): void;
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
-  const [focused, setFocused] = useState(false);
   const command = state.commands.get(resource);
-  const unknown = command?.phase === "unknown" ? command : undefined;
   const feedback = state.feedback.get(resource);
-  const message = feedback && feedbackMessage(feedback, t);
-  const recovering = unknown !== undefined || focused;
-  if (!recovering && feedback?.kind !== "error") return message ?? null;
-  return (
-    <div role={unknown ? "alert" : undefined} data-focus-unit style={column}>
-      {unknown && <RecordBody>{t("command.uncertain")}</RecordBody>}
-      {unknown && <RecordBody>{failureText(unknown.error)}</RecordBody>}
-      {message}
-      {recovering && (
-        <Button
-          disabled={!command}
-          focusableWhenDisabled
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onClick={async () => {
+  if (command?.phase === "unknown")
+    return (
+      <Notice
+        status="warning"
+        title={t("command.uncertain")}
+        action={{
+          label: t("command.reconcile"),
+          onClick: async () => {
             if (
               (await settings.recover(context, resource)) &&
               !context.signal.aborted
             )
               onSettled?.();
-          }}
-          variant="ghost"
-          isPending={command?.phase === "running"}
-        >
-          {t(command ? "command.reconcile" : "command.confirmed")}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function feedbackMessage(feedback: Feedback, t: Translate) {
+          },
+          isPending: command.checking,
+        }}
+      >
+        {failureText(command.error)}
+      </Notice>
+    );
+  if (!feedback) return null;
   if (feedback.kind === "error")
-    return <DangerAlert>{failureText(feedback.error)}</DangerAlert>;
+    return <Notice status="danger">{failureText(feedback.error)}</Notice>;
+  if (feedback.outcome === "reachable")
+    return <Notice status="success">{t("mcp.connectionOk")}</Notice>;
   return (
-    <p role={feedback.outcome === "reachable" ? "status" : "alert"}>
+    <Notice status="danger">
       {t(
         {
-          reachable: "mcp.connectionOk",
           invalidCredentials: "mcpStatus.mcp_authorization_required",
           notConfigured: "mcpStatus.mcp_configuration_failed",
           unknown: "mcp.testOutcome.failed",
@@ -115,17 +89,6 @@ function feedbackMessage(feedback: Feedback, t: Translate) {
           failed: "mcp.testOutcome.failed",
         }[feedback.outcome],
       )}
-    </p>
-  );
-}
-
-function DangerAlert({ children }: { children: string }) {
-  return (
-    <Alert status="danger">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Description>{children}</Alert.Description>
-      </Alert.Content>
-    </Alert>
+    </Notice>
   );
 }

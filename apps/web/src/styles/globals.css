@@ -150,7 +150,6 @@
   --ease-state: cubic-bezier(0.4, 0, 0.2, 1);
 
   --dur-instant: calc(var(--dur-instant-base) * var(--motion-scale));
-  --control-disabled-opacity: 0.64;
   --glyph-step: 0.8;
 
   --dur-color: calc(var(--dur-color-base) * var(--motion-scale));
@@ -222,7 +221,7 @@ body {
 
   [data-control="button"]:is(:disabled, [aria-disabled="true"]):not([data-pending]) {
     cursor: not-allowed;
-    opacity: var(--control-disabled-opacity);
+    opacity: var(--disabled-opacity);
   }
 }
 .font-mono {

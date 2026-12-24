@@ -1,4 +1,4 @@
-import * as token from "@flame/ui/tokens.stylex";
+import { Trash } from "@flame/icons/react";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
@@ -6,13 +6,16 @@ import type { Provider } from "@flame/runtime-client/wire";
 import {
   Button,
   Disclosure,
+  Form,
   FormActions,
   FormField,
   FormRow,
+  Icon,
   RecordSummary,
   Input,
   AlertDialog,
   ListRow,
+  Tooltip,
 } from "@flame/ui";
 import { ProviderCredentialsDraft } from "./draft";
 import {
@@ -22,7 +25,6 @@ import {
 } from "./settings";
 import { EndpointField } from "./endpointField";
 import { CommandFeedback } from "./feedback";
-const hint = { color: token.color.muted } as const;
 
 function apiKeyPlaceholder(provider: Provider, t: Translate) {
   return provider.credential.configured
@@ -66,7 +68,6 @@ export function ProviderRow({
   const cancelRemoval = useRef<HTMLButtonElement>(null);
   const focusKeyOnClose = useRef(false);
   const feedbackId = useId();
-  const keyHintId = useId();
   const providerName = providerDisplayName(provider.id);
   const credential = provider.credential.configured;
   const dirty = draft.dirty(provider);
@@ -83,10 +84,9 @@ export function ProviderRow({
     feedback === undefined;
   const error = draft.endpointError(provider);
   const valid = provider.profile !== null && error === undefined;
-  const describedBy =
-    feedback?.kind === "error" || command?.phase === "unknown"
-      ? feedbackId
-      : undefined;
+  const answered = feedback !== undefined || command?.phase === "unknown";
+  const describedBy = answered ? feedbackId : undefined;
+  const savable = dirty && valid && !probing && command?.phase !== "unknown";
   const change = (value: ProviderCredentialsDraft) =>
     settings.edit(context, provider, value);
   const requestRemoval = (kind: ConnectionRemoval) => {
@@ -110,118 +110,127 @@ export function ProviderRow({
         </Disclosure.Heading>
         <Disclosure.Content>
           <Disclosure.Body>
-            {!provider.profile && (
-              <p role="status">{t("providers.unavailable")}</p>
-            )}
-            <FormRow>
-              <FormField label={t("providers.apiKey.label")}>
-                <Input
-                  ref={keyField}
-                  disabled={!provider.profile}
-                  type="password"
-                  autoComplete="off"
-                  aria-label={t("providers.apiKey.aria", {
-                    provider: providerName,
-                  })}
-                  aria-describedby={
-                    [credential ? keyHintId : undefined, describedBy]
-                      .filter(Boolean)
-                      .join(" ") || undefined
-                  }
-                  value={draft.apiKey}
-                  onChange={(event) =>
-                    change(draft.withAPIKey(event.target.value))
-                  }
-                  placeholder={apiKeyPlaceholder(provider, t)}
-                />
-                {credential && (
-                  <span id={keyHintId} style={hint}>
-                    {t("providers.key")}
-                    {managed && ` · ${t("providers.managed")}`}
-                    {provider.credentialSource === "env" &&
-                      ` · ${t("providers.fromEnv")}`}
-                  </span>
-                )}
-              </FormField>
-              {provider.profile && provider.profile.endpoint !== "fixed" && (
-                <EndpointField
-                  provider={provider}
-                  draft={draft}
-                  error={dirty ? error : undefined}
-                  feedback={describedBy}
-                  change={change}
-                  t={t}
-                />
+            <Form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (savable) void settings.save(context, provider, draft);
+              }}
+            >
+              {!provider.profile && (
+                <p role="status">{t("providers.unavailable")}</p>
               )}
-            </FormRow>
-            {!idle && (
-              <FormActions
-                label={t("providers.save")}
-                auxiliaryAction={
-                  (hasStoredKey || hasAddress) && (
-                    <>
-                      {hasStoredKey && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => requestRemoval("key")}
-                        >
-                          {t(clearKeyLabel)}
-                        </Button>
-                      )}
-                      {hasAddress && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => requestRemoval("connection")}
-                        >
-                          {t("providers.connection.remove")}
-                        </Button>
-                      )}
-                    </>
-                  )
-                }
-              >
-                <Button
-                  disabled={
-                    Boolean(command) ||
-                    !provider.enabled ||
-                    (dirty ? !valid : !provider.configured)
+              <FormRow>
+                <FormField
+                  label={t("providers.apiKey.label")}
+                  hint={
+                    credential &&
+                    [
+                      t("providers.key"),
+                      managed && t("providers.managed"),
+                      provider.credentialSource === "env" &&
+                        t("providers.fromEnv"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
                   }
-                  onClick={() => void settings.test(context, provider, draft)}
-                  variant="outline"
-                  size="sm"
-                  isPending={probing}
-                >
-                  {t(testLabel(dirty, probing))}
-                </Button>
-                <Button
-                  disabled={
-                    !dirty || !valid || probing || command?.phase === "unknown"
+                  action={
+                    hasStoredKey && (
+                      <Tooltip.Button
+                        aria-label={t(clearKeyLabel)}
+                        variant="ghost"
+                        isIconOnly
+                        disabled={busy}
+                        onClick={() => requestRemoval("key")}
+                      >
+                        <Icon glyph={Trash} size="md" />
+                      </Tooltip.Button>
+                    )
                   }
-                  onClick={() => void settings.save(context, provider, draft)}
-                  variant="primary"
-                  size="sm"
-                  isPending={command?.phase === "running"}
                 >
-                  {command?.phase === "running"
-                    ? t("providers.saving")
-                    : t("providers.save")}
-                </Button>
-              </FormActions>
-            )}
-            <div id={feedbackId}>
-              <CommandFeedback
-                context={context}
-                settings={settings}
-                resource={resource}
-                command={command}
-                feedback={feedback}
-                t={t}
-              />
-            </div>
+                  <Input
+                    ref={keyField}
+                    disabled={!provider.profile}
+                    type="password"
+                    autoComplete="off"
+                    aria-label={t("providers.apiKey.aria", {
+                      provider: providerName,
+                    })}
+                    aria-describedby={describedBy}
+                    value={draft.apiKey}
+                    onChange={(event) =>
+                      change(draft.withAPIKey(event.target.value))
+                    }
+                    placeholder={apiKeyPlaceholder(provider, t)}
+                  />
+                </FormField>
+                {provider.profile && provider.profile.endpoint !== "fixed" && (
+                  <EndpointField
+                    provider={provider}
+                    draft={draft}
+                    error={dirty ? error : undefined}
+                    feedback={describedBy}
+                    change={change}
+                    t={t}
+                  />
+                )}
+              </FormRow>
+              {!idle && (
+                <FormActions
+                  label={t("providers.save")}
+                  auxiliaryAction={
+                    hasAddress && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => requestRemoval("connection")}
+                      >
+                        {t("providers.connection.remove")}
+                      </Button>
+                    )
+                  }
+                  feedback={
+                    answered && (
+                      <div id={feedbackId}>
+                        <CommandFeedback
+                          context={context}
+                          settings={settings}
+                          resource={resource}
+                          command={command}
+                          feedback={feedback}
+                          t={t}
+                        />
+                      </div>
+                    )
+                  }
+                >
+                  <Button
+                    disabled={
+                      Boolean(command) ||
+                      !provider.enabled ||
+                      (dirty ? !valid : !provider.configured)
+                    }
+                    onClick={() => void settings.test(context, provider, draft)}
+                    variant="outline"
+                    size="sm"
+                    isPending={probing}
+                  >
+                    {t(testLabel(dirty, probing))}
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={!savable}
+                    variant="primary"
+                    size="sm"
+                    isPending={command?.phase === "running"}
+                  >
+                    {command?.phase === "running"
+                      ? t("providers.saving")
+                      : t("providers.save")}
+                  </Button>
+                </FormActions>
+              )}
+            </Form>
             <AlertDialog open={removal.open} onOpenChange={changeRemovalOpen}>
               <AlertDialog.Backdrop>
                 <AlertDialog.Container

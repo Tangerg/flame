@@ -4,7 +4,6 @@ import { FolderOpen } from "@flame/icons/react";
 import {
   Button,
   FormField,
-  FormGroup,
   vocab,
   Alert,
   Icon,
@@ -12,12 +11,6 @@ import {
   Modal,
   type ModalContainerProps,
 } from "@flame/ui";
-import { layout, type as typeStep } from "@flame/ui/tokens.stylex";
-
-const styles = stylex.create({
-  pathRow: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: layout.controlGap },
-  path: { flex: "1 1 15ch", minWidth: 0 },
-});
 
 interface InputDialogProps {
   open: boolean;
@@ -45,7 +38,6 @@ export function InputDialog(props: InputDialogProps) {
   const browse = useRef<HTMLButtonElement>(null);
   const errorRef = useRef<HTMLElement>(null);
   const errorId = useId();
-  const Field = props.browse ? FormGroup : FormField;
   const setErrorElement = (element: HTMLElement | null) => {
     errorRef.current = element;
   };
@@ -82,28 +74,11 @@ export function InputDialog(props: InputDialogProps) {
               </Modal.Header>
               <Modal.Body>
                 {props.description && <Modal.Description>{props.description}</Modal.Description>}
-                <Field label={props.label}>
-                  <span {...stylex.props(props.browse && styles.pathRow)}>
-                    <Input
-                      ref={field}
-                      fullWidth={!props.browse}
-                      aria-label={props.label}
-                      aria-describedby={props.fieldError || props.error ? errorId : undefined}
-                      value={props.value}
-                      onChange={(event) => props.onChange?.(event.target.value)}
-                      autoComplete="off"
-                      aria-invalid={Boolean(props.fieldError) || undefined}
-                      readOnly={props.busy || !props.onChange}
-                      aria-disabled={props.busy || undefined}
-                      spellCheck={false}
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      {...stylex.props(
-                        props.kind === "path" && vocab.mono,
-                        props.browse && styles.path,
-                      )}
-                    />
-                    {props.browse && (
+                <FormField
+                  label={props.label}
+                  error={props.fieldError && <span ref={setErrorElement}>{props.fieldError}</span>}
+                  action={
+                    props.browse && (
                       <Button
                         ref={browse}
                         type="button"
@@ -114,19 +89,23 @@ export function InputDialog(props: InputDialogProps) {
                         <Icon glyph={FolderOpen} size="sm" />
                         {props.browse.label}
                       </Button>
-                    )}
-                  </span>
-                  {props.fieldError && (
-                    <span
-                      ref={setErrorElement}
-                      id={errorId}
-                      role="alert"
-                      {...stylex.props(vocab.danger, typeStep.uiSm)}
-                    >
-                      {props.fieldError}
-                    </span>
-                  )}
-                </Field>
+                    )
+                  }
+                >
+                  <Input
+                    ref={field}
+                    aria-describedby={props.error && !props.fieldError ? errorId : undefined}
+                    value={props.value}
+                    onChange={(event) => props.onChange?.(event.target.value)}
+                    autoComplete="off"
+                    disabled={props.busy}
+                    readOnly={!props.onChange}
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    {...stylex.props(props.kind === "path" && vocab.mono)}
+                  />
+                </FormField>
                 {props.error && !props.fieldError && (
                   <Alert ref={setErrorElement} id={errorId} status="danger">
                     <Alert.Indicator />

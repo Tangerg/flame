@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { flushSync } from "react-dom";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import { isJSONObject, parseJSON } from "@frame/sdk/json";
 import {
@@ -121,7 +121,6 @@ function ExecuteForm({
   const [argumentsJSON, setArgumentsJSON] = useState("{}");
   const [review, setReview] = useState<ExecuteInput>();
   const [error, setError] = useState<string>();
-  const errorId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const reviewElement = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -259,7 +258,7 @@ function ExecuteForm({
             </ListBox>
           </Select.Popover>
         </Select>
-        <FormField label={t("execute.arguments")}>
+        <FormField label={t("execute.arguments")} error={error}>
           <TextArea
             ref={editor}
             value={argumentsJSON}
@@ -269,8 +268,6 @@ function ExecuteForm({
             }}
             rows={8}
             maxLength={LIMITS.maxInputBytes}
-            aria-describedby={error ? errorId : undefined}
-            aria-invalid={error !== undefined || undefined}
             readOnly={!ready || pending}
             spellCheck={false}
             autoCorrect="off"
@@ -278,11 +275,6 @@ function ExecuteForm({
             {...stylex.props(vocab.mono)}
           />
         </FormField>
-        {error && (
-          <div id={errorId} role="alert">
-            <RecordBody>{error}</RecordBody>
-          </div>
-        )}
         <Button disabled={!ready || pending} onClick={prepare} variant="ghost">
           {t("execute.review")}
         </Button>
