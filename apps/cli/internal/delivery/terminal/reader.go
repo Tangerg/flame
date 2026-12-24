@@ -1,8 +1,10 @@
 package terminal
 
 import (
+	"cmp"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/oolong/extensions/highlight"
@@ -59,13 +61,15 @@ type readerPane struct {
 	selection      *base.Selection
 	group          *scene.Group
 	surface        *kit.Transcript
+	window         base.TranscriptView
+	rows           int
 	search         readingSearch
 	refreshFailure string
 	mode           readerMode
+	title          func() string
 	detail         string
 	prose          bool
 	live           bool
-	bodyTop        int
 	alternate      string
 	shellAction    keymap.Action
 	confirmShell   func(keymap.Action)
@@ -105,17 +109,9 @@ func newReaderPane(theme kit.Theme, syntax highlight.Renderer, look markdown.Loo
 		keys: readerKeys(),
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
-		Layout: func(size scene.Space, _ []scene.Item) []image.Rectangle {
-			heading := min(r.heading().HeightForWidth(size.X), size.Y)
-			r.bodyTop = heading
-			if heading > 0 && size.Y-heading-1 > shortShellHeight {
-				r.bodyTop++
-			}
-			return []image.Rectangle{grid.Area(0, 0, size.X, heading), grid.Area(0, r.bodyTop, size.X, size.Y-r.bodyTop)}
-		},
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle { return r.layout(space.Point) },
 		Element: scene.ElementConfig{
 			Key:     "reader",
-			Preview: r.clickFooter,
 			Enabled: func() bool { return !r.find.bar.Alive() },
 		},
 	})
@@ -213,46 +209,60 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 	if err := r.group.Set(
 		scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: r.drawHeading})},
 		scene.Item{Element: view.Element(), Paint: r.drawBody},
+		// Paint after the body, whose rows the progress counts.
+		scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: r.drawFooter, Handle: r.clickFooter})},
 	); err != nil {
 		panic(err)
 	}
 }
 
-// The border names the document. A document without details starts right below it.
-func (r *readerPane) heading() kit.Stack {
+// layout keeps the title, the text and the keys where the conversation has its
+// own, so reading an entry in full does not move the page around it.
+func (r *readerPane) layout(space image.Point) []image.Rectangle {
+	margin, edge, gap := textMargin(space.X), pageMargin(space.Y), 0
+	if space.Y > shortShellHeight {
+		gap = 1
+	}
+	page := image.Rect(margin, edge, space.X-margin, space.Y-edge)
+	heading, body, footer := page, page, page
+	heading.Max.Y = min(page.Min.Y+r.heading(page.Dx()).HeightForWidth(page.Dx()), page.Max.Y)
+	footer.Min.Y = max(page.Max.Y-1, heading.Max.Y)
+	body.Min.Y, body.Max.Y = heading.Max.Y+gap, footer.Min.Y-gap
+	if r.find.bar.Alive() {
+		body.Max.Y, footer = page.Max.Y-findBarHeight-gap, image.Rectangle{}
+	}
+	return []image.Rectangle{heading, body, footer}
+}
+
+// Details follow the title until they need rows of their own. Output always
+// keeps one row: a growing line count must not push down the text being read.
+func (r *readerPane) heading(width int) kit.Stack {
+	title, ellipsis := text.Of(r.title(), r.theme.Strong), r.theme.Glyphs.Ellipsis
 	if r.detail == "" {
-		return nil
+		return kit.Stack{kit.Split{Start: title.Truncate(width, ellipsis)}}
 	}
-	detail := kit.NewParagraph(r.detail, r.theme.Subtle)
-	detail.MaxRows, detail.Ellipsis = 2, r.theme.Glyphs.Ellipsis
-	// A growing line count or an exit duration must not push the selected
-	// output down a row.
-	if r.mode == readerOutput {
-		detail.MaxRows = 1
+	room := width - controlGap - text.Width(r.detail)
+	if r.mode == readerOutput || title.Width() <= room && !strings.Contains(r.detail, "\n") {
+		title = title.Truncate(max(room, width/2), ellipsis)
+		detail := text.Of(statusLineText(r.detail), r.theme.Subtle).Truncate(max(0, width-controlGap-title.Width()), ellipsis)
+		gap := text.Of(strings.Repeat(" ", controlGap), grid.Style{})
+		return kit.Stack{kit.Split{Start: slices.Concat(title, gap, detail)}}
 	}
-	return kit.Stack{detail}
+	name, detail := kit.NewParagraph(r.title(), r.theme.Strong), kit.NewParagraph(r.detail, r.theme.Subtle)
+	name.MaxRows, name.Ellipsis = 2, ellipsis
+	detail.MaxRows, detail.Ellipsis = 2, ellipsis
+	return kit.Stack{name, detail}
 }
 
 func (r *readerPane) drawHeading(frame scene.Frame) {
-	r.heading().Draw(frame.View)
+	width, _ := frame.Size()
+	r.heading(width).Draw(frame.View)
 }
 
 func (r *readerPane) drawBody(frame scene.Frame) {
-	width, height := frame.Size()
-	rows := max(height-1, 0)
-	finding := r.find.bar.Alive()
-	if finding {
-		rows = max(height-readerFindHeight, 0)
-	} else if height > shortShellHeight {
-		rows--
-	}
-	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
-	r.search.shown(frame, r.content, window, rows)
-	footer := readerFooter{footerControls{query: r.search.Query()}, r.selected(), rows}
-	if height > 0 && !finding {
-		r.drawFooter(frame.View, window, &footer)
-	}
-	r.footer.Stage(frame, footer)
+	_, r.rows = frame.Size()
+	r.window = r.surface.Draw(frame)
+	r.search.shown(frame, r.content, r.window, r.rows)
 }
 
 func reviewShortcutStyle(theme kit.Theme) grid.Style {
@@ -260,7 +270,7 @@ func reviewShortcutStyle(theme kit.Theme) grid.Style {
 }
 
 // Reserve the right edge so a new request never moves the controls under the pointer.
-func (s reviewShortcut) draw(view grid.View, row int, theme kit.Theme, controls *[]footerControl) int {
+func (s reviewShortcut) draw(view grid.View, theme kit.Theme, controls *[]footerControl) int {
 	width, _ := view.Size()
 	if s.dialog == nil {
 		return width
@@ -268,118 +278,118 @@ func (s reviewShortcut) draw(view grid.View, row int, theme kit.Theme, controls 
 	line := text.Of("tab "+s.label, reviewShortcutStyle(theme))
 	x := max(0, width-line.Width())
 	line.Draw(view, x, 0)
-	*controls = append(*controls, footerControl{action: openReview, area: grid.Area(x, row, width-x, 1)})
-	return max(0, x-2)
+	*controls = append(*controls, footerControl{action: openReview, area: grid.Area(x, 0, width-x, 1)})
+	return max(0, x-controlGap)
 }
 
-func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, footer *readerFooter) {
-	width, height := view.Size()
-	x, y := 0, r.bodyTop+height-1
-	view = view.Sub(grid.Area(0, height-1, width, 1))
-	footer.review = r.prompts.shortcut()
-	width = footer.review.draw(view, y, r.theme, &footer.controls)
-	content := window.Content
-	pending := r.search.Pending(content)
+func (r *readerPane) drawFooter(frame scene.Frame) {
+	shown := readerFooter{footerControls{query: r.search.Query(), review: r.prompts.shortcut()}, r.selected(), r.rows}
+	width := shown.review.draw(frame.View, r.theme, &shown.controls)
+	ellipsis := r.theme.Glyphs.Ellipsis
 	problem := r.refreshFailure
-	if problem == "" && !pending && r.search.problem != nil {
+	if problem == "" && r.search.problem != nil && !r.search.Pending(r.window.Content) {
 		problem = "search: " + statusLineText(r.search.problem.Error())
 	}
 	if problem != "" {
-		kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.theme.Glyphs.Ellipsis}.Draw(view.Sub(grid.Area(0, 0, width, 1)))
-		return
+		text.Of(problem, r.theme.Danger).Truncate(width, ellipsis).Draw(frame.View, 0, 0)
+	} else {
+		progress := text.Of(cmp.Or(r.copyNotice, r.progress(shown)), r.theme.Subtle).Truncate(width, ellipsis)
+		progress.Draw(frame.View, width-progress.Width(), 0)
+		if used := progress.Width(); used > 0 {
+			width -= used + controlGap
+		}
+		keys := frame.View.Sub(grid.Area(0, 0, max(width, 0), 1))
+		shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, r.hints(shown, width), keyHint{})...)
 	}
+	r.footer.Stage(frame, shown)
+}
+
+// progress tells how far a document that does not fit has been read. A live one
+// tells what is still to come instead.
+func (r *readerPane) progress(shown readerFooter) string {
+	content := r.window.Content
 	total := content.Height()
-	offset := window.BodyFrom - content.StartRow()
-	last := min(offset+footer.rows, total)
-	progress := fmt.Sprintf("%d%%", last*100/max(total, 1))
-	if r.selection.Active() {
-		start, fromOK := content.Caret(footer.start)
-		end, toOK := content.Caret(footer.end)
+	last := min(r.window.BodyFrom-content.StartRow()+shown.rows, total)
+	switch {
+	case r.selection.Active():
+		label := ""
+		start, fromOK := content.Caret(shown.start)
+		end, toOK := content.Caret(shown.end)
 		if fromOK && toOK {
-			progress = countedNoun(end.Row-start.Row+1, "row")
+			label = countedNoun(end.Row-start.Row+1, "row")
 		}
+		if r.resume != nil {
+			label = joinStatusLabels(label, "paused")
+		}
+		return label
+	case r.live && r.scroll.FollowingEnd():
+		return "live"
+	case r.live && last < total:
+		return fmt.Sprintf("%d below", total-last)
+	case total <= shown.rows:
+		return ""
 	}
-	if r.resume != nil {
-		progress += " · paused"
-	} else if r.live && r.scroll.FollowingEnd() {
-		progress += " · live"
-	} else if r.live && !r.selection.Active() && last < total {
-		progress += fmt.Sprintf(" · %d below", total-last)
-	}
-	hints := hintTheme(r.theme)
+	return fmt.Sprintf("%d%%", last*100/total)
+}
+
+func (r *readerPane) hints(shown readerFooter, width int) []keyHint {
+	var hints []keyHint
 	add := func(action keymap.Action, label string) {
-		key := firstKey(r.keys, action)
-		style := hints.Accent
-		if action == base.ScrollBottom {
-			style = r.theme.Accent
-		}
-		line := append(text.Of(key, style), text.Of(" "+label, hints.Muted)...)
-		if x+line.Width()+2+text.Width(progress) > width {
-			return
-		}
-		area := grid.Area(x, y, line.Width(), 1)
-		line.Draw(view, x, 0)
-		footer.controls = append(footer.controls, footerControl{action: action, area: area})
-		x = area.Max.X + 2
+		hints = append(hints, keyHint{key: firstKey(r.keys, action), label: label, action: action})
 	}
 	if r.selection.Active() {
 		add(base.Close, "clear")
-		if r.quote != nil && footer.review.dialog == nil {
+		if r.quote != nil && shown.review.dialog == nil {
 			add(quoteSelection, "quote")
 		}
 		add(base.Copy, "copy")
-		add(base.ScrollUp, "extend")
-		add(base.ScrollDown, "extend")
-	} else {
-		add(base.Close, "close")
-		if r.live && !r.scroll.FollowingEnd() {
-			add(base.ScrollBottom, "follow")
+		return append(hints, keyHint{key: r.keyPair(base.ScrollUp, base.ScrollDown), label: "extend"})
+	}
+	add(base.Close, "close")
+	if r.live && !r.scroll.FollowingEnd() {
+		add(base.ScrollBottom, "follow")
+	}
+	if shown.query != "" {
+		content := r.window.Content
+		count, pending := r.content.MatchCount(content), r.search.Pending(content)
+		label := "No matches"
+		switch {
+		case pending:
+			label = "finding"
+		case count > 0:
+			label = fmt.Sprintf("%d/%d", r.content.CurrentMatch(content)+1, count)
 		}
-		if footer.query != "" {
-			count := r.content.MatchCount(content)
-			label := matchCount(count)
-			if pending {
-				label = "finding"
-			} else if index := r.content.CurrentMatch(content); index >= 0 && count > 1 {
-				label = fmt.Sprintf("match %d/%d", index+1, count)
-			}
-			query := text.Of(statusLineText(footer.query), grid.Style{}).Truncate(max((width-x)/3, 1), r.theme.Glyphs.Ellipsis)
-			add(searchTranscript, query.String()+"  "+label)
-			add(clearSearch, "clear")
-			if !pending && count > 1 {
-				add(nextMatch, "next")
-				add(previousMatch, "prev")
-			}
-			if width-x >= text.Width(progress)+4 {
-				x += 2
-			}
-		}
-		switch r.shellAction {
-		case stopShell:
-			add(stopShell, "stop")
-		case releaseShell:
-			add(releaseShell, "release")
-		}
-		if r.toggleSource != nil && r.alternate != "" {
-			add(openSource, r.alternate)
-		}
-		if r.backToShells != nil {
-			add(backToShells, "list")
-		}
-		if footer.query == "" {
-			add(searchTranscript, "find")
-		}
-		add(readerSelect, "select")
-		if footer.query == "" {
-			add(base.Copy, "copy")
+		query := text.Of(statusLineText(shown.query), grid.Style{}).Truncate(max(width/4, 1), r.theme.Glyphs.Ellipsis)
+		add(searchTranscript, query.String()+"  "+label)
+		add(clearSearch, "clear")
+		if !pending && count > 1 {
+			hints = append(hints, keyHint{key: r.keyPair(nextMatch, previousMatch), label: "step", action: nextMatch})
 		}
 	}
-	if r.copyNotice != "" {
-		progress = r.copyNotice
-	} else if full := fmt.Sprintf("rows %d-%d/%d · %s", min(offset+1, total), last, total, progress); !r.selection.Active() && text.Width(full) <= width-x {
-		progress = full
+	switch r.shellAction {
+	case stopShell:
+		add(stopShell, "stop")
+	case releaseShell:
+		add(releaseShell, "release")
 	}
-	text.Of(progress, r.theme.Subtle).Truncate(max(width-x, 0), r.theme.Glyphs.Ellipsis).Draw(view, max(x, width-text.Width(progress)), 0)
+	if r.toggleSource != nil && r.alternate != "" {
+		add(openSource, r.alternate)
+	}
+	if r.backToShells != nil {
+		add(backToShells, "list")
+	}
+	if shown.query == "" {
+		add(searchTranscript, "find")
+	}
+	add(readerSelect, "select")
+	if shown.query == "" {
+		add(base.Copy, "copy")
+	}
+	return hints
+}
+
+func (r *readerPane) keyPair(one, other keymap.Action) string {
+	return firstKey(r.keys, one) + "/" + firstKey(r.keys, other)
 }
 
 func (r *readerPane) RefreshFailed(message string) {

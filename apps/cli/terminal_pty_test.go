@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -544,7 +545,7 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ shell branch", "1/1", "tab approval")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "esc close", "/ shell branch", "1 match", "tab approval")
+	screen := waitForVisibleTerminalText(t, session, "esc close", "/ shell branch  1/1", "tab approval")
 	clickTerminalLabel(t, session, screen, "tab approval")
 	waitForVisibleTerminalText(t, session, "Deny once", "read only")
 	writeTerminalInput(t, session, "\x06")
@@ -561,7 +562,7 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 		t.Fatal("navigating the readers answered the request")
 	}
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "/ shell branch", "1 match", "esc close")
+	waitForVisibleTerminalText(t, session, "/ shell branch  1/1", "esc close")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "branch completed", "keep draft!", "tab prompt")
 	writeTerminalInput(t, session, "\t here")
@@ -712,7 +713,7 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	clickTerminalLabel(t, session, reader, "/ find")
 	waitForVisibleTerminalText(t, session, "Find in the reader")
 	writeTerminalInput(t, session, "item\rn")
-	waitForVisibleTerminalText(t, session, "match 2/2", "item two")
+	waitForVisibleTerminalText(t, session, "/ item  2/2", "item two")
 	writeTerminalInput(t, session, "/")
 	waitForVisibleTerminalText(t, session, "Find in the reader", "2/2")
 	writeTerminalInput(t, session, "\x1bOR")
@@ -723,13 +724,13 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 		t.Fatal("the search offered to jump to another match with only one result")
 	}
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "match 2/2", "item two")
+	waitForVisibleTerminalText(t, session, "/ item  2/2", "item two")
 	writeTerminalInput(t, session, "/")
 	reader = waitForVisibleTerminalText(t, session, "Find in the reader", "2/2", "enter keep")
 	clickTerminalLabel(t, session, reader, "enter keep")
-	waitForVisibleTerminalText(t, session, "match 2/2", "item two")
+	waitForVisibleTerminalText(t, session, "/ item  2/2", "item two")
 	writeTerminalInput(t, session, "r")
-	reader = waitForVisibleTerminalText(t, session, "Markdown", "match 2/2", "item two")
+	reader = waitForVisibleTerminalText(t, session, "Markdown", "/ item  2/2", "item two")
 	clickTerminalLabel(t, session, reader, "v select")
 	waitForVisibleTerminalText(t, session, "enter quote")
 	writeTerminalInput(t, session, "kkj")
@@ -768,7 +769,7 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	writeTerminalInput(t, session, "draft\x1b\r第二行\x1b\r保留!\x1b[D")
 	screen := waitForVisibleTerminalText(t, session, "第二行", "保留!", "f9 live")
 	clickTerminalLabel(t, session, screen, "f9 live")
-	waitForVisibleTerminalText(t, session, "esc close", "Inspecting", "100%")
+	waitForVisibleTerminalText(t, session, "esc close", "Inspecting", "live")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "esc close", "Initial evidence")
 	writeTerminalInput(t, session, "q")
@@ -784,7 +785,7 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	clickTerminalLabel(t, session, earlier, "below")
 	waitForVisibleTerminalText(t, session, "Inspecting", "v read full")
 	writeTerminalInput(t, session, "v")
-	waitForVisibleTerminalText(t, session, "esc close", "Inspecting", "100%")
+	waitForVisibleTerminalText(t, session, "esc close", "Inspecting", "live")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "Inspecting", "tab prompt", "draft")
 	writeTerminalInput(t, session, "\t继续")
@@ -821,11 +822,11 @@ func TestInteractiveWideMarginsScrollTheCurrentDocument(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[<64;4;8M")
 	reading := waitForVisibleTerminalText(t, session, "below", "ctrl+end")
 	clickTerminalLabel(t, session, reading, "f9 live")
-	waitForVisibleTerminalText(t, session, "esc close", "Inspecting", "100%")
+	waitForVisibleTerminalText(t, session, "esc close", "Inspecting", "live")
 	writeTerminalInput(t, session, "\x1b[H")
-	waitForVisibleTerminalText(t, session, "esc close", "Initial evidence", "rows 1-")
+	top := waitForVisibleTerminalText(t, session, "esc close", "Initial evidence", "below")
 	writeTerminalInput(t, session, "\x1b[<65;184;8M")
-	waitForVisibleTerminalText(t, session, "esc close", "rows 2-")
+	waitForVisibleTerminalText(t, session, "esc close", fmt.Sprintf(" %d below", terminalRowsBelow(t, top)-1))
 	writeTerminalInput(t, session, "q")
 	reading = waitForVisibleTerminalText(t, session, "below", "ctrl+end", "ctrl+c stop")
 	clickTerminalLabel(t, session, reading, "below")
@@ -873,14 +874,14 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the reader")
 	writeTerminalInput(t, session, "clear\r")
-	waitForVisibleTerminalText(t, session, "1 match", "**All clear**")
+	waitForVisibleTerminalText(t, session, "/ clear  1/1", "**All clear**")
 	writeTerminalInput(t, session, "r")
-	rendered := waitForVisibleTerminalText(t, session, "1 match", "All clear", "r source")
+	rendered := waitForVisibleTerminalText(t, session, "/ clear  1/1", "All clear", "r source")
 	if strings.Contains(strings.Join(rendered.Rows(), "\n"), "**All clear**") {
 		t.Fatal("reader still shows Markdown source")
 	}
 	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "1 match", "**All clear**")
+	waitForVisibleTerminalText(t, session, "/ clear  1/1", "**All clear**")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "tab prompt")
 	writeTerminalInput(t, session, "\x06")
@@ -1684,6 +1685,22 @@ func hoverTerminalLabel(t *testing.T, session *ptytest.Session, screen *ptytest.
 	writeTerminalInput(t, session, fmt.Sprintf("\x1b[<35;%d;%dM", x, y))
 }
 
+func terminalRowsBelow(t *testing.T, screen *ptytest.Screen) int {
+	t.Helper()
+	for _, row := range screen.Rows() {
+		fields := strings.Fields(row)
+		if i := slices.Index(fields, "below"); i > 0 {
+			rows, err := strconv.Atoi(fields[i-1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rows
+		}
+	}
+	t.Fatalf("no count of rows below the window:\n%s", strings.Join(screen.Rows(), "\n"))
+	return 0
+}
+
 func terminalLabelCell(t *testing.T, screen *ptytest.Screen, label string) (x, y int) {
 	t.Helper()
 	for y, row := range screen.Rows() {
@@ -1964,7 +1981,7 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 		t.Fatalf("waiting for the session title after the read: %v", err)
 	}
 	writeTerminalInput(t, session, "\x1b[F")
-	waitForVisibleTerminalText(t, session, "esc close", "LAST_WINDOW", "100%")
+	waitForVisibleTerminalText(t, session, "esc close", "LAST_WINDOW")
 	writeTerminalInput(t, session, "\x1b")
 	collapsed := waitForVisibleTerminalText(t, session, "branch completed", "Read notes.txt", "right expand", "tab prompt")
 	if strings.Contains(strings.Join(collapsed.Rows(), "\n"), "_WINDOW") {

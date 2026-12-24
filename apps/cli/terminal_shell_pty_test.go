@@ -79,25 +79,25 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "preserve my draft", "f9 live")
 	writeTerminalInput(t, session, "\x1b[20~")
-	waitForVisibleTerminalText(t, session, "esc close", "进度 25%", "100%", "running")
+	waitForVisibleTerminalText(t, session, "esc close", "进度 25%", "live", "running")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	writeTerminalInput(t, session, "/\x1b[200~stage 32\x1b[201~")
-	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ stage 32", "1/1", "│ stage 32")
+	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ stage 32", "1/1", "  stage 32")
 	// Shrinking only the height leaves the scan valid. Changing the width
 	// needs a new scan. Both must keep the actual log line in view.
 	for _, size := range []ptytest.Size{{Cols: 96, Rows: 14}, {Cols: 64, Rows: 10}} {
 		if err := session.Resize(size); err != nil {
 			t.Fatal(err)
 		}
-		waitForVisibleTerminalText(t, session, "❯ stage 32", "1/1", "│ stage 32")
+		waitForVisibleTerminalText(t, session, "❯ stage 32", "1/1", "  stage 32")
 	}
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	writeTerminalInput(t, session, "/stage\r")
 	screen = waitForVisibleTerminalText(t, session, "/ stage", "stage 01", "end follow", "below")
 	clickTerminalLabel(t, session, screen, "end follow")
-	waitForVisibleTerminalText(t, session, "stage 36", "100%", "/ stage")
+	waitForVisibleTerminalText(t, session, "stage 36", "live", "/ stage")
 	writeTerminalInput(t, session, "x\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
@@ -115,7 +115,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	screen = waitForVisibleTerminalText(t, session, "stage 01", "follow", "v select")
 	clickTerminalLabel(t, session, screen, "follow")
-	screen = waitForVisibleTerminalText(t, session, "stage 36", "compile finished", "link running", "进度 75%", "100%")
+	screen = waitForVisibleTerminalText(t, session, "stage 36", "compile finished", "link running", "进度 75%", "live")
 	for _, stale := range []string{"进度 25%", "compile running", "link ready"} {
 		if strings.Contains(strings.Join(screen.Rows(), "\n"), stale) {
 			t.Fatalf("progress update left stale output %q", stale)
@@ -182,18 +182,18 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "below")
 	writeTerminalInput(t, session, "/stage 32\r")
-	waitForVisibleTerminalText(t, session, "/ stage 32", "1 match", "│ stage 32")
+	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")
 	writeTerminalInput(t, session, "\x1b[Hv")
-	waitForVisibleTerminalText(t, session, "│ stage 01", "esc clear")
+	waitForVisibleTerminalText(t, session, "  stage 01", "esc clear")
 	advance()
-	waitForVisibleTerminalText(t, session, "│ stage 01", "paused")
+	waitForVisibleTerminalText(t, session, "  stage 01", "paused")
 	// The step ends the selection, so the output it held back arrives with it.
 	writeTerminalInput(t, session, "n")
-	waitForVisibleTerminalText(t, session, "/ stage 32", "1 match", "│ stage 32")
+	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")
 	writeTerminalInput(t, session, "\x1b[H/stage 12\r")
-	before := waitForVisibleTerminalText(t, session, "/ stage 12", "1 match", "stage 13", "running")
+	before := waitForVisibleTerminalText(t, session, "/ stage 12", "1/1", "stage 13", "running")
 	finish()
-	after := waitForVisibleTerminalText(t, session, "/ stage 12", "1 match", "stage 13", "done")
+	after := waitForVisibleTerminalText(t, session, "/ stage 12", "1/1", "stage 13", "done")
 	// The status and line count change, but the line under the pointer must not move.
 	isHit := func(row string) bool {
 		return strings.Contains(row, "stage 12") && !strings.Contains(row, "/ stage 12")
@@ -205,16 +205,16 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	if err := session.Resize(ptytest.Size{Cols: 64, Rows: 10}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "/ stage 12", "1 match", "│ stage 12")
+	waitForVisibleTerminalText(t, session, "/ stage 12", "1/1", "  stage 12")
 	writeTerminalInput(t, session, "\x1b[H")
-	waitForVisibleTerminalText(t, session, "stage 01", "1 match", "done")
+	waitForVisibleTerminalText(t, session, "stage 01", "1/1", "done")
 	// A retained query must not undo a manual scroll during reflow.
 	if err := session.Resize(ptytest.Size{Cols: 78, Rows: 11}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "stage 01", "stage 07", "1 match", "done")
+	waitForVisibleTerminalText(t, session, "stage 01", "stage 07", "1/1", "done")
 	writeTerminalInput(t, session, "n")
-	waitForVisibleTerminalText(t, session, "│ stage 12", "1 match")
+	waitForVisibleTerminalText(t, session, "  stage 12", "1/1")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "branch completed", "tab read")
 	quitInteractiveSession(t, session)
@@ -322,7 +322,7 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "builder ready", "f9 live")
 	writeTerminalInput(t, session, "keep draft\x1b[20~")
-	waitForVisibleTerminalText(t, session, "╭─Output · ", "builder ready", "running")
+	waitForVisibleTerminalText(t, session, "r details", "builder ready", "running")
 	waitForVisibleTerminalText(t, session, "esc close", "builder ready", "background", "s stop")
 	split()
 	waitForVisibleTerminalText(t, session, "esc close", "phase ", "s stop")
@@ -367,7 +367,7 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	writeTerminalInput(t, session, "/shells\r")
 	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "╭─Output · ", "watcher ready", "running")
+	waitForVisibleTerminalText(t, session, "r details", "watcher ready", "running")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "tab read")
 	writeTerminalInput(t, session, "keep draft\x1b[20~")
@@ -377,7 +377,7 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Session shells", "watcher", "running")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "╭─Output · ", "watcher ready", "running", "s stop")
+	waitForVisibleTerminalText(t, session, "r details", "watcher ready", "running", "s stop")
 	writeTerminalInput(t, session, "s")
 	waitForVisibleTerminalText(t, session, "Stop background shell", "Cancel")
 	release()
@@ -518,23 +518,23 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	}
 	screen = waitForVisibleTerminalText(t, session, "stage 4096", "more output", "exit 7")
 	clickTerminalLabel(t, session, screen, "stage 4096")
-	waitForVisibleTerminalText(t, session, "╭─Output · ", "stage 4100", "exit 7", "d release")
+	waitForVisibleTerminalText(t, session, "r details", "stage 4100", "exit 7", "d release")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 0001")
 	writeTerminalInput(t, session, "/")
 	waitForVisibleTerminalText(t, session, "Find in the reader")
 	writeTerminalInput(t, session, "stage 000\r")
-	waitForVisibleTerminalText(t, session, "match 1/9")
+	waitForVisibleTerminalText(t, session, "/ stage 000  1/9")
 	if err := session.Resize(ptytest.Size{Cols: 78, Rows: 22}); err != nil {
 		t.Fatal(err)
 	}
 	// Keep the next keystroke even if the new width is still being searched.
 	writeTerminalInput(t, session, "n")
-	waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9")
+	waitForVisibleTerminalText(t, session, "stage 0002", "/ stage 000  2/9")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command", "r output")
 	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9", "esc close")
+	waitForVisibleTerminalText(t, session, "stage 0002", "/ stage 000  2/9", "esc close")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Reading", "stage 4096", "exit 7")
 	writeTerminalInput(t, session, "\t")
@@ -598,7 +598,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	writeTerminalInput(t, session, "next build\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Session shells", "1 running")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "╭─Output · ", "watcher ready", "s stop", "live")
+	screen := waitForVisibleTerminalText(t, session, "esc close", "watcher ready", "s stop", "live")
 	clickTerminalLabel(t, session, screen, "s stop")
 	waitForVisibleTerminalText(t, session, "Stop background shell", id, "Cancel", "Stop process")
 	writeTerminalInput(t, session, "\rr")

@@ -238,9 +238,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	box.Theme.Surface = grid.Style{}
 	if p.Element().FocusedWithin() {
 		box.Title = pendingKeySequenceHint(p.keys, p.pending.Keys())
-		// The caret and the prompt mark already carry the accent. A frame in the
-		// same color would outweigh the draft inside it.
-		box.Theme.Border.FG = p.theme.Border.FG.Blend(p.theme.Muted.FG, 0.4)
+		box.Theme.Border = quietFrame(p.theme).Accent
 	}
 	queued := len(p.queue.snapshot.Waiting())
 	showSearch := false
@@ -605,6 +603,15 @@ func firstKey(keys *keymap.Map, action keymap.Action, earlier ...*keymap.Map) st
 		return bindings[0].String()
 	}
 	return ""
+}
+
+// quietFrame lets a frame with the keyboard focus only come forward a little.
+// The accent color is for a decision that is waiting, and the caret already
+// shows where typing goes.
+func quietFrame(theme kit.Theme) kit.Theme {
+	theme.Accent = theme.Border
+	theme.Accent.FG = theme.Border.FG.Blend(theme.Muted.FG, 0.4)
+	return theme
 }
 
 // Shortcuts stay readable without competing with the draft or its answer.

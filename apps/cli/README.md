@@ -388,10 +388,12 @@ composer to open the latest active entry without leaving your draft or moving
 the transcript selection. A running shell
 opens at the tail of its output. Use `r` to review its command and
 execution details.
-The reader follows incoming text and tool output. Scroll up to read earlier
-lines and see how many rows are below the window. Press `End` or click
-**follow** to resume. While text is selected,
-new output waits behind a `paused` indicator. Clear the selection to catch up.
+The reader follows incoming text and tool output and reads `live` in its
+lower right corner. Scroll up to read earlier lines and see how many rows are
+below the window. Press `End` or click **follow** to resume. While text is
+selected, new output waits behind a `paused` indicator. Clear the selection to
+catch up. In a finished entry that does not fit, the corner shows how much of
+it you have read.
 The footer offers clickable actions. These keys work with either navigation mode.
 
 | Action | Keys |

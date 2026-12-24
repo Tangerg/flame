@@ -120,13 +120,6 @@ func (s *readingSearch) begin(content *base.Transcript, query string) {
 	s.Find(content, query)
 }
 
-func matchCount(count int) string {
-	if count == 1 {
-		return "1 match"
-	}
-	return fmt.Sprintf("%d matches", count)
-}
-
 func (t *transcriptView) searchFolds(active bool) {
 	for _, id := range t.content.BlockIDs() {
 		if t.entries[id].searchFolds(active) {

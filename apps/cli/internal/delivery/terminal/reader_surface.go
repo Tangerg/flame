@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -91,22 +90,17 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		},
 		Items: []scene.Item{{Element: layers.Element()}},
 		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
-			var where layout.Placement
+			columns := space.X
 			if r.pane.prose {
-				where.Width = readingColumns
+				columns = readingColumns
 			}
-			return []image.Rectangle{where.In(space.Point)}
+			return []image.Rectangle{pageColumn(space.Point, columns)}
 		},
 	})
-	r.dialog = cfg.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Content: column.Element(), Dismissed: r.releaseDocument,
-			CloseRequest: r.pane.leave,
-		},
-		Scope: cfg.theme.Scope(),
-		Where: layout.Placement{},
+	r.dialog = cfg.stack.page(base.DialogConfig{
+		Content: column.Element(), Dismissed: r.releaseDocument, CloseRequest: r.pane.leave,
 	})
-	r.pane.close = r.dismiss
+	r.pane.title, r.pane.close = r.dialog.Title, r.dismiss
 	r.pane.find = newFindBar(cfg.stack, cfg.theme, findConfig{
 		title: "Find in the reader", clipboard: r.pane.clipboard, notify: cfg.message, reader: layers,
 		target: func() (*readingSearch, *base.Transcript) {

@@ -17,7 +17,7 @@ import (
 )
 
 func (l *shellLog) document(theme kit.Theme, title, status string, live bool) readerDocument {
-	doc := readerDocument{Title: "Output" + format.Separator + title, Detail: status, live: live}
+	doc := readerDocument{Title: title, Detail: status, live: live}
 	if lines := l.snapshot(); len(lines) > 0 {
 		doc.Detail += format.Separator + countedNoun(len(lines), "line")
 		doc.body = kit.NewCode(lines)
@@ -67,7 +67,7 @@ type shellReading struct {
 func (a *app) openShell(sh protocol.Shell) {
 	title := statusLineText(sh.Title)
 	r := a.reader
-	loading := readerDocument{Title: "Output" + format.Separator + title, Detail: "loading", live: true,
+	loading := readerDocument{Title: title, Detail: "loading", live: true,
 		body: kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}
 	r.open(nil, loading)
 	r.pane.mode = readerOutput

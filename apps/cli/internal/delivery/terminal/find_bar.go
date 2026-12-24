@@ -53,27 +53,14 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *find
 			{Element: footer, Size: layout.Fixed(1)},
 		},
 	})
-	where := layout.Placement{Anchor: layout.Bottom, Height: findBarHeight}
-	var panel scene.Element
-	if config.reader != nil {
-		// The reader already supplies the outer border and global shortcuts.
-		p.layers = config.reader
-		where.Height = readerFindHeight
-		heading := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
-			width, _ := frame.Size()
-			text.Of(theme.Glyphs.Rule, theme.Divider).Tile(frame.View, 0)
-			text.Of(" "+config.title+" ", theme.Strong).Truncate(max(0, width-1), theme.Glyphs.Ellipsis).Draw(frame.View, 1, 0)
-		}})
-		panel = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Items: []scene.Item{
-			{Element: heading, Size: layout.Fixed(1)},
-			{Element: body.Element(), Size: layout.Flex(1)},
-		}}).Element()
-	} else {
-		p.layers = stack.Layers
-		panel = stack.layer(kit.NewPanel(kit.PanelConfig{
-			Scope: theme.Scope(), Content: body.Element(),
-			Frame: kit.Frame{Title: config.title, Padding: layout.Symmetric(0, 1)},
-		}).Element())
+	panel := kit.NewPanel(kit.PanelConfig{
+		Scope: quietFrame(theme).Scope(), Content: body.Element(),
+		Frame: kit.Frame{Title: " " + config.title + " ", Padding: layout.Symmetric(0, 1)},
+	}).Element()
+	p.layers = config.reader
+	if p.layers == nil {
+		// The reader already supplies the global shortcuts.
+		p.layers, panel = stack.Layers, stack.layer(panel)
 	}
 	// A local query can start in the same input batch as its shortcut. Keep
 	// it in the current layer so keys and bracketed pastes reach one editor.
@@ -85,7 +72,9 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *find
 			if config.bounds != nil {
 				bounds = config.bounds(space.Point)
 			}
-			return []image.Rectangle{where.In(bounds.Size()).Add(bounds.Min)}
+			bounds.Max.Y -= pageMargin(space.Y)
+			bounds.Min.Y = max(0, bounds.Max.Y-findBarHeight)
+			return []image.Rectangle{bounds}
 		},
 	}).Element()
 	p.field.Session().Subscribe(func(base.ChangeMap) {
@@ -175,8 +164,8 @@ func (p *findBar) do(action keymap.Action) {
 func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 	search, content := p.config.target()
 	shown := footerControls{query: search.Query(), review: p.prompts.shortcut()}
-	width := shown.review.draw(frame.View, 0, theme, &shown.controls)
-	status, style := "", theme.Accent
+	width := shown.review.draw(frame.View, theme, &shown.controls)
+	status, style := "", theme.Text
 	view := content.Layout()
 	matches := 0
 	switch {
@@ -192,32 +181,25 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 			status, style = "No matches", theme.Warning
 		}
 	}
-	const keep = "enter keep"
-	cancel := "esc cancel"
-	if search.problem == nil && text.Width(status+"  "+cancel) > width {
-		cancel = "esc"
-	}
-	room := max(0, width-text.Width(cancel)-2)
-	x := text.Of(status, style).Truncate(room, theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
-	if x > 0 {
-		x += 2
-	}
-	add := func(action keymap.Action, label string) {
-		line := text.Of(label, theme.Subtle)
-		if x+line.Width() > width {
-			return
-		}
-		area := grid.Area(x, 0, line.Width(), 1)
-		shown.controls = append(shown.controls, footerControl{action: action, area: area})
-		x += line.Draw(frame.View, x, 0) + 2
-	}
-	if x+text.Width(keep) <= room {
-		add(base.Submit, keep)
-	}
-	add(base.Cancel, cancel)
+	keep := keyHint{key: "enter", label: "keep", action: base.Submit}
+	cancel := keyHint{key: "esc", label: "cancel", action: base.Cancel}
+	hints := []keyHint{keep, cancel}
 	if matches > 1 {
-		add(previousMatch, theme.Glyphs.Ascending+" prev")
-		add(nextMatch, theme.Glyphs.Descending+" next")
+		hints = append(hints,
+			keyHint{key: theme.Glyphs.Ascending, label: "prev", action: previousMatch},
+			keyHint{key: theme.Glyphs.Descending, label: "next", action: nextMatch})
+	}
+	// The way out stays visible when a problem needs the room.
+	x := text.Of(status, style).Truncate(max(0, width-controlGap-cancel.line(theme).Width()), theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
+	if x > 0 {
+		x += controlGap
+	}
+	if x+keep.line(theme).Width()+controlGap+cancel.line(theme).Width() > width {
+		hints = hints[1:]
+	}
+	for _, control := range drawKeyHints(frame.View.Sub(grid.Area(x, 0, width-x, 1)), theme, hints, keyHint{}) {
+		control.area = control.area.Add(image.Pt(x, 0))
+		shown.controls = append(shown.controls, control)
 	}
 	p.footer.Stage(frame, shown)
 }

@@ -233,15 +233,29 @@ func (a *app) planPanel() scene.Element {
 	})
 }
 
+// pageColumn centers up to columns of the terminal between its gutters.
+func pageColumn(space image.Point, columns int) image.Rectangle {
+	gutters := min(shellGutters, max(0, space.X-compactShellColumns))
+	width := min(space.X-gutters, columns)
+	return grid.Area((space.X-width)/2, 0, width, space.Y)
+}
+
+// pageMargin frames the page once its text has rows to spare.
+func pageMargin(rows int) int {
+	if rows < tallShellRows {
+		return 0
+	}
+	return 1
+}
+
 // Constrain the whole workbench so the editor, search and reading column share
 // their margins.
 func (s *shellView) bounds(space image.Point) image.Rectangle {
-	gutters := min(shellGutters, max(0, space.X-compactShellColumns))
-	width := min(space.X-gutters, wideShellColumns)
+	columns := wideShellColumns
 	if s.sidebar == sidebarAuto && !s.sidebar.visible(space) {
-		width = min(width, readingColumns)
+		columns = readingColumns
 	}
-	return grid.Area((space.X-width)/2, 0, width, space.Y)
+	return pageColumn(space, columns)
 }
 
 func (s *shellView) reflowDraft(width, height int) {
@@ -299,14 +313,11 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	}
 	// The composer and the text get breathing room first; taller shells also
 	// frame the workbench and separate its other regions.
-	textGap, gap, chatGap := 0, 0, 0
+	textGap, gap, chatGap := 0, pageMargin(space.Y), 0
 	if !density.hidesOptionalPanes() {
 		chatGap = 1
 		if space.Y >= spacedShellRows {
 			textGap = 1
-		}
-		if space.Y >= tallShellRows {
-			gap = 1
 		}
 	}
 	hintRows := 0

@@ -39,6 +39,13 @@ func (w *workspaceScene) layer(content scene.Element) scene.Element {
 	}).Element()
 }
 
+// page covers the shell with content that has no frame of its own.
+func (w *workspaceScene) page(config base.DialogConfig) *base.Dialog {
+	config.Layers = w.Layers
+	config.Content = w.layer(config.Content)
+	return base.NewDialog(config)
+}
+
 func (w *workspaceScene) dialog(config kit.DialogConfig) *base.Dialog {
 	config.Behavior.Layers = w.Layers
 	config.Behavior.Content = w.layer(config.Behavior.Content)
