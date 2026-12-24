@@ -172,7 +172,10 @@ func (n schemaNode) choiceForm(values []any) (extension.TerminalFormKind, []stri
 		if !ok {
 			return "", nil, false
 		}
-		options = append(options, text)
+		// A schema may repeat a value, but there is only one choice to make of it.
+		if !slices.Contains(options, text) {
+			options = append(options, text)
+		}
 	}
 	if len(options) == 0 {
 		return "", nil, false
