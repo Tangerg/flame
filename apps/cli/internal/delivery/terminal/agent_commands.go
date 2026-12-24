@@ -227,5 +227,5 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 		d.editor.Controller().Insert("/" + name + " ")
 	})
 	d.inputDialog = palette.dialog
-	palette.show(nil)
+	palette.search()
 }

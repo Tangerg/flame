@@ -29,7 +29,7 @@ func (a *app) chooseCommand(item base.Candidate) {
 }
 
 func (a *app) showCommandPalette() {
-	a.palette.show(nil)
+	a.palette.search()
 }
 
 func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose func(base.Candidate)) *pickerDialog[base.Candidate] {

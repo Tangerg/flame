@@ -72,7 +72,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	b.pane.toggleFavorite = b.toggleSessionFavorite
 	b.pane.rename = b.openSessionRename
 	b.pane.delete = b.openSessionDelete
-	b.pane.picker.List().Subscribe(b.refreshPreview)
+	b.pane.rowsChanged = b.refreshPreview
 	b.dialog = b.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:     b.pane.title(),

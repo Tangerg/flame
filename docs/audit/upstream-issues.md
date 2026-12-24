@@ -104,7 +104,7 @@ reassignment, and immediately pressing Command+K to open session search.
 
 ## Oolong line breaks in Chinese prose
 
-Oolong UI v0.45.0 prefers spaces when wrapping a line, then falls back to
+Oolong UI v0.46.0 prefers spaces when wrapping a line, then falls back to
 grapheme boundaries. In a narrow transcript this can leave closing punctuation
 alone on a row. For example, `text.Of("甲乙。", grid.Style{}).Wrap(4)` produces
 `甲乙` and `。`. Inserting breaks in the Markdown source would change the text
@@ -121,7 +121,7 @@ selected and copying restores the original paragraph.
 
 ## Oolong tab stops
 
-`text.TabStop` is fixed at eight cells through Oolong UI v0.45.0. Go code in a
+`text.TabStop` is fixed at eight cells through Oolong UI v0.46.0. Go code in a
 reply, a file preview or a diff indents twice as far as readers expect and
 wraps early in a narrow terminal. Expanding tabs before rendering would put
 spaces into copied code.
@@ -132,7 +132,7 @@ still contains tabs.
 
 ## Oolong match reveal
 
-In Oolong UI v0.45.0, `Transcript.RevealMatch` finds its target by the text of
+In Oolong UI v0.46.0, `Transcript.RevealMatch` finds its target by the text of
 the item. When that item changes, the target is dropped: a match in view no
 longer stays there across a resize, and a step taken since the last frame never
 scrolls. `RevealBlock` survives the same change. In a log that keeps growing,
@@ -146,7 +146,7 @@ output, press `n`, then make the window smaller.
 
 ## Oolong clicks during a repaint
 
-Oolong UI v0.45.0 drops a press that arrives while the next frame is prepared or
+Oolong UI v0.46.0 drops a press that arrives while the next frame is prepared or
 written, although the frame it was aimed at is still on the screen. While a frame
 is pending, `Root.CaptureInput` ties the press to that frame only, and during a
 write `Writer.WrittenAt` knows no frame. A program that repaints every 16 ms lost
@@ -162,7 +162,7 @@ control in another row 300 times and count the presses that arrive.
 
 ## Oolong editor reflow
 
-In Oolong UI v0.45.0, place the caret near the end of a wrapped draft in
+In Oolong UI v0.46.0, place the caret near the end of a wrapped draft in
 a height-limited editor, then narrow the window. The caret can leave the
 viewport as earlier lines wrap. Setting the cursor again splits the undo
 group even if the position is unchanged.
@@ -172,3 +172,18 @@ reveal the caret or preserve the first visible text after manual scrolling.
 Remove this adjustment when the editor handles both cases across a resize.
 Check selection replacement, a single undo across widths and a draft
 restored after a history preview.
+
+## Oolong picker refresh
+
+`Picker.Refresh` of Oolong UI v0.46.0 starts the list over: the cursor moves to
+the first row, the view to the top, and subscribers hear of it. `List.SetItems`
+keeps the cursor on its item, but a picker with a Source refuses it.
+
+The session list and the agent dashboard refresh whenever a session changes. The
+[session pane](../../apps/cli/internal/delivery/terminal/session_center.go) puts
+the cursor and the view back and reports one change, because a reply in progress
+belongs to the highlighted session.
+
+Remove `refreshRows` and its flag when `Refresh` keeps the cursor on its item. To
+check, write a reply to the second agent in the dashboard and rename the first
+one from another client.

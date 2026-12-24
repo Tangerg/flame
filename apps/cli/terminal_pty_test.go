@@ -1114,6 +1114,45 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveAgentDashboardKeepsTheReplyWhileAnotherSessionChanges(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 26}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/rename Design\r")
+	waitForVisibleTerminalText(t, session, "renamed session to Design")
+	connection := observePTYRuntime(t, hosted.remote)
+	design := readPTYSession(t, connection).Session
+	other, err := connection.CreateSession(t.Context(), hosted.workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rename := func(title string) {
+		t.Helper()
+		if other, err = connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: other.ID, Title: &title, Version: other.Version}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rename("Documentation")
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "❯ ○ Documentation", "here · Design")
+	writeTerminalInput(t, session, "\x1b[B")
+	waitForVisibleTerminalText(t, session, "❯ ○ here · Design")
+	writeTerminalInput(t, session, "\treview")
+	waitForVisibleTerminalText(t, session, "❯ review", "enter send")
+	rename("Release notes")
+	waitForVisibleTerminalText(t, session, "Release notes", "❯ ○ here · Design", "❯ review")
+	writeTerminalInput(t, session, " colors\x13")
+	waitForVisibleTerminalText(t, session, "Ask flame", "input received")
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), design.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompts := submittedUserTexts(snapshot); !slices.Equal(prompts, []string{"review colors"}) {
+		t.Fatalf("Design received %q", prompts)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))

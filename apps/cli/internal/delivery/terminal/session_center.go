@@ -37,6 +37,8 @@ type sessionCenterPane struct {
 	preview        *sessionPreview
 	previewFailure string
 	dashboard      *agentDashboard
+	refreshing     bool
+	rowsChanged    func()
 	loadMore       func()
 	toggleFavorite func(conversation.Session)
 	rename         func(conversation.Session)
@@ -84,6 +86,11 @@ func newSessionCenterPane(theme kit.Theme, dashboard *agentDashboard, open func(
 	center.picker.hint = "loaded sessions"
 	center.picker.align = layout.Start
 	center.picker.indicator = center.agentIndicator
+	center.picker.List().Subscribe(func() {
+		if !center.refreshing {
+			center.rowsChanged()
+		}
+	})
 	return center
 }
 
@@ -117,8 +124,34 @@ func (s *sessionCenterPane) replaceCatalogRows(catalog sessionCatalog) bool {
 		s.Element().Invalidate()
 		return false
 	}
-	s.picker.List().SetItems(rows)
+	s.refreshRows()
 	return true
+}
+
+// A refreshed picker starts at its first row. The session and the view that were
+// there return before anyone hears of it, because a reply in progress belongs to
+// the highlighted session.
+func (s *sessionCenterPane) refreshRows() {
+	list := s.picker.List()
+	selected, _ := list.Current()
+	row, offset := list.Selected(), list.Scroll().Offset()
+	s.refreshing = true
+	s.picker.Refresh()
+	next := row
+	for i := range list.Shown() {
+		if session, _ := list.At(i); session.ID == selected.ID {
+			next = i
+			break
+		}
+	}
+	list.Scroll().By(offset)
+	list.Select(next)
+	if next == row {
+		// The user may have scrolled away from the highlighted session.
+		list.Scroll().By(offset - list.Scroll().Offset())
+	}
+	s.refreshing = false
+	s.rowsChanged()
 }
 
 type sessionFilter struct {

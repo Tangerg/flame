@@ -182,13 +182,8 @@ func (s *sessionCenterPane) showOpening(id string, message authoring.Message) {
 	s.dashboard.openingLabels[id] = strings.Clone(label.String())
 	// The catalog event can arrive before the dispatch receipt supplies the label.
 	if slices.ContainsFunc(s.catalog.items, func(session conversation.Session) bool { return session.ID == id }) {
-		s.reindexAgents()
+		s.refreshRows()
 	}
-}
-
-func (s *sessionCenterPane) reindexAgents() {
-	rows, _ := s.matches(s.picker.Query().Text())
-	s.picker.List().SetItems(rows)
 }
 
 func (d *agentDashboard) title(session conversation.Session) string {

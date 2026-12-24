@@ -64,6 +64,11 @@ func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
 
 func (d *pickerDialog[T]) show(items []T) {
 	d.picker.List().SetItems(items)
+	d.search()
+}
+
+// search opens a dialog whose source finds the items.
+func (d *pickerDialog[T]) search() {
 	d.picker.Reset()
 	d.dialog.Show()
 }
