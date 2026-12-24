@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx, type ClassValue } from "clsx";
 import { controlStyles } from "./control.styles";
 import { joinedButtonStyles } from "./button-group.styles";
-const desktop = "@media (min-width: 48rem)";
 const active = ':where(:not(:disabled, [aria-disabled="true"])):active';
 const icon =
   ':where(*) svg:not([data-slot="spinner"] svg, [data-slot="link-icon"] svg)';
@@ -56,25 +55,16 @@ const styles = stylex.create({
         pointerEvents: "none",
         flexShrink: 0,
         alignSelf: "center",
-        width: {
-          default: "1.25rem",
-          "@media (min-width: 40rem)": "1rem",
-        },
-        height: {
-          default: "1.25rem",
-          "@media (min-width: 40rem)": "1rem",
-        },
+        width: "var(--control-icon-size, 1rem)",
+        height: "var(--control-icon-size, 1rem)",
         marginInline: "-0.125rem",
       },
     },
   },
   sm: {
     "@layer components": {
-      "--button-size": {
-        default: "2.25rem",
-        [desktop]:
-          "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
-      },
+      "--button-size":
+        "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
       "--button-press-scale": 0.98,
       "--button-inset": "0.75rem",
       [icon]: {
@@ -85,20 +75,14 @@ const styles = stylex.create({
   },
   md: {
     "@layer components": {
-      "--button-size": {
-        default: "2.5rem",
-        [desktop]:
-          "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
-      },
+      "--button-size":
+        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
     },
   },
   lg: {
     "@layer components": {
-      "--button-size": {
-        default: "2.75rem",
-        [desktop]:
-          "max(var(--control-target-min, 0px), var(--control-height-lg, 2.5rem))",
-      },
+      "--button-size":
+        "max(var(--control-target-min, 0px), var(--control-height-lg, 2.5rem))",
       "--button-press-scale": 0.96,
       fontSize: "1rem",
       lineHeight: 1.5,

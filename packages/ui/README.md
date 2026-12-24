@@ -206,7 +206,9 @@ trigger disappears on activation.
   placement across a row. Each hint stays anchored to its own button.
 - Choose a button's height with `size` alone. One line makes exactly that
   height, with or without an icon or a border, so neighbors line up. A field
-  of one line is as tall as an `md` button.
+  of one line is as tall as an `md` button. Sizes follow the pointer: a coarse
+  one enlarges every control in [document styles](src/document.css). The
+  window's width only changes the layout.
 - Preserve focus while a button is pending. `Button` centers its spinner over
   a plain text label while retaining the label's width and accessible name.
   Use the control's disabled semantics to block repeat activation. A focused

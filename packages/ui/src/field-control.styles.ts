@@ -31,14 +31,8 @@ const styles = stylex.create({
       paddingInline: "0.75rem",
       paddingBlock:
         "min(0.5rem, max(0px, calc((var(--control-height-md, 2.25rem) - 1lh) / 2)))",
-      fontSize: {
-        default: "1rem",
-        "@media (min-width: 40rem)": "0.875rem",
-      },
-      lineHeight: {
-        default: 1.5,
-        "@media (min-width: 40rem)": "var(--control-line-height-sm)",
-      },
+      fontSize: "var(--field-text-size, 0.875rem)",
+      lineHeight: "var(--control-line-height-sm)",
       color: {
         default: "var(--field-foreground, var(--foreground))",
         "::placeholder": "var(--field-placeholder, var(--muted))",

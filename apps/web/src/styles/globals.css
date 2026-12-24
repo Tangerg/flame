@@ -276,13 +276,6 @@ body {
   );
   --dur-drawer: calc(var(--dur-drawer-base) * var(--motion-scale));
 }
-/* Small icon buttons use the mobile size even with a fine pointer. */
-@media (width < 48rem) {
-  :root {
-    --window-control-size: max(2.25rem, var(--control-target-min));
-  }
-}
-
 html,
 body,
 #root {

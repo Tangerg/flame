@@ -781,6 +781,8 @@
   --focus-inset-offset: calc(-1 * var(--focus-inset-edge));
   --touch-target: 44px;
   --control-target-min: 0px;
+  --control-icon-size: 1rem;
+  --field-text-size: 0.875rem;
 }
 @media (forced-colors: active) {
   :root {
@@ -791,6 +793,9 @@
 @media (pointer: coarse) {
   :root {
     --control-target-min: var(--touch-target);
+    --control-icon-size: 1.25rem;
+    /* iOS zooms into a focused field whose text is any smaller. */
+    --field-text-size: 1rem;
   }
   :where(
     button,

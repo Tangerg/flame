@@ -189,14 +189,8 @@ const styles = stylex.create({
     "@layer components": {
       flex: "1 1 0%",
       textAlign: "start",
-      fontSize: {
-        default: "1rem",
-        "@media (width >= 40rem)": ".875rem",
-      },
-      lineHeight: {
-        default: 1.5,
-        "@media (width >= 40rem)": "var(--control-line-height-sm)",
-      },
+      fontSize: "var(--field-text-size, 0.875rem)",
+      lineHeight: "var(--control-line-height-sm)",
       overflowWrap: "break-word",
       color: "currentcolor",
       display: {

@@ -91,11 +91,8 @@ export const fieldGroupStyles = stylex.create({
       paddingBlock: "0.5rem",
       paddingInline: "0.75rem",
       backgroundColor: "transparent",
-      fontSize: { default: "1rem", "@media (min-width: 40rem)": "0.875rem" },
-      lineHeight: {
-        default: 1.5,
-        "@media (min-width: 40rem)": "var(--control-line-height-sm)",
-      },
+      fontSize: "var(--field-text-size, 0.875rem)",
+      lineHeight: "var(--control-line-height-sm)",
       outline: "none",
       boxShadow: "none",
       "::placeholder": {

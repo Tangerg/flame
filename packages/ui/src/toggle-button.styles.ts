@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
 import { joinedButtonStyles } from "./button-group.styles";
 
-const desktop = "@media (min-width: 48rem)";
 const active = ':where(:not(:disabled, [aria-disabled="true"])):active';
 const icon = ":where(*) svg";
 
@@ -56,29 +55,16 @@ const styles = stylex.create({
         pointerEvents: "none",
         flexShrink: 0,
         alignSelf: "center",
-        width: {
-          default: "var(--toggle-glyph, 1.25rem)",
-          "@media (min-width: 40rem)": "1rem",
-        },
-        height: {
-          default: "var(--toggle-glyph, 1.25rem)",
-          "@media (min-width: 40rem)": "1rem",
-        },
+        width: "var(--toggle-glyph, var(--control-icon-size, 1rem))",
+        height: "var(--toggle-glyph, var(--control-icon-size, 1rem))",
         marginInline: "-0.125rem",
-        marginBlock: {
-          default: "0.125rem",
-          "@media (min-width: 40rem)": "0.25rem",
-        },
       },
     },
   },
   sm: {
     "@layer components": {
-      "--button-size": {
-        default: "2.25rem",
-        [desktop]:
-          "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
-      },
+      "--button-size":
+        "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
       "--toggle-press-scale": 0.98,
       "--toggle-glyph": "1rem",
       paddingInline: "0.75rem",
@@ -86,20 +72,14 @@ const styles = stylex.create({
   },
   md: {
     "@layer components": {
-      "--button-size": {
-        default: "2.5rem",
-        [desktop]:
-          "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
-      },
+      "--button-size":
+        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
     },
   },
   lg: {
     "@layer components": {
-      "--button-size": {
-        default: "2.75rem",
-        [desktop]:
-          "max(var(--control-target-min, 0px), var(--control-height-lg, 2.5rem))",
-      },
+      "--button-size":
+        "max(var(--control-target-min, 0px), var(--control-height-lg, 2.5rem))",
       "--toggle-press-scale": 0.96,
       fontSize: "1rem",
       lineHeight: 1.5,
