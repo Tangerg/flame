@@ -631,6 +631,10 @@ func currentSchema() []string {
 			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,
 			document TEXT REFERENCES plan_documents(digest)
 		)`,
+		`CREATE INDEX IF NOT EXISTS idx_plan_revisions_document ON plan_revisions(document)`,
+		`CREATE INDEX IF NOT EXISTS idx_plan_boundaries_document ON plan_boundaries(document)`,
+		discardUnreferencedPlan("plan_revisions"),
+		discardUnreferencedPlan("plan_boundaries"),
 		`CREATE TABLE IF NOT EXISTS goal_run_receipts (
 			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,
 			parked_segment_id TEXT NOT NULL,

@@ -149,6 +149,18 @@ func (p *PlanStore) storeDocument(ctx context.Context, document plan.Document) (
 	return sql.NullString{String: digest, Valid: true}, nil
 }
 
+// discardUnreferencedPlan removes a Plan's text with the last revision or Run
+// boundary that names it.
+func discardUnreferencedPlan(table string) string {
+	return fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS discard_unreferenced_plan_of_%[1]s
+		AFTER DELETE ON %[1]s WHEN OLD.document IS NOT NULL
+		BEGIN
+			DELETE FROM plan_documents WHERE digest=OLD.document
+				AND NOT EXISTS(SELECT 1 FROM plan_revisions WHERE document=OLD.document)
+				AND NOT EXISTS(SELECT 1 FROM plan_boundaries WHERE document=OLD.document);
+		END`, table)
+}
+
 func (p *PlanStore) CaptureBoundary(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) error {
 	return p.db.write(ctx, func(ctx context.Context) error {
 		if err := validateResource("capture Plan boundary", sessionID); err != nil {

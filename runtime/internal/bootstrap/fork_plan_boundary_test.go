@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -157,4 +158,31 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectPlan(fork.Session.ID, "")
+
+	for _, id := range []string{fork.Session.ID, branch.Session.ID} {
+		if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, id)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := restarted.Close(); err != nil {
+		t.Fatal(err)
+	}
+	requireNoPlanText(t, home)
+}
+
+func requireNoPlanText(t *testing.T, dataDirectory string) {
+	t.Helper()
+	db, err := persistencefixture.OpenRawSQL(dataDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	var remaining int
+	if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM plan_documents`).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("deleted Sessions left %d Plan texts: %v", remaining, err)
+	}
 }
