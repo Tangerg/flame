@@ -6,7 +6,6 @@ import (
 	"image"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -20,10 +19,8 @@ import (
 
 const (
 	approvalDetailMaxRows = 4
-	// Five rows reach from the first way to allow down to Deny once.
-	bothVerdictChoices     = 5
-	compactApprovalChoices = 3
-	approvalPreviewRows    = 6
+	compactApprovalRows   = 4
+	approvalPreviewRows   = 6
 )
 
 type approvalPane struct {
@@ -153,7 +150,8 @@ func (a *approvalPane) verdict(width int) (decision, link text.Line, index int) 
 		decision = a.decision()
 	}
 	index, link = a.oppositeOnce()
-	room := width - a.risk.Width() - approvalColumnGap
+	room := max(width-a.risk.Width()-approvalColumnGap, 0)
+	decision = decision.Truncate(room, a.glyphs.Ellipsis)
 	if len(decision) != 0 && len(link) != 0 {
 		room -= approvalColumnGap
 	}
@@ -210,13 +208,12 @@ func (a *approvalPane) oppositeOnce() (int, text.Line) {
 		return 0, nil
 	}
 	chosen, ok := a.choice.Current()
-	if !ok || chosen.Value.decision == "" {
+	if !ok || chosen.decision == "" {
 		return 0, nil
 	}
 	for i := range a.choice.Len() {
-		option, _ := a.choice.At(i)
-		other := option.Value
-		if other.decision != "" && other.decision != chosen.Value.decision && other.remember == "" {
+		other, _ := a.choice.At(i)
+		if other.decision != "" && other.decision != chosen.decision && other.remember == "" {
 			if a.choice.shows(i) {
 				return 0, nil
 			}
@@ -250,36 +247,28 @@ func (a *approvalPane) clickDecision(event scene.Event) scene.EventResult {
 func (a *approvalPane) decision() text.Line {
 	if a.choice != nil {
 		if chosen, ok := a.choice.Current(); ok {
-			return chosen.Value.heading(a.theme, a.edited)
+			return chosen.heading(a.theme, a.edited)
 		}
 	}
 	return nil
 }
 
 func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
-	label, style := "Allow", theme.Success
+	style := theme.Success
 	switch action.decision {
-	case protocol.DecisionDeny:
-		label, style = "Deny", theme.Danger
-		if edited {
-			label = "Deny original"
-		}
 	case protocol.DecisionAllow:
-		if edited {
-			label = "Allow edited"
-		}
+	case protocol.DecisionDeny:
+		style = theme.Danger
 	default:
-		return text.Of("Edit arguments", theme.Accent)
+		style = theme.Accent
 	}
-	if action.remember == "" {
-		return text.Of(label+" once", style)
-	}
-	return append(text.Of(label, style), text.Of(format.Separator+string(action.remember), theme.Warning)...)
+	verdict, scope := action.label(edited)
+	return append(text.Of(verdict, style), text.Of(scope, theme.Warning)...)
 }
 
 func (a *approvalPane) previewCommand() string {
 	if a.edited && a.choice != nil {
-		if chosen, ok := a.choice.Current(); ok && chosen.Value.decision == protocol.DecisionAllow {
+		if chosen, ok := a.choice.Current(); ok && chosen.decision == protocol.DecisionAllow {
 			return a.preview.replacement
 		}
 	}
@@ -313,10 +302,10 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 		chosen, ok := a.choice.Current()
 		scrollableComparison := a.edited && a.preview.command != "" && rows > 1 && total > rows
 		switch {
-		case ok && chosen.Value.decision == protocol.DecisionDeny && scrollableComparison:
+		case ok && chosen.decision == protocol.DecisionDeny && scrollableComparison:
 			// The comparison starts with the replacement, but a denial applies to the original.
 			hint = text.Of(a.preview.command+" ", a.theme.Strong)
-		case ok && chosen.Value.decision == protocol.DecisionAllow && strings.TrimSpace(a.reason.Text()) != "":
+		case ok && chosen.decision == protocol.DecisionAllow && strings.TrimSpace(a.reason.Text()) != "":
 			hint = text.Of("Only denials send feedback ", a.theme.Muted)
 		}
 	}
@@ -342,21 +331,15 @@ func (p *interruptPrompts) fitApproval(width, limit int) {
 	a := &p.approvalPane
 	form := a.form.Controller()
 	fixed := reservedRows + a.form.HeightForWidth(width) - a.choice.rows - form.Gap()
-	request := a.body.HeightForWidth(width)
+	preview := min(a.body.HeightForWidth(width), approvalPreviewRows)
 	spare := limit - fixed - gapRows
-	gap, choices := 1, a.choice.Len()
-	every := choices
-	if a.edited {
-		every++ // An edited request keeps its key hints below the choices.
-	}
+	gap, choices := 1, a.choice.size()
 	switch {
-	case spare >= request+every:
-	case spare > min(request, approvalPreviewRows)+bothVerdictChoices:
-		choices = min(choices, bothVerdictChoices)
-	case spare+gapRows > request+bothVerdictChoices:
-		gap, choices = 0, min(choices, bothVerdictChoices)
+	case spare >= preview+choices:
+	case spare+gapRows >= preview+choices:
+		gap = 0
 	default:
-		gap, choices = 0, min(limit-fixed-1, compactApprovalChoices)
+		gap, choices = 0, min(limit-fixed, compactApprovalRows)
 	}
 	a.gap = gap
 	form.SetGap(gap)
@@ -366,7 +349,11 @@ func (p *interruptPrompts) fitApproval(width, limit int) {
 func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback string) {
 	review, approval := p.review, p.approval
 	p.approvalPane.edited = p.approvalOverride != nil
-	choice := newApprovalChoices(&p.approvalPane, approval, initial)
+	scope := initial.remember
+	if scope == "" {
+		scope = protocol.ApprovalRuleScope(p.remember())
+	}
+	choice := newApprovalChoices(&p.approvalPane, approval, initial, scope)
 	reason := base.NewText(base.TextConfig{Initial: feedback, Placeholder: "Denial feedback (optional)", Clipboard: p.clipboard})
 	dressed := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
@@ -377,7 +364,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 				if !ok || p.review != review || p.approval != approval || p.approvalPane.reason != reason {
 					return scene.Unchanged, scene.ErrStale
 				}
-				return p.answerApproval(selected.Value, id)
+				return p.answerApproval(selected, id)
 			},
 		},
 		Scope:  hintTheme(p.approvalPane.theme).Scope(),
@@ -480,6 +467,10 @@ func (p *interruptPrompts) setApprovalPreview() {
 		if section.Language == codeLanguageBash {
 			// Leave the full request intact for the details reader.
 			section.Text = shellPreviewText(section.Text)
+		}
+		if section.Title == "" {
+			blocks = append(blocks, kit.NewParagraph(section.Text, pane.theme.Muted))
+			continue
 		}
 		content := renderToolSections(presentation, []toolSection{section}, fullToolDetail)
 		if len(content) == 0 {

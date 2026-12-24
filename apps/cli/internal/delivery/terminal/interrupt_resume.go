@@ -220,16 +220,9 @@ func approvalPreviewContent(preview *protocol.ApprovalPreview, edited bool, err 
 
 // rememberedRule says what a rule will decide from now on, and for what.
 func rememberedRule(rule protocol.RuleSpec, arguments string) (effect, subject string) {
-	verb, span := "Allow", "in this session"
+	verb := "Allow"
 	if rule.Decision == protocol.ApprovalRuleDecisionDeny {
 		verb = "Deny"
-	}
-	switch rule.Scope {
-	case protocol.ApprovalRuleScopeWorkspace:
-		span = "in this workspace"
-	case protocol.ApprovalRuleScopeGlobal:
-		span = "in every workspace"
-	case protocol.ApprovalRuleScopeSession:
 	}
 	what := "every " + rule.Tool.Name + " call"
 	if rule.Subject.Kind != protocol.ApprovalSubjectAll {
@@ -247,5 +240,5 @@ func rememberedRule(rule protocol.RuleSpec, arguments string) (effect, subject s
 			what = rule.Tool.Name + " for " + what
 		}
 	}
-	return fmt.Sprintf("%s %s without asking again %s.", verb, what, span), subject
+	return fmt.Sprintf("%s %s without asking again %s.", verb, what, rememberedSpan(rule.Scope)), subject
 }

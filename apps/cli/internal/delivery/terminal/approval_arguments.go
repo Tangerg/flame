@@ -5,7 +5,9 @@ import (
 	json "encoding/json/v2"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -62,9 +64,15 @@ type approvalPreview struct {
 // as a background launch. Without a preview that is the whole request.
 func unpreviewedArguments(name builtin.Name, arguments []byte, request toolSection) []toolSection {
 	var named []string
+	var timing string
 	switch name {
 	case builtin.Shell:
 		named = []string{"command", "description"}
+		var shell builtin.ShellArguments
+		if json.Unmarshal(arguments, &shell) == nil {
+			timing = shellTiming(shell)
+			named = append(named, "timeout_millis", "run_in_background", "auto_background_after_seconds")
+		}
 	case builtin.ApplyPatch:
 		named = []string{"patch"}
 	case builtin.Edit:
@@ -80,10 +88,32 @@ func unpreviewedArguments(name builtin.Name, arguments []byte, request toolSecti
 			lines = append(lines, printableSource(field+": "+string(fields[field])))
 		}
 	}
-	if len(lines) == 0 {
-		return nil
+	var sections []toolSection
+	if timing != "" {
+		sections = append(sections, toolSection{Style: toolSectionParagraph, Text: timing})
 	}
-	return []toolSection{{Title: "Other arguments", Style: toolSectionParagraph, Text: strings.Join(lines, "\n")}}
+	if len(lines) > 0 {
+		sections = append(sections, toolSection{Title: "Other arguments", Style: toolSectionParagraph, Text: strings.Join(lines, "\n")})
+	}
+	return sections
+}
+
+func shellTiming(shell builtin.ShellArguments) string {
+	var timing []string
+	if shell.TimeoutMillis != nil {
+		timing = append(timing, "Timeout "+configuredSeconds(shell.TimeoutMillis.Duration()))
+	}
+	if shell.RunInBackground {
+		timing = append(timing, "Starts in the background")
+	}
+	if shell.AutoBackgroundAfterSeconds != nil {
+		timing = append(timing, "Moves to the background after "+configuredSeconds(shell.AutoBackgroundAfterSeconds.Duration()))
+	}
+	return strings.Join(timing, format.Separator)
+}
+
+func configuredSeconds(limit time.Duration) string {
+	return strconv.FormatFloat(limit.Seconds(), 'f', -1, 64) + "s"
 }
 
 func (p *interruptPrompts) approvalPreview() approvalPreview {
@@ -114,7 +144,9 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 				sections[i].Title = "Original arguments"
 				continue
 			}
-			sections[i].Title = "Original" + format.Separator + sections[i].Title
+			if sections[i].Title != "" {
+				sections[i].Title = "Original" + format.Separator + sections[i].Title
+			}
 		}
 	}
 	replacement := p.approvalOverride.JSON()
@@ -129,7 +161,7 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 	arguments := jsonSection("Edited arguments", p.editableApprovalArguments())
 	view.sections = slices.Concat(edited, []toolSection{arguments}, view.sections)
 	for _, section := range unpreviewedArguments(call.Builtin(), replacement, arguments) {
-		if section.Title != arguments.Title {
+		if section.Title != "" && section.Title != arguments.Title {
 			section.Title = "Edited" + format.Separator + section.Title
 		}
 		edited = append(edited, section)

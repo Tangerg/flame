@@ -493,14 +493,15 @@ shows the original command next to the choices. The dialog leaves out raw
 arguments that the preview already shows. Press `Ctrl+F` or click the preview
 to inspect the full request and pending choice. Press `Esc` to return.
 Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
-without moving the choice. Press `1`–`4` to select Allow or `5`–`8` to select
-Deny. If the window is too short to list the selected decision, the heading
-shows it with its scope. When the opposite decision is out of sight, click it
-in the heading to select it for this request only, even from a global choice.
+without moving the choice. You can allow or deny the request once, or always.
+On an Always row, `Left` and `Right` narrow or widen the rule between this
+session, this workspace and every workspace. You can also click `←/→ scope`.
+If the window is too short to list the selected decision, the heading shows
+it with its scope. When the opposite decision is out of sight, click it in
+the heading to select it for this request only.
 Press `Enter` to submit. Before a remembered decision or an edit applies,
 confirm what the rule covers or the arguments that will run.
-On an approval choice, `Left` and `Right` narrow or widen the scope within
-the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
+On an approval choice, `e` opens the tool arguments. Save with `Ctrl+S` to
 compare the replacement with the original. The heading identifies which
 request the decision covers. Allowing uses the edited arguments and any
 remembered rule applies to that request. Denying applies to the original

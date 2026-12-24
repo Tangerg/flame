@@ -119,14 +119,12 @@ func (p *interruptPrompts) approvalInput(field *approvalChoices, key input.Key) 
 		return false
 	}
 	if key.Mods == 0 && (key.Code == input.Left || key.Code == input.Right) {
-		next := field.Selected()
-		if key.Code == input.Left {
-			next--
-		} else {
-			next++
-		}
-		if option, ok := field.At(next); ok && option.Value.decision == selected.Value.decision {
-			field.Select(next)
+		if field.switchable(selected) {
+			step := 1
+			if key.Code == input.Left {
+				step = -1
+			}
+			field.setScope(field.scope + step)
 		}
 		return true
 	}
@@ -137,7 +135,7 @@ func (p *interruptPrompts) approvalInput(field *approvalChoices, key input.Key) 
 	case "", "j", "k":
 		return false
 	}
-	if selected.Value.decision != protocol.DecisionDeny {
+	if selected.decision != protocol.DecisionDeny {
 		return false
 	}
 	reason := p.approvalPane.reason

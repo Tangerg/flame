@@ -263,8 +263,8 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if err := session.Resize(narrowSize); err != nil {
 		t.Fatal(err)
 	}
-	writeTerminalInput(t, session, "5")
-	waitForVisibleTerminalText(t, session, "5. Deny once")
+	writeTerminalInput(t, session, "3")
+	waitForVisibleTerminalText(t, session, "3. Deny once")
 	writeTerminalInput(t, session, "1\t123jkz_NARROW_APPROVAL_MARKER")
 	narrow := waitForVisibleTerminalText(t, session, "╭─Approve ", "NARROW_APPROVAL_MARKER")
 	requireDecisionSheet(t, narrow, "Approve ")
@@ -539,7 +539,7 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "❯ shell branch", "1/1", "tab approval")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "╭─Approve ", "Run contract checks", "1. Allow once", "esc back")
-	writeTerminalInput(t, session, "5\tread only")
+	writeTerminalInput(t, session, "3\tread only")
 	waitForVisibleTerminalText(t, session, "Deny once", "read only")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ shell branch", "1/1", "tab approval")
@@ -2102,7 +2102,7 @@ func reviewedChoices(block conversation.Block, checks string) bool {
 
 func confirmEditedApproval(t *testing.T, session *ptytest.Session) {
 	t.Helper()
-	waitForVisibleTerminalText(t, session, "╭─Allow edited · workspace", "this command without asking again in this workspace", "printf edited", "Allow and remember")
+	waitForVisibleTerminalText(t, session, "╭─Always allow edited in this workspace", "this command without asking again in this workspace", "printf edited", "Allow and remember")
 	writeTerminalInput(t, session, "\x1b[B\r")
 }
 
@@ -2113,8 +2113,8 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 		case conversation.Approval:
 			waitForVisibleTerminalText(t, session, "╭─Approve shell for Review command", "Allow once")
 			if edit {
-				writeTerminalInput(t, session, "9")
-				waitForVisibleTerminalText(t, session, "9. Edit arguments before deciding", "enter submit")
+				writeTerminalInput(t, session, "5")
+				waitForVisibleTerminalText(t, session, "5. Edit arguments first", "enter submit")
 				writeTerminalInput(t, session, "\r")
 				waitForVisibleTerminalText(t, session, "Edit tool arguments", `"command": "printf original"`)
 				writeTerminalInput(t, session, "\x1ba"+`{"command":"printf edited","description":"Check edited arguments"}`+"\x13")

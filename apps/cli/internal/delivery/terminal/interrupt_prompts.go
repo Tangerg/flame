@@ -86,7 +86,6 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 		inspect: p.showReviewDetails, notify: p.run.message,
 	}
 	p.approvalPane.initialize()
-	p.setApprovalForm(approvalAction{decision: protocol.DecisionAllow}, "")
 	p.approvalDialog = p.newDecisionSheet(base.DialogConfig{
 		Title:   "Approval",
 		Content: p.approvalPane.Element(),

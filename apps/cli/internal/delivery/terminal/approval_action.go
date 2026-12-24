@@ -1,9 +1,10 @@
 package terminal
 
 import (
+	"strings"
+
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/ui/base"
 )
 
 // Editing leaves the verdict open, so it carries neither decision nor scope.
@@ -12,24 +13,54 @@ type approvalAction struct {
 	remember protocol.ApprovalRuleScope
 }
 
-func approvalOptions(approval *conversation.Approval) []base.Option[approvalAction] {
-	var options []base.Option[approvalAction]
+// approvalOptions offers each verdict once and for good. The two lasting ones
+// share the scope at the given index of what Runtime can remember.
+func approvalOptions(approval *conversation.Approval, scope int) []approvalAction {
+	var options []approvalAction
 	for _, decision := range []protocol.AnswerDecision{protocol.DecisionAllow, protocol.DecisionDeny} {
-		label := "Allow"
-		if decision == protocol.DecisionDeny {
-			label = "Deny"
-		}
-		options = append(options, base.Option[approvalAction]{Label: label + " once", Value: approvalAction{decision: decision}})
-		if approval != nil {
-			for _, choice := range approval.Remember {
-				options = append(options, base.Option[approvalAction]{Label: label + " · " + choice.Label, Value: approvalAction{decision, choice.Scope}})
-			}
+		options = append(options, approvalAction{decision: decision})
+		if scope < len(approval.Remember) {
+			options = append(options, approvalAction{decision, approval.Remember[scope].Scope})
 		}
 	}
-	if approval != nil && len(approval.EditablePaths) > 0 {
-		options = append(options, base.Option[approvalAction]{Label: "Edit arguments before deciding"})
+	if len(approval.EditablePaths) > 0 {
+		options = append(options, approvalAction{})
 	}
 	return options
+}
+
+// label keeps the scope apart, so that a caller can stress how far a lasting
+// verdict reaches.
+func (action approvalAction) label(edited bool) (verdict, scope string) {
+	switch action.decision {
+	case protocol.DecisionAllow:
+		verdict = "Allow"
+		if edited {
+			verdict = "Allow edited"
+		}
+	case protocol.DecisionDeny:
+		verdict = "Deny"
+		if edited {
+			verdict = "Deny original"
+		}
+	default:
+		return "Edit arguments first", ""
+	}
+	if action.remember == "" {
+		return verdict + " once", ""
+	}
+	return "Always " + strings.ToLower(verdict), " " + rememberedSpan(action.remember)
+}
+
+func rememberedSpan(scope protocol.ApprovalRuleScope) string {
+	switch scope {
+	case protocol.ApprovalRuleScopeWorkspace:
+		return "in this workspace"
+	case protocol.ApprovalRuleScopeGlobal:
+		return "in every workspace"
+	default:
+		return "in this session"
+	}
 }
 
 func (p *interruptPrompts) defaultApprovalAction() approvalAction {

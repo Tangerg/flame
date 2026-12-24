@@ -223,7 +223,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 	writeTerminalInput(t, session, "exercise the shell branch\r")
 	waitForVisibleTerminalText(t, session, "╭─Approve ", "Run contract checks", "1. Allow once")
 	if decision == protocol.DecisionDeny {
-		writeTerminalInput(t, session, "5\tmanual review")
+		writeTerminalInput(t, session, "3\tmanual review")
 		waitForVisibleTerminalText(t, session, "Deny once", "manual review")
 	}
 	writeTerminalInput(t, session, "\r")
