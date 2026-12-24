@@ -238,7 +238,9 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	box.Theme.Surface = grid.Style{}
 	if p.Element().FocusedWithin() {
 		box.Title = pendingKeySequenceHint(p.keys, p.pending.Keys())
-		box.Theme.Border.FG = p.theme.Border.FG.Blend(p.theme.Accent.FG, 0.6)
+		// The caret and the prompt mark already carry the accent. A frame in the
+		// same color would outweigh the draft inside it.
+		box.Theme.Border.FG = p.theme.Border.FG.Blend(p.theme.Muted.FG, 0.4)
 	}
 	queued := len(p.queue.snapshot.Waiting())
 	showSearch := false
@@ -617,7 +619,14 @@ type keyHint struct {
 	action     keymap.Action
 }
 
-func (h keyHint) width() int { return text.Width(h.key + " " + h.label) }
+// line puts the key ahead of its label and both behind the text around them.
+func (h keyHint) line(theme kit.Theme) text.Line {
+	if h.key == "" {
+		return text.Of(h.label, theme.Muted)
+	}
+	theme = hintTheme(theme)
+	return append(text.Of(h.key, theme.Accent), text.Of(" "+h.label, theme.Muted)...)
+}
 
 // promptHints is the row under the composer as it was drawn. Its reading actions
 // apply to the entry selected then.
@@ -640,57 +649,46 @@ func (p *promptView) drawHints(view grid.View) promptHints {
 	return shown
 }
 
+// controlGap sets facts and keys on one row apart without a divider.
+const controlGap = 4
+
 // drawKeyHints keeps the primary action and a way to discover the rest. The
 // others fill the remaining cells in order, including with remapped keys.
 func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHint) []footerControl {
-	const gap = 4
-	w, h := view.Size()
-	if h == 0 {
+	width, height := view.Size()
+	if height == 0 {
 		return nil
 	}
-	left := 0
-	if w >= 32 {
-		left = 2
-	}
-	right := w - left
-	theme = hintTheme(theme)
+	left, right := 0, width
 	var controls []footerControl
-	draw := func(hint keyHint, x int) {
-		area := grid.Area(x, 0, hint.width(), 1)
-		pair := kit.Hints{Theme: theme}
-		pair.Add(hint.key, hint.label)
-		pair.Draw(view.Sub(area))
+	draw := func(hint keyHint, x int) int {
+		used := hint.line(theme).Draw(view, x, 0)
 		if hint.action != "" {
-			controls = append(controls, footerControl{action: hint.action, area: area})
+			controls = append(controls, footerControl{action: hint.action, area: grid.Area(x, 0, used, 1)})
 		}
+		return used + controlGap
 	}
 	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" })
 	if guide.key != "" {
 		primary := 0
 		if len(hints) > 0 {
-			primary = hints[0].width() + gap
+			primary = hints[0].line(theme).Width() + controlGap
 		}
-		if primary+guide.width() <= right-left {
-			draw(guide, right-guide.width())
-			right -= guide.width() + gap
+		if used := guide.line(theme).Width(); primary+used <= right {
+			right -= draw(guide, right-used)
 		}
 	}
 	for index, hint := range hints {
-		if index > 0 && hint.width() > right-left {
+		if index > 0 && left+hint.line(theme).Width() > right {
 			break
 		}
-		draw(hint, left)
-		left += hint.width() + gap
+		left += draw(hint, left)
 	}
 	return controls
 }
 
-// The shortcut list names every reading action. This row only has room to
-// suggest a few without turning into one.
-const maxReadingHints = 5
-
-// readingHints leads with what only the selected entry offers. A narrow row
-// drops hints from the end.
+// readingHints leads with what only the selected entry offers. The shortcut
+// list has every other action, so this row stays short.
 func (p *promptView) readingHints() []keyHint {
 	t := p.transcript
 	var hints []keyHint
@@ -721,24 +719,22 @@ func (p *promptView) readingHints() []keyHint {
 		read(reusePrompt, "reuse")
 	}
 	if !searching {
+		reply, _ := t.selectedBlock().(*markdownBlock)
 		switch t.selectedDisclosure() {
 		case disclosureCollapsed:
 			read(base.Expand, "expand")
 		case disclosureExpanded:
-			read(base.Collapse, "collapse")
+			// Nobody folds away the answer they came to read.
+			if reply == nil || !reply.assistant {
+				read(base.Collapse, "collapse")
+			}
 		}
 	}
 	read(openReader, "read full")
-	if parked {
-		return hints
+	if !parked {
+		read(base.Copy, "copy")
 	}
-	read(base.Copy, "copy")
-	if searching {
-		return hints
-	}
-	read(quoteSelection, "quote")
-	hints = append(hints, keyHint{key: firstKey(p.keys, searchTranscript), label: "find", action: searchTranscript})
-	return hints[:min(len(hints), maxReadingHints)]
+	return hints
 }
 
 func (p *promptView) contextHints() (hints []keyHint, showGuide bool) {
@@ -816,9 +812,6 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 			action(insertNewline, "newline")
 		}
 		return true
-	}
-	if actions.preparing || actions.active {
-		action(cancelRun, "cancel")
 	}
 	switch {
 	case len(p.queue.snapshot.Waiting()) > 0 && p.queueHidden():

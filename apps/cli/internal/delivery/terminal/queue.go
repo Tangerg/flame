@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -44,16 +45,25 @@ func (q *queueView) Set(snapshot authoring.QueueSnapshot) {
 }
 
 func (q *queueView) HeightForWidth(width int) int {
-	if width < queueMinWidth || len(q.snapshot.Waiting()) == 0 {
+	waiting := len(q.snapshot.Waiting())
+	switch {
+	case width < queueMinWidth || waiting == 0:
 		return 0
+	case waiting == 1:
+		return 1
 	}
-	return min(len(q.snapshot.Waiting())+1, queueMaxRows)
+	return min(waiting+1, queueMaxRows)
+}
+
+type queueRow struct {
+	entry authoring.QueueEntryID
+	area  image.Rectangle
 }
 
 func (a *app) queuePanel() scene.Element {
 	type queueFrame struct {
 		session *sessionContextLease
-		rows    []authoring.QueueEntryID
+		rows    []queueRow
 	}
 	type queueTarget struct {
 		session *sessionContextLease
@@ -67,11 +77,11 @@ func (a *app) queuePanel() scene.Element {
 			if a.queueEditor.dialog.Open() {
 				return
 			}
-			var shortcut string
+			var manage keyHint
 			if !a.prompts.parked() {
-				shortcut = firstKey(a.keys.application, manageQueue)
+				manage = keyHint{key: firstKey(a.keys.application, manageQueue), label: "manage"}
 			}
-			rows := a.queueView.draw(frame.View, shortcut)
+			rows := a.queueView.draw(frame.View, manage)
 			shown.Stage(frame, queueFrame{a.lifecycle.state.context, rows})
 		},
 		Handle: func(event scene.Event) scene.EventResult {
@@ -81,8 +91,10 @@ func (a *app) queuePanel() scene.Element {
 			}
 			target, _ := event.Read(&shown, func(panel queueFrame) queueTarget {
 				target := queueTarget{session: panel.session}
-				if i := mouse.Pos.Y - 1; i >= 0 && i < len(panel.rows) {
-					target.entry = panel.rows[i]
+				for _, row := range panel.rows {
+					if mouse.Pos.In(row.area) {
+						target.entry = row.entry
+					}
 				}
 				return target
 			})
@@ -99,35 +111,32 @@ func (a *app) queuePanel() scene.Element {
 	})
 }
 
-func (q *queueView) draw(view grid.View, shortcut string) []authoring.QueueEntryID {
+// draw lists the prompts in the order they will be sent. A single row names
+// the next one.
+func (q *queueView) draw(view grid.View, manage keyHint) []queueRow {
 	width, height := view.Size()
 	waiting := q.snapshot.Waiting()
 	if width < queueMinWidth || height <= 0 || len(waiting) == 0 {
 		return nil
 	}
-	header := text.Of(fmt.Sprintf("%d queued", len(waiting)), q.theme.Strong)
-	var hint text.Line
-	if shortcut != "" {
-		hints := hintTheme(q.theme)
-		hint = append(text.Of(shortcut, hints.Accent), text.Of(" manage", hints.Muted)...)
+	if manage.key != "" {
+		hint := manage.line(q.theme)
+		hint.Draw(view, width-hint.Width(), 0)
+		width -= hint.Width() + controlGap
 	}
-	kit.Split{Start: header, End: hint}.Draw(view)
-
-	capacity := height - 1
-	visible := min(capacity, len(waiting))
-	if len(waiting) > capacity && capacity > 1 {
-		visible--
+	x := text.Of(fmt.Sprintf("%d queued", len(waiting)), q.theme.Strong).Draw(view, 0, 0)
+	var rows []queueRow
+	place := func(entry authoring.QueueEntry, x, y, width int) {
+		label := text.Of(statusLineText(queueEntryLabel(entry)), q.theme.Muted).Truncate(max(width-x, 1), q.theme.Glyphs.Ellipsis)
+		rows = append(rows, queueRow{entry.ID, grid.Area(x, y, label.Draw(view, x, y), 1)})
 	}
-	rows := make([]authoring.QueueEntryID, visible)
-	for index := range visible {
-		entry := waiting[index]
-		rows[index] = entry.ID
-		label := fmt.Sprintf("%d. %s", index+1, statusLineText(queueEntryLabel(entry)))
-		text.Of(label, q.theme.Muted).Truncate(max(width-contentGutter, 1), q.theme.Glyphs.Ellipsis).Draw(view, contentGutter, index+1)
+	if height == 1 {
+		place(waiting[0], x+2, 0, width)
+		return rows
 	}
-	if visible < capacity && visible < len(waiting) {
-		remaining := len(waiting) - visible
-		view.Text(contentGutter, visible+1, fmt.Sprintf("%s %d more", q.theme.Glyphs.Ellipsis, remaining), q.theme.Subtle)
+	full, _ := view.Size()
+	for index, entry := range waiting[:min(len(waiting), height-1)] {
+		place(entry, 2, index+1, full)
 	}
 	return rows
 }
@@ -165,12 +174,10 @@ func countedNoun(count int, noun string) string {
 
 func (r *runs) enqueueDeferredPrompt() {
 	r.composer.replaceDraft(authoring.Message{})
-	snapshot := r.syncQueue()
-	label := "queued follow-up"
+	r.syncQueue()
 	if r.runtimeChangeBlocksRunAdmission() {
-		label = "queued behind runtime change"
+		r.link.message("queued behind runtime change")
 	}
-	r.link.message(fmt.Sprintf("%s · %d waiting", label, len(snapshot.Waiting())))
 }
 
 func (r *runs) drainQueue() bool {
@@ -343,6 +350,4 @@ func (r *runs) dispatchPromoted() error {
 	return nil
 }
 
-func (r *runs) syncQueue() authoring.QueueSnapshot {
-	return r.queueEditor.sync()
-}
+func (r *runs) syncQueue() { r.queueEditor.sync() }

@@ -372,10 +372,10 @@ func (a *app) handleEscape() bool {
 	}
 	if a.runs.conversation().Busy() || a.operations.Active(inputPreparationOperation) {
 		a.confirmation.Reset()
-		cancel := formatKeyBindings(a.keys.application, cancelRun, " or ")
-		label := "use " + cancel + " to cancel"
+		stop := formatKeyBindings(a.keys.application, cancelRun, " or ")
+		label := "use " + stop + " to stop"
 		if !a.composer.Controller().Empty() && !a.operations.Active(inputPreparationOperation) {
-			label = "use " + cancel + " to clear draft, repeat to cancel"
+			label = "use " + stop + " to clear draft, repeat to stop"
 		}
 		a.prompt.flash(label, 2*time.Second)
 		return true
@@ -437,7 +437,7 @@ func (a *app) handleCancelGesture() {
 		}
 		label := "draft cleared"
 		if a.runs.conversation().Busy() {
-			label += " · repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to cancel"
+			label += " · repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to stop"
 		}
 		a.flashPrompt(label)
 		return

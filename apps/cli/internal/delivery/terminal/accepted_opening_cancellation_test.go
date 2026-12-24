@@ -180,7 +180,7 @@ func TestTerminalAcceptsTheNextTurnWhenTheWatchFinishesBeforeTheStopReply(t *tes
 	// blocked. No cleanup callback should need to announce that outcome.
 	host.Shows(t, "completed")
 	host.Hides(t, "tab read")
-	host.Hides(t, "ctrl+c cancel")
+	host.Hides(t, "ctrl+c stop")
 	finish()
 	host.Shows(t, "tab read")
 	if !host.Type("trace a long investigation") || !host.Press(input.Enter) {

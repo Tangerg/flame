@@ -302,7 +302,7 @@ func TestInteractiveRepeatCannotConfirmQuitOrCancelRun(t *testing.T) {
 	writeTerminalInput(t, session, "follow-up")
 	waitForVisibleTerminalText(t, session, "follow-up")
 	writeTerminalInput(t, session, "\x1b[99;5:1u")
-	waitForVisibleTerminalText(t, session, "draft cleared", "to cancel")
+	waitForVisibleTerminalText(t, session, "draft cleared", "to stop")
 	writeTerminalInput(t, session, "\x1b[99;5:2ucontinued draft")
 	waitForVisibleTerminalText(t, session, "continued draft", "enter queue")
 	if _, active := readPTYSession(t, connection).ActiveRun(); !active {
@@ -1117,7 +1117,7 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 102, Rows: 26}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "review now\r")
-	waitForVisibleTerminalText(t, s, "Inspecting", "ctrl+c cancel")
+	waitForVisibleTerminalText(t, s, "Inspecting", "ctrl+c stop")
 	connection := observePTYRuntime(t, hosted.remote)
 	original, ok := readPTYSession(t, connection).ActiveRun()
 	if !ok {

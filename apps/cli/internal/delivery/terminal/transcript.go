@@ -31,6 +31,7 @@ type transcriptView struct {
 	pane             *scene.Group
 	reader           *readerSurface
 	headerTurn       turnChoice
+	headerColumns    int
 	rowsBelow        int
 	search           readingSearch
 	retain           int
@@ -175,20 +176,22 @@ func scrollFromMargin(event scene.Event, content *base.Transcript) scene.EventRe
 }
 
 func (t *transcriptView) Draw(frame scene.Frame) {
-	width, height := frame.Size()
-	// Reserve the thumb's column even while following so paging never rewraps text.
-	if width > transcriptEntryInset {
-		width--
+	columns, height := frame.Size()
+	// Entries end as far from the edge as they start. The thumb appears in that
+	// margin, so paging never rewraps text.
+	width := columns
+	if width > 2*transcriptEntryInset {
+		width -= transcriptEntryInset
 	}
 	window := t.surface.Draw(frame.Sub(grid.Area(0, 0, width, height)))
-	t.headerTurn = t.pinnedTurn(window)
+	t.headerTurn, t.headerColumns = t.pinnedTurn(window), width-transcriptEntryInset
 	t.rowsBelow = max(0, window.Content.EndRow()-window.BodyFrom-height)
 	t.search.shown(frame, t.content, window, height)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
 		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
 			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme}
 		bar.Theme.Glyphs.ScrollTrack, bar.Theme.Muted = kit.CellGlyph{}, t.theme.Divider
-		bar.Draw(frame.View.Sub(grid.Area(width, 0, 1, height)))
+		bar.Draw(frame.View.Sub(grid.Area(columns-1, 0, 1, height)))
 	}
 	t.paintSelectionMarker(window)
 }

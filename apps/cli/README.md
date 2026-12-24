@@ -93,8 +93,9 @@ original cause and risk with the pending decision across restarts.
 ## Terminal interaction
 
 The Workbench opens in the composer. The footer names only what the next key
-can do: send or add a line while you write, queue or steer a follow-up during
-a Run, cancel it from an empty composer, or read the conversation.
+does with the draft: send it or add a line, queue or steer a follow-up during
+a Run, or read the conversation. The line above the composer shows what the
+Run is doing and how to stop it.
 Click **shortcuts** at the right of the footer, press `Ctrl+X` or use
 `/shortcuts` to open the full guide. It lists the controls for the focused
 area first. Search by key, action or area. Press `Enter` to show a brief hint
@@ -181,12 +182,13 @@ picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys,
 and `Ctrl+Home` and `Ctrl+End` select the first and last row. `Home` and
 `End` move in the search text.
 
-While a Run is active, click `[stop]` to request cancellation and keep your
-draft. The final status comes from Runtime. Click the queue count to manage
-waiting prompts or a row to edit that prompt. The status line shows the
-context size and, once a turn settles, its rounded cost. Click either one or
-run `/usage` for exact session and Runtime totals, including token and cache
-usage.
+While a Run is active, `Ctrl+C` in an empty composer requests cancellation.
+With a draft, click `[stop]` to do the same and keep your text. The final
+status comes from Runtime. Click the queue count to manage waiting prompts or
+a row to edit that prompt. Terminals shorter than 30 rows show only the next
+prompt and the current plan step. The header shows the context size, and a
+settled turn its rounded cost. Click either one or run `/usage` for exact
+session and Runtime totals, including token and cache usage.
 
 Open `/status` to read the session ID, model, approval policy and Runtime
 information.
@@ -380,8 +382,8 @@ resume following the latest output. `Tab` returns to the composer.
 #### Full reader
 
 Open the matching entry with `v` to continue a search in the reader.
-Press `F9` (configurable as `keys.live-output`) or click `live` beside
-`[stop]` to open the latest active entry without leaving your draft or moving
+Press `F9` (configurable as `keys.live-output`) or click `live` above the
+composer to open the latest active entry without leaving your draft or moving
 the transcript selection. A running shell
 opens at the tail of its output. Use `r` to review its command and
 execution details.

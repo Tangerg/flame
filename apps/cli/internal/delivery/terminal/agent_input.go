@@ -376,7 +376,8 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 
 func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	width, height := view.Size()
-	view = view.Sub(grid.Area(0, height-1, width, 1))
+	margin := textMargin(width)
+	view = view.Sub(grid.Area(margin, height-1, width-2*margin, 1))
 	d := s.dashboard
 	var hints []keyHint
 	hint := func(action keymap.Action, label string) {

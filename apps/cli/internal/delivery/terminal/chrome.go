@@ -30,8 +30,16 @@ const (
 	fractionalThousandsLimit = 10 * tokensPerThousand
 	narrowActivityWidth      = 60
 	narrowActivityMaxRows    = 4
-	contentGutter            = 2
 )
+
+// textMargin sets the rows around the composer on the columns of the text
+// inside its frame.
+func textMargin(width int) int {
+	if width < headerMinWidth {
+		return 0
+	}
+	return 2
+}
 
 const (
 	headerMinWidth   = 32
@@ -80,12 +88,13 @@ type headerFrame struct {
 	origin  entryOrigin
 	pin     image.Rectangle
 	changes image.Rectangle
+	context image.Rectangle
 }
 
-// column is the width of the transcript below. A pinned prompt keeps the look
-// and the column it has there, so it never reads as the reply's first line. While
+// column is the width of the entries below. A pinned prompt keeps the look and
+// the column it has there, so it never reads as the reply's first line. While
 // a Run waits for a decision, only that decision lets the Goal go on.
-func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, deciding bool) (shown headerFrame) {
+func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, context string, deciding bool) (shown headerFrame) {
 	width, height := view.Size()
 	if width < headerMinWidth || height <= 0 {
 		return
@@ -95,28 +104,31 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, decidi
 	}
 	theme := s.theme
 	if turn.id != 0 {
-		width = min(column, width) - contentGutter
-		view = view.Sub(grid.Area(contentGutter, 0, width, 1))
+		width = min(column, width)
+		view = view.Sub(grid.Area(0, 0, width, 1))
 		view.Fill(view.Bounds(), theme.Sunken)
 		theme = onSurface(theme, theme.Sunken)
 	}
 	available := width
-	if len(s.changes) > 0 {
-		changes := countedNoun(len(s.changes), "change")
-		if used := text.Width(changes); used+headerMinWidth <= width {
-			available -= used
-			view.Text(available, 0, changes, theme.Muted)
-			shown.changes = grid.Area(available, 0, used, 1)
-			available -= 2
+	place := func(label string) image.Rectangle {
+		used := text.Width(label)
+		if used == 0 || used+controlGap+headerMinWidth > available {
+			return image.Rectangle{}
 		}
+		area := grid.Area(available-used, 0, used, 1)
+		view.Text(area.Min.X, 0, label, theme.Muted)
+		available = area.Min.X - controlGap
+		return area
+	}
+	shown.context = place(context)
+	if len(s.changes) > 0 {
+		shown.changes = place(countedNoun(len(s.changes), "change"))
 	}
 	if turn.id != 0 {
 		first, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
 		label := append(text.Of(s.theme.Glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
 		label.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
-		pinned := image.Pt(contentGutter, 0)
-		shown.pin, shown.changes = grid.Area(0, 0, available, 1).Add(pinned), shown.changes.Add(pinned)
-		shown.origin = turn.origin
+		shown.pin, shown.origin = grid.Area(0, 0, available, 1), turn.origin
 		return
 	}
 	gap := "  " + s.theme.Glyphs.Bullet + "  "
@@ -331,6 +343,7 @@ func (a *activityView) HeightForWidth(width int) int {
 	return min(len(a.items)+1, maximum)
 }
 
+// Draw lists the steps around the active one. A single row names that step.
 func (a *activityView) Draw(view grid.View) {
 	width, height := view.Size()
 	if len(a.items) == 0 || width < activityMinWidth || height <= 0 {
@@ -341,7 +354,11 @@ func (a *activityView) Draw(view grid.View) {
 	if active >= 0 {
 		progress = fmt.Sprintf("step %d/%d", active+1, len(a.items))
 	}
-	append(text.Of("Plan", a.theme.Strong), text.Of("  "+progress, a.theme.Subtle)...).Draw(view, 0, 0)
+	heading := append(text.Of("Plan", a.theme.Strong), text.Of("  "+progress, a.theme.Subtle)...)
+	if height == 1 && active >= 0 {
+		heading = append(heading, text.Of("  "+statusLineText(a.items[active].Description), a.theme.Text)...)
+	}
+	heading.Truncate(width, a.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 
 	capacity := height - 1
 	start, end := centeredWindow(len(a.items), capacity, active)
@@ -352,8 +369,8 @@ func (a *activityView) Draw(view grid.View) {
 		if index == active {
 			style = a.theme.Text
 		}
-		x := contentGutter + view.Text(contentGutter, row, mark+" ", markStyle)
-		text.Of(item.Description, style).Truncate(max(width-x, 1), a.theme.Glyphs.Ellipsis).Draw(view, x, row)
+		line := append(text.Of(mark+" ", markStyle), text.Of(statusLineText(item.Description), style)...)
+		line.Truncate(width, a.theme.Glyphs.Ellipsis).Draw(view, 0, row)
 	}
 }
 
@@ -416,16 +433,33 @@ func (s *statusView) Reset() {
 	*s = statusView{theme: s.theme, doing: idleActivity, problem: s.problem}
 }
 
-func (a *app) liveOutputLabel() string {
-	if key := firstKey(a.keys.application, showLiveOutput); key != "" {
-		return key + " live"
+// stopControl names the key only while it stops the Run at once. With a draft
+// the same key first clears the text, which leaves the stop to a click.
+func (a *app) stopControl(clickable bool) keyHint {
+	key := firstKey(a.keys.application, cancelRun)
+	settled := a.composer.Controller().Empty() && a.composer.recall == nil
+	switch {
+	case a.runs.cancelPending():
+	case key != "" && (settled || a.operations.Active(inputPreparationOperation)):
+		return keyHint{key: key, label: "stop"}
+	case clickable:
+		return keyHint{label: "[stop]"}
 	}
-	if a.settings.UI.Mouse {
-		return "[live]"
-	}
-	return ""
+	return keyHint{}
 }
 
+func (a *app) liveControl() keyHint {
+	if key := firstKey(a.keys.application, showLiveOutput); key != "" {
+		return keyHint{key: key, label: "live"}
+	}
+	if a.settings.UI.Mouse {
+		return keyHint{label: "[live]"}
+	}
+	return keyHint{}
+}
+
+// The status row speaks only of the Run: its state, then the keys that act on
+// it. The session's facts are in the header and the draft's keys below it.
 func (a *app) statusPanel() scene.Element {
 	const openShells, openUsage keymap.Action = "shells", "usage"
 	type statusTarget struct {
@@ -452,27 +486,26 @@ func (a *app) statusPanel() scene.Element {
 				target.session = a.lifecycle.state.context
 				controls = append(controls, statusControl{target, area})
 			}
-			place := func(label string, target statusTarget) {
-				area := grid.Area(w-text.Width(label), 0, text.Width(label), 1)
-				frame.Text(area.Min.X, 0, label, a.status.theme.Muted)
-				add(area, target)
-				w = area.Min.X - 2
+			// The state keeps some cells beside each control.
+			place := func(hint keyHint, state int, target statusTarget) {
+				line := hint.line(a.status.theme)
+				used := line.Width()
+				if used == 0 || used+controlGap+state > w {
+					return
+				}
+				line.Draw(frame.View, w-used, 0)
+				add(grid.Area(w-used, 0, used, 1), target)
+				w -= used + controlGap
 			}
 			current := a.runs.conversation()
-			if w >= 24 && current.Busy() && !a.prompts.parked() {
-				if a.settings.UI.Mouse && canStop() {
-					place("[stop]", statusTarget{action: cancelRun, run: current.RunID(), condition: current.CancelCondition()})
-				}
+			if (current.Busy() || a.operations.Active(inputPreparationOperation)) && !a.prompts.parked() {
+				place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.RunID(), condition: current.CancelCondition()})
 				if entry := a.transcript.liveEntry(); entry != nil {
-					if link := a.liveOutputLabel(); link != "" && w >= text.Width(link)+24 {
-						place(link, statusTarget{action: showLiveOutput, entry: entry})
-					}
+					place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
 				}
 			}
 			if running := a.shellPicker.running(); running > 0 {
-				if label := "[" + countedNoun(running, "shell") + "]"; w >= len(label)+24 {
-					place(label, statusTarget{action: openShells})
-				}
+				place(keyHint{label: "[" + countedNoun(running, "shell") + "]"}, 24, statusTarget{action: openShells})
 			}
 			add(a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.bar.Alive()), statusTarget{action: openUsage})
 			shown.Stage(frame, controls)
@@ -514,54 +547,37 @@ func (a *app) statusPanel() scene.Element {
 	})
 }
 
-func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
+// draw returns the cells of the turn's cost. Every line starts on the text
+// column, and only a mark stands before it.
+func (s *statusView) draw(view grid.View, finding bool) (cost image.Rectangle) {
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
-		return image.Rectangle{}
+		return
 	}
-	if s.problem != "" {
-		kit.Label{Text: statusLineText(s.problem), Style: s.theme.Danger, Ellipsis: s.theme.Glyphs.Ellipsis}.Draw(view)
-		return image.Rectangle{}
-	}
-	if s.phase == statusActive {
-		// Cost waits for the settled turn; context decides whether to steer now.
-		summary := contextLabel(s.contextTokens)
+	ellipsis := s.theme.Glyphs.Ellipsis
+	switch {
+	case s.problem != "":
+		text.Of("! "+statusLineText(s.problem), s.theme.Danger).Truncate(width, ellipsis).Draw(view, 0, 0)
+	case s.phase == statusActive:
 		status := s.status
 		status.Theme = s.theme
 		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
-		space := width - status.Width() - 3
-		descendants := runningDescendantsLabel(s.theme.Glyphs, s.runningDescendants)
-		right := joinStatusLabels(descendants, summary)
-		if text.Width(right) > space {
-			right, summary = descendants, ""
+		used := min(width, status.Width()+1)
+		status.Draw(view.Sub(grid.Area(0, 0, used, 1)))
+		if label := runningDescendantsLabel(s.runningDescendants); label != "" && used+controlGap+text.Width(label) <= width {
+			view.Text(used+controlGap, 0, label, s.theme.Subtle)
 		}
-		if text.Width(right) > space {
-			right = ""
-		}
-		available := width
-		if right != "" {
-			available -= text.Width(right) + 2
-			view.Text(available+2, 0, right, s.theme.Muted)
-		}
-		status.Draw(view.Sub(grid.Area(0, 0, min(available, status.Width()+1), 1)))
-		return usageArea(width, summary)
-	}
-	// The search bar reports its own count, so it replaces notices as well.
-	left := s.runState()
-	if s.notice != "" && !finding {
-		left = text.Of(statusLineText(s.notice), s.theme.Muted)
-	}
-	// Keep the result legible in narrow panes. The usage reader retains the
-	// exact cost even when the summary no longer has room for it.
-	summary := s.usageSummary()
-	if space := min(width/2, width-left.Width()-2); text.Width(summary) > space {
-		summary = contextLabel(s.contextTokens)
-		if text.Width(summary) > space {
-			summary = ""
+	case s.notice != "" && !finding:
+		// The search bar reports its own count, so it replaces notices as well.
+		text.Of("  "+statusLineText(s.notice), s.theme.Muted).Truncate(width, ellipsis).Draw(view, 0, 0)
+	default:
+		used := s.runState().Truncate(width, ellipsis).Draw(view, 0, 0)
+		if summary := s.usageSummary(); summary != "" && used > 0 && used+2+text.Width(summary) <= width {
+			cost = grid.Area(used+2, 0, text.Width(summary), 1)
+			view.Text(cost.Min.X, 0, summary, s.theme.Subtle)
 		}
 	}
-	kit.Split{Start: left, End: text.Of(summary, s.theme.Subtle), Gap: 2, Ellipsis: s.theme.Glyphs.Ellipsis}.Draw(view)
-	return usageArea(width, summary)
+	return
 }
 
 func (s *statusView) runState() text.Line {
@@ -576,11 +592,11 @@ func (s *statusView) runState() text.Line {
 		state = text.Of("! "+label, s.theme.Danger)
 	default:
 		if s.phase == statusFailed {
-			return text.Of(label, s.theme.Danger)
+			return text.Of("! "+label, s.theme.Danger)
 		} else if s.doing == idleActivity {
 			return nil
 		}
-		return text.Of(label, s.theme.Muted)
+		return text.Of("  "+label, s.theme.Muted)
 	}
 	if s.usage.Duration > 0 {
 		state = append(state, text.Of("  "+format.Duration(s.usage.Duration), s.theme.Subtle)...)
@@ -588,24 +604,22 @@ func (s *statusView) runState() text.Line {
 	return state
 }
 
-func usageArea(width int, summary string) image.Rectangle {
-	used := text.Width(summary)
-	return grid.Area(width-used, 0, used, 1)
-}
-
 func (s *statusView) usageSummary() string {
-	tokens, context := s.usage.Tokens, contextLabel(s.contextTokens)
-	if context == "" && tokens.Cost == nil {
-		return compactUsageLabel(s.usage, s.theme.Glyphs)
+	tokens := s.usage.Tokens
+	if s.outcome.Kind == "" || s.usage.Empty() {
+		return ""
 	}
-	var cost, completeness string
-	if tokens.Cost != nil {
-		cost = format.Cost(*tokens.Cost)
+	if tokens.Cost == nil {
+		if tokens.Completeness == protocol.UsageComplete {
+			return ""
+		}
+		return "usage " + string(tokens.Completeness)
 	}
-	if !s.usage.Empty() && tokens.Completeness != protocol.UsageComplete {
-		completeness = string(tokens.Completeness)
+	cost := format.Cost(*tokens.Cost)
+	if tokens.Completeness != protocol.UsageComplete {
+		cost += " " + string(tokens.Completeness)
 	}
-	return joinStatusLabels(context, cost, completeness)
+	return cost
 }
 
 func outcomeStyle(theme kit.Theme, outcome runoutcome.Kind) grid.Style {
@@ -627,11 +641,11 @@ func (s *statusView) setRunningDescendants(count int) {
 	s.runningDescendants = max(count, 0)
 }
 
-func runningDescendantsLabel(glyphs kit.Glyphs, count int) string {
+func runningDescendantsLabel(count int) string {
 	if count <= 0 {
 		return ""
 	}
-	return glyphs.Bullet + " " + countedNoun(count, "subagent") + " active"
+	return countedNoun(count, "subagent") + " active"
 }
 
 func joinStatusLabels(labels ...string) string {
@@ -713,14 +727,16 @@ func outcomeActivity(outcome conversation.Outcome) string {
 
 func (s *statusView) beginRun(label string) {
 	s.usage = conversation.Usage{}
-	s.contextTokens = ""
 	s.elapsed = ""
 	s.active(label)
 }
 
 func (s *statusView) observeRun(run conversation.Run) {
 	s.usage = run.Usage.Clone()
-	s.contextTokens = run.ContextTokens
+	// A new Run starts from the context that the last one left.
+	if run.ContextTokens != "" {
+		s.contextTokens = run.ContextTokens
+	}
 }
 
 func (s *statusView) active(label string) {

@@ -68,7 +68,7 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 		{area: commandCategoryComposer, action: base.Redo, description: "redo an edit", keys: keys.editor},
 		{area: commandCategoryComposer, action: toggleMultiline, description: "toggle multiline input", keys: applicationKeys},
 		{area: commandCategoryComposer, action: steerPrompt, description: "steer the current run with this draft", keys: applicationKeys},
-		{area: commandCategoryComposer, action: cancelRun, description: "clear draft or cancel active run", keys: applicationKeys},
+		{area: commandCategoryComposer, action: cancelRun, description: "clear draft or stop the run", keys: applicationKeys},
 		{area: commandCategoryComposer, action: historyPrevious, description: "recall previous prompt", keys: applicationKeys},
 		{area: commandCategoryComposer, action: historyNext, description: "recall next prompt", keys: applicationKeys},
 		{area: commandCategoryComposer, action: promptHistory, description: "search prompt history", keys: applicationKeys},

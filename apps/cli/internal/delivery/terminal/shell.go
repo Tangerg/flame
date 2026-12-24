@@ -16,7 +16,7 @@ const (
 	promptPaneMaxRows   = composerMaxRows + 2
 	compactShellColumns = 80
 	wideShellColumns    = 160
-	spacedPromptRows    = 24
+	spacedShellRows     = 24
 	tallShellRows       = 30
 	shellGutters        = 4
 	sidebarGap          = 2
@@ -170,7 +170,7 @@ func (a *app) headerPanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.header.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			header := a.header.draw(frame.View, a.transcript.headerTurn, a.transcript.content.Layout().Width(), a.prompts.review != nil)
+			header := a.header.draw(frame.View, a.transcript.headerTurn, a.transcript.headerColumns, contextLabel(a.status.contextTokens), a.prompts.review != nil)
 			header.session = a.lifecycle.state.context
 			shown.Stage(frame, header)
 		},
@@ -180,12 +180,12 @@ func (a *app) headerPanel() scene.Element {
 				return event.Result(false)
 			}
 			type headerTarget struct {
-				session *sessionContextLease
-				changes bool
-				origin  entryOrigin
+				session          *sessionContextLease
+				changes, context bool
+				origin           entryOrigin
 			}
 			target, _ := event.Read(&shown, func(header headerFrame) headerTarget {
-				target := headerTarget{session: header.session, changes: mouse.Pos.In(header.changes)}
+				target := headerTarget{session: header.session, changes: mouse.Pos.In(header.changes), context: mouse.Pos.In(header.context)}
 				if mouse.Pos.In(header.pin) {
 					target.origin = header.origin
 				}
@@ -196,6 +196,9 @@ func (a *app) headerPanel() scene.Element {
 				return event.Result(true)
 			case target.changes:
 				a.showWorkspaceChanges()
+				return event.Result(true)
+			case target.context:
+				a.runCommand("usage", "", func() {})
 				return event.Result(true)
 			case target.origin.block != "":
 				a.goToTurn(target.origin)
@@ -280,29 +283,35 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	space = bounds.Size()
 	// Reserve the editor and some conversation before allocating optional rows.
 	const conversationMinRows = 3
+	margin := textMargin(space.X)
+	inner := space.X - 2*margin
 	headerRows, queueRows, planRows := 0, 0, 0
 	if !density.hidesOptionalPanes() {
-		headerRows = items[header].Element.Measure(layout.Down, space.X)
-		queueRows = items[queue].Element.Measure(layout.Down, space.X)
+		headerRows = items[header].Element.Measure(layout.Down, inner)
+		queueRows = items[queue].Element.Measure(layout.Down, inner)
 		if !wide {
-			planRows = items[plan].Element.Measure(layout.Down, space.X)
+			planRows = items[plan].Element.Measure(layout.Down, inner)
+		}
+		// Without room for gaps, a list would read as part of the conversation.
+		if space.Y < tallShellRows {
+			queueRows, planRows = min(queueRows, 1), min(planRows, 1)
 		}
 	}
-	// The composer gets breathing room first; taller shells also frame the
-	// workbench and separate its other regions.
-	promptGap, gap, chatGap := 0, 0, 1
-	if density.hidesOptionalPanes() {
-		chatGap = 0
-	}
-	if space.Y >= spacedPromptRows && !density.hidesOptionalPanes() {
-		promptGap = 1
-	}
-	if space.Y >= tallShellRows && !density.hidesOptionalPanes() {
-		gap = 1
+	// The composer and the text get breathing room first; taller shells also
+	// frame the workbench and separate its other regions.
+	textGap, gap, chatGap := 0, 0, 0
+	if !density.hidesOptionalPanes() {
+		chatGap = 1
+		if space.Y >= spacedShellRows {
+			textGap = 1
+		}
+		if space.Y >= tallShellRows {
+			gap = 1
+		}
 	}
 	hintRows := 0
 	if !finding && !density.usesMinimalPrompt() {
-		hintRows = 1 + promptGap
+		hintRows = 1 + textGap
 	}
 	// Optional panels keep their own distance from the status.
 	if queueRows > 0 {
@@ -311,14 +320,14 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	if planRows > 0 {
 		planRows += gap
 	}
-	statusRows, covered := 1+promptGap, s.covered
-	if finding || space.Y-covered < headerRows+2*gap+chatGap+conversationMinRows {
+	statusRows, covered := 1+textGap, s.covered
+	if finding || space.Y-covered < headerRows+gap+textGap+chatGap+conversationMinRows {
 		covered = 0
 	}
 	if covered > 0 {
-		queueRows, planRows, statusRows, promptGap, hintRows = 0, 0, 0, 0, 0
+		queueRows, planRows, statusRows, hintRows = 0, 0, 0, 0
 	}
-	budget := space.Y - headerRows - queueRows - 1 - hintRows - promptGap - 3*gap - chatGap - conversationMinRows
+	budget := space.Y - headerRows - queueRows - statusRows - hintRows - textGap - 2*gap - chatGap - conversationMinRows
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
 	editor := layout.Fixed(1)
 	if finding {
@@ -342,9 +351,11 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	for i, area := range (layout.Flow{Axis: layout.Down}).Rects(body.Size(), slots) {
 		areas[i] = area.Add(body.Min)
 	}
-	areas[chat].Min.Y += gap
+	areas[chat].Min.Y += textGap
 	areas[chat].Max.Y -= chatGap
-	areas[status].Max.Y -= promptGap
+	if statusRows > 0 {
+		areas[status].Max.Y -= textGap
+	}
 	if queueRows > 0 {
 		areas[queue].Max.Y -= gap
 	}
@@ -360,6 +371,10 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		split := body.Max.X - max(sidebarColumns, body.Dx()-readingColumns-sidebarGap)
 		areas[chat].Max.X = split - sidebarGap
 		areas[sidebar] = image.Rect(split, body.Min.Y, body.Max.X, body.Max.Y)
+	}
+	for _, i := range []int{plan, queue, status, hints, header} {
+		areas[i].Min.X += margin
+		areas[i].Max.X -= margin
 	}
 	if finding {
 		return areas

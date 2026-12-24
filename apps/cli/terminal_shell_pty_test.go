@@ -49,7 +49,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "follow the build log\r")
 	waitForVisibleTerminalText(t, session, "╭─Approve ", "Build the workspace", "1. Allow once")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "compile running", "link ready", "进度 25%", "ctrl+c cancel", "f9 live")
+	screen := waitForVisibleTerminalText(t, session, "compile running", "link ready", "进度 25%", "ctrl+c stop", "f9 live")
 	rows := strings.Join(screen.Rows(), "\n")
 	for _, unwanted := range []string{"[32m", "obsolete progress", "discarded"} {
 		if strings.Contains(rows, unwanted) {
@@ -235,7 +235,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 		waitForVisibleTerminalText(t, session, "Deny once", "manual review")
 	}
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "f9 live", "ctrl+c cancel")
+	waitForVisibleTerminalText(t, session, "f9 live", "ctrl+c stop")
 	writeTerminalInput(t, session, "校对 e\u0301 ▪️ 🧑‍💻\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "esc deselect")
 	writeTerminalInput(t, session, "\x1b[20~")
