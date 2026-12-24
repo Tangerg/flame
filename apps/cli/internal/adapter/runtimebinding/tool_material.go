@@ -159,24 +159,7 @@ type skillPage struct {
 }
 
 type delegatedReply struct {
-	ModelResponse struct {
-		Message struct {
-			Parts []struct {
-				Kind string `json:"kind"`
-				Text string `json:"text"`
-			} `json:"parts"`
-		} `json:"message"`
-	} `json:"model_response"`
-}
-
-func (r delegatedReply) text() string {
-	var reply []string
-	for _, part := range r.ModelResponse.Message.Parts {
-		if part.Kind == "text" && part.Text != "" {
-			reply = append(reply, part.Text)
-		}
-	}
-	return strings.Join(reply, "\n\n")
+	Reply string `json:"reply"`
 }
 
 func planProgress(steps []planworkflow.Step) string {
@@ -239,8 +222,8 @@ func projectToolResult(call *conversation.ToolCall) error {
 			return nil
 		}
 	case builtin.DelegateTask:
-		if reply, ok := decodeBuiltin[delegatedReply](call.ResultJSON); ok && reply.text() != "" {
-			call.Output = reply.text()
+		if result, ok := decodeBuiltin[delegatedReply](call.ResultJSON); ok && result.Reply != "" {
+			call.Output = result.Reply
 			return nil
 		}
 	case builtin.GetGoal, builtin.CreateGoal:

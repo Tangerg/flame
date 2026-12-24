@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -181,9 +182,15 @@ type completeAllDelegatesScript struct{ calls *atomic.Int32 }
 func (s completeAllDelegatesScript) Call(_ context.Context, request *chat.Request) (*chat.Response, error) {
 	s.calls.Add(1)
 	for _, message := range request.Messages {
-		if message.Role == chat.RoleTool {
-			return completedWithUsage("all done"), nil
+		if message.Role != chat.RoleTool {
+			continue
 		}
+		for _, part := range message.Parts {
+			if received := string(part.ToolResult.Output.Details); received != `{"reply":"child completed"}` {
+				return nil, fmt.Errorf("the caller received %s", received)
+			}
+		}
+		return completedWithUsage("all done"), nil
 	}
 	for _, message := range request.Messages {
 		if message.Role == chat.RoleUser && strings.Contains(message.Text(), "finish child") {

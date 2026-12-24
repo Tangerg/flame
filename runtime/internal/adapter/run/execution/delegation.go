@@ -1,6 +1,9 @@
 package execution
 
 import (
+	"errors"
+	"strings"
+
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/agent/workflow"
@@ -15,7 +18,7 @@ func compileDelegatedInteraction(
 	inner scoperun.Program[interaction.Input, interaction.Output],
 	instructions []corechat.Message,
 	options corechat.Options,
-) (scoperun.Program[delegateInput, interaction.Output], error) {
+) (scoperun.Program[delegateInput, delegateOutput], error) {
 	return workflow.Adapt(build, workflow.AdaptConfig{
 		Name: name, Description: delegateDescription, Revision: revision,
 		Configuration: struct {
@@ -26,7 +29,22 @@ func compileDelegatedInteraction(
 		messages := cloneChatMessages(instructions)
 		messages = append(messages, corechat.NewUserMessage(corechat.NewTextPart(task.Instructions)))
 		return interaction.Input{Messages: messages, Options: options.Clone()}, nil
-	}, func(output interaction.Output) (interaction.Output, error) {
-		return output, nil
-	})
+	}, reportToCaller)
+}
+
+func reportToCaller(output interaction.Output) (delegateOutput, error) {
+	if output.ModelResponse == nil {
+		return delegateOutput{DirectToolResults: output.DirectToolResults}, nil
+	}
+	var reply strings.Builder
+	for _, part := range output.ModelResponse.Message.Parts {
+		switch part.Kind {
+		case corechat.PartText, corechat.PartRefusal:
+			reply.WriteString(part.Text)
+		}
+	}
+	if strings.TrimSpace(reply.String()) == "" {
+		return delegateOutput{}, errors.New("answered without text")
+	}
+	return delegateOutput{Reply: reply.String()}, nil
 }

@@ -182,14 +182,13 @@ func (s *directAnswerScript) checkDelegatedResults(request *chat.Request) (*chat
 
 func delegatedDirectResults(result *chat.ToolResult) ([]chat.ToolResult, error) {
 	var output struct {
-		ModelResponse     *chat.Response    `json:"model_response"`
+		Reply             string            `json:"reply"`
 		DirectToolResults []chat.ToolResult `json:"direct_tool_results"`
-		ModelCalls        uint64            `json:"model_calls"`
 	}
 	if err := json.Unmarshal(result.Output.Details, &output); err != nil {
 		return nil, err
 	}
-	if output.ModelResponse != nil || len(output.DirectToolResults) == 0 || output.ModelCalls != 2 {
+	if output.Reply != "" || len(output.DirectToolResults) == 0 {
 		return nil, fmt.Errorf("delegated completion changed: %+v", output)
 	}
 	return output.DirectToolResults, nil
