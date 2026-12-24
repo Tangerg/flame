@@ -365,7 +365,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         source: { workspaceId: await fixture.resolveWorkspaceId(source) },
         base: "HEAD",
       };
-      await expect(first.commands.create(request)).resolves.toBe(false);
+      await expect(first.commands.create(request)).resolves.toBeUndefined();
       expect(first.commands.snapshot()).toMatchObject({
         phase: "unconfirmed",
         operation: "create",
@@ -384,11 +384,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       commands.restorePending();
       expect(commands.snapshot()).toMatchObject({ phase: "unconfirmed", operation: "create" });
       const sent = originalKeys.length;
-      await expect(commands.create(request)).resolves.toBe(false);
+      await expect(commands.create(request)).resolves.toBeUndefined();
       expect(originalKeys).toHaveLength(sent);
       deliverReceipts = true;
-      await expect(commands.recover()).resolves.toBe(true);
-      expect(commands.snapshot()).toEqual({ phase: "committed", operation: "create" });
+      await expect(commands.recover()).resolves.toMatchObject({ id: worktree.id });
+      expect(commands.snapshot()).toEqual({ phase: "idle" });
       expect(originalKeys).toHaveLength(1);
       expect(recoveredKeys).toEqual(originalKeys);
       expect(new Set(originalKeys).size).toBe(1);
@@ -401,14 +401,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       expect(handoff.target.head).toBe(worktree.baseCommit);
       await expect(
         commands.apply({ preview: handoff.preview, digest: handoff.digest }),
-      ).resolves.toBe(true);
-      expect(commands.snapshot()).toEqual({ phase: "committed", operation: "apply" });
+      ).resolves.toMatchObject({ id: worktree.id });
+      expect(commands.snapshot()).toEqual({ phase: "idle" });
       expect((await git("show", `:${file}`)).stdout).toBe(change);
       await writeFile(recoveredPath, baseline);
       const present = (await catalog()).items.find((item) => item.id === worktree.id);
       if (!present) throw new Error("handoff lost the task");
-      await expect(commands.release(taskKey(present))).resolves.toBe(true);
-      expect(commands.snapshot()).toEqual({ phase: "committed", operation: "release" });
+      await expect(commands.release(taskKey(present))).resolves.toMatchObject({ id: worktree.id });
+      expect(commands.snapshot()).toEqual({ phase: "idle" });
       await nextInvalidation(events, "tasks");
       expect((await catalog()).items).toEqual([]);
     } finally {
@@ -487,10 +487,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
           const preview = await tasks.previewHandoff(taskKey(task));
           await expect(
             commands.apply({ preview: preview.preview, digest: preview.digest }),
-          ).resolves.toBe(false);
+          ).resolves.toBeUndefined();
           expect((await git("show", `:${file}`)).stdout).toBe(change);
         } else {
-          await expect(commands.release(taskKey(task))).resolves.toBe(false);
+          await expect(commands.release(taskKey(task))).resolves.toBeUndefined();
           await expect(stat(taskPath)).rejects.toMatchObject({ code: "ENOENT" });
         }
         expect(commands.snapshot()).toMatchObject({ phase: "unconfirmed", operation });
@@ -506,8 +506,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         try {
           restored.restorePending();
           expect(restored.snapshot()).toMatchObject({ phase: "unconfirmed", operation });
-          await expect(restored.recover()).resolves.toBe(true);
-          expect(restored.snapshot()).toEqual({ phase: "committed", operation });
+          await expect(restored.recover()).resolves.toMatchObject({ id: task.id });
+          expect(restored.snapshot()).toEqual({ phase: "idle" });
           expect(receipts).toEqual([original]);
           expect(checked).toEqual([original]);
           expect(storage.size).toBe(0);

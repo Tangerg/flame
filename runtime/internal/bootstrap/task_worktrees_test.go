@@ -142,13 +142,17 @@ exec %q "$@"
 		t.Helper()
 		return r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", setup), key).(*protocol.TaskTree)
 	}
-	a := create(fixtureCommandKey("worktree-create-a"), "printf ready > setup.marker")
+	var setup string
+	if sandbox.Available() {
+		setup = "printf ready > setup.marker"
+	}
+	a := create(fixtureCommandKey("worktree-create-a"), setup)
 	b := create(fixtureCommandKey("worktree-create-b"), "")
 	unused := create("worktree-create-unused", "")
 	if !a.Available || !b.Available || a.BaseCommit != base || b.BaseCommit != base || a.WorkspaceID == b.WorkspaceID {
 		t.Fatalf("task worktrees did not reserve separate directories at %s: %+v %+v", base, a, b)
 	}
-	if sandbox.Available() {
+	if setup != "" {
 		if a.Setup == nil || a.Setup.ExitCode == nil || *a.Setup.ExitCode != 0 {
 			t.Fatalf("task setup did not finish in the managed workspace: %+v", a.Setup)
 		}
