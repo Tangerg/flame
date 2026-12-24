@@ -7,7 +7,6 @@ import {
   type FailureData,
   type ResolveWorkspaceRequest,
   type Workspace,
-  type MCPServer,
   type Diff,
   type GetDiffRequest,
   type ListChangesRequest,
@@ -17,6 +16,15 @@ import {
   type GetCommandRequest,
   type Receipt,
   type GetModelRoleRequest,
+  type ListMCPToolsRequest,
+  type MCPAuthorizationRequest,
+  type MCPServerDraft,
+  type MCPServerTarget,
+  type PutRuleRequest,
+  type RemoveRuleRequest,
+  type SetMCPToolExposureRequest,
+  type TestMCPServerRequest,
+  type UpdateMCPServerRequest,
   type ListModelsRequest,
   type ListRunsRequest,
   type SessionCard,
@@ -72,9 +80,9 @@ import {
   type VisualFileWatchState,
 } from "./fileWatchSnapshot";
 import { visualUsage } from "./usageSnapshot";
-import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
 import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import { VisualSkills, type VisualSkillState } from "./skillArchive";
+import { VisualMcp, type VisualMcpState } from "./mcpArchive";
 import { VisualMemory, type VisualMemoryState } from "./memoryArchive";
 import { type VisualArchiveState, VisualUsageReports } from "./usageReportArchive";
 
@@ -84,7 +92,7 @@ interface VisualRuntimeFacts {
   capabilities: ServerCapabilities;
   approval: Policy;
   models: VisualModelFacts;
-  mcpServers: MCPServer[];
+  mcp: VisualMcp;
   skills: VisualSkills;
   sessionCatalog: readonly SessionCard[];
   worktrees?: VisualWorktrees;
@@ -103,15 +111,7 @@ function recordedWorktrees({ worktrees }: VisualRuntimeFacts): VisualWorktrees {
 }
 
 // Mutations the recorded Runtime refuses so a screen shows its failure path.
-const REFUSED_METHODS: ReadonlySet<string> = new Set([
-  "models.setRole",
-  "mcp.test",
-  "mcp.create",
-  "mcp.update",
-  "mcp.delete",
-  "mcp.reconnect",
-  "mcp.setExposure",
-]);
+const REFUSED_METHODS: ReadonlySet<string> = new Set(["models.setRole"]);
 
 type RecordedResponse = (
   params: unknown,
@@ -298,32 +298,18 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     return { items: models.models.filter((model) => model.provider === provider) };
   },
   "models.role": (params, { models }) => models[(params as GetModelRoleRequest).role],
-  "mcp.servers": (_, { mcpServers }) => ({ items: mcpServers }),
-  "host.executables": (_, { mcpServers }) => ({
-    items: mcpServers.flatMap((server) =>
-      server.connection.transport === "stdio" ? [server.connection.executable] : [],
-    ),
-  }),
-  "tools.list": () => ({ items: [] }),
-  "mcp.tools": (params) => {
-    const { serverId } = params as { serverId: string };
-    const id = "visual-mcp-read";
-    const name = "read_workspace_files";
-    return {
-      items: [
-        {
-          id,
-          serverId,
-          name,
-          description: "Read files from the current workspace without changing them.",
-          modelName: name,
-          conflicts: [],
-          available: true,
-          exposure: { serverId, toolId: id, version: "v1", enabled: true, effective: true },
-        },
-      ],
-    };
-  },
+  "host.executables": (_, { mcp }) => mcp.programs(),
+  "tools.list": (_, { mcp }) => mcp.catalog(),
+  "mcp.servers": (_, { mcp }) => mcp.servers(),
+  "mcp.tools": (params, { mcp }) => mcp.tools((params as ListMCPToolsRequest).serverId ?? ""),
+  "mcp.test": (params, { mcp }) => mcp.test(params as TestMCPServerRequest),
+  "mcp.create": (params, { mcp }) => mcp.create(params as MCPServerDraft),
+  "mcp.update": (params, { mcp }) => mcp.update(params as UpdateMCPServerRequest),
+  "mcp.delete": (params, { mcp }) => mcp.delete(params as MCPServerTarget),
+  "mcp.reconnect": (params, { mcp }) => mcp.reconnect(params as MCPServerTarget),
+  "mcp.setExposure": (params, { mcp }) => mcp.setExposure(params as SetMCPToolExposureRequest),
+  "mcp.authorize": (params, { mcp }) => mcp.authorize(params as MCPServerTarget),
+  "mcp.authorization": (params, { mcp }) => mcp.authorization(params as MCPAuthorizationRequest),
   "plugins.list": () => ({ items: VISUAL_PACKAGES.map((row) => row.installation) }),
   "plugins.release": (params) => {
     const selected = params as import("@flame/runtime-client/wire").ReleaseID;
@@ -336,7 +322,9 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     return record.release;
   },
   "bindings.roles": () => ({ items: VISUAL_PLUGIN_PROVIDERS }),
-  "rules.list": () => structuredClone(VISUAL_APPROVAL_RULES),
+  "rules.list": (_, { mcp }) => mcp.rules(),
+  "rules.put": (params, { mcp }) => mcp.putRule(params as PutRuleRequest),
+  "rules.remove": (params, { mcp }) => mcp.removeRule(params as RemoveRuleRequest),
   "policy.get": (_, { approval }) => ({ ...approval }),
   "policy.effective": (_, { approval }) => visualMode(approval),
   "policy.setMode": (params, { approval }) => {
@@ -368,7 +356,7 @@ export function createVisualRuntimeTransport(
   configuration: {
     failUsageRefresh?: boolean;
     modelFacts?: VisualModelFacts;
-    mcpServers?: MCPServer[];
+    mcp?: VisualMcpState;
     skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
     sessionCatalog?: readonly SessionCard[];
@@ -381,7 +369,6 @@ export function createVisualRuntimeTransport(
   const transport = createMemoryTransport();
   const comparisons = new Map<string, Diff>();
   const models = structuredClone(configuration.modelFacts ?? VISUAL_MODEL_FACTS);
-  const mcpServers = structuredClone(configuration.mcpServers ?? []);
   const unanswered = new Map<string, CommandLookup>();
   const watches = new Map<
     TransportRequest["id"],
@@ -389,7 +376,10 @@ export function createVisualRuntimeTransport(
   >();
   const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
-  const publish = (name: "workspace" | "contribution" | "tasks" | "skills", source?: Source) => {
+  const publish = (
+    name: "workspace" | "contribution" | "tasks" | "skills" | "mcp" | "policy",
+    source?: Source,
+  ) => {
     for (const [rpcId, watch] of watches) {
       if (watch.signal?.aborted) continue;
       for (const topic of watch.topics) {
@@ -434,6 +424,7 @@ export function createVisualRuntimeTransport(
     publish("contribution", VISUAL_MEMORY_BINDING),
   );
   const skills = new VisualSkills(configuration.skills ?? {}, () => publish("skills"));
+  const mcp = new VisualMcp(configuration.mcp, publish);
   const backends = new Map<string, { call(request: CallPluginRequest): unknown }>([
     [VISUAL_MEMORY_BINDING.installationId, memory],
     [VISUAL_SCHEDULES_BINDING.installationId, schedules],
@@ -479,7 +470,7 @@ export function createVisualRuntimeTransport(
         capabilities,
         approval,
         models,
-        mcpServers,
+        mcp,
         skills,
         sessionCatalog:
           configuration.sessionCatalog ?? (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),

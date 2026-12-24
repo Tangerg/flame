@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { parseJSON } from "@frame/sdk/json";
 import { validateWire } from "@flame/runtime-client/validation";
-import {
-  MAXIMUM_MCP_HANDSHAKE_MS,
-  type MCPTransport,
+import type {
+  Executable,
+  MCPServerDraft,
+  MCPTransport,
 } from "@flame/runtime-client/wire";
-import type { MCPServerDraft, Executable } from "@flame/runtime-client/wire";
 import { executableRef, setSlots } from "./model";
+import { defaultHandshakeMs, positiveHandshakeMs } from "./timeout";
 
 export interface LaunchSelection {
   executable?: Executable;
@@ -18,7 +19,6 @@ interface ImportEntry {
   draft(selection?: LaunchSelection): MCPServerDraft;
 }
 
-import { defaultHandshakeMs, positiveHandshakeMs } from "./timeout";
 const envSchema = z
   .union([z.record(z.string(), z.string()), z.array(z.string())])
   .optional()
@@ -91,11 +91,7 @@ export type McpImportIssue =
   | { readonly kind: "command"; readonly server: string }
   | { readonly kind: "launch"; readonly server: string }
   | { readonly kind: "url"; readonly server: string }
-  | {
-      readonly kind: "timeout";
-      readonly server: string;
-      readonly maximum: number;
-    }
+  | { readonly kind: "timeout"; readonly server: string }
   | { readonly kind: "empty" };
 
 export class McpImportError extends Error {
@@ -145,13 +141,8 @@ export function parseMcpImport(text: string): ImportEntry[] {
       s.timeout === undefined
         ? defaultHandshakeMs
         : positiveHandshakeMs(s.timeout);
-    if (handshakeMs === undefined) {
-      throw new McpImportError({
-        kind: "timeout",
-        server: name,
-        maximum: MAXIMUM_MCP_HANDSHAKE_MS,
-      });
-    }
+    if (handshakeMs === undefined)
+      throw new McpImportError({ kind: "timeout", server: name });
     const base = { name, enabled: true, handshakeMs };
     const checked = (
       connection: MCPServerDraft["connection"],

@@ -272,9 +272,7 @@ const styles = stylex.create({
     columnGap: space.s4,
     rowGap: space.s2,
     minWidth: 0,
-  },
-  // Closer to its rows, which bring their own space, than to the controls above.
-  compactSectionHead: {
+    // Closer to its rows, which bring their own space, than to what is above.
     marginBlockEnd: {
       default: null,
       ':has(+ [data-slot="record-list"] > :first-child:not([data-slot="disclosure"]))': `calc(-1 * ${layout.rowPadding})`,
@@ -831,7 +829,6 @@ export function PanelSection({
   actions?: ReactNode;
 }) {
   const Tag = useHeadingTag();
-  const compact = useContext(PanelHostContext) === "compact";
   const styled = stylex.props(styles.section);
   return (
     <section
@@ -840,12 +837,7 @@ export function PanelSection({
       className={clsx(styled.className, className)}
     >
       {title && (
-        <div
-          {...stylex.props(
-            styles.sectionHead,
-            compact && styles.compactSectionHead,
-          )}
-        >
+        <div {...stylex.props(styles.sectionHead)}>
           <div {...stylex.props(styles.sectionCopy)}>
             <Tag {...stylex.props(styles.sectionHeading, type.uiSm)}>
               {title}

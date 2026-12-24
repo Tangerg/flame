@@ -17,6 +17,7 @@ import { isVisualFileWatchState } from "./fileWatchSnapshot";
 import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
+import { isVisualMcpState } from "./mcpArchive";
 import { isVisualSkillState } from "./skillArchive";
 import { isVisualMemoryState } from "./memoryArchive";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -255,6 +256,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       };
     };
 
+    const requestedMcp = () => {
+      const requested = query.get("mcp");
+      return isVisualMcpState(requested) ? requested : undefined;
+    };
+
     const requestedScheduleCommand = () => {
       const requested = query.get("schedules");
       return isVisualScheduleCommand(requested) ? requested : undefined;
@@ -284,48 +290,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
               : undefined,
         skills: requestedSkills(),
         memory: requestedMemory(),
-        mcpServers: query.has("mcp-transport")
-          ? [
-              {
-                id: "visual-mcp",
-                origin: "user",
-                editable: true,
-                enabled: true,
-                description: "",
-                name: query.has("long-mcp")
-                  ? "workspace-permissions-toolserver"
-                  : "workspace-tools",
-                version: "visual-mcp-revision",
-                connection:
-                  query.get("mcp-transport") === "http"
-                    ? {
-                        transport: "http",
-                        url: "https://example.invalid/mcp",
-                        authorization: { configured: true },
-                      }
-                    : {
-                        transport: "stdio",
-                        executable: {
-                          id: "visual-program",
-                          version: "v1",
-                          enabled: true,
-                          label: "npx",
-                        },
-                      },
-                handshakeMs: 30000,
-                ...(query.has("long-mcp")
-                  ? {
-                      state: "failed" as const,
-                      problem: {
-                        code: "mcp_configuration_failed",
-                        message: "Configuration failed",
-                        recovery: "review" as const,
-                      },
-                    }
-                  : { state: "ready" as const, toolCount: 1 }),
-              },
-            ]
-          : undefined,
+        mcp: requestedMcp(),
       });
       const client = createFlameClient(transport, { capabilities: () => capabilities });
       await loadPluginsForTest(

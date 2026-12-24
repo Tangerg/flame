@@ -1,136 +1,107 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
-import { FormField, FormRow, Select, type SelectOption } from "@flame/ui";
+import { FormField, FormRow, Select } from "@flame/ui";
 import type { MCPSettings } from "./settings";
 import type { LaunchSelection } from "./import";
-import { ReadStatus } from "./feedback";
+import { ReadFailure } from "./feedback";
 
-function Picker({
-  label,
-  hint,
-  error,
-  value,
-  choices,
-  busy,
-  onChange,
-}: {
-  label: string;
-  hint?: ReactNode;
-  error?: ReactNode;
-  value: string;
-  choices: SelectOption<string>[];
-  busy: boolean;
-  onChange: (key: string) => void;
-}) {
-  return (
-    <FormField label={label} hint={hint} error={error}>
-      <Select
-        disabled={busy}
-        value={value}
-        onValueChange={onChange}
-        options={choices}
-      />
-    </FormField>
-  );
-}
+const NO_FOLDER = "";
 
+/** The program the Runtime may start, and the folder it starts in. */
 export function LaunchPicker({
   context,
   settings,
   t,
   selection,
   error,
-  busy,
+  disabled,
   onChange,
 }: {
   context: WorkbenchContext;
   settings: MCPSettings;
   t: Translate;
   selection: LaunchSelection;
-  error?: ReactNode;
-  busy: boolean;
-  onChange: (selection: LaunchSelection) => void;
+  error?: string | false;
+  disabled: boolean;
+  onChange(selection: LaunchSelection): void;
 }) {
   const { launch } = useSyncExternalStore(
     settings.subscribe,
     settings.getSnapshot,
   );
-  const { programs, workspaces } = launch.data ?? {
-    programs: [],
-    workspaces: [],
-  };
-  const selected = programs.find(
-    (p) =>
-      p.id === selection.executable?.id &&
-      p.version === selection.executable.version,
-  );
-  const available = programs.some((p) => p.enabled);
+  const load = useEffectEvent(() => settings.readLaunch(context));
+  useEffect(() => load(), [settings, context.signal]);
+  const { executable, workspaceId = NO_FOLDER } = selection;
+  const programs = launch.data?.programs ?? [];
+  const folders = (launch.data?.workspaces ?? [])
+    .filter(({ state }) => state === "ready")
+    .map(({ id, root }) => ({ value: id, label: root.hostPath ?? root.label }));
+  const isListed = folders.some(({ value }) => value === workspaceId);
   const none =
-    launch.phase === "ready" && !available && t("mcp.form.program.none");
-  const ready = workspaces.filter((workspace) => workspace.state === "ready");
-  const root = ready.find((w) => w.id === selection.workspaceId);
+    launch.data &&
+    !programs.some(({ enabled }) => enabled) &&
+    t("mcp.form.executable.none");
   return (
     <>
-      <ReadStatus
+      <ReadFailure
         read={launch}
         t={t}
         retry={() => settings.readLaunch(context)}
       />
       <FormRow>
-        <Picker
-          label={t("mcp.form.program")}
-          hint={none}
-          error={error && (none || error)}
-          choices={[
-            {
-              value: "unselected",
-              label: t("mcp.form.program.choose"),
-              disabled: true,
-            },
-            ...programs.map((program) => ({
-              value: program.id,
-              label: programs.some(
-                (p) => p.id !== program.id && p.label === program.label,
+        <FormField
+          label={t("mcp.form.executable")}
+          error={error}
+          hint={none || undefined}
+        >
+          <Select
+            disabled={disabled || !programs.some(({ enabled }) => enabled)}
+            placeholder={t("mcp.form.executable.choose")}
+            value={
+              programs.find(
+                ({ id, version }) =>
+                  id === executable?.id && version === executable.version,
+              )?.id ?? null
+            }
+            onValueChange={(id) =>
+              onChange({
+                ...selection,
+                executable: programs.find((program) => program.id === id),
+              })
+            }
+            options={programs.map(({ id, label, enabled }) => ({
+              value: id,
+              label,
+              description: programs.some(
+                (other) => other.id !== id && other.label === label,
               )
-                ? `${program.label} · ${program.id.slice(-8)}`
-                : program.label,
-              disabled: !program.enabled,
-            })),
-          ]}
-          value={selected?.id ?? "unselected"}
-          busy={busy || !available || launch.phase !== "ready"}
-          onChange={(id) => {
-            const executable = programs.find((p) => p.id === id && p.enabled);
-            if (executable) onChange({ ...selection, executable });
-          }}
-        />
-        <Picker
-          label={t("mcp.form.workspace")}
-          choices={[
-            { value: "unset", label: t("mcp.form.workspace.default") },
-            ...ready.map((w) => ({
-              value: w.id,
-              label: w.root.hostPath ?? w.root.label,
-            })),
-            ...(!root && selection.workspaceId
-              ? [
-                  {
-                    value: selection.workspaceId,
-                    label: selection.workspaceId,
-                    disabled: true,
-                  },
-                ]
-              : []),
-          ]}
-          value={selection.workspaceId || "unset"}
-          busy={busy || launch.phase !== "ready"}
-          onChange={(id) =>
-            onChange({
-              ...selection,
-              workspaceId: id === "unset" ? undefined : id,
-            })
-          }
-        />
+                ? id
+                : undefined,
+              disabled: !enabled,
+            }))}
+          />
+        </FormField>
+        <FormField label={t("mcp.form.workspace")}>
+          <Select
+            disabled={disabled || !launch.data}
+            value={workspaceId}
+            onValueChange={(id) =>
+              onChange({ ...selection, workspaceId: id || undefined })
+            }
+            search={{
+              label: t("common.search"),
+              empty: t("common.noMatches"),
+            }}
+            options={[
+              { value: NO_FOLDER, label: t("mcp.form.workspace.default") },
+              ...folders,
+              // The one it was saved with is no longer available.
+              ...(workspaceId && !isListed
+                ? [{ value: workspaceId, label: workspaceId, disabled: true }]
+                : []),
+            ]}
+          />
+        </FormField>
       </FormRow>
     </>
   );

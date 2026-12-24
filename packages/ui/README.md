@@ -121,8 +121,9 @@ Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
 top of the dialog, beside the row or above the list. Its `status` decides how
 it is announced. Give it a title only when the text explains it further, and
-the way forward as its `action`. Keep what was entered. A success the view
-already shows needs no notice; announce it with `vocab.spoken`.
+the way forward as its `action`: a command, or an `href` that opens in the
+browser. Keep what was entered. A success the view already shows needs no
+notice; announce it with `vocab.spoken`.
 
 ## Dialogs
 
@@ -132,7 +133,9 @@ Control-Enter from anywhere. A press outside never drops what was entered.
 Pass `isPending` while the command runs; the dialog stays for the answer. When
 the work can outlast the dialog, report it in `feedback` and pass `disabled`
 instead, so the user can leave. A refused `FormField` takes the focus by
-itself. Any other outcome goes in `feedback`, at the top.
+itself. In a `FormGroup` it goes to the control marked `aria-invalid`. Any other
+outcome goes in `feedback`, at the top, and so does that of a `secondaryAction`
+such as a test of what was entered.
 
 `ConfirmDialog` asks before a command that cannot be taken back. Name the
 record in the title and the command on its button, and say what it leads to.
@@ -178,6 +181,7 @@ icons then mark where each record starts.
 and stays in view while the others scroll sideways. Pass `fluid` when that name
 is a sentence, and `bar` when the rows share one scale that a glance should
 compare. Values that differ by orders of magnitude read better as numbers.
+A `Table.Cell` with `control` holds a switch or a button in line with that name.
 
 `useTableSort` orders the rows and tells each `Table.Column` how they are
 sorted. Call it above any condition that hides the table, so the order survives

@@ -88,11 +88,16 @@ const styles = stylex.create({
     fontWeight: weight.regular,
   },
   numeric: { textAlign: "end", whiteSpace: "nowrap" },
+  // Centered on the first line of the row's name.
+  control: { verticalAlign: "top" },
+  controlLine: { display: "flex", alignItems: "center", height: "1lh" },
   column: {
     position: "sticky",
     insetBlockStart: 0,
     zIndex: 2,
     verticalAlign: "bottom",
+    // The width it is left with must not break a word that has no spaces.
+    wordBreak: "keep-all",
     color: color.muted,
     fontWeight: weight.medium,
     backgroundColor: "var(--cover)",
@@ -552,6 +557,8 @@ function TableRowHeader({
 
 export interface TableCellProps {
   numeric?: boolean;
+  /** Holds a control instead of text. */
+  control?: boolean;
   /** Makes the whole cell a button. */
   onClick?: () => void;
   /** Names that button when the value alone does not say what it does. */
@@ -561,6 +568,7 @@ export interface TableCellProps {
 
 function TableCell({
   numeric,
+  control,
   onClick,
   "aria-label": label,
   children,
@@ -570,11 +578,14 @@ function TableCell({
       {...stylex.props(
         styles.cell,
         numeric && styles.numeric,
+        control && styles.control,
         styles.rowCell,
         !!onClick && styles.holdsButton,
       )}
     >
-      {onClick ? (
+      {control ? (
+        <div {...stylex.props(styles.controlLine)}>{children}</div>
+      ) : onClick ? (
         <ButtonPrimitive
           aria-label={label}
           onClick={onClick}

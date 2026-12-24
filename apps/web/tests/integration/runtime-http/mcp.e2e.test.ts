@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { parseMcpImport } from "../../../../../plugins/mcp/component/import";
 import { directoryTarget } from "../../../../../plugins/mcp/component/model";
 import { IMPORT, MCPSettings, editorKey } from "../../../../../plugins/mcp/component/settings";
-import { CLEAR, MCPServerEdit } from "../../../../../plugins/mcp/component/draft";
-import { createServer as createHttpServer } from "node:http";
+import { MCPServerEdit } from "../../../../../plugins/mcp/component/draft";
+import { createServer as createHttpServer, type IncomingMessage } from "node:http";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId, type FlameClient } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
@@ -41,6 +41,55 @@ function settingsContext(runtime: FlameClient, signal: AbortSignal) {
   };
 }
 
+/** An MCP server without tools. Each message is admitted before it is answered. */
+async function serveMCP(admit: (request: IncomingMessage, method: string) => Promise<void> | void) {
+  const remote = createHttpServer(async (request, response) => {
+    if (request.method !== "POST") {
+      response.writeHead(405).end();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(Buffer.from(chunk));
+    const message = JSON.parse(Buffer.concat(chunks).toString()) as {
+      method: string;
+      id?: string | number;
+      params: { protocolVersion: string };
+    };
+    await admit(request, message.method);
+    if (response.destroyed) return;
+    if (message.id === undefined) {
+      response.writeHead(202).end();
+      return;
+    }
+    if (message.method !== "initialize" && message.method !== "tools/list") {
+      response.writeHead(400).end();
+      return;
+    }
+    const result =
+      message.method === "initialize"
+        ? {
+            protocolVersion: message.params.protocolVersion,
+            capabilities: { tools: {} },
+            serverInfo: { name: "remote-fixture", version: "1" },
+          }
+        : { tools: [] };
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+  });
+  await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
+  const address = remote.address();
+  if (address === null || typeof address === "string") throw new Error("missing fixture address");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    async close() {
+      remote.closeAllConnections();
+      await new Promise<void>((resolve, reject) =>
+        remote.close((error) => (error ? reject(error) : resolve())),
+      );
+    },
+  };
+}
+
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
   const fixture = useRuntimeFixture("mcp", { packages: ["mcp", "providers"] });
 
@@ -69,33 +118,29 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const selected = await readServer();
       const target = directoryTarget(selected);
       const key = editorKey(selected.id);
-      const staleDraft = MCPServerEdit.of(selected).with("description", "Earlier MCP edit");
-      settings.edit(context, key, staleDraft);
+      const savedDescription = "Edit that met another one";
+      const edit = MCPServerEdit.of(selected).with({ description: savedDescription });
+      settings.edit(context, key, edit);
 
-      const latestDescription = "MCP configuration saved by another client";
-      await other.mcp.update({ ...target, description: latestDescription });
+      await other.mcp.update({ ...target, handshakeMs: 30000 });
       await expect(client.mcp.update({ ...target, enabled: true })).rejects.toMatchObject({
         data: { code: "version_conflict" },
       });
-      await expect(settings.save(context, staleDraft)).resolves.toBe(false);
-      expect(settings.getSnapshot().drafts.get(key)).toBe(staleDraft);
+      await expect(settings.save(context, edit)).resolves.toBe(false);
       expect(settings.getSnapshot().feedback.get(key)).toMatchObject({
         kind: "error",
         error: { data: { code: "version_conflict" } },
       });
       await expect(readServer()).resolves.toMatchObject({
-        description: latestDescription,
+        description: original.description,
         enabled: false,
-        handshakeMs: 7350,
+        handshakeMs: 30000,
       });
 
-      settings.discardDraft(context, key);
-      expect(settings.getSnapshot().drafts.has(key)).toBe(false);
-      const savedDescription = "Edit after reopening";
-      const refreshedDraft = MCPServerEdit.of(await readServer())
-        .with("description", savedDescription)
-        .with("timeoutMs", "30000");
-      await expect(settings.save(context, refreshedDraft)).resolves.toBe(true);
+      // The refused edit goes on from what the other client saved.
+      const current = () => settings.getSnapshot().drafts.get(key)!;
+      await expect.poll(() => current().original?.version).not.toBe(selected.version);
+      await expect(settings.save(context, current())).resolves.toBe(true);
       await expect(readServer()).resolves.toMatchObject({
         description: savedDescription,
         handshakeMs: 30000,
@@ -169,6 +214,76 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     }
   });
 
+  it("keeps every stored header that an edit leaves alone", async () => {
+    const name = "http-e2e-stored-headers";
+    const received: IncomingMessage["headers"][] = [];
+    const remote = await serveMCP((request) => void received.push(request.headers));
+    const { client } = fixture;
+    const lifetime = new AbortController();
+    const context = settingsContext(client, lifetime.signal);
+    const settings = new MCPSettings({ ...context, runtimeIdentity: client });
+    const sent = async () => {
+      received.length = 0;
+      const target = await readMCPServerTarget(client, name);
+      await expect(client.mcp.test(target)).resolves.toMatchObject({ state: "reachable" });
+      const {
+        authorization,
+        "x-first": first,
+        "x-second": second,
+        "x-third": third,
+      } = received[0]!;
+      return { authorization, first, second, third };
+    };
+    try {
+      const connection = { transport: "http", url: `${remote.url}/mcp` } as const;
+      const created = await client.mcp.create({
+        name,
+        enabled: false,
+        handshakeMs: 30000,
+        connection: {
+          ...connection,
+          authorization: { op: "set", value: "Bearer stored" },
+          headers: { "X-First": { op: "set", value: "1" }, "X-Second": { op: "set", value: "2" } },
+        },
+      });
+      const key = editorKey(created.id);
+      const opened = MCPServerEdit.of(created);
+      const edit = opened.with({
+        headers: opened.fields.headers.map((row) =>
+          row.name === "x-second" ? { ...row, value: "changed" } : row,
+        ),
+      });
+      settings.edit(context, key, edit);
+      await client.mcp.update({
+        ...directoryTarget(created),
+        connection: { ...connection, headers: { "x-third": { op: "set", value: "3" } } },
+      });
+      await expect(settings.save(context, edit)).resolves.toBe(false);
+      const current = () => settings.getSnapshot().drafts.get(key)!;
+      await expect.poll(() => current().original?.version).not.toBe(created.version);
+      await expect(settings.save(context, current())).resolves.toBe(true);
+      await expect(sent()).resolves.toEqual({
+        authorization: "Bearer stored",
+        first: "1",
+        second: "changed",
+        third: "3",
+      });
+
+      const saved = (await client.mcp.servers({ serverId: created.id })).items[0]!;
+      const reopened = MCPServerEdit.of(saved);
+      const removal = reopened.with({
+        authorization: "",
+        headers: reopened.fields.headers.filter((row) => row.name !== "x-first"),
+      });
+      await expect(settings.save(context, removal)).resolves.toBe(true);
+      await expect(sent()).resolves.toEqual({ second: "changed", third: "3" });
+    } finally {
+      lifetime.abort();
+      await remote.close();
+      await deleteUserMCPServers(client, name);
+    }
+  }, 30_000);
+
   it("keeps argument boundaries and changes saved environment values explicitly", async () => {
     const name = "http-e2e-configuration-rows";
     const client = fixture.client;
@@ -193,7 +308,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         },
       });
 
-      const descriptionOnly = MCPServerEdit.of(await readServer()).with("description", "Updated");
+      const descriptionOnly = MCPServerEdit.of(await readServer()).with({
+        description: "Updated",
+      });
       await expect(settings.save(context, descriptionOnly)).resolves.toBe(true);
       expect((await readServer()).connection).toMatchObject({
         env: { OLD_NAME: { configured: true } },
@@ -202,14 +319,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const evidence = join(fixture.root, "launch-arguments.json");
       const values = ["with spaces", "", "  ", "--flag"];
       const argv = [fixture.mcpFixturePath, `--record-launch=${evidence}`, ...values];
-      const changed = MCPServerEdit.of(await readServer()).with(
-        "args",
-        argv.map((value, id) => ({ id, value })),
-      );
+      const args = argv.map((value, id) => ({ id, value }));
+      const changed = MCPServerEdit.of(await readServer()).with({ args });
       expect(changed.isValid).toBe(false);
-      const replacement = changed.with("environment", {
-        disposition: "replace",
-        value: [
+      const replacement = changed.with({
+        environment: [
           { id: 0, name: "NEW_NAME", value: "new value" },
           { id: 1, name: "EMPTY_NAME", value: "" },
           { id: 2, name: "SPACE_NAME", value: "  " },
@@ -236,13 +350,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         space: "  ",
       });
 
-      const clearing = MCPServerEdit.of(saved).with("environment", CLEAR);
+      const clearing = MCPServerEdit.of(saved).with({ environment: [] });
       expect(clearing.isValid).toBe(false);
-      const cleared = clearing.with(
-        "args",
-        argv.map((value, id) => ({ id, value })),
-      );
-      await expect(settings.save(context, cleared)).resolves.toBe(true);
+      await expect(settings.save(context, clearing.with({ args }))).resolves.toBe(true);
       const updated = await readServer();
       expect(updated.connection).not.toHaveProperty("env");
       await expect(client.mcp.test(directoryTarget(updated))).resolves.toMatchObject({
@@ -362,44 +472,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     const authorization: (string | undefined)[] = [];
     const headers: (string | string[] | undefined)[] = [];
     let handshake: Promise<void> | undefined;
-    const remote = createHttpServer(async (request, response) => {
-      if (request.method !== "POST") {
-        response.writeHead(405).end();
-        return;
-      }
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(Buffer.from(chunk));
-      const message = JSON.parse(Buffer.concat(chunks).toString()) as {
-        method: string;
-        id?: string | number;
-        params: { protocolVersion: string };
-      };
-      requests.push(message.method);
+    const remote = await serveMCP(async (request, method) => {
+      requests.push(method);
       authorization.push(request.headers.authorization);
       headers.push(request.headers["x-import"]);
-      if (message.id === undefined) {
-        response.writeHead(202).end();
-        return;
-      }
-      if (message.method !== "initialize" && message.method !== "tools/list") {
-        response.writeHead(400).end();
-        return;
-      }
-      if (message.method === "initialize" && handshake) await handshake;
-      const result =
-        message.method === "initialize"
-          ? {
-              protocolVersion: message.params.protocolVersion,
-              capabilities: { tools: {} },
-              serverInfo: { name: "import-fixture", version: "1" },
-            }
-          : { tools: [] };
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+      if (method === "initialize") await handshake;
     });
-    await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
-    const address = remote.address();
-    if (address === null || typeof address === "string") throw new Error("missing fixture address");
     try {
       const imported = parseMcpImport(
         JSON.stringify({
@@ -411,7 +489,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
             },
             "import-http": {
               type: "http",
-              url: `http://127.0.0.1:${address.port}/mcp`,
+              url: `${remote.url}/mcp`,
               headers: { AuThOrIzAtIoN: "Bearer import-fixture", "X-Import": "exact" },
             },
           },
@@ -445,7 +523,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const server = await fixture.client.mcp.create({
         name: "http-e2e-authorization",
         enabled: true,
-        connection: { transport: "http", url: `http://127.0.0.1:${address.port}/mcp` },
+        connection: { transport: "http", url: `${remote.url}/mcp` },
         handshakeMs: 30000,
       });
       const serverId = server.id;
@@ -509,10 +587,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         await client.close();
       }
     } finally {
-      remote.closeAllConnections();
-      await new Promise<void>((resolve, reject) =>
-        remote.close((error) => (error ? reject(error) : resolve())),
-      );
+      await remote.close();
     }
   }, 30_000);
 
@@ -530,67 +605,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     async ({ discard }) => {
       const received = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
-      const remote = createHttpServer(async (request, response) => {
-        if (request.method !== "POST") {
-          response.writeHead(405).end();
-          return;
-        }
-        const chunks: Buffer[] = [];
-        for await (const chunk of request) chunks.push(Buffer.from(chunk));
-        const message = JSON.parse(Buffer.concat(chunks).toString()) as {
-          method: string;
-          id?: string | number;
-          params: { protocolVersion: string };
-        };
-        if (message.id === undefined) {
-          response.writeHead(202).end();
-          return;
-        }
-        if (message.method !== "initialize" && message.method !== "tools/list") {
-          response.writeHead(400).end();
-          return;
-        }
-        if (message.method === "initialize" && request.url === "/slow") {
-          received.resolve();
-          await release.promise;
-          if (response.destroyed) return;
-        }
-        const result =
-          message.method === "initialize"
-            ? {
-                protocolVersion: message.params.protocolVersion,
-                capabilities: { tools: {} },
-                serverInfo: { name: "draft-probe-fixture", version: "1" },
-              }
-            : { tools: [] };
-        response.writeHead(200, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+      const remote = await serveMCP(async (request, method) => {
+        if (method !== "initialize" || request.url !== "/slow") return;
+        received.resolve();
+        await release.promise;
       });
-
       const lifetime = new AbortController();
       let probe: Promise<void> | undefined;
-      await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
       try {
-        const address = remote.address();
-        if (address === null || typeof address === "string")
-          throw new Error("missing fixture address");
         const client = fixture.client;
         const context = settingsContext(client, lifetime.signal);
         const settings = new MCPSettings({ ...context, runtimeIdentity: client });
         const key = editorKey();
-        const baseUrl = `http://127.0.0.1:${address.port}`;
-        const draft = MCPServerEdit.of()
-          .with("name", "http-e2e-draft-probe")
-          .with("transport", "http")
-          .with("url", `${baseUrl}/slow`);
+        const draft = MCPServerEdit.of().with({
+          name: "http-e2e-draft-probe",
+          transport: "http",
+          url: `${remote.url}/slow`,
+        });
         settings.edit(context, key, draft);
         probe = settings.test(context, key, draft);
         await within(received.promise, "the MCP Add draft handshake request");
         expect(settings.getSnapshot().probing.has(key)).toBe(true);
 
         const nextDraft = discard
-          ? draft.with("description", "A fresh MCP Add draft")
-          : draft.with("url", `${baseUrl}/mcp`);
+          ? draft.with({ description: "A fresh MCP Add draft" })
+          : draft.with({ url: `${remote.url}/mcp` });
         if (discard) {
           settings.discardDraft(context, key);
           release.resolve();
@@ -618,13 +657,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       } finally {
         release.resolve();
         lifetime.abort();
-        remote.closeAllConnections();
-        await Promise.all([
-          probe,
-          new Promise<void>((resolve, reject) =>
-            remote.close((error) => (error ? reject(error) : resolve())),
-          ),
-        ]);
+        await Promise.all([probe, remote.close()]);
       }
     },
     30_000,

@@ -17,6 +17,8 @@ const styles = stylex.create({
     marginInline: `calc(-1 * ${space.s3})`,
     paddingInline: space.s3,
     paddingBlock: space.s2,
+    // At rest the controls start where the content does.
+    marginBlockStart: `calc(-1 * ${space.s2})`,
     backgroundColor: surface.canvas,
     backgroundImage: {
       default: null,

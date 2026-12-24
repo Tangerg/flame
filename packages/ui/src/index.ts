@@ -12,11 +12,9 @@ export {
 export { Popover, type PopoverProps } from "./popover";
 export {
   Modal,
-  AlertDialog,
   type ModalProps,
   type ModalBackdropProps,
   type ModalContainerProps,
-  type AlertDialogProps,
 } from "./modal";
 export { DialogPresence } from "./dialog-presence";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";

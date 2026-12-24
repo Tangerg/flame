@@ -23,7 +23,16 @@ const styles = stylex.create({
 const CONTROL =
   ':is(input,textarea,button,[tabindex]):not(:disabled,[tabindex="-1"])';
 const FIRST_FIELD = `[data-slot="form-field"] ${CONTROL}`;
-const REFUSED_FIELD = `[data-slot="form-field"][data-invalid] ${CONTROL}`;
+const REFUSED_FIELD = '[data-slot="form-field"][data-invalid]';
+
+/** In a refused group, the control that the refusal is about. */
+function refusedControl(body: HTMLElement | null) {
+  const field = body?.querySelector(REFUSED_FIELD);
+  return (
+    field?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+    field?.querySelector<HTMLElement>(CONTROL)
+  );
+}
 
 export interface FormDialogProps {
   open: boolean;
@@ -36,8 +45,16 @@ export interface FormDialogProps {
   children: ReactNode;
   submitLabel: string;
   cancelLabel: string;
-  /** Another way on with what was entered. */
-  secondaryAction?: { label: string; onClick(): void };
+  /**
+   * Another way on with what was entered. It can run while the fields stay open,
+   * and `feedback` then takes its answer.
+   */
+  secondaryAction?: {
+    label: string;
+    onClick(): void;
+    isPending?: boolean;
+    disabled?: boolean;
+  };
   /** The submitted command is running; the dialog stays for its answer. */
   isPending?: boolean;
   /** Keeps it from being submitted, not from being left. */
@@ -75,14 +92,15 @@ export function FormDialog({
   const body = useRef<HTMLDivElement>(null);
   const [attempts, setAttempts] = useState(0);
   const answered = useRef(0);
+  const isRunning = isPending || secondaryAction?.isPending === true;
   useLayoutEffect(() => {
-    if (attempts === answered.current || isPending) return;
-    const refused = body.current?.querySelector<HTMLElement>(REFUSED_FIELD);
+    if (attempts === answered.current || isRunning) return;
+    const refused = refusedControl(body.current);
     if (refused) refused.focus();
     else body.current?.scrollTo({ top: 0 });
     // An attempt that still keeps the form disabled has its answer ahead.
     if (refused || !disabled) answered.current = attempts;
-  }, [attempts, isPending, disabled]);
+  }, [attempts, isRunning, disabled]);
 
   // Every way on with the form ends in the same place when a field refuses it.
   function attempt(command: () => void) {
@@ -135,7 +153,7 @@ export function FormDialog({
                 event.preventDefault();
                 // Its owner may render the dialog inside another form.
                 event.stopPropagation();
-                if (!isPending && !disabled) attempt(onSubmit);
+                if (!isRunning && !disabled) attempt(onSubmit);
               }}
               {...stylex.props(styles.form)}
             >
@@ -157,7 +175,8 @@ export function FormDialog({
                 {secondaryAction && (
                   <Button
                     variant="ghost"
-                    disabled={isPending}
+                    disabled={isPending || secondaryAction.disabled}
+                    isPending={secondaryAction.isPending}
                     onClick={() => attempt(secondaryAction.onClick)}
                     {...stylex.props(styles.secondary)}
                   >
@@ -174,7 +193,7 @@ export function FormDialog({
                 <Button
                   type="submit"
                   variant="primary"
-                  disabled={disabled}
+                  disabled={disabled || secondaryAction?.isPending}
                   isPending={isPending}
                 >
                   {submitLabel}

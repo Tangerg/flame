@@ -7,26 +7,33 @@ Installed package backends keep their own Frame bindings.
 
 ## Configure a server
 
-- Arguments are ordered. Environment variables and HTTP headers are
-  name/value sets. Leave masked values untouched to keep them. Editing a
-  set replaces it, and removal is explicit.
+- A server's name and kind of connection are chosen once, when it is added.
+- Arguments are ordered and passed exactly as written, an empty one included.
+  Environment variables and HTTP headers are name/value sets.
+- A stored value is never shown again. Each one stays until it is replaced or
+  removed, and only for the exact recipient it was entered for: the same URL,
+  or an unchanged launch. The arguments of a saved launch are not shown either,
+  so changing a part of it means writing it anew.
 - [Managed credentials](../../runtime/README.md#managed-credentials) bind
   to the connector installation, server name and exact transport recipient.
   The connector receives an opaque launch grant. A revoked reference can
   still be cleared or replaced.
-- Set the handshake timeout in positive whole seconds within the
-  [protocol limit](component/timeout.ts). Leave it blank or omit `timeout`
-  from imported JSON for an unbounded handshake. Tool calls have separate
-  lifetimes.
-- Test opens a temporary session and discovers Tools. Changing or canceling
-  the draft cancels the probe. A pending probe blocks writes to the server.
+- The form takes the handshake timeout in seconds, imported JSON in whole
+  milliseconds within the [protocol limit](component/timeout.ts). Without a
+  `timeout` it is 30 seconds. Tool calls have separate lifetimes.
+- Test opens a temporary session and discovers Tools. Changing or closing the
+  form cancels the probe. A pending probe blocks writes to the server. An
+  edited connection that still relies on a stored value can only be tested
+  once it is saved.
 - Import applies entries in order. Reopening the view between writes
   preserves the next entry. An unresolved write must settle before another
   change to that server. Reconcile with the original key. A failed refresh
   leaves the accepted write intact.
-- Tool visibility and auto-approval share the server's write exclusion.
-  Changing either leaves the configuration draft alone. Closing settings
-  keeps drafts for this source. Retiring it clears secrets.
+- Commands on one server take turns, and each works on what the one before
+  left. An unanswered one holds back the others until its result is checked.
+  An answer never replaces what a later read has shown.
+- A refused edit goes on from what its server has become. What was entered
+  stays until the form is canceled or sent. Retiring the source clears it.
 
 ## Directory and recovery
 
@@ -44,6 +51,9 @@ Disabling the selected Connector withdraws external Tools. Reselecting the
 original Connector restores its directory.
 
 ## Sign in and observe
+
+A server that can't be used says why in one place, with the one command that
+helps: sign in, continue in the browser or reconnect.
 
 An eligible OAuth challenge can offer interactive sign-in. If a configured
 Authorization header is rejected, correct the configuration. Resource denials

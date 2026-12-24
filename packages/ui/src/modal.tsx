@@ -370,8 +370,6 @@ export const Modal = dialogComponent<ModalVariants>(modalVariants, BaseDialog, {
   dismissal: { isDismissable: true, isKeyboardDismissDisabled: false },
 });
 
-export type AlertDialogProps = BaseDialog.Root.Props;
-
 type AlertDialogStatus = NonNullable<AlertDialogVariants["status"]>;
 
 function AlertDialogIcon({
@@ -403,5 +401,3 @@ export const AlertDialog = Object.assign(
   ),
   { Icon: AlertDialogIcon },
 );
-
-export { modalVariants, alertDialogVariants };

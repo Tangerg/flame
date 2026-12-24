@@ -19,6 +19,13 @@ const slots = disclosureVariants();
 // HeroUI leaves the heading and trigger unstyled for a Button to fill; its end-aligned indicator
 // implies the row these lay out, with any heading actions after the trigger.
 const styles = stylex.create({
+  // What is said between the heading and the content stands clear of both.
+  root: {
+    marginBlock: {
+      default: null,
+      ":where(*) > [data-slot='notice']": space.s2,
+    },
+  },
   heading: {
     display: "flex",
     flexWrap: "wrap",
@@ -78,7 +85,10 @@ function DisclosureRoot({
           if (open === undefined) setUncontrolled(next);
           onOpenChange?.(next, details);
         }}
-        className={composeClassName(slots.base(), className)}
+        className={composeClassName(
+          clsx(slots.base(), stylex.props(styles.root).className),
+          className,
+        )}
       />
     </ExpandedContext>
   );

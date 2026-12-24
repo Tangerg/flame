@@ -1,53 +1,79 @@
+import { validateWire } from "@flame/runtime-client/validation";
 import type {
   Executable,
   MCPServer,
   MCPServerDraft,
   MCPTransport,
-  UpdateMCPServerRequest,
+  SecretEdit,
   TestMCPServerRequest,
-  SecretEdit as Slot,
+  UpdateMCPServerRequest,
 } from "@flame/runtime-client/wire";
-import {
-  directoryTarget,
-  executableRef,
-  configured,
-  configuredNames,
-  setSlots,
-} from "./model";
-import { defaultHandshakeMs, positiveHandshakeMs } from "./timeout";
+import { directoryTarget, executableRef, storedSecrets } from "./model";
+import { defaultHandshakeMs } from "./timeout";
 
 export interface ArgumentRow {
   id: number;
   value: string;
 }
 
-export interface PairRow extends ArgumentRow {
+export interface PairRow {
+  id: number;
   name: string;
+  /** Undefined keeps the stored value, which is never shown again. */
+  value: string | undefined;
+  isStored?: boolean;
 }
 
-export type SecretEdit<T> =
-  | { readonly disposition: "preserve" }
-  | { readonly disposition: "replace"; readonly value: T }
-  | { readonly disposition: "clear" };
-
-export const PRESERVE = { disposition: "preserve" } as const;
-export const CLEAR = { disposition: "clear" } as const;
-
-type PairField = "environment" | "headers";
+export type PairField = "environment" | "headers";
 
 export interface MCPServerFields {
   name: string;
   transport: MCPTransport;
   description: string;
-  executable?: Executable;
-  args: readonly ArgumentRow[] | undefined;
-  environment: SecretEdit<readonly PairRow[]>;
+  executable: Executable | undefined;
   workspaceId: string;
+  /** Undefined while the saved launch settings stand. Their arguments are never shown again. */
+  args: readonly ArgumentRow[] | undefined;
+  environment: readonly PairRow[];
   url: string;
-  authorization: SecretEdit<string>;
-  headers: SecretEdit<readonly PairRow[]>;
-  timeoutMs: string;
+  /** The `Authorization` header as it is sent. Undefined keeps the stored one. */
+  authorization: string | undefined;
+  headers: readonly PairRow[];
+  handshakeMs: number | null;
 }
+
+type Field = keyof MCPServerFields;
+
+/** What keeps a field from being sent. */
+export interface Problem {
+  /** What is `missing` only counts once the fields are sent. */
+  kind: "missing" | "invalid" | "retargeted";
+  /** The rows of a set that it is about. */
+  rows?: readonly number[];
+}
+
+const CONNECTION_FIELDS: Readonly<Record<MCPTransport, readonly Field[]>> = {
+  http: ["url", "authorization", "headers"],
+  stdio: ["executable", "workspaceId", "args", "environment"],
+};
+
+const isKept = ({ value }: PairRow) => value === undefined;
+
+const canonical = (field: PairField, name: string) =>
+  field === "headers" ? name.toLowerCase() : name;
+
+const isServerName = (name: string) =>
+  !validateWire("MCPServerDraft", { name }).some(
+    ({ path }) => path === "MCPServerDraft.name",
+  );
+
+const isWebAddress = (url: string) =>
+  /^https?:/iu.test(url) && URL.canParse(url);
+
+const writtenRows = (rows: readonly PairRow[]) =>
+  rows
+    .map((row) => ({ ...row, name: row.name.trim() }))
+    .filter(({ name, value }) => name || value);
 
 export class MCPServerEdit {
   private constructor(
@@ -58,236 +84,224 @@ export class MCPServerEdit {
   static of(server?: MCPServer): MCPServerEdit {
     const connection = server?.connection;
     const process = connection?.transport === "stdio" ? connection : undefined;
+    const stored = storedSecrets(server);
+    const kept = (names: readonly string[]) =>
+      names.map((name, id) => ({
+        id,
+        name,
+        value: undefined,
+        isStored: true,
+      }));
     return new MCPServerEdit(
       {
         name: server?.name ?? "",
         transport: connection?.transport ?? "http",
         description: server?.description ?? "",
         executable: process?.executable,
-        args: process ? process.args?.map((value, id) => ({ value, id })) : [],
-        environment: PRESERVE,
         workspaceId: process?.workspaceId ?? "",
+        args: process ? undefined : [],
+        environment: kept(stored.environment),
         url: connection?.transport === "http" ? connection.url : "",
-        authorization: PRESERVE,
-        headers: PRESERVE,
-        timeoutMs: String(server?.handshakeMs ?? defaultHandshakeMs),
+        authorization: stored.authorization ? undefined : "",
+        headers: kept(stored.headers),
+        handshakeMs: server?.handshakeMs ?? defaultHandshakeMs,
       },
       server,
     );
   }
 
-  with<K extends keyof MCPServerFields>(
-    key: K,
-    value: MCPServerFields[K],
-  ): MCPServerEdit {
-    return new MCPServerEdit({ ...this.fields, [key]: value }, this.original);
+  with(change: Partial<MCPServerFields>): MCPServerEdit {
+    return new MCPServerEdit({ ...this.fields, ...change }, this.original);
   }
 
-  get target() {
-    return this.original && directoryTarget(this.original);
+  /** The same changes, made to what the server has become meanwhile. */
+  onto(server: MCPServer): MCPServerEdit {
+    const latest = MCPServerEdit.of(server);
+    const changed = this.#changed.map((field) => [
+      field,
+      field === "headers" || field === "environment"
+        ? this.#rowsOnto(field, latest.fields[field])
+        : this.fields[field],
+    ]);
+    return latest.with(Object.fromEntries(changed));
+  }
+
+  /** Values stored elsewhere meanwhile stay, as do those left alone here. */
+  #rowsOnto(field: PairField, latest: readonly PairRow[]): PairRow[] {
+    const names = (rows: readonly PairRow[]) =>
+      new Set(rows.map(({ name }) => canonical(field, name)));
+    const rows = this.fields[field];
+    const written = rows.filter((row) => !isKept(row));
+    const rewritten = names(written);
+    const left = names(rows);
+    const known = names(MCPServerEdit.of(this.original).fields[field]);
+    const stored = latest.filter(({ name }) => {
+      const key = canonical(field, name);
+      return !rewritten.has(key) && (left.has(key) || !known.has(key));
+    });
+    return [...stored, ...written].map((row, id) => ({ ...row, id }));
+  }
+
+  /** What was entered, without the spaces and empty rows left over from writing it. */
+  get #entered(): MCPServerFields {
+    const f = this.fields;
+    return {
+      ...f,
+      name: f.name.trim(),
+      description: f.description.trim(),
+      environment: writtenRows(f.environment),
+      url: f.url.trim(),
+      authorization: f.authorization?.trim(),
+      headers: writtenRows(f.headers),
+    };
+  }
+
+  get #changed(): Field[] {
+    const saved = MCPServerEdit.of(this.original).fields;
+    const entered = this.#entered;
+    return (Object.keys(saved) as Field[]).filter(
+      (field) =>
+        JSON.stringify(saved[field]) !== JSON.stringify(entered[field]),
+    );
+  }
+
+  get #connectionChanged() {
+    const connection = CONNECTION_FIELDS[this.fields.transport];
+    return this.#changed.some((field) => connection.includes(field));
+  }
+
+  /** A stored value stays with the exact recipient it was entered for. */
+  get keepsStored(): boolean {
+    const saved = this.original?.connection;
+    const { url, args } = this.#entered;
+    return saved?.transport === "http" ? url === saved.url : args === undefined;
+  }
+
+  /** By the field that settles it. */
+  get problems(): Partial<Record<Field, Problem>> {
+    const f = this.#entered;
+    const problems: Partial<Record<Field, Problem>> = {};
+    if (!f.name) problems.name = { kind: "missing" };
+    else if (!isServerName(f.name)) problems.name = { kind: "invalid" };
+    if (f.handshakeMs === null) problems.handshakeMs = { kind: "missing" };
+    if (f.transport === "http") {
+      if (!isWebAddress(f.url)) problems.url = { kind: "missing" };
+      if (f.authorization === undefined && !this.keepsStored)
+        problems.authorization = { kind: "retargeted" };
+      Object.assign(problems, this.#rowProblem("headers"));
+    } else if (f.args) {
+      if (!f.executable?.enabled) problems.executable = { kind: "missing" };
+      Object.assign(problems, this.#rowProblem("environment"));
+    } else if (this.#connectionChanged) {
+      problems.args = { kind: "missing" };
+    }
+    return problems;
+  }
+
+  #rowProblem(field: PairField): Partial<Record<PairField, Problem>> {
+    const rows = this.#entered[field];
+    // `Authorization` has a field of its own.
+    const taken = new Set(field === "headers" ? ["authorization"] : []);
+    const repeated = rows.filter(({ name }) => {
+      const key = canonical(field, name);
+      const isTaken = key !== "" && taken.has(key);
+      taken.add(key);
+      return isTaken;
+    });
+    const candidates: [Problem["kind"], readonly PairRow[]][] = [
+      ["invalid", repeated],
+      ["retargeted", this.keepsStored ? [] : rows.filter(isKept)],
+      ["missing", rows.filter(({ name }) => !name)],
+    ];
+    const found = candidates.find(([, concerned]) => concerned.length);
+    if (!found) return {};
+    const [kind, concerned] = found;
+    return { [field]: { kind, rows: concerned.map(({ id }) => id) } };
   }
 
   get isValid(): boolean {
-    const f = this.fields;
-    if (!f.name.trim() || !this.handshakeMs || this.transportBlocked)
-      return false;
-    if (f.transport === "stdio")
-      return (
-        Boolean(f.executable?.enabled) &&
-        !this.argumentsRequired &&
-        !this.hasInvalidPairs("environment") &&
-        !this.environmentNeedsDisposition
-      );
-    return (
-      Boolean(f.url.trim()) &&
-      !this.hasInvalidPairs("headers") &&
-      !this.authorizationNeedsDisposition &&
-      !this.headersNeedDisposition
+    return Object.keys(this.problems).length === 0;
+  }
+
+  #slots(field: PairField, clearsRemoved: boolean) {
+    const rows = this.#entered[field];
+    const edits: [string, SecretEdit][] = rows.flatMap(({ name, value }) =>
+      value === undefined ? [] : [[name, { op: "set", value }]],
     );
+    if (clearsRemoved) {
+      const named = new Set(rows.map(({ name }) => canonical(field, name)));
+      for (const name of storedSecrets(this.original)[field])
+        if (!named.has(canonical(field, name)))
+          edits.push([name, { op: "clear" }]);
+    }
+    return edits.length ? Object.fromEntries(edits) : undefined;
   }
 
-  get transportBlocked() {
-    const stored = configured(this.original);
-    return (
-      this.original !== undefined &&
-      this.fields.transport !== this.original.connection.transport &&
-      (stored.authorization ||
-        configuredNames(stored.headers).length > 0 ||
-        configuredNames(stored.environment).length > 0)
-    );
-  }
-
-  private get sameProgram() {
-    const f = this.fields;
-    const previous = this.original?.connection;
-    return (
-      previous?.transport === "stdio" &&
-      previous.executable.id === f.executable?.id &&
-      previous.executable.version === f.executable.version &&
-      (previous.workspaceId ?? "") === f.workspaceId
-    );
-  }
-
-  private get sameArgs() {
-    const original = this.original?.connection;
-    const { args } = this.fields;
-    if (original?.transport !== "stdio") return false;
-    if (!args || !original.args)
-      return args === undefined && original.args === undefined;
-    return (
-      args.length === original.args.length &&
-      original.args.every((value, i) => args[i]?.value === value)
-    );
-  }
-
-  get argumentsRequired() {
-    return (
-      this.fields.transport === "stdio" &&
-      !this.fields.args &&
-      (!this.sameProgram || this.fields.environment.disposition !== "preserve")
-    );
-  }
-
-  get environmentNeedsDisposition() {
-    return (
-      this.fields.transport === "stdio" &&
-      this.fields.environment.disposition === "preserve" &&
-      configuredNames(configured(this.original).environment).length > 0 &&
-      (!this.sameProgram || !this.sameArgs)
-    );
-  }
-
-  private get sameURL() {
-    const previous = this.original?.connection;
-    return (
-      previous?.transport === "http" && this.fields.url.trim() === previous.url
-    );
-  }
-
-  get headersNeedDisposition() {
-    return (
-      this.fields.transport === "http" &&
-      this.fields.headers.disposition === "preserve" &&
-      configuredNames(configured(this.original).headers).length > 0 &&
-      !this.sameURL
-    );
-  }
-
-  get authorizationNeedsDisposition() {
-    return (
-      this.fields.transport === "http" &&
-      this.fields.authorization.disposition === "preserve" &&
-      configured(this.original).authorization &&
-      !this.sameURL
-    );
-  }
-
-  private get connectionChanged() {
-    const f = this.fields;
-    return f.transport === "stdio"
-      ? !this.sameProgram ||
-          !this.sameArgs ||
-          f.environment.disposition !== "preserve"
-      : !this.sameURL ||
-          f.headers.disposition !== "preserve" ||
-          f.authorization.disposition !== "preserve";
-  }
-
-  private connection(write: "replace" | "draft"): MCPServerDraft["connection"] {
-    const f = this.fields;
-    const slots = (field: PairField) => {
-      const change = f[field];
-      if (change.disposition === "preserve") return undefined;
-      const values = change.disposition === "replace" ? change.value : [];
-      const edits: Record<string, Slot> =
-        setSlots(
-          Object.fromEntries(values.map(({ name, value }) => [name, value])),
-        ) ?? {};
-      if (write === "replace") {
-        const key = (name: string) =>
-          field === "headers" ? name.toLowerCase() : name;
-        const replaced = new Set(Object.keys(edits).map(key));
-        for (const name of configuredNames(configured(this.original)[field])) {
-          if (!replaced.has(key(name)))
-            Object.defineProperty(edits, name, {
-              value: { op: "clear" },
-              enumerable: true,
-            });
-        }
-      }
-      return Object.keys(edits).length ? edits : undefined;
-    };
+  #connection(clearsRemoved: boolean): MCPServerDraft["connection"] {
+    const f = this.#entered;
     if (f.transport === "stdio") {
       if (!f.executable || !f.args)
-        throw new Error("MCP executable and arguments are required");
+        throw new Error("MCP launch settings are required");
       return {
         transport: f.transport,
         executable: executableRef(f.executable),
         args: f.args.map(({ value }) => value),
-        env: slots("environment"),
+        env: this.#slots("environment", clearsRemoved),
         workspaceId: f.workspaceId || undefined,
       };
     }
-    const authorization = f.authorization;
+    const removesToken =
+      clearsRemoved &&
+      f.authorization === "" &&
+      storedSecrets(this.original).authorization;
     return {
       transport: f.transport,
-      url: f.url.trim(),
-      headers: slots("headers"),
-      authorization:
-        authorization.disposition === "replace"
-          ? { op: "set", value: authorization.value }
-          : authorization.disposition === "clear" && write === "replace"
-            ? { op: "clear" }
-            : undefined,
+      url: f.url,
+      headers: this.#slots("headers", clearsRemoved),
+      authorization: f.authorization
+        ? { op: "set", value: f.authorization }
+        : removesToken
+          ? { op: "clear" }
+          : undefined,
     };
   }
 
   toDraft(): MCPServerDraft {
-    const handshakeMs = this.handshakeMs;
-    if (!this.isValid || handshakeMs === undefined)
+    const { name, description, handshakeMs } = this.#entered;
+    if (!this.isValid || handshakeMs === null)
       throw new Error("invalid MCP draft");
     return {
-      name: this.fields.name.trim(),
-      description: this.fields.description.trim() || undefined,
+      name,
+      description: description || undefined,
       enabled: this.original?.enabled ?? true,
       handshakeMs,
-      connection: this.connection("draft"),
+      connection: this.#connection(false),
     };
   }
 
-  toTest(): TestMCPServerRequest {
-    if (this.target && !this.connectionChanged) return this.target;
-    return { draft: this.toDraft() };
+  /** Undefined when the test would lack a stored value, which only the saved server has. */
+  toTest(): TestMCPServerRequest | undefined {
+    if (this.original && !this.#connectionChanged)
+      return directoryTarget(this.original);
+    const { transport, authorization, headers, environment } = this.#entered;
+    const lacksStored =
+      transport === "http"
+        ? authorization === undefined || headers.some(isKept)
+        : environment.some(isKept);
+    return lacksStored ? undefined : { draft: this.toDraft() };
   }
 
   toUpdate(): UpdateMCPServerRequest | undefined {
-    const { target, original } = this;
-    if (!original || !target || !this.isValid)
-      throw new Error("invalid MCP update");
+    if (!this.original || !this.isValid) throw new Error("invalid MCP update");
+    const changed = this.#changed;
+    const { description, handshakeMs } = this.#entered;
     const update: Partial<UpdateMCPServerRequest> = {};
-    const description = this.fields.description.trim();
-    if (description !== original.description) update.description = description;
-    if (this.handshakeMs !== original.handshakeMs)
-      update.handshakeMs = this.handshakeMs;
-    if (this.connectionChanged) update.connection = this.connection("replace");
-    return Object.keys(update).length ? { ...target, ...update } : undefined;
-  }
-
-  get handshakeMs(): number | undefined {
-    const text = this.fields.timeoutMs.trim();
-    if (text === "") return undefined;
-    return /^\d+$/.test(text) ? positiveHandshakeMs(Number(text)) : undefined;
-  }
-
-  hasInvalidPairs(field: PairField): boolean {
-    const value = this.fields[field];
-    if (value.disposition !== "replace") return false;
-    const names = new Set<string>();
-    for (const { name } of value.value) {
-      const key = field === "headers" ? name.toLowerCase() : name;
-      if (key === "" || names.has(key)) return true;
-      names.add(key);
-    }
-    return names.size === 0;
+    if (changed.includes("description")) update.description = description;
+    if (changed.includes("handshakeMs") && handshakeMs !== null)
+      update.handshakeMs = handshakeMs;
+    if (this.#connectionChanged) update.connection = this.#connection(true);
+    return Object.keys(update).length
+      ? { ...directoryTarget(this.original), ...update }
+      : undefined;
   }
 }

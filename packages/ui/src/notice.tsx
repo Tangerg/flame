@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useRef, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { ExternalLink } from "@flame/icons/react";
 import { Alert, type AlertProps } from "./alert";
-import { Button } from "./button";
+import { Button, buttonVariants } from "./button";
 import { handoffFocus } from "./focus";
+import { Icon } from "./font-scale";
 import { color, space } from "./tokens.stylex";
 
 // One line of text and the action both center on the icon. An action that has
@@ -21,12 +23,16 @@ const styles = stylex.create({
   action: { marginBlock: "calc((1.5rem - var(--control-height-sm)) / 2)" },
 });
 
-export interface NoticeAction {
-  label: string;
-  onClick(): void;
-  isPending?: boolean;
-  disabled?: boolean;
-}
+export type NoticeAction = { label: string } & (
+  | {
+      onClick(): void;
+      isPending?: boolean;
+      disabled?: boolean;
+      href?: undefined;
+    }
+  /** Goes on in the browser. */
+  | { href: string }
+);
 
 export interface NoticeProps extends Omit<AlertProps, "title"> {
   /** Names the situation when the text explains it further. */
@@ -49,34 +55,51 @@ export function Notice({ title, action, children, ...props }: NoticeProps) {
             </Alert.Description>
           )}
         </Alert.Content>
-        {action && <NoticeButton {...action} />}
+        {action && <WayForward {...action} />}
       </div>
     </Alert>
   );
 }
 
-function NoticeButton({ label, ...props }: NoticeAction) {
-  const button = useRef<HTMLButtonElement>(null);
-  // A settled notice leaves with its button, so focus stays in the surface around it.
-  useLayoutEffect(() => {
-    const element = button.current;
+/** The focus goes on with the action when it changes its kind, and else to the surface around. */
+function useFocusedAction() {
+  const hadFocus = useRef(false);
+  return useCallback((action: HTMLElement | null) => {
+    if (!action) return;
+    if (hadFocus.current) action.focus({ preventScroll: true });
     return () => {
-      if (element)
-        handoffFocus(
-          element,
-          element.parentElement?.closest<HTMLElement>("[tabindex]"),
-        );
+      hadFocus.current = action.contains(action.ownerDocument.activeElement);
+      handoffFocus(
+        action,
+        action.parentElement?.closest<HTMLElement>("[tabindex]"),
+      );
     };
   }, []);
+}
+
+function WayForward({ label, ...action }: NoticeAction) {
+  const ref = useFocusedAction();
+  const placement = stylex.props(styles.action);
+  if (action.href === undefined)
+    return (
+      <Button ref={ref} variant="tertiary" size="sm" {...action} {...placement}>
+        {label}
+      </Button>
+    );
   return (
-    <Button
-      ref={button}
-      variant="tertiary"
-      size="sm"
-      {...props}
-      {...stylex.props(styles.action)}
+    <a
+      ref={ref}
+      href={action.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={buttonVariants({
+        variant: "tertiary",
+        size: "sm",
+        className: placement.className,
+      })}
     >
       {label}
-    </Button>
+      <Icon glyph={ExternalLink} size="sm" />
+    </a>
   );
 }

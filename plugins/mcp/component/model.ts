@@ -27,18 +27,17 @@ export function setSlots(
   );
 }
 
-export function configured(server: MCPServer | undefined) {
-  const target = server?.connection;
-  const headers = target?.transport === "http" ? target.headers : undefined;
-  const environment = target?.transport === "stdio" ? target.env : undefined;
-  return {
-    authorization:
-      target?.transport === "http" && target.authorization?.configured === true,
-    headers,
-    environment,
-  };
-}
+const configuredNames = (slots: Record<string, SecretState> = {}) =>
+  Object.keys(slots).filter((name) => slots[name]?.configured);
 
-export function configuredNames(slots?: Record<string, SecretState>): string[] {
-  return Object.keys(slots ?? {}).filter((name) => slots?.[name]?.configured);
+/** Which values the Runtime keeps for the server. It never shows them again. */
+export function storedSecrets(server: MCPServer | undefined) {
+  const target = server?.connection;
+  const http = target?.transport === "http" ? target : undefined;
+  const process = target?.transport === "stdio" ? target : undefined;
+  return {
+    authorization: http?.authorization?.configured === true,
+    headers: configuredNames(http?.headers),
+    environment: configuredNames(process?.env),
+  };
 }

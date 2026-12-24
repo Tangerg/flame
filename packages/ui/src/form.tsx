@@ -310,6 +310,7 @@ export function FormGroup({
       aria-describedby={message ? messageId : undefined}
       data-focus-unit=""
       data-slot="form-field"
+      data-invalid={error ? "" : undefined}
       {...stylex.props(styles.field)}
     >
       <span id={labelId} {...stylex.props(styles.fieldLabel, type.uiSm)}>

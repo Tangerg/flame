@@ -1,240 +1,287 @@
-import * as token from "@flame/ui/tokens.stylex";
-import { useId, useState, useSyncExternalStore } from "react";
+import * as stylex from "@stylexjs/stylex";
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type ReactNode,
+} from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
-import { Pencil } from "@flame/icons/react";
+import type { MCPServer } from "@flame/runtime-client/wire";
+import { Ellipsis } from "@flame/icons/react";
 import {
   Button,
   Disclosure,
+  Dropdown,
+  Icon,
+  ListRow,
   Metadata,
   Notice,
-  RecordBody,
+  RecordExcerpt,
   RecordMeta,
   RecordSummary,
   Switch,
-  Tooltip,
-  Icon,
-  ListRow,
+  vocab,
 } from "@flame/ui";
+import { CommandFeedback, ReadFailure } from "./feedback";
 import { directoryTarget } from "./model";
-import type { MCPServer } from "@flame/runtime-client/wire";
 import {
   shouldObserveAuthorization,
   toolPolicyKey,
+  type AuthorizationObservation,
   type MCPSettings,
 } from "./settings";
-import { ServerForm } from "./serverForm";
-import { ToolControls } from "./toolControls";
-import { CommandFeedback, ReadStatus } from "./feedback";
-// Messages and the editor sit below the row on its text edge; empty, the column takes no space.
-const below = {
-  display: "grid",
-  gap: token.layout.contentGap,
-  minWidth: 0,
-  paddingInline: token.rowInset.inline,
-} as const;
-interface ServerRowProps {
+import { ToolTable } from "./toolTable";
+
+export type ServerTask = "edit" | "delete";
+
+interface ServerProps {
   context: WorkbenchContext;
   settings: MCPSettings;
   server: MCPServer;
   t: Translate;
 }
 
-function ServerConnectionButton({
+const UNSUCCESSFUL = ["denied", "expired", "failed"];
+
+const isWebAddress = (url: string | undefined) =>
+  url !== undefined && /^https?:\/\//iu.test(url);
+
+/** What keeps an enabled server from being used, and the way on. */
+function ConnectionNotice({
   context,
   settings,
   server,
+  signIn,
+  isSigningIn,
   t,
-  signingIn,
-  running,
-  busy,
-}: ServerRowProps & { signingIn: boolean; running: boolean; busy: boolean }) {
-  if (!server.enabled && !signingIn) return null;
-  const needsSignIn =
-    signingIn || (server.state === "authorizationRequired" && server.editable);
-  const label = needsSignIn
-    ? signingIn
-      ? "mcp.signingIn"
-      : "mcp.signIn"
-    : "mcp.reconnect";
+}: ServerProps & {
+  signIn: AuthorizationObservation | undefined;
+  isSigningIn: boolean;
+}) {
+  const [isSending, send] = useTransition();
+  // While it connects again, the reason it asked for stays until there is an answer.
+  const [lastProblem, setLastProblem] = useState(server.problem);
+  const isConnecting = server.state === "connecting";
+  const problem = isConnecting ? lastProblem : server.problem;
+  if (problem !== lastProblem) setLastProblem(problem);
+
+  const command = (
+    label: string,
+    run: () => Promise<unknown>,
+    isPending: boolean,
+  ) => ({
+    label: t(label),
+    onClick: () =>
+      send(async () => {
+        await run();
+      }),
+    isPending: isSending || isPending,
+    disabled: settings.unanswered(server.id),
+  });
+
+  const { attempt, authorizationUrl } = signIn?.read.data ?? {};
+  if (isSigningIn && isWebAddress(authorizationUrl))
+    return (
+      <Notice action={{ label: t("mcp.signIn.open"), href: authorizationUrl! }}>
+        {t("mcp.signIn.continue")}
+      </Notice>
+    );
+  if (isSigningIn && signIn?.read.phase === "failed")
+    return (
+      <ReadFailure
+        read={signIn.read}
+        t={t}
+        retry={() => settings.retryAuthorization(context, server.id)}
+      />
+    );
+  if (!isSigningIn && !problem) return null;
+
+  const target = directoryTarget(server);
+  const code = problem?.code;
+  const endedWithout =
+    code === "mcp_authorization_failed" ||
+    (signIn?.isWatched && UNSUCCESSFUL.includes(attempt?.state ?? ""));
+  if (isSigningIn || endedWithout || code === "mcp_authorization_required") {
+    const reason =
+      !isSigningIn && endedWithout
+        ? "mcp_authorization_failed"
+        : "mcp_authorization_required";
+    return (
+      <Notice
+        status={reason === "mcp_authorization_failed" ? "danger" : "warning"}
+        action={
+          server.editable
+            ? command(
+                "mcp.signIn",
+                () => settings.authorize(context, target),
+                isSigningIn,
+              )
+            : undefined
+        }
+      >
+        {t(`mcpStatus.${reason}`)}
+      </Notice>
+    );
+  }
   return (
-    <Button
-      disabled={busy || signingIn}
-      focusableWhenDisabled
-      aria-label={t(`${label}.aria`, { server: server.name })}
-      style={{ justifySelf: "start" }}
-      onClick={() =>
-        void (needsSignIn
-          ? settings.authorize(context, directoryTarget(server))
-          : settings.reconnect(context, directoryTarget(server)))
-      }
-      variant={needsSignIn ? "primary" : "tertiary"}
-      size="sm"
-      isPending={running || server.state === "connecting" || signingIn}
+    <Notice
+      status="danger"
+      action={command(
+        "mcp.reconnect",
+        () => settings.reconnect(context, target),
+        isConnecting,
+      )}
     >
-      {t(label)}
-    </Button>
+      {t(`mcpStatus.${code}`)}
+    </Notice>
   );
 }
 
-export function ServerRow({ context, settings, server, t }: ServerRowProps) {
-  const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
-  const key = server.id;
-  const policy = toolPolicyKey(server.id);
-  const target = directoryTarget(server);
-  const command = state.commands.get(key);
-  const busy = settings.busy(key) || state.probing.has(key);
-  const [editing, setEditing] = useState<HTMLElement | null>(null);
-  const panelId = useId();
-  const observation = state.authorizations.get(key);
-  const detail =
-    observation?.read.phase === "ready" ? observation.read.data : undefined;
-  const authorization = detail?.attempt;
-  const authorizationURL =
-    authorization?.state === "authorizing" &&
-    detail?.authorizationUrl &&
-    /^https?:\/\//iu.test(detail.authorizationUrl)
-      ? detail.authorizationUrl
-      : undefined;
-  const signingIn =
-    observation !== undefined && shouldObserveAuthorization(observation);
-  const name = (
-    <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-      {server.name}
-    </span>
-  );
-  const status = (
-    <RecordMeta>
-      <RecordMeta tone={server.state === "failed" ? "danger" : "default"}>
-        {t(`mcp.status.${server.state}`)}
-      </RecordMeta>
-      {server.toolCount !== undefined && (
-        <span>{t("mcp.toolCount", { count: server.toolCount })}</span>
-      )}
-    </RecordMeta>
-  );
-  const actions = server.editable && (
+function ServerDetails({
+  server,
+  children,
+  t,
+}: {
+  server: MCPServer;
+  children: ReactNode;
+  t: Translate;
+}) {
+  const { connection } = server;
+  const address =
+    connection.transport === "http"
+      ? connection.url
+      : connection.executable.label;
+  return (
     <>
-      <Switch
-        aria-label={t("mcp.enable.aria", { server: server.name })}
-        disabled={busy || signingIn}
-        checked={server.enabled}
-        onCheckedChange={(value) => settings.setEnabled(context, target, value)}
-      />
-      <Tooltip>
-        <Button
-          aria-label={t("mcp.edit", { server: server.name })}
-          aria-expanded={editing !== null}
-          aria-controls={panelId}
-          onClick={(event) => {
-            if (editing) settings.discardDraft(context, key);
-            setEditing(editing ? null : event.currentTarget);
-          }}
-          variant={editing !== null ? "tertiary" : "ghost"}
-          isIconOnly
-          size="sm"
-        >
-          <Icon glyph={Pencil} />
-        </Button>
-        <Tooltip.Content>
-          {t("mcp.edit", { server: server.name })}
-        </Tooltip.Content>
-      </Tooltip>
+      <Metadata data-copyable="" {...stylex.props(vocab.mono)}>
+        {address}
+      </Metadata>
+      {server.state === "ready" ? (
+        children
+      ) : (
+        <Metadata>{t("mcp.tools.afterConnect")}</Metadata>
+      )}
     </>
   );
+}
+
+export function ServerRow({
+  isOpen,
+  open,
+  ...props
+}: ServerProps & {
+  /** Its dialog tells what became of its commands. */
+  isOpen: boolean;
+  open(task: ServerTask, opener: HTMLElement): void;
+}) {
+  const { context, settings, server, t } = props;
+  const { authorizations } = useSyncExternalStore(
+    settings.subscribe,
+    settings.getSnapshot,
+  );
+  const menu = useRef<HTMLButtonElement>(null);
+  const { id, name, state, enabled, editable, toolCount } = server;
+  const isHeld = settings.unanswered(id);
+  const more = t("mcp.actions", { server: name });
+  const signIn = authorizations.get(id);
+  const isSigningIn =
+    signIn !== undefined && shouldObserveAuthorization(signIn);
+  const standing =
+    state === "disconnected" || (state === "connecting" && !isSigningIn)
+      ? t(`mcp.status.${state}`)
+      : toolCount !== undefined && t("mcp.toolCount", { count: toolCount });
   return (
-    <div>
-      <ListRow>
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              <RecordSummary title={name} status={status} />
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-            {actions}
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>
-              <ServerConnectionButton
-                context={context}
-                settings={settings}
-                server={server}
-                t={t}
-                signingIn={signingIn}
-                running={command?.phase === "running"}
-                busy={busy}
-              />
-              {!server.enabled && (
-                <Metadata>{t("mcp.tools.enableToView")}</Metadata>
-              )}
-              {state.commands.get(policy)?.phase === "running" && (
-                <Metadata role="status">{t("common.saving")}</Metadata>
-              )}
-              <CommandFeedback
-                context={context}
-                settings={settings}
-                resource={policy}
-                t={t}
-              />
-              {
-                <ToolControls
-                  context={context}
-                  settings={settings}
-                  server={server.id}
-                  t={t}
-                />
+    <ListRow>
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            <RecordSummary
+              title={name}
+              status={standing && <RecordMeta>{standing}</RecordMeta>}
+              description={
+                server.description && (
+                  <RecordExcerpt lines={1}>{server.description}</RecordExcerpt>
+                )
               }
-            </Disclosure.Body>
-          </Disclosure.Content>
-        </Disclosure>
-      </ListRow>
-      <div style={below}>
-        {server.state === "failed" && server.problem?.code && (
-          <RecordBody>{t(`mcpStatus.${server.problem?.code}`)}</RecordBody>
-        )}
-        {authorizationURL && (
-          <a href={authorizationURL} target="_blank" rel="noopener noreferrer">
-            {t("mcp.signIn")}
-          </a>
-        )}
-        {authorization?.problem?.code === "effect_unresolved" && (
-          <Notice status="warning">{t("mcp.signIn.unconfirmed")}</Notice>
-        )}
-        {authorization?.finishedAt &&
-          authorization.state !== "connected" &&
-          authorization.problem?.code !== "effect_unresolved" && (
-            <Notice status="danger">
-              {t("mcpStatus.mcp_authorization_failed")}
-            </Notice>
+            />
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+          {editable && (
+            <Switch
+              aria-label={t("mcp.enable.aria", { server: name })}
+              disabled={isHeld}
+              checked={enabled}
+              onCheckedChange={(value) =>
+                settings.setEnabled(context, directoryTarget(server), value)
+              }
+            />
           )}
-        {observation && (
-          <ReadStatus
-            read={observation.read}
-            t={t}
-            retry={() => settings.retryAuthorization(context, server.id)}
-          />
-        )}
-        {!editing && (
-          <CommandFeedback
-            context={context}
-            settings={settings}
-            resource={key}
-            t={t}
-          />
-        )}
-        {editing && (
-          <div id={panelId}>
-            <ServerForm
-              returnFocus={editing}
+          {(editable || enabled) && (
+            <Dropdown>
+              <Button ref={menu} aria-label={more} variant="ghost" isIconOnly>
+                <Icon glyph={Ellipsis} />
+              </Button>
+              <Dropdown.Popover placement="bottom end" aria-label={more}>
+                <Dropdown.Menu>
+                  {enabled && (
+                    <Dropdown.Item
+                      disabled={isHeld}
+                      onClick={() =>
+                        void settings.reconnect(
+                          context,
+                          directoryTarget(server),
+                        )
+                      }
+                    >
+                      {t("mcp.reconnect")}
+                    </Dropdown.Item>
+                  )}
+                  {editable && (
+                    <>
+                      <Dropdown.Item
+                        disabled={isHeld}
+                        onAfterClose={() => open("edit", menu.current!)}
+                      >
+                        {t("common.edit")}
+                      </Dropdown.Item>
+                      <Dropdown.Item
+                        variant="danger"
+                        disabled={isHeld}
+                        onAfterClose={() => open("delete", menu.current!)}
+                      >
+                        {t("common.delete")}
+                      </Dropdown.Item>
+                    </>
+                  )}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+          )}
+        </Disclosure.Heading>
+        {!isOpen &&
+          [id, toolPolicyKey(id)].map((resource) => (
+            <CommandFeedback
+              key={resource}
               context={context}
               settings={settings}
+              resource={resource}
               t={t}
-              server={server}
-              onDone={() => setEditing(null)}
-              onCancel={() => setEditing(null)}
             />
-          </div>
-        )}
-      </div>
-    </div>
+          ))}
+        <ConnectionNotice
+          {...props}
+          signIn={signIn}
+          isSigningIn={isSigningIn}
+        />
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <ServerDetails server={server} t={t}>
+              <ToolTable {...props} />
+            </ServerDetails>
+          </Disclosure.Body>
+        </Disclosure.Content>
+      </Disclosure>
+    </ListRow>
   );
 }

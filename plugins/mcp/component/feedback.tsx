@@ -1,19 +1,31 @@
 import { useSyncExternalStore } from "react";
 import {
   failureText,
+  isErrorType,
   type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
+import type { Probe } from "@flame/runtime-client/wire";
 import { Notice } from "@flame/ui";
-import type { Read, MCPSettings } from "./settings";
+import type { MCPSettings, Read } from "./settings";
 
-export function ReadFailure<T>({
+const TEST_FAILURES: Readonly<
+  Record<Exclude<Probe["state"], "reachable">, string>
+> = {
+  invalidCredentials: "mcpStatus.mcp_authorization_required",
+  notConfigured: "mcpStatus.mcp_configuration_failed",
+  unknown: "mcp.testOutcome.failed",
+  timedOut: "mcp.testOutcome.timedOut",
+  failed: "mcp.testOutcome.failed",
+};
+
+export function ReadFailure({
   read,
   title,
   t,
   retry,
 }: {
-  read: Read<T> | undefined;
+  read: Read<unknown> | undefined;
   title?: string;
   t: Translate;
   retry(): void;
@@ -30,13 +42,7 @@ export function ReadFailure<T>({
   );
 }
 
-export function ReadStatus<T>(props: Parameters<typeof ReadFailure<T>>[0]) {
-  const { read, t } = props;
-  if (!read || (read.phase === "loading" && read.data === undefined))
-    return <p role="status">{t("common.loading")}</p>;
-  return <ReadFailure {...props} />;
-}
-
+/** What became of the last command on the resource. */
 export function CommandFeedback({
   context,
   settings,
@@ -76,26 +82,23 @@ export function CommandFeedback({
         {failureText(command.error)}
       </Notice>
     );
-  if (!feedback) return null;
-  if (feedback.kind === "error")
+  if (feedback?.kind === "error") {
+    const { error } = feedback;
+    const changed =
+      isErrorType(error, "version_conflict") ||
+      isErrorType(error, "source_changed");
     return (
       <Notice status="danger" title={refusalTitle}>
-        {failureText(feedback.error)}
+        {changed ? t("mcp.refused.changed") : failureText(error)}
       </Notice>
     );
-  if (feedback.outcome === "reachable")
-    return <Notice status="success">{t("mcp.connectionOk")}</Notice>;
-  return (
-    <Notice status="danger">
-      {t(
-        {
-          invalidCredentials: "mcpStatus.mcp_authorization_required",
-          notConfigured: "mcpStatus.mcp_configuration_failed",
-          unknown: "mcp.testOutcome.failed",
-          timedOut: "mcp.testOutcome.timedOut",
-          failed: "mcp.testOutcome.failed",
-        }[feedback.outcome],
-      )}
-    </Notice>
+  }
+  if (feedback?.kind === "untested")
+    return <Notice status="warning">{t("mcp.test.needsSaved")}</Notice>;
+  if (!feedback) return null;
+  return feedback.outcome === "reachable" ? (
+    <Notice status="success">{t("mcp.connectionOk")}</Notice>
+  ) : (
+    <Notice status="danger">{t(TEST_FAILURES[feedback.outcome])}</Notice>
   );
 }
