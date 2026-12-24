@@ -1,13 +1,11 @@
-import { lazy } from "react";
+import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
 import { APPROVALS_PANE } from "@/features/settings/public/paneIDs";
 import { APPROVAL_FIELDS } from "@/features/settings/public/fieldFocus";
-const ApprovalsPane = lazy(() =>
+const ApprovalsPane = deferred(() =>
   import(/* @flame-lazy:settings */ "@/features/approvals/ui/ApprovalsPane").then(
-    ({ ApprovalsPane }) => ({
-      default: ApprovalsPane,
-    }),
+    (m) => m.ApprovalsPane,
   ),
 );
 

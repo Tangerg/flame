@@ -241,11 +241,11 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
           { kind: "hostPath", path: session.cwd },
           signal,
         );
-        const { comparison } = await runtime.changes.list(
-          { workspaceId, mode: "all" },
+        return readDiff(
+          runtime,
+          { workspaceId, mode: "all", format: "unified" },
           signal,
         );
-        return readDiff(runtime, { comparison, format: "unified" }, signal);
       });
       setDiff(
         result.files

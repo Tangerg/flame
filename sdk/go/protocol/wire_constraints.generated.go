@@ -722,6 +722,14 @@ func (l ListChangesRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (g GetDiffRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("workspaceId", g.WorkspaceID),
+	)
+	return violations
+}
+
 func (s SearchFilesRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(

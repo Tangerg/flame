@@ -1,7 +1,4 @@
-import {
-  ASSISTANT_BLOCK_RENDERER,
-  type AssistantBlockProps,
-} from "@/features/chat/public/assistantBlocks";
+import { ASSISTANT_BLOCK_RENDERER } from "@/features/chat/public/assistantBlocks";
 import type { PluginClientComponent } from "@flame/runtime-client/wire";
 
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
@@ -23,7 +20,7 @@ import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation"
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { activeLocale } from "@/lib/i18n/index";
 import { type ThemeAccess } from "@/features/theme/public/theme";
-import { lazy, Suspense, type ReactNode } from "react";
+import type { ComponentProps, ComponentType } from "react";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import {
   InstalledComponent,
@@ -34,7 +31,6 @@ import {
   InstalledAssistantBlock,
   InstalledSessionActionComponent,
   ComponentBoundary,
-  ComponentLoading,
   type InstalledComponentProps,
 } from "@/features/plugins/ui/InstalledComponent";
 import { type FlameClient } from "@flame/runtime-client";
@@ -44,15 +40,11 @@ import {
   WORKSPACE_FILE_RENDERER,
   workspaceViewDestination,
 } from "@/features/workspace/public/views";
-import {
-  SESSION_ACTION,
-  type SessionActionProps,
-} from "@/features/navigation/public/sessionActions";
+import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { settingsGroupForIntent } from "@/features/settings/public/intent";
 import { RecordedFileComponent } from "@/features/plugins/ui/RecordedFileComponent";
 import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolComponent";
-import { type CapturedFile, type CapturedToolResult } from "@flame/component-sdk";
 import { contributePaletteTheme } from "@/features/theme/public/appearance";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import {
@@ -71,7 +63,7 @@ interface PackageComponent {
   id: string;
   failureScope: string;
   modules: ComponentModules;
-  load: () => Promise<InstalledComponentProps>;
+  rendering: InstalledComponentProps;
 }
 
 export function contributeComponent(target: PackageComponent, workspace: WorkspaceAccess): void {
@@ -97,18 +89,10 @@ function contributeAssistantBlockRenderer({
   id,
   failureScope,
   modules,
-  load,
+  rendering,
 }: PackageComponent) {
   if (entry.selector?.kind !== "markdownFence")
     throw new Error("Assistant block component requires a Markdown fence selector");
-  const Block = lazy(async () => {
-    const rendering = await load();
-    return {
-      default: (props: AssistantBlockProps) => (
-        <InstalledAssistantBlock {...rendering} {...props} />
-      ),
-    };
-  });
   lifetime.add(
     ASSISTANT_BLOCK_RENDERER,
     {
@@ -122,9 +106,7 @@ function contributeAssistantBlockRenderer({
           reload={() => modules.reload()}
           fallback={props.fallback}
         >
-          <Suspense fallback={<ComponentLoading />}>
-            <Block {...props} />
-          </Suspense>
+          <InstalledAssistantBlock {...rendering} {...props} />
         </ComponentBoundary>
       ),
     },
@@ -138,18 +120,13 @@ function contributeFileRenderer({
   id,
   failureScope,
   modules,
-  load,
+  rendering,
 }: PackageComponent) {
   if (!entry.selector || entry.selector.kind !== "fileExtension")
     throw new Error("File component requires an extension selector");
-  const File = lazy(async () => {
-    const rendering = await load();
-    return {
-      default: ({ file, fallback }: { file: CapturedFile; fallback: ReactNode }) => (
-        <InstalledFileComponent {...rendering} file={file} fallback={fallback} />
-      ),
-    };
-  });
+  const File = (
+    props: Pick<ComponentProps<typeof InstalledFileComponent>, "file" | "fallback">,
+  ) => <InstalledFileComponent {...rendering} {...props} />;
   lifetime.add(
     WORKSPACE_FILE_RENDERER,
     {
@@ -163,9 +140,7 @@ function contributeFileRenderer({
           reload={() => modules.reload()}
           fallback={props.fallback}
         >
-          <Suspense fallback={props.fallback}>
-            <RecordedFileComponent {...props} entry={File} />
-          </Suspense>
+          <RecordedFileComponent {...props} entry={File} />
         </ComponentBoundary>
       ),
     },
@@ -180,7 +155,7 @@ function contributeToolResultRenderer({
   id,
   failureScope,
   modules,
-  load,
+  rendering,
 }: PackageComponent) {
   if (
     !entry.selector ||
@@ -188,20 +163,9 @@ function contributeToolResultRenderer({
     entry.selector.kind === "markdownFence"
   )
     throw new Error("Tool result component requires a result selector");
-  const Result = lazy(async () => {
-    const rendering = await load();
-    return {
-      default: ({
-        toolResult,
-        fallback,
-      }: {
-        toolResult: CapturedToolResult;
-        fallback: ReactNode;
-      }) => (
-        <InstalledToolResultComponent {...rendering} toolResult={toolResult} fallback={fallback} />
-      ),
-    };
-  });
+  const Result = (
+    props: Pick<ComponentProps<typeof InstalledToolResultComponent>, "toolResult" | "fallback">,
+  ) => <InstalledToolResultComponent {...rendering} {...props} />;
   lifetime.add(
     TOOL_RESULT_RENDERER,
     {
@@ -217,9 +181,7 @@ function contributeToolResultRenderer({
           reload={() => modules.reload()}
           fallback={props.fallback}
         >
-          <Suspense fallback={props.fallback ?? <ComponentLoading />}>
-            <RecordedToolComponent {...props} entry={Result} />
-          </Suspense>
+          <RecordedToolComponent {...props} entry={Result} />
         </ComponentBoundary>
       ),
     },
@@ -227,22 +189,14 @@ function contributeToolResultRenderer({
   );
 }
 
-function contributeSessionAction({ lifetime, entry, id, load }: PackageComponent) {
-  const Action = lazy(async () => {
-    const rendering = await load();
-    return {
-      default: (props: SessionActionProps) => (
-        <InstalledSessionActionComponent {...rendering} {...props} />
-      ),
-    };
-  });
+function contributeSessionAction({ lifetime, entry, id, rendering }: PackageComponent) {
   lifetime.add(
     SESSION_ACTION,
     {
       id,
       title: entry.title,
       localizedTitles: entry.localizedTitles,
-      component: Action,
+      component: (props) => <InstalledSessionActionComponent {...rendering} {...props} />,
     },
     { key: id },
   );
@@ -262,56 +216,54 @@ const SURFACELESS_PLACEMENTS = new Set<ComponentEntry["placement"]>([
   "customThemeEditor",
 ]);
 
+function placedView(
+  installation: InstalledPackage,
+  entry: ComponentEntry,
+  rendering: InstalledComponentProps,
+): ComponentType {
+  switch (entry.placement) {
+    case "composerStatus":
+      return () => <InstalledComposerStatus {...rendering} />;
+    case "messageAction": {
+      const roles = installation.release.contributions.find(
+        (value) => value.id === entry.contributionId,
+      )?.roles;
+      return roles?.length
+        ? () => <SelectedMessageAction {...rendering} roles={roles} />
+        : () => <InstalledMessageAction {...rendering} />;
+    }
+    case "transcriptRail":
+      return () => <InstalledTranscriptRail {...rendering} />;
+    case "transcriptSearch":
+      return () => <InstalledTranscriptSearch {...rendering} />;
+    case "customThemeEditor":
+      return () => <InstalledCustomThemeEditor {...rendering} />;
+    case "goalEditor":
+      return () => <InstalledGoalEditor {...rendering} />;
+    case "workspaceChangesAction": {
+      const targetView = packageScopedId(installation.id, entry.targetView!);
+      return () => <WorkspaceChangesAction {...rendering} targetView={targetView} />;
+    }
+    case "sessionSummary":
+      return () => <SessionSummaryContribution {...rendering} />;
+    case "clientEffect":
+    case "sharedClientEffect":
+      return () => <RenderingComponent {...rendering} />;
+    default:
+      return () => <InstalledComponent {...rendering} scope={entry.scope} />;
+  }
+}
+
 function contributePlacedComponent(
-  { lifetime, installation, entry, id, failureScope, modules, load }: PackageComponent,
+  { lifetime, installation, entry, id, failureScope, modules, rendering }: PackageComponent,
   workspace: WorkspaceAccess,
 ) {
   const { placement } = entry;
   const report = SURFACELESS_PLACEMENTS.has(placement) ? modules.report : undefined;
-  const View = lazy(async () => {
-    const rendering = { placement, ...(await load()), report };
-    switch (placement) {
-      case "composerStatus":
-        return { default: () => <InstalledComposerStatus {...rendering} /> };
-      case "messageAction": {
-        const roles = installation.release.contributions.find(
-          (value) => value.id === entry.contributionId,
-        )?.roles;
-        return roles?.length
-          ? { default: () => <SelectedMessageAction {...rendering} roles={roles} /> }
-          : { default: () => <InstalledMessageAction {...rendering} /> };
-      }
-      case "transcriptRail":
-        return { default: () => <InstalledTranscriptRail {...rendering} /> };
-      case "transcriptSearch":
-        return { default: () => <InstalledTranscriptSearch {...rendering} /> };
-      case "customThemeEditor":
-        return { default: () => <InstalledCustomThemeEditor {...rendering} /> };
-      case "goalEditor":
-        return { default: () => <InstalledGoalEditor {...rendering} /> };
-      case "workspaceChangesAction":
-        return {
-          default: () => (
-            <WorkspaceChangesAction
-              {...rendering}
-              targetView={packageScopedId(installation.id, entry.targetView!)}
-            />
-          ),
-        };
-      case "sessionSummary":
-        return { default: () => <SessionSummaryContribution {...rendering} /> };
-      case "clientEffect":
-      case "sharedClientEffect":
-        return { default: () => <RenderingComponent {...rendering} /> };
-      default:
-        return { default: () => <InstalledComponent {...rendering} scope={entry.scope} /> };
-    }
-  });
+  const View = placedView(installation, entry, { ...rendering, placement, report });
   const PlacedComponent = () => (
     <ComponentBoundary scope={failureScope} reload={() => modules.reload()} report={report}>
-      <Suspense fallback={report ? null : <ComponentLoading />}>
-        <View />
-      </Suspense>
+      <View />
     </ComponentBoundary>
   );
   switch (placement) {

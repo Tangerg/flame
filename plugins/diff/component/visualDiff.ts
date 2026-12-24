@@ -9,18 +9,12 @@ interface FilePatch {
 
 export type VisualDiff = ReturnType<typeof parseVisualDiff>;
 
-export async function readVisualDiff(
+export const readVisualDiff = (
   runtime: Pick<WorkspaceRuntime<"changes">, "content" | "changes">,
   workspaceId: string,
   mode: ComparisonMode,
   signal: AbortSignal,
-) {
-  const { comparison } = await runtime.changes.list(
-    { workspaceId, mode },
-    signal,
-  );
-  return readDiff(runtime, { comparison, format: "unified" }, signal);
-}
+) => readDiff(runtime, { workspaceId, mode, format: "unified" }, signal);
 
 export function parseVisualDiff(
   diff: Awaited<ReturnType<typeof readVisualDiff>>,

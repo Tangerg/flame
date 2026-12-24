@@ -12,11 +12,10 @@ import {
 } from "@flame/component-sdk";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
-import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import { operationBinding, usePackages } from "@/features/plugins/adapters/packages";
 import {
   ComponentModules,
-  type LoadedComponent,
+  type HostedComponent,
 } from "@/features/plugins/adapters/componentModules";
 import {
   ComponentBoundary,
@@ -26,7 +25,7 @@ import {
 } from "@/features/plugins/ui/InstalledComponent";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { packageId } from "@/features/plugins/adapters/packages";
-interface LoadedContribution extends LoadedComponent {
+interface BoundContribution extends HostedComponent {
   valueSource: unknown;
   key: string;
   reference: ComponentReference;
@@ -34,7 +33,7 @@ interface LoadedContribution extends LoadedComponent {
   binding: HostContext["binding"];
 }
 
-interface ResolvedComponent extends LoadedContribution {
+interface ResolvedComponent extends BoundContribution {
   compose: ComponentContextRenderer;
 }
 
@@ -111,54 +110,45 @@ export class ComponentCompositions {
     context: CompositionContext,
     lifetime: ContributionScope,
     ancestry: readonly ComponentReference[],
-  ): Promise<LoadedContribution[]> {
+  ): Promise<BoundContribution[]> {
     const signal = AbortSignal.any([context.signal, lifetime.lifetime.signal]);
     const page = await lifetime.lifetime.track(() => this.client.bindings.point(request, signal));
     signal.throwIfAborted();
-    return Promise.all(
-      page.matches.map(async (binding) => {
-        const installation = installations.find(
-          (row) =>
-            row.id === binding.source.installationId &&
-            row.selected.digest === binding.source.release &&
-            row.presentation === "admitted",
+    return page.matches.map((binding) => {
+      const installation = installations.find(
+        (row) =>
+          row.id === binding.source.installationId &&
+          row.selected.digest === binding.source.release &&
+          row.presentation === "admitted",
+      );
+      if (!installation) throw new Error("The composed plugin release is no longer available.");
+      const value = composedValue(binding.value);
+      const entry = installation.release.components.find(
+        (row) => row.id === value.component && row.placement === "export",
+      );
+      if (!entry)
+        throw new Error(
+          `The composed component "${value.component}" is not exported by its bound release.`,
         );
-        if (!installation) throw new Error("The composed plugin release is no longer available.");
-        const value = composedValue(binding.value);
-        const entry = installation.release.components.find(
-          (row) => row.id === value.component && row.placement === "export",
+      const reference: ComponentReference = {
+        installationId: binding.source.installationId,
+        release: binding.source.release,
+        componentId: entry.id,
+      };
+      if (ancestry.some((parent) => identity(parent) === identity(reference)))
+        throw new Error(
+          `Component composition cycle: ${[...ancestry, reference].map(identity).join(" -> ")}`,
         );
-        if (!entry)
-          throw new Error(
-            `The composed component "${value.component}" is not exported by its bound release.`,
-          );
-        const reference: ComponentReference = {
-          installationId: binding.source.installationId,
-          release: binding.source.release,
-          componentId: entry.id,
-        };
-        if (ancestry.some((parent) => identity(parent) === identity(reference)))
-          throw new Error(
-            `Component composition cycle: ${[...ancestry, reference].map(identity).join(" -> ")}`,
-          );
-        assertCapturedScope(entry.scope, context);
-        const operations = operationBinding(installation, entry);
-        const loaded = await settleBeforeAbort(
-          this.modules.component(this.moduleScope, this.generation, installation, entry),
-          signal,
-        );
-        if (loaded === ASYNC_OWNERSHIP_RETIRED) throw signal.reason;
-        signal.throwIfAborted();
-        return {
-          ...loaded,
-          valueSource: binding.value,
-          key: `${binding.source.installationId}/${binding.source.release}/${binding.source.contributionId}`,
-          reference,
-          value,
-          binding: operations,
-        };
-      }),
-    );
+      assertCapturedScope(entry.scope, context);
+      return {
+        ...this.modules.component(this.moduleScope, this.generation, installation, entry),
+        valueSource: binding.value,
+        key: `${binding.source.installationId}/${binding.source.release}/${binding.source.contributionId}`,
+        reference,
+        value,
+        binding: operationBinding(installation, entry),
+      };
+    });
   }
 }
 

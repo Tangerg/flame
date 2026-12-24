@@ -60,8 +60,7 @@ function createPackageReconciler(
         release: release.release,
         componentId: entry.id,
       };
-      const compose = compositions.renderer(lifetime, [component]);
-      const binding = operationBinding(installation, entry);
+      const hosted = modules.component(moduleScope, generation, installation, entry);
       contributeComponent(
         {
           lifetime,
@@ -70,20 +69,17 @@ function createPackageReconciler(
           id: packageScopedId(installation.id, entry.id),
           failureScope: componentFailureScope(component, generation),
           modules,
-          load: async () => {
-            const loaded = await modules.component(moduleScope, generation, installation, entry);
-            return {
-              entry: loaded.component,
-              reload: loaded.reload,
-              component,
-              generation,
-              compose,
-              saveFile,
-              resources: loaded.signal,
-              runtime: client,
-              binding,
-              lifetime,
-            };
+          rendering: {
+            entry: hosted.component,
+            reload: hosted.reload,
+            component,
+            generation,
+            compose: compositions.renderer(lifetime, [component]),
+            saveFile,
+            resources: hosted.signal,
+            runtime: client,
+            binding: operationBinding(installation, entry),
+            lifetime,
           },
         },
         workspace,

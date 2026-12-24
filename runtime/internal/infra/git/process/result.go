@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -43,7 +44,26 @@ func Resolve(name string) (Executable, error) {
 	if !filepath.IsAbs(path) {
 		return Executable{}, errors.New("git: executable must resolve to an absolute path")
 	}
+	if runtime.GOOS == "darwin" && path == appleGit {
+		path = developerGit()
+	}
 	return Executable{path: path}, nil
+}
+
+const appleGit = "/usr/bin/git"
+
+// Apple's Git only starts the one of the selected developer tools. That takes
+// longer than most answers read here, and every comparison asks for many.
+func developerGit() string {
+	selected, err := exec.Command("/usr/bin/xcode-select", "--print-path").Output()
+	if err != nil {
+		return appleGit
+	}
+	path := filepath.Join(strings.TrimSuffix(string(selected), "\n"), "usr", "bin", "git")
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return appleGit
+	}
+	return path
 }
 
 func (g Executable) Path() string { return g.path }

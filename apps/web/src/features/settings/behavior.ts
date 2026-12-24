@@ -1,13 +1,13 @@
-import { lazy } from "react";
+import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
 import { BEHAVIOR_FIELDS } from "@/features/settings/public/fieldFocus";
 import { BEHAVIOR_PANE } from "@/features/settings/public/paneIDs";
 import { STREAM_REVEALS } from "@/features/theme/public/appearance";
 
-const BehaviorPane = lazy(() =>
+const BehaviorPane = deferred(() =>
   import(/* @flame-lazy:settings */ "@/features/settings/ui/BehaviorPane").then(
-    ({ BehaviorPane }) => ({ default: BehaviorPane }),
+    (m) => m.BehaviorPane,
   ),
 );
 

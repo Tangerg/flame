@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
+	"golang.org/x/sync/errgroup"
 )
 
 var ErrUnpatchablePath = errors.New("git: path cannot be represented in a patch")
@@ -64,19 +65,12 @@ func (comparison worktreeComparison) read(ctx context.Context, command process.E
 	var untracked map[string]struct{}
 	result, err := command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
 		if comparison.mode == diff.Worktree {
-			if err := recognizeUnchangedLFSFiles(query, dir, pathspec); err != nil {
-				return process.Result{}, err
-			}
-			paths, err := untrackedPaths(query, pathspec)
+			files, err := readUnindexedFiles(query, dir, pathspec)
 			if err != nil {
 				return process.Result{}, err
 			}
-			if err := includeUntrackedPaths(query, paths); err != nil {
+			if untracked, err = files.admit(query); err != nil {
 				return process.Result{}, err
-			}
-			untracked = make(map[string]struct{}, len(paths))
-			for _, path := range paths {
-				untracked[path] = struct{}{}
 			}
 		}
 		return query(nil, args...)
@@ -86,6 +80,38 @@ func (comparison worktreeComparison) read(ctx context.Context, command process.E
 		return worktreeComparisonOutput{}, err
 	}
 	return worktreeComparisonOutput{data: data, untracked: untracked}, nil
+}
+
+// unindexedFiles are what the index alone would report wrongly.
+type unindexedFiles struct{ unchangedLFS, untracked []string }
+
+func readUnindexedFiles(query process.WorktreeQuery, dir, pathspec string) (files unindexedFiles, err error) {
+	var reads errgroup.Group
+	reads.Go(func() (err error) {
+		files.unchangedLFS, err = unchangedLFSFiles(query, dir, pathspec)
+		return err
+	})
+	reads.Go(func() (err error) {
+		files.untracked, err = untrackedPaths(query, pathspec)
+		return err
+	})
+	err = reads.Wait()
+	return files, err
+}
+
+// admit writes them to the private index and returns the untracked ones.
+func (f unindexedFiles) admit(query process.WorktreeQuery) (map[string]struct{}, error) {
+	if err := assumeUnchanged(query, f.unchangedLFS); err != nil {
+		return nil, err
+	}
+	if err := includeUntrackedPaths(query, f.untracked); err != nil {
+		return nil, err
+	}
+	untracked := make(map[string]struct{}, len(f.untracked))
+	for _, path := range f.untracked {
+		untracked[path] = struct{}{}
+	}
+	return untracked, nil
 }
 
 func untrackedPaths(query process.WorktreeQuery, pathspec string) ([]string, error) {
@@ -119,13 +145,8 @@ func includeUntrackedPaths(query process.WorktreeQuery, paths []string) error {
 	if len(paths) == 0 {
 		return nil
 	}
-	var names bytes.Buffer
-	for _, path := range paths {
-		names.WriteString(path)
-		names.WriteByte(0)
-	}
 	args := []string{"add", "--intent-to-add", "--pathspec-from-file=-", "--pathspec-file-nul"}
-	result, err := query(&names, append([]string{"--literal-pathspecs"}, args...)...)
+	result, err := query(nulTerminated(paths), append([]string{"--literal-pathspecs"}, args...)...)
 	if err != nil {
 		return gitProcessError(args, err)
 	}

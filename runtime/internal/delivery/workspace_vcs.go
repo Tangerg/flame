@@ -104,22 +104,30 @@ func presentChange(comparison protocol.Comparison, value diff.Change) protocol.F
 	return change
 }
 
+func (s *Handler) currentComparison(ctx context.Context, workspaceID string, mode protocol.ComparisonMode, revision string) (protocol.Comparison, []diff.File, error) {
+	comparison, state, err := s.comparison(ctx, workspaceID, mode)
+	if err != nil {
+		return protocol.Comparison{}, nil, err
+	}
+	if state == nil {
+		return protocol.Comparison{}, nil, protocol.ErrVcsUnavailable
+	}
+	if revision != "" && comparison.Revision != revision {
+		return protocol.Comparison{}, nil, protocol.ErrWorkspaceChanged
+	}
+	return comparison, state.Files, nil
+}
+
 func (s *Handler) ListChanges(ctx context.Context, in protocol.ListChangesRequest) (*protocol.Changes, error) {
 	size, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	comparison, state, err := s.comparison(ctx, in.WorkspaceID, in.Mode)
+	comparison, files, err := s.currentComparison(ctx, in.WorkspaceID, in.Mode, in.Revision)
 	if err != nil {
 		return nil, err
 	}
-	if state == nil {
-		return nil, protocol.ErrVcsUnavailable
-	}
-	if in.Revision != "" && comparison.Revision != in.Revision {
-		return nil, protocol.ErrWorkspaceChanged
-	}
-	page, err := revisionPage(ctx, s, WorkspaceChangesList, position, comparison.Revision, []string{in.WorkspaceID, string(in.Mode)}, len(state.Files), size, func(i int) protocol.FileChange { return presentChange(comparison, state.Files[i].Change) })
+	page, err := revisionPage(ctx, s, WorkspaceChangesList, position, comparison.Revision, []string{in.WorkspaceID, string(in.Mode)}, len(files), size, func(i int) protocol.FileChange { return presentChange(comparison, files[i].Change) })
 	if errors.Is(err, protocol.ErrCursorExpired) {
 		return nil, protocol.ErrWorkspaceChanged
 	}
@@ -162,22 +170,11 @@ func revisionPage[T any](ctx context.Context, s *Handler, method Name, cursor, r
 	return protocol.NewPageWithCursor(rows, s.pageCursor(ctx, next)), nil
 }
 
-func (s *Handler) checkedComparison(ctx context.Context, expected protocol.Comparison) ([]diff.File, error) {
-	current, value, err := s.comparison(ctx, expected.WorkspaceID, expected.Mode)
-	if err != nil {
-		return nil, err
-	}
-	if value == nil || current != expected {
-		return nil, protocol.ErrWorkspaceChanged
-	}
-	return value.Files, nil
-}
-
 func (s *Handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*protocol.Diff, error) {
 	if in.Format != protocol.DiffFormatRows && in.Format != protocol.DiffFormatUnified && in.Format != protocol.DiffFormatSummary {
 		return nil, protocol.ErrInvalidParams
 	}
-	files, err := s.checkedComparison(ctx, in.Comparison)
+	comparison, files, err := s.currentComparison(ctx, in.WorkspaceID, in.Mode, in.Revision)
 	if err != nil {
 		return nil, err
 	}
@@ -188,9 +185,9 @@ func (s *Handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*pro
 		}
 		wanted[id] = true
 	}
-	out := &protocol.Diff{Comparison: in.Comparison, Format: in.Format, Files: []protocol.DiffFile{}}
+	out := &protocol.Diff{Comparison: comparison, Format: in.Format, Files: []protocol.DiffFile{}}
 	for _, file := range files {
-		change := presentChange(in.Comparison, file.Change)
+		change := presentChange(comparison, file.Change)
 		if in.ChangeIDs != nil && !wanted[change.ID] {
 			continue
 		}
@@ -235,6 +232,17 @@ func (s *Handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*pro
 		out.Files = nil
 	}
 	return out, nil
+}
+
+func (s *Handler) checkedComparison(ctx context.Context, expected protocol.Comparison) ([]diff.File, error) {
+	current, value, err := s.comparison(ctx, expected.WorkspaceID, expected.Mode)
+	if err != nil {
+		return nil, err
+	}
+	if value == nil || current != expected {
+		return nil, protocol.ErrWorkspaceChanged
+	}
+	return value.Files, nil
 }
 
 func (s *Handler) validateReviewLocation(ctx context.Context, key protocol.SessionKey, location protocol.ReviewLocation) error {

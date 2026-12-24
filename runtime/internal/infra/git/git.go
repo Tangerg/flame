@@ -19,17 +19,6 @@ var (
 
 type Workspace struct{ Command process.Executable }
 
-// IsRepo reads an absent repository from the marker's layout. Once a repository
-// is there, every refusal by Git, such as unsafe ownership, is an error.
-func (w Workspace) IsRepo(ctx context.Context, dir string) (bool, error) {
-	marker, err := FindMarker(dir)
-	if err != nil || marker == "" || leadsNowhere(marker) {
-		return false, err
-	}
-	inside, err := w.run(ctx, dir, "rev-parse", "--is-inside-work-tree")
-	return bytes.Equal(bytes.TrimSpace(inside), []byte("true")), err
-}
-
 func (w Workspace) RemoveWorktree(ctx context.Context, commonDir, registration, checkout, expectedHead string) (removed bool, err error) {
 	refs := process.WorktreeRefs{GitDir: registration, CommonDir: commonDir}
 	err = refs.WithHead(ctx, w.Command, commonDir, expectedHead, func(write process.WorktreeWrite) error {

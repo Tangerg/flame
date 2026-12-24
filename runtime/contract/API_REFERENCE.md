@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.ebc86ee32b3ab3ae762d4d3e807eaa4f634a2ceb9ac4c5a0a17e5fbeb699f1ae` · 134 methods
+Protocol `flame.rpc.e9f2dcf77b46d874836b56574d5087e611dc12cfc2e975911c41c304f6e21581` · 134 methods
 
 ## Methods
 
@@ -831,6 +831,7 @@ TypeScript validator from this single registry projection.
 | `HandoffRequest` | `digest` | `nonEmpty` |
 | `WorkspaceRequest` | `workspaceId` | `nonEmpty` |
 | `ListChangesRequest` | `workspaceId` | `nonEmpty` |
+| `GetDiffRequest` | `workspaceId` | `nonEmpty` |
 | `Comparison` | `workspaceId` | `nonEmpty` |
 | `Comparison` | `repositoryId` | `nonEmpty` |
 | `Comparison` | `revision` | `nonEmpty` |

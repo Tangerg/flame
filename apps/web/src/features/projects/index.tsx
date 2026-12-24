@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { deferred } from "@/ui/deferred";
 import { type FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
@@ -16,8 +16,8 @@ export function createProjectsPlugin(runtimeClient: () => FlameClient) {
         id: PROJECT_HOME_VIEW,
         title: "projects.home.title",
         order: 30,
-        component: lazy(() =>
-          import("@/features/projects/ui/ProjectHome").then((m) => ({ default: m.ProjectHome })),
+        component: deferred(() =>
+          import("@/features/projects/ui/ProjectHome").then((m) => m.ProjectHome),
         ),
       });
     },

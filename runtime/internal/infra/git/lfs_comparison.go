@@ -29,12 +29,12 @@ type indexedFile struct {
 	blob string
 }
 
-func recognizeUnchangedLFSFiles(query process.WorktreeQuery, directory, pathspec string) error {
+func unchangedLFSFiles(query process.WorktreeQuery, directory, pathspec string) ([]string, error) {
 	args := []string{"diff-files", "--raw", "--no-abbrev", "--relative", "--diff-filter=M", "-z", "--", pathspec}
 	result, err := query(nil, args...)
 	changes, err := readCommandOutput(args, result, err, 0)
 	if err != nil || len(changes) == 0 {
-		return err
+		return nil, err
 	}
 	reader := changeSummaryReader{unread: changes}
 	var paths bytes.Buffer
@@ -43,7 +43,7 @@ func recognizeUnchangedLFSFiles(query process.WorktreeQuery, directory, pathspec
 		header := strings.Fields(reader.field())
 		path := reader.field()
 		if len(header) != rawChangeFields || path == "" {
-			return errors.New("git: malformed working tree change")
+			return nil, errors.New("git: malformed working tree change")
 		}
 		mode := header[1]
 		if header[0] != ":"+mode || mode != regularFileMode && mode != executableFileMode {
@@ -54,46 +54,53 @@ func recognizeUnchangedLFSFiles(query process.WorktreeQuery, directory, pathspec
 		paths.WriteByte(0)
 	}
 	if len(files) == 0 {
-		return nil
+		return nil, nil
 	}
 	args = []string{"check-attr", "-z", "--stdin", "filter"}
 	result, err = query(&paths, args...)
 	attributes, err := readCommandOutput(args, result, err, 0)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	root, err := os.OpenRoot(directory)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer root.Close()
 	reader.unread = attributes
-	paths.Reset()
+	var unchanged []string
 	for _, file := range files {
 		path, name, value := reader.field(), reader.field(), reader.field()
 		if path != file.path || name != "filter" {
-			return errors.New("git: filter attributes do not match the working tree changes")
+			return nil, errors.New("git: filter attributes do not match the working tree changes")
 		}
 		if value != lfsDriver {
 			continue
 		}
 		match, err := file.matchesLFSPointer(query, root)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if match {
-			paths.WriteString(file.path)
-			paths.WriteByte(0)
+			unchanged = append(unchanged, file.path)
 		}
 	}
-	if paths.Len() == 0 {
+	return unchanged, nil
+}
+
+// The private index can retain this equality while Git compares it against the requested baseline.
+func assumeUnchanged(query process.WorktreeQuery, paths []string) error {
+	if len(paths) == 0 {
 		return nil
 	}
-	// The private index can retain this equality while Git compares it against the requested baseline.
-	args = []string{"update-index", "--assume-unchanged", "-z", "--stdin"}
-	result, err = query(&paths, args...)
+	args := []string{"update-index", "--assume-unchanged", "-z", "--stdin"}
+	result, err := query(nulTerminated(paths), args...)
 	_, err = readCommandOutput(args, result, err, 0)
 	return err
+}
+
+func nulTerminated(paths []string) io.Reader {
+	return strings.NewReader(strings.Join(paths, "\x00") + "\x00")
 }
 
 func (f indexedFile) matchesLFSPointer(query process.WorktreeQuery, root *os.Root) (bool, error) {

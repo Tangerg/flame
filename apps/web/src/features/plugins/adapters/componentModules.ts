@@ -45,7 +45,7 @@ import {
 import { releaseComponent } from "./componentLifetime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
-export interface LoadedComponent {
+export interface HostedComponent {
   component: HostComponent;
   signal: AbortSignal;
   reload(): Promise<void>;
@@ -411,36 +411,34 @@ export class ComponentModules {
     throw new RealmError("invalid_plan", `Missing captured ${scope} context`);
   }
 
-  async component(
+  component(
     scope: ContributionScope,
     generation: RuntimeConnectionGeneration,
     installation: PluginInstallation,
     entry: PluginClientComponent,
-  ): Promise<LoadedComponent> {
-    scope.lifetime.signal.throwIfAborted();
-    await this.#connect(generation);
-    scope.lifetime.signal.throwIfAborted();
-    if (this.#phase !== "active") {
-      throw new RealmError(
-        "reload_required",
-        "the previous browser authority requires a controlled Realm reload",
-      );
-    }
+  ): HostedComponent {
     const request = Object.freeze({
       installationId: installation.id,
       release: installation.selected.digest,
       componentId: entry.id,
     });
-    const rpc = this.#rpc!;
-    const runtime = this.#runtime!;
-    const { realm: session, credential } = this.#session!;
     const acquire = async (
       context: HostContext,
       mountSignal: AbortSignal,
       parent?: Use,
     ): Promise<ComponentAcquisition> => {
-      context.signal.throwIfAborted();
-      scope.lifetime.signal.throwIfAborted();
+      const owners = AbortSignal.any([mountSignal, context.signal, scope.lifetime.signal]);
+      owners.throwIfAborted();
+      await this.#connect(generation);
+      owners.throwIfAborted();
+      if (this.#phase !== "active")
+        throw new RealmError(
+          "reload_required",
+          "the previous browser authority requires a controlled Realm reload",
+        );
+      const rpc = this.#rpc!;
+      const runtime = this.#runtime!;
+      const { realm: session, credential } = this.#session!;
       const captured = this.#context(entry.scope, context);
       const intent = Object.freeze({
         ...request,

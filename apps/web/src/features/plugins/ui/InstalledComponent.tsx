@@ -6,7 +6,6 @@ import { captureClientTelemetry } from "@/lib/observability/clientTelemetry";
 import { reportPluginError } from "@/extensions/errors";
 import {
   Component,
-  Suspense,
   use,
   useMemo,
   useState,
@@ -22,6 +21,7 @@ import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { RealmError } from "@frame/runtime/browser";
 import { FailureDetails, SkeletonText } from "@/ui/index";
+import { Waiting } from "@/ui/deferred";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import {
   type CapturedFile,
@@ -167,11 +167,14 @@ function useHostGutters() {
 
 export function ComponentLoading() {
   const t = useT();
+  const waiting = use(Waiting);
   const gutters = useHostGutters();
   return (
-    <div {...stylex.props(gutters)}>
-      <SkeletonText label={t("common.loading")} />
-    </div>
+    waiting ?? (
+      <div {...stylex.props(gutters)}>
+        <SkeletonText label={t("common.loading")} />
+      </div>
+    )
   );
 }
 
@@ -631,7 +634,13 @@ function RenderingInstance({
     [captured, runtimeLabel],
   );
   return context ? (
-    <Entry context={context} locale={locale} input={input} contribution={contribution}>
+    <Entry
+      context={context}
+      locale={locale}
+      input={input}
+      contribution={contribution}
+      waiting={report ? null : <ComponentLoading />}
+    >
       {children}
     </Entry>
   ) : (
@@ -775,14 +784,12 @@ export function RenderingComponent(
       onFailure={instance.retire}
       reload={props.reload}
     >
-      <Suspense fallback={props.report ? null : (props.fallback ?? <ComponentLoading />)}>
-        <RenderingInstance
-          {...props}
-          instance={instance}
-          locale={locale}
-          runtimeLabel={runtimeLabel}
-        />
-      </Suspense>
+      <RenderingInstance
+        {...props}
+        instance={instance}
+        locale={locale}
+        runtimeLabel={runtimeLabel}
+      />
     </ComponentBoundary>
   );
 }
@@ -916,7 +923,7 @@ function ClientComponent(props: InstalledComponentProps) {
     () => (cwd && workspaceId ? { workspaceId, hostPath: cwd } : undefined),
     [workspaceId, cwd],
   );
-  if (!folder && active.pending) return props.fallback ?? <ComponentLoading />;
+  if (!folder && active.pending) return props.report ? null : <ComponentLoading />;
   const project = folder ? undefined : active.project;
   return (
     <RenderingComponent

@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"golang.org/x/sync/errgroup"
 )
 
 const (
@@ -39,47 +40,45 @@ func (q repositoryQuery) run(input io.Reader, args ...string) (Result, error) {
 	return q.git.Run(q.ctx, q.env, input, append(slices.Clone(q.prefix), args...)...)
 }
 
-func (q repositoryQuery) path(args ...string) (string, error) {
-	r, err := q.run(nil, append([]string{"rev-parse", "--path-format=absolute"}, args...)...)
-	if err != nil {
-		return "", err
-	}
-	if r.ExitCode != 0 {
-		return "", fmt.Errorf("git: resolve repository metadata: %s", r.Stderr)
-	}
-	return strings.TrimSuffix(string(r.Stdout), "\n"), nil
-}
-
 // ObserveWorktree lets related queries share a private index and object store.
 func (g Executable) ObserveWorktree(ctx context.Context, dir string, inspect func(WorktreeQuery) (Result, error)) (_ Result, err error) {
 	prefix, env := worktreeInvocation(dir)
 	q := repositoryQuery{git: g, ctx: ctx, env: env, prefix: prefix}
-	root, err := q.run(nil, "rev-parse", "--show-toplevel")
-	if err != nil || root.ExitCode != 0 {
-		return root, err
+	var settings Result
+	var reads errgroup.Group
+	reads.Go(func() (err error) {
+		settings, err = q.run(nil, "config", "--null", "--get-regexp", comparisonSettings)
+		return err
+	})
+	worktree, answer, err := q.worktree()
+	settingsErr := reads.Wait()
+	if err != nil || worktree.Root == "" {
+		return answer, err
 	}
-	tree := strings.TrimSuffix(string(root.Stdout), "\n")
-	view, err := newReadDirectory(tree)
+	if settingsErr != nil {
+		return Result{}, settingsErr
+	}
+	view, err := newReadDirectory(worktree.Root)
 	if err != nil {
 		return Result{}, err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(view)) }()
-	common, err := q.path("--git-common-dir")
+	env, err = installReadConfig(view, readViewEnvironment(env, view), settings)
 	if err != nil {
 		return Result{}, err
 	}
-	env, err = q.installReadConfig(view, readViewEnvironment(env, view))
-	if err != nil {
+	head := unbornHead
+	if worktree.Commit != "" {
+		head = worktree.Commit + "\n"
+	}
+	if err := os.WriteFile(filepath.Join(view, "HEAD"), []byte(head), filesystem.PrivateFileMode); err != nil {
 		return Result{}, err
 	}
-	if err := q.installReadHead(view); err != nil {
+	if err := installWorktreeMetadata(view, worktree.WorktreeRefs); err != nil {
 		return Result{}, err
 	}
-	if err := q.installWorktreeMetadata(view, common); err != nil {
-		return Result{}, err
-	}
-	objects := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(filepath.Join(common, objectsDirectory))
-	q.env = append(env, "GIT_WORK_TREE="+tree, `GIT_ALTERNATE_OBJECT_DIRECTORIES="`+objects+`"`)
+	objects := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(filepath.Join(worktree.CommonDir, objectsDirectory))
+	q.env = append(env, "GIT_WORK_TREE="+worktree.Root, `GIT_ALTERNATE_OBJECT_DIRECTORIES="`+objects+`"`)
 	return inspect(q.run)
 }
 
@@ -87,17 +86,13 @@ func readViewEnvironment(env []string, view string) []string {
 	return append(slices.Clone(env), "GIT_DIR="+view, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_ATTR_NOSYSTEM=1")
 }
 
-func (q repositoryQuery) installWorktreeMetadata(view, common string) error {
-	gitDir, err := q.path("--git-dir")
-	if err != nil {
-		return err
-	}
-	if err := copyReadMaterial(filepath.Join(gitDir, indexFile), filepath.Join(view, indexFile)); err != nil {
+func installWorktreeMetadata(view string, refs WorktreeRefs) error {
+	if err := copyReadMaterial(filepath.Join(refs.GitDir, indexFile), filepath.Join(view, indexFile)); err != nil {
 		return err
 	}
 	// Git refreshes a shared index's mtime even when only identifying it.
 	// It must choose the companion after the entire index family is private.
-	entries, err := os.ReadDir(gitDir)
+	entries, err := os.ReadDir(refs.GitDir)
 	if err != nil {
 		return err
 	}
@@ -106,12 +101,12 @@ func (q repositoryQuery) installWorktreeMetadata(view, common string) error {
 		if !sharedIndexName(name) {
 			continue
 		}
-		if err := copyReadMaterial(filepath.Join(gitDir, name), filepath.Join(view, name)); err != nil {
+		if err := copyReadMaterial(filepath.Join(refs.GitDir, name), filepath.Join(view, name)); err != nil {
 			return err
 		}
 	}
 	for _, name := range []string{"attributes", "exclude"} {
-		if err := copyReadMaterial(filepath.Join(common, infoDirectory, name), filepath.Join(view, infoDirectory, name)); err != nil {
+		if err := copyReadMaterial(filepath.Join(refs.CommonDir, infoDirectory, name), filepath.Join(view, infoDirectory, name)); err != nil {
 			return err
 		}
 	}
@@ -147,31 +142,12 @@ func newReadDirectory(tree string) (string, error) {
 	return view, nil
 }
 
-func (q repositoryQuery) installReadHead(view string) error {
-	r, err := q.run(nil, "rev-parse", "--verify", "--quiet", "HEAD")
-	if err != nil {
-		return err
-	}
-	var head []byte
-	switch r.ExitCode {
-	case 0:
-		head = r.Stdout
-	case 1:
-		head = []byte(unbornHead)
-	default:
-		return fmt.Errorf("git: resolve comparison HEAD: %s", r.Stderr)
-	}
-	return os.WriteFile(filepath.Join(view, "HEAD"), head, filesystem.PrivateFileMode)
-}
-
 // Only display and index interpretation settings cross into the comparison
 // repository. A config rewrite between discovery and execution cannot add a
 // command, hook, remote or include to this closed list.
-func (q repositoryQuery) installReadConfig(view string, env []string) ([]string, error) {
-	r, err := q.run(nil, "config", "--null", "--get-regexp", `^(core\.(filemode|ignorecase|symlinks|autocrlf|eol|safecrlf|trustctime|checkstat|precomposeunicode|excludesfile|attributesfile)|extensions\.objectformat)$`)
-	if err != nil {
-		return nil, err
-	}
+const comparisonSettings = `^(core\.(filemode|ignorecase|symlinks|autocrlf|eol|safecrlf|trustctime|checkstat|precomposeunicode|excludesfile|attributesfile)|extensions\.objectformat)$`
+
+func installReadConfig(view string, env []string, r Result) ([]string, error) {
 	if r.ExitCode != 0 && r.ExitCode != 1 {
 		return nil, fmt.Errorf("git: read comparison settings: %s", r.Stderr)
 	}

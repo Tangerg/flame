@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
 import { APPEARANCE_FIELDS } from "@/features/settings/public/fieldFocus";
@@ -18,11 +18,9 @@ const searchOptions: Partial<Record<MessageKey, readonly { label: MessageKey }[]
   [APPEARANCE_FIELDS.motion]: MOTION_OPTIONS,
 };
 
-const AppearancePane = lazy(() =>
+const AppearancePane = deferred(() =>
   import(/* @flame-lazy:settings */ "@/features/settings/ui/AppearancePane").then(
-    ({ AppearancePane }) => ({
-      default: AppearancePane,
-    }),
+    (m) => m.AppearancePane,
   ),
 );
 

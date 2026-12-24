@@ -36,25 +36,11 @@ func (v treeComparison) attachDigests(files []diff.File, summary []comparisonFil
 	if input.Len() == 0 {
 		return nil
 	}
-	sizes, err := privateRead(v.query, strings.NewReader(input.String()), "cat-file", "--batch-check=%(objectsize)")
-	if err != nil {
-		return err
-	}
-	remaining := v.budget.Bytes
-	for line := range strings.Lines(string(sizes)) {
-		n, err := strconv.Atoi(strings.TrimSpace(line))
-		if err != nil || n < 0 {
-			return errors.New("git: missing comparison blob")
-		}
-		if n > remaining {
-			return ErrResultTooLarge
-		}
-		remaining -= n
-	}
 	data, err := privateRead(v.query, strings.NewReader(input.String()), "cat-file", "--batch")
 	if err != nil {
 		return err
 	}
+	remaining := v.budget.Bytes
 	for len(data) > 0 {
 		head, body, ok := bytes.Cut(data, []byte{'\n'})
 		fields := strings.Fields(string(head))
@@ -65,6 +51,10 @@ func (v treeComparison) attachDigests(files []diff.File, summary []comparisonFil
 		if err != nil || n < 0 || n >= len(body) || body[n] != '\n' {
 			return errors.New("git: incomplete comparison blob")
 		}
+		if n > remaining {
+			return ErrResultTooLarge
+		}
+		remaining -= n
 		lines := bytes.Count(body[:n], []byte{'\n'})
 		if n > 0 && body[n-1] != '\n' {
 			lines++

@@ -237,11 +237,7 @@ func (s *Handler) checkComponentTarget(ctx context.Context, name Name, members p
 		return protocol.ErrAudienceForbidden
 	}
 	switch name {
-	case WorkspaceDiffGet:
-		if target.WorkspaceID != "" && !members.StringEquals("/comparison/workspaceId", target.WorkspaceID) {
-			return protocol.ErrPathForbidden
-		}
-	case WorkspaceChangesList, workspaceFilesSearch, workspaceFilesList, workspaceFilesRead:
+	case WorkspaceChangesList, WorkspaceDiffGet, workspaceFilesSearch, workspaceFilesList, workspaceFilesRead:
 		if target.Scope == extension.ComponentScopeFile && (!members.StringEquals("/path", target.Path) || !members.StringEquals("/version", target.Version)) {
 			return protocol.ErrPathForbidden
 		}

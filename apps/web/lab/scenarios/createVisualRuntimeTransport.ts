@@ -88,7 +88,6 @@ import { type VisualArchiveState, VisualUsageReports } from "./usageReportArchiv
 
 interface VisualRuntimeFacts {
   snapshot: RuntimeAgentSessionSnapshot;
-  comparisons: Map<string, Diff>;
   capabilities: ServerCapabilities;
   approval: Policy;
   models: VisualModelFacts;
@@ -146,17 +145,14 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       sessionCount: 0,
     } satisfies Workspace;
   },
-  "changes.list": async (params, { readDiff, comparisons }, signal) => {
-    const { mode } = params as ListChangesRequest;
-    const diff = await readDiff(signal, mode);
-    const { comparison, files } = diff;
-    comparisons.set(comparison.revision, diff);
+  "changes.list": async (params, { readDiff }, signal) => {
+    const { comparison, files } = await readDiff(signal, (params as ListChangesRequest).mode);
     return { comparison, items: files?.map(({ change }) => change) ?? [] };
   },
-  "changes.diff": (params, { comparisons }) => {
-    const { comparison, changeIds, format } = params as GetDiffRequest;
-    const diff = comparisons.get(comparison.revision);
-    if (!diff || format !== "unified") throw new Error("Unknown visual comparison");
+  "changes.diff": async (params, { readDiff }, signal) => {
+    const { mode, changeIds, format } = params as GetDiffRequest;
+    if (format !== "unified") throw new Error("Unknown visual comparison");
+    const diff = await readDiff(signal, mode);
     return {
       ...diff,
       files: diff.files?.filter(({ change }) => !changeIds || changeIds.includes(change.id)),
@@ -367,7 +363,6 @@ export function createVisualRuntimeTransport(
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
-  const comparisons = new Map<string, Diff>();
   const models = structuredClone(configuration.modelFacts ?? VISUAL_MODEL_FACTS);
   const unanswered = new Map<string, CommandLookup>();
   const watches = new Map<
@@ -466,7 +461,6 @@ export function createVisualRuntimeTransport(
       request,
       {
         snapshot,
-        comparisons,
         capabilities,
         approval,
         models,

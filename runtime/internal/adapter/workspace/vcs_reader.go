@@ -41,8 +41,8 @@ func (v VCS) Upstream(ctx context.Context, checkout workspaceapp.Checkout) (bran
 	return upstream.Branch, upstream.URL, vcsError(err)
 }
 
-func (v VCS) Compare(ctx context.Context, root string, mode diff.Mode, budget diff.Budget) (diff.Result, error) {
-	result, err := v.Git.Compare(ctx, root, mode, budget)
+func (v VCS) Compare(ctx context.Context, root, head string, mode diff.Mode, budget diff.Budget) (diff.Result, error) {
+	result, err := v.Git.Compare(ctx, root, head, mode, budget)
 	return result, vcsError(err)
 }
 

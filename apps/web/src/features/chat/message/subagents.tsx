@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 export const subagentsView = definePlugin({
@@ -10,11 +10,9 @@ export const subagentsView = definePlugin({
       order: 80,
       target: "session",
       dock: { defaultPlacement: "dock", offer: "occasional", icon: "bot" },
-      component: lazy(() =>
+      component: deferred(() =>
         import(/* @flame-lazy:workspace */ "@/features/chat/message/ui/SubagentsPanel").then(
-          (m) => ({
-            default: m.SubagentsPanel,
-          }),
+          (m) => m.SubagentsPanel,
         ),
       ),
     });

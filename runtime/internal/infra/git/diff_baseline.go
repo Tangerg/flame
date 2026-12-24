@@ -7,48 +7,23 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 )
 
-func (w Workspace) diffBaseline(ctx context.Context, dir string, mode diff.Mode) (diff.Baseline, string, error) {
-	repository, err := w.IsRepo(ctx, dir)
-	if err != nil {
-		return diff.Baseline{}, "", err
-	}
-	if !repository {
-		return diff.Baseline{}, "", ErrNotRepo
-	}
+func (w Workspace) baseline(ctx context.Context, dir, head string, mode diff.Mode) (diff.Baseline, error) {
 	if mode == diff.Base {
-		base, err := w.mergeBase(ctx, dir)
-		if err != nil {
-			return diff.Baseline{}, "", err
-		}
-		return diff.Baseline{Type: diff.BaselineMergeBase, Commit: base}, base, nil
+		base, err := w.mergeBase(ctx, dir, head)
+		return diff.Baseline{Type: diff.BaselineMergeBase, Commit: base}, err
 	}
-	head, err := w.referenceTip(ctx, dir, "HEAD")
-	if err != nil {
-		return diff.Baseline{}, "", err
+	if head == "" {
+		return diff.Baseline{Type: diff.BaselineEmptyTree}, nil
 	}
-	if head != "" {
-		return diff.Baseline{Type: diff.BaselineHead, Commit: head}, head, nil
-	}
-	empty, err := w.run(ctx, dir, "hash-object", "-t", "tree", "--stdin")
-	if err != nil {
-		return diff.Baseline{}, "", err
-	}
-	return diff.Baseline{Type: diff.BaselineEmptyTree}, strings.TrimSpace(string(empty)), nil
+	return diff.Baseline{Type: diff.BaselineHead, Commit: head}, nil
 }
 
-func (w Workspace) mergeBase(ctx context.Context, dir string) (string, error) {
+func (w Workspace) mergeBase(ctx context.Context, dir, head string) (string, error) {
 	source, err := w.defaultBranch(ctx, dir)
 	if err != nil {
 		return "", err
 	}
-	if source.tip == "" {
-		return "", ErrNoBase
-	}
-	head, err := w.referenceTip(ctx, dir, "HEAD")
-	if err != nil {
-		return "", err
-	}
-	if head == "" {
+	if source.tip == "" || head == "" {
 		return "", ErrNoBase
 	}
 	// Status 1 means the histories have no common ancestor. Invalid objects,

@@ -1,6 +1,6 @@
 import { type InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
 import { INSTALLED_PLUGIN_LOADER } from "@/features/plugins/adapters/packages";
-import { lazy } from "react";
+import { deferred } from "@/ui/deferred";
 import { RUNTIME_STREAM } from "@/features/connection/public/services";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -8,10 +8,8 @@ import { RealmReloadNotice } from "@/features/plugins/ui/RealmReloadNotice";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
 import { REQUIRE_ISOLATION_FIELD } from "@/features/settings/public/fieldFocus";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
-const PluginsPane = lazy(() =>
-  import(/* @flame-lazy:settings */ "@/features/plugins/ui/PluginsPane").then(
-    ({ PluginsPane }) => ({ default: PluginsPane }),
-  ),
+const PluginsPane = deferred(() =>
+  import(/* @flame-lazy:settings */ "@/features/plugins/ui/PluginsPane").then((m) => m.PluginsPane),
 );
 
 export function createInstalledPluginLoader(installed: InstalledPluginsOwner) {

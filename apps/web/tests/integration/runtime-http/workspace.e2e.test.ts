@@ -1127,27 +1127,28 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     expect(first.items).toMatchObject([
       { path: "tracked.txt", kind: "modified", staged: true, unstaged: false },
     ]);
-    await expect(
-      changes.diff({ comparison: first.comparison, format: "rows" }),
-    ).resolves.toMatchObject({
-      files: [
-        {
-          change: first.items[0],
-          rows: [
-            { kind: "hunk" },
-            { kind: "deleted", text: "before" },
-            { kind: "added", text: "after" },
-          ],
-        },
-      ],
-    });
+    await expect(changes.diff({ workspaceId, mode: "all", format: "rows" })).resolves.toMatchObject(
+      {
+        files: [
+          {
+            change: first.items[0],
+            rows: [
+              { kind: "hunk" },
+              { kind: "deleted", text: "before" },
+              { kind: "added", text: "after" },
+            ],
+          },
+        ],
+      },
+    );
 
     await writeFile(join(workspaceRoot, "new-中文.txt"), "新🙂");
+    const { revision } = first.comparison;
     await expect(
-      changes.diff({ comparison: first.comparison, format: "unified" }),
+      changes.diff({ workspaceId, mode: "all", revision, format: "unified" }),
     ).rejects.toMatchObject({ data: { code: "workspace_changed" } });
     const listing = changes.list({ workspaceId, mode: "all", limit: 1 });
-    const { comparison, next } = await listing;
+    const { next } = await listing;
     expect(next).toBeTruthy();
     const items = await listing.autoPagingToArray();
     expect(items).toMatchObject([
@@ -1168,18 +1169,24 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         unstaged: false,
       },
     ]);
-    const visual = await readDiff(fixture.client, { comparison, format: "unified" });
+    const visual = await readDiff(fixture.client, { workspaceId, mode: "all", format: "unified" });
     expect(visual.files.map((f) => f.change)).toEqual(items);
     expect(visual.files[0]?.text).toContain("+新🙂\n\\ No newline at end of file\n");
     expect([...parseVisualDiff(visual).patches.keys()]).toEqual(["new-中文.txt", "tracked.txt"]);
     const limited = await readDiff(fixture.client, {
-      comparison,
+      workspaceId,
+      mode: "all",
       format: "unified",
       changeIds: [items[0]!.id],
     });
     expect(limited.files).toEqual(visual.files.slice(0, 1));
     await expect(
-      changes.diff({ comparison, format: "summary", changeIds: [first.items[0]!.id] }),
+      changes.diff({
+        workspaceId,
+        mode: "all",
+        format: "summary",
+        changeIds: [first.items[0]!.id],
+      }),
     ).rejects.toMatchObject({ data: { code: "change_invalid" } });
     await writeFile(join(workspaceRoot, "tracked.txt"), "later\n");
     await expect(changes.list({ workspaceId, mode: "all", cursor: next })).rejects.toMatchObject({
@@ -1192,14 +1199,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       { path: "new-中文.txt" },
       { path: "tracked.txt", unstaged: true },
     ]);
-    for (const [page, removed, added] of [
-      [staged, "before", "after"],
-      [unstaged, "after", "later"],
+    for (const [mode, removed, added] of [
+      ["staged", "before", "after"],
+      ["unstaged", "after", "later"],
     ] as const) {
-      const diff = await readDiff(fixture.client, {
-        comparison: page.comparison,
-        format: "unified",
-      });
+      const diff = await readDiff(fixture.client, { workspaceId, mode, format: "unified" });
       const patch = diff.files.find((file) => file.change.path === "tracked.txt")?.text;
       expect(patch).toContain(`-${removed}\n+${added}\n`);
     }

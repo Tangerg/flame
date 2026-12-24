@@ -3,9 +3,10 @@ import type {
   CapturedInteraction,
   CapturedMessage,
   CapturedToolResult,
-  PluginComponent,
+  PluginComponentProps,
   WorkbenchContext,
 } from "@flame/component-sdk";
+import type { ComponentType, ReactNode } from "react";
 
 // Only the host sees the pre-admission inputs. NativeComponentMount projects
 // one captured target and its authorized operations into the actual export.
@@ -16,4 +17,9 @@ export type HostContext = WorkbenchContext & {
   readonly interaction?: CapturedInteraction;
 };
 
-export type HostComponent = PluginComponent<unknown, unknown, HostContext>;
+export type HostComponent = ComponentType<
+  PluginComponentProps<unknown, unknown, HostContext> & {
+    /** What shows until the component has drawn. */
+    waiting?: ReactNode;
+  }
+>;

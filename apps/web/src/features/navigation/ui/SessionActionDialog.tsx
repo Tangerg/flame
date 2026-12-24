@@ -1,23 +1,16 @@
-import { createElement, Suspense, useMemo, useRef, useState, type RefObject } from "react";
+import { createElement, useMemo, useRef, useState, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { type CapturedSession } from "@flame/component-sdk";
 import { type SessionActionSpec } from "@/features/navigation/public/sessionActions";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
+import { Waiting } from "@/ui/deferred";
 import { Modal, Skeleton } from "@flame/ui";
 import { layout, radius, space } from "@flame/ui/tokens.stylex";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useLocale, useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({
-  pending: {
-    // The module can resolve before its separate React root paints the form.
-    display: {
-      default: "none",
-      ":only-child": "grid",
-      ':has(+ [data-slot="installed-component-mount"]:empty)': "grid",
-    },
-    gap: layout.sectionGap,
-  },
+  pending: { display: "grid", gap: layout.sectionGap },
   field: { height: space.s9, borderRadius: radius.field },
   actions: { display: "flex", justifyContent: "flex-end", gap: layout.contentGap },
   button: { height: "var(--control-height-md)", width: "3.75rem", borderRadius: radius.button },
@@ -46,6 +39,15 @@ export function SessionActionDialog({
     }),
     [t],
   );
+  const waiting = (
+    <div role="status" aria-label={t("common.loading")} {...stylex.props(styles.pending)}>
+      <Skeleton {...stylex.props(styles.field)} />
+      <div {...stylex.props(styles.actions)}>
+        <Skeleton {...stylex.props(styles.button)} />
+        <Skeleton {...stylex.props(styles.button)} />
+      </div>
+    </div>
+  );
   return (
     <Modal
       open={open}
@@ -67,17 +69,10 @@ export function SessionActionDialog({
               <Modal.Heading>{title}</Modal.Heading>
             </Modal.Header>
             <Modal.Body>
-              <div role="status" aria-label={t("common.loading")} {...stylex.props(styles.pending)}>
-                <Skeleton {...stylex.props(styles.field)} />
-                <div {...stylex.props(styles.actions)}>
-                  <Skeleton {...stylex.props(styles.button)} />
-                  <Skeleton {...stylex.props(styles.button)} />
-                </div>
-              </div>
               <PluginBoundary plugin={action.id} label={title}>
-                <Suspense fallback={null}>
+                <Waiting value={waiting}>
                   {createElement(action.component, { session, input })}
-                </Suspense>
+                </Waiting>
               </PluginBoundary>
             </Modal.Body>
           </Modal.Dialog>

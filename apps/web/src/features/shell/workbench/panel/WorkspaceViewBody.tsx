@@ -1,5 +1,4 @@
 import {
-  Suspense,
   useCallback,
   useImperativeHandle,
   useLayoutEffect,
@@ -12,6 +11,7 @@ import {
 import * as stylex from "@stylexjs/stylex";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 import { FailureDetails, SkeletonList } from "@/ui/index";
+import { Waiting } from "@/ui/deferred";
 import { Button, EmptyState, handoffFocus, useContentVisible, useFieldVisibility } from "@flame/ui";
 import { type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
@@ -250,9 +250,9 @@ export function WorkspaceViewBody({
     >
       {Body ? (
         <PluginBoundary plugin={`workspace:${viewId}`} label={title}>
-          <Suspense fallback={waiting}>
+          <Waiting value={waiting}>
             <Body />
-          </Suspense>
+          </Waiting>
         </PluginBoundary>
       ) : (
         <UnavailableWorkspaceView

@@ -1,13 +1,11 @@
-import { lazy } from "react";
+import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
 import { CONNECTION_FIELDS } from "@/features/settings/public/fieldFocus";
-const ConnectionPane = lazy(() =>
+const ConnectionPane = deferred(() =>
   import(/* @flame-lazy:settings */ "@/features/connection/settings/ui/ConnectionPane").then(
-    ({ ConnectionPane }) => ({
-      default: ConnectionPane,
-    }),
+    (m) => m.ConnectionPane,
   ),
 );
 

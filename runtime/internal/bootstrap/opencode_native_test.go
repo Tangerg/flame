@@ -150,7 +150,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Fatalf("approved edit was not performed by the native agent: %q, %v", raw, err)
 	}
 	diff := r.must(delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
-		Comparison: r.changes(cwd, protocol.CompareAll).Comparison, Format: protocol.DiffFormatUnified,
+		WorkspaceID: testWorkspaceID(t, r.api, cwd), Mode: protocol.CompareAll, Format: protocol.DiffFormatUnified,
 	}, "").(*protocol.Diff)
 	if !slices.ContainsFunc(diff.Files, func(file protocol.DiffFile) bool { return strings.Contains(file.Text, "+OpenCode ACP acceptance") }) {
 		t.Fatalf("Runtime did not read the agent's actual workspace diff: %+v", diff)

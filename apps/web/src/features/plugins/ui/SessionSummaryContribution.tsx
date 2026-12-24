@@ -34,5 +34,5 @@ export function SessionSummaryContribution(
     [checkout],
   );
   if (!sessionId || !visible) return null;
-  return <InstalledComponent {...props} scope="client" input={input} fallback={false} />;
+  return <InstalledComponent {...props} scope="client" input={input} />;
 }

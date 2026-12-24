@@ -37,6 +37,11 @@ func FindMarker(dir string) (string, error) {
 	}
 }
 
+func hasRepository(dir string) (bool, error) {
+	marker, err := FindMarker(dir)
+	return err == nil && marker != "" && !leadsNowhere(marker), err
+}
+
 // Git words this case differently between releases, and fails with the same
 // status as a repository it refuses. Only absence is judged here: anything else
 // is left for Git to report.

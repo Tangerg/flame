@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 export const fileView = definePlugin({
@@ -9,11 +9,9 @@ export const fileView = definePlugin({
       title: "workspace.view.title.filePreview",
       order: 20,
       dock: { defaultPlacement: "dock" },
-      component: lazy(() =>
+      component: deferred(() =>
         import(/* @flame-lazy:workspace */ "@/features/workspace/ui/files/FileWorkspace").then(
-          (m) => ({
-            default: m.FileWorkspace,
-          }),
+          (m) => m.FileWorkspace,
         ),
       ),
     });

@@ -1735,9 +1735,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["key"]),
   GetDiffRequest: object({
     changeIds: array(text()),
-    comparison: ref(() => CHECKS.Comparison),
     format: ref(() => CHECKS.DiffFormat),
-  }, ["comparison", "format"]),
+    mode: ref(() => CHECKS.ComparisonMode),
+    revision: text(),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["format", "mode", "workspaceId"]),
   GetInputRequest: object({
     historyId: text(),
     sessionId: text(),

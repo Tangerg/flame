@@ -1,7 +1,8 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { Suspense, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SkeletonList } from "@/ui/index";
+import { Waiting } from "@/ui/deferred";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
 import { HeadingLevel, Panel, PanelHeader, searchWithWordSegmentation } from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
@@ -87,9 +88,9 @@ export function SettingsPage() {
         content: (
           <SettingsPaneFrame title={labelText(p.label, t)}>
             <PluginBoundary plugin={`settings:${p.id}`} label={labelText(p.label, t)}>
-              <Suspense fallback={<SkeletonList count={4} label={t("common.loading")} />}>
+              <Waiting value={<SkeletonList count={4} label={t("common.loading")} />}>
                 <p.component />
-              </Suspense>
+              </Waiting>
             </PluginBoundary>
           </SettingsPaneFrame>
         ),

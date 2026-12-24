@@ -1,31 +1,16 @@
-import {
-  createContext,
-  lazy,
-  Suspense,
-  use,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useAppearance } from "@/features/theme/public/appearance";
 import { useT } from "@/lib/i18n/index";
 import { SkeletonText } from "@/ui/index";
+import { deferred, Waiting } from "@/ui/deferred";
 import { useVisibleTextMaterial } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";
 import type { AssistantTextSource, BlockStatus } from "@/features/agent/public/contentBlock";
 import { renderFences, streamingMarkdown } from "./streamMarkdown";
 
-// A lazy component suspends on its first render even when its module has long arrived.
-let warmRenderer: typeof import("./MarkdownRenderer").MarkdownRenderer | undefined;
-
-async function loadRenderer() {
-  const { MarkdownRenderer } = await import("./MarkdownRenderer");
-  warmRenderer = MarkdownRenderer;
-  return { default: MarkdownRenderer };
-}
-
-const LazyRenderer = lazy(loadRenderer);
+const MarkdownRenderer = deferred(() =>
+  import("./MarkdownRenderer").then((m) => m.MarkdownRenderer),
+);
 
 function PendingMarkdown() {
   const t = useT();
@@ -111,16 +96,16 @@ export function MarkdownMessage({
     render?.through,
   );
   const pending = streaming || view.text !== text;
-  const [Renderer] = useState(() => warmRenderer ?? LazyRenderer);
   return (
-    <Suspense fallback={<PendingMarkdown />}>
-      <Renderer {...view} pending={pending} render={render} />
-    </Suspense>
+    <Waiting value={<PendingMarkdown />}>
+      <MarkdownRenderer {...view} pending={pending} render={render} />
+    </Waiting>
   );
 }
 
 export function useWarmMarkdownRenderer(): void {
   useEffect(() => {
-    void loadRenderer();
+    // A failure is shown where a message needs the renderer.
+    MarkdownRenderer.request().catch(() => {});
   }, []);
 }

@@ -47,7 +47,7 @@ func TestTaskWorktreeHandoffComparesRecreatedPathsOnce(t *testing.T) {
 	objects := git("count-objects", "-v")
 
 	read := r.Endpoint().Invoke(t.Context(), delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
-		Comparison: r.changes(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, protocol.CompareAll).Comparison, Format: protocol.DiffFormatUnified,
+		WorkspaceID: task.WorkspaceID, Mode: protocol.CompareAll, Format: protocol.DiffFormatUnified,
 	}, protocol.CommandOptions{})
 	if read.Failure != nil {
 		t.Errorf("workspace diff refused the recreated path: %v", read.Failure)

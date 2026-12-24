@@ -32,7 +32,7 @@ func NewVCS(scope *Scope, git gitReader) (*VCS, error) {
 type gitReader interface {
 	Checkout(context.Context, string) (*Checkout, error)
 	Upstream(context.Context, Checkout) (branch, url string, err error)
-	Compare(context.Context, string, diff.Mode, diff.Budget) (diff.Result, error)
+	Compare(ctx context.Context, root, head string, mode diff.Mode, budget diff.Budget) (diff.Result, error)
 }
 type Checkout struct {
 	RepositoryID string
@@ -72,7 +72,7 @@ func (v *VCS) Compare(ctx context.Context, cwd string, mode diff.Mode) (*Compari
 	if err != nil || checkout == nil {
 		return nil, err
 	}
-	result, err := v.git.Compare(ctx, root, mode, diff.Budget{Files: maxWorkspaceDiffFiles, Rows: maxWorkspaceDiffRows, Bytes: maxWorkspaceDiffBytes})
+	result, err := v.git.Compare(ctx, root, checkout.Head, mode, diff.Budget{Files: maxWorkspaceDiffFiles, Rows: maxWorkspaceDiffRows, Bytes: maxWorkspaceDiffBytes})
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (v *VCS) Compare(ctx context.Context, cwd string, mode diff.Mode) (*Compari
 	if err != nil {
 		return nil, err
 	}
-	if current == nil || *current != *checkout || mode != diff.Base && result.Baseline.Commit != checkout.Head {
+	if current == nil || *current != *checkout {
 		return nil, ErrWorkspaceChanged
 	}
 	return &Comparison{Checkout: *checkout, Result: result}, nil

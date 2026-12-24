@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
   type ComponentProps,
@@ -175,7 +176,14 @@ function readingHost(root: HTMLElement): HTMLElement | null {
   return root.parentElement?.closest<HTMLElement>("[tabindex]") ?? null;
 }
 
-export function NativeComponentMount({ acquire, wrap, report, ...input }: Props) {
+// The component draws in a React root of its own. A layout effect there reaches
+// the host in the same frame, so neither a gap nor both of them ever show.
+function Drawn({ onDrawn, children }: { onDrawn(): void; children: ReactNode }) {
+  useLayoutEffect(onDrawn, [onDrawn]);
+  return children;
+}
+
+export function NativeComponentMount({ acquire, wrap, report, waiting, ...input }: Props) {
   const parent = useContext(ComponentUse);
   const visible = useContentVisible();
   const container = useRef<HTMLDivElement>(null);
@@ -192,6 +200,7 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
   const placement = usePlacement();
   const latestPlacement = useRef<Placement>(placement);
   const [failure, setFailure] = useState<{ error: unknown }>();
+  const [drawn, onDrawn] = useReducer(() => true, false);
   useLayoutEffect(() => {
     latest.current = input;
     latestPlacement.current = placement;
@@ -265,7 +274,9 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
             onError: fail,
             wrap: (children) => (
               <ComponentUse.Provider value={acquisition.use}>
-                {wrap(<Placed placement={latestPlacement.current}>{children}</Placed>)}
+                <Drawn onDrawn={onDrawn}>
+                  {wrap(<Placed placement={latestPlacement.current}>{children}</Placed>)}
+                </Drawn>
               </ComponentUse.Provider>
             ),
           },
@@ -302,23 +313,27 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
   }, [input, report, placement]);
   if (failure) throw failure.error;
   return (
-    <div
-      ref={container}
-      data-slot="installed-component-mount"
-      onFocusCapture={(event) => {
-        focused.current = visible && event.target instanceof Element ? event.target : null;
-      }}
-      onBlurCapture={(event) => {
-        if (
-          focused.current?.isConnected &&
-          !(
-            event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
-          )
-        ) {
-          focused.current = null;
-        }
-      }}
-      {...stylex.props(styles.container)}
-    />
+    <>
+      {!drawn && waiting}
+      <div
+        ref={container}
+        data-slot="installed-component-mount"
+        onFocusCapture={(event) => {
+          focused.current = visible && event.target instanceof Element ? event.target : null;
+        }}
+        onBlurCapture={(event) => {
+          if (
+            focused.current?.isConnected &&
+            !(
+              event.relatedTarget instanceof Node &&
+              event.currentTarget.contains(event.relatedTarget)
+            )
+          ) {
+            focused.current = null;
+          }
+        }}
+        {...stylex.props(styles.container)}
+      />
+    </>
   );
 }

@@ -62,6 +62,7 @@ func registerWorkspaceValues(s *Shapes) {
 	nonEmpty[protocol.HandoffRequest](s, "digest")
 	nonEmpty[protocol.WorkspaceRequest](s, "workspaceId")
 	nonEmpty[protocol.ListChangesRequest](s, "workspaceId")
+	nonEmpty[protocol.GetDiffRequest](s, "workspaceId")
 	nonEmpty[protocol.Comparison](s, "workspaceId", "repositoryId", "revision", "indexDigest")
 	nonEmpty[protocol.FileChange](s, "id", "path")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.DiffRow](), Constraints: []FieldConstraint{

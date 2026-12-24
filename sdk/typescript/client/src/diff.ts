@@ -17,7 +17,9 @@ export async function readDiff(
     manifest,
   } = await client.changes.diff(request, signal);
   if (
-    comparison.revision !== request.comparison.revision ||
+    comparison.workspaceId !== request.workspaceId ||
+    comparison.mode !== request.mode ||
+    (request.revision !== undefined && comparison.revision !== request.revision) ||
     format !== request.format ||
     (inline === undefined) === (manifest === undefined)
   )

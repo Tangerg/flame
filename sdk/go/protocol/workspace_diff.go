@@ -69,10 +69,13 @@ const (
 	DiffRowDeleted DiffRowKind = "deleted"
 )
 
+// GetDiffRequest reads a comparison as it is now. A Revision refuses any other.
 type GetDiffRequest struct {
-	Comparison Comparison `json:"comparison"`
-	ChangeIDs  []string   `json:"changeIds,omitzero"`
-	Format     DiffFormat `json:"format"`
+	WorkspaceID string         `json:"workspaceId"`
+	Mode        ComparisonMode `json:"mode"`
+	Revision    string         `json:"revision,omitempty"`
+	ChangeIDs   []string       `json:"changeIds,omitzero"`
+	Format      DiffFormat     `json:"format"`
 }
 type DiffRow struct {
 	Kind      DiffRowKind `json:"kind"`

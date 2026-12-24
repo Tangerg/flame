@@ -159,15 +159,16 @@ func (r *Connection) CreateTaskWorktree(ctx context.Context, commandID authoring
 	return result, nil
 }
 
-func (r *Connection) changes(ctx context.Context, path string, mode protocol.ComparisonMode) (*protocol.Changes, error) {
+func (r *Connection) gitWorkspace(ctx context.Context, path string) (string, error) {
 	if err := r.requireFeature(protocol.FeatureGit); err != nil {
-		return nil, err
+		return "", err
 	}
 	root, err := r.Resolve(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-	request := protocol.ListChangesRequest{WorkspaceID: root.ID, Mode: mode}
+	return root.ID, err
+}
+
+func (r *Connection) changes(ctx context.Context, workspaceID string, mode protocol.ComparisonMode) (*protocol.Changes, error) {
+	request := protocol.ListChangesRequest{WorkspaceID: workspaceID, Mode: mode}
 	var values protocol.Changes
 	var pages pagination.Traversal
 	for {
@@ -175,7 +176,7 @@ func (r *Connection) changes(ctx context.Context, path string, mode protocol.Com
 		if err != nil {
 			return nil, classifyError(err)
 		}
-		if page == nil || page.Comparison.WorkspaceID != root.ID || page.Comparison.Mode != mode || request.Cursor != "" && values.Comparison != page.Comparison {
+		if page == nil || page.Comparison.WorkspaceID != workspaceID || page.Comparison.Mode != mode || request.Cursor != "" && values.Comparison != page.Comparison {
 			return nil, runtimeContractViolation("change comparison shifted while paging")
 		}
 		values.Comparison = page.Comparison
@@ -190,7 +191,11 @@ func (r *Connection) changes(ctx context.Context, path string, mode protocol.Com
 	}
 }
 func (r *Connection) Changes(ctx context.Context, path string) ([]workspace.Change, error) {
-	list, err := r.changes(ctx, path, protocol.CompareAll)
+	workspaceID, err := r.gitWorkspace(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	list, err := r.changes(ctx, workspaceID, protocol.CompareAll)
 	if err != nil {
 		return nil, err
 	}
@@ -201,17 +206,21 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 	if err := request.Validate(); err != nil {
 		return workspace.Diff{}, err
 	}
-	list, err := r.changes(ctx, request.Workspace, cmp.Or(request.Mode, protocol.CompareAll))
+	workspaceID, err := r.gitWorkspace(ctx, request.Workspace)
 	if err != nil {
 		return workspace.Diff{}, err
 	}
-	query := protocol.GetDiffRequest{Comparison: list.Comparison, Format: cmp.Or(request.Format, protocol.DiffFormatRows)}
+	query := protocol.GetDiffRequest{WorkspaceID: workspaceID, Mode: cmp.Or(request.Mode, protocol.CompareAll), Format: cmp.Or(request.Format, protocol.DiffFormatRows)}
 	if request.Path != "" {
 		path := filepath.ToSlash(filepath.Clean(request.Path))
 		if !filepath.IsLocal(path) {
 			return workspace.Diff{}, protocol.ErrPathForbidden
 		}
-		query.ChangeIDs = []string{}
+		list, err := r.changes(ctx, workspaceID, query.Mode)
+		if err != nil {
+			return workspace.Diff{}, err
+		}
+		query.Revision, query.ChangeIDs = list.Comparison.Revision, []string{}
 		for _, file := range list.Data {
 			if path == "." || file.Path == path || file.OldPath == path || strings.HasPrefix(file.Path, path+"/") {
 				query.ChangeIDs = append(query.ChangeIDs, file.ID)
@@ -222,7 +231,8 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 	if err != nil {
 		return workspace.Diff{}, classifyError(err)
 	}
-	if value == nil || value.Format != query.Format || value.Comparison != list.Comparison || (value.Files == nil) == (value.Manifest == nil) {
+	if value == nil || value.Format != query.Format || value.Comparison.WorkspaceID != workspaceID || value.Comparison.Mode != query.Mode ||
+		query.Revision != "" && value.Comparison.Revision != query.Revision || (value.Files == nil) == (value.Manifest == nil) {
 		return workspace.Diff{}, runtimeContractViolation("diff does not match its comparison")
 	}
 	files := value.Files
@@ -235,7 +245,7 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 			return workspace.Diff{}, err
 		}
 	}
-	result := workspace.Diff{Comparison: list.Comparison}
+	result := workspace.Diff{Comparison: value.Comparison}
 	var text strings.Builder
 	remaining := request.RowLimit.Rows()
 	for _, file := range files {

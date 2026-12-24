@@ -14,9 +14,11 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/fileobservation"
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/fsnotify/fsnotify"
+	"golang.org/x/sync/errgroup"
 )
 
 const gitWatchDebounce = 200 * time.Millisecond
@@ -301,25 +303,38 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		inputs, err := discoveryInputs(root, "")
 		return comparisonObservation{inputs: inputs}, err
 	}
-	upstream, err := w.Upstream(ctx, checkout.Root, checkout.Reference, checkout.Head)
-	if err != nil {
-		return comparisonObservation{}, err
-	}
 	inputs, err := discoveryInputs(root, checkout.Root)
 	if err != nil {
 		return comparisonObservation{}, err
 	}
-	base, err := w.defaultBranch(ctx, root)
-	if err != nil {
+	var upstream Upstream
+	var base defaultBranchSource
+	var index []byte
+	var references []string
+	var reads errgroup.Group
+	reads.Go(func() (err error) {
+		upstream, err = w.Upstream(ctx, checkout.Root, checkout.Reference, checkout.Head)
+		return err
+	})
+	reads.Go(func() (err error) {
+		index, err = w.run(ctx, root, "ls-files", "--stage", "-z")
+		return err
+	})
+	reads.Go(func() (err error) {
+		base, err = w.defaultBranch(ctx, root)
+		if err != nil {
+			return err
+		}
+		references, err = w.referencePaths(ctx, root, checkout.Refs, append(base.referenceRoots, "HEAD"))
+		return err
+	})
+	if err := reads.Wait(); err != nil {
 		return comparisonObservation{}, err
 	}
-	index, err := w.run(ctx, root, "ls-files", "--stage", "-z")
-	if err != nil {
-		return comparisonObservation{}, err
-	}
-
-	if err := w.addReferenceInputs(ctx, root, checkout.Refs.GitDir, checkout.Refs.CommonDir, append(base.referenceRoots, "HEAD"), inputs); err != nil {
-		return comparisonObservation{}, err
+	for _, path := range references {
+		if _, err := inputs.addPath(path, watchDirectoryContents); err != nil {
+			return comparisonObservation{}, err
+		}
 	}
 	return comparisonObservation{
 		state: comparisonState{
@@ -386,56 +401,59 @@ func (inputs watchInputs) addPath(path string, parentKind watchInputKind) (isDir
 	return false, nil
 }
 
-func (w Workspace) addReferenceInputs(ctx context.Context, root, gitDir, commonDir string, refs []string, inputs watchInputs) error {
+// referencePaths are the files that decide what these references name.
+func (w Workspace) referencePaths(ctx context.Context, root string, repository process.WorktreeRefs, refs []string) ([]string, error) {
 	storage, err := w.runAllowingExitCode(ctx, root, 1, "config", "--local", "--get", "extensions.refStorage")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	paths := []string{
-		filepath.Join(gitDir, "HEAD"), filepath.Join(gitDir, "index"), filepath.Join(gitDir, "commondir"),
-		filepath.Join(gitDir, "config.worktree"), filepath.Join(commonDir, "config"), filepath.Join(commonDir, "packed-refs"),
+		filepath.Join(repository.GitDir, "HEAD"), filepath.Join(repository.GitDir, "index"), filepath.Join(repository.GitDir, "commondir"),
+		filepath.Join(repository.GitDir, "config.worktree"), filepath.Join(repository.CommonDir, "config"), filepath.Join(repository.CommonDir, "packed-refs"),
 	}
 	switch format := strings.TrimSpace(string(storage)); format {
 	case "", "files":
 		loose, err := w.looseReferencePaths(ctx, root, refs)
-		if err != nil {
-			return err
-		}
-		paths = append(paths, loose...)
+		return append(paths, loose...), err
 	case "reftable":
-		paths = append(paths, filepath.Join(gitDir, "reftable", "tables.list"), filepath.Join(commonDir, "reftable", "tables.list"))
+		return append(paths, filepath.Join(repository.GitDir, "reftable", "tables.list"), filepath.Join(repository.CommonDir, "reftable", "tables.list")), nil
 	default:
-		return fmt.Errorf("git: unsupported reference storage %q", format)
+		return nil, fmt.Errorf("git: unsupported reference storage %q", format)
 	}
-	for _, path := range paths {
-		if _, err := inputs.addPath(path, watchDirectoryContents); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (w Workspace) looseReferencePaths(ctx context.Context, root string, refs []string) ([]string, error) {
-	var paths []string
+	args := []string{"rev-parse", "--path-format=absolute"}
 	observed := make(map[string]bool)
-	for _, ref := range refs {
-		for ref != "" && !observed[ref] {
-			observed[ref] = true
-			location, err := w.run(ctx, root, "rev-parse", "--path-format=absolute", "--git-path", ref)
-			if err != nil {
-				return nil, err
+	// A link can retarget while both leaf refs remain unchanged.
+	for len(refs) > 0 {
+		var links []string
+		for _, ref := range refs {
+			if ref != "" && !observed[ref] {
+				observed[ref] = true
+				links = append(links, ref)
+				args = append(args, "--git-path", ref)
 			}
-			paths = append(paths, strings.TrimSuffix(string(location), "\n"))
-
-			// A link can retarget while both leaf refs remain unchanged.
-			target, err := w.runAllowingExitCode(ctx, root, 1, "symbolic-ref", "--quiet", "--no-recurse", ref)
-			if err != nil {
-				return nil, err
-			}
-			ref = strings.TrimSuffix(string(target), "\n")
 		}
+		targets := make([]string, len(links))
+		var reads errgroup.Group
+		for i, ref := range links {
+			reads.Go(func() error {
+				target, err := w.runAllowingExitCode(ctx, root, 1, "symbolic-ref", "--quiet", "--no-recurse", ref)
+				targets[i] = strings.TrimSuffix(string(target), "\n")
+				return err
+			})
+		}
+		if err := reads.Wait(); err != nil {
+			return nil, err
+		}
+		refs = targets
 	}
-	return paths, nil
+	locations, err := w.run(ctx, root, args...)
+	if err != nil {
+		return nil, err
+	}
+	return process.Lines(locations, len(observed))
 }
 
 func (g *gitWatch) Close() error {

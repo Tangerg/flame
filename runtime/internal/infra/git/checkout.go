@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"golang.org/x/sync/errgroup"
 )
 
 type Checkout struct {
@@ -21,33 +22,63 @@ type Checkout struct {
 
 func (c Checkout) Linked() bool { return c.Refs.GitDir != c.Refs.CommonDir }
 
+// worktreeAt reads an absent repository from the marker's layout. Once a
+// repository is there, every refusal by Git, such as unsafe ownership, is an error.
+func (w Workspace) worktreeAt(ctx context.Context, dir string) (*process.Worktree, error) {
+	if present, err := hasRepository(dir); err != nil || !present {
+		return nil, err
+	}
+	worktree, answer, err := w.Command.WorktreeAt(ctx, dir)
+	if err == nil && string(answer.Stdout) == process.OutsideWorktree {
+		return nil, nil
+	}
+	if _, err := readCommandOutput([]string{"rev-parse"}, answer, err, process.UnbornExit); err != nil {
+		return nil, err
+	}
+	return &worktree, nil
+}
+
+func (w Workspace) IsRepo(ctx context.Context, dir string) (bool, error) {
+	worktree, err := w.worktreeAt(ctx, dir)
+	return worktree != nil, err
+}
+
 func (w Workspace) WorktreeRoot(ctx context.Context, dir string) (string, error) {
-	repository, err := w.IsRepo(ctx, dir)
-	if err != nil || !repository {
+	worktree, err := w.worktreeAt(ctx, dir)
+	if err != nil || worktree == nil {
 		return "", err
 	}
-	root, err := w.run(ctx, dir, "rev-parse", "--show-toplevel")
-	if err != nil {
-		return "", err
-	}
-	return (filesystem.DirectoryResolver{}).ResolveExistingDir(strings.TrimSuffix(string(root), "\n"))
+	return (filesystem.DirectoryResolver{}).ResolveExistingDir(worktree.Root)
 }
 
 func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) {
-	root, err := w.WorktreeRoot(ctx, dir)
-	if err != nil || root == "" {
-		return nil, err
-	}
-	return w.worktreeAt(ctx, root)
-}
-
-func (w Workspace) worktreeAt(ctx context.Context, root string) (*Checkout, error) {
-	gitDir, commonDir, err := w.gitDirectoriesOf(ctx, root)
-	if err != nil {
+	if present, err := hasRepository(dir); err != nil || !present {
 		return nil, err
 	}
 	// Git resolves the HEAD target and object together for each worktree.
-	raw, err := w.run(ctx, root, "worktree", "list", "--porcelain", "-z")
+	var raw []byte
+	var listing errgroup.Group
+	listing.Go(func() (err error) {
+		raw, err = w.run(ctx, dir, "worktree", "list", "--porcelain", "-z")
+		return err
+	})
+	worktree, err := w.worktreeAt(ctx, dir)
+	listErr := listing.Wait()
+	if err != nil || worktree == nil {
+		return nil, err
+	}
+	if listErr != nil {
+		return nil, listErr
+	}
+	root, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(worktree.Root)
+	if err != nil {
+		return nil, err
+	}
+	gitDir, err := resolveMetadata(worktree.GitDir)
+	if err != nil {
+		return nil, err
+	}
+	commonDir, err := resolveMetadata(worktree.CommonDir)
 	if err != nil {
 		return nil, err
 	}
@@ -138,31 +169,17 @@ func publicRemoteURL(value string) string {
 	}
 }
 
-func (w Workspace) gitDirectoriesOf(ctx context.Context, root string) (gitDir, commonDir string, err error) {
-	gitDirOutput, err := w.run(ctx, root, "rev-parse", "--absolute-git-dir")
+func resolveMetadata(directory string) (string, error) {
+	resolved, err := filesystem.ResolvePath("", directory)
 	if err != nil {
-		return "", "", err
+		return "", fmt.Errorf("resolve git directory: %w", err)
 	}
-	commonDirOutput, err := w.run(ctx, root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	info, err := os.Stat(resolved)
 	if err != nil {
-		return "", "", err
+		return "", fmt.Errorf("stat git directory: %w", err)
 	}
-	gitDir, err = filesystem.ResolvePath("", strings.TrimSuffix(string(gitDirOutput), "\n"))
-	if err != nil {
-		return "", "", fmt.Errorf("resolve git directory: %w", err)
+	if !info.IsDir() {
+		return "", fmt.Errorf("git directory %q is not a directory", resolved)
 	}
-	commonDir, err = filesystem.ResolvePath("", strings.TrimSuffix(string(commonDirOutput), "\n"))
-	if err != nil {
-		return "", "", fmt.Errorf("resolve common git directory: %w", err)
-	}
-	for _, directory := range []string{gitDir, commonDir} {
-		info, err := os.Stat(directory)
-		if err != nil {
-			return "", "", fmt.Errorf("stat git directory: %w", err)
-		}
-		if !info.IsDir() {
-			return "", "", fmt.Errorf("git directory %q is not a directory", directory)
-		}
-	}
-	return gitDir, commonDir, nil
+	return resolved, nil
 }
