@@ -33,7 +33,7 @@ export const fr = {
   "editor.instructions.hint":
     "Elles s’exécutent dans cette session après chaque modification.",
   "editor.start": "Commencer le suivi",
-  "stop.title": "Arrêter « {{title}} » ?",
+  "stop.title": "Arrêter « {{title}} » ?",
   "stop.description":
     "La règle est supprimée et les modifications suivantes sont ignorées. Le travail commencé continue et sa trace est conservée.",
   "conflict.edit":

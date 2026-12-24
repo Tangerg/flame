@@ -78,9 +78,9 @@ export const fr: Record<string, string> = {
   folder: "Dossier",
   base: "Commit de base",
   release: "Libérer l’arbre de travail",
-  releaseTitle: "Libérer « {{name}} » ?",
+  releaseTitle: "Libérer « {{name}} » ?",
   releaseDescription:
-    "Son dossier est supprimé. Rien n’est perdu : un arbre de travail qui a encore des sessions ou ses propres fichiers est conservé.",
+    "Son dossier est supprimé. Rien n’est perdu : un arbre de travail qui a encore des sessions ou ses propres fichiers est conservé.",
   releaseInUse:
     "Cet arbre de travail a encore des sessions, ou des fichiers absents de son commit de base. Supprimez-les d’abord.",
   releaseMoved:

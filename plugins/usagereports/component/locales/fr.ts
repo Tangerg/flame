@@ -22,8 +22,8 @@ export const fr: Record<string, string> = {
   "removal.description":
     "Il couvre {{range}} et ne pourra pas être restauré. Vos données d’utilisation restent inchangées.",
   "removal.failed": "Impossible de supprimer le rapport.",
-  "removal.title.daily": "Supprimer ce rapport quotidien ?",
-  "removal.title.weekly": "Supprimer ce rapport hebdomadaire ?",
+  "removal.title.daily": "Supprimer ce rapport quotidien ?",
+  "removal.title.weekly": "Supprimer ce rapport hebdomadaire ?",
   "said.removed": "Rapport supprimé.",
   "said.saved": "Rapport enregistré.",
   "report.remove": "Supprimer le rapport",

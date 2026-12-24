@@ -108,8 +108,8 @@ export const fr: Record<string, string> = {
   "image.unavailable": "Cette image enregistrée n’a pas pu être affichée.",
   "import.create": "Importer la session",
   "import.replace": "Remplacer la session",
-  "import.createTitle": "Importer « {{title}} » ?",
-  "import.replaceTitle": "Remplacer « {{title}} » ?",
+  "import.createTitle": "Importer « {{title}} » ?",
+  "import.replaceTitle": "Remplacer « {{title}} » ?",
   "import.unsettled.create":
     "Une importation précédente de cette session n’a jamais été confirmée.",
   "import.unsettled.replace":
@@ -122,7 +122,7 @@ export const fr: Record<string, string> = {
   "import.blocked.session_busy":
     "Cette session est encore en cours. Importez le fichier une fois qu’elle est terminée.",
   "import.blocked.effect_unresolved":
-    "Cette session comporte des actions externes non confirmées ; elle ne peut pas encore être remplacée.",
+    "Cette session comporte des actions externes non confirmées ; elle ne peut pas encore être remplacée.",
   "import.json": "Importer une session depuis JSON…",
   "import.readFailed":
     "Impossible de lire le fichier sélectionné. Sélectionnez-le à nouveau ou choisissez un autre fichier JSON.",

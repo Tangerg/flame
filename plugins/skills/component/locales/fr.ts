@@ -37,7 +37,7 @@ export const fr: Record<string, string> = {
   "change.failed": "Impossible d’enregistrer la modification.",
   "refused.changed":
     "Ce Skill a changé entre-temps. Vérifiez la dernière version et réessayez.",
-  unpublished: "« {{name}} » a été approuvé, mais n’a pas pu être publié.",
+  unpublished: "« {{name}} » a été approuvé, mais n’a pas pu être publié.",
   "said.approve": "{{name}} approuvé.",
   "said.reject": "{{name}} rejeté.",
   "said.archived": "{{name}} archivé.",

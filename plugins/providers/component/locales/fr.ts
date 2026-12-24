@@ -30,7 +30,7 @@ export const fr: Record<string, string> = {
   "providers.models.error": "Impossible de charger les modèles.",
   "providers.filter": "Rechercher des fournisseurs…",
   "providers.filter.clear": "Effacer la recherche de fournisseurs",
-  "providers.filter.empty": "Aucun fournisseur ne correspond à « {{query}} ».",
+  "providers.filter.empty": "Aucun fournisseur ne correspond à « {{query}} ».",
   "providers.configured": "Fournisseurs configurés",
   "providers.available": "Fournisseurs à ajouter",
   "providers.empty": "Aucun fournisseur",

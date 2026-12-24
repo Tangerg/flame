@@ -32,7 +32,7 @@ export const fr: Record<string, string> = {
   "comment.add": "Commenter",
   "comment.remove": "Supprimer le commentaire",
   "comment.file": "Commenter le fichier",
-  "comment.placeholder": "Que faut-il changer ?",
+  "comment.placeholder": "Que faut-il changer ?",
   "comment.count_one": "{{count}} commentaire",
   "comment.count_many": "{{count}} commentaires",
   "comment.count_other": "{{count}} commentaires",

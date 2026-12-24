@@ -61,7 +61,7 @@ export const fr = {
   "import.readRequired": "Lisez l’état actuel du transfert avant de continuer.",
   "import.missing": "Ce transfert temporaire n’est plus disponible.",
   "import.mismatch":
-    "Sélectionnez le fichier d’origine : sa taille et son SHA-256 doivent correspondre.",
+    "Sélectionnez le fichier d’origine : sa taille et son SHA-256 doivent correspondre.",
   "import.resuming":
     "Reprend le transfert {{id}}, qui a déjà reçu {{received}}.",
   "import.actions": "Actions d’importation",
@@ -208,19 +208,19 @@ export const fr = {
   "export.prepare": "Préparer l’export exact",
   "export.savePrepared": "Enregistrer le fichier préparé",
   "save.requested":
-    "Téléchargement demandé : {{filename}}. Le navigateur ne peut pas confirmer l’écriture sur disque.",
+    "Téléchargement demandé : {{filename}}. Le navigateur ne peut pas confirmer l’écriture sur disque.",
   "save.saved": "{{filename}} a été écrit à l’emplacement choisi.",
   "save.canceled": "L’enregistrement de {{filename}} a été annulé.",
   "remove.title": "Supprimer le document conservé",
   "remove.help":
     "La suppression efface les révisions et preuves conservées. Elle exige la révision actuelle exacte.",
   "remove.action": "Supprimer le document…",
-  "remove.confirmation": "Supprimer « {{title}} » et son historique ?",
+  "remove.confirmation": "Supprimer « {{title}} » et son historique ?",
   "remove.actions": "Confirmer la suppression",
   "remove.confirm": "Supprimer document et historique",
   "command.title": "Opérations à confirmer",
   "command.actions": "Opérations sur les documents",
-  "command.canceled": "« {{action}} » a été annulée avant son envoi.",
+  "command.canceled": "« {{action}} » a été annulée avant son envoi.",
   "command.recover": "Poursuivre la récupération",
   "command.retire": "Annuler si l’envoi n’a pas eu lieu",
   "command.notCanceled":
@@ -284,8 +284,8 @@ export const fr = {
   "docs.actions": "Actions du bloc",
   "docs.keyboard":
     "Cliquez sur un paragraphe pour le modifier. Entrée place le texte dans le brouillon, Échap annule.",
-  "docs.op.replaceText": "Remplacer le texte par « {{text}} »",
-  "docs.op.insertParagraph": "Insérer « {{text}} »",
+  "docs.op.replaceText": "Remplacer le texte par « {{text}} »",
+  "docs.op.insertParagraph": "Insérer « {{text}} »",
   "docs.op.setParagraphStyle": "Appliquer le style {{style}}",
   "docs.op.deleteBlock": "Supprimer le bloc",
   "slides.title": "Éditeur de diapositives",
@@ -315,7 +315,7 @@ export const fr = {
   "changes.title": "Modifications",
   "changes.base": "Comparé à",
   "changes.first":
-    "C’est la première révision : il n’y a rien d’antérieur à comparer.",
+    "C’est la première révision : il n’y a rien d’antérieur à comparer.",
   "changes.loading": "Lecture de la révision antérieure…",
   "changes.none": "Rien de modifiable n’a changé entre ces révisions.",
   "changes.more": "Afficher {{count}} de plus",
@@ -357,7 +357,7 @@ export const fr = {
   "slides.frame.width": "Largeur (po)",
   "slides.frame.height": "Hauteur (po)",
   "slides.frame.invalid":
-    "Saisissez des nombres ; largeur et hauteur ne peuvent pas être négatives.",
+    "Saisissez des nombres ; largeur et hauteur ne peuvent pas être négatives.",
   "slides.run": "Texte {{number}}",
   "slides.notes": "Notes de l’orateur {{number}}",
   "slides.chart.category": "Catégorie",
@@ -383,7 +383,7 @@ export const fr = {
   "handoff.copied": "Référence copiée. Collez-la dans votre message à l’Agent.",
   "handoff.failed": "Impossible de copier la référence.",
   "handoff.unsaved":
-    "Enregistrez ou abandonnez le brouillon avant de le transmettre à l’Agent ; une référence ne désigne que des révisions enregistrées.",
+    "Enregistrez ou abandonnez le brouillon avant de le transmettre à l’Agent ; une référence ne désigne que des révisions enregistrées.",
   "slides.handoff.saved":
     "L’agent reçoit la révision enregistrée. Vos modifications restent dans le brouillon.",
   "slides.slideActions": "Actions sur la diapositive",
@@ -403,17 +403,17 @@ export const fr = {
   "slides.newText": "Nouveau texte",
   "slides.deleteSlide": "Supprimer la diapositive",
   "slides.deleteSlide.confirm":
-    "Supprimer la diapositive {{number}} ? La nouvelle révision retire ses notes et graphiques ; les précédentes les conservent.",
+    "Supprimer la diapositive {{number}} ? La nouvelle révision retire ses notes et graphiques ; les précédentes les conservent.",
   "slides.structureBlocked":
     "Enregistrez ou abandonnez le brouillon avant de modifier les diapositives ou de les transmettre à l’Agent.",
   "draft.title": "Brouillon",
   "draft.clean": "Aucun changement non enregistré",
-  "draft.unsaved": "Changements non enregistrés : {{count}}",
+  "draft.unsaved": "Changements non enregistrés : {{count}}",
   "draft.undo": "Annuler",
   "draft.discard": "Abandonner le brouillon",
   "draft.save": "Enregistrer comme nouvelle révision",
   "slides.op.setFrame": "Position de {{name}}",
-  "slides.op.replaceText": "Texte « {{text}} »",
+  "slides.op.replaceText": "Texte « {{text}} »",
   "slides.op.deleteElement": "Supprimer {{name}}",
   "slides.op.setChartLegend": "Légende de {{name}}",
   "slides.op.setChartData": "Données de {{name}}",
@@ -446,7 +446,7 @@ export const fr = {
   "comments.gone": "N’existe plus dans cette révision",
   "comments.document": "Document entier",
   "comments.resolved": "Résolu",
-  "comments.quote": "Texte cité alors :",
+  "comments.quote": "Texte cité alors :",
   "comments.author.human": "Vous",
   "comments.author.model": "Agent",
   "comments.author.automatic": "Automatisation",
@@ -489,7 +489,7 @@ export const fr = {
   "handoff.handed":
     "Référence ajoutée. Complétez votre demande et envoyez le message.",
   "handoff.stale":
-    "La session a changé ; la référence n’a pas été ajoutée. Réessayez.",
+    "La session a changé ; la référence n’a pas été ajoutée. Réessayez.",
   "research.copySource": "Copier la référence de recherche",
   "research.sourceCopied":
     "Référence copiée. Collez-la dans la recherche du projet.",
