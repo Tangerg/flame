@@ -2215,6 +2215,29 @@ func readPTYSession(t *testing.T, connection *runtimebinding.Connection) convers
 	return snapshot
 }
 
+// A finished turn stays on screen, so its status cannot tell that the next one ended.
+func submitPTYTurn(t *testing.T, session *ptytest.Session, connection *runtimebinding.Connection, turn int) conversation.SessionSnapshot {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	changes, err := connection.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicRuns}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "\r")
+	for _, err := range changes {
+		if err != nil {
+			t.Fatalf("observing turn %d: %v", turn, err)
+		}
+		snapshot := readPTYSession(t, connection)
+		if len(snapshot.Runs) == turn && snapshot.Runs[turn-1].Status == protocol.RunStatusFinished {
+			return snapshot
+		}
+	}
+	t.Fatalf("turn %d never finished: %v", turn, context.Cause(ctx))
+	return conversation.SessionSnapshot{}
+}
+
 func writeTerminalInput(t *testing.T, session *ptytest.Session, value string) {
 	t.Helper()
 	if written, err := io.WriteString(session, value); err != nil || written != len(value) {

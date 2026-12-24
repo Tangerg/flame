@@ -265,9 +265,8 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "alt+u reuse", "tab prompt")
 	writeTerminalInput(t, session, "\x1bu")
 	waitForVisibleTerminalText(t, session, "❯ see note!", "enter send")
-	writeTerminalInput(t, session, "\r")
+	snapshot := submitPTYTurn(t, session, connection, 2)
 	waitForVisibleTerminalText(t, session, "Ask flame", "complete")
-	snapshot := readPTYSession(t, connection)
 	requireStoredAttachments(t, hosted.remote, snapshot.Session.ID, contents)
 	messages = submittedUserTexts(snapshot)
 	if len(messages) != 2 || messages[1] != "see note!" {
@@ -1042,9 +1041,8 @@ func TestInteractiveSuggestionOnlySubmitsAcceptedText(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "tab prompt", "❯ Review 你")
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "enter send", "❯ Review 你")
-	writeTerminalInput(t, s, "\r")
+	prompts := submittedUserTexts(submitPTYTurn(t, s, connection, 2))
 	waitForVisibleTerminalText(t, s, "complete", "Ask flame")
-	prompts := submittedUserTexts(readPTYSession(t, connection))
 	if len(prompts) != 2 || prompts[1] != "Review 你" {
 		t.Fatalf("prompt history included an unaccepted completion: %q", prompts)
 	}
