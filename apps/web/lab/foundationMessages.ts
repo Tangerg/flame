@@ -23,6 +23,10 @@ const en = {
   chooseFile: "Choose a file…",
   removeFile: "Remove file",
   fileRejected: "This file is empty.",
+  folder: "Folder",
+  folderPlaceholder: "/path/to/folder",
+  folderMissing: "This folder does not exist.",
+  time: "Time",
   includeDetails: "Include details",
   status: "Status",
   ready: "Ready",
@@ -103,6 +107,7 @@ const en = {
   stepProve:
     "Run the report again for a quarter with refunds, then compare every line with the ledger",
   nextStep: "Next step",
+  timeZone: "Time zone",
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -128,6 +133,10 @@ const zh: Record<keyof typeof en, string> = {
   chooseFile: "选择文件…",
   removeFile: "移除文件",
   fileRejected: "这个文件是空的。",
+  folder: "文件夹",
+  folderPlaceholder: "/path/to/folder",
+  folderMissing: "这个文件夹不存在。",
+  time: "时间",
   includeDetails: "包含详情",
   status: "状态",
   ready: "就绪",
@@ -207,6 +216,7 @@ const zh: Record<keyof typeof en, string> = {
   stepFix: "修正合计相加时的取整方式",
   stepProve: "用包含退款的季度重新生成报表，再与账本逐行核对",
   nextStep: "下一步",
+  timeZone: "时区",
 };
 
 export const foundationMessages: Readonly<Record<LabLocale, Record<keyof typeof en, string>>> = {

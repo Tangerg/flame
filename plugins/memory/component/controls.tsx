@@ -1,13 +1,12 @@
 import { type Translate } from "@flame/component-sdk";
-import { ListFilter, Plus } from "@flame/icons/react";
+import { Plus } from "@flame/icons/react";
 import {
   Button,
-  Dropdown,
   FilterBar,
+  FilterMenu,
   Icon,
   SearchField,
   SegmentedControl,
-  Tooltip,
 } from "@flame/ui";
 import { ORIGINS, type Filters } from "./useFilters";
 import type { MemoryState } from "./useMemory";
@@ -23,6 +22,7 @@ export function Controls({
   onAdd(opener: HTMLElement): void;
   t: Translate;
 }) {
+  const { active, origin, setOrigin, pinned, setPinned } = filters;
   return (
     <FilterBar
       label={t("controls.label")}
@@ -61,60 +61,27 @@ export function Controls({
           </SegmentedControl.Item>
         </SegmentedControl>
       )}
-      <FilterMenu filters={filters} t={t} />
-    </FilterBar>
-  );
-}
-
-function FilterMenu({
-  filters: { active, origin, setOrigin, pinned, setPinned },
-  t,
-}: {
-  filters: Filters;
-  t: Translate;
-}) {
-  return (
-    <Dropdown>
-      <Tooltip.Button
-        aria-label={
-          active ? t("filters.active", { n: active }) : t("filters.title")
+      <FilterMenu
+        label={
+          active
+            ? t("common.filtersActive", { n: active })
+            : t("common.filters")
         }
-        variant={active ? "tertiary" : "ghost"}
-        isIconOnly
+        isActive={active > 0}
       >
-        <Icon glyph={ListFilter} />
-      </Tooltip.Button>
-      <Dropdown.Popover placement="bottom end">
-        <Dropdown.Menu aria-label={t("filters.label")}>
-          <Dropdown.Section
-            aria-label={t("origin.label")}
-            selectionMode="single"
-            selectedKeys={[origin]}
-            onSelectionChange={([key]) => {
-              const next = ORIGINS.find((value) => value === key);
-              if (next) setOrigin(next);
-            }}
-          >
-            {ORIGINS.map((value) => (
-              <Dropdown.Item key={value} id={value}>
-                {t(`origin.${value}`)}
-                <Dropdown.ItemIndicator />
-              </Dropdown.Item>
-            ))}
-          </Dropdown.Section>
-          <Dropdown.Section
-            aria-label={t("pinned")}
-            selectionMode="multiple"
-            selectedKeys={pinned ? ["pinned"] : []}
-            onSelectionChange={(keys) => setPinned(keys.has("pinned"))}
-          >
-            <Dropdown.Item id="pinned">
-              {t("pinned.only")}
-              <Dropdown.ItemIndicator />
-            </Dropdown.Item>
-          </Dropdown.Section>
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
+        <FilterMenu.Choice
+          label={t("origin.label")}
+          value={origin}
+          onValueChange={setOrigin}
+          options={ORIGINS.map((value) => ({
+            value,
+            label: t(`origin.${value}`),
+          }))}
+        />
+        <FilterMenu.Toggle isOn={pinned} onChange={setPinned}>
+          {t("pinned.only")}
+        </FilterMenu.Toggle>
+      </FilterMenu>
+    </FilterBar>
   );
 }

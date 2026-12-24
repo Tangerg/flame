@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
 import {
@@ -8,7 +7,6 @@ import {
   RecordGroup,
   TextArea,
   Input,
-  vocab,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { type ChartData, type Frame } from "../contracts/content";
@@ -100,13 +98,13 @@ export function RunField({
   return (
     <FormField label={title}>
       <TextArea
+        rows={1}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onBlur={() => {
           if (value !== text) onCommit(value);
         }}
         readOnly={!editable}
-        {...stylex.props(vocab.autosize)}
       />
     </FormField>
   );

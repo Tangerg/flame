@@ -60,12 +60,13 @@ const styles = stylex.create({
       default: layout.pageGutter,
       "@container (max-width: 600px)": layout.compactGutter,
     },
-    paddingBlock: layout.pageBlock,
+    "--panel-block": layout.pageBlock,
+    paddingBlock: "var(--panel-block)",
   },
   compactContent: {
     gap: layout.contentGap,
     paddingInline: layout.compactGutter,
-    paddingBlock: layout.compactGutter,
+    "--panel-block": layout.compactGutter,
   },
   viewportPanel: {
     display: "flex",
@@ -79,6 +80,7 @@ const styles = stylex.create({
     flex: 1,
     minHeight: 0,
     gap: layout.controlGap,
+    paddingBlockEnd: 0,
   },
   edgePanel: { maxWidth: "none" },
   edgeContent: {
@@ -86,7 +88,7 @@ const styles = stylex.create({
     minHeight: 0,
     gap: 0,
     paddingInline: 0,
-    paddingBlock: 0,
+    "--panel-block": 0,
   },
   edgeHeader: { paddingInline: layout.edgeGutter },
   edgeControls: {
@@ -130,8 +132,10 @@ const styles = stylex.create({
     // at the text edge, and rings on the first and last line, are not clipped.
     marginInline: `calc(-1 * ${space.s3})`,
     paddingInline: space.s3,
-    marginBlock: `calc(-1 * ${space.s1})`,
-    paddingBlock: space.s1,
+    marginBlockStart: `calc(-1 * ${space.s1})`,
+    paddingBlockStart: space.s1,
+    // Its last line runs out under the panel's edge and rests above it.
+    paddingBlockEnd: "var(--panel-block)",
     borderRadius: radius.row,
   },
   actions: {

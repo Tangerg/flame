@@ -91,6 +91,12 @@ interface VisualRuntimeFacts {
   readDiff: (signal?: AbortSignal, mode?: ComparisonMode) => Promise<Diff>;
 }
 
+const KNOWN_FOLDERS = [
+  VISUAL_WORKSPACE_PATH,
+  "/Users/visual/orbit-notes",
+  "/Users/visual/design tokens",
+].map((path) => `workspace-${path}`);
+
 function recordedWorktrees({ worktrees }: VisualRuntimeFacts): VisualWorktrees {
   if (!worktrees) throw new Error("This visual Runtime has no recorded worktrees");
   return worktrees;
@@ -161,10 +167,11 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     const selected = (params as ListWorkspacesRequest).workspaceId;
     const recorded = selected && worktrees?.workspace(selected);
     if (recorded) return { items: [recorded] };
+    const visited = sessionCatalog.map((v) => v.session.workspaceId);
     const ids = new Set(
-      sessionCatalog
-        .map((v) => v.session.workspaceId)
-        .filter((id): id is string => Boolean(id) && (!selected || id === selected)),
+      (visited.length ? visited : KNOWN_FOLDERS).filter(
+        (id): id is string => Boolean(id) && (!selected || id === selected),
+      ),
     );
     return {
       items: [...ids].map((id) => {

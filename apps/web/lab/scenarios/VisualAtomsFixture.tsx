@@ -15,7 +15,6 @@ import {
   Slider,
   Switch,
   Input,
-  vocab,
   Alert,
   Chip,
   Tooltip,
@@ -702,7 +701,6 @@ function VisualInputContractFixture() {
               placeholder={longHint ? "Compare the recorded observation." : "Note"}
               onChange={(event) => setValue(event.target.value)}
               style={{ maxHeight: 160, fontSize }}
-              {...stylex.props(vocab.autosize)}
             />
             <TextArea
               rows={1}
@@ -710,7 +708,6 @@ function VisualInputContractFixture() {
               defaultValue={initial}
               placeholder={longHint ? "Compare the recorded observation." : "Note"}
               style={noteStyle}
-              {...stylex.props(vocab.autosize)}
             />
           </div>
           <Button variant="outline" type="reset">

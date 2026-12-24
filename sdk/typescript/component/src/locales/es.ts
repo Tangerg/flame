@@ -13,7 +13,11 @@ export const es: Record<string, string> = {
   "common.commandUnknown":
     "Se desconoce el resultado del último comando. Compruébalo para continuar.",
   "common.checkResult": "Comprobar el resultado",
+  "common.search": "Buscar",
+  "common.noMatches": "Sin coincidencias",
   "common.clearSearch": "Borrar búsqueda",
+  "common.filters": "Filtros",
+  "common.filtersActive": "Filtros · {{n}} activos",
   "common.clearFilters": "Borrar filtros",
   "common.chooseFile": "Elegir un archivo…",
   "common.removeFile": "Quitar archivo",

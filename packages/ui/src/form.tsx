@@ -42,7 +42,7 @@ const styles = stylex.create({
   },
   fieldAction: { gridColumn: "2", gridRow: "2" },
   // Starts under the label, not under the control's own padding.
-  fieldMessage: { gridColumn: "1 / -1", margin: 0, padding: 0 },
+  fieldMessage: { margin: 0, padding: 0 },
   form: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
@@ -271,17 +271,21 @@ export function FormField({
           {label}
         </BaseField.Label>
       )}
-      <div {...stylex.props(styles.fieldBody)}>{children}</div>
+      <div {...stylex.props(styles.fieldBody)}>
+        {children}
+        {error ? (
+          <BaseField.Error match {...errorProps()}>
+            {error}
+          </BaseField.Error>
+        ) : (
+          hint && (
+            <BaseField.Description {...hintProps()}>
+              {hint}
+            </BaseField.Description>
+          )
+        )}
+      </div>
       {action && <div {...stylex.props(styles.fieldAction)}>{action}</div>}
-      {error ? (
-        <BaseField.Error match {...errorProps()}>
-          {error}
-        </BaseField.Error>
-      ) : (
-        hint && (
-          <BaseField.Description {...hintProps()}>{hint}</BaseField.Description>
-        )
-      )}
     </BaseField.Root>
   );
 }
@@ -311,12 +315,14 @@ export function FormGroup({
       <span id={labelId} {...stylex.props(styles.fieldLabel, type.uiSm)}>
         {label}
       </span>
-      <div {...stylex.props(styles.fieldBody)}>{children}</div>
-      {message && (
-        <div id={messageId} {...(error ? errorProps() : hintProps())}>
-          {message}
-        </div>
-      )}
+      <div {...stylex.props(styles.fieldBody)}>
+        {children}
+        {message && (
+          <div id={messageId} {...(error ? errorProps() : hintProps())}>
+            {message}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

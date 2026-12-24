@@ -31,7 +31,12 @@ export {
   type DropdownProps,
   type ContextMenuProps,
 } from "./dropdown";
-export { Select, type SelectOption, type SelectProps } from "./select";
+export {
+  Select,
+  type SelectOption,
+  type SelectProps,
+  type SelectSearch,
+} from "./select";
 export { selectVariants } from "./select.styles";
 export {
   Input,
@@ -40,7 +45,15 @@ export {
   type TextAreaProps,
 } from "./text-field";
 export { SearchField, type SearchFieldProps } from "./search-field";
+export { FilterMenu, type FilterMenuProps } from "./filter-menu";
 export { NumberField, type NumberFieldProps } from "./number-field";
+export {
+  SuggestField,
+  type SuggestFieldProps,
+  type Suggestion,
+} from "./suggest-field";
+export { TimeField, type TimeFieldProps } from "./time-field";
+export { shortName } from "./short-name";
 export { FileField, type FileFieldProps } from "./file-field";
 export { Label, Header } from "./menu-text";
 export { Checkbox, type CheckboxProps } from "./checkbox";

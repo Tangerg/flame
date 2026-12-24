@@ -9,6 +9,7 @@ export const foundationViews = {
   disabled: { id: "disabled", title: { en: "Disabled", "zh-CN": "禁用" } },
   pending: { id: "pending", title: { en: "Pending", "zh-CN": "处理中" } },
   invalid: { id: "invalid", title: { en: "Invalid", "zh-CN": "验证错误" } },
+  searched: { id: "searched", title: { en: "Searched", "zh-CN": "可搜索" } },
   autosize: { id: "autosize", title: { en: "Autosize", "zh-CN": "自动高度" } },
   continuous: { id: "continuous", title: { en: "Continuous", "zh-CN": "连续值" } },
   stepped: { id: "stepped", title: { en: "Stepped", "zh-CN": "步进值" } },

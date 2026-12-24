@@ -4,12 +4,7 @@ import { FormField } from "./form";
 import { TextArea } from "./text-field";
 import { vocab } from "./vocabulary";
 
-const ROWS = 4;
-
-const styles = stylex.create({
-  // A field sized by its content ignores its rows.
-  editor: { minHeight: `calc(${ROWS}lh + 0.75rem)`, maxHeight: "40dvh" },
-});
+const styles = stylex.create({ editor: { maxHeight: "40dvh" } });
 
 export interface TextEditorDialogProps extends Omit<
   FormDialogProps,
@@ -38,7 +33,7 @@ export function TextEditorDialog({
   const literal = font === "mono";
   const field = (
     <TextArea
-      rows={ROWS}
+      rows={4}
       aria-label={label ? undefined : dialog.title}
       // Spelling aids would rewrite paths and commands.
       autoCapitalize={literal ? "none" : undefined}
@@ -47,7 +42,7 @@ export function TextEditorDialog({
       value={value}
       onChange={(event) => onValueChange(event.target.value)}
       disabled={dialog.isPending}
-      {...stylex.props(vocab.autosize, literal && vocab.mono, styles.editor)}
+      {...stylex.props(literal && vocab.mono, styles.editor)}
     />
   );
   return (

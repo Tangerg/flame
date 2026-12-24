@@ -1,6 +1,6 @@
 import { Field as BaseField } from "@base-ui/react/field";
 import { Input as BaseInput } from "@base-ui/react/input";
-import type { ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef, CSSProperties } from "react";
 import { composeClassName } from "./class-name";
 import {
   fieldControlClassName,
@@ -28,7 +28,7 @@ export function Input({
         (state) =>
           fieldControlClassName(
             { fullWidth, variant: resolvedVariant },
-            condition(state, props),
+            conditionOf(state, props),
           ),
         className,
       )}
@@ -37,11 +37,16 @@ export function Input({
 }
 
 export interface TextAreaProps
-  extends ComponentPropsWithRef<"textarea">, InputVariants {}
+  extends ComponentPropsWithRef<"textarea">, InputVariants {
+  /** Its least height. It grows with its text from there. */
+  rows?: number;
+}
 
 export function TextArea({
   className,
   fullWidth,
+  rows = 2,
+  style,
   variant,
   ...ownProps
 }: TextAreaProps) {
@@ -52,23 +57,24 @@ export function TextArea({
     <BaseField.Control
       data-slot="textarea"
       {...props}
+      style={{ ...style, "--field-rows": rows } as CSSProperties}
       className={composeClassName(
         (state) =>
           fieldControlClassName(
             { fullWidth, variant: resolvedVariant },
-            condition(state, props),
+            conditionOf(state, props),
             true,
           ),
         className,
       )}
-      render={<textarea />}
+      render={<textarea rows={rows} />}
     />
   );
 }
 
 // Its field marks a control disabled or invalid; one without a field says so itself.
-function condition(
-  state: BaseField.Control.State,
+export function conditionOf(
+  state: Pick<BaseField.Control.State, "disabled" | "valid">,
   props: Pick<ControlProps, "aria-disabled" | "aria-invalid" | "disabled">,
 ) {
   return {

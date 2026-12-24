@@ -20,7 +20,8 @@ import { useFieldVariant } from "./surface-context";
 interface SearchBoxProps extends SearchFieldVariants {
   /** The props of whichever input owns the text. */
   input: ComponentPropsWithRef<"input">;
-  onClear(): void;
+  /** Empties the field on Escape and by the button `clearLabel` names. */
+  onClear?(): void;
   clearLabel?: string;
   children?: ReactNode;
   invalid?: boolean;
@@ -65,6 +66,7 @@ export function SearchBox({
           onKeyDown?.(event);
           // As in a native search field, Escape empties it and an empty one lets Escape pass.
           if (
+            !onClear ||
             event.defaultPrevented ||
             event.key !== "Escape" ||
             empty ||
@@ -85,7 +87,7 @@ export function SearchBox({
           tabIndex={-1}
           disabled={empty}
           onClick={() => {
-            onClear();
+            onClear?.();
             field.current?.focus();
           }}
           className={searchFieldClasses.clear(empty)}

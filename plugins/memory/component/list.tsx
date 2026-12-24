@@ -18,6 +18,7 @@ import {
   RecordBody,
   RecordGroup,
   RecordMeta,
+  shortName,
   Toolbar,
   vocab,
 } from "@flame/ui";
@@ -105,12 +106,6 @@ export function MemoryList({
   });
 }
 
-// Names a row's controls by what it says, cut short enough to listen to.
-function spokenName(content: string) {
-  const line = content.replace(/\s+/gu, " ").trim();
-  return line.length > 60 ? `${line.slice(0, 60).trimEnd()}…` : line;
-}
-
 function MemoryRow({
   item,
   memory: { busy, running, sent, pin, review },
@@ -123,7 +118,7 @@ function MemoryRow({
   const menu = useRef<HTMLButtonElement>(null);
   const session = useSessionOpener(context, t);
   const openSession = session.open;
-  const name = spokenName(item.content);
+  const name = shortName(item.content);
   const more = t("actions.more", { name });
   const saved = item.status === "active";
   const decided = running && sent?.id === item.id ? sent.decision : undefined;

@@ -88,8 +88,14 @@ const styles = stylex.create({
       outlineOffset: 0,
     },
   },
+  // As high as its rows, then as its text up to a reading height, then it scrolls.
+  // A field sized by its content ignores its rows, so they set its least height.
   textarea: {
     "@layer components": {
+      fieldSizing: "content",
+      minHeight:
+        "calc(max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem)) + (var(--field-rows) - 1) * 1lh)",
+      maxHeight: "min(24lh, 60dvh)",
       resize: "vertical",
     },
   },

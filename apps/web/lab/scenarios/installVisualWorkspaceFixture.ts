@@ -579,12 +579,7 @@ function workspaceDataPlugin(
         VISUAL_USAGE_REPORTS_BINDING,
       );
       addView(memoryDeclaration, "memory", () => Memory, VISUAL_MEMORY_BINDING);
-      addView(
-        schedulesDeclaration,
-        "schedules",
-        (sources) => visualEntry(Schedules, sources),
-        VISUAL_SCHEDULES_BINDING,
-      );
+      addView(schedulesDeclaration, "schedules", () => Schedules, VISUAL_SCHEDULES_BINDING);
       addView(skillsDeclaration, "skills", () => Skills);
       addView(fileWatchDeclaration, "filewatch", () => FileWatch, VISUAL_FILE_WATCH_BINDING);
       addView(taskWorktreesDeclaration, "tasks", (sources) =>

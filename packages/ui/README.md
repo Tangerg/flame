@@ -56,6 +56,16 @@ invalid, so the control repeats none of that. Outside a field, a `Checkbox` or
 `className` and `style` place the whole control. The `ref`, `id` and every
 other attribute belong to the element that takes focus.
 
+Give a `Select` whose options grow with what the user has, such as models or
+projects, the wording of a `search`. A long list then opens with a search field
+above it, which also finds an option by its `keywords`.
+
+A `SuggestField` offers texts that are already known, such as folders, and
+takes any other. A `TimeField` offers the half hours that way. It reads what is
+written as a clock time, so its `value` is always one.
+
+A `TextArea` starts as high as its `rows` and grows with its text.
+
 When a `Switch` asks its owner for the change, return the promise from
 `onCheckedChange`. The switch keeps its place and the user's focus until the
 promise settles.
@@ -69,6 +79,7 @@ promise settles.
 | Turn independent options on or off | `Switch`, or `ToggleButtonGroup` for a compact set | Each option's state |
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
 | Adjust a quantity | `NumberField`, or `Slider` when the position says more than the figure | Bounds, precision and names for the step buttons |
+| Write what is often the same | `SuggestField`, or `TimeField` for a time of day | The texts to offer |
 | Take a file from the disk | `FileField` | Accepted types, checks on the file and wording |
 | Choose which figure to examine | `StatSwitch` | The figures, how they are written and what follows the choice |
 | Show a measured share | `Meter` | Measured value, positive range and handling of unavailable values |
@@ -135,11 +146,13 @@ record. Compose a `Modal` for something to read.
 
 `FilterBar` opens the page. Its first line holds the search and the action that
 adds a record. Choices that narrow the list are its children and take the next
-line. A list follows its owner's changes, so it needs no refresh; a failed read
+line. Those rarely used go in a `FilterMenu`, whose `label` says how many apply.
+A list follows its owner's changes, so it needs no refresh; a failed read
 offers the retry in its `Notice`.
 
 Say a record's state in words after its name, in `RecordMeta`. A `tone` marks
-the state that needs a look; the usual state needs no word. The whole row
+the state that needs a look; the usual state needs no word. A record without a
+name goes by the beginning of its text, cut by `shortName`. The whole row
 opens or leads somewhere. Its commands sit in one menu at its end, with a
 `danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
 record goes. A `ListRow` that leaves with the focus in it hands the focus to the

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { TextArea, vocab } from "@flame/ui";
+import { TextArea } from "@flame/ui";
 import type {
   ComposerAttachment,
   ComposerDraftReference,
@@ -100,7 +100,7 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
           value={value}
           onChange={(event) => changeValue(event.target.value)}
           rows={1}
-          {...stylex.props(composerStyles.editor, vocab.autosize)}
+          {...stylex.props(composerStyles.editor)}
         />
       </div>
     </AgentComposerSurface>

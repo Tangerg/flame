@@ -100,7 +100,6 @@ export function ApprovalArgsEditor({
         autoCapitalize="none"
         {...stylex.props(
           vocab.mono,
-          vocab.autosize,
           typeStep.code,
           styles.field,
           draft.kind === "command" && styles.command,

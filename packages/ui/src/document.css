@@ -816,11 +816,6 @@
   grid-row: span 2;
   grid-template-rows: subgrid;
   align-self: stretch;
-
-  /* A message takes its own track, so the controls beside it stay level. */
-  &:has(> :is([data-slot="description"], [data-slot="field-error"])) {
-    grid-row: span 3;
-  }
 }
 
 @property --scroll-shadow-start-fade {

@@ -50,7 +50,7 @@ export type {
 } from "./telemetry";
 export { mutationSettlementIsUnknown } from "@flame/runtime-client";
 export { isErrorType } from "@flame/runtime-client";
-export { scrollPositions, type ScrollPosition } from "./scroll";
+export { modelKey, modelOptions, type ModelRef } from "./modelOptions";
 export { failureText } from "./errorText";
 export { CursorPager, type PageDirection } from "./cursorPager";
 export { CommandActivity } from "./commandActivity";

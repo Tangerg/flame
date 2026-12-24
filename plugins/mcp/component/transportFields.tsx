@@ -261,7 +261,7 @@ function CredentialRows({
                     update({ ...row, value: event.currentTarget.value })
                   }
                   disabled={busy}
-                  {...stylex.props(vocab.mono, vocab.autosize)}
+                  {...stylex.props(vocab.mono)}
                 />
               )}
             </div>
@@ -335,7 +335,7 @@ export function StdioFields({
                   update({ ...row, value: event.currentTarget.value })
                 }
                 disabled={busy}
-                {...stylex.props(vocab.mono, vocab.autosize)}
+                {...stylex.props(vocab.mono)}
               />
             )}
           />

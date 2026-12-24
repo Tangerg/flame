@@ -1,82 +1,48 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState } from "react";
 import {
-  CommandActivity,
-  defineComponent,
+  useSessionOpener,
+  useTranslator,
   type PluginComponentProps,
+  type Translate,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
   DialogPresence,
   Notice,
   Panel,
   PanelHeader,
-  RecordGroup,
+  useFocusReturn,
   vocab,
 } from "@flame/ui";
-import {
-  useSchedules,
-  useScheduleTranslation,
-  type ScheduleState,
-  UNFILTERED,
-} from "./useSchedules";
-import { ScheduleDeletion, ScheduleFeedback, ScheduleRow } from "./rows";
-import {
-  ScheduleCatalogEmpty,
-  ScheduleControls,
-  SchedulePager,
-} from "./catalog";
-import { ScheduleEditor } from "./editor";
-import type { Command } from "./types";
+import { Controls } from "./controls";
+import { ScheduleDeletion, ScheduleEditor } from "./dialogs";
+import type { Fields } from "./fields";
+import { ScheduleList } from "./list";
+import { DEFAULT_MODEL } from "./modelFields";
+import { readerZone, repeatText } from "./repeat";
+import type { Template } from "./templates";
+import { useFilters } from "./useFilters";
+import { useSchedules, type Schedule, type Task } from "./useSchedules";
+import { en } from "./locales/en";
+import { zh } from "./locales/zh";
+import { zhTW } from "./locales/zh-TW";
+import { ja } from "./locales/ja";
+import { ko } from "./locales/ko";
+import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { de } from "./locales/de";
 
-function ScheduleReadStatus({
-  read,
-  refresh,
-  liveError,
-  t,
-}: Pick<ScheduleState, "read" | "refresh" | "liveError" | "t">) {
-  return (
-    <>
-      {read.loading && !read.accepted && <p role="status">{t("reading")}</p>}
-      {read.error && (
-        <Notice
-          status="danger"
-          title={t(read.accepted ? "read.errorRetained" : "read.error")}
-          action={{ label: t("common.refresh"), onClick: () => void refresh() }}
-        >
-          {read.error}
-        </Notice>
-      )}
-      {liveError && (
-        <Notice status="warning" title={t("live.error")}>
-          {liveError}
-        </Notice>
-      )}
-    </>
-  );
+const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
+const DAILY_AT_NINE = "0 9 * * *";
+
+export function Schedules(props: PluginComponentProps) {
+  return <SchedulesPanel {...props} />;
 }
 
-type SchedulePanelProps = PluginComponentProps & {
-  observation: CommandActivity<Command>;
-};
-
-function defineScheduleCatalog(projectScoped: boolean) {
-  return defineComponent((source) => {
-    const observation = new CommandActivity<Command>(source.signal);
-    return (props) =>
-      projectScoped ? (
-        <ProjectCatalog {...props} observation={observation} />
-      ) : (
-        <SchedulesPanel {...props} observation={observation} />
-      );
-  });
-}
-
-export const Schedules = defineScheduleCatalog(false);
-export const ProjectSchedules = defineScheduleCatalog(true);
-
-function ProjectCatalog(props: SchedulePanelProps) {
+export function ProjectSchedules(props: PluginComponentProps) {
   const { context, locale } = props;
-  const t = useScheduleTranslation(locale);
+  const t = useTranslator(CATALOGS, locale);
   const [projectId, setProjectId] = useState<string>();
   useEffect(
     () => context.views?.subscribeTarget(setProjectId),
@@ -85,92 +51,174 @@ function ProjectCatalog(props: SchedulePanelProps) {
   return projectId ? (
     <SchedulesPanel key={projectId} {...props} projectId={projectId} />
   ) : (
-    <p role="status">{t("panel.chooseProject")}</p>
+    <p role="status">{t("project.choose")}</p>
   );
 }
 
 function SchedulesPanel({
   context,
   locale,
-  observation,
   projectId,
-}: SchedulePanelProps & { projectId?: string }) {
-  const schedules = useSchedules(context, locale, observation, projectId);
-  const {
+}: PluginComponentProps & { projectId?: string }) {
+  const t = useTranslator(CATALOGS, locale);
+  const schedules = useSchedules(context, t, projectId);
+  const { reading, items, projects, task, latest, sent, unanswered } =
+    schedules;
+  const projectOf = (item: Schedule) =>
+    projects.find(({ id }) => id === item.projectId)?.name;
+  const filters = useFilters((item) =>
+    [
+      item.id,
+      item.title,
+      item.instructions,
+      item.cwd,
+      projectOf(item),
+      repeatText(item.cron, locale, t),
+    ].join("\n"),
+  );
+  const { openedFrom, finalFocus } = useFocusReturn();
+  const shown = items?.filter(filters.keeps);
+  const title = t(projectId ? "panel.project" : "panel.title");
+
+  function open(next: Task, opener: HTMLElement) {
+    openedFrom(opener);
+    schedules.begin(next);
+  }
+
+  function add(opener: HTMLElement, template?: Template) {
+    const { project, workspace } = context;
+    // The folder in view belongs to the project in view.
+    const here = projectId === undefined || project?.id === projectId;
+    const initial: Fields = {
+      title: template ? t(`template.${template.id}.title`) : "",
+      instructions: template ? t(`template.${template.id}.instructions`) : "",
+      cron: template?.cron ?? DAILY_AT_NINE,
+      timeZone: readerZone(),
+      projectId: projectId ?? project?.id ?? "",
+      cwd: (here && workspace?.hostPath) || "",
+      modelSelection: DEFAULT_MODEL,
+    };
+    open({ kind: "add", initial }, opener);
+  }
+
+  // A dialog answers for its own command, and for one that keeps it waiting.
+  const inDialog = task !== undefined && (unanswered || sent?.fromTask);
+  const notice = unanswered ? (
+    <Notice
+      status="warning"
+      title={t("common.commandUnknown")}
+      action={{
+        label: t("common.checkResult"),
+        onClick: () => void schedules.check(),
+        isPending: schedules.checking,
+      }}
+    >
+      {sent?.problem?.text}
+    </Notice>
+  ) : sent?.sessionId ? (
+    <RunStarted sessionId={sent.sessionId} context={context} t={t} />
+  ) : (
+    sent?.problem &&
+    !sent.problem.unknown &&
+    !(inDialog && sent.problem.field) && (
+      <Notice status="danger" title={sent.problem.title}>
+        {sent.problem.text}
+      </Notice>
+    )
+  );
+  const beside = inDialog
+    ? undefined
+    : shown?.find(({ id }) => id === sent?.id);
+  const dialog = {
+    schedules,
+    feedback: inDialog && notice,
+    finalFocus,
     t,
-    outcome,
-    searchElement,
-    filterPage,
-    read,
-    busy,
-    openPage,
-    pagePosition,
-    edit,
-    deleteTarget,
-    page,
-    rows,
-    matching,
-  } = schedules;
-  const cursors = read.accepted?.cursors ?? [];
-  const paginated = Boolean(cursors.length) || Boolean(page?.nextCursor);
-  const title = t(projectId ? "panel.projectTitle" : "panel.title");
-  const feedback = <ScheduleFeedback {...schedules} context={context} />;
+  };
 
   return (
     <Panel
       label={title}
       header={<PanelHeader title={title} />}
-      controls={<ScheduleControls {...schedules} />}
+      view={filters.view}
+      controls={
+        <Controls filters={filters} disabled={unanswered} onAdd={add} t={t} />
+      }
     >
       <p role="status" {...stylex.props(vocab.spoken)}>
-        {outcome?.kind === "completed" && outcome.text}
+        {schedules.said}
       </p>
-      <ScheduleReadStatus {...schedules} />
-      {!edit && !deleteTarget && feedback}
-      <DialogPresence>
-        {edit && (
-          <ScheduleEditor {...schedules} edit={edit} feedback={feedback} />
-        )}
-        {deleteTarget && (
-          <ScheduleDeletion
-            {...schedules}
-            item={deleteTarget}
-            feedback={feedback}
-          />
-        )}
-      </DialogPresence>
-      <RecordGroup variant="list" id="items" aria-label={title} hidden={!page}>
-        {page && !matching.length && (
-          <ScheduleCatalogEmpty
-            t={t}
-            filtered={rows.length > 0}
-            paginated={paginated}
-            onClearFilters={() => {
-              filterPage("", UNFILTERED);
-              searchElement.current?.focus();
-            }}
-          />
-        )}
-        {matching.map((item) => (
-          <ScheduleRow
-            key={item.id}
-            {...schedules}
-            item={item}
-            context={context}
-          />
-        ))}
-      </RecordGroup>
-      {paginated && (
-        <SchedulePager
+      {!items && !reading.error && <p role="status">{t("common.loading")}</p>}
+      {reading.error && (
+        <Notice
+          status="danger"
+          title={t(items ? "common.outOfDate" : "read.failed")}
+          action={{
+            label: t("common.retry"),
+            onClick: reading.reload,
+            isPending: reading.loading,
+          }}
+        >
+          {reading.error}
+        </Notice>
+      )}
+      {!inDialog && !beside && notice}
+      {items && shown && (
+        <ScheduleList
+          items={items}
+          shown={shown}
+          filters={filters}
+          schedules={schedules}
+          projectOf={projectOf}
+          context={context}
+          locale={locale}
+          feedback={beside && { id: beside.id, notice }}
+          open={open}
           t={t}
-          position={pagePosition}
-          cursors={cursors}
-          nextCursor={page?.nextCursor}
-          loading={read.loading}
-          busy={busy}
-          onPage={openPage}
         />
       )}
+      <DialogPresence>
+        {task &&
+          (task.kind === "delete" ? (
+            <ScheduleDeletion {...dialog} item={latest ?? task.item} />
+          ) : (
+            <ScheduleEditor
+              {...dialog}
+              task={task}
+              choosesProject={projectId === undefined}
+              context={context}
+              locale={locale}
+            />
+          ))}
+      </DialogPresence>
     </Panel>
+  );
+}
+
+function RunStarted({
+  sessionId,
+  context,
+  t,
+}: {
+  sessionId: string;
+  context: WorkbenchContext;
+  t: Translate;
+}) {
+  const { open, opening, failure } = useSessionOpener(context, t);
+  return failure ? (
+    <Notice status="warning">{failure.text}</Notice>
+  ) : (
+    <Notice
+      status="success"
+      action={
+        open && {
+          label: t("common.openSession"),
+          onClick: () => open(sessionId),
+          isPending: opening,
+        }
+      }
+    >
+      {t("run.started")}
+    </Notice>
   );
 }

@@ -109,7 +109,7 @@ export function RuleEditor({
           spellCheck={false}
           autoCorrect="off"
           autoCapitalize="none"
-          {...stylex.props(vocab.mono, vocab.autosize)}
+          {...stylex.props(vocab.mono)}
         />
       </FormField>
       <FormField
@@ -126,7 +126,6 @@ export function RuleEditor({
           disabled={busy}
           rows={4}
           onChange={(event) => setInstructions(event.target.value)}
-          {...stylex.props(vocab.autosize)}
         />
       </FormField>
       {destinations.length > 1 && (

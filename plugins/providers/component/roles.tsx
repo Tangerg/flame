@@ -4,10 +4,12 @@ import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useId, useSyncExternalStore } from "react";
 import {
   failureText,
+  modelKey,
+  modelOptions,
+  type ModelRef,
   type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
-import type { ModelInfo } from "@flame/runtime-client/wire";
 import {
   Button,
   FormRow,
@@ -25,17 +27,7 @@ const column = {
   minWidth: 0,
   gap: token.layout.fieldGap,
 } as const;
-type ModelRef = { provider: string; model: string };
-type Choice = ModelRef & { label: string };
-const choiceKey = (value: ModelRef) =>
-  JSON.stringify([value.provider, value.model]);
-function modelChoice(model: ModelInfo): Choice {
-  return {
-    provider: model.provider,
-    model: model.model,
-    label: model.name,
-  };
-}
+type Choice = ModelRef & { name: string };
 type Snapshot = ReturnType<ProviderSettings["getSnapshot"]>;
 
 const ROLES = {
@@ -54,13 +46,12 @@ const ROLES = {
 // A utility role may use any listed model; an embedding role uses the preset
 // embedding model of a configured provider that can embed.
 function roleChoices(kind: RoleKind, state: Snapshot): Choice[] {
-  if (kind === "utility")
-    return (state.models.data?.models ?? []).map(modelChoice);
+  if (kind === "utility") return state.models.data?.models ?? [];
   return (state.providers.data ?? []).flatMap(
     ({ id, enabled, configured, profile }) => {
       const model = profile?.defaultEmbeddingModel;
       return enabled && configured && profile?.embeddingCapable && model
-        ? [{ provider: id, model, label: model }]
+        ? [{ provider: id, model, name: model }]
         : [];
     },
   );
@@ -73,37 +64,14 @@ function roleOptions(
   unsetLabel: string,
   unlisted: ModelRef | undefined,
 ): SelectOption<string>[] {
-  const rows = unlisted
-    ? [...choices, { ...unlisted, label: unlisted.model }]
-    : choices;
-  const unlistedKey = unlisted && choiceKey(unlisted);
-  const showProvider = new Set(rows.map((choice) => choice.provider)).size > 1;
-  const labelKey = (choice: Choice) =>
-    JSON.stringify([choice.label, providerDisplayName(choice.provider)]);
-  const labelCounts = new Map<string, number>();
-  for (const choice of rows) {
-    const label = labelKey(choice);
-    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
-  }
   return [
     { value: DEFAULT_ROLE, label: unsetLabel },
-    ...rows.map((choice) => {
-      const value = choiceKey(choice);
-      const provider = providerDisplayName(choice.provider);
-      const ambiguous = (labelCounts.get(labelKey(choice)) ?? 0) > 1;
-      const description = [
-        showProvider ? (ambiguous ? choice.provider : provider) : undefined,
-        ambiguous && choice.model !== choice.label ? choice.model : undefined,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      return {
-        value,
-        label: choice.label,
-        description: description || undefined,
-        disabled: value === unlistedKey,
-      };
-    }),
+    ...modelOptions(
+      unlisted ? [...choices, { ...unlisted, name: unlisted.model }] : choices,
+    ).map((option) => ({
+      ...option,
+      disabled: unlisted && option.value === modelKey(unlisted),
+    })),
   ];
 }
 
@@ -196,9 +164,9 @@ export function RoleSection({
     (provider) => provider.profile?.embeddingCapable,
   );
   const choices = roleChoices(kind, state);
-  const value = saved ? choiceKey(saved) : DEFAULT_ROLE;
+  const value = saved ? modelKey(saved) : DEFAULT_ROLE;
   const unlisted =
-    saved && !choices.some((choice) => choiceKey(choice) === value)
+    saved && !choices.some((choice) => modelKey(choice) === value)
       ? saved
       : undefined;
   const options = roleOptions(choices, t(labels.unset), unlisted);
@@ -207,7 +175,7 @@ export function RoleSection({
   const feedback = state.feedback.get(kind);
   const failed = read.phase === "failed" || state.providers.phase === "failed";
   const pick = (value: string) => {
-    const choice = choices.find((choice) => choiceKey(choice) === value);
+    const choice = choices.find((choice) => modelKey(choice) === value);
     if (role && (value === DEFAULT_ROLE || choice))
       void settings.setRole(context, {
         role: kind,
@@ -269,6 +237,10 @@ export function RoleSection({
                   value={value}
                   onValueChange={pick}
                   options={options}
+                  search={{
+                    label: t("common.search"),
+                    empty: t("common.noMatches"),
+                  }}
                 />
                 <span id={descriptionId} hidden>
                   {[selected?.label, selected?.description, catalogNotice]

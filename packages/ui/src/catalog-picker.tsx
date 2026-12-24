@@ -39,7 +39,7 @@ import {
   GridListSection,
 } from "react-aria-components";
 import { Icon } from "./font-scale";
-import { searchWithWordSegmentation } from "./search-words";
+import { rankedMatches, type Searchable } from "./search-words";
 
 const hoverOnly = "@media (hover: hover) and (not (any-pointer: coarse))";
 const focusedChoiceOrDetails =
@@ -215,11 +215,9 @@ const styles = stylex.create({
   },
 });
 
-interface CatalogPickerItem {
+interface CatalogPickerItem extends Searchable {
   id: string;
-  label: string;
   leading?: ReactNode;
-  keywords?: readonly string[];
   active?: boolean;
   caption?: string;
   warning?: string;
@@ -237,44 +235,16 @@ interface CatalogPickerDetails {
   body: ReactNode;
 }
 
-function rankedSearchItems(
-  groups: CatalogPickerGroup[],
-  query: string,
-  contains: (name: string, term: string) => boolean,
-) {
-  const terms = query.split(/\s+/u);
-  const exactQuery = terms.join(" ").toLocaleLowerCase();
-  const items = groups.flatMap((group) => group.items);
-  return searchWithWordSegmentation(terms, (searchTerms) => {
-    const exact: CatalogPickerItem[] = [];
-    const phrases: CatalogPickerItem[] = [];
-    const partial: CatalogPickerItem[] = [];
-    for (const item of items) {
-      const names = [item.label, ...(item.keywords ?? [])];
-      if (names.some((name) => name.toLocaleLowerCase() === exactQuery)) {
-        exact.push(item);
-      } else if (
-        terms.length > 1 &&
-        names.some((name) => contains(name, exactQuery))
-      ) {
-        phrases.push(item);
-      } else if (
-        searchTerms.every((term) => names.some((name) => contains(name, term)))
-      ) {
-        partial.push(item);
-      }
-    }
-    return [...exact, ...phrases, ...partial];
-  });
-}
-
 function useCatalogSearch(groups: CatalogPickerGroup[]) {
   const [query, setQuery] = useState("");
-  const { contains } = ComboboxPrimitive.useFilter();
-  const trimmedQuery = query.trim();
-  const searching = trimmedQuery.length > 0;
+  const matcher = ComboboxPrimitive.useFilter();
+  const searching = query.trim().length > 0;
   const items = searching
-    ? rankedSearchItems(groups, trimmedQuery, contains)
+    ? rankedMatches(
+        groups.flatMap((group) => group.items),
+        query,
+        matcher,
+      )
     : groups;
   return { query, setQuery, searching, items };
 }

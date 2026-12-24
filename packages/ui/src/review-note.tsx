@@ -109,7 +109,6 @@ const styles = stylex.create({
     paddingInline: space.s3,
     paddingBlock: space.s2,
     resize: "none",
-    fieldSizing: "content",
     fontFamily: font.sans,
     lineHeight: leading.body,
   },

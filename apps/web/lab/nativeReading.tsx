@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { codeLabels, createTranslator } from "@flame/component-sdk";
@@ -11,7 +10,6 @@ import {
   PanelHeader,
   TextArea,
   useFieldVisibility,
-  vocab,
   Input,
   Modal,
 } from "@flame/ui";
@@ -100,7 +98,7 @@ function Acceptance() {
                   <TextArea rows={4} defaultValue="Keep the dialog draft 保留" />
                 </FormField>
                 <FormField label="Autosized note">
-                  <TextArea defaultValue="Native field sizing" {...stylex.props(vocab.autosize)} />
+                  <TextArea defaultValue="Native field sizing" />
                 </FormField>
                 <CodeBlock label="Dialog code reader" language="typescript" labels={labels}>
                   {source}

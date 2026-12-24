@@ -7,8 +7,14 @@ import {
   optionPopupStyles,
   overlayMotion,
   overlayPlacement,
+  type OverlayState,
 } from "./overlay.styles";
 import { color, type } from "./tokens.stylex";
+
+// A list keeps its text and marks on the edges of its trigger.
+const TEXT_START = "calc(0.75rem - var(--option-popup-inset))";
+const TEXT_END = "calc(1.75rem - var(--option-popup-inset))";
+const MARK_END = "calc(0.5rem - var(--option-popup-inset))";
 
 const styles = stylex.create({
   trigger: {
@@ -118,21 +124,61 @@ const styles = stylex.create({
       outline: "none",
     },
   },
+  // Holds its width while options come and go.
+  searchedPopup: {
+    "@layer components": {
+      width: "max(var(--anchor-width), min(20rem, var(--available-width)))",
+      maxWidth: "none",
+      maxHeight: "min(24rem, var(--available-height))",
+    },
+  },
+  // Stands beside a text that is being written, not in its place.
+  shortPopup: {
+    "@layer components": {
+      maxHeight: "min(16rem, var(--available-height))",
+    },
+  },
+  search: {
+    flexShrink: 0,
+    margin: "var(--option-popup-inset)",
+    borderRadius:
+      "max(0px, calc(var(--option-popup-radius) - var(--option-popup-inset)))",
+    "--search-field-inset": TEXT_START,
+  },
   list: {
     "@layer components": {
       position: "relative",
-      display: "flex",
+      display: { default: "flex", ":empty": "none" },
       flexDirection: "column",
       gap: "0.25rem",
-      padding: "var(--option-popup-inset)",
+      paddingInline: "var(--option-popup-inset)",
+      paddingBlock: "var(--option-popup-inset)",
       outline: "none",
     },
+  },
+  // What comes before and after the current choice stays in view.
+  shortList: {
+    "@layer components": {
+      scrollPaddingBlock:
+        "calc(var(--option-popup-inset) + 2 * var(--option-popup-row-height))",
+    },
+  },
+  // The search above it brings the space between them.
+  searchedList: { "@layer components": { paddingBlockStart: 0 } },
+  empty: {
+    display: { default: "flex", ":empty": "none" },
+    alignItems: "center",
+    minHeight: "var(--option-popup-row-height)",
+    marginInline: "var(--option-popup-inset)",
+    marginBlockEnd: "var(--option-popup-inset)",
+    paddingInline: TEXT_START,
+    color: color.muted,
   },
   option: {
     "@layer components": {
       flexShrink: 0,
-      paddingInlineStart: "0.625rem",
-      paddingInlineEnd: "1.75rem",
+      paddingInlineStart: TEXT_START,
+      paddingInlineEnd: TEXT_END,
     },
   },
   copy: {
@@ -154,7 +200,7 @@ const styles = stylex.create({
   mark: {
     position: "absolute",
     top: "50%",
-    insetInlineEnd: "0.5rem",
+    insetInlineEnd: MARK_END,
     width: "1rem",
     translate: "0 -50%",
   },
@@ -190,14 +236,25 @@ export function selectVariants({ variant = "primary" }: SelectVariants = {}) {
 }
 
 export const selectListClasses = {
-  popup: (state: Select.Popup.State) =>
+  popup: (state: OverlayState, kind?: "searched" | "short") =>
     stylex.props(
       optionPopupStyles.surface,
       styles.popup,
+      kind === "searched" && styles.searchedPopup,
+      kind === "short" && styles.shortPopup,
       overlayPlacement(state.side),
       overlayMotion(state),
     ).className,
+  search: stylex.props(styles.search).className,
   list: stylex.props(styles.list, optionPopupStyles.list).className,
+  shortList: stylex.props(styles.list, optionPopupStyles.list, styles.shortList)
+    .className,
+  searchedList: stylex.props(
+    styles.list,
+    styles.searchedList,
+    optionPopupStyles.list,
+  ).className,
+  empty: stylex.props(styles.empty).className,
   option: ({ disabled, highlighted }: Select.Item.State, pressed: boolean) =>
     stylex.props(
       optionItemStyles.item,

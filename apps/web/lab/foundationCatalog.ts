@@ -132,14 +132,14 @@ export const foundationStories: readonly LabStory[] = [
     panel: "foundation",
     title: { en: "Select", "zh-CN": "选择框 Select" },
     summary: {
-      en: "Inspect the portal, both variants, disabled options and validation feedback.",
-      "zh-CN": "检查 Portal、两种样式、禁用选项与验证反馈。",
+      en: "Inspect the portal, both variants, a searched list, disabled options and validation feedback.",
+      "zh-CN": "检查 Portal、两种样式、可搜索的长列表、禁用选项与验证反馈。",
     },
     group: groups.controls,
     source: "packages/ui/src/select.tsx",
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.styles, views.disabled, views.invalid],
+    variants: [views.styles, views.searched, views.disabled, views.invalid],
     load: () =>
       import("./foundationControls").then((module) => ({ default: module.SelectExample })),
   },
@@ -197,6 +197,40 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.editable, views.disabled, views.invalid],
     load: () =>
       import("./foundationFeedback").then((module) => ({ default: module.NumberFieldExample })),
+  },
+  {
+    id: "suggest-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SuggestField", "zh-CN": "带建议的输入框 SuggestField" },
+    summary: {
+      en: "Write any text, or pick one of the texts already known.",
+      "zh-CN": "可以写任意文字，也可以挑一个已知的。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/suggest-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.disabled, views.invalid],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.SuggestFieldExample })),
+  },
+  {
+    id: "time-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "TimeField", "zh-CN": "时间 TimeField" },
+    summary: {
+      en: "Write a time of day as the clock shows it, or pick it by the half hour.",
+      "zh-CN": "照着时钟的样子写时间，也可以按半小时挑选。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/time-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.disabled],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.TimeFieldExample })),
   },
   {
     id: "file-field",

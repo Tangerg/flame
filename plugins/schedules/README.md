@@ -9,8 +9,10 @@ the Run's progress and outcome.
 
 - Use five cron fields and a separate IANA time zone. For example,
   `0 9 * * 1-5` in `Asia/Shanghai` runs at 09:00 on weekdays in Shanghai.
-  Descriptors, intervals and `CRON_TZ=` prefixes are refused.
-- The Workbench sends the browser zone. The model Tool `schedules_create`
+  Descriptors, intervals and `CRON_TZ=` prefixes are refused. The Workbench
+  writes the fields for a repeat chosen by the minute, hour, day, week or month
+  and takes any other expression as a custom one.
+- The Workbench starts from the browser's zone. The model Tool `schedules_create`
   accepts `time_zone`. Omitting it uses the host's named zone and fails if
   none is available. A stored zone survives a change to the host's clock settings.
 - `schedules_list` returns the newest definitions first. Continue with

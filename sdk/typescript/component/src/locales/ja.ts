@@ -13,7 +13,11 @@ export const ja: Record<string, string> = {
   "common.commandUnknown":
     "直前のコマンドの結果が不明です。確認すると続行できます。",
   "common.checkResult": "結果を確認",
+  "common.search": "検索",
+  "common.noMatches": "一致する項目はありません",
   "common.clearSearch": "検索をクリア",
+  "common.filters": "絞り込み",
+  "common.filtersActive": "絞り込み · {{n}} 件有効",
   "common.clearFilters": "絞り込みをクリア",
   "common.chooseFile": "ファイルを選択…",
   "common.removeFile": "ファイルを外す",

@@ -34,10 +34,19 @@ export const VISUAL_PROJECTS: readonly Project[] = [
 const NEXT_RUN = "2026-08-01T02:00:00Z";
 const NO_MODEL = { provider: "", model: "", reasoningEffort: "" };
 
+const DRAFT = {
+  revision: 3,
+  title: "",
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  cwd: VISUAL_WORKSPACE_PATH,
+  modelSelection: NO_MODEL,
+  createdAt: "2026-07-28T08:00:00Z",
+};
+
 const SCHEDULES: readonly Schedule[] = [
   {
+    ...DRAFT,
     id: "sch_nightly",
-    revision: 3,
     title: "Nightly dependency audit",
     instructions: [
       "Inspect workspace dependencies.",
@@ -51,9 +60,7 @@ const SCHEDULES: readonly Schedule[] = [
     ].join("\n"),
     cron: "0 2 * * *",
     timeZone: "UTC",
-    cwd: VISUAL_WORKSPACE_PATH,
     modelSelection: { provider: "openai", model: "gpt-5.6-sol", reasoningEffort: "medium" },
-    createdAt: "2026-07-29T08:00:00Z",
     latestRun: {
       sessionId: VISUAL_SESSION_ID,
       runId: "run_20260731",
@@ -62,15 +69,38 @@ const SCHEDULES: readonly Schedule[] = [
     nextRunAt: NEXT_RUN,
   },
   {
+    ...DRAFT,
+    id: "sch_queue",
+    title: "Watch the release queue",
+    instructions: "Check the release queue and report anything that has been waiting for an hour.",
+    cron: "*/15 * * * *",
+    nextRunAt: "2026-07-31T14:45:00Z",
+  },
+  {
+    ...DRAFT,
+    id: "sch_standup",
+    instructions:
+      "Collect what changed since the last working day and draft three points for the standup.\nLink every pull request.",
+    cron: "30 9 * * 1,3,5",
+    timeZone: "America/New_York",
+    projectId: "project-reports",
+    nextRunAt: "2026-08-03T13:30:00Z",
+  },
+  {
+    ...DRAFT,
     id: "sch_weekly",
-    revision: 3,
     title: "Weekly maintenance notes",
     instructions: "Summarize maintenance work and open questions.",
     cron: "0 9 * * 1",
-    timeZone: "UTC",
-    cwd: VISUAL_WORKSPACE_PATH,
-    modelSelection: NO_MODEL,
-    createdAt: "2026-07-28T08:00:00Z",
+  },
+  {
+    ...DRAFT,
+    id: "sch_license",
+    title: "Renew the license list",
+    instructions: "Compare the third-party licenses with the published list.",
+    cron: "0 9 1 1,7 *",
+    cwd: "",
+    nextRunAt: "2027-01-01T01:00:00Z",
   },
 ];
 
@@ -108,8 +138,13 @@ export class VisualSchedules {
     if (operation === METHODS.list) return { rows: structuredClone(this.#rows), nextCursor: "" };
     const command = this.#command;
     this.#command = undefined;
-    if (command === "conflict")
-      for (const row of this.#rows) row.revision = Number(row.revision) + 1;
+    if (command === "conflict") {
+      for (const row of this.#rows) {
+        row.revision = Number(row.revision) + 1;
+        row.cron = "45 7 * * *";
+      }
+      this.changed();
+    }
     const result = this.#change(operation, input);
     this.changed();
     if (command === "lost") throw new VisualLostReply({ output: result });

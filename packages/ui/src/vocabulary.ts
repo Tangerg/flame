@@ -32,16 +32,6 @@ export const vocab = stylex.create({
     textAutospace: "no-autospace",
     "::placeholder": { fontFamily: font.sans },
   },
-  // A text area grows with its content up to a reading height, then scrolls.
-  autosize: {
-    resize: "vertical",
-    maxHeight: "min(24lh, 60dvh)",
-    overflowY: "auto",
-    fieldSizing: {
-      default: null,
-      "@supports (field-sizing: content)": "content",
-    },
-  },
   strong: { fontWeight: weight.semibold },
   // Read out by assistive technology; what is on screen already shows it.
   spoken: {

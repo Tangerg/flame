@@ -9,9 +9,10 @@ import {
   FormField,
   SearchField,
   Select,
+  SuggestField,
   Switch,
   TextArea,
-  vocab,
+  TimeField,
   Input,
   Tooltip,
   Icon,
@@ -27,6 +28,9 @@ import type { LabExampleProps } from "./story";
 
 const CONTROL_STATES = [views.editable, views.disabled, views.pending] as const;
 const FIELD_VARIANTS = ["primary", "secondary"] as const;
+const FOLDERS = ["orbit-notes", "orbit-notes/tasks/tidy", "design tokens"].map((path) => ({
+  value: `/Users/ada/Projects/${path}`,
+}));
 const UNREAD_NOTIFICATIONS = 3;
 const OWNER_ANSWERS_MS = 2000;
 
@@ -203,7 +207,7 @@ export function TextAreaExample({ variant, locale, observe }: LabExampleProps) {
           value={value}
           placeholder={copy.notePlaceholder}
           onChange={(event) => change(event.target.value)}
-          {...stylex.props(vocab.autosize, styles.area)}
+          {...stylex.props(styles.area)}
         />
       </FormField>
     );
@@ -301,6 +305,46 @@ export function FileFieldExample({ variant, locale, observe }: LabExampleProps) 
   );
 }
 
+export function SuggestFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [value, setValue] = useState("");
+  return (
+    <FormField
+      label={copy.folder}
+      error={variant === views.invalid.id ? copy.folderMissing : undefined}
+    >
+      <SuggestField
+        suggestions={FOLDERS}
+        placeholder={copy.folderPlaceholder}
+        disabled={variant === views.disabled.id}
+        value={value}
+        onValueChange={(next) => {
+          setValue(next);
+          observe("valueChange", next);
+        }}
+      />
+    </FormField>
+  );
+}
+
+export function TimeFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [value, setValue] = useState("09:10");
+  return (
+    <FormField label={copy.time}>
+      <TimeField
+        locale={locale}
+        disabled={variant === views.disabled.id}
+        value={value}
+        onValueChange={(next) => {
+          setValue(next);
+          observe("valueChange", next);
+        }}
+      />
+    </FormField>
+  );
+}
+
 export function CheckboxExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [checked, setChecked] = useState(false);
@@ -336,6 +380,11 @@ export function SwitchExample({ variant, locale, observe }: LabExampleProps) {
   );
 }
 
+const TIME_ZONES = Intl.supportedValuesOf("timeZone").map((zone) => ({
+  value: zone,
+  label: zone.replaceAll("_", " "),
+}));
+
 export function SelectExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [value, setValue] = useState<string | null>(null);
@@ -365,6 +414,18 @@ export function SelectExample({ variant, locale, observe }: LabExampleProps) {
           </div>
         ))}
       </div>
+    );
+  if (variant === views.searched.id)
+    return (
+      <FormField label={copy.timeZone}>
+        <Select
+          placeholder={copy.timeZone}
+          value={value}
+          onValueChange={change}
+          options={TIME_ZONES}
+          search={{ label: copy.search, empty: copy.noMatches }}
+        />
+      </FormField>
     );
   const missing = variant === views.invalid.id && value === null;
   return (

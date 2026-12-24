@@ -6,10 +6,11 @@ const styles = stylex.create({
   // The fill and the tinted glyph already show focus on a quiet field.
   secondary: {
     "@layer components": {
-      ":focus-within": {
-        "--group-field-focus-fill": "var(--fill-hover)",
-        "--search-icon-ink": "var(--accent-soft-foreground)",
-        boxShadow: "none",
+      "--group-field-focus-fill": "var(--fill-hover)",
+      "--search-icon-ink": { ":focus-within": "var(--accent-soft-foreground)" },
+      boxShadow: {
+        default: "var(--group-field-shadow)",
+        ":focus-within": "none",
       },
     },
   },

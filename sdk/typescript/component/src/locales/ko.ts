@@ -13,7 +13,11 @@ export const ko: Record<string, string> = {
   "common.commandUnknown":
     "마지막 명령의 결과를 알 수 없습니다. 확인해야 계속할 수 있습니다.",
   "common.checkResult": "결과 확인",
+  "common.search": "검색",
+  "common.noMatches": "일치하는 항목이 없습니다",
   "common.clearSearch": "검색 지우기",
+  "common.filters": "필터",
+  "common.filtersActive": "필터 · {{n}}개 적용",
   "common.clearFilters": "필터 지우기",
   "common.chooseFile": "파일 선택…",
   "common.removeFile": "파일 제거",

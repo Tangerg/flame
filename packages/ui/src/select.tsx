@@ -1,8 +1,6 @@
-import { Check, ChevronDown } from "@flame/icons/react";
+import { ChevronDown } from "@flame/icons/react";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import {
-  useId,
-  useLayoutEffect,
   useRef,
   type ComponentPropsWithRef,
   type ReactNode,
@@ -10,11 +8,13 @@ import {
 } from "react";
 import { composeClassName } from "./class-name";
 import { Icon } from "./font-scale";
+import { useHiddenRootRetirement } from "./popup-visibility";
 import {
-  useHiddenPopupRelease,
-  useHiddenRootRetirement,
-} from "./popup-visibility";
-import { usePressFeedback } from "./press-feedback";
+  useSelectOption,
+  useSelectPopup,
+  type SelectOption,
+} from "./select-popup";
+import { SearchedSelect, type SelectSearch } from "./select-search";
 import {
   selectListClasses,
   selectVariants,
@@ -23,22 +23,14 @@ import {
 import { useSharedRef } from "./shared-ref";
 import { useFieldVariant } from "./surface-context";
 
-export interface SelectOption<Value extends string | number> {
-  value: Value;
-  /** Stands in the trigger once chosen, and is what typing jumps to. */
-  label: string;
-  /** Says what the choice means, on the lines below its label. */
-  description?: ReactNode;
-  /** A short fact at the end of the line, such as a count. */
-  detail?: ReactNode;
-  disabled?: boolean;
-}
+export type { SelectOption } from "./select-popup";
+export type { SelectSearch } from "./select-search";
 
-export interface SelectProps<Value extends string | number>
+export interface SelectChoiceProps<Value extends string | number>
   extends
     Omit<
-      ComponentPropsWithRef<typeof BaseSelect.Trigger>,
-      "children" | "nativeButton" | "onChange" | "render" | "type" | "value"
+      ComponentPropsWithRef<"button">,
+      "children" | "onChange" | "type" | "value"
     >,
     SelectVariants {
   options: readonly SelectOption<Value>[];
@@ -48,8 +40,29 @@ export interface SelectProps<Value extends string | number>
   placeholder?: string;
 }
 
+export interface SelectProps<
+  Value extends string | number,
+> extends SelectChoiceProps<Value> {
+  /** For a list that grows with what the user has: it is searched once it is long. */
+  search?: SelectSearch;
+}
+
+// More options than this do not read at a glance.
+const SHORT_LIST = 10;
+
 /** One choice from a list that is too long, or too rarely changed, to keep in view. */
 export function Select<Value extends string | number>({
+  search,
+  ...props
+}: SelectProps<Value>) {
+  return search && props.options.length > SHORT_LIST ? (
+    <SearchedSelect {...props} search={search} />
+  ) : (
+    <PlainSelect {...props} />
+  );
+}
+
+function PlainSelect<Value extends string | number>({
   className,
   disabled,
   onValueChange,
@@ -59,7 +72,7 @@ export function Select<Value extends string | number>({
   value,
   variant,
   ...props
-}: SelectProps<Value>) {
+}: SelectChoiceProps<Value>) {
   const slots = selectVariants({ variant: useFieldVariant(variant) });
   const retirement = useHiddenRootRetirement<
     BaseSelect.Root.Actions,
@@ -115,104 +128,36 @@ export function Select<Value extends string | number>({
   );
 }
 
-function Option({
-  value,
-  label,
-  description,
-  detail,
-  disabled,
-}: SelectOption<string | number>) {
-  const id = useId();
-  const press = usePressFeedback({});
-  const more = [description && `${id}-description`, detail && `${id}-detail`]
-    .filter(Boolean)
-    .join(" ");
+function Option(option: SelectOption<string | number>) {
   return (
     <BaseSelect.Item
-      data-slot="select-option"
-      value={value}
-      label={label}
-      disabled={disabled}
-      aria-labelledby={`${id}-label`}
-      aria-describedby={more || undefined}
-      {...press.events}
-      className={(state) => selectListClasses.option(state, press.pressed)}
-      render={(item, state) => (
-        <div {...item}>
-          <span className={selectListClasses.copy}>
-            <span id={`${id}-label`}>{label}</span>
-            {description && (
-              <span
-                id={`${id}-description`}
-                className={selectListClasses.description}
-              >
-                {description}
-              </span>
-            )}
-          </span>
-          {detail && (
-            <span id={`${id}-detail`} className={selectListClasses.detail}>
-              {detail}
-            </span>
-          )}
-          {state.selected && (
-            <Check aria-hidden="true" className={selectListClasses.mark} />
-          )}
-        </div>
-      )}
+      value={option.value}
+      label={option.label}
+      {...useSelectOption(option)}
     />
   );
-}
-
-interface Anchor {
-  trigger: RefObject<HTMLButtonElement | null>;
-  actions: RefObject<BaseSelect.Root.Actions | null>;
 }
 
 function SelectPopup({
   trigger,
   actions,
   children,
-}: Anchor & { children: ReactNode }) {
-  const { visible, portalRef } = useHiddenPopupRelease();
-  // Whether Base UI last reported the trigger fully clipped while the popup was open.
-  const detached = useRef(false);
+}: {
+  trigger: RefObject<HTMLButtonElement | null>;
+  actions: RefObject<BaseSelect.Root.Actions | null>;
+  children: ReactNode;
+}) {
+  const { portalRef, positioner, finalFocus } = useSelectPopup(
+    trigger,
+    actions,
+  );
   return (
     <BaseSelect.Portal ref={portalRef}>
-      <BaseSelect.Positioner
-        alignItemWithTrigger={false}
-        align="start"
-        sideOffset={4}
-        style={{ zIndex: "var(--z-index-overlay)" }}
-        render={(props, state) => (
-          <Positioner
-            {...props}
-            open={state.open}
-            anchorHidden={state.anchorHidden}
-            detached={detached}
-            actions={actions}
-          />
-        )}
-      >
+      <BaseSelect.Positioner {...positioner} alignItemWithTrigger={false}>
         <BaseSelect.Popup
           data-slot="select-popover"
-          finalFocus={() => {
-            if (!visible) return false;
-            const element = trigger.current;
-            const doc = element?.ownerDocument;
-            const active = doc?.activeElement;
-            // Focus the user already moved elsewhere survives the close.
-            if (
-              active &&
-              active !== doc.body &&
-              active !== element &&
-              !portalRef.current?.contains(active)
-            )
-              return false;
-            if (!detached.current) return true;
-            return scrollingOwner(element) ?? false;
-          }}
-          className={selectListClasses.popup}
+          finalFocus={finalFocus}
+          className={(state) => selectListClasses.popup(state)}
         >
           <BaseSelect.List className={selectListClasses.list}>
             {children}
@@ -221,43 +166,4 @@ function SelectPopup({
       </BaseSelect.Positioner>
     </BaseSelect.Portal>
   );
-}
-
-function Positioner({
-  open,
-  anchorHidden,
-  detached,
-  actions,
-  ...props
-}: ComponentPropsWithRef<"div"> &
-  Pick<Anchor, "actions"> & {
-    open: boolean;
-    anchorHidden: boolean;
-    detached: RefObject<boolean>;
-  }) {
-  // Base UI's zero-opacity positioning frame still carries the closed pass's clipping data.
-  const positioned = props.style?.opacity !== 0;
-  useLayoutEffect(() => {
-    if (!open || !positioned) return;
-    detached.current = anchorHidden;
-    if (anchorHidden) actions.current?.close();
-  }, [open, positioned, anchorHidden, detached, actions]);
-  return (
-    <div {...props} hidden={props.hidden || (positioned && anchorHidden)} />
-  );
-}
-
-// A clipped trigger cannot take focus back without scrolling its viewport, so focus returns to
-// the nearest keyboard-reachable scroller that clipped it.
-function scrollingOwner(trigger: HTMLElement | null) {
-  for (let owner = trigger?.parentElement; owner; owner = owner.parentElement) {
-    const overflow = getComputedStyle(owner).overflowY;
-    if (
-      owner.tabIndex >= 0 &&
-      (overflow === "auto" || overflow === "scroll") &&
-      owner.scrollHeight > owner.clientHeight
-    )
-      return owner;
-  }
-  return null;
 }

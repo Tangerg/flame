@@ -157,7 +157,6 @@ const qc = stylex.create({
     paddingBlockEnd: space.s1_5,
   },
   textArea: {
-    minHeight: "calc(3lh + 1rem)",
     maxHeight: "min(8lh, 32dvh)",
     display: "block",
     resize: "none",
@@ -520,7 +519,7 @@ export function QuestionCard({ request, status, questions, answered, answers, di
                     onChange={handleAnswerChange}
                     readOnly={actions.disabled}
                     aria-disabled={actions.disabled || undefined}
-                    {...stylex.props(vocab.autosize, qc.textArea)}
+                    {...stylex.props(qc.textArea)}
                   />
                 </div>
               )}

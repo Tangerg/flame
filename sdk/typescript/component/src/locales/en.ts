@@ -12,7 +12,11 @@ export const en: Record<string, string> = {
   "common.commandUnknown":
     "The result of the last command is unknown. Check it to continue.",
   "common.checkResult": "Check the result",
+  "common.search": "Search",
+  "common.noMatches": "No matches",
   "common.clearSearch": "Clear search",
+  "common.filters": "Filters",
+  "common.filtersActive": "Filters · {{n}} active",
   "common.clearFilters": "Clear filters",
   "common.chooseFile": "Choose a file…",
   "common.removeFile": "Remove file",

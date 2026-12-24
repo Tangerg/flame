@@ -352,11 +352,7 @@ function ConfigurationInput({
           }}
         />
       ) : (
-        <TextArea
-          {...field}
-          rows={1}
-          {...stylex.props(vocab.mono, vocab.autosize, styles.multiline)}
-        />
+        <TextArea {...field} rows={1} {...stylex.props(vocab.mono, styles.multiline)} />
       )}
     </FormField>
   );

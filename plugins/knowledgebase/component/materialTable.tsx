@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useEffect, useRef, useState } from "react";
 import {
   failureText,
@@ -15,7 +14,6 @@ import {
   RecordGroup,
   Table,
   TextArea,
-  vocab,
   Input,
 } from "@flame/ui";
 import type {
@@ -133,7 +131,6 @@ export function MaterialTable({
                   setResult(undefined);
                 }}
                 disabled={busy}
-                {...stylex.props(vocab.autosize)}
               />
             </FormField>
             <FormActions label={t("tableTitle")}>

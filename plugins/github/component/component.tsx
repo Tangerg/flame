@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useMemo,
@@ -31,7 +30,6 @@ import {
   RecordGroup,
   Select,
   TextArea,
-  vocab,
   Input,
 } from "@flame/ui";
 import {
@@ -663,7 +661,6 @@ function FindingForm({
         <TextArea
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
-          {...stylex.props(vocab.autosize)}
         />
       </FormField>
       <FormActions label={t("record")}>
@@ -781,11 +778,7 @@ function PublishForm({
       }}
     >
       <FormField label={t("publishComment")}>
-        <TextArea
-          value={body}
-          onChange={(event) => edit(event.target.value)}
-          {...stylex.props(vocab.autosize)}
-        />
+        <TextArea value={body} onChange={(event) => edit(event.target.value)} />
       </FormField>
       <FormActions label={t("publish")}>
         <Button

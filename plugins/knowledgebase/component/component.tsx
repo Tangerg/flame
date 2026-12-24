@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useMemo,
@@ -35,7 +34,6 @@ import {
   handoffFocus,
   useCopy,
   Input,
-  vocab,
 } from "@flame/ui";
 import {
   type MethodInputs,
@@ -737,14 +735,12 @@ function Research({
           <TextArea
             value={statement}
             onChange={(e) => setStatement(e.target.value)}
-            {...stylex.props(vocab.autosize)}
           />
         </FormField>
         <FormField label={t("reason")}>
           <TextArea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            {...stylex.props(vocab.autosize)}
           />
         </FormField>
         <RecordGroup>
