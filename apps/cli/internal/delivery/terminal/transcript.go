@@ -184,7 +184,7 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame.Sub(grid.Area(0, 0, width, height)))
 	t.headerTurn = t.pinnedTurn(window)
 	t.rowsBelow = max(0, window.Content.EndRow()-window.BodyFrom-height)
-	t.search.shown(frame, window, height)
+	t.search.shown(frame, t.content, window, height)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
 		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
 			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme, Glyphs: t.glyphs}

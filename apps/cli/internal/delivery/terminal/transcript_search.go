@@ -24,26 +24,35 @@ type readingSearch struct {
 	window          scene.Snapshot[searchWindow]
 }
 
-type searchWindow struct{ from, rows int }
+// searchWindow is what the last frame showed of the content, and whether the
+// current match was in it.
+type searchWindow struct {
+	from, width, rows int
+	match             bool
+}
 
-func (s *readingSearch) shown(frame scene.Frame, view base.TranscriptView, rows int) {
-	s.window.Stage(frame, searchWindow{view.BodyFrom, rows})
+func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view base.TranscriptView, rows int) {
+	window := searchWindow{from: view.BodyFrom, width: view.Content.Width(), rows: rows}
+	if s.Pending(view.Content) {
+		// Matches are unknown until the scan ends. A resize meanwhile must not
+		// cost the match its place, but scrolling away does.
+		last := s.window.Value()
+		resized := last.width != window.width || last.rows != rows
+		window.match = last.match && (resized || last.from == window.from)
+	} else if current := content.CurrentMatch(view.Content); current >= 0 {
+		for index := range content.MatchesIn(view.Content, window.from, window.from+rows) {
+			window.match = window.match || index == current
+		}
+	}
+	s.window.Stage(frame, window)
 }
 
 // holdMatch lets a later resize keep the match in view. Oolong forgets that
 // intent whenever the text grows. A match out of sight stays there, and a view
 // that follows the end keeps following it.
 func (s *readingSearch) holdMatch(content *base.Transcript) {
-	window, layout := s.window.Value(), content.Layout()
-	current := content.CurrentMatch(layout)
-	if current < 0 || content.Scroll().FollowingEnd() {
-		return
-	}
-	for index := range content.MatchesIn(layout, window.from, window.from+window.rows) {
-		if index == current {
-			content.RevealMatch(current)
-			return
-		}
+	if s.window.Value().match && !content.Scroll().FollowingEnd() {
+		content.RevealMatch(content.CurrentMatch(content.Layout()))
 	}
 }
 

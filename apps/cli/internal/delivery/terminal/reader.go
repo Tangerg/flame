@@ -240,7 +240,7 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 		rows--
 	}
 	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
-	r.search.shown(frame, window, rows)
+	r.search.shown(frame, r.content, window, rows)
 	footer := readerFooter{content: r.content, query: r.search.Query(), rows: rows}
 	footer.start, footer.end = r.selection.Range()
 	if height > 0 && !finding {
