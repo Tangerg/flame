@@ -75,7 +75,11 @@ import { VISUAL_HOOKS } from "./hookSnapshot";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualWorktrees } from "./worktreeSnapshot";
-import { VisualFileWatch, type VisualFileWatchState } from "./fileWatchSnapshot";
+import {
+  VISUAL_FOLLOWED_SESSION,
+  VisualFileWatch,
+  type VisualFileWatchState,
+} from "./fileWatchSnapshot";
 import { visualUsage } from "./usageSnapshot";
 import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
 import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
@@ -333,7 +337,8 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
           openRequests: snapshot.requests?.length ?? 0,
           hasFailedChild: false,
         } satisfies SessionCard));
-    if (!session) throw new Error(`Visual Runtime has no Session named "${id}"`);
+    if (!session)
+      throw new VisualRefusal("not_found", `Visual Runtime has no Session named "${id}"`);
     return {
       card: session,
       annotationCount: String(
@@ -574,8 +579,12 @@ export function createVisualRuntimeTransport(
         VISUAL_FILE_WATCH_BINDING.installationId
     )
       return { output: fileWatch.call(request.params as CallPluginRequest) };
-    if (fileWatch && request.method === "runs.list")
-      return { items: fileWatch.runs((request.params as ListRunsRequest).sessionId) };
+    if (fileWatch && request.method === "runs.list") {
+      const { sessionId } = request.params as ListRunsRequest;
+      if (sessionId === "session-deleted")
+        throw new VisualRefusal("not_found", "session not found");
+      return { items: fileWatch.runs(sessionId) };
+    }
     if (request.method === "skills.proposals") return structuredClone(skillProposals);
     if (configuration.acceptSkillProposals && request.method === "skills.review")
       return decideProposal(structuredClone(request.params as ReviewSkillRequest));
@@ -590,7 +599,8 @@ export function createVisualRuntimeTransport(
         mcpServers,
         skillDocuments,
         memoryPages,
-        sessionCatalog: configuration.sessionCatalog ?? [],
+        sessionCatalog:
+          configuration.sessionCatalog ?? (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),
         worktrees,
         readDiff,
       },

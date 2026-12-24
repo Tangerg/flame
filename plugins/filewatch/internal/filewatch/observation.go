@@ -112,12 +112,13 @@ type Header struct {
 	Revision    int64        `json:"revision"`
 	Kind        Kind         `json:"kind"`
 	ObservedAt  time.Time    `json:"observedAt"`
+	FirstPath   string       `json:"firstPath"`
 	PathCount   int          `json:"pathCount"`
 	Destination *Destination `json:"destination,omitzero"`
 }
 
 func (e Event) Header() Header {
-	return Header{ID: e.Capture.Invocation.ID, Revision: e.Capture.Revision, Kind: e.Capture.Kind, ObservedAt: e.Capture.ObservedAt, PathCount: len(e.Capture.Paths), Destination: e.Destination}
+	return Header{ID: e.Capture.Invocation.ID, Revision: e.Capture.Revision, Kind: e.Capture.Kind, ObservedAt: e.Capture.ObservedAt, FirstPath: e.Capture.Paths[0], PathCount: len(e.Capture.Paths), Destination: e.Destination}
 }
 
 type Phase string

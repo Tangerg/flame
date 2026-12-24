@@ -1,4 +1,4 @@
-import type { CallPluginRequest, Run } from "@flame/runtime-client/wire";
+import type { CallPluginRequest, Run, SessionCard } from "@flame/runtime-client/wire";
 import type {
   MethodInputs,
   MethodOutputs,
@@ -7,14 +7,25 @@ import { METHODS } from "../../../../plugins/filewatch/component/methods";
 import { VISUAL_NOW, VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { run, VISUAL_SESSION_ID } from "./agentSessionSnapshots";
 import { VISUAL_FILE_WATCH_BINDING } from "./componentSnapshots";
-import { VisualRefusal } from "./visualRefusal";
+import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
 type Settings = MethodOutputs[typeof METHODS.get];
 type Trigger = NonNullable<Settings["trigger"]>;
 type Status = MethodOutputs[typeof METHODS.status];
 type Observation = MethodOutputs[typeof METHODS.event];
 
-const VISUAL_FILE_WATCH_STATES = ["watching", "off", "failed", "inactive", "stalled"] as const;
+const VISUAL_FILE_WATCH_STATES = [
+  "watching",
+  "off",
+  "failed",
+  "inactive",
+  "stalled",
+  "elsewhere",
+  "deleted",
+  "separate",
+  "conflict",
+  "lost",
+] as const;
 export type VisualFileWatchState = (typeof VISUAL_FILE_WATCH_STATES)[number];
 
 export const isVisualFileWatchState = (value: string | null): value is VisualFileWatchState =>
@@ -33,6 +44,34 @@ const TRIGGER: Trigger = {
   workspace: VISUAL_WORKSPACE_PATH,
   targetSessionId: VISUAL_SESSION_ID,
 };
+
+// The rule can go on with another conversation, one that is gone, or none in particular.
+export const VISUAL_FOLLOWED_SESSION: SessionCard = {
+  session: {
+    id: "session-export-docs",
+    historyId: "history-export-docs",
+    version: "visual_1",
+    title: "Export documentation",
+    workspaceId: VISUAL_WORKSPACE_ID,
+    createdAt: new Date(VISUAL_NOW - 86400000).toISOString(),
+    lastActivityAt: new Date(VISUAL_NOW).toISOString(),
+    updatedAt: new Date(VISUAL_NOW).toISOString(),
+    isolated: false,
+  },
+  activity: "idle",
+  favorite: false,
+  openRequests: 0,
+  hasFailedChild: false,
+};
+
+function recordedTrigger(state: VisualFileWatchState): Trigger {
+  if (state === "elsewhere")
+    return { ...TRIGGER, targetSessionId: VISUAL_FOLLOWED_SESSION.session.id };
+  if (state === "deleted") return { ...TRIGGER, targetSessionId: "session-deleted" };
+  if (state !== "separate") return TRIGGER;
+  const { targetSessionId: _, ...rule } = TRIGGER;
+  return { ...rule, provider: "openai", model: "gpt-5.6-sol" };
+}
 
 interface RecordedObservation {
   id: string;
@@ -97,7 +136,17 @@ const REVISION = 6;
 
 const minutesAgo = (minutes: number) => new Date(VISUAL_NOW - minutes * 60_000).toISOString();
 
-function visualObservation(record: RecordedObservation): Observation {
+// A rule that has been at work for days.
+const ACCUMULATED = Array.from({ length: 6 }, (_, round) =>
+  RECORDED.map((record) => ({
+    ...record,
+    id: `${record.id}-${round}`,
+    observed: record.observed + round * 4_400,
+    ...(round && { run: completed }),
+  })),
+).flat();
+
+function visualObservation(record: RecordedObservation, rule: Trigger): Observation {
   return {
     capture: {
       generation: "visual-generation",
@@ -110,11 +159,14 @@ function visualObservation(record: RecordedObservation): Observation {
       observedAt: minutesAgo(record.observed),
       paths: [...record.paths],
       revision: record.revision ?? REVISION,
-      sequence: Number(record.id.slice(-2)),
-      trigger: { ...TRIGGER, ...(record.title && { title: record.title }) },
+      sequence: Number(record.id.slice(4, 6)),
+      trigger: { ...rule, ...(record.title && { title: record.title }) },
     },
     ...(record.run && {
-      destination: { runId: `run-${record.id}`, sessionId: VISUAL_SESSION_ID },
+      destination: {
+        runId: `run-${record.id}`,
+        sessionId: rule.targetSessionId ?? `session-${record.id}`,
+      },
     }),
   };
 }
@@ -138,6 +190,9 @@ const cleanPath = (path: string) =>
 export class VisualFileWatch {
   #settings: Settings;
   #status: Status;
+  // What happens to the first change: someone else is quicker, or its answer never arrives.
+  #mishap?: "conflict" | "lost";
+  readonly #rule: Trigger;
   readonly #recorded: readonly RecordedObservation[];
 
   constructor(
@@ -145,9 +200,11 @@ export class VisualFileWatch {
     private readonly changed: () => void,
   ) {
     const off = state === "off";
+    if (state === "conflict" || state === "lost") this.#mishap = state;
+    this.#rule = recordedTrigger(state);
     this.#settings = off
       ? { revision: 1 }
-      : { revision: REVISION, trigger: structuredClone(TRIGGER) };
+      : { revision: REVISION, trigger: structuredClone(this.#rule) };
     this.#status = {
       phase: off ? "disabled" : state === "failed" || state === "inactive" ? state : "watching",
       revision: state === "inactive" ? 0 : this.#settings.revision,
@@ -156,7 +213,13 @@ export class VisualFileWatch {
         dispatchError: "the model gpt-5.6-sol is not available from openai",
       }),
     };
-    this.#recorded = off ? [] : state === "stalled" ? RECORDED : RECORDED.slice(1);
+    this.#recorded = off
+      ? []
+      : state === "elsewhere"
+        ? ACCUMULATED
+        : state === "stalled"
+          ? RECORDED
+          : RECORDED.slice(1);
   }
 
   call({ operation, input }: CallPluginRequest): unknown {
@@ -167,12 +230,13 @@ export class VisualFileWatch {
         return { ...this.#status };
       case METHODS.events:
         return this.#recorded.map((record) => {
-          const { capture, destination } = visualObservation(record);
+          const { capture, destination } = visualObservation(record, this.#rule);
           const { kind, observedAt, paths, revision } = capture;
           return {
             id: record.id,
             kind,
             observedAt,
+            firstPath: paths[0]!,
             pathCount: paths.length,
             revision,
             destination,
@@ -182,7 +246,7 @@ export class VisualFileWatch {
         const { id } = input as MethodInputs[typeof METHODS.event];
         const record = this.#recorded.find((candidate) => candidate.id === id);
         return record
-          ? visualObservation(record)
+          ? visualObservation(record, this.#rule)
           : refuse("observation_not_found", "filewatch: observation not found", operation);
       }
       case METHODS.configure:
@@ -193,21 +257,31 @@ export class VisualFileWatch {
   }
 
   runs(sessionId: string | undefined): Run[] {
-    return this.#recorded.flatMap(({ id, observed, run: work }) =>
-      work && (!sessionId || sessionId === VISUAL_SESSION_ID)
+    return this.#recorded.flatMap((record) => {
+      const { destination } = visualObservation(record, this.#rule);
+      const { observed, run: work } = record;
+      return work && destination && (!sessionId || sessionId === destination.sessionId)
         ? [
             run(work.status, {
-              id: `run-${id}`,
+              id: destination.runId,
+              sessionId: destination.sessionId,
               createdAt: minutesAgo(observed),
               outcome: work.outcome,
               ...(work.status === "finished" && { finishedAt: minutesAgo(observed - 1) }),
             }),
           ]
-        : [],
-    );
+        : [];
+    });
   }
 
   #configure({ expectedRevision, trigger }: MethodInputs[typeof METHODS.configure]): Settings {
+    const mishap = this.#mishap;
+    this.#mishap = undefined;
+    if (mishap === "conflict")
+      this.#settings = {
+        revision: Number(this.#settings.revision) + 1,
+        trigger: { ...this.#rule, title: "Check the export schema" },
+      };
     if (Number(expectedRevision) !== Number(this.#settings.revision))
       refuse("revision_conflict", "filewatch: configuration revision differs", METHODS.configure);
     if (trigger && !trigger.paths.every(cleanPath))
@@ -222,6 +296,7 @@ export class VisualFileWatch {
       this.changed();
     }, 900);
     this.changed();
+    if (mishap === "lost") throw new VisualLostReply({ output: structuredClone(this.#settings) });
     return structuredClone(this.#settings);
   }
 }

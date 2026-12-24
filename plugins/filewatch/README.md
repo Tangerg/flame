@@ -1,8 +1,12 @@
 # File watch
 
 [Build the release](../README.md#build-a-distribution), install it and
-enable the background contribution. The workspace view shows the current
-rule, retained observations and the Sessions they opened or continued.
+enable the background contribution. The workspace view creates, edits and
+stops the rule. Paths go one per line. An absolute path counts when it leads
+into the workspace. A new rule continues the open Session. An existing one
+keeps its own destination until the person moves it here. Below the rule, the
+retained observations are listed by day with the state of the Run each one
+started and the way to its Session.
 
 ## Configure one trigger per installation
 
@@ -55,4 +59,5 @@ after Run deletion. Use a fresh plugin store for this schema.
 The [store](backend/store.go) keeps up to 32 pending intents and 256
 observations in total. It prunes the oldest confirmed entries first.
 At capacity, observation stops while reconciliation continues. Use `events`
-for headers and `event` for one complete capture.
+for headers, which name the first affected path, and `event` for one complete
+capture.

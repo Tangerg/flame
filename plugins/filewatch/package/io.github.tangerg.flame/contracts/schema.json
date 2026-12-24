@@ -475,6 +475,9 @@
         "destination": {
           "$ref": "#/$defs/EventsV1OutputDestination"
         },
+        "firstPath": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -505,6 +508,7 @@
         "revision",
         "kind",
         "observedAt",
+        "firstPath",
         "pathCount"
       ],
       "type": "object"

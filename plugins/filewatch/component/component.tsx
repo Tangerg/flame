@@ -1,36 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  bindOperations,
-  failureText,
-  mutationSettlementIsUnknown,
-  useTranslator,
-  contributionTopic,
-  observeRuntimeSnapshot,
-  type PluginComponentProps,
-} from "@flame/component-sdk";
-import { asSessionId, type MutationPromise } from "@flame/runtime-client";
-import type { Run } from "@flame/runtime-client/wire";
+import * as stylex from "@stylexjs/stylex";
+import { useLayoutEffect, useRef } from "react";
+import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
+import { Eye } from "@flame/icons/react";
 import {
   Button,
-  Form,
-  FormActions,
-  FormField,
-  Metadata,
+  EmptyState,
+  Notice,
   Panel,
-  PanelSection,
-  PanelTitle,
-  RecordBody,
-  RecordGroup,
-  Select,
-  TextArea,
-  ListBox,
-  Input,
+  PanelHeader,
+  vocab,
 } from "@flame/ui";
-import {
-  CAPABILITY_JSON,
-  type MethodInputs,
-  type MethodOutputs,
-} from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import { RuleEditor } from "./editor";
+import { History } from "./history";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -39,406 +20,156 @@ import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
+import { Rule, StopConfirmation } from "./rule";
+import {
+  currentDestination,
+  useFileWatch,
+  type Destination,
+} from "./useFileWatch";
 
 const catalogs = { en, zh, "zh-TW": zhTW, de, es, fr, ja, ko };
-const get = "flame.filewatch/get.v1";
-const configure = "flame.filewatch/configure.v1";
-const status = "flame.filewatch/status.v1";
-const events = "flame.filewatch/events.v1";
-const event = "flame.filewatch/event.v1";
-type Snapshot = MethodOutputs[typeof get];
-type Draft = NonNullable<MethodInputs[typeof configure]["trigger"]>;
-type Observation = MethodOutputs[typeof event];
-type Read = {
-  settings: Snapshot;
-  status: MethodOutputs[typeof status];
-  events: MethodOutputs[typeof events];
-};
 
 export function FileWatch({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
-  const ops = useMemo(() => {
-    if (!context.binding)
-      throw new Error("File watch requires its own contribution");
-    return bindOperations<MethodInputs, MethodOutputs>(
-      context,
-      CAPABILITY_JSON,
-      {
-        scope: "installation",
-        reference: context.binding.installationId,
-      },
-    );
-  }, [context]);
-  const [read, setRead] = useState<Read>();
-  const [problem, setProblem] = useState<string>();
-  const [observationError, setObservationError] = useState<string>();
-  const [mutationError, setMutationError] = useState<string>();
-  const [refresh, setRefresh] = useState(0);
-  const [selected, setSelected] = useState("");
-  const [details, setDetails] = useState<{
-    id: string;
-    observation?: Observation;
-    run?: Run;
-    error?: string;
-  }>();
-  const [busy, setBusy] = useState(false);
-  const [recover, setRecover] = useState<() => void>();
-  const [editor, setEditor] = useState<{
-    revision: Snapshot["revision"];
-    draft: Draft;
-  }>();
-  const latest = read?.events[0];
-  const inspected = selected || latest?.id;
-  const settings = read?.settings;
-  const current = settings?.trigger;
+  const watch = useFileWatch(context, t);
+  const { read, readError, reload, task, problem, busy } = watch;
+  const opener = useRef<HTMLElement>(null);
+  const main = useRef<HTMLButtonElement>(null);
+  // A rule that came or went took the button that opened the dialog with it, and
+  // focus goes to the button in its place.
+  useLayoutEffect(() => {
+    if (!task && opener.current?.isConnected === false) main.current?.focus();
+  }, [task]);
+  const here = currentDestination(context);
+  const { settings, observations, conversation } = read ?? {};
+  const trigger = settings?.trigger;
 
-  useEffect(() => {
-    setObservationError(undefined);
-    let reader: AbortController | undefined;
-    const load = () => {
-      reader?.abort();
-      const reading = (reader = new AbortController());
-      void Promise.all([
-        ops.query(get, {}, reading.signal),
-        ops.query(status, {}, reading.signal),
-        ops.query(events, {}, reading.signal),
-      ]).then(
-        ([settings, status, events]) => {
-          if (!reading.signal.aborted) {
-            setRead({ settings, status, events });
-            setProblem(undefined);
-          }
-        },
-        (error) => {
-          if (!reading.signal.aborted) setProblem(failureText(error));
-        },
-      );
-    };
-    const stop = observeRuntimeSnapshot(
-      context,
-      { topics: [contributionTopic(context), { name: "runs" }] },
-      load,
-      (error) => setObservationError(failureText(error)),
-    );
-    return () => {
-      stop();
-      reader?.abort();
-    };
-  }, [context, ops, refresh]);
-
-  useEffect(() => {
-    if (!read || !inspected) return;
-    const reader = new AbortController();
-    const lookup = async () => {
-      const observation = await ops.query(
-        event,
-        { id: inspected },
-        reader.signal,
-      );
-      if (reader.signal.aborted) return;
-      setDetails({ id: inspected, observation });
-      if (!observation.destination) return;
-      const { runId, sessionId } = observation.destination;
-      const runs = await context.track((signal) =>
-        context.runtime.runs.list(
-          {
-            sessionId: asSessionId(sessionId),
-            rootRunId: runId,
-          },
-          AbortSignal.any([reader.signal, signal]),
-        ),
-      );
-      const run = runs.items.find((work) => work.id === runId);
-      if (!run) throw new Error("admitted run is no longer present");
-      if (!reader.signal.aborted)
-        setDetails({ id: inspected, observation, run });
-    };
-    void lookup().catch((error) => {
-      if (!reader.signal.aborted)
-        setDetails((current) => ({
-          id: inspected,
-          observation:
-            current?.id === inspected ? current.observation : undefined,
-          error: failureText(error),
-        }));
+  function edit(from: HTMLElement) {
+    if (!settings) return;
+    // A rule whose conversation is gone can only move to this one.
+    const keepsOwn =
+      trigger &&
+      trigger.targetSessionId !== here?.targetSessionId &&
+      (conversation !== null || !here);
+    opener.current = from;
+    watch.begin({
+      kind: "edit",
+      revision: settings.revision,
+      rule: trigger,
+      destinations: [...(keepsOwn ? [trigger] : []), ...(here ? [here] : [])],
     });
-    return () => reader.abort();
-  }, [context, inspected, ops, read]);
-
-  async function save(operation: MutationPromise<Snapshot>) {
-    setBusy(true);
-    setMutationError(undefined);
-    setRecover(undefined);
-    try {
-      const saved = await operation;
-      setRead((current) => current && { ...current, settings: saved });
-      setEditor(undefined);
-      setRefresh((value) => value + 1);
-    } catch (error) {
-      setMutationError(failureText(error));
-      if (mutationSettlementIsUnknown(error))
-        setRecover(() => () => void save(operation.retry()));
-    } finally {
-      setBusy(false);
-    }
   }
 
-  const session = context.sessionId;
-  const workspace = context.workspace;
-  const locked = busy || !!recover;
-  const begin = () => {
-    if (!session || !workspace || !settings || context.signal.aborted) return;
-    const { workspaceId, hostPath } = workspace;
-    const same =
-      current?.targetSessionId === session &&
-      current.workspaceId === workspaceId;
-    const draft = same
-      ? { ...current, projectId: context.project?.id }
-      : {
-          title: "",
-          instructions: "",
-          paths: [],
-          targetSessionId: session,
-          projectId: context.project?.id,
-          workspaceId,
-          workspace: hostPath,
-        };
-    setEditor({ revision: settings.revision, draft });
-  };
-  const observed = details?.id === inspected ? details : undefined;
-  const time = (value: string) => new Date(value).toLocaleString(locale);
+  const destinationName = ({ targetSessionId }: Destination) =>
+    !targetSessionId
+      ? t("session.new")
+      : targetSessionId === here?.targetSessionId
+        ? t("session.current")
+        : conversation || t("session.untitled");
+
+  const feedback = watch.unanswered ? (
+    <Notice
+      status="warning"
+      title={t("command.uncertain")}
+      action={{
+        label: t("command.reconcile"),
+        onClick: () => void watch.check(),
+        isPending: watch.checking,
+      }}
+    >
+      {problem}
+    </Notice>
+  ) : (
+    problem && <Notice status="danger">{problem}</Notice>
+  );
 
   return (
-    <Panel label={t("title")} header={<PanelTitle>{t("title")}</PanelTitle>}>
-      <PanelSection title={t("rule")}>
-        {!read && !problem && <p role="status">{t("loading")}</p>}
-        {problem && <p role="alert">{problem}</p>}
-        {observationError && <p role="alert">{observationError}</p>}
-        {mutationError && <p role="alert">{mutationError}</p>}
-        {read && (
-          <RecordGroup>
-            {current && (
-              <>
-                <RecordBody>{current.title}</RecordBody>
-                <Metadata>{current.workspace}</Metadata>
-                <Metadata>
-                  {current.targetSessionId ?? t("newSession")}
-                </Metadata>
-              </>
-            )}
-            <Metadata>
-              {t(read.status.phase)} ·{" "}
-              {t("revision", { revision: String(settings?.revision) })}
-            </Metadata>
-            {String(read.status.revision) !== String(settings?.revision) && (
-              <Metadata>{t("applying")}</Metadata>
-            )}
-            {read.status.error && <p role="alert">{read.status.error}</p>}
-            {read.status.dispatchError && (
-              <p role="status">{read.status.dispatchError}</p>
-            )}
-          </RecordGroup>
-        )}
-        <FormActions label={t("rule")}>
-          <Button
-            onClick={() => setRefresh((value) => value + 1)}
-            variant="ghost"
-          >
-            {t("refresh")}
-          </Button>
-          {recover && (
-            <Button onClick={recover} variant="ghost">
-              {t("recover")}
-            </Button>
-          )}
-          {settings && (
-            <>
-              <Button
-                onClick={begin}
-                disabled={!session || !workspace || locked}
-                variant="ghost"
-              >
-                {t("follow")}
-              </Button>
-              {current && (
-                <Button
-                  disabled={locked}
-                  onClick={() =>
-                    void save(
-                      ops.command(configure, {
-                        expectedRevision: settings.revision,
-                      }),
-                    )
-                  }
-                  variant="ghost"
-                >
-                  {t("stop")}
-                </Button>
-              )}
-            </>
-          )}
-        </FormActions>
-        {settings && (!session || !workspace) && (
-          <Metadata>{t("chooseSession")}</Metadata>
-        )}
-        {editor && (
-          <Form
-            onSubmit={(submit) => {
-              submit.preventDefault();
-              if (locked) return;
-              const paths = editor.draft.paths.filter(
-                (path) => path.trim() !== "",
-              );
-              if (!paths.length) return;
-              void save(
-                ops.command(configure, {
-                  expectedRevision: editor.revision,
-                  trigger: { ...editor.draft, paths },
-                }),
-              );
+    <Panel label={t("title")} header={<PanelHeader title={t("title")} />}>
+      <p role="status" {...stylex.props(vocab.spoken)}>
+        {watch.said}
+      </p>
+      {!read && !readError && <p role="status">{t("reading")}</p>}
+      {readError && (
+        <Notice
+          status="danger"
+          title={t(read ? "read.retained" : "read.failed")}
+          action={{ label: t("retry"), onClick: reload }}
+        >
+          {readError}
+        </Notice>
+      )}
+      {!task && feedback}
+      {read &&
+        (trigger ? (
+          <Rule
+            t={t}
+            context={context}
+            read={read}
+            trigger={trigger}
+            busy={busy}
+            mainRef={main}
+            onEdit={edit}
+            onStop={(from) => {
+              opener.current = from;
+              watch.begin({
+                kind: "stop",
+                revision: read.settings.revision,
+                title: trigger.title,
+              });
             }}
-          >
-            <Metadata>
-              {editor.draft.targetSessionId} · {editor.draft.workspace}
-            </Metadata>
-            <FormField label={t("ruleName")}>
-              <Input
-                required
-                disabled={locked}
-                value={editor.draft.title}
-                onChange={(change) =>
-                  setEditor({
-                    ...editor,
-                    draft: { ...editor.draft, title: change.target.value },
-                  })
-                }
-              />
-            </FormField>
-            <FormField label={t("paths")}>
-              <TextArea
-                required
-                disabled={locked}
-                value={editor.draft.paths.join("\n")}
-                onChange={(change) =>
-                  setEditor({
-                    ...editor,
-                    draft: {
-                      ...editor.draft,
-                      paths: change.target.value.split("\n"),
-                    },
-                  })
-                }
-              />
-            </FormField>
-            <FormField label={t("instructions")}>
-              <TextArea
-                required
-                disabled={locked}
-                value={editor.draft.instructions}
-                onChange={(change) =>
-                  setEditor({
-                    ...editor,
-                    draft: {
-                      ...editor.draft,
-                      instructions: change.target.value,
-                    },
-                  })
-                }
-              />
-            </FormField>
-            <FormActions label={t("rule")}>
-              <Button type="submit" disabled={locked} variant="ghost">
-                {t("enable")}
-              </Button>
-              <Button
-                onClick={() => setEditor(undefined)}
-                disabled={locked}
-                variant="ghost"
-              >
-                {t("dismiss")}
-              </Button>
-            </FormActions>
-          </Form>
-        )}
-      </PanelSection>
-      <PanelSection title={t("observations")}>
-        {read && read.events.length === 0 && <Metadata>{t("none")}</Metadata>}
-        {latest && (
-          <FormField label={t("observation")}>
-            <Select
-              value={selected || "latest"}
-              onValueChange={(value) =>
-                value !== null && setSelected(value === "latest" ? "" : value)
-              }
-              items={[
-                { value: "latest", label: t("latest") },
-                ...(read?.events ?? []).map((value) => ({
-                  value: value.id,
-                  label: `${time(value.observedAt)} · ${t(value.kind)}`,
-                })),
-              ]}
-            >
-              <Select.Trigger aria-label={t("observation")}>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {(option) => (
-                    <ListBox.Item
-                      id={option.value}
-                      textValue={option.label}
-                      disabled={option.disabled}
-                    >
-                      {option.label}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  )}
-                </ListBox>
-              </Select.Popover>
-            </Select>
-          </FormField>
-        )}
-        {observed?.error && <p role="alert">{observed.error}</p>}
-        {observed?.observation && (
-          <RecordGroup>
-            <Metadata>
-              {time(observed.observation.capture.observedAt)} ·{" "}
-              {t("revision", {
-                revision: String(observed.observation.capture.revision),
-              })}
-            </Metadata>
-            <Metadata>
-              {t(
-                observed.run?.outcome?.kind ??
-                  observed.run?.status ??
-                  (observed.observation.destination ? "admitted" : "pending"),
-              )}
-            </Metadata>
-            {observed.observation.capture.kind === "resync" && (
-              <Metadata>{t("resyncPaths")}</Metadata>
-            )}
-            {observed.observation.capture.paths.map((path) => (
-              <RecordBody key={path}>{path}</RecordBody>
-            ))}
-            {context.openSession && observed.observation.destination && (
-              <Button
-                onClick={() => {
-                  void context
-                    .openSession?.(observed.observation!.destination!.sessionId)
-                    .catch((error) => {
-                      if (!context.signal.aborted)
-                        setMutationError(failureText(error));
-                    });
-                }}
-                variant="ghost"
-              >
-                {t("openSession")}
-              </Button>
-            )}
-          </RecordGroup>
-        )}
-      </PanelSection>
+            onRearm={() => watch.configure(read.settings.revision, trigger)}
+          />
+        ) : (
+          <EmptyState
+            icon={Eye}
+            title={t("empty.title")}
+            sub={t(here ? "empty.sub" : "empty.noSession")}
+            action={
+              here && (
+                <Button
+                  ref={main}
+                  variant="primary"
+                  disabled={busy}
+                  focusableWhenDisabled
+                  onClick={(event) => edit(event.currentTarget)}
+                >
+                  {t("follow")}
+                </Button>
+              )
+            }
+          />
+        ))}
+      {observations && observations.length > 0 && (
+        <History
+          t={t}
+          locale={locale}
+          context={context}
+          operations={watch.operations}
+          title={trigger?.title}
+          observations={observations}
+        />
+      )}
+      {task?.kind === "edit" && (
+        <RuleEditor
+          t={t}
+          task={task}
+          destinationName={destinationName}
+          current={here?.targetSessionId}
+          feedback={feedback}
+          watch={watch}
+          opener={opener}
+        />
+      )}
+      {task?.kind === "stop" && (
+        <StopConfirmation
+          t={t}
+          title={task.title}
+          feedback={feedback}
+          watch={watch}
+          opener={opener}
+          onConfirm={() => watch.configure(task.revision)}
+        />
+      )}
     </Panel>
   );
 }
