@@ -578,12 +578,7 @@ function workspaceDataPlugin(
         () => UsageReports,
         VISUAL_USAGE_REPORTS_BINDING,
       );
-      addView(
-        memoryDeclaration,
-        "memory",
-        (sources) => visualEntry(Memory, sources),
-        VISUAL_MEMORY_BINDING,
-      );
+      addView(memoryDeclaration, "memory", () => Memory, VISUAL_MEMORY_BINDING);
       addView(
         schedulesDeclaration,
         "schedules",

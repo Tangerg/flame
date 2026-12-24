@@ -3,6 +3,7 @@ import {
   bindOperations,
   contributionTopic,
   failureText,
+  mutationSettlementIsUnknown,
   OperationFailure,
   useContextState,
   useRuntimeSnapshot,
@@ -50,6 +51,12 @@ export type Task = { revision: Settings["revision"] } & (
   | { kind: "edit"; rule?: Trigger; destinations: readonly Destination[] }
   | { kind: "stop"; title: string }
 );
+
+interface Problem {
+  text: string;
+  /** The command may have taken effect. */
+  unknown?: boolean;
+}
 
 const REVISION_CONFLICT = "revision_conflict";
 
@@ -101,7 +108,7 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     );
   }, [context]);
   const [task, setTask] = useState<Task>();
-  const [problem, setProblem] = useContextState<string>(context);
+  const [problem, setProblem] = useContextState<Problem>(context);
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
   useSyncExternalStore(
@@ -112,6 +119,7 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     ? []
     : operations.commands(METHODS.configure);
   const unconfirmed = command?.state === "recoverable" ? command : undefined;
+  const unanswered = unconfirmed !== undefined || checking;
 
   const reading = useRuntimeSnapshot<FileWatchRead>(
     context,
@@ -140,7 +148,7 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     const latest = await operations.query(METHODS.get, {});
     adopt(latest);
     setTask((current) => current && { ...current, revision: latest.revision });
-    setProblem(t(`conflict.${task?.kind ?? "rule"}`));
+    setProblem({ text: t(`conflict.${task?.kind ?? "rule"}`) });
   }
 
   async function send(execute: () => Promise<Settings>) {
@@ -153,9 +161,14 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
       setTask(undefined);
       setSaid(t(settings.trigger ? "said.saved" : "said.stopped"));
     } catch (error) {
-      setProblem(failureText(error));
+      setProblem({
+        text: failureText(error),
+        unknown: mutationSettlementIsUnknown(error),
+      });
       if (error instanceof OperationFailure && error.code === REVISION_CONFLICT)
-        await adoptLatest().catch((cause) => setProblem(failureText(cause)));
+        await adoptLatest().catch((cause) =>
+          setProblem({ text: failureText(cause) }),
+        );
     }
   }
 
@@ -163,13 +176,14 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     operations,
     reading,
     task,
-    problem,
+    // A result that was unknown here may have been checked elsewhere.
+    problem: problem?.unknown && !unanswered ? undefined : problem?.text,
     said,
     /** No other command can be sent yet. */
     busy: command !== undefined,
     running: command?.state === "active",
     /** The last command's result is unknown; it has to be checked before the next. */
-    unanswered: unconfirmed !== undefined || checking,
+    unanswered,
     checking,
     begin(next: Task) {
       setProblem(undefined);

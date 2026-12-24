@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import {
   Component,
   createContext,
-  useCallback,
   useContext,
   useRef,
   type ComponentPropsWithRef,
@@ -12,7 +11,9 @@ import {
 } from "react";
 import { useContentVisible } from "./content-visibility";
 import { CARD_SURFACE } from "./control-surface";
+import { bequeathFocus } from "./focus";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
+import { useSharedRef } from "./shared-ref";
 import { SurfaceContext } from "./surface-context";
 import { clsx } from "clsx";
 import {
@@ -20,6 +21,7 @@ import {
   font,
   layout,
   leading,
+  radius,
   rowInset,
   space,
   surface,
@@ -184,6 +186,7 @@ const styles = stylex.create({
     display: "grid",
     alignContent: "start",
     gap: layout.contentGap,
+    borderRadius: radius.row,
     paddingInline: rowInset.inline,
     paddingBlock: layout.rowPadding,
     minWidth: 0,
@@ -592,22 +595,7 @@ export function Panel({
   const compact = useContext(PanelHostContext) === "compact";
   const visible = useContentVisible();
   const body = useRef<HTMLDivElement>(null);
-  const attachBody = useCallback(
-    (node: HTMLDivElement | null) => {
-      body.current = node;
-      if (typeof bodyViewportRef === "function") {
-        const cleanup = bodyViewportRef(node);
-        if (cleanup)
-          return () => {
-            body.current = null;
-            cleanup();
-          };
-      } else if (bodyViewportRef) {
-        bodyViewportRef.current = node;
-      }
-    },
-    [bodyViewportRef],
-  );
+  const attachBody = useSharedRef(body, bodyViewportRef);
   return (
     <section
       {...props}
@@ -808,7 +796,8 @@ export function PanelSection({
   className,
   ...props
 }: Omit<ComponentPropsWithRef<"section">, "title"> & {
-  title: ReactNode;
+  /** Leave it out while the section stands alone and the panel's title says it all. */
+  title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -820,13 +809,17 @@ export function PanelSection({
       {...styled}
       className={clsx(styled.className, className)}
     >
-      <div {...stylex.props(styles.sectionHead)}>
-        <div {...stylex.props(styles.sectionCopy)}>
-          <Tag {...stylex.props(styles.sectionHeading, type.uiSm)}>{title}</Tag>
-          {description && <Metadata>{description}</Metadata>}
+      {title && (
+        <div {...stylex.props(styles.sectionHead)}>
+          <div {...stylex.props(styles.sectionCopy)}>
+            <Tag {...stylex.props(styles.sectionHeading, type.uiSm)}>
+              {title}
+            </Tag>
+            {description && <Metadata>{description}</Metadata>}
+          </div>
+          {actions && <div {...stylex.props(styles.actions)}>{actions}</div>}
         </div>
-        {actions && <div {...stylex.props(styles.actions)}>{actions}</div>}
-      </div>
+      )}
       <HeadingLevel>{children}</HeadingLevel>
     </section>
   );
@@ -840,6 +833,7 @@ export function ListRow({
   children,
   variant = "row",
   className,
+  ref,
   ...props
 }: ComponentPropsWithRef<"article"> & { variant?: "row" | "card" }) {
   const styled = stylex.props(
@@ -849,6 +843,7 @@ export function ListRow({
   return (
     <article
       {...props}
+      ref={useSharedRef(bequeathFocus, ref)}
       {...styled}
       className={clsx(styled.className, className)}
     >

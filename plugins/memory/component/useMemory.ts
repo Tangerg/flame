@@ -1,437 +1,265 @@
-import { type MemoryFilterState } from "./useMemoryFilters";
-import { handoffFocus } from "@flame/ui";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import type { PluginCommandChange } from "@flame/runtime-client";
-import {
+  contributionTopic,
   failureText,
   mutationSettlementIsUnknown,
-  type CommandActivity,
+  OperationFailure,
+  useContextState,
+  useRuntimeSnapshot,
+  type Translate,
   type WorkbenchContext,
-  useTranslator,
-  contributionTopic,
-  observeRuntimeSnapshot,
 } from "@flame/component-sdk";
-import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import {
-  type MemoryItem,
-  type MutationName,
-  type Scope,
-  type Read,
-  type Edit,
-  type CommandPresentation,
-  type CommandIntent,
-  type CommandSource,
-  type Failure,
-  type Feedback,
-  type Outcome,
-} from "./types";
-import { en } from "./locales/en";
-import { zh } from "./locales/zh";
-import { zhTW } from "./locales/zh-TW";
-import { ja } from "./locales/ja";
-import { ko } from "./locales/ko";
-import { es } from "./locales/es";
-import { fr } from "./locales/fr";
-import { de } from "./locales/de";
-import { METHODS } from "./methods";
+import type {
+  MethodInputs,
+  MethodOutputs,
+} from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { bindMemoryOperations } from "./memoryOperations";
-const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
+import { METHODS } from "./methods";
 
-type Attempt = { kind: "submit"; editor?: Edit } | { kind: "check" };
+export type MemoryItem = MethodOutputs[typeof METHODS.list]["rows"][number];
+export type Scope = MemoryItem["scope"];
+export type Decision = MethodInputs[typeof METHODS.review]["decision"];
+type Command = (typeof METHODS)["add" | "update" | "delete" | "review"];
 
-export function useMemory(
-  context: WorkbenchContext,
-  locale: string,
-  filters: MemoryFilterState,
-  activity: CommandActivity<CommandPresentation>,
-) {
-  const t = useTranslator(CATALOGS, locale);
+export type Task =
+  | { kind: "add"; text: string }
+  | { kind: "edit"; item: MemoryItem; text: string }
+  | { kind: "delete"; item: MemoryItem };
+
+interface Problem {
+  title?: string;
+  text: string;
+  /** It is about the text that was entered. */
+  field?: boolean;
+  /** The memory has become something else since it was read. */
+  conflict?: boolean;
+  /** The command may have taken effect. */
+  unknown?: boolean;
+}
+
+/** What the command last sent from here is about, until it has succeeded. */
+interface Sent {
+  id?: string;
+  decision?: Decision;
+  problem?: Problem;
+}
+
+// What the backend refuses, by its codes.
+const REVISION_CONFLICT = "revision_conflict";
+const REFUSED_TEXT: Readonly<Record<string, string>> = {
+  duplicate_content: "refused.duplicate",
+  invalid_input: "refused.length",
+};
+const REFUSED: Readonly<Record<string, string>> = {
+  not_found: "refused.gone",
+  not_visible: "refused.gone",
+  not_pending: "refused.reviewed",
+  target_full: "refused.full",
+  [REVISION_CONFLICT]: "refused.changed",
+};
+
+export function useMemory(context: WorkbenchContext, t: Translate) {
   const operations = useMemo(() => bindMemoryOperations(context), [context]);
-  const [scope, setScope] = useState<Scope>("project");
-  // A Session in a Project keeps project memory under that Project, never under
-  // the folder it happens to run in.
-  const project = scope === "project" ? context.project : undefined;
-  const cwd =
-    scope === "project" && !project ? context.workspace?.hostPath : "";
-  const target = project ? project.id : cwd;
-  const focusSource = useRef({
-    runtime: context.runtime,
-    binding: context.binding,
-    track: context.track,
-    signal: context.signal,
-    scope,
-    target,
-  });
-  useLayoutEffect(() => {
-    focusSource.current = {
-      runtime: context.runtime,
-      binding: context.binding,
-      track: context.track,
-      signal: context.signal,
-      scope,
-      target,
-    };
-  });
-  const canRestoreFocus = () => {
-    const current = focusSource.current;
-    return (
-      !context.signal.aborted &&
-      current.runtime === context.runtime &&
-      current.binding === context.binding &&
-      current.track === context.track &&
-      current.signal === context.signal &&
-      current.scope === scope &&
-      current.target === target
-    );
-  };
-  const [read, setRead] = useState<Read>({ loading: false });
-  const [observationError, setObservationError] = useState<string>();
-  const current =
-    read.accepted?.scope === scope && read.accepted.target === target
-      ? read.accepted
-      : undefined;
-  const [edit, setEdit] = useState<Edit>();
-  const editorElement = useRef<HTMLElement>(null);
-  const editOpener = edit?.opener;
-  const resolveOpener = useCallback(
-    () =>
-      editOpener?.isConnected && !editOpener.matches(":disabled")
-        ? editOpener
-        : filters.searchElement.current,
-    [editOpener, filters.searchElement],
-  );
-  function closeEditor() {
-    const form = editorElement.current;
-    if (form && canRestoreFocus()) handoffFocus(form, resolveOpener());
-    setEdit((current) => (current === edit ? undefined : current));
-  }
-  const activeCommand = useSyncExternalStore(
-    activity.subscribe,
-    activity.snapshot,
-  );
   useSyncExternalStore(
     operations.subscribeCommands,
     operations.commandsVersion,
   );
-  const journalCommand = context.signal.aborted
+  const command = context.signal.aborted
     ? undefined
     : operations.originalCommand();
-  const original =
-    journalCommand?.state === "recoverable" ? journalCommand : undefined;
-  const [recoveryDetail, setRecoveryDetail] = useState<{
-    key: string;
-    presentation: CommandPresentation;
-    failure: Failure;
-    editor?: Edit;
-  }>();
-  const [outcomes, setOutcomes] = useState<{
-    [source in CommandSource]?: Outcome;
-  }>({});
-  const pending =
-    activeCommand !== undefined || journalCommand?.state === "active";
-  const detail =
-    original && recoveryDetail?.key === original.idempotencyKey
-      ? recoveryDetail
-      : undefined;
-  const recoverySource =
-    detail?.editor && detail.editor === edit ? "editor" : "record";
-  function feedbackFor(source: CommandSource): Feedback | undefined {
-    if (source === activeCommand?.source)
-      return { intent: activeCommand.intent, state: "submitting" };
-    if (original && source === recoverySource)
-      return {
-        intent: detail?.presentation.intent,
-        state: "unknown",
-        failure: detail?.failure,
-      };
-    return outcomes[source];
-  }
-  function settle(source: CommandSource, outcome: Outcome | undefined) {
-    setOutcomes((current) => ({ ...current, [source]: outcome }));
-  }
-  const reading = useRef<AbortController>(undefined);
-  const lifetime = useRef<AbortController>(undefined);
-  const recordResult = useRef<HTMLElement>(null);
-  const summary = useRef<HTMLParagraphElement>(null);
-  const load = useCallback(
-    async (owner: AbortSignal, cursors = [""], pageControl?: HTMLElement) => {
-      reading.current?.abort();
-      if (pageControl && summary.current)
-        handoffFocus(pageControl, summary.current);
-      if (target === undefined) {
-        setRead((previous) => ({
-          ...previous,
-          loading: false,
-          error: undefined,
-        }));
-        return;
-      }
-      const observer = new AbortController();
-      reading.current = observer;
-      const signal = AbortSignal.any([context.signal, owner, observer.signal]);
-      if (signal.aborted) return;
-      setRead((previous) => ({ ...previous, loading: true, error: undefined }));
-      try {
+  const unconfirmed = command?.state === "recoverable" ? command : undefined;
+
+  // A Session in a Project keeps its memory under that Project, never under the
+  // folder it happens to run in.
+  const { project, workspace } = context;
+  const place = project ? "project" : workspace ? "folder" : undefined;
+  const [chosen, setScope] = useState<Scope>("project");
+  // With neither there is only what is known about the user.
+  const scope = place ? chosen : "user";
+  const owner = {
+    scope,
+    cwd: scope === "user" || project ? "" : (workspace?.hostPath ?? ""),
+    ...(scope === "project" && project && { project: project.id }),
+  };
+  const subject = JSON.stringify(owner);
+  const reading = useRuntimeSnapshot(
+    context,
+    [contributionTopic(context)],
+    async (signal) => {
+      const items = new Map<string, MemoryItem>();
+      let cursor = "";
+      do {
         const page = await operations.query(
           METHODS.list,
-          {
-            scope,
-            cwd: cwd ?? "",
-            ...(project ? { project: project.id } : {}),
-            cursor: cursors.at(-1)!,
-          },
+          { ...owner, cursor },
           signal,
         );
-        if (!signal.aborted) {
-          setRead({
-            loading: false,
-            accepted: { page, cursors, scope, target },
-          });
-        }
-      } catch (error) {
-        if (!signal.aborted)
-          setRead((previous) => ({
-            ...previous,
-            loading: false,
-            error: failureText(error, t("error.read")),
-          }));
+        for (const item of page.rows) items.set(item.id, item);
+        cursor = page.nextCursor;
+      } while (cursor);
+      return { subject, items: [...items.values()] };
+    },
+    subject,
+  );
+  const read = reading.value;
+  // The other scope's memories stand until this one's have been read.
+  const items =
+    read?.subject === subject || !reading.error ? read?.items : undefined;
+
+  const [task, setTask] = useContextState<Task>(context);
+  const [sent, setSent] = useContextState<Sent>(context);
+  const [said, setSaid] = useContextState<string>(context);
+  const [checking, setChecking] = useState(false);
+  const concerned = task && task.kind !== "add" ? task.item : undefined;
+  const latest = items?.find(({ id }) => id === concerned?.id) ?? concerned;
+
+  function problemOf(error: unknown): Problem {
+    const code = error instanceof OperationFailure ? error.code : undefined;
+    if (code && REFUSED_TEXT[code])
+      return { text: t(REFUSED_TEXT[code]), field: true };
+    if (code && REFUSED[code])
+      return { text: t(REFUSED[code]), conflict: code === REVISION_CONFLICT };
+    return {
+      title: t("change.failed"),
+      text: failureText(error),
+      unknown: mutationSettlementIsUnknown(error),
+    };
+  }
+
+  function settle(method: string, { id, decision }: Sent, output: unknown) {
+    if (task?.kind === "add") {
+      const { changed } = output as MethodOutputs[typeof METHODS.add];
+      if (!changed) {
+        setSent({ problem: { text: t("refused.duplicate"), field: true } });
+        return;
+      }
+    }
+    const removed = method === METHODS.delete || decision === "reject";
+    if (removed || decision)
+      reading.adopt(
+        (current) =>
+          current && {
+            ...current,
+            items: current.items.flatMap((item) =>
+              item.id !== id
+                ? item
+                : removed
+                  ? []
+                  : { ...item, status: "active" as const },
+            ),
+          },
+      );
+    setSent(undefined);
+    setTask(undefined);
+    setSaid(t(removed ? "said.removed" : "said.saved"));
+  }
+
+  async function follow(
+    method: string,
+    about: Sent,
+    answer: Promise<unknown> | undefined,
+  ) {
+    if (!answer) return;
+    setSent(about);
+    setSaid(undefined);
+    try {
+      settle(method, about, await answer);
+    } catch (error) {
+      setSent({ ...about, problem: problemOf(error) });
+    }
+  }
+  const send = <Method extends Command>(
+    method: Method,
+    input: MethodInputs[Method],
+    about: Sent = {},
+  ) => void follow(method, about, operations.submit(method, input));
+  const review = ({ id, revision }: MemoryItem, decision: Decision) =>
+    send(
+      METHODS.review,
+      { id, expectedRevision: revision, decision },
+      { id, decision },
+    );
+
+  // A refusal stops speaking once its reader has moved on.
+  const moveOn = () => {
+    if (!unconfirmed) setSent(undefined);
+  };
+  const close = () => {
+    moveOn();
+    setTask(undefined);
+  };
+
+  return {
+    place,
+    scope,
+    setScope(next: Scope) {
+      moveOn();
+      setScope(next);
+    },
+    reading,
+    items,
+    task,
+    /** What the task's memory has become meanwhile. */
+    latest,
+    /** Someone else rewrote it while it was being edited. */
+    overtaken: task?.kind === "edit" && latest?.content !== task.item.content,
+    sent,
+    said,
+    /** No other command can be sent yet. */
+    busy: command !== undefined,
+    running: command?.state === "active" && !checking,
+    /** The last command's result is unknown; it has to be checked before the next. */
+    unanswered: unconfirmed !== undefined || checking,
+    checking,
+    begin(next: Task) {
+      moveOn();
+      setTask(next);
+    },
+    close,
+    write(text: string) {
+      if (sent?.problem?.field) setSent(undefined);
+      setTask((current) =>
+        current && current.kind !== "delete" ? { ...current, text } : current,
+      );
+    },
+    save() {
+      if (!task || task.kind === "delete") return;
+      const content = task.text.trim();
+      if (!content)
+        setSent({ problem: { text: t("text.required"), field: true } });
+      else if (!latest) send(METHODS.add, { ...owner, content });
+      else if (content === latest.content) {
+        if (latest.status === "pending") review(latest, "approve");
+        else close();
+      } else {
+        const { id, revision } = latest;
+        send(
+          METHODS.update,
+          { id, expectedRevision: revision, content },
+          { id },
+        );
       }
     },
-    [context, operations, scope, cwd, project, target, t],
-  );
-  const refreshAccepted = useEffectEvent((signal: AbortSignal) => {
-    void load(signal, current?.cursors);
-  });
-  useEffect(() => {
-    const owner = new AbortController();
-    lifetime.current = owner;
-    return () => owner.abort();
-  }, [
-    context.runtime,
-    context.binding,
-    context.track,
-    context.signal,
-    scope,
-    target,
-  ]);
-  useEffect(() => {
-    setObservationError(undefined);
-    return observeRuntimeSnapshot(
-      context,
-      { topics: [contributionTopic(context)] },
-      refreshAccepted,
-      (error) => setObservationError(failureText(error, t("error.observe"))),
-    );
-  }, [context, load]);
-  const locked = pending || original !== undefined || context.signal.aborted;
-  function beginEdit(next: Edit) {
-    settle("editor", undefined);
-    setEdit(next);
-  }
-  function clearFeedback() {
-    setOutcomes({});
-  }
-  function changeScope(next: Scope) {
-    if (locked || edit) return;
-    filters.reset();
-    clearFeedback();
-    setScope(next);
-  }
-  function addItem(opener: HTMLElement) {
-    beginEdit({ type: "add", content: "", opener });
-  }
-  function editItem(item: MemoryItem, opener: HTMLElement) {
-    beginEdit({
-      type: "update",
-      item: structuredClone(item),
-      content: item.content,
-      opener,
-    });
-  }
-  function removeItem(item: MemoryItem, opener: HTMLElement) {
-    beginEdit({ type: "delete", item: structuredClone(item), opener });
-  }
-  function showPage(cursors?: string[], pageControl?: HTMLElement) {
-    const owner = observerSignal();
-    if (owner) void load(owner, cursors, pageControl);
-  }
-  function observerSignal(): AbortSignal | undefined {
-    const owner = lifetime.current;
-    if (!owner || owner.signal.aborted || context.signal.aborted) return;
-    return AbortSignal.any([context.signal, owner.signal]);
-  }
-
-  const resolveOriginal = useEffectEvent((change: PluginCommandChange) => {
-    if (
-      change.type !== "resolved" ||
-      recoveryDetail?.key !== change.idempotencyKey
-    )
-      return;
-    const owner = observerSignal();
-    if (!owner) return;
-    const { editor, presentation } = recoveryDetail;
-    const { resolution } = change;
-    setRecoveryDetail(undefined);
-    if (resolution.type === "retired") return;
-    if (resolution.type === "confirmed" && editor && editor === edit)
-      closeEditor();
-    if (activity.snapshot()) return;
-    if (resolution.type === "confirmed") {
-      settle("record", { intent: presentation.intent, state: "confirmed" });
-      void load(owner);
-    } else {
-      settle(presentation.source, {
-        intent: presentation.intent,
-        state: "refused",
-        failure: { cause: undefined, fallback: "refused" },
-      });
-    }
-  });
-  useEffect(() => operations.subscribeCommands(resolveOriginal), [operations]);
-
-  function observe(
-    presentation: CommandPresentation,
-    execute: () => Promise<unknown> | undefined,
-    observation: Attempt,
-  ) {
-    const owner = observerSignal();
-    if (!owner) return;
-    const { source, intent } = presentation;
-    const checking = observation.kind === "check";
-    void activity.run(presentation, async () => {
-      let fallback: Failure["fallback"] = checking ? "check" : "submit";
-      try {
-        const attempt = execute();
-        if (!attempt) return;
-        settle(source, undefined);
-        if (!checking) fallback = "refused";
-        await attempt;
-        if (owner.aborted) return;
-        if (observation.kind === "submit") {
-          setRecoveryDetail(undefined);
-          if (observation.editor && observation.editor === edit) closeEditor();
-        }
-        settle("record", { intent, state: "confirmed" });
-        void load(owner);
-      } catch (error) {
-        if (owner.aborted) return;
-        const failure = { cause: error, fallback };
-        if (mutationSettlementIsUnknown(error)) {
-          const retained = operations.originalCommand();
-          if (retained?.state === "recoverable") {
-            setRecoveryDetail({
-              key: retained.idempotencyKey,
-              presentation,
-              failure,
-              editor:
-                observation.kind === "submit"
-                  ? observation.editor
-                  : detail?.key === retained.idempotencyKey
-                    ? detail.editor
-                    : undefined,
-            });
-            return;
-          }
-        }
-        setRecoveryDetail(undefined);
-        settle(source, { intent, state: "refused", failure });
-      }
-    });
-  }
-  function change<K extends MutationName>(
-    method: K,
-    input: MethodInputs[K],
-    intent: CommandIntent,
-    source: CommandSource = "record",
-  ) {
-    if (locked || target === undefined) return;
-    observe({ source, intent }, () => operations.submit(method, input), {
-      kind: "submit",
-      editor: source === "editor" ? edit : undefined,
-    });
-  }
-  function saveEdit() {
-    if (!edit || edit.type === "delete") return;
-    const content = edit.content.trim();
-    if (edit.type === "add")
-      change(
-        METHODS.add,
-        {
-          scope,
-          cwd: cwd ?? "",
-          ...(project ? { project: project.id } : {}),
-          content,
-        },
-        { action: "add", scope },
-        "editor",
-      );
-    else
-      change(
+    remove: ({ id, revision }: MemoryItem) =>
+      send(METHODS.delete, { id, expectedRevision: revision }, { id }),
+    review,
+    pin: ({ id, revision, pinned }: MemoryItem) =>
+      send(
         METHODS.update,
-        { id: edit.item.id, expectedRevision: edit.item.revision, content },
-        { action: "edit" },
-        "editor",
+        { id, expectedRevision: revision, pinned: !pinned },
+        { id },
+      ),
+    async check() {
+      if (!unconfirmed) return;
+      setChecking(true);
+      await follow(
+        unconfirmed.method,
+        { ...sent, problem: undefined },
+        unconfirmed.recover(),
       );
-  }
-  function deleteEdited() {
-    if (edit?.type !== "delete") return;
-    change(
-      METHODS.delete,
-      { id: edit.item.id, expectedRevision: edit.item.revision },
-      { action: "delete" },
-      "editor",
-    );
-  }
-  function reconcile(key: string) {
-    if (context.signal.aborted) return;
-    const retained = operations.originalCommand();
-    if (retained?.state !== "recoverable" || retained.idempotencyKey !== key)
-      return;
-    observe(
-      { source: recoverySource, intent: detail?.presentation.intent },
-      retained.recover,
-      { kind: "check" },
-    );
-  }
-  return {
-    canRestoreFocus,
-    t,
-    edit,
-    locked,
-    setEdit,
-    closeEditor,
-    editorElement,
-    scope,
-    cwd,
-    project,
-    read,
-    observationError,
-    pending,
-    showPage,
-    addItem,
-    editItem,
-    removeItem,
-    saveEdit,
-    deleteEdited,
-    changeScope,
-    resolveOpener,
-    editorFeedback: feedbackFor("editor"),
-    editorRecovery: recoverySource === "editor" ? original : undefined,
-    recordRecovery: recoverySource === "record" ? original : undefined,
-    reconcile,
-    change,
-    current,
-    summary,
-    recordFeedback: feedbackFor("record"),
-    recordResult,
+      setChecking(false);
+    },
   };
 }
+
+export type MemoryState = ReturnType<typeof useMemory>;

@@ -1,3 +1,5 @@
+import { useMemo, useRef } from "react";
+
 // Hidden, inert and aria-hidden subtrees are not presented to every user, so
 // focus must never land in one.
 export function isConcealed(element: Element): boolean {
@@ -35,4 +37,74 @@ export function caretToEnd(
   field: HTMLInputElement | HTMLTextAreaElement | null,
 ): void {
   field?.setSelectionRange(field.value.length, field.value.length);
+}
+
+const RECORD = '[data-slot="record-list"] > *';
+
+/** Who takes over from an element that goes: the next record, else the one before, else the region around them. */
+function heirsOf(element: HTMLElement): HTMLElement[] {
+  const record = element.closest<HTMLElement>(RECORD);
+  const region = (record ?? element).parentElement?.closest<HTMLElement>(
+    "[tabindex]",
+  );
+  if (!record) return region ? [region] : [];
+  const records = [
+    ...(region ?? record.ownerDocument).querySelectorAll<HTMLElement>(RECORD),
+  ].filter(
+    (other) =>
+      other === record || (!record.contains(other) && !other.contains(record)),
+  );
+  const at = records.indexOf(record);
+  return [
+    ...records.slice(at + 1),
+    ...records.slice(0, at).reverse(),
+    ...(region ? [region] : []),
+  ];
+}
+
+function firstPresented(places: readonly HTMLElement[]) {
+  const place = places.find(
+    (candidate) =>
+      candidate.isConnected &&
+      !candidate.matches(":disabled") &&
+      candidate.checkVisibility({ visibilityProperty: true }),
+  );
+  if (place && place.tabIndex < 0) place.tabIndex = -1;
+  return place;
+}
+
+/**
+ * The ref of a record. One that is taken away with the focus in it leaves the
+ * focus to the next record, not to a control of it, so that the record is read
+ * before anything is done with it.
+ */
+export function bequeathFocus(record: HTMLElement | null) {
+  if (!record) return;
+  return () => {
+    const { ownerDocument: page } = record;
+    if (!record.contains(page.activeElement)) return;
+    const heirs = heirsOf(record);
+    // By then the owner has placed the focus itself, or the record is back.
+    queueMicrotask(() => {
+      if (!record.isConnected && page.activeElement === page.body)
+        firstPresented(heirs)?.focus({ preventScroll: true });
+    });
+  };
+}
+
+/**
+ * Where the focus goes once a dialog has closed: back to the control that opened
+ * it. When that control left with its record, the next record takes the focus.
+ */
+export function useFocusReturn() {
+  const places = useRef<HTMLElement[]>([]);
+  return useMemo(
+    () => ({
+      openedFrom(opener: HTMLElement) {
+        places.current = [opener, ...heirsOf(opener)];
+      },
+      finalFocus: () => firstPresented(places.current) ?? false,
+    }),
+    [],
+  );
 }

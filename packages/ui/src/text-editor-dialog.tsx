@@ -4,8 +4,11 @@ import { FormField } from "./form";
 import { TextArea } from "./text-field";
 import { vocab } from "./vocabulary";
 
+const ROWS = 4;
+
 const styles = stylex.create({
-  editor: { maxHeight: "40dvh" },
+  // A field sized by its content ignores its rows.
+  editor: { minHeight: `calc(${ROWS}lh + 0.75rem)`, maxHeight: "40dvh" },
 });
 
 export interface TextEditorDialogProps extends Omit<
@@ -17,6 +20,8 @@ export interface TextEditorDialogProps extends Omit<
   label?: string;
   value: string;
   onValueChange(value: string): void;
+  /** Why the text was refused. */
+  error?: string;
   /** Set text that is taken literally, such as paths and commands, in `mono`. */
   font?: "sans" | "mono";
 }
@@ -26,13 +31,14 @@ export function TextEditorDialog({
   label,
   value,
   onValueChange,
+  error,
   font = "sans",
   ...dialog
 }: TextEditorDialogProps) {
   const literal = font === "mono";
   const field = (
     <TextArea
-      rows={4}
+      rows={ROWS}
       aria-label={label ? undefined : dialog.title}
       // Spelling aids would rewrite paths and commands.
       autoCapitalize={literal ? "none" : undefined}
@@ -46,7 +52,9 @@ export function TextEditorDialog({
   );
   return (
     <FormDialog {...dialog}>
-      <FormField label={label}>{field}</FormField>
+      <FormField label={label} error={error}>
+        {field}
+      </FormField>
     </FormDialog>
   );
 }

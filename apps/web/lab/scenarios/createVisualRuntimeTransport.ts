@@ -46,19 +46,14 @@ import {
   PROBLEM_RECOVERY,
 } from "@flame/runtime-client/wire";
 import {
-  VISUAL_MEMORY_PAGE,
-  VISUAL_USER_MEMORY_PAGE,
   VISUAL_FILE_WATCH_BINDING,
+  VISUAL_MEMORY_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
   VISUAL_PACKAGES,
   VISUAL_PLUGIN_PROVIDERS,
 } from "./componentSnapshots";
 
-import {
-  type MethodInputs as MemoryInputs,
-  type MethodOutputs as MemoryOutputs,
-} from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { VISUAL_MODEL_FACTS, type VisualModelFacts } from "./runtimeSnapshots";
 import { VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { VISUAL_DIRECTORY_PATH } from "./workspaceFixtureStates";
@@ -88,93 +83,8 @@ import {
   VISUAL_SKILL_PROPOSALS,
   visualSkillDiscovery,
 } from "./skillSnapshots";
-import { METHODS as MEMORY_METHODS } from "../../../../plugins/memory/component/methods";
+import { VisualMemory, type VisualMemoryState } from "./memoryArchive";
 import { type VisualArchiveState, VisualUsageReports } from "./usageReportArchive";
-
-type VisualMemoryPages = Readonly<
-  Record<
-    MemoryInputs[typeof MEMORY_METHODS.list]["scope"],
-    MemoryOutputs[typeof MEMORY_METHODS.list]
-  >
->;
-
-type VisualMemoryItem = MemoryOutputs[typeof MEMORY_METHODS.list]["rows"][number];
-
-// The backend's page order: pending first, then pinned, then the latest change.
-function memoryOrder(left: VisualMemoryItem, right: VisualMemoryItem) {
-  return (
-    right.status.localeCompare(left.status) ||
-    Number(right.pinned) - Number(left.pinned) ||
-    right.updatedAt.localeCompare(left.updatedAt)
-  );
-}
-
-function changeMemory({ operation, input }: CallPluginRequest, pages: VisualMemoryPages) {
-  const updatedAt = new Date().toISOString();
-  if (operation === MEMORY_METHODS.add) {
-    const { scope, content } = input as MemoryInputs[typeof MEMORY_METHODS.add];
-    const item: VisualMemoryItem = {
-      id: `mem_${crypto.randomUUID().replaceAll("-", "")}`,
-      revision: 1,
-      scope,
-      project: "",
-      content,
-      origin: "user",
-      status: "active",
-      pinned: false,
-      sessionId: "",
-      day: "",
-      createdAt: updatedAt,
-      updatedAt,
-    };
-    pages[scope].rows.push(item);
-    pages[scope].rows.sort(memoryOrder);
-    return { item, changed: true };
-  }
-  const { id, ...change } = input as { id: string } & Partial<
-    Pick<VisualMemoryItem, "content" | "pinned"> & { decision: "approve" | "reject" }
-  >;
-  const { rows } =
-    Object.values(pages).find((page) => page.rows.some((item) => item.id === id)) ?? {};
-  const index = rows?.findIndex((item) => item.id === id) ?? -1;
-  const item = rows?.[index];
-  if (!rows || !item) throw new Error(`Visual memory has no item "${id}"`);
-  if (operation === MEMORY_METHODS.delete || change.decision === "reject") {
-    rows.splice(index, 1);
-    return {};
-  }
-  const { content = item.content, pinned = item.pinned } = change;
-  rows[index] = {
-    ...item,
-    revision: Number(item.revision) + 1,
-    content,
-    pinned,
-    status: "active",
-    updatedAt,
-  };
-  const changed = rows[index];
-  rows.sort(memoryOrder);
-  return operation === MEMORY_METHODS.review ? {} : changed;
-}
-
-function pluginCallResult(call: CallPluginRequest, memoryPages: VisualMemoryPages) {
-  switch (call.operation) {
-    case MEMORY_METHODS.list: {
-      const input = call.input as Partial<MemoryInputs[typeof MEMORY_METHODS.list]> | null;
-      const scope = input?.scope;
-      if (scope === "project") return { output: memoryPages.project };
-      if (scope === "user") return { output: memoryPages.user };
-      throw new Error(`Visual memory has no page for scope "${String(scope)}"`);
-    }
-    case MEMORY_METHODS.add:
-    case MEMORY_METHODS.update:
-    case MEMORY_METHODS.review:
-    case MEMORY_METHODS.delete:
-      return { output: changeMemory(call, memoryPages) };
-    default:
-      throw new Error(`Visual plugin has no response for "${call.operation}"`);
-  }
-}
 
 interface VisualRuntimeFacts {
   snapshot: RuntimeAgentSessionSnapshot;
@@ -184,7 +94,6 @@ interface VisualRuntimeFacts {
   models: VisualModelFacts;
   mcpServers: MCPServer[];
   skillDocuments: SkillDetail[];
-  memoryPages: VisualMemoryPages;
   sessionCatalog: readonly SessionCard[];
   worktrees?: VisualWorktrees;
   readDiff: (signal?: AbortSignal, mode?: ComparisonMode) => Promise<Diff>;
@@ -441,8 +350,6 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     topics: (params as WatchRuntimeRequest).topics,
     readyAt: new Date().toISOString(),
   }),
-  "plugins.call": (params, { memoryPages }) =>
-    pluginCallResult(params as CallPluginRequest, memoryPages),
 };
 
 function resultFor(
@@ -465,7 +372,7 @@ export function createVisualRuntimeTransport(
     modelFacts?: VisualModelFacts;
     mcpServers?: MCPServer[];
     skillDocuments?: readonly SkillDetail[];
-    memoryPages?: VisualMemoryPages;
+    memory?: { long?: boolean; state?: VisualMemoryState };
     sessionCatalog?: readonly SessionCard[];
     worktrees?: boolean;
     fileWatch?: VisualFileWatchState;
@@ -478,9 +385,6 @@ export function createVisualRuntimeTransport(
   const skillDocuments = structuredClone([
     ...(configuration.skillDocuments ?? VISUAL_SKILL_DOCUMENTS),
   ]);
-  const memoryPages = structuredClone(
-    configuration.memoryPages ?? { project: VISUAL_MEMORY_PAGE, user: VISUAL_USER_MEMORY_PAGE },
-  );
   const skillProposals = structuredClone(VISUAL_SKILL_PROPOSALS);
   const models = structuredClone(configuration.modelFacts ?? VISUAL_MODEL_FACTS);
   const mcpServers = structuredClone(configuration.mcpServers ?? []);
@@ -532,6 +436,15 @@ export function createVisualRuntimeTransport(
   const schedules = new VisualSchedules(configuration.scheduleCommand, () =>
     publish("contribution", VISUAL_SCHEDULES_BINDING),
   );
+  const memory = new VisualMemory(configuration.memory ?? {}, () =>
+    publish("contribution", VISUAL_MEMORY_BINDING),
+  );
+  const backends = new Map<string, { call(request: CallPluginRequest): unknown }>([
+    [VISUAL_MEMORY_BINDING.installationId, memory],
+    [VISUAL_SCHEDULES_BINDING.installationId, schedules],
+    [VISUAL_USAGE_REPORTS_BINDING.installationId, usageReports],
+    ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
+  ]);
   const answer = (request: TransportRequest, signal?: AbortSignal): unknown => {
     if (REFUSED_METHODS.has(request.method))
       throw new VisualRefusal(
@@ -551,25 +464,12 @@ export function createVisualRuntimeTransport(
       const { key } = request.params as GetCommandRequest;
       return unanswered.get(key) ?? { key, state: "absent" };
     }
-    if (
-      request.method === "plugins.call" &&
-      (request.params as CallPluginRequest).source.installationId ===
-        VISUAL_SCHEDULES_BINDING.installationId
-    )
-      return { output: schedules.call(request.params as CallPluginRequest) };
-    if (
-      request.method === "plugins.call" &&
-      (request.params as CallPluginRequest).source.installationId ===
-        VISUAL_USAGE_REPORTS_BINDING.installationId
-    )
-      return { output: usageReports.call(request.params as CallPluginRequest) };
-    if (
-      fileWatch &&
-      request.method === "plugins.call" &&
-      (request.params as CallPluginRequest).source.installationId ===
-        VISUAL_FILE_WATCH_BINDING.installationId
-    )
-      return { output: fileWatch.call(request.params as CallPluginRequest) };
+    if (request.method === "plugins.call") {
+      const call = request.params as CallPluginRequest;
+      const backend = backends.get(call.source.installationId);
+      if (!backend) throw new Error(`Visual plugin has no response for "${call.operation}"`);
+      return { output: backend.call(call) };
+    }
     if (fileWatch && request.method === "runs.list") {
       const { sessionId } = request.params as ListRunsRequest;
       if (sessionId === "session-deleted")
@@ -589,7 +489,6 @@ export function createVisualRuntimeTransport(
         models,
         mcpServers,
         skillDocuments,
-        memoryPages,
         sessionCatalog:
           configuration.sessionCatalog ?? (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),
         worktrees,

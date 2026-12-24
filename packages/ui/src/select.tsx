@@ -1,7 +1,6 @@
 import { Check, ChevronDown } from "@flame/icons/react";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import {
-  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -21,6 +20,7 @@ import {
   selectVariants,
   type SelectVariants,
 } from "./select.styles";
+import { useSharedRef } from "./shared-ref";
 import { useFieldVariant } from "./surface-context";
 
 export interface SelectOption<Value extends string | number> {
@@ -66,14 +66,6 @@ export function Select<Value extends string | number>({
     BaseSelect.Root.ChangeEventDetails
   >({});
   const trigger = useRef<HTMLButtonElement>(null);
-  const attach = useCallback(
-    (element: HTMLButtonElement | null) => {
-      trigger.current = element;
-      if (typeof ref === "function") return ref(element);
-      if (ref) ref.current = element;
-    },
-    [ref],
-  );
   return (
     <BaseSelect.Root
       {...retirement}
@@ -87,7 +79,7 @@ export function Select<Value extends string | number>({
       <BaseSelect.Trigger
         data-slot="select-trigger"
         {...props}
-        ref={attach}
+        ref={useSharedRef(trigger, ref)}
         className={composeClassName(
           (state) =>
             slots.trigger({

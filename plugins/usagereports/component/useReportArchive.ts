@@ -3,6 +3,7 @@ import {
   bindOperations,
   contributionTopic,
   failureText,
+  mutationSettlementIsUnknown,
   OperationFailure,
   useContextState,
   useRuntimeSnapshot,
@@ -39,6 +40,8 @@ export function useReportArchive(context: BoundContext, t: Translate) {
   const [problem, setProblem] = useContextState<{
     title: string;
     text: string;
+    /** The command may have taken effect. */
+    unknown: boolean;
   }>(context);
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
@@ -50,6 +53,7 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     ? []
     : operations.commands(METHODS.capture, METHODS.delete);
   const unconfirmed = command?.state === "recoverable" ? command : undefined;
+  const unanswered = unconfirmed !== undefined || checking;
 
   async function send<Result>(
     failed: string,
@@ -68,6 +72,7 @@ export function useReportArchive(context: BoundContext, t: Translate) {
           error instanceof OperationFailure && error.code === ARCHIVE_CAPACITY
             ? t("capture.full", { max: LIMITS.maxReports })
             : failureText(error),
+        unknown: mutationSettlementIsUnknown(error),
       });
     }
   }
@@ -99,13 +104,14 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     reading,
     opened,
     removing,
-    problem,
+    // A result that was unknown here may have been checked elsewhere.
+    problem: problem?.unknown && !unanswered ? undefined : problem,
     said,
     /** No other command can be sent yet. */
     busy: command !== undefined,
     running: command?.state === "active" ? command.method : undefined,
     /** The last command's result is unknown; it has to be checked before the next. */
-    unanswered: unconfirmed !== undefined || checking,
+    unanswered,
     checking,
     open(report: Header) {
       moveOn();

@@ -18,7 +18,7 @@ import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { VISUAL_LONG_SKILL_DOCUMENTS } from "./skillSnapshots";
-import { VISUAL_LONG_MEMORY_PAGE, VISUAL_LONG_USER_MEMORY_PAGE } from "./componentSnapshots";
+import { isVisualMemoryState } from "./memoryArchive";
 import { definePlugin } from "@/extensions/definePlugin";
 import { createRoot } from "react-dom/client";
 import { type ReactNode } from "react";
@@ -239,6 +239,14 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualArchiveState(requested) ? requested : undefined;
     };
 
+    const requestedMemory = () => {
+      const requested = query.get("memory");
+      return {
+        long: workspaceState === "dock-agent-memory-recorded",
+        state: isVisualMemoryState(requested) ? requested : undefined,
+      };
+    };
+
     const requestedScheduleCommand = () => {
       const requested = query.get("schedules");
       return isVisualScheduleCommand(requested) ? requested : undefined;
@@ -270,10 +278,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
               : undefined,
         skillDocuments:
           workspaceState === "dock-skills-catalog" ? VISUAL_LONG_SKILL_DOCUMENTS : undefined,
-        memoryPages:
-          workspaceState === "dock-agent-memory-recorded"
-            ? { project: VISUAL_LONG_MEMORY_PAGE, user: VISUAL_LONG_USER_MEMORY_PAGE }
-            : undefined,
+        memory: requestedMemory(),
         mcpServers: query.has("mcp-transport")
           ? [
               {

@@ -127,20 +127,23 @@ Focus starts on the way out.
 
 Render either one only while it is open, inside a `DialogPresence`. It keeps
 what the dialog showed last while the dialog leaves. Focus then returns to the
-control that opened it; pass a `finalFocus` when the command takes that
-control away. Compose a `Modal` for something to read.
+control that opened it. When a menu item opened it, or the command takes the
+record away, `useFocusReturn` names the control and falls back to the next
+record. Compose a `Modal` for something to read.
 
 ## Lists of records
 
-`FilterBar` opens the page. Its first line holds the search, the action that
-adds a record and the refresh. Choices that narrow the list are its children
-and take the next line.
+`FilterBar` opens the page. Its first line holds the search and the action that
+adds a record. Choices that narrow the list are its children and take the next
+line. A list follows its owner's changes, so it needs no refresh; a failed read
+offers the retry in its `Notice`.
 
 Say a record's state in words after its name, in `RecordMeta`. A `tone` marks
 the state that needs a look; the usual state needs no word. The whole row
 opens or leads somewhere. Its commands sit in one menu at its end, with a
 `danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
-record goes.
+record goes. A `ListRow` that leaves with the focus in it hands the focus to the
+next record.
 
 In a history, `RecordSummary` takes the `time` and shows it at the end of the
 title's line. Head each day with its own `PanelSection` so rows carry the clock

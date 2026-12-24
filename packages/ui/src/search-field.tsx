@@ -1,7 +1,6 @@
 import { Input as BaseInput } from "@base-ui/react/input";
 import { Search, X } from "@flame/icons/react";
 import {
-  useCallback,
   useRef,
   type ComponentPropsWithRef,
   type CSSProperties,
@@ -15,6 +14,7 @@ import {
   searchFieldClasses,
   type SearchFieldVariants,
 } from "./search-field.styles";
+import { useSharedRef } from "./shared-ref";
 import { useFieldVariant } from "./surface-context";
 
 interface SearchBoxProps extends SearchFieldVariants {
@@ -42,16 +42,7 @@ export function SearchBox({
   style,
 }: SearchBoxProps) {
   const field = useRef<HTMLInputElement>(null);
-  // An inline ref detaches on every render, so a dialog closing in that commit would find
-  // the caller's ref empty and lose focus.
-  const attach = useCallback(
-    (element: HTMLInputElement | null) => {
-      field.current = element;
-      if (typeof ref === "function") return ref(element);
-      if (ref) ref.current = element;
-    },
-    [ref],
-  );
+  const attach = useSharedRef(field, ref);
   const empty = !input.value;
   return (
     <div
