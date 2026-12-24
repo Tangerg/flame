@@ -40,30 +40,36 @@ func (g *goalScreens) goalReaderQuery() *readerQuery {
 }
 
 func goalDocument(slot protocol.GoalSlot) readerDocument {
+	const title = "Session goal"
 	current := slot.Current
 	if current == nil {
 		if last := slot.Last; last != nil {
-			return paragraphDocument("Session goal", noneLabel, []string{"Last goal · " + string(last.Cause), goalUsageLabel(last.Used, format.Amount)})
+			return paragraphDocument(title, "", []string{"This session has no goal now.", "The last one was " + string(last.Cause) + " after " + cmp.Or(goalUsageLabel(last.Used, format.Amount), "no runs") + "."})
 		}
-		return paragraphDocument("Session goal", noneLabel, []string{"No autonomous goal is active or paused for this session."})
+		return paragraphDocument(title, "", []string{"This session has no goal. Start one with /goal-start <objective>."})
 	}
-	lines := []string{
-		"objective  " + current.Objective,
-		"status     " + string(current.Status),
-		"used       " + cmp.Or(goalUsageLabel(current.Used, format.Amount), "no cost yet"),
+	facts := []string{string(current.Status)}
+	if used := goalUsageLabel(current.Used, format.Amount); used != "" {
+		facts = append(facts, used)
 	}
-	model := "runtime default"
 	if selection := current.Model; selection != nil {
-		model = selection.Provider + "/" + selection.Model
+		facts = append(facts, selection.Provider+"/"+selection.Model)
 		if selection.ReasoningEffort != "" {
-			model += " · reasoning " + selection.ReasoningEffort
+			facts = append(facts, selection.ReasoningEffort+" reasoning")
 		}
 	}
-	lines = append(lines, "model      "+model)
+	document := paragraphDocument(title, strings.Join(facts, format.Separator), []string{current.Objective})
+	var stopped []string
 	if current.Reason != nil {
-		lines = append(lines, "reason     "+goalReason(*current.Reason))
+		stopped = append(stopped, goalReason(*current.Reason))
 	}
-	return paragraphDocument("Session goal", string(current.Status), lines)
+	if current.Actions.Resume {
+		stopped = append(stopped, "/goal-resume to continue")
+	}
+	if len(stopped) > 0 {
+		document.Sections = append(document.Sections, toolSection{Title: "Why it stopped", Style: toolSectionParagraph, Text: strings.Join(stopped, "\n")})
+	}
+	return document
 }
 
 func goalReason(reason protocol.GoalReason) string {

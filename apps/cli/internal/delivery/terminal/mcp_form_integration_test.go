@@ -104,9 +104,6 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	replaceText(strconv.Itoa(timeoutMS))
 	press(input.Enter)
 	host.Shows(t, "updating MCP server "+name+" complete")
-	typeText("/mcp")
-	press(input.Enter)
-	host.Shows(t, "Handshake timeout (ms)  "+strconv.Itoa(timeoutMS))
 	updated := readConfigured()
 	if updated.Version == created.Version || updated.HandshakeMS != timeoutMS ||
 		!slices.Equal(updated.Connection.Args, created.Connection.Args) || updated.Connection.Executable == nil || *updated.Connection.Executable != *created.Connection.Executable ||

@@ -541,6 +541,12 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 		case toolSectionSteps:
 			blocks = append(blocks, planSteps(p.Theme, p.Glyphs, section.Steps)...)
 			continue
+		case toolSectionTable:
+			blocks = append(blocks, &fittedLines{lay: func(room int) []text.Line { return section.Table.lines(p.Theme, room) }})
+			continue
+		case toolSectionFacts:
+			blocks = append(blocks, &fittedLines{lay: func(room int) []text.Line { return factLines(p.Theme, section.Facts, room) }})
+			continue
 		}
 		value := section.Text
 		var truncated bool

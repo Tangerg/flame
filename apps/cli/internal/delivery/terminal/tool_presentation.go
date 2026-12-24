@@ -64,6 +64,8 @@ const (
 	toolSectionParagraph
 	toolSectionSteps
 	toolSectionMarkdown
+	toolSectionTable
+	toolSectionFacts
 )
 
 type toolSection struct {
@@ -73,6 +75,8 @@ type toolSection struct {
 	Text      string
 	Rows      []protocol.DiffRow
 	Steps     []protocol.PlanStep
+	Table     factTable
+	Facts     []fact
 	FirstLine int
 	Links     bool
 }

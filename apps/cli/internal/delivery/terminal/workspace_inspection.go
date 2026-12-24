@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,24 +27,24 @@ func (w *workspaceScreens) ShowWorkspaces() {
 			if err != nil {
 				return readerDocument{}, err
 			}
-			lines := make([]string, 0, len(values))
+			if len(values) == 0 {
+				return paragraphDocument("Runtime workspaces", "", []string{"Runtime has not opened a workspace yet."}), nil
+			}
+			table := factTable{columns: []factColumn{{}, {title: "Path"}, {title: "Repository"}, {title: "Sessions", number: true}, {title: "Last active"}}}
 			for _, value := range values {
-				label := value.Name + "  " + value.Workspace.Path
-				if value.Sessions > 0 {
-					label += fmt.Sprintf("  · %d sessions", value.Sessions)
-				}
+				path, repository, active := value.Workspace.Path, value.Workspace.RepositoryRoot, ""
 				if !value.Workspace.IsAvailable() {
-					label += "  · missing"
+					path += " (missing)"
 				}
-				if value.Workspace.RepositoryRoot != "" && value.Workspace.RepositoryRoot != value.Workspace.Path {
-					label += "  · repository " + value.Workspace.RepositoryRoot
+				if repository == value.Workspace.Path {
+					repository = ""
 				}
 				if value.LastActive != nil {
-					label += "  · active " + value.LastActive.Format(time.RFC3339)
+					active = value.LastActive.Local().Format(factTimeLayout)
 				}
-				lines = append(lines, label)
+				table.rows = append(table.rows, []string{value.Name, path, repository, strconv.Itoa(value.Sessions), active})
 			}
-			return paragraphDocument("Runtime workspaces", fmt.Sprintf("%d known", len(values)), lines), nil
+			return readerDocument{Title: "Runtime workspaces", Sections: []toolSection{table.section("")}}, nil
 		})
 }
 
@@ -237,7 +238,7 @@ func paragraphDocument(title, detail string, lines []string) readerDocument {
 	if strings.TrimSpace(text) == "" {
 		text = "No results."
 	}
-	return readerDocument{Title: title, Detail: detail, Sections: []toolSection{{Title: "Results", Style: toolSectionParagraph, Text: text}}}
+	return readerDocument{Title: title, Detail: detail, Sections: []toolSection{{Style: toolSectionParagraph, Text: text}}}
 }
 
 func fileDocument(title, detail string, content workspace.FileContent, path string) readerDocument {
@@ -267,7 +268,7 @@ func workspaceChangesDocument(path string, changes []workspace.Change) readerDoc
 		}
 		lines = append(lines, fmt.Sprintf("%-10s %s%s", change.Status, pathLabel, stat))
 	}
-	return paragraphDocument("Workspace changes", fmt.Sprintf("%d files · %s", len(changes), path), lines)
+	return paragraphDocument("Workspace changes", countedNoun(len(changes), "file")+format.Separator+path, lines)
 }
 
 func (w *workspaceScreens) showChanges(changes []workspace.Change, err error) {

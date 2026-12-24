@@ -3,9 +3,12 @@ package terminal
 import (
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
@@ -16,17 +19,16 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/timezone"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const pluginChoiceRows = 6
-
-const maxPluginViewPages = 50
+const (
+	pluginChoiceRows   = 6
+	maxPluginViewPages = 50
+)
 
 type pluginScreens struct {
 	screenHost
@@ -256,35 +258,64 @@ func (p *pluginScreens) readPluginViewPage(ctx context.Context, view pluginview.
 }
 
 func pluginViewDocument(view pluginview.View, command string, page pluginview.Page) readerDocument {
-	detail := fmt.Sprintf("%d rows", len(page.Rows))
+	var facts []string
 	for _, column := range view.List.Summary {
-		if value := page.Summary.Text(column.Field); value != "" {
-			detail += format.Separator + column.Title + " " + value
+		if value := pluginViewValue(page.Summary, column.Field); value != "" {
+			facts = append(facts, column.Title+" "+value)
 		}
 	}
 	if usage := pluginViewUsage(view); usage != "" {
-		detail += format.Separator + "/" + command + " " + usage
+		facts = append(facts, "/"+command+" "+usage)
 	}
+	document := readerDocument{Title: view.Title, Detail: strings.Join(facts, format.Separator)}
 	if len(page.Rows) == 0 {
-		return paragraphDocument(view.Title, detail, []string{"Nothing to show."})
+		return paragraphDocument(view.Title, document.Detail, []string{"Nothing to show."})
 	}
-	width := 0
-	labels := make([]text.Line, len(view.List.Columns))
-	for i, column := range view.List.Columns {
-		labels[i] = text.Of(column.Title, grid.Style{}).Field()
-		width = max(width, labels[i].Width())
+
+	table := factTable{columns: []factColumn{{}}, rows: make([][]string, len(page.Rows))}
+	for _, column := range view.List.Columns {
+		table.columns = append(table.columns, factColumn{title: column.Title})
 	}
-	sections := make([]toolSection, 0, len(page.Rows))
-	for _, row := range page.Rows {
-		lines := make([]string, 0, len(view.List.Columns))
-		for i, column := range view.List.Columns {
-			if value := row.Text(column.Field); value != "" {
-				lines = append(lines, labels[i].Pad(width, layout.Start).String()+"  "+value)
-			}
+	for i, row := range page.Rows {
+		table.rows[i] = []string{row.Text(view.List.Key)}
+		for _, column := range view.List.Columns {
+			table.rows[i] = append(table.rows[i], pluginViewValue(row, column.Field))
 		}
-		sections = append(sections, toolSection{Title: row.Text(view.List.Key), Style: toolSectionCode, Text: strings.Join(lines, "\n")})
 	}
-	return readerDocument{Title: view.Title, Detail: detail, Sections: sections}
+	document.Sections = []toolSection{table.section("")}
+	return document
+}
+
+func pluginViewValue(row pluginview.Row, field string) string {
+	value, found := row.Field(field)
+	if !found {
+		return ""
+	}
+	switch value.Kind() {
+	case 'n':
+		return ""
+	case 't':
+		return "yes"
+	case 'f':
+		return "no"
+	case '{':
+		var members map[string]jsontext.Value
+		if json.Unmarshal(value, &members) == nil {
+			return strings.Join(slices.Sorted(maps.Keys(members)), ", ")
+		}
+	case '[':
+		var items []string
+		if json.Unmarshal(value, &items) == nil {
+			return strings.Join(items, ", ")
+		}
+	case '"':
+		written := row.Text(field)
+		if at, err := time.Parse(time.RFC3339, written); err == nil {
+			return at.Local().Format(factTimeLayout)
+		}
+		return written
+	}
+	return row.Text(field)
 }
 
 func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, key string) error {

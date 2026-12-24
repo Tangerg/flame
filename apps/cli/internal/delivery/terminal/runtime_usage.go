@@ -31,16 +31,16 @@ func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 		window = fmt.Sprintf("last %d days", days)
 	}
 	u.reader.show(&readerQuery{status: "loading runtime usage", read: func(ctx context.Context) (readerDocument, error) {
-		var sections []toolSection
+		totals := factTable{columns: append([]factColumn{{}}, usageColumns...)}
 		if sessionID != "" {
 			session, err := u.service.ReportUsage(ctx, protocol.UsageReportRequest{SessionID: sessionID, From: request.From})
 			if err != nil {
 				return readerDocument{}, err
 			}
-			sections = append(sections, toolSection{Title: "Current session", Style: toolSectionCode, Text: usageReportText(session.Totals)})
+			totals.rows = append(totals.rows, append([]string{"Current session"}, usageCells(session.Totals)...))
 		}
 		var traversal pagination.Traversal
-		var lines []string
+		buckets := factTable{columns: append([]factColumn{{title: "Day (UTC)"}, {title: "Model"}, {title: "Origin"}, {title: "Project"}}, usageColumns...)}
 		var detail string
 		query := request
 		for {
@@ -50,12 +50,11 @@ func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 				return readerDocument{}, err
 			}
 			if traversal.Pages() == 0 {
-				sections = append(sections, toolSection{Title: "Runtime total", Style: toolSectionCode, Text: usageReportText(page.Totals)})
-				detail = fmt.Sprintf("%s · %d attempts · %d associated sessions · %d associated runs", window, page.Totals.Coverage.Possible, page.Sessions, page.Runs)
+				totals.rows = append(totals.rows, append([]string{"Runtime total"}, usageCells(page.Totals)...))
+				detail = strings.Join([]string{window, countedNoun(page.Sessions, "session"), countedNoun(page.Runs, "run")}, format.Separator)
 			}
 			for _, bucket := range page.Data {
-				label := strings.TrimSpace(bucket.Day + "  " + bucket.Provider + "/" + bucket.Model + "  " + bucket.Origin + "  " + bucket.ProjectID)
-				lines = append(lines, label+"  "+usageReportText(bucket))
+				buckets.rows = append(buckets.rows, append([]string{bucket.Day, bucket.Provider + "/" + bucket.Model, bucket.Origin, bucket.ProjectID}, usageCells(bucket)...))
 			}
 			if err := traversal.Advance(page.NextCursor); err != nil {
 				return readerDocument{}, err
@@ -64,32 +63,55 @@ func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 				break
 			}
 		}
-		if len(lines) > 0 {
-			sections = append(sections, toolSection{Title: "By UTC day, model, origin and project", Style: toolSectionCode, Text: strings.Join(lines, "\n")})
+		sections := []toolSection{totals.section("")}
+		if len(buckets.rows) > 0 {
+			sections = append(sections, buckets.section("By day and model"))
 		}
 		return readerDocument{Title: "Runtime usage", Detail: detail, Sections: sections}, nil
 	}})
 	return nil
 }
 
-func usageReportText(bucket protocol.UsageBucket) string {
-	c := bucket.Coverage
-	parts := []string{fmt.Sprintf("usage recorded %d/%d", c.Reported, c.Possible)}
-	tokens := bucket.Tokens
-	for _, measure := range []struct{ label, amount string }{{"input", tokens.Input}, {"output", tokens.Output}, {"cache read", tokens.CacheRead}, {"cache write", tokens.CacheWrite}, {"reasoning", tokens.Reasoning}} {
-		if measure.amount != "" {
-			parts = append(parts, measure.label+" "+measure.amount)
-		}
+var usageColumns = []factColumn{
+	{title: "Requests", number: true},
+	{title: "Input", number: true},
+	{title: "Output", number: true},
+	{title: "Cache read", number: true},
+	{title: "Cache write", number: true},
+	{title: "Reasoning", number: true},
+	{title: "Cost", number: true},
+	{title: "Note"},
+}
+
+func usageCells(bucket protocol.UsageBucket) []string {
+	coverage, tokens := bucket.Coverage, bucket.Tokens
+	cells := []string{format.Thousands(int64(coverage.Possible))}
+	for _, amount := range []string{tokens.Input, tokens.Output, tokens.CacheRead, tokens.CacheWrite, tokens.Reasoning} {
+		cells = append(cells, format.Digits(amount))
 	}
+	var costs []string
 	for _, cost := range bucket.Cost {
-		parts = append(parts, "recorded "+format.Amount(cost))
+		costs = append(costs, format.Amount(cost))
 	}
 	for _, cost := range bucket.Estimated {
-		parts = append(parts, "estimated "+format.Amount(cost))
+		costs = append(costs, format.Amount(cost)+" estimated")
 	}
-	if c.Unpriced > 0 {
-		parts = append(parts, fmt.Sprintf("unpriced %d", c.Unpriced))
+	running := coverage.Possible - coverage.Settled - coverage.Failed - coverage.Unknown
+	var gaps []string
+	for _, gap := range []struct {
+		count int
+		state string
+	}{
+		{running, "running"},
+		{coverage.Failed, "failed"},
+		{coverage.Unknown, "unconfirmed"},
+		// Neither a running request nor one without usage can have a price.
+		{coverage.Missing - running, "without usage"},
+		{coverage.Unpriced - coverage.Missing, "without a price"},
+	} {
+		if gap.count > 0 {
+			gaps = append(gaps, format.Thousands(int64(gap.count))+" "+gap.state)
+		}
 	}
-	parts = append(parts, fmt.Sprintf("started %d  · failed %d  · unknown %d", c.Possible-c.Settled-c.Failed-c.Unknown, c.Failed, c.Unknown))
-	return strings.Join(parts, "  · ")
+	return append(cells, strings.Join(costs, " + "), strings.Join(gaps, format.Separator))
 }

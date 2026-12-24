@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -178,30 +178,26 @@ func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {
 }
 
 func runtimeStatusSections(profile RuntimeProfile, options authoring.RunOptions, modes approvalModes) []toolSection {
-	lines := []string{
-		"model: " + modelLabel(options),
-		"session approval mode: " + modes.selected(),
-		"Runtime default: " + string(modes.defaults.Mode),
+	approval := approvalModeTitle(modes.selected())
+	if fallback := approvalModeTitle(modes.defaults.Mode); fallback != approval {
+		approval += " in this session" + format.Separator + fallback + " by default"
 	}
-	lines = append(lines, "default policy: "+approvalPolicyDetail(modes.defaults.Gates))
 	discovery := profile.Discovery()
-	features := discovery.Features
-	if len(features) == 0 {
-		features = []string{noneLabel}
-	}
 	limits := discovery.Limits
-	profileLines := []string{
-		"runtime: flame " + discovery.Build, "protocol: " + discovery.Revision,
-		fmt.Sprintf("caller: %s %s", discovery.Actor.Kind, discovery.Actor.ID),
-		"workspace access: " + string(discovery.WorkspaceAccess.Mode),
-		"available features: " + strings.Join(features, ", "),
-		"command replay retention: " + (time.Duration(limits.ReceiptMs) * time.Millisecond).String(),
-		fmt.Sprintf("limits: %d concurrent streams / %s per request", limits.MaxStreams, formatRuntimeBytes(limits.RequestBytes)),
-		fmt.Sprintf("surface: %d methods", len(discovery.Methods)),
-	}
 	return []toolSection{
-		{Title: "Model and approvals", Style: toolSectionParagraph, Text: strings.Join(lines, "\n")},
-		{Title: "Runtime", Style: toolSectionParagraph, Text: strings.Join(profileLines, "\n")},
+		{Title: "Model and approvals", Style: toolSectionFacts, Facts: []fact{
+			{"Model", modelLabel(options)},
+			{"Approval mode", approval},
+			{"Default policy", approvalPolicyDetail(modes.defaults.Gates)},
+		}},
+		{Title: "Runtime", Style: toolSectionFacts, Facts: []fact{
+			{"Build", "flame " + discovery.Build},
+			{"Caller", string(discovery.Actor.Kind) + " " + discovery.Actor.ID},
+			{"Workspace access", string(discovery.WorkspaceAccess.Mode)},
+			{"Limits", fmt.Sprintf("%d concurrent streams, %s per request", limits.MaxStreams, formatRuntimeBytes(limits.RequestBytes))},
+			{"Protocol", discovery.Revision},
+			{"Features", strings.Join(discovery.Features, ", ")},
+		}},
 	}
 }
 
@@ -215,21 +211,6 @@ func formatRuntimeBytes(value int) string {
 	default:
 		return fmt.Sprintf("%d B", value)
 	}
-}
-
-const noApprovalRules = "No remembered approval rules."
-
-func approvalRulesDocument(rules []protocol.Rule) (readerDocument, error) {
-	if len(rules) == 0 {
-		return paragraphDocument("Approval rules", "none remembered", []string{noApprovalRules}), nil
-	}
-	lines := make([]string, 0, len(rules))
-	for _, rule := range rules {
-		subject := conversation.ApprovalSubject(rule.Subject)
-		source := conversation.RuleToolLabel(rule.Tool)
-		lines = append(lines, fmt.Sprintf("%s  %s  %s  %s:%s  %s  stale=%t", rule.ID, rule.Scope, rule.Decision, rule.Tool.Name, subject, source, rule.Stale))
-	}
-	return paragraphDocument("Approval rules", fmt.Sprintf("%d remembered", len(rules)), lines), nil
 }
 
 func resolveApprovalRule(rules []protocol.Rule, identity string) (protocol.Rule, error) {

@@ -270,6 +270,10 @@ Input keys, paging positions, column fields and row bindings all use that
 syntax. Each input binds a distinct property. An ancestor and its descendant
 cannot both be bound.
 
+The terminal lays rows out as a table named by `key`, leaves out columns
+without a value, and writes one record per row when the columns do not fit.
+Declare the columns people compare. A row action needs a unique `key`.
+
 A view with a `contribution` can declare pagination and actions. Bind each
 argument through a literal `value`, captured `row`, client `context`
 (`workspace` or `timeZone`) or `form` field. Runtime checks the method,

@@ -55,22 +55,24 @@ func (s *skillScreens) discoveredSkillsReaderQuery() *readerQuery {
 }
 
 func discoveredSkillsDocument(workspacePath string, catalog protocol.Discovered) readerDocument {
-	discovered := catalog.Data
-	lines := make([]string, 0, len(discovered))
-	for _, skill := range discovered {
-		line := string(skill.Scope) + "/" + skill.Name
-		if skill.Description != "" {
-			line += "  " + skill.Description
+	document := readerDocument{Title: "Skills", Detail: workspacePath}
+	if len(catalog.Data) == 0 {
+		document = paragraphDocument(document.Title, document.Detail, []string{"No skills are discoverable for this workspace."})
+	} else {
+		table := factTable{columns: []factColumn{{}, {title: "Source"}, {title: "Description"}}}
+		for _, skill := range catalog.Data {
+			table.rows = append(table.rows, []string{skill.Name, string(skill.Scope), skill.Description})
 		}
-		lines = append(lines, line)
+		document.Sections = []toolSection{table.section("")}
 	}
-	if len(lines) == 0 {
-		lines = append(lines, "No skills are discoverable for this workspace.")
-	}
+	var problems []string
 	for _, diagnostic := range catalog.Diagnostics {
-		lines = append(lines, diagnostic.Name+": "+diagnostic.Detail)
+		problems = append(problems, diagnostic.Name+": "+diagnostic.Detail)
 	}
-	return paragraphDocument("Discovered skills", fmt.Sprintf("%d available · %s", len(discovered), workspacePath), lines)
+	if len(problems) > 0 {
+		document.Sections = append(document.Sections, toolSection{Title: "Problems", Style: toolSectionParagraph, Text: strings.Join(problems, "\n")})
+	}
+	return document
 }
 
 func (s *skillScreens) ShowSkillProposals() {

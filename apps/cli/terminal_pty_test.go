@@ -291,12 +291,12 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if amount, ok := new(big.Rat).SetString(cost.Amount); !ok || amount.Sign() <= 0 || cost.Currency != "USD" {
 		t.Fatalf("expected positive USD cost, got %+v", cost)
 	}
-	estimate := "estimated USD " + cost.Amount
+	estimate := "USD " + cost.Amount + " estimated"
 	for _, test := range []struct{ command, window string }{
 		{"/usage 7", "last 7 days"}, {"/usage all", "all time"}, {"/usage", "all time"},
 	} {
 		writeTerminalInput(t, session, test.command+"\r")
-		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", "input 800", "output 400", estimate)
+		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", "800", "400", estimate)
 		writeTerminalInput(t, session, "\x1b")
 		waitForVisibleTerminalText(t, session, "Ask flame")
 	}
@@ -1807,7 +1807,7 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	writeTerminalInput(t, session, "status")
 	waitForVisibleTerminalText(t, session, "❯ status", "❯ /status", "show errors, model and approvals")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Status", "Last run · failed", protocol.ProblemProviderRejected, "session approval mode", "esc close")
+	waitForVisibleTerminalText(t, session, "Status", "Last run · failed", protocol.ProblemProviderRejected, "Approval mode", "esc close")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Follow up!", "! failed", "enter send")
 	writeTerminalInput(t, session, " here")

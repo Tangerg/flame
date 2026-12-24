@@ -55,13 +55,13 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 	host.Shows(t, "Managed Skill library")
 	press(input.Esc)
 	command("/hooks")
-	host.Shows(t, "Repository trusted false")
+	host.Shows(t, "Repository trusted no")
 	if _, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
 		ReleaseID: installed[hooks].Release.ReleaseID, Version: installed[hooks].Version, Enabled: false,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	host.Hides(t, "Repository trusted false")
+	host.Hides(t, "Repository trusted no")
 	command("/hooks ")
 	host.Shows(t, "unknown command: /hooks")
 	press(input.Esc)

@@ -37,41 +37,72 @@ func (m *mcpScreens) ShowMCPTools(argument string) {
 	m.reader.show(&readerQuery{
 		status: "loading MCP tools", follows: followsTopic(protocol.TopicMCP),
 		read: func(ctx context.Context) (readerDocument, error) {
-			var serverID string
-			if label != "" {
-				server, err := m.server(ctx, label)
-				if err != nil {
-					return readerDocument{}, err
-				}
-				serverID = server.ID
-			}
-			tools, err := m.service.Tools(ctx, serverID)
+			servers, err := m.service.Servers(ctx)
 			if err != nil {
 				return readerDocument{}, err
 			}
-			return mcpToolsDocument(label, tools)
+			if label == "" {
+				tools, err := m.service.Tools(ctx, "")
+				if err != nil {
+					return readerDocument{}, err
+				}
+				return mcpToolsOverview(servers, tools), nil
+			}
+			server, err := mcp.Resolve(servers, label)
+			if err != nil {
+				return readerDocument{}, err
+			}
+			tools, err := m.service.Tools(ctx, server.ID)
+			if err != nil {
+				return readerDocument{}, err
+			}
+			return mcpToolsDocument(server.Name, tools)
 		},
 	})
 }
 
-func mcpToolsDocument(label string, tools []protocol.MCPTool) (readerDocument, error) {
-	detail := fmt.Sprintf("%d tools", len(tools))
-	if label != "" {
-		detail += format.Separator + label
-	}
+func mcpToolsOverview(servers []protocol.MCPServer, tools []protocol.MCPTool) readerDocument {
+	const title = "MCP tools"
 	if len(tools) == 0 {
-		return paragraphDocument("MCP tools", detail, []string{"No MCP tools match this server filter."}), nil
+		return paragraphDocument(title, "", []string{"No MCP server provides a tool."})
+	}
+	names := make(map[string]string, len(servers))
+	for _, server := range servers {
+		names[server.ID] = server.Name
+	}
+	table := factTable{columns: []factColumn{{}, {title: "Server"}, {title: "Not offered"}, {title: "Purpose"}}}
+	for _, tool := range tools {
+		withheld := ""
+		if !tool.Exposure.Effective {
+			withheld = tool.Exposure.Reason
+		}
+		purpose, _, _ := strings.Cut(strings.TrimSpace(tool.Description), "\n")
+		if tool.Title != "" {
+			purpose = tool.Title
+		}
+		table.rows = append(table.rows, []string{tool.Name, names[tool.ServerID], withheld, purpose})
+	}
+	return readerDocument{
+		Title: title, Detail: countedNoun(len(tools), "tool") + format.Separator + "/mcp-tools <server> for full descriptions",
+		Sections: []toolSection{table.section("")},
+	}
+}
+
+func mcpToolsDocument(server string, tools []protocol.MCPTool) (readerDocument, error) {
+	title := "MCP tools" + format.Separator + server
+	if len(tools) == 0 {
+		return paragraphDocument(title, "", []string{"This server provides no tools."}), nil
 	}
 	sections := make([]toolSection, 0, len(tools)*2)
 	for _, tool := range tools {
-		title := tool.ServerID + "/" + tool.Name
-		if !tool.Exposure.Effective {
-			title += format.Separator + tool.Exposure.Reason
-		}
+		heading := tool.Name
 		if tool.Title != "" {
-			title = tool.Title + format.Separator + title
+			heading += format.Separator + tool.Title
 		}
-		sections = append(sections, toolSection{Title: title, Style: toolSectionParagraph, Text: tool.Description})
+		if !tool.Exposure.Effective {
+			heading += format.Separator + "not offered: " + tool.Exposure.Reason
+		}
+		sections = append(sections, toolSection{Title: heading, Style: toolSectionParagraph, Text: tool.Description})
 		if len(tool.Conflicts) > 0 {
 			sources := make([]string, 0, len(tool.Conflicts))
 			for _, ref := range tool.Conflicts {
@@ -83,12 +114,12 @@ func mcpToolsDocument(label string, tools []protocol.MCPTool) (readerDocument, e
 		if tool.Input != nil {
 			schema, err := json.Marshal(tool.Input, jsontext.WithIndent("  "), json.Deterministic(true))
 			if err != nil {
-				return readerDocument{}, fmt.Errorf("format MCP tool %s input schema: %w", title, err)
+				return readerDocument{}, fmt.Errorf("format MCP tool %s input schema: %w", tool.Name, err)
 			}
 			sections = append(sections, jsonSection("Input schema", string(schema)))
 		}
 	}
-	return readerDocument{Title: "MCP tools", Detail: detail, Sections: sections}, nil
+	return readerDocument{Title: title, Detail: countedNoun(len(tools), "tool"), Sections: sections}, nil
 }
 
 func (m *mcpScreens) OpenMCPCreateForm() error {

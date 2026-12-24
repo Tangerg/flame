@@ -47,12 +47,8 @@
           "input": "/cursor",
           "output": "/next"
         },
-        "key": "/id",
+        "key": "/name",
         "columns": [
-          {
-            "title": "Name",
-            "field": "/name"
-          },
           {
             "title": "State",
             "field": "/state"
@@ -70,14 +66,6 @@
             "field": "/origin"
           },
           {
-            "title": "Installation",
-            "field": "/release/installationId"
-          },
-          {
-            "title": "Description",
-            "field": "/description"
-          },
-          {
             "title": "Transport",
             "field": "/connection/transport"
           },
@@ -90,24 +78,8 @@
             "field": "/connection/executable/label"
           },
           {
-            "title": "Workspace",
-            "field": "/connection/workspaceId"
-          },
-          {
-            "title": "Headers",
-            "field": "/connection/headers"
-          },
-          {
-            "title": "Environment",
-            "field": "/connection/env"
-          },
-          {
             "title": "Authorization",
             "field": "/connection/authorization/configured"
-          },
-          {
-            "title": "Handshake timeout (ms)",
-            "field": "/handshakeMs"
           }
         ]
       }

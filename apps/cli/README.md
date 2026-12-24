@@ -650,6 +650,8 @@ pending decisions and local queued work before leaving the attached session.
 - `/diff --raw` shows the original patch. `/diff --rows` reads Runtime's bounded
   review rows. `/preview [--lines N] <path>` reads the first 80 lines by default.
   `/grep --scan-all` continues through the catalog within Runtime's source budget.
+- `/mcp-tools` lists tools by server and `/mcp-tools <server>` reads their full
+  descriptions and schemas. MCP commands accept a server name while it is unique.
 - `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
 - `/feedback` selects the latest finished reply once. Repeating an unresolved

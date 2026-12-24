@@ -79,7 +79,7 @@ func localPluginSections(local *localExtensions) []toolSection {
 		lines = append(lines, fmt.Sprintf("failed   source:sideload · %v", issue))
 	}
 	if len(lines) == 0 {
-		lines = append(lines, "No local command packages.")
+		return nil
 	}
 	return []toolSection{{Title: "Local CLI packages", Style: toolSectionCode, Text: strings.Join(lines, "\n")}}
 }
@@ -88,38 +88,36 @@ func runtimePluginSections(installations []pluginview.Package) []toolSection {
 	if len(installations) == 0 {
 		return []toolSection{{Title: "Runtime packages", Text: "No packages installed on Runtime."}}
 	}
-	sections := make([]toolSection, 0, len(installations))
+	table := factTable{columns: []factColumn{{title: "Runtime package"}, {title: "Version"}, {title: "State"}, {title: "Problem"}}}
 	for _, installation := range installations {
 		selected := installation.Selected
-		title := selected.Name
-		if selected.PackageVersion != "" {
-			title += "@" + selected.PackageVersion
-		}
-		lines := []string{
-			"installation  " + installation.ID,
-			"selected      " + selected.Digest,
-			fmt.Sprintf("enabled       %t", installation.Enabled),
-			"presentation  " + string(installation.Presentation),
-			"realization   " + string(installation.Realization),
-			"source        " + string(installation.Source.Kind) + " " + installation.Source.SHA256,
+		state := "on"
+		switch {
+		case !installation.Enabled:
+			state = "off"
+		case installation.Realization != protocol.PluginRealizationAvailable:
+			state = string(installation.Realization)
+		case installation.Presentation != protocol.PluginPresentationAdmitted:
+			state = "interface " + string(installation.Presentation)
 		}
 		if installation.Staged != nil {
-			lines = append(lines, "staged        "+installation.Staged.Digest)
+			state += ", update ready"
 		}
+		var problems []string
 		for _, backend := range installation.UnavailableBackends {
-			lines = append(lines, "unavailable   "+backend)
+			problems = append(problems, backend+" is unavailable")
 		}
 		if installation.Problem != nil {
-			lines = append(lines, "unavailable   "+installation.Problem.Error())
+			problems = append(problems, installation.Problem.Error())
 		}
 		for _, diagnostic := range installation.Release.Diagnostics {
 			component := string(diagnostic.Kind)
 			if diagnostic.ComponentID != "" {
 				component += "/" + diagnostic.ComponentID
 			}
-			lines = append(lines, fmt.Sprintf("diagnostic    %s · %s", component, diagnostic.Code))
+			problems = append(problems, component+" "+string(diagnostic.Code))
 		}
-		sections = append(sections, toolSection{Title: "Runtime · " + title, Style: toolSectionCode, Text: strings.Join(lines, "\n")})
+		table.rows = append(table.rows, []string{selected.Name, selected.PackageVersion, state, strings.Join(problems, "; ")})
 	}
-	return sections
+	return []toolSection{table.section("")}
 }
