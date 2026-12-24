@@ -40,13 +40,12 @@ function NotificationRoot({ start }: { start: StartWindow }) {
   }, [toast, start]);
   return (
     <ClipboardReceiptProvider
-      onReceipt={(receipt) =>
-        toast({
-          id: receipt.id,
-          type: receipt.status === "copied" ? "success" : "error",
-          title: t(receipt.status === "copied" ? "common.copied" : "common.copyFailed"),
-          description: receipt.label,
-        })
+      onReceipt={({ id, status, label }) =>
+        toast(
+          status === "copied"
+            ? { id, type: "success", title: t("common.copied") }
+            : { id, type: "error", title: t("common.copyFailed"), description: label },
+        )
       }
     >
       {content}

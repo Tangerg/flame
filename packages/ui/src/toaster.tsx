@@ -116,7 +116,13 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   content: { display: "flex", alignItems: "start", gap: space.s2, minWidth: 0 },
-  text: { flex: 1, minWidth: 0, overflowWrap: "anywhere" },
+  text: {
+    flex: 1,
+    minWidth: 0,
+    // The first line reads level with the dismiss button.
+    paddingBlockStart: "max(0px, (var(--control-height-sm, 2rem) - 1lh) / 2)",
+    overflowWrap: "anywhere",
+  },
   title: { fontWeight: weight.medium },
   description: {
     marginBlockStart: space.s1,
@@ -179,7 +185,7 @@ export function Toaster({
                   {...stylex.props(styles.toast)}
                 >
                   <Toast.Content {...stylex.props(styles.content)}>
-                    <div {...stylex.props(styles.text)}>
+                    <div {...stylex.props(styles.text, typeStep.uiMd)}>
                       <Toast.Title
                         {...stylex.props(styles.title, typeStep.uiMd)}
                       />

@@ -117,12 +117,12 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     (children) => (
       <ApplicationContext>
         <ApplicationSurface
-          onCopyReceipt={(receipt) =>
-            messages.show({
-              level: receipt.status === "copied" ? "success" : "error",
-              message: receipt.status === "copied" ? t("common.copied") : t("common.copyFailed"),
-              description: receipt.label,
-            })
+          onCopyReceipt={({ status, label }) =>
+            messages.show(
+              status === "copied"
+                ? { level: "success", message: t("common.copied") }
+                : { level: "error", message: t("common.copyFailed"), description: label },
+            )
           }
         >
           {children}
