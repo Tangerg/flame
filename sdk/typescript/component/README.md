@@ -184,7 +184,9 @@ and render the public explanation with `failureText`.
 - `views.open` and `views.href` address this installation's views.
   `views.reference` creates a shareable link. Use `openRelatedMaterial`
   for a declared dependency. `openSession` reports `opened`, `missing` or
-  `superseded`. Use `captureFocusReturn` when opening a temporary surface.
+  `superseded`. `useSessionOpener` opens one from a control and keeps the
+  words for a deleted Session or a failure. Use `captureFocusReturn` when
+  opening a temporary surface.
 - Use `workspace.workspaceId` for Runtime operations. The Host resolves a
   newly selected directory once. Its `hostPath` is a display or local Host
   path and cannot establish the identity of the captured directory.

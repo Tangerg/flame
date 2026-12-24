@@ -60,7 +60,6 @@ export const en: Record<string, string> = {
   "action.copyId": "Copy ID",
   "action.delete": "Delete",
   "session.missing": "This conversation is no longer available.",
-  "session.failed": "The conversation couldn’t be opened.",
   "feedback.submitting": "{{label}} · submitting…",
   "feedback.unknown": "{{label}} · result unknown.",
   "feedback.refused": "{{label}} · request refused.",

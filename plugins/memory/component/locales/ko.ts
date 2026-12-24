@@ -61,7 +61,6 @@ export const ko: Record<string, string> = {
   "action.copyId": "ID 복사",
   "action.delete": "삭제",
   "session.missing": "이 대화는 더 이상 열 수 없습니다.",
-  "session.failed": "대화를 열 수 없습니다.",
   "feedback.submitting": "{{label}} · 제출 중…",
   "feedback.unknown": "{{label}} · 결과를 알 수 없습니다.",
   "feedback.refused": "{{label}} · 요청이 거부되었습니다.",

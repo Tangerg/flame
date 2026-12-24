@@ -61,7 +61,6 @@ export const de: Record<string, string> = {
   "action.copyId": "ID kopieren",
   "action.delete": "Löschen",
   "session.missing": "Diese Unterhaltung ist nicht mehr verfügbar.",
-  "session.failed": "Die Unterhaltung konnte nicht geöffnet werden.",
   "feedback.submitting": "{{label}} · wird gesendet…",
   "feedback.unknown": "{{label}} · Ergebnis unbekannt.",
   "feedback.refused": "{{label}} · Anfrage abgelehnt.",

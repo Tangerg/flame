@@ -61,7 +61,6 @@ export const ja: Record<string, string> = {
   "action.copyId": "ID をコピー",
   "action.delete": "削除",
   "session.missing": "この会話はもう開けません。",
-  "session.failed": "会話を開けませんでした。",
   "feedback.submitting": "{{label}} · 送信中…",
   "feedback.unknown": "{{label}} · 結果は不明です。",
   "feedback.refused": "{{label}} · リクエストは拒否されました。",

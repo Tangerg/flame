@@ -107,13 +107,7 @@ function SchedulesPanel({
   const cursors = read.accepted?.cursors ?? [];
   const paginated = Boolean(cursors.length) || Boolean(page?.nextCursor);
   const title = t(projectId ? "panel.projectTitle" : "panel.title");
-  const feedback = (
-    <ScheduleFeedback
-      {...schedules}
-      openSession={context.openSession}
-      signal={context.signal}
-    />
-  );
+  const feedback = <ScheduleFeedback {...schedules} context={context} />;
 
   return (
     <Panel
@@ -153,8 +147,7 @@ function SchedulesPanel({
             key={item.id}
             {...schedules}
             item={item}
-            openSession={context.openSession}
-            signal={context.signal}
+            context={context}
           />
         ))}
       </RecordGroup>

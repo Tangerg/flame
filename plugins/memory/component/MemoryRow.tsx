@@ -1,7 +1,7 @@
 import { useRef, useState, type Ref, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  failureText,
+  useSessionOpener,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
@@ -11,6 +11,7 @@ import {
   Dropdown,
   Icon,
   ListRow,
+  Notice,
   RecordBody,
   RecordMeta,
   Toolbar,
@@ -33,13 +34,13 @@ const FOOT = {
 } as const;
 
 export interface MemoryRowProps {
+  context: WorkbenchContext;
   item: MemoryItem;
   disabled: boolean;
   authoring: boolean;
   command: RecordCommand;
   edit(item: MemoryItem, opener: HTMLElement): void;
   remove(item: MemoryItem, opener: HTMLElement): void;
-  openSession: WorkbenchContext["openSession"];
   resultFocus: RefObject<HTMLElement | null>;
   canRestoreFocus(): boolean;
   date: Intl.DateTimeFormat;
@@ -58,13 +59,16 @@ export function MemoryRow({
 }: MemoryRowProps & { ref: Ref<HTMLElement> }) {
   const { item, disabled, command, resultFocus, canRestoreFocus, date, t } =
     props;
-  const [problem, setProblem] = useState<string>();
+  const { open, failure } = useSessionOpener(
+    props.context,
+    t("session.missing"),
+  );
   const name = spokenName(item.content);
   return (
     <ListRow ref={ref} data-memory-id={item.id} style={ROW}>
       <RecordBody>{item.content}</RecordBody>
       <span {...stylex.props(vocab.firstLine)}>
-        <MemoryMenu {...props} name={name} report={setProblem} />
+        <MemoryMenu {...props} name={name} openSession={open} />
       </span>
       <div style={FOOT}>
         <RecordMeta>
@@ -102,10 +106,10 @@ export function MemoryRow({
           </Toolbar>
         )}
       </div>
-      {problem && (
-        <p role="alert" style={{ gridColumn: "1 / -1" }}>
-          {problem}
-        </p>
+      {failure && (
+        <Notice status="warning" style={{ gridColumn: "1 / -1" }}>
+          {failure.text}
+        </Notice>
       )}
     </ListRow>
   );
@@ -121,26 +125,16 @@ function MemoryMenu({
   remove,
   openSession,
   resultFocus,
-  report,
   t,
 }: MemoryRowProps & {
   name: string;
-  report(problem: string | undefined): void;
+  openSession: ((sessionId: string) => void) | undefined;
 }) {
   const [selectedCommand, setSelectedCommand] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const copyId = useCopy(item.id, t("action.copyId"));
   const label = t("actions.more", { name });
   const saved = item.status === "active";
-  const openSource = async () => {
-    report(undefined);
-    try {
-      if ((await openSession!(item.sessionId)) === "missing")
-        report(t("session.missing"));
-    } catch (error) {
-      report(failureText(error, t("session.failed")));
-    }
-  };
   return (
     <Dropdown>
       <Button ref={trigger} aria-label={label} variant="ghost" isIconOnly>
@@ -188,7 +182,7 @@ function MemoryMenu({
             </>
           )}
           {item.sessionId && openSession && (
-            <Dropdown.Item onClick={() => void openSource()}>
+            <Dropdown.Item onClick={() => openSession(item.sessionId)}>
               {t("action.openSession")}
             </Dropdown.Item>
           )}

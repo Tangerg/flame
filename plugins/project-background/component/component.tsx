@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   failureText,
   useContextState,
+  useSessionOpener,
   useTranslator,
   watchRuntimeTopics,
   type WorkbenchContext,
@@ -20,6 +21,7 @@ import {
   FormField,
   FormRow,
   Metadata,
+  Notice,
   Panel,
   PanelSection,
   PanelTitle,
@@ -94,7 +96,10 @@ function BackgroundWork({
   const [refresh, setRefresh] = useState(0);
   const [draft, setDraft] = useState<BackgroundPolicy>();
   const [saveState, setSaveState] = useContextState<SaveState>(context);
-  const [openError, setOpenError] = useContextState<string>(context);
+  const { open, failure: openFailure } = useSessionOpener(
+    context,
+    t("sessionUnavailable"),
+  );
   const saving = saveState?.phase === "saving";
   const unconfirmed =
     saveState?.phase === "unconfirmed" ? saveState : undefined;
@@ -154,17 +159,6 @@ function BackgroundWork({
           ? { phase: "unconfirmed", command, error }
           : { phase: "failed", error },
       );
-    }
-  }
-
-  async function open(sessionId: string) {
-    if (!context.openSession) return;
-    setOpenError(undefined);
-    try {
-      if ((await context.openSession(sessionId)) === "missing")
-        setOpenError(t("sessionUnavailable"));
-    } catch (error) {
-      setOpenError(failureText(error, t("sessionUnavailable")));
     }
   }
 
@@ -318,7 +312,7 @@ function BackgroundWork({
       </PanelSection>
       {(sources.size > 0 || cursor) && (
         <PanelSection title={t("recent")}>
-          {openError && <p role="alert">{openError}</p>}
+          {openFailure && <Notice status="warning">{openFailure.text}</Notice>}
           {[...sources].map(([key, runs]) => {
             const latest = runs[0]!;
             return (
@@ -339,8 +333,8 @@ function BackgroundWork({
                           <Button
                             size="sm"
                             variant="ghost"
-                            disabled={!context.openSession}
-                            onClick={() => void open(entry.sessionId)}
+                            disabled={!open}
+                            onClick={() => open?.(entry.sessionId)}
                           >
                             {clock.format(new Date(entry.admittedAt))} ·{" "}
                             {entry.outcome?.kind ?? entry.status}

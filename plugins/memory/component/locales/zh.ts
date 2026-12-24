@@ -60,7 +60,6 @@ export const zh: Record<string, string> = {
   "action.copyId": "复制 ID",
   "action.delete": "删除",
   "session.missing": "此对话已不可用。",
-  "session.failed": "无法打开对话。",
   "feedback.submitting": "{{label}} · 提交中…",
   "feedback.unknown": "{{label}} · 结果未知。",
   "feedback.refused": "{{label}} · 请求被拒绝。",

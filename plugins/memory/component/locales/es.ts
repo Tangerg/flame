@@ -62,7 +62,6 @@ export const es: Record<string, string> = {
   "action.copyId": "Copiar ID",
   "action.delete": "Eliminar",
   "session.missing": "Esta conversación ya no está disponible.",
-  "session.failed": "No se pudo abrir la conversación.",
   "feedback.submitting": "{{label}} · enviando…",
   "feedback.unknown": "{{label}} · resultado desconocido.",
   "feedback.refused": "{{label}} · la solicitud fue rechazada.",

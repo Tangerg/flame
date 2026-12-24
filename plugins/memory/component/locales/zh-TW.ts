@@ -60,7 +60,6 @@ export const zhTW: Record<string, string> = {
   "action.copyId": "複製 ID",
   "action.delete": "刪除",
   "session.missing": "這段對話已無法開啟。",
-  "session.failed": "無法開啟對話。",
   "feedback.submitting": "{{label}} · 提交中…",
   "feedback.unknown": "{{label}} · 結果未知。",
   "feedback.refused": "{{label}} · 請求被拒絕。",

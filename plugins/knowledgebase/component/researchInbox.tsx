@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import {
-  failureText,
+  useSessionOpener,
   type WorkbenchContext,
   type ComponentSessionOpenOptions,
   type Translate,
@@ -8,6 +8,7 @@ import {
 import {
   Button,
   Metadata,
+  Notice,
   PanelSection,
   RecordButton,
   RecordGroup,
@@ -98,38 +99,26 @@ export function InboxSessionLink({
   request?: ComponentSessionOpenOptions["request"];
   t: Translate;
 }) {
-  const { openSession, signal } = context;
-  const [error, setError] = useState<string>();
-  const open = () => {
-    setError(undefined);
-    void openSession?.(
-      sessionId,
-      request ? { request } : { refreshHistory: true },
-    ).then(
-      (outcome) => {
-        if (outcome === "missing" && !signal.aborted)
-          setError(t("inboxSessionMissing"));
-      },
-      (cause) => {
-        if (!signal.aborted) setError(failureText(cause));
-      },
-    );
-  };
+  const session = useSessionOpener(context, t("inboxSessionMissing"));
+  const open = () =>
+    session.open?.(sessionId, request ? { request } : { refreshHistory: true });
   return (
     <>
       {description ? (
-        <RecordButton disabled={!openSession} onClick={open}>
+        <RecordButton disabled={!session.open} onClick={open}>
           <RecordSummary
             title={<bdi>{label}</bdi>}
             description={<bdi>{description}</bdi>}
           />
         </RecordButton>
       ) : (
-        <Button disabled={!openSession} onClick={open} variant="ghost">
+        <Button disabled={!session.open} onClick={open} variant="ghost">
           {label}
         </Button>
       )}
-      {error && <Metadata role="alert">{error}</Metadata>}
+      {session.failure && (
+        <Notice status="warning">{session.failure.text}</Notice>
+      )}
     </>
   );
 }

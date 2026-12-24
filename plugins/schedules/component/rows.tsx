@@ -1,5 +1,5 @@
-import { useRef, useState, useTransition, type ReactNode } from "react";
-import { failureText, type WorkbenchContext } from "@flame/component-sdk";
+import { useRef, useState, type ReactNode } from "react";
+import { useSessionOpener, type WorkbenchContext } from "@flame/component-sdk";
 import { Ellipsis } from "@flame/icons/react";
 import {
   Button,
@@ -106,8 +106,7 @@ export function ScheduleRow({
   editSchedule,
   toggleEnabled,
   confirmDeletion,
-  openSession,
-  signal,
+  context,
 }: Pick<
   ScheduleState,
   | "t"
@@ -118,11 +117,7 @@ export function ScheduleRow({
   | "editSchedule"
   | "toggleEnabled"
   | "confirmDeletion"
-> & {
-  item: Schedule;
-  openSession: WorkbenchContext["openSession"];
-  signal: AbortSignal;
-}) {
+> & { item: Schedule; context: WorkbenchContext }) {
   const title = item.title || t("untitled");
   const actionsLabel = t("actions.more", { name: title });
   const actionsTrigger = useRef<HTMLButtonElement>(null);
@@ -131,11 +126,10 @@ export function ScheduleRow({
     command?.row?.id === item.id ? command.row.progress : undefined;
   const { provider, model, reasoningEffort } = item.modelSelection;
   const [expanded, setExpanded] = useState(false);
-  const lastConversation = useConversation(
-    item.latestRun?.sessionId,
-    openSession,
-    signal,
-    t,
+  const lastSession = item.latestRun?.sessionId;
+  const { open, failure } = useSessionOpener(
+    context,
+    t("notice.sessionMissing"),
   );
   return (
     <ListRow>
@@ -194,8 +188,8 @@ export function ScheduleRow({
                     ? t("action.enable")
                     : t("action.disable")}
                 </Dropdown.Item>
-                {lastConversation.open && (
-                  <Dropdown.Item onClick={lastConversation.open}>
+                {open && lastSession && (
+                  <Dropdown.Item onClick={() => open(lastSession)}>
                     {t("action.openLastSession")}
                   </Dropdown.Item>
                 )}
@@ -236,8 +230,8 @@ export function ScheduleRow({
           </Disclosure.Body>
         </Disclosure.Content>
       </Disclosure>
-      {lastConversation.problem && (
-        <Notice status="warning">{lastConversation.problem}</Notice>
+      {failure && failure.sessionId === lastSession && (
+        <Notice status="warning">{failure.text}</Notice>
       )}
     </ListRow>
   );
@@ -251,17 +245,14 @@ export function ScheduleFeedback({
   pending,
   reconcile,
   edit,
-  openSession,
-  signal,
+  context,
 }: Pick<
   ScheduleState,
   "t" | "outcome" | "command" | "pending" | "reconcile" | "edit"
-> & { openSession: WorkbenchContext["openSession"]; signal: AbortSignal }) {
-  const conversation = useConversation(
-    outcome?.kind === "started" ? outcome.sessionId : undefined,
-    openSession,
-    signal,
-    t,
+> & { context: WorkbenchContext }) {
+  const { open, opening, failure } = useSessionOpener(
+    context,
+    t("notice.sessionMissing"),
   );
   if (pending || command?.recovering)
     return (
@@ -277,51 +268,27 @@ export function ScheduleFeedback({
         {outcome?.kind === "problem" && outcome.text}
       </Notice>
     );
-  if (conversation.problem)
-    return <Notice status="warning">{conversation.problem}</Notice>;
-  if (outcome?.kind === "started")
-    return (
+  if (outcome?.kind === "started") {
+    const { sessionId } = outcome;
+    return failure?.sessionId === sessionId ? (
+      <Notice status="warning">{failure.text}</Notice>
+    ) : (
       <Notice
         status="success"
         action={
-          conversation.open && {
+          open && {
             label: t("notice.openSession"),
-            onClick: conversation.open,
-            isPending: conversation.pending,
+            onClick: () => open(sessionId),
+            isPending: opening,
           }
         }
       >
         {t("notice.started")}
       </Notice>
     );
+  }
   // The editor marks the field a refusal is about.
   if (outcome?.kind === "problem" && !(edit && outcome.field))
     return <Notice status="danger">{outcome.text}</Notice>;
   return null;
-}
-
-function useConversation(
-  sessionId: string | undefined,
-  openSession: WorkbenchContext["openSession"],
-  signal: AbortSignal,
-  t: ScheduleState["t"],
-) {
-  const [pending, startOpening] = useTransition();
-  const [failure, setFailure] = useState<{ sessionId: string; text: string }>();
-  const open =
-    sessionId !== undefined && openSession
-      ? () =>
-          startOpening(async () => {
-            setFailure(undefined);
-            try {
-              if ((await openSession(sessionId)) === "missing")
-                setFailure({ sessionId, text: t("notice.sessionMissing") });
-            } catch (error) {
-              if (!signal.aborted)
-                setFailure({ sessionId, text: failureText(error) });
-            }
-          })
-      : undefined;
-  const problem = failure?.sessionId === sessionId ? failure?.text : undefined;
-  return { open, pending, problem };
 }

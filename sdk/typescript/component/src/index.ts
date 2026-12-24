@@ -1,3 +1,4 @@
+import { failureText } from "./errorText";
 import type { ComponentLifetime } from "./operations";
 export type { ComponentLifetime, OperationContext } from "./operations";
 import type { ClientTelemetry } from "./telemetry";
@@ -6,6 +7,7 @@ import {
   useCallback,
   useMemo,
   useState,
+  useTransition,
   type ComponentType,
   type ReactNode,
   type SetStateAction,
@@ -765,6 +767,33 @@ export function useContextState<T>(
     return [undefined, set];
   }
   return [state.value, set];
+}
+
+// A later choice that supersedes this one needs no words, so only a deleted
+// Session or a failure leaves some, until the next attempt.
+export function useSessionOpener(
+  context: Pick<WorkbenchContext, "openSession" | "signal">,
+  missing: string,
+) {
+  const { openSession } = context;
+  const [opening, startOpening] = useTransition();
+  const [failure, setFailure] = useContextState<{
+    readonly sessionId: string;
+    readonly text: string;
+  }>(context);
+  const open =
+    openSession &&
+    ((sessionId: string, options?: ComponentSessionOpenOptions) =>
+      startOpening(async () => {
+        setFailure(undefined);
+        try {
+          if ((await openSession(sessionId, options)) === "missing")
+            setFailure({ sessionId, text: missing });
+        } catch (error) {
+          setFailure({ sessionId, text: failureText(error) });
+        }
+      }));
+  return { open, opening, failure };
 }
 
 export function contributionTopic(

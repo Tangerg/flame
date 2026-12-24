@@ -203,7 +203,7 @@ function MemoryPanel({
             disabled={locked || read.loading || Boolean(read.error)}
             edit={editItem}
             remove={removeItem}
-            openSession={context.openSession}
+            context={context}
             command={(method, input, intent) =>
               change(method, input, intent, "record")
             }
