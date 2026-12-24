@@ -62,6 +62,7 @@ func (a *app) dismissModals() {
 	}
 	a.stashes.dialog.Dismiss()
 	a.timeline.dialog.Dismiss()
+	a.rollbacks.dialog.Dismiss()
 	a.turnPicker.dialog.Dismiss()
 	a.shellPicker.dialog.Dismiss()
 	a.workspaceChoices.dialog.Dismiss()

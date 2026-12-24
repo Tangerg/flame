@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -162,13 +161,14 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	writeTerminalInput(t, terminal, "/copy-last\r")
 	waitForVisibleTerminalText(t, terminal, "copied the last assistant response")
-	writeTerminalInput(t, terminal, "/rollback run_1_timeline history\r")
-	confirmation := waitForVisibleTerminalText(t, terminal, "Rollback permanently")
-	if dialog := strings.Join(confirmation.Rows(), "\n"); !strings.Contains(dialog, "2 later root runs") {
-		t.Fatalf("rollback did not describe the later roots: %s", dialog)
-	}
+	writeTerminalInput(t, terminal, "/rollback\r")
+	waitForVisibleTerminalText(t, terminal, "Go back to before", middleRequest)
+	writeTerminalInput(t, terminal, "long run")
+	waitForVisibleTerminalText(t, terminal, "1/3", "❯ "+middleRequest)
+	writeTerminalInput(t, terminal, "\r")
+	waitForVisibleTerminalText(t, terminal, "Go back to before “"+middleRequest, "Remove 2 turns", "returns to your draft")
 	writeTerminalInput(t, terminal, "\x1b[B\r")
-	waitForVisibleTerminalText(t, terminal, "2 runs removed", "2 attachments restored", "2 attachments · alt+x manage", middleRequest, evidenceLabel)
+	waitForVisibleTerminalText(t, terminal, "2 turns removed", "2 attachments restored", "2 attachments · alt+x manage", middleRequest, evidenceLabel)
 	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)

@@ -27,7 +27,9 @@ const goalRoundLabel = "Goal round"
 type timelineEntry struct {
 	Run    conversation.Run
 	Prompt string
-	Depth  int
+	// Previous is the root before this one, or empty for the first.
+	Previous string
+	Depth    int
 }
 
 func (e timelineEntry) label(glyphs kit.Glyphs) string {
@@ -94,8 +96,12 @@ func buildTimelineEntries(runs []conversation.Run, prompts map[string]string) []
 		}
 	}
 	entries := make([]timelineEntry, 0, len(runs))
-	for _, root := range slices.Backward(roots) {
-		entries = append(entries, timelineEntry{Run: root.Clone(), Prompt: prompts[root.ID]})
+	for i, root := range slices.Backward(roots) {
+		entry := timelineEntry{Run: root.Clone(), Prompt: prompts[root.ID]}
+		if i > 0 {
+			entry.Previous = roots[i-1].ID
+		}
+		entries = append(entries, entry)
 		appendTimelineDescendants(&entries, children, root.ID, 1)
 	}
 	return entries
@@ -233,6 +239,10 @@ type timelineHistory struct {
 }
 
 func (a *app) ShowTimeline() {
+	a.readTimeline(func(history timelineHistory) { a.timeline.show(history, a.runs.blocksAdmission()) })
+}
+
+func (a *app) readTimeline(show func(timelineHistory)) {
 	key := a.lifecycle.state.current.Key()
 	if !a.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (timelineHistory, error) {
@@ -252,7 +262,7 @@ func (a *app) ShowTimeline() {
 				a.message("the current session has no runs")
 				return
 			}
-			a.timeline.show(history, a.runs.blocksAdmission())
+			show(history)
 		},
 	) {
 		a.message(sessionOutputOperation.busy().Error())

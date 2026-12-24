@@ -30,7 +30,7 @@ func PreviewRollback(ctx context.Context, history rollbackHistory, target conver
 	return RollbackPreview{request: request}, nil
 }
 func (p RollbackPreview) Target() conversation.RollbackTarget { return p.request.RollbackTarget }
-func (p RollbackPreview) LaterRootCount() int                 { return p.request.Removed }
+func (p RollbackPreview) RemovedTurns() int                   { return p.request.Removed }
 
 type RollbackResult struct {
 	Outcome  mutation.Outcome

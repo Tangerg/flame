@@ -88,6 +88,7 @@ type app struct {
 	lifecycle        *sessionLifecycle
 	screens          screens
 	timeline         *timelineDialog
+	rollbacks        *pickerDialog[timelineEntry]
 	turnPicker       *pickerDialog[turnChoice]
 	shellPicker      *shellCatalog
 	palette          *pickerDialog[base.Candidate]
@@ -418,6 +419,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
+	a.rollbacks = a.newRollbackPicker()
 	a.turnPicker = a.newTurnPicker()
 	a.shellPicker = a.newShellPicker()
 	a.stashes = a.newStashPicker()

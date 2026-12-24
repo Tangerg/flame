@@ -627,7 +627,10 @@ pending decisions and local queued work before leaving the attached session.
   subagents below the Run that started them. Type to search. `Enter` opens a
   saved Run as the conversation showed it, and `Alt+F` forks the Session from
   it. In a saved Run, press `r` for tool arguments, times, results and the run
-  ID that `/rollback` takes. Use `flame sessions show <session-id>` for the
+  ID. `/rollback` lists the same prompts to go back to before one of them. You
+  then choose whether to restore the conversation, the files or both. The first
+  removed prompt returns to the draft. `/rollback <run-id|all> [scope]` names
+  the last Run to keep instead. Use `flame sessions show <session-id>` for the
   complete saved transcript.
 - The Workbench owns drafts, stashes, prompt history, and pending commands for
   the exact endpoint and Runtime store. History retains up to 1,000 prompts and

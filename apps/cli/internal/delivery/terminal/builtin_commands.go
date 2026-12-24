@@ -31,7 +31,7 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "relocate", Title: "move the current session to another workspace", Arguments: extensions.RequiredArguments}, Available: availableForRelocation, Run: func(a *app, path string) error { return a.lifecycle.RelocateSession(path) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "rename the current session", Arguments: extensions.RequiredArguments}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.RenameSession(title); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "fork the complete current session", Arguments: extensions.OptionalArguments}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rollback", Title: "rewind history, files, or both to a run boundary", Arguments: extensions.RequiredArguments}, Available: availableForRollback, Run: func(a *app, argument string) error { return a.lifecycle.prepareSessionRollback(argument) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rollback", Title: "go back to before an earlier prompt", Aliases: []string{"rewind"}, Arguments: extensions.OptionalArguments}, Available: availableForRollback, Run: func(a *app, argument string) error { return a.rollBack(argument) }},
 		),
 		commandGroup(commandCategoryTranscript,
 			localCommand{Shortcut: jumpTurn, Descriptor: extensions.CommandDescriptor{Name: "jump", Title: "find and jump to a recent user turn"}, Run: func(a *app, _ string) error { a.showTurns(); return nil }},

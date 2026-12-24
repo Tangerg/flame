@@ -10,7 +10,7 @@ import (
 
 func (c *commandCatalog) paletteNeedsInput(name string) bool {
 	switch name {
-	case "attach", "approval", "rules":
+	case "attach", "approval", "rollback", "rules":
 		return false
 	default:
 		return c.arguments(name).TakesInput()
