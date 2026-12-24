@@ -91,15 +91,6 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "rules": {
-                "maxItems": 3
-              }
-            }
-          }
-        ],
         "properties": {
           "revision": {
             "maximum": 9223372036854775807,
@@ -110,6 +101,7 @@
             "items": {
               "$ref": "#/$defs/Rule"
             },
+            "maxItems": 3,
             "type": "array"
           }
         },
@@ -203,15 +195,6 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "rules": {
-                "maxItems": 3
-              }
-            }
-          }
-        ],
         "properties": {
           "expectedRevision": {
             "maximum": 9223372036854775807,
@@ -222,6 +205,7 @@
             "items": {
               "$ref": "#/$defs/Rule"
             },
+            "maxItems": 3,
             "type": "array"
           }
         },
@@ -313,15 +297,6 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "rules": {
-                "maxItems": 3
-              }
-            }
-          }
-        ],
         "properties": {
           "revision": {
             "maximum": 9223372036854775807,
@@ -332,6 +307,7 @@
             "items": {
               "$ref": "#/$defs/Rule"
             },
+            "maxItems": 3,
             "type": "array"
           }
         },

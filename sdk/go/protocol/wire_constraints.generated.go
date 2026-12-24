@@ -3598,6 +3598,14 @@ func (p PluginChunk) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (p PluginBrowserCommandID) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		positiveNumber("turn", p.Turn),
+	)
+	return violations
+}
+
 func (r RealmOpened) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3613,7 +3621,6 @@ func (r Realm) validateWire(object wireObject) []FieldError {
 		nonEmptyText("protocol", r.Protocol),
 		nonEmptyText("controlEndpoint", r.ControlEndpoint),
 		positiveNumber("maximumMessageBytes", r.MaximumMessageBytes),
-		positiveNumber("proofCapacity", r.ProofCapacity),
 		positiveNumber("preparationCapacity", r.PreparationCapacity),
 	)
 	return violations

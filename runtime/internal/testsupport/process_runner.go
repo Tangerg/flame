@@ -12,7 +12,7 @@ import (
 func NewProcessRunner(t testing.TB, deployment localruntime.Distribution, directory string) *managed.Supervisor {
 	t.Helper()
 	const timeout = 10 * time.Second
-	daemon, err := managed.NewDaemon(deployment.RunnerExecutable(), directory, timeout)
+	daemon, err := managed.NewDaemon(deployment.RunnerExecutable(), directory, timeout, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

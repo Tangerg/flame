@@ -46,20 +46,9 @@
     },
     "AddV3OutputItem": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "content": {
-              "maxLength": 4096
-            },
-            "revision": {
-              "maximum": 9.007199254740991e+15
-            }
-          }
-        }
-      ],
       "properties": {
         "content": {
+          "maxLength": 4096,
           "pattern": "\\S",
           "type": "string"
         },
@@ -87,7 +76,7 @@
           "type": "string"
         },
         "revision": {
-          "maximum": 18446744073709551615,
+          "maximum": 9.007199254740991e+15,
           "minimum": 1,
           "type": "integer"
         },
@@ -211,18 +200,9 @@
     },
     "DeleteV3Input": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "expectedRevision": {
-              "maximum": 9.007199254740991e+15
-            }
-          }
-        }
-      ],
       "properties": {
         "expectedRevision": {
-          "maximum": 18446744073709551615,
+          "maximum": 9.007199254740991e+15,
           "minimum": 1,
           "type": "integer"
         },
@@ -243,16 +223,6 @@
     },
     "ListV3Input": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "limit": {
-              "maximum": 100,
-              "minimum": 1
-            }
-          }
-        }
-      ],
       "properties": {
         "cursor": {
           "type": "string"
@@ -261,8 +231,8 @@
           "type": "string"
         },
         "limit": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
+          "maximum": 100,
+          "minimum": 1,
           "type": "integer"
         },
         "project": {
@@ -285,23 +255,10 @@
     },
     "ListV3Output": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "capacity": {
-              "maximum": 512,
-              "minimum": 512
-            },
-            "rows": {
-              "maxItems": 100
-            }
-          }
-        }
-      ],
       "properties": {
         "capacity": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
+          "maximum": 512,
+          "minimum": 512,
           "type": "integer"
         },
         "nextCursor": {
@@ -311,6 +268,7 @@
           "items": {
             "$ref": "#/$defs/ListV3OutputItem"
           },
+          "maxItems": 100,
           "type": "array"
         }
       },
@@ -323,20 +281,9 @@
     },
     "ListV3OutputItem": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "content": {
-              "maxLength": 4096
-            },
-            "revision": {
-              "maximum": 9.007199254740991e+15
-            }
-          }
-        }
-      ],
       "properties": {
         "content": {
+          "maxLength": 4096,
           "pattern": "\\S",
           "type": "string"
         },
@@ -364,7 +311,7 @@
           "type": "string"
         },
         "revision": {
-          "maximum": 18446744073709551615,
+          "maximum": 9.007199254740991e+15,
           "minimum": 1,
           "type": "integer"
         },
@@ -449,15 +396,6 @@
     },
     "ReviewV3Input": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "expectedRevision": {
-              "maximum": 9.007199254740991e+15
-            }
-          }
-        }
-      ],
       "properties": {
         "decision": {
           "enum": [
@@ -467,7 +405,7 @@
           "type": "string"
         },
         "expectedRevision": {
-          "maximum": 18446744073709551615,
+          "maximum": 9.007199254740991e+15,
           "minimum": 1,
           "type": "integer"
         },
@@ -489,21 +427,12 @@
     },
     "UpdateV3Input": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "expectedRevision": {
-              "maximum": 9.007199254740991e+15
-            }
-          }
-        }
-      ],
       "properties": {
         "content": {
           "type": "string"
         },
         "expectedRevision": {
-          "maximum": 18446744073709551615,
+          "maximum": 9.007199254740991e+15,
           "minimum": 1,
           "type": "integer"
         },
@@ -522,20 +451,9 @@
     },
     "UpdateV3Output": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "content": {
-              "maxLength": 4096
-            },
-            "revision": {
-              "maximum": 9.007199254740991e+15
-            }
-          }
-        }
-      ],
       "properties": {
         "content": {
+          "maxLength": 4096,
           "pattern": "\\S",
           "type": "string"
         },
@@ -563,7 +481,7 @@
           "type": "string"
         },
         "revision": {
-          "maximum": 18446744073709551615,
+          "maximum": 9.007199254740991e+15,
           "minimum": 1,
           "type": "integer"
         },

@@ -81,18 +81,10 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "body": {
-                "maxLength": 65536
-              }
-            }
-          }
-        ],
         "properties": {
           "body": {
             "description": "Comment text in Markdown.",
+            "maxLength": 65536,
             "minLength": 1,
             "type": "string"
           },
@@ -162,18 +154,6 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "body": {
-                "maxLength": 65536
-              },
-              "title": {
-                "maxLength": 256
-              }
-            }
-          }
-        ],
         "properties": {
           "assignees": {
             "description": "GitHub usernames to assign. Omit for none.",
@@ -184,6 +164,7 @@
           },
           "body": {
             "description": "Issue description in Markdown. Omit to leave it empty.",
+            "maxLength": 65536,
             "type": "string"
           },
           "labels": {
@@ -201,6 +182,7 @@
           },
           "title": {
             "description": "Issue title.",
+            "maxLength": 256,
             "minLength": 1,
             "type": "string"
           }
@@ -296,18 +278,10 @@
         "$defs": {
           "InlineComment": {
             "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "body": {
-                    "maxLength": 65536
-                  }
-                }
-              }
-            ],
             "properties": {
               "body": {
                 "description": "Comment text in Markdown.",
+                "maxLength": 65536,
                 "minLength": 1,
                 "type": "string"
               },
@@ -484,18 +458,6 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "body": {
-                "maxLength": 65536
-              },
-              "title": {
-                "maxLength": 256
-              }
-            }
-          }
-        ],
         "properties": {
           "base": {
             "description": "Branch to merge the changes into, such as main.",
@@ -505,6 +467,7 @@
           },
           "body": {
             "description": "Pull request description in Markdown. Omit to leave it empty.",
+            "maxLength": 65536,
             "type": "string"
           },
           "draft": {
@@ -534,6 +497,7 @@
           },
           "title": {
             "description": "Pull request title.",
+            "maxLength": 256,
             "minLength": 1,
             "type": "string"
           }
@@ -2129,25 +2093,15 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "commitMessage": {
-                "maxLength": 65536
-              },
-              "commitTitle": {
-                "maxLength": 256
-              }
-            }
-          }
-        ],
         "properties": {
           "commitMessage": {
             "description": "Message of the merge or squash commit. Omit to use GitHub's default.",
+            "maxLength": 65536,
             "type": "string"
           },
           "commitTitle": {
             "description": "Title of the merge or squash commit. Omit to use GitHub's default.",
+            "maxLength": 256,
             "type": "string"
           },
           "headSha": {
@@ -2348,18 +2302,10 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "body": {
-                "maxLength": 65536
-              }
-            }
-          }
-        ],
         "properties": {
           "body": {
             "description": "Reply text in Markdown.",
+            "maxLength": 65536,
             "minLength": 1,
             "type": "string"
           },
@@ -3057,18 +3003,10 @@
         "$defs": {
           "InlineComment": {
             "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "body": {
-                    "maxLength": 65536
-                  }
-                }
-              }
-            ],
             "properties": {
               "body": {
                 "description": "Comment text in Markdown.",
+                "maxLength": 65536,
                 "minLength": 1,
                 "type": "string"
               },
@@ -3118,18 +3056,10 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "body": {
-                "maxLength": 65536
-              }
-            }
-          }
-        ],
         "properties": {
           "body": {
             "description": "Review summary in Markdown. Required for REQUEST_CHANGES and COMMENT.",
+            "maxLength": 65536,
             "type": "string"
           },
           "comments": {
@@ -3222,18 +3152,10 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "body": {
-                "maxLength": 65536
-              }
-            }
-          }
-        ],
         "properties": {
           "body": {
             "description": "New comment text in Markdown. It replaces the current text.",
+            "maxLength": 65536,
             "minLength": 1,
             "type": "string"
           },
@@ -3303,18 +3225,6 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "body": {
-                "maxLength": 65536
-              },
-              "title": {
-                "maxLength": 256
-              }
-            }
-          }
-        ],
         "properties": {
           "assignees": {
             "description": "Replacement usernames; an empty list removes all. Omit to keep the current ones.",
@@ -3325,6 +3235,7 @@
           },
           "body": {
             "description": "New description in Markdown; an empty string clears it. Omit to keep it.",
+            "maxLength": 65536,
             "type": "string"
           },
           "duplicateIssueId": {
@@ -3372,6 +3283,7 @@
           },
           "title": {
             "description": "New title. Omit to keep the current one.",
+            "maxLength": 256,
             "minLength": 1,
             "type": "string"
           }
@@ -3466,18 +3378,10 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "body": {
-                "maxLength": 65536
-              }
-            }
-          }
-        ],
         "properties": {
           "body": {
             "description": "New comment text in Markdown. It replaces the current text.",
+            "maxLength": 65536,
             "minLength": 1,
             "type": "string"
           },

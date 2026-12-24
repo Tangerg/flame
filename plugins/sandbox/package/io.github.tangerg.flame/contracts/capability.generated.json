@@ -6,27 +6,16 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "script": {
-                "maxLength": 65536
-              },
-              "timeoutMillis": {
-                "maximum": 30000
-              }
-            }
-          }
-        ],
         "properties": {
           "script": {
             "description": "Self-contained /bin/sh script, up to 64 KiB. Include any input data it needs.",
+            "maxLength": 65536,
             "minLength": 1,
             "type": "string"
           },
           "timeoutMillis": {
             "description": "Time limit in milliseconds, from 1 to 30000. The script stops when the time runs out.",
-            "maximum": 9223372036854775807,
+            "maximum": 30000,
             "minimum": 1,
             "type": "integer"
           }

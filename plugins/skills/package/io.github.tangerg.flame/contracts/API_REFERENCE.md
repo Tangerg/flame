@@ -1,6 +1,6 @@
-# Feature operations
+# `flame.skill-learning.v2`
 
-Generated from the feature's Go-owned method contracts.
+Contract digest: `4397606fba9c00747c57674abc592779db6a807d99eb3be19b3784a218928f65`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -13,7 +13,3 @@ Generated from the feature's Go-owned method contracts.
 | `flame.skills/propose.v1` | command | installation | Stage a reviewed library draft under its immutable originating command. |
 | `flame.skills/reject.v1` | command | installation | Withdraw an exact pending proposal before approval. |
 | `flame.skills/reviews.v1` | query | installation | List outstanding proposal commands in the admitted libraries, including publications awaiting confirmation. |
-
-Capability `flame.skill-learning.v2` exposes the declared methods. The published contract digest is `4397606fba9c00747c57674abc592779db6a807d99eb3be19b3784a218928f65`.
-
-`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.75de60a913de81ef1ba5ba722afa9c66038704909038c6c15f7330f191eb40b6",
+  "protocolVersion": "flame.rpc.719cee8beb28ff9fd4be111c25139b61f523b4668bf7efce175c710b48fb4642",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -13,6 +13,9 @@
     "AcquireComponentRequest": {
       "type": "object",
       "properties": {
+        "command": {
+          "$ref": "#/$defs/PluginBrowserCommandID"
+        },
         "componentId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9._-]{0,63}$"
@@ -39,6 +42,7 @@
       },
       "unevaluatedProperties": false,
       "required": [
+        "command",
         "componentId",
         "context",
         "installationId",
@@ -9195,6 +9199,24 @@
         "owner"
       ]
     },
+    "PluginBrowserCommandID": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "slot",
+        "turn"
+      ]
+    },
     "PluginBrowserContractKind": {
       "type": "string",
       "enum": [
@@ -11639,10 +11661,6 @@
           "type": "integer",
           "minimum": 1
         },
-        "proofCapacity": {
-          "type": "integer",
-          "minimum": 1
-        },
         "protocol": {
           "type": "string",
           "minLength": 1
@@ -11655,7 +11673,6 @@
         "id",
         "maximumMessageBytes",
         "preparationCapacity",
-        "proofCapacity",
         "protocol"
       ]
     },

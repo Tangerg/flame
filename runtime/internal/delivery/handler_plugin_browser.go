@@ -28,7 +28,7 @@ func (s *Handler) openRealm(ctx context.Context, in protocol.OpenRealmRequest) (
 	return &protocol.RealmOpened{Credential: value.Credential, Realm: protocol.Realm{
 		ID: protocol.PluginBrowserRealmID(value.Realm), Protocol: framebrowser.Protocol,
 		ControlEndpoint: value.ControlEndpoint, MaximumMessageBytes: value.MaximumMessageBytes, PreparationCapacity: value.PreparationCapacity,
-		ProofCapacity: value.ProofCapacity, ComponentContract: wireBrowserContract(value.ComponentContract),
+		ComponentContract: wireBrowserContract(value.ComponentContract),
 	}}, nil
 }
 
@@ -54,7 +54,7 @@ func (s *Handler) acquireComponent(ctx context.Context, in protocol.AcquireCompo
 		return nil, err
 	}
 	value, err := s.pluginBrowser.Acquire(ctx, pluginbrowser.ComponentRequest{
-		OperationID: operation.Identity(ctx), Realm: framehost.RealmID(in.RealmID),
+		Command: framebrowser.CommandID(in.Command), Realm: framehost.RealmID(in.RealmID),
 		Installation: installation, Digest: digest, Component: component, Context: target}, parent)
 	if err != nil {
 		return nil, browserError(err)

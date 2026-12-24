@@ -8,7 +8,7 @@ require (
 	github.com/Tangerg/scope/agent v0.81.0 // indirect
 	github.com/Tangerg/scope/core v0.81.0 // indirect
 	github.com/Tangerg/scope/httpguard v0.81.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.81.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.85.0 // indirect
 	github.com/Tangerg/scope/mcp v0.81.0 // indirect
 	github.com/Tangerg/scope/models/catalog v0.81.0 // indirect
 	github.com/Tangerg/scope/otel v0.81.0 // indirect
@@ -73,7 +73,7 @@ require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.30.0
+	github.com/Tangerg/frame v0.32.0
 	golang.org/x/mod v0.44.0
 	golang.org/x/tools v0.54.0
 )

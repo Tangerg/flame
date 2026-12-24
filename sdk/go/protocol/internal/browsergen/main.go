@@ -36,7 +36,7 @@ func main() {
 func generate() ([]byte, error) {
 	collected := browserTypes{}
 	for _, root := range []reflect.Type{
-		reflect.TypeFor[framehost.RealmID](), reflect.TypeFor[frame.ContractRef](), reflect.TypeFor[framebrowser.AcquiredUse](),
+		reflect.TypeFor[framehost.RealmID](), reflect.TypeFor[frame.ContractRef](), reflect.TypeFor[framebrowser.AcquiredUse](), reflect.TypeFor[framebrowser.CommandID](),
 	} {
 		if err := collected.walk(root); err != nil {
 			return nil, err
@@ -57,6 +57,8 @@ func (types browserTypes) walk(value reflect.Type) error {
 	case reflect.Pointer, reflect.Slice:
 		return types.walk(value.Elem())
 	case reflect.Struct, reflect.String:
+	case reflect.Uint16, reflect.Uint32:
+		return nil
 	default:
 		return fmt.Errorf("unsupported browser protocol kind: %s", value)
 	}

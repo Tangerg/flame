@@ -1,6 +1,6 @@
-# Feature operations
+# `flame.acp.v1`
 
-Generated from the feature's Go-owned method contracts.
+Contract digest: `e8d6804211fc80bb27df1bf2ff4a6aa5e0128c2c13fda10ba0ae646338869c1c`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -12,7 +12,3 @@ Generated from the feature's Go-owned method contracts.
 | `flame.acp/open.v1` | command | installation | Restore the original native session through an advertised ACP operation. |
 | `flame.acp/permission.v1` | command | installation | Select an option from the original pending permission. |
 | `flame.acp/prompt.v1` | command | installation | Accept one prompt for the bound native session. |
-
-Capability `flame.acp.v1` exposes the declared methods. The published contract digest is `e8d6804211fc80bb27df1bf2ff4a6aa5e0128c2c13fda10ba0ae646338869c1c`.
-
-`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

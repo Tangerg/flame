@@ -1,6 +1,6 @@
-# Feature operations
+# `memory`
 
-Generated from the feature's Go-owned method contracts.
+Contract digest: `1b74ef3c3af29fca41e9c93371412fb11611cf886a15017423955db0a0dc4734`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -11,7 +11,3 @@ Generated from the feature's Go-owned method contracts.
 | `flame.memory/maintain.v2` | command | installation | Extract and curate captured conversation under the private ledger and watermark. |
 | `flame.memory/review.v3` | command | installation | Apply a human review decision to a pending memory item. |
 | `flame.memory/update.v3` | command | installation | Edit the current content or pin state of a memory item. |
-
-Capability `memory` exposes the declared methods. The published contract digest is `29bdac678d796e2b41018520ac503af8f6bd4f7031fdd8d7a531576bae5648d9`.
-
-`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

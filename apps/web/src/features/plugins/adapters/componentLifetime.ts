@@ -1,7 +1,4 @@
-import { RealmError } from "@frame/runtime/browser";
-import { mutationSettlementIsUnknown, type FlameClient } from "@flame/runtime-client";
-import type { AcquireComponentRequest } from "@flame/runtime-client/wire";
-import { closeFailure, type Lifetime, type CloseOutcome } from "@frame/sdk/lifetime";
+import { closeFailure, type Lifetime, type CloseOutcome } from "@frame/sdk";
 
 // Frame owns admission and settlement. The Runtime command owns its identity and retry.
 export function trackComponentWork<P extends Promise<unknown>>(
@@ -25,61 +22,6 @@ export function trackComponentWork<P extends Promise<unknown>>(
   return original;
 }
 
-// The owner signal survives the mount, so Frame can open the original Use even
-// if its caller disappears. A new Use would owe a second proof.
-export async function acquireComponent(
-  channel: () => FlameClient,
-  namespace: string,
-  request: AcquireComponentRequest,
-  credential: string,
-  signal: AbortSignal,
-) {
-  const idempotencyKey = crypto.randomUUID();
-  const acquire = () => channel().host.acquire(request, { credential, idempotencyKey, signal });
-  try {
-    return await acquire();
-  } catch (error) {
-    if (!mutationSettlementIsUnknown(error)) throw error;
-    try {
-      const evidence = await channel().commands.get(
-        { key: idempotencyKey, includeResult: false },
-        signal,
-      );
-      const { receipt } = evidence;
-      if (
-        evidence.key !== idempotencyKey ||
-        (receipt &&
-          (receipt.key !== idempotencyKey ||
-            receipt.scope !== namespace ||
-            receipt.method !== "host.acquire"))
-      ) {
-        throw new RealmError(
-          "contract_mismatch",
-          "control receipt does not identify the acquisition",
-        );
-      }
-      if (evidence.state === "retired" || evidence.state === "rejected") throw error;
-      if (evidence.state === "expired")
-        throw new RealmError("reload_required", "control receipt expired");
-      const original = await acquire();
-      if (
-        evidence.state === "accepted" &&
-        !receipt?.refs.some((ref) => ref.type === "Use" && ref.id === original.acquired.id)
-      ) {
-        throw new RealmError("contract_mismatch", "Frame returned a different Use");
-      }
-      return original;
-    } catch (cause) {
-      if (cause === error) throw error;
-      throw new RealmError(
-        "reload_required",
-        "the original Realm must clean up an unconfirmed acquisition",
-        { cause },
-      );
-    }
-  }
-}
-
 type Closable = { close(): Promise<CloseOutcome> };
 
 export async function releaseComponent(
@@ -88,19 +30,16 @@ export async function releaseComponent(
   mount?: Closable,
 ): Promise<void> {
   const failures: unknown[] = [];
-  async function close(label: string, owner: Closable) {
+  async function close(owner: Closable) {
     try {
-      const outcome = await owner.close();
-      const failure = closeFailure(outcome);
-      if (failure) {
-        failures.push(new Error(`${label}: ${JSON.stringify(outcome)}`, { cause: failure }));
-      }
+      const failure = closeFailure(await owner.close());
+      if (failure) failures.push(failure);
     } catch (error) {
       failures.push(error);
     }
   }
-  if (mount) await close("component mount", mount);
-  await close("component use", use);
+  if (mount) await close(mount);
+  await close(use);
   try {
     await flush();
   } catch (error) {

@@ -88,7 +88,7 @@ func (c constraintCarrier) carries(value reflect.Type) bool {
 	case arrayCarrier:
 		return value.Kind() == reflect.Slice
 	case numberCarrier:
-		return slices.Contains([]reflect.Kind{reflect.Int, reflect.Int64, reflect.Uint64, reflect.Float64}, value.Kind())
+		return slices.Contains([]reflect.Kind{reflect.Int, reflect.Int64, reflect.Uint32, reflect.Uint64, reflect.Float64}, value.Kind())
 	case signedNumberCarrier:
 		return slices.Contains([]reflect.Kind{reflect.Int, reflect.Int64, reflect.Float64}, value.Kind())
 	default:

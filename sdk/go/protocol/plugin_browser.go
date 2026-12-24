@@ -16,7 +16,6 @@ type Realm struct {
 	Protocol            string                   `json:"protocol"`
 	ControlEndpoint     string                   `json:"controlEndpoint"`
 	MaximumMessageBytes int                      `json:"maximumMessageBytes"`
-	ProofCapacity       int                      `json:"proofCapacity"`
 	PreparationCapacity int                      `json:"preparationCapacity"`
 	ComponentContract   PluginBrowserContractRef `json:"componentContract"`
 }
@@ -40,10 +39,13 @@ type ComponentContext struct {
 
 type AcquireComponentRequest struct {
 	ReleaseID
-	RealmID     PluginBrowserRealmID `json:"realmId"`
-	ComponentID string               `json:"componentId"`
-	Context     ComponentContext     `json:"context"`
-	ParentUseID string               `json:"parentUseId,omitempty"`
+	RealmID PluginBrowserRealmID `json:"realmId"`
+	// Command is the one that the browser Runtime of the Realm issued for this
+	// acquisition. That Runtime withdraws it when no answer arrives.
+	Command     PluginBrowserCommandID `json:"command"`
+	ComponentID string                 `json:"componentId"`
+	Context     ComponentContext       `json:"context"`
+	ParentUseID string                 `json:"parentUseId,omitempty"`
 }
 
 // Use holds what the Runtime decided about an acquisition. Its caller already

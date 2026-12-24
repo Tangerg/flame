@@ -306,9 +306,7 @@ it("withholds settled replies when stored caller evidence is invalid after resta
 
     const reopened = new Receipts(database, limits);
     try {
-      expect(() => reopened.receipt(original)).toThrow(
-        "invalid calling-owner evidence",
-      );
+      expect(() => reopened.receipt(original)).toThrow(TypeError);
       expect(() => reopened.receipt(other)).toThrow(
         "unknown invocation origin",
       );

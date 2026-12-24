@@ -16,8 +16,8 @@ it("flushes available proofs and reports both pending owners and transport failu
   );
   await expect(release).rejects.toMatchObject({
     errors: [
-      { cause: { code: "close_unconfirmed", cause: { pending: ["reader"] } } },
-      { cause: { code: "close_unconfirmed", cause: { status: "unconfirmed" } } },
+      { code: "close_unconfirmed", cause: { pending: ["reader"] } },
+      { code: "close_unconfirmed", cause: { status: "unconfirmed" } },
       flushFailure,
     ],
   });
@@ -31,10 +31,8 @@ it("reports diagnostics when a component has proved release", async () => {
   await expect(releaseComponent(use, async () => {})).rejects.toMatchObject({
     errors: [
       {
-        cause: {
-          code: "close_failed",
-          cause: { status: "released", failures: [{ phase: "cleanup" }] },
-        },
+        code: "close_failed",
+        cause: { status: "released", failures: [{ phase: "cleanup" }] },
       },
     ],
   });

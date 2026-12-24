@@ -14,18 +14,9 @@
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "protectedPhraseCount": {
-                "maximum": 32
-              }
-            }
-          }
-        ],
         "properties": {
           "protectedPhraseCount": {
-            "maximum": 9223372036854775807,
+            "maximum": 32,
             "minimum": 0,
             "type": "integer"
           },
@@ -48,15 +39,6 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "phrases": {
-                "maxItems": 32
-              }
-            }
-          }
-        ],
         "properties": {
           "expectedRevision": {
             "maximum": 9223372036854775807,
@@ -67,6 +49,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 32,
             "type": "array"
           }
         },
@@ -81,18 +64,9 @@
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "protectedPhraseCount": {
-                "maximum": 32
-              }
-            }
-          }
-        ],
         "properties": {
           "protectedPhraseCount": {
-            "maximum": 9223372036854775807,
+            "maximum": 32,
             "minimum": 0,
             "type": "integer"
           },

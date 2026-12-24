@@ -1,6 +1,6 @@
-# Feature operations
+# `flame.deliverables.v1`
 
-Generated from the feature's Go-owned method contracts.
+Contract digest: `852052d090343862cf631d6e5e23896e09a561850a60357517dff7fcee9bde43`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -37,7 +37,3 @@ Generated from the feature's Go-owned method contracts.
 | `flame.deliverables/update-cells.v1` | command | installation | Copy reviewed cell results from an exact current workbook revision in the same project into an unchanged workbook. Preserve the source and target addresses with this edit. |
 | `flame.deliverables/upload.v1` | command | installation | Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read. |
 | `flame.deliverables/uploads.v1` | query | installation | Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume. |
-
-Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `852052d090343862cf631d6e5e23896e09a561850a60357517dff7fcee9bde43`.
-
-`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

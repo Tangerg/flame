@@ -6,6 +6,7 @@ import { componentExport } from "@flame/component-sdk/runtime-profile";
 import {
   PROTOCOL,
   type AcquiredUse,
+  type CommandID,
   type ExitScope,
   type LocalPlan,
   type Poll,
@@ -49,7 +50,6 @@ export async function createCompositionTransport(
     protocol: PROTOCOL,
     controlEndpoint: new URL("/lab/composition-control", location.origin).href,
     maximumMessageBytes: 1 << 20,
-    proofCapacity: 128,
     preparationCapacity: 64,
     componentContract: {
       name: "io.github.tangerg.flame/component",
@@ -80,6 +80,7 @@ export async function createCompositionTransport(
   };
   const prepared = Promise.withResolvers<ReadyReport>();
   const uses = new Map<string, AcquiredUse>();
+  const grantedUse = ({ slot, turn }: CommandID) => `${slot}.${turn}`;
   let preparation: "idle" | "pending" | "ready" | "retired" = "idle";
   let sealed = false;
   let revision = 1;
@@ -117,7 +118,6 @@ export async function createCompositionTransport(
       acquire: async (request, options) => {
         if (request.realmId !== session.id || options.credential !== credential)
           throw new Error("composition fixture authority differs");
-        const operationId = options.idempotencyKey;
         if (sealed) throw new Error("composition fixture realm is closed");
         requireSource(request);
         if (preparation === "retired") throw new Error("composition fixture execution is retired");
@@ -128,7 +128,7 @@ export async function createCompositionTransport(
         const report = await prepared.promise;
         if (sealed) throw new Error("composition fixture realm is closed");
         const acquired = {
-          id: operationId,
+          id: grantedUse(request.command),
           owner: {
             executionId: plan.executionId,
             ...(request.parentUseId ? { useId: request.parentUseId } : {}),
@@ -210,6 +210,9 @@ export async function createCompositionTransport(
       case "ready":
         preparation = "ready";
         prepared.resolve(request as ReadyReport);
+        break;
+      case "withdraw":
+        uses.delete(grantedUse(request as CommandID));
         break;
       case "prove": {
         const { useId } = request as ExitScope;

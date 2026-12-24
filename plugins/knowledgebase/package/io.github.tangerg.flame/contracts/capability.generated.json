@@ -279,15 +279,6 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "text": {
-                "maxLength": 131072
-              }
-            }
-          }
-        ],
         "properties": {
           "expectedRevision": {
             "maximum": 9223372036854775807,
@@ -310,6 +301,7 @@
             "type": "string"
           },
           "text": {
+            "maxLength": 131072,
             "type": "string"
           }
         },
@@ -408,15 +400,6 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "id": {
-                "maxLength": 128
-              }
-            }
-          }
-        ],
         "properties": {
           "expectedRevision": {
             "maximum": 9223372036854775807,
@@ -424,6 +407,7 @@
             "type": "integer"
           },
           "id": {
+            "maxLength": 128,
             "minLength": 1,
             "type": "string"
           }
@@ -478,15 +462,6 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "firstPageText": {
-                "maxLength": 131072
-              }
-            }
-          }
-        ],
         "properties": {
           "expectedRevision": {
             "maximum": 9223372036854775807,
@@ -494,6 +469,7 @@
             "type": "integer"
           },
           "firstPageText": {
+            "maxLength": 131072,
             "type": "string"
           },
           "id": {
@@ -605,26 +581,9 @@
         "$defs": {
           "Content": {
             "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "id": {
-                    "maxLength": 128
-                  },
-                  "source": {
-                    "maxLength": 2048
-                  },
-                  "text": {
-                    "maxLength": 131072
-                  },
-                  "title": {
-                    "maxLength": 256
-                  }
-                }
-              }
-            ],
             "properties": {
               "id": {
+                "maxLength": 128,
                 "minLength": 1,
                 "type": "string"
               },
@@ -632,14 +591,17 @@
                 "type": "string"
               },
               "source": {
+                "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
               },
               "text": {
+                "maxLength": 131072,
                 "minLength": 1,
                 "type": "string"
               },
               "title": {
+                "maxLength": 256,
                 "minLength": 1,
                 "type": "string"
               }
@@ -1834,17 +1796,9 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "id": {
-                "maxLength": 128
-              }
-            }
-          }
-        ],
         "properties": {
           "id": {
+            "maxLength": 128,
             "minLength": 1,
             "type": "string"
           },
@@ -1988,15 +1942,6 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "id": {
-                "maxLength": 128
-              }
-            }
-          }
-        ],
         "properties": {
           "expectedRevision": {
             "maximum": 9223372036854775807,
@@ -2004,6 +1949,7 @@
             "type": "integer"
           },
           "id": {
+            "maxLength": 128,
             "minLength": 1,
             "type": "string"
           }
@@ -2100,21 +2046,9 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "allOf": [
-          {
-            "properties": {
-              "limit": {
-                "maximum": 8
-              },
-              "query": {
-                "maxLength": 4096
-              }
-            }
-          }
-        ],
         "properties": {
           "limit": {
-            "maximum": 9223372036854775807,
+            "maximum": 8,
             "minimum": 1,
             "type": "integer"
           },
@@ -2122,6 +2056,7 @@
             "type": "string"
           },
           "query": {
+            "maxLength": 4096,
             "minLength": 1,
             "type": "string"
           }

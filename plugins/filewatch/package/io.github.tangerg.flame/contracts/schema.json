@@ -72,26 +72,9 @@
     },
     "ConfigureV1InputDraft": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "instructions": {
-              "maxLength": 16384
-            },
-            "paths": {
-              "maxItems": 32
-            },
-            "title": {
-              "maxLength": 200
-            },
-            "workspace": {
-              "maxLength": 4096
-            }
-          }
-        }
-      ],
       "properties": {
         "instructions": {
+          "maxLength": 16384,
           "minLength": 1,
           "type": "string"
         },
@@ -103,6 +86,7 @@
           "items": {
             "type": "string"
           },
+          "maxItems": 32,
           "minItems": 1,
           "type": "array",
           "uniqueItems": true
@@ -121,10 +105,12 @@
           "type": "string"
         },
         "title": {
+          "maxLength": 200,
           "minLength": 1,
           "type": "string"
         },
         "workspace": {
+          "maxLength": 4096,
           "minLength": 1,
           "type": "string"
         },
@@ -161,26 +147,9 @@
     },
     "ConfigureV1OutputDraft": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "instructions": {
-              "maxLength": 16384
-            },
-            "paths": {
-              "maxItems": 32
-            },
-            "title": {
-              "maxLength": 200
-            },
-            "workspace": {
-              "maxLength": 4096
-            }
-          }
-        }
-      ],
       "properties": {
         "instructions": {
+          "maxLength": 16384,
           "minLength": 1,
           "type": "string"
         },
@@ -192,6 +161,7 @@
           "items": {
             "type": "string"
           },
+          "maxItems": 32,
           "minItems": 1,
           "type": "array",
           "uniqueItems": true
@@ -210,10 +180,12 @@
           "type": "string"
         },
         "title": {
+          "maxLength": 200,
           "minLength": 1,
           "type": "string"
         },
         "workspace": {
+          "maxLength": 4096,
           "minLength": 1,
           "type": "string"
         },
@@ -278,26 +250,9 @@
     },
     "EventV1OutputDraft": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "instructions": {
-              "maxLength": 16384
-            },
-            "paths": {
-              "maxItems": 32
-            },
-            "title": {
-              "maxLength": 200
-            },
-            "workspace": {
-              "maxLength": 4096
-            }
-          }
-        }
-      ],
       "properties": {
         "instructions": {
+          "maxLength": 16384,
           "minLength": 1,
           "type": "string"
         },
@@ -309,6 +264,7 @@
           "items": {
             "type": "string"
           },
+          "maxItems": 32,
           "minItems": 1,
           "type": "array",
           "uniqueItems": true
@@ -327,10 +283,12 @@
           "type": "string"
         },
         "title": {
+          "maxLength": 200,
           "minLength": 1,
           "type": "string"
         },
         "workspace": {
+          "maxLength": 4096,
           "minLength": 1,
           "type": "string"
         },
@@ -399,26 +357,9 @@
     },
     "GetV1OutputDraft": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "instructions": {
-              "maxLength": 16384
-            },
-            "paths": {
-              "maxItems": 32
-            },
-            "title": {
-              "maxLength": 200
-            },
-            "workspace": {
-              "maxLength": 4096
-            }
-          }
-        }
-      ],
       "properties": {
         "instructions": {
+          "maxLength": 16384,
           "minLength": 1,
           "type": "string"
         },
@@ -430,6 +371,7 @@
           "items": {
             "type": "string"
           },
+          "maxItems": 32,
           "minItems": 1,
           "type": "array",
           "uniqueItems": true
@@ -448,10 +390,12 @@
           "type": "string"
         },
         "title": {
+          "maxLength": 200,
           "minLength": 1,
           "type": "string"
         },
         "workspace": {
+          "maxLength": 4096,
           "minLength": 1,
           "type": "string"
         },

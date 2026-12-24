@@ -21,7 +21,6 @@ type Session struct {
 	Credential          string
 	ControlEndpoint     string
 	MaximumMessageBytes int
-	ProofCapacity       int
 	PreparationCapacity int
 	ComponentContract   frame.ContractRef
 }
@@ -34,7 +33,7 @@ type OpenRequest struct {
 
 type ComponentRequest struct {
 	Context      ComponentContext
-	OperationID  string
+	Command      framebrowser.CommandID
 	Realm        framehost.RealmID
 	Installation identity.InstallationID
 	Digest       framevalue.Digest

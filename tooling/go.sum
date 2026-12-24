@@ -1,7 +1,7 @@
 github.com/Microsoft/go-winio v0.6.4 h1:kJF2pamtYCWXf0xAT8sAkwKC0pMl2HYBrRPHAqyUc+g=
 github.com/Microsoft/go-winio v0.6.4/go.mod h1:1xl5JXG4ze/m74GH6Dc4Mwxfc3VL5siRVQjIAlHH07U=
-github.com/Tangerg/frame v0.30.0 h1:09+iqhclvqlrKyyV5RcXs+UNQOzbZTeeIFd7Rh3BOow=
-github.com/Tangerg/frame v0.30.0/go.mod h1:HhYg5h6+Rr3Gk+CYEufPUinZ9DmGfvUf1W4PqxR6olo=
+github.com/Tangerg/frame v0.32.0 h1:DSPii6FM8vVZGlhRuh3nWsHz2Ul16p3M6dbuKbPe2+k=
+github.com/Tangerg/frame v0.32.0/go.mod h1:aFoMN7m20LFMHiIjAWQ7I6igiKPJkCx/OmsyJPIheJY=
 github.com/Tangerg/go-sdk v1.9.1-scope.14 h1:SYSL8RwAFEF7e17ymd5i9UrKywLHmj4af+H1HKfwTXI=
 github.com/Tangerg/go-sdk v1.9.1-scope.14/go.mod h1:6iISSllrgm0OOelB4PbBDq9KAnZlzzZDv2lLhOUCJzE=
 github.com/Tangerg/scope/agent v0.81.0 h1:IdnyNnSKOYAF2F97xvFfqqPlGJVn9dFz/KsTwmxLDoI=
@@ -10,8 +10,8 @@ github.com/Tangerg/scope/core v0.81.0 h1:UEmAIThUlNy549aJvfpWMus5PeijDzGgLfz3o3d
 github.com/Tangerg/scope/core v0.81.0/go.mod h1:rsOZJLtjOsF31jWflasANXxPU+LauRHA8/kfitjrSEw=
 github.com/Tangerg/scope/httpguard v0.81.0 h1:gpD2wQPIYJ3oXxcmnu/LpDychcAHj5Lds6NOrvWyV0c=
 github.com/Tangerg/scope/httpguard v0.81.0/go.mod h1:qHbuX2jv84sISiOiQpYisHJ1kw5FUJZgIifvBIUiHaw=
-github.com/Tangerg/scope/jsonschema v0.81.0 h1:7jv9Peo2o8sRY6Sr3s/msYFjqPnrdtKHUm6KqUrgIx0=
-github.com/Tangerg/scope/jsonschema v0.81.0/go.mod h1:9qwpyRpcPfp/2CkASHrKC8Is7Yv7LIAh3p4frIv7wcI=
+github.com/Tangerg/scope/jsonschema v0.85.0 h1:P4TRbgaTLbgEZaF2l1GQ9pDlR3Qx1vVfWMXptYJoon0=
+github.com/Tangerg/scope/jsonschema v0.85.0/go.mod h1:9qwpyRpcPfp/2CkASHrKC8Is7Yv7LIAh3p4frIv7wcI=
 github.com/Tangerg/scope/mcp v0.81.0 h1:xxyn8ki/rCXvgacnYYQta5AcBKoZ0ENkyvVBjb8qcJw=
 github.com/Tangerg/scope/mcp v0.81.0/go.mod h1:S9GgEyZj/JTM7W9t5GwGKK86QF+KwBIvf6vPC1eT7pU=
 github.com/Tangerg/scope/models/catalog v0.81.0 h1:ZI5Sz0paEZxKCnqzUFwSHW+Nc7EzeV2IkmN6Wy1XeO4=

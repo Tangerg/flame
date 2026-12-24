@@ -1,6 +1,6 @@
-# Feature operations
+# `flame.filewatch.v1`
 
-Generated from the feature's Go-owned method contracts.
+Contract digest: `2b0581b5d0c7f42db704a564c1649318df405a90cf122457afbfe10fa09f46a8`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -9,7 +9,3 @@ Generated from the feature's Go-owned method contracts.
 | `flame.filewatch/events.v1` | query | installation | Read at most 256 retained observation headers, newest first. Accepted means core confirmed the captured Run opening, not that execution completed. Pending intents are never pruned. |
 | `flame.filewatch/get.v1` | query | installation | Read this installation's single persistent file trigger and configuration revision. |
 | `flame.filewatch/status.v1` | query | installation | Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm; accepted dispatch intents continue reconciliation. |
-
-Capability `flame.filewatch.v1` exposes the declared methods. The published contract digest is `3c680d722c029a6be18a63f0e3c87589b10242770aaab288d93a869d8f01c900`.
-
-`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

@@ -133,15 +133,6 @@
     },
     "ReviewsUpdateInput": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "id": {
-              "maxLength": 128
-            }
-          }
-        }
-      ],
       "properties": {
         "expectedRevision": {
           "maximum": 9223372036854775807,
@@ -149,6 +140,7 @@
           "type": "integer"
         },
         "id": {
+          "maxLength": 128,
           "type": "string"
         },
         "status": {

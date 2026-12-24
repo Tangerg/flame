@@ -56,7 +56,7 @@ func (r *poMCPRuntime) requireComponentModule(asset protocol.PluginAssetRequest)
 	default:
 		t.Fatalf("unexpected module scope %s", target.Scope)
 	}
-	request := protocol.AcquireComponentRequest{ReleaseID: asset.ReleaseID, RealmID: opened.Realm.ID, ComponentID: asset.ComponentID, Context: target}
+	request := protocol.AcquireComponentRequest{ReleaseID: asset.ReleaseID, RealmID: opened.Realm.ID, ComponentID: asset.ComponentID, Context: target, Command: protocol.PluginBrowserCommandID{Turn: 1}}
 	if _, err := client.AcquireComponent(ctx, request, command()); !errors.Is(err, protocol.ErrRealmInvalid) {
 		t.Fatalf("acquired without original credential: %v", err)
 	}

@@ -19,7 +19,7 @@
     "@flame/icons": "*",
     "@flame/runtime-client": "*",
     "@flame/ui": "*",
-    "@frame/sdk": "https://github.com/Tangerg/frame/releases/download/v0.30.0/frame-sdk-0.30.0.tgz",
+    "@frame/sdk": "https://github.com/Tangerg/frame/releases/download/v0.32.0/frame-sdk-0.32.0.tgz",
     "@js-temporal/polyfill": "^0.5.1",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@pierre/diffs": "1.7.3",

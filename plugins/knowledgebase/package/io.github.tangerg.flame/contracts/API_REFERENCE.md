@@ -1,6 +1,6 @@
-# Feature operations
+# `flame.knowledgebase.v1`
 
-Generated from the feature's Go-owned method contracts.
+Contract digest: `2ee190a7ea10e5dfd038a530cb87ece3bdf70d15baa60fe74e2c81b3b7711813`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -20,7 +20,3 @@ Generated from the feature's Go-owned method contracts.
 | `flame.knowledgebase/read.v2` | query | installation | Inspect an original at the current or retained revision. Omit page and range for the overview and extraction gaps. Specify a page or a range of numbered lines within one page for text. A range can select inclusive Unicode code-point columns on one line. |
 | `flame.knowledgebase/reindex.v1` | command | installation | Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role. |
 | `flame.knowledgebase/search.v2` | query | installation | Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller. |
-
-Capability `flame.knowledgebase.v1` exposes the declared methods. The published contract digest is `3eb1b7f691d870741f961c25cb811c323da5df9a70cd0122b912e1bb7604ed61`.
-
-`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

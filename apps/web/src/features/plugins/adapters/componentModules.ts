@@ -42,7 +42,7 @@ import {
   type ComponentAcquisition,
   type SourceComponent,
 } from "@/features/plugins/adapters/NativeComponentMount";
-import { acquireComponent, releaseComponent } from "./componentLifetime";
+import { releaseComponent } from "./componentLifetime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 export interface LoadedComponent {
@@ -157,7 +157,6 @@ export class ComponentModules {
 
   observeHost(host: RuntimeConnectionGeneration | null): void {
     const previous = this.reloadRequired();
-    this.#runtime?.disconnect();
     if (host) this.#selectedHost = host;
     if (previous !== this.reloadRequired()) this.#announceReload();
     // An admitted Realm can owe exit proofs even when no component is mounted.
@@ -211,7 +210,6 @@ export class ComponentModules {
     if (this.#attachedGeneration === generation) return;
     this.#connection = this.#bootstrap
       .run(async (signal) => {
-        this.#runtime?.disconnect();
         let rpc = preceding;
         if (!rpc || rpc.generation !== generation) {
           const client = await this.#openClient(generation);
@@ -253,7 +251,6 @@ export class ComponentModules {
               this.#session = resumed;
               return this.#transport(resumed, rpc.generation);
             },
-            proofCapacity: session.proofCapacity,
             load: async (plan, owner, modules) => {
               const { unit } = plan;
               assertComponentPlan(unit, contract.ref);
@@ -454,36 +451,24 @@ export class ComponentModules {
       let admitted!: AdmittedUse;
       const use = await this.#bootstrap
         .run((owner) =>
-          runtime.acquireFrom(async (signal) => {
-            admitted = await acquireComponent(
-              () => {
-                if (
-                  this.#phase !== "active" ||
-                  this.#rpc !== rpc ||
-                  this.#addressDisplaced(rpc.generation)
-                ) {
-                  throw new RealmError(
-                    "unavailable",
-                    "component admission requires its original Host channel",
-                  );
-                }
-                return rpc.client;
-              },
-              rpc.generation.storeNamespace,
-              intent,
-              credential,
-              signal,
+          runtime.acquireFrom(async (command, signal) => {
+            if (
+              this.#phase !== "active" ||
+              this.#rpc !== rpc ||
+              this.#addressDisplaced(rpc.generation)
+            )
+              throw new RealmError(
+                "unavailable",
+                "component admission requires its original Host channel",
+              );
+            admitted = await rpc.client.host.acquire(
+              { ...intent, command },
+              { credential, idempotencyKey: crypto.randomUUID(), signal },
             );
             return admitted.acquired;
           }, owner),
         )
         .catch((error: unknown) => {
-          if (
-            error instanceof RealmError &&
-            error.code === "reload_required" &&
-            this.#phase === "active"
-          )
-            this.#changePhase("reloadRequired");
           // The Host sees a cancelled setup. Only the browser can observe the retired module.
           if (this.#phase === "reloadRequired" && isErrorType(error, "binding_stale"))
             throw new RealmError(
@@ -521,10 +506,10 @@ export class ComponentModules {
           ...componentRuntime(delegate, admitted.context),
           reference: objects[0]!,
           contract,
-          flush: () => runtime.flushProofs(),
+          flush: () => runtime.flush(),
         };
       } catch (error) {
-        await releaseComponent(use, () => runtime.flushProofs()).catch(this.report);
+        await releaseComponent(use, () => runtime.flush()).catch(this.report);
         throw error;
       }
     };

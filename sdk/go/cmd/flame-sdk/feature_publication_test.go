@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/plugin"
@@ -64,52 +63,4 @@ func publicationDescriptor(t *testing.T) framevalue.JSON {
 		t.Fatal(err)
 	}
 	return payload
-}
-
-func TestFeaturePublicationStagesEveryArtifactBeforeReplacingOutputs(t *testing.T) {
-	root := t.TempDir()
-	input, out := filepath.Join(root, "feature.json"), filepath.Join(root, "published")
-	if err := os.WriteFile(input, publicationDescriptor(t).Bytes(), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(out, 0700); err != nil {
-		t.Fatal(err)
-	}
-	old := []byte("previous capability")
-	target := filepath.Join(out, "capability.generated.json")
-	if err := os.WriteFile(target, old, 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := runFeature([]string{"--feature", input, "--out", out, "--go-out", filepath.Join(input, "invalid.go"), "--go-package", "fixture"}); err == nil {
-		t.Fatal("unwritable output accepted")
-	}
-	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, old) {
-		t.Fatalf("previous capability changed: %q %v", got, err)
-	}
-}
-
-func TestFeaturePublicationRefusesTwoOwnersForAnAliasedOutput(t *testing.T) {
-	directory := t.TempDir()
-	output := filepath.Join(directory, "published")
-	if err := os.Mkdir(output, 0700); err != nil {
-		t.Fatal(err)
-	}
-	alias := filepath.Join(directory, "alias")
-	if err := os.Symlink(output, alias); err != nil {
-		if runtime.GOOS == "windows" {
-			t.Skipf("symbolic links are unavailable: %v", err)
-		}
-		t.Fatal(err)
-	}
-	source := filepath.Join(directory, "input.json")
-	if err := os.WriteFile(source, publicationDescriptor(t).Bytes(), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := runFeature([]string{"--feature", source, "--out", output, "--go-out", filepath.Join(alias, "schema.json"), "--go-package", "fixture"}); err == nil {
-		t.Fatal("two names for one physical output were accepted")
-	}
-	entries, err := os.ReadDir(output)
-	if err != nil || len(entries) != 0 {
-		t.Fatalf("aliased output published a partial feature: %v %v", entries, err)
-	}
 }

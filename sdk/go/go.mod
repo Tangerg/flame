@@ -3,11 +3,11 @@ module github.com/Tangerg/flame/sdk/go
 go 1.27.5
 
 require (
-	github.com/Tangerg/frame v0.30.0
+	github.com/Tangerg/frame v0.32.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.14
 	github.com/Tangerg/scope/core v0.81.0
 	github.com/Tangerg/scope/httpguard v0.81.0
-	github.com/Tangerg/scope/jsonschema v0.81.0
+	github.com/Tangerg/scope/jsonschema v0.85.0
 	github.com/Tangerg/scope/models/catalog v0.81.0
 	github.com/Tangerg/scope/tools v0.81.0
 	github.com/Tangerg/sse v0.4.0

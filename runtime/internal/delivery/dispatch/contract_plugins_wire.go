@@ -70,11 +70,12 @@ func registerPluginValues(s *Shapes) {
 
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.OpenRealmRequest](), Constraints: []FieldConstraint{{Field: "resumeToken", Kind: ConstraintNonEmpty}, {Field: "resumeRealmId", Kind: ConstraintNonEmpty}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.AcquireComponentRequest](), Constraints: []FieldConstraint{{Field: "realmId", Kind: ConstraintNonEmpty}, {Field: "componentId", Kind: ConstraintPattern, Value: identity.DeclarationIDPattern}, {Field: "parentUseId", Kind: ConstraintNonEmpty}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginBrowserCommandID](), Constraints: []FieldConstraint{{Field: "turn", Kind: ConstraintPositive}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SealRealmRequest](), Constraints: []FieldConstraint{{Field: "realmId", Kind: ConstraintNonEmpty}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RealmOpened](), Constraints: []FieldConstraint{{Field: "credential", Kind: ConstraintNonEmpty}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Realm](), Constraints: []FieldConstraint{
 		{Field: "id", Kind: ConstraintNonEmpty}, {Field: "protocol", Kind: ConstraintNonEmpty}, {Field: "controlEndpoint", Kind: ConstraintNonEmpty},
-		{Field: "maximumMessageBytes", Kind: ConstraintPositive}, {Field: "proofCapacity", Kind: ConstraintPositive}, {Field: "preparationCapacity", Kind: ConstraintPositive},
+		{Field: "maximumMessageBytes", Kind: ConstraintPositive}, {Field: "preparationCapacity", Kind: ConstraintPositive},
 	}})
 	s.union(UnionSpec{Discriminator: "scope", GoType: typeOf[protocol.ComponentContext](), Variants: []VariantSpec{
 		{Tag: string(extension.ComponentScopeClient), Required: []string{"clientId"}},

@@ -1,6 +1,6 @@
-# Feature operations
+# `flame.github.v1`
 
-Generated from the feature's Go-owned method contracts.
+Contract digest: `60a8ec7755f08f76c01c4385149370da28d1718dc4915732fab6b24a342417c7`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -33,7 +33,3 @@ Generated from the feature's Go-owned method contracts.
 | `flame.github/update-issue.v1` | command | installation | Patch only supplied issue fields. Empty body clears it; empty labels/assignees clear their sets. Omitted fields are preserved. GitHub provides no atomic revision condition for these edits. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission. |
 | `flame.github/update-pull-request-comment.v1` | command | installation | Replace an inline PR review comment's body by its inspected comment ID. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission. |
 | `flame.github/update-review-work.v1` | command | installation | Capture the current pull request, inspect checks for a retained revision, record a finding or human decision, or change the follow setting. Following a pull request rechecks each captured revision and runs configured project checks in isolation. A local decision on a finding or its recheck does not publish a GitHub review. |
-
-Capability `flame.github.v1` exposes the declared methods. The published contract digest is `cd0d721eca47dd625235fe655106cd99c799d9e3d799c89ec7d797f568fc6924`.
-
-`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

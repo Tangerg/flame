@@ -8,15 +8,6 @@
     },
     "GetPolicyV1Output": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "rules": {
-              "maxItems": 3
-            }
-          }
-        }
-      ],
       "properties": {
         "revision": {
           "maximum": 9223372036854775807,
@@ -27,6 +18,7 @@
           "items": {
             "$ref": "#/$defs/GetPolicyV1OutputRule"
           },
+          "maxItems": 3,
           "type": "array"
         }
       },
@@ -110,15 +102,6 @@
     },
     "ReplacePolicyV1Input": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "rules": {
-              "maxItems": 3
-            }
-          }
-        }
-      ],
       "properties": {
         "expectedRevision": {
           "maximum": 9223372036854775807,
@@ -129,6 +112,7 @@
           "items": {
             "$ref": "#/$defs/ReplacePolicyV1InputRule"
           },
+          "maxItems": 3,
           "type": "array"
         }
       },
@@ -212,15 +196,6 @@
     },
     "ReplacePolicyV1Output": {
       "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "rules": {
-              "maxItems": 3
-            }
-          }
-        }
-      ],
       "properties": {
         "revision": {
           "maximum": 9223372036854775807,
@@ -231,6 +206,7 @@
           "items": {
             "$ref": "#/$defs/ReplacePolicyV1OutputRule"
           },
+          "maxItems": 3,
           "type": "array"
         }
       },

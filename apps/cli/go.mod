@@ -6,7 +6,7 @@ require (
 	github.com/Tangerg/acp v0.7.0
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.30.0
+	github.com/Tangerg/frame v0.32.0
 	github.com/Tangerg/oolong/extensions/highlight v0.28.4
 	github.com/Tangerg/oolong/extensions/latex v0.31.6
 	github.com/Tangerg/oolong/extensions/markdown v0.36.1
@@ -29,7 +29,7 @@ require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
 	github.com/Tangerg/go-sdk v1.9.1-scope.14 // indirect
 	github.com/Tangerg/scope/core v0.81.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.81.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.85.0 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect

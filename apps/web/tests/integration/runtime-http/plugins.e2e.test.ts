@@ -1067,35 +1067,41 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     30_000,
   );
 
-  it("reattaches the accepted component Use when its first response is lost", async () => {
+  it("withdraws a component Use whose grant never reached the page", async () => {
     const panel = await fixture.packageNamed("flame.schedules");
     const component = panel.release.components.find(({ id }) => id === "schedules")!;
-    const keys: (string | null)[] = [];
-    let accepted: string | undefined;
+    const asset = { ...releaseID(panel), componentId: component.id, path: component.entry };
+    const context = { scope: "client", clientId: crypto.randomUUID() } as const;
+    let losing = false;
+    let lost: Use | undefined;
     const host = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "host.acquire") return response;
-      keys.push(rpcCommandKey(init?.body));
-      if (keys.length !== 1) return response;
-      accepted = ((await response.json()) as { result: { value: Use } }).result.value.acquired.id;
+      if (!losing || new Headers(init?.headers).get(HTTP_HEADERS.method) !== "host.acquire")
+        return response;
+      losing = false;
+      lost = ((await response.json()) as { result: { value: Use } }).result.value;
       throw new Error("lost Use after host admission");
     });
     try {
-      const live = await openComponentRealm(
-        fixture,
-        { ...releaseID(panel), componentId: component.id, path: component.entry },
-        { scope: "client", clientId: crypto.randomUUID() },
-        { host },
-      );
+      const live = await openComponentRealm(fixture, asset, context, { host });
+      const uses = async () => {
+        const retained = await fixture.client.plugins
+          .retention({ realmId: live.session.id })
+          .autoPagingToArray();
+        return retained.flatMap(({ useId }) => useId ?? []);
+      };
       try {
-        expect(keys).toEqual([expect.any(String), keys[0]]);
-        expect(live.use).toBe(accepted);
-        const evidence = await host.commands.get({ key: keys[0]! });
-        expect(evidence).toMatchObject({
-          state: "accepted",
-          body: { state: "redacted", refs: [{ type: "Use", id: accepted }] },
-        });
-        expect(evidence).not.toHaveProperty("decision");
+        losing = true;
+        await expect(live.acquireChild(live.use, asset, context)).rejects.toThrow(
+          "lost Use after host admission",
+        );
+        await live.flush();
+        expect(lost?.acquired.owner.useId).toBe(live.use);
+        expect(await uses()).toEqual([live.use]);
+        const child = await live.acquireChild(live.use, asset, context);
+        expect(child.use).not.toBe(lost?.acquired.id);
+        expect((await uses()).toSorted()).toEqual([live.use, child.use].toSorted());
+        await child.close();
       } finally {
         await live.close();
       }

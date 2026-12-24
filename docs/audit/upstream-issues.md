@@ -22,24 +22,9 @@ shape and required error fields before decoding payloads. Return to the
 released SDK when upstream supports these guarantees and the MCP integration
 checks pass.
 
-## Frame browser commands after their resource ends
-
-`Bridge.AcquirePlan` and `Bridge.Publish` of Frame v0.30.0 forget an operation
-together with the resource it created. A copy of the request that arrives later
-runs again. It puts a withdrawn publication back or opens a second Use that no
-Runtime closes.
-
-Flame publishes nothing at run time. A late copy of `host.acquire` fails with
-`recovery_required`, because the new Use differs from the recorded one. That Use
-still protects its release until the document seals its realm.
-
-Remove this entry with the first Frame release that contains commit `253c8eb`.
-That release settles a lost acquisition itself, so also remove the receipt lookup
-and the repeated request from [component acquisition](../../apps/web/src/features/plugins/adapters/componentLifetime.ts).
-
 ## Frame claims of a stored release
 
-`Store.Acquire` of Frame v0.30.0 reads and hashes every file of a release before
+`Store.Acquire` of Frame v0.32.0 reads and hashes every file of a release before
 it returns the claim. Each claim repeats this, even while another one holds the
 same release. A caller that needs a single file pays for all of them: on Apple
 silicon the claim of a 66 MB release takes 31 ms, and reading one 61 KB file
@@ -55,7 +40,7 @@ that way.
 
 ## Frame copies of an executable
 
-The runner of Frame v0.30.0 writes a private copy of the executable for each
+The runner of Frame v0.32.0 writes a private copy of the executable for each
 process and removes it after the exit. macOS checks every new executable file on
 its first run, which takes longer the larger the file is. On Apple silicon the
 first run of a copy takes 0.96 s for Node (147 MB), 0.51 s for a 65 MB program and
@@ -68,8 +53,8 @@ Remove this entry when the runner reuses one verified copy per digest.
 
 ## Frame and Scope JSON Schema releases
 
-Frame v0.30.0 reads `jsonschema.ResourceURIPattern`, which Scope removed in
-`jsonschema/v0.82.0`. A module that selects Frame v0.30.0 together with Scope
+Frame v0.31.0 reads `jsonschema.ResourceURIPattern`, which Scope removed in
+`jsonschema/v0.82.0`. A module that selects Frame v0.31.0 together with Scope
 v0.82.0 or later does not compile.
 
 Runtime and the Go SDK need both, so Flame stays on Scope v0.81.0. Upgrade Scope

@@ -3,7 +3,7 @@ import { componentRuntime } from "@flame/runtime-client";
 import { componentExport } from "@flame/component-sdk/runtime-profile";
 import { defineUnit, FrameError, Service } from "@frame/sdk";
 import { connectRealm } from "@frame/runtime/browser";
-import { acquireComponent, releaseComponent } from "@/features/plugins/adapters/componentLifetime";
+import { releaseComponent } from "@/features/plugins/adapters/componentLifetime";
 import type {
   AcquireComponentRequest,
   ComponentContext,
@@ -32,7 +32,6 @@ export async function openComponentRealm(
   let controlCredential = credential;
   const delegate = (use: string) => fixture.createRuntimeClient(undefined, { credential, use });
   const realm = connectRealm({
-    proofCapacity: session.proofCapacity,
     transport: {
       endpoint: new URL(session.controlEndpoint, fixture.baseUrl).href,
       credential,
@@ -102,26 +101,27 @@ export async function openComponentRealm(
       throw new FrameError("contract_mismatch", "components declare no portable imports");
     },
   });
-  const acquire = async (request: AcquireComponentRequest, host = fixture.client) => {
+  const host = options?.host ?? fixture.client;
+  const acquire = async (request: Omit<AcquireComponentRequest, "command">) => {
     let admitted!: Use;
-    const use = await realm.acquireFrom(async (signal) => {
-      admitted = await acquireComponent(
-        () => host,
-        fixture.discovery.scope,
-        request,
-        credential,
-        signal,
+    const use = await realm.acquireFrom(async (command, signal) => {
+      admitted = await host.host.acquire(
+        { ...request, command },
+        { credential, idempotencyKey: crypto.randomUUID(), signal },
       );
       return admitted.acquired;
     }, lifetime.signal);
-    return { ...admitted, use, release: () => releaseComponent(use, () => realm.flushProofs()) };
+    return { ...admitted, use, release: () => releaseComponent(use, () => realm.flush()) };
   };
   const { installationId, release, componentId } = asset;
   try {
-    const opened = await acquire(
-      { realmId: session.id, installationId, release, componentId, context },
-      options?.host,
-    );
+    const opened = await acquire({
+      realmId: session.id,
+      installationId,
+      release,
+      componentId,
+      context,
+    });
     const { acquired } = opened;
     expect(opened.context).toEqual(context);
     const client = await fixture.openBrowserClient(
@@ -151,6 +151,7 @@ export async function openComponentRealm(
       configurations,
       credential,
       releaseUse: opened.release,
+      flush: () => realm.flush(),
       async acquireChild(
         parentUseId: string,
         asset: PluginAssetRequest,
@@ -196,14 +197,10 @@ export async function openComponentRealm(
       },
       async vanish() {
         lifetime.abort();
-        realm.disconnect();
         await client.close();
         await expect(realm.close()).rejects.toThrow();
       },
-      async finishClose() {
-        await realm.close();
-        expect(realm.pendingProofs).toHaveLength(0);
-      },
+      finishClose: () => realm.close(),
     };
   } catch (error) {
     await realm.close();

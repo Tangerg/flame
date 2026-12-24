@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.75de60a913de81ef1ba5ba722afa9c66038704909038c6c15f7330f191eb40b6` · 134 methods
+Protocol `flame.rpc.719cee8beb28ff9fd4be111c25139b61f523b4668bf7efce175c710b48fb4642` · 134 methods
 
 ## Methods
 
@@ -969,13 +969,13 @@ TypeScript validator from this single registry projection.
 | `AcquireComponentRequest` | `realmId` | `nonEmpty` |
 | `AcquireComponentRequest` | `componentId` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `AcquireComponentRequest` | `parentUseId` | `nonEmpty` |
+| `PluginBrowserCommandID` | `turn` | `positive` |
 | `SealRealmRequest` | `realmId` | `nonEmpty` |
 | `RealmOpened` | `credential` | `nonEmpty` |
 | `Realm` | `id` | `nonEmpty` |
 | `Realm` | `protocol` | `nonEmpty` |
 | `Realm` | `controlEndpoint` | `nonEmpty` |
 | `Realm` | `maximumMessageBytes` | `positive` |
-| `Realm` | `proofCapacity` | `positive` |
 | `Realm` | `preparationCapacity` | `positive` |
 | `ComponentContext` | `workspaceId` | `nonEmpty` |
 | `ComponentContext` | `sessionId` | `nonEmpty` |

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.75de60a913de81ef1ba5ba722afa9c66038704909038c6c15f7330f191eb40b6";
+export const PROTOCOL_VERSION = "flame.rpc.719cee8beb28ff9fd4be111c25139b61f523b4668bf7efce175c710b48fb4642";
 
 export const ARCHIVE_REVISION = "flame.archive.3";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -444,6 +444,7 @@ export interface Page<T> {
 export type AccessMode = "hostOwner" | "roots";
 
 export interface AcquireComponentRequest {
+  command: PluginBrowserCommandID;
   componentId: string;
   context: ComponentContext;
   installationId: string;
@@ -2154,6 +2155,11 @@ export interface PluginBrowserAcquiredUse {
   owner: PluginBrowserExitScope;
 }
 
+export interface PluginBrowserCommandID {
+  slot: number;
+  turn: number;
+}
+
 export type PluginBrowserContractKind = "service" | "point" | "event";
 
 export type PluginBrowserContractMode = "native" | "portable";
@@ -2649,7 +2655,6 @@ export interface Realm {
   id: string;
   maximumMessageBytes: number;
   preparationCapacity: number;
-  proofCapacity: number;
   protocol: string;
 }
 

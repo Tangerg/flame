@@ -27,7 +27,6 @@ type Config struct {
 	Bridge              *framebrowser.Bridge
 	Registry            *plugins.Registry
 	ControlEndpoint     string
-	ProofCapacity       int
 	PreparationCapacity int
 }
 
@@ -40,7 +39,7 @@ type Service struct {
 }
 
 func New(config Config) (*Service, error) {
-	if config.Publish == nil || config.Bridge == nil || config.Registry == nil || config.ProofCapacity < 1 || config.PreparationCapacity < 1 {
+	if config.Publish == nil || config.Bridge == nil || config.Registry == nil || config.PreparationCapacity < 1 {
 		return nil, errors.New("plugin browser: bridge, registry, invalidations and explicit transport budgets are required")
 	}
 	if !validControlEndpoint(config.ControlEndpoint) {
@@ -87,7 +86,7 @@ func (s *Service) Open(ctx context.Context, request pluginbrowser.OpenRequest) (
 		return pluginbrowser.Session{}, frame.ErrInvalid
 	}
 	s.changed()
-	return pluginbrowser.Session{Realm: credentials.Realm, Credential: credentials.Token, ControlEndpoint: s.config.ControlEndpoint, MaximumMessageBytes: int(credentials.MaxMessageBytes), ProofCapacity: s.config.ProofCapacity, PreparationCapacity: s.config.PreparationCapacity, ComponentContract: s.contract}, nil
+	return pluginbrowser.Session{Realm: credentials.Realm, Credential: credentials.Token, ControlEndpoint: s.config.ControlEndpoint, MaximumMessageBytes: int(credentials.MaxMessageBytes), PreparationCapacity: s.config.PreparationCapacity, ComponentContract: s.contract}, nil
 }
 
 func (s *Service) Authenticate(ctx context.Context, realm framehost.RealmID) error {
@@ -117,7 +116,7 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 	if parent != nil {
 		owner = parent.Acquired.Scope()
 	}
-	binding.Acquired, err = s.config.Bridge.AcquirePlan(ctx, pluginbrowser.FromContext(ctx).Realm, request.OperationID, plan, owner)
+	binding.Acquired, err = s.config.Bridge.AcquirePlan(ctx, pluginbrowser.FromContext(ctx).Realm, request.Command, plan, owner)
 	if err != nil {
 		return empty, consumerError(err)
 	}

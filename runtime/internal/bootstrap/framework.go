@@ -37,7 +37,6 @@ const (
 	pluginProcessCloseTimeout = 10 * time.Second
 	browserRealmCapacity      = 64
 	browserPendingCapacity    = 4096
-	browserProofCapacity      = 4096
 	browserMessageBytes       = 4 << 20
 )
 
@@ -108,7 +107,7 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 	if err := host.RegisterDriver(bridge); err != nil {
 		return nil, nil, err
 	}
-	browser, err := browseradapter.New(browseradapter.Config{Publish: publish, Bridge: bridge, Registry: registry, ControlEndpoint: runtimehttp.PluginControlPath, ProofCapacity: browserProofCapacity, PreparationCapacity: browserPendingCapacity})
+	browser, err := browseradapter.New(browseradapter.Config{Publish: publish, Bridge: bridge, Registry: registry, ControlEndpoint: runtimehttp.PluginControlPath, PreparationCapacity: browserPendingCapacity})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -117,7 +116,7 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 
 func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime, permission *backend.CatalogPermission) (*frameworkComposition, error) {
 	lifetime.frameworkCauses = owner.ObserveCloseCauses()
-	host, err := framehost.New(ctx, framehost.Config{ReadAcceptedBinding: permission.Read, Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: plugin.MaxInstallations}})
+	host, err := framehost.New(ctx, framehost.Config{ReadAcceptedBinding: permission.Read, Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: plugin.MaxInstallations}, Log: slog.Default()})
 	if err != nil {
 		return nil, err
 	}

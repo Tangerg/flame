@@ -8,6 +8,11 @@ type PluginBrowserAcquiredUse struct {
 	Objects []string               "json:\"objects\""
 }
 
+type PluginBrowserCommandID struct {
+	Slot uint16 "json:\"slot\""
+	Turn uint32 "json:\"turn\""
+}
+
 type PluginBrowserContractKind string
 
 func (PluginBrowserContractKind) Values() []string { return []string{"service", "point", "event"} }

@@ -102,7 +102,7 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 	if err := seedModelSettings(ctx, stores, settings); err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}
-	processRunner, err := managed.NewDaemon(deployment.RunnerExecutable(), filepath.Join(cfg.DataDirectory, "runner"), runnerStartTimeout)
+	processRunner, err := managed.NewDaemon(deployment.RunnerExecutable(), filepath.Join(cfg.DataDirectory, "runner"), runnerStartTimeout, nil)
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}

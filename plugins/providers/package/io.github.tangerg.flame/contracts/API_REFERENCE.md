@@ -1,6 +1,6 @@
-# Feature operations
+# `flame.model-provider.v1`
 
-Generated from the feature's Go-owned method contracts.
+Contract digest: `46d94dce19b2a0d824f0dc8f95b8766fd343d9f49b32318281221bf95ab0ae50`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -15,7 +15,3 @@ Generated from the feature's Go-owned method contracts.
 | `flame.model-provider/reopen-chat.v1` | command | installation | Reconstruct a fresh client from the original confirmed open receipt, without reading current credentials or authorizing generation. |
 | `flame.model-provider/stream.v1` | command | installation | Stream the original provider deltas and bind their complete response to the final receipt. Stream chunks: schema.json#/$defs/StreamV1Chunk; final result: schema.json#/$defs/StreamV1Output. |
 | `flame.model-provider/verify.v1` | query | installation | Prove the exact configured connection authenticates with its provider. |
-
-Capability `flame.model-provider.v1` exposes the declared methods. The published contract digest is `46d94dce19b2a0d824f0dc8f95b8766fd343d9f49b32318281221bf95ab0ae50`.
-
-`capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.
