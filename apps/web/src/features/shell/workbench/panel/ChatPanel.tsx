@@ -494,13 +494,12 @@ export function ChatPanel({ ref }: Props) {
                 <AgentDockToggle
                   open={dockVisible || dockFills}
                   shortcut={dockShortcut}
-                  onToggle={(origin) =>
-                    toggleWorkspaceDock(
-                      workspaceAccess,
-                      origin,
-                      dockAvailable ? "dock" : "when-narrow",
-                    )
-                  }
+                  onToggle={(button, draft) => {
+                    // A draft beside the Dock stays in view, so it keeps the caret.
+                    if (dockAvailable)
+                      toggleWorkspaceDock(workspaceAccess, draft ? undefined : button);
+                    else toggleWorkspaceDock(workspaceAccess, draft ?? button, "when-narrow");
+                  }}
                   showLabel={t("dock.action.show")}
                   hideLabel={t("dock.action.hide")}
                 />

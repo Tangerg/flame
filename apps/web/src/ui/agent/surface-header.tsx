@@ -46,7 +46,8 @@ export function AgentDockToggle({
   shortcut,
 }: {
   open: boolean;
-  onToggle: (origin: HTMLElement) => void;
+  /** Gets the draft as well when the press left the caret there. */
+  onToggle: (button: HTMLElement, draft: HTMLElement | null) => void;
   showLabel: string;
   hideLabel: string;
   shortcut?: string;
@@ -58,7 +59,7 @@ export function AgentDockToggle({
       aria-expanded={open}
       aria-label={open ? hideLabel : showLabel}
       onMouseDown={retainDraftFocus}
-      onClick={({ currentTarget }) => onToggle(focusedDraft(currentTarget) ?? currentTarget)}
+      onClick={({ currentTarget }) => onToggle(currentTarget, focusedDraft(currentTarget))}
       variant="ghost"
       isIconOnly
       size="sm"
