@@ -64,7 +64,6 @@ export const en: Record<string, string> = {
   "mcp.import": "Import from JSON",
   "mcp.import.config": "JSON configuration",
   "mcp.import.confirm": "Import",
-  "mcp.importing": "Importing…",
   "mcp.import.ok_one": "Imported {{count}} server",
   "mcp.import.ok_other": "Imported {{count}} servers",
   "mcp.import.partial_one": "Imported {{count}} of {{total}} servers.",

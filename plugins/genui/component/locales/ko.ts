@@ -71,9 +71,6 @@ export const ko: Record<string, string> = {
   "tabs.label": "보기",
   "interaction.running": "작업 결과를 기다리는 중…",
   "interaction.failed": "작업에 실패했습니다.",
-  "interaction.unknown":
-    "원래 작업의 결과가 확인되지 않았습니다. 다시 제출하기 전에 원래 작업을 복구하세요.",
-  "interaction.recover": "원래 작업 복구",
   "interaction.review": "명령 확인",
   "interaction.reviewDescription":
     "아래 설치된 플러그인을 호출합니다. 대상과 실제 제출 내용을 확인하세요.",

@@ -24,7 +24,6 @@ export const fr = {
   "session.deleted": "Session supprimée",
   "session.new": "Une nouvelle session à chaque modification",
   "editor.title": "Modifier {{title}}",
-  "editor.close": "Fermer l’éditeur",
   "editor.name": "Nom",
   "editor.paths.hint":
     "Un par ligne, relatif à {{folder}}. Pour un dossier, seul son contenu direct est suivi.",
@@ -34,10 +33,9 @@ export const fr = {
   "editor.instructions.hint":
     "Elles s’exécutent dans cette session après chaque modification.",
   "editor.start": "Commencer le suivi",
-  "stop.title": "Arrêter {{title}} ?",
+  "stop.title": "Arrêter « {{title}} » ?",
   "stop.description":
     "La règle est supprimée et les modifications suivantes sont ignorées. Le travail commencé continue et sa trace est conservée.",
-  "stop.close": "Fermer la confirmation",
   "conflict.edit":
     "Cette règle a changé pendant votre modification. Enregistrer à nouveau remplace ce changement.",
   "conflict.stop":

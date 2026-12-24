@@ -24,7 +24,6 @@ export const de = {
   "session.deleted": "Sitzung gelöscht",
   "session.new": "Eine neue Sitzung pro Änderung",
   "editor.title": "{{title}} bearbeiten",
-  "editor.close": "Editor schließen",
   "editor.name": "Name",
   "editor.paths.hint":
     "Einer pro Zeile, relativ zu {{folder}}. Bei einem Ordner zählt nur sein direkter Inhalt.",
@@ -34,10 +33,9 @@ export const de = {
   "editor.instructions.hint":
     "Sie werden nach jeder Änderung in dieser Sitzung ausgeführt.",
   "editor.start": "Beobachtung starten",
-  "stop.title": "{{title}} beenden?",
+  "stop.title": "„{{title}}“ beenden?",
   "stop.description":
     "Die Regel wird gelöscht, spätere Änderungen werden ignoriert. Begonnene Arbeit läuft weiter, ihr Verlauf bleibt erhalten.",
-  "stop.close": "Bestätigung schließen",
   "conflict.edit":
     "Diese Regel wurde während deiner Bearbeitung geändert. Erneutes Speichern ersetzt diese Änderung.",
   "conflict.stop":

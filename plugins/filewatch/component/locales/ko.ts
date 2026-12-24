@@ -23,7 +23,6 @@ export const ko = {
   "session.deleted": "세션이 삭제됨",
   "session.new": "변경될 때마다 새 세션",
   "editor.title": "{{title}} 편집",
-  "editor.close": "편집기 닫기",
   "editor.name": "이름",
   "editor.paths.hint":
     "한 줄에 하나씩, {{folder}} 기준 상대 경로로 입력하세요. 폴더는 바로 아래 항목만 추적합니다.",
@@ -32,10 +31,9 @@ export const ko = {
     "경로는 최대 {{limit}}개입니다. 지금은 {{entered}}개입니다.",
   "editor.instructions.hint": "변경될 때마다 이 세션에서 실행됩니다.",
   "editor.start": "추적 시작",
-  "stop.title": "{{title}}을(를) 중지할까요?",
+  "stop.title": "“{{title}}”을(를) 중지할까요?",
   "stop.description":
     "규칙이 삭제되고 이후 변경 사항은 처리되지 않습니다. 이미 시작된 작업은 계속되며 기록도 유지됩니다.",
-  "stop.close": "중지 확인 닫기",
   "conflict.edit":
     "편집하는 동안 이 규칙이 변경되었습니다. 다시 저장하면 그 변경 사항을 덮어씁니다.",
   "conflict.stop":

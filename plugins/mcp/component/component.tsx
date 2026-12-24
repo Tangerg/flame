@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useEffectEvent,
@@ -24,6 +25,7 @@ import {
   RecordGroup,
   SearchField,
   Tooltip,
+  vocab,
 } from "@flame/ui";
 import { MCPSettings } from "./settings";
 import { ServerRow } from "./serverRow";
@@ -67,6 +69,7 @@ function McpServersPane({
   useEffect(() => observe(), [settings, context.signal, attempt]);
   const [adding, setAdding] = useState<HTMLElement | null>(null);
   const [filter, setFilter] = useState("");
+  const [said, setSaid] = useState<string>();
   const panelId = useId();
   const servers = state.servers.data;
   const needle = filter.trim().toLowerCase();
@@ -111,7 +114,15 @@ function McpServersPane({
                 <Icon glyph={Plus} size="sm" />
                 {t("mcp.add")}
               </Button>
-              <JsonImport context={context} settings={settings} t={t} />
+              <JsonImport
+                context={context}
+                settings={settings}
+                t={t}
+                onImported={(count) => {
+                  setFilter("");
+                  setSaid(t("mcp.import.ok", { count }));
+                }}
+              />
               <Tooltip.Button
                 aria-label={t("common.refresh")}
                 onClick={() => setAttempt((value) => value + 1)}
@@ -126,6 +137,9 @@ function McpServersPane({
         />
       }
     >
+      <p role="status" {...stylex.props(vocab.spoken)}>
+        {said}
+      </p>
       {adding && (
         <div id={panelId}>
           <ServerForm

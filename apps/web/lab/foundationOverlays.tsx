@@ -1,15 +1,16 @@
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  AlertDialog,
   Button,
+  ConfirmDialog,
   Disclosure,
   Dropdown,
+  FormDialog,
   FormField,
   Popover,
+  TextArea,
   Tooltip,
   Input,
-  Modal,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
@@ -74,88 +75,82 @@ export function PopoverExample({ variant, locale, observe }: LabExampleProps) {
   );
 }
 
-export function ModalExample({ variant, locale, observe }: LabExampleProps) {
+const ANSWER_DELAY_MS = 800;
+
+export function DialogExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(copy.draft);
-  const [settlement, setSettlement] = useState<"saved" | "discarded" | null>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  const size = variant === views.sm.id || variant === views.lg.id ? variant : "md";
+  const [refused, setRefused] = useState(false);
+  const [sent, setSent] = useState<"saved" | "discarded">();
+  const [settlement, setSettlement] = useState<"saved" | "discarded">();
   const change = (next: boolean) => {
     setOpen(next);
     observe("openChange", next);
   };
-  const settle = (next: "saved" | "discarded") => {
-    setSettlement(next);
-    if (next === "discarded") {
-      setDraft("");
-      observe("discard");
-    } else observe("save.length", draft.length);
+  const answer = useEffectEvent((command: "saved" | "discarded") => {
+    setSent(undefined);
+    if (command === "saved" && !draft.trim()) {
+      setRefused(true);
+      return;
+    }
+    setSettlement(command);
+    if (command === "discarded") setDraft("");
+    observe("settled", command);
     change(false);
+  });
+  useEffect(() => {
+    if (!sent) return;
+    const timer = window.setTimeout(() => answer(sent), ANSWER_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [sent]);
+  const dialog = {
+    open,
+    cancelLabel: copy.cancel,
+    isPending: sent !== undefined,
   };
   return (
     <div {...stylex.props(styles.stack)}>
-      <Button ref={opener} variant="outline" onClick={() => change(true)}>
+      <Button variant="outline" onClick={() => change(true)}>
         {copy.openDialog}
       </Button>
       {settlement && <p role="status">{copy[settlement]}</p>}
       {variant === views.confirmation.id ? (
-        <AlertDialog open={open} onOpenChange={change}>
-          <AlertDialog.Backdrop>
-            <AlertDialog.Container size="sm" finalFocus={opener}>
-              <AlertDialog.Dialog>
-                <AlertDialog.Header>
-                  <AlertDialog.Icon status="danger" />
-                  <AlertDialog.Heading>{copy.confirmTitle}</AlertDialog.Heading>
-                </AlertDialog.Header>
-                <AlertDialog.Body>
-                  <p>{copy.confirmDescription}</p>
-                </AlertDialog.Body>
-                <AlertDialog.Footer>
-                  <Button onClick={() => change(false)} variant="tertiary">
-                    {copy.cancel}
-                  </Button>
-                  <Button onClick={() => settle("discarded")} variant="danger">
-                    {copy.discard}
-                  </Button>
-                </AlertDialog.Footer>
-              </AlertDialog.Dialog>
-            </AlertDialog.Container>
-          </AlertDialog.Backdrop>
-        </AlertDialog>
+        <ConfirmDialog
+          {...dialog}
+          title={copy.confirmTitle}
+          description={copy.confirmDescription}
+          confirmLabel={copy.discard}
+          destructive
+          onConfirm={() => setSent("discarded")}
+          onCancel={() => change(false)}
+        />
       ) : (
-        <Modal open={open} onOpenChange={change}>
-          <Modal.Backdrop>
-            <Modal.Container size={size} finalFocus={opener}>
-              <Modal.Dialog>
-                <Modal.CloseTrigger aria-label={copy.close} />
-                <Modal.Header>
-                  <Modal.Heading>{copy.title}</Modal.Heading>
-                </Modal.Header>
-                <Modal.Body>
-                  <Modal.Description>{copy.overlayDescription}</Modal.Description>
-                  <FormField label={copy.note}>
-                    <Input
-                      value={draft}
-                      onChange={(event) => {
-                        setDraft(event.target.value);
-                        observe("valueChange.length", event.target.value.length);
-                      }}
-                    />
-                  </FormField>
-                </Modal.Body>
-                <Modal.Footer>
-                  <Button onClick={() => change(false)} variant="tertiary">
-                    {copy.cancel}
-                  </Button>
-                  <Button onClick={() => settle("saved")} variant="primary">
-                    {copy.save}
-                  </Button>
-                </Modal.Footer>
-              </Modal.Dialog>
-            </Modal.Container>
-          </Modal.Backdrop>
-        </Modal>
+        <FormDialog
+          {...dialog}
+          size={variant === views.sm.id || variant === views.lg.id ? variant : "md"}
+          title={copy.title}
+          description={copy.overlayDescription}
+          submitLabel={copy.save}
+          onSubmit={() => setSent("saved")}
+          onClose={() => change(false)}
+        >
+          <FormField label={copy.name}>
+            <Input defaultValue={copy.sampleFile} disabled={dialog.isPending} />
+          </FormField>
+          <FormField label={copy.note} error={refused && copy.noteRequired}>
+            <TextArea
+              rows={3}
+              value={draft}
+              disabled={dialog.isPending}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setRefused(false);
+                observe("valueChange.length", event.target.value.length);
+              }}
+            />
+          </FormField>
+        </FormDialog>
       )}
     </div>
   );

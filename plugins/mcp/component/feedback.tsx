@@ -41,12 +41,15 @@ export function CommandFeedback({
   context,
   settings,
   resource,
+  refusalTitle,
   t,
   onSettled,
 }: {
   context: WorkbenchContext;
   settings: MCPSettings;
   resource: string;
+  /** What the refused command did achieve. */
+  refusalTitle?: string;
   t: Translate;
   onSettled?(): void;
 }) {
@@ -75,7 +78,11 @@ export function CommandFeedback({
     );
   if (!feedback) return null;
   if (feedback.kind === "error")
-    return <Notice status="danger">{failureText(feedback.error)}</Notice>;
+    return (
+      <Notice status="danger" title={refusalTitle}>
+        {failureText(feedback.error)}
+      </Notice>
+    );
   if (feedback.outcome === "reachable")
     return <Notice status="success">{t("mcp.connectionOk")}</Notice>;
   return (

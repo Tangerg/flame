@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Refresh } from "@flame/icons/react";
 import {
-  Button,
   Checkbox,
+  FormDialog,
   FormRow,
   FormField,
   Icon,
@@ -12,7 +12,6 @@ import {
   Input,
   Tooltip,
   vocab,
-  Modal,
 } from "@flame/ui";
 import { selection, modelKey, DEFAULT_CHOICE } from "./useSchedules";
 import { type Edit } from "./types";
@@ -139,7 +138,6 @@ export function ScheduleEditor({
   command,
   busy,
   canSave,
-  titleElement,
   resolveOpener,
   cancelTask,
   save,
@@ -159,7 +157,6 @@ export function ScheduleEditor({
   | "command"
   | "busy"
   | "canSave"
-  | "titleElement"
   | "resolveOpener"
   | "cancelTask"
   | "save"
@@ -174,227 +171,163 @@ export function ScheduleEditor({
   | "setModelRefresh"
 > & { edit: Edit; feedback: ReactNode }) {
   const { draft } = edit;
-  const body = useRef<HTMLDivElement>(null);
   const refused = outcome?.kind === "problem" ? outcome.field : undefined;
   const refusal = (field: keyof Edit["draft"]) =>
     refused === field && outcome?.kind === "problem" ? outcome.text : undefined;
-  useLayoutEffect(() => {
-    if (refused && !busy)
-      body.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-        ?.focus();
-  }, [refused, busy]);
   return (
-    <Modal
+    <FormDialog
       open
-      onOpenChange={(open) => {
-        if (!open) cancelTask();
-      }}
+      size="lg"
+      title={
+        edit.basis
+          ? t("editor.edit.title", {
+              title: edit.basis.title || t("editor.edit.untitled"),
+            })
+          : t("editor.new.title")
+      }
+      feedback={feedback}
+      submitLabel={t(edit.basis ? "common.save" : "command.create")}
+      cancelLabel={t("common.cancel")}
+      isPending={!!command && !command.recovering}
+      disabled={!canSave}
+      finalFocus={resolveOpener}
+      onSubmit={save}
+      onClose={cancelTask}
     >
-      <Modal.Backdrop
-        isDismissable={!command}
-        isKeyboardDismissDisabled={!!command}
-      >
-        <Modal.Container
-          size="lg"
-          initialFocus={titleElement}
-          finalFocus={resolveOpener}
+      <FormField label={t("field.title")}>
+        <Input
+          value={draft.title}
+          disabled={busy}
+          onChange={(event) => patch("title", event.target.value)}
+        />
+      </FormField>
+      <FormField label={t("field.instructions")}>
+        <TextArea
+          value={draft.instructions}
+          disabled={busy}
+          rows={4}
+          onChange={(event) => patch("instructions", event.target.value)}
+          {...stylex.props(vocab.autosize)}
+        />
+      </FormField>
+      <FormRow>
+        <FormField
+          label={t("field.cron")}
+          hint={t("field.cron.hint")}
+          error={refusal("cron")}
         >
-          <Modal.Dialog>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                save();
-              }}
-              style={{ display: "contents" }}
+          <Input
+            placeholder="0 9 * * 1"
+            value={draft.cron}
+            disabled={busy}
+            onChange={(event) => patch("cron", event.target.value)}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+            {...stylex.props(vocab.mono)}
+          />
+        </FormField>
+        <FormField label={t("field.timeZone")} error={refusal("timeZone")}>
+          <Input
+            placeholder="Asia/Shanghai"
+            value={draft.timeZone}
+            disabled={busy}
+            onChange={(event) => patch("timeZone", event.target.value)}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+          />
+        </FormField>
+      </FormRow>
+      {choosesProject && (
+        <ChoiceField
+          label={t("field.project")}
+          hint={projects?.error}
+          error={refusal("projectId")}
+          value={draft.projectId || DEFAULT_CHOICE}
+          disabled={busy}
+          onChange={(value) =>
+            patch("projectId", value === DEFAULT_CHOICE ? "" : value)
+          }
+          options={projectOptions(t, projects, currentProject, draft.projectId)}
+        />
+      )}
+      <FormField label={t("field.workspace")} error={refusal("cwd")}>
+        <Input
+          placeholder={t("field.workspace.placeholder")}
+          value={draft.cwd}
+          disabled={busy}
+          onChange={(event) => patch("cwd", event.target.value)}
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="none"
+          {...stylex.props(vocab.mono)}
+        />
+      </FormField>
+      <FormRow>
+        <ChoiceField
+          label={t("field.model")}
+          hint={
+            currentModels?.error &&
+            t("models.error", { error: currentModels.error })
+          }
+          error={refusal("modelSelection")}
+          action={
+            <Tooltip.Button
+              aria-label={t("models.refresh")}
+              variant="ghost"
+              isIconOnly
+              disabled={busy}
+              isPending={currentModels?.loading && !busy}
+              onClick={() => setModelRefresh((value) => value + 1)}
             >
-              <Modal.CloseTrigger
-                aria-label={t("editor.close")}
-                disabled={!!command}
-              />
-              <Modal.Header>
-                <Modal.Heading>
-                  {edit.basis
-                    ? t("editor.edit.title", {
-                        title: edit.basis.title || t("editor.edit.untitled"),
-                      })
-                    : t("editor.new.title")}
-                </Modal.Heading>
-              </Modal.Header>
-              <Modal.Body ref={body}>
-                {feedback}
-                <FormField label={t("field.title")}>
-                  <Input
-                    ref={titleElement}
-                    value={draft.title}
-                    disabled={busy}
-                    onChange={(event) => patch("title", event.target.value)}
-                  />
-                </FormField>
-                <FormField label={t("field.instructions")}>
-                  <TextArea
-                    value={draft.instructions}
-                    disabled={busy}
-                    rows={4}
-                    onChange={(event) =>
-                      patch("instructions", event.target.value)
-                    }
-                    {...stylex.props(vocab.autosize)}
-                  />
-                </FormField>
-                <FormRow>
-                  <FormField
-                    label={t("field.cron")}
-                    hint={t("field.cron.hint")}
-                    error={refusal("cron")}
-                  >
-                    <Input
-                      placeholder="0 9 * * 1"
-                      value={draft.cron}
-                      disabled={busy}
-                      onChange={(event) => patch("cron", event.target.value)}
-                      spellCheck={false}
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      {...stylex.props(vocab.mono)}
-                    />
-                  </FormField>
-                  <FormField
-                    label={t("field.timeZone")}
-                    error={refusal("timeZone")}
-                  >
-                    <Input
-                      placeholder="Asia/Shanghai"
-                      value={draft.timeZone}
-                      disabled={busy}
-                      onChange={(event) =>
-                        patch("timeZone", event.target.value)
-                      }
-                      spellCheck={false}
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                    />
-                  </FormField>
-                </FormRow>
-                {choosesProject && (
-                  <ChoiceField
-                    label={t("field.project")}
-                    hint={projects?.error}
-                    error={refusal("projectId")}
-                    value={draft.projectId || DEFAULT_CHOICE}
-                    disabled={busy}
-                    onChange={(value) =>
-                      patch("projectId", value === DEFAULT_CHOICE ? "" : value)
-                    }
-                    options={projectOptions(
-                      t,
-                      projects,
-                      currentProject,
-                      draft.projectId,
-                    )}
-                  />
-                )}
-                <FormField label={t("field.workspace")} error={refusal("cwd")}>
-                  <Input
-                    placeholder={t("field.workspace.placeholder")}
-                    value={draft.cwd}
-                    disabled={busy}
-                    onChange={(event) => patch("cwd", event.target.value)}
-                    spellCheck={false}
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    {...stylex.props(vocab.mono)}
-                  />
-                </FormField>
-                <FormRow>
-                  <ChoiceField
-                    label={t("field.model")}
-                    hint={
-                      currentModels?.error &&
-                      t("models.error", { error: currentModels.error })
-                    }
-                    error={refusal("modelSelection")}
-                    action={
-                      <Tooltip.Button
-                        aria-label={t("models.refresh")}
-                        variant="ghost"
-                        isIconOnly
-                        disabled={busy}
-                        isPending={currentModels?.loading && !busy}
-                        onClick={() => setModelRefresh((value) => value + 1)}
-                      >
-                        <Icon glyph={Refresh} size="md" />
-                      </Tooltip.Button>
-                    }
-                    value={selectedKey}
-                    disabled={busy}
-                    onChange={(key) =>
-                      patch(
-                        "modelSelection",
-                        selection(
-                          models.find(
-                            (model) =>
-                              modelKey(model.provider, model.model) === key,
-                          ),
-                        ),
-                      )
-                    }
-                    options={modelOptions(
-                      t,
-                      models,
-                      selectedKey,
-                      selectedModel,
-                      draft.modelSelection,
-                    )}
-                  />
-                  <ChoiceField
-                    label={t("field.reasoning")}
-                    value={
-                      draft.modelSelection.reasoningEffort || DEFAULT_CHOICE
-                    }
-                    disabled={busy || !draft.modelSelection.model}
-                    onChange={(value) =>
-                      patch("modelSelection", {
-                        ...draft.modelSelection,
-                        reasoningEffort: value === DEFAULT_CHOICE ? "" : value,
-                      })
-                    }
-                    options={reasoningOptions(
-                      t,
-                      selectedModel,
-                      draft.modelSelection.reasoningEffort,
-                    )}
-                  />
-                </FormRow>
-                <Checkbox
-                  disabled={busy}
-                  checked={draft.enabled}
-                  onCheckedChange={(value) => patch("enabled", value)}
-                >
-                  {t("status.enabled")}
-                </Checkbox>
-              </Modal.Body>
-              <Modal.Footer>
-                <Button
-                  variant="tertiary"
-                  disabled={!!command}
-                  onClick={cancelTask}
-                >
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  variant="primary"
-                  type="submit"
-                  disabled={!canSave}
-                  isPending={!!command && !command.recovering}
-                >
-                  {t(edit.basis ? "command.save" : "command.create")}
-                </Button>
-              </Modal.Footer>
-            </form>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
-    </Modal>
+              <Icon glyph={Refresh} size="md" />
+            </Tooltip.Button>
+          }
+          value={selectedKey}
+          disabled={busy}
+          onChange={(key) =>
+            patch(
+              "modelSelection",
+              selection(
+                models.find(
+                  (model) => modelKey(model.provider, model.model) === key,
+                ),
+              ),
+            )
+          }
+          options={modelOptions(
+            t,
+            models,
+            selectedKey,
+            selectedModel,
+            draft.modelSelection,
+          )}
+        />
+        <ChoiceField
+          label={t("field.reasoning")}
+          value={draft.modelSelection.reasoningEffort || DEFAULT_CHOICE}
+          disabled={busy || !draft.modelSelection.model}
+          onChange={(value) =>
+            patch("modelSelection", {
+              ...draft.modelSelection,
+              reasoningEffort: value === DEFAULT_CHOICE ? "" : value,
+            })
+          }
+          options={reasoningOptions(
+            t,
+            selectedModel,
+            draft.modelSelection.reasoningEffort,
+          )}
+        />
+      </FormRow>
+      <Checkbox
+        disabled={busy}
+        checked={draft.enabled}
+        onCheckedChange={(value) => patch("enabled", value)}
+      >
+        {t("status.enabled")}
+      </Checkbox>
+    </FormDialog>
   );
 }

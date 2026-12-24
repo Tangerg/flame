@@ -1,13 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, type ReactNode, type Ref, type RefObject } from "react";
+import { type ReactNode, type Ref } from "react";
 import {
   useSessionOpener,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
-  AlertDialog,
   Button,
+  ConfirmDialog,
+  type ConfirmDialogProps,
   Facts,
   Link,
   Notice,
@@ -173,66 +174,31 @@ export function StopConfirmation({
   title,
   feedback,
   watch: { busy, running, checking, cancel },
-  opener,
+  finalFocus,
   onConfirm,
 }: {
   t: Translate;
   title: string;
   feedback: ReactNode;
   watch: FileWatchState;
-  opener: RefObject<HTMLElement | null>;
+  finalFocus: ConfirmDialogProps["finalFocus"];
   onConfirm(): void;
 }) {
-  const cancelButton = useRef<HTMLButtonElement>(null);
   return (
-    <AlertDialog open onOpenChange={(open) => !open && cancel()}>
-      <AlertDialog.Backdrop
-        isDismissable={!running}
-        isKeyboardDismissDisabled={running}
-      >
-        <AlertDialog.Container
-          size="sm"
-          initialFocus={cancelButton}
-          finalFocus={opener}
-        >
-          <AlertDialog.Dialog>
-            <AlertDialog.CloseTrigger
-              aria-label={t("stop.close")}
-              disabled={running}
-            />
-            <AlertDialog.Header>
-              <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>
-                {t("stop.title", { title })}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <AlertDialog.Description>
-                {t("stop.description")}
-              </AlertDialog.Description>
-              {feedback}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                ref={cancelButton}
-                variant="tertiary"
-                disabled={running}
-                onClick={cancel}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant="danger"
-                disabled={busy}
-                isPending={running && !checking}
-                onClick={onConfirm}
-              >
-                {t("stop")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+    <ConfirmDialog
+      open
+      title={t("stop.title", { title })}
+      description={t("stop.description")}
+      confirmLabel={t("stop")}
+      cancelLabel={t("common.cancel")}
+      destructive
+      isPending={running && !checking}
+      disabled={busy}
+      finalFocus={finalFocus}
+      onConfirm={onConfirm}
+      onCancel={cancel}
+    >
+      {feedback}
+    </ConfirmDialog>
   );
 }

@@ -24,7 +24,6 @@ export const en = {
   "session.deleted": "Session deleted",
   "session.new": "A new session for each change",
   "editor.title": "Edit {{title}}",
-  "editor.close": "Close editor",
   "editor.name": "Name",
   "editor.paths.hint":
     "One per line, relative to {{folder}}. A folder covers only what is directly inside it.",
@@ -33,10 +32,9 @@ export const en = {
     "There are {{entered}} paths. A rule can watch up to {{limit}}.",
   "editor.instructions.hint": "They run in this session after every change.",
   "editor.start": "Start watching",
-  "stop.title": "Stop {{title}}?",
+  "stop.title": "Stop “{{title}}”?",
   "stop.description":
     "The rule is deleted and later changes are ignored. Work that has started continues, and its record stays.",
-  "stop.close": "Close stop confirmation",
   "conflict.edit":
     "This rule changed while you were editing. Saving again replaces that change.",
   "conflict.stop":

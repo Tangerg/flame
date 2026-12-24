@@ -14,6 +14,7 @@ import { chipPresence } from "@/lib/motion";
 import { Chip } from "@/ui/index";
 import {
   Chip as UIChip,
+  DialogPresence,
   ImagePreview,
   ButtonPrimitive,
   TextEditorDialog,
@@ -374,40 +375,41 @@ function TextAttachmentChip({
       >
         {name}
       </Chip>
-      <TextEditorDialog
-        open={draft !== null}
-        onOpenChange={(open) => {
-          if (open) return;
-          exit.current = { origin: document.activeElement, returnTo: "chip" };
-          setDraft(null);
-        }}
-        title={name}
-        closeLabel={t("common.close")}
-        finalFocus={finalFocus}
-        value={draft ?? ""}
-        onChange={setDraft}
-        font="mono"
-        cancelLabel={t("common.cancel")}
-        saveLabel={t("composer.textAttachment.save")}
-        savingLabel={t("composer.textAttachment.save")}
-        onSave={() => {
-          const closing: ReviewExit = {
-            origin: document.activeElement,
-            returnTo: composerInput.current,
-          };
-          exit.current = closing;
-          if (onEdit(draft ?? "")) closing.returnTo = "chip";
-          setDraft(null);
-        }}
-        secondaryAction={{
-          label: t("composer.textAttachment.restore"),
-          onClick: () => {
-            exit.current = { origin: document.activeElement, returnTo: composerInput.current };
-            onRestore(draft ?? "");
-            setDraft(null);
-          },
-        }}
-      />
+      <DialogPresence>
+        {draft !== null && (
+          <TextEditorDialog
+            open
+            title={name}
+            value={draft}
+            onValueChange={setDraft}
+            font="mono"
+            submitLabel={t("composer.textAttachment.save")}
+            cancelLabel={t("common.cancel")}
+            secondaryAction={{
+              label: t("composer.textAttachment.restore"),
+              onClick: () => {
+                exit.current = { origin: document.activeElement, returnTo: composerInput.current };
+                onRestore(draft);
+                setDraft(null);
+              },
+            }}
+            finalFocus={finalFocus}
+            onSubmit={() => {
+              const closing: ReviewExit = {
+                origin: document.activeElement,
+                returnTo: composerInput.current,
+              };
+              exit.current = closing;
+              if (onEdit(draft)) closing.returnTo = "chip";
+              setDraft(null);
+            }}
+            onClose={() => {
+              exit.current = { origin: document.activeElement, returnTo: "chip" };
+              setDraft(null);
+            }}
+          />
+        )}
+      </DialogPresence>
     </>
   );
 }

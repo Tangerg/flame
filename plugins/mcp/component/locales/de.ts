@@ -66,7 +66,6 @@ export const de: Record<string, string> = {
   "mcp.form.description.aria": "Beschreibung",
   "mcp.import": "Aus JSON importieren",
   "mcp.import.confirm": "Importieren",
-  "mcp.importing": "Import läuft…",
   "mcp.import.ok_one": "{{count}} Server importiert",
   "mcp.import.ok_other": "{{count}} Server importiert",
   "mcp.import.partial_one": "{{count}} von {{total}} Servern importiert.",

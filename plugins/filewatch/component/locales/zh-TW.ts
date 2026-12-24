@@ -21,7 +21,6 @@ export const zhTW = {
   "session.deleted": "工作階段已刪除",
   "session.new": "每次變更都建立新工作階段",
   "editor.title": "編輯 {{title}}",
-  "editor.close": "關閉編輯器",
   "editor.name": "名稱",
   "editor.paths.hint":
     "每行一個，相對於 {{folder}}。資料夾只看它直接包含的內容。",
@@ -29,10 +28,9 @@ export const zhTW = {
   "editor.paths.many": "最多 {{limit}} 個路徑，目前有 {{entered}} 個。",
   "editor.instructions.hint": "每次變更後，在目前的工作階段中執行。",
   "editor.start": "開始追蹤",
-  "stop.title": "停止 {{title}}？",
+  "stop.title": "停止「{{title}}」？",
   "stop.description":
     "規則會被刪除，之後的變更不再處理。已開始的工作會繼續，記錄也會保留。",
-  "stop.close": "關閉停止確認",
   "conflict.edit": "編輯期間，這條規則已被變更。再次儲存會覆寫那次變更。",
   "conflict.stop": "開啟之後，這條規則已被變更。再次確認即可停止。",
   "conflict.rule": "這條規則剛剛被變更，已顯示最新內容。",

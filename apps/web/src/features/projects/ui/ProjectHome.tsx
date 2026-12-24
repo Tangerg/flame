@@ -2,12 +2,13 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
   Button,
+  DialogPresence,
+  Dropdown,
   HeadingLevel,
+  Notice,
   Panel,
   PanelTitle,
   TextEditorDialog,
-  Alert,
-  Dropdown,
 } from "@flame/ui";
 import { DataError, Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
@@ -79,7 +80,6 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const dirty =
     instructions !== null && instructions.text.trim() !== instructions.project.instructions.trim();
   const manageLabel = t("projects.home.manage");
-  const saveLabel = t("projects.home.save");
 
   const run = async (action: ProjectAction, change: () => Promise<unknown>) => {
     if (pending !== null) return;
@@ -182,45 +182,40 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
           </header>
         }
       >
-        {error?.action === "archival" && (
-          <Alert status="danger">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Description>{error.message}</Alert.Description>
-            </Alert.Content>
-          </Alert>
-        )}
+        {error?.action === "archival" && <Notice status="danger">{error.message}</Notice>}
         <ProjectOverview projectId={project.id} />
       </Panel>
-      {edit?.kind === "name" && (
-        <ProjectNameDialog
-          project={edit.project}
-          finalFocus={manageTrigger}
-          onClose={() => setEdit(null)}
-        />
-      )}
-      <TextEditorDialog
-        open={instructions !== null}
-        onOpenChange={(open) => {
-          if (!open) setEdit(null);
-        }}
-        title={t("projects.home.instructions")}
-        description={t("projects.home.instructionsDescription")}
-        closeLabel={t("common.close")}
-        cancelLabel={t("common.cancel")}
-        saveLabel={saveLabel}
-        savingLabel={saveLabel}
-        finalFocus={manageTrigger}
-        value={instructions?.text ?? ""}
-        onChange={(text) => {
-          if (error?.action === "instructions") setError(null);
-          setEdit((current) => (current?.kind === "instructions" ? { ...current, text } : current));
-        }}
-        busy={pending === "instructions"}
-        saveDisabled={!dirty}
-        error={error?.action === "instructions" ? error.message : undefined}
-        onSave={saveInstructions}
-      />
+      <DialogPresence>
+        {edit?.kind === "name" && (
+          <ProjectNameDialog
+            project={edit.project}
+            finalFocus={manageTrigger}
+            onClose={() => setEdit(null)}
+          />
+        )}
+        {edit?.kind === "instructions" && (
+          <TextEditorDialog
+            open
+            title={t("projects.home.instructions")}
+            description={t("projects.home.instructionsDescription")}
+            feedback={
+              error?.action === "instructions" && <Notice status="danger">{error.message}</Notice>
+            }
+            value={edit.text}
+            onValueChange={(text) => {
+              if (error?.action === "instructions") setError(null);
+              setEdit({ ...edit, text });
+            }}
+            submitLabel={t("projects.home.save")}
+            cancelLabel={t("common.cancel")}
+            isPending={pending === "instructions"}
+            disabled={!dirty}
+            finalFocus={manageTrigger}
+            onSubmit={saveInstructions}
+            onClose={() => setEdit(null)}
+          />
+        )}
+      </DialogPresence>
     </HeadingLevel>
   );
 }

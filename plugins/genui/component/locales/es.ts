@@ -81,9 +81,6 @@ export const es: Record<string, string> = {
   "tabs.label": "Vistas",
   "interaction.running": "Esperando el resultado…",
   "interaction.failed": "La operación ha fallado.",
-  "interaction.unknown":
-    "La acción original no está confirmada. Recupérela antes de volver a enviar.",
-  "interaction.recover": "Recuperar acción original",
   "interaction.review": "Revisar comando",
   "interaction.reviewDescription":
     "Esta acción llama al plugin instalado que aparece abajo. Confirma el destino y los datos exactos.",

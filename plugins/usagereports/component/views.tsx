@@ -1,8 +1,9 @@
-import { useRef, type ReactNode, type Ref, type RefObject } from "react";
+import type { ReactNode, Ref } from "react";
 import { useRuntimeSnapshot, type Translate } from "@flame/component-sdk";
 import {
-  AlertDialog,
   Button,
+  ConfirmDialog,
+  type ConfirmDialogProps,
   Disclosure,
   Facts,
   Notice,
@@ -60,7 +61,7 @@ export function RemovalDialog({
   nameOf,
   feedback,
   archive: { busy, running, checking, cancelRemoval },
-  opener,
+  finalFocus,
   onConfirm,
   t,
 }: {
@@ -68,62 +69,26 @@ export function RemovalDialog({
   nameOf: ReportName;
   feedback: ReactNode;
   archive: ReportArchive;
-  opener: RefObject<HTMLElement | null>;
+  finalFocus: ConfirmDialogProps["finalFocus"];
   onConfirm(): void;
   t: Translate;
 }) {
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  const locked = running !== undefined;
   return (
-    <AlertDialog open onOpenChange={(open) => !open && cancelRemoval()}>
-      <AlertDialog.Backdrop
-        isDismissable={!locked}
-        isKeyboardDismissDisabled={locked}
-      >
-        <AlertDialog.Container
-          size="sm"
-          initialFocus={cancelButton}
-          finalFocus={opener}
-        >
-          <AlertDialog.Dialog>
-            <AlertDialog.CloseTrigger
-              aria-label={t("common.close")}
-              disabled={locked}
-            />
-            <AlertDialog.Header>
-              <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>
-                {t(`removal.title.${report.period}`)}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <AlertDialog.Description>
-                {t("removal.description", { range: nameOf(report) })}
-              </AlertDialog.Description>
-              {feedback}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                ref={cancelButton}
-                variant="tertiary"
-                disabled={locked}
-                onClick={cancelRemoval}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant="danger"
-                disabled={busy}
-                isPending={locked && !checking}
-                onClick={onConfirm}
-              >
-                {t("common.delete")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+    <ConfirmDialog
+      open
+      title={t(`removal.title.${report.period}`)}
+      description={t("removal.description", { range: nameOf(report) })}
+      confirmLabel={t("common.delete")}
+      cancelLabel={t("common.cancel")}
+      destructive
+      isPending={running !== undefined && !checking}
+      disabled={busy}
+      finalFocus={finalFocus}
+      onConfirm={onConfirm}
+      onCancel={cancelRemoval}
+    >
+      {feedback}
+    </ConfirmDialog>
   );
 }
 

@@ -4,6 +4,7 @@ import { ChevronLeft } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
+  DialogPresence,
   EmptyState,
   Hang,
   Icon,
@@ -231,17 +232,20 @@ function Archive({
             <EmptyState title={t("archive.empty.title")} />
           ))}
       </div>
-      {removing && (
-        <RemovalDialog
-          report={removing}
-          nameOf={nameOf}
-          feedback={feedback}
-          archive={archive}
-          opener={removeButton}
-          onConfirm={() => archive.confirmRemoval(removing)}
-          t={t}
-        />
-      )}
+      <DialogPresence>
+        {removing && (
+          <RemovalDialog
+            report={removing}
+            nameOf={nameOf}
+            feedback={feedback}
+            archive={archive}
+            // The list takes the focus once the report is gone.
+            finalFocus={() => removeButton.current ?? false}
+            onConfirm={() => archive.confirmRemoval(removing)}
+            t={t}
+          />
+        )}
+      </DialogPresence>
     </Panel>
   );
 }

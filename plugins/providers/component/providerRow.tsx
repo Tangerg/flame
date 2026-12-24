@@ -5,6 +5,8 @@ import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
 import {
   Button,
+  ConfirmDialog,
+  DialogPresence,
   Disclosure,
   Form,
   FormActions,
@@ -13,7 +15,6 @@ import {
   Icon,
   RecordSummary,
   Input,
-  AlertDialog,
   ListRow,
   Tooltip,
 } from "@flame/ui";
@@ -57,16 +58,9 @@ export function ProviderRow({
   const feedback = state.feedback.get(resource);
   const probing = state.probing.has(provider.id);
   const busy = Boolean(command) || probing;
-  const [removal, setRemoval] = useState<{
-    open: boolean;
-    kind: ConnectionRemoval;
-  }>({
-    open: false,
-    kind: "key",
-  });
+  const [removing, setRemoving] = useState<ConnectionRemoval>();
+  const removed = useRef(false);
   const keyField = useRef<HTMLInputElement>(null);
-  const cancelRemoval = useRef<HTMLButtonElement>(null);
-  const focusKeyOnClose = useRef(false);
   const feedbackId = useId();
   const providerName = providerDisplayName(provider.id);
   const credential = provider.credential.configured;
@@ -84,21 +78,34 @@ export function ProviderRow({
     feedback === undefined;
   const error = draft.endpointError(provider);
   const valid = provider.profile !== null && error === undefined;
-  const answered = feedback !== undefined || command?.phase === "unknown";
+  const answered =
+    !removing && (feedback !== undefined || command?.phase === "unknown");
   const describedBy = answered ? feedbackId : undefined;
   const savable = dirty && valid && !probing && command?.phase !== "unknown";
   const change = (value: ProviderCredentialsDraft) =>
     settings.edit(context, provider, value);
-  const requestRemoval = (kind: ConnectionRemoval) => {
-    focusKeyOnClose.current = false;
-    setRemoval({ open: true, kind });
+  const requestRemoval = (kind: ConnectionRemoval | undefined) => {
+    removed.current = false;
+    settings.dismissFeedback(resource);
+    setRemoving(kind);
   };
-  const changeRemovalOpen = (open: boolean) =>
-    setRemoval((current) => ({ ...current, open }));
+  const settleRemoval = () => {
+    removed.current = true;
+    setRemoving(undefined);
+  };
   const removalLabel =
-    removal.kind === "connection"
-      ? "providers.connection.remove"
-      : clearKeyLabel;
+    removing === "connection" ? "providers.connection.remove" : clearKeyLabel;
+  const commandFeedback = (
+    <CommandFeedback
+      context={context}
+      settings={settings}
+      resource={resource}
+      command={command}
+      feedback={feedback}
+      onSettled={settleRemoval}
+      t={t}
+    />
+  );
   return (
     <ListRow>
       <Disclosure>
@@ -190,18 +197,7 @@ export function ProviderRow({
                     )
                   }
                   feedback={
-                    answered && (
-                      <div id={feedbackId}>
-                        <CommandFeedback
-                          context={context}
-                          settings={settings}
-                          resource={resource}
-                          command={command}
-                          feedback={feedback}
-                          t={t}
-                        />
-                      </div>
-                    )
+                    answered && <div id={feedbackId}>{commandFeedback}</div>
                   }
                 >
                   <Button
@@ -231,58 +227,33 @@ export function ProviderRow({
                 </FormActions>
               )}
             </Form>
-            <AlertDialog open={removal.open} onOpenChange={changeRemovalOpen}>
-              <AlertDialog.Backdrop>
-                <AlertDialog.Container
-                  size="sm"
-                  initialFocus={cancelRemoval}
+            <DialogPresence>
+              {removing && (
+                <ConfirmDialog
+                  open
+                  title={t(`${removalLabel}.title`)}
+                  description={t(`${removalLabel}.body`, {
+                    provider: providerName,
+                  })}
+                  confirmLabel={t(removalLabel)}
+                  cancelLabel={t("common.cancel")}
+                  destructive
+                  isPending={command?.phase === "running"}
+                  disabled={busy}
+                  // What was removed takes the button that asked for it along.
                   finalFocus={() =>
-                    focusKeyOnClose.current ? (keyField.current ?? true) : true
+                    removed.current ? keyField.current : undefined
                   }
+                  onConfirm={async () => {
+                    if (await settings.removeSaved(context, provider, removing))
+                      settleRemoval();
+                  }}
+                  onCancel={() => requestRemoval(undefined)}
                 >
-                  <AlertDialog.Dialog>
-                    <AlertDialog.CloseTrigger aria-label={t("common.close")} />
-                    <AlertDialog.Header>
-                      <AlertDialog.Icon status="danger" />
-                      <AlertDialog.Heading>
-                        {t(`${removalLabel}.title`)}
-                      </AlertDialog.Heading>
-                    </AlertDialog.Header>
-                    <AlertDialog.Body>
-                      <AlertDialog.Description>
-                        {t(`${removalLabel}.body`, {
-                          provider: providerName,
-                        })}
-                      </AlertDialog.Description>
-                    </AlertDialog.Body>
-                    <AlertDialog.Footer>
-                      <Button
-                        ref={cancelRemoval}
-                        onClick={() => changeRemovalOpen(false)}
-                        variant="tertiary"
-                      >
-                        {t("common.cancel")}
-                      </Button>
-                      <Button
-                        disabled={busy}
-                        onClick={() => {
-                          focusKeyOnClose.current = true;
-                          changeRemovalOpen(false);
-                          void settings.removeSaved(
-                            context,
-                            provider,
-                            removal.kind,
-                          );
-                        }}
-                        variant="danger"
-                      >
-                        {t(removalLabel)}
-                      </Button>
-                    </AlertDialog.Footer>
-                  </AlertDialog.Dialog>
-                </AlertDialog.Container>
-              </AlertDialog.Backdrop>
-            </AlertDialog>
+                  {commandFeedback}
+                </ConfirmDialog>
+              )}
+            </DialogPresence>
           </Disclosure.Body>
         </Disclosure.Content>
       </Disclosure>

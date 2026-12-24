@@ -3,6 +3,7 @@ import { useSessionOpener, type WorkbenchContext } from "@flame/component-sdk";
 import { Ellipsis } from "@flame/icons/react";
 import {
   Button,
+  ConfirmDialog,
   Facts,
   ListRow,
   Dropdown,
@@ -13,7 +14,6 @@ import {
   RecordExcerpt,
   RecordMeta,
   RecordSummary,
-  AlertDialog,
 } from "@flame/ui";
 import { type Schedule } from "./types";
 import { type ScheduleState } from "./useSchedules";
@@ -24,75 +24,29 @@ export function ScheduleDeletion({
   feedback,
   command,
   busy,
-  deleteCancel,
   resolveOpener,
   cancelTask,
   deleteConfirmed,
 }: Pick<
   ScheduleState,
-  | "t"
-  | "command"
-  | "busy"
-  | "deleteCancel"
-  | "resolveOpener"
-  | "cancelTask"
-  | "deleteConfirmed"
+  "t" | "command" | "busy" | "resolveOpener" | "cancelTask" | "deleteConfirmed"
 > & { item: Schedule; feedback: ReactNode }) {
   return (
-    <AlertDialog
+    <ConfirmDialog
       open
-      onOpenChange={(open) => {
-        if (!open) cancelTask();
-      }}
+      title={t("delete.title", { name: item.title || t("untitled") })}
+      description={t("delete.description")}
+      confirmLabel={t("common.delete")}
+      cancelLabel={t("common.cancel")}
+      destructive
+      isPending={!!command && !command.recovering}
+      disabled={busy}
+      finalFocus={resolveOpener}
+      onConfirm={deleteConfirmed}
+      onCancel={cancelTask}
     >
-      <AlertDialog.Backdrop
-        isDismissable={!command}
-        isKeyboardDismissDisabled={!!command}
-      >
-        <AlertDialog.Container
-          size="sm"
-          initialFocus={deleteCancel}
-          finalFocus={resolveOpener}
-        >
-          <AlertDialog.Dialog>
-            <AlertDialog.CloseTrigger
-              aria-label={t("delete.close")}
-              disabled={!!command}
-            />
-            <AlertDialog.Header>
-              <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>
-                {t("delete.title", { name: item.title || item.id })}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <AlertDialog.Description>
-                {t("delete.description")}
-              </AlertDialog.Description>
-              {feedback}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                ref={deleteCancel}
-                variant="tertiary"
-                disabled={!!command}
-                onClick={cancelTask}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                disabled={busy}
-                isPending={!!command && !command.recovering}
-                onClick={deleteConfirmed}
-                variant="danger"
-              >
-                {t("delete.confirm")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+      {feedback}
+    </ConfirmDialog>
   );
 }
 

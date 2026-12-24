@@ -75,9 +75,6 @@ export const en: Record<string, string> = {
   "tabs.label": "Views",
   "interaction.running": "Waiting for the operation…",
   "interaction.failed": "The operation failed.",
-  "interaction.unknown":
-    "The original action hasn’t been confirmed. Recover it before submitting again.",
-  "interaction.recover": "Recover original action",
   "interaction.review": "Review command",
   "interaction.reviewDescription":
     "This action calls the installed plugin below. Confirm the target and exact input before continuing.",

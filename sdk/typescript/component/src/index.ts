@@ -435,8 +435,6 @@ export interface GoalEditorInput {
   readonly version: string;
   readonly objective: string;
   readonly disabled: boolean;
-  readonly closeLabel: string;
-  readonly cancelLabel: string;
   registerOpen(open: () => void): () => void;
   save(objective: string): Promise<void>;
 }

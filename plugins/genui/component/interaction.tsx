@@ -2,14 +2,13 @@ import { useSyncExternalStore } from "react";
 import { isJSONObject, prettyJSON, stringifyJSON } from "@frame/sdk/json";
 import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
-  Button,
   CodeBlock,
+  ConfirmDialog,
+  DialogPresence,
   Disclosure,
   Facts,
-  Metadata,
-  RecordGroup,
+  Notice,
   RecordBody,
-  Modal,
 } from "@flame/ui";
 import type { InteractionController } from "./interactionController";
 
@@ -37,29 +36,29 @@ export function InteractionFeedback({
         </p>
       )}
       {view.status === "failed" && (
-        <p role="alert">{failureText(view.error, t("interaction.failed"))}</p>
+        <Notice status="danger">
+          {failureText(view.error, t("interaction.failed"))}
+        </Notice>
       )}
-      {view.status === "unknown" && (
-        <RecordGroup>
-          <p role="alert">{t("interaction.unknown")}</p>
-          {view.recoveries.map(({ key, label }) => (
-            <div key={key}>
-              <Metadata>
-                {label ?? t("interaction.sendMessage")} · {key}
-              </Metadata>
-              <Button
-                onClick={() => void controller.recover(key)}
-                variant="ghost"
-              >
-                {t("interaction.recover")}
-              </Button>
-            </div>
-          ))}
-        </RecordGroup>
-      )}
-      {view.status === "review" && (
-        <InteractionConfirmation review={view.review} t={t} />
-      )}
+      {view.status === "unknown" &&
+        view.recoveries.map(({ key, label }) => (
+          <Notice
+            key={key}
+            status="warning"
+            title={t("common.commandUnknown")}
+            action={{
+              label: t("common.checkResult"),
+              onClick: () => void controller.recover(key),
+            }}
+          >
+            {label ?? t("interaction.sendMessage")}
+          </Notice>
+        ))}
+      <DialogPresence>
+        {view.status === "review" && (
+          <InteractionConfirmation review={view.review} t={t} />
+        )}
+      </DialogPresence>
     </>
   );
 }
@@ -92,113 +91,89 @@ function InteractionConfirmation({
     </CodeBlock>
   );
   return (
-    <Modal
+    <ConfirmDialog
       open
-      onOpenChange={(open) => {
-        if (!open) review.cancel();
-      }}
+      size="md"
+      title={t(command ? "interaction.review" : "interaction.reviewMessage")}
+      description={t(
+        command
+          ? "interaction.reviewDescription"
+          : "interaction.messageDescription",
+      )}
+      confirmLabel={t(
+        command ? "interaction.confirm" : "interaction.sendMessage",
+      )}
+      cancelLabel={t("common.cancel")}
+      onConfirm={review.approve}
+      onCancel={review.cancel}
     >
-      <Modal.Backdrop>
-        <Modal.Container>
-          <Modal.Dialog>
-            <Modal.CloseTrigger aria-label={t("common.cancel")} />
-            <Modal.Header>
-              <Modal.Heading>
-                {command
-                  ? t("interaction.review")
-                  : t("interaction.reviewMessage")}
-              </Modal.Heading>
-            </Modal.Header>
-            <Modal.Body>
-              <Modal.Description>
-                {command
-                  ? t("interaction.reviewDescription")
-                  : t("interaction.messageDescription")}
-              </Modal.Description>
-              {command ? (
-                <>
-                  <RecordBody>{review.binding.source.contract}</RecordBody>
-                  <Facts
-                    layout="rows"
-                    values={[
-                      [
-                        t("interaction.installation"),
-                        review.binding.target.scope === "installation" &&
-                        review.binding.target.reference ===
-                          review.binding.source.installationId
-                          ? undefined
-                          : review.binding.source.installationId,
-                      ],
-                      [t("interaction.method"), review.binding.operation],
-                      [
-                        t("interaction.target"),
-                        `${review.binding.target.scope}: ${review.binding.target.reference}`,
-                      ],
-                    ]}
-                  />
-                </>
-              ) : (
-                <RecordBody>{review.message}</RecordBody>
-              )}
-              {flat ? (
+      {command ? (
+        <>
+          <RecordBody>{review.binding.source.contract}</RecordBody>
+          <Facts
+            layout="rows"
+            values={[
+              [
+                t("interaction.installation"),
+                review.binding.target.scope === "installation" &&
+                review.binding.target.reference ===
+                  review.binding.source.installationId
+                  ? undefined
+                  : review.binding.source.installationId,
+              ],
+              [t("interaction.method"), review.binding.operation],
+              [
+                t("interaction.target"),
+                `${review.binding.target.scope}: ${review.binding.target.reference}`,
+              ],
+            ]}
+          />
+        </>
+      ) : (
+        <RecordBody>{review.message}</RecordBody>
+      )}
+      {flat ? (
+        <Facts
+          layout="rows"
+          values={fields.map(([name, value]) => [
+            name,
+            <code>{stringifyJSON(value)}</code>,
+          ])}
+        />
+      ) : (
+        exact
+      )}
+      {(flat || command) && (
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("common.technicalDetails")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              {command && (
                 <Facts
                   layout="rows"
-                  values={fields.map(([name, value]) => [
-                    name,
-                    <code>{stringifyJSON(value)}</code>,
-                  ])}
+                  values={[
+                    [t("interaction.release"), review.binding.source.release],
+                    [
+                      t("interaction.contribution"),
+                      review.binding.source.contributionId,
+                    ],
+                    [
+                      t("interaction.digest"),
+                      review.binding.source.contractDigest,
+                    ],
+                  ]}
                 />
-              ) : (
-                exact
               )}
-              {(flat || command) && (
-                <Disclosure>
-                  <Disclosure.Heading>
-                    <Disclosure.Trigger>
-                      {t("common.technicalDetails")}
-                      <Disclosure.Indicator />
-                    </Disclosure.Trigger>
-                  </Disclosure.Heading>
-                  <Disclosure.Content>
-                    <Disclosure.Body>
-                      {command && (
-                        <Facts
-                          layout="rows"
-                          values={[
-                            [
-                              t("interaction.release"),
-                              review.binding.source.release,
-                            ],
-                            [
-                              t("interaction.contribution"),
-                              review.binding.source.contributionId,
-                            ],
-                            [
-                              t("interaction.digest"),
-                              review.binding.source.contractDigest,
-                            ],
-                          ]}
-                        />
-                      )}
-                      {flat && exact}
-                    </Disclosure.Body>
-                  </Disclosure.Content>
-                </Disclosure>
-              )}
-            </Modal.Body>
-            <Modal.Footer>
-              <Button onClick={review.cancel} variant="tertiary">
-                {t("common.cancel")}
-              </Button>
-              <Button variant="primary" onClick={review.approve}>
-                {command
-                  ? t("interaction.confirm")
-                  : t("interaction.sendMessage")}
-              </Button>
-            </Modal.Footer>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
-    </Modal>
+              {flat && exact}
+            </Disclosure.Body>
+          </Disclosure.Content>
+        </Disclosure>
+      )}
+    </ConfirmDialog>
   );
 }

@@ -74,7 +74,9 @@ promise settles.
 | Show a measured share | `Meter` | Measured value, positive range and handling of unavailable values |
 | Show task completion | `ProgressBar` | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Follow work through its steps | `Steps` | Order, each step's status and that status in words |
-| Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
+| Add or edit a record | `FormDialog`, or `TextEditorDialog` for one text | Values, the command and what became of it |
+| Edit a record in place | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
+| Ask before taking something away | `ConfirmDialog` | Which record goes, what that leads to and the command |
 | Say what came of an action | `Notice` | What happened, its status and the way forward |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger | Expanded content and any retained editor state |
@@ -98,10 +100,9 @@ stacks fields in source order at narrow widths. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell.
 
-Wrap the fields in a `form` whose primary action is the submit button, so
-Enter saves. In a dialog the way out comes first as a `tertiary` button,
-beside one `primary` or `danger` action. A view has one `primary` action as
-well. Its other actions are `tertiary`, or `ghost` in a toolbar or a row.
+Wrap the fields of a page in a `form` whose primary action is the submit
+button, so Enter saves. A view has one `primary` action. Its others are
+`tertiary`, or `ghost` in a toolbar or a row.
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
@@ -109,6 +110,25 @@ top of the dialog, beside the row or above the list. Its `status` decides how
 it is announced. Give it a title only when the text explains it further, and
 the way forward as its `action`. Keep what was entered. A success the view
 already shows needs no notice; announce it with `vocab.spoken`.
+
+## Dialogs
+
+`FormDialog` holds fields and the one command that uses them. Focus starts in
+the first field. Enter submits from a field of one line, Command-Enter or
+Control-Enter from anywhere. A press outside never drops what was entered.
+Pass `isPending` while the command runs; the dialog stays for the answer. When
+the work can outlast the dialog, report it in `feedback` and pass `disabled`
+instead, so the user can leave. A refused `FormField` takes the focus by
+itself. Any other outcome goes in `feedback`, at the top.
+
+`ConfirmDialog` asks before a command that cannot be taken back. Name the
+record in the title and the command on its button, and say what it leads to.
+Focus starts on the way out.
+
+Render either one only while it is open, inside a `DialogPresence`. It keeps
+what the dialog showed last while the dialog leaves. Focus then returns to the
+control that opened it; pass a `finalFocus` when the command takes that
+control away. Compose a `Modal` for something to read.
 
 ## Lists of records
 
@@ -119,7 +139,7 @@ and take the next line.
 Say a record's state in words after its name, in `RecordMeta`. A `tone` marks
 the state that needs a look; the usual state needs no word. The whole row
 opens or leads somewhere. Its commands sit in one menu at its end, with a
-`danger` item last. Confirm a deletion in an `AlertDialog` that shows which
+`danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
 record goes.
 
 In a history, `RecordSummary` takes the `time` and shows it at the end of the

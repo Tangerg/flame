@@ -1,9 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useSyncExternalStore } from "react";
-import { ConfirmDialog } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { composerControl } from "@/ui/agent/index";
-import { GlyphSwap, Tooltip, vocab } from "@flame/ui";
+import { ConfirmDialog, DialogPresence, GlyphSwap, Tooltip, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useActiveSessionId, useConversationKey } from "@/features/agent/public/session";
 import { GOAL_SLASH_COMMAND } from "@/features/goal/application/goalReadModel";
@@ -57,18 +56,20 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
         />
         <span>{t("goal.mode.label")}</span>
       </Tooltip.Button>
-      {snapshot?.phase === "confirming" && (
-        <ConfirmDialog
-          open
-          onDismiss={() => owner.cancelReplacement(sessionId)}
-          title={t("goal.replace.title")}
-          body={t("goal.replace.body", { objective: snapshot.replacedObjective })}
-          confirmLabel={t("goal.replace.confirm")}
-          cancelLabel={t("common.cancel")}
-          destructive
-          onConfirm={() => owner.confirmReplacement(sessionId)}
-        />
-      )}
+      <DialogPresence>
+        {snapshot?.phase === "confirming" && (
+          <ConfirmDialog
+            open
+            title={t("goal.replace.title")}
+            description={t("goal.replace.body", { objective: snapshot.replacedObjective })}
+            confirmLabel={t("goal.replace.confirm")}
+            cancelLabel={t("common.cancel")}
+            destructive
+            onConfirm={() => owner.confirmReplacement(sessionId)}
+            onCancel={() => owner.cancelReplacement(sessionId)}
+          />
+        )}
+      </DialogPresence>
     </>
   );
 }

@@ -5,7 +5,14 @@ import {
   defineComponent,
   type PluginComponentProps,
 } from "@flame/component-sdk";
-import { Notice, Panel, PanelHeader, RecordGroup, vocab } from "@flame/ui";
+import {
+  DialogPresence,
+  Notice,
+  Panel,
+  PanelHeader,
+  RecordGroup,
+  vocab,
+} from "@flame/ui";
 import {
   useSchedules,
   useScheduleTranslation,
@@ -120,16 +127,18 @@ function SchedulesPanel({
       </p>
       <ScheduleReadStatus {...schedules} />
       {!edit && !deleteTarget && feedback}
-      {edit && (
-        <ScheduleEditor {...schedules} edit={edit} feedback={feedback} />
-      )}
-      {deleteTarget && (
-        <ScheduleDeletion
-          {...schedules}
-          item={deleteTarget}
-          feedback={feedback}
-        />
-      )}
+      <DialogPresence>
+        {edit && (
+          <ScheduleEditor {...schedules} edit={edit} feedback={feedback} />
+        )}
+        {deleteTarget && (
+          <ScheduleDeletion
+            {...schedules}
+            item={deleteTarget}
+            feedback={feedback}
+          />
+        )}
+      </DialogPresence>
       <RecordGroup variant="list" id="items" aria-label={title} hidden={!page}>
         {page && !matching.length && (
           <ScheduleCatalogEmpty

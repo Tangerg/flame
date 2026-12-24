@@ -1,9 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
 import { Eye } from "@flame/icons/react";
 import {
   Button,
+  DialogPresence,
   EmptyState,
   Notice,
   Panel,
@@ -36,11 +37,9 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
   const read = reading.value;
   const opener = useRef<HTMLElement>(null);
   const main = useRef<HTMLButtonElement>(null);
-  // A rule that came or went took the button that opened the dialog with it, and
-  // focus goes to the button in its place.
-  useLayoutEffect(() => {
-    if (!task && opener.current?.isConnected === false) main.current?.focus();
-  }, [task]);
+  // A rule that came or went took the button that opened the dialog with it.
+  const finalFocus = () =>
+    opener.current?.isConnected ? opener.current : (main.current ?? true);
   const here = currentDestination(context);
   const { settings, observations, session } = read ?? {};
   const trigger = settings?.trigger;
@@ -154,27 +153,29 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
           observations={observations}
         />
       )}
-      {task?.kind === "edit" && (
-        <RuleEditor
-          t={t}
-          task={task}
-          destinationName={destinationName}
-          current={here?.targetSessionId}
-          feedback={feedback}
-          watch={watch}
-          opener={opener}
-        />
-      )}
-      {task?.kind === "stop" && (
-        <StopConfirmation
-          t={t}
-          title={task.title}
-          feedback={feedback}
-          watch={watch}
-          opener={opener}
-          onConfirm={() => watch.configure(task.revision)}
-        />
-      )}
+      <DialogPresence>
+        {task?.kind === "edit" && (
+          <RuleEditor
+            t={t}
+            task={task}
+            destinationName={destinationName}
+            current={here?.targetSessionId}
+            feedback={feedback}
+            watch={watch}
+            finalFocus={finalFocus}
+          />
+        )}
+        {task?.kind === "stop" && (
+          <StopConfirmation
+            t={t}
+            title={task.title}
+            feedback={feedback}
+            watch={watch}
+            finalFocus={finalFocus}
+            onConfirm={() => watch.configure(task.revision)}
+          />
+        )}
+      </DialogPresence>
     </Panel>
   );
 }

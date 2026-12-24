@@ -24,7 +24,6 @@ export const es = {
   "session.deleted": "Sesión eliminada",
   "session.new": "Una sesión nueva por cada cambio",
   "editor.title": "Editar {{title}}",
-  "editor.close": "Cerrar el editor",
   "editor.name": "Nombre",
   "editor.paths.hint":
     "Una por línea, relativa a {{folder}}. De una carpeta solo se sigue lo que contiene directamente.",
@@ -33,10 +32,9 @@ export const es = {
     "Hay {{entered}} rutas. Una regla admite hasta {{limit}}.",
   "editor.instructions.hint": "Se ejecutan en esta sesión tras cada cambio.",
   "editor.start": "Empezar a seguir",
-  "stop.title": "¿Detener {{title}}?",
+  "stop.title": "¿Detener «{{title}}»?",
   "stop.description":
     "La regla se elimina y los cambios posteriores se ignoran. El trabajo ya iniciado continúa y su registro se conserva.",
-  "stop.close": "Cerrar la confirmación",
   "conflict.edit":
     "Esta regla cambió mientras la editabas. Si vuelves a guardar, se reemplaza ese cambio.",
   "conflict.stop":

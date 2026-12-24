@@ -4,7 +4,9 @@ import * as stylex from "@stylexjs/stylex";
 import {
   useContentVisible,
   Button,
+  ConfirmDialog,
   ContextMenu,
+  DialogPresence,
   Dropdown,
   Label,
   Separator,
@@ -31,7 +33,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
-import { ConfirmDialog, Icon } from "@/ui/index";
+import { Icon } from "@/ui/index";
 import { type IconName } from "@/ui/icons/index";
 
 interface SessionTarget extends CapturedSession, Omit<SessionListEntry, "id"> {
@@ -54,7 +56,7 @@ interface MenuAction {
 type PendingDialog =
   | { kind: "contributed"; action: SessionActionSpec; session: CapturedSession }
   | { kind: "fork"; session: SessionTarget }
-  | { kind: "delete"; session: SessionTarget; closing?: boolean };
+  | { kind: "delete"; session: SessionTarget };
 
 function ActionItems({
   Menu,
@@ -242,26 +244,26 @@ export function SessionActionsMenu({
       {dialog?.kind === "fork" && (
         <SessionForkDialog session={dialog.session} finalFocus={dialogFocus} close={dismiss} />
       )}
-      {dialog?.kind === "delete" && (
-        <ConfirmDialog
-          open={!dialog.closing}
-          onDismiss={() => setDialog({ ...dialog, closing: true })}
-          onOpenChangeComplete={(open) => {
-            if (!open) dismiss();
-          }}
-          finalFocus={dialogFocus}
-          title={t("session.delete.title")}
-          body={t("session.delete.body", { title: sessionDisplayTitle(t, dialog.session.title) })}
-          confirmLabel={t("session.action.delete")}
-          cancelLabel={t("common.cancel")}
-          destructive
-          onConfirm={() => {
-            if (dialog.closing) return;
-            dismiss();
-            void remove(dialog.session);
-          }}
-        />
-      )}
+      <DialogPresence>
+        {dialog?.kind === "delete" && (
+          <ConfirmDialog
+            open
+            title={t("session.delete.title")}
+            description={t("session.delete.body", {
+              title: sessionDisplayTitle(t, dialog.session.title),
+            })}
+            confirmLabel={t("session.action.delete")}
+            cancelLabel={t("common.cancel")}
+            destructive
+            finalFocus={dialogFocus}
+            onConfirm={() => {
+              dismiss();
+              void remove(dialog.session);
+            }}
+            onCancel={dismiss}
+          />
+        )}
+      </DialogPresence>
     </>
   );
 }

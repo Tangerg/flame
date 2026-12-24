@@ -8,6 +8,7 @@ import { ReadStatus } from "./feedback";
 function Picker({
   label,
   hint,
+  error,
   value,
   choices,
   busy,
@@ -15,13 +16,14 @@ function Picker({
 }: {
   label: string;
   hint?: ReactNode;
+  error?: ReactNode;
   value: string;
   choices: SelectOption<string>[];
   busy: boolean;
   onChange: (key: string) => void;
 }) {
   return (
-    <FormField label={label} hint={hint}>
+    <FormField label={label} hint={hint} error={error}>
       <Select
         disabled={busy}
         value={value}
@@ -37,6 +39,7 @@ export function LaunchPicker({
   settings,
   t,
   selection,
+  error,
   busy,
   onChange,
 }: {
@@ -44,6 +47,7 @@ export function LaunchPicker({
   settings: MCPSettings;
   t: Translate;
   selection: LaunchSelection;
+  error?: ReactNode;
   busy: boolean;
   onChange: (selection: LaunchSelection) => void;
 }) {
@@ -61,6 +65,8 @@ export function LaunchPicker({
       p.version === selection.executable.version,
   );
   const available = programs.some((p) => p.enabled);
+  const none =
+    launch.phase === "ready" && !available && t("mcp.form.program.none");
   const ready = workspaces.filter((workspace) => workspace.state === "ready");
   const root = ready.find((w) => w.id === selection.workspaceId);
   return (
@@ -73,9 +79,8 @@ export function LaunchPicker({
       <FormRow>
         <Picker
           label={t("mcp.form.program")}
-          hint={
-            launch.phase === "ready" && !available && t("mcp.form.program.none")
-          }
+          hint={none}
+          error={error && (none || error)}
           choices={[
             {
               value: "unselected",

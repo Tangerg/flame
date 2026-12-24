@@ -21,7 +21,6 @@ export const zh = {
   "session.deleted": "会话已删除",
   "session.new": "每次变化都新建会话",
   "editor.title": "编辑 {{title}}",
-  "editor.close": "关闭编辑器",
   "editor.name": "名称",
   "editor.paths.hint":
     "每行一个，相对于 {{folder}}。文件夹只看它直接包含的内容。",
@@ -29,10 +28,9 @@ export const zh = {
   "editor.paths.many": "最多 {{limit}} 个路径，现在有 {{entered}} 个。",
   "editor.instructions.hint": "每次变化后，在当前会话里执行。",
   "editor.start": "开始跟进",
-  "stop.title": "停止 {{title}}？",
+  "stop.title": "停止“{{title}}”？",
   "stop.description":
     "规则会被删除，之后的变化不再处理。已经开始的工作会继续，记录也会保留。",
-  "stop.close": "关闭停止确认",
   "conflict.edit": "编辑期间，这条规则已被更改。再次保存会覆盖那次更改。",
   "conflict.stop": "打开之后，这条规则已被更改。再次确认即可停止。",
   "conflict.rule": "这条规则刚刚被更改，已显示最新内容。",

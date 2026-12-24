@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { createRef, type Ref, useId } from "react";
 import { create } from "zustand";
 import { SkeletonList } from "@/ui/index";
-import { Disclosure, vocab } from "@flame/ui";
+import { DialogPresence, Disclosure, vocab } from "@flame/ui";
 import { AgentRow, AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
 import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
@@ -147,19 +147,23 @@ export const sidebarProjects = definePlugin({
         const access = useProjectsAccess();
         const shell = useAgentShellElement();
         const drawer = useSidebarDrawer();
-        return creating ? (
-          <ProjectNameDialog
-            finalFocus={() =>
-              drawer.collapsed
-                ? (shell?.querySelector<HTMLButtonElement>(
-                    ".agent-window-sidebar-control button",
-                  ) ?? false)
-                : (trigger.current ?? false)
-            }
-            onClose={() => useCreating.setState(false)}
-            onCreated={access.openHome}
-          />
-        ) : null;
+        return (
+          <DialogPresence>
+            {creating && (
+              <ProjectNameDialog
+                finalFocus={() =>
+                  drawer.collapsed
+                    ? (shell?.querySelector<HTMLButtonElement>(
+                        ".agent-window-sidebar-control button",
+                      ) ?? false)
+                    : (trigger.current ?? false)
+                }
+                onClose={() => useCreating.setState(false)}
+                onCreated={access.openHome}
+              />
+            )}
+          </DialogPresence>
+        );
       },
     });
   },

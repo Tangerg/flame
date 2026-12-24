@@ -333,20 +333,21 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationOverlays").then((module) => ({ default: module.PopoverExample })),
   },
   {
-    id: "modal",
+    id: "dialog",
     kind: "component",
     panel: "foundation",
-    title: { en: "Modal · AlertDialog", "zh-CN": "对话框 Modal · AlertDialog" },
+    title: { en: "FormDialog · ConfirmDialog", "zh-CN": "对话框 FormDialog · ConfirmDialog" },
     summary: {
-      en: "Try three modal sizes, local draft save/cancel and a destructive AlertDialog.",
-      "zh-CN": "检查三种对话框尺寸、本地草稿保存与取消，以及 AlertDialog 丢弃确认。",
+      en: "Send a draft, empty the note to have it refused, and confirm a command that takes the draft away.",
+      "zh-CN": "提交草稿，清空笔记看它如何被拒绝，再确认一个会清掉草稿的命令。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/modal.tsx",
+    source: "packages/ui/src/form-dialog.tsx",
     width: READING_WIDTH,
     height: READING_HEIGHT,
     variants: [views.md, views.sm, views.lg, views.confirmation],
-    load: () => import("./foundationOverlays").then((module) => ({ default: module.ModalExample })),
+    load: () =>
+      import("./foundationOverlays").then((module) => ({ default: module.DialogExample })),
   },
   {
     id: "dropdown",

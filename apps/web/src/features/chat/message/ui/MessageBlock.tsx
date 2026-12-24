@@ -46,8 +46,8 @@ import {
   MessageVisibleMaterialProvider,
   useVisibleActionMaterialization,
 } from "@/features/chat/message/ui/messageVisibleMaterial";
-import { ConfirmDialog, reveal, useContentVisible } from "@/ui/index";
-import { quoteSourceProps, Tooltip } from "@flame/ui";
+import { reveal, useContentVisible } from "@/ui/index";
+import { ConfirmDialog, quoteSourceProps, Tooltip } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
@@ -116,7 +116,7 @@ function DraftReplacementDialog({
   return (
     <ConfirmDialog
       open={visible && replacement.status === "confirming"}
-      onDismiss={() => {
+      onCancel={() => {
         if (replacement.status === "confirming") onChange({ ...replacement, status: "dismissed" });
       }}
       onOpenChangeComplete={(open) => {
@@ -124,7 +124,7 @@ function DraftReplacementDialog({
         onChange(replacement.status === "confirmed" ? { ...replacement, status: "ready" } : null);
       }}
       title={t("msgActions.replaceDraft.title")}
-      body={t(copy.body)}
+      description={t(copy.body)}
       confirmLabel={t(copy.confirm)}
       cancelLabel={t("common.cancel")}
       destructive

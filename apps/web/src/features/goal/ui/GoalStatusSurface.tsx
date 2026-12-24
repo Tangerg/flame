@@ -5,12 +5,14 @@ import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { useCallback, useRef, useState } from "react";
-import { ConfirmDialog, Icon } from "@/ui/index";
+import { Icon } from "@/ui/index";
 import { Slot } from "@/extensions/host/Slot";
 import {
   Button,
+  ConfirmDialog,
   Dropdown,
   Disclosure,
+  RecordExcerpt,
   ScrollRegion,
   vocab,
   Modal,
@@ -96,12 +98,6 @@ const gs = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     lineHeight: leading.body,
-  },
-  clearObjective: {
-    display: "block",
-    marginBlockStart: space.s2,
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
   },
 });
 
@@ -292,19 +288,16 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
       <ConfirmDialog
         open={writable && confirmingCurrentGoal}
         title={t("goal.clear.title")}
-        body={
-          <>
-            {t("goal.clear.body")}
-            <span {...stylex.props(gs.clearObjective, vocab.ink)}>{goal.objective}</span>
-          </>
-        }
+        description={t("goal.clear.body")}
         confirmLabel={t("goal.action.clear")}
         cancelLabel={t("common.cancel")}
         destructive
         finalFocus={actionsTrigger}
-        onDismiss={() => setConfirmingVersion(undefined)}
         onConfirm={clear}
-      />
+        onCancel={() => setConfirmingVersion(undefined)}
+      >
+        <RecordExcerpt>{goal.objective}</RecordExcerpt>
+      </ConfirmDialog>
       <Modal open={readerOpen} onOpenChange={setReaderOpen}>
         <Modal.Backdrop>
           <Modal.Container initialFocus={readerRef}>

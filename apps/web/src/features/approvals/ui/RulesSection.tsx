@@ -18,8 +18,10 @@ import {
 } from "react";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { rpcErrorText } from "@/lib/rpcErrors";
-import { ConfirmDialog, DataView, TextButton } from "@/ui/index";
+import { DataView, TextButton } from "@/ui/index";
 import {
+  ConfirmDialog,
+  DialogPresence,
   PanelSection,
   vocab,
   handoffFocus,
@@ -85,7 +87,6 @@ const r = stylex.create({
   details: { minWidth: 0, whiteSpace: "pre-wrap" },
   verdict: { flexShrink: 0, fontWeight: weight.medium },
   tool: { color: color.foreground, minWidth: 0, maxWidth: "100%" },
-  reviewLine: { display: "block", marginBottom: space.s2 },
   receipt: { marginBottom: space.s2 },
 });
 
@@ -273,22 +274,27 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
           )}
         </DataView>
       </div>
-      <ConfirmDialog
-        open={reviewing !== null}
-        onDismiss={() => setReview(null)}
-        title={t("approvals.remove.title")}
-        body={reviewing && <ReviewScope rules={reviewing.rules} t={t} />}
-        confirmLabel={t("approvals.remove.confirm")}
-        cancelLabel={t("common.cancel")}
-        destructive
-        finalFocus={() =>
-          (removeConfirmed.current ? context.current : (reviewButton.current ?? context.current)) ??
-          false
-        }
-        onConfirm={() => {
-          if (reviewing) removeReviewed(reviewing);
-        }}
-      />
+      <DialogPresence>
+        {reviewing && (
+          <ConfirmDialog
+            open
+            title={t("approvals.remove.title")}
+            description={t("approvals.remove.impact")}
+            confirmLabel={t("approvals.remove.confirm")}
+            cancelLabel={t("common.cancel")}
+            destructive
+            finalFocus={() =>
+              (removeConfirmed.current
+                ? context.current
+                : (reviewButton.current ?? context.current)) ?? false
+            }
+            onConfirm={() => removeReviewed(reviewing)}
+            onCancel={() => setReview(null)}
+          >
+            <ReviewScope rules={reviewing.rules} t={t} />
+          </ConfirmDialog>
+        )}
+      </DialogPresence>
     </PanelSection>
   );
 }
@@ -302,13 +308,10 @@ function ReviewScope({ rules, t }: { rules: readonly Rule[]; t: Translate }) {
       : [];
   });
   return (
-    <>
-      <span {...stylex.props(r.reviewLine)}>
-        {t("approvals.remove.decisions", { allowed, denied: rules.length - allowed })}
-      </span>
-      <span {...stylex.props(r.reviewLine)}>{scopes.join(" · ")}</span>
-      {t("approvals.remove.impact")}
-    </>
+    <div>
+      <div>{t("approvals.remove.decisions", { allowed, denied: rules.length - allowed })}</div>
+      <div>{scopes.join(" · ")}</div>
+    </div>
   );
 }
 

@@ -1,11 +1,12 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   type WorkbenchContext,
   type PluginComponentProps,
+  type Translate,
   useTranslator,
 } from "@flame/component-sdk";
 import { asSessionId, type ExportFormat } from "@flame/runtime-client";
-import { AlertDialog, Button, Facts, Notice } from "@flame/ui";
+import { ConfirmDialog, DialogPresence, Facts, Notice } from "@flame/ui";
 import { catalogs } from "./catalogs";
 import {
   createSessionImport,
@@ -55,7 +56,6 @@ async function saveSessionExport(
 export function SessionTransfers({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const [pending, setPending] = useState<Review>();
-  const cancel = useRef<HTMLButtonElement>(null);
   const [importSession] = useState(() =>
     createSessionImport(
       (proposal, signal) =>
@@ -98,78 +98,61 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
       for (const stop of stops) stop();
     };
   }, [context, importSession, t]);
-  if (!pending) return null;
-  const { title, folder, review, originals, decide } = pending;
+  return (
+    <DialogPresence>
+      {pending && <ImportReview {...pending} t={t} />}
+    </DialogPresence>
+  );
+}
+
+function ImportReview({
+  title,
+  folder,
+  review,
+  originals,
+  decide,
+  t,
+}: Review & { t: Translate }) {
   const replacing = review.existing !== undefined;
   return (
-    <AlertDialog
+    <ConfirmDialog
       open
-      onOpenChange={(open) => {
-        if (!open) decide("cancel");
-      }}
+      title={t(replacing ? "import.replaceTitle" : "import.createTitle", {
+        title,
+      })}
+      description={replacing && t("import.overwrite")}
+      confirmLabel={t(replacing ? "import.replace" : "import.create")}
+      cancelLabel={t("common.cancel")}
+      destructive={replacing}
+      disabled={review.blockedBy.length > 0}
+      onConfirm={() => decide("new")}
+      onCancel={() => decide("cancel")}
     >
-      <AlertDialog.Backdrop>
-        <AlertDialog.Container size="sm" initialFocus={cancel}>
-          <AlertDialog.Dialog>
-            <AlertDialog.Header>
-              {replacing && <AlertDialog.Icon status="danger" />}
-              <AlertDialog.Heading>
-                {t(replacing ? "import.replaceTitle" : "import.createTitle", {
-                  title,
-                })}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              {replacing && (
-                <AlertDialog.Description>
-                  {t("import.overwrite")}
-                </AlertDialog.Description>
-              )}
-              <Facts
-                layout="rows"
-                values={[
-                  [t("import.folder"), folder],
-                  [t("kind.run"), review.roots],
-                  [t("import.items"), review.items],
-                  [t("import.unresolved"), review.unresolved.length || null],
-                ]}
-              />
-              {originals.map((original) => (
-                <Notice
-                  key={original.id}
-                  status="warning"
-                  title={t(`import.unsettled.${original.mode}`)}
-                  action={{
-                    label: t("common.checkResult"),
-                    onClick: () => decide({ original: original.id }),
-                  }}
-                />
-              ))}
-              {review.blockedBy.map((reason) => (
-                <Notice key={reason} status="warning">
-                  {t(`import.blocked.${reason}`)}
-                </Notice>
-              ))}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                ref={cancel}
-                variant="tertiary"
-                onClick={() => decide("cancel")}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant={replacing ? "danger" : "primary"}
-                disabled={review.blockedBy.length > 0}
-                onClick={() => decide("new")}
-              >
-                {t(replacing ? "import.replace" : "import.create")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+      <Facts
+        layout="rows"
+        values={[
+          [t("import.folder"), folder],
+          [t("kind.run"), review.roots],
+          [t("import.items"), review.items],
+          [t("import.unresolved"), review.unresolved.length || null],
+        ]}
+      />
+      {originals.map((original) => (
+        <Notice
+          key={original.id}
+          status="warning"
+          title={t(`import.unsettled.${original.mode}`)}
+          action={{
+            label: t("common.checkResult"),
+            onClick: () => decide({ original: original.id }),
+          }}
+        />
+      ))}
+      {review.blockedBy.map((reason) => (
+        <Notice key={reason} status="warning">
+          {t(`import.blocked.${reason}`)}
+        </Notice>
+      ))}
+    </ConfirmDialog>
   );
 }

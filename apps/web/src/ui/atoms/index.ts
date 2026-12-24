@@ -1,5 +1,4 @@
 export { Chip } from "@/ui/atoms/chip";
-export { ConfirmDialog } from "@/ui/atoms/confirm-dialog";
 export { DataError } from "@/ui/atoms/data-error";
 export { DataView } from "@/ui/atoms/data-view";
 export { FailureDetails } from "@/ui/atoms/failure-details";
@@ -26,4 +25,3 @@ export { chevron } from "@/ui/atoms/chevron";
 export { Surface } from "@/ui/atoms/surface";
 
 export { Well } from "@/ui/atoms/well";
-export { InputDialog } from "@/ui/atoms/input-dialog";

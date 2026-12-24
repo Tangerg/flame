@@ -54,8 +54,10 @@ import {
   TextEditorDialog,
   useContentVisible,
   Alert,
-  Modal,
+  DialogPresence,
+  FormDialog,
   ListRow,
+  Notice,
 } from "@flame/ui";
 import { face, layout, rowInset, space } from "@flame/ui/tokens.stylex";
 import {
@@ -434,14 +436,37 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
           </Disclosure.Body>
         </Disclosure.Content>
       </Disclosure>
-      <Modal
-        open={visible && installIntent !== null}
-        onOpenChange={(open) => {
-          if (!open) setInstallIntent(null);
-        }}
-      >
-        <Modal.Backdrop>
-          <Modal.Container
+      <DialogPresence>
+        {visible && installIntent !== null && (
+          <FormDialog
+            open
+            title={t("packages.installTitle")}
+            description={t("packages.trust")}
+            feedback={
+              // Installing goes on, and reports to the notifications, without the dialog.
+              busy ? (
+                <Notice>{t("packages.installProgress")}</Notice>
+              ) : error ? (
+                <Notice status="danger">{error}</Notice>
+              ) : (
+                installedName && (
+                  <Notice
+                    status="success"
+                    action={
+                      installedRelease && {
+                        label: t("packages.showInstalled"),
+                        onClick: showInstalled,
+                      }
+                    }
+                  >
+                    {t("packages.installed", { name: installedName })}
+                  </Notice>
+                )
+              )
+            }
+            submitLabel={t("packages.install")}
+            cancelLabel={t(busy || installedName ? "common.close" : "common.cancel")}
+            disabled={busy || !source || !operations}
             initialFocus={installIntent === "field" && operations && !busy ? false : sourceRef}
             finalFocus={() => {
               const target = revealOnClose.current && visible ? installedTrigger.current : null;
@@ -450,82 +475,34 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
               target?.scrollIntoView({ block: "nearest" });
               return target ?? installTrigger.current ?? undefined;
             }}
+            onSubmit={() => void install()}
+            onClose={() => setInstallIntent(null)}
           >
-            <Modal.Dialog>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void install();
+            {operations && (
+              <PackageSourceField
+                operations={operations}
+                value={source}
+                fileTrigger={sourceRef}
+                disabled={busy}
+                onChange={(source) => {
+                  reset();
+                  setInstalled(undefined);
+                  setDraft({ ...draft, source });
                 }}
-                style={{ display: "contents" }}
-              >
-                <Modal.CloseTrigger aria-label={t("common.close")} />
-                <Modal.Header>
-                  <Modal.Heading>{t("packages.installTitle")}</Modal.Heading>
-                </Modal.Header>
-                <Modal.Body>
-                  <Modal.Description>{t("packages.trust")}</Modal.Description>
-                  {operations && (
-                    <PackageSourceField
-                      operations={operations}
-                      value={source}
-                      fileTrigger={sourceRef}
-                      disabled={busy}
-                      onChange={(source) => {
-                        reset();
-                        setInstalled(undefined);
-                        setDraft({ ...draft, source });
-                      }}
-                    />
-                  )}
-                  <IsolationPreference
-                    checked={isolated}
-                    disabled={busy || !operations}
-                    onCheckedChange={(isolated) => {
-                      reset();
-                      setInstalled(undefined);
-                      setDraft({ ...draft, isolated });
-                    }}
-                  />
-                  {error && (
-                    <Alert status="warning">
-                      <Alert.Indicator />
-                      <Alert.Content>
-                        <Alert.Description>{error}</Alert.Description>
-                      </Alert.Content>
-                    </Alert>
-                  )}
-                  {installedName && (
-                    <Alert status="success">
-                      <Alert.Indicator />
-                      <Alert.Content>
-                        <Alert.Description>
-                          {t("packages.installed", { name: installedName })}
-                        </Alert.Description>
-                      </Alert.Content>
-                      {installedRelease && !busy && (
-                        <Button size="sm" variant="tertiary" onClick={showInstalled}>
-                          {t("packages.showInstalled")}
-                        </Button>
-                      )}
-                    </Alert>
-                  )}
-                </Modal.Body>
-                <Modal.Footer>
-                  <Button
-                    type="submit"
-                    disabled={!source || !operations}
-                    variant="primary"
-                    isPending={busy}
-                  >
-                    {t("packages.install")}
-                  </Button>
-                </Modal.Footer>
-              </form>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
-      </Modal>
+              />
+            )}
+            <IsolationPreference
+              checked={isolated}
+              disabled={busy || !operations}
+              onCheckedChange={(isolated) => {
+                reset();
+                setInstalled(undefined);
+                setDraft({ ...draft, isolated });
+              }}
+            />
+          </FormDialog>
+        )}
+      </DialogPresence>
     </>
   );
 }
@@ -828,109 +805,80 @@ function PackageRow({
           ))}
         </div>
       )}
-      {(configurable || configuration) && (
-        <PackageConfigurationDialog
-          edit={configuration?.draft}
-          title={configuration ? packageActionLabel(t, configureLabel, configuration) : ""}
-          finalFocus={editTrigger}
-          busy={busy}
-          error={configuration ? error : ""}
-          onClose={() => setEdit(undefined)}
-          onChange={(draft) => {
-            reset();
-            setEdit((current) => (current?.type === "configure" ? { ...current, draft } : current));
-          }}
-          onSave={(request) =>
-            void run(configureLabel, () => operations.plugins.configure(request))
-          }
-        />
-      )}
-      <TextEditorDialog
-        open={!!trackingEdit}
-        onOpenChange={(open) => {
-          if (!open) setEdit(undefined);
-        }}
-        title={
-          trackingEdit ? packageActionLabel(t, t("packages.releaseTracking"), trackingEdit) : ""
-        }
-        description={t("packages.releaseTrackingContext")}
-        closeLabel={t("common.close")}
-        finalFocus={editTrigger}
-        label={t("packages.releaseCatalog")}
-        value={trackingEdit?.value ?? ""}
-        onChange={(value) => {
-          reset();
-          setEdit((current) => (current?.type === "tracking" ? { ...current, value } : current));
-        }}
-        cancelLabel={t("common.cancel")}
-        saveLabel={t("packages.save")}
-        savingLabel={t("packages.loading")}
-        busy={busy}
-        error={trackingEdit ? error : ""}
-        onSave={() => {
-          if (trackingEdit)
-            void run(t("packages.releaseTracking"), () =>
-              operations.plugins.track({
-                ...trackingEdit.target,
-                catalogId: trackingEdit.value.trim() || null,
-              }),
-            );
-        }}
-        font="mono"
-      />
-      <Modal
-        open={!!stage}
-        onOpenChange={(open) => {
-          if (!open) setEdit(undefined);
-        }}
-      >
-        <Modal.Backdrop>
-          <Modal.Container finalFocus={editTrigger}>
-            <Modal.Dialog>
-              <Modal.CloseTrigger aria-label={t("common.close")} />
-              <Modal.Header>
-                <Modal.Heading>
-                  {stage && packageActionLabel(t, t("packages.stage"), stage)}
-                </Modal.Heading>
-              </Modal.Header>
-              <Modal.Body>
-                <Modal.Description>{t("packages.stageContext")}</Modal.Description>
-                {stage && (
-                  <PackageSourceField
-                    operations={operations}
-                    value={stage.value}
-                    disabled={busy}
-                    onChange={(value) => {
-                      reset();
-                      setEdit((current) =>
-                        current?.type === "stage" ? { ...current, value } : current,
-                      );
-                    }}
-                  />
-                )}
-                {error && (
-                  <Alert status="warning">
-                    <Alert.Indicator />
-                    <Alert.Content>
-                      <Alert.Description>{error}</Alert.Description>
-                    </Alert.Content>
-                  </Alert>
-                )}
-              </Modal.Body>
-              <Modal.Footer>
-                <Button
-                  variant="primary"
-                  disabled={!stage?.value}
-                  isPending={busy}
-                  onClick={() => void saveStage()}
-                >
-                  {t("packages.stage")}
-                </Button>
-              </Modal.Footer>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
-      </Modal>
+      <DialogPresence>
+        {configuration && (
+          <PackageConfigurationDialog
+            edit={configuration.draft}
+            title={packageActionLabel(t, configureLabel, configuration)}
+            finalFocus={editTrigger}
+            busy={busy}
+            error={error}
+            onClose={() => setEdit(undefined)}
+            onChange={(draft) => {
+              reset();
+              setEdit((current) =>
+                current?.type === "configure" ? { ...current, draft } : current,
+              );
+            }}
+            onSave={(request) =>
+              void run(configureLabel, () => operations.plugins.configure(request))
+            }
+          />
+        )}
+        {trackingEdit && (
+          <TextEditorDialog
+            open
+            title={packageActionLabel(t, t("packages.releaseTracking"), trackingEdit)}
+            description={t("packages.releaseTrackingContext")}
+            label={t("packages.releaseCatalog")}
+            feedback={error && <Notice status="danger">{error}</Notice>}
+            value={trackingEdit.value}
+            onValueChange={(value) => {
+              reset();
+              setEdit({ ...trackingEdit, value });
+            }}
+            font="mono"
+            submitLabel={t("packages.save")}
+            cancelLabel={t("common.cancel")}
+            isPending={busy}
+            finalFocus={editTrigger}
+            onSubmit={() =>
+              void run(t("packages.releaseTracking"), () =>
+                operations.plugins.track({
+                  ...trackingEdit.target,
+                  catalogId: trackingEdit.value.trim() || null,
+                }),
+              )
+            }
+            onClose={() => setEdit(undefined)}
+          />
+        )}
+        {stage && (
+          <FormDialog
+            open
+            title={packageActionLabel(t, t("packages.stage"), stage)}
+            description={t("packages.stageContext")}
+            feedback={error && <Notice status="danger">{error}</Notice>}
+            submitLabel={t("packages.stage")}
+            cancelLabel={t("common.cancel")}
+            isPending={busy}
+            disabled={!stage.value}
+            finalFocus={editTrigger}
+            onSubmit={() => void saveStage()}
+            onClose={() => setEdit(undefined)}
+          >
+            <PackageSourceField
+              operations={operations}
+              value={stage.value}
+              disabled={busy}
+              onChange={(value) => {
+                reset();
+                setEdit({ ...stage, value });
+              }}
+            />
+          </FormDialog>
+        )}
+      </DialogPresence>
     </div>
   );
 }

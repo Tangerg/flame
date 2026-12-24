@@ -24,7 +24,6 @@ export const ja = {
   "session.deleted": "セッションは削除されました",
   "session.new": "変更のたびに新しいセッション",
   "editor.title": "{{title}} を編集",
-  "editor.close": "エディターを閉じる",
   "editor.name": "名前",
   "editor.paths.hint":
     "1 行に 1 つ、{{folder}} からの相対パスで入力します。フォルダーは直下の項目だけが対象です。",
@@ -33,10 +32,9 @@ export const ja = {
     "パスは最大 {{limit}} 件です。現在 {{entered}} 件あります。",
   "editor.instructions.hint": "変更のたびに、このセッションで実行されます。",
   "editor.start": "監視を開始",
-  "stop.title": "{{title}} を停止しますか？",
+  "stop.title": "「{{title}}」を停止しますか？",
   "stop.description":
     "ルールは削除され、以降の変更は処理されません。開始済みの作業は続行され、記録も残ります。",
-  "stop.close": "停止の確認を閉じる",
   "conflict.edit":
     "編集中にこのルールが変更されました。もう一度保存すると、その変更は上書きされます。",
   "conflict.stop":

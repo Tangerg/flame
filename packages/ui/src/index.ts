@@ -17,6 +17,13 @@ export {
   type ModalContainerProps,
   type AlertDialogProps,
 } from "./modal";
+export { DialogPresence } from "./dialog-presence";
+export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
+export { FormDialog, type FormDialogProps } from "./form-dialog";
+export {
+  TextEditorDialog,
+  type TextEditorDialogProps,
+} from "./text-editor-dialog";
 export {
   Dropdown,
   ContextMenu,
@@ -132,7 +139,6 @@ export {
   FormField,
   FormGroup,
 } from "./form";
-export { TextEditorDialog } from "./text-editor-dialog";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {
   ImageViewport,

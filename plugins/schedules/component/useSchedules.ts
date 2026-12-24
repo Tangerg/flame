@@ -149,8 +149,6 @@ export function useSchedules(
   const retainedTask = useRef<RetainedTask>(undefined);
   const searchElement = useRef<HTMLInputElement>(null);
   const taskOpener = useRef<HTMLElement>(null);
-  const titleElement = useRef<HTMLInputElement>(null);
-  const deleteCancel = useRef<HTMLButtonElement>(null);
   const resolveOpener = useCallback(
     () =>
       taskOpener.current?.isConnected
@@ -545,8 +543,8 @@ export function useSchedules(
     else submit(METHODS.create, draft, { label: t("command.create") }, task);
   }
   function cancelTask() {
-    if (command || !task) return;
-    if (!pending) setOutcome(undefined);
+    if (!task || (command && !command.recovering)) return;
+    if (!original) setOutcome(undefined);
     closeTask(task);
   }
   function filterPage(nextSearch: string, nextStatus: ScheduleFilter = status) {
@@ -607,7 +605,6 @@ export function useSchedules(
     pagePosition,
     liveError,
     edit,
-    titleElement,
     resolveOpener,
     cancelTask,
     save,
@@ -619,7 +616,6 @@ export function useSchedules(
     currentModels,
     setModelRefresh,
     deleteTarget,
-    deleteCancel,
     page,
     rows,
     matching,

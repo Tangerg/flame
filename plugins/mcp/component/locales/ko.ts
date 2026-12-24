@@ -64,7 +64,6 @@ export const ko: Record<string, string> = {
   "mcp.form.description.aria": "설명",
   "mcp.import": "JSON에서 가져오기",
   "mcp.import.confirm": "가져오기",
-  "mcp.importing": "가져오는 중…",
   "mcp.import.ok_other": "서버 {{count}}개를 가져왔습니다",
   "mcp.import.partial_other": "서버 {{total}}개 중 {{count}}개를 가져왔습니다.",
   "mcp.import.invalidJson": "올바른 JSON을 입력하세요.",

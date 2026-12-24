@@ -20,6 +20,7 @@ import { CloseButton, type CloseButtonProps } from "./close-button";
 import { STATUS_ICON } from "./status-icon";
 import { ContentVisibilityContext } from "./content-visibility";
 import { isImeKey } from "./keyboard";
+import { DialogPresenceContext } from "./dialog-presence";
 import { usePressFeedback } from "./press-feedback";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { SurfaceContext } from "./surface-context";
@@ -63,7 +64,7 @@ export interface ModalBackdropProps<
 
 export interface ModalContainerProps<
   Variants extends DialogVariants = ModalVariants,
-> extends ComponentPropsWithRef<typeof BaseDialog.Popup> {
+> extends Omit<ComponentPropsWithRef<typeof BaseDialog.Popup>, "render"> {
   placement?: Placement;
   scroll?: Variants["scroll"];
   size?: Variants["size"];
@@ -86,9 +87,16 @@ function dialogComponent<Variants extends DialogVariants>(
     setDismissal() {},
   });
 
-  function Root({ children, onOpenChange, ...props }: BaseDialog.Root.Props) {
+  function Root({
+    children,
+    onOpenChange,
+    onOpenChangeComplete,
+    ...ownProps
+  }: BaseDialog.Root.Props) {
     // The backdrop owns HeroUI's dismissal props; Base UI reads them on the root.
     const [dismissal, setDismissal] = useState(defaultDismissal);
+    const presence = use(DialogPresenceContext);
+    const props = presence?.leaving ? { ...ownProps, open: false } : ownProps;
     const retirement = useHiddenRootRetirement<
       BaseDialog.Root.Actions,
       BaseDialog.Root.ChangeEventDetails
@@ -113,6 +121,10 @@ function dialogComponent<Variants extends DialogVariants>(
         <base.Root
           {...props}
           {...retirement}
+          onOpenChangeComplete={(next) => {
+            onOpenChangeComplete?.(next);
+            if (!next) presence?.left();
+          }}
           disablePointerDismissal={!dismissal.isDismissable}
         >
           {typeof children === "function"
@@ -236,6 +248,8 @@ function dialogComponent<Variants extends DialogVariants>(
           (state) => slots.container(state, placement),
           className,
         )}
+        // A second press while the dialog leaves must not send its command again.
+        render={(popup, state) => <div {...popup} inert={!state.open} />}
       >
         <Context value={context}>{children}</Context>
       </BaseDialog.Popup>

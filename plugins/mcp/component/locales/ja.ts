@@ -64,7 +64,6 @@ export const ja: Record<string, string> = {
   "mcp.form.description.aria": "説明",
   "mcp.import": "JSON からインポート",
   "mcp.import.confirm": "インポート",
-  "mcp.importing": "インポート中…",
   "mcp.import.ok_other": "{{count}} 個のサーバーをインポートしました",
   "mcp.import.partial_other":
     "{{total}} 件中 {{count}} 件をインポートしました。",

@@ -1,5 +1,5 @@
-import { useState, type ComponentProps } from "react";
-import { InputDialog } from "@/ui/index";
+import { useState } from "react";
+import { FormDialog, type FormDialogProps, FormField, Input, Notice } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
@@ -18,13 +18,12 @@ export function ProjectNameDialog({
   onCreated,
 }: {
   project?: ProjectSummary;
-  finalFocus?: ComponentProps<typeof InputDialog>["finalFocus"];
+  finalFocus?: FormDialogProps["finalFocus"];
   onClose: () => void;
   onCreated?: (projectId: string) => void;
 }) {
   const t = useT();
   const access = useProjectsAccess();
-  const [open, setOpen] = useState(true);
   const [name, setName] = useState(project?.name ?? "");
   const [save, setSave] = useState<SaveState>({ kind: "editing" });
   const submit = async () => {
@@ -48,46 +47,50 @@ export function ProjectNameDialog({
       return;
     }
     if (createdId) onCreated?.(createdId);
-    setOpen(false);
+    onClose();
   };
-  const busy = save.kind === "saving";
-  const error =
-    save.kind === "unconfirmed"
-      ? t("projects.create.unconfirmed")
-      : "error" in save
-        ? (rpcErrorText(save.error) ?? t("projects.error.save"))
-        : null;
   return (
-    <InputDialog
-      open={open}
-      title={project ? t("projects.rename.title") : t("projects.create.title")}
-      label={t("projects.name")}
-      value={name}
-      busy={busy}
-      dismissible={!busy}
-      finalFocus={finalFocus}
-      error={error}
-      onChange={
-        save.kind === "editing"
-          ? (value) => {
-              setName(value);
-              setSave({ kind: "editing" });
-            }
-          : undefined
+    <FormDialog
+      open
+      title={t(project ? "projects.rename.title" : "projects.create.title")}
+      feedback={
+        save.kind === "unconfirmed" ? (
+          <Notice status="warning">{t("projects.create.unconfirmed")}</Notice>
+        ) : (
+          "error" in save && (
+            <Notice status="danger">{rpcErrorText(save.error) ?? t("projects.error.save")}</Notice>
+          )
+        )
       }
-      onConfirm={() => void submit()}
-      onClose={() => setOpen(false)}
-      onOpenChangeComplete={(visible) => {
-        if (!visible) onClose();
-      }}
-      confirmLabel={
+      submitLabel={t(
         save.kind === "unconfirmed"
-          ? t("common.retry")
+          ? "common.retry"
           : project
-            ? t("projects.rename.confirm")
-            : t("projects.create.confirm")
-      }
+            ? "projects.rename.confirm"
+            : "projects.create.confirm",
+      )}
       cancelLabel={t("common.cancel")}
-    />
+      isPending={save.kind === "saving"}
+      disabled={!name.trim()}
+      finalFocus={finalFocus}
+      onSubmit={() => void submit()}
+      onClose={onClose}
+    >
+      <FormField label={t("projects.name")}>
+        <Input
+          value={name}
+          disabled={save.kind === "saving"}
+          readOnly={save.kind === "unconfirmed"}
+          onChange={(event) => {
+            setName(event.target.value);
+            setSave({ kind: "editing" });
+          }}
+          autoComplete="off"
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="none"
+        />
+      </FormField>
+    </FormDialog>
   );
 }

@@ -10,14 +10,13 @@ import {
   type SessionComponentProps,
 } from "@flame/component-sdk";
 import {
-  Metadata,
-  ScrollRegion,
-  TextEditorDialog,
-  Button,
-  Tooltip,
+  DialogPresence,
   Icon,
+  Notice,
+  RecordExcerpt,
+  TextEditorDialog,
+  Tooltip,
 } from "@flame/ui";
-import { leading } from "@flame/ui/tokens.stylex";
 import {
   useEffect,
   useEffectEvent,
@@ -26,10 +25,8 @@ import {
 } from "react";
 import { catalogs } from "./catalogs";
 
-type Edit = Pick<GoalEditorInput, "goalId" | "version" | "save"> & {
-  draft: string;
-};
-type Failure = { type: "conflict" } | { type: "error"; message: string };
+type Edit = Pick<GoalEditorInput, "goalId" | "version"> & { draft: string };
+type Refusal = { reason: "stale" } | { reason: "other"; text: string };
 
 export function GoalEditor({
   context,
@@ -52,7 +49,7 @@ function ObjectiveEditor({
 }) {
   const t = useTranslator(catalogs, locale);
   const [edit, setEdit] = useContextState<Edit>(context);
-  const [failure, setFailure] = useContextState<Failure>(context);
+  const [refusal, setRefusal] = useContextState<Refusal>(context);
   const activity = useMemo(
     () => new CommandActivity<{ objective: string }>(context.signal),
     [context.signal],
@@ -60,112 +57,82 @@ function ObjectiveEditor({
   const busy = Boolean(
     useSyncExternalStore(activity.subscribe, activity.snapshot),
   );
-  const conflict =
-    !!edit &&
-    (edit.goalId !== input.goalId ||
-      edit.version !== input.version ||
-      failure?.type === "conflict");
-  const draft = edit?.draft ?? input.objective;
+  const { goalId, version, registerOpen } = input;
+  const draft = edit?.draft ?? "";
   const objective = draft.trim();
-  const canSave =
-    !!edit &&
-    !conflict &&
-    !input.disabled &&
-    objective.length > 0 &&
-    objective !== input.objective;
+  const replaced =
+    !busy &&
+    edit !== undefined &&
+    (edit.goalId !== goalId ||
+      edit.version !== version ||
+      refusal?.reason === "stale");
 
   const begin = () => {
-    const { goalId, version, objective, save } = input;
-    setEdit({ goalId, version, draft: objective, save });
-    setFailure(undefined);
+    setEdit({ goalId, version, draft: input.objective });
+    setRefusal(undefined);
   };
   const openFromSummary = useEffectEvent(begin);
-  const { registerOpen } = input;
   useEffect(() => registerOpen(() => openFromSummary()), [registerOpen]);
 
-  const close = () => {
-    setEdit(undefined);
-    setFailure(undefined);
-  };
-  const save = () => {
-    if (!edit || !canSave) return;
+  const save = () =>
     void activity.run({ objective }, async () => {
-      setFailure(undefined);
+      setRefusal(undefined);
       try {
-        await context.track(() => edit.save(objective));
-        close();
+        await context.track(() => input.save(objective));
+        setEdit(undefined);
       } catch (error) {
-        setFailure(
+        setRefusal(
           isErrorType(error, "goal_stale")
-            ? { type: "conflict" }
-            : { type: "error", message: failureText(error, t("failed")) },
+            ? { reason: "stale" }
+            : { reason: "other", text: failureText(error, t("failed")) },
         );
       }
     });
-  };
 
-  const latest = t("latest");
   return (
     <>
-      <Tooltip>
-        <Button
-          type="button"
-          aria-label={t("edit")}
-          disabled={busy || input.disabled}
-          onClick={begin}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon glyph={Pencil} size="xs" />
-        </Button>
-        <Tooltip.Content>{t("edit")}</Tooltip.Content>
-      </Tooltip>
-      <TextEditorDialog
-        open={!!edit}
-        onOpenChange={(open) => {
-          if (!open) close();
-        }}
-        title={t("edit")}
-        closeLabel={input.closeLabel}
-        value={draft}
-        onChange={(value) => {
-          if (edit) setEdit({ ...edit, draft: value });
-          if (failure?.type === "error") setFailure(undefined);
-        }}
-        cancelLabel={input.cancelLabel}
-        saveLabel={t("save")}
-        savingLabel={t("saving")}
-        busy={busy}
-        error={
-          conflict
-            ? t("conflict")
-            : failure?.type === "error"
-              ? failure.message
-              : undefined
-        }
-        feedbackBody={
-          conflict && (
-            <div>
-              <Metadata>{latest}</Metadata>
-              <ScrollRegion
-                label={latest}
-                style={{
-                  maxHeight: "20dvh",
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                  lineHeight: leading.body,
-                }}
-                data-focus-inset=""
-              >
-                {input.objective}
-              </ScrollRegion>
-            </div>
-          )
-        }
-        saveDisabled={!canSave}
-        onSave={save}
-      />
+      <Tooltip.Button
+        aria-label={t("edit")}
+        disabled={busy || input.disabled}
+        onClick={begin}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={Pencil} size="xs" />
+      </Tooltip.Button>
+      <DialogPresence>
+        {edit && (
+          <TextEditorDialog
+            open
+            title={t("edit")}
+            feedback={
+              refusal?.reason === "other" ? (
+                <Notice status="danger">{refusal.text}</Notice>
+              ) : (
+                replaced && (
+                  <Notice status="warning" title={t("conflict")}>
+                    <RecordExcerpt>{input.objective}</RecordExcerpt>
+                  </Notice>
+                )
+              )
+            }
+            value={draft}
+            onValueChange={(value) => {
+              setEdit({ ...edit, draft: value });
+              if (refusal?.reason === "other") setRefusal(undefined);
+            }}
+            submitLabel={t("common.save")}
+            cancelLabel={t("common.cancel")}
+            isPending={busy}
+            disabled={
+              input.disabled || !objective || objective === input.objective
+            }
+            onSubmit={save}
+            onClose={() => setEdit(undefined)}
+          />
+        )}
+      </DialogPresence>
     </>
   );
 }

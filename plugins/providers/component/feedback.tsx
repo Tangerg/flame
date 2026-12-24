@@ -54,6 +54,7 @@ export function CommandFeedback({
   resource,
   command,
   feedback,
+  onSettled,
   t,
 }: {
   context: WorkbenchContext;
@@ -61,6 +62,8 @@ export function CommandFeedback({
   resource: string;
   command?: Command;
   feedback?: Feedback;
+  /** A checked command turned out to have worked. */
+  onSettled?(): void;
   t: Translate;
 }) {
   if (command?.phase === "unknown")
@@ -70,7 +73,9 @@ export function CommandFeedback({
         title={t("common.commandUnknown")}
         action={{
           label: t("common.checkResult"),
-          onClick: () => void settings.recover(context, resource),
+          onClick: async () => {
+            if (await settings.recover(context, resource)) onSettled?.();
+          },
           isPending: command.checking,
         }}
       >

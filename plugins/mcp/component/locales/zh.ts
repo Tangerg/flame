@@ -61,7 +61,6 @@ export const zh: Record<string, string> = {
   "mcp.import": "从 JSON 导入",
   "mcp.import.config": "JSON 配置",
   "mcp.import.confirm": "导入",
-  "mcp.importing": "导入中…",
   "mcp.import.ok_other": "已导入 {{count}} 个服务器",
   "mcp.import.partial_other": "已导入 {{count}} / {{total}} 个服务器。",
   "mcp.import.invalidJson": "请输入有效的 JSON。",

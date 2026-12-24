@@ -65,8 +65,6 @@ export const zhTW: Record<string, string> = {
   "tabs.label": "檢視",
   "interaction.running": "正在等候操作結果…",
   "interaction.failed": "操作失敗。",
-  "interaction.unknown": "原動作尚未確認。請先復原原動作，確認結果後再提交。",
-  "interaction.recover": "復原原動作",
   "interaction.review": "確認操作",
   "interaction.reviewDescription":
     "此動作將呼叫以下已安裝外掛。請核對目標及實際提交內容。",

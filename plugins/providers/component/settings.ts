@@ -297,6 +297,12 @@ export class ProviderSettings {
     );
   }
 
+  /** What became of the last command stops speaking once its reader moves on. */
+  dismissFeedback(resource: string) {
+    this.#feedback(resource);
+    this.#publish();
+  }
+
   setRole(context: SettingsContext, next: RoleModel) {
     return this.#command(context, next.role, () =>
       context.runtime.models.setRole(next),

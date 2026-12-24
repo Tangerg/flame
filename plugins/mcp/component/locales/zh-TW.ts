@@ -62,7 +62,6 @@ export const zhTW: Record<string, string> = {
   "mcp.form.description.aria": "說明",
   "mcp.import": "從 JSON 匯入",
   "mcp.import.confirm": "匯入",
-  "mcp.importing": "正在匯入…",
   "mcp.import.ok_other": "已匯入 {{count}} 個伺服器",
   "mcp.import.partial_other": "已匯入 {{count}} / {{total}} 個伺服器。",
   "mcp.import.invalidJson": "請輸入有效的 JSON。",

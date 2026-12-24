@@ -3,24 +3,18 @@ import {
   useEffect,
   useEffectEvent,
   useMemo,
-  useLayoutEffect,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  failureText,
-  type WorkbenchContext,
-  type Translate,
-} from "@flame/component-sdk";
+import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import { FileBraces } from "@flame/icons/react";
 import {
   Button,
+  DialogPresence,
+  FormDialog,
   FormField,
+  FormSection,
   Icon,
-  Modal,
-  Notice,
-  RecordBody,
   TextArea,
   vocab,
 } from "@flame/ui";
@@ -59,180 +53,146 @@ export function JsonImport({
   context,
   settings,
   t,
+  onImported,
 }: {
   context: WorkbenchContext;
   settings: MCPSettings;
   t: Translate;
+  onImported(count: number): void;
 }) {
-  const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<{ invalid: boolean; text: string }>();
-  const field = useRef<HTMLTextAreaElement>(null);
-  const errorRef = useRef<HTMLElement>(null);
-  const setErrorElement = (element: HTMLElement | null) => {
-    errorRef.current = element;
-  };
-  const command = state.commands.get(IMPORT);
+  const {
+    importText: text,
+    importProgress: progress,
+    commands,
+  } = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
+  const command = commands.get(IMPORT);
   const busy = command !== undefined;
+  const [open, setOpen] = useState(false);
+  const [issue, setIssue] = useState<McpImportIssue>();
   const [selections, setSelections] = useState(
     new Map<string, LaunchSelection>(),
   );
   const programs = useMemo(() => {
     try {
-      return parseMcpImport(state.importText).filter((item) => item.process);
+      return parseMcpImport(text).filter((item) => item.process);
     } catch (error) {
       if (error instanceof McpImportError) return [];
       throw error;
     }
-  }, [state.importText]);
+  }, [text]);
   const hasPrograms = programs.length > 0;
   const loadPrograms = useEffectEvent(() => settings.readLaunch(context));
   useEffect(() => {
     if (open && hasPrograms) loadPrograms();
   }, [open, hasPrograms, settings, context.signal]);
-  const progress = state.importProgress;
-  const completed =
-    progress !== undefined && progress.completed === progress.total;
-  useLayoutEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
-  }, [error]);
-  const onImport = async () => {
-    setError(undefined);
+
+  const write = (next: string) => {
+    setIssue(undefined);
+    setSelections(new Map());
+    settings.setImportText(context, next);
+  };
+  const settle = () => {
+    setOpen(false);
+    onImported(parseMcpImport(text).length);
+  };
+  const submit = async () => {
+    setIssue(undefined);
     try {
-      await settings.importServers(context, selections);
+      if (await settings.importServers(context, selections)) settle();
     } catch (error) {
       if (context.signal.aborted) return;
-      setError({
-        invalid: error instanceof McpImportError,
-        text:
-          error instanceof McpImportError
-            ? t(ISSUE_KEYS[error.issue.kind], { ...error.issue })
-            : failureText(error),
-      });
+      if (!(error instanceof McpImportError)) throw error;
+      setIssue(error.issue);
     }
   };
+  const refusal = issue && t(ISSUE_KEYS[issue.kind], { ...issue });
   return (
     <>
       <Button
         variant="ghost"
-        disabled={command?.phase === "running"}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          // An import that stopped halfway goes on with its text.
+          if (progress?.completed === progress?.total) write("");
+          setOpen(true);
+        }}
       >
         <Icon glyph={FileBraces} size="sm" />
         {t("mcp.import")}
       </Button>
-      <Modal open={open} onOpenChange={setOpen}>
-        <Modal.Backdrop>
-          <Modal.Container initialFocus={field}>
-            <Modal.Dialog>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!busy && state.importText.trim() && !completed)
-                    void onImport();
-                }}
-                style={{ display: "contents" }}
-              >
-                <Modal.CloseTrigger aria-label={t("common.close")} />
-                <Modal.Header>
-                  <Modal.Heading>{t("mcp.import")}</Modal.Heading>
-                </Modal.Header>
-                <Modal.Body>
-                  <FormField
-                    error={
-                      error?.invalid && (
-                        <span ref={setErrorElement}>{error.text}</span>
-                      )
-                    }
-                  >
-                    <TextArea
-                      aria-label={t("mcp.import.config")}
-                      ref={field}
-                      value={state.importText}
-                      onChange={(event) => {
-                        setError(undefined);
-                        setSelections(new Map());
-                        settings.setImportText(context, event.target.value);
-                      }}
-                      rows={10}
-                      placeholder={EXAMPLE}
-                      disabled={busy}
-                      spellCheck={false}
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      {...stylex.props(vocab.mono)}
-                    />
-                  </FormField>
-                  {!completed &&
-                    programs.map(({ name, process }) => (
-                      <div key={name}>
-                        <RecordBody>
-                          {[name, process?.command, process?.directory]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </RecordBody>
-                        <LaunchPicker
-                          context={context}
-                          settings={settings}
-                          t={t}
-                          selection={selections.get(name) ?? {}}
-                          busy={busy || progress !== undefined}
-                          onChange={(choice) => {
-                            setError(undefined);
-                            setSelections((previous) =>
-                              new Map(previous).set(name, choice),
-                            );
-                          }}
-                        />
-                      </div>
-                    ))}
-                  {progress && !completed && (
-                    <RecordBody>
-                      {t("mcp.import.partial", {
+      <DialogPresence>
+        {open && (
+          <FormDialog
+            open
+            size="lg"
+            title={t("mcp.import")}
+            feedback={
+              <CommandFeedback
+                context={context}
+                settings={settings}
+                resource={IMPORT}
+                refusalTitle={
+                  progress?.completed
+                    ? t("mcp.import.partial", {
                         count: progress.completed,
                         total: progress.total,
-                      })}
-                    </RecordBody>
-                  )}
-                  {error && !error.invalid && (
-                    <Notice ref={setErrorElement} status="danger">
-                      {error.text}
-                    </Notice>
-                  )}
-                  <CommandFeedback
-                    context={context}
-                    settings={settings}
-                    resource={IMPORT}
-                    t={t}
-                  />
-                  {completed && (
-                    <Notice status="success">
-                      {t("mcp.import.ok", { count: progress.total })}
-                    </Notice>
-                  )}
-                </Modal.Body>
-                <Modal.Footer>
-                  <Button variant="tertiary" onClick={() => setOpen(false)}>
-                    {t(completed ? "common.close" : "common.cancel")}
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={!state.importText.trim() || busy || completed}
-                    variant="primary"
-                    isPending={command?.phase === "running"}
-                  >
-                    {t(
-                      command?.phase === "running"
-                        ? "mcp.importing"
-                        : "mcp.import.confirm",
-                    )}
-                  </Button>
-                </Modal.Footer>
-              </form>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
-      </Modal>
+                      })
+                    : undefined
+                }
+                t={t}
+                onSettled={settle}
+              />
+            }
+            submitLabel={t("mcp.import.confirm")}
+            cancelLabel={t("common.cancel")}
+            isPending={command?.phase === "running"}
+            disabled={busy || !text.trim()}
+            onSubmit={() => void submit()}
+            onClose={() => setOpen(false)}
+          >
+            <FormField error={issue?.kind !== "launch" && refusal}>
+              <TextArea
+                aria-label={t("mcp.import.config")}
+                value={text}
+                onChange={(event) => write(event.target.value)}
+                rows={10}
+                placeholder={EXAMPLE}
+                disabled={busy}
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="none"
+                {...stylex.props(vocab.mono)}
+              />
+            </FormField>
+            {programs.map(({ name, process }) => (
+              <FormSection
+                key={name}
+                title={name}
+                description={[process?.command, process?.directory]
+                  .filter(Boolean)
+                  .join(" · ")}
+              >
+                <LaunchPicker
+                  context={context}
+                  settings={settings}
+                  t={t}
+                  selection={selections.get(name) ?? {}}
+                  error={
+                    issue?.kind === "launch" && issue.server === name && refusal
+                  }
+                  busy={busy || !!progress?.completed}
+                  onChange={(choice) => {
+                    setIssue(undefined);
+                    settings.setImportText(context, text);
+                    setSelections((previous) =>
+                      new Map(previous).set(name, choice),
+                    );
+                  }}
+                />
+              </FormSection>
+            ))}
+          </FormDialog>
+        )}
+      </DialogPresence>
     </>
   );
 }

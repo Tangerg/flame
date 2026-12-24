@@ -73,9 +73,6 @@ export const ja: Record<string, string> = {
   "tabs.label": "表示",
   "interaction.running": "操作の結果を待っています…",
   "interaction.failed": "操作に失敗しました。",
-  "interaction.unknown":
-    "元の操作はまだ確認されていません。再送信する前に元の操作を復旧してください。",
-  "interaction.recover": "元の操作を復旧",
   "interaction.review": "コマンドの確認",
   "interaction.reviewDescription":
     "以下のインストール済みプラグインを呼び出します。対象と送信内容を確認してください。",

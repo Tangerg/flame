@@ -15,7 +15,7 @@ import {
   useRuntimeSnapshot,
   useTranslator,
 } from "@flame/component-sdk";
-import { Metadata, Notice } from "@flame/ui";
+import { DialogPresence, Notice } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   isErrorType,
@@ -29,7 +29,7 @@ import {
   TaskWorktreeCommands,
   type TaskWorktreeMutation,
 } from "./commands";
-import { CreateWorktree, ReleaseWorktree } from "./dialogs";
+import { CreateWorktree, type DraftRefusal, ReleaseWorktree } from "./dialogs";
 import type { HandoffPosition } from "./useHandoff";
 import { type ScopeOption, WorktreeList } from "./WorktreeList";
 import { type Staging, WorktreePage } from "./WorktreePage";
@@ -119,17 +119,25 @@ const isStale = (error: unknown) =>
   isErrorType(error, "preview_changed") ||
   isErrorType(error, "preview_expired");
 
-/** What the reader can do about a refusal the page knows. */
-function knownProblem(
-  { operation, error }: Extract<CommandStatus, { phase: "failed" }>,
+type Failure = Extract<CommandStatus, { phase: "failed" }>;
+
+/** Why no worktree was created, as far as the reader can change it. */
+function draftRefusal(
+  { operation, error }: Failure,
   t: Translate,
-): string | undefined {
-  if (operation === "create") {
-    if (error instanceof NoGitCheckout || isErrorType(error, "vcs_unavailable"))
-      return t("notRepository");
-    if (isErrorType(error, "invalid_params")) return t("baseUnknown");
-    if (isErrorType(error, "launch_forbidden")) return t("setupForbidden");
-  }
+): DraftRefusal | undefined {
+  if (operation !== "create") return undefined;
+  if (error instanceof NoGitCheckout || isErrorType(error, "vcs_unavailable"))
+    return { source: t("notRepository") };
+  if (isErrorType(error, "invalid_params")) return { base: t("baseUnknown") };
+  if (isErrorType(error, "launch_forbidden"))
+    return { setup: t("setupForbidden") };
+  return undefined;
+}
+
+/** What the reader can do about a refusal the page knows. */
+function knownProblem(failure: Failure, t: Translate): string | undefined {
+  const { operation, error } = failure;
   if (operation === "apply") {
     if (isStale(error)) return t("previewStale");
     if (isErrorType(error, "task_not_ready")) return t("applyBusy");
@@ -138,7 +146,8 @@ function knownProblem(
     if (isErrorType(error, "task_in_use")) return t("releaseInUse");
     if (isErrorType(error, "workspace_changed")) return t("releaseMoved");
   }
-  return undefined;
+  const refusal = draftRefusal(failure, t);
+  return refusal && Object.values(refusal)[0];
 }
 
 function TaskWorktreePane({
@@ -181,8 +190,11 @@ function TaskWorktreePane({
     base: string;
     setup: string;
   }>(NEW_DRAFT);
+  const shownView = useRef(view);
+  useLayoutEffect(() => {
+    shownView.current = view;
+  }, [view]);
   const list = useRef<HTMLDivElement>(null);
-  const createForm = useRef<HTMLFormElement>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const releaseButton = useRef<HTMLElement>(null);
@@ -232,15 +244,9 @@ function TaskWorktreePane({
     setView(next);
   };
 
-  // A dialog also reports closing as a newer view replaces it. Keep that view.
   const closeDialog = () => {
     commands.dismiss();
-    setView((shown) => {
-      if (shown.kind === "creating") return { kind: "list" };
-      return shown.kind === "worktree" && shown.releasing
-        ? { ...shown, releasing: false }
-        : shown;
-    });
+    setView(page ? { ...page, releasing: false } : { kind: "list" });
   };
 
   // The worktree a command answers with can belong to a repository that the
@@ -283,7 +289,7 @@ function TaskWorktreePane({
     if (!task || signal.aborted) return;
     setDraft(NEW_DRAFT);
     // Setup can outlast the dialog. Its worktree opens only for a waiting reader.
-    if (createForm.current) reveal(task);
+    if (shownView.current.kind === "creating") reveal(task);
   };
 
   const stage = async ({ preview, digest }: Handoff) => {
@@ -315,7 +321,11 @@ function TaskWorktreePane({
   const staging: Staging =
     page?.outcome ??
     (pending("apply") ? "sending" : locked ? "locked" : "idle");
-  const feedback = (
+  const refusal =
+    view.kind === "creating" && command.phase === "failed"
+      ? draftRefusal(command, t)
+      : undefined;
+  const feedback = !refusal && (
     <CommandFeedback t={t} command={command} onRecover={() => void recover()} />
   );
 
@@ -335,13 +345,7 @@ function TaskWorktreePane({
           scope={scope}
           scopes={scopes}
           onScope={setScope}
-          feedback={
-            view.kind === "creating" ? undefined : pending("create") ? (
-              <Metadata role="status">{t("creating")}</Metadata>
-            ) : (
-              feedback
-            )
-          }
+          feedback={view.kind !== "creating" && feedback}
           createButton={createButton}
           onCreate={() => {
             commands.dismiss();
@@ -360,7 +364,7 @@ function TaskWorktreePane({
           remember={position}
           heading={heading}
           staging={staging}
-          feedback={page.releasing ? undefined : feedback}
+          feedback={!page.releasing && feedback}
           onStage={(handoff) => void stage(handoff)}
           onRestart={() => {
             commands.dismiss();
@@ -374,34 +378,38 @@ function TaskWorktreePane({
           onClose={() => show({ kind: "list" }, { row: opened.task.id })}
         />
       )}
-      {view.kind === "creating" && (
-        <CreateWorktree
-          ref={createForm}
-          t={t}
-          draft={{ ...draft, source }}
-          onChange={(change) =>
-            setDraft((current) => ({ ...current, ...change }))
-          }
-          creating={pending("create")}
-          locked={locked}
-          feedback={feedback}
-          finalFocus={createButton}
-          onSubmit={() => void create()}
-          onClose={closeDialog}
-        />
-      )}
-      {page?.releasing && opened && (
-        <ReleaseWorktree
-          t={t}
-          name={worktreeTitle(opened, t)}
-          releasing={pending("release")}
-          locked={locked}
-          feedback={feedback}
-          finalFocus={releaseButton}
-          onConfirm={() => void release(opened.task)}
-          onClose={closeDialog}
-        />
-      )}
+      <DialogPresence>
+        {view.kind === "creating" && (
+          <CreateWorktree
+            t={t}
+            draft={{ ...draft, source }}
+            onChange={(change) => {
+              commands.dismiss();
+              setDraft((current) => ({ ...current, ...change }));
+            }}
+            creating={pending("create")}
+            locked={locked}
+            feedback={feedback}
+            refusal={refusal}
+            // The new worktree's page has the focus while the list is hidden.
+            finalFocus={() => !list.current?.hidden && createButton.current}
+            onSubmit={() => void create()}
+            onClose={closeDialog}
+          />
+        )}
+        {page?.releasing && opened && (
+          <ReleaseWorktree
+            t={t}
+            name={worktreeTitle(opened, t)}
+            releasing={pending("release")}
+            locked={locked}
+            feedback={feedback}
+            finalFocus={releaseButton}
+            onConfirm={() => void release(opened.task)}
+            onClose={closeDialog}
+          />
+        )}
+      </DialogPresence>
     </>
   );
 }
@@ -429,6 +437,8 @@ function CommandFeedback({
         {command.error !== undefined && failureText(command.error)}
       </Notice>
     );
+  if (command.phase === "sending" && command.operation === "create")
+    return <Notice>{t("creating")}</Notice>;
   if (command.phase !== "failed") return null;
   const known = knownProblem(command, t);
   return (
