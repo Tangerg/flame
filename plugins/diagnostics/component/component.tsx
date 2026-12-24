@@ -70,7 +70,6 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
   const [signal, setSignal] = useState<Signal>("spans");
   const [text, setText] = useState("");
   const [{ snapshot, error }, setRead] = useState<Read>({});
-  const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const refresh = useCallback(() => {
     try {
@@ -105,9 +104,9 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
   );
   return (
     <Panel
-      bodyViewportRef={body}
       label={t("panel.title")}
       header={<PanelHeader title={t("panel.title")} />}
+      view={`${signal} ${query}`}
       controls={
         <>
           <FilterBar

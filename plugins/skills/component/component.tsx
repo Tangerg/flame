@@ -1,231 +1,207 @@
-import { useId, useRef } from "react";
-import { type PluginComponentProps } from "@flame/component-sdk";
+import { useRef, useState } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
+import { BookOpen } from "@flame/icons/react";
 import {
   Button,
-  Panel,
+  EmptyState,
+  FilterBar,
+  Notice,
   PanelHeader,
-  PanelSection,
-  isImeKey,
-  Metadata,
-  RecordBody,
-  RecordGroup,
+  RecordMeta,
+  RecordPanel,
+  SearchField,
+  SegmentedControl,
   selectAllInReader,
-  Toolbar,
+  vocab,
 } from "@flame/ui";
-import { SkillRow } from "./SkillRow";
-import { useSkills } from "./useSkills";
-import {
-  SkillCatalogControls,
-  SkillEmptyState,
-  catalogDescription,
-  catalogSummary,
-} from "./catalog";
-import {
-  SkillCommandFeedback,
-  SkillReadStatus,
-  feedbackRowName,
-} from "./feedback";
-import { SkillDocument, SkillDocumentToolbar } from "./document";
-import { SkillReviewForm } from "./review";
+import { ProposalDocument, SkillDocument } from "./document";
+import { Available, Library, matches, Proposals } from "./lists";
+import { SECTIONS, useSkills } from "./useSkills";
+import { en } from "./locales/en";
+import { zh } from "./locales/zh";
+import { zhTW } from "./locales/zh-TW";
+import { ja } from "./locales/ja";
+import { ko } from "./locales/ko";
+import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { de } from "./locales/de";
+
+const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
+const LISTS = { available: Available, proposals: Proposals, library: Library };
 
 export function Skills({ context, locale }: PluginComponentProps) {
-  const {
-    t,
-    bodyViewport,
-    opened,
-    review,
-    beginReview,
-    closeReview,
-    confirmReview,
-    reviewElement,
-    closeDocument,
-    target,
-    readDocument,
-    skillDocument,
-    command,
-    navigate,
-    search: { query: search, field: searchField, change: searchCatalog },
-    read,
-    refresh,
-    title,
-    snapshot,
-    observationError,
-    notice,
-    reconcile,
-    workspace,
-    disabled,
-    toggleArchived,
-    rows,
-    matching,
-    openDocument,
-  } = useSkills(context, locale);
-  const summary = catalogSummary(snapshot, matching.length, rows.length, t);
-  const documentTitleId = useId();
+  const t = useTranslator(CATALOGS, locale);
+  const skills = useSkills(context, t);
+  const { workspaceId, section, reading, lists, opened, sent } = skills;
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLocaleLowerCase();
+  const field = useRef<HTMLInputElement>(null);
   const instructions = useRef<HTMLElement>(null);
-  const feedbackRow = feedbackRowName(command, notice, snapshot, matching);
-  const feedback = (
-    <SkillCommandFeedback
-      command={command}
-      notice={notice}
-      reconcile={reconcile}
-      t={t}
-    />
+  const waiting = lists?.proposals.items?.length ?? 0;
+
+  const feedback = skills.unanswered ? (
+    <Notice
+      status="warning"
+      title={t("common.commandUnknown")}
+      action={{
+        label: t("common.checkResult"),
+        onClick: () => sent?.check(),
+        isPending: sent?.phase === "checking",
+      }}
+    >
+      {sent?.problem?.text}
+    </Notice>
+  ) : (
+    // A record that left its list says so itself.
+    sent?.phase === "refused" &&
+    !opened?.left && (
+      <Notice status="danger" title={sent.problem?.title}>
+        {sent.problem?.text}
+      </Notice>
+    )
   );
+  // A refused change is told beside the Skill it was about.
+  const beside =
+    section === "library" &&
+    lists?.library.items?.some(
+      (skill) => skill.id === sent?.id && matches(skill, query),
+    );
+  const List = LISTS[section];
+
   return (
-    <Panel
-      bodyViewportRef={bodyViewport}
-      bodyViewportLabelledBy={opened ? documentTitleId : undefined}
+    <RecordPanel
       label={t("panel.title")}
+      header={<PanelHeader title={t("panel.title")} />}
+      view={`${section} ${query}`}
       onKeyDown={(event) => {
         if (instructions.current)
           selectAllInReader(event, instructions.current);
-        if (
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent) ||
-          (!opened && !review)
-        )
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (review) closeReview();
-        else closeDocument();
       }}
-      header={<PanelHeader title={t("panel.title")} />}
       controls={
-        opened ? (
-          <SkillDocumentToolbar
-            t={t}
-            opened={opened}
-            titleId={documentTitleId}
-            onRefresh={() => void readDocument(opened)}
-            onBack={closeDocument}
-          />
-        ) : (
-          <SkillCatalogControls
-            t={t}
-            target={target}
-            busy={Boolean(command)}
-            loading={read.loading}
-            unavailable={read.error?.kind === "unavailable"}
-            searchField={searchField}
-            search={search}
-            onNavigate={navigate}
-            onSearch={searchCatalog}
-            onRefresh={() => void refresh()}
-          />
-        )
+        <FilterBar
+          label={t("controls.label")}
+          search={
+            <SearchField
+              ref={field}
+              aria-label={t("search")}
+              placeholder={t("search")}
+              clearLabel={t("common.clearSearch")}
+              disabled={lists?.off}
+              value={search}
+              onValueChange={setSearch}
+            />
+          }
+        >
+          <SegmentedControl
+            aria-label={t("section.label")}
+            disabled={lists?.off}
+            value={section}
+            onValueChange={skills.setSection}
+          >
+            {SECTIONS.map((value) => (
+              <SegmentedControl.Item key={value} value={value}>
+                {t(`section.${value}`)}
+                {value === "proposals" && waiting > 0 && (
+                  <RecordMeta>{waiting}</RecordMeta>
+                )}
+              </SegmentedControl.Item>
+            ))}
+          </SegmentedControl>
+        </FilterBar>
+      }
+      opened={
+        opened && {
+          id: opened.record.id,
+          row: opened.row,
+          title: opened.record.name,
+          backLabel: t("document.back"),
+          onBack: skills.close,
+          actions:
+            opened.kind === "proposal" &&
+            !opened.left &&
+            (["reject", "approve"] as const).map((decision) => (
+              <Button
+                key={decision}
+                variant={decision === "approve" ? "primary" : "tertiary"}
+                disabled={skills.busy}
+                focusableWhenDisabled
+                isPending={
+                  sent?.phase === "running" && sent.decision === decision
+                }
+                onClick={() => skills.review(opened.record, decision)}
+              >
+                {t(decision)}
+              </Button>
+            )),
+          children: (
+            <>
+              {opened.left && (
+                <Notice status="warning">{t(`left.${opened.kind}`)}</Notice>
+              )}
+              {opened.kind === "proposal" ? (
+                <ProposalDocument
+                  context={context}
+                  proposal={opened.record}
+                  instructionsRef={instructions}
+                  t={t}
+                />
+              ) : (
+                <SkillDocument
+                  context={context}
+                  skill={opened.record}
+                  instructionsRef={instructions}
+                  t={t}
+                />
+              )}
+            </>
+          ),
+        }
+      }
+      feedback={
+        <>
+          <p role="status" {...stylex.props(vocab.spoken)}>
+            {skills.said}
+          </p>
+          {reading.error && (
+            <Notice
+              status="danger"
+              title={t(lists ? "common.outOfDate" : "read.failed")}
+              action={{
+                label: t("common.retry"),
+                onClick: reading.reload,
+                isPending: reading.loading,
+              }}
+            >
+              {reading.error}
+            </Notice>
+          )}
+          {(opened || !beside) && feedback}
+        </>
       }
     >
-      <SkillReadStatus
-        opened={opened}
-        read={read}
-        snapshot={snapshot}
-        skillDocument={skillDocument}
-        target={target}
-        observationError={observationError}
-        t={t}
-      />
-      {feedbackRow === undefined && feedback}
-      {review && (
-        <SkillReviewForm
-          t={t}
-          ref={reviewElement}
-          review={review}
-          workspacePath={workspace!.hostPath}
-          busy={Boolean(command)}
-          disabled={disabled}
-          onCancel={closeReview}
-          onConfirm={confirmReview}
-        />
-      )}
-      {skillDocument && (
-        <SkillDocument
-          t={t}
-          document={skillDocument}
-          instructionsRef={instructions}
-        />
-      )}
-      <div hidden={Boolean(opened || (read.error && !snapshot))}>
-        <PanelSection
-          title={summary ?? title}
-          description={catalogDescription(t, target, workspace)}
-        >
-          <Metadata role="status" className="sr-only">
-            {summary}
-          </Metadata>
-
-          {snapshot?.type === "available" &&
-            snapshot.data.diagnostics.map((diagnostic, index) => (
-              <RecordBody key={index}>
-                {diagnostic.name}: {diagnostic.detail}
-              </RecordBody>
-            ))}
-          <RecordGroup
-            variant="list"
-            id="items"
-            aria-label={title}
-            hidden={!matching.length && (read.loading || !snapshot)}
-          >
-            {matching.map((item) => (
-              <SkillRow
-                key={item.id}
-                item={item}
-                review={snapshot!.type === "review"}
-                t={t}
-                read={
-                  snapshot!.type === "available"
-                    ? {
-                        disabled: Boolean(command),
-                        onOpen: (origin) => openDocument(item, origin),
-                      }
-                    : undefined
-                }
-                feedback={item.name === feedbackRow ? feedback : undefined}
-              >
-                {snapshot!.type === "library" && "state" in item && (
-                  <Button
-                    disabled={disabled}
-                    onClick={() => toggleArchived(item)}
-                    variant="tertiary"
-                    size="md"
-                  >
-                    {t(
-                      item.state === "archived"
-                        ? "action.restore"
-                        : "action.archive",
-                    )}
-                  </Button>
-                )}
-                {snapshot!.type === "review" && "origin" in item && (
-                  <Toolbar label={t("proposal.actions", { name: item.name })}>
-                    {(["reject", "approve"] as const).map((decision) => (
-                      <Button
-                        key={decision}
-                        disabled={disabled}
-                        onClick={(event) =>
-                          beginReview(item, decision, event.currentTarget)
-                        }
-                        variant={decision === "approve" ? "tertiary" : "ghost"}
-                        size="md"
-                      >
-                        {t(`action.${decision}`)}
-                      </Button>
-                    ))}
-                  </Toolbar>
-                )}
-              </SkillRow>
-            ))}
-            {!matching.length && !read.loading && snapshot && (
-              <SkillEmptyState
-                t={t}
-                type={snapshot.type}
-                filtered={rows.length > 0}
-              />
-            )}
-          </RecordGroup>
-        </PanelSection>
-      </div>
-    </Panel>
+      {!lists && !reading.error && <p role="status">{t("common.loading")}</p>}
+      {lists &&
+        (lists.off ? (
+          <EmptyState
+            icon={BookOpen}
+            title={t("off.title")}
+            sub={t("off.sub")}
+          />
+        ) : section !== "library" && !workspaceId ? (
+          <EmptyState icon={BookOpen} title={t("folder.none")} />
+        ) : (
+          <List
+            skills={skills}
+            query={query}
+            onClear={() => {
+              setSearch("");
+              field.current?.focus();
+            }}
+            feedback={beside && feedback}
+            t={t}
+          />
+        ))}
+    </RecordPanel>
   );
 }

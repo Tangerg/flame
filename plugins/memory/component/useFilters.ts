@@ -20,6 +20,8 @@ export function useFilters() {
     pinned,
     setPinned,
     field,
+    /** Names what they keep. */
+    view: `${origin} ${pinned} ${query}`,
     active: Number(origin !== UNFILTERED) + Number(pinned),
     keeps: (item: MemoryItem) =>
       (origin === UNFILTERED || item.origin === origin) &&

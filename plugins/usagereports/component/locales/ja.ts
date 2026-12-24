@@ -7,7 +7,6 @@ export const ja: Record<string, string> = {
   "period.weekly.window": "7 日間",
   "report.daily": "日次レポート",
   "report.weekly": "週次レポート",
-  "report.scope.label": "保存済みレポート",
   "report.back": "保存済みレポートに戻る",
   "capture.label": "レポートの保存",
   "report.failed": "このレポートを読み込めませんでした。",
@@ -47,5 +46,4 @@ export const ja: Record<string, string> = {
   "fact.reportId": "レポート ID",
   "fact.observedAt": "終了 (UTC)",
   "fact.lowerBoundUtc": "開始 (UTC)",
-  "report.actions.label": "保存済みレポートの操作",
 };

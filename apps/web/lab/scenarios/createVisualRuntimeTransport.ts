@@ -30,10 +30,7 @@ import {
   type ListTrajectoryRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
-  type SkillDetail,
   type Source,
-  type SkillDetailRequest,
-  type ReviewSkillRequest,
   type UsageReportRequest,
   type CreateTaskRequest,
   type HandoffRequest,
@@ -77,12 +74,7 @@ import {
 import { visualUsage } from "./usageSnapshot";
 import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
 import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
-import {
-  VISUAL_SKILL_DOCUMENTS,
-  VISUAL_SKILL_LIBRARY,
-  VISUAL_SKILL_PROPOSALS,
-  visualSkillDiscovery,
-} from "./skillSnapshots";
+import { VisualSkills, type VisualSkillState } from "./skillArchive";
 import { VisualMemory, type VisualMemoryState } from "./memoryArchive";
 import { type VisualArchiveState, VisualUsageReports } from "./usageReportArchive";
 
@@ -93,7 +85,7 @@ interface VisualRuntimeFacts {
   approval: Policy;
   models: VisualModelFacts;
   mcpServers: MCPServer[];
-  skillDocuments: SkillDetail[];
+  skills: VisualSkills;
   sessionCatalog: readonly SessionCard[];
   worktrees?: VisualWorktrees;
   readDiff: (signal?: AbortSignal, mode?: ComparisonMode) => Promise<Diff>;
@@ -285,14 +277,14 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       (params ?? {}) as UsageReportRequest,
       sessionCatalog.map(({ session }) => session.id),
     ),
-  "skills.discover": (_, { skillDocuments }) => visualSkillDiscovery(skillDocuments),
-  "skills.get": (params, { skillDocuments }) => {
-    const { skillId, version } = params as SkillDetailRequest;
-    const document = skillDocuments.find((item) => item.id === skillId && item.version === version);
-    if (!document) throw new Error(`Visual Skills has no matching document "${skillId}"`);
-    return document;
-  },
-  "skills.library": () => VISUAL_SKILL_LIBRARY,
+  "skills.discover": (_, { skills }) => skills.discover(),
+  "skills.get": (params, { skills }) => skills.get(params as Parameters<typeof skills.get>[0]),
+  "skills.library": (_, { skills }) => skills.library(),
+  "skills.proposals": (_, { skills }) => skills.proposals(),
+  "skills.setState": (params, { skills }) =>
+    skills.setState(params as Parameters<typeof skills.setState>[0]),
+  "skills.review": (params, { skills }) =>
+    skills.review(params as Parameters<typeof skills.review>[0]),
   "providers.list": (_, { models }) => ({ items: models.providers }),
   "models.list": (params, { models }) => {
     const { provider } = params as ListModelsRequest;
@@ -367,11 +359,10 @@ export function createVisualRuntimeTransport(
   capabilities: ServerCapabilities,
   readDiff: (signal?: AbortSignal, mode?: ComparisonMode) => Promise<Diff>,
   configuration: {
-    acceptSkillProposals?: boolean;
     failUsageRefresh?: boolean;
     modelFacts?: VisualModelFacts;
     mcpServers?: MCPServer[];
-    skillDocuments?: readonly SkillDetail[];
+    skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
     sessionCatalog?: readonly SessionCard[];
     worktrees?: boolean;
@@ -382,10 +373,6 @@ export function createVisualRuntimeTransport(
 ): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
   const comparisons = new Map<string, Diff>();
-  const skillDocuments = structuredClone([
-    ...(configuration.skillDocuments ?? VISUAL_SKILL_DOCUMENTS),
-  ]);
-  const skillProposals = structuredClone(VISUAL_SKILL_PROPOSALS);
   const models = structuredClone(configuration.modelFacts ?? VISUAL_MODEL_FACTS);
   const mcpServers = structuredClone(configuration.mcpServers ?? []);
   const unanswered = new Map<string, CommandLookup>();
@@ -395,7 +382,7 @@ export function createVisualRuntimeTransport(
   >();
   const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
-  const publish = (name: "workspace" | "contribution" | "tasks", source?: Source) => {
+  const publish = (name: "workspace" | "contribution" | "tasks" | "skills", source?: Source) => {
     for (const [rpcId, watch] of watches) {
       if (watch.signal?.aborted) continue;
       for (const topic of watch.topics) {
@@ -439,6 +426,7 @@ export function createVisualRuntimeTransport(
   const memory = new VisualMemory(configuration.memory ?? {}, () =>
     publish("contribution", VISUAL_MEMORY_BINDING),
   );
+  const skills = new VisualSkills(configuration.skills ?? {}, () => publish("skills"));
   const backends = new Map<string, { call(request: CallPluginRequest): unknown }>([
     [VISUAL_MEMORY_BINDING.installationId, memory],
     [VISUAL_SCHEDULES_BINDING.installationId, schedules],
@@ -476,9 +464,6 @@ export function createVisualRuntimeTransport(
         throw new VisualRefusal("not_found", "session not found");
       return { items: fileWatch.runs(sessionId) };
     }
-    if (request.method === "skills.proposals") return structuredClone(skillProposals);
-    if (configuration.acceptSkillProposals && request.method === "skills.review")
-      return decideProposal(structuredClone(request.params as ReviewSkillRequest));
     return resultFor(
       request,
       {
@@ -488,7 +473,7 @@ export function createVisualRuntimeTransport(
         approval,
         models,
         mcpServers,
-        skillDocuments,
+        skills,
         sessionCatalog:
           configuration.sessionCatalog ?? (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),
         worktrees,
@@ -496,26 +481,6 @@ export function createVisualRuntimeTransport(
       },
       signal,
     );
-  };
-  const decideProposal = (captured: ReviewSkillRequest) => {
-    if (captured.workspaceId !== VISUAL_WORKSPACE_ID)
-      throw new Error("Visual Skills cannot decide a proposal in another workspace");
-    const index = skillProposals.items.findIndex(
-      (proposal) =>
-        proposal.id === captured.proposalId &&
-        proposal.version === captured.version &&
-        proposal.author.installationId === captured.author.installationId &&
-        proposal.digest === captured.digest,
-    );
-    if (index < 0) throw new Error("Visual Skills has no matching proposal revision");
-    skillProposals.items.splice(index, 1);
-    return {
-      proposalId: captured.proposalId,
-      version: "decided",
-      decision: captured.decision === "approve" ? "approved" : "rejected",
-      state: captured.decision === "approve" ? "published" : "notRequired",
-      effects: [],
-    };
   };
   return {
     content: {
@@ -535,11 +500,12 @@ export function createVisualRuntimeTransport(
       signal?.throwIfAborted();
       let result: unknown;
       try {
-        result = await answer(request, signal);
+        const kept = options?.command && unanswered.get(options.command.key)?.decision;
+        result = kept ? kept.value : await answer(request, signal);
       } catch (error) {
         if (error instanceof VisualLostReply && options?.command) {
           const { key } = options.command;
-          const { source, operation } = request.params as CallPluginRequest;
+          const { source, operation } = request.params as Partial<CallPluginRequest>;
           const receipt: Receipt = {
             scope: capabilities.scope,
             key,

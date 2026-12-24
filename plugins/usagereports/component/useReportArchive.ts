@@ -20,6 +20,12 @@ import type { BoundContext, Header, Period } from "./model";
 
 const ARCHIVE_CAPACITY = "archive_capacity";
 
+/** A report and the row it was opened from. */
+interface Opened {
+  report: Header;
+  row: HTMLElement;
+}
+
 export function useReportArchive(context: BoundContext, t: Translate) {
   const operations = useMemo(
     () =>
@@ -35,7 +41,7 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     async (signal) =>
       (await operations.query(METHODS.list, {}, signal)).reports,
   );
-  const [opened, setOpened] = useState<Header>();
+  const [opened, setOpened] = useState<Opened>();
   const [removing, setRemoving] = useState<Header>();
   const [problem, setProblem] = useContextState<{
     title: string;
@@ -90,7 +96,7 @@ export function useReportArchive(context: BoundContext, t: Translate) {
         report?.id === removed.id ? undefined : report;
       reading.adopt((reports) => reports?.filter(kept));
       setRemoving(kept);
-      setOpened(kept);
+      setOpened((current) => (kept(current?.report) ? current : undefined));
       setSaid(t("said.removed"));
     });
 
@@ -113,9 +119,9 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     /** The last command's result is unknown; it has to be checked before the next. */
     unanswered,
     checking,
-    open(report: Header) {
+    open(report: Header, row: HTMLElement) {
       moveOn();
-      setOpened(report);
+      setOpened({ report, row });
     },
     close() {
       moveOn();

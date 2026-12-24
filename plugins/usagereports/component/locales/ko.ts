@@ -7,7 +7,6 @@ export const ko: Record<string, string> = {
   "period.weekly.window": "7일",
   "report.daily": "일간 보고서",
   "report.weekly": "주간 보고서",
-  "report.scope.label": "저장된 보고서",
   "report.back": "저장된 보고서로 돌아가기",
   "capture.label": "보고서 저장",
   "report.failed": "이 보고서를 읽을 수 없습니다.",
@@ -47,5 +46,4 @@ export const ko: Record<string, string> = {
   "fact.reportId": "보고서 ID",
   "fact.observedAt": "종료(UTC)",
   "fact.lowerBoundUtc": "시작(UTC)",
-  "report.actions.label": "저장된 보고서 작업",
 };

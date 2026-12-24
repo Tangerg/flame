@@ -3,7 +3,8 @@ import {
   Component,
   createContext,
   useContext,
-  useRef,
+  useMemo,
+  useState,
   type ComponentPropsWithRef,
   type ReactNode,
   type Ref,
@@ -15,6 +16,7 @@ import { bequeathFocus } from "./focus";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
 import { useSharedRef } from "./shared-ref";
 import { SurfaceContext } from "./surface-context";
+import { useViewPlace, ViewsContext } from "./view-places";
 import { clsx } from "clsx";
 import {
   color,
@@ -130,6 +132,7 @@ const styles = stylex.create({
     paddingInline: space.s3,
     marginBlock: `calc(-1 * ${space.s1})`,
     paddingBlock: space.s1,
+    borderRadius: radius.row,
   },
   actions: {
     display: "flex",
@@ -265,6 +268,13 @@ const styles = stylex.create({
     columnGap: space.s4,
     rowGap: space.s2,
     minWidth: 0,
+  },
+  // Closer to its rows, which bring their own space, than to the controls above.
+  compactSectionHead: {
+    marginBlockEnd: {
+      default: null,
+      ':has(+ [data-slot="record-list"] > :first-child:not([data-slot="disclosure"]))': `calc(-1 * ${layout.rowPadding})`,
+    },
   },
   sectionCopy: {
     display: "grid",
@@ -560,11 +570,34 @@ class PanelBodyLayout extends Component<
   }
 }
 
+export interface PanelProps extends Omit<
+  ComponentPropsWithRef<"section">,
+  "children"
+> {
+  children: ReactNode;
+  label: string;
+  header?: ReactNode;
+  controls?: ReactNode;
+  /**
+   * Names what the body shows, such as a section and its search. The body, or a
+   * table that fills it, then scrolls under the controls, and each view comes
+   * back where it was left.
+   */
+  view?: string;
+  bodyViewportRef?: Ref<HTMLDivElement>;
+  bodyViewportLabelledBy?: string;
+  // A stable reading identity allows the body to follow its position through width changes.
+  bodyScrollKey?: object;
+  /** The body fills the panel up to its edges and scrolls by itself. */
+  edgeToEdge?: boolean;
+}
+
 export function Panel({
   children,
   label,
   header,
   controls,
+  view,
   bodyViewportRef,
   bodyViewportLabelledBy,
   bodyScrollKey,
@@ -572,19 +605,8 @@ export function Panel({
   ref,
   className,
   ...props
-}: Omit<ComponentPropsWithRef<"section">, "children"> & {
-  children: ReactNode;
-  label: string;
-  header?: ReactNode;
-  controls?: ReactNode;
-  bodyViewportRef?: Ref<HTMLDivElement>;
-  bodyViewportLabelledBy?: string;
-  // A stable reading identity allows the body to follow its position through width changes.
-  bodyScrollKey?: object;
-  /** The body fills the panel up to its edges and scrolls by itself. */
-  edgeToEdge?: boolean;
-}) {
-  const bounded = bodyViewportRef != null;
+}: PanelProps) {
+  const bounded = bodyViewportRef != null || view !== undefined;
   const namedBody = bounded && bodyViewportLabelledBy != null;
   const styled = stylex.props(
     styles.panel,
@@ -594,7 +616,9 @@ export function Panel({
   );
   const compact = useContext(PanelHostContext) === "compact";
   const visible = useContentVisible();
-  const body = useRef<HTMLDivElement>(null);
+  const [places] = useState(() => new Map<string, number>());
+  const views = useMemo(() => ({ view, places }), [view, places]);
+  const { scroller: body, onScroll } = useViewPlace<HTMLDivElement>("", views);
   const attachBody = useSharedRef(body, bodyViewportRef);
   return (
     <section
@@ -609,8 +633,8 @@ export function Panel({
       <div
         {...stylex.props(
           styles.content,
-          compact && styles.compactContent,
           bounded && styles.viewportContent,
+          compact && styles.compactContent,
           edgeToEdge && styles.edgeContent,
         )}
       >
@@ -644,13 +668,14 @@ export function Panel({
               role={namedBody ? "region" : undefined}
               aria-labelledby={namedBody ? bodyViewportLabelledBy : undefined}
               tabIndex={bounded ? (namedBody ? 0 : -1) : undefined}
+              onScroll={onScroll}
               {...stylex.props(
                 styles.body,
                 bounded && styles.bodyViewport,
                 edgeToEdge && styles.edgeBody,
               )}
             >
-              {children}
+              <ViewsContext value={views}>{children}</ViewsContext>
             </div>
           </PanelBodyLayout>
         </HeadingLevel>
@@ -802,6 +827,7 @@ export function PanelSection({
   actions?: ReactNode;
 }) {
   const Tag = useHeadingTag();
+  const compact = useContext(PanelHostContext) === "compact";
   const styled = stylex.props(styles.section);
   return (
     <section
@@ -810,7 +836,12 @@ export function PanelSection({
       className={clsx(styled.className, className)}
     >
       {title && (
-        <div {...stylex.props(styles.sectionHead)}>
+        <div
+          {...stylex.props(
+            styles.sectionHead,
+            compact && styles.compactSectionHead,
+          )}
+        >
           <div {...stylex.props(styles.sectionCopy)}>
             <Tag {...stylex.props(styles.sectionHeading, type.uiSm)}>
               {title}

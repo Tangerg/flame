@@ -7,7 +7,6 @@ export const fr: Record<string, string> = {
   "period.weekly.window": "7 jours",
   "report.daily": "Rapport quotidien",
   "report.weekly": "Rapport hebdomadaire",
-  "report.scope.label": "Rapport enregistré",
   "report.back": "Retour aux rapports enregistrés",
   "capture.label": "Enregistrer un rapport",
   "report.failed": "Impossible de lire ce rapport.",
@@ -53,5 +52,4 @@ export const fr: Record<string, string> = {
   "fact.reportId": "ID du rapport",
   "fact.observedAt": "Au (UTC)",
   "fact.lowerBoundUtc": "Du (UTC)",
-  "report.actions.label": "Actions du rapport enregistré",
 };

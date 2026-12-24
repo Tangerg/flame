@@ -95,13 +95,14 @@ export function bequeathFocus(record: HTMLElement | null) {
 /**
  * Where the focus goes once a dialog has closed: back to the control that opened
  * it. When that control left with its record, the next record takes the focus.
+ * An opened record names its row as well, because its controls leave with it.
  */
 export function useFocusReturn() {
   const places = useRef<HTMLElement[]>([]);
   return useMemo(
     () => ({
-      openedFrom(opener: HTMLElement) {
-        places.current = [opener, ...heirsOf(opener)];
+      openedFrom(opener: HTMLElement, row = opener) {
+        places.current = [opener, row, ...heirsOf(row)];
       },
       finalFocus: () => firstPresented(places.current) ?? false,
     }),

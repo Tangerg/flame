@@ -25,6 +25,7 @@ import {
   type,
   weight,
 } from "./tokens.stylex";
+import { useViewPlace } from "./view-places";
 
 const scrolledInline = ":is([data-overflow-x-start])";
 const scrolledBlock = ":is([data-overflow-y-start])";
@@ -293,9 +294,12 @@ export interface TableProps {
 }
 
 function TableRoot({ label, bleed = true, style, children }: TableProps) {
+  const { scroller, onScroll } = useViewPlace<HTMLDivElement>(label);
   return (
     <div {...stylex.props(styles.root, bleed && styles.bleed)} style={style}>
       <ScrollFrame
+        ref={scroller}
+        onScroll={onScroll}
         pinnedHeader
         pinnedStart
         render={<ScrollRegion label={label} styles={styles.viewport} />}

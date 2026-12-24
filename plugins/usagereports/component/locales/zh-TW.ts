@@ -7,7 +7,6 @@ export const zhTW: Record<string, string> = {
   "period.weekly.window": "7 天",
   "report.daily": "日報",
   "report.weekly": "週報",
-  "report.scope.label": "已儲存的報告",
   "report.back": "返回已儲存的報告",
   "capture.label": "儲存一份報告",
   "report.failed": "無法讀取這份報告。",
@@ -46,5 +45,4 @@ export const zhTW: Record<string, string> = {
   "fact.reportId": "報告 ID",
   "fact.observedAt": "結束時間 (UTC)",
   "fact.lowerBoundUtc": "開始時間 (UTC)",
-  "report.actions.label": "已儲存報告的操作",
 };

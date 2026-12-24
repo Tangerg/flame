@@ -17,7 +17,7 @@ import { isVisualFileWatchState } from "./fileWatchSnapshot";
 import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
-import { VISUAL_LONG_SKILL_DOCUMENTS } from "./skillSnapshots";
+import { isVisualSkillState } from "./skillArchive";
 import { isVisualMemoryState } from "./memoryArchive";
 import { definePlugin } from "@/extensions/definePlugin";
 import { createRoot } from "react-dom/client";
@@ -247,6 +247,14 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       };
     };
 
+    const requestedSkills = () => {
+      const requested = query.get("skills");
+      return {
+        long: workspaceState === "dock-skills-catalog",
+        state: isVisualSkillState(requested) ? requested : undefined,
+      };
+    };
+
     const requestedScheduleCommand = () => {
       const requested = query.get("schedules");
       return isVisualScheduleCommand(requested) ? requested : undefined;
@@ -256,11 +264,9 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       snapshot: RuntimeAgentSessionSnapshot,
       capabilities: ServerCapabilities,
       readDiff: (signal?: AbortSignal) => Promise<Diff>,
-      acceptSkillProposals = false,
       sessionCatalog?: readonly SessionCard[],
     ): Promise<FlameClient> {
       const transport = createVisualRuntimeTransport(snapshot, capabilities, readDiff, {
-        acceptSkillProposals,
         failUsageRefresh:
           fixture === "workspace" &&
           workspaceState === "dock-usage" &&
@@ -276,8 +282,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             : query.has("long-models")
               ? LONG_MODEL_FACTS
               : undefined,
-        skillDocuments:
-          workspaceState === "dock-skills-catalog" ? VISUAL_LONG_SKILL_DOCUMENTS : undefined,
+        skills: requestedSkills(),
         memory: requestedMemory(),
         mcpServers: query.has("mcp-transport")
           ? [
@@ -420,7 +425,6 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           runtimeInput.snapshot,
           runtimeInput.capabilities,
           runtimeInput.readDiff,
-          query.get("skills-commands") === "accept",
         );
         await installVisualWorkspaceFixture(
           visualClient,
@@ -449,7 +453,6 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           async () => {
             throw new Error("The shell fixture has no workspace diff read");
           },
-          false,
           visualShellSessionCatalog(workIndexState),
         );
         await installVisualShellFixture(

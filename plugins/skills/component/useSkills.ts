@@ -1,483 +1,272 @@
-import { handoffFocus } from "@flame/ui";
+import { useState } from "react";
 import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import {
-  mutationSettlementIsUnknown,
+  failureText,
   isErrorType,
-  failureText as failure,
+  mutationSettlementIsUnknown,
+  useContextState,
+  useRuntimeSnapshot,
+  type Translate,
   type WorkbenchContext,
-  useTranslator,
-  observeRuntimeSnapshot,
 } from "@flame/component-sdk";
-import { type MutationPromise } from "@flame/runtime-client";
-import {
-  type ManagedSkill,
-  type Publication,
-  type SkillProposal,
+import type { MutationPromise } from "@flame/runtime-client";
+import type {
+  ManagedSkill,
+  ReviewSkillRequest,
+  Skill,
+  SkillIssue,
+  SkillProposal,
 } from "@flame/runtime-client/wire";
 
-import { useSkillSearch } from "./useSkillSearch";
-import {
-  type SkillSnapshot,
-  type SkillRecord,
-  type Target,
-  type Read,
-  type OpenedDocument,
-  type CatalogReturn,
-  type Command,
-  type CommandState,
-  type CommandIntent,
-  type Notice,
-  type Review,
-} from "./types";
-import { en } from "./locales/en";
-import { zh } from "./locales/zh";
-import { zhTW } from "./locales/zh-TW";
-import { ja } from "./locales/ja";
-import { ko } from "./locales/ko";
-import { es } from "./locales/es";
-import { fr } from "./locales/fr";
-import { de } from "./locales/de";
-const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
-export const SECTION_VALUES = [
-  "available",
-  "review",
-  "library",
-] as const satisfies readonly Target[];
-export function useSkills(context: WorkbenchContext, locale: string) {
-  const t = useTranslator(CATALOGS, locale);
-  const {
-    runtime,
-    workspace: capturedWorkspace,
-    signal: componentSignal,
-    track,
-  } = context;
-  const workspace = capturedWorkspace;
-  const [target, setTarget] = useState<Target>(
-    workspace ? "available" : "library",
+export const SECTIONS = ["available", "proposals", "library"] as const;
+export type Section = (typeof SECTIONS)[number];
+export type Decision = ReviewSkillRequest["decision"];
+
+/** What is read in the place of the list, and the row it was opened from. */
+type Opened = { row: HTMLElement } & (
+  { kind: "skill"; record: Skill } | { kind: "proposal"; record: SkillProposal }
+);
+
+export interface Listed<T> {
+  items?: readonly T[];
+  error?: string;
+}
+
+interface Snapshot {
+  /** The connected Runtime does not offer Skills at all. */
+  off?: boolean;
+  available: Listed<Skill> & { issues?: readonly SkillIssue[] };
+  proposals: Listed<SkillProposal>;
+  library: Listed<ManagedSkill>;
+}
+
+interface Problem {
+  title?: string;
+  text?: string;
+}
+
+/** The last command: what it is about and how far it got, until it succeeds. */
+interface Sent {
+  id: string;
+  decision?: Decision;
+  phase: "running" | "unanswered" | "checking" | "refused";
+  problem?: Problem;
+  /** Asks the Runtime what became of the command. */
+  check(): void;
+}
+
+function isOff(error: unknown) {
+  return (
+    isErrorType(error, "capability_unavailable") &&
+    error.data.ref?.type === "feature" &&
+    error.data.ref.id === "skills"
   );
-  const focusSource = useRef({
-    runtime,
-    workspace,
-    componentSignal,
-    track,
-    target,
-  });
-  useLayoutEffect(() => {
-    focusSource.current = {
-      runtime,
-      workspace,
-      componentSignal,
-      track,
-      target,
-    };
-  });
-  const canRestoreFocus = () => {
-    const current = focusSource.current;
-    return (
-      !componentSignal.aborted &&
-      current.runtime === runtime &&
-      current.workspace === workspace &&
-      current.componentSignal === componentSignal &&
-      current.track === track &&
-      current.target === target
-    );
-  };
-  const bodyViewport = useRef<HTMLDivElement>(null);
-  const search = useSkillSearch(bodyViewport);
-  const [read, setRead] = useState<Read>({ loading: true });
-  const reading = useRef<AbortController>(undefined);
-  const [opened, setOpened] = useState<OpenedDocument>();
-  const documentReading = useRef<AbortController>(undefined);
-  const catalogReturn = useRef<CatalogReturn>(undefined);
-  const pendingFocus = useRef<{
-    target: "document" | "catalog";
-    active: Element | null;
-  }>(null);
-  const [command, setCommand] = useState<CommandState>();
-  const [review, setReview] = useState<Review>();
-  const reviewElement = useRef<HTMLElement>(null);
-  function closeReview() {
-    const form = reviewElement.current;
-    if (form && canRestoreFocus())
-      handoffFocus(
-        form,
-        review?.opener?.isConnected ? review.opener : search.field.current,
-      );
-    setReview(undefined);
-  }
-  const [notice, setNotice] = useState<Notice>();
-  const [observationError, setObservationError] = useState<string>();
-  const refresh = useCallback(async () => {
-    reading.current?.abort();
-    if (target !== "library" && !workspace) {
-      setRead({ loading: false });
-      return;
-    }
-    const controller = new AbortController();
-    reading.current = controller;
-    const signal = AbortSignal.any([componentSignal, controller.signal]);
-    setRead((previous) => ({ ...previous, loading: true, error: undefined }));
-    try {
-      const workspaceId =
-        target === "library" ? undefined : workspace!.workspaceId;
-      let accepted: SkillSnapshot;
-      switch (target) {
-        case "library":
-          accepted = {
-            type: target,
-            data: {
-              items: await track(() =>
-                runtime.skills.library({}, signal).autoPagingToArray(),
-              ),
-            },
-          };
-          break;
-        case "available":
-          accepted = {
-            type: target,
-            data: await track(async () => {
-              const listing = runtime.skills.discover(
-                { workspaceId: workspaceId! },
-                signal,
-              );
-              const { diagnostics } = await listing;
-              return {
-                workspaceId: workspaceId!,
-                items: await listing.autoPagingToArray(),
-                diagnostics,
-              };
-            }),
-          };
-          break;
-        case "review":
-          accepted = {
-            type: target,
-            data: {
-              items: await track(() =>
-                runtime.skills
-                  .proposals(
-                    { workspaceId: workspaceId!, status: "open" },
-                    signal,
-                  )
-                  .autoPagingToArray(),
-              ),
-            },
-          };
-          break;
-      }
-      if (!signal.aborted) setRead({ loading: false, accepted });
-    } catch (error) {
-      if (!signal.aborted)
-        setRead((previous) => ({
-          ...previous,
-          loading: false,
-          error: {
-            kind:
-              isErrorType(error, "capability_unavailable") &&
-              error.data.ref?.type === "feature" &&
-              error.data.ref.id === "skills"
-                ? "unavailable"
-                : "failed",
-            detail: failure(error),
-          },
-        }));
-    }
-  }, [runtime, componentSignal, track, workspace, target]);
-  const readDocument = useCallback(
-    async ({
-      skill,
-      workspaceId,
-    }: Pick<OpenedDocument, "skill" | "workspaceId">) => {
-      documentReading.current?.abort();
-      const controller = new AbortController();
-      documentReading.current = controller;
-      const signal = AbortSignal.any([componentSignal, controller.signal]);
-      setOpened(
-        (previous) =>
-          previous && { ...previous, loading: true, error: undefined },
-      );
+}
+
+export function useSkills(context: WorkbenchContext, t: Translate) {
+  const { runtime, workspace, signal } = context;
+  const workspaceId = workspace?.workspaceId;
+  const [section, setSection] = useState<Section>(
+    workspaceId ? "available" : "library",
+  );
+  const [opened, setOpened] = useContextState<Opened>(context);
+  const [sent, setSent] = useContextState<Sent>(context);
+  const [said, setSaid] = useContextState<string>(context);
+
+  // The three lists have different owners, so one can fail while the others stand.
+  const reading = useRuntimeSnapshot<Snapshot>(
+    context,
+    [{ name: "skills", ...(workspaceId && { workspaceId }) }],
+    async (signal, previous) => {
+      const listed = async <T extends object>(
+        last: T | undefined,
+        read: () => Promise<T>,
+      ) => {
+        try {
+          return await read();
+        } catch (error) {
+          if (isOff(error)) throw error;
+          return { ...last, error: failureText(error) } as T;
+        }
+      };
       try {
-        const accepted = await track(() =>
-          runtime.skills.get(
-            { skillId: skill.id, version: skill.version, workspaceId },
-            signal,
-          ),
-        );
-        if (!signal.aborted)
-          setOpened(
-            (previous) => previous && { ...previous, loading: false, accepted },
-          );
+        const [available, proposals, library] = await Promise.all([
+          listed(previous?.available, async () => {
+            if (!workspaceId) return {};
+            const found = runtime.skills.discover({ workspaceId }, signal);
+            const { diagnostics: issues } = await found;
+            return { items: await found.autoPagingToArray(), issues };
+          }),
+          listed(previous?.proposals, async () => {
+            if (!workspaceId) return {};
+            const open = runtime.skills.proposals(
+              { workspaceId, status: "open" },
+              signal,
+            );
+            return { items: await open.autoPagingToArray() };
+          }),
+          listed(previous?.library, async () => ({
+            items: await runtime.skills.library({}, signal).autoPagingToArray(),
+          })),
+        ]);
+        return { available, proposals, library };
       } catch (error) {
-        if (!signal.aborted)
-          setOpened(
-            (previous) =>
-              previous && {
-                ...previous,
-                loading: false,
-                error: failure(error),
-              },
-          );
+        if (!isOff(error)) throw error;
+        return { off: true, available: {}, proposals: {}, library: {} };
       }
     },
-    [componentSignal, track, runtime],
   );
-  useEffect(() => () => documentReading.current?.abort(), []);
-  const refreshOwners = useEffectEvent(() => {
-    void refresh();
-    if (opened) void readDocument(opened);
-  });
-  useEffect(() => {
-    setObservationError(undefined);
-    const stop = observeRuntimeSnapshot(
-      { runtime, signal: componentSignal, track },
-      {
-        topics: [
-          {
-            name: "skills",
-            ...(workspace?.workspaceId
-              ? { workspaceId: workspace.workspaceId }
-              : {}),
-          },
-        ],
-      },
-      refreshOwners,
-      (error) => setObservationError(failure(error)),
-    );
-    return () => {
-      stop();
-      reading.current?.abort();
-    };
-  }, [runtime, componentSignal, track, workspace, refresh]);
-  function navigate(next: Target) {
-    if (command || componentSignal.aborted) return;
-    if (next === target) {
-      void refresh();
-      return;
-    }
-    reading.current?.abort();
-    setRead({ loading: true });
-    setTarget(next);
-    setReview(undefined);
-    setNotice(undefined);
-    search.reset();
+  const lists = reading.value;
+
+  function problemOf(error: unknown): Problem {
+    return isErrorType(error, "proposal_changed") ||
+      isErrorType(error, "source_changed")
+      ? { text: t("refused.changed") }
+      : { title: t("change.failed"), text: failureText(error) };
   }
-  function openDocument(skill: SkillRecord, opener: HTMLElement) {
-    if (snapshot?.type !== "available") return;
-    const workspaceId = snapshot.data.workspaceId;
-    if (command || componentSignal.aborted) return;
-    catalogReturn.current = {
-      opener,
-      scrollTop: bodyViewport.current?.scrollTop ?? 0,
-    };
-    pendingFocus.current = {
-      target: "document",
-      active: opener.ownerDocument.activeElement,
-    };
-    setOpened({ skill, workspaceId, loading: true });
-    setReview(undefined);
-    setNotice(undefined);
-    void readDocument({ skill, workspaceId });
-  }
-  function closeDocument() {
-    documentReading.current?.abort();
-    pendingFocus.current = {
-      target: "catalog",
-      active: bodyViewport.current?.ownerDocument.activeElement ?? null,
-    };
-    setOpened(undefined);
-  }
-  useLayoutEffect(() => {
-    const requested = pendingFocus.current;
-    pendingFocus.current = null;
-    if (!requested) return;
-    const viewport = bodyViewport.current;
-    const active = viewport?.ownerDocument.activeElement;
-    const focusIsUnclaimed =
-      active === requested.active || active === active?.ownerDocument.body;
-    if (requested.target === "document") {
-      if (viewport) {
-        viewport.scrollTop = 0;
-        if (focusIsUnclaimed) viewport.focus({ preventScroll: true });
-      }
-    } else {
-      const catalog = catalogReturn.current;
-      if (viewport && catalog) viewport.scrollTop = catalog.scrollTop;
-      const opener = catalog?.opener;
-      if (focusIsUnclaimed)
-        (opener?.isConnected ? opener : search.field.current)?.focus();
-    }
-  }, [opened]);
-  async function observe(captured: Command) {
-    try {
-      const result = await captured.promise;
-      if (!componentSignal.aborted) {
-        setCommand(undefined);
-        if (
-          "decision" in result &&
-          result.decision === "approved" &&
-          result.state !== "published"
-        ) {
-          setNotice({
-            kind: "failure",
-            intent: captured.intent,
-            detail: t("notice.unpublished", {
-              detail: result.problem?.message ?? result.state,
-            }),
-          });
-        } else setNotice({ kind: "completed", intent: captured.intent });
-        if (captured.opener && canRestoreFocus())
-          handoffFocus(captured.opener, search.field.current);
-        void refresh();
-      }
-    } catch (error) {
-      if (componentSignal.aborted) return;
-      if (mutationSettlementIsUnknown(error)) {
-        setCommand({
-          phase: "uncertain",
-          command: captured,
-          error: failure(error),
-        });
-      } else {
-        setCommand(undefined);
-        setNotice(
-          isErrorType(error, "proposal_changed") ||
-            isErrorType(error, "source_changed")
-            ? { kind: "revisionConflict", intent: captured.intent }
-            : {
-                kind: "failure",
-                intent: captured.intent,
-                detail: failure(error),
-              },
-        );
-        void refresh();
-      }
-    }
-  }
-  function submit(
-    make: () => MutationPromise<ManagedSkill | Publication>,
-    intent: CommandIntent,
-    opener?: HTMLElement,
+
+  /** `settle` shows what the answer changed, and says what is still wrong with it. */
+  async function send<Answer>(
+    about: Pick<Sent, "id" | "decision">,
+    answer: MutationPromise<Answer>,
+    settle: (answer: Answer) => Problem | undefined,
+    phase: "running" | "checking" = "running",
   ) {
-    if (command || componentSignal.aborted) return;
-    try {
-      const captured = { promise: track(make), intent, opener };
-      closeReview();
-      setCommand({ phase: "submitting", command: captured });
-      setNotice(undefined);
-      void observe(captured);
-    } catch (error) {
-      if (!componentSignal.aborted)
-        setNotice({ kind: "failure", intent, detail: failure(error) });
-    }
-  }
-  function toggleArchived(skill: ManagedSkill) {
-    const restore = skill.state === "archived";
-    submit(
-      () =>
-        runtime.skills.setState({
-          skillId: skill.id,
-          version: skill.version,
-          state: restore ? "active" : "archived",
-        }),
-      { action: restore ? "restore" : "archive", name: skill.name },
-    );
-  }
-  function beginReview(
-    proposal: SkillProposal,
-    decision: Review["decision"],
-    opener: HTMLElement,
-  ) {
-    setReview({ proposal: structuredClone(proposal), decision, opener });
-  }
-  function confirmReview() {
-    if (!review || !workspace) return;
-    const {
-      id: proposalId,
-      version,
-      digest,
-      author,
-      name,
-      workspaceId,
-    } = review.proposal;
-    submit(
-      () =>
-        runtime.skills.review({
-          proposalId,
-          version,
-          digest,
-          author,
-          workspaceId,
-          decision: review.decision,
-        }),
-      { action: review.decision, name },
-      review.opener,
-    );
-  }
-  function reconcile() {
-    if (command?.phase !== "uncertain" || componentSignal.aborted) return;
-    const original = command.command;
-    try {
-      const retry = {
-        ...original,
-        promise: track(() =>
-          original.promise.retry({ signal: componentSignal }),
+    const command = {
+      ...about,
+      check: () =>
+        void send(
+          about,
+          context.track(() => answer.retry({ signal })),
+          settle,
+          "checking",
         ),
-      };
-      setCommand({ phase: "submitting", command: retry });
-      void observe(retry);
+    };
+    setSent((current) => ({ ...command, phase, problem: current?.problem }));
+    setSaid(undefined);
+    try {
+      const problem = settle(await answer);
+      setSent(problem && { ...command, phase: "refused", problem });
     } catch (error) {
-      if (!componentSignal.aborted)
-        setCommand({
-          phase: "uncertain",
-          command: original,
-          error: failure(error),
-        });
+      setSent({
+        ...command,
+        phase: mutationSettlementIsUnknown(error) ? "unanswered" : "refused",
+        problem: problemOf(error),
+      });
     }
   }
-  const snapshot = read.accepted;
-  const rows: SkillRecord[] = snapshot?.data.items ?? [];
-  const matching = search.matching(rows);
-  const disabled = Boolean(command) || read.loading || Boolean(read.error);
-  const title = t(`section.${target}`);
-  const skillDocument = opened?.accepted;
+
+  const unanswered = sent?.phase === "unanswered" || sent?.phase === "checking";
+  const busy = unanswered || sent?.phase === "running";
+  // A refusal stops speaking once its reader has moved on.
+  const moveOn = () =>
+    setSent((current) => (current?.phase === "refused" ? undefined : current));
+
   return {
-    canRestoreFocus,
-    t,
-    bodyViewport,
-    opened,
-    review,
-    beginReview,
-    closeReview,
-    confirmReview,
-    reviewElement,
-    closeDocument,
-    target,
-    readDocument,
-    skillDocument,
-    command,
-    navigate,
-    search,
-    read,
-    refresh,
-    title,
-    snapshot,
-    observationError,
-    notice,
-    reconcile,
-    workspace,
-    disabled,
-    toggleArchived,
-    rows,
-    matching,
-    openDocument,
+    /** Without one there is only the reader's own library. */
+    workspaceId,
+    section,
+    setSection(next: Section) {
+      moveOn();
+      setSection(next);
+    },
+    reading,
+    lists,
+    opened:
+      opened && follow(opened, lists, busy && sent?.id === opened.record.id),
+    open(next: Opened) {
+      moveOn();
+      setOpened(next);
+    },
+    close() {
+      moveOn();
+      setOpened(undefined);
+    },
+    sent,
+    said,
+    /** No other command can be sent yet. */
+    busy,
+    /** The last command's result is unknown; it has to be checked before the next. */
+    unanswered,
+    review(proposal: SkillProposal, decision: Decision) {
+      const { id, version, digest, author, name, workspaceId } = proposal;
+      moveOn();
+      void send(
+        { id, decision },
+        context.track(() =>
+          runtime.skills.review({
+            proposalId: id,
+            version,
+            digest,
+            author,
+            workspaceId,
+            decision,
+          }),
+        ),
+        ({ state }) => {
+          reading.adopt(
+            (current) =>
+              current && {
+                ...current,
+                proposals: {
+                  ...current.proposals,
+                  items: current.proposals.items?.filter(
+                    (item) => item.id !== id,
+                  ),
+                },
+              },
+          );
+          setOpened((current) =>
+            current?.record.id === id ? undefined : current,
+          );
+          if (decision === "approve" && state !== "published")
+            return { title: t("unpublished", { name }) };
+          setSaid(t(`said.${decision}`, { name }));
+        },
+      );
+    },
+    move({ id, version, name, state }: ManagedSkill) {
+      const next = state === "active" ? "archived" : "active";
+      moveOn();
+      void send(
+        { id },
+        context.track(() =>
+          runtime.skills.setState({ skillId: id, version, state: next }),
+        ),
+        (moved) => {
+          reading.adopt(
+            (current) =>
+              current && {
+                ...current,
+                library: {
+                  ...current.library,
+                  items: current.library.items?.map((item) =>
+                    item.id === id ? moved : item,
+                  ),
+                },
+              },
+          );
+          setSaid(t(`said.${next}`, { name }));
+        },
+      );
+    },
   };
 }
 
 export type SkillsState = ReturnType<typeof useSkills>;
+
+/** What the opened record has become in its list, and whether it has left it. */
+function follow(
+  opened: Opened,
+  lists: Snapshot | undefined,
+  /** A command about it is under way, so its absence may be the command's doing. */
+  deciding: boolean,
+) {
+  const items =
+    opened.kind === "skill" ? lists?.available.items : lists?.proposals.items;
+  const record = items?.find(({ id }) => id === opened.record.id);
+  return {
+    ...opened,
+    ...(record && { record }),
+    left: items !== undefined && !record && !deciding,
+  } as Opened & { left: boolean };
+}

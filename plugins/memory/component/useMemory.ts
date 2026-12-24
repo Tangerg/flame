@@ -198,6 +198,8 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     },
     reading,
     items,
+    /** Whose memories they are. */
+    shown: read?.subject,
     task,
     /** What the task's memory has become meanwhile. */
     latest,

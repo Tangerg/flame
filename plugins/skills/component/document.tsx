@@ -1,102 +1,170 @@
-import { type RefObject } from "react";
-import { Refresh } from "@flame/icons/react";
-import { type Translate } from "@flame/component-sdk";
+import type { ReactNode, Ref } from "react";
 import {
-  DocumentBody,
+  useRuntimeSnapshot,
+  useSessionOpener,
+  type Translate,
+  type WorkbenchContext,
+} from "@flame/component-sdk";
+import {
   Disclosure,
+  DocumentBody,
   Facts,
-  PanelTitle,
+  Link,
+  Notice,
   RecordBody,
-  Toolbar,
-  Button,
-  Tooltip,
-  Icon,
-  BackButton,
+  RecordMeta,
+  type Fact,
 } from "@flame/ui";
-import { type SkillDetail } from "@flame/runtime-client/wire";
-import { type SkillsState } from "./useSkills";
+import type { Skill, SkillProposal } from "@flame/runtime-client/wire";
 
-export function SkillDocumentToolbar({
-  t,
-  opened,
-  titleId,
-  onRefresh,
-  onBack,
-}: {
+interface TextProps {
+  /** The part that is copied as a whole. */
+  instructionsRef: Ref<HTMLElement>;
   t: Translate;
-  opened: NonNullable<SkillsState["opened"]>;
-  titleId: string;
-  onRefresh(): void;
-  onBack(): void;
-}) {
-  return (
-    <Toolbar
-      label={t("document.toolbar")}
-      actions={
-        <Tooltip>
-          <Button
-            aria-label={t("document.refresh")}
-            onClick={onRefresh}
-            variant="ghost"
-            isIconOnly
-            isPending={opened.loading}
-            size="md"
-          >
-            <Icon glyph={Refresh} />
-          </Button>
-          <Tooltip.Content>{t("document.refresh")}</Tooltip.Content>
-        </Tooltip>
-      }
-    >
-      <BackButton label={t("document.back")} onClick={onBack} />
-      <PanelTitle id={titleId} size="sm" aria-level={2}>
-        {opened.skill.name}
-      </PanelTitle>
-    </Toolbar>
-  );
 }
 
-export function SkillDocument({
-  t,
-  document,
+/** What an agent is told, and where it comes from. */
+function SkillText({
+  name,
+  description,
+  instructions,
+  meta,
+  facts,
   instructionsRef,
-}: {
-  t: Translate;
-  document: SkillDetail;
-  instructionsRef: RefObject<HTMLElement | null>;
+  t,
+}: TextProps & {
+  name: string;
+  description: string;
+  instructions: string;
+  meta: ReactNode;
+  facts: readonly Fact[];
 }) {
   return (
     <>
-      {document.description && <RecordBody>{document.description}</RecordBody>}
+      <div>
+        <RecordBody>{description}</RecordBody>
+        <RecordMeta>{meta}</RecordMeta>
+      </div>
       <section
         ref={instructionsRef}
-        aria-label={t("instructions.for", { name: document.name })}
+        aria-label={t("instructions.for", { name })}
       >
         <DocumentBody>
-          <RecordBody>{document.instructions}</RecordBody>
+          <RecordBody>{instructions}</RecordBody>
         </DocumentBody>
       </section>
       <Disclosure>
         <Disclosure.Heading>
           <Disclosure.Trigger>
-            {t("document.source")}
+            {t("common.technicalDetails")}
             <Disclosure.Indicator />
           </Disclosure.Trigger>
         </Disclosure.Heading>
         <Disclosure.Content>
           <Disclosure.Body>
-            <Facts
-              values={[
-                [t("fact.scope"), t(`scope.${document.scope}`)],
-                [t("fact.sourcePath"), document.path],
-                [t("fact.revision"), document.version],
-                [t("fact.installation"), document.release?.installationId],
-                [t("fact.release"), document.release?.release],
-              ]}
-            />
+            <Facts values={facts} />
           </Disclosure.Body>
         </Disclosure.Content>
       </Disclosure>
+    </>
+  );
+}
+
+export function SkillDocument({
+  context,
+  skill,
+  t,
+  ...text
+}: TextProps & { context: WorkbenchContext; skill: Skill }) {
+  // The list follows the file; its next version is read here once it is listed.
+  const { value, error, loading, reload } = useRuntimeSnapshot(
+    context,
+    [],
+    (signal) =>
+      context.runtime.skills.get(
+        {
+          skillId: skill.id,
+          version: skill.version,
+          // Only a folder has Skills to open.
+          workspaceId: context.workspace!.workspaceId,
+        },
+        signal,
+      ),
+    skill.version,
+  );
+  return (
+    <>
+      {error ? (
+        <Notice
+          status="danger"
+          title={t(value ? "common.outOfDate" : "document.failed")}
+          action={{
+            label: t("common.retry"),
+            onClick: reload,
+            isPending: loading,
+          }}
+        >
+          {error}
+        </Notice>
+      ) : (
+        !value && <p role="status">{t("common.loading")}</p>
+      )}
+      {value && (
+        <SkillText
+          {...value}
+          {...text}
+          t={t}
+          meta={t(`scope.${value.scope}`)}
+          facts={[
+            [t("fact.path"), value.path],
+            [t("fact.revision"), value.version],
+            [t("fact.installation"), value.release?.installationId],
+            [t("fact.release"), value.release?.release],
+          ]}
+        />
+      )}
+    </>
+  );
+}
+
+export function ProposalDocument({
+  context,
+  proposal,
+  t,
+  ...text
+}: TextProps & { context: WorkbenchContext; proposal: SkillProposal }) {
+  const { open, failure } = useSessionOpener(context, t);
+  const { sourceSessionId } = proposal;
+  return (
+    <>
+      {failure && <Notice status="warning">{failure.text}</Notice>}
+      <SkillText
+        {...proposal}
+        {...text}
+        t={t}
+        meta={
+          <>
+            <span>{t(`scope.${proposal.scope}`)}</span>
+            {proposal.revises && <span>{t("proposal.revises")}</span>}
+            <span>{t(`origin.${proposal.origin}`)}</span>
+            {sourceSessionId && open && (
+              <Link
+                render={<button type="button" />}
+                onClick={() => open(sourceSessionId)}
+              >
+                {t("common.openSession")}
+                <Link.Icon />
+              </Link>
+            )}
+          </>
+        }
+        facts={[
+          [t("fact.folder"), context.workspace?.hostPath],
+          [t("fact.revision"), proposal.version],
+          ["SHA-256", proposal.digest],
+          [t("fact.installation"), proposal.author.installationId],
+        ]}
+      />
     </>
   );
 }

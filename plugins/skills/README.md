@@ -7,17 +7,21 @@ approved bytes under the selected library root.
 ## Find and review
 
 **Available** resolves a name in repository, user and installed order.
-Multiple installed matches without an override produce a diagnostic. A Run
-keeps its original discovery decision and admitted readers across recovery.
-New choices apply to new Runs.
+Multiple installed matches without an override produce a diagnostic, listed
+under **Needs attention**. A Run keeps its original discovery decision and
+admitted readers across recovery. New choices apply to new Runs.
 
 **Personal library** supports Archive and Restore independently of the
 selected provider. The host binds these operations to the personal root,
 directory, reviewed document and lifecycle state. Switching proposal
 queues does not reassign an existing file or change its version.
-**Proposals** shows provenance, target and instructions. Inspect the complete
-proposal before approving or rejecting it. Its revision is the originating
-command ID. A fork preserves the original proposal and source Session.
+**Proposals** lists the open ones. Open a proposal to read its provenance,
+target and complete instructions, and to approve or reject it there. Its
+revision is the originating command ID. A fork preserves the original proposal
+and source Session.
+
+The page follows the Runtime's `skills` topic, which also reports edits to the
+watched `SKILL.md` files. It needs no refresh.
 
 Switching providers selects another queue. A previous queue still needs its
 original installation, in whichever release that runs. Disabling or
@@ -30,7 +34,7 @@ reviewed preimage and records the staged file's identity before placement.
 A revision replaces the description and instructions while preserving other
 frontmatter and bundle resources.
 
-If acknowledgement is lost, use **Reconcile original command**. The
+If acknowledgement is lost, use **Check the result**. The
 [component](component/useSkills.ts) retries the original mutation. A retry
 can complete placement under the same permit or recognize the staged file
 at the destination. Missing evidence leaves publication unconfirmed. A new

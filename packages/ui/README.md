@@ -145,6 +145,12 @@ opens or leads somewhere. Its commands sit in one menu at its end, with a
 record goes. A `ListRow` that leaves with the focus in it hands the focus to the
 next record.
 
+A record too long for its row opens in the place of the list with `RecordPanel`.
+It keeps the list behind the record, shows the record's name, its commands and
+the way back in one bar, and returns the focus to the row. Put notices that
+concern both into `feedback`. When the record leaves its list while it is read,
+keep showing it, say so, and take its commands away.
+
 In a history, `RecordSummary` takes the `time` and shows it at the end of the
 title's line. Head each day with its own `PanelSection` so rows carry the clock
 alone, and write how long something took with `formatDuration`. When a row with
@@ -207,8 +213,11 @@ exceeded.
 [Panel](src/panel.tsx) sets the measure and responsive gutters. Keep identity
 in `PanelHeader`, filters and actions in `controls`, and scrolling content in
 the body. A hosted panel keeps its accessible heading when the shell presents
-the title. Let the host scroll by default. In a bounded flex column, provide
-`bodyViewportRef` and name the viewport with `bodyViewportLabelledBy`.
+the title. Let the host scroll by default. When the reader searches or changes
+sections, name what the body shows with `view`. The body, or a `Table` that
+fills it, then scrolls under the controls. Each view comes back where it was
+left and a new one starts at its top. While the next section is still being
+read, keep the name of the one on screen.
 Set `edgeToEdge` for content that scrolls itself and fills to the edge, such as
 a review. Its text starts at `layout.edgeGutter`, in line with other panels.
 

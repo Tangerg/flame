@@ -130,6 +130,11 @@ export {
   Metadata,
   closestPanelBody,
 } from "./panel";
+export {
+  RecordPanel,
+  type OpenedRecord,
+  type RecordPanelProps,
+} from "./record-panel";
 export { PinnedList } from "./pinned-list";
 export {
   FormRow,

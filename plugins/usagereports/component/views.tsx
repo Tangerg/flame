@@ -1,7 +1,6 @@
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 import { useRuntimeSnapshot, type Translate } from "@flame/component-sdk";
 import {
-  Button,
   ConfirmDialog,
   type ConfirmDialogProps,
   Disclosure,
@@ -13,7 +12,6 @@ import {
   RecordSummary,
   Stats,
   Table,
-  Toolbar,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type {
@@ -97,9 +95,6 @@ export function SavedReport({
   operations,
   header,
   name,
-  removeButton,
-  busy,
-  onRemove,
   t,
   fmt,
 }: {
@@ -107,9 +102,6 @@ export function SavedReport({
   operations: ReportArchive["operations"];
   header: Header;
   name: string;
-  removeButton: Ref<HTMLButtonElement>;
-  busy: boolean;
-  onRemove(): void;
   t: Translate;
   fmt: Formatters;
 }) {
@@ -193,17 +185,6 @@ export function SavedReport({
           </Disclosure>
         </>
       )}
-      <Toolbar label={t("report.actions.label")}>
-        <Button
-          ref={removeButton}
-          disabled={busy}
-          focusableWhenDisabled
-          onClick={onRemove}
-          variant="danger-soft"
-        >
-          {t("report.remove")}
-        </Button>
-      </Toolbar>
     </>
   );
 }
