@@ -69,7 +69,11 @@ export async function createCompositionFixture(
   const count = sample.frames;
   const transport = await createCompositionTransport(installation, entry);
   const runtime = transport.client;
-  const modules = new ComponentModules(async () => runtime, wrap);
+  const modules = new ComponentModules(
+    async (_generation, _browser, source) =>
+      source ? { ...runtime, componentMethods: [] } : runtime,
+    wrap,
+  );
   let lifetime!: ContributionScope;
   await loadPluginsForTest(
     definePlugin({
