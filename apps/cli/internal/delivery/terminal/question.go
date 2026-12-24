@@ -305,7 +305,7 @@ func (p *interruptPrompts) prepareQuestionField() {
 	current := func() bool { return p.questionnaire == review && review.form == form }
 	form.Form = kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Keys: p.keys, Fields: form.fields, Check: review.check,
+			Keys: p.keys, Fields: []*base.Field{form.field}, Check: review.check,
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
 				if current() {
 					review.responses = review.collect()
@@ -314,12 +314,14 @@ func (p *interruptPrompts) prepareQuestionField() {
 				return scene.Applied, nil
 			},
 		},
-		Scope: hintTheme(p.theme).Scope(), Hints: form.hints(),
+		Scope: p.theme.Scope(),
 	})
 	form.pane = newConfirmationContent(p.theme, p.questionContent(review), form.Form)
 	review.form = form
 	review.sheet = p.newDecisionSheet(decisionSheetConfig{
-		title: review.Title(), content: form.pane.Element(), keys: func(key input.Key) bool { return p.questionKey(form, key) },
+		title: review.Title(), content: form.pane.Element(), form: func() *kit.Form { return form.Form },
+		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
+		hints: func() []keyHint { return p.questionHints(form) },
 		leave: func() {
 			switch {
 			case !current():

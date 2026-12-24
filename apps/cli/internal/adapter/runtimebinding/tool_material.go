@@ -2,8 +2,10 @@ package runtimebinding
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -40,6 +42,8 @@ func builtinArgumentSummary(name builtin.Name, encoded []byte, target string) (a
 		})
 	case builtin.Read, builtin.Edit:
 		return argumentSummary{path: target, text: target}, true
+	case builtin.ApplyPatch:
+		return editedFiles(patchedPaths(encoded)), true
 	case builtin.Grep:
 		return summarized(encoded, func(input fs.GrepRequest) argumentSummary {
 			return argumentSummary{query: input.Pattern, path: input.Path, text: input.Pattern}
@@ -92,6 +96,38 @@ func builtinArgumentSummary(name builtin.Name, encoded []byte, target string) (a
 		})
 	default:
 		return argumentSummary{}, false
+	}
+}
+
+// patchedPaths asks the patch tool which files it would change. A patch that it
+// cannot read has none, and the Runtime reports why.
+func patchedPaths(arguments []byte) []string {
+	tool, err := fs.NewApplyPatchTool(unappliedPatches{})
+	if err != nil {
+		return nil
+	}
+	paths, err := tool.MutationPaths(arguments)
+	if err != nil {
+		return nil
+	}
+	return paths
+}
+
+type unappliedPatches struct{}
+
+func (unappliedPatches) ApplyPatch(context.Context, fs.ApplyPatchRequest) (fs.ApplyPatchResponse, error) {
+	return fs.ApplyPatchResponse{}, errors.ErrUnsupported
+}
+
+// editedFiles names the file that a patch changes, and counts any others.
+func editedFiles(paths []string) argumentSummary {
+	switch len(paths) {
+	case 0:
+		return argumentSummary{}
+	case 1:
+		return argumentSummary{path: paths[0], text: paths[0]}
+	default:
+		return argumentSummary{text: fmt.Sprintf("%s and %d more", paths[0], len(paths)-1)}
 	}
 }
 
@@ -213,7 +249,8 @@ func projectToolResult(call *conversation.ToolCall) error {
 			paths[i] = change.Path
 		}
 		if len(paths) != 0 {
-			call.Path, call.Output = paths[0], strings.Join(paths, "\n")
+			edit := editedFiles(paths)
+			call.Path, call.Summary, call.Output = edit.path, edit.text, strings.Join(paths, "\n")
 			return nil
 		}
 	case builtin.SearchTools:

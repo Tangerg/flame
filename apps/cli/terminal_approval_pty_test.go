@@ -41,7 +41,7 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 	writeTerminalInput(t, session, "2\x03")
 	waitForVisibleTerminalText(t, session, "检查第2项", "tab approval", "enter queue")
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "● 1. Allow once", "esc back")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "● 1. Allow once", "esc back")
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 12}); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "Command · Run contract checks", "printf original", "read only")
+	waitForVisibleTerminalText(t, session, "Run contract checks", "printf original", "read only")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "tab approval", "检查第2项")
 	writeTerminalInput(t, session, "\x1f")
@@ -64,7 +64,7 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 		t.Fatalf("editing the draft answered the request: %v", pending)
 	}
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "Deny once", "read only")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "Deny once", "read only")
 	writeTerminalInput(t, session, " please\r")
 	waitForVisibleTerminalText(t, session, "branch completed", "Follow up", "检查第3项", "enter send")
 	writeTerminalInput(t, session, "、4")
@@ -92,7 +92,7 @@ func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 	respond()
 	waitForVisibleTerminalText(t, s, "Pasted 7 lines", "tab approval")
 	writeTerminalInput(t, s, "\t")
-	waitForVisibleTerminalText(t, s, "╭─Approve ", "esc back")
+	waitForVisibleTerminalText(t, s, "╭─ Approve ", "esc back")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "Pasted 7 lines", "right expand", "tab approval")
 	writeTerminalInput(t, s, "\r")
@@ -104,7 +104,7 @@ func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 		t.Fatalf("queueing changed the waiting run: %d runs, %d interrupts", len(pending.Runs), len(pending.Interrupts))
 	}
 	writeTerminalInput(t, s, "\t")
-	waitForVisibleTerminalText(t, s, "╭─Approve ", "printf original", "esc back")
+	waitForVisibleTerminalText(t, s, "╭─ Approve ", "printf original", "esc back")
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "item 你好", "enter send", "next!")
 	writeTerminalInput(t, s, " turn")
@@ -137,7 +137,7 @@ func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "VIM", "i approval")
 	writeTerminalInput(t, s, "i")
-	waitForVisibleTerminalText(t, s, "╭─Approve ", "● 1. Allow once", "esc read chat")
+	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once", "esc read chat")
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "branch completed", "draft more!", "enter send")
 	if rules, err := connection.ListRules(t.Context(), readPTYSession(t, connection).Session.ID); err != nil || len(rules.Data) != 0 {
@@ -154,7 +154,7 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	connection := observePTYRuntime(t, hosted.remote)
 	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	writeTerminalInput(t, session, "print the filesystem tool name\r")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "likely to cause serious damage", "Deny once")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "likely to cause serious damage", "Deny once")
 	pending := readPTYSession(t, connection)
 	if len(pending.Interrupts) != 1 {
 		t.Fatalf("unexpected pending requests = %+v", pending.Interrupts)
@@ -183,23 +183,23 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "1. Allow once", "5. Edit arguments first")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "1. Allow once", "5. Edit arguments first")
 	writeTerminalInput(t, session, "e")
 	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
 	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "1. Allow once")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "1. Allow once")
 	writeTerminalInput(t, session, "\x0f")
 	waitForVisibleTerminalText(t, session, "Change Runtime approval mode", "Set default to YOLO", "Pending approvals")
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "1. Allow once")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "1. Allow once")
 	writeTerminalInput(t, session, "e")
 	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
 	writeTerminalInput(t, session, "\x1ba"+`{"command":"\n\t  \n    printf replacement\nprintf final","description":"Review replacement"}`+"\x13")
-	waitForVisibleTerminalText(t, session, "Edited · Command · Review replacement", "Allow edited once", "ctrl+r restore original", "printf replacement")
+	waitForVisibleTerminalText(t, session, "Edited · Review replacement", "Allow edited once", "ctrl+r restore original", "printf replacement")
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 12}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "Allow edited once", "Edited · Command · Review replacement", "printf replacement", "ctrl+r restore original")
+	waitForVisibleTerminalText(t, session, "Allow edited once", "Edited · Review replacement", "printf replacement", "ctrl+r restore original")
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 11}); err != nil {
 		t.Fatal(err)
 	}
@@ -210,23 +210,27 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 14}); err != nil {
 		t.Fatal(err)
 	}
-	denied := waitForVisibleTerminalText(t, session, "Deny original once", "Edited · Command · Review replacement", "printf replacement", "Original · $ printf original", "[1 allow edited once]")
+	// The last choice scrolls the first one out of view.
+	writeTerminalInput(t, session, "5")
+	waitForVisibleTerminalText(t, session, "● 5. Edit arguments first")
+	writeTerminalInput(t, session, "3")
+	denied := waitForVisibleTerminalText(t, session, "Deny original once", "Edited · Review replacement", "printf replacement", "Original · $ printf original", "[1 allow edited once]")
 	clickTerminalLabel(t, session, denied, "[1 allow edited once]")
-	waitForVisibleTerminalText(t, session, "Allow edited once", "● 1. Allow once")
+	waitForVisibleTerminalText(t, session, "● 1. Allow edited once")
 	writeTerminalInput(t, session, "4\x1b[C\x1b[C")
 	waitForVisibleTerminalText(t, session, "Always deny original in every workspace")
 	if err := session.Resize(ptytest.Size{Cols: 40, Rows: 12}); err != nil {
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "1")
-	waitForVisibleTerminalText(t, session, "Allow edited once", "High risk", "Edited · Command", "printf replacement", "ctrl+f details")
+	waitForVisibleTerminalText(t, session, "Allow edited once", "High risk", "Edited", "printf replacement", "enter submit")
 	if err := session.Resize(ptytest.Size{Cols: 104, Rows: 27}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "Edited · Command · Review replacement", "Original · Command")
+	waitForVisibleTerminalText(t, session, "Edited · Review replacement", "Original · Run contract checks")
 	writeTerminalInput(t, session, "2")
-	global := waitForVisibleTerminalText(t, session, "Always allow edited in every workspace", "Edited · Command · Review replacement")
-	clickTerminalLabel(t, session, global, "Edited · Command · Review replacement")
+	global := waitForVisibleTerminalText(t, session, "Always allow edited in every workspace", "Edited · Review replacement")
+	clickTerminalLabel(t, session, global, "Edited · Review replacement")
 	waitForVisibleTerminalText(t, session, "esc close", "Pending · Always allow edited in every workspace", "printf original", "printf replacement")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the reader")
@@ -237,18 +241,18 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "Pending · Always allow edited in every workspace", "esc close")
 	writeTerminalInput(t, session, "\x1b[27u")
-	global = waitForVisibleTerminalText(t, session, "Always allow edited in every workspace", "3. Deny once")
-	clickTerminalLabel(t, session, global, "3. Deny once")
-	denied = waitForVisibleTerminalText(t, session, "Deny original once", "1. Allow once")
-	clickTerminalLabel(t, session, denied, "1. Allow once")
-	waitForVisibleTerminalText(t, session, "Allow edited once", "● 1. Allow once")
+	global = waitForVisibleTerminalText(t, session, "Always allow edited in every workspace", "3. Deny original once")
+	clickTerminalLabel(t, session, global, "3. Deny original once")
+	denied = waitForVisibleTerminalText(t, session, "● 3. Deny original once", "1. Allow edited once")
+	clickTerminalLabel(t, session, denied, "1. Allow edited once")
+	waitForVisibleTerminalText(t, session, "● 1. Allow edited once")
 	writeTerminalInput(t, session, "\x12\x06")
 	restored := waitForVisibleTerminalText(t, session, "esc close", "Command · Run contract checks", "printf original")
 	if strings.Contains(strings.Join(restored.Rows(), "\n"), "printf replacement") {
 		t.Fatal("restoring the request left the replacement in the approval")
 	}
 	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "1. Allow once")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "1. Allow once")
 	writeTerminalInput(t, session, "3\x1b[D")
 	waitForVisibleTerminalText(t, session, "3. Deny once")
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 9}); err != nil {
@@ -265,7 +269,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	if err := session.Resize(ptytest.Size{Cols: 104, Rows: 27}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "Command · Run contract checks", feedback)
+	waitForVisibleTerminalText(t, session, "Run contract checks", feedback)
 	if got := readPTYSession(t, connection).Interrupts; len(got) != 1 {
 		t.Fatalf("review already answered: %+v", got)
 	}
@@ -307,21 +311,21 @@ func TestInteractiveReviewedCommandInToolDetails(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 30}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "1. Allow once", "5. Edit arguments")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "1. Allow once", "5. Edit arguments")
 	writeTerminalInput(t, session, "e")
 	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
 	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf rejected","description":"Preview","auto_background_after_seconds":120}`+"\x13")
 	waitForVisibleTerminalText(t, session, "Allow edited once", "printf rejected")
 	writeTerminalInput(t, session, "\r")
 	const editProblem = "edit rejected · change only values in editable fields"
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "printf rejected", "ctrl+r restore original", editProblem)
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "printf rejected", "ctrl+r restore original", editProblem)
 	if got := readPTYSession(t, connection).Interrupts; len(got) != 1 {
 		t.Fatalf("a rejected preview resolved the approval: %+v", got)
 	}
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 11}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, "High risk", "Edited · $ printf rejected", "Denial feedback", editProblem)
+	waitForVisibleTerminalText(t, session, "High risk", "Edited · $ printf rejected", "1. Allow edited once", editProblem)
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "esc close", "Pending · Allow edited once", editProblem, "Editable values · /command, /description")
 	writeTerminalInput(t, session, "\x1b[27u")
@@ -335,7 +339,7 @@ func TestInteractiveReviewedCommandInToolDetails(t *testing.T) {
 		t.Fatalf("restoring the proposal kept the rejected edit:\n%s", rows)
 	}
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "5. Edit arguments")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "5. Edit arguments")
 	writeTerminalInput(t, session, "e")
 	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
 	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf reviewed\nprintf result","description":"Print the result"}`+"\x13")
@@ -365,7 +369,7 @@ func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 20}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "inspect a long command\r")
-	approval := waitForVisibleTerminalText(t, session, "╭─Approve ", "Check all stages", "pgdn", "1. Allow once")
+	approval := waitForVisibleTerminalText(t, session, "╭─ Approve ", "Check all stages", "pgdn", "1. Allow once")
 	requireDecisionSheet(t, approval, "Approve ")
 	writeTerminalInput(t, session, "2\x1b[C\x1b[C")
 	waitForVisibleTerminalText(t, session, "● 2. Always allow in every workspace", "pgup/pgdn")
@@ -379,7 +383,7 @@ func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 		t.Fatal("reading the command resolved the pending decision")
 	}
 	clickTerminalLabel(t, session, parked, "Waiting for you")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "exit 7", "1. Allow once")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "exit 7", "1. Allow once")
 	writeTerminalInput(t, session, "\r")
 	result := waitForVisibleTerminalText(t, session, "exit 7", "earlier lines", "last result", "branch completed", "tab read")
 	if strings.Contains(strings.Join(result.Rows(), "\n"), "done exit 7") {
@@ -418,13 +422,13 @@ func TestInteractiveReviewReplacementAgainstSearchResults(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 88, Rows: 26}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame", "Safe")
 	writeTerminalInput(t, session, "inspect proposed rename\r")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "Replace all · sample.go", "-OldValue", "+NewValue")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "Replace all · sample.go", "-OldValue", "+NewValue")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "tab approval", "awaiting approval", "Approve edit · sample.go")
 	writeTerminalInput(t, session, "\x0f")
 	waitForVisibleTerminalText(t, session, "sample.go:2", "const OldValue = 17", "awaiting approval")
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "╭─Approve ", "Replace all · sample.go")
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "Replace all · sample.go")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "branch completed", "tab read")
 	if got, err := os.ReadFile(path); err != nil || string(got) != source {
@@ -521,7 +525,7 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	runTestBinary(t, binary, env, "approvals", "mode", "default", "--session", id, "--yes")
 	waitForVisibleTerminalText(t, session, "─ Safe · ")
 	writeTerminalInput(t, session, "/plan propose a read-only plan\r")
-	waitForVisibleTerminalText(t, session, "╭─Plan review", "Approve plan", "Request changes")
+	waitForVisibleTerminalText(t, session, "╭─ Plan review", "Approve plan", "Request changes")
 	checkSession("plan")
 	writeTerminalInput(t, session, "\x1b")
 	parked := waitForVisibleTerminalText(t, session, "Plan", "default Safe", "tab question")
@@ -536,14 +540,14 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 		t.Fatalf("pending Plan review=%+v", got)
 	}
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "╭─Plan review", "Approve plan", "Request changes")
+	waitForVisibleTerminalText(t, session, "╭─ Plan review", "Approve plan", "Request changes")
 	writeTerminalInput(t, session, "2\r")
-	waitForVisibleTerminalText(t, session, "╭─Plan review", "● 2. Request changes")
+	waitForVisibleTerminalText(t, session, "╭─ Plan review", "● 2. Request changes")
 	writeTerminalInput(t, session, "Verify the rollback first\r")
 	waitForVisibleTerminalText(t, session, "Changes requested · Verify the rollback first", "branch completed", "tab read")
 	checkSession("plan")
 	writeTerminalInput(t, session, "/plan propose a read-only plan\r")
-	waitForVisibleTerminalText(t, session, "╭─Plan review", "● 1. Approve plan")
+	waitForVisibleTerminalText(t, session, "╭─ Plan review", "● 1. Approve plan")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "branch completed", "─ Balanced · ", "tab read")
 	checkSession("balanced")

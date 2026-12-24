@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -133,7 +134,11 @@ func projectRequest(req protocol.Request, block conversation.Block) (conversatio
 		if p == nil || block.Tool == nil || p.Tool.Name != block.Tool.Name || p.Tool.Origin != block.Tool.Origin || !bytes.Equal(p.Arguments, block.Tool.ArgumentsJSON) {
 			return nil, runtimeContractViolation("approval %s does not match the displayed invocation", req.ID)
 		}
-		return conversation.Approval{ReviewTarget: reviewTarget(req), Title: "Approve " + p.Tool.Name, Tool: block.Tool, Risk: p.Risk.Level,
+		title := "Approve " + p.Tool.Name
+		if block.Tool.Builtin().Category() == builtin.CategoryEdit {
+			title = "Approve edit"
+		}
+		return conversation.Approval{ReviewTarget: reviewTarget(req), Title: title, Tool: block.Tool, Risk: p.Risk.Level,
 			Reasons: p.Risk.Reasons, EditablePaths: req.Options.EditablePaths, Remember: req.Options.Remember}, nil
 	case protocol.RequestQuestion, protocol.RequestPlanReview:
 		if block.Question == nil {

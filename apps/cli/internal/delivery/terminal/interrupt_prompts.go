@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
@@ -42,6 +43,9 @@ type interruptPrompts struct {
 	reader      *readerSurface
 	details     readerQuery
 
+	// leaving says where Escape leads from the open request.
+	leaving string
+
 	approval         *conversation.Approval
 	approvalOverride *conversation.ToolArgumentOverride
 	approvalEditor   *contextEditorSession
@@ -76,14 +80,14 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p.keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
 	p.keys.SetPressOnly(reviewDetails, true)
 	p.keys.Bind(otherAnswer, input.Chord{Rune: 'z'})
-	p.keys.Bind(toggleAnswer, input.Chord{Code: input.Character, Rune: ' '})
 	p.approvalPane = approvalPane{
 		theme: cfg.theme, detail: kit.NewParagraph("", cfg.theme.Text),
 		inspect: p.showReviewDetails, notify: p.run.message,
 	}
 	p.approvalPane.initialize()
 	p.approvalDialog = p.newDecisionSheet(decisionSheetConfig{
-		title: "Approval", content: p.approvalPane.Element(), keys: p.approvalKey,
+		title: "Approval", content: p.approvalPane.Element(), keys: p.approvalKey, hints: p.approvalHints,
+		form: func() *kit.Form { return p.approvalPane.form },
 		leave: func() {
 			if leave := p.approvalPane.leave; leave != nil {
 				leave()
@@ -103,21 +107,17 @@ func (p *interruptPrompts) canGoBack() bool {
 	return p.review != nil && p.review.current > 0 || p.questionnaire != nil && p.questionnaire.current > 0
 }
 
-func reviewHints() []keymap.Action {
-	// A narrow row drops hints from the end. Escape is the one people try unprompted.
-	return []keymap.Action{base.Submit, reviewDetails, "read-chat", "back", "dashboard"}
-}
-
 func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
-	leave := keymap.Action("read-chat")
-	if p.canGoBack() {
-		leave = "back"
-	} else if p.leaveReview != nil {
-		leave = "dashboard"
-	} else if p.stack.hasModal() || p.shell.PromptFocused() && !p.shell.promptIdle() {
-		leave = "back"
+	switch {
+	case p.canGoBack():
+		p.leaving = "back"
+	case p.leaveReview != nil:
+		p.leaving = "dashboard"
+	case p.stack.hasModal() || p.shell.PromptFocused() && !p.shell.promptIdle():
+		p.leaving = "back"
+	default:
+		p.leaving = "read chat"
 	}
-	p.keys.Bind(leave, input.Chord{Code: input.Esc})
 	dialog.Show()
 }
 
@@ -182,8 +182,8 @@ func (p *interruptPrompts) requestLabel() string {
 			label = toolLabel(*call)
 		case call.Command != "":
 			label += " · " + toolLabel(*call)
-		case call.Path != "":
-			label += " · " + call.Path
+		case call.Path != "" || call.Builtin() == builtin.ApplyPatch:
+			label += " · " + toolPrimary(call.Path, call.Summary)
 		}
 	}
 	return statusLineText(string(p.approval.Risk) + " risk · " + label)

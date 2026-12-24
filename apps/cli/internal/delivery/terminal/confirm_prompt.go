@@ -70,7 +70,9 @@ func (c *confirmPrompt) chooseWhile(title, question, content string, admitted fu
 	body := formBody.Element()
 	placement := layout.Placement{Width: standardDialogWidth, Height: confirmDialogHeight + len(actions) - 1}
 	if content != "" {
-		body = newConfirmationContent(c.theme, kit.NewParagraph(content, c.theme.Text), formBody).Element()
+		pane := newConfirmationContent(c.theme, kit.NewParagraph(content, c.theme.Text), formBody)
+		pane.gap = 1
+		body = pane.Element()
 		placement = layout.Placement{Width: wideDialogWidth, Height: confirmDetailDialogHeight}
 	}
 	dialog = c.stack.dialog(kit.DialogConfig{

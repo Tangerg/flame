@@ -19,16 +19,19 @@ type confirmationContentPane struct {
 	viewport *base.Viewport
 	form     *kit.Form
 	// gap sets the form's key hints apart from its fields.
-	gap   int
-	group *scene.Group
+	gap     int
+	scrolls bool
+	group   *scene.Group
 }
 
 // The row below the content also says how much of it is out of view.
 const contentFooterRows = 1
 
+var scrollHint = keyHint{key: "pgup/pgdn", label: "scroll"}
+
 func newConfirmationContent(theme kit.Theme, content grid.Drawable, form *kit.Form) *confirmationContentPane {
 	p := &confirmationContentPane{
-		theme: theme, form: form, gap: 1,
+		theme: theme, form: form,
 		viewport: base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(content))}),
 	}
 	p.viewport.Element().SetFocusable(func() bool { return false })
@@ -39,6 +42,7 @@ func newConfirmationContent(theme kit.Theme, content grid.Drawable, form *kit.Fo
 		},
 		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
 			rows := p.contentRows(space.Point)
+			p.scrolls = p.viewport.HeightForWidth(space.X) > rows
 			return []image.Rectangle{
 				grid.Area(0, 0, space.X, rows),
 				image.Rect(0, min(rows+contentFooterRows, space.Y), space.X, space.Y),
@@ -65,10 +69,19 @@ func (p *confirmationContentPane) drawPosition(frame scene.Frame) {
 		return
 	}
 	start := p.viewport.Scroll().Resolve(total, rows)
-	kit.Split{
-		Start: text.Of("pgup/pgdn scroll", p.theme.Muted),
-		End:   text.Of(fmt.Sprintf("%d–%d/%d", start+1, start+rows, total), p.theme.Muted),
-	}.Draw(frame.View.Sub(grid.Area(0, rows, width, 1)))
+	position := kit.Split{End: text.Of(fmt.Sprintf("%d–%d/%d", start+1, start+rows, total), p.theme.Muted)}
+	if p.gap > 0 {
+		position.Start = text.Of(scrollHint.key+" "+scrollHint.label, p.theme.Muted)
+	}
+	position.Draw(frame.View.Sub(grid.Area(0, rows, width, 1)))
+}
+
+// hints names the keys that reach what is out of view.
+func (p *confirmationContentPane) hints() []keyHint {
+	if !p.scrolls {
+		return nil
+	}
+	return []keyHint{scrollHint}
 }
 
 func (p *confirmationContentPane) scroll(key input.Key) bool {

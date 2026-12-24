@@ -15,8 +15,6 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const noneLabel = "none"
-
 const runtimeOptionsDialogHeight = 14
 
 type runOptionScreens struct {

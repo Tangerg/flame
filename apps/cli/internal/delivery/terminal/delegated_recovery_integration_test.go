@@ -130,7 +130,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 					t.Fatal("terminal refused the original saved decision")
 				}
 			} else {
-				host.Shows(t, "╭─Approve ")
+				host.Shows(t, "╭─ Approve ")
 				host.Press(input.Enter)
 			}
 			host.Shows(t, "root complete")

@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
-	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -35,16 +34,17 @@ func (p *interruptPrompts) openInterruptSummary() {
 	if review == nil || !review.Reviewing() {
 		return
 	}
-	form := p.singleChoiceForm([]questionOption{
+	form := &questionForm{}
+	p.offer(form, &questionResponse{single: submitReview}, []questionOption{
 		{label: "Submit all decisions", value: submitReview},
 		{label: "Go back and edit", value: editReview},
 		{label: "Cancel the run", value: cancelReview},
-	}, submitReview)
+	})
 	summary := &reviewSummary{form: form}
 	current := func() bool { return p.review == review && p.summary == summary }
 	form.Form = kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Keys: p.keys, Fields: form.fields,
+			Keys: p.keys, Fields: []*base.Field{form.field},
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
 				if !current() {
 					return scene.Unchanged, nil
@@ -52,11 +52,13 @@ func (p *interruptPrompts) openInterruptSummary() {
 				return scene.Applied, p.settleReview(form.single.Value())
 			},
 		},
-		Scope: hintTheme(p.theme).Scope(), Hints: []keymap.Action{base.Submit, "back"},
+		Scope: p.theme.Scope(),
 	})
 	form.pane = newConfirmationContent(p.theme, p.reviewContent(review), form.Form)
 	summary.sheet = p.newDecisionSheet(decisionSheetConfig{
-		title: "Review decisions", content: form.pane.Element(), keys: func(key input.Key) bool { return p.questionKey(form, key) },
+		title: "Review decisions", content: form.pane.Element(), form: func() *kit.Form { return form.Form },
+		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
+		hints: form.pane.hints,
 		leave: func() {
 			if current() {
 				p.backInterrupt()
@@ -108,7 +110,7 @@ func (p *interruptPrompts) reviewContent(review *interruptReview) kit.Stack {
 func (p *interruptPrompts) reviewedApproval(request conversation.Approval, answer conversation.ApprovalAnswer) kit.Stack {
 	label, edited := request.Title, answer.ArgumentOverride != nil
 	var arguments string
-	if request.Tool != nil && request.Tool.Command != "" {
+	if request.Tool != nil && request.Tool.Builtin() != "" {
 		label = toolLabel(*request.Tool)
 	}
 	if edited {

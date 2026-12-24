@@ -694,6 +694,29 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 	return controls
 }
 
+// newKeyHintRow shows what the keys do next. A click on a hint with an action
+// runs it.
+func newKeyHintRow(theme kit.Theme, hints func() []keyHint, act func(keymap.Action)) scene.Element {
+	var shown scene.Snapshot[[]footerControl]
+	return scene.NewElement(scene.ElementConfig{
+		Paint: func(frame scene.Frame) { shown.Stage(frame, drawKeyHints(frame.View, theme, hints(), keyHint{})) },
+		Handle: func(event scene.Event) scene.EventResult {
+			mouse, ok := event.Input().(input.Mouse)
+			if !ok || !mouse.Presses(input.ButtonLeft) {
+				return event.Result(false)
+			}
+			action, _ := event.Read(&shown, func(controls []footerControl) keymap.Action {
+				return controlAt(controls, mouse.Pos)
+			})
+			if action == "" {
+				return event.Result(false)
+			}
+			act(action)
+			return event.Result(true)
+		},
+	})
+}
+
 // readingHints leads with what only the selected entry offers. The shortcut
 // list has every other action, so this row stays short.
 func (p *promptView) readingHints() []keyHint {

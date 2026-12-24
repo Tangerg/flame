@@ -248,6 +248,23 @@ func pageMargin(rows int) int {
 	return 1
 }
 
+// rowGap sets the conversation and the composer apart from the rows around
+// them.
+func rowGap(rows int) int {
+	if rows < spacedShellRows {
+		return 0
+	}
+	return 1
+}
+
+// hintHeight is what the key hints take below the composer.
+func hintHeight(width, height int) int {
+	if densityForShell(width, height).usesMinimalPrompt() {
+		return 0
+	}
+	return rowGap(height) + 1
+}
+
 // Constrain the whole workbench so the editor, search and reading column share
 // their margins.
 func (s *shellView) bounds(space image.Point) image.Rectangle {
@@ -313,16 +330,13 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	}
 	// The composer and the text get breathing room first; taller shells also
 	// frame the workbench and separate its other regions.
-	textGap, gap, chatGap := 0, pageMargin(space.Y), 0
+	textGap, gap, chatGap := rowGap(space.Y), pageMargin(space.Y), 0
 	if !density.hidesOptionalPanes() {
 		chatGap = 1
-		if space.Y >= spacedShellRows {
-			textGap = 1
-		}
 	}
-	hintRows := 0
-	if !finding && !density.usesMinimalPrompt() {
-		hintRows = 1 + textGap
+	hintRows := hintHeight(space.X, space.Y)
+	if finding {
+		hintRows = 0
 	}
 	// Optional panels keep their own distance from the status.
 	if queueRows > 0 {

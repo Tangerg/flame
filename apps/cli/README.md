@@ -474,16 +474,20 @@ list. The CLI equivalent is `--expect allow` or `--expect deny`. A mismatch
 leaves the rule in place. The server acknowledges the request in either
 case. Check the list for the result.
 
-An approval, question or plan review takes the composer's place. The
-conversation ends above it, and the mouse wheel still scrolls it there. Press
-`Ctrl+F` for the full request or question and its options. In that reader,
-`Ctrl+F` searches the content and `Esc` returns to the form. On a choice list,
-use the arrows, `j` / `k` or the displayed numbers `1` through `9`. Numbers
-select one choice or toggle a check. Press `z`, or `Enter` on Other, to write
-your own answer when offered. Writing one selects Other. Text fields accept
-these keys as text. Press `Enter` to submit the step. When several requests
-wait together, a last step pairs each request with your answer and sends
-nothing until you submit it. A request from a subagent names its task.
+An approval, question or plan review takes the composer's place, with its keys
+below it. The conversation ends above it, and the mouse wheel still scrolls it
+there. Press `Ctrl+F` for the full request or question and its options. In that
+reader, `Ctrl+F` searches the content and `Esc` returns to the form. On a choice
+list, use the arrows, `j` / `k` or the displayed numbers `1` through `9`. Numbers
+select one choice or toggle a check. Press `Enter` to submit the step. When
+several requests wait together, the frame counts them. A last step then pairs
+each request with your answer and sends nothing until you submit it. A request
+from a subagent names its task.
+
+A choice that takes words has room for them on its own row. Select it and type,
+press `Tab` or click there. While you write, digits, `j` and `k` are text, and
+`Up` / `Down` go on through the choices. `z` goes straight to Other, where you
+write your own answer to a question.
 
 A plan review lists the steps above the decision. To request changes, select
 that choice and describe them. A reason is optional when you reject the plan.
@@ -496,31 +500,32 @@ only one preview row fits, it shows the first nonblank line of the shell
 command. After an edit, the
 short preview follows the choice between allowing the replacement and
 denying the original. In a scrollable comparison, selecting Deny also
-shows the original command next to the choices. The dialog leaves out raw
+shows the original command next to the choices. The form leaves out raw
 arguments that the preview already shows. Press `Ctrl+F` or click the preview
 to inspect the full request and pending choice. Press `Esc` to return.
 Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
 without moving the choice. You can allow or deny the request once, or always.
 On an Always row, `Left` and `Right` narrow or widen the rule between this
-session, this workspace and every workspace. You can also click `←/→ scope`.
+session, this workspace and every workspace.
 If the window is too short to list the selected decision, the heading shows
 it with its scope. When the opposite decision is out of sight, click it in
 the heading to select it for this request only.
 Press `Enter` to submit. Before a remembered decision or an edit applies,
 confirm what the rule covers or the arguments that will run.
-On an approval choice, `e` opens the tool arguments. Save with `Ctrl+S` to
-compare the replacement with the original. The heading identifies which
-request the decision covers. Allowing uses the edited arguments and any
+Unless you are denying the request, `e` opens the tool arguments. Save with
+`Ctrl+S` to compare the replacement with the original. The choices then say
+which of the two they cover. Allowing uses the edited arguments and any
 remembered rule applies to that request. Denying applies to the original
 request and discards the edits. If the preview fails, the form keeps the
 edit and shows the reason. Press `Ctrl+F` for details, including the list of
-editable fields if Runtime rejected a field change. On a choice, press `e`
-to revise the edit or `Ctrl+R` to restore the original arguments and default choice.
-Neither action submits the decision. `Tab` focuses denial feedback.
-Typing ordinary text on a Deny row also starts feedback. Use `Tab` first
-for a leading shortcut character. `Ctrl+C` on the approval form denies once
-with the current feedback. In the argument editor or a mode confirmation,
-it closes that layer and leaves the approval pending.
+editable fields if Runtime rejected a field change. Press `e` to revise the
+edit or `Ctrl+R` to restore the original arguments and default choice. Neither
+action submits the decision.
+
+Feedback goes with a denial. Type it on a Deny row, or press `Tab` first if it
+starts with a digit, `j` or `k`. `Ctrl+C` on the approval form denies once with
+the current feedback. In the argument editor or a mode confirmation, it closes
+that layer and leaves the approval pending.
 
 After a denial, the tool shows `denied` and any feedback you sent.
 A tool rejected before execution has no output log. Select the tool and

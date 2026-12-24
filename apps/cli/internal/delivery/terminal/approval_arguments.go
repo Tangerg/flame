@@ -118,17 +118,9 @@ func configuredSeconds(limit time.Duration) string {
 
 func (p *interruptPrompts) approvalPreview() approvalPreview {
 	call := *p.approval.Tool
-	proposal := invocationPreview(call.Builtin(), call.ArgumentsJSON)
-	view := approvalPreview{sections: toolSections(call, proposal, fullToolDetail)}
-	for _, section := range view.sections {
-		switch section.Title {
-		case requestSection:
-		case argumentsSection:
-			view.shown = append(view.shown, unpreviewedArguments(call.Builtin(), call.ArgumentsJSON, section)...)
-		default:
-			view.shown = append(view.shown, section)
-		}
-	}
+	name := call.Builtin()
+	original := toolSections(call, invocationPreview(name, call.ArgumentsJSON), fullToolDetail)
+	view := approvalPreview{sections: original, shown: sheetSections(name, call.ArgumentsJSON, original)}
 	if call.Command != "" {
 		view.command = shellCommandLabel(call.Command)
 	}
@@ -136,38 +128,69 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 		return view
 	}
 	if view.command != "" {
-		view.command = "Original" + format.Separator + view.command
-	}
-	for _, sections := range [][]toolSection{view.sections, view.shown} {
-		for i := range sections {
-			if sections[i].Title == argumentsSection {
-				sections[i].Title = "Original arguments"
-				continue
-			}
-			if sections[i].Title != "" {
-				sections[i].Title = "Original" + format.Separator + sections[i].Title
-			}
-		}
+		view.command = originalRequest + format.Separator + view.command
 	}
 	replacement := p.approvalOverride.JSON()
 	var edited []toolSection
-	if preview := invocationPreview(call.Builtin(), replacement); preview.Text != "" {
-		if call.Builtin() == builtin.Shell {
-			view.replacement = "Edited" + format.Separator + shellCommandLabel(preview.Text)
+	if preview := invocationPreview(name, replacement); preview.Text != "" {
+		if name == builtin.Shell {
+			view.replacement = editedRequest + format.Separator + shellCommandLabel(preview.Text)
 		}
-		preview.Title = "Edited" + format.Separator + preview.Title
 		edited = append(edited, preview)
 	}
-	arguments := jsonSection("Edited arguments", p.editableApprovalArguments())
-	view.sections = slices.Concat(edited, []toolSection{arguments}, view.sections)
-	for _, section := range unpreviewedArguments(call.Builtin(), replacement, arguments) {
-		if section.Title != "" && section.Title != arguments.Title {
-			section.Title = "Edited" + format.Separator + section.Title
-		}
-		edited = append(edited, section)
-	}
-	view.shown = append(edited, view.shown...)
+	edited = append(edited, jsonSection(argumentsSection, p.editableApprovalArguments()))
+	view.sections = append(versionSections(editedRequest, edited), versionSections(originalRequest, original)...)
+	view.shown = append(versionSections(editedRequest, sheetSections(name, replacement, edited)), versionSections(originalRequest, view.shown)...)
 	return view
+}
+
+// sheetSections leaves out what the sheet would only repeat.
+func sheetSections(name builtin.Name, arguments []byte, sections []toolSection) []toolSection {
+	var shown []toolSection
+	for _, section := range sections {
+		switch section.Title {
+		case requestSection:
+		case argumentsSection:
+			shown = append(shown, unpreviewedArguments(name, arguments, section)...)
+		default:
+			section.Title = sheetCaption(section.Title)
+			shown = append(shown, section)
+		}
+	}
+	return shown
+}
+
+// sheetCaption is what a section title says beyond the title of the sheet,
+// which names the tool.
+func sheetCaption(title string) string {
+	for _, known := range []string{commandSection, patchSection, replaceSection} {
+		if rest, ok := strings.CutPrefix(title, known); ok {
+			return strings.TrimPrefix(rest, format.Separator)
+		}
+	}
+	return title
+}
+
+const (
+	originalRequest = "Original"
+	editedRequest   = "Edited"
+)
+
+// versionSections tells the two versions of an edited request apart. How a
+// command runs stays below it without a title.
+func versionSections(version string, sections []toolSection) []toolSection {
+	titled := slices.Clone(sections)
+	for i, section := range titled {
+		switch {
+		case section.Title == argumentsSection:
+			titled[i].Title = version + " arguments"
+		case section.Title != "":
+			titled[i].Title = version + format.Separator + section.Title
+		case section.Style != toolSectionParagraph:
+			titled[i].Title = version
+		}
+	}
+	return titled
 }
 
 func (p *interruptPrompts) dismissApprovalEditor() {

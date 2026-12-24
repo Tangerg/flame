@@ -39,6 +39,9 @@ func prettyJSON(encoded []byte) string {
 }
 
 const (
+	commandSection   = "Command"
+	patchSection     = "Requested patch"
+	replaceSection   = "Replace once"
 	argumentsSection = "Proposed arguments"
 	requestSection   = "Request"
 	problemSection   = "Problem"
@@ -147,7 +150,7 @@ func invocationPreview(name builtin.Name, arguments []byte) toolSection {
 	case builtin.Shell:
 		var request builtin.ShellArguments
 		if json.Unmarshal(arguments, &request) == nil && request.Command != "" {
-			title := "Command"
+			title := commandSection
 			if request.Description != "" && request.Description != request.Command {
 				title += format.Separator + statusLineText(request.Description)
 			}
@@ -156,12 +159,12 @@ func invocationPreview(name builtin.Name, arguments []byte) toolSection {
 	case builtin.ApplyPatch:
 		var request fs.ApplyPatchRequest
 		if json.Unmarshal(arguments, &request) == nil && request.Patch != "" {
-			return toolSection{Title: "Requested patch", Language: codeLanguageDiff, Text: request.Patch}
+			return toolSection{Title: patchSection, Language: codeLanguageDiff, Text: request.Patch}
 		}
 	case builtin.Edit:
 		var request fs.EditRequest
 		if json.Unmarshal(arguments, &request) == nil && request.Path != "" && request.OldString != request.NewString {
-			title := "Replace once"
+			title := replaceSection
 			if request.ReplaceAll {
 				title = "Replace all"
 			}
