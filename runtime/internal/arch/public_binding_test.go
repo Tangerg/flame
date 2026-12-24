@@ -85,7 +85,11 @@ func TestLocalContractAdmission(t *testing.T) {
 	if err := method.ValidateInput(input); err != nil {
 		t.Fatal(err)
 	}
-	if err := method.ValidateOutput([]byte("7")); err == nil {
+	output, err := framevalue.EncodeJSON(7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := method.ValidateOutput(output); err == nil {
 		t.Fatal("invalid output admitted")
 	}
 }

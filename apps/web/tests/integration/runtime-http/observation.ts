@@ -249,42 +249,60 @@ export function initialView(start: WatchStart) {
   return start.view;
 }
 
-// Command acknowledgements are unary. Watch registers before its first read,
-// so a fast completion is visible even if it outraced the acknowledgement.
-export async function awaitRun(
+// Watch registers before its first read, so a change is visible even if it
+// outraced the command that caused it.
+async function awaitSession<T>(
   client: FlameClient,
-  target: GetRunRequest,
-  status: "finished" | "waiting" = "finished",
-): Promise<Run> {
+  sessionId: string,
+  detail: string,
+  observe: (info: SessionInfo | undefined, signal: AbortSignal) => Promise<T | undefined>,
+): Promise<T> {
   const signal = AbortSignal.timeout(processStartupMilliseconds);
-  const { result, events } = await client.sessions.watch(
-    { sessionId: target.sessionId, previews: false },
-    signal,
-  );
+  const { result, events } = await client.sessions.watch({ sessionId, previews: false }, signal);
   const iterator = events[Symbol.asyncIterator]();
   try {
     let info: SessionInfo | undefined = initialView(result).info;
     for (;;) {
-      const current = info?.current;
-      const run =
-        current?.active?.id === target.runId
-          ? current.active
-          : current?.latest?.id === target.runId
-            ? current.latest
-            : (await client.runs.get(runKey(target), signal)).run;
-      if (run.historyId !== target.historyId)
-        throw new Error("run appeared in a different history");
-      if (run.status === status) return run;
-      if (run.status === "finished")
-        throw new Error(`expected ${status}, run finished with ${JSON.stringify(run.outcome)}`);
+      const observation = await observe(info, signal);
+      if (observation !== undefined) return observation;
       const next = await iterator.next();
-      if (next.done || next.value.reset)
-        throw new Error(`watch ended before ${target.runId} reached ${status}`);
+      if (next.done || next.value.reset) throw new Error(`watch ended before ${detail}`);
       info = next.value.change?.info;
     }
   } finally {
     await iterator.return?.();
   }
+}
+
+export function awaitRun(
+  client: FlameClient,
+  target: GetRunRequest,
+  status: "finished" | "waiting" = "finished",
+): Promise<Run> {
+  const detail = `${target.runId} reached ${status}`;
+  return awaitSession(client, target.sessionId, detail, async (info, signal) => {
+    const current = info?.current;
+    const run =
+      current?.active?.id === target.runId
+        ? current.active
+        : current?.latest?.id === target.runId
+          ? current.latest
+          : (await client.runs.get(runKey(target), signal)).run;
+    if (run.historyId !== target.historyId) throw new Error("run appeared in a different history");
+    if (run.status === status) return run;
+    if (run.status === "finished")
+      throw new Error(`expected ${status}, run finished with ${JSON.stringify(run.outcome)}`);
+    return undefined;
+  });
+}
+
+export function awaitOpenedRun(client: FlameClient, sessionId: string): Promise<Run> {
+  return awaitSession(
+    client,
+    sessionId,
+    "the first Run opened",
+    async (info) => info?.current.active ?? info?.current.latest,
+  );
 }
 
 export async function waitingSet(client: FlameClient, started: Started) {

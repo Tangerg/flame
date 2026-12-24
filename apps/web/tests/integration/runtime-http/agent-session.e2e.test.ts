@@ -28,6 +28,7 @@ import { createProviderGate, unavailableProviderStatus } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 import {
+  awaitOpenedRun,
   awaitRun,
   observeInvalidation,
   providerTarget,
@@ -190,9 +191,10 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         expect((await client.sessions.get(newSessionId)).card.session.workspaceId).toBe(
           fixture.workspaceId,
         );
-        await expect
-          .poll(async () => (await client.runs.list({ sessionId: newSessionId })).items)
-          .toHaveLength(1);
+        const opened = await awaitOpenedRun(client, newSessionId);
+        expect(
+          (await client.runs.list({ sessionId: newSessionId })).items.map(({ id }) => id),
+        ).toEqual([opened.id]);
         web.agent.access.selectAgentSession(sessionId);
         expect(composer.access.captureSubmission().draft.value).toBe(notes);
         expect((await client.runs.list({ sessionId })).items.map(({ id }) => id)).toEqual([run.id]);

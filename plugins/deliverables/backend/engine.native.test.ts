@@ -1,8 +1,10 @@
+import { execFile } from "node:child_process";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { promisify } from "node:util";
 import PptxGenJS from "pptxgenjs";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { Engine } from "./engine";
 import { MAIN_PARTS, OfficePackage } from "./formats/archive";
 import { cellRange } from "./formats/workbook-cells";
@@ -19,6 +21,31 @@ import { LIMITS } from "../contracts/limits";
 // Explicit host qualification uses the same production owner and confinement.
 // Ordinary unit runs do not assume LibreOffice/Poppler are installed or permitted.
 const native = it.runIf(process.env.FLAME_DELIVERABLES_NATIVE_TESTS === "1");
+
+// The engine kills a stalled converter at its deadline. Its threads are the only
+// evidence of what it waited for.
+async function reportStalledConverter(): Promise<void> {
+  const run = promisify(execFile);
+  const { stdout: children } = await run("/usr/bin/pgrep", [
+    "-P",
+    String(process.pid),
+  ]);
+  for (const pid of children.split("\n").filter(Boolean)) {
+    const { stdout } = await run("/usr/bin/sample", [pid, "1", "-mayDie"], {
+      maxBuffer: LIMITS.fileBytes,
+    });
+    console.error(stdout.split("\nBinary Images:")[0]);
+  }
+}
+
+beforeEach(() => {
+  if (process.platform !== "darwin") return undefined;
+  const stalled = setTimeout(
+    () => void reportStalledConverter().catch(console.error),
+    LIMITS.processMs / 2,
+  );
+  return () => clearTimeout(stalled);
+});
 
 it("repairs a legacy embedded chart table when editing its title and legend", async () => {
   const presentation = new PptxGenJS();
