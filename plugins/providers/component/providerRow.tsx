@@ -176,7 +176,7 @@ export function ProviderRow({
               </FormRow>
               {!idle && (
                 <FormActions
-                  label={t("providers.save")}
+                  label={t("common.save")}
                   auxiliaryAction={
                     hasAddress && (
                       <Button
@@ -225,8 +225,8 @@ export function ProviderRow({
                     isPending={command?.phase === "running"}
                   >
                     {command?.phase === "running"
-                      ? t("providers.saving")
-                      : t("providers.save")}
+                      ? t("common.saving")
+                      : t("common.save")}
                   </Button>
                 </FormActions>
               )}
@@ -241,7 +241,7 @@ export function ProviderRow({
                   }
                 >
                   <AlertDialog.Dialog>
-                    <AlertDialog.CloseTrigger aria-label={t("close")} />
+                    <AlertDialog.CloseTrigger aria-label={t("common.close")} />
                     <AlertDialog.Header>
                       <AlertDialog.Icon status="danger" />
                       <AlertDialog.Heading>
@@ -261,7 +261,7 @@ export function ProviderRow({
                         onClick={() => changeRemovalOpen(false)}
                         variant="tertiary"
                       >
-                        {t("cancel")}
+                        {t("common.cancel")}
                       </Button>
                       <Button
                         disabled={busy}

@@ -29,8 +29,6 @@ export const en: Record<string, string> = {
   "providers.unlink.body":
     "This removes the reference for {{provider}}. The operator’s key is unchanged.",
   "providers.fromEnv": "From environment",
-  "providers.save": "Save",
-  "providers.saving": "Saving…",
   "providers.test": "Test",
   "providers.testing": "Testing…",
   "providers.connectionOk": "Connection OK",
@@ -75,15 +73,6 @@ export const en: Record<string, string> = {
   "rpcError.timeout":
     "The request to the model provider timed out — check your connection and retry.",
   title: "Model providers",
-  cancel: "Cancel",
-  reading: "Loading…",
-  refresh: "Refresh",
-  retry: "Retry",
-  "command.uncertain":
-    "The result of the last command is unknown. Check it to continue.",
-  "command.reconcile": "Check the result",
-  "read.retained": "Couldn’t refresh, so this may be out of date.",
-  close: "Close",
   "providers.embedding.noPreset":
     "No preset embedding model is available for the configured providers.",
 };

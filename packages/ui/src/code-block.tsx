@@ -57,16 +57,10 @@ export function setCodeWrap(next: boolean): void {
 
 export interface CodeActionLabels {
   copy: string;
-  copied?: string;
+  copied: string;
   wrap: string;
   unwrap: string;
 }
-
-const ENGLISH_CODE_ACTIONS: CodeActionLabels = {
-  copy: "Copy code",
-  wrap: "Enable word wrap",
-  unwrap: "Disable word wrap",
-};
 
 // The border keeps scrolling glyphs outside the inset focus perimeter.
 const SOURCE_EDGE = "var(--focus-inset-edge)";
@@ -174,9 +168,9 @@ export function CodeFrame({
 }
 
 export function CodeWrapButton({
-  labels = ENGLISH_CODE_ACTIONS,
+  labels,
 }: {
-  labels?: Pick<CodeActionLabels, "wrap" | "unwrap">;
+  labels: Pick<CodeActionLabels, "wrap" | "unwrap">;
 }) {
   const wrapped = useCodeWrap();
   const label = wrapped ? labels.unwrap : labels.wrap;
@@ -200,7 +194,7 @@ export function CodeWrapButton({
 
 interface CodeActionsProps {
   code: string;
-  labels?: CodeActionLabels;
+  labels: CodeActionLabels;
   wrappable?: boolean;
   copyable?: boolean;
   copyReveal?: { "data-reveal": string; className: string };
@@ -208,7 +202,7 @@ interface CodeActionsProps {
 
 export function CodeActions({
   code,
-  labels = ENGLISH_CODE_ACTIONS,
+  labels,
   wrappable = true,
   copyable = true,
   copyReveal,
@@ -348,7 +342,7 @@ export function CodeBlock({
   label: string;
   caption?: string;
   language?: string;
-  labels?: CodeActionLabels;
+  labels: CodeActionLabels;
   sourceBodyRef?: Ref<HTMLDivElement>;
 }) {
   return (

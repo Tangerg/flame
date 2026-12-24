@@ -3,7 +3,6 @@ export const de: Record<string, string> = {
   "filters.label": "Symbolfilter",
   "filter.label": "Symbole filtern",
   "filter.placeholder": "Name oder Kategorie",
-  "filter.clear": "Filter löschen",
   "category.label": "Symbolkategorie",
   "category.all": "Alle Kategorien",
   counts: "{{visible}} von {{total}} Symbolen",

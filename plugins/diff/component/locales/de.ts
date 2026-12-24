@@ -1,8 +1,6 @@
 export const de: Record<string, string> = {
   "panel.title": "Änderungen",
   more: "Mehr",
-  refresh: "Aktualisieren",
-  retry: "Erneut versuchen",
   wrap: "Zeilen umbrechen",
   empty: "Keine Änderungen",
   "mode.label": "Vergleichen",
@@ -32,8 +30,6 @@ export const de: Record<string, string> = {
   "file.renamed": "vorher",
   "file.unchanged": "{{path}} hat keine Änderungen.",
   "comment.add": "Kommentieren",
-  "comment.save": "Speichern",
-  "comment.cancel": "Abbrechen",
   "comment.remove": "Kommentar löschen",
   "comment.file": "Datei kommentieren",
   "comment.placeholder": "Was soll sich ändern?",

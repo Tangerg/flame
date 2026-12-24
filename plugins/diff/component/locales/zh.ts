@@ -1,8 +1,6 @@
 export const zh: Record<string, string> = {
   "panel.title": "改动",
   more: "更多",
-  refresh: "刷新",
-  retry: "重试",
   wrap: "自动换行",
   empty: "没有改动",
   "mode.label": "比较范围",
@@ -32,8 +30,6 @@ export const zh: Record<string, string> = {
   "file.renamed": "原名",
   "file.unchanged": "{{path}} 没有改动。",
   "comment.add": "评论",
-  "comment.save": "保存",
-  "comment.cancel": "取消",
   "comment.remove": "删除评论",
   "comment.file": "评论此文件",
   "comment.placeholder": "想怎么改？",

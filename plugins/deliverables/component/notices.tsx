@@ -1,5 +1,5 @@
 import { type RefObject } from "react";
-import { type Translate } from "@flame/component-sdk";
+import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -94,7 +94,7 @@ export function PendingCommands({
                       handoffFocus(event.currentTarget, feedback.current);
                       void state.recover(command.id, command.method);
                     }}
-                    variant="secondary"
+                    variant="tertiary"
                     size="sm"
                   >
                     {t("command.recover")}
@@ -121,11 +121,7 @@ export function PendingCommands({
                     <Disclosure.Body>
                       <CodeBlock
                         label={t("command.details")}
-                        labels={{
-                          copy: t("command.copyDetails"),
-                          wrap: t("command.wrapDetails"),
-                          unwrap: t("command.unwrapDetails"),
-                        }}
+                        labels={codeLabels(t, t("common.copyDetails"))}
                       >
                         {JSON.stringify(
                           {

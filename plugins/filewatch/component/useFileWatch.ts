@@ -1,17 +1,11 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   bindOperations,
   contributionTopic,
   failureText,
-  observeRuntimeSnapshot,
   OperationFailure,
   useContextState,
+  useRuntimeSnapshot,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
@@ -31,7 +25,7 @@ export type Trigger = NonNullable<
   MethodInputs[typeof METHODS.configure]["trigger"]
 >;
 
-/** Where a rule's work goes: on with one conversation, or a new one each time. */
+/** Where a rule's work goes: on with one Session, or a new one each time. */
 export type Destination = Pick<
   Trigger,
   | "workspaceId"
@@ -47,8 +41,8 @@ export interface FileWatchRead {
   settings: Settings;
   status: Status;
   observations: readonly Observation[];
-  /** The title of the rule's conversation when it is not this one; null once deleted. */
-  conversation?: string | null;
+  /** The title of the rule's Session when it is not this one; null once deleted. */
+  session?: string | null;
 }
 
 /** What a dialog is about, and the revision its command replaces. */
@@ -63,7 +57,7 @@ function isDeleted(error: unknown) {
   return error instanceof RpcError && error.data.code === "not_found";
 }
 
-/** The conversation the person is in, as a rule's destination. */
+/** The Session the person is in, as a rule's destination. */
 export function currentDestination({
   sessionId,
   project,
@@ -79,58 +73,7 @@ export function currentDestination({
     : undefined;
 }
 
-// Reads once the subscription is live and after each change; a newer read retires
-// the one it overtakes. No later read restores a lost subscription, so that
-// failure stays until the view starts over.
-function useObservedRead(
-  context: WorkbenchContext,
-  topic: "contribution" | "runs",
-  subject: string,
-  read: (signal: AbortSignal) => Promise<void>,
-) {
-  const [failure, setFailure] = useContextState<{
-    read?: string;
-    live?: string;
-  }>(context);
-  const [attempt, setAttempt] = useState(0);
-  const latest = useEffectEvent(read);
-  useEffect(() => {
-    if (!subject) return;
-    let reader: AbortController | undefined;
-    setFailure(undefined);
-    return observeRuntimeSnapshot(
-      context,
-      {
-        topics: [
-          topic === "contribution"
-            ? contributionTopic(context)
-            : { name: topic },
-        ],
-      },
-      (signal) => {
-        reader?.abort();
-        reader = new AbortController();
-        const reading = AbortSignal.any([signal, reader.signal]);
-        const settle = (read?: string) => {
-          if (!reading.aborted)
-            setFailure((current) => ({ live: current?.live, read }));
-        };
-        latest(reading).then(
-          () => settle(),
-          (error) => settle(failureText(error)),
-        );
-      },
-      (error) =>
-        setFailure((current) => ({ ...current, live: failureText(error) })),
-    );
-  }, [context, topic, subject, attempt, setFailure]);
-  return {
-    error: failure?.read ?? failure?.live,
-    reload: () => setAttempt((current) => current + 1),
-  };
-}
-
-async function readConversation(
+async function readSessionTitle(
   { runtime, track }: WorkbenchContext,
   sessionId: string,
   signal: AbortSignal,
@@ -157,7 +100,6 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
       { scope: "installation", reference },
     );
   }, [context]);
-  const [read, setRead] = useContextState<FileWatchRead>(context);
   const [task, setTask] = useState<Task>();
   const [problem, setProblem] = useContextState<string>(context);
   const [said, setSaid] = useContextState<string>(context);
@@ -171,10 +113,9 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     : operations.commands(METHODS.configure);
   const unconfirmed = command?.state === "recoverable" ? command : undefined;
 
-  const { error: readError, reload } = useObservedRead(
+  const reading = useRuntimeSnapshot<FileWatchRead>(
     context,
-    "contribution",
-    "rule",
+    [contributionTopic(context)],
     async (signal) => {
       const [settings, status, observations] = await Promise.all([
         operations.query(METHODS.get, {}, signal),
@@ -182,17 +123,16 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
         operations.query(METHODS.events, {}, signal),
       ]);
       const target = settings.trigger?.targetSessionId;
-      const conversation =
+      const session =
         target && target !== context.sessionId
-          ? await readConversation(context, target, signal)
+          ? await readSessionTitle(context, target, signal)
           : undefined;
-      if (!signal.aborted)
-        setRead({ settings, status, observations, conversation });
+      return { settings, status, observations, session };
     },
   );
 
   const adopt = (settings: Settings) =>
-    setRead((current) => current && { ...current, settings });
+    reading.adopt((current) => current && { ...current, settings });
 
   // The dialog keeps what was typed and moves to the rule it conflicted with, so
   // confirming it again is a decision about that rule.
@@ -221,9 +161,7 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
 
   return {
     operations,
-    read,
-    readError,
-    reload,
+    reading,
     task,
     problem,
     said,
@@ -263,35 +201,31 @@ export function useRuns(
   context: WorkbenchContext,
   observations: readonly Observation[],
 ) {
-  const [runs, setRuns] =
-    useContextState<ReadonlyMap<string, WatchedRun | null>>(context);
-  // A finished Run stays as it is, so only the others are read again.
-  const unsettled = observations.flatMap(({ observedAt, destination }) => {
-    if (!destination) return [];
-    const run = runs?.get(destination.runId);
-    return run === null || run?.status === "finished"
-      ? []
-      : [{ ...destination, observedAt }];
-  });
-  const observed = useObservedRead(
+  return useRuntimeSnapshot<ReadonlyMap<string, WatchedRun | null>>(
     context,
-    "runs",
-    unsettled.map(({ runId }) => runId).join(" "),
-    async (signal) => {
+    [{ name: "runs" }],
+    async (signal, known) => {
+      // A finished Run stays as it is, so only the others are read again.
+      const unsettled = observations.flatMap(({ observedAt, destination }) => {
+        if (!destination) return [];
+        const run = known?.get(destination.runId);
+        return run === null || run?.status === "finished"
+          ? []
+          : [{ ...destination, observedAt }];
+      });
       const sessions = Map.groupBy(unsettled, ({ sessionId }) => sessionId);
       const found = await Promise.all(
         [...sessions].map(([sessionId, wanted]) =>
           readRuns(context, sessionId, wanted, signal),
         ),
       );
-      if (!signal.aborted)
-        setRuns((current) => new Map([...(current ?? []), ...found.flat()]));
+      return new Map([...(known ?? []), ...found.flat()]);
     },
+    observations.map(({ id }) => id).join(" "),
   );
-  return { runs, ...observed };
 }
 
-// A conversation lists its newest Runs first and an observation's Run starts
+// A Session lists its newest Runs first and an observation's Run starts
 // after it, so the read ends at the oldest observation.
 async function readRuns(
   { runtime, track }: WorkbenchContext,

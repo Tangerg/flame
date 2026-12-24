@@ -3,7 +3,6 @@ export const zhTW: Record<string, string> = {
   "filters.label": "圖示篩選",
   "filter.label": "篩選圖示",
   "filter.placeholder": "名稱或分類",
-  "filter.clear": "清除篩選",
   "category.label": "圖示分類",
   "category.all": "全部分類",
   counts: "{{total}} 個圖示中的 {{visible}} 個",

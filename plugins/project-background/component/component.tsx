@@ -96,10 +96,7 @@ function BackgroundWork({
   const [refresh, setRefresh] = useState(0);
   const [draft, setDraft] = useState<BackgroundPolicy>();
   const [saveState, setSaveState] = useContextState<SaveState>(context);
-  const { open, failure: openFailure } = useSessionOpener(
-    context,
-    t("sessionUnavailable"),
-  );
+  const { open, failure: openFailure } = useSessionOpener(context, t);
   const saving = saveState?.phase === "saving";
   const unconfirmed =
     saveState?.phase === "unconfirmed" ? saveState : undefined;
@@ -278,10 +275,10 @@ function BackgroundWork({
                         disabled={saving}
                         variant="ghost"
                       >
-                        {t("cancel")}
+                        {t("common.cancel")}
                       </Button>
                       <Button type="submit" variant="ghost" isPending={saving}>
-                        {t("save")}
+                        {t("common.save")}
                       </Button>
                     </>
                   )}
@@ -306,7 +303,7 @@ function BackgroundWork({
             variant="ghost"
             onClick={() => setRefresh((version) => version + 1)}
           >
-            {t("refresh")}
+            {t("common.refresh")}
           </Button>
         )}
       </PanelSection>
@@ -364,7 +361,7 @@ function BackgroundWork({
                 disabled={!cursor}
                 onClick={() => setCursors((history) => history.slice(0, -1))}
               >
-                {t("previousPage")}
+                {t("common.previousPage")}
               </Button>
               <Button
                 size="sm"
@@ -374,7 +371,7 @@ function BackgroundWork({
                   if (next) setCursors([...cursors, next]);
                 }}
               >
-                {t("nextPage")}
+                {t("common.nextPage")}
               </Button>
             </FormActions>
           )}

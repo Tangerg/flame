@@ -12,11 +12,5 @@ export const zh: Record<string, string> = {
   "empty.sub":
     "在 ~/.flame/hooks.json（全局）或仓库内的 .flame/hooks.json 中添加钩子。",
   "error.trust": "无法更改仓库钩子信任。",
-  reading: "正在加载…",
-  refresh: "刷新",
-  retry: "重试",
-  "command.uncertain":
-    "原始命令的结果未确认。在发出另一条命令或切换目录前请先核对。",
-  "command.reconcile": "核对原始命令",
-  "read.retained": "保留上次接受的读取。",
+  "read.failed": "无法读取钩子。",
 };

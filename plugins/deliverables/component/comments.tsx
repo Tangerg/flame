@@ -320,7 +320,7 @@ export function Comments({
             <Callout kind="warning">
               {t("annotations.incomplete")} {state.threads.error}{" "}
               <Button variant="ghost" onClick={() => void state.refresh()}>
-                {t("refresh")}
+                {t("common.refresh")}
               </Button>
             </Callout>
           )}
@@ -341,7 +341,7 @@ export function Comments({
             </RecordGroup>
           ) : state.threads?.error ? null : !state.threads?.value ||
             state.threads.loading ? (
-            <Metadata>{t("reading")}</Metadata>
+            <Metadata>{t("common.loading")}</Metadata>
           ) : (
             <Metadata>
               {t(threads.length ? "comments.noneOpen" : "comments.none")}

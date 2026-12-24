@@ -170,7 +170,7 @@ export function RuleEditor({
               </Modal.Body>
               <Modal.Footer>
                 <Button variant="tertiary" disabled={running} onClick={cancel}>
-                  {t("cancel")}
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   variant="primary"
@@ -178,7 +178,7 @@ export function RuleEditor({
                   disabled={busy || !complete}
                   isPending={running && !checking}
                 >
-                  {t(rule ? "editor.save" : "editor.start")}
+                  {t(rule ? "common.save" : "editor.start")}
                 </Button>
               </Modal.Footer>
             </form>

@@ -69,7 +69,7 @@ export function SkillReviewForm({
       </Disclosure>
       <FormActions label={t("review.confirmation")}>
         <Button variant="ghost" disabled={busy} autoFocus onClick={onCancel}>
-          {t("cancel")}
+          {t("common.cancel")}
         </Button>
         <Button
           {...reviewPresentation[review.decision]}

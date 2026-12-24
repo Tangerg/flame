@@ -75,7 +75,7 @@ export function ArchiveReadStatus({
   return (
     <>
       {read?.loading && !read.value && (
-        <Metadata role="status">{t("reading")}</Metadata>
+        <Metadata role="status">{t("common.loading")}</Metadata>
       )}
       {read?.error && <Callout kind="warning">{read.error}</Callout>}
     </>
@@ -167,7 +167,7 @@ export function ArchiveList({
               aria-label={t("list.search")}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <SearchField.ClearButton aria-label={t("search.clear")} />
+            <SearchField.ClearButton aria-label={t("common.clearSearch")} />
           </SearchField.Group>
         </SearchField>
         <Select

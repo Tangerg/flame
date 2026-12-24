@@ -2,7 +2,6 @@ export const zh = {
   title: "项目研究",
   loading: "正在读取项目…",
   chooseProject: "打开项目以查看资料和结论。",
-  refresh: "刷新",
   recover: "恢复原命令",
   materials: "资料",
   file: "文本文件（.txt 或 .md）",
@@ -10,8 +9,6 @@ export const zh = {
   import: "导入资料",
   replace: "替换此资料",
   page: "第 {{page}} 页，共 {{total}} 页",
-  previous: "上一页",
-  next: "下一页",
   first: "起始行",
   last: "结束行",
   cite: "引用这些行",
@@ -70,5 +67,4 @@ export const zh = {
   inboxFailed: "运行失败",
   inboxTimedOut: "运行超时",
   inboxLost: "运行结果已丢失",
-  inboxSessionMissing: "无法打开原会话。",
 } as const;

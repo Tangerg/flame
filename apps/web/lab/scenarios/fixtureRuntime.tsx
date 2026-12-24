@@ -14,6 +14,7 @@ import {
 import { type ServerCapabilities, type Diff, type SessionCard } from "@flame/runtime-client/wire";
 import { createVisualRuntimeTransport } from "./createVisualRuntimeTransport";
 import { isVisualFileWatchState } from "./fileWatchSnapshot";
+import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { VISUAL_LONG_SKILL_DOCUMENTS } from "./skillSnapshots";
@@ -233,6 +234,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualFileWatchState(requested) ? requested : "watching";
     };
 
+    const requestedUsageReports = () => {
+      const requested = query.get("usage-reports");
+      return isVisualArchiveState(requested) ? requested : undefined;
+    };
+
     const requestedScheduleCommand = () => {
       const requested = query.get("schedules");
       return isVisualScheduleCommand(requested) ? requested : undefined;
@@ -254,6 +260,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         sessionCatalog,
         worktrees: workspaceState === "dock-worktrees",
         fileWatch: workspaceState === "dock-file-watch" ? requestedFileWatch() : undefined,
+        usageReports: requestedUsageReports(),
         scheduleCommand: requestedScheduleCommand(),
         modelFacts:
           workspaceState === "dock-schedules-models"

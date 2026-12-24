@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { imageLabels } from "@flame/component-sdk";
 import {
   RpcError,
   RpcTransportError,
@@ -83,14 +84,7 @@ function PreviewImage({
         height={image.height}
         loading="lazy"
         decoding="async"
-        labels={{
-          view: t("image.view"),
-          description: alt,
-          close: t("dialog.close"),
-          zoomIn: t("image.zoomIn"),
-          zoomOut: t("image.zoomOut"),
-          fit: t("image.fit"),
-        }}
+        labels={imageLabels(t)}
       />
     </span>
   );

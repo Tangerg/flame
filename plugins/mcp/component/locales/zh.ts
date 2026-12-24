@@ -1,8 +1,5 @@
 export const zh: Record<string, string> = {
   "mcp.add": "添加服务器",
-  "mcp.save": "保存",
-  "mcp.saving": "正在保存…",
-  "mcp.delete": "删除",
   "mcp.delete.title": "删除这个服务器？",
   "mcp.delete.body": "“{{server}}”及其工具都会移除。之后可以重新添加。",
   "mcp.test": "测试连接",
@@ -97,19 +94,11 @@ export const zh: Record<string, string> = {
   "mcpStatus.mcp_configuration_failed":
     "无法使用该服务器的配置或已保存的凭据。请检查设置后重试。",
   "mcpStatus.mcp_dial_failed": "连不上这个服务器——检查命令或 URL 后重试。",
-  "common.cancel": "取消",
-  "common.close": "关闭",
-  "command.uncertain": "上一条命令的结果未知，核对后才能继续。",
-  "command.reconcile": "核对结果",
-  "read.retained": "无法重新读取，显示的可能不是最新内容。",
   "mcp.import.unsupportedTransport":
     "服务器“{{server}}”的“type”不受支持，请使用“stdio”或“http”。",
   "mcp.import.headerConflict":
     "服务器“{{server}}”重复声明了“{{header}}”，请只保留一个声明。",
   title: "MCP 服务器",
-  retry: "重试",
-  refresh: "刷新",
-  reading: "正在加载…",
   "mcp.form.program": "允许的程序",
   "mcp.form.program.none": "Runtime 配置中没有已启用的程序。",
   "mcp.form.program.choose": "选择程序",

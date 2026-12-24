@@ -10,7 +10,7 @@ import {
 } from "react";
 import * as token from "@flame/ui/tokens.stylex";
 import { Search } from "@flame/icons/react";
-import type { Translate } from "@flame/component-sdk";
+import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
   Button,
   CodeCaption,
@@ -32,7 +32,7 @@ import {
   FindField,
   isFindShortcut,
 } from "./find";
-import { frameInset, resultActions } from "./frame";
+import { frameInset } from "./frame";
 import { rowText, type Row } from "./rows";
 
 const RESULT_PAGE_ROWS = 40;
@@ -161,7 +161,7 @@ export function RecordedRows({
         <CodeCaption
           language={label}
           code={source}
-          labels={resultActions(t, t("result.copy"))}
+          labels={codeLabels(t, t("result.copy"))}
           wrappable={false}
         >
           {continues && <RecordMeta>{t("result.morePages")}</RecordMeta>}

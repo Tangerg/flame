@@ -1,14 +1,8 @@
 export const ja: Record<string, string> = {
-  "code.copy": "コードをコピー",
-  "code.wrap": "折り返しを有効にする",
-  "code.unwrap": "折り返しを無効にする",
   "panel.title": "セッション履歴",
   "controls.label": "履歴コントロール",
   "search.label": "このページを絞り込む",
   "search.placeholder": "記録されたテキストまたは ID",
-  "filters.clear": "絞り込みをクリア",
-  "search.clear": "絞り込みをクリア",
-  refresh: "更新",
   "kind.label": "記録の種類",
   "kind.all": "すべての記録",
   "kind.run": "実行",
@@ -23,14 +17,10 @@ export const ja: Record<string, string> = {
   "value.unrecorded": "未記録",
   "value.partial": "一部のみ記録",
   "value.unpriced": "価格未確定",
-  "status.reading": "読み込み中…",
-  "status.error": "要求されたページを読み込めませんでした：{{error}}",
   "read.failed": "記録を読み込めませんでした。",
-  "summary.stale": "最後に読み込めたページを表示しています。",
   "pages.label": "履歴ページ",
   "pages.newer": "新しいレコード",
   "pages.older": "古いレコード",
-  "records.page": "{{page}} ページ",
   "records.count_other": "{{count}} 件の記録",
   attention_other: "{{count}} 件が要対応",
   "empty.filtered.title":
@@ -101,42 +91,41 @@ export const ja: Record<string, string> = {
   "evidence.stored":
     "長いため（{{size}}）、ここには表示していません。エクスポートした履歴で確認できます。",
   "rename.titleLabel": "セッション名",
-  "rename.failure": "保存できませんでした。もう一度お試しください。",
+  "rename.failure": "セッション名を保存できませんでした。",
   "rename.changed":
     "現在の名前は「{{title}}」です。もう一度保存すると上書きされます。",
-  "rename.unconfirmed": "保存を確認できていません。",
-  "rename.check": "結果を確認",
-  "rename.save": "保存",
   "rename.actions": "セッション名を変更",
-  "export.markdown": "会話を Markdown でエクスポート",
-  "export.json": "会話を JSON でエクスポート",
+  "export.markdown": "セッションを Markdown でエクスポート",
+  "export.json": "セッションを JSON でエクスポート",
   "export.trajectory": "セッションの完全な履歴をエクスポート",
-  "image.view": "画像を表示",
-  "image.close": "画像プレビューを閉じる",
-  "image.fit": "全体を表示",
-  "image.zoomIn": "画像を拡大",
-  "image.zoomOut": "画像を縮小",
-  "image.description": "画像の説明",
   "image.unavailable": "この記録された画像を表示できませんでした。",
-  "import.create": "会話をインポート",
-  "import.replace": "会話を上書き",
-  "import.resume": "前のインポートを再開",
-  "import.cancel": "キャンセル",
-  "import.review":
-    "{{id}} を {{workspace}} にインポートします。実行 {{roots}} 件、項目 {{items}} 件、結果が未確定の操作 {{effects}} 件が含まれます。",
-  "import.overwrite": "履歴 {{history}} を完全に上書きします。",
-  "import.blocked": "{{reason}} のためインポートできません。",
-  "import.json": "JSON から会話をインポート…",
+  "import.create": "セッションをインポート",
+  "import.replace": "セッションを上書き",
+  "import.createTitle": "「{{title}}」をインポートしますか？",
+  "import.replaceTitle": "「{{title}}」を上書きしますか？",
+  "import.unsettled.create":
+    "以前このセッションをインポートしましたが、結果を確認できていません。",
+  "import.unsettled.replace":
+    "以前このセッションを上書きしましたが、結果を確認できていません。",
+  "import.overwrite":
+    "このセッションはすでに存在します。現在の履歴は完全に上書きされます。",
+  "import.folder": "フォルダー",
+  "import.items": "項目",
+  "import.unresolved": "結果が未確定の操作",
+  "import.blocked.session_busy":
+    "このセッションはまだ実行中です。終了してからインポートしてください。",
+  "import.blocked.effect_unresolved":
+    "このセッションには結果が未確定の外部操作があるため、まだ上書きできません。",
+  "import.json": "JSON からセッションをインポート…",
   "import.readFailed":
     "選択したファイルを読み取れませんでした。もう一度選択するか、別の JSON ファイルを選択してください。",
   "import.notJson":
-    "選択したファイルは有効な JSON ではありません。Flame からエクスポートした会話 JSON ファイルを選択してください。",
+    "選択したファイルは有効な JSON ではありません。Flame からエクスポートしたセッションの JSON ファイルを選択してください。",
   "import.failed":
-    "会話をインポートできませんでした。Flame からエクスポートした会話 JSON ファイルでもう一度お試しください。",
+    "セッションをインポートできませんでした。Flame からエクスポートしたセッションの JSON ファイルでもう一度お試しください。",
   "import.success": "「{{title}}」をインポートしました。",
   "import.refreshFailed":
-    "会話をインポートしました。もう一度開いて表示を更新してください。",
-  "import.untitled": "無題のセッション",
+    "セッションをインポートしました。もう一度開いて表示を更新してください。",
   "import.unconfirmed":
     "インポート結果は未確認です。インポートコマンドを再実行して元の操作を確認してください。",
 };

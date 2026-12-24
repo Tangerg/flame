@@ -24,8 +24,6 @@ export const fr: Record<string, string> = {
   "providers.key": "Clé API configurée",
   "providers.testOutcome.unknown":
     "Le résultat du test de connexion est inconnu.",
-  "providers.save": "Enregistrer",
-  "providers.saving": "Enregistrement…",
   "providers.test": "Tester",
   "providers.testing": "Test en cours…",
   "providers.connectionOk": "Connexion OK",
@@ -80,16 +78,6 @@ export const fr: Record<string, string> = {
   "rpcError.timeout":
     "La requête au fournisseur de modèle a expiré — vérifiez votre connexion et réessayez.",
   title: "Fournisseurs de modèles",
-  cancel: "Annuler",
-  reading: "Chargement…",
-  refresh: "Actualiser",
-  retry: "Réessayer",
-  "command.uncertain":
-    "Le résultat de la dernière commande est inconnu. Vérifiez-le pour continuer.",
-  "command.reconcile": "Vérifier le résultat",
-  "read.retained":
-    "Actualisation impossible. Ces informations ne sont peut-être plus à jour.",
-  close: "Fermer",
   "providers.embedding.noPreset":
     "Aucun modèle de plongement prédéfini n’est disponible pour les fournisseurs configurés.",
 };

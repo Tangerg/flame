@@ -32,7 +32,8 @@ const catalogs = { en, zh, "zh-TW": zhTW, de, es, fr, ja, ko };
 export function FileWatch({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const watch = useFileWatch(context, t);
-  const { read, readError, reload, task, problem, busy } = watch;
+  const { reading, task, problem, busy } = watch;
+  const read = reading.value;
   const opener = useRef<HTMLElement>(null);
   const main = useRef<HTMLButtonElement>(null);
   // A rule that came or went took the button that opened the dialog with it, and
@@ -41,16 +42,16 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
     if (!task && opener.current?.isConnected === false) main.current?.focus();
   }, [task]);
   const here = currentDestination(context);
-  const { settings, observations, conversation } = read ?? {};
+  const { settings, observations, session } = read ?? {};
   const trigger = settings?.trigger;
 
   function edit(from: HTMLElement) {
     if (!settings) return;
-    // A rule whose conversation is gone can only move to this one.
+    // A rule whose Session is gone can only move to this one.
     const keepsOwn =
       trigger &&
       trigger.targetSessionId !== here?.targetSessionId &&
-      (conversation !== null || !here);
+      (session !== null || !here);
     opener.current = from;
     watch.begin({
       kind: "edit",
@@ -65,14 +66,14 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
       ? t("session.new")
       : targetSessionId === here?.targetSessionId
         ? t("session.current")
-        : conversation || t("session.untitled");
+        : session || t("common.untitledSession");
 
   const feedback = watch.unanswered ? (
     <Notice
       status="warning"
-      title={t("command.uncertain")}
+      title={t("common.commandUnknown")}
       action={{
-        label: t("command.reconcile"),
+        label: t("common.checkResult"),
         onClick: () => void watch.check(),
         isPending: watch.checking,
       }}
@@ -88,14 +89,18 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
       <p role="status" {...stylex.props(vocab.spoken)}>
         {watch.said}
       </p>
-      {!read && !readError && <p role="status">{t("reading")}</p>}
-      {readError && (
+      {!read && !reading.error && <p role="status">{t("common.loading")}</p>}
+      {reading.error && (
         <Notice
           status="danger"
-          title={t(read ? "read.retained" : "read.failed")}
-          action={{ label: t("retry"), onClick: reload }}
+          title={t(read ? "common.outOfDate" : "read.failed")}
+          action={{
+            label: t("common.retry"),
+            onClick: reading.reload,
+            isPending: reading.loading,
+          }}
         >
-          {readError}
+          {reading.error}
         </Notice>
       )}
       {!task && feedback}

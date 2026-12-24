@@ -5,10 +5,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { failureText, type Translate } from "@flame/component-sdk";
+import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
 import { ArrowLeft, ChevronLeft, Refresh } from "@flame/icons/react";
 import {
-  Alert,
   Button,
   CodeBlock,
   CodeWrapButton,
@@ -23,6 +22,7 @@ import {
   isImeKey,
   ListBox,
   Metadata,
+  Notice,
   Panel,
   PanelSection,
   PanelTitle,
@@ -104,6 +104,7 @@ export function WorktreePage({
   const visible = useContentVisible();
   const { task, location } = worktree;
   const title = worktreeTitle(worktree, t);
+  const session = useTaskSession(context, worktree);
   const changes = useHandoff({ t, context, worktree, resume, remember });
   const { accepted } = changes;
   const reading = accepted?.reading;
@@ -205,8 +206,15 @@ export function WorktreePage({
           <Toolbar
             label={title}
             actions={
-              task.available && (
-                <SessionButton t={t} context={context} worktree={worktree} />
+              task.available &&
+              session && (
+                <Button
+                  variant="tertiary"
+                  isPending={session.opening}
+                  onClick={() => void session.open()}
+                >
+                  {t(worktree.session ? "common.openSession" : "start")}
+                </Button>
               )
             }
           >
@@ -264,6 +272,11 @@ export function WorktreePage({
         </div>
       ) : (
         <>
+          {session?.error !== undefined && (
+            <Notice status="danger" title={t("sessionFailed")}>
+              {failureText(session.error)}
+            </Notice>
+          )}
           {feedback}
           {task.available ? (
             <PanelSection
@@ -311,28 +324,18 @@ export function WorktreePage({
               }
             >
               {staging === "staged" ? (
-                <Alert status="success">
-                  <Alert.Indicator />
-                  <Alert.Content>
-                    <Alert.Title>
-                      {t("applied", { repository: repositoryName(worktree) })}
-                    </Alert.Title>
-                  </Alert.Content>
-                </Alert>
+                <Notice status="success">
+                  {t("applied", { repository: repositoryName(worktree) })}
+                </Notice>
               ) : staging === "stale" || changes.problem ? (
-                <Alert status="warning">
-                  <Alert.Indicator />
-                  <Alert.Content>
-                    <Alert.Description>
-                      {changes.problem ?? t("previewStale")}
-                    </Alert.Description>
-                  </Alert.Content>
-                  <Button variant="tertiary" size="sm" onClick={refresh}>
-                    {t("previewRefresh")}
-                  </Button>
-                </Alert>
+                <Notice
+                  status="warning"
+                  action={{ label: t("previewRefresh"), onClick: refresh }}
+                >
+                  {changes.problem ?? t("previewStale")}
+                </Notice>
               ) : !accepted ? (
-                <Metadata role="status">{t("previewLoading")}</Metadata>
+                <p role="status">{t("common.loading")}</p>
               ) : accepted.files.length ? (
                 <DiffFileList
                   ref={fileList}
@@ -395,24 +398,17 @@ export function WorktreePage({
   );
 }
 
-function SessionButton({
-  t,
-  context,
-  worktree: { session, location },
-}: {
-  t: Translate;
-  context: WorktreeContext;
-  worktree: Worktree;
-}) {
+/** Opens the worktree's newest session, or starts its first. */
+function useTaskSession(context: WorktreeContext, { location }: Worktree) {
   const { runtime, signal, track, openTaskSession } = context;
-  const [opening, setOpening] = useState<
-    { phase: "opening" } | { phase: "failed"; error: unknown }
-  >();
-  if (!location || !openTaskSession) return null;
+  const [state, setState] = useState<{ opening: boolean; error?: unknown }>({
+    opening: false,
+  });
+  if (!location || !openTaskSession) return undefined;
   const workspaceId = location.id;
 
   const open = async () => {
-    setOpening({ phase: "opening" });
+    setState({ opening: true });
     try {
       const { items } = await track((reading) =>
         runtime.sessions.list({ workspaceId, limit: 1 }, reading),
@@ -429,28 +425,12 @@ function SessionButton({
         ).card;
       if (signal.aborted) return;
       await openTaskSession(workspaceId, session.id);
-      if (!signal.aborted) setOpening(undefined);
+      if (!signal.aborted) setState({ opening: false });
     } catch (error) {
-      if (!signal.aborted) setOpening({ phase: "failed", error });
+      if (!signal.aborted) setState({ opening: false, error });
     }
   };
-
-  return (
-    <>
-      {opening?.phase === "failed" && (
-        <Metadata role="alert">
-          {failureText(opening.error, t("failed"))}
-        </Metadata>
-      )}
-      <Button
-        variant="secondary"
-        isPending={opening?.phase === "opening"}
-        onClick={() => void open()}
-      >
-        {t(session ? "open" : "start")}
-      </Button>
-    </>
-  );
+  return { ...state, open };
 }
 
 function Destination({
@@ -480,13 +460,12 @@ function ConditionNotice({
   if (!tone)
     return <Metadata role="status">{t(`about.${condition}`)}</Metadata>;
   return (
-    <Alert status={tone === "danger" ? "danger" : "warning"}>
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>{t(`state.${condition}`)}</Alert.Title>
-        <Alert.Description>{t(`about.${condition}`)}</Alert.Description>
-      </Alert.Content>
-    </Alert>
+    <Notice
+      status={tone === "danger" ? "danger" : "warning"}
+      title={t(`state.${condition}`)}
+    >
+      {t(`about.${condition}`)}
+    </Notice>
   );
 }
 
@@ -512,11 +491,7 @@ function SetupResult({ t, setup }: { t: Translate; setup: Setup }) {
       <CodeBlock
         label={t("setup")}
         caption={setup.command}
-        labels={{
-          copy: t("copyOutput"),
-          wrap: t("wrap"),
-          unwrap: t("unwrap"),
-        }}
+        labels={codeLabels(t, t("copyOutput"))}
       >
         {output || setup.problem?.message || t("setupSilent")}
       </CodeBlock>
@@ -564,7 +539,9 @@ function DiffLayoutActions({
           </ListBox>
         </Select.Popover>
       </Select>
-      <CodeWrapButton labels={{ wrap: t("wrap"), unwrap: t("unwrap") }} />
+      <CodeWrapButton
+        labels={{ wrap: t("common.wrap"), unwrap: t("common.unwrap") }}
+      />
     </>
   );
 }

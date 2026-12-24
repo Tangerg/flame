@@ -50,7 +50,7 @@ import {
   VISUAL_USER_MEMORY_PAGE,
   VISUAL_FILE_WATCH_BINDING,
   VISUAL_SCHEDULES_BINDING,
-  VISUAL_USAGE_REPORTS,
+  VISUAL_USAGE_REPORTS_BINDING,
   VISUAL_PACKAGES,
   VISUAL_PLUGIN_PROVIDERS,
 } from "./componentSnapshots";
@@ -59,7 +59,6 @@ import {
   type MethodInputs as MemoryInputs,
   type MethodOutputs as MemoryOutputs,
 } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
-import { type MethodInputs as UsageReportInputs } from "../../../../plugins/usagereports/component/methods.generated";
 import { VISUAL_MODEL_FACTS, type VisualModelFacts } from "./runtimeSnapshots";
 import { VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { VISUAL_DIRECTORY_PATH } from "./workspaceFixtureStates";
@@ -90,7 +89,7 @@ import {
   visualSkillDiscovery,
 } from "./skillSnapshots";
 import { METHODS as MEMORY_METHODS } from "../../../../plugins/memory/component/methods";
-import { METHODS as USAGE_REPORT_METHODS } from "../../../../plugins/usagereports/contracts/methods";
+import { type VisualArchiveState, VisualUsageReports } from "./usageReportArchive";
 
 type VisualMemoryPages = Readonly<
   Record<
@@ -172,24 +171,6 @@ function pluginCallResult(call: CallPluginRequest, memoryPages: VisualMemoryPage
     case MEMORY_METHODS.review:
     case MEMORY_METHODS.delete:
       return { output: changeMemory(call, memoryPages) };
-    case USAGE_REPORT_METHODS.list: {
-      const reports = VISUAL_USAGE_REPORTS.map(({ id, period, observedAt, since }) => ({
-        id,
-        period,
-        observedAt,
-        since,
-      }));
-      return { output: { reports } };
-    }
-    case USAGE_REPORT_METHODS.get: {
-      const input = call.input as Partial<
-        UsageReportInputs[typeof USAGE_REPORT_METHODS.get]
-      > | null;
-      const id = input?.id;
-      const report = VISUAL_USAGE_REPORTS.find((candidate) => candidate.id === id);
-      if (!report) throw new Error(`Visual usage reports has no report "${String(id)}"`);
-      return { output: report };
-    }
     default:
       throw new Error(`Visual plugin has no response for "${call.operation}"`);
   }
@@ -488,6 +469,7 @@ export function createVisualRuntimeTransport(
     sessionCatalog?: readonly SessionCard[];
     worktrees?: boolean;
     fileWatch?: VisualFileWatchState;
+    usageReports?: VisualArchiveState;
     scheduleCommand?: VisualScheduleCommand;
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
@@ -544,6 +526,9 @@ export function createVisualRuntimeTransport(
     new VisualFileWatch(configuration.fileWatch, () =>
       publish("contribution", VISUAL_FILE_WATCH_BINDING),
     );
+  const usageReports = new VisualUsageReports(configuration.usageReports ?? "saved", () =>
+    publish("contribution", VISUAL_USAGE_REPORTS_BINDING),
+  );
   const schedules = new VisualSchedules(configuration.scheduleCommand, () =>
     publish("contribution", VISUAL_SCHEDULES_BINDING),
   );
@@ -572,6 +557,12 @@ export function createVisualRuntimeTransport(
         VISUAL_SCHEDULES_BINDING.installationId
     )
       return { output: schedules.call(request.params as CallPluginRequest) };
+    if (
+      request.method === "plugins.call" &&
+      (request.params as CallPluginRequest).source.installationId ===
+        VISUAL_USAGE_REPORTS_BINDING.installationId
+    )
+      return { output: usageReports.call(request.params as CallPluginRequest) };
     if (
       fileWatch &&
       request.method === "plugins.call" &&

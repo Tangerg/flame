@@ -1,229 +1,123 @@
-import { type Ref } from "react";
-import { Refresh, ChevronLeft } from "@flame/icons/react";
-import { type Translate } from "@flame/component-sdk";
+import { useRef, type ReactNode, type Ref, type RefObject } from "react";
+import { useRuntimeSnapshot, type Translate } from "@flame/component-sdk";
 import {
   AlertDialog,
   Button,
   Disclosure,
-  EmptyState,
   Facts,
-  Hang,
-  Icon,
-  Metadata,
-  PanelTitle,
+  Notice,
   RecordButton,
   RecordGroup,
   RecordMeta,
   RecordSummary,
-  SegmentedControl,
   Stats,
   Table,
   Toolbar,
-  Tooltip,
 } from "@flame/ui";
-import { LIMITS } from "../contracts/limits";
-import {
-  PERIODS,
-  type ArchiveRead,
-  type Bucket,
-  type Formatters,
-  type Header,
-  type OpenedReport,
-  type Report,
-  type ReportNames,
+import { METHODS } from "../contracts/methods";
+import type {
+  BoundContext,
+  Bucket,
+  Formatters,
+  Header,
+  Report,
+  ReportName,
 } from "./model";
-import { type ReportArchive } from "./useReportArchive";
+import type { ReportArchive } from "./useReportArchive";
 
-export function ArchiveControls({
-  archive: { t, locked, action, refs, catalog, report },
+export function SavedReports({
+  reports,
+  nameOf,
+  onOpen,
+  t,
 }: {
-  archive: ReportArchive;
+  reports: readonly Header[];
+  nameOf: ReportName;
+  onOpen(report: Header, row: HTMLElement): void;
+  t: Translate;
 }) {
-  const opened = report.opened;
-  const archive = catalog.read;
-  const period = catalog.period;
-  const { heading, refreshButton, saveButton, backButton } = refs;
-  return opened ? (
-    <Toolbar label={t("report.scope.label")}>
-      <Tooltip>
-        <Button
-          ref={backButton}
-          aria-label={t("report.back")}
-          onClick={report.back}
-          variant="ghost"
-          isIconOnly
-          size="sm"
+  return (
+    <RecordGroup variant="list" aria-label={t("archive.list.label")}>
+      {reports.map((report) => (
+        <RecordButton
+          key={report.id}
+          onClick={(event) => onOpen(report, event.currentTarget)}
         >
-          <Icon glyph={ChevronLeft} size="sm" />
-        </Button>
-        <Tooltip.Content>{t("report.back")}</Tooltip.Content>
-      </Tooltip>
-      <PanelTitle
-        ref={heading}
-        tabIndex={-1}
-        size="sm"
-        aria-level={2}
-        style={{ flexBasis: 0 }}
-      >
-        {t(`report.${opened.record.period}`)}
-      </PanelTitle>
-      <Tooltip>
-        <Button
-          aria-label={t("report.refresh")}
-          onClick={() => report.refresh(opened.record.id)}
-          variant="ghost"
-          isIconOnly
-          isPending={opened.loading}
-          size="md"
-        >
-          <Icon glyph={Refresh} size="md" />
-        </Button>
-        <Tooltip.Content>{t("report.refresh")}</Tooltip.Content>
-      </Tooltip>
-    </Toolbar>
-  ) : (
-    <Toolbar
-      label={t("archive.actions.label")}
-      actions={
-        <Tooltip>
-          <Button
-            ref={refreshButton}
-            aria-label={t("archive.refresh")}
-            onClick={catalog.refresh}
-            variant="ghost"
-            isIconOnly
-            isPending={archive.loading}
-            size="md"
-          >
-            <Icon glyph={Refresh} size="md" />
-          </Button>
-          <Tooltip.Content>{t("archive.refresh")}</Tooltip.Content>
-        </Tooltip>
-      }
-    >
-      <Hang>
-        <SegmentedControl
-          aria-label={t("capture.period.label")}
-          value={period}
-          onValueChange={catalog.choosePeriod}
-        >
-          {PERIODS.map((value) => (
-            <SegmentedControl.Item key={value} value={value}>
-              {t(`period.${value}.window`)}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl>
-      </Hang>
-      <Button
-        ref={saveButton}
-        disabled={locked}
-        focusableWhenDisabled
-        aria-busy={action?.kind === "capture"}
-        onClick={catalog.save}
-        variant="primary"
-        isPending={action?.kind === "capture"}
-      >
-        {action?.kind === "capture" ? t("capture.saving") : t("capture.save")}
-      </Button>
-    </Toolbar>
+          <RecordSummary
+            title={nameOf(report)}
+            status={
+              <RecordMeta>{t(`period.${report.period}.label`)}</RecordMeta>
+            }
+          />
+        </RecordButton>
+      ))}
+    </RecordGroup>
   );
 }
 
-export function PendingCommands({
-  archive: { t, busy, action, recovery },
-}: {
-  archive: ReportArchive;
-}) {
-  return recovery.commands.map((command) => {
-    const key = command.idempotencyKey;
-    const checking = action?.kind === "check" && action.key === key;
-    const retiring = action?.kind === "retire" && action.key === key;
-    return (
-      <Toolbar key={key} label={t("pending.label")}>
-        <Metadata>{t("pending.note")}</Metadata>
-        <Button
-          disabled={busy}
-          aria-busy={checking}
-          onClick={() => recovery.check(command)}
-          variant="ghost"
-          isPending={checking}
-        >
-          {checking ? t("pending.checking") : t("pending.check")}
-        </Button>
-        <Button
-          disabled={busy}
-          aria-busy={retiring}
-          onClick={() => recovery.retire(command)}
-          variant="ghost"
-          isPending={retiring}
-        >
-          {retiring ? t("pending.retiring") : t("pending.retire")}
-        </Button>
-      </Toolbar>
-    );
-  });
-}
-
 export function RemovalDialog({
-  archive: { t, busy, locked, action, refs, removal },
-  names,
+  report,
+  nameOf,
+  feedback,
+  archive: { busy, running, checking, cancelRemoval },
+  opener,
+  onConfirm,
+  t,
 }: {
+  report: Header;
+  nameOf: ReportName;
+  feedback: ReactNode;
   archive: ReportArchive;
-  names: ReportNames;
+  opener: RefObject<HTMLElement | null>;
+  onConfirm(): void;
+  t: Translate;
 }) {
-  const removing = removal.target;
-  if (!removing) return null;
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const locked = running !== undefined;
   return (
-    <AlertDialog
-      open
-      onOpenChange={(open) => {
-        if (!open) removal.dismiss();
-      }}
-    >
+    <AlertDialog open onOpenChange={(open) => !open && cancelRemoval()}>
       <AlertDialog.Backdrop
-        isDismissable={!busy}
-        isKeyboardDismissDisabled={!!busy}
+        isDismissable={!locked}
+        isKeyboardDismissDisabled={locked}
       >
         <AlertDialog.Container
           size="sm"
-          initialFocus={refs.cancelRemoval}
-          finalFocus={removal.focusReturn}
+          initialFocus={cancelButton}
+          finalFocus={opener}
         >
           <AlertDialog.Dialog>
             <AlertDialog.CloseTrigger
-              aria-label={t("removal.close")}
-              disabled={!!busy}
+              aria-label={t("common.close")}
+              disabled={locked}
             />
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
               <AlertDialog.Heading>
-                {t("removal.title", { title: names.title(removing) })}
+                {t(`removal.title.${report.period}`)}
               </AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
               <AlertDialog.Description>
-                {t("removal.description")}
+                {t("removal.description", { range: nameOf(report) })}
               </AlertDialog.Description>
+              {feedback}
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button
-                ref={refs.cancelRemoval}
+                ref={cancelButton}
                 variant="tertiary"
-                disabled={busy}
-                onClick={removal.dismiss}
+                disabled={locked}
+                onClick={cancelRemoval}
               >
-                {t("removal.cancel")}
+                {t("common.cancel")}
               </Button>
               <Button
-                disabled={locked}
-                aria-busy={action?.kind === "removal"}
-                onClick={removal.confirm}
                 variant="danger"
-                isPending={action?.kind === "removal"}
+                disabled={busy}
+                isPending={locked && !checking}
+                onClick={onConfirm}
               >
-                {action?.kind === "removal"
-                  ? t("removal.removing")
-                  : t("report.remove")}
+                {t("common.delete")}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
@@ -234,43 +128,55 @@ export function RemovalDialog({
 }
 
 export function SavedReport({
-  opened,
-  names,
+  context,
+  operations,
+  header,
+  name,
   removeButton,
-  pending,
-  remove,
+  busy,
+  onRemove,
   t,
   fmt,
 }: {
-  opened: OpenedReport;
-  names: ReportNames;
+  context: BoundContext;
+  operations: ReportArchive["operations"];
+  header: Header;
+  name: string;
   removeButton: Ref<HTMLButtonElement>;
-  pending: boolean;
-  remove: () => void;
+  busy: boolean;
+  onRemove(): void;
   t: Translate;
   fmt: Formatters;
 }) {
-  const { record } = opened;
-  const summary = "summary" in record ? record.summary : undefined;
+  // A saved report never changes, so there is nothing to follow.
+  const { value, error, loading, reload } = useRuntimeSnapshot(
+    context,
+    [],
+    (signal) => operations.query(METHODS.get, { id: header.id }, signal),
+  );
+  const summary = value?.summary;
   return (
     <>
-      {opened.loading && (
-        <Metadata role="status" className={summary && "sr-only"}>
-          {t("report.reading")}
-        </Metadata>
-      )}
-      {opened.error && (
-        <Metadata role="alert">
-          {t(summary ? "report.error.refresh" : "report.error.read", {
-            error: opened.error,
-          })}
-        </Metadata>
+      {error ? (
+        <Notice
+          status="danger"
+          title={t("report.failed")}
+          action={{
+            label: t("common.retry"),
+            onClick: reload,
+            isPending: loading,
+          }}
+        >
+          {error}
+        </Notice>
+      ) : (
+        !summary && <p role="status">{t("common.loading")}</p>
       )}
       {summary && (
         <>
           <RecordGroup aria-label={t("totals.label")}>
             <RecordMeta>
-              <span>{names.range(record)}</span>
+              <span>{name}</span>
               <Coverage bucket={summary.totals} t={t} fmt={fmt} />
             </RecordMeta>
             <Stats
@@ -312,9 +218,9 @@ export function SavedReport({
                 <Facts
                   values={[
                     ...bucketFacts(summary.totals, t, fmt),
-                    [t("fact.lowerBoundUtc"), record.since],
-                    [t("fact.observedAt"), record.observedAt],
-                    [t("fact.reportId"), record.id],
+                    [t("fact.lowerBoundUtc"), header.since],
+                    [t("fact.observedAt"), header.observedAt],
+                    [t("fact.reportId"), header.id],
                   ]}
                 />
               </Disclosure.Body>
@@ -325,8 +231,9 @@ export function SavedReport({
       <Toolbar label={t("report.actions.label")}>
         <Button
           ref={removeButton}
-          disabled={pending}
-          onClick={remove}
+          disabled={busy}
+          focusableWhenDisabled
+          onClick={onRemove}
           variant="danger-soft"
         >
           {t("report.remove")}
@@ -428,62 +335,4 @@ function bucketFacts(bucket: Bucket, t: Translate, fmt: Formatters) {
     [t("fact.pricedAttempts"), `${fmt.count(`${priced(bucket)}`)}/${calls}`],
     [t("fact.outcomeUnknown"), fmt.count(coverage.unknown)],
   ] as const;
-}
-
-export function ArchiveCatalog({
-  archive,
-  t,
-  names,
-  onOpen,
-}: {
-  archive: ArchiveRead;
-  t: Translate;
-  names: ReportNames;
-  onOpen(header: Header, opener: HTMLElement): void;
-}) {
-  const headers = archive.accepted;
-  return (
-    <RecordGroup>
-      {archive.loading && !headers && (
-        <Metadata role="status">{t("archive.reading")}</Metadata>
-      )}
-      {archive.error && (
-        <Metadata role="alert">
-          {t(headers ? "archive.error.retained" : "archive.error", {
-            error: archive.error,
-          })}
-        </Metadata>
-      )}
-      {headers && !headers.length && (
-        <EmptyState title={t("archive.empty.title")} />
-      )}
-      {headers && headers.length > 0 && (
-        <>
-          <Metadata>
-            {t("archive.count", {
-              count: headers.length,
-              capacity: LIMITS.maxReports,
-            })}
-          </Metadata>
-          <RecordGroup variant="list" aria-label={t("archive.list.label")}>
-            {headers.map((header) => (
-              <RecordButton
-                key={header.id}
-                onClick={(event) => onOpen(header, event.currentTarget)}
-              >
-                <RecordSummary
-                  title={names.range(header)}
-                  status={
-                    <RecordMeta>
-                      {t(`period.${header.period}.label`)}
-                    </RecordMeta>
-                  }
-                />
-              </RecordButton>
-            ))}
-          </RecordGroup>
-        </>
-      )}
-    </RecordGroup>
-  );
 }

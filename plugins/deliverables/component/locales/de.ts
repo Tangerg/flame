@@ -3,15 +3,11 @@ import type { en } from "./en";
 export const de = {
   "panel.title": "Arbeitsergebnisse",
   "panel.controls": "Aktionen für Arbeitsergebnisse",
-  refresh: "Aktualisieren",
-  reading: "Wird geladen…",
   previous: "Zurück",
   next: "Weiter",
-  cancel: "Abbrechen",
   yes: "Ja",
   no: "Nein",
   notRecorded: "Nicht erfasst",
-  "search.clear": "Suche leeren",
   "format.docx": "Word-Dokument · DOCX",
   "format.xlsx": "Arbeitsmappe · XLSX",
   "format.pptx": "Präsentation · PPTX",
@@ -140,7 +136,6 @@ export const de = {
     "Diese Bilder stammen aus dem PDF genau dieser Revision. Seiten vor dem Erfassen von Beobachtungen ansehen.",
   "preview.navigation": "Vorschauseiten-Navigation",
   "preview.pageLabel": "Vorschauseite",
-  "preview.page": "Seite {{page}}",
   "preview.loading": "Geprüftes Seitenbild wird geladen…",
   "preview.imageFailed": "Das Seitenbild konnte nicht dekodiert werden.",
   "preview.empty": "Dieser Renderbericht enthält keine Seitenvorschauen.",
@@ -236,9 +231,6 @@ export const de = {
   "command.recoveryFailed":
     "Die Wiederherstellung konnte das Ergebnis nicht bestätigen.",
   "command.details": "Vorgangsdetails",
-  "command.copyDetails": "Details kopieren",
-  "command.wrapDetails": "Zeilenumbruch einschalten",
-  "command.unwrapDetails": "Zeilenumbruch ausschalten",
   "command.running": "Warte auf Bestätigung …",
   "command.unknown": "Ergebnis unbestätigt",
   "command.help":
@@ -251,12 +243,6 @@ export const de = {
     "Render-Engines in den Einstellungen dieser Installation für Office-Dokumente und PDF-Seiten konfigurieren.",
   "capabilities.engines": "Konfigurierte Engine-Pfade",
   "capabilities.limits": "Installierte Grenzen",
-  "image.view": "Bild anzeigen",
-  "image.close": "Bildvorschau schließen",
-  "image.fit": "Bild einpassen",
-  "image.zoomIn": "Bild vergrößern",
-  "image.zoomOut": "Bild verkleinern",
-  "image.description": "Bildbeschreibung",
   "sheets.title": "Arbeitsmappen-Editor",
   "sheets.help":
     "Zellen auswählen und tippen, um sie zu ändern. Änderungen bleiben im lokalen Entwurf, bis du sie als neue Revision speicherst.",
@@ -309,7 +295,6 @@ export const de = {
   "slides.help":
     "Elemente direkt verschieben, skalieren und bearbeiten. Änderungen bleiben im lokalen Entwurf, bis du sie als neue Revision speicherst.",
   "slides.loading": "Folien werden gelesen…",
-  "draft.retry": "Erneut versuchen",
   "draft.historical":
     "Dies ist eine frühere Revision. Öffne die aktuelle Revision, um sie zu bearbeiten.",
   "draft.newer":
@@ -429,7 +414,6 @@ export const de = {
   "draft.title": "Entwurf",
   "draft.clean": "Keine ungespeicherten Änderungen",
   "draft.unsaved": "Ungespeicherte Änderungen: {{count}}",
-  "draft.saving": "Wird gespeichert…",
   "draft.undo": "Rückgängig",
   "draft.discard": "Entwurf verwerfen",
   "draft.save": "Als neue Revision speichern",
@@ -512,7 +496,7 @@ export const de = {
   "handoff.handed":
     "Zur Nachricht hinzugefügt. Ergänze deine Anfrage und sende sie.",
   "handoff.stale":
-    "Die Unterhaltung hat gewechselt; der Verweis wurde nicht hinzugefügt. Bitte erneut versuchen.",
+    "Die Sitzung hat gewechselt; der Verweis wurde nicht hinzugefügt. Bitte erneut versuchen.",
   "research.copySource": "Rechercheverweis kopieren",
   "research.sourceCopied":
     "Verweis kopiert. Füge ihn in die Projektrecherche ein.",

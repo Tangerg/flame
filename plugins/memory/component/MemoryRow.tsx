@@ -59,10 +59,7 @@ export function MemoryRow({
 }: MemoryRowProps & { ref: Ref<HTMLElement> }) {
   const { item, disabled, command, resultFocus, canRestoreFocus, date, t } =
     props;
-  const { open, failure } = useSessionOpener(
-    props.context,
-    t("session.missing"),
-  );
+  const { open, failure } = useSessionOpener(props.context, t);
   const name = spokenName(item.content);
   return (
     <ListRow ref={ref} data-memory-id={item.id} style={ROW}>
@@ -160,7 +157,7 @@ function MemoryMenu({
                 disabled={disabled || authoring}
                 onClick={() => edit(item, trigger.current!)}
               >
-                {t("action.edit")}
+                {t("common.edit")}
               </Dropdown.Item>
               <Dropdown.Item
                 disabled={disabled}
@@ -183,7 +180,7 @@ function MemoryMenu({
           )}
           {item.sessionId && openSession && (
             <Dropdown.Item onClick={() => openSession(item.sessionId)}>
-              {t("action.openSession")}
+              {t("common.openSession")}
             </Dropdown.Item>
           )}
           <Dropdown.Item onClick={() => void copyId()}>
@@ -195,7 +192,7 @@ function MemoryMenu({
               disabled={disabled || authoring}
               onClick={() => remove(item, trigger.current!)}
             >
-              {t("action.delete")}
+              {t("common.delete")}
             </Dropdown.Item>
           )}
         </Dropdown.Menu>

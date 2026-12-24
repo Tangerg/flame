@@ -7,7 +7,7 @@ import { METHODS } from "../../../../plugins/filewatch/component/methods";
 import { VISUAL_NOW, VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { run, VISUAL_SESSION_ID } from "./agentSessionSnapshots";
 import { VISUAL_FILE_WATCH_BINDING } from "./componentSnapshots";
-import { VisualLostReply, VisualRefusal } from "./visualRefusal";
+import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
 
 type Settings = MethodOutputs[typeof METHODS.get];
 type Trigger = NonNullable<Settings["trigger"]>;
@@ -171,14 +171,7 @@ function visualObservation(record: RecordedObservation, rule: Trigger): Observat
   };
 }
 
-function refuse(code: string, message: string, operation: string): never {
-  throw new VisualRefusal("plugin_refused", message, true, {
-    code,
-    message,
-    operation,
-    source: VISUAL_FILE_WATCH_BINDING,
-  });
-}
+const refuse = visualPluginRefusal(VISUAL_FILE_WATCH_BINDING);
 
 const cleanPath = (path: string) =>
   path === "." ||

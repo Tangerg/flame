@@ -84,7 +84,7 @@ export function Playback({
     <div style={{ display: "flex", gap: token.space.s1, flexWrap: "wrap" }}>
       <Button
         ref={toggle}
-        variant="secondary"
+        variant="tertiary"
         size="sm"
         disabled={disabled}
         onClick={() => {

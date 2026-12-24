@@ -57,7 +57,7 @@ export function ScheduleControls({
               placeholder={t("search.placeholder")}
               onChange={(event) => filterPage(event.target.value)}
             />
-            <SearchField.ClearButton aria-label={t("search.clear")} />
+            <SearchField.ClearButton aria-label={t("common.clearSearch")} />
           </SearchField.Group>
         </SearchField>
       }
@@ -98,7 +98,7 @@ export function ScheduleControls({
             </Dropdown.Popover>
           </Dropdown>
           <Tooltip.Button
-            aria-label={t("refresh")}
+            aria-label={t("common.refresh")}
             onClick={() => void refresh()}
             variant="ghost"
             isIconOnly
@@ -161,7 +161,7 @@ export function ScheduleCatalogEmpty({
         title={t("empty.filtered.title")}
         action={
           <Button onClick={onClearFilters} variant="tertiary">
-            {t("empty.filtered.action")}
+            {t("common.clearFilters")}
           </Button>
         }
       />
@@ -209,11 +209,11 @@ export function SchedulePager({
           onClick={(event) => onPage(cursors.slice(0, -1), event.currentTarget)}
           variant="ghost"
         >
-          {t("pages.previous")}
+          {t("common.previousPage")}
         </Button>
         <span ref={position} tabIndex={-1}>
           <RecordMeta>
-            {t("pages.current", { page: cursors.length + 1 })}
+            {t("common.page", { page: cursors.length + 1 })}
           </RecordMeta>
         </span>
         <Button
@@ -224,7 +224,7 @@ export function SchedulePager({
           }
           variant="ghost"
         >
-          {t("pages.next")}
+          {t("common.nextPage")}
         </Button>
       </Toolbar>
     </PanelFooter>

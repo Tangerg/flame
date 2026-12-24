@@ -24,8 +24,6 @@ export const ja: Record<string, string> = {
   "providers.baseUrl.aria": "{{provider}} のベース URL",
   "providers.key": "API キー設定済み",
   "providers.testOutcome.unknown": "接続テストの結果は不明です。",
-  "providers.save": "保存",
-  "providers.saving": "保存中…",
   "providers.test": "テスト",
   "providers.testing": "テスト中…",
   "providers.connectionOk": "接続は正常です",
@@ -77,16 +75,6 @@ export const ja: Record<string, string> = {
   "rpcError.timeout":
     "モデルプロバイダーへのリクエストがタイムアウトしました — 接続を確認して再試行してください。",
   title: "モデルプロバイダー",
-  cancel: "キャンセル",
-  reading: "読み込み中…",
-  refresh: "更新",
-  retry: "再試行",
-  "command.uncertain":
-    "直前のコマンドの結果が不明です。確認すると続行できます。",
-  "command.reconcile": "結果を確認",
-  "read.retained":
-    "再読み込みできませんでした。表示内容が最新でない可能性があります。",
-  close: "閉じる",
   "providers.embedding.noPreset":
     "設定済みのプロバイダーには、プリセットの埋め込みモデルがありません。",
 };

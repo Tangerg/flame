@@ -737,7 +737,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     );
     const importOwner = new AbortController();
     const { signal } = importOwner;
-    const importer = createSessionImport(async (_review, _workspace, _signal, originals) =>
+    const importer = createSessionImport(async ({ originals }) =>
       originals.length ? { original: originals[0]!.id } : "new",
     );
     const importContext = {
@@ -881,14 +881,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const reopened = client(false);
     const importFromPicker = (runtime: FlameClient, choice: "new" | "original" = "new") => {
       const { signal } = new AbortController();
-      return createSessionImport(async (review, _workspace, _signal, originals) => {
+      return createSessionImport(async ({ review, originals }) => {
         if (runtime === first) {
           expect(originals).toHaveLength(0);
           return "new";
         }
-        expect(originals).toEqual([
-          { id: keys[0], mode: "replace", historyId: source.card.session.historyId },
-        ]);
+        expect(originals).toEqual([{ id: keys[0], mode: "replace" }]);
         expect(review.existing?.historyId).not.toBe(source.card.session.historyId);
         return choice === "original" ? { original: originals[0]!.id } : "new";
       })(

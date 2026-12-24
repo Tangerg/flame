@@ -133,7 +133,7 @@ export function ChangesToolbar({
             <Dropdown.Popover placement="bottom end" offset={6}>
               <Dropdown.Menu aria-label={t("more")}>
                 <Dropdown.Item onClick={onRefresh}>
-                  {command(Refresh, t("refresh"))}
+                  {command(Refresh, t("common.refresh"))}
                 </Dropdown.Item>
                 <Dropdown.Section
                   selectionMode="multiple"

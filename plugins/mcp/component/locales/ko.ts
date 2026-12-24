@@ -2,9 +2,6 @@ export const ko: Record<string, string> = {
   "mcp.tools.nameConflict":
     "{{name}} 이름으로 사용할 수 있습니다. {{sources}}도 같은 짧은 이름을 사용합니다.",
   "mcp.add": "서버 추가",
-  "mcp.save": "저장",
-  "mcp.saving": "저장 중…",
-  "mcp.delete": "삭제",
   "mcp.delete.title": "이 서버를 삭제할까요?",
   "mcp.delete.body":
     "“{{server}}”와(과) 그 도구가 제거됩니다. 나중에 다시 추가할 수 있습니다.",
@@ -95,12 +92,6 @@ export const ko: Record<string, string> = {
     "이 서버의 구성 또는 저장된 자격 증명을 사용할 수 없습니다. 설정을 확인하고 다시 시도하세요.",
   "mcpStatus.mcp_dial_failed":
     "이 서버에 연결할 수 없습니다 — 명령이나 URL을 확인하고 다시 시도하세요.",
-  "common.cancel": "취소",
-  "common.close": "닫기",
-  "command.uncertain":
-    "마지막 명령의 결과를 알 수 없습니다. 확인해야 계속할 수 있습니다.",
-  "command.reconcile": "결과 확인",
-  "read.retained": "다시 읽을 수 없어 표시된 내용이 최신이 아닐 수 있습니다.",
   "mcp.import.invalidName":
     "서버 이름 “{{server}}”이(가) Runtime 이름 규칙에 맞지 않습니다. 키를 수정하고 다시 시도하세요.",
   "mcp.import.missingTransport":
@@ -110,9 +101,6 @@ export const ko: Record<string, string> = {
   "mcp.import.headerConflict":
     "서버 “{{server}}”에 “{{header}}”이(가) 중복 선언되어 있습니다. 하나만 남겨 두세요.",
   title: "MCP 서버",
-  retry: "다시 시도",
-  refresh: "새로 고침",
-  reading: "불러오는 중…",
   "mcp.import.invalidShape":
     "“mcpServers” 객체가 있는 올바른 MCP 구성을 사용하세요.",
   "mcp.import.empty": "“mcpServers” 아래에 서버를 하나 이상 추가하세요.",

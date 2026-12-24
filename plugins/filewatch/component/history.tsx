@@ -61,12 +61,12 @@ export function History({
   const { t, locale, context } = props;
   const [shown, setShown] = useState(PAGE);
   const rows = observations.slice(0, shown);
-  const { runs, error, reload } = useRuns(context, rows);
+  const runs = useRuns(context, rows);
   const days = Map.groupBy(rows, ({ observedAt }) => dayKey(observedAt));
   const elsewhere = ({ destination }: Observation) =>
     destination &&
     destination.sessionId !== context.sessionId &&
-    runs?.get(destination.runId) !== null
+    runs.value?.get(destination.runId) !== null
       ? destination.sessionId
       : undefined;
   const leadsElsewhere = rows.some(elsewhere);
@@ -78,13 +78,17 @@ export function History({
   }, [shown]);
   return (
     <>
-      {error && (
+      {runs.error && (
         <Notice
           status="warning"
           title={t("history.unread")}
-          action={{ label: t("retry"), onClick: reload }}
+          action={{
+            label: t("common.retry"),
+            onClick: runs.reload,
+            isPending: runs.loading,
+          }}
         >
-          {error}
+          {runs.error}
         </Notice>
       )}
       {Array.from(days, ([day, entries]) => (
@@ -102,7 +106,7 @@ export function History({
                 leadsElsewhere={leadsElsewhere}
                 run={
                   observation.destination &&
-                  runs?.get(observation.destination.runId)
+                  runs.value?.get(observation.destination.runId)
                 }
                 triggerRef={
                   observation.id === continued ? firstRevealed : undefined
@@ -139,14 +143,14 @@ function ObservationRow({
   triggerRef,
 }: HistoryProps & {
   observation: Observation;
-  /** The other conversation the work went to. */
+  /** The other Session the work went to. */
   elsewhere: string | undefined;
   /** Some row has one, so every row keeps room for the button that opens it. */
   leadsElsewhere: boolean;
   run: WatchedRun | null | undefined;
   triggerRef?: Ref<HTMLButtonElement>;
 }) {
-  const { open, failure } = useSessionOpener(context, t("session.missing"));
+  const { open, failure } = useSessionOpener(context, t);
   const others = Number(pathCount) - 1;
   const state = !destination
     ? "pending"
@@ -183,7 +187,7 @@ function ObservationRow({
         </Disclosure.Trigger>
         {open && leadsElsewhere && (
           <Tooltip.Button
-            aria-label={t("session.open")}
+            aria-label={t("common.openSession")}
             variant="ghost"
             isIconOnly
             onClick={() => elsewhere && open(elsewhere)}
@@ -245,12 +249,12 @@ function Capture({
   return (
     <RecordGroup>
       {problem && <RecordBody>{problem}</RecordBody>}
-      {!read && <p role="status">{t("reading")}</p>}
+      {!read && <p role="status">{t("common.loading")}</p>}
       {error && (
         <Notice
           status="danger"
           action={{
-            label: t("retry"),
+            label: t("common.retry"),
             onClick: () => setAttempt((current) => current + 1),
           }}
         >

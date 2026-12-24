@@ -176,7 +176,7 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
                 <Metadata>{t("mcp.tools.enableToView")}</Metadata>
               )}
               {state.commands.get(policy)?.phase === "running" && (
-                <Metadata role="status">{t("mcp.saving")}</Metadata>
+                <Metadata role="status">{t("common.saving")}</Metadata>
               )}
               <CommandFeedback
                 context={context}

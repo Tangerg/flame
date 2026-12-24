@@ -2,9 +2,6 @@ export const fr: Record<string, string> = {
   "mcp.tools.nameConflict":
     "Disponible sous le nom {{name}}. Le nom court est aussi utilisé par {{sources}}.",
   "mcp.add": "Ajouter un serveur",
-  "mcp.save": "Enregistrer",
-  "mcp.saving": "Enregistrement…",
-  "mcp.delete": "Supprimer",
   "mcp.delete.title": "Supprimer ce serveur ?",
   "mcp.delete.body":
     "« {{server}} » et ses outils sont supprimés. Vous pourrez l’ajouter de nouveau plus tard.",
@@ -112,21 +109,11 @@ export const fr: Record<string, string> = {
     "La configuration ou les identifiants enregistrés de ce serveur n’ont pas pu être utilisés. Vérifiez ses paramètres et réessayez.",
   "mcpStatus.mcp_dial_failed":
     "Impossible de joindre ce serveur — vérifiez la commande ou l’URL et réessayez.",
-  "common.cancel": "Annuler",
-  "common.close": "Fermer",
-  "command.uncertain":
-    "Le résultat de la dernière commande est inconnu. Vérifiez-le pour continuer.",
-  "command.reconcile": "Vérifier le résultat",
-  "read.retained":
-    "Actualisation impossible. Ces informations ne sont peut-être plus à jour.",
   "mcp.import.unsupportedTransport":
     "Le « type » du serveur « {{server}} » n’est pas pris en charge. Utilisez « stdio » ou « http ».",
   "mcp.import.headerConflict":
     "Le serveur « {{server}} » déclare « {{header}} » plusieurs fois. Gardez une seule déclaration.",
   title: "Serveurs MCP",
-  retry: "Réessayer",
-  refresh: "Actualiser",
-  reading: "Chargement…",
   "mcp.form.program": "Programme autorisé",
   "mcp.form.program.none":
     "Aucun programme n’est activé dans la configuration du Runtime.",

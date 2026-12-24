@@ -2,7 +2,7 @@ export const VISUAL_WORK_INDEX_STATES = ["populated", "empty", "loading", "error
 
 export type VisualWorkIndexState = (typeof VISUAL_WORK_INDEX_STATES)[number];
 
-const VISUAL_SHELL_OVERLAYS = ["finder", "commands"] as const;
+const VISUAL_SHELL_OVERLAYS = ["finder", "commands", "import"] as const;
 
 export type VisualShellOverlay = (typeof VISUAL_SHELL_OVERLAYS)[number];
 

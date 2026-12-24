@@ -2,12 +2,15 @@ import type { Scheme } from "@/lib/appearance";
 import { type VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
 import { type FlameClient, type SessionCard } from "@flame/runtime-client";
-import { createElement, useMemo, useRef } from "react";
+import type { PreviewRestoreRequest } from "@flame/runtime-client/wire";
+import { createElement, type FunctionComponent, useMemo, useRef } from "react";
 import type { ClientCommand, PluginComponentProps } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SessionSearch } from "../../../../plugins/session-search/component/component";
-import searchDeclaration from "../../../../plugins/session-search/package/io.github.tangerg.flame/declaration.json";
-import { RenameSession } from "../../../../plugins/trajectory/component/component";
+import {
+  RenameSession,
+  SessionTransfers,
+} from "../../../../plugins/trajectory/component/component";
 import trajectoryDeclaration from "../../../../plugins/trajectory/package/io.github.tangerg.flame/declaration.json";
 import {
   RenderingComponent,
@@ -239,43 +242,102 @@ function sessionActionsPlugin(runtimeClient: () => FlameClient, longTitle: boole
   });
 }
 
-function sessionSearchPlugin(runtime: FlameClient, initiallyOpen: boolean): AnyPlugin {
+/** Installs a client effect. `opening` is the command it runs as soon as it is registered. */
+function clientEffectPlugin(
+  runtime: FlameClient,
+  componentId: string,
+  Effect: FunctionComponent<PluginComponentProps>,
+  opening?: { command: string; file: string | null },
+): AnyPlugin {
   return definePlugin({
-    name: "flame.visual.session-search",
+    name: `flame.visual.${componentId}`,
     setup(ctx) {
-      const entry = searchDeclaration.components[0];
-      if (!entry) throw new Error("Session search package has no component");
-      const lifetime = ctx.contributions.child(entry.id);
-      const sources = visualComponentProps(runtime, lifetime, entry.id);
-      function FixtureFinder({ context, ...props }: PluginComponentProps) {
-        const open = useRef(initiallyOpen);
+      const lifetime = ctx.contributions.child(componentId);
+      const sources = visualComponentProps(runtime, lifetime, componentId);
+      function OpenedEffect({ context, ...props }: PluginComponentProps) {
+        const open = useRef(opening);
         const capture = useMemo(
           () => ({
             ...context,
+            runtime,
             registerCommand(command: ClientCommand) {
               const stop = context.registerCommand(command);
-              if (open.current) {
-                open.current = false;
-                void command.run({ signal: context.signal, pickTextFile: async () => null });
+              const { current } = open;
+              if (current?.command === command.id) {
+                open.current = undefined;
+                void command.run({
+                  signal: context.signal,
+                  pickTextFile: async () => current.file,
+                });
               }
               return stop;
             },
           }),
           [context],
         );
-        return createElement(SessionSearch, { ...props, context: capture });
+        return createElement(Effect, { ...props, context: capture });
       }
       contributeLayout(lifetime, "app.overlay", {
-        id: entry.id,
+        id: componentId,
         component: () =>
           createElement(RenderingComponent, {
             ...sources,
             placement: "clientEffect",
-            entry: FixtureFinder,
+            entry: OpenedEffect,
           }),
       });
     },
   });
+}
+
+/** Holds an archive of a listed session, and an import of it that was never confirmed. */
+function restoringRuntime(runtime: FlameClient): FlameClient {
+  return {
+    ...runtime,
+    content: {
+      ...runtime.content,
+      stage: async () => ({
+        value: {
+          purpose: "restore",
+          ref: "visual-archive",
+          sha256: "0".repeat(64),
+          mediaType: "application/json",
+          bytes: "0",
+          expiresAt: "2099-01-01T00:00:00Z",
+        },
+      }),
+    },
+    workspaces: {
+      ...runtime.workspaces,
+      resolve: async () => ({
+        id: "visual-scope",
+        name: "scope",
+        root: { label: "~/scope", hostPath: "/Users/visual/scope" },
+      }),
+    },
+    sessions: {
+      ...runtime.sessions,
+      get: async () => ({ card: { session: { historyId: "visual-history" } } }),
+    },
+    history: {
+      ...runtime.history,
+      pendingRestores: () => [
+        {
+          idempotencyKey: "visual-restore",
+          intent: { kind: "restore", mode: "replace" },
+        },
+      ],
+      previewRestore: async (request: PreviewRestoreRequest) => ({
+        ...request,
+        blockedBy: [],
+        items: 128,
+        preview: { id: "visual-restore", condition: "", expiresAt: "2099-01-01T00:00:00Z" },
+        roots: 9,
+        sessionId: ACTIVE_SESSION_ID,
+        unresolved: [],
+      }),
+    },
+  } as unknown as FlameClient;
 }
 
 export async function installVisualShellFixture(
@@ -312,7 +374,27 @@ export async function installVisualShellFixture(
     defaultAccents,
     flameDark(visual.theme.access.preference),
     ...builtinVisualStyles,
-    sessionSearchPlugin(runtimeClient(), overlay === "finder"),
+    clientEffectPlugin(
+      runtimeClient(),
+      "search",
+      SessionSearch,
+      overlay === "finder" ? { command: "find", file: null } : undefined,
+    ),
+    ...(overlay === "import"
+      ? [
+          clientEffectPlugin(
+            restoringRuntime(runtimeClient()),
+            "session-transfers",
+            SessionTransfers,
+            {
+              command: "import-json",
+              file: JSON.stringify({
+                session: { id: ACTIVE_SESSION_ID, title: "Refine Runtime protocol" },
+              }),
+            },
+          ),
+        ]
+      : []),
     shortcuts(visual.workspace.access),
     defaultCommands(
       visual.agent.access,

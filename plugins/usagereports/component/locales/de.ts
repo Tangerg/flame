@@ -1,47 +1,33 @@
 export const de: Record<string, string> = {
   "panel.title": "Gespeicherte Nutzungsberichte",
+  "read.failed": "Die gespeicherten Berichte konnten nicht gelesen werden.",
   "period.daily.label": "Täglich",
   "period.daily.window": "24 Stunden",
   "period.weekly.label": "Wöchentlich",
   "period.weekly.window": "7 Tage",
   "report.daily": "Tagesbericht",
   "report.weekly": "Wochenbericht",
-  "report.title": "{{report}} · {{time}}",
   "report.scope.label": "Gespeicherter Bericht",
-  "report.refresh": "Bericht aktualisieren",
-  "report.back": "Zurück zum Archiv",
-  "archive.actions.label": "Archivaktionen",
-  "capture.period.label": "Erfassungszeitraum",
+  "report.back": "Zurück zu den gespeicherten Berichten",
+  "capture.label": "Einen Bericht speichern",
+  "report.failed": "Dieser Bericht konnte nicht gelesen werden.",
+  "capture.period.label": "Zu speichernder Zeitraum",
   "capture.save": "Bericht speichern",
   "capture.saving": "Bericht wird gespeichert…",
-  "archive.refresh": "Archiv aktualisieren",
+  "capture.full":
+    "Es sind {{max}} Berichte gespeichert, mehr geht nicht. Lösche einen, um einen weiteren zu speichern.",
+  "capture.failed": "Der Bericht konnte nicht gespeichert werden.",
   "cost.notReported": "Nicht gemeldet",
-  "pending.label": "Ursprünglicher Archivbefehl",
-  "pending.note": "Bestätigung für den ursprünglichen Befehl ausstehend.",
-  "pending.check": "Ursprüngliches Ergebnis prüfen",
-  "pending.retire": "Ursprünglichen Befehl zurückziehen",
-  "pending.checking": "Ursprünglicher Befehl wird geprüft…",
-  "pending.retiring": "Ursprünglicher Befehl wird zurückgezogen…",
-  "archive.count_one": "{{count}} von {{capacity}} gespeichert",
-  "archive.count_other": "{{count}} von {{capacity}} gespeichert",
-  "archive.reading": "Gespeicherte Berichte werden gelesen…",
-  "archive.error": "Das Archiv konnte nicht gelesen werden: {{error}}.",
-  "archive.error.retained":
-    "Das Archiv konnte nicht gelesen werden: {{error}}. Das zuletzt akzeptierte Archiv wird weiterhin angezeigt.",
   "archive.empty.title": "Keine gespeicherten Berichte",
   "archive.list.label": "Gespeicherte Berichte",
-  "removal.title": "{{title}} löschen?",
   "removal.description":
-    "Nur diese gespeicherte Kopie wird gelöscht. Nachweise und Summen der Kernabrechnung bleiben unverändert, und die Kopie kann nicht wiederhergestellt werden.",
-  "removal.close": "Löschbestätigung schließen",
-  "removal.cancel": "Abbrechen",
-  "report.remove": "Gespeicherten Bericht löschen",
-  "removal.removing": "Bericht wird gelöscht…",
-  "report.reading": "Gespeicherter Bericht wird gelesen…",
-  "report.error.refresh":
-    "Der gespeicherte Bericht konnte nicht aktualisiert werden: {{error}}. Der zuletzt akzeptierte Bericht bleibt sichtbar.",
-  "report.error.read":
-    "Der gespeicherte Bericht konnte nicht gelesen werden: {{error}}.",
+    "Er umfasst {{range}} und lässt sich nicht wiederherstellen. Deine Nutzungsdaten bleiben unverändert.",
+  "removal.failed": "Der Bericht konnte nicht gelöscht werden.",
+  "removal.title.daily": "Diesen Tagesbericht löschen?",
+  "removal.title.weekly": "Diesen Wochenbericht löschen?",
+  "said.removed": "Bericht gelöscht.",
+  "said.saved": "Bericht gespeichert.",
+  "report.remove": "Bericht löschen",
   "overview.attempts_one": "{{calls}} Modellversuch",
   "overview.attempts_other": "{{calls}} Modellversuche",
   "overview.summary_one":
@@ -62,23 +48,7 @@ export const de: Record<string, string> = {
   "fact.outcomeUnknown": "Ergebnis unbekannt",
   "report.breakdown.title": "Pro Tag",
   "fact.reportId": "Berichts-ID",
-  "fact.observedAt": "Beobachtet um (UTC)",
-  "fact.lowerBoundUtc": "Untergrenze (UTC)",
+  "fact.observedAt": "Bis (UTC)",
+  "fact.lowerBoundUtc": "Von (UTC)",
   "report.actions.label": "Aktionen für gespeicherten Bericht",
-  "message.saved": "Kernbericht gespeichert.",
-  "message.savedArchived":
-    "Kernbericht gespeichert: {{title}}. Er ist im Archiv aufgeführt.",
-  "message.removed":
-    "Gespeicherter Bericht gelöscht. Die Kernabrechnung bleibt unverändert.",
-  "message.refused":
-    "Die Runtime hat die ursprüngliche Archivänderung abgelehnt.",
-  "message.archiveFailed": "Die Archivänderung ist fehlgeschlagen: {{error}}",
-  "message.captureRejected":
-    "Die Erfassung konnte nicht zugelassen werden: {{error}}",
-  "message.removalRejected":
-    "Die Löschung konnte nicht zugelassen werden: {{error}}",
-  "message.retired":
-    "Ursprünglicher Befehl zurückgezogen. Bereits gespeicherte Berichte bleiben im Archiv.",
-  "message.retireFailed":
-    "Der ursprüngliche Befehl konnte nicht zurückgezogen werden: {{error}}",
 };

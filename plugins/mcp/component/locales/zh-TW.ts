@@ -2,9 +2,6 @@ export const zhTW: Record<string, string> = {
   "mcp.tools.nameConflict":
     "可透過 {{name}} 呼叫。{{sources}} 也使用這個簡短名稱。",
   "mcp.add": "新增伺服器",
-  "mcp.save": "儲存",
-  "mcp.saving": "正在儲存…",
-  "mcp.delete": "刪除",
   "mcp.delete.title": "刪除這個伺服器？",
   "mcp.delete.body": "「{{server}}」及其工具都會移除。之後可以重新新增。",
   "mcp.test": "測試連線",
@@ -97,19 +94,11 @@ export const zhTW: Record<string, string> = {
   "mcpStatus.mcp_configuration_failed":
     "無法使用這個伺服器的設定或已儲存的憑證。請檢查設定後重試。",
   "mcpStatus.mcp_dial_failed": "連不上這個伺服器——檢查命令或 URL 後重試。",
-  "common.cancel": "取消",
-  "common.close": "關閉",
-  "command.uncertain": "上一條命令的結果未知，核對後才能繼續。",
-  "command.reconcile": "核對結果",
-  "read.retained": "無法重新讀取，顯示的可能不是最新內容。",
   "mcp.import.unsupportedTransport":
     "伺服器「{{server}}」的「type」不受支援，請使用「stdio」或「http」。",
   "mcp.import.headerConflict":
     "伺服器「{{server}}」重複宣告了「{{header}}」，請只保留一個宣告。",
   title: "MCP 伺服器",
-  retry: "重試",
-  refresh: "重新整理",
-  reading: "正在載入…",
   "mcp.form.program": "允許的程式",
   "mcp.form.program.none": "Runtime 設定中沒有已啟用的程式。",
   "mcp.form.program.choose": "選擇程式",

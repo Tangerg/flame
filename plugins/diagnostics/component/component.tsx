@@ -14,7 +14,7 @@ import {
   EmptyState,
   FilterBar,
   Icon,
-  Metadata,
+  Notice,
   Panel,
   PanelHeader,
   SearchField,
@@ -122,14 +122,16 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                     placeholder={t("search.placeholder")}
                     onChange={(event) => setText(event.target.value)}
                   />
-                  <SearchField.ClearButton aria-label={t("search.clear")} />
+                  <SearchField.ClearButton
+                    aria-label={t("common.clearSearch")}
+                  />
                 </SearchField.Group>
               </SearchField>
             }
             actions={
               <>
                 <Tooltip.Button
-                  aria-label={t("refresh")}
+                  aria-label={t("common.refresh")}
                   disabled={lifetime.aborted}
                   onClick={refresh}
                   variant="ghost"
@@ -170,10 +172,21 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
             </SegmentedControl>
           </FilterBar>
           {error && (
-            <Metadata role="alert">
-              {failureText(error.cause, t(`${error.operation}.failed`))}
-              {snapshot && <> {t("stale")}</>}
-            </Metadata>
+            <Notice
+              status="danger"
+              title={t(
+                error.operation === "read" && snapshot
+                  ? "common.outOfDate"
+                  : `${error.operation}.failed`,
+              )}
+              action={
+                error.operation === "read"
+                  ? { label: t("common.retry"), onClick: refresh }
+                  : undefined
+              }
+            >
+              {failureText(error.cause)}
+            </Notice>
           )}
         </>
       }
@@ -203,7 +216,7 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                     variant="tertiary"
                     size="sm"
                   >
-                    {t("search.clear")}
+                    {t("common.clearSearch")}
                   </Button>
                 }
               />

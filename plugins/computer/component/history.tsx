@@ -150,14 +150,14 @@ export function ConsoleHistory({
             onClick={() => void state.page("previous")}
             variant="ghost"
           >
-            {t("history.previous")}
+            {t("common.previousPage")}
           </Button>
           <Button
             disabled={!state.history?.value?.next || state.history.loading}
             onClick={() => void state.page("next")}
             variant="ghost"
           >
-            {t("history.next")}
+            {t("common.nextPage")}
           </Button>
         </Toolbar>
       )}

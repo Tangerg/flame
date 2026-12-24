@@ -12,11 +12,10 @@ import {
   failureText,
   type PluginComponentProps,
   type Translate,
-  useContextState,
+  useRuntimeSnapshot,
   useTranslator,
-  watchRuntimeTopics,
 } from "@flame/component-sdk";
-import { Alert, Button, Metadata, useContentVisible } from "@flame/ui";
+import { Metadata, Notice } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   isErrorType,
@@ -76,10 +75,9 @@ type View =
 
 interface Reading {
   scope: string;
-  result?: WorktreeCatalog;
+  result: WorktreeCatalog;
   /** The repository the current workspace belongs to, once read. */
   home?: Workspace;
-  error?: unknown;
 }
 
 export const TaskWorktrees = defineComponent<unknown, unknown, WorktreeContext>(
@@ -121,10 +119,11 @@ const isStale = (error: unknown) =>
   isErrorType(error, "preview_changed") ||
   isErrorType(error, "preview_expired");
 
-function problemOf(
+/** What the reader can do about a refusal the page knows. */
+function knownProblem(
   { operation, error }: Extract<CommandStatus, { phase: "failed" }>,
   t: Translate,
-): string {
+): string | undefined {
   if (operation === "create") {
     if (error instanceof NoGitCheckout || isErrorType(error, "vcs_unavailable"))
       return t("notRepository");
@@ -139,7 +138,7 @@ function problemOf(
     if (isErrorType(error, "task_in_use")) return t("releaseInUse");
     if (isErrorType(error, "workspace_changed")) return t("releaseMoved");
   }
-  return failureText(error, t("failed"));
+  return undefined;
 }
 
 function TaskWorktreePane({
@@ -151,14 +150,27 @@ function TaskWorktreePane({
   bookmark: Bookmark | undefined;
   remember(bookmark: Bookmark | undefined): void;
 }) {
-  const { runtime, signal, track, workspace } = context;
-  const visible = useContentVisible();
+  const { runtime, signal, workspace } = context;
   const t = useTranslator(catalogs, locale);
   const commands = useMemo(() => new TaskWorktreeCommands(context), [context]);
   const command = useSyncExternalStore(commands.subscribe, commands.snapshot);
   const [scope, setScope] = useState(bookmark?.scope ?? CURRENT_REPOSITORY);
-  const [reading, setReading] = useContextState<Reading>(context);
-  const [attempt, setAttempt] = useState(0);
+  const reading = useRuntimeSnapshot<Reading>(
+    context,
+    [{ name: "tasks" }],
+    async (active, previous) => {
+      const current = scope === CURRENT_REPOSITORY;
+      const result = await readWorktrees(
+        runtime,
+        current
+          ? { workspaceId: workspace.workspaceId }
+          : { sourceId: scope || undefined },
+        active,
+      );
+      return { scope, result, home: current ? result.current : previous?.home };
+    },
+    scope,
+  );
   const [view, setView] = useState<View>(
     bookmark
       ? { kind: "worktree", id: bookmark.id, resume: bookmark.position }
@@ -176,9 +188,9 @@ function TaskWorktreePane({
   const releaseButton = useRef<HTMLElement>(null);
   const nextFocus = useRef<"page" | "create" | { row: string }>(undefined);
 
-  const home = reading?.home;
-  const matching = reading?.scope === scope ? reading : undefined;
-  const worktrees = matching?.result?.items;
+  const known = reading.value;
+  const home = known?.home;
+  const worktrees = known?.scope === scope ? known.result.items : undefined;
   const page = view.kind === "worktree" ? view : undefined;
   const openedId = page?.id;
   const resume = page?.resume;
@@ -214,52 +226,6 @@ function TaskWorktreePane({
 
   useEffect(() => position(resume), [position, resume]);
 
-  useEffect(() => {
-    if (!visible) return;
-    const request =
-      scope === CURRENT_REPOSITORY
-        ? { workspaceId: workspace.workspaceId }
-        : { sourceId: scope || undefined };
-    const stop = new AbortController();
-    const observing = AbortSignal.any([signal, stop.signal]);
-    let previousRead: AbortController | undefined;
-    const fail = (error: unknown) =>
-      setReading((previous) => ({
-        scope,
-        home: previous?.home,
-        result: previous?.scope === scope ? previous.result : undefined,
-        error,
-      }));
-    const refresh = () => {
-      previousRead?.abort();
-      const read = new AbortController();
-      previousRead = read;
-      const active = AbortSignal.any([observing, read.signal]);
-      void track(async () => {
-        const result = await readWorktrees(runtime, request, active);
-        if (active.aborted) return;
-        setReading((previous) => ({
-          scope,
-          result,
-          home: scope === CURRENT_REPOSITORY ? result.current : previous?.home,
-        }));
-      }).catch((error: unknown) => {
-        if (!active.aborted) fail(error);
-      });
-    };
-    void track(() =>
-      watchRuntimeTopics(
-        runtime,
-        { topics: [{ name: "tasks" }] },
-        observing,
-        refresh,
-      ),
-    ).catch((error: unknown) => {
-      if (!observing.aborted) fail(error);
-    });
-    return () => stop.abort();
-  }, [attempt, visible, runtime, scope, workspace, signal, track, setReading]);
-
   const show = (next: View, focus: typeof nextFocus.current) => {
     commands.dismiss();
     nextFocus.current = focus;
@@ -286,7 +252,7 @@ function TaskWorktreePane({
     show({ kind: "worktree", id, outcome }, "page");
   };
 
-  const sources = reading?.result?.sources ?? [];
+  const sources = known?.result.sources ?? [];
   const pathOf = ({ root }: Workspace) => root.hostPath ?? root.label;
   const labels = workspaceLabels(sources.map(pathOf));
   const labelOf = (value: Workspace) => labels.get(pathOf(value)) ?? value.name;
@@ -360,12 +326,7 @@ function TaskWorktreePane({
           t={t}
           locale={locale}
           worktrees={worktrees}
-          problem={
-            matching?.error === undefined
-              ? undefined
-              : failureText(matching.error, t("failed"))
-          }
-          onRetry={() => setAttempt((count) => count + 1)}
+          reading={reading}
           emptyReason={
             scope === CURRENT_REPOSITORY && !home
               ? t("noCurrentRepository")
@@ -456,29 +417,23 @@ function CommandFeedback({
 }) {
   if (command.phase === "unconfirmed")
     return (
-      <Alert status="warning">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title>{t("unconfirmed")}</Alert.Title>
-          {command.error !== undefined && (
-            <Alert.Description>
-              {failureText(command.error, t("failed"))}
-            </Alert.Description>
-          )}
-        </Alert.Content>
-        <Button variant="tertiary" size="sm" onClick={onRecover}>
-          {t("recover")}
-        </Button>
-      </Alert>
+      <Notice
+        status="warning"
+        title={t("common.commandUnknown")}
+        action={{
+          label: t("common.checkResult"),
+          onClick: onRecover,
+          isPending: command.checking,
+        }}
+      >
+        {command.error !== undefined && failureText(command.error)}
+      </Notice>
     );
-  if (command.phase === "failed")
-    return (
-      <Alert status="danger">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Description>{problemOf(command, t)}</Alert.Description>
-        </Alert.Content>
-      </Alert>
-    );
-  return null;
+  if (command.phase !== "failed") return null;
+  const known = knownProblem(command, t);
+  return (
+    <Notice status="danger" title={known === undefined && t("failed")}>
+      {known ?? failureText(command.error)}
+    </Notice>
+  );
 }

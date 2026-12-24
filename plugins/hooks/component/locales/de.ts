@@ -12,11 +12,5 @@ export const de: Record<string, string> = {
   "empty.sub":
     "Füge Hooks in ~/.flame/hooks.json (global) oder <Repository>/.flame/hooks.json hinzu.",
   "error.trust": "Hook-Vertrauen des Repositorys konnte nicht geändert werden.",
-  reading: "Wird geladen…",
-  refresh: "Aktualisieren",
-  retry: "Erneut versuchen",
-  "command.uncertain":
-    "Das Ergebnis des ursprünglichen Befehls ist nicht bestätigt. Gleiche es ab, bevor du einen weiteren Befehl ausführst oder den Katalog wechselst.",
-  "command.reconcile": "Ursprünglichen Befehl abgleichen",
-  "read.retained": "Die letzte akzeptierte Lesung bleibt erhalten.",
+  "read.failed": "Die Hooks konnten nicht gelesen werden.",
 };

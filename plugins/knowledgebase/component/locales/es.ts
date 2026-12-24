@@ -2,7 +2,6 @@ export const es = {
   title: "Investigación del proyecto",
   loading: "Leyendo proyecto…",
   chooseProject: "Abre un proyecto para leer sus materiales y conclusiones.",
-  refresh: "Actualizar",
   recover: "Recuperar comando original",
   materials: "Materiales",
   file: "Archivo de texto (.txt o .md)",
@@ -10,8 +9,6 @@ export const es = {
   import: "Importar material",
   replace: "Reemplazar este material",
   page: "Página {{page}} de {{total}}",
-  previous: "Página anterior",
-  next: "Página siguiente",
   first: "Primera línea",
   last: "Última línea",
   cite: "Citar estas líneas",
@@ -26,13 +23,15 @@ export const es = {
   reason: "Motivo de aceptación",
   remove: "Quitar cita",
   accept: "Aceptar afirmación",
-  tooLarge: "La importación de texto admite hasta {{limit}} puntos de código Unicode.",
+  tooLarge:
+    "La importación de texto admite hasta {{limit}} puntos de código Unicode.",
   move: "Mover material",
   targetProject: "Proyecto de destino",
   pdfImport: "Importar un PDF renderizado",
   pdfReference: "Pega la referencia de investigación del PDF renderizado",
   pdfFirstPageText: "Texto de la página 1 (opcional)",
-  pdfInvalidReference: "Introduce una referencia de investigación de PDF válida.",
+  pdfInvalidReference:
+    "Introduce una referencia de investigación de PDF válida.",
   pdfOriginalPage: "Abrir la página original del PDF",
   pdfExtractionGap:
     "La extracción original no encontró texto legible en esta página.",
@@ -59,7 +58,8 @@ export const es = {
   inboxProjects: "Revisión de proyectos",
   inboxEmpty: "No hay nada pendiente.",
   inboxChecking: "Buscando tareas pendientes…",
-  inboxCheckIncomplete: "La revisión de la bandeja de entrada no ha terminado. Puede que falten elementos.",
+  inboxCheckIncomplete:
+    "La revisión de la bandeja de entrada no ha terminado. Puede que falten elementos.",
   inboxErrorDetails: "Detalles del error",
   inboxNoProjects: "No hay proyectos que revisar.",
   inboxUnconfirmed: "Efectos externos sin confirmar",
@@ -73,5 +73,4 @@ export const es = {
   inboxFailed: "Falló la ejecución",
   inboxTimedOut: "Se agotó el tiempo de ejecución",
   inboxLost: "Se perdió el resultado de la ejecución",
-  inboxSessionMissing: "La sesión original no está disponible.",
 } as const;

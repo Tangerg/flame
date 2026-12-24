@@ -1,11 +1,12 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import type {
-  LogRow,
-  MetricRow,
-  SpanRow,
-  TelemetryAttributes,
-  TelemetrySnapshot,
-  Translate,
+import {
+  codeLabels,
+  type LogRow,
+  type MetricRow,
+  type SpanRow,
+  type TelemetryAttributes,
+  type TelemetrySnapshot,
+  type Translate,
 } from "@flame/component-sdk";
 import {
   CodeBlock,
@@ -335,11 +336,7 @@ function RawRecord({
           <CodeBlock
             label={t("raw.title")}
             language="json"
-            labels={{
-              copy: t("code.copy"),
-              wrap: t("code.wrap"),
-              unwrap: t("code.unwrap"),
-            }}
+            labels={codeLabels(t)}
           >
             {JSON.stringify(record, null, 2)}
           </CodeBlock>

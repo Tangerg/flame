@@ -1,8 +1,6 @@
 export const ja: Record<string, string> = {
   "panel.title": "変更",
   more: "その他",
-  refresh: "更新",
-  retry: "再試行",
   wrap: "行を折り返す",
   empty: "変更はありません",
   "mode.label": "比較対象",
@@ -32,8 +30,6 @@ export const ja: Record<string, string> = {
   "file.renamed": "変更前の名前：",
   "file.unchanged": "{{path}} に変更はありません。",
   "comment.add": "コメント",
-  "comment.save": "保存",
-  "comment.cancel": "キャンセル",
   "comment.remove": "コメントを削除",
   "comment.file": "ファイルにコメント",
   "comment.placeholder": "どう変えますか？",

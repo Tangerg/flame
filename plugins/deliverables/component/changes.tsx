@@ -214,7 +214,7 @@ export function RevisionChanges<T, Operation>({
                 <Callout kind="warning">
                   {comparison.read.error}{" "}
                   <Button onClick={live.retry} variant="ghost">
-                    {t("draft.retry")}
+                    {t("common.retry")}
                   </Button>
                 </Callout>
               )}

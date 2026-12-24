@@ -24,8 +24,6 @@ export const ko: Record<string, string> = {
   "providers.baseUrl.aria": "{{provider}} 기본 URL",
   "providers.key": "API 키 설정됨",
   "providers.testOutcome.unknown": "연결 테스트 결과를 확인할 수 없습니다.",
-  "providers.save": "저장",
-  "providers.saving": "저장 중…",
   "providers.test": "테스트",
   "providers.testing": "테스트 중…",
   "providers.connectionOk": "연결 정상",
@@ -74,15 +72,6 @@ export const ko: Record<string, string> = {
   "rpcError.timeout":
     "모델 제공자 요청이 시간 초과되었습니다 — 연결을 확인하고 다시 시도하세요.",
   title: "모델 제공자",
-  cancel: "취소",
-  reading: "불러오는 중…",
-  refresh: "새로 고침",
-  retry: "다시 시도",
-  "command.uncertain":
-    "마지막 명령의 결과를 알 수 없습니다. 확인해야 계속할 수 있습니다.",
-  "command.reconcile": "결과 확인",
-  "read.retained": "다시 읽을 수 없어 표시된 내용이 최신이 아닐 수 있습니다.",
-  close: "닫기",
   "providers.embedding.noPreset":
     "구성된 제공자에 사전 설정된 임베딩 모델이 없습니다.",
 };

@@ -100,7 +100,6 @@ export function TrajectoryReport({
   kind,
   run,
   search,
-  stale,
   onClearFilters,
   ref,
   t,
@@ -112,7 +111,6 @@ export function TrajectoryReport({
   kind: KindFilter;
   run: string;
   search: string;
-  stale?: boolean;
   onClearFilters: () => void;
   ref?: Ref<HTMLParagraphElement>;
   t: Translate;
@@ -133,13 +131,12 @@ export function TrajectoryReport({
       <Metadata ref={ref} tabIndex={-1} role="status">
         <RecordMeta>
           {(pageNumber > 1 || Boolean(page.next)) && (
-            <span>{t("records.page", { page: pageNumber })}</span>
+            <span>{t("common.page", { page: pageNumber })}</span>
           )}
           <span>{t("records.count", { count: entries.length })}</span>
           {attention > 0 && kind !== "attention" && (
             <span>{t("attention", { count: attention })}</span>
           )}
-          {stale && <span>{t("summary.stale")}</span>}
         </RecordMeta>
       </Metadata>
       {Array.from(days, ([day, records]) => (
@@ -173,7 +170,7 @@ export function TrajectoryReport({
           action={
             (kind !== UNFILTERED || run !== UNFILTERED || search !== "") && (
               <Button onClick={onClearFilters} variant="tertiary">
-                {t("filters.clear")}
+                {t("common.clearFilters")}
               </Button>
             )
           }

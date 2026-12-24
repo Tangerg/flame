@@ -2,14 +2,13 @@ import type { ReactNode, Ref } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { GitBranch, Plus } from "@flame/icons/react";
 import {
-  Alert,
   Button,
   EmptyState,
   formatRelative,
   Hang,
   Icon,
   ListBox,
-  Metadata,
+  Notice,
   Panel,
   PanelHeader,
   RecordButton,
@@ -38,8 +37,7 @@ export function WorktreeList({
   t,
   locale,
   worktrees,
-  problem,
-  onRetry,
+  reading,
   emptyReason,
   scope,
   scopes,
@@ -52,8 +50,7 @@ export function WorktreeList({
   t: Translate;
   locale: string;
   worktrees: readonly Worktree[] | undefined;
-  problem: string | undefined;
-  onRetry(): void;
+  reading: { error?: string; loading: boolean; reload(): void };
   /** Why the chosen repositories have no worktree. */
   emptyReason: string | undefined;
   scope: string;
@@ -113,19 +110,21 @@ export function WorktreeList({
       }
     >
       {feedback}
-      {problem !== undefined && (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{problem}</Alert.Description>
-          </Alert.Content>
-          <Button variant="tertiary" size="sm" onClick={onRetry}>
-            {t("retry")}
-          </Button>
-        </Alert>
+      {reading.error && (
+        <Notice
+          status="danger"
+          title={t(worktrees ? "common.outOfDate" : "read.failed")}
+          action={{
+            label: t("common.retry"),
+            onClick: reading.reload,
+            isPending: reading.loading,
+          }}
+        >
+          {reading.error}
+        </Notice>
       )}
-      {!worktrees && problem === undefined && (
-        <Metadata role="status">{t("worktreesLoading")}</Metadata>
+      {!worktrees && !reading.error && (
+        <p role="status">{t("common.loading")}</p>
       )}
       {none ? (
         <EmptyState

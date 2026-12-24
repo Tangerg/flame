@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { isJSONObject, prettyJSON, stringifyJSON } from "@frame/sdk/json";
-import { failureText, type Translate } from "@flame/component-sdk";
+import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   CodeBlock,
@@ -86,11 +86,7 @@ function InteractionConfirmation({
       language="json"
       caption={t("interaction.input")}
       label={t("interaction.input")}
-      labels={{
-        copy: t("code.copy"),
-        wrap: t("code.wrap"),
-        unwrap: t("code.unwrap"),
-      }}
+      labels={codeLabels(t)}
     >
       {prettyJSON(review.input)}
     </CodeBlock>
@@ -105,7 +101,7 @@ function InteractionConfirmation({
       <Modal.Backdrop>
         <Modal.Container>
           <Modal.Dialog>
-            <Modal.CloseTrigger aria-label={t("interaction.cancel")} />
+            <Modal.CloseTrigger aria-label={t("common.cancel")} />
             <Modal.Header>
               <Modal.Heading>
                 {command
@@ -159,7 +155,7 @@ function InteractionConfirmation({
                 <Disclosure>
                   <Disclosure.Heading>
                     <Disclosure.Trigger>
-                      {t("interaction.details")}
+                      {t("common.technicalDetails")}
                       <Disclosure.Indicator />
                     </Disclosure.Trigger>
                   </Disclosure.Heading>
@@ -192,7 +188,7 @@ function InteractionConfirmation({
             </Modal.Body>
             <Modal.Footer>
               <Button onClick={review.cancel} variant="tertiary">
-                {t("interaction.cancel")}
+                {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={review.approve}>
                 {command

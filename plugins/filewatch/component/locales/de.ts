@@ -1,21 +1,12 @@
 export const de = {
   title: "Dateibeobachtung",
-  reading: "Wird gelesen…",
   "read.failed": "Die Dateibeobachtung konnte nicht gelesen werden",
-  "read.retained":
-    "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
-  retry: "Erneut versuchen",
-  "command.uncertain":
-    "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",
-  "command.reconcile": "Ergebnis prüfen",
-  cancel: "Abbrechen",
   "empty.title": "Es werden keine Dateien beobachtet",
   "empty.sub":
-    "Sobald sich eine angegebene Datei ändert, werden deine Anweisungen in dieser Unterhaltung ausgeführt.",
+    "Sobald sich eine angegebene Datei ändert, werden deine Anweisungen in dieser Sitzung ausgeführt.",
   "empty.noSession":
-    "Öffne zuerst eine Unterhaltung mit einem Arbeitsbereich und richte die Beobachtung dann hier ein.",
+    "Öffne zuerst eine Sitzung mit einem Arbeitsbereich und richte die Beobachtung dann hier ein.",
   follow: "Dateien beobachten",
-  edit: "Bearbeiten",
   stop: "Beenden",
   "state.applying": "Wird angewendet…",
   "state.watching": "Wird beobachtet",
@@ -26,15 +17,12 @@ export const de = {
   waiting: "Einige Änderungen warten und werden erneut versucht",
   paths: "Pfade",
   instructions: "Anweisungen",
-  session: "Unterhaltung",
+  session: "Sitzung",
   folder: "Ordner",
   rule: "Regel",
-  "session.current": "Diese Unterhaltung",
-  "session.untitled": "Unbenannte Unterhaltung",
-  "session.deleted": "Unterhaltung gelöscht",
-  "session.new": "Eine neue Unterhaltung pro Änderung",
-  "session.open": "Unterhaltung öffnen",
-  "session.missing": "Diese Unterhaltung ist nicht mehr verfügbar.",
+  "session.current": "Diese Sitzung",
+  "session.deleted": "Sitzung gelöscht",
+  "session.new": "Eine neue Sitzung pro Änderung",
   "editor.title": "{{title}} bearbeiten",
   "editor.close": "Editor schließen",
   "editor.name": "Name",
@@ -44,8 +32,7 @@ export const de = {
   "editor.paths.many":
     "Es sind {{entered}} Pfade. Eine Regel erlaubt höchstens {{limit}}.",
   "editor.instructions.hint":
-    "Sie werden nach jeder Änderung in dieser Unterhaltung ausgeführt.",
-  "editor.save": "Speichern",
+    "Sie werden nach jeder Änderung in dieser Sitzung ausgeführt.",
   "editor.start": "Beobachtung starten",
   "stop.title": "{{title}} beenden?",
   "stop.description":

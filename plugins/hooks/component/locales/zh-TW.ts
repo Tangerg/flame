@@ -12,11 +12,5 @@ export const zhTW: Record<string, string> = {
   "empty.sub":
     "在 ~/.flame/hooks.json（全域）或儲存庫內的 .flame/hooks.json 中新增掛鉤。",
   "error.trust": "無法變更儲存庫掛鉤的信任狀態。",
-  reading: "正在載入…",
-  refresh: "重新整理",
-  retry: "重試",
-  "command.uncertain":
-    "原始命令的結果未確認。在發出另一條命令或切換目錄前請先核對。",
-  "command.reconcile": "核對原始命令",
-  "read.retained": "保留上次接受的讀取。",
+  "read.failed": "無法讀取掛鉤。",
 };

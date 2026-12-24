@@ -1,15 +1,12 @@
 export const zhTW: Record<string, string> = {
   "panel.title": "用戶端診斷",
   "controls.label": "診斷控制項",
-  refresh: "重新整理",
   clear: "清除追蹤、指標和日誌",
   "read.failed": "無法讀取記錄。",
   "clear.failed": "無法清除記錄。",
-  stale: "目前顯示上次成功讀取的內容。",
   empty: "尚無記錄",
   "search.label": "搜尋追蹤、指標和日誌",
   "search.placeholder": "依名稱、內容或 ID 搜尋",
-  "search.clear": "清除搜尋",
   "search.empty": "沒有相符的記錄",
   "signal.label": "遙測訊號",
   "signal.spans": "追蹤",
@@ -31,7 +28,4 @@ export const zhTW: Record<string, string> = {
   "metric.p95": "p95",
   "metric.sum": "總和",
   "raw.title": "原始記錄",
-  "code.copy": "複製程式碼",
-  "code.wrap": "啟用自動換行",
-  "code.unwrap": "關閉自動換行",
 };

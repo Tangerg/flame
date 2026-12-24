@@ -1,15 +1,12 @@
 export const de: Record<string, string> = {
   "panel.title": "Client-Diagnose",
   "controls.label": "Diagnosesteuerung",
-  refresh: "Aktualisieren",
   clear: "Traces, Metriken und Logs löschen",
   "read.failed": "Die Einträge konnten nicht gelesen werden.",
   "clear.failed": "Die Einträge konnten nicht gelöscht werden.",
-  stale: "Letzter erfolgreich gelesener Stand.",
   empty: "Noch nichts aufgezeichnet",
   "search.label": "Traces, Metriken und Logs durchsuchen",
   "search.placeholder": "Nach Name, Text oder ID suchen",
-  "search.clear": "Suche löschen",
   "search.empty": "Keine passenden Einträge",
   "signal.label": "Telemetriesignal",
   "signal.spans": "Traces",
@@ -31,7 +28,4 @@ export const de: Record<string, string> = {
   "metric.p95": "p95",
   "metric.sum": "Summe",
   "raw.title": "Rohdaten",
-  "code.copy": "Code kopieren",
-  "code.wrap": "Zeilenumbruch aktivieren",
-  "code.unwrap": "Zeilenumbruch deaktivieren",
 };

@@ -65,7 +65,9 @@ export function Gallery({ locale }: PluginComponentProps) {
                   placeholder={t("filter.placeholder")}
                   onChange={(event) => setFilter(event.target.value)}
                 />
-                <SearchField.ClearButton aria-label={t("filter.clear")} />
+                <SearchField.ClearButton
+                  aria-label={t("common.clearFilters")}
+                />
               </SearchField.Group>
             </SearchField>
           }

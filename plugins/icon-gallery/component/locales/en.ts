@@ -3,7 +3,6 @@ export const en: Record<string, string> = {
   "filters.label": "Icon filters",
   "filter.label": "Filter icons",
   "filter.placeholder": "Name or category",
-  "filter.clear": "Clear filter",
   "category.label": "Icon category",
   "category.all": "All categories",
   counts: "{{visible}} of {{total}} icons",

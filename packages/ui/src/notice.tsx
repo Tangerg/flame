@@ -3,10 +3,20 @@ import * as stylex from "@stylexjs/stylex";
 import { Alert, type AlertProps } from "./alert";
 import { Button } from "./button";
 import { handoffFocus } from "./focus";
-import { color } from "./tokens.stylex";
+import { color, space } from "./tokens.stylex";
 
-// One line of text and the action both center on the icon.
+// One line of text and the action both center on the icon. An action that has
+// no room beside the text goes under it, not under the icon.
 const styles = stylex.create({
+  body: {
+    display: "flex",
+    flex: "1 1 0",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
+    columnGap: space.s4,
+    rowGap: space.s2,
+    minWidth: 0,
+  },
   message: { color: color.foreground, paddingBlock: "0.125rem" },
   action: { marginBlock: "calc((1.5rem - var(--control-height-sm)) / 2)" },
 });
@@ -30,15 +40,17 @@ export function Notice({ title, action, children, ...props }: NoticeProps) {
   return (
     <Alert data-slot="notice" {...props}>
       <Alert.Indicator />
-      <Alert.Content>
-        {title && <Alert.Title>{title}</Alert.Title>}
-        {children && (
-          <Alert.Description {...stylex.props(!title && styles.message)}>
-            {children}
-          </Alert.Description>
-        )}
-      </Alert.Content>
-      {action && <NoticeButton {...action} />}
+      <div {...stylex.props(styles.body)}>
+        <Alert.Content>
+          {title && <Alert.Title>{title}</Alert.Title>}
+          {children && (
+            <Alert.Description {...stylex.props(!title && styles.message)}>
+              {children}
+            </Alert.Description>
+          )}
+        </Alert.Content>
+        {action && <NoticeButton {...action} />}
+      </div>
     </Alert>
   );
 }

@@ -27,8 +27,6 @@ export const zh: Record<string, string> = {
   "providers.unlink.body":
     "将移除 {{provider}} 的密钥引用，托管密钥本身会保留。",
   "providers.fromEnv": "来自环境变量",
-  "providers.save": "保存",
-  "providers.saving": "正在保存…",
   "providers.test": "测试",
   "providers.testing": "测试中…",
   "providers.connectionOk": "连接正常",
@@ -65,13 +63,5 @@ export const zh: Record<string, string> = {
     "提供方拒绝了该 API 密钥——请在提供方设置里检查。",
   "rpcError.timeout": "请求模型提供方超时——检查网络后重试。",
   title: "模型提供方",
-  cancel: "取消",
-  reading: "正在加载…",
-  refresh: "刷新",
-  retry: "重试",
-  "command.uncertain": "上一条命令的结果未知，核对后才能继续。",
-  "command.reconcile": "核对结果",
-  "read.retained": "无法重新读取，显示的可能不是最新内容。",
-  close: "关闭",
   "providers.embedding.noPreset": "已配置的提供方没有预设的嵌入模型。",
 };

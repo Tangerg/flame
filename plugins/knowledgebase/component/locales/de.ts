@@ -3,7 +3,6 @@ export const de = {
   loading: "Projekt wird gelesen…",
   chooseProject:
     "Öffnen Sie ein Projekt, um Materialien und Schlussfolgerungen zu lesen.",
-  refresh: "Aktualisieren",
   recover: "Ursprünglichen Befehl wiederherstellen",
   materials: "Materialien",
   file: "Textdatei (.txt oder .md)",
@@ -11,8 +10,6 @@ export const de = {
   import: "Material importieren",
   replace: "Dieses Material ersetzen",
   page: "Seite {{page}} von {{total}}",
-  previous: "Vorherige Seite",
-  next: "Nächste Seite",
   first: "Erste Zeile",
   last: "Letzte Zeile",
   cite: "Diese Zeilen zitieren",
@@ -27,7 +24,8 @@ export const de = {
   reason: "Begründung der Annahme",
   remove: "Zitat entfernen",
   accept: "Aussage annehmen",
-  tooLarge: "Beim Textimport sind höchstens {{limit}} Unicode-Codepunkte zulässig.",
+  tooLarge:
+    "Beim Textimport sind höchstens {{limit}} Unicode-Codepunkte zulässig.",
   move: "Material verschieben",
   targetProject: "Zielprojekt",
   pdfImport: "Gerendertes PDF importieren",
@@ -60,7 +58,8 @@ export const de = {
   inboxProjects: "Projektprüfung",
   inboxEmpty: "Es besteht kein Handlungsbedarf.",
   inboxChecking: "Einträge mit Handlungsbedarf werden gesucht…",
-  inboxCheckIncomplete: "Die Prüfung des Posteingangs ist unvollständig. Es können Einträge fehlen.",
+  inboxCheckIncomplete:
+    "Die Prüfung des Posteingangs ist unvollständig. Es können Einträge fehlen.",
   inboxErrorDetails: "Fehlerdetails",
   inboxNoProjects: "Keine Projekte zur Überprüfung.",
   inboxUnconfirmed: "Externe Auswirkungen sind unbestätigt",
@@ -74,5 +73,4 @@ export const de = {
   inboxFailed: "Lauf fehlgeschlagen",
   inboxTimedOut: "Zeitlimit des Laufs erreicht",
   inboxLost: "Laufergebnis verloren",
-  inboxSessionMissing: "Die ursprüngliche Sitzung ist nicht verfügbar.",
 } as const;

@@ -41,6 +41,37 @@ imports into the entry. PNGs become data URLs. `?raw` captures UTF-8 text
 without running it. Invalid text, computed dynamic imports, Node built-ins
 and unresolved dependencies fail the build.
 
+## Follow what the view shows
+
+`useRuntimeSnapshot(context, topics, read, subject)` reads once the topics are
+watched and again after each change, whoever caused it. It returns the last
+`value`, whether it is `loading`, the `error` of the last read or lost
+subscription, and `reload`. A view that follows its topics needs no refresh
+button. `read` receives an abort signal and the previous value. `subject`
+says what is read, such as the chosen period. While the view is hidden it
+holds no subscription; it catches up when it is shown again.
+
+```tsx
+const reports = useRuntimeSnapshot(
+  context,
+  [contributionTopic(context)],
+  async (signal) => (await operations.query(METHODS.list, {}, signal)).reports,
+);
+```
+
+Keep showing the last value when a later read fails and say that it may be out
+of date. After a command, `adopt` shows its reply before the read it causes.
+Pass no topics to read something that never changes.
+
+## Write the text
+
+Pass `useTranslator` the catalogs of the component, by locale. The SDK adds
+the wordings that mean the same in every view under `common.*` keys, such as
+`common.retry`, `common.outOfDate` and `common.commandUnknown`; see
+[the catalog](src/locales/en.ts). A component's catalog holds only what is
+particular to it. `codeLabels(t)` and `imageLabels(t)` name the controls of
+the shared code and image viewers.
+
 ## Choose a placement
 
 Declare the component's scope and placement together. Supply an English
@@ -132,12 +163,12 @@ through `context.interaction`. Use `context.message` for the original message.
 - For state that must survive closing a view, `defineComponent(source => View)`
   creates a synchronous, I/O-free owner for the acquired component. Release
   retained data when `source.signal` ends. Keep ordinary state in React.
-- `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
-  reading. Return its disposer from the effect. If opening fails, it still
-  requests a read and reports the subscription error separately. Use
-  `watchRuntimeTopics` when work requires a live subscription. The client
-  selects the topics at subscription time. If the initial callback throws,
-  the observer releases its subscription before propagating the error. Use one
+- `useRuntimeSnapshot` covers a view's reads. Outside React,
+  `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
+  reading and returns a disposer. If opening fails, it still requests a read
+  and reports the subscription error separately. Use `watchRuntimeTopics` when
+  work requires a live subscription. If the initial callback throws, the
+  observer releases its subscription before propagating the error. Use one
   `CursorPager` per captured query, `move` for navigation and `refresh` for
   invalidation.
 
@@ -184,8 +215,8 @@ and render the public explanation with `failureText`.
 - `views.open` and `views.href` address this installation's views.
   `views.reference` creates a shareable link. Use `openRelatedMaterial`
   for a declared dependency. `openSession` reports `opened`, `missing` or
-  `superseded`. `useSessionOpener` opens one from a control and keeps the
-  words for a deleted Session or a failure. Use `captureFocusReturn` when
+  `superseded`. `useSessionOpener(context, t)` opens one from a control and
+  keeps the words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
 - Use `workspace.workspaceId` for Runtime operations. The Host resolves a
   newly selected directory once. Its `hostPath` is a display or local Host

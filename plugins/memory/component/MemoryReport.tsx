@@ -82,7 +82,7 @@ export function MemoryReport({
       {feedback}
       {page && (pageNumber > 1 || page.nextCursor) && (
         <Metadata ref={summary} tabIndex={-1}>
-          {t("footer.page", { page: pageNumber })}
+          {t("common.page", { page: pageNumber })}
         </Metadata>
       )}
       {page && !matching.length && (

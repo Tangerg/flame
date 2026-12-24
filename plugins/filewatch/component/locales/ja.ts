@@ -1,20 +1,12 @@
 export const ja = {
   title: "ファイルの監視",
-  reading: "読み込み中…",
   "read.failed": "ファイルの監視を読み込めませんでした",
-  "read.retained":
-    "再読み込みできませんでした。表示内容が最新でない可能性があります。",
-  retry: "再試行",
-  "command.uncertain":
-    "直前のコマンドの結果が不明です。確認すると続行できます。",
-  "command.reconcile": "結果を確認",
-  cancel: "キャンセル",
   "empty.title": "監視中のファイルはありません",
-  "empty.sub": "指定したファイルが変更されると、この会話で指示が実行されます。",
+  "empty.sub":
+    "指定したファイルが変更されると、このセッションで指示が実行されます。",
   "empty.noSession":
-    "ワークスペースのある会話を開いてから、ここで設定してください。",
+    "ワークスペースのあるセッションを開いてから、ここで設定してください。",
   follow: "ファイルを監視",
-  edit: "編集",
   stop: "停止",
   "state.applying": "適用中…",
   "state.watching": "監視中",
@@ -25,15 +17,12 @@ export const ja = {
   waiting: "未処理の変更があります。自動的に再試行します",
   paths: "パス",
   instructions: "指示",
-  session: "会話",
+  session: "セッション",
   folder: "フォルダー",
   rule: "ルール",
-  "session.current": "この会話",
-  "session.untitled": "無題の会話",
-  "session.deleted": "会話は削除されました",
-  "session.new": "変更のたびに新しい会話",
-  "session.open": "会話を開く",
-  "session.missing": "この会話はもう開けません。",
+  "session.current": "このセッション",
+  "session.deleted": "セッションは削除されました",
+  "session.new": "変更のたびに新しいセッション",
   "editor.title": "{{title}} を編集",
   "editor.close": "エディターを閉じる",
   "editor.name": "名前",
@@ -42,8 +31,7 @@ export const ja = {
   "editor.paths.outside": "{{path}} は {{folder}} の外にあります。",
   "editor.paths.many":
     "パスは最大 {{limit}} 件です。現在 {{entered}} 件あります。",
-  "editor.instructions.hint": "変更のたびに、この会話で実行されます。",
-  "editor.save": "保存",
+  "editor.instructions.hint": "変更のたびに、このセッションで実行されます。",
   "editor.start": "監視を開始",
   "stop.title": "{{title}} を停止しますか？",
   "stop.description":

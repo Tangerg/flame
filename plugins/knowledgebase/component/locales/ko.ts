@@ -2,7 +2,6 @@ export const ko = {
   title: "프로젝트 조사",
   loading: "프로젝트를 읽는 중…",
   chooseProject: "프로젝트를 열어 자료와 결론을 확인하세요.",
-  refresh: "새로 고침",
   recover: "원래 명령 복구",
   materials: "자료",
   file: "텍스트 파일 (.txt 또는 .md)",
@@ -10,8 +9,6 @@ export const ko = {
   import: "자료 가져오기",
   replace: "이 자료 바꾸기",
   page: "{{total}}페이지 중 {{page}}페이지",
-  previous: "이전 페이지",
-  next: "다음 페이지",
   first: "첫 줄",
   last: "마지막 줄",
   cite: "이 줄 인용",
@@ -59,7 +56,8 @@ export const ko = {
   inboxProjects: "프로젝트 검토",
   inboxEmpty: "처리할 항목이 없습니다.",
   inboxChecking: "처리할 항목을 확인하는 중…",
-  inboxCheckIncomplete: "받은 편지함 확인을 완료하지 못했습니다. 일부 항목이 누락되었을 수 있습니다.",
+  inboxCheckIncomplete:
+    "받은 편지함 확인을 완료하지 못했습니다. 일부 항목이 누락되었을 수 있습니다.",
   inboxErrorDetails: "오류 세부 정보",
   inboxNoProjects: "검토할 프로젝트가 없습니다.",
   inboxUnconfirmed: "외부 작업 결과 미확인",
@@ -73,5 +71,4 @@ export const ko = {
   inboxFailed: "실행 실패",
   inboxTimedOut: "실행 시간 초과",
   inboxLost: "실행 결과 유실",
-  inboxSessionMissing: "원래 세션을 열 수 없습니다.",
 } as const;

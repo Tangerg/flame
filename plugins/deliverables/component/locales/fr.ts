@@ -3,15 +3,11 @@ import type { en } from "./en";
 export const fr = {
   "panel.title": "Livrables professionnels",
   "panel.controls": "Actions sur les livrables",
-  refresh: "Actualiser",
-  reading: "Lecture…",
   previous: "Précédent",
   next: "Suivant",
-  cancel: "Annuler",
   yes: "Oui",
   no: "Non",
   notRecorded: "Non renseigné",
-  "search.clear": "Effacer la recherche",
   "format.docx": "Document Word · DOCX",
   "format.xlsx": "Classeur · XLSX",
   "format.pptx": "Présentation · PPTX",
@@ -139,7 +135,6 @@ export const fr = {
     "Ces images proviennent du PDF de cette révision exacte. Consultez les pages avant de noter vos observations.",
   "preview.navigation": "Navigation des aperçus",
   "preview.pageLabel": "Page d’aperçu",
-  "preview.page": "Page {{page}}",
   "preview.loading": "Chargement de l’image vérifiée…",
   "preview.imageFailed": "Impossible de décoder l’image de la page.",
   "preview.empty": "Ce rendu ne contient aucun aperçu.",
@@ -233,9 +228,6 @@ export const fr = {
     "Impossible de confirmer l’annulation. Le résultat reste à confirmer.",
   "command.recoveryFailed": "La récupération n’a pas confirmé le résultat.",
   "command.details": "Détails de l’opération",
-  "command.copyDetails": "Copier les détails",
-  "command.wrapDetails": "Activer le retour à la ligne",
-  "command.unwrapDetails": "Désactiver le retour à la ligne",
   "command.running": "En attente de confirmation…",
   "command.unknown": "Résultat à confirmer",
   "command.help":
@@ -248,12 +240,6 @@ export const fr = {
     "Configurez les moteurs dans les réglages de cette installation pour produire les rendus Office et PDF.",
   "capabilities.engines": "Chemins des moteurs",
   "capabilities.limits": "Limites installées",
-  "image.view": "Voir l’image",
-  "image.close": "Fermer l’aperçu de l’image",
-  "image.fit": "Ajuster l’image",
-  "image.zoomIn": "Agrandir l’image",
-  "image.zoomOut": "Réduire l’image",
-  "image.description": "Description de l’image",
   "sheets.title": "Éditeur de classeur",
   "sheets.help":
     "Sélectionnez des cellules et tapez pour les modifier. Les changements restent dans un brouillon local jusqu’à leur enregistrement comme nouvelle révision.",
@@ -307,7 +293,6 @@ export const fr = {
   "slides.help":
     "Déplacez, redimensionnez et modifiez directement les éléments. Les changements restent dans un brouillon local jusqu’à leur enregistrement comme nouvelle révision.",
   "slides.loading": "Lecture des diapositives…",
-  "draft.retry": "Réessayer",
   "draft.historical":
     "Révision antérieure. Ouvrez la révision actuelle pour la modifier.",
   "draft.newer":
@@ -425,7 +410,6 @@ export const fr = {
   "draft.title": "Brouillon",
   "draft.clean": "Aucun changement non enregistré",
   "draft.unsaved": "Changements non enregistrés : {{count}}",
-  "draft.saving": "Enregistrement…",
   "draft.undo": "Annuler",
   "draft.discard": "Abandonner le brouillon",
   "draft.save": "Enregistrer comme nouvelle révision",
@@ -506,7 +490,7 @@ export const fr = {
   "handoff.handed":
     "Référence ajoutée. Complétez votre demande et envoyez le message.",
   "handoff.stale":
-    "La conversation a changé ; la référence n’a pas été ajoutée. Réessayez.",
+    "La session a changé ; la référence n’a pas été ajoutée. Réessayez.",
   "research.copySource": "Copier la référence de recherche",
   "research.sourceCopied":
     "Référence copiée. Collez-la dans la recherche du projet.",

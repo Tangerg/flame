@@ -84,13 +84,13 @@ export function SkillCatalogControls({
                 placeholder={t("search.placeholder")}
                 onChange={(event) => onSearch(event.target.value)}
               />
-              <SearchField.ClearButton aria-label={t("search.clear")} />
+              <SearchField.ClearButton aria-label={t("common.clearSearch")} />
             </SearchField.Group>
           </SearchField>
         }
         actions={
           <Tooltip.Button
-            aria-label={t("refresh")}
+            aria-label={t("common.refresh")}
             disabled={busy}
             onClick={onRefresh}
             variant="ghost"

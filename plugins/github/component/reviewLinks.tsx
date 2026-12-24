@@ -191,7 +191,7 @@ export function ProjectReviewLinks({
               disabled={original !== undefined}
               variant="ghost"
             >
-              {t("linksCancel")}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
@@ -199,7 +199,7 @@ export function ProjectReviewLinks({
               variant="ghost"
               isPending={original?.state === "active"}
             >
-              {t("linksSave")}
+              {t("common.save")}
             </Button>
           </FormActions>
         </form>

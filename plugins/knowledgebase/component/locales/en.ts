@@ -2,7 +2,6 @@ export const en = {
   title: "Project research",
   loading: "Reading project…",
   chooseProject: "Open a Project to read its materials and conclusions.",
-  refresh: "Refresh",
   recover: "Recover original command",
   materials: "Materials",
   file: "Text file (.txt or .md)",
@@ -10,8 +9,6 @@ export const en = {
   import: "Import material",
   replace: "Replace this material",
   page: "Page {{page}} of {{total}}",
-  previous: "Previous page",
-  next: "Next page",
   first: "First line",
   last: "Last line",
   cite: "Cite these lines",
@@ -59,7 +56,8 @@ export const en = {
   inboxProjects: "Project review",
   inboxEmpty: "Nothing needs attention.",
   inboxChecking: "Checking for work that needs attention…",
-  inboxCheckIncomplete: "The inbox check is incomplete. Some items may be missing.",
+  inboxCheckIncomplete:
+    "The inbox check is incomplete. Some items may be missing.",
   inboxErrorDetails: "Error details",
   inboxNoProjects: "No projects to review.",
   inboxUnconfirmed: "External effects unconfirmed",
@@ -73,5 +71,4 @@ export const en = {
   inboxFailed: "Run failed",
   inboxTimedOut: "Run timed out",
   inboxLost: "Run outcome lost",
-  inboxSessionMissing: "The original Session is unavailable.",
 } as const;

@@ -2,7 +2,6 @@ export const fr = {
   title: "Recherche du projet",
   loading: "Lecture du projet…",
   chooseProject: "Ouvrez un projet pour lire ses documents et conclusions.",
-  refresh: "Actualiser",
   recover: "Récupérer la commande d’origine",
   materials: "Documents",
   file: "Fichier texte (.txt ou .md)",
@@ -10,8 +9,6 @@ export const fr = {
   import: "Importer le document",
   replace: "Remplacer ce document",
   page: "Page {{page}} sur {{total}}",
-  previous: "Page précédente",
-  next: "Page suivante",
   first: "Première ligne",
   last: "Dernière ligne",
   cite: "Citer ces lignes",
@@ -26,7 +23,8 @@ export const fr = {
   reason: "Motif d’acceptation",
   remove: "Retirer la citation",
   accept: "Accepter la conclusion",
-  tooLarge: "L’importation de texte accepte jusqu’à {{limit}} points de code Unicode.",
+  tooLarge:
+    "L’importation de texte accepte jusqu’à {{limit}} points de code Unicode.",
   move: "Déplacer le document",
   targetProject: "Projet de destination",
   pdfImport: "Importer un PDF rendu",
@@ -59,7 +57,8 @@ export const fr = {
   inboxProjects: "Vérification des projets",
   inboxEmpty: "Aucune action requise.",
   inboxChecking: "Recherche des éléments nécessitant une action…",
-  inboxCheckIncomplete: "La vérification de la boîte de réception est incomplète. Certains éléments peuvent manquer.",
+  inboxCheckIncomplete:
+    "La vérification de la boîte de réception est incomplète. Certains éléments peuvent manquer.",
   inboxErrorDetails: "Détails de l’erreur",
   inboxNoProjects: "Aucun projet à examiner.",
   inboxUnconfirmed: "Effets externes non confirmés",
@@ -73,5 +72,4 @@ export const fr = {
   inboxFailed: "Échec de l’exécution",
   inboxTimedOut: "Délai d’exécution dépassé",
   inboxLost: "Résultat de l’exécution perdu",
-  inboxSessionMissing: "La session d’origine est indisponible.",
 } as const;

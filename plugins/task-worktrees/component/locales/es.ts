@@ -5,26 +5,22 @@ export const es: Record<string, string> = {
   allWorktrees: "Todos los repositorios",
   noCurrentRepository:
     "El espacio de trabajo actual no tiene un repositorio Git.",
-  worktreesLoading: "Leyendo los árboles de trabajo…",
+  "read.failed": "No se pudieron leer los árboles de trabajo.",
   emptyTitle: "Aún no hay árboles de trabajo",
   emptyHint:
     "Un árbol de trabajo da a una tarea su propia copia del repositorio, y sus cambios quedan aparte hasta que los traigas.",
   emptySource: "Este repositorio no tiene árboles de trabajo",
-  retry: "Reintentar",
   create: "Nuevo árbol de trabajo",
   creating: "Creando un árbol de trabajo…",
   createConfirm: "Crear",
   sourceField: "Carpeta del repositorio",
   baseField: "Rama o commit de base",
   setupField: "Comando de preparación (opcional)",
-  cancel: "Cancelar",
-  close: "Cerrar",
   notRepository: "Esta carpeta no es un repositorio Git.",
   baseUnknown:
     "Usa la carpeta raíz del repositorio y una rama o un commit que exista en él.",
   setupForbidden:
     "Este equipo no puede ejecutar el comando de preparación en un entorno aislado. Déjalo vacío y prepara el árbol en una sesión.",
-  untitled: "Sesión sin título",
   unused: "Árbol de trabajo sin usar",
   unnamed: "Árbol de trabajo {{id}}",
   basedOn: "Basado en {{commit}}",
@@ -46,13 +42,12 @@ export const es: Record<string, string> = {
   "about.missing":
     "La carpeta ya no existe o hay otra cosa en su lugar. Libera el árbol de trabajo para borrar su registro.",
   back: "Volver a los árboles de trabajo",
-  open: "Abrir sesión",
   start: "Iniciar una sesión",
+  sessionFailed: "No se pudo abrir la sesión.",
   changes: "Cambios",
   destination: "Se prepararán en {{repository}}, en la rama {{branch}}.",
   destinationDetached:
     "Se prepararán en {{repository}}, que no tiene ninguna rama activa.",
-  previewLoading: "Leyendo los cambios…",
   previewRefresh: "Comprobar de nuevo",
   previewStale:
     "El árbol de trabajo o su repositorio cambió después de leer esto. Compruébalo de nuevo antes de preparar los cambios.",
@@ -74,8 +69,6 @@ export const es: Record<string, string> = {
   layout: "Vista de diferencias",
   unified: "Unificada",
   split: "Dividida",
-  wrap: "Activar ajuste de línea",
-  unwrap: "Desactivar ajuste de línea",
   setup: "Preparación",
   setupExit: "El comando terminó con el código de salida {{code}}.",
   setupStopped: "El comando no llegó a terminar.",
@@ -92,7 +85,5 @@ export const es: Record<string, string> = {
     "Este árbol de trabajo aún tiene sesiones, o archivos que no están en su commit de base. Elimínalos primero.",
   releaseMoved:
     "Este árbol de trabajo tiene commits propios o su carpeta se ha movido. Guarda lo que necesites y elimínalo con Git.",
-  unconfirmed: "Se desconoce el resultado del último comando.",
-  recover: "Comprobar el resultado",
   failed: "La operación con el árbol de trabajo ha fallado.",
 };

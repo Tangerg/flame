@@ -122,7 +122,7 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
       sessionSearchCatalog(
         snapshot.sessions,
         snapshot.workspaces,
-        t("untitled"),
+        t("common.untitledSession"),
       ),
     [snapshot, t],
   );
@@ -224,12 +224,12 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
           size="sm"
           isPending={catalog?.failure?.retrying}
         >
-          {t("retry")}
+          {t("common.retry")}
         </Button>
       </div>
       {problem.detail && (
         <details>
-          <summary>{t("details")}</summary>
+          <summary>{t("common.technicalDetails")}</summary>
           <p style={styles.failureDetails}>{problem.detail}</p>
         </details>
       )}
@@ -255,7 +255,7 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
       feedback={
         snapshot
           ? undefined
-          : (problemView ?? <p role="status">{t("loading")}</p>)
+          : (problemView ?? <p role="status">{t("common.loading")}</p>)
       }
       options={(query) =>
         (search?.matches(query) ?? []).map(

@@ -3,15 +3,11 @@ import type { en } from "./en";
 export const ja = {
   "panel.title": "成果物",
   "panel.controls": "成果物の操作",
-  refresh: "更新",
-  reading: "読み込み中…",
   previous: "前へ",
   next: "次へ",
-  cancel: "キャンセル",
   yes: "はい",
   no: "いいえ",
   notRecorded: "未記録",
-  "search.clear": "検索をクリア",
   "format.docx": "Word 文書 · DOCX",
   "format.xlsx": "ブック · XLSX",
   "format.pptx": "プレゼンテーション · PPTX",
@@ -137,7 +133,6 @@ export const ja = {
     "画像はこの版の PDF から生成されています。各ページを確認してから観察結果を記録してください。",
   "preview.navigation": "プレビューページ移動",
   "preview.pageLabel": "プレビューページ",
-  "preview.page": "{{page}} ページ",
   "preview.loading": "照合済みページ画像を読み込み中…",
   "preview.imageFailed": "ページ画像をデコードできません。",
   "preview.empty": "このレンダリングにプレビューはありません。",
@@ -231,9 +226,6 @@ export const ja = {
     "取り消しを確認できませんでした。操作の結果はまだ確認できていません。",
   "command.recoveryFailed": "復旧後も結果を確認できませんでした。",
   "command.details": "操作の詳細",
-  "command.copyDetails": "詳細をコピー",
-  "command.wrapDetails": "詳細を折り返す",
-  "command.unwrapDetails": "詳細の折り返しを解除",
   "command.running": "確認を待っています…",
   "command.unknown": "結果未確認",
   "command.help":
@@ -246,12 +238,6 @@ export const ja = {
     "Office 文書と PDF をレンダリングするには、このインストールの設定でエンジンを構成してください。",
   "capabilities.engines": "設定済みエンジンのパス",
   "capabilities.limits": "インストール済み上限",
-  "image.view": "画像を表示",
-  "image.close": "画像プレビューを閉じる",
-  "image.fit": "全体を表示",
-  "image.zoomIn": "画像を拡大",
-  "image.zoomOut": "画像を縮小",
-  "image.description": "画像の説明",
   "sheets.title": "ブック編集",
   "sheets.help":
     "セルを選んで入力すると変更できます。変更は保存して新しいリビジョンにするまでローカルの下書きに残ります。",
@@ -303,7 +289,6 @@ export const ja = {
   "slides.help":
     "スライドの要素を直接移動・サイズ変更・編集できます。変更は保存して新しいリビジョンにするまでローカルの下書きに残ります。",
   "slides.loading": "スライドを読み込み中…",
-  "draft.retry": "再試行",
   "draft.historical":
     "これは以前のリビジョンです。編集するには現在のリビジョンを開いてください。",
   "draft.newer":
@@ -420,7 +405,6 @@ export const ja = {
   "draft.title": "下書き",
   "draft.clean": "未保存の変更はありません",
   "draft.unsaved": "未保存の変更：{{count}}",
-  "draft.saving": "保存中…",
   "draft.undo": "元に戻す",
   "draft.discard": "下書きを破棄",
   "draft.save": "新しいリビジョンとして保存",
@@ -502,7 +486,7 @@ export const ja = {
   "handoff.handed":
     "メッセージに追加しました。依頼内容を添えて送信してください。",
   "handoff.stale":
-    "会話が切り替わったため、参照は追加されませんでした。もう一度お試しください。",
+    "セッションが切り替わったため、参照は追加されませんでした。もう一度お試しください。",
   "research.copySource": "調査参照をコピー",
   "research.sourceCopied":
     "参照をコピーしました。プロジェクト調査に貼り付けてください。",

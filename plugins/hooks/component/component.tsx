@@ -18,9 +18,8 @@ import {
   Button,
   EmptyState,
   ListRow,
-  Metadata,
+  Notice,
   PanelSection,
-  RecordBody,
   RecordGroup,
   RecordHeading,
   RecordMeta,
@@ -45,9 +44,11 @@ type Read = {
 };
 // One trust command at a time; an unknown settlement keeps its original
 // command until a check through the same idempotency key settles it.
-type Command =
-  | { phase: "running"; original: MutationPromise<HookCatalog> }
-  | { phase: "unknown"; original: MutationPromise<HookCatalog>; error: string };
+type Command = {
+  original: MutationPromise<HookCatalog>;
+  running: boolean;
+  unknown?: string;
+};
 const literal = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 
 export function Hooks({ context, locale }: PluginComponentProps) {
@@ -134,20 +135,21 @@ export function Hooks({ context, locale }: PluginComponentProps) {
     else void refresh(read.accepted.workspaceId);
   }
 
-  async function observe(
-    original: MutationPromise<HookCatalog>,
-    settlement: () => Promise<HookCatalog>,
-  ) {
-    setCommand({ phase: "running", original });
+  async function observe(command: Command, settlement: Promise<HookCatalog>) {
+    setCommand(command);
     try {
-      await settlement();
+      await settlement;
       if (context.signal.aborted) return;
       setCommand(undefined);
       if (read.accepted) await refresh(read.accepted.workspaceId);
     } catch (error) {
       if (context.signal.aborted) return;
       if (mutationSettlementIsUnknown(error))
-        setCommand({ phase: "unknown", original, error: failureText(error) });
+        setCommand({
+          original: command.original,
+          running: false,
+          unknown: failureText(error),
+        });
       else {
         setCommand(undefined);
         setCommandError(failureText(error));
@@ -166,54 +168,48 @@ export function Hooks({ context, locale }: PluginComponentProps) {
           trusted,
         }),
       );
-      void observe(original, () => original);
+      void observe({ original, running: true }, original);
     } catch (error) {
       setCommandError(failureText(error));
     }
   }
+  function check(command: Command) {
+    void observe(
+      { ...command, running: true },
+      context.track(() => command.original.retry({ signal: context.signal })),
+    );
+  }
   const snapshot = read.accepted?.result;
+  const readError = read.error ?? observationError;
   return (
     <>
-      {read.loading && !snapshot && <p role="status">{t("reading")}</p>}
-      {read.error && (
-        <div role="alert">
-          <RecordBody>{read.error}</RecordBody>
-          {snapshot && <Metadata>{t("read.retained")}</Metadata>}
-          <Button onClick={retry} variant="ghost">
-            {t("retry")}
-          </Button>
-        </div>
-      )}
-      {observationError && (
-        <div role="alert">
-          <RecordBody>{observationError}</RecordBody>
-          <Button onClick={retry} variant="ghost">
-            {t("retry")}
-          </Button>
-        </div>
+      {read.loading && !snapshot && <p role="status">{t("common.loading")}</p>}
+      {readError && (
+        <Notice
+          status="danger"
+          title={t(snapshot ? "common.outOfDate" : "read.failed")}
+          action={{ label: t("common.retry"), onClick: retry }}
+        >
+          {readError}
+        </Notice>
       )}
       {commandError && (
-        <p role="alert">
-          {t("error.trust")} {commandError}
-        </p>
+        <Notice status="danger" title={t("error.trust")}>
+          {commandError}
+        </Notice>
       )}
-      {command?.phase === "unknown" && (
-        <div role="alert">
-          <RecordBody>{t("command.uncertain")}</RecordBody>
-          <RecordBody>{command.error}</RecordBody>
-          <Button
-            onClick={() =>
-              void observe(command.original, () =>
-                context.track(() =>
-                  command.original.retry({ signal: context.signal }),
-                ),
-              )
-            }
-            variant="ghost"
-          >
-            {t("command.reconcile")}
-          </Button>
-        </div>
+      {command?.unknown && (
+        <Notice
+          status="warning"
+          title={t("common.commandUnknown")}
+          action={{
+            label: t("common.checkResult"),
+            onClick: () => check(command),
+            isPending: command.running,
+          }}
+        >
+          {command.unknown}
+        </Notice>
       )}
       {snapshot &&
         (snapshot.items.length ? (
@@ -225,7 +221,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
               actions={
                 index === 0 && (
                   <Tooltip.Button
-                    aria-label={t("refresh")}
+                    aria-label={t("common.refresh")}
                     onClick={retry}
                     variant="ghost"
                     isIconOnly
@@ -239,9 +235,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
               <RecordGroup
                 variant="list"
                 aria-busy={
-                  group.scope === "repository"
-                    ? command?.phase === "running"
-                    : undefined
+                  group.scope === "repository" ? command?.running : undefined
                 }
               >
                 {snapshot.root &&
@@ -283,7 +277,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
                 variant="tertiary"
                 isPending={read.loading}
               >
-                {t("refresh")}
+                {t("common.refresh")}
               </Button>
             }
           />

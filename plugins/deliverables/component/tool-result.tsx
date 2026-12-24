@@ -84,7 +84,7 @@ export function DeliverableResult({
               : `${format} · ${t(viewed ? "viewed.done" : "viewed.pending")}`
             : current
               ? t("link.descriptionUnavailable")
-              : t("reading")
+              : t("common.loading")
         }
         actions={
           views && (

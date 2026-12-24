@@ -1,10 +1,7 @@
 export const en = {
-  previousPage: "Previous page",
-  nextPage: "Next page",
   title: "Background work",
   chooseProject: "Open Background work from a project.",
   loading: "Loading background work…",
-  refresh: "Refresh",
   settings: "Background settings",
   usage:
     "{{active}} / {{maxActive}} active · {{daily}} / {{maxDaily}} accepted today (UTC)",
@@ -12,12 +9,9 @@ export const en = {
   pause: "Pause new background runs",
   maxActive: "Concurrent runs",
   maxDaily: "Daily run limit",
-  cancel: "Cancel",
-  save: "Save",
   recover: "Recover original save",
   recent: "Recent runs",
   project: "Project ID {{id}}",
   loadFailed: "Unable to load background work.",
   saveFailed: "Unable to save background settings.",
-  sessionUnavailable: "The original conversation is no longer available.",
 };

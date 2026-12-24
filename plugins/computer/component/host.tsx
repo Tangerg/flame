@@ -200,7 +200,7 @@ export function TechnicalDetails({
     <Disclosure>
       <Disclosure.Heading>
         <Disclosure.Trigger>
-          {t("details.title")}
+          {t("common.technicalDetails")}
           <Disclosure.Indicator />
         </Disclosure.Trigger>
       </Disclosure.Heading>

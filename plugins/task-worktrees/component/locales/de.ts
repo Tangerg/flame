@@ -5,26 +5,22 @@ export const de: Record<string, string> = {
   allWorktrees: "Alle Repositorys",
   noCurrentRepository:
     "Der aktuelle Arbeitsbereich enthält kein Git-Repository.",
-  worktreesLoading: "Aufgaben-Worktrees werden gelesen…",
+  "read.failed": "Die Worktrees konnten nicht gelesen werden.",
   emptyTitle: "Noch keine Worktrees",
   emptyHint:
     "Ein Worktree gibt einer Aufgabe eine eigene Kopie des Repositorys. Ihre Änderungen bleiben getrennt, bis du sie übernimmst.",
   emptySource: "Dieses Repository hat keine Worktrees",
-  retry: "Erneut versuchen",
   create: "Neuer Worktree",
   creating: "Worktree wird erstellt…",
   createConfirm: "Erstellen",
   sourceField: "Ordner des Repositorys",
   baseField: "Basis-Branch oder -Commit",
   setupField: "Einrichtungsbefehl (optional)",
-  cancel: "Abbrechen",
-  close: "Schließen",
   notRepository: "Dieser Ordner ist kein Git-Repository.",
   baseUnknown:
     "Gib den Stammordner des Repositorys und einen dort vorhandenen Branch oder Commit an.",
   setupForbidden:
     "Dieser Computer kann den Einrichtungsbefehl nicht in einer Sandbox ausführen. Lass ihn leer und richte den Worktree in einer Sitzung ein.",
-  untitled: "Sitzung ohne Titel",
   unused: "Unbenutzter Worktree",
   unnamed: "Worktree {{id}}",
   basedOn: "Basiert auf {{commit}}",
@@ -46,14 +42,13 @@ export const de: Record<string, string> = {
   "about.missing":
     "Der Ordner ist verschwunden oder etwas anderes liegt an seiner Stelle. Gib den Worktree frei, um den Eintrag zu entfernen.",
   back: "Zurück zu den Worktrees",
-  open: "Sitzung öffnen",
   start: "Sitzung starten",
+  sessionFailed: "Die Sitzung konnte nicht geöffnet werden.",
   changes: "Änderungen",
   destination:
     "Sie werden in {{repository}} auf dem Branch {{branch}} vorgemerkt.",
   destinationDetached:
     "Sie werden in {{repository}} vorgemerkt, wo kein Branch ausgecheckt ist.",
-  previewLoading: "Änderungen werden gelesen…",
   previewRefresh: "Erneut prüfen",
   previewStale:
     "Der Worktree oder sein Repository hat sich seit dem Lesen geändert. Prüfe erneut, bevor du vormerkst.",
@@ -75,8 +70,6 @@ export const de: Record<string, string> = {
   layout: "Diff-Layout",
   unified: "Einheitlich",
   split: "Nebeneinander",
-  wrap: "Zeilenumbruch aktivieren",
-  unwrap: "Zeilenumbruch deaktivieren",
   setup: "Einrichtung",
   setupExit: "Der Befehl endete mit dem Exit-Code {{code}}.",
   setupStopped: "Der Befehl lief nicht bis zum Ende.",
@@ -93,7 +86,5 @@ export const de: Record<string, string> = {
     "Dieser Worktree hat noch Sitzungen oder Dateien, die im Basis-Commit fehlen. Lösche sie zuerst.",
   releaseMoved:
     "Dieser Worktree hat eigene Commits oder sein Ordner wurde verschoben. Sichere, was du brauchst, und entferne ihn dann mit Git.",
-  unconfirmed: "Das Ergebnis des letzten Befehls ist unbekannt.",
-  recover: "Ergebnis prüfen",
   failed: "Der Worktree-Vorgang ist fehlgeschlagen.",
 };

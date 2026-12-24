@@ -2,7 +2,6 @@ export const ja = {
   title: "プロジェクト調査",
   loading: "プロジェクトを読み込み中…",
   chooseProject: "プロジェクトを開いて資料と結論を確認してください。",
-  refresh: "更新",
   recover: "元のコマンドを復元",
   materials: "資料",
   file: "テキストファイル（.txt または .md）",
@@ -10,8 +9,6 @@ export const ja = {
   import: "資料を取り込む",
   replace: "この資料を差し替える",
   page: "{{total}} ページ中 {{page}} ページ",
-  previous: "前のページ",
-  next: "次のページ",
   first: "開始行",
   last: "終了行",
   cite: "この範囲を引用",
@@ -26,7 +23,8 @@ export const ja = {
   reason: "採用理由",
   remove: "引用を削除",
   accept: "結論を採用",
-  tooLarge: "テキストのインポートは Unicode コードポイント {{limit}} 個までです。",
+  tooLarge:
+    "テキストのインポートは Unicode コードポイント {{limit}} 個までです。",
   move: "資料を移動",
   targetProject: "移動先のプロジェクト",
   pdfImport: "レンダリング済み PDF を取り込む",
@@ -59,7 +57,8 @@ export const ja = {
   inboxProjects: "プロジェクトの再確認",
   inboxEmpty: "対応が必要な項目はありません。",
   inboxChecking: "対応が必要な項目を確認しています…",
-  inboxCheckIncomplete: "受信トレイの確認が完了していません。未表示の項目がある可能性があります。",
+  inboxCheckIncomplete:
+    "受信トレイの確認が完了していません。未表示の項目がある可能性があります。",
   inboxErrorDetails: "エラーの詳細",
   inboxNoProjects: "確認するプロジェクトはありません。",
   inboxUnconfirmed: "外部操作の結果は未確認です",
@@ -73,5 +72,4 @@ export const ja = {
   inboxFailed: "実行に失敗",
   inboxTimedOut: "実行がタイムアウト",
   inboxLost: "実行結果が失われました",
-  inboxSessionMissing: "元のセッションを開けません。",
 } as const;

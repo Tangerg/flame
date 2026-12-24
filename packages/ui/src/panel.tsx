@@ -122,10 +122,12 @@ const styles = stylex.create({
     minHeight: 0,
     overflowY: "auto",
     overscrollBehaviorY: "contain",
-    // The scroller reaches into the gutter by the row bleed so bleeding fills
-    // (list rows, hanging fields) are not clipped at the text edge.
+    // The scroller reaches out so that bleeding fills (list rows, hanging fields)
+    // at the text edge, and rings on the first and last line, are not clipped.
     marginInline: `calc(-1 * ${space.s3})`,
     paddingInline: space.s3,
+    marginBlock: `calc(-1 * ${space.s1})`,
+    paddingBlock: space.s1,
   },
   actions: {
     display: "flex",

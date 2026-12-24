@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { companion } from "@flame/brand-assets";
+import { codeLabels, createTranslator, imageLabels } from "@flame/component-sdk";
 import { Callout, CodeBlock, EvidenceImage, ImageViewport, type CalloutKind } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
@@ -35,7 +36,7 @@ export function CodeExample({ variant, locale }: LabExampleProps) {
       label={copy.exampleCode}
       language="typescript"
       caption="preview.ts"
-      labels={{ copy: copy.copyCode, copied: copy.copied, wrap: copy.wrap, unwrap: copy.unwrap }}
+      labels={codeLabels(createTranslator({}, locale))}
     >
       {variant === views.long.id ? LONG_CODE : SHORT_CODE}
     </CodeBlock>
@@ -53,14 +54,7 @@ export function CalloutExample({ variant, locale }: LabExampleProps) {
 
 export function ImageExample({ variant, locale }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const labels = {
-    fit: locale === "en" ? "Fit image" : "适应窗口",
-    zoomIn: copy.zoomIn,
-    zoomOut: copy.zoomOut,
-    view: copy.viewImage,
-    close: copy.close,
-    description: copy.imageDescription,
-  };
+  const labels = imageLabels(createTranslator({}, locale));
   if (variant === views.viewport.id)
     return (
       <div {...stylex.props(styles.image)}>

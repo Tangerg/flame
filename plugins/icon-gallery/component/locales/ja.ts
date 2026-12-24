@@ -3,7 +3,6 @@ export const ja: Record<string, string> = {
   "filters.label": "アイコンの絞り込み",
   "filter.label": "アイコンを絞り込む",
   "filter.placeholder": "名前またはカテゴリ",
-  "filter.clear": "絞り込みをクリア",
   "category.label": "アイコンのカテゴリ",
   "category.all": "すべてのカテゴリ",
   counts: "{{total}} 個中 {{visible}} 個のアイコン",

@@ -130,7 +130,7 @@ function ComponentCommandRow({
         <Button
           disabled={operations.signal.aborted || checking}
           onClick={() => void inspect()}
-          variant="secondary"
+          variant="tertiary"
           size="sm"
         >
           {t("packages.providers.reconcile")}
@@ -271,7 +271,7 @@ export function PendingCommands({
                         handoffFocus(event.currentTarget, panel.current);
                         void commands.observe(idempotencyKey, "recover");
                       }}
-                      variant="secondary"
+                      variant="tertiary"
                       size="sm"
                     >
                       {t("packages.commands.recover")}

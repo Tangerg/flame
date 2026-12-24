@@ -4,25 +4,16 @@ import {
   type PluginComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
-import {
-  asSessionId,
-  type ExportFormat,
-  type RestorePreview,
-} from "@flame/runtime-client";
-import { AlertDialog, Button } from "@flame/ui";
+import { asSessionId, type ExportFormat } from "@flame/runtime-client";
+import { AlertDialog, Button, Facts, Notice } from "@flame/ui";
 import { catalogs } from "./catalogs";
 import {
   createSessionImport,
   type ImportChoice,
-  type OriginalImport,
+  type ImportProposal,
 } from "./importSession";
 
-type Review = {
-  review: RestorePreview;
-  workspace: string;
-  originals: readonly OriginalImport[];
-  decide: (choice: ImportChoice) => void;
-};
+type Review = ImportProposal & { decide: (choice: ImportChoice) => void };
 
 async function saveSessionExport(
   context: WorkbenchContext,
@@ -67,7 +58,7 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
   const cancel = useRef<HTMLButtonElement>(null);
   const [importSession] = useState(() =>
     createSessionImport(
-      (review, workspace, signal, originals) =>
+      (proposal, signal) =>
         new Promise((resolve) => {
           signal.throwIfAborted();
           const stop = () => decide("cancel");
@@ -77,7 +68,7 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
             resolve(accepted);
           };
           signal.addEventListener("abort", stop, { once: true });
-          setPending({ review, workspace, decide, originals });
+          setPending({ ...proposal, decide });
         }),
     ),
   );
@@ -108,7 +99,7 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
     };
   }, [context, importSession, t]);
   if (!pending) return null;
-  const { review, workspace, decide } = pending;
+  const { title, folder, review, originals, decide } = pending;
   const replacing = review.existing !== undefined;
   return (
     <AlertDialog
@@ -123,45 +114,50 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
             <AlertDialog.Header>
               {replacing && <AlertDialog.Icon status="danger" />}
               <AlertDialog.Heading>
-                {t(replacing ? "import.replace" : "import.create")}
+                {t(replacing ? "import.replaceTitle" : "import.createTitle", {
+                  title,
+                })}
               </AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
-              <AlertDialog.Description>
-                {t("import.review", {
-                  id: review.sessionId,
-                  workspace,
-                  roots: String(review.roots),
-                  items: String(review.items),
-                  effects: String(review.unresolved.length),
-                })}
-                {review.existing &&
-                  " " +
-                    t("import.overwrite", {
-                      history: review.existing.historyId,
-                    })}
-              </AlertDialog.Description>
+              {replacing && (
+                <AlertDialog.Description>
+                  {t("import.overwrite")}
+                </AlertDialog.Description>
+              )}
+              <Facts
+                layout="rows"
+                values={[
+                  [t("import.folder"), folder],
+                  [t("kind.run"), review.roots],
+                  [t("import.items"), review.items],
+                  [t("import.unresolved"), review.unresolved.length || null],
+                ]}
+              />
+              {originals.map((original) => (
+                <Notice
+                  key={original.id}
+                  status="warning"
+                  title={t(`import.unsettled.${original.mode}`)}
+                  action={{
+                    label: t("common.checkResult"),
+                    onClick: () => decide({ original: original.id }),
+                  }}
+                />
+              ))}
+              {review.blockedBy.map((reason) => (
+                <Notice key={reason} status="warning">
+                  {t(`import.blocked.${reason}`)}
+                </Notice>
+              ))}
             </AlertDialog.Body>
-            {pending.originals.map((original) => (
-              <Button
-                variant="secondary"
-                key={original.id}
-                onClick={() => decide({ original: original.id })}
-              >
-                {t("import.resume")} ·{" "}
-                {original.mode === "replace"
-                  ? t("import.replace")
-                  : t("import.create")}{" "}
-                · {original.historyId ?? original.id}
-              </Button>
-            ))}
             <AlertDialog.Footer>
               <Button
                 ref={cancel}
                 variant="tertiary"
                 onClick={() => decide("cancel")}
               >
-                {t("import.cancel")}
+                {t("common.cancel")}
               </Button>
               <Button
                 variant={replacing ? "danger" : "primary"}

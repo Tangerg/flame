@@ -1,4 +1,4 @@
-import type { PluginFailure, PROBLEM_CODES } from "@flame/runtime-client/wire";
+import type { PluginFailure, PROBLEM_CODES, Source } from "@flame/runtime-client/wire";
 
 // A recorded response throws this to answer with a refusal instead of a result.
 export class VisualRefusal extends Error {
@@ -12,6 +12,13 @@ export class VisualRefusal extends Error {
     super(message);
   }
 }
+
+/** Answers for one plugin's backend, whose refusals carry its own codes. */
+export const visualPluginRefusal =
+  (source: Source) =>
+  (code: string, message: string, operation: string): never => {
+    throw new VisualRefusal("plugin_refused", message, true, { code, message, operation, source });
+  };
 
 // The command took effect, but the client never hears of it until it looks the command up.
 export class VisualLostReply extends Error {

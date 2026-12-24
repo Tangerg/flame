@@ -104,7 +104,6 @@ export const fr = {
     "Le résultat est non confirmé. Retrouvez cette commande d’origine sans répéter ses actions.",
   "command.recover": "Vérifier le résultat d’origine",
   "command.accepted": "{{action}} : la commande d’origine est terminée.",
-  "details.title": "Détails techniques",
   "receipts.full":
     "Le journal est plein. Les nouvelles opérations sur l’ordinateur sont bloquées. Consultez les résultats récents ci-dessous.",
   "receipts.limited":
@@ -129,11 +128,7 @@ export const fr = {
   "history.settled": "Résultat enregistré",
   "history.unknown": "Non confirmé",
   "history.pages": "Pages de résultats",
-  "history.previous": "Page précédente",
-  "history.next": "Page suivante",
   "source.copy": "Copier le texte source",
-  "source.wrap": "Activer le retour à la ligne",
-  "source.unwrap": "Désactiver le retour à la ligne",
   "result.refresh": "Actualiser le résultat original",
   "result.stale": "Les éléments conservés peuvent être obsolètes.",
   "result.title": "Opération d’origine inspectée",
@@ -141,12 +136,6 @@ export const fr = {
   "result.image": "Image capturée {{number}}",
   "result.imageUnavailable":
     "Cette image enregistrée n’a pas pu être affichée.",
-  "image.view": "Voir l’image",
-  "image.close": "Fermer l’image",
-  "image.fit": "Ajuster l’image",
-  "image.zoomIn": "Zoom avant",
-  "image.zoomOut": "Zoom arrière",
-  "image.description": "Description de l’image",
   "result.audio": "Audio capturé {{number}}",
   "result.captured": "Image enregistrée, pas un bureau en direct.",
   "result.resource": "Ressource enregistrée",

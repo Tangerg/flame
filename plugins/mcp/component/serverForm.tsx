@@ -47,8 +47,8 @@ interface Props {
 }
 
 function saveLabel(t: Translate, saving: boolean, isEdit: boolean): string {
-  if (saving) return t("mcp.saving");
-  return isEdit ? t("mcp.save") : t("mcp.add");
+  if (saving) return t("common.saving");
+  return isEdit ? t("common.save") : t("mcp.add");
 }
 
 // Each transport edits its own fields; stored secrets stay masked until replaced.
@@ -267,7 +267,7 @@ export function ServerForm({
         </FormRow>
 
         <FormActions
-          label={t(isEdit ? "mcp.save" : "mcp.add")}
+          label={t(isEdit ? "common.save" : "mcp.add")}
           auxiliaryAction={
             isEdit && (
               <Button
@@ -276,7 +276,7 @@ export function ServerForm({
                 variant="danger-soft"
                 size="sm"
               >
-                {t("mcp.delete")}
+                {t("common.delete")}
               </Button>
             )
           }
@@ -351,7 +351,7 @@ export function ServerForm({
                     variant="danger"
                     isPending={saving}
                   >
-                    {t("mcp.delete")}
+                    {t("common.delete")}
                   </Button>
                 </AlertDialog.Footer>
               </AlertDialog.Dialog>

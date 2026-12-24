@@ -5,6 +5,7 @@ import ReactMarkdown, {
 } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
+  codeLabels,
   type FileComponentProps,
   type Translate,
   useTranslator,
@@ -98,11 +99,7 @@ function markdownComponents(t: Translate): Components {
             if (body && position)
               markQuoteLine(body, position.start.line, position.end.line);
           }}
-          labels={{
-            copy: t("code.copy"),
-            wrap: t("code.wrap"),
-            unwrap: t("code.unwrap"),
-          }}
+          labels={codeLabels(t)}
         >
           {String(child.props.children ?? "").replace(/\n$/, "")}
         </CodeBlock>

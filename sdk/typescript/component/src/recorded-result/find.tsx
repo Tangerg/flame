@@ -111,7 +111,7 @@ export function FindField({
                 }
               }}
             />
-            <SearchField.ClearButton aria-label={t("find.clear")} />
+            <SearchField.ClearButton aria-label={t("common.clearSearch")} />
           </SearchField.Group>
         </SearchField>
       </div>

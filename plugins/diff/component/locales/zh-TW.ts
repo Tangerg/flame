@@ -1,8 +1,6 @@
 export const zhTW: Record<string, string> = {
   "panel.title": "變更",
   more: "更多",
-  refresh: "重新整理",
-  retry: "重試",
   wrap: "自動換行",
   empty: "沒有變更",
   "mode.label": "比較範圍",
@@ -32,8 +30,6 @@ export const zhTW: Record<string, string> = {
   "file.renamed": "原名",
   "file.unchanged": "{{path}} 沒有變更。",
   "comment.add": "留言",
-  "comment.save": "儲存",
-  "comment.cancel": "取消",
   "comment.remove": "刪除留言",
   "comment.file": "對此檔案留言",
   "comment.placeholder": "想怎麼改？",

@@ -75,7 +75,8 @@ the surrounding gutter so their marks align with the text. Set
 
 Wrap the fields in a `form` whose primary action is the submit button, so
 Enter saves. In a dialog the way out comes first as a `tertiary` button,
-beside one `primary` or `danger` action.
+beside one `primary` or `danger` action. A view has one `primary` action as
+well. Its other actions are `tertiary`, or `ghost` in a toolbar or a row.
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the

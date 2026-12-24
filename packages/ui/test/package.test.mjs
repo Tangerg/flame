@@ -63,7 +63,7 @@ assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
 assert.equal(providerDisplayName('openai-compatible'), 'OpenAI-compatible');
 assert.equal(providerDisplayName('local-gateway'), 'Local-gateway');
 function Visibility() { return h('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
-const imageLabels = {fit: 'Fit image', view: 'View image', close: 'Close image preview', description: 'Image description', zoomIn: 'Zoom in image', zoomOut: 'Zoom out image'};
+const imageLabels = {fit: 'Fit image', actualSize: 'Center at actual size', view: 'View image', close: 'Close image preview', description: 'Image description', zoomIn: 'Zoom in image', zoomOut: 'Zoom out image'};
 console.log(renderToStaticMarkup(h(EvidenceImage, {src: 'captured-page.png', alt: 'Captured page', labels: imageLabels})));
 console.log(renderToStaticMarkup(h(ImageViewport, {image: {src: 'captured-page.png', alt: 'Captured page'}, label: 'Expanded captured page', labels: imageLabels})));
 console.log(renderToStaticMarkup(h(CalloutLabelsProvider, {labels: {note: '宿主说明', tip: 'Host tip', important: 'Host important', warning: 'Host warning', caution: 'Host caution'}}, h(Callout, {kind: 'note'}, 'Independent Callout body'))));

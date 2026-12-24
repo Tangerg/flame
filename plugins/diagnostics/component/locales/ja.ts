@@ -1,15 +1,12 @@
 export const ja: Record<string, string> = {
   "panel.title": "クライアント診断",
   "controls.label": "診断コントロール",
-  refresh: "更新",
   clear: "トレース、メトリクス、ログを消去",
   "read.failed": "記録を読み取れませんでした。",
   "clear.failed": "記録を消去できませんでした。",
-  stale: "最後に読み取れた内容を表示しています。",
   empty: "まだ記録はありません",
   "search.label": "トレース、メトリクス、ログを検索",
   "search.placeholder": "名前、本文、ID で検索",
-  "search.clear": "検索をクリア",
   "search.empty": "一致する記録はありません",
   "signal.label": "テレメトリ信号",
   "signal.spans": "トレース",
@@ -31,7 +28,4 @@ export const ja: Record<string, string> = {
   "metric.p95": "p95",
   "metric.sum": "合計",
   "raw.title": "生の記録",
-  "code.copy": "コードをコピー",
-  "code.wrap": "折り返しを有効にする",
-  "code.unwrap": "折り返しを無効にする",
 };

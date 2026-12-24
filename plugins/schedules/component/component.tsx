@@ -34,7 +34,7 @@ function ScheduleReadStatus({
         <Notice
           status="danger"
           title={t(read.accepted ? "read.errorRetained" : "read.error")}
-          action={{ label: t("refresh"), onClick: () => void refresh() }}
+          action={{ label: t("common.refresh"), onClick: () => void refresh() }}
         >
           {read.error}
         </Notice>

@@ -1,7 +1,4 @@
 export const ja: Record<string, string> = {
-  "code.copy": "コードをコピー",
-  "code.wrap": "折り返しを有効にする",
-  "code.unwrap": "折り返しを無効にする",
   "panel.label": "Markdown ファイル",
   "code.block": "コードブロック {{n}}",
   "table.label": "Markdown 表 {{n}}",

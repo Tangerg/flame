@@ -4,26 +4,22 @@ export const fr: Record<string, string> = {
   currentSource: "Dépôt actuel",
   allWorktrees: "Tous les dépôts",
   noCurrentRepository: "L’espace de travail actuel n’a pas de dépôt Git.",
-  worktreesLoading: "Lecture des arbres de travail…",
+  "read.failed": "Les arbres de travail n’ont pas pu être lus.",
   emptyTitle: "Aucun arbre de travail",
   emptyHint:
     "Un arbre de travail donne à une tâche sa propre copie du dépôt. Ses modifications restent à part jusqu’à ce que vous les repreniez.",
   emptySource: "Ce dépôt n’a aucun arbre de travail",
-  retry: "Réessayer",
   create: "Nouvel arbre de travail",
   creating: "Création d’un arbre de travail…",
   createConfirm: "Créer",
   sourceField: "Dossier du dépôt",
   baseField: "Branche ou commit de base",
   setupField: "Commande de préparation (facultative)",
-  cancel: "Annuler",
-  close: "Fermer",
   notRepository: "Ce dossier n’est pas un dépôt Git.",
   baseUnknown:
     "Indiquez le dossier racine du dépôt et une branche ou un commit qui s’y trouve.",
   setupForbidden:
     "Cet ordinateur ne peut pas exécuter la commande de préparation dans un bac à sable. Laissez-la vide et préparez l’arbre dans une session.",
-  untitled: "Session sans titre",
   unused: "Arbre de travail inutilisé",
   unnamed: "Arbre de travail {{id}}",
   basedOn: "Basé sur {{commit}}",
@@ -45,14 +41,13 @@ export const fr: Record<string, string> = {
   "about.missing":
     "Le dossier n’existe plus, ou autre chose a pris sa place. Libérez l’arbre de travail pour effacer sa trace.",
   back: "Retour aux arbres de travail",
-  open: "Ouvrir la session",
   start: "Démarrer une session",
+  sessionFailed: "La session n’a pas pu être ouverte.",
   changes: "Modifications",
   destination:
     "Elles seront indexées dans {{repository}}, sur la branche {{branch}}.",
   destinationDetached:
     "Elles seront indexées dans {{repository}}, où aucune branche n’est extraite.",
-  previewLoading: "Lecture des modifications…",
   previewRefresh: "Vérifier à nouveau",
   previewStale:
     "L’arbre de travail ou son dépôt a changé depuis votre lecture. Vérifiez à nouveau avant d’indexer.",
@@ -74,8 +69,6 @@ export const fr: Record<string, string> = {
   layout: "Disposition du diff",
   unified: "Unifiée",
   split: "Côte à côte",
-  wrap: "Activer le retour à la ligne",
-  unwrap: "Désactiver le retour à la ligne",
   setup: "Préparation",
   setupExit: "La commande s’est terminée avec le code {{code}}.",
   setupStopped: "La commande n’est pas allée à son terme.",
@@ -92,7 +85,5 @@ export const fr: Record<string, string> = {
     "Cet arbre de travail a encore des sessions, ou des fichiers absents de son commit de base. Supprimez-les d’abord.",
   releaseMoved:
     "Cet arbre de travail a ses propres commits, ou son dossier a été déplacé. Gardez ce dont vous avez besoin, puis supprimez-le avec Git.",
-  unconfirmed: "Le résultat de la dernière commande est inconnu.",
-  recover: "Vérifier le résultat",
   failed: "L’opération sur l’arbre de travail a échoué.",
 };

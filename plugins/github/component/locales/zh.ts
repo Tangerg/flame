@@ -67,6 +67,4 @@ export const zh = {
   linksEdit: "编辑链接",
   linksLabel: "PR 引用，每行一个",
   linksInvalid: "请输入 PR 引用，例如 owner/repo#42。",
-  linksSave: "保存",
-  linksCancel: "取消",
 } as const;

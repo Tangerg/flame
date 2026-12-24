@@ -21,14 +21,14 @@ const styles = stylex.create({
 export function CopyButton({
   material,
   label,
-  copiedLabel = "Copied",
+  copiedLabel,
   placement,
   write,
   ...props
 }: {
   material: string;
   label: string;
-  copiedLabel?: string;
+  copiedLabel: string;
   placement?: Placement;
   write?: (material: string) => Promise<boolean>;
   className?: string;

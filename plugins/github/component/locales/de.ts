@@ -62,8 +62,7 @@ export const de = {
   published: "Prüfung {{id}} veröffentlicht",
   discussion: "Diskussion",
   continue: "Ab diesem Kommentar fortfahren",
-  composerUnavailable:
-    "Öffnen Sie eine Unterhaltung, um die Referenz hinzuzufügen.",
+  composerUnavailable: "Öffne eine Sitzung, um die Referenz hinzuzufügen.",
   loading: "Prüfung wird geladen…",
   links: "Gespeicherte Pull Requests",
   linksProject: "Öffnen Sie ein Projekt, um seine Pull Requests zu verwalten.",
@@ -71,6 +70,4 @@ export const de = {
   linksLabel: "Pull-Request-Referenzen, eine pro Zeile",
   linksInvalid:
     "Geben Sie eine Pull-Request-Referenz ein, z. B. owner/repo#42.",
-  linksSave: "Speichern",
-  linksCancel: "Abbrechen",
 } as const;

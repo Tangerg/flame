@@ -249,7 +249,7 @@ function MemoryPager({
           onClick={(event) => onPage(cursors.slice(0, -1), event.currentTarget)}
           variant="ghost"
         >
-          {t("pages.previous")}
+          {t("common.previousPage")}
         </Button>
         <Button
           focusableWhenDisabled
@@ -259,7 +259,7 @@ function MemoryPager({
           }
           variant="ghost"
         >
-          {t("pages.next")}
+          {t("common.nextPage")}
         </Button>
       </Toolbar>
     </PanelFooter>
@@ -322,7 +322,7 @@ function MemoryEditor({
           variant="ghost"
           onClick={() => closeEditor()}
         >
-          {t("cancel")}
+          {t("common.cancel")}
         </Button>
         <Button
           disabled={
@@ -332,7 +332,7 @@ function MemoryEditor({
           variant="primary"
           isPending={pending}
         >
-          {check ? t("feedback.check") : t("save")}
+          {check ? t("feedback.check") : t("common.save")}
         </Button>
       </FormActions>
     </RecordForm>

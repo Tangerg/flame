@@ -517,7 +517,7 @@ function Research({
             onClick={() => setRefresh((current) => current + 1)}
             variant="ghost"
           >
-            {t("refresh")}
+            {t("common.refresh")}
           </Button>
           {retry && (
             <Button disabled={busy} onClick={retry} variant="ghost">
@@ -963,7 +963,7 @@ function Research({
                   }
                   variant="ghost"
                 >
-                  {t(delta === -1 ? "previous" : "next")}
+                  {t(delta === -1 ? "common.previousPage" : "common.nextPage")}
                 </Button>
               ))}
             </FormActions>

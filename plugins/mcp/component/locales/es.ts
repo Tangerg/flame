@@ -2,9 +2,6 @@ export const es: Record<string, string> = {
   "mcp.tools.nameConflict":
     "Disponible como {{name}}. {{sources}} también usa el nombre corto.",
   "mcp.add": "Añadir servidor",
-  "mcp.save": "Guardar",
-  "mcp.saving": "Guardando…",
-  "mcp.delete": "Eliminar",
   "mcp.delete.title": "¿Eliminar este servidor?",
   "mcp.delete.body":
     "«{{server}}» y sus herramientas se eliminan. Puedes volver a añadirlo más tarde.",
@@ -105,13 +102,6 @@ export const es: Record<string, string> = {
     "No se pudo usar la configuración ni las credenciales guardadas de este servidor. Revisa sus ajustes y vuelve a intentarlo.",
   "mcpStatus.mcp_dial_failed":
     "No se pudo conectar con este servidor — revisa el comando o la URL y reinténtalo.",
-  "common.cancel": "Cancelar",
-  "common.close": "Cerrar",
-  "command.uncertain":
-    "Se desconoce el resultado del último comando. Compruébalo para continuar.",
-  "command.reconcile": "Comprobar el resultado",
-  "read.retained":
-    "No se pudo actualizar. Lo que ves puede estar desactualizado.",
   "mcp.import.invalidName":
     "El nombre del servidor «{{server}}» no cumple las reglas de Runtime. Corrige la clave y vuelve a intentarlo.",
   "mcp.import.unsupportedTransport":
@@ -119,9 +109,6 @@ export const es: Record<string, string> = {
   "mcp.import.headerConflict":
     "El servidor «{{server}}» declara «{{header}}» más de una vez. Conserva una sola declaración.",
   title: "Servidores MCP",
-  retry: "Reintentar",
-  refresh: "Actualizar",
-  reading: "Cargando…",
   "mcp.import.invalidShape":
     "Usa una configuración MCP válida con un objeto «mcpServers».",
   "mcp.import.empty": "Añade al menos un servidor en «mcpServers».",

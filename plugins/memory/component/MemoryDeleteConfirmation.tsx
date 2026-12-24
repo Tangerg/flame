@@ -72,7 +72,7 @@ export function MemoryDeleteConfirmation({
                 disabled={locked}
                 onClick={cancel}
               >
-                {t("cancel")}
+                {t("common.cancel")}
               </Button>
               <Button
                 disabled={check ? pending : locked}

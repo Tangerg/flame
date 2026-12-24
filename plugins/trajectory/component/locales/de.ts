@@ -1,14 +1,8 @@
 export const de: Record<string, string> = {
-  "code.copy": "Code kopieren",
-  "code.wrap": "Zeilenumbruch aktivieren",
-  "code.unwrap": "Zeilenumbruch deaktivieren",
   "panel.title": "Sitzungsverlauf",
   "controls.label": "Verlaufssteuerung",
   "search.label": "Diese Seite filtern",
   "search.placeholder": "Erfasster Text oder ID",
-  "filters.clear": "Filter zurücksetzen",
-  "search.clear": "Filter löschen",
-  refresh: "Aktualisieren",
   "kind.label": "Datensatztyp",
   "kind.all": "Alle Datensätze",
   "kind.run": "Läufe",
@@ -23,15 +17,10 @@ export const de: Record<string, string> = {
   "value.unrecorded": "Nicht erfasst",
   "value.partial": "Teilweise erfasst",
   "value.unpriced": "Ohne Preis",
-  "status.reading": "Wird gelesen…",
-  "status.error":
-    "Die angeforderte Seite konnte nicht gelesen werden: {{error}}",
   "read.failed": "Die Datensätze konnten nicht gelesen werden.",
-  "summary.stale": "Zeigt die zuletzt gelesene Seite.",
   "pages.label": "Verlaufsseiten",
   "pages.newer": "Neuere Datensätze",
   "pages.older": "Ältere Datensätze",
-  "records.page": "Seite {{page}}",
   "records.count_one": "{{count}} Datensatz",
   "records.count_other": "{{count}} Datensätze",
   attention_one: "{{count}} erfordert Aufmerksamkeit",
@@ -107,43 +96,42 @@ export const de: Record<string, string> = {
   "evidence.stored":
     "Zu lang für die Anzeige hier ({{size}}). Der exportierte Verlauf enthält alles.",
   "rename.titleLabel": "Sitzungstitel",
-  "rename.failure": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
+  "rename.failure": "Der Titel konnte nicht gespeichert werden.",
   "rename.changed":
     "Der aktuelle Titel lautet „{{title}}“. Erneutes Speichern ersetzt ihn.",
-  "rename.unconfirmed": "Das Speichern wurde noch nicht bestätigt.",
-  "rename.check": "Status prüfen",
-  "rename.save": "Speichern",
   "rename.actions": "Sitzung umbenennen",
-  "export.markdown": "Unterhaltung als Markdown exportieren",
-  "export.json": "Unterhaltung als JSON exportieren",
+  "export.markdown": "Sitzung als Markdown exportieren",
+  "export.json": "Sitzung als JSON exportieren",
   "export.trajectory": "Vollständigen Sitzungsverlauf exportieren",
-  "image.view": "Bild anzeigen",
-  "image.close": "Bildvorschau schließen",
-  "image.fit": "Bild einpassen",
-  "image.zoomIn": "Bild vergrößern",
-  "image.zoomOut": "Bild verkleinern",
-  "image.description": "Bildbeschreibung",
   "image.unavailable":
     "Dieses aufgezeichnete Bild konnte nicht angezeigt werden.",
-  "import.create": "Unterhaltung importieren",
-  "import.replace": "Unterhaltung ersetzen",
-  "import.resume": "Ursprünglichen Import fortsetzen",
-  "import.cancel": "Abbrechen",
-  "import.review":
-    "{{id}} in {{workspace}} importieren. Das Archiv enthält {{roots}} Läufe, {{items}} Einträge und {{effects}} ungeklärte Aktionen.",
-  "import.overwrite": "Der Verlauf {{history}} wird dauerhaft überschrieben.",
-  "import.blocked": "Import durch {{reason}} blockiert.",
-  "import.json": "Unterhaltung aus JSON importieren…",
+  "import.create": "Sitzung importieren",
+  "import.replace": "Sitzung ersetzen",
+  "import.createTitle": "„{{title}}“ importieren?",
+  "import.replaceTitle": "„{{title}}“ ersetzen?",
+  "import.unsettled.create":
+    "Ein früherer Import dieser Sitzung wurde nie bestätigt.",
+  "import.unsettled.replace":
+    "Eine frühere Ersetzung dieser Sitzung wurde nie bestätigt.",
+  "import.overwrite":
+    "Diese Sitzung gibt es hier bereits. Ihr aktueller Verlauf wird dauerhaft ersetzt.",
+  "import.folder": "Ordner",
+  "import.items": "Einträge",
+  "import.unresolved": "Unbestätigte Aktionen",
+  "import.blocked.session_busy":
+    "Diese Sitzung läuft noch. Importiere die Datei, sobald sie beendet ist.",
+  "import.blocked.effect_unresolved":
+    "Diese Sitzung enthält unbestätigte externe Aktionen und kann daher noch nicht ersetzt werden.",
+  "import.json": "Sitzung aus JSON importieren…",
   "import.readFailed":
     "Die ausgewählte Datei konnte nicht gelesen werden. Wähle sie erneut aus oder wähle eine andere JSON-Datei.",
   "import.notJson":
-    "Die ausgewählte Datei ist kein gültiges JSON. Wähle eine aus Flame exportierte Unterhaltungs-JSON-Datei.",
+    "Die ausgewählte Datei ist kein gültiges JSON. Wähle eine aus Flame exportierte Sitzungs-JSON-Datei.",
   "import.failed":
-    "Unterhaltung konnte nicht importiert werden. Versuche es erneut mit einer aus Flame exportierten Unterhaltungs-JSON-Datei.",
+    "Sitzung konnte nicht importiert werden. Versuche es erneut mit einer aus Flame exportierten Sitzungs-JSON-Datei.",
   "import.success": "„{{title}}“ importiert.",
   "import.refreshFailed":
-    "Unterhaltung importiert. Öffne sie erneut, um die Ansicht zu aktualisieren.",
-  "import.untitled": "Unbenannte Sitzung",
+    "Sitzung importiert. Öffne sie erneut, um die Ansicht zu aktualisieren.",
   "import.unconfirmed":
     "Das Importergebnis ist unbestätigt. Führe den Importbefehl erneut aus, um den ursprünglichen Vorgang zu prüfen.",
 };

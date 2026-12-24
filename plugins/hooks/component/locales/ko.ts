@@ -12,11 +12,5 @@ export const ko: Record<string, string> = {
   "empty.sub":
     "~/.flame/hooks.json(전역) 또는 <저장소>/.flame/hooks.json에 훅을 추가하세요.",
   "error.trust": "저장소 훅 신뢰 설정을 변경할 수 없습니다.",
-  reading: "불러오는 중…",
-  refresh: "새로 고침",
-  retry: "다시 시도",
-  "command.uncertain":
-    "원래 명령의 결과가 확인되지 않았습니다. 다른 명령을 실행하거나 카탈로그를 전환하기 전에 조정하세요.",
-  "command.reconcile": "원래 명령 대조",
-  "read.retained": "마지막으로 수락된 읽기를 유지합니다.",
+  "read.failed": "훅을 읽을 수 없습니다.",
 };

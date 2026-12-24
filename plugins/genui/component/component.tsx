@@ -2,6 +2,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as token from "@flame/ui/tokens.stylex";
 import { A2uiSurface } from "@a2ui/react";
 import {
+  codeLabels,
   defineComponent,
   useTranslator,
   type AssistantBlockInput,
@@ -118,11 +119,7 @@ export const GenUIBlock = defineComponent<
                 <CodeBlock
                   caption={input.language}
                   label={input.language}
-                  labels={{
-                    copy: t("code.copy"),
-                    wrap: t("code.wrap"),
-                    unwrap: t("code.unwrap"),
-                  }}
+                  labels={codeLabels(t)}
                 >
                   {input.text}
                 </CodeBlock>

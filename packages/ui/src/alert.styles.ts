@@ -7,7 +7,7 @@ const styles = stylex.create({
       flexDirection: "row",
       alignItems: "flex-start",
       justifyContent: "flex-start",
-      gap: "1rem",
+      gap: "0.5rem",
       backgroundColor: "var(--surface)",
       paddingInline: "1rem",
       paddingBlock: "0.75rem",

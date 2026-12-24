@@ -266,7 +266,7 @@ export function SlideInspector({
           </Callout>
           <FormActions label={t("slides.slideActions")}>
             <Button onClick={() => setConfirmingRemoval(false)} variant="ghost">
-              {t("cancel")}
+              {t("common.cancel")}
             </Button>
             <Button
               disabled={!structural}

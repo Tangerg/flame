@@ -3,15 +3,11 @@ import type { en } from "./en";
 export const es = {
   "panel.title": "Entregables profesionales",
   "panel.controls": "Acciones de entregables",
-  refresh: "Actualizar",
-  reading: "Leyendo…",
   previous: "Anterior",
   next: "Siguiente",
-  cancel: "Cancelar",
   yes: "Sí",
   no: "No",
   notRecorded: "Sin registrar",
-  "search.clear": "Borrar búsqueda",
   "format.docx": "Documento Word · DOCX",
   "format.xlsx": "Libro · XLSX",
   "format.pptx": "Presentación · PPTX",
@@ -137,7 +133,6 @@ export const es = {
     "Estas imágenes proceden del PDF de esta revisión exacta. Revisa las páginas antes de registrar observaciones.",
   "preview.navigation": "Navegación de vista previa",
   "preview.pageLabel": "Página de vista previa",
-  "preview.page": "Página {{page}}",
   "preview.loading": "Cargando imagen verificada…",
   "preview.imageFailed": "No se pudo decodificar la imagen.",
   "preview.empty": "Este renderizado no contiene vistas previas.",
@@ -231,9 +226,6 @@ export const es = {
     "No se pudo confirmar la cancelación. El resultado sigue pendiente.",
   "command.recoveryFailed": "La recuperación no pudo confirmar el resultado.",
   "command.details": "Detalles de la operación",
-  "command.copyDetails": "Copiar detalles",
-  "command.wrapDetails": "Activar el ajuste de línea",
-  "command.unwrapDetails": "Desactivar el ajuste de línea",
   "command.running": "Esperando confirmación…",
   "command.unknown": "Resultado sin confirmar",
   "command.help":
@@ -246,12 +238,6 @@ export const es = {
     "Configura los motores en los ajustes de esta instalación para renderizar Office y PDF.",
   "capabilities.engines": "Rutas de motores",
   "capabilities.limits": "Límites instalados",
-  "image.view": "Ver imagen",
-  "image.close": "Cerrar vista previa de imagen",
-  "image.fit": "Ajustar imagen",
-  "image.zoomIn": "Ampliar imagen",
-  "image.zoomOut": "Reducir imagen",
-  "image.description": "Descripción de la imagen",
   "sheets.title": "Editor de libros",
   "sheets.help":
     "Selecciona celdas y escribe para cambiarlas. Los cambios quedan en un borrador local hasta que los guardes como una revisión nueva.",
@@ -304,7 +290,6 @@ export const es = {
   "slides.help":
     "Mueve, redimensiona y edita los elementos de la diapositiva. Los cambios quedan en un borrador local hasta que los guardes como una revisión nueva.",
   "slides.loading": "Leyendo diapositivas…",
-  "draft.retry": "Reintentar",
   "draft.historical":
     "Es una revisión anterior. Abre la revisión actual para editarla.",
   "draft.newer":
@@ -422,7 +407,6 @@ export const es = {
   "draft.title": "Borrador",
   "draft.clean": "Sin cambios sin guardar",
   "draft.unsaved": "Cambios sin guardar: {{count}}",
-  "draft.saving": "Guardando…",
   "draft.undo": "Deshacer",
   "draft.discard": "Descartar borrador",
   "draft.save": "Guardar como revisión nueva",
@@ -503,7 +487,7 @@ export const es = {
   "handoff.handed":
     "Referencia añadida. Escribe tu petición y envía el mensaje.",
   "handoff.stale":
-    "La conversación cambió y la referencia no se añadió. Inténtalo de nuevo.",
+    "La sesión cambió y la referencia no se añadió. Inténtalo de nuevo.",
   "research.copySource": "Copiar referencia de investigación",
   "research.sourceCopied":
     "Referencia copiada. Pégala en la investigación del proyecto.",

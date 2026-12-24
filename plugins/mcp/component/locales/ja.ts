@@ -2,9 +2,6 @@ export const ja: Record<string, string> = {
   "mcp.tools.nameConflict":
     "{{name}} として利用できます。短い名前は {{sources}} でも使われています。",
   "mcp.add": "サーバーを追加",
-  "mcp.save": "保存",
-  "mcp.saving": "保存中…",
-  "mcp.delete": "削除",
   "mcp.delete.title": "このサーバーを削除しますか？",
   "mcp.delete.body":
     "「{{server}}」とそのツールが削除されます。後で再び追加できます。",
@@ -107,21 +104,11 @@ export const ja: Record<string, string> = {
     "このサーバーの設定または保存済みの認証情報を使用できません。設定を確認して再試行してください。",
   "mcpStatus.mcp_dial_failed":
     "このサーバーに接続できません — コマンドか URL を確認して再試行してください。",
-  "common.cancel": "キャンセル",
-  "common.close": "閉じる",
-  "command.uncertain":
-    "直前のコマンドの結果が不明です。確認すると続行できます。",
-  "command.reconcile": "結果を確認",
-  "read.retained":
-    "再読み込みできませんでした。表示内容が最新でない可能性があります。",
   "mcp.import.unsupportedTransport":
     "サーバー「{{server}}」の「type」は未対応です。「stdio」か「http」を使ってください。",
   "mcp.import.headerConflict":
     "サーバー「{{server}}」で「{{header}}」が重複しています。宣言を一つにしてください。",
   title: "MCP サーバー",
-  retry: "再試行",
-  refresh: "更新",
-  reading: "読み込み中…",
   "mcp.form.program": "許可されたプログラム",
   "mcp.form.program.none":
     "Runtime の設定で有効になっているプログラムがありません。",

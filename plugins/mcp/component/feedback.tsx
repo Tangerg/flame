@@ -22,8 +22,8 @@ export function ReadFailure<T>({
   return (
     <Notice
       status="danger"
-      title={title ?? (read.data !== undefined && t("read.retained"))}
-      action={{ label: t("retry"), onClick: retry }}
+      title={title ?? (read.data !== undefined && t("common.outOfDate"))}
+      action={{ label: t("common.retry"), onClick: retry }}
     >
       {failureText(read.error)}
     </Notice>
@@ -33,7 +33,7 @@ export function ReadFailure<T>({
 export function ReadStatus<T>(props: Parameters<typeof ReadFailure<T>>[0]) {
   const { read, t } = props;
   if (!read || (read.phase === "loading" && read.data === undefined))
-    return <p role="status">{t("reading")}</p>;
+    return <p role="status">{t("common.loading")}</p>;
   return <ReadFailure {...props} />;
 }
 
@@ -57,9 +57,9 @@ export function CommandFeedback({
     return (
       <Notice
         status="warning"
-        title={t("command.uncertain")}
+        title={t("common.commandUnknown")}
         action={{
-          label: t("command.reconcile"),
+          label: t("common.checkResult"),
           onClick: async () => {
             if (
               (await settings.recover(context, resource)) &&

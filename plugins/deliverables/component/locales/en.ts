@@ -1,15 +1,11 @@
 export const en = {
   "panel.title": "Professional deliverables",
   "panel.controls": "Deliverable actions",
-  refresh: "Refresh",
-  reading: "Reading…",
   previous: "Previous",
   next: "Next",
-  cancel: "Cancel",
   yes: "Yes",
   no: "No",
   notRecorded: "Not recorded",
-  "search.clear": "Clear search",
   "format.docx": "Word document · DOCX",
   "format.xlsx": "Workbook · XLSX",
   "format.pptx": "Presentation · PPTX",
@@ -136,7 +132,6 @@ export const en = {
     "These images are rendered from this exact revision’s PDF. View pages individually before recording your observations.",
   "preview.navigation": "Preview page navigation",
   "preview.pageLabel": "Preview page",
-  "preview.page": "Page {{page}}",
   "preview.loading": "Loading verified page image…",
   "preview.imageFailed": "The page image could not be decoded.",
   "preview.empty": "This render contains no page previews.",
@@ -231,9 +226,6 @@ export const en = {
     "Cancellation couldn’t be confirmed. The operation still needs attention.",
   "command.recoveryFailed": "Recovery couldn’t confirm the outcome.",
   "command.details": "Operation details",
-  "command.copyDetails": "Copy details",
-  "command.wrapDetails": "Wrap details",
-  "command.unwrapDetails": "Unwrap details",
   "command.running": "Waiting for confirmation…",
   "command.unknown": "Outcome unconfirmed",
   "command.help":
@@ -246,12 +238,6 @@ export const en = {
     "Configure the rendering engines in this installation’s settings to render Office documents and PDF pages.",
   "capabilities.engines": "Configured engine paths",
   "capabilities.limits": "Installed limits",
-  "image.view": "View image",
-  "image.close": "Close image preview",
-  "image.fit": "Fit image",
-  "image.zoomIn": "Zoom in image",
-  "image.zoomOut": "Zoom out image",
-  "image.description": "Image description",
   "sheets.title": "Workbook editor",
   "sheets.help":
     "Select cells and type to change them. Changes stay in a local draft until you save them as a new revision.",
@@ -303,7 +289,6 @@ export const en = {
   "slides.help":
     "Move, resize and edit slide elements directly. Changes stay in a local draft until you save them as a new revision.",
   "slides.loading": "Reading slides…",
-  "draft.retry": "Try again",
   "draft.historical":
     "This is an earlier revision. Open the current revision to edit it.",
   "draft.newer":
@@ -421,7 +406,6 @@ export const en = {
   "draft.title": "Draft",
   "draft.clean": "No unsaved changes",
   "draft.unsaved": "Unsaved changes: {{count}}",
-  "draft.saving": "Saving…",
   "draft.undo": "Undo",
   "draft.discard": "Discard draft",
   "draft.save": "Save as new revision",
@@ -502,7 +486,7 @@ export const en = {
   "suggestions.dismiss": "Dismiss",
   "handoff.handed": "Added to your message. Add your request and send it.",
   "handoff.stale":
-    "The conversation changed, so the reference was not added. Try again.",
+    "The session changed, so the reference was not added. Try again.",
   "research.copySource": "Copy research reference",
   "research.sourceCopied": "Reference copied. Paste it in Project Research.",
 } as const;

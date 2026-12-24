@@ -406,7 +406,7 @@ export function ScheduleEditor({
                   disabled={!!command}
                   onClick={cancelTask}
                 >
-                  {t("cancel")}
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   variant="primary"

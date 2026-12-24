@@ -213,7 +213,7 @@ function DirectoryLoader({
     >
       {({ level }) => (
         <DirectoryStatusRow level={level}>
-          <div role="status">{t("loading")}</div>
+          <div role="status">{t("common.loading")}</div>
         </DirectoryStatusRow>
       )}
     </TreeLoadMoreItem>
@@ -233,7 +233,7 @@ function DirectoryFeedback({
   const { isError, isFetchNextPageError, hasNextPage, last, entries } =
     directory;
   const action = isError
-    ? "retry"
+    ? "common.retry"
     : hasNextPage && last?.budgetExhausted
       ? "more"
       : undefined;
@@ -658,7 +658,7 @@ function TreeViewport() {
             }}
             variant="ghost"
           >
-            {t("close")}
+            {t("common.close")}
           </Button>
         </div>
       )}
@@ -698,7 +698,7 @@ function TreeViewport() {
                   {t(
                     directory.last && !directory.hasNextPage
                       ? "empty"
-                      : "loading",
+                      : "common.loading",
                   )}
                 </div>
               )

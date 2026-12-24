@@ -13,11 +13,5 @@ export const es: Record<string, string> = {
     "Añade hooks en ~/.flame/hooks.json (global) o <repositorio>/.flame/hooks.json.",
   "error.trust":
     "No se pudo cambiar la confianza de los hooks del repositorio.",
-  reading: "Cargando…",
-  refresh: "Actualizar",
-  retry: "Reintentar",
-  "command.uncertain":
-    "El resultado del comando original no está confirmado. Concílialo antes de emitir otro comando o cambiar de catálogo.",
-  "command.reconcile": "Conciliar el comando original",
-  "read.retained": "Se conserva la última lectura aceptada.",
+  "read.failed": "No se pudieron leer los hooks.",
 };

@@ -10,15 +10,7 @@ import { FileIcon } from "./file-icon";
 import { DiffStat } from "./diff-stat";
 import { useHeadingTag } from "./heading-level";
 import { RecordButton, RecordGroup } from "./records";
-import {
-  color,
-  font,
-  layout,
-  radius,
-  space,
-  type,
-  weight,
-} from "./tokens.stylex";
+import { color, font, layout, space, type, weight } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 import { workspaceLabels } from "./workspace-labels";
 import { Tooltip, useClampedText } from "./tooltip";
@@ -34,8 +26,6 @@ export interface DiffFileSummary {
 }
 
 const styles = stylex.create({
-  list: { overflow: "visible" },
-  listRow: { borderRadius: radius.row },
   listIdentity: {
     display: "flex",
     alignItems: "baseline",
@@ -216,7 +206,6 @@ function DiffFileListRow({
     >
       <RecordButton
         data-diff-file={file.path}
-        styles={styles.listRow}
         onClick={(event) => onSelect(file.path, event.currentTarget)}
       >
         <span className="sr-only">
@@ -288,7 +277,6 @@ export function DiffFileList({
       ref={ref}
       variant="list"
       data-focus-inset=""
-      styles={styles.list}
       aria-label={label}
       hidden={!files.length}
     >

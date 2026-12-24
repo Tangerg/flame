@@ -145,7 +145,7 @@ export function ModalExample({ variant, locale, observe }: LabExampleProps) {
                   </FormField>
                 </Modal.Body>
                 <Modal.Footer>
-                  <Button onClick={() => change(false)} variant="secondary">
+                  <Button onClick={() => change(false)} variant="tertiary">
                     {copy.cancel}
                   </Button>
                   <Button onClick={() => settle("saved")} variant="primary">
@@ -172,7 +172,7 @@ export function DropdownExample({ variant, locale, observe }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
       <Dropdown>
-        <Button variant="secondary" disabled={variant === views.disabled.id}>
+        <Button variant="tertiary" disabled={variant === views.disabled.id}>
           {copy.actions}
         </Button>
         <Dropdown.Popover placement="bottom start" aria-label={copy.actions}>

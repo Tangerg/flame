@@ -239,7 +239,7 @@ const components = createReactComponents(trustedComponentApis, {
           revised: t("diff.revised"),
           copyOriginal: t("diff.copyOriginal"),
           copyRevised: t("diff.copyRevised"),
-          copied: t("copy.done"),
+          copied: t("common.copied"),
           unchanged: t("diff.unchanged"),
           tooLarge: t("diff.tooLarge"),
         }}
@@ -408,7 +408,7 @@ const components = createReactComponents(trustedComponentApis, {
           <Modal.Backdrop>
             <Modal.Container>
               <Modal.Dialog>
-                <Modal.CloseTrigger aria-label={t("dialog.close")} />
+                <Modal.CloseTrigger aria-label={t("common.close")} />
                 <Modal.Header>
                   <Modal.Heading>{text(props.label)}</Modal.Heading>
                 </Modal.Header>

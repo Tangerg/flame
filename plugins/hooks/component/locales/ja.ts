@@ -12,11 +12,5 @@ export const ja: Record<string, string> = {
   "empty.sub":
     "~/.flame/hooks.json（グローバル）または <リポジトリ>/.flame/hooks.json にフックを追加してください。",
   "error.trust": "リポジトリのフック信頼設定を変更できませんでした。",
-  reading: "読み込み中…",
-  refresh: "更新",
-  retry: "再試行",
-  "command.uncertain":
-    "元のコマンドの結果は未確認です。別のコマンドを実行したりカタログを切り替えたりする前に照合してください。",
-  "command.reconcile": "元のコマンドを照合",
-  "read.retained": "最後に受け入れた読み取りを保持しています。",
+  "read.failed": "フックを読み込めませんでした。",
 };

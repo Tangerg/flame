@@ -1,15 +1,12 @@
 export const fr: Record<string, string> = {
   "panel.title": "Diagnostic du client",
   "controls.label": "Contrôles de diagnostic",
-  refresh: "Actualiser",
   clear: "Effacer les traces, métriques et journaux",
   "read.failed": "Impossible de lire les données.",
   "clear.failed": "Impossible d’effacer les données.",
-  stale: "Dernière lecture réussie affichée.",
   empty: "Rien n’a encore été enregistré",
   "search.label": "Rechercher dans les traces, métriques et journaux",
   "search.placeholder": "Rechercher par nom, texte ou ID",
-  "search.clear": "Effacer la recherche",
   "search.empty": "Aucun résultat",
   "signal.label": "Signal de télémétrie",
   "signal.spans": "Traces",
@@ -31,7 +28,4 @@ export const fr: Record<string, string> = {
   "metric.p95": "p95",
   "metric.sum": "Somme",
   "raw.title": "Données brutes",
-  "code.copy": "Copier le code",
-  "code.wrap": "Activer le retour à la ligne",
-  "code.unwrap": "Désactiver le retour à la ligne",
 };

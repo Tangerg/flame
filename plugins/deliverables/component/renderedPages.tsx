@@ -1,7 +1,7 @@
 import { X } from "@flame/icons/react";
 import { ASSET_MIME } from "../contracts/media";
 import { useEffect, useState } from "react";
-import { failureText, type Translate } from "@flame/component-sdk";
+import { imageLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -132,7 +132,7 @@ function PageImage({
   ]);
   const current = read?.id === asset.id ? read : undefined;
   return (
-    <RecordGroup aria-label={t("preview.page", { page })}>
+    <RecordGroup aria-label={t("common.page", { page })}>
       {!current?.url && !current?.error && (
         <Metadata role="status">{t("preview.loading")}</Metadata>
       )}
@@ -149,15 +149,8 @@ function PageImage({
             width={current.size?.width}
             height={current.size?.height}
             decoding="async"
-            alt={t("preview.page", { page })}
-            labels={{
-              view: t("image.view"),
-              close: t("image.close"),
-              fit: t("image.fit"),
-              zoomIn: t("image.zoomIn"),
-              zoomOut: t("image.zoomOut"),
-              description: t("image.description"),
-            }}
+            alt={t("common.page", { page })}
+            labels={imageLabels(t)}
           />
         </RecordGroup>
       )}
@@ -243,7 +236,7 @@ export function RenderedPages({
             onValueChange={(value) => setPage(Number(value))}
             items={report.pages.map((entry) => ({
               value: String(entry.number),
-              label: t("preview.page", { page: entry.number }),
+              label: t("common.page", { page: entry.number }),
             }))}
           >
             <Select.Trigger aria-label={t("preview.pageLabel")}>
@@ -363,7 +356,7 @@ export function RenderedPages({
                   aria-label={t("review.removePage", { page: number })}
                   variant="ghost"
                 >
-                  {t("preview.page", { page: number })}
+                  {t("common.page", { page: number })}
                   <Icon glyph={X} size="sm" />
                 </Button>
               ))}

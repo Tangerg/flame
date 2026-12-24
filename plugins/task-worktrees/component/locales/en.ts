@@ -4,26 +4,22 @@ export const en: Record<string, string> = {
   currentSource: "Current repository",
   allWorktrees: "All repositories",
   noCurrentRepository: "The current workspace has no Git repository.",
-  worktreesLoading: "Reading task worktrees…",
+  "read.failed": "The worktrees couldn’t be read.",
   emptyTitle: "No worktrees yet",
   emptyHint:
     "A worktree gives a task its own copy of the repository, so its changes stay apart until you take them.",
   emptySource: "No worktrees from this repository",
-  retry: "Try again",
   create: "New worktree",
   creating: "Creating a worktree…",
   createConfirm: "Create",
   sourceField: "Repository folder",
   baseField: "Base branch or commit",
   setupField: "Setup command (optional)",
-  cancel: "Cancel",
-  close: "Close",
   notRepository: "This folder is not a Git repository.",
   baseUnknown:
     "Use the repository’s root folder and a branch or commit that exists in it.",
   setupForbidden:
     "This computer cannot run a setup command in a sandbox. Leave it empty and set the worktree up in a session.",
-  untitled: "Untitled session",
   unused: "Unused worktree",
   unnamed: "Worktree {{id}}",
   basedOn: "Based on {{commit}}",
@@ -45,13 +41,12 @@ export const en: Record<string, string> = {
   "about.missing":
     "The folder is gone, or something else now sits in its place. Release the worktree to clear its record.",
   back: "Back to worktrees",
-  open: "Open session",
   start: "Start a session",
+  sessionFailed: "The session couldn’t be opened.",
   changes: "Changes",
   destination: "They will be staged in {{repository}}, on branch {{branch}}.",
   destinationDetached:
     "They will be staged in {{repository}}, which has no branch checked out.",
-  previewLoading: "Reading changes…",
   previewRefresh: "Check again",
   previewStale:
     "The worktree or its repository changed after you read this. Check again before staging.",
@@ -73,8 +68,6 @@ export const en: Record<string, string> = {
   layout: "Diff layout",
   unified: "Unified",
   split: "Split",
-  wrap: "Enable word wrap",
-  unwrap: "Disable word wrap",
   setup: "Setup",
   setupExit: "The command ended with exit code {{code}}.",
   setupStopped: "The command did not finish.",
@@ -91,7 +84,5 @@ export const en: Record<string, string> = {
     "This worktree still has sessions, or files that its base commit does not have. Delete them first.",
   releaseMoved:
     "This worktree has commits of its own, or its folder was moved. Save what you need, then remove it with Git.",
-  unconfirmed: "The result of the last command is unknown.",
-  recover: "Check the result",
   failed: "The worktree operation failed.",
 };

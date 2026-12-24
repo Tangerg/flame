@@ -4,26 +4,22 @@ export const ja: Record<string, string> = {
   currentSource: "現在のリポジトリ",
   allWorktrees: "すべてのリポジトリ",
   noCurrentRepository: "現在のワークスペースには Git リポジトリがありません。",
-  worktreesLoading: "タスクの作業ツリーを読み込み中…",
+  "read.failed": "作業ツリーを読み込めませんでした。",
   emptyTitle: "作業ツリーはまだありません",
   emptyHint:
     "作業ツリーは、タスクごとに独立したリポジトリのコピーです。取り込むまで、変更は元のリポジトリに影響しません。",
   emptySource: "このリポジトリの作業ツリーはありません",
-  retry: "再試行",
   create: "新しい作業ツリー",
   creating: "作業ツリーを作成中…",
   createConfirm: "作成",
   sourceField: "リポジトリのフォルダー",
   baseField: "基点のブランチまたはコミット",
   setupField: "セットアップコマンド（任意）",
-  cancel: "キャンセル",
-  close: "閉じる",
   notRepository: "このフォルダーは Git リポジトリではありません。",
   baseUnknown:
     "リポジトリのルートフォルダーと、そこに存在するブランチまたはコミットを指定してください。",
   setupForbidden:
     "このコンピューターではセットアップコマンドをサンドボックスで実行できません。空欄のまま作成し、セッションで準備してください。",
-  untitled: "無題のセッション",
   unused: "未使用の作業ツリー",
   unnamed: "作業ツリー {{id}}",
   basedOn: "基点 {{commit}}",
@@ -45,13 +41,12 @@ export const ja: Record<string, string> = {
   "about.missing":
     "フォルダーがなくなったか、別のものに置き換わっています。作業ツリーを解放すると、この記録が消えます。",
   back: "作業ツリーの一覧に戻る",
-  open: "セッションを開く",
   start: "セッションを開始",
+  sessionFailed: "セッションを開けませんでした。",
   changes: "変更",
   destination: "{{repository}} の {{branch}} ブランチにステージされます。",
   destinationDetached:
     "{{repository}} にステージされます。現在チェックアウト中のブランチはありません。",
-  previewLoading: "変更を読み込み中…",
   previewRefresh: "再確認",
   previewStale:
     "読み込んだ後に、作業ツリーまたは元のリポジトリが変わりました。ステージする前に再確認してください。",
@@ -73,8 +68,6 @@ export const ja: Record<string, string> = {
   layout: "差分のレイアウト",
   unified: "統合",
   split: "分割",
-  wrap: "折り返しを有効にする",
-  unwrap: "折り返しを無効にする",
   setup: "セットアップ",
   setupExit: "コマンドは終了コード {{code}} で終了しました。",
   setupStopped: "コマンドは最後まで実行されませんでした。",
@@ -91,7 +84,5 @@ export const ja: Record<string, string> = {
     "この作業ツリーには、セッションまたは基点のコミットにないファイルが残っています。先に削除してください。",
   releaseMoved:
     "この作業ツリーには独自のコミットがあるか、フォルダーが移動されています。必要な内容を保存してから、Git で削除してください。",
-  unconfirmed: "直前のコマンドの結果が不明です。",
-  recover: "結果を確認",
   failed: "作業ツリーの操作に失敗しました。",
 };

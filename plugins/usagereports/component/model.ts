@@ -1,9 +1,4 @@
-import {
-  failureText,
-  type WorkbenchContext,
-  type Translate,
-} from "@flame/component-sdk";
-import { type ScrollPosition } from "@flame/component-sdk";
+import type { Translate, WorkbenchContext } from "@flame/component-sdk";
 import type { JSONNumber } from "@frame/sdk/json";
 import { METHODS } from "../contracts/methods";
 import {
@@ -19,36 +14,6 @@ export type Period = MethodInputs[typeof METHODS.capture]["period"];
 export type BoundContext = WorkbenchContext & {
   readonly binding: NonNullable<WorkbenchContext["binding"]>;
 };
-export type ArchiveRead = {
-  loading: boolean;
-  accepted?: Header[];
-  error?: string;
-};
-export type OpenedReport = {
-  record: Header | Report;
-  loading: boolean;
-  error?: string;
-};
-export type ArchiveReturn = { opener?: HTMLElement; scroll: ScrollPosition[] };
-export type ArchiveMutation =
-  { kind: "capture" } | { kind: "removal"; id: string };
-export type Action =
-  | ArchiveMutation
-  | { kind: "check"; key: string }
-  | { kind: "retire"; key: string };
-export type Outcome =
-  | {
-      kind: "saved" | "removed" | "refused" | "retired";
-    }
-  | { kind: "savedArchived"; header: Header }
-  | {
-      kind:
-        | "archiveFailed"
-        | "captureRejected"
-        | "removalRejected"
-        | "retireFailed";
-      error: string;
-    };
 export const PERIODS = ["daily", "weekly"] as const satisfies readonly Period[];
 export type Formatters = ReturnType<typeof makeFormatters>;
 export function makeFormatters(locale: string, t: Translate) {
@@ -113,11 +78,10 @@ export function makeFormatters(locale: string, t: Translate) {
       ),
   };
 }
-export const failure = (error: unknown) => failureText(error, String(error));
-/** Names that tell apart reports saved within the same minute, or the same second. */
+/** Names each report by the time it covers, and tells apart those saved within
+ * the same minute or the same second. */
 export function reportNames(
   headers: readonly (Header | undefined)[],
-  t: Translate,
   fmt: Formatters,
 ) {
   const byId = new Map<string, Header>();
@@ -146,32 +110,15 @@ export function reportNames(
       }
     }
   }
-  const distinguish = (
-    { id }: Header,
-    write: (withSeconds: boolean) => string,
-  ) => {
-    const collision = collisions.get(id);
-    const time = write(collision !== undefined);
-    return collision?.suffix ? `${time} · ${collision.suffix}` : time;
-  };
-  const title = (header: Header) =>
-    t("report.title", {
-      report: t(`report.${header.period}`),
-      time: distinguish(header, (withSeconds) =>
-        withSeconds
-          ? fmt.timeWithSeconds(header.observedAt)
-          : fmt.time(header.observedAt),
-      ),
-    });
-  const range = (header: Header) =>
-    distinguish(header, (withSeconds) =>
-      fmt.range(
-        header.since ?? header.observedAt,
-        header.observedAt,
-        withSeconds,
-      ),
+  return (header: Header) => {
+    const collision = collisions.get(header.id);
+    const range = fmt.range(
+      header.since ?? header.observedAt,
+      header.observedAt,
+      collision !== undefined,
     );
-  return { title, range };
+    return collision?.suffix ? `${range} · ${collision.suffix}` : range;
+  };
 }
 
-export type ReportNames = ReturnType<typeof reportNames>;
+export type ReportName = ReturnType<typeof reportNames>;

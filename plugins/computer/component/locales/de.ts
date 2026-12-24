@@ -106,7 +106,6 @@ export const de = {
   "command.recover": "Ursprüngliches Ergebnis prüfen",
   "command.accepted":
     "{{action}}: Der ursprüngliche Befehl wurde abgeschlossen.",
-  "details.title": "Technische Details",
   "receipts.full":
     "Das Protokoll ist voll. Neue Computeraktionen sind gesperrt. Die letzten Ergebnisse stehen unten.",
   "receipts.limited":
@@ -131,11 +130,7 @@ export const de = {
   "history.settled": "Ergebnis gespeichert",
   "history.unknown": "Unbestätigt",
   "history.pages": "Ergebnisseiten",
-  "history.previous": "Vorherige Seite",
-  "history.next": "Nächste Seite",
   "source.copy": "Quelltext kopieren",
-  "source.wrap": "Zeilenumbruch aktivieren",
-  "source.unwrap": "Zeilenumbruch deaktivieren",
   "result.refresh": "Originalergebnis aktualisieren",
   "result.stale": "Die gespeicherten Belege sind möglicherweise veraltet.",
   "result.title": "Geprüfte ursprüngliche Aktion",
@@ -143,12 +138,6 @@ export const de = {
   "result.image": "Erfasstes Bild {{number}}",
   "result.imageUnavailable":
     "Dieses aufgezeichnete Bild konnte nicht angezeigt werden.",
-  "image.view": "Bild anzeigen",
-  "image.close": "Bild schließen",
-  "image.fit": "Bild einpassen",
-  "image.zoomIn": "Vergrößern",
-  "image.zoomOut": "Verkleinern",
-  "image.description": "Bildbeschreibung",
   "result.audio": "Erfasstes Audio {{number}}",
   "result.captured": "Gespeichertes Bild; kein Live-Desktop.",
   "result.resource": "Gespeicherte Ressource",

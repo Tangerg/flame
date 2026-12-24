@@ -2,9 +2,6 @@ export const en: Record<string, string> = {
   "mcp.tools.nameConflict":
     "Available as {{name}}. The short name is also used by {{sources}}.",
   "mcp.add": "Add server",
-  "mcp.save": "Save",
-  "mcp.saving": "Saving…",
-  "mcp.delete": "Delete",
   "mcp.delete.title": "Delete this server?",
   "mcp.test": "Test connection",
   "mcp.testing": "Testing connection…",
@@ -94,20 +91,11 @@ export const en: Record<string, string> = {
     "This server’s configuration or saved credentials couldn’t be used. Review its settings and retry.",
   "mcpStatus.mcp_dial_failed":
     "Couldn’t reach this server — check the command or URL and retry.",
-  "common.cancel": "Cancel",
-  "common.close": "Close",
-  "command.uncertain":
-    "The result of the last command is unknown. Check it to continue.",
-  "command.reconcile": "Check the result",
-  "read.retained": "Couldn’t refresh, so this may be out of date.",
   "mcp.import.unsupportedTransport":
     "Unsupported “type” for server “{{server}}”. Use “stdio” or “http”.",
   "mcp.import.headerConflict":
     "Server “{{server}}” declares “{{header}}” more than once. Keep one declaration.",
   title: "MCP servers",
-  retry: "Retry",
-  refresh: "Refresh",
-  reading: "Loading…",
   "mcp.delete.body":
     "“{{server}}” and its tools will be removed. You can add it again later.",
   "mcp.import.invalidShape":

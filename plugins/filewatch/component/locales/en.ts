@@ -1,20 +1,12 @@
 export const en = {
   title: "File watch",
-  reading: "Reading…",
   "read.failed": "The file watch couldn’t be read",
-  "read.retained": "Couldn’t refresh, so this may be out of date.",
-  retry: "Try again",
-  "command.uncertain":
-    "The result of the last command is unknown. Check it to continue.",
-  "command.reconcile": "Check the result",
-  cancel: "Cancel",
   "empty.title": "No files are being watched",
   "empty.sub":
-    "When a file you name changes, your instructions run in this conversation.",
+    "When a file you name changes, your instructions run in this session.",
   "empty.noSession":
-    "Open a conversation with a workspace first, then set it up here.",
+    "Open a session with a workspace first, then set it up here.",
   follow: "Watch files",
-  edit: "Edit",
   stop: "Stop",
   "state.applying": "Applying…",
   "state.watching": "Watching",
@@ -25,15 +17,12 @@ export const en = {
   waiting: "Some changes are waiting and will be retried",
   paths: "Paths",
   instructions: "Instructions",
-  session: "Conversation",
+  session: "Session",
   folder: "Folder",
   rule: "Rule",
-  "session.current": "This conversation",
-  "session.untitled": "Untitled conversation",
-  "session.deleted": "Conversation deleted",
-  "session.new": "A new conversation for each change",
-  "session.open": "Open conversation",
-  "session.missing": "This conversation is no longer available.",
+  "session.current": "This session",
+  "session.deleted": "Session deleted",
+  "session.new": "A new session for each change",
   "editor.title": "Edit {{title}}",
   "editor.close": "Close editor",
   "editor.name": "Name",
@@ -42,9 +31,7 @@ export const en = {
   "editor.paths.outside": "{{path}} is outside {{folder}}.",
   "editor.paths.many":
     "There are {{entered}} paths. A rule can watch up to {{limit}}.",
-  "editor.instructions.hint":
-    "They run in this conversation after every change.",
-  "editor.save": "Save",
+  "editor.instructions.hint": "They run in this session after every change.",
   "editor.start": "Start watching",
   "stop.title": "Stop {{title}}?",
   "stop.description":

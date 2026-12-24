@@ -180,7 +180,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
               variant="ghost"
               isPending={refreshing}
             >
-              {t("refresh")}
+              {t("common.refresh")}
             </Button>
           )}
         </Toolbar>
@@ -287,7 +287,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
         />
       )}
       {state.link?.status === "opening" && (
-        <Metadata role="status">{t("reading")}</Metadata>
+        <Metadata role="status">{t("common.loading")}</Metadata>
       )}
       <ArchiveReadStatus
         read={studioDocument === document ? state.read : undefined}

@@ -3,7 +3,6 @@ export const es: Record<string, string> = {
   "filters.label": "Filtros de iconos",
   "filter.label": "Filtrar iconos",
   "filter.placeholder": "Nombre o categoría",
-  "filter.clear": "Borrar filtro",
   "category.label": "Categoría de iconos",
   "category.all": "Todas las categorías",
   counts: "{{visible}} de {{total}} iconos",

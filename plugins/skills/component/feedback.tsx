@@ -85,7 +85,7 @@ export function SkillReadStatus({
   const manualUpdates = Boolean(retained && !readDetail && observationError);
   const diagnostic =
     readDetail ?? (manualUpdates ? observationError : undefined);
-  const copy = useCopy(diagnostic ?? "", t("diagnostic.details"));
+  const copy = useCopy(diagnostic ?? "", t("common.technicalDetails"));
   return (
     <>
       {!opened && read.loading && <p role="status">{t("reading")}</p>}
@@ -124,7 +124,7 @@ export function SkillReadStatus({
         <Disclosure>
           <Disclosure.Heading>
             <Disclosure.Trigger>
-              {t("diagnostic.details")}
+              {t("common.technicalDetails")}
               <Disclosure.Indicator />
             </Disclosure.Trigger>
           </Disclosure.Heading>
@@ -133,7 +133,7 @@ export function SkillReadStatus({
               <RecordBody>{diagnostic}</RecordBody>
               <div>
                 <Button onClick={copy} variant="ghost" size="sm">
-                  {t("diagnostic.copy")}
+                  {t("common.copyDetails")}
                 </Button>
               </div>
             </Disclosure.Body>

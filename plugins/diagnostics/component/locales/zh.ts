@@ -1,15 +1,12 @@
 export const zh: Record<string, string> = {
   "panel.title": "客户端诊断",
   "controls.label": "诊断控制项",
-  refresh: "刷新",
   clear: "清除追踪、指标和日志",
   "read.failed": "无法读取记录。",
   "clear.failed": "无法清除记录。",
-  stale: "当前显示上次成功读取的内容。",
   empty: "尚无记录",
   "search.label": "搜索追踪、指标和日志",
   "search.placeholder": "按名称、内容或 ID 搜索",
-  "search.clear": "清除搜索",
   "search.empty": "没有匹配的记录",
   "signal.label": "遥测信号",
   "signal.spans": "追踪",
@@ -31,7 +28,4 @@ export const zh: Record<string, string> = {
   "metric.p95": "p95",
   "metric.sum": "总和",
   "raw.title": "原始记录",
-  "code.copy": "复制代码",
-  "code.wrap": "启用自动换行",
-  "code.unwrap": "关闭自动换行",
 };

@@ -353,8 +353,8 @@ export function ChangesView({
           labels={{
             field: t("comment.add"),
             placeholder: t("comment.placeholder"),
-            save: t(kept ? "comment.save" : "comment.add"),
-            cancel: t("comment.cancel"),
+            save: t(kept ? "common.save" : "comment.add"),
+            cancel: t("common.cancel"),
           }}
           takesFocus={takesFocus}
           onTextChange={(text) => {
@@ -490,7 +490,7 @@ export function ChangesView({
   };
   const shown = settled || !failed;
   const retry = {
-    label: t("retry"),
+    label: t("common.retry"),
     isPending: read.loading,
     onClick: () => void refreshNow(),
   };
@@ -588,7 +588,10 @@ export function ChangesView({
             </Notice>
           )}
           {!failure && observationFailed && (
-            <Notice status="warning" action={{ ...retry, label: t("refresh") }}>
+            <Notice
+              status="warning"
+              action={{ ...retry, label: t("common.refresh") }}
+            >
               {t("read.paused")}
             </Notice>
           )}

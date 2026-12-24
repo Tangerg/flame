@@ -5,7 +5,12 @@ import {
   type ReactNode,
   type RefCallback,
 } from "react";
-import type { SessionComponentContext, Translate } from "@flame/component-sdk";
+import {
+  imageLabels,
+  codeLabels,
+  type SessionComponentContext,
+  type Translate,
+} from "@flame/component-sdk";
 import { ansiText } from "@flame/component-sdk/recorded-result";
 import type { Block, Content } from "@flame/runtime-client/wire";
 import { isJSONObject, prettyJSON } from "@frame/sdk/json";
@@ -64,7 +69,7 @@ function RecordedImage({
   }, [context, content]);
   const alt = t("image.alt", { mime: content.mediaType });
   if (image?.ref !== content.ref)
-    return <Metadata>{t("status.reading")}</Metadata>;
+    return <Metadata>{t("common.loading")}</Metadata>;
   if (!image.url)
     return <ImageNotice label={alt} detail={t("image.unavailable")} />;
   return (
@@ -73,14 +78,7 @@ function RecordedImage({
         src={image.url}
         decoding="async"
         alt={alt}
-        labels={{
-          view: t("image.view"),
-          close: t("image.close"),
-          fit: t("image.fit"),
-          zoomIn: t("image.zoomIn"),
-          zoomOut: t("image.zoomOut"),
-          description: t("image.description"),
-        }}
+        labels={imageLabels(t)}
       />
     </span>
   );
@@ -109,11 +107,7 @@ export function Reader({
       caption={caption}
       language={json ? "json" : undefined}
       sourceBodyRef={bodyRef}
-      labels={{
-        copy: t("code.copy"),
-        wrap: t("code.wrap"),
-        unwrap: t("code.unwrap"),
-      }}
+      labels={codeLabels(t)}
     >
       {children}
     </CodeBlock>

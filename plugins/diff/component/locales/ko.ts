@@ -1,8 +1,6 @@
 export const ko: Record<string, string> = {
   "panel.title": "변경 사항",
   more: "더 보기",
-  refresh: "새로 고침",
-  retry: "다시 시도",
   wrap: "줄 바꿈",
   empty: "변경 사항이 없습니다",
   "mode.label": "비교 대상",
@@ -32,8 +30,6 @@ export const ko: Record<string, string> = {
   "file.renamed": "이전 이름:",
   "file.unchanged": "{{path}}에는 변경 사항이 없습니다.",
   "comment.add": "의견",
-  "comment.save": "저장",
-  "comment.cancel": "취소",
   "comment.remove": "의견 삭제",
   "comment.file": "파일에 의견 남기기",
   "comment.placeholder": "어떻게 바꿀까요?",

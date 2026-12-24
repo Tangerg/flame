@@ -24,8 +24,6 @@ export const de: Record<string, string> = {
   "providers.key": "API-Schlüssel konfiguriert",
   "providers.testOutcome.unknown":
     "Das Ergebnis des Verbindungstests ist unbekannt.",
-  "providers.save": "Speichern",
-  "providers.saving": "Wird gespeichert…",
   "providers.test": "Testen",
   "providers.testing": "Test läuft…",
   "providers.connectionOk": "Verbindung OK",
@@ -77,16 +75,6 @@ export const de: Record<string, string> = {
   "rpcError.timeout":
     "Die Anfrage an den Modellanbieter hat das Zeitlimit überschritten — Verbindung prüfen und erneut versuchen.",
   title: "Modellanbieter",
-  cancel: "Abbrechen",
-  reading: "Wird geladen…",
-  refresh: "Aktualisieren",
-  retry: "Erneut versuchen",
-  "command.uncertain":
-    "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",
-  "command.reconcile": "Ergebnis prüfen",
-  "read.retained":
-    "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
-  close: "Schließen",
   "providers.embedding.noPreset":
     "Für die konfigurierten Anbieter ist kein voreingestelltes Embedding-Modell verfügbar.",
 };

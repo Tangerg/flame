@@ -29,7 +29,7 @@ export interface ImageViewportLabels {
   zoomIn: string;
   zoomOut: string;
   fit: string;
-  actualSize?: string;
+  actualSize: string;
 }
 const styles = stylex.create({
   frame: {
@@ -120,10 +120,8 @@ export function ZoomControls({
       </Tooltip.Button>
       <Tooltip.Button
         {...button}
-        aria-label={
-          labels.actualSize ? percentage + ", " + labels.actualSize : percentage
-        }
-        hint={labels.actualSize ?? "100%"}
+        aria-label={percentage + ", " + labels.actualSize}
+        hint={labels.actualSize}
         onClick={() => void controls.centerView(1, selectionDurationMs())}
         {...stylex.props(media && mediaButton.tray, styles.zoomReset)}
       >

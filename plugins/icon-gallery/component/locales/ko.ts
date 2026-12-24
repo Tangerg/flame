@@ -3,7 +3,6 @@ export const ko: Record<string, string> = {
   "filters.label": "아이콘 필터",
   "filter.label": "아이콘 필터링",
   "filter.placeholder": "이름 또는 카테고리",
-  "filter.clear": "필터 지우기",
   "category.label": "아이콘 카테고리",
   "category.all": "모든 카테고리",
   counts: "전체 {{total}}개 중 {{visible}}개 아이콘",

@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import type { PluginComponentProps } from "@flame/component-sdk";
 import type {
   UsageBucket,
@@ -43,17 +42,11 @@ function calendarDay(at: Date) {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
-export interface Scope {
-  period: Period;
-  /** Absent for everything the Runtime retains. */
-  from?: string;
-}
-
-export function scopeOf(period: Period): Scope {
-  return period === "all"
-    ? { period }
-    : { period, from: midnight(calendarDay(new Date()), 1 - Number(period)) };
-}
+/** Where a period up to now begins; absent for everything the Runtime retains. */
+const startOf = (period: Period) =>
+  period === "all"
+    ? undefined
+    : midnight(calendarDay(new Date()), 1 - Number(period));
 
 async function readReport(
   { runtime }: Context,
@@ -76,18 +69,17 @@ export interface UsageDay {
 
 export async function readDays(
   context: Context,
-  scope: Scope,
+  period: Period,
   signal: AbortSignal,
 ) {
+  const from = startOf(period);
   const report = await readReport(
     context,
-    { from: scope.from, groupBy: ["day"], zone: zone() },
+    { from, groupBy: ["day"], zone: zone() },
     signal,
   );
   const recorded = new Map(report.items.map((item) => [item.day!, item]));
-  const first = scope.from
-    ? calendarDay(new Date(scope.from))
-    : report.items[0]?.day;
+  const first = from ? calendarDay(new Date(from)) : report.items[0]?.day;
   const last = calendarDay(new Date(report.observedAt));
   const days: UsageDay[] = [];
   // Day keys step in UTC, where every day has 24 hours.
@@ -96,7 +88,7 @@ export async function readDays(
       const day = new Date(at).toISOString().slice(0, 10);
       days.push({ day, bucket: recorded.get(day) });
     }
-  return { scope, totals: report.totals, days };
+  return { period, totals: report.totals, days };
 }
 export type Days = Awaited<ReturnType<typeof readDays>>;
 
@@ -122,7 +114,7 @@ async function readNames(
 
 export async function readSources(
   context: Context,
-  { from }: Scope,
+  period: Period,
   group: Grouping,
   day: string | undefined,
   signal: AbortSignal,
@@ -131,7 +123,7 @@ export async function readSources(
     readReport(
       context,
       {
-        from: day ? midnight(day) : from,
+        from: day ? midnight(day) : startOf(period),
         until: day && midnight(day, 1),
         groupBy: DIMENSIONS[group],
         zone: zone(),
@@ -143,37 +135,3 @@ export async function readSources(
   return { group, day, report, names };
 }
 export type Sources = Awaited<ReturnType<typeof readSources>>;
-
-export interface Read<Value> {
-  loading: boolean;
-  value?: Value;
-  error?: { cause: unknown };
-}
-
-/** Keeps the last value while the next one loads, and after a read fails. */
-export function useRead<Value>(
-  { track, signal: mounted }: Context,
-  read: (signal: AbortSignal) => Promise<Value>,
-) {
-  const [state, setState] = useState<Read<Value>>({ loading: true });
-  useEffect(() => {
-    const superseded = new AbortController();
-    const signal = AbortSignal.any([mounted, superseded.signal]);
-    setState(({ value }) => ({ loading: true, value }));
-    track(() => read(signal)).then(
-      (value) => {
-        if (!signal.aborted) setState({ loading: false, value });
-      },
-      (cause: unknown) => {
-        if (!signal.aborted)
-          setState(({ value }) => ({
-            loading: false,
-            value,
-            error: { cause },
-          }));
-      },
-    );
-    return () => superseded.abort();
-  }, [track, mounted, read]);
-  return state;
-}

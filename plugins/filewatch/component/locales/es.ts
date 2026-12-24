@@ -1,21 +1,12 @@
 export const es = {
   title: "Seguimiento de archivos",
-  reading: "Leyendo…",
   "read.failed": "No se pudo leer el seguimiento de archivos",
-  "read.retained":
-    "No se pudo actualizar. Lo que ves puede estar desactualizado.",
-  retry: "Reintentar",
-  "command.uncertain":
-    "Se desconoce el resultado del último comando. Compruébalo para continuar.",
-  "command.reconcile": "Comprobar el resultado",
-  cancel: "Cancelar",
   "empty.title": "No se está siguiendo ningún archivo",
   "empty.sub":
-    "Cuando cambie un archivo que indiques, tus instrucciones se ejecutarán en esta conversación.",
+    "Cuando cambie un archivo que indiques, tus instrucciones se ejecutarán en esta sesión.",
   "empty.noSession":
-    "Abre primero una conversación con un espacio de trabajo y configúralo aquí.",
+    "Abre primero una sesión con un espacio de trabajo y configúralo aquí.",
   follow: "Seguir archivos",
-  edit: "Editar",
   stop: "Detener",
   "state.applying": "Aplicando…",
   "state.watching": "En seguimiento",
@@ -26,15 +17,12 @@ export const es = {
   waiting: "Hay cambios pendientes que se reintentarán automáticamente",
   paths: "Rutas",
   instructions: "Instrucciones",
-  session: "Conversación",
+  session: "Sesión",
   folder: "Carpeta",
   rule: "Regla",
-  "session.current": "Esta conversación",
-  "session.untitled": "Conversación sin título",
-  "session.deleted": "Conversación eliminada",
-  "session.new": "Una conversación nueva por cada cambio",
-  "session.open": "Abrir conversación",
-  "session.missing": "Esta conversación ya no está disponible.",
+  "session.current": "Esta sesión",
+  "session.deleted": "Sesión eliminada",
+  "session.new": "Una sesión nueva por cada cambio",
   "editor.title": "Editar {{title}}",
   "editor.close": "Cerrar el editor",
   "editor.name": "Nombre",
@@ -43,9 +31,7 @@ export const es = {
   "editor.paths.outside": "{{path}} está fuera de {{folder}}.",
   "editor.paths.many":
     "Hay {{entered}} rutas. Una regla admite hasta {{limit}}.",
-  "editor.instructions.hint":
-    "Se ejecutan en esta conversación tras cada cambio.",
-  "editor.save": "Guardar",
+  "editor.instructions.hint": "Se ejecutan en esta sesión tras cada cambio.",
   "editor.start": "Empezar a seguir",
   "stop.title": "¿Detener {{title}}?",
   "stop.description":

@@ -216,7 +216,7 @@ export function Suggestions<T, Operation>({
             <Callout kind="warning">
               {t("annotations.incomplete")} {failure}{" "}
               <Button variant="ghost" onClick={() => void state.refresh()}>
-                {t("refresh")}
+                {t("common.refresh")}
               </Button>
             </Callout>
           )}

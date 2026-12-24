@@ -1,15 +1,12 @@
 export const ko: Record<string, string> = {
   "panel.title": "클라이언트 진단",
   "controls.label": "진단 컨트롤",
-  refresh: "새로 고침",
   clear: "추적, 지표, 로그 지우기",
   "read.failed": "기록을 읽을 수 없습니다.",
   "clear.failed": "기록을 지울 수 없습니다.",
-  stale: "마지막으로 읽은 내용을 표시합니다.",
   empty: "아직 기록이 없습니다",
   "search.label": "추적, 지표, 로그 검색",
   "search.placeholder": "이름, 내용, ID로 검색",
-  "search.clear": "검색 지우기",
   "search.empty": "일치하는 기록이 없습니다",
   "signal.label": "텔레메트리 신호",
   "signal.spans": "추적",
@@ -31,7 +28,4 @@ export const ko: Record<string, string> = {
   "metric.p95": "p95",
   "metric.sum": "합계",
   "raw.title": "원시 기록",
-  "code.copy": "코드 복사",
-  "code.wrap": "자동 줄 바꿈 사용",
-  "code.unwrap": "자동 줄 바꿈 사용 안 함",
 };

@@ -118,7 +118,7 @@ function McpServersPane({
               </Button>
               <JsonImport context={context} settings={settings} t={t} />
               <Tooltip.Button
-                aria-label={t("refresh")}
+                aria-label={t("common.refresh")}
                 onClick={() => setAttempt((value) => value + 1)}
                 variant="ghost"
                 isIconOnly

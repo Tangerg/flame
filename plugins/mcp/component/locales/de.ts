@@ -2,9 +2,6 @@ export const de: Record<string, string> = {
   "mcp.tools.nameConflict":
     "Verfügbar als {{name}}. Der Kurzname wird auch von {{sources}} verwendet.",
   "mcp.add": "Server hinzufügen",
-  "mcp.save": "Speichern",
-  "mcp.saving": "Wird gespeichert…",
-  "mcp.delete": "Löschen",
   "mcp.delete.title": "Diesen Server löschen?",
   "mcp.delete.body":
     "„{{server}}“ und seine Tools werden entfernt. Du kannst ihn später wieder hinzufügen.",
@@ -109,21 +106,11 @@ export const de: Record<string, string> = {
     "Die Konfiguration oder die gespeicherten Anmeldedaten dieses Servers konnten nicht verwendet werden. Prüfe die Einstellungen und versuche es erneut.",
   "mcpStatus.mcp_dial_failed":
     "Dieser Server ist nicht erreichbar — prüfe Befehl oder URL und versuche es erneut.",
-  "common.cancel": "Abbrechen",
-  "common.close": "Schließen",
-  "command.uncertain":
-    "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",
-  "command.reconcile": "Ergebnis prüfen",
-  "read.retained":
-    "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
   "mcp.import.unsupportedTransport":
     "Nicht unterstützter „type“ für Server „{{server}}“. Verwende „stdio“ oder „http“.",
   "mcp.import.headerConflict":
     "Server „{{server}}“ deklariert „{{header}}“ mehrfach. Behalte eine Deklaration.",
   title: "MCP-Server",
-  retry: "Erneut versuchen",
-  refresh: "Aktualisieren",
-  reading: "Wird geladen…",
   "mcp.form.program": "Zugelassenes Programm",
   "mcp.form.program.none":
     "In der Runtime-Konfiguration ist kein Programm aktiviert.",

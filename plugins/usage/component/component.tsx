@@ -1,23 +1,21 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  failureText,
   type PluginComponentProps,
+  useRuntimeSnapshot,
   useTranslator,
 } from "@flame/component-sdk";
-import { ChartColumn, Refresh } from "@flame/icons/react";
+import { ChartColumn } from "@flame/icons/react";
 import {
-  Button,
   Disclosure,
   EmptyState,
   Facts,
   Hang,
-  Icon,
   Metadata,
+  Notice,
   Panel,
   PanelHeader,
   SegmentedControl,
   Toolbar,
-  Tooltip,
 } from "@flame/ui";
 import { Breakdown, bucketFacts } from "./breakdown";
 import { knownCost, makeFormatters, measured, MEASURES } from "./figures";
@@ -35,38 +33,34 @@ import {
   PERIODS,
   readDays,
   readSources,
-  scopeOf,
-  useRead,
   type Grouping,
+  type Period,
 } from "./reports";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
+const TOPICS = [{ name: "usage" }] as const;
 
 export function Usage({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const fmt = useMemo(() => makeFormatters(locale), [locale]);
-  // A new object reads the same period again, up to now.
-  const [scope, setScope] = useState(() => scopeOf("all"));
+  const [period, setPeriod] = useState<Period>("all");
   const [day, setDay] = useState<string>();
   const [group, setGroup] = useState<Grouping>("byModel");
   const [chosen, setMeasure] = useState<Measure>();
-  const daily = useRead(
+  const daily = useRuntimeSnapshot(
     context,
-    useCallback(
-      (signal: AbortSignal) => readDays(context, scope, signal),
-      [context, scope],
-    ),
+    TOPICS,
+    (signal) => readDays(context, period, signal),
+    period,
   );
-  const breakdown = useRead(
+  const breakdown = useRuntimeSnapshot(
     context,
-    useCallback(
-      (signal: AbortSignal) => readSources(context, scope, group, day, signal),
-      [context, scope, group, day],
-    ),
+    TOPICS,
+    (signal) => readSources(context, period, group, day, signal),
+    [period, group, day].join(" "),
   );
   const days = daily.value;
   const sources = breakdown.value;
-  const loading = daily.loading || breakdown.loading;
   const error = daily.error ?? breakdown.error;
   const [currency = "USD"] = days ? knownCost(days.totals).keys() : [];
   const reported = MEASURES.filter(
@@ -79,57 +73,43 @@ export function Usage({ context, locale }: PluginComponentProps) {
       label={t("panel.title")}
       header={<PanelHeader title={t("panel.title")} />}
       controls={
-        <>
-          <Toolbar
-            label={t("scope.label")}
-            actions={
-              <Tooltip>
-                <Button
-                  aria-label={t("refresh")}
-                  onClick={() => setScope(scopeOf(scope.period))}
-                  variant="ghost"
-                  isIconOnly
-                  isPending={loading}
-                  size="md"
-                >
-                  <Icon glyph={Refresh} size="md" />
-                </Button>
-                <Tooltip.Content>{t("refresh")}</Tooltip.Content>
-              </Tooltip>
-            }
-          >
-            <Hang>
-              <SegmentedControl
-                aria-label={t("period.label")}
-                value={scope.period}
-                onValueChange={(period) => {
-                  setDay(undefined);
-                  setScope(scopeOf(period));
-                }}
-              >
-                {PERIODS.map((period) => (
-                  <SegmentedControl.Item key={period} value={period}>
-                    {t(`period.${period}`)}
-                  </SegmentedControl.Item>
-                ))}
-              </SegmentedControl>
-            </Hang>
-          </Toolbar>
-          {error ? (
-            <Metadata role="alert">
-              {t("status.error", {
-                error: failureText(error.cause, t("read.failed")),
-              })}
-              {days && <> {t(`status.stale.${days.scope.period}`)}</>}
-            </Metadata>
-          ) : (
-            <Metadata role="status" className={days && "sr-only"}>
-              {t(loading ? "status.reading" : "status.loaded")}
-            </Metadata>
-          )}
-        </>
+        <Toolbar label={t("scope.label")}>
+          <Hang>
+            <SegmentedControl
+              aria-label={t("period.label")}
+              value={period}
+              onValueChange={(next) => {
+                setDay(undefined);
+                setPeriod(next);
+              }}
+            >
+              {PERIODS.map((value) => (
+                <SegmentedControl.Item key={value} value={value}>
+                  {t(`period.${value}`)}
+                </SegmentedControl.Item>
+              ))}
+            </SegmentedControl>
+          </Hang>
+        </Toolbar>
       }
     >
+      {!days && !error && <p role="status">{t("common.loading")}</p>}
+      {error && (
+        <Notice
+          status="danger"
+          title={t(days ? `status.stale.${days.period}` : "read.failed")}
+          action={{
+            label: t("common.retry"),
+            onClick: () => {
+              daily.reload();
+              breakdown.reload();
+            },
+            isPending: daily.loading || breakdown.loading,
+          }}
+        >
+          {error}
+        </Notice>
+      )}
       {days && days.totals.coverage.possible === 0 && (
         <EmptyState icon={ChartColumn} title={t("empty.title")} />
       )}

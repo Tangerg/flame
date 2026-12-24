@@ -78,7 +78,7 @@ export function ScheduleDeletion({
                 disabled={!!command}
                 onClick={cancelTask}
               >
-                {t("cancel")}
+                {t("common.cancel")}
               </Button>
               <Button
                 disabled={busy}
@@ -127,10 +127,7 @@ export function ScheduleRow({
   const { provider, model, reasoningEffort } = item.modelSelection;
   const [expanded, setExpanded] = useState(false);
   const lastSession = item.latestRun?.sessionId;
-  const { open, failure } = useSessionOpener(
-    context,
-    t("notice.sessionMissing"),
-  );
+  const { open, failure } = useSessionOpener(context, t);
   return (
     <ListRow>
       <Disclosure open={expanded} onOpenChange={setExpanded}>
@@ -181,7 +178,7 @@ export function ScheduleRow({
                 <Dropdown.Item
                   onClick={() => editSchedule(item, actionsTrigger.current!)}
                 >
-                  {t("action.edit")}
+                  {t("common.edit")}
                 </Dropdown.Item>
                 <Dropdown.Item onClick={() => toggleEnabled(item)}>
                   {nextRunAt === undefined
@@ -197,7 +194,7 @@ export function ScheduleRow({
                   variant="danger"
                   onClick={() => confirmDeletion(item, actionsTrigger.current!)}
                 >
-                  {t("action.delete")}
+                  {t("common.delete")}
                 </Dropdown.Item>
               </Dropdown.Menu>
             </Dropdown.Popover>
@@ -250,17 +247,14 @@ export function ScheduleFeedback({
   ScheduleState,
   "t" | "outcome" | "command" | "pending" | "reconcile" | "edit"
 > & { context: WorkbenchContext }) {
-  const { open, opening, failure } = useSessionOpener(
-    context,
-    t("notice.sessionMissing"),
-  );
+  const { open, opening, failure } = useSessionOpener(context, t);
   if (pending || command?.recovering)
     return (
       <Notice
         status="warning"
-        title={t("command.uncertain")}
+        title={t("common.commandUnknown")}
         action={{
-          label: t("command.reconcile"),
+          label: t("common.checkResult"),
           onClick: () => pending && reconcile(pending.idempotencyKey),
           isPending: command?.recovering,
         }}
@@ -277,7 +271,7 @@ export function ScheduleFeedback({
         status="success"
         action={
           open && {
-            label: t("notice.openSession"),
+            label: t("common.openSession"),
             onClick: () => open(sessionId),
             isPending: opening,
           }

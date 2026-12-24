@@ -37,7 +37,7 @@ function Conversation({
   t: Translate;
   trigger: Trigger;
   current: string | undefined;
-  title: FileWatchRead["conversation"];
+  title: FileWatchRead["session"];
   open: ReturnType<typeof useSessionOpener>["open"];
 }) {
   if (!targetSessionId)
@@ -53,7 +53,7 @@ function Conversation({
   if (targetSessionId === current) return t("session.current");
   if (title === null)
     return <span {...stylex.props(vocab.warning)}>{t("session.deleted")}</span>;
-  const name = title || t("session.untitled");
+  const name = title || t("common.untitledSession");
   return open ? (
     <Link
       render={<button type="button" />}
@@ -70,7 +70,7 @@ function Conversation({
 export function Rule({
   t,
   context,
-  read: { settings, status, conversation },
+  read: { settings, status, session },
   trigger,
   busy,
   mainRef,
@@ -88,7 +88,7 @@ export function Rule({
   onStop(opener: HTMLElement): void;
   onRearm(): void;
 }) {
-  const { open, failure } = useSessionOpener(context, t("session.missing"));
+  const { open, failure } = useSessionOpener(context, t);
   const inactive = status.phase === "inactive";
   const applying =
     !inactive && String(status.revision) !== String(settings.revision);
@@ -115,7 +115,7 @@ export function Rule({
               focusableWhenDisabled
               onClick={(event) => onEdit(event.currentTarget)}
             >
-              {t("edit")}
+              {t("common.edit")}
             </Button>
             <Button
               variant="tertiary"
@@ -151,7 +151,7 @@ export function Rule({
               t={t}
               trigger={trigger}
               current={context.sessionId}
-              title={conversation}
+              title={session}
               open={open}
             />,
           ],
@@ -219,7 +219,7 @@ export function StopConfirmation({
                 disabled={running}
                 onClick={cancel}
               >
-                {t("cancel")}
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="danger"

@@ -6,6 +6,7 @@ import {
   color,
   leading,
   layout,
+  radius,
   space,
   surface,
   type,
@@ -32,7 +33,7 @@ const styles = stylex.create({
     paddingInline: rowInset.inline,
     paddingBlock: layout.rowPadding,
     borderWidth: 0,
-    borderRadius: 0,
+    borderRadius: radius.row,
     color: color.foreground,
     // HeroUI's list-box item fill marks the hovered row and, here, the current one.
     backgroundColor: {
@@ -64,10 +65,6 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: 0,
-    overflow: "clip",
-    backgroundColor: "transparent",
-    borderWidth: 0,
-    boxShadow: "none",
     // The list has no visible card, so row text sits on the column's edge and
     // row fills (hover, current) bleed into the gutter instead of indenting it.
     "--layout-row-inset": space.s3,
@@ -298,7 +295,7 @@ export function RecordGroup({
 }) {
   const styled = stylex.props(
     styles.group,
-    variant === "list" && [CARD_SURFACE.face, styles.list],
+    variant === "list" && styles.list,
     variant === "cards" && styles.cards,
     underTitle && styles.underTitle,
     extra,

@@ -83,7 +83,6 @@ const noop = () => {};
 
 const BUTTON_VARIANTS = [
   { variant: "primary", label: "Primary" },
-  { variant: "secondary", label: "Secondary" },
   { variant: "tertiary", label: "Tertiary" },
   { variant: "outline", label: "Outline" },
   { variant: "ghost", label: "Ghost" },
@@ -475,7 +474,7 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="dropdown">
         <Dropdown>
-          <Button variant="secondary">Record actions</Button>
+          <Button variant="tertiary">Record actions</Button>
           <Dropdown.Popover placement="bottom start" aria-label="Record actions">
             <Dropdown.Menu>
               <Dropdown.Item onClick={noop}>Open record</Dropdown.Item>

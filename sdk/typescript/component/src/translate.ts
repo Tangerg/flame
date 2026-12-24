@@ -1,0 +1,96 @@
+import { useMemo } from "react";
+import type { CodeActionLabels, EvidenceImageLabels } from "@flame/ui";
+import { en } from "./locales/en";
+import { zh } from "./locales/zh";
+import { zhTW } from "./locales/zh-TW";
+import { ja } from "./locales/ja";
+import { ko } from "./locales/ko";
+import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { de } from "./locales/de";
+
+export type Catalog = Readonly<Record<string, string>>;
+type Catalogs = Readonly<Record<string, Catalog>>;
+
+export type Translate = (
+  key: string,
+  params?: Readonly<Record<string, string | number>>,
+) => string;
+
+// Wordings that mean the same in every view, under common.* keys. A plugin's
+// own catalog holds only what is particular to it.
+const COMMON: Catalogs = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
+
+const inLocale = (catalogs: Catalogs, locale: string) =>
+  catalogs[locale] ?? catalogs[locale.split("-")[0]!];
+
+// Mirrors the host i18next conventions: flat dotted keys, {{name}}
+// interpolation with numbers in the locale's digits (pass a string to keep a
+// value verbatim), _one/_other plural suffixes via Intl.PluralRules on
+// `count`, with en as reference and fallback.
+export function createTranslator(
+  catalogs: Catalogs,
+  locale: string,
+): Translate {
+  const base = { ...COMMON.en, ...catalogs.en };
+  const active: Catalog = {
+    ...inLocale(COMMON, locale),
+    ...inLocale(catalogs, locale),
+  };
+  const plural =
+    typeof Intl !== "undefined" && "PluralRules" in Intl
+      ? new Intl.PluralRules(locale)
+      : undefined;
+  const numbers =
+    typeof Intl !== "undefined" ? new Intl.NumberFormat(locale) : undefined;
+  return (key, params) => {
+    let lookup = key;
+    if (params && typeof params.count === "number") {
+      const category = plural ? plural.select(params.count) : "other";
+      const suffixed = `${key}_${category}`;
+      lookup =
+        active[suffixed] !== undefined || base[suffixed] !== undefined
+          ? suffixed
+          : `${key}_other`;
+    }
+    const template =
+      active[lookup] ?? base[lookup] ?? active[key] ?? base[key] ?? key;
+    return params
+      ? template.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => {
+          if (!(name in params)) return whole;
+          const value = params[name];
+          return typeof value === "number" && numbers
+            ? numbers.format(value)
+            : String(value);
+        })
+      : template;
+  };
+}
+
+export function useTranslator(catalogs: Catalogs, locale: string): Translate {
+  return useMemo(() => createTranslator(catalogs, locale), [catalogs, locale]);
+}
+
+export function codeLabels(
+  t: Translate,
+  copy = t("common.copyCode"),
+): CodeActionLabels {
+  return {
+    copy,
+    copied: t("common.copied"),
+    wrap: t("common.wrap"),
+    unwrap: t("common.unwrap"),
+  };
+}
+
+export function imageLabels(t: Translate): EvidenceImageLabels {
+  return {
+    view: t("common.image.view"),
+    close: t("common.image.close"),
+    fit: t("common.image.fit"),
+    actualSize: t("common.image.actualSize"),
+    zoomIn: t("common.image.zoomIn"),
+    zoomOut: t("common.image.zoomOut"),
+    description: t("common.image.description"),
+  };
+}

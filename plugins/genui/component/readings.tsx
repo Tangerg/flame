@@ -153,7 +153,7 @@ export const readings = {
             (delta ? "\n" + delta.label + " · " + delta.text : "")
           }
           label={t("data.copyMetric", { label })}
-          copiedLabel={t("copy.done")}
+          copiedLabel={t("common.copied")}
         />
         {delta && (
           <div style={{ gridColumn: "1 / -1" }}>
@@ -182,8 +182,8 @@ export const readings = {
           material={entries
             .map(({ label, text }) => label + " · " + text)
             .join("\n")}
-          label={t("data.copyFacts")}
-          copiedLabel={t("copy.done")}
+          label={t("common.copyDetails")}
+          copiedLabel={t("common.copied")}
         />
       </div>
     );

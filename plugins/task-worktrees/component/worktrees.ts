@@ -58,7 +58,7 @@ export function worktreeTitle(
   { task, location, session }: Worktree,
   t: Translate,
 ): string {
-  if (session) return session.title || t("untitled");
+  if (session) return session.title || t("common.untitledSession");
   return location ? t("unused") : t("unnamed", { id: task.id.slice(0, 7) });
 }
 

@@ -2,7 +2,6 @@ export const zhTW = {
   title: "專案研究",
   loading: "正在讀取專案…",
   chooseProject: "開啟專案以查看資料和結論。",
-  refresh: "重新整理",
   recover: "復原原始命令",
   materials: "資料",
   file: "文字檔（.txt 或 .md）",
@@ -10,8 +9,6 @@ export const zhTW = {
   import: "匯入資料",
   replace: "取代此資料",
   page: "第 {{page}} 頁，共 {{total}} 頁",
-  previous: "上一頁",
-  next: "下一頁",
   first: "起始行",
   last: "結束行",
   cite: "引用這些行",
@@ -70,5 +67,4 @@ export const zhTW = {
   inboxFailed: "執行失敗",
   inboxTimedOut: "執行逾時",
   inboxLost: "執行結果遺失",
-  inboxSessionMissing: "無法開啟原工作階段。",
 } as const;

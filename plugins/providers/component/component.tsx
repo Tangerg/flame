@@ -150,7 +150,7 @@ function ProvidersPane({
         }
         actions={
           <Tooltip.Button
-            aria-label={t("refresh")}
+            aria-label={t("common.refresh")}
             onClick={() => setAttempt((value) => value + 1)}
             variant="ghost"
             isIconOnly
@@ -181,7 +181,7 @@ function ProvidersPane({
       )}
       {providers === undefined ? (
         state.providers.phase === "loading" && (
-          <p role="status">{t("reading")}</p>
+          <p role="status">{t("common.loading")}</p>
         )
       ) : providers.length ? (
         <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>

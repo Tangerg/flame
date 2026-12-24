@@ -34,7 +34,11 @@ import {
   Tooltip,
   Icon,
 } from "@flame/ui";
-import type { CapturedToolResult, Translate } from "@flame/component-sdk";
+import {
+  codeLabels,
+  type CapturedToolResult,
+  type Translate,
+} from "@flame/component-sdk";
 import { ansiLineStyles, ansiText, renderAnsi } from "./ansi";
 import {
   containsQuery,
@@ -43,7 +47,7 @@ import {
   FindField,
   isFindShortcut,
 } from "./find";
-import { frameInset, resultActions } from "./frame";
+import { frameInset } from "./frame";
 
 const TOOL_OUTPUT_QUOTE_SOURCE = quoteSourceProps({ kind: "tool-output" });
 
@@ -380,7 +384,7 @@ function OutputReader({
       <CodeCaption
         language={t("output.caption")}
         code={source}
-        labels={resultActions(t, t("output.copy"))}
+        labels={codeLabels(t, t("output.copy"))}
       >
         {details}
         <OutputCaptionActions

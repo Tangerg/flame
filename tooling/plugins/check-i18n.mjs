@@ -71,15 +71,16 @@ const catalogs = plugins.map((name) => [
   join(root, name, "component", "locales"),
 ]);
 if (!process.argv[2])
-  catalogs.push([
-    "recorded-result",
-    fileURLToPath(
-      new URL(
-        "../../sdk/typescript/component/src/recorded-result/locales/",
-        import.meta.url,
+  for (const [name, path] of [
+    ["common", "locales"],
+    ["recorded-result", "recorded-result/locales"],
+  ])
+    catalogs.push([
+      name,
+      fileURLToPath(
+        new URL(`../../sdk/typescript/component/src/${path}/`, import.meta.url),
       ),
-    ),
-  ]);
+    ]);
 for (const [plugin, dir] of catalogs) {
   const present = readdirSync(dir)
     .filter((n) => n.endsWith(".ts"))

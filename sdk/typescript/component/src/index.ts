@@ -1,11 +1,13 @@
 import { failureText } from "./errorText";
 import type { ComponentLifetime } from "./operations";
+import type { Translate } from "./translate";
 export type { ComponentLifetime, OperationContext } from "./operations";
 import type { ClientTelemetry } from "./telemetry";
 export { OperationFailure } from "@flame/runtime-client";
 import {
   useCallback,
-  useMemo,
+  useEffect,
+  useEffectEvent,
   useState,
   useTransition,
   type ComponentType,
@@ -21,7 +23,7 @@ import type {
   WorkspaceRuntime,
   CatalogEvent,
 } from "@flame/runtime-client";
-import type { IconGlyph, QuoteSource } from "@flame/ui";
+import { type IconGlyph, type QuoteSource, useContentVisible } from "@flame/ui";
 import type {
   AppliedChange,
   PlanStep,
@@ -53,6 +55,14 @@ export { failureText } from "./errorText";
 export { CursorPager, type PageDirection } from "./cursorPager";
 export { CommandActivity } from "./commandActivity";
 export { bindOperations } from "./operations";
+export {
+  codeLabels,
+  createTranslator,
+  imageLabels,
+  useTranslator,
+  type Catalog,
+  type Translate,
+} from "./translate";
 
 // The active Session's Project. Project-scoped plugins key their records on it
 // rather than on the Session's folder.
@@ -695,60 +705,6 @@ export function isComponentDefinition(
   );
 }
 
-export type Catalog = Readonly<Record<string, string>>;
-
-export type Translate = (
-  key: string,
-  params?: Readonly<Record<string, string | number>>,
-) => string;
-
-// Mirrors the host i18next conventions: flat dotted keys, {{name}}
-// interpolation with numbers in the locale's digits (pass a string to keep a
-// value verbatim), _one/_other plural suffixes via Intl.PluralRules on
-// `count`, with en as reference and fallback.
-export function createTranslator(
-  catalogs: Readonly<Record<string, Catalog>>,
-  locale: string,
-): Translate {
-  const base = catalogs.en ?? {};
-  const active = catalogs[locale] ?? catalogs[locale.split("-")[0]!] ?? base;
-  const plural =
-    typeof Intl !== "undefined" && "PluralRules" in Intl
-      ? new Intl.PluralRules(locale)
-      : undefined;
-  const numbers =
-    typeof Intl !== "undefined" ? new Intl.NumberFormat(locale) : undefined;
-  return (key, params) => {
-    let lookup = key;
-    if (params && typeof params.count === "number") {
-      const category = plural ? plural.select(params.count) : "other";
-      const suffixed = `${key}_${category}`;
-      lookup =
-        active[suffixed] !== undefined || base[suffixed] !== undefined
-          ? suffixed
-          : `${key}_other`;
-    }
-    const template =
-      active[lookup] ?? base[lookup] ?? active[key] ?? base[key] ?? key;
-    return params
-      ? template.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => {
-          if (!(name in params)) return whole;
-          const value = params[name];
-          return typeof value === "number" && numbers
-            ? numbers.format(value)
-            : String(value);
-        })
-      : template;
-  };
-}
-
-export function useTranslator(
-  catalogs: Readonly<Record<string, Catalog>>,
-  locale: string,
-): Translate {
-  return useMemo(() => createTranslator(catalogs, locale), [catalogs, locale]);
-}
-
 // A retired callback must not overwrite state already produced by the next capture.
 export function useContextState<T>(
   context: Pick<ComponentLifetime, "signal">,
@@ -785,7 +741,7 @@ export function useContextState<T>(
 // Session or a failure leaves some, until the next attempt.
 export function useSessionOpener(
   context: Pick<WorkbenchContext, "openSession" | "signal">,
-  missing: string,
+  t: Translate,
 ) {
   const { openSession } = context;
   const [opening, startOpening] = useTransition();
@@ -800,7 +756,7 @@ export function useSessionOpener(
         setFailure(undefined);
         try {
           if ((await openSession(sessionId, options)) === "missing")
-            setFailure({ sessionId, text: missing });
+            setFailure({ sessionId, text: t("common.sessionMissing") });
         } catch (error) {
           setFailure({ sessionId, text: failureText(error) });
         }
@@ -867,4 +823,94 @@ export function observeRuntimeSnapshot(
       failed(error);
     });
   return () => controller.abort();
+}
+
+// Follows what a view shows: reads once its topics are watched, after each
+// change and when the subject moves on. A change during a read is read next, so
+// steady changes never starve the view. The last value and failure stay until a
+// read settles, and a lost subscription is a failure until reload starts over.
+// A hidden view holds no subscription and catches up when it is shown again.
+// Give the view a key to start without the previous subject's value.
+export function useRuntimeSnapshot<T>(
+  context: Parameters<typeof observeRuntimeSnapshot>[0],
+  topics: readonly Topic[],
+  read: (signal: AbortSignal, previous?: T) => Promise<T>,
+  subject = "",
+) {
+  const [state, setState] = useContextState<{
+    readonly value?: T;
+    readonly loading: boolean;
+    readonly unread?: string;
+    readonly unwatched?: string;
+  }>(context);
+  const [attempt, setAttempt] = useState(0);
+  const visible = useContentVisible();
+  const latest = useEffectEvent((signal: AbortSignal) =>
+    read(signal, state?.value),
+  );
+  const watched = JSON.stringify(topics);
+  useEffect(() => {
+    if (!visible) return;
+    let started = false;
+    let reading = false;
+    let changed = false;
+    const begin = (signal: AbortSignal) => {
+      changed = reading;
+      if (reading) return;
+      const first = !started;
+      started = reading = true;
+      // A subscription that could not open says so right after the first read.
+      setState((current) => ({
+        ...current,
+        loading: true,
+        unwatched: first ? undefined : current?.unwatched,
+      }));
+      context
+        .track(() => latest(signal))
+        .then(
+          (value) => ({ value }),
+          (error) => ({ unread: failureText(error) }),
+        )
+        .then((settled) => {
+          reading = false;
+          if (signal.aborted) return;
+          setState((current) => ({
+            value: current?.value,
+            unwatched: current?.unwatched,
+            loading: changed,
+            ...settled,
+          }));
+          if (changed) begin(signal);
+        });
+    };
+    setState((current) => ({ ...current, loading: true }));
+    const topics = JSON.parse(watched) as Topic[];
+    if (topics.length)
+      return observeRuntimeSnapshot(context, { topics }, begin, (error) =>
+        setState((current) => ({
+          loading: false,
+          ...current,
+          unwatched: failureText(error),
+        })),
+      );
+    const once = new AbortController();
+    begin(AbortSignal.any([context.signal, once.signal]));
+    return () => once.abort();
+  }, [context, watched, subject, attempt, visible, setState]);
+  return {
+    value: state?.value,
+    loading: state?.loading ?? true,
+    error: state?.unread ?? state?.unwatched,
+    reload: () => setAttempt((current) => current + 1),
+    /** Shows a command's reply before the read it causes. */
+    adopt: (next: SetStateAction<T | undefined>) =>
+      setState((current) => ({
+        loading: false,
+        ...current,
+        value:
+          typeof next === "function"
+            ? (next as (value: T | undefined) => T | undefined)(current?.value)
+            : next,
+      })),
+  };
 }

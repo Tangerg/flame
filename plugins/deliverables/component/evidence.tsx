@@ -104,7 +104,9 @@ function ReviewRecord({
   }, [read?.value, document.revision.id, document.revision.sha256]);
   return (
     <RecordGroup>
-      {read?.loading && <Metadata role="status">{t("reading")}</Metadata>}
+      {read?.loading && (
+        <Metadata role="status">{t("common.loading")}</Metadata>
+      )}
       {(read?.error || parsed?.error) && (
         <Callout kind="warning">{read?.error ?? parsed?.error}</Callout>
       )}
@@ -308,7 +310,9 @@ export function EvidencePanel({
           </Select.Popover>
         </Select>
       )}
-      {read?.loading && <Metadata role="status">{t("reading")}</Metadata>}
+      {read?.loading && (
+        <Metadata role="status">{t("common.loading")}</Metadata>
+      )}
       {(read?.error || parsed?.error) && (
         <Callout kind="warning">{read?.error ?? parsed?.error}</Callout>
       )}

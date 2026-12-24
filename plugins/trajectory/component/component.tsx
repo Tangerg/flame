@@ -12,7 +12,6 @@ import { runId } from "./recordFacts";
 import {
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -37,7 +36,8 @@ import {
   PanelFooter,
   Form,
   FormActions,
-  RecordBody,
+  FormField,
+  Notice,
   RecordExcerpt,
   RecordMeta,
   RecordSummary,
@@ -56,7 +56,8 @@ export { SessionTransfers } from "./transfers";
 type Read = {
   loading?: "first" | "next";
   accepted?: RecordedPage;
-  error?: { cause: unknown };
+  /** `after` is the page whose successor could not be read. */
+  error?: { cause: unknown; after?: RecordedPage };
 };
 
 export function Trajectory({ context, locale }: SessionComponentProps) {
@@ -94,7 +95,10 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
         }
       } catch (error) {
         if (!signal.aborted)
-          setRead(({ accepted }) => ({ accepted, error: { cause: error } }));
+          setRead(({ accepted }) => ({
+            accepted,
+            error: { cause: error, after: previous },
+          }));
       }
     },
     [runtime, track, componentSignal, sessionId],
@@ -103,7 +107,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
     void load();
     return () => reading.current?.abort();
   }, [load]);
-  const accepted = read.accepted;
+  const { accepted, error } = read;
   useLayoutEffect(() => {
     const origin = arrival.current;
     arrival.current = undefined;
@@ -170,13 +174,15 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
                   placeholder={t("search.placeholder")}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-                <SearchField.ClearButton aria-label={t("search.clear")} />
+                <SearchField.ClearButton
+                  aria-label={t("common.clearFilters")}
+                />
               </SearchField.Group>
             </SearchField>
           }
           actions={
             <Tooltip.Button
-              aria-label={t("refresh")}
+              aria-label={t("common.refresh")}
               onClick={() => void load()}
               variant="ghost"
               isIconOnly
@@ -261,15 +267,20 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
         </FilterBar>
       }
     >
-      {read.loading && !accepted && <p role="status">{t("status.reading")}</p>}
-      {read.error && (
-        <div role="alert">
-          <RecordBody>
-            {t("status.error", {
-              error: failureText(read.error.cause, t("read.failed")),
-            })}
-          </RecordBody>
-        </div>
+      {read.loading && !accepted && <p role="status">{t("common.loading")}</p>}
+      {error && (
+        <Notice
+          status="danger"
+          title={t(
+            accepted && !error.after ? "common.outOfDate" : "read.failed",
+          )}
+          action={{
+            label: t("common.retry"),
+            onClick: () => void load(error.after),
+          }}
+        >
+          {failureText(error.cause)}
+        </Notice>
       )}
       {accepted && (
         <>
@@ -281,7 +292,6 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
             kind={kind}
             run={run}
             search={search}
-            stale={Boolean(read.error)}
             onClearFilters={() => {
               setKind(UNFILTERED);
               setRun(UNFILTERED);
@@ -325,9 +335,13 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
 }
 
 type Rename =
-  | { phase: "editing"; failed?: boolean }
-  | { phase: "saving" | "checking" }
-  | { phase: "unknown"; original: MutationPromise<Session> };
+  | { phase: "editing"; refusal?: string }
+  | { phase: "saving" }
+  | {
+      phase: "unknown";
+      original: MutationPromise<Session>;
+      checking?: boolean;
+    };
 
 export function RenameSession({
   context,
@@ -340,43 +354,21 @@ export function RenameSession({
   const t = useTranslator(catalogs, locale);
   const { close } = action;
   const input = useRef<HTMLInputElement>(null);
-  const feedback = useId();
   const [base, setBase] = useState(session);
   const [title, setTitle] = useState(session.title);
   const [rename, setRename] = useState<Rename>({ phase: "editing" });
-  const busy = rename.phase === "saving" || rename.phase === "checking";
-  const checking = rename.phase === "unknown" || rename.phase === "checking";
   const next = title.trim();
-  const canSubmit =
+  const canSave =
     !context.signal.aborted &&
-    !busy &&
-    (checking || (next !== "" && next !== base.title));
-  const message = checking
-    ? t("rename.unconfirmed")
-    : rename.phase === "editing" && rename.failed
-      ? t("rename.failure")
-      : base.version !== session.version
-        ? t("rename.changed", { title: base.title })
-        : undefined;
+    rename.phase === "editing" &&
+    next !== "" &&
+    next !== base.title;
 
   useLayoutEffect(() => {
     input.current?.select();
   }, []);
 
-  async function submit() {
-    if (!canSubmit) return;
-    // Only the original command can resolve an uncertain write.
-    const command =
-      rename.phase === "unknown"
-        ? context.track(() => rename.original.retry())
-        : context.track(() =>
-            context.runtime.sessions.update({
-              sessionId: base.id,
-              version: base.version,
-              title: next,
-            }),
-          );
-    setRename({ phase: checking ? "checking" : "saving" });
+  async function settle(command: MutationPromise<Session>) {
     try {
       await command;
     } catch (error) {
@@ -391,71 +383,104 @@ export function RenameSession({
             context.runtime.sessions.get(asSessionId(base.id), signal),
           );
           if (context.signal.aborted) return;
-          if (latest.card.session.title === next) {
+          const { id, historyId, version, title } = latest.card.session;
+          if (title === next) {
             close();
             return;
           }
-          setBase({
-            id: latest.card.session.id,
-            historyId: latest.card.session.historyId,
-            version: latest.card.session.version,
-            title: latest.card.session.title,
-          });
+          setBase({ id, historyId, version, title });
           setRename({ phase: "editing" });
           return;
         } catch {
           if (context.signal.aborted) return;
         }
       }
-      setRename({ phase: "editing", failed: true });
+      setRename({ phase: "editing", refusal: failureText(error) });
       return;
     }
     if (!context.signal.aborted) close();
   }
 
+  const save = () => {
+    if (!canSave) return;
+    setRename({ phase: "saving" });
+    void settle(
+      context.track(() =>
+        context.runtime.sessions.update({
+          sessionId: base.id,
+          version: base.version,
+          title: next,
+        }),
+      ),
+    );
+  };
+
+  // Only the original command can resolve an uncertain write.
+  const check = (original: MutationPromise<Session>) => {
+    setRename({ phase: "unknown", original, checking: true });
+    void settle(context.track(() => original.retry()));
+  };
+
   return (
     <Form
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        save();
       }}
     >
-      <Input
-        ref={input}
-        aria-label={t("rename.titleLabel")}
-        aria-describedby={message ? feedback : undefined}
-        autoFocus
-        autoComplete="off"
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && isImeKey(event.nativeEvent))
-            event.preventDefault();
-        }}
-        readOnly={rename.phase !== "editing"}
-      />
-      {message && (
-        <p id={feedback} role="alert">
-          {message}
-        </p>
+      <FormField>
+        <Input
+          ref={input}
+          aria-label={t("rename.titleLabel")}
+          autoFocus
+          autoComplete="off"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && isImeKey(event.nativeEvent))
+              event.preventDefault();
+          }}
+          readOnly={rename.phase !== "editing"}
+        />
+      </FormField>
+      {rename.phase === "unknown" ? (
+        <Notice
+          status="warning"
+          title={t("common.commandUnknown")}
+          action={{
+            label: t("common.checkResult"),
+            onClick: () => check(rename.original),
+            isPending: rename.checking,
+          }}
+        />
+      ) : rename.phase === "editing" && rename.refusal ? (
+        <Notice status="danger" title={t("rename.failure")}>
+          {rename.refusal}
+        </Notice>
+      ) : (
+        base.version !== session.version && (
+          <Notice status="warning">
+            {t("rename.changed", { title: base.title })}
+          </Notice>
+        )
       )}
       <FormActions label={t("rename.actions")}>
         <Button
           type="button"
           variant="tertiary"
           onClick={close}
-          disabled={busy}
+          disabled={rename.phase === "saving"}
         >
-          {checking ? action.closeLabel : action.cancelLabel}
+          {rename.phase === "unknown" ? action.closeLabel : action.cancelLabel}
         </Button>
         <Button
           type="submit"
           focusableWhenDisabled
-          disabled={!canSubmit}
+          disabled={!canSave}
           variant="primary"
-          isPending={busy}
+          isPending={rename.phase === "saving"}
         >
-          {checking ? t("rename.check") : t("rename.save")}
+          {t("common.save")}
         </Button>
       </FormActions>
     </Form>

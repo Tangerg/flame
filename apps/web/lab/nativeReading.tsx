@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { codeLabels, createTranslator } from "@flame/component-sdk";
 import {
   Button,
   CodeBlock,
@@ -25,6 +26,7 @@ const environment = await createLabEnvironment({
   motion: "off",
   fontSize: 16,
 });
+const labels = codeLabels(createTranslator({}, "en"));
 const source = Array.from({ length: 140 }, (_, index) => `const captured${index} = ${index};`).join(
   "\n",
 );
@@ -77,7 +79,7 @@ function Acceptance() {
               </Disclosure.Body>
             </Disclosure.Content>
           </Disclosure>
-          <CodeBlock label="Native code reader" language="typescript">
+          <CodeBlock label="Native code reader" language="typescript" labels={labels}>
             {source}
           </CodeBlock>
         </Panel>
@@ -100,7 +102,7 @@ function Acceptance() {
                 <FormField label="Autosized note">
                   <TextArea defaultValue="Native field sizing" {...stylex.props(vocab.autosize)} />
                 </FormField>
-                <CodeBlock label="Dialog code reader" language="typescript">
+                <CodeBlock label="Dialog code reader" language="typescript" labels={labels}>
                   {source}
                 </CodeBlock>
               </Modal.Body>

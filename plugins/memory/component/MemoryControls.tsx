@@ -63,7 +63,7 @@ export function MemoryControls({
               placeholder={t("search.placeholder")}
               onChange={(event) => filters.setSearch(event.target.value)}
             />
-            <SearchField.ClearButton aria-label={t("search.clear")} />
+            <SearchField.ClearButton aria-label={t("common.clearSearch")} />
           </SearchField.Group>
         </SearchField>
       }
@@ -78,7 +78,7 @@ export function MemoryControls({
             <Icon glyph={Plus} size="sm" /> {t("add")}
           </Button>
           <Tooltip.Button
-            aria-label={t("refresh")}
+            aria-label={t("common.refresh")}
             disabled={noTarget || pending}
             onClick={() => showPage(current?.cursors)}
             variant="ghost"

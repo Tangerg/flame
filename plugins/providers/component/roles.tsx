@@ -164,11 +164,14 @@ function RolePending({
   if (!failed)
     return (
       <Button disabled aria-label={title} variant="tertiary">
-        {t("reading")}
+        {t("common.loading")}
       </Button>
     );
   return (
-    <Notice status="danger" action={{ label: t("retry"), onClick: onRetry }}>
+    <Notice
+      status="danger"
+      action={{ label: t("common.retry"), onClick: onRetry }}
+    >
       {t("providers.role.loadError")}
     </Notice>
   );
@@ -307,7 +310,7 @@ export function RoleSection({
                     .join(" ")}
                 </span>
                 {command?.phase === "running" && (
-                  <p role="status">{t("providers.saving")}</p>
+                  <p role="status">{t("common.saving")}</p>
                 )}
               </>
             )}
@@ -343,7 +346,7 @@ function ModelCatalogStatus({
   t: Translate;
 }) {
   if (read.data === undefined && read.phase === "loading")
-    return <p role="status">{t("reading")}</p>;
+    return <p role="status">{t("common.loading")}</p>;
   const issues =
     read.phase === "failed"
       ? [failureText(read.error)]
@@ -356,7 +359,7 @@ function ModelCatalogStatus({
     <Notice
       status="danger"
       title={t("providers.models.error")}
-      action={{ label: t("retry"), onClick: refresh }}
+      action={{ label: t("common.retry"), onClick: refresh }}
     >
       {issues.map((issue) => (
         <span key={issue} style={{ display: "block" }}>

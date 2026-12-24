@@ -44,7 +44,6 @@ export const foundationViews = {
 
 export const foundationButtonVariants = [
   "primary",
-  "secondary",
   "tertiary",
   "outline",
   "ghost",

@@ -72,7 +72,7 @@ export function SlideAdditions({
   return (
     <>
       <Dropdown>
-        <Button variant="secondary" disabled={disabled}>
+        <Button variant="tertiary" disabled={disabled}>
           {t("slides.insertSlide")}
         </Button>
         <Dropdown.Popover
@@ -96,7 +96,7 @@ export function SlideAdditions({
         </Dropdown.Popover>
       </Dropdown>
       <Dropdown>
-        <Button variant="secondary" disabled={disabled}>
+        <Button variant="tertiary" disabled={disabled}>
           {t("slides.addElement")}
         </Button>
         <Dropdown.Popover

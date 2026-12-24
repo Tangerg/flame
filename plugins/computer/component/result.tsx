@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { isJSONObject, parseJSON, stringifyJSON } from "@frame/sdk/json";
-import { type Translate } from "@flame/component-sdk";
+import { imageLabels, codeLabels, type Translate } from "@flame/component-sdk";
 import {
   Callout,
   CodeBlock,
@@ -28,11 +28,7 @@ export function Source({
     <CodeBlock
       label={label}
       caption={label}
-      labels={{
-        copy: t("source.copy"),
-        wrap: t("source.wrap"),
-        unwrap: t("source.unwrap"),
-      }}
+      labels={codeLabels(t, t("source.copy"))}
     >
       {value}
     </CodeBlock>
@@ -103,14 +99,7 @@ function CapturedImage({
         height={size?.height}
         decoding="async"
         alt={label}
-        labels={{
-          view: t("image.view"),
-          close: t("image.close"),
-          fit: t("image.fit"),
-          zoomIn: t("image.zoomIn"),
-          zoomOut: t("image.zoomOut"),
-          description: t("image.description"),
-        }}
+        labels={imageLabels(t)}
       />
     </span>
   );

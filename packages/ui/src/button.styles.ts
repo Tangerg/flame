@@ -122,14 +122,6 @@ const styles = stylex.create({
       "--button-fg": "var(--accent-foreground)",
     },
   },
-  secondary: {
-    "@layer components": {
-      "--button-bg": "var(--default)",
-      "--button-bg-hover": "var(--default-hover)",
-      "--button-bg-pressed": "var(--default-hover)",
-      "--button-fg": "var(--accent-soft-foreground)",
-    },
-  },
   tertiary: {
     "@layer components": {
       "--button-bg": "var(--default)",
@@ -242,13 +234,7 @@ export interface ButtonVariants {
   isIconOnly?: boolean;
   size?: "sm" | "md" | "lg";
   variant?:
-    | "primary"
-    | "secondary"
-    | "tertiary"
-    | "ghost"
-    | "outline"
-    | "danger"
-    | "danger-soft";
+    "primary" | "tertiary" | "ghost" | "outline" | "danger" | "danger-soft";
 }
 export function buttonClassName(
   { fullWidth, isIconOnly, size = "md", variant = "primary" }: ButtonVariants,

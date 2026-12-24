@@ -1,21 +1,12 @@
 export const fr = {
   title: "Suivi des fichiers",
-  reading: "Lecture…",
   "read.failed": "Impossible de lire le suivi des fichiers",
-  "read.retained":
-    "Actualisation impossible. Ces informations ne sont peut-être plus à jour.",
-  retry: "Réessayer",
-  "command.uncertain":
-    "Le résultat de la dernière commande est inconnu. Vérifiez-le pour continuer.",
-  "command.reconcile": "Vérifier le résultat",
-  cancel: "Annuler",
   "empty.title": "Aucun fichier n’est suivi",
   "empty.sub":
-    "Dès qu’un fichier indiqué change, vos instructions s’exécutent dans cette conversation.",
+    "Dès qu’un fichier indiqué change, vos instructions s’exécutent dans cette session.",
   "empty.noSession":
-    "Ouvrez d’abord une conversation dotée d’un espace de travail, puis configurez-le ici.",
+    "Ouvrez d’abord une session dotée d’un espace de travail, puis configurez-le ici.",
   follow: "Suivre des fichiers",
-  edit: "Modifier",
   stop: "Arrêter",
   "state.applying": "Application…",
   "state.watching": "Suivi en cours",
@@ -26,15 +17,12 @@ export const fr = {
   waiting: "Des modifications attendent et seront retentées automatiquement",
   paths: "Chemins",
   instructions: "Instructions",
-  session: "Conversation",
+  session: "Session",
   folder: "Dossier",
   rule: "Règle",
-  "session.current": "Cette conversation",
-  "session.untitled": "Conversation sans titre",
-  "session.deleted": "Conversation supprimée",
-  "session.new": "Une nouvelle conversation à chaque modification",
-  "session.open": "Ouvrir la conversation",
-  "session.missing": "Cette conversation n’est plus disponible.",
+  "session.current": "Cette session",
+  "session.deleted": "Session supprimée",
+  "session.new": "Une nouvelle session à chaque modification",
   "editor.title": "Modifier {{title}}",
   "editor.close": "Fermer l’éditeur",
   "editor.name": "Nom",
@@ -44,8 +32,7 @@ export const fr = {
   "editor.paths.many":
     "Il y a {{entered}} chemins. Une règle en accepte {{limit}} au maximum.",
   "editor.instructions.hint":
-    "Elles s’exécutent dans cette conversation après chaque modification.",
-  "editor.save": "Enregistrer",
+    "Elles s’exécutent dans cette session après chaque modification.",
   "editor.start": "Commencer le suivi",
   "stop.title": "Arrêter {{title}} ?",
   "stop.description":

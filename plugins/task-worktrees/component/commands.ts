@@ -18,6 +18,7 @@ export type CommandStatus =
       operation: TaskWorktreeMutation;
       error?: unknown;
       retry: OpenMutation;
+      checking?: boolean;
     }
   | { phase: "failed"; operation?: TaskWorktreeMutation; error: unknown };
 
@@ -126,7 +127,7 @@ export class TaskWorktreeCommands {
 
   async recover(): Promise<TaskTree | undefined> {
     const state = this.#state;
-    if (state.phase !== "unconfirmed") return undefined;
+    if (state.phase !== "unconfirmed" || state.checking) return undefined;
     const task = await this.#observe(state.operation, state.retry, state.retry);
     this.restorePending();
     return task;
@@ -146,7 +147,11 @@ export class TaskWorktreeCommands {
     retry?: OpenMutation,
   ): Promise<TaskTree | undefined> {
     if (this.context.signal.aborted) return undefined;
-    this.#publish({ phase: "sending", operation });
+    this.#publish(
+      retry
+        ? { phase: "unconfirmed", operation, retry, checking: true }
+        : { phase: "sending", operation },
+    );
     let original: MutationPromise<TaskTree> | undefined;
     let task: TaskTree;
     try {

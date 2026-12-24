@@ -75,7 +75,7 @@ function StructuredContent({
                   setPage(0);
                 }}
               />
-              <SearchField.ClearButton aria-label={t("search.clear")} />
+              <SearchField.ClearButton aria-label={t("common.clearSearch")} />
             </SearchField.Group>
           </SearchField>
           <RecordGroup variant="list" hidden={!shown.length}>
@@ -305,7 +305,7 @@ function RemovalDisclosure({
                   onClick={() => setRemoval(undefined)}
                   variant="ghost"
                 >
-                  {t("cancel")}
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   disabled={

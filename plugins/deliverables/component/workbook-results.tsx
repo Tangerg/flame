@@ -387,11 +387,11 @@ export function WorkbookResults({
               />
             ) : (
               <Metadata>
-                {entries ? t("cells.empty") : !error && t("reading")}
+                {entries ? t("cells.empty") : !error && t("common.loading")}
               </Metadata>
             )}
             <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
-              {t("refresh")}
+              {t("common.refresh")}
             </Button>
           </Toolbar>
           {error && <Callout kind="warning">{error}</Callout>}

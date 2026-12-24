@@ -104,7 +104,7 @@ function Filter({
           aria-describedby={description}
           placeholder={placeholder}
         />
-        <SearchField.ClearButton aria-label={t("search.clear")} />
+        <SearchField.ClearButton aria-label={t("common.clearSearch")} />
       </SearchField.Group>
     </SearchField>
   );

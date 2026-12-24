@@ -4,26 +4,22 @@ export const ko: Record<string, string> = {
   currentSource: "현재 저장소",
   allWorktrees: "모든 저장소",
   noCurrentRepository: "현재 작업 공간에 Git 저장소가 없습니다.",
-  worktreesLoading: "작업용 워크트리를 읽는 중…",
+  "read.failed": "워크트리를 읽을 수 없습니다.",
   emptyTitle: "아직 워크트리가 없습니다",
   emptyHint:
     "워크트리는 작업마다 따로 쓰는 저장소 사본입니다. 가져오기 전까지 변경 사항은 원래 저장소에 영향을 주지 않습니다.",
   emptySource: "이 저장소의 워크트리가 없습니다",
-  retry: "다시 시도",
   create: "새 워크트리",
   creating: "워크트리를 만드는 중…",
   createConfirm: "만들기",
   sourceField: "저장소 폴더",
   baseField: "기준 브랜치 또는 커밋",
   setupField: "설정 명령(선택 사항)",
-  cancel: "취소",
-  close: "닫기",
   notRepository: "이 폴더는 Git 저장소가 아닙니다.",
   baseUnknown:
     "저장소의 루트 폴더와 그 안에 있는 브랜치 또는 커밋을 입력하세요.",
   setupForbidden:
     "이 컴퓨터에서는 설정 명령을 샌드박스에서 실행할 수 없습니다. 비워 두고 세션에서 준비하세요.",
-  untitled: "제목 없는 세션",
   unused: "사용하지 않은 워크트리",
   unnamed: "워크트리 {{id}}",
   basedOn: "기준 {{commit}}",
@@ -45,13 +41,12 @@ export const ko: Record<string, string> = {
   "about.missing":
     "폴더가 없어졌거나 다른 항목이 그 자리에 있습니다. 워크트리를 해제하면 이 기록이 지워집니다.",
   back: "워크트리 목록으로 돌아가기",
-  open: "세션 열기",
   start: "세션 시작",
+  sessionFailed: "세션을 열 수 없습니다.",
   changes: "변경 사항",
   destination: "{{repository}}의 {{branch}} 브랜치에 스테이징됩니다.",
   destinationDetached:
     "{{repository}}에 스테이징됩니다. 현재 체크아웃된 브랜치가 없습니다.",
-  previewLoading: "변경 사항을 읽는 중…",
   previewRefresh: "다시 확인",
   previewStale:
     "읽은 뒤에 워크트리나 원래 저장소가 바뀌었습니다. 스테이징하기 전에 다시 확인하세요.",
@@ -73,8 +68,6 @@ export const ko: Record<string, string> = {
   layout: "차이 레이아웃",
   unified: "통합",
   split: "분할",
-  wrap: "자동 줄 바꿈 켜기",
-  unwrap: "자동 줄 바꿈 끄기",
   setup: "설정",
   setupExit: "명령이 종료 코드 {{code}}(으)로 끝났습니다.",
   setupStopped: "명령이 끝까지 실행되지 않았습니다.",
@@ -91,7 +84,5 @@ export const ko: Record<string, string> = {
     "이 워크트리에 세션이나 기준 커밋에 없는 파일이 남아 있습니다. 먼저 삭제하세요.",
   releaseMoved:
     "이 워크트리에 자체 커밋이 있거나 폴더가 이동되었습니다. 필요한 내용을 저장한 뒤 Git으로 제거하세요.",
-  unconfirmed: "마지막 명령의 결과를 알 수 없습니다.",
-  recover: "결과 확인",
   failed: "워크트리 작업에 실패했습니다.",
 };

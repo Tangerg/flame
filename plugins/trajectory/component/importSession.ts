@@ -21,17 +21,18 @@ type ImportContext = Pick<
 type Translate = ReturnType<typeof useTranslator>;
 
 type ImportCommand = MutationPromise<Restored>;
-export type OriginalImport = {
-  id: string;
-  mode: "create" | "replace";
-  historyId?: string;
-};
+export interface ImportProposal {
+  title: string;
+  /** Where the session will work. */
+  folder: string;
+  review: RestorePreview;
+  /** Earlier imports of the same file whose result never arrived. */
+  originals: readonly { id: string; mode: "create" | "replace" }[];
+}
 export type ImportChoice = "new" | "cancel" | { original: string };
 export type ReviewImport = (
-  review: RestorePreview,
-  workspace: string,
+  proposal: ImportProposal,
   signal: AbortSignal,
-  originals: readonly OriginalImport[],
 ) => Promise<ImportChoice>;
 
 export function createSessionImport(confirm: ReviewImport) {
@@ -52,6 +53,7 @@ export function createSessionImport(confirm: ReviewImport) {
       );
       if (text === null) return;
       let id: string;
+      let title = t("common.untitledSession");
       try {
         const value = parseJSON(text);
         if (
@@ -61,6 +63,8 @@ export function createSessionImport(confirm: ReviewImport) {
         )
           throw new TypeError("Expected a session archive");
         id = value.session.id;
+        if (typeof value.session.title === "string" && value.session.title)
+          title = value.session.title;
       } catch (cause) {
         throw new Error(t("import.notJson"), { cause });
       }
@@ -110,35 +114,21 @@ export function createSessionImport(confirm: ReviewImport) {
         },
         signal,
       );
-      if (review.blockedBy.length && !pending.length)
-        throw new Error(
-          t("import.blocked", { reason: review.blockedBy.join(", ") }),
-        );
-      const originals = pending.flatMap<OriginalImport>(
-        ({ intent, idempotencyKey }) =>
-          intent.kind === "restore"
-            ? [
-                {
-                  id: idempotencyKey,
-                  mode: intent.mode,
-                  historyId: intent.existing?.historyId,
-                },
-              ]
-            : [],
+      const [blocked] = review.blockedBy;
+      if (blocked && !pending.length)
+        throw new Error(t(`import.blocked.${blocked}`));
+      const originals = pending.flatMap(({ intent, idempotencyKey }) =>
+        intent.kind === "restore"
+          ? [{ id: idempotencyKey, mode: intent.mode }]
+          : [],
       );
       const choice = await confirm(
-        review,
-        workspace.hostPath,
+        { title, folder: workspace.hostPath, review, originals },
         signal,
-        originals,
       );
       if (choice === "cancel") return;
       let open: (attempt: AbortSignal) => ImportCommand;
       if (choice === "new") {
-        if (review.blockedBy.length)
-          throw new Error(
-            t("import.blocked", { reason: review.blockedBy.join(", ") }),
-          );
         open = (attempt) => runtime.history.restore(review, attempt);
       } else {
         const original = pending.find(
@@ -172,7 +162,7 @@ export function createSessionImport(confirm: ReviewImport) {
         throw new Error(t("import.refreshFailed"), { cause });
       }
       return t("import.success", {
-        title: session.title || t("import.untitled"),
+        title: session.title || t("common.untitledSession"),
       });
     } finally {
       active = false;

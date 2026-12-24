@@ -24,8 +24,6 @@ export const es: Record<string, string> = {
   "providers.key": "Clave de API configurada",
   "providers.testOutcome.unknown":
     "Se desconoce el resultado de la prueba de conexión.",
-  "providers.save": "Guardar",
-  "providers.saving": "Guardando…",
   "providers.test": "Probar",
   "providers.testing": "Probando…",
   "providers.connectionOk": "Conexión correcta",
@@ -79,16 +77,6 @@ export const es: Record<string, string> = {
   "rpcError.timeout":
     "La petición al proveedor del modelo agotó el tiempo — comprueba la conexión y reintenta.",
   title: "Proveedores de modelos",
-  cancel: "Cancelar",
-  reading: "Cargando…",
-  refresh: "Actualizar",
-  retry: "Reintentar",
-  "command.uncertain":
-    "Se desconoce el resultado del último comando. Compruébalo para continuar.",
-  "command.reconcile": "Comprobar el resultado",
-  "read.retained":
-    "No se pudo actualizar. Lo que ves puede estar desactualizado.",
-  close: "Cerrar",
   "providers.embedding.noPreset":
     "Los proveedores configurados no ofrecen ningún modelo de embeddings predefinido.",
 };

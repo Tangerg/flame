@@ -497,7 +497,7 @@ export function RevisionNotices<T, Operation>({
         <Callout kind="warning">
           {read?.error ?? baseRead?.error}{" "}
           <Button onClick={live.retry} variant="ghost">
-            {t("draft.retry")}
+            {t("common.retry")}
           </Button>
         </Callout>
       )}
@@ -529,7 +529,7 @@ export function DraftToolbar<Operation>({
     <Toolbar label={t("draft.title")}>
       <Metadata role="status">
         {saving
-          ? t("draft.saving")
+          ? t("common.saving")
           : dirty
             ? t("draft.unsaved", { count: draft.operations.length })
             : t("draft.clean")}

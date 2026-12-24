@@ -61,7 +61,7 @@ export function CreateWorktree({
                 if (!locked && !incomplete) onSubmit();
               }}
             >
-              <Modal.CloseTrigger aria-label={t("close")} />
+              <Modal.CloseTrigger aria-label={t("common.close")} />
               <Modal.Header>
                 <Modal.Heading>{t("create")}</Modal.Heading>
               </Modal.Header>
@@ -110,7 +110,7 @@ export function CreateWorktree({
               </Modal.Body>
               <Modal.Footer>
                 <Button variant="tertiary" onClick={onClose}>
-                  {t("cancel")}
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="submit"
@@ -162,7 +162,7 @@ export function ReleaseWorktree({
         >
           <AlertDialog.Dialog>
             <AlertDialog.CloseTrigger
-              aria-label={t("close")}
+              aria-label={t("common.close")}
               disabled={releasing}
             />
             <AlertDialog.Header>
@@ -184,7 +184,7 @@ export function ReleaseWorktree({
                 disabled={releasing}
                 onClick={onClose}
               >
-                {t("cancel")}
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="danger"

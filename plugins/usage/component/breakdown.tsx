@@ -163,7 +163,9 @@ export function Breakdown({
                   placeholder={t("filter.placeholder")}
                   onChange={(event) => setFilter(event.target.value)}
                 />
-                <SearchField.ClearButton aria-label={t("filter.clear")} />
+                <SearchField.ClearButton
+                  aria-label={t("common.clearFilters")}
+                />
               </SearchField.Group>
             </SearchField>
           }
@@ -226,7 +228,7 @@ export function Breakdown({
                 variant="tertiary"
                 size="sm"
               >
-                {t("filter.clear")}
+                {t("common.clearFilters")}
               </Button>
             )
           }

@@ -40,8 +40,8 @@ export function ReadFailure({
   return (
     <Notice
       status="danger"
-      title={retained && t("read.retained")}
-      action={{ label: t("retry"), onClick: retry }}
+      title={retained && t("common.outOfDate")}
+      action={{ label: t("common.retry"), onClick: retry }}
     >
       {failureText(error)}
     </Notice>
@@ -67,9 +67,9 @@ export function CommandFeedback({
     return (
       <Notice
         status="warning"
-        title={t("command.uncertain")}
+        title={t("common.commandUnknown")}
         action={{
-          label: t("command.reconcile"),
+          label: t("common.checkResult"),
           onClick: () => void settings.recover(context, resource),
           isPending: command.checking,
         }}

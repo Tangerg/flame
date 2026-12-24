@@ -99,7 +99,7 @@ export function InboxSessionLink({
   request?: ComponentSessionOpenOptions["request"];
   t: Translate;
 }) {
-  const session = useSessionOpener(context, t("inboxSessionMissing"));
+  const session = useSessionOpener(context, t);
   const open = () =>
     session.open?.(sessionId, request ? { request } : { refreshHistory: true });
   return (
