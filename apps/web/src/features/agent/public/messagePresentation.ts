@@ -14,16 +14,20 @@ export type {
   ToolResultPlacement,
 } from "@/features/agent/presentation/messageRenderUnits";
 export {
-  approvalDecisionLabel,
-  recordedChangedPaths,
-  summarizeActivity,
-  toolActivityStatus,
+  changedLines,
+  type FileChange,
+  requestedFileChanges,
+  toolArguments,
+} from "@/features/agent/presentation/fileChanges";
+export { activityStatus, summarizeActivity } from "@/features/agent/presentation/activitySummary";
+export {
+  changedFiles,
+  settledApproval,
   toolGroupNeedsAttention,
   toolIntent,
   toolMetaItems,
 } from "@/features/agent/presentation/toolPresentation";
 export type {
-  ToolActivityCounts,
   ToolIntent,
   ToolMetaItem,
   ToolMetaTone,

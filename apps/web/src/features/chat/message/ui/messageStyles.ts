@@ -64,6 +64,7 @@ export const messageStyles = stylex.create({
     paddingInline: space.s4,
     paddingBlock: space.s2_5,
   },
+  changes: { position: "relative", minWidth: 0, marginBlockStart: space.s2 },
   column: {
     position: "relative",
     display: "flex",

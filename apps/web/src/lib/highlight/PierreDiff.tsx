@@ -20,18 +20,40 @@ import { useScheme } from "@/lib/appearance";
 import { copyDiffSelection, selectedDiffRange } from "./diffSelection";
 import { CODE_RENDERING, DIFF_APPEARANCE } from "./pierreAppearance";
 import { diffColumns, indexedLine, indexedLines, rowIndexPair } from "@/lib/highlight/pierreMarkup";
-import { edge } from "@flame/ui/tokens.stylex";
+import { radius } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
+  frame: {
+    position: "relative",
+    display: "flex",
+    flexDirection: "column",
+    flex: "1 1 auto",
+    minWidth: 0,
+    minHeight: 0,
+    // Changed lines reach the edge and would cover the reader's own outline.
+    ":has(> :focus-visible)": {
+      "::after": {
+        content: '""',
+        position: "absolute",
+        inset: 0,
+        zIndex: 5,
+        borderRadius: radius.xs,
+        outline: "var(--focus-ring)",
+        outlineOffset: "var(--focus-inset-offset)",
+        pointerEvents: "none",
+      },
+    },
+  },
   reader: {
-    // Clip Pierre's gutter and change fills before they reach the inset outline.
-    borderInlineWidth: edge.focusInset,
-    borderInlineStyle: "solid",
-    borderInlineColor: "transparent",
+    paddingBlock: 0,
+    outline: "none",
+    "--diffs-gap-block": "0px",
+    "--diffs-overflow-override": "auto",
   },
 });
 
 const appearance = `${DIFF_APPEARANCE}
+:host { --diffs-bg: var(--code-face, var(--color-canvas)); }
 [data-separator=line-info-basic] {
   block-size: 1lh;
 }`;
@@ -152,7 +174,13 @@ class DiffPresentation extends Component<DiffPresentationProps, unknown, DiffLin
   }
 }
 
-export function PierreDiff({ patch, layout, label, wrapped = false }: DiffSourceProps) {
+export function PierreDiff({
+  patch,
+  layout,
+  label,
+  wrapped = false,
+  excerpt = false,
+}: DiffSourceProps) {
   const pool = useWorkerPool();
   if (!pool) throw new Error("diff rendering requires its shared worker pool");
   const scheme = useScheme();
@@ -184,38 +212,41 @@ export function PierreDiff({ patch, layout, label, wrapped = false }: DiffSource
       diffStyle: layout,
       overflow: wrapped ? "wrap" : "scroll",
       disableFileHeader: true,
+      disableLineNumbers: excerpt,
       hunkSeparators: "line-info-basic",
       parseDiffOptions: { disableLineMatching: true },
       unsafeCSS: appearance,
       onPostRender: rendered,
     }),
-    [scheme, layout, wrapped, rendered],
+    [scheme, layout, wrapped, excerpt, rendered],
   );
   return (
-    <ScrollRegion
-      label={label}
-      data-focus-inset=""
-      styles={styles.reader}
-      onKeyDown={(event) => {
-        if (!visible) return;
-        const presented = root.current;
-        selectAllInReader(event, presented?.node ?? event.currentTarget);
-        const renderer = presented?.renderer;
-        if (!wrapped && renderer)
-          scrollWithHorizontalArrow(event, (delta) => {
-            renderer.setCodeScrollLeft(renderer.getCodeScrollLeft() + delta);
-          });
-        if (
-          (event.key === "ArrowUp" || event.key === "ArrowDown") &&
-          (!presented || !selectedDiffRange(presented.node))
-        )
-          scrollReaderWithLocalArrow(event, "nearest");
-      }}
-      onCopy={(event) => {
-        if (visible && root.current) copyDiffSelection(event, root.current.node, root.current.file);
-      }}
-    >
-      <DiffPresentation file={file} options={options} visible={visible} presented={root} />
-    </ScrollRegion>
+    <div {...stylex.props(styles.frame)}>
+      <ScrollRegion
+        label={label}
+        styles={styles.reader}
+        onKeyDown={(event) => {
+          if (!visible) return;
+          const presented = root.current;
+          selectAllInReader(event, presented?.node ?? event.currentTarget);
+          const renderer = presented?.renderer;
+          if (!wrapped && renderer)
+            scrollWithHorizontalArrow(event, (delta) => {
+              renderer.setCodeScrollLeft(renderer.getCodeScrollLeft() + delta);
+            });
+          if (
+            (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+            (!presented || !selectedDiffRange(presented.node))
+          )
+            scrollReaderWithLocalArrow(event, "nearest");
+        }}
+        onCopy={(event) => {
+          if (visible && root.current)
+            copyDiffSelection(event, root.current.node, root.current.file);
+        }}
+      >
+        <DiffPresentation file={file} options={options} visible={visible} presented={root} />
+      </ScrollRegion>
+    </div>
   );
 }

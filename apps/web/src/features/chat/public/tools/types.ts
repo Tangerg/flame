@@ -19,15 +19,6 @@ export interface ToolResultRendererSpec {
   component: ComponentType<ToolPreviewProps & { fallback: ReactNode }>;
 }
 
-export interface ToolActionSpec {
-  id: string;
-  icon: string;
-  title: Label;
-  order?: number;
-  predicate?: (tool: ToolCall) => boolean;
-  run: (tool: ToolCall) => void | Promise<void>;
-}
-
 export interface ToolViewOpenerSpec {
   id: string;
   order?: number;
@@ -35,11 +26,6 @@ export interface ToolViewOpenerSpec {
   label: (tool: ToolCall) => Label;
   open: (tool: ToolCall, origin: HTMLElement) => void | Promise<void>;
 }
-
-export const TOOL_ACTION = defineExtensionPoint<ToolActionSpec>({
-  id: "flame.tool.action",
-  keying: "single",
-});
 
 export const TOOL_VIEW_OPENER = defineExtensionPoint<ToolViewOpenerSpec>({
   id: "flame.tool.viewOpener",
@@ -55,10 +41,6 @@ export const TOOL_STANDING_SURFACE = defineExtensionPoint<string>({
   id: "flame.tool.standingSurface",
   keying: "single",
 });
-
-export function lookupToolActionOwner(id: string): string | undefined {
-  return lookupExtensionOwner(TOOL_ACTION, id);
-}
 
 export function lookupToolViewOpenerOwner(id: string): string | undefined {
   return lookupExtensionOwner(TOOL_VIEW_OPENER, id);

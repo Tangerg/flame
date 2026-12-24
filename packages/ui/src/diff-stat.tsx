@@ -13,7 +13,7 @@ const styles = stylex.create({
     maxWidth: "100%",
     columnGap: space.s1_5,
     rowGap: space.s1,
-    fontFamily: font.mono,
+    fontFamily: font.sans,
     fontVariantNumeric: "tabular-nums",
     color: color.muted,
   },

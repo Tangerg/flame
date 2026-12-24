@@ -14,23 +14,19 @@ export function ToolText({
   value,
   styles,
   wrap = false,
-  nativeTitle = true,
 }: {
   ref?: Ref<HTMLSpanElement>;
   value: ToolTextValue;
   styles?: StyleXArray<StyleXStyles | null | false>;
   wrap?: boolean;
-  nativeTitle?: boolean;
 }) {
-  const machine = value.kind !== "prose";
   if (value.kind === "path") {
     return (
       <FilePath
         ref={ref}
         path={value.value}
-        className={stylex.props(face.mono, typeStep.code, styles).className}
+        className={stylex.props(styles).className}
         wrap={wrap}
-        nativeTitle={nativeTitle}
       />
     );
   }
@@ -39,10 +35,9 @@ export function ToolText({
       ref={ref}
       {...stylex.props(
         wrap ? [vocab.min, vocab.wrapText] : vocab.truncate,
-        machine && [face.mono, typeStep.code],
+        value.kind === "machine" && [face.mono, typeStep.code],
         styles,
       )}
-      title={nativeTitle ? value.value : undefined}
     >
       {value.value}
     </span>

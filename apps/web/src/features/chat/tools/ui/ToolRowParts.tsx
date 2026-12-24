@@ -1,31 +1,21 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { type ToolCall } from "@/features/agent/public/sessionView";
-import { type ToolDetail } from "@/features/agent/public/messagePresentation";
-import { knownIconName } from "@/ui/index";
+import { builtinToolName, type ToolDetail } from "@/features/agent/public/messagePresentation";
 import { reveal } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
 import { compactFilePathOverflows } from "@/ui/atoms/file-path";
-import { useClampedText, vocab, Button, Tooltip, Icon } from "@flame/ui";
+import { useClampedText, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
 import { useMemo, useRef, type ReactNode } from "react";
-import { useT, labelText } from "@/lib/i18n/index";
+import { useT, labelText, type Translate } from "@/lib/i18n/index";
 import { type AsyncFeedback, useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { failureText } from "@/lib/rpcErrors";
-import {
-  lookupToolActionOwner,
-  lookupToolViewOpenerOwner,
-  TOOL_ACTION,
-  TOOL_VIEW_OPENER,
-} from "@/features/chat/public/tools/types";
+import { lookupToolViewOpenerOwner, TOOL_VIEW_OPENER } from "@/features/chat/public/tools/types";
 import { reportPluginError } from "@/extensions/errors";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import {
-  toolCardActions,
-  toolCardViewOpener,
-} from "@/features/chat/tools/application/toolCardModel";
-import { color, font, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { toolCardViewOpener } from "@/features/chat/tools/application/toolCardModel";
+import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
-  sans: { fontFamily: font.sans },
   failure: { flexShrink: 0, color: color.dangerSoftForeground },
   failureLine: {
     marginTop: space.s0_5,
@@ -40,8 +30,6 @@ const styles = stylex.create({
     alignItems: "center",
     justifyContent: "flex-end",
     gap: space.s0_5,
-    // Keep the copy and optional opener slots aligned across tool rows.
-    minInlineSize: `calc(2 * max(var(--control-height-xs), var(--control-target-min)) + ${space.s0_5})`,
   },
 });
 
@@ -63,17 +51,13 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
       return <StatusDot tone="running" />;
     case "err":
       return (
-        <span
-          data-slot="tool-status"
-          data-tone="danger"
-          {...stylex.props(styles.sans, styles.failure, typeStep.uiSm)}
-        >
+        <span data-slot="tool-status" data-tone="danger" {...stylex.props(styles.failure)}>
           {t("tool.state.failed")}
         </span>
       );
     case "denied":
       return (
-        <span data-slot="tool-status" {...stylex.props(styles.sans, vocab.muted, typeStep.uiSm)}>
+        <span data-slot="tool-status" {...stylex.props(vocab.muted)}>
           {t("tool.state.denied")}
         </span>
       );
@@ -103,95 +87,77 @@ export function ToolActionFailureLine({
   );
 }
 
-export function useToolRowActions(tool: ToolCall, summaryId: string) {
+/** What the copy control of a row takes: the command, the file, or what another origin's tool was given. */
+function rowMaterial(t: Translate, tool: ToolCall, detail: ToolDetail | undefined) {
+  if (tool.command) return { label: t("toolAction.copyCommand"), material: tool.command };
+  if (detail?.kind === "path") return { label: t("toolAction.copyPath"), material: detail.value };
+  if (builtinToolName(tool) === undefined && tool.args.trim())
+    return { label: t("toolAction.copyArguments"), material: tool.args };
+  return undefined;
+}
+
+export function useToolRowActions(
+  tool: ToolCall,
+  detail: ToolDetail | undefined,
+  summaryId: string,
+) {
   const t = useT();
-  const actions = toolCardActions(tool, useExtensionPoint(TOOL_ACTION));
   const opener = toolCardViewOpener(tool, useExtensionPoint(TOOL_VIEW_OPENER));
   // Keyed to the call's identity, not the snapshot object: a refreshed snapshot
   // of the same call keeps its outcome, a different call retires it.
   const identity = useMemo(() => ({ runId: tool.runId, id: tool.id }), [tool.runId, tool.id]);
   const { feedback, run } = useAsyncFeedback(identity);
+  const copy = rowMaterial(t, tool, detail);
+  const actions: ReactNode[] = [];
 
-  // The callback is invoked synchronously inside the activation, so a sync
-  // throw and a rejection take the same path. The owner is read before the
-  // call so a later failure stays attributed to the contributor that ran.
-  const activate = (
-    label: string,
-    owner: string,
-    log: string,
-    detail: string,
-    invoke: () => void | Promise<void>,
-  ) => {
-    void run(async () => {
-      try {
-        await invoke();
-        return { ok: true };
-      } catch (err) {
-        console.error(log, err);
-        reportPluginError(owner, "command", err, detail);
-        return {
-          ok: false,
-          error: `${t("toolAction.failed", { action: label })} ${failureText(err, String(err))}`,
-        };
-      }
-    }, label);
-  };
-
-  const controls = actions.map((action) => (
-    <Tooltip key={action.id}>
-      <Button
-        data-reveal="hover"
-        aria-label={labelText(action.title, t)}
-        aria-describedby={summaryId}
-        onClick={(event) => {
-          event.stopPropagation();
-          activate(
-            labelText(action.title, t),
-            lookupToolActionOwner(action.id) ?? "unknown",
-            `[plugin] tool action ${action.id} threw:`,
-            `tool action: ${action.id}`,
-            () => action.run(tool),
-          );
-        }}
-        className={stylex.props(reveal.shown).className}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon glyph={iconGlyph(knownIconName(action.icon) ?? "tool")} size="xs" />
-      </Button>
-      <Tooltip.Content>{labelText(action.title, t)}</Tooltip.Content>
-    </Tooltip>
-  ));
   if (opener) {
-    controls.push(
+    const label = labelText(opener.label(tool), t);
+    // A throw and a rejection take the same path. The owner is read before the
+    // call so a later failure stays attributed to the contributor that ran.
+    const open = (origin: HTMLElement) => {
+      const owner = lookupToolViewOpenerOwner(opener.id) ?? "unknown";
+      void run(async () => {
+        try {
+          await opener.open(tool, origin);
+          return { ok: true };
+        } catch (err) {
+          console.error(`[plugin] tool view opener ${opener.id} threw:`, err);
+          reportPluginError(owner, "command", err, `tool view opener: ${opener.id}`);
+          return {
+            ok: false,
+            error: `${t("toolAction.failed", { action: label })} ${failureText(err, String(err))}`,
+          };
+        }
+      }, label);
+    };
+    actions.push(
       <Tooltip key="open-view">
         <Button
           data-reveal="hover"
           data-slot="tool-open-view"
-          aria-label={labelText(opener.label(tool), t)}
+          aria-label={label}
           aria-describedby={summaryId}
-          onClick={(event) => {
-            event.stopPropagation();
-            const anchor = event.currentTarget;
-            activate(
-              labelText(opener.label(tool), t),
-              lookupToolViewOpenerOwner(opener.id) ?? "unknown",
-              `[plugin] tool view opener ${opener.id} threw:`,
-              `tool view opener: ${opener.id}`,
-              () => opener.open(tool, anchor),
-            );
-          }}
+          onClick={({ currentTarget }) => open(currentTarget)}
           className={stylex.props(reveal.shown).className}
           variant="ghost"
           isIconOnly
           size="sm"
         >
-          <Icon glyph={iconGlyph("open")} size="xs" />
+          <Icon glyph={iconGlyph("panel-r")} />
         </Button>
-        <Tooltip.Content>{labelText(opener.label(tool), t)}</Tooltip.Content>
+        <Tooltip.Content>{label}</Tooltip.Content>
       </Tooltip>,
     );
   }
-  return { controls, feedback };
+  if (copy)
+    actions.push(
+      <CopyButton
+        key="copy"
+        {...copy}
+        data-reveal="hover"
+        copiedLabel={t("common.copied")}
+        className={stylex.props(reveal.shown).className}
+      />,
+    );
+  return { actions, feedback };
 }

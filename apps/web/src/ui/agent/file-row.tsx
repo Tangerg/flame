@@ -1,0 +1,64 @@
+import * as stylex from "@stylexjs/stylex";
+import { type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { ButtonPrimitive, FileIcon, ReviewPath, vocab, type ReviewFile } from "@flame/ui";
+import { color, motion, radius, space, surface } from "@flame/ui/tokens.stylex";
+
+export const fileRow = stylex.create({
+  row: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s2,
+    width: "100%",
+    minWidth: 0,
+    minHeight: "max(var(--control-height-md), var(--control-target-min))",
+    paddingInline: space.s2_5,
+    borderWidth: 0,
+    borderRadius: radius.row,
+    color: color.foreground,
+    textAlign: "start",
+    backgroundColor: "transparent",
+  },
+  action: {
+    backgroundColor: {
+      default: "transparent",
+      ":hover": { default: null, "@media (hover: hover)": surface.hover },
+    },
+    transitionProperty: "background-color",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
+});
+
+/** A file on a line of its own, which a press opens when it can. */
+export function AgentFileRow({
+  file,
+  onOpen,
+  children,
+  ...props
+}: Omit<ComponentPropsWithoutRef<"button">, "className" | "style" | "title" | "onClick"> & {
+  file: Pick<ReviewFile, "path" | "previous" | "status">;
+  onOpen?: (origin: HTMLElement) => void;
+  children?: ReactNode;
+}) {
+  const content = (
+    <>
+      <FileIcon path={file.path} size="md" {...stylex.props(vocab.muted, vocab.hold)} />
+      <ReviewPath {...file} />
+      {children}
+    </>
+  );
+  return onOpen ? (
+    <ButtonPrimitive
+      {...props}
+      title={file.path}
+      onClick={({ currentTarget }) => onOpen(currentTarget)}
+      {...stylex.props(fileRow.row, fileRow.action)}
+    >
+      {content}
+    </ButtonPrimitive>
+  ) : (
+    <div title={file.path} {...stylex.props(fileRow.row)}>
+      {content}
+    </div>
+  );
+}

@@ -7,10 +7,10 @@ export type Row =
   | { kind: "prose"; body: string }
   | { kind: "notice"; body: string };
 
-export function sourceRows(source: string, start = 1): Row[] {
+export function sourceRows(source: string): Row[] {
   return source.split("\n").map((body, index) => ({
     kind: "source",
-    number: start + index,
+    number: index + 1,
     body,
   }));
 }

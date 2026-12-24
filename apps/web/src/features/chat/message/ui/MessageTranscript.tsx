@@ -23,10 +23,8 @@ import { MessageTurn } from "@/features/chat/message/ui/MessageTurn";
 import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
 import { TurnErrorBoundary } from "@/features/chat/message/ui/TurnErrorBoundary";
 import { ToolPathRoot, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
-import {
-  resultsByMessage,
-  type TurnResults,
-} from "@/features/chat/message/application/turnResults";
+import { type FileChange } from "@/features/agent/public/messagePresentation";
+import { changesByMessage } from "@/features/chat/message/application/turnChanges";
 import { markdownStreamId, TranscriptReaders } from "./markdown/MarkdownMessage";
 import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
@@ -84,24 +82,24 @@ interface TranscriptItem {
   next?: Message;
   isLast: boolean;
   opensDay: boolean;
-  turnResults?: TurnResults;
+  changes?: readonly FileChange[];
 }
 
 const itemKey = (item: TranscriptItem) => messageRowKey(item.row.message);
 
-function sameResults(a?: TurnResults, b?: TurnResults): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
+function sameChanges(a: readonly FileChange[] = [], b: readonly FileChange[] = []): boolean {
   return (
-    a.outputs.length === b.outputs.length &&
-    a.outputs.every(
-      (output, index) =>
-        output.tool === b.outputs[index]!.tool && output.renderer === b.outputs[index]!.renderer,
-    ) &&
-    a.activity.length === b.activity.length &&
-    a.activity.every((tool, index) => tool === b.activity[index]) &&
-    a.files.size === b.files.size &&
-    [...a.files].every(([path, tool]) => b.files.get(path) === tool)
+    a.length === b.length &&
+    a.every((change, index) => {
+      const other = b[index]!;
+      return (
+        change.path === other.path &&
+        change.from === other.from &&
+        change.status === other.status &&
+        change.added === other.added &&
+        change.removed === other.removed
+      );
+    })
   );
 }
 
@@ -111,7 +109,7 @@ const itemByRow = new WeakMap<TranscriptRow, TranscriptItem>();
 
 function transcriptItems(
   rows: readonly TranscriptRow[],
-  results: ReadonlyMap<string, TurnResults> | undefined,
+  changes: ReadonlyMap<string, readonly FileChange[]> | undefined,
 ): TranscriptItem[] {
   const dayBreaks = transcriptDayBreaks(rows);
   return rows.map((row, index) => {
@@ -121,7 +119,7 @@ function transcriptItems(
       next: rows[index + 1]?.message,
       isLast: index === rows.length - 1,
       opensDay: dayBreaks[index] ?? false,
-      turnResults: results?.get(row.message.id),
+      changes: changes?.get(row.message.id),
     };
     const kept = itemByRow.get(row);
     if (
@@ -130,7 +128,7 @@ function transcriptItems(
       kept.next === item.next &&
       kept.isLast === item.isLast &&
       kept.opensDay === item.opensDay &&
-      sameResults(kept.turnResults, item.turnResults)
+      sameChanges(kept.changes, item.changes)
     )
       return kept;
     itemByRow.set(row, item);
@@ -172,14 +170,11 @@ export function MessageTranscript({
   const standaloneToolResult = useStandaloneToolResult();
   const { data: session } = useAgentSessionSummary(sessionId);
   const workspacePath = session?.workspace.path;
-  const results = useMemo(
-    () =>
-      ctx.childRunId === undefined
-        ? resultsByMessage(rows, standaloneToolResult, workspacePath)
-        : undefined,
-    [ctx.childRunId, rows, standaloneToolResult, workspacePath],
+  const changes = useMemo(
+    () => (ctx.childRunId === undefined ? changesByMessage(rows, workspacePath) : undefined),
+    [ctx.childRunId, rows, workspacePath],
   );
-  const items = useMemo(() => transcriptItems(rows, results), [rows, results]);
+  const items = useMemo(() => transcriptItems(rows, changes), [rows, changes]);
   const renderItem = useCallback(
     (item: TranscriptItem) => (
       <TurnErrorBoundary key={itemKey(item)} resetKey={itemKey(item)}>
@@ -190,7 +185,7 @@ export function MessageTranscript({
           isLast={item.isLast}
           isRunning={isRunning}
           standaloneToolResult={standaloneToolResult}
-          turnResults={item.turnResults}
+          changes={item.changes}
           previous={item.previous}
           next={item.next}
           opensDay={item.opensDay}

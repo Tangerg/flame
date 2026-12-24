@@ -16,6 +16,8 @@ import { ScrollRegion } from "./scroll-region";
 export interface CodeSourceProps {
   source: string;
   language: string;
+  /** The numbers of its first and last line. Without them no line is numbered. */
+  lineRange?: { start: number; end: number };
   wrapped?: boolean;
   selectionContentRef?: RefObject<Element | null>;
   onContentRendered?(host: Element, content: Element | null): void;
@@ -32,6 +34,8 @@ export interface DiffSourceProps {
   layout: "unified" | "split";
   label: string;
   wrapped?: boolean;
+  /** The patch holds text out of its file, so it has no line numbers to show. */
+  excerpt?: boolean;
 }
 
 export interface ReviewNotePlace {

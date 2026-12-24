@@ -23,9 +23,7 @@ answer stays literal even when it resembles JSON.
 | --- | --- |
 | Discovery | The recorded selection, including unresolved names. |
 | Shell | One output page with its original process handle, byte range and status. Expansion reveals that page only. |
-| Search | The producer's count and coverage. Incomplete scans give a lower bound. A capped complete scan reports how many rows were retained. |
 | Skill | One catalog or document page. A continuation records the exact `next_cursor` without fetching more data. |
-| Applied changes | The recorded changes. An empty receipt alone establishes neither failure nor a write. |
 
 ## Find and copy
 

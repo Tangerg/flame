@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Component, createRef, useState, type ReactNode } from "react";
 import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
+import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
 import { ButtonPrimitive, Disclosure, vocab, isConcealed } from "@flame/ui";
@@ -168,6 +169,8 @@ export function ToolInspector({
   const visible = useContentVisible();
   const model = toolInspectorModel(tool);
   const hasResult = model.result.text !== "";
+  // The row and the result say all there is to know about a finished call of Flame's own.
+  const settled = builtinToolName(tool) !== undefined && tool.status === "ok";
 
   const result = (
     <>
@@ -191,7 +194,7 @@ export function ToolInspector({
       ) : (
         resultPanel
       )}
-      {model.args.text && (
+      {!settled && model.args.text && (
         <InspectorSection
           label={t("toolInspector.arguments")}
           defaultOpen={!hasResult && !tool.readWithoutLines && children === undefined}

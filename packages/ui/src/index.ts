@@ -221,7 +221,13 @@ export {
   type ReviewSourceFile,
   type ReviewSourceProps,
 } from "./source-renderers";
-export { ReviewBody, ReviewLoading, type ReviewFile } from "./review";
+export {
+  ReviewBody,
+  ReviewCounts,
+  ReviewLoading,
+  ReviewPath,
+  type ReviewFile,
+} from "./review";
 export { ReviewJump } from "./review-jump";
 export { ReviewNote, ReviewNoteEditor } from "./review-note";
 export {

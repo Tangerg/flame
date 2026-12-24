@@ -90,7 +90,7 @@ function FileDirectory({ directory, path }: { directory: string; path: string })
         tabIndex={clipped ? 0 : undefined}
         {...stylex.props(styles.textBox, face.mono)}
       >
-        <FilePath ref={label} path={directory} nativeTitle={false} />
+        <FilePath ref={label} path={directory} />
       </span>
       <Tooltip.Content placement="bottom start">
         <bdi dir="ltr">{path}</bdi>

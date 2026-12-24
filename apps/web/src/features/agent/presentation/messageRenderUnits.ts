@@ -2,7 +2,7 @@ import type { Request } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { isQuestionTool } from "@/features/agent/domain/toolCategory";
-import { isReadOnlyTool } from "@/features/agent/presentation/toolPresentation";
+import { isLookupTool } from "@/features/agent/presentation/activitySummary";
 type Superseded = { superseded: boolean };
 
 export type ToolResultPlacement = "inline" | "standalone";
@@ -126,7 +126,7 @@ function planWithinWave(
       flushReads();
       continue;
     }
-    if (tool && isReadOnlyTool(tool) && !delegating.has(tool.id)) {
+    if (tool && isLookupTool(tool) && !delegating.has(tool.id)) {
       reads.push(item);
       continue;
     }

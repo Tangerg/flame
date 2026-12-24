@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx as cn } from "clsx";
-import { UnfoldHorizontal, WrapText } from "@flame/icons/react";
+import { WrapText } from "@flame/icons/react";
 import {
   useImperativeHandle,
   useLayoutEffect,
@@ -28,9 +28,18 @@ import {
   literalSourceStyles,
   useCodeSource,
   useDiffSource,
+  type CodeSourceProps,
   type DiffSourceProps,
 } from "./source-renderers";
-import { color, font, leading, space, type, weight } from "./tokens.stylex";
+import {
+  color,
+  font,
+  leading,
+  space,
+  surface,
+  type,
+  weight,
+} from "./tokens.stylex";
 import { ToggleButton } from "./toggle-button";
 import { Tooltip } from "./tooltip";
 import { Icon } from "./font-scale";
@@ -67,6 +76,8 @@ const SOURCE_EDGE = "var(--focus-inset-edge)";
 
 const styles = stylex.create({
   frame: {
+    // Pinned line numbers and changed lines paint themselves over this.
+    "--code-face": surface.card,
     "--code-wrap-opacity": {
       "@media (hover: hover)": { ":not(:hover, :focus-within)": 0 },
     },
@@ -136,6 +147,11 @@ const styles = stylex.create({
     fontVariantLigatures: "none",
     lineHeight: leading.relaxed,
   },
+  numbered: {
+    paddingInlineStart: 0,
+    paddingBlockStart: `calc(${space.s2} - ${SOURCE_EDGE})`,
+    paddingBlockEnd: `calc(${space.s2} - ${SOURCE_EDGE})`,
+  },
 });
 
 export function CodeFrame({
@@ -185,7 +201,7 @@ export function CodeWrapButton({
         isIconOnly
         size="sm"
       >
-        <Icon glyph={wrapped ? WrapText : UnfoldHorizontal} />
+        <Icon glyph={WrapText} />
       </ToggleButton>
       <Tooltip.Content>{label}</Tooltip.Content>
     </Tooltip>
@@ -264,12 +280,14 @@ export function CodeBody({
   children,
   label,
   language = "text",
+  lineRange,
   styles: extra,
   ref,
 }: {
   children: string | ReactElement;
   label: string;
   language?: string;
+  lineRange?: CodeSourceProps["lineRange"];
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
   ref?: Ref<HTMLDivElement>;
 }) {
@@ -304,6 +322,7 @@ export function CodeBody({
       }}
       {...stylex.props(
         styles.code,
+        lineRange && styles.numbered,
         type.code,
         wrapped && literalSourceStyles.wrapped,
         extra,
@@ -313,6 +332,7 @@ export function CodeBody({
         <Source
           source={children}
           language={language}
+          lineRange={lineRange}
           wrapped={wrapped}
           selectionContentRef={selectionContentRef}
           onContentRendered={presentCodeContent}

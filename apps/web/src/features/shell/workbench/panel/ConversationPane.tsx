@@ -19,7 +19,6 @@ import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/Runtim
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { RunAnnouncer } from "@/features/shell/workbench/panel/RunAnnouncer";
-import { RunStatus } from "@/features/shell/workbench/panel/RunStatus";
 import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentity";
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";
 import { useT } from "@/lib/i18n/index";
@@ -43,10 +42,7 @@ function ConversationContent({ ready, sessionId, fullWidth }: ConversationConten
     <>
       <AgentSurfaceHeader corner="window" className="agent-conversation-header">
         {ready && (
-          <>
-            <SessionIdentity session={session} title={sessionDisplayTitle(t, session?.title)} />
-            {session && <RunStatus sessionId={session.id} />}
-          </>
+          <SessionIdentity session={session} title={sessionDisplayTitle(t, session?.title)} />
         )}
       </AgentSurfaceHeader>
       <div className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}>

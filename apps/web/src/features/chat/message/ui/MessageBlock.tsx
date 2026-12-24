@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
 import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
+import { type FileChange } from "@/features/agent/public/messagePresentation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
   memo,
@@ -30,6 +31,7 @@ import { messageActionMaterialization } from "@/features/chat/message/applicatio
 import { BLOCK_ANCHOR_ATTR } from "@/features/chat/message/application/renderUnitAnchor";
 import { clsx } from "clsx";
 import { useT, type MessageKey } from "@/lib/i18n/index";
+import { stepEnter } from "@/lib/motion";
 import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
 import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMenu";
 import { renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
@@ -49,6 +51,7 @@ import { quoteSourceProps, Tooltip } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
+import { TurnChanges } from "@/features/chat/message/ui/TurnChanges";
 import { transcriptSourceScope, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 
 type DraftReplacementScope = "draft" | HistoryEditScope;
@@ -238,6 +241,7 @@ function MessageBlockInner({
   isLast,
   isRunning,
   standaloneToolResult,
+  changes,
   answerFollows = false,
 }: {
   row: TranscriptRow;
@@ -246,6 +250,7 @@ function MessageBlockInner({
   isLast: boolean;
   isRunning: boolean;
   standaloneToolResult: StandaloneToolResultFor;
+  changes?: readonly FileChange[];
   answerFollows?: boolean;
 }) {
   const msg = row.message;
@@ -354,7 +359,22 @@ function MessageBlockInner({
 
   const roleLabel = t(isUser ? "role.user" : "role.assistant");
 
-  if (content.length === 0) return footer;
+  const changed = (
+    <AnimatePresence initial={false}>
+      {changes && (
+        <motion.div key="changes" {...stepEnter} {...stylex.props(messageStyles.changes)}>
+          <TurnChanges changes={changes} sessionId={sessionId} />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+  if (content.length === 0)
+    return (
+      <>
+        {changed}
+        {footer}
+      </>
+    );
 
   const body = (
     <MessageContentBody user={isUser} itemId={isUser && msg.runId ? msg.id : undefined}>
@@ -395,6 +415,7 @@ function MessageBlockInner({
       ) : (
         <>
           {body}
+          {changed}
           {actions}
         </>
       )}

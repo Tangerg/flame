@@ -1,26 +1,39 @@
 import { type Translate } from "@/lib/i18n/index";
 import { type ToolCall, type ToolCallStatus } from "@/features/agent/public/sessionView";
 import {
+  builtinToolName,
+  changedFiles,
+  changedLines,
   toolIntent,
   toolMetaItems,
-  type ToolDetail,
   type ToolIntent,
   type ToolMetaItem,
 } from "@/features/agent/public/messagePresentation";
-import { type ToolActionSpec, type ToolViewOpenerSpec } from "@/features/chat/public/tools/types";
+import { type ToolViewOpenerSpec } from "@/features/chat/public/tools/types";
+import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
+
 export interface ToolCardModel {
   status: ToolCallStatus;
   disclosable: boolean;
   intent: ToolIntent;
-  detail?: ToolDetail;
+  counts?: { added: number; removed: number };
   metaItems: ToolMetaItem[];
 }
 
-function namesOneOfMany(detail: ToolDetail | undefined, tool: ToolCall): boolean {
-  return detail?.kind === "path" && (tool.files ?? 1) > 1;
-}
+// Their answer only confirms the call, which the row already says.
+const CONFIRMING: ReadonlySet<BuiltinToolName> = new Set<BuiltinToolName>([
+  "create_goal",
+  "enter_plan_mode",
+  "exit_plan_mode",
+  "get_goal",
+  "release_shell",
+  "report_goal_outcome",
+  "stop_shell",
+]);
 
 function hasDetails(tool: ToolCall): boolean {
+  const name = builtinToolName(tool);
+  if (tool.status === "ok" && ((name && CONFIRMING.has(name)) || tool.hits === 0)) return false;
   if (tool.args) return true;
   if (tool.status === "denied") return Boolean(tool.error);
   // A live call can arrive before either its arguments or its output.
@@ -28,30 +41,13 @@ function hasDetails(tool: ToolCall): boolean {
 }
 
 export function toolCardModel(t: Translate, tool: ToolCall, workspacePath?: string): ToolCardModel {
-  const intent = toolIntent(t, tool, workspacePath);
-  const metaItems = toolMetaItems(t, tool);
   return {
     status: tool.status,
     disclosable: hasDetails(tool),
-    intent,
-    detail: namesOneOfMany(intent.detail, tool) ? undefined : intent.detail,
-    metaItems,
+    intent: toolIntent(t, tool, workspacePath),
+    counts: changedLines(changedFiles(tool, workspacePath)),
+    metaItems: toolMetaItems(t, tool),
   };
-}
-
-export function headlineToolMetaItem(items: readonly ToolMetaItem[]): ToolMetaItem | undefined {
-  return (
-    items.find((item) => item.tone === "danger") ??
-    items.find((item) => item.id === "range") ??
-    items[items.length - 1]
-  );
-}
-
-export function toolCardActions(
-  tool: ToolCall,
-  actions: readonly ToolActionSpec[],
-): ToolActionSpec[] {
-  return actions.filter((action) => !action.predicate || action.predicate(tool));
 }
 
 export function toolCardViewOpener(

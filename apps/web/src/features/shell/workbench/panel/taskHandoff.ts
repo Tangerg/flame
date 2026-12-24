@@ -1,5 +1,5 @@
 import type { TranscriptRow } from "@/features/agent/public/conversation";
-import { recordedChangedPaths } from "@/features/agent/public/messagePresentation";
+import { changedFiles } from "@/features/agent/public/messagePresentation";
 import type { CurrentRootMaterial } from "@/features/agent/public/run";
 import type { AgentSessionSummary } from "@/features/agent/public/session";
 import type { AgentPlan, ToolCall } from "@/features/agent/public/sessionView";
@@ -137,7 +137,7 @@ export function formatTaskHandoff(
     for (const tool of Object.values(facts.toolCalls)) {
       if (tools.has(tool.id) || tool.status !== "ok") continue;
       tools.add(tool.id);
-      for (const path of recordedChangedPaths(tool, session.workspace.path)) files.set(path, tool);
+      for (const { path } of changedFiles(tool, session.workspace.path)) files.set(path, tool);
     }
   }
   const toolSource = (tool: ToolCall) =>
@@ -154,7 +154,7 @@ export function formatTaskHandoff(
       .map(({ tool, title }) => `${title} · <${toolSource(tool)}>`),
   );
   section(
-    t("agent.turnResults.files"),
+    t("taskOverview.handoff.files"),
     [...files].map(([path, tool]) => `${path} · <${toolSource(tool)}>`),
   );
   return lines.join("\n");

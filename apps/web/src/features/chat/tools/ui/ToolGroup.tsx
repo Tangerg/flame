@@ -2,15 +2,15 @@ import * as stylex from "@stylexjs/stylex";
 import { type ComponentPropsWithoutRef, useLayoutEffect, useState } from "react";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { toolGroupIconFor } from "@/features/agent/public/toolIcon";
-import { toolActivityStatus } from "@/features/agent/public/messagePresentation";
+import { activityStatus } from "@/features/agent/public/messagePresentation";
 import { activityLine, AgentActivityDisclosure } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import {
   toolGroupModel,
   type ToolGroupPinnedState,
 } from "@/features/chat/tools/application/toolGroupModel";
-import { ToolGroupMember } from "@/features/chat/tools/ui/ToolGroupMember";
-import { ToolActivitySummary } from "@/features/chat/tools/ui/ToolActivitySummary";
+import { ToolCard } from "@/features/chat/tools/ui/ToolCard";
+import { ToolStatusMarks } from "@/features/chat/tools/ui/ToolRowParts";
 import { useAppearance } from "@/features/theme/public/appearance";
 
 interface ToolGroupRowsProps {
@@ -24,7 +24,13 @@ interface Props extends ToolGroupRowsProps {
   quoteToolId?: string;
 }
 
-export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded, quoteToolId }: Props) {
+export function ToolGroup({
+  tools,
+  expandedIds,
+  onExpandedChange,
+  superseded,
+  quoteToolId,
+}: Props) {
   const [pinned, setPinned] = useState<ToolGroupPinnedState>(null);
   const t = useT();
   const showActivitySteps = useAppearance((s) => s.showActivitySteps);
@@ -34,7 +40,6 @@ export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded, qu
   }, [revealing]);
   const expanded = pinned ?? (showActivitySteps ? true : null);
   const model = toolGroupModel(t, tools, revealing || expanded, superseded);
-  const status = model.expanded ? null : toolActivityStatus(tools);
 
   return (
     <AgentActivityDisclosure
@@ -42,7 +47,9 @@ export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded, qu
       shell="line"
       contentInset="rows"
       contentClassName={stylex.props(activityLine.group).className}
-      label={<ToolActivitySummary label={model.summary} status={status} />}
+      label={model.summary}
+      fullText={model.summary}
+      trailing={model.expanded ? undefined : <ToolStatusMarks status={activityStatus(tools)} />}
       open={model.expanded}
       onOpenChange={setPinned}
     >
@@ -67,7 +74,7 @@ export function ToolGroupRows({
   return (
     <div onFocusCapture={onFocusCapture}>
       {tools.map((tool) => (
-        <ToolGroupMember
+        <ToolCard
           key={tool.id}
           tool={tool}
           expanded={expandedIds.has(tool.id)}

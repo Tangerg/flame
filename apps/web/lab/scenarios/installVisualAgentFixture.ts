@@ -59,7 +59,7 @@ import { workspaceKeymap } from "@/features/workspace/keymap";
 import { createProviderCatalogPlugin } from "@/features/providers/index";
 import { queryClient } from "@/lib/queryClient";
 import { loadPluginsForTest } from "@/test/kernel";
-import { createToolRenderingPlugins } from "@/app/builtinPlugins";
+import toolViewOpener from "@/features/workspace/toolViewOpener";
 import { answerVisualRequests } from "./requestAnswers";
 import { SessionPreviews } from "@/features/agent/adapters/sessionPreviews";
 import { openingDraft } from "@/features/agent/adapters/runtimeContent";
@@ -634,7 +634,7 @@ export async function installVisualAgentFixture(
     ),
     visualPlanProgress(runtimeClient()),
     subagentsView,
-    ...createToolRenderingPlugins(visual.workspace.access, visual.messages),
+    toolViewOpener(visual.workspace.access),
     await visualRenderers(runtimeClient, state === "genui-report" && !withoutPlugins.has("genui")),
     fileListProvider(fileListState),
   );

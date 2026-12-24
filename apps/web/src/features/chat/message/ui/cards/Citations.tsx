@@ -35,13 +35,15 @@ export function Citations({ citations }: { citations: readonly Citation[] }) {
   const detailed = citations.some((citation) => citation.quote || citation.title);
   if (citations.length === 0) return null;
 
+  const label = single ? name(single) : t("message.sources", { count: citations.length });
+
   return (
     <AgentActivityDisclosure
       data-message-reference=""
       icon="quote"
       shell="line"
-      label={single ? name(single) : t("message.sources", { count: citations.length })}
-      revealClippedLabel
+      label={label}
+      fullText={label}
       preview={single ? undefined : citations.map(name).join(" · ")}
       open={open}
       onOpenChange={setOpen}

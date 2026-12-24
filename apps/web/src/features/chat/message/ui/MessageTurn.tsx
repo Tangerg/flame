@@ -7,8 +7,6 @@ import { useMotion } from "@/lib/motion";
 import { type Message } from "@/features/agent/public/sessionView";
 import { MessageBlock } from "@/features/chat/message/ui/MessageBlock";
 import { finalAnswerFollows } from "@/features/chat/message/application/messageBlockModel";
-import { type TurnResults } from "@/features/chat/message/application/turnResults";
-import { TurnResultsDisclosure } from "@/features/chat/message/ui/TurnResultsDisclosure";
 import { ReplyWait } from "./ReplyWait";
 const styles = stylex.create({
   turn: { position: "relative" },
@@ -21,13 +19,11 @@ export function MessageTurn({
   previous,
   next,
   className,
-  turnResults,
   ...props
 }: Omit<ComponentProps<typeof MessageBlock>, "answerFollows"> & {
   previous?: Message;
   next?: Message;
   className?: string;
-  turnResults?: TurnResults;
 }) {
   const { enterUp, openingUp } = useMotion();
   const { message, runOwner } = props.row;
@@ -76,13 +72,6 @@ export function MessageTurn({
     >
       <MessageBlock {...props} answerFollows={finalAnswerFollows(message, next)} />
       {message.role === "user" && <ReplyWait waiting={awaitsReply} styles={styles.response} />}
-      {turnResults && message.runId && (
-        <TurnResultsDisclosure
-          results={turnResults}
-          runId={message.runId}
-          sessionId={props.sessionId}
-        />
-      )}
       {message.role === "assistant" && <ReplyWait waiting={awaitsNextTurn} styles={styles.next} />}
     </motion.div>
   );

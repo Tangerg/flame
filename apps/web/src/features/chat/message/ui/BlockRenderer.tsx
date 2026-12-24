@@ -39,7 +39,11 @@ import {
 } from "@/features/chat/message/application/renderUnitAnchor";
 import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { seamStep } from "@/features/chat/message/ui/messageStyles";
-import { DelegatedRunLink } from "@/features/chat/message/ui/DelegatedRunLink";
+import {
+  DelegatedRunControls,
+  DelegatedRunLink,
+  DelegatedRunStatus,
+} from "@/features/chat/message/ui/DelegatedRunLink";
 import { NarrativeWave } from "@/features/chat/message/ui/NarrativeWave";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
@@ -61,6 +65,7 @@ function renderToolBlock(
 ) {
   if (!tool) return null;
   const delegatedRuns = facts.delegatedRuns[tool.id] ?? [];
+  const [only] = delegatedRuns.length === 1 ? delegatedRuns : [];
   return (
     <ToolCard
       key={tool.id}
@@ -68,8 +73,10 @@ function renderToolBlock(
       inlineRenderer={inlineRenderer}
       expanded={ctx.expandedIds.has(tool.id)}
       onExpandedChange={(expanded) => ctx.onExpandedChange(tool.id, expanded)}
+      status={only && <DelegatedRunStatus run={only.run} facts={facts} />}
+      controls={only && <DelegatedRunControls run={only.run} taskLabel={tool.fn} />}
     >
-      {delegatedRuns.length > 0 && (
+      {delegatedRuns.length > 1 && (
         <div {...stylex.props(styles.delegatedRuns)}>
           {delegatedRuns.map((narrative, index) => (
             <DelegatedRunLink

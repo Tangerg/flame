@@ -26,54 +26,6 @@
       "export": "RecordedResult"
     },
     {
-      "id": "stop-shell",
-      "title": "Stop Shell",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "builtInTool",
-        "name": "stop_shell"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "read",
-      "title": "Read",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "builtInTool",
-        "name": "read"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "grep",
-      "title": "Grep",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "builtInTool",
-        "name": "grep"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "glob",
-      "title": "Glob",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "builtInTool",
-        "name": "glob"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
       "id": "list-skills",
       "title": "List Skills",
       "scope": "toolResult",
@@ -117,18 +69,6 @@
       "selector": {
         "type": "builtInTool",
         "name": "propose_skill"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "delegate-task",
-      "title": "Delegate Task",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "builtInTool",
-        "name": "delegate_task"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"
@@ -182,18 +122,6 @@
       "export": "RecordedResult"
     },
     {
-      "id": "apply-patch",
-      "title": "Apply Patch",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "builtInTool",
-        "name": "apply_patch"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
       "id": "shape-command",
       "title": "command result",
       "scope": "toolResult",
@@ -201,30 +129,6 @@
       "selector": {
         "type": "resultShape",
         "shape": "command"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "shape-search",
-      "title": "search result",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "resultShape",
-        "shape": "search"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "shape-patch",
-      "title": "patch result",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "type": "resultShape",
-        "shape": "patch"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"

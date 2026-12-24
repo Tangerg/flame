@@ -52,18 +52,6 @@ export function useRunCancellationPending(runId: string | null): boolean {
   return useAgentDependencies().view.useRunCancellationPending(runId);
 }
 
-export function useRunningTools(runId: string | null) {
-  const tools = useAgentDependencies().view.useToolCalls();
-  // A resumed approval can already have a running item before the next progress event.
-  return useMemo(
-    () =>
-      runId
-        ? Object.values(tools).filter((tool) => tool.runId === runId && tool.status === "running")
-        : [],
-    [runId, tools],
-  );
-}
-
 export function useCurrentRootMaterial(): CurrentRootMaterial {
   const agentAccess = useAgentDependencies();
 

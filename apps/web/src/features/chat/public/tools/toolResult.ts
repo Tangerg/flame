@@ -12,8 +12,16 @@ interface PatchResult {
   changes: RecordedFileChange[];
 }
 
-interface SearchResult {
-  hits: unknown[];
+interface SearchHit {
+  path: string;
+  line?: number;
+  text?: string;
+}
+
+export interface SearchResult {
+  hits: SearchHit[];
+  /** The search stopped before it had listed every match. */
+  more: boolean;
 }
 
 function readToolResultObject(value: unknown): Record<string, unknown> | undefined {
@@ -60,7 +68,21 @@ function readRecordedFileChange(value: unknown): RecordedFileChange | undefined 
 
 export function searchToolResult(raw: unknown): SearchResult | undefined {
   const value = readToolResultObject(raw);
-  return Array.isArray(value?.hits) ? { hits: value.hits } : undefined;
+  if (!Array.isArray(value?.hits)) return undefined;
+  const hits: SearchHit[] = [];
+  for (const entry of value.hits) {
+    const hit = readToolResultObject(entry);
+    if (!hit || typeof hit.path !== "string") return undefined;
+    hits.push({
+      path: hit.path,
+      line: readRepresentableNumber(hit.lineNumber),
+      text: typeof hit.snippet === "string" ? hit.snippet : undefined,
+    });
+  }
+  const total = readRepresentableNumber(value.total) ?? 0;
+  const unsearched =
+    readRepresentableNumber(readToolResultObject(value.coverage)?.remainingPaths) ?? 0;
+  return { hits, more: total > hits.length || unsearched > 0 };
 }
 
 export function patchToolResult(raw: unknown): PatchResult | undefined {
@@ -75,9 +97,10 @@ export function patchToolResult(raw: unknown): PatchResult | undefined {
   return { changes };
 }
 
-export function hasEditReplacements(raw: unknown): boolean {
+/** How many places an edit replaced. Without any the file stayed as it was. */
+export function editReplacements(raw: unknown): number | undefined {
   const count = readRepresentableNumber(readToolResultObject(raw)?.replacements);
-  return count !== undefined && Number.isSafeInteger(count) && count > 0;
+  return count !== undefined && Number.isSafeInteger(count) && count > 0 ? count : undefined;
 }
 
 export function commandToolResult(raw: unknown): CommandResult | undefined {

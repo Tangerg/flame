@@ -46,7 +46,7 @@ export function SubagentStopButton({
         }
         aria-describedby={descriptionId}
         onClick={() => agentAccess.cancelSessionRun({ sessionId: run.sessionId, runId: run.id })}
-        variant="tertiary"
+        variant="ghost"
         isIconOnly
         size="sm"
       >

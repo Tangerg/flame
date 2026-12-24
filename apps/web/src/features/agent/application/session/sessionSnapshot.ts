@@ -145,6 +145,7 @@ export function projectHistory(
 ): AgentSessionView {
   const messages: Message[] = [];
   const toolCalls: Record<string, ToolCall> = {};
+  const commands = new Map<string, string>();
   const openTurns = new Map<string, Message>();
   const pending = new Map(openSet?.requests.map((request) => [request.itemId, request]));
   function assistant(item: Item, blocks: ContentBlock[], phase: Message["phase"] = "commentary") {
@@ -197,10 +198,14 @@ export function projectHistory(
         }
         break;
       }
-      case "tool":
-        toolCalls[itemId] = projectToolCall(item, body);
+      case "tool": {
+        const call = projectToolCall(item, body, (shellId) => commands.get(shellId));
+        if (call.command && call.outputPage?.shellId)
+          commands.set(call.outputPage.shellId, call.command);
+        toolCalls[itemId] = call;
         assistant(item, [{ kind: "tool", itemId }]);
         break;
+      }
       case "prompt": {
         const request = pending.get(itemId);
         const decision = body.decisions.findLast((value) => value.resolvedBy === "owner");

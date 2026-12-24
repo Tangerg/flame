@@ -12,6 +12,8 @@ import {
 type ToolPresentation = Pick<ToolCall, "name" | "category" | "source"> & {
   arguments: Record<string, unknown>;
   result?: unknown;
+  /** The command that a call follows up on. */
+  followed?: string;
 };
 
 function asRecord(v: unknown): Record<string, unknown> | undefined {
@@ -45,12 +47,14 @@ function nameLabel(tool: ToolPresentation): LabelSource | undefined {
       const question = firstLine(first?.question);
       return question === undefined ? undefined : { text: question, kind: "prose" };
     }
+    case "create_goal": {
+      const objective = firstLine(a.objective);
+      return objective === undefined ? undefined : { text: objective, kind: "prose" };
+    }
     case "read_shell_output":
     case "stop_shell":
     case "release_shell":
-      return machine(asString(a.shell_id));
-    case "read_tool_result":
-      return machine(asString(a.result_id));
+      return { text: tool.followed ?? tool.name, kind: "machine" };
     case "load_skill":
     case "propose_skill":
       return machine(asString(a.name));
@@ -137,14 +141,13 @@ function rawResult(result: unknown): Pick<ToolCall, "result"> | Record<string, n
 }
 
 function shellFields(tool: ToolPresentation): Partial<ToolCall> {
-  const command = commandToolResult(tool.result);
+  const result = commandToolResult(tool.result);
+  const command = asString(tool.arguments.command) ?? tool.followed;
   return {
-    ...(command?.exitCode !== undefined ? { exitCode: command.exitCode } : {}),
-    ...(command?.page ? { outputPage: command.page } : {}),
-    ...(asString(tool.arguments?.command) !== undefined
-      ? { command: asString(tool.arguments?.command) }
-      : {}),
-    ...rawResult(command ? command.output : tool.result),
+    ...(result?.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
+    ...(result?.page ? { outputPage: result.page } : {}),
+    ...(command !== undefined ? { command } : {}),
+    ...rawResult(result ? result.output : tool.result),
   };
 }
 
@@ -204,7 +207,12 @@ function categoryFields(
       };
 }
 
-export function projectToolCall(item: Item, body: Extract<ItemBody, { type: "tool" }>): ToolCall {
+/** `commandOf` names the command behind a shell that an earlier call started. */
+export function projectToolCall(
+  item: Item,
+  body: Extract<ItemBody, { type: "tool" }>,
+  commandOf: (shellId: string) => string | undefined,
+): ToolCall {
   const { tool: source, decisions, title, problem } = body;
   const presentation = source.origin === "builtin" ? BUILTIN_TOOLS[source.name] : undefined;
   const result =
@@ -233,6 +241,7 @@ export function projectToolCall(item: Item, body: Extract<ItemBody, { type: "too
             ? { ...args, path: body.target }
             : args,
     result,
+    followed: typeof args.shell_id === "string" ? commandOf(args.shell_id) : undefined,
   };
   const resolution = decisions.findLast((value) => value.resolvedBy === "owner");
   const decision = resolution?.decision;

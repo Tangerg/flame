@@ -20,9 +20,12 @@ const IMAGE_EXTENSIONS = new Set([
 
 const DOCUMENT_EXTENSIONS = new Set(["adoc", "markdown", "md", "mdx", "rst", "txt"]);
 
+/** The grammar a file's name asks for. */
+export const fileLanguage = (path: string) => getFiletypeFromFileName(path);
+
 export function fileKind(path: string): FileKind {
   const extension = fileExtension(path);
   if (IMAGE_EXTENSIONS.has(extension)) return "image";
   if (DOCUMENT_EXTENSIONS.has(extension)) return "document";
-  return getFiletypeFromFileName(path) === "text" ? "file" : "code";
+  return fileLanguage(path) === "text" ? "file" : "code";
 }

@@ -155,7 +155,8 @@ const styles = stylex.create({
     display: "flex",
     height: "var(--dock-tab-height)",
     // Long names give way before the strip scrolls. A short name keeps its own width.
-    flexBasis: "calc(var(--dock-tab-inset) * 2 + var(--icon-sm) + var(--spacing) + 4 * var(--fs-ui-sm))",
+    flexBasis:
+      "calc(var(--dock-tab-inset) * 2 + var(--icon-sm) + var(--spacing) + 4 * var(--fs-ui-sm))",
     flexGrow: 1,
     flexShrink: 0,
     minWidth: 0,
@@ -350,7 +351,7 @@ function DockTab({
         }
       />
       <Tooltip.Content placement="bottom" offset={6}>
-        {fileLabel ? <FilePath path={fileLabel.path} wrap nativeTitle={false} /> : tab.title}
+        {fileLabel ? <FilePath path={fileLabel.path} wrap /> : tab.title}
       </Tooltip.Content>
     </Tooltip>
   );

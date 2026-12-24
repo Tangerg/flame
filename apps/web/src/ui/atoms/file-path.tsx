@@ -32,25 +32,17 @@ export function FilePath({
   path,
   className,
   wrap = false,
-  nativeTitle = true,
 }: {
   ref?: Ref<HTMLSpanElement>;
   path: string;
   className?: string;
   wrap?: boolean;
-  nativeTitle?: boolean;
 }) {
-  const title = nativeTitle ? path : undefined;
   if (wrap) {
     const segments = path.split("/");
     const filename = segments.pop();
     return (
-      <span
-        ref={ref}
-        dir="ltr"
-        className={clsx(stylex.props(styles.wrapped).className, className)}
-        title={title}
-      >
+      <span ref={ref} dir="ltr" className={clsx(stylex.props(styles.wrapped).className, className)}>
         {segments.length > 0 && (
           <span {...stylex.props(styles.directoryInk)}>
             {segments.map((segment, index) => (
@@ -70,7 +62,7 @@ export function FilePath({
   const root = stylex.props(styles.root);
 
   return (
-    <span ref={ref} {...root} className={clsx(root.className, className)} title={title}>
+    <span ref={ref} {...root} className={clsx(root.className, className)}>
       {directory !== "" && (
         <span
           dir="rtl"

@@ -32,8 +32,13 @@ const CODE_BLOCK_APPEARANCE = `${CODE_SURFACE}
 [data-line] { padding-inline-start: 0; }`;
 
 // The pinned gutter covers source text when it scrolls horizontally.
-const FILE_APPEARANCE = `${CODE_SURFACE}
-:host { --diffs-fg-number-override: var(--muted); }
+const NUMBERED = `${CODE_SURFACE}
+:host { --diffs-fg-number-override: var(--muted); }`;
+
+const NUMBERED_BLOCK_APPEARANCE = `${NUMBERED}
+[data-gutter] { background-color: var(--code-face); }`;
+
+const FILE_APPEARANCE = `${NUMBERED}
 [data-gutter] {
   background-color: var(--color-canvas);
   background-image: var(--surface-texture, none);
@@ -229,7 +234,11 @@ export function PierreFile({
       overflow: wrapped ? "wrap" : "scroll",
       disableFileHeader: true,
       disableLineNumbers: endLine === undefined,
-      unsafeCSS: isCodeBlock ? CODE_BLOCK_APPEARANCE : FILE_APPEARANCE,
+      unsafeCSS: !isCodeBlock
+        ? FILE_APPEARANCE
+        : endLine === undefined
+          ? CODE_BLOCK_APPEARANCE
+          : NUMBERED_BLOCK_APPEARANCE,
       onPostRender: (node, _instance, phase) => {
         if (phase === "unmount") {
           codeScroll.current?.disconnect();

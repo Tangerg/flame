@@ -16,8 +16,7 @@ export type ResultContent =
       notice?: string;
       emptyMessage?: string;
     }
-  | { kind: "output"; text: string }
-  | { kind: "changes"; changes: Record<string, unknown>[] };
+  | { kind: "output"; text: string };
 
 function record(value: unknown): Record<string, unknown> {
   return isJSONObject(value) ? value : {};
@@ -32,7 +31,7 @@ function parsed(
     return {};
   }
 }
-export function text(value: unknown): string {
+function text(value: unknown): string {
   return String(value ?? "");
 }
 
@@ -152,23 +151,13 @@ const listSkills: Renderer = (source, _tool, t) => {
 // A shape-selected result renders by the shape its tool declared; member
 // names alone never decide what a result means.
 const declaredShape: Renderer = (source, tool, t) => {
-  const result = parsed(source);
-  switch (tool.resultShape) {
-    case "patch":
-      if (Array.isArray(result.changes))
-        return { kind: "changes", changes: result.changes.map(record) };
-      break;
-    case "search": {
-      const content = searchContent(result, t);
-      if (content) return content;
-      break;
-    }
-    case "command":
-      if (typeof result.output === "string")
-        return resultRows(result.output, t);
-      break;
-  }
-  return resultRows(source, t);
+  const { output } = parsed(source);
+  return resultRows(
+    tool.resultShape === "command" && typeof output === "string"
+      ? output
+      : source,
+    t,
+  );
 };
 
 // Keyed by the component ids the package declares; a declared id without an
@@ -176,11 +165,6 @@ const declaredShape: Renderer = (source, tool, t) => {
 const RENDERERS: Readonly<Record<string, Renderer>> = {
   shell: outputRenderer,
   "read-shell-output": outputRenderer,
-  read: (source, tool, t) => ({
-    kind: "rows",
-    label: t("caption.source"),
-    rows: sourceRows(source, tool.range?.start ?? 1),
-  }),
   "ask-user": (source, _tool, t) => ({
     kind: "rows",
     label: t("caption.answer"),
@@ -198,9 +182,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       : resultRows(source, t);
   },
   "read-tool-result": sourceRenderer,
-  "stop-shell": sourceRenderer,
   "propose-skill": sourceRenderer,
-  "delegate-task": sourceRenderer,
   "run-script": (source, _tool, t) =>
     scriptContent(parsed(source, parseJSON), source, t),
 };
@@ -298,37 +280,5 @@ function scriptContent(
       },
       ...calls,
     ],
-  };
-}
-
-function searchContent(
-  result: Record<string, unknown>,
-  t: Translate,
-): ResultContent | undefined {
-  if (!Array.isArray(result.hits)) return undefined;
-  return {
-    kind: "rows",
-    label: t("caption.matches"),
-    notice:
-      result.complete === false
-        ? t("search.partial", {
-            total: text(result.total),
-            remaining: text(record(result.coverage).remainingPaths),
-            skipped: text(record(result.coverage).skippedFiles),
-          })
-        : result.truncated === true
-          ? t("search.truncated", {
-              shown: result.hits.length,
-              total: text(result.total),
-            })
-          : undefined,
-    rows: result.hits.map((hit) => {
-      const value = record(hit);
-      return {
-        kind: "located",
-        location: `${text(value.path)}${value.lineNumber === undefined ? "" : `:${text(value.lineNumber)}`}`,
-        body: value.snippet === undefined ? undefined : text(value.snippet),
-      };
-    }),
   };
 }

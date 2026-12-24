@@ -5,21 +5,25 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type Dispatch,
-  type ReactNode,
   type RefObject,
   type SetStateAction,
 } from "react";
 import * as token from "@flame/ui/tokens.stylex";
-import { ArrowDownToLine, CircleInfo, Search } from "@flame/icons/react";
+import {
+  ArrowDownToLine,
+  ChevronDown,
+  ChevronUp,
+  Search,
+} from "@flame/icons/react";
 import {
   ReadingList,
   type ReadingListHandle,
   Button,
-  CodeCaption,
+  CodeActions,
   CodeFrame,
   Metadata,
-  Popover,
   copyReaderSelection,
   isImeKey,
   markReaderSource,
@@ -53,6 +57,44 @@ const TOOL_OUTPUT_QUOTE_SOURCE = quoteSourceProps({ kind: "tool-output" });
 
 const PREVIEW_LINES = 9;
 const READER_HEIGHT_LIMIT = "min(24rem, 60vh)";
+
+const sourceText: CSSProperties = {
+  fontFamily: token.font.mono,
+  fontSize: token.fontSize.code,
+  lineHeight: token.leading.relaxed,
+};
+const quiet: CSSProperties = {
+  fontFamily: token.font.sans,
+  fontSize: token.fontSize.uiSm,
+  lineHeight: token.leading.body,
+  color: token.color.muted,
+};
+const head: CSSProperties = {
+  display: "flex",
+  flexShrink: 0,
+  alignItems: "flex-start",
+  gap: token.space.s2,
+  minWidth: 0,
+  paddingBlock: token.space.s1_5,
+  paddingInline: `${frameInset} ${token.space.s1_5}`,
+};
+// The first line shares the height of the controls beside it.
+const headText: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  margin: 0,
+  paddingBlock: `calc((var(--control-height-sm) - 1lh) / 2)`,
+};
+const commandText: CSSProperties = {
+  ...sourceText,
+  ...headText,
+  maxHeight: "8lh",
+  overflowY: "auto",
+  whiteSpace: "pre-wrap",
+  overflowWrap: "anywhere",
+  color: token.color.foreground,
+  fontWeight: token.weight.medium,
+};
 
 // Find exists only inside the expanded reader, and its query lives only while
 // Find is open; one closed view keeps collapse and close from leaving either.
@@ -134,159 +176,127 @@ function OutputFindBar({
   );
 }
 
-function OutputCaptionActions({
+function OutputActions({
   t,
+  source,
   view,
-  hasEarlier,
-  totalLines,
   atEnd,
-  onToggle,
   onJumpToLatest,
   onFind,
 }: {
   t: Translate;
+  source: string;
   view: OutputView;
-  hasEarlier: boolean;
-  totalLines: number;
   atEnd: boolean | undefined;
-  onToggle(origin: HTMLElement): void;
   onJumpToLatest(): void;
   onFind(): void;
 }) {
   const expanded = view.mode !== "preview";
   return (
-    <>
-      {hasEarlier && (
-        <Button
-          aria-expanded={expanded}
-          onClick={(event) => onToggle(event.currentTarget)}
-          variant="ghost"
-          size="sm"
-        >
-          {expanded
-            ? t("output.collapse")
-            : t("output.showAll", {
-                total: totalLines,
-              })}
-        </Button>
-      )}
-      {expanded && atEnd === false && (
-        <Tooltip>
-          <Button
-            aria-label={t("output.jumpToLatest")}
-            onClick={onJumpToLatest}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon glyph={ArrowDownToLine} size="xs" />
-          </Button>
-          <Tooltip.Content>{t("output.jumpToLatest")}</Tooltip.Content>
-        </Tooltip>
-      )}
-      {expanded && view.mode !== "finding" && (
-        <Tooltip>
-          <Button
-            aria-label={t("find.open")}
-            onClick={onFind}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon glyph={Search} size="xs" />
-          </Button>
-          <Tooltip.Content>{t("find.open")}</Tooltip.Content>
-        </Tooltip>
-      )}
-    </>
+    <span
+      style={{
+        flexShrink: 0,
+        opacity: "var(--code-wrap-opacity, 1)",
+        transition: `opacity ${token.motion.fast} ${token.motion.easeState}`,
+      }}
+    >
+      <CodeActions code={source} labels={codeLabels(t, t("output.copy"))}>
+        {expanded && atEnd === false && (
+          <Tooltip>
+            <Button
+              aria-label={t("output.jumpToLatest")}
+              onClick={onJumpToLatest}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon glyph={ArrowDownToLine} />
+            </Button>
+            <Tooltip.Content>{t("output.jumpToLatest")}</Tooltip.Content>
+          </Tooltip>
+        )}
+        {expanded && view.mode !== "finding" && (
+          <Tooltip>
+            <Button
+              aria-label={t("find.open")}
+              onClick={onFind}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon glyph={Search} />
+            </Button>
+            <Tooltip.Content>{t("find.open")}</Tooltip.Content>
+          </Tooltip>
+        )}
+      </CodeActions>
+    </span>
   );
 }
 
 type OutputPage = NonNullable<CapturedToolResult["outputPage"]>;
 
-function OutputPageDetails({ page, t }: { page: OutputPage; t: Translate }) {
-  const label = t("output.details");
-  return (
-    <Popover>
-      <Tooltip.Button aria-label={label} variant="ghost" isIconOnly size="sm">
-        <Icon glyph={CircleInfo} size="xs" />
-      </Tooltip.Button>
-      <Popover.Content placement="top end" aria-label={label}>
-        <Popover.Dialog>
-          <div
-            style={{
-              display: "grid",
-              gap: token.space.s1,
-              padding: token.space.s2,
-            }}
-          >
-            <Metadata>
-              {t("output.byteRange", {
-                start: String(page.offset),
-                end: String(page.nextOffset),
-              })}
-            </Metadata>
-            {page.shellId && (
-              <Metadata>{t("output.shell", { id: page.shellId })}</Metadata>
-            )}
-            {page.status && <Metadata>{page.status}</Metadata>}
-          </div>
-        </Popover.Dialog>
-      </Popover.Content>
-    </Popover>
-  );
+function pageNotice(page: OutputPage | undefined, t: Translate) {
+  if (!page) return undefined;
+  const notices = [];
+  if (page.offset > 0) notices.push(t("output.laterPart"));
+  else if (page.hasMore) notices.push(t("output.firstPart"));
+  if (page.dropped) notices.push(t("output.incomplete"));
+  if (page.status === "still running") notices.push(t("output.running"));
+  return notices.join(" · ") || undefined;
 }
 
+/** A command as it was typed, then what it wrote. */
 export function RecordedOutput({
   text,
+  command,
   page,
   locale,
 }: {
   text: string;
+  command?: string;
   page?: OutputPage;
   locale: string;
 }) {
   const t = useReaderTranslator(locale);
-  const details = page && <OutputPageDetails page={page} t={t} />;
-  const notices = [];
-  if (page?.hasMore) notices.push(t("result.morePages"));
-  else if (page && page.offset > 0) notices.push(t("output.partial"));
-  if (page?.dropped) notices.push(t("output.incomplete"));
-  if (page?.status === "still running") notices.push(t("output.running"));
+  const notice = pageNotice(page, t);
+  return text === "" ? (
+    <CodeFrame>
+      <div style={{ ...head, flexDirection: "column", gap: 0 }}>
+        {command && <Command text={command} />}
+        <span style={{ ...quiet, ...headText }}>
+          {[t("output.empty"), notice].filter(Boolean).join(" · ")}
+        </span>
+      </div>
+    </CodeFrame>
+  ) : (
+    <OutputReader text={text} command={command} notice={notice} t={t} />
+  );
+}
 
+function Command({ text }: { text: string }) {
   return (
-    <>
-      {notices.length > 0 && (
-        <Metadata style={{ marginBlockEnd: token.space.s1_5 }}>
-          {notices.join(" · ")}
-        </Metadata>
-      )}
-      {text === "" ? (
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: token.space.s1_5,
-          }}
-        >
-          <Metadata>{t("output.empty")}</Metadata>
-          {details}
-        </div>
-      ) : (
-        <OutputReader text={text} details={details} t={t} />
-      )}
-    </>
+    <pre style={commandText}>
+      <span
+        aria-hidden="true"
+        style={{ color: token.color.foregroundFaint, userSelect: "none" }}
+      >
+        {"$ "}
+      </span>
+      {text}
+    </pre>
   );
 }
 
 function OutputReader({
   text,
-  details,
+  command,
+  notice,
   t,
 }: {
   text: string;
-  details?: ReactNode;
+  command?: string;
+  notice?: string;
   t: Translate;
 }) {
   const wrapped = useCodeWrap();
@@ -381,35 +391,24 @@ function OutputReader({
   );
   return (
     <CodeFrame>
-      <CodeCaption
-        language={t("output.caption")}
-        code={source}
-        labels={codeLabels(t, t("output.copy"))}
-      >
-        {details}
-        <OutputCaptionActions
+      <div style={head}>
+        {command ? (
+          <Command text={command} />
+        ) : (
+          <span style={{ ...quiet, ...headText }}>{t("output.caption")}</span>
+        )}
+        <OutputActions
           t={t}
+          source={source}
           view={view}
-          hasEarlier={previewStart > 0}
-          totalLines={lines.length}
           atEnd={atEnd}
-          onToggle={(origin) => {
-            if (expanded) {
-              origin.focus({ preventScroll: true });
-              expansion.current = null;
-              setView(PREVIEW);
-            } else {
-              expansion.current = { origin, source: text };
-              setView(READING);
-            }
-          }}
           onJumpToLatest={() => {
             void reader.current?.scrollToEnd({ animated: false });
             reader.current?.getScrollableNode()?.focus({ preventScroll: true });
           }}
           onFind={() => setView(openFind)}
         />
-      </CodeCaption>
+      </div>
       {view.mode === "finding" && (
         <OutputFindBar
           t={t}
@@ -419,6 +418,38 @@ function OutputReader({
           onView={setView}
           onClose={closeFind}
         />
+      )}
+      {previewStart > 0 && (
+        <Button
+          aria-expanded={expanded}
+          onClick={(event) => {
+            const origin = event.currentTarget;
+            if (expanded) {
+              origin.focus({ preventScroll: true });
+              expansion.current = null;
+              setView(PREVIEW);
+            } else {
+              expansion.current = { origin, source: text };
+              setView(READING);
+            }
+          }}
+          variant="ghost"
+          size="sm"
+          style={{
+            ...quiet,
+            alignSelf: "flex-start",
+            flexShrink: 0,
+            // The fill bleeds past the text edge it shares with the lines.
+            marginInlineStart: `calc(${frameInset} - ${token.space.s2})`,
+            marginBlockEnd: token.space.s1,
+            paddingInline: token.space.s2,
+          }}
+        >
+          {expanded
+            ? t("output.collapse")
+            : t("output.earlier", { count: previewStart })}
+          <Icon glyph={expanded ? ChevronDown : ChevronUp} size="xs" />
+        </Button>
       )}
       <div
         ref={preview}
@@ -450,9 +481,7 @@ function OutputReader({
           )
         }
         style={{
-          fontFamily: token.font.mono,
-          fontSize: token.fontSize.code,
-          lineHeight: token.leading.relaxed,
+          ...sourceText,
           minHeight: 0,
           display: "flex",
           flexDirection: "column",
@@ -476,6 +505,7 @@ function OutputReader({
             }
             style={wrapped ? { flexDirection: "column" } : undefined}
             data={lineIndices}
+            footer={<div style={{ height: frameInset }} />}
             keyExtractor={String}
             label={t("output.region")}
             maintainScrollAtEndThreshold={0}
@@ -496,6 +526,18 @@ function OutputReader({
             ))
         )}
       </div>
+      {notice && (
+        <div
+          style={{
+            ...quiet,
+            flexShrink: 0,
+            paddingInline: frameInset,
+            paddingBlockEnd: token.space.s2,
+          }}
+        >
+          {notice}
+        </div>
+      )}
     </CodeFrame>
   );
 }

@@ -58,7 +58,7 @@ export function ReferenceBlock({
       icon={reference.icon}
       shell="line"
       label={label}
-      revealClippedLabel
+      fullText={label}
       open={open}
       onOpenChange={setOpen}
       contentClassName={content.className}

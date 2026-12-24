@@ -1,15 +1,13 @@
-import * as token from "@flame/ui/tokens.stylex";
 import { useMemo } from "react";
 import {
   type ToolResultComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
-import { Metadata } from "@flame/ui";
 import {
   RecordedOutput,
   RecordedRows,
 } from "@flame/component-sdk/recorded-result";
-import { resultContent, text } from "./result-content";
+import { resultContent } from "./result-content";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -21,13 +19,6 @@ import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
-const CHANGE_VERB = {
-  added: "change.added",
-  modified: "change.modified",
-  moved: "change.moved",
-  deleted: "change.deleted",
-} as const;
-
 export function RecordedResult({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const tool = context.toolResult;
@@ -36,59 +27,11 @@ export function RecordedResult({ context, locale }: ToolResultComponentProps) {
       throw new Error("A settled captured Tool result is required");
     return resultContent(context.component.componentId, tool, t);
   }, [context.component.componentId, tool, t]);
-  if (content.kind === "changes")
-    return !content.changes.length ? (
-      <Metadata>{t("changes.empty")}</Metadata>
-    ) : (
-      <table
-        aria-label={t("changes.applied")}
-        style={{ width: "100%", tableLayout: "auto" }}
-      >
-        <tbody>
-          {content.changes.map((change, index) => {
-            const path = text(change.path);
-            const status = text(change.status);
-            const verb = CHANGE_VERB[status as keyof typeof CHANGE_VERB];
-            return (
-              <tr key={`${path}:${index}`}>
-                <td
-                  style={{
-                    width: verb ? "1%" : "5em",
-                    whiteSpace: verb ? "nowrap" : undefined,
-                    overflowWrap: "anywhere",
-                    paddingInlineEnd: token.layout.contentGap,
-                    verticalAlign: "baseline",
-                    color: token.color.muted,
-                    fontSize: token.fontSize.uiSm,
-                  }}
-                >
-                  {verb ? t(verb) : status}
-                </td>
-                <td
-                  style={{
-                    verticalAlign: "baseline",
-                    overflowWrap: "anywhere",
-                    fontFamily: token.font.mono,
-                    fontSize: token.fontSize.code,
-                  }}
-                >
-                  <span title={path}>{path}</span>
-                  {typeof change.from === "string" && (
-                    <Metadata>
-                      {t("changes.from", { from: change.from })}
-                    </Metadata>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    );
   if (content.kind === "output")
     return (
       <RecordedOutput
         text={content.text}
+        command={tool?.command}
         page={tool?.outputPage}
         locale={locale}
       />

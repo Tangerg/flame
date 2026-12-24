@@ -11,7 +11,17 @@ import { useCallback, type ReactNode } from "react";
 import { useContentVisible, vocab } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { ToolText } from "@/ui/agent/index";
+import {
+  builtinToolName,
+  requestedFileChanges,
+  toolArguments,
+} from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
+import { searchToolResult } from "@/features/chat/public/tools/toolResult";
+import { ToolFileChanges } from "@/features/chat/tools/ui/ToolFileChanges";
+import { ToolMatches } from "@/features/chat/tools/ui/ToolMatches";
+import { ToolReadLines } from "@/features/chat/tools/ui/ToolReadLines";
+import { ToolReply } from "@/features/chat/tools/ui/ToolReply";
 import {
   useRendererChoice,
   useRendererResolver,
@@ -90,6 +100,25 @@ export function InlineToolResult({
   );
 }
 
+/** How Flame shows the results it can tell more about than their text. */
+function ownResult(tool: ToolCall): ReactNode {
+  const changes = requestedFileChanges(tool);
+  if (changes.length > 0 && changes.every(({ patch }) => patch !== undefined))
+    return <ToolFileChanges changes={changes} />;
+  const name = builtinToolName(tool);
+  if (name === "delegate_task") {
+    const text = tool.status === "ok" ? tool.result : toolArguments(tool)?.instructions;
+    return typeof text === "string" && text ? <ToolReply text={text} /> : undefined;
+  }
+  if (tool.status !== "ok" || !tool.result) return undefined;
+  if (name === "read" && tool.lines && !tool.readWithoutLines)
+    return <ToolReadLines path={tool.fn} source={tool.result} start={tool.range?.start ?? 1} />;
+  const found = tool.resultShape === "search" ? searchToolResult(tool.result) : undefined;
+  return (
+    found && <ToolMatches label={tool.fn} pattern={toolArguments(tool)?.pattern} result={found} />
+  );
+}
+
 export function ToolPreview({
   tool,
   raw,
@@ -100,9 +129,10 @@ export function ToolPreview({
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const match = toolRenderers(renderers, inspected);
   const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
+  const own = raw || renderer ? undefined : ownResult(tool);
   // Some failures return the same diagnostic as both the error and the copyable result.
   const showReason =
-    declined || (tool.status === "err" && (renderer || tool.error !== tool.result));
+    declined || (tool.status === "err" && (own || renderer || tool.error !== tool.result));
   return (
     <>
       {expandedPath !== undefined && (
@@ -110,7 +140,6 @@ export function ToolPreview({
           value={{ kind: "path", value: expandedPath }}
           styles={[styles.path, vocab.faint]}
           wrap
-          nativeTitle={false}
         />
       )}
       {(raw || control) && (
@@ -127,11 +156,13 @@ export function ToolPreview({
           {tool.error}
         </p>
       )}
-      <ToolInspector tool={inspected} collapseResult={raw}>
-        {renderer && !raw
-          ? (fallback) => <RenderToolResult tool={tool} renderer={renderer} fallback={fallback} />
-          : undefined}
-      </ToolInspector>
+      {own ?? (
+        <ToolInspector tool={inspected} collapseResult={raw}>
+          {renderer && !raw
+            ? (fallback) => <RenderToolResult tool={tool} renderer={renderer} fallback={fallback} />
+            : undefined}
+        </ToolInspector>
+      )}
     </>
   );
 }

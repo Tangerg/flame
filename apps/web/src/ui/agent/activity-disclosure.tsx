@@ -20,7 +20,6 @@ import {
   ContentVisibility,
   ProgressBar,
   Tooltip,
-  useClampedText,
   type Tone,
 } from "@flame/ui";
 
@@ -185,7 +184,8 @@ const SHELL_SKINS = {
 type AgentActivityDisclosureProps = Omit<ComponentPropsWithoutRef<"div">, "children"> &
   ActivityLeading & {
     label: ReactNode;
-    revealClippedLabel?: true;
+    /** What the row says, shown on hover while the row cuts it short. */
+    fullText?: string;
     detail?: ReactNode;
     preview?: ReactNode;
     trailing?: ReactNode;
@@ -208,7 +208,7 @@ export function AgentActivityDisclosure({
   icon,
   leading,
   label,
-  revealClippedLabel,
+  fullText,
   detail,
   preview,
   trailing,
@@ -233,10 +233,6 @@ export function AgentActivityDisclosure({
   const triggerId = summaryId ?? ownSummaryId;
   const disclosable = children != null;
   const hasActions = Children.count(actions) > 0;
-  const tooltipLabel =
-    disclosable && revealClippedLabel && typeof label === "string" ? label : undefined;
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const labelClipped = useClampedText(labelRef, tooltipLabel ?? "");
   const detailElement = detail != null && (
     <span {...stylex.props(styles.detail, vocab.truncate, skin.text)}>
       {/* Text in a flex box clips without an ellipsis. */}
@@ -276,7 +272,7 @@ export function AgentActivityDisclosure({
           disclosable={disclosable}
           shell={shell}
           id={triggerId}
-          tooltip={tooltipLabel ? { label: tooltipLabel, disabled: !labelClipped } : undefined}
+          fullText={fullText}
           className={
             stylex.props(styles.trigger, skin.trigger, preview != null && styles.triggerFit)
               .className
@@ -284,7 +280,6 @@ export function AgentActivityDisclosure({
         >
           <ActivityMark icon={icon} leading={leading} tone={tone} shell={shell} />
           <span
-            ref={tooltipLabel ? labelRef : undefined}
             data-slot="agent-activity-label"
             {...stylex.props(
               styles.label,
@@ -297,7 +292,7 @@ export function AgentActivityDisclosure({
           </span>
           {detailElement}
           {trailing != null && (
-            <span {...stylex.props(styles.trailing, type.uiSm)}>{trailing}</span>
+            <span {...stylex.props(styles.trailing, skin.text)}>{trailing}</span>
           )}
           {disclosable && <ActivityChevron open={open} />}
         </TriggerShell>
@@ -443,35 +438,28 @@ function ActivityPanel({
   );
 }
 
+const cutsText = (row: Element): boolean =>
+  [...row.querySelectorAll("span")].some(
+    (part) =>
+      part.scrollWidth > part.clientWidth && getComputedStyle(part).textOverflow === "ellipsis",
+  );
+
 function TriggerShell({
   disclosable,
   shell,
   id,
-  tooltip,
+  fullText,
   className,
   children,
 }: {
   disclosable: boolean;
   shell: ActivityShell;
   id: string;
-  tooltip?: { label: string; disabled: boolean };
+  fullText: string | undefined;
   className?: string;
   children: ReactNode;
 }) {
-  if (!disclosable) {
-    return (
-      <div
-        id={id}
-        data-slot="agent-activity-trigger"
-        tabIndex={-1}
-        data-chrome-focus=""
-        className={className}
-      >
-        {children}
-      </div>
-    );
-  }
-  const trigger = (
+  const trigger = disclosable ? (
     <Disclosure.Trigger
       render={<ButtonPrimitive />}
       id={id}
@@ -483,12 +471,25 @@ function TriggerShell({
     >
       {children}
     </Disclosure.Trigger>
+  ) : (
+    <div
+      id={id}
+      data-slot="agent-activity-trigger"
+      tabIndex={-1}
+      data-chrome-focus=""
+      className={className}
+    >
+      {children}
+    </div>
   );
-  if (!tooltip) return trigger;
   return (
-    <Tooltip disabled={tooltip.disabled}>
+    <Tooltip disabled={fullText === undefined} canOpen={cutsText}>
       {trigger}
-      <Tooltip.Content>{tooltip.label}</Tooltip.Content>
+      <Tooltip.Content>
+        <span aria-hidden="true" dir="auto">
+          {fullText}
+        </span>
+      </Tooltip.Content>
     </Tooltip>
   );
 }
