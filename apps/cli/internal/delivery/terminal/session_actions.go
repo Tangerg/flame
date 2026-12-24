@@ -215,7 +215,7 @@ func describeRollbackDraft(action string, recovery workbench.SessionRollbackReco
 func parseRollbackArgument(sessionID, argument string) (conversation.RollbackTarget, error) {
 	fields := strings.Fields(argument)
 	if len(fields) == 0 || len(fields) > 2 {
-		return conversation.RollbackTarget{}, errors.New("usage: /rollback <run-id|all> [history|files|both]")
+		return conversation.RollbackTarget{}, errCommandUsage
 	}
 	boundary := fields[0]
 	if isAllArgument(boundary) {

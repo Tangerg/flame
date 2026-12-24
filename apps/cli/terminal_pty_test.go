@@ -301,7 +301,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 		waitForVisibleTerminalText(t, session, "Ask flame")
 	}
 	writeTerminalInput(t, session, "/usage 0\r")
-	waitForVisibleTerminalText(t, session, "usage: /usage [positive-days|all]")
+	waitForVisibleTerminalText(t, session, "usage: /usage [days|all]")
 	quitInteractiveSession(t, session)
 }
 
@@ -1134,7 +1134,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	writeTerminalInput(t, session, "\x0e/att")
 	// The command can already be offered for "/a". Tab accepts only the
 	// selection presented for the editor's current query.
-	waitForVisibleTerminalText(t, session, "/att ", "/attach", "add arguments")
+	waitForVisibleTerminalText(t, session, "/att ", "/attach", "run command")
 	writeTerminalInput(t, session, "\tbrief.txt\r")
 	waitForVisibleTerminalText(t, session, "attached brief.txt", "@brief.txt")
 	writeTerminalInput(t, session, "/attach brief.txt\r")
@@ -1689,7 +1689,7 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--config", config, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	writeTerminalInput(t, session, "/att")
-	waitForVisibleTerminalText(t, session, "/att ", "/attach", "complete command")
+	waitForVisibleTerminalText(t, session, "/att ", "/attach", "run command")
 	writeTerminalInput(t, session, "\t@extra")
 	waitForVisibleTerminalText(t, session, "local files", "@extra.txt", "tab path")
 	writeTerminalInput(t, session, "\t")

@@ -133,9 +133,6 @@ func (m *mcpScreens) OpenMCPProbeForm() error {
 }
 
 func (m *mcpScreens) EditMCPServer(argument string) error {
-	if strings.TrimSpace(argument) == "" {
-		return errors.New("usage: /mcp-edit <server>")
-	}
 	return m.loadEditableMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
 		m.openMCPServerForm(mcpFormUpdate, server)
 	})
@@ -171,9 +168,6 @@ func (m *mcpScreens) loadEditableMCPServer(label string, apply func(protocol.MCP
 }
 
 func (m *mcpScreens) PrepareDeleteMCPServer(argument string) error {
-	if strings.TrimSpace(argument) == "" {
-		return errors.New("usage: /mcp-delete <server>")
-	}
 	return m.loadEditableMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
 		target := mcp.Target(server)
 		label := mcp.ServerLabel(server)
@@ -186,9 +180,6 @@ func (m *mcpScreens) PrepareDeleteMCPServer(argument string) error {
 }
 
 func (m *mcpScreens) ReconnectMCPServer(argument string) error {
-	if strings.TrimSpace(argument) == "" {
-		return errors.New("usage: /mcp-reconnect <server>")
-	}
 	label := strings.TrimSpace(argument)
 	m.runMCPAck("requesting MCP reconnect "+label, func(ctx context.Context) error {
 		server, err := m.server(ctx, label)
@@ -225,7 +216,7 @@ const (
 func (m *mcpScreens) ConfigureMCPTool(arguments string) error {
 	parts := strings.Fields(arguments)
 	if len(parts) != mcpToolCommandArguments {
-		return errors.New("usage: /mcp-tool <server> <tool> <enable|disable|allow|deny>")
+		return errCommandUsage
 	}
 	label := parts[0]
 	name, action := parts[1], parts[2]

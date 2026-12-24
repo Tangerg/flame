@@ -23,9 +23,6 @@ type mcpAuthorizationStart struct {
 }
 
 func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
-	if strings.TrimSpace(argument) == "" {
-		return errors.New("usage: /" + mcpAuthorizationCommand + " <server>")
-	}
 	label := strings.TrimSpace(argument)
 	original, recovering := m.pendingAuthorizationStarts[label]
 	if !recovering {

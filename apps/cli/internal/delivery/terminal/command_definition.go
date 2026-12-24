@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -10,6 +11,10 @@ import (
 )
 
 const commandPrefix = "/"
+
+// A command returns errCommandUsage when it cannot read its argument. Its
+// descriptor then says what to write.
+var errCommandUsage = errors.New("command argument does not match its usage")
 
 func parseSlashCommand(line string) (name, argument string, ok bool) {
 	line = strings.TrimLeftFunc(line, unicode.IsSpace)

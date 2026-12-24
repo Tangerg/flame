@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -25,7 +24,7 @@ func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 	if argument != "" && !isAllArgument(argument) {
 		days, err := strconv.Atoi(argument)
 		if err != nil || days <= 0 || days > 365000 {
-			return errors.New("usage: /usage [positive-days|all]")
+			return errCommandUsage
 		}
 		request.From = new(time.Now().UTC().AddDate(0, 0, -days))
 		window = fmt.Sprintf("last %d days", days)

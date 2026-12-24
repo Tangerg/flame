@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -84,11 +83,11 @@ func parseModelRole(kind models.RoleKind, argument string) (models.Role, error) 
 	}
 	provider, model, found := strings.Cut(argument, "/")
 	if !found {
-		return models.Role{}, modelRoleUsage(kind)
+		return models.Role{}, errCommandUsage
 	}
 	role, err := models.NewConfiguredRole(kind, provider, model, "")
 	if err != nil {
-		return models.Role{}, modelRoleUsage(kind)
+		return models.Role{}, errCommandUsage
 	}
 	return role, nil
 }
@@ -97,10 +96,3 @@ const (
 	utilityRoleDefaultArgument    = "default"
 	embeddingRoleDisabledArgument = "off"
 )
-
-func modelRoleUsage(kind models.RoleKind) error {
-	if kind == models.UtilityRole {
-		return errors.New("usage: /utility <provider/model|default>")
-	}
-	return errors.New("usage: /embedding <provider/model|off>")
-}

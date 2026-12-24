@@ -7,7 +7,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/oolong/ui/base"
 )
 
@@ -19,8 +18,8 @@ func (d *agentDashboard) configureCompletion(a *app) {
 	d.completion = newPromptCompletion(promptCompletionConfig{
 		editor: &d.editor, keys: d.keys, tasks: a.tasks, commands: &d.commands,
 		theme: a.sessions.theme, glyphs: a.sessions.glyphs, notify: d.notice,
-		availability: func(name string) extensions.CommandAvailability { return d.commands.availability(name, a) },
-		files:        func() fileCompletion { return d.fileCompletion(a.runtime) },
+		search: func(query string) commandMatches { return d.commands.search(query, a, commandDetail) },
+		files:  func() fileCompletion { return d.fileCompletion(a.runtime) },
 	})
 }
 

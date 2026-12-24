@@ -192,7 +192,7 @@ func parseWorkspacePreviewSelection(argument string) (workspacePreviewSelection,
 	}
 	selection.path = cursor.Rest()
 	if selection.path == "" {
-		return workspacePreviewSelection{}, errors.New("usage: /preview [--lines N] <path>")
+		return workspacePreviewSelection{}, errCommandUsage
 	}
 	return selection, nil
 }
@@ -235,7 +235,7 @@ func parseWorkspaceSearchSelection(argument string) (workspaceSearchSelection, e
 	}
 	selection.query = cursor.Rest()
 	if selection.query == "" {
-		return workspaceSearchSelection{}, errors.New("usage: /grep [--path PATH] [--limit N] [--scan-all] <query>")
+		return workspaceSearchSelection{}, errCommandUsage
 	}
 	return selection, nil
 }
@@ -294,7 +294,7 @@ func parseWorkspaceReadSelection(argument string) (workspaceReadSelection, error
 	}
 	selection.path = cursor.Rest()
 	if selection.path == "" {
-		return workspaceReadSelection{}, errors.New("usage: /read [--start N] [--end N] [--max-bytes N] <path>")
+		return workspaceReadSelection{}, errCommandUsage
 	}
 	switch {
 	case startLine == nil && endLine != nil:

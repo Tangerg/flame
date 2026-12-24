@@ -157,7 +157,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 	case editing && action == insertNewline:
 		return d.editor.Controller().Do(action)
 	case editing && (action == sendPrompt || action == agentOpenAfterSend):
-		if !d.completion.popup.Submit(d.completion.readyToRun()) {
+		if !d.completion.submit() {
 			s.submitAgentInput(action == agentOpenAfterSend)
 		}
 	case action == agentSwitch:
@@ -393,11 +393,11 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 			hint(sendPrompt, "insert path")
 			hint(agentAttach, "attach local file")
 			hint(agentBack, "dismiss")
-		case d.completion.readyToRun():
+		case d.completion.runsSelection():
 			hint(sendPrompt, "run command")
 			hint(agentBack, "dismiss")
 		default:
-			hint(sendPrompt, "complete command")
+			hint(sendPrompt, "add arguments")
 			hint(agentBack, "dismiss")
 		}
 		drawKeyHints(view, s.theme, hints, keyHint{})

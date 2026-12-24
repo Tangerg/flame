@@ -11,8 +11,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/kit"
-
-	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 )
 
 const fileCompletionPrefix = "@"
@@ -49,15 +47,15 @@ type promptCompletion struct {
 }
 
 type promptCompletionConfig struct {
-	keys         *keymap.Map
-	editor       *composerContent
-	files        func() fileCompletion
-	tasks        taskRunner
-	commands     *commandCatalog
-	theme        kit.Theme
-	glyphs       kit.Glyphs
-	notify       func(string)
-	availability func(name string) extensions.CommandAvailability
+	keys     *keymap.Map
+	editor   *composerContent
+	files    func() fileCompletion
+	tasks    taskRunner
+	commands *commandCatalog
+	theme    kit.Theme
+	glyphs   kit.Glyphs
+	notify   func(string)
+	search   func(query string) commandMatches
 }
 
 // The lookup captures its file root on the UI thread. Only the query runs
@@ -119,15 +117,16 @@ func (c *promptCompletion) lookup(request base.CompletionRequest, token base.Tok
 			c.popup.Resolve(request, candidates)
 		})
 	}
-	found := c.commands.index.Find(token.Query)
-	candidates := make([]base.Candidate, 0, len(found))
-	for _, match := range found {
-		availability := c.availability(match.Command.Name)
-		detail := match.Command.Title
-		if !availability.Enabled() {
-			detail = "unavailable: " + availability.Reason()
-		}
-		candidates = append(candidates, completionCandidate(token, match.Command.Name, detail, match.At))
+	found := c.search(token.Query)
+	candidates := found.named
+	if len(candidates) == 0 {
+		candidates = found.worded
+	}
+	if len(candidates) == 0 {
+		candidates = found.spelled
+	}
+	for i := range candidates {
+		candidates[i] = candidates[i].WithPrefix(commandPrefix)
 	}
 	c.popup.Resolve(request, candidates)
 	return nil
@@ -182,6 +181,24 @@ func (c *composerContent) localFiles(title, hint string, accept func(string, bas
 	}
 }
 
+// submit resolves the send key while suggestions are open and reports whether
+// that is all it does. A command that needs nothing more is sent right away.
+func (c *promptCompletion) submit() bool {
+	runs, before := c.runsSelection(), c.editor.Controller().Text()
+	if !c.popup.Submit(c.readyToRun()) {
+		return false
+	}
+	return !runs || c.editor.Controller().Text() == before
+}
+
+func (c *promptCompletion) runsSelection() bool {
+	token, open := c.popup.Token()
+	selected, ok := c.popup.Current()
+	return open && ok && token.Trigger.Prefix == commandPrefix && token.EndsLine(c.editor.Controller()) &&
+		!c.commands.arguments(selected.Text).Required()
+}
+
+// readyToRun reports a command that is already spelled out, perhaps by an alias.
 func (c *promptCompletion) readyToRun() bool {
 	token, open := c.popup.Token()
 	if !open || token.Trigger.Prefix != commandPrefix || token.Query == "" || token.Start+len(token.Query) != token.End {
@@ -192,7 +209,7 @@ func (c *promptCompletion) readyToRun() bool {
 		return false
 	}
 	candidate, selected := c.popup.Current()
-	return selected && candidate.Text == command.Name && c.commands.arguments(command.Name) != extensions.RequiredArguments
+	return selected && candidate.Text == command.Name && !c.commands.arguments(command.Name).Required()
 }
 
 func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
@@ -231,13 +248,10 @@ func (c *promptCompletion) footer() string {
 		return c.acceptKey() + " " + c.files().hint
 	}
 	send := firstKey(c.keys, sendPrompt)
-	if c.readyToRun() {
+	if c.runsSelection() {
 		return send + " run"
 	}
-	if selected, ok := c.popup.Current(); ok && c.commands.arguments(selected.Text).TakesInput() {
-		return send + " add arguments"
-	}
-	return c.acceptKey() + " complete"
+	return send + " add arguments"
 }
 
 func completionCandidate(token base.Token, value, detail string, offsets []int) base.Candidate {

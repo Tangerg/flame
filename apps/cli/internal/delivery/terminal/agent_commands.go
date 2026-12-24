@@ -136,7 +136,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			b.toggleSessionFavorite(session)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "rename", Title: "rename the selected agent", Arguments: extensions.RequiredArguments}, func(session conversation.Session, title string) error {
+		{extensions.CommandDescriptor{Name: "rename", Title: "rename the selected agent", Arguments: extensions.Required("<title>")}, func(session conversation.Session, title string) error {
 			title = strings.TrimSpace(title)
 			b.renameFromCenter(session, title, nil)
 			return nil
@@ -208,7 +208,7 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 			d.notice("/" + name + " unavailable: " + availability.Reason())
 			return
 		}
-		if !d.commands.paletteNeedsInput(name) {
+		if !d.commands.arguments(name).Required() {
 			d.runCommand(name, "", func() {})
 			return
 		}

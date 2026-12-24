@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -91,11 +90,11 @@ type diagnosticInvocationResult struct {
 func parseDiagnosticToolInvocation(argument string) (string, jsontext.Value, error) {
 	identity, raw, ok := splitCommandArgument(argument)
 	if !ok {
-		return "", nil, errors.New("usage: /tool-invoke <name> [json-object]")
+		return "", nil, errCommandUsage
 	}
 	arguments, err := workspace.ParseDiagnosticToolArguments(raw)
 	if err != nil {
-		return "", nil, fmt.Errorf("usage: /tool-invoke <name> [json-object]: %w", err)
+		return "", nil, err
 	}
 	return identity, arguments, nil
 }

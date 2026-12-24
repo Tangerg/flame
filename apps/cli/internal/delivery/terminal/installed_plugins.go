@@ -13,7 +13,7 @@ import (
 func (p *pluginScreens) checkCommand(args string) error {
 	request := strings.Fields(args)
 	if len(request) != 2 || request[0] != "check" {
-		return fmt.Errorf("usage: /plugins check <command-id>")
+		return errCommandUsage
 	}
 	key := request[1]
 	if !p.tasks.application(pluginViewOperation,

@@ -3,19 +3,11 @@ package terminal
 import (
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/layout"
 )
-
-func (c *commandCatalog) paletteNeedsInput(name string) bool {
-	switch name {
-	case "attach", "approval", "rollback", "rules":
-		return false
-	default:
-		return c.arguments(name).TakesInput()
-	}
-}
 
 func (a *app) chooseCommand(item base.Candidate) {
 	name := item.Text
@@ -23,7 +15,7 @@ func (a *app) chooseCommand(item base.Candidate) {
 		a.message("/" + name + " unavailable: " + availability.Reason())
 		return
 	}
-	if a.commands.paletteNeedsInput(name) {
+	if a.commands.arguments(name).Required() {
 		if !a.composer.Controller().Empty() {
 			a.message("stash the current draft before entering /" + name + " arguments")
 			return
@@ -43,13 +35,13 @@ func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose fu
 	palette := newPickerDialog(pickerDialogConfig[base.Candidate]{
 		source: func(query string, deliver func(string, []base.Candidate, error)) func() {
 			query = strings.TrimPrefix(strings.TrimSpace(query), commandPrefix)
-			items := catalog.index.Candidates(query, func(cmd base.Command) string {
-				detail := cmd.Title
-				if availability := catalog.availability(cmd.Name, a); !availability.Enabled() {
-					detail = "unavailable: " + availability.Reason()
-				}
-				return detail + format.Separator + catalog.category(cmd.Name)
+			found := catalog.search(query, a, func(command base.Command, availability extensions.CommandAvailability) string {
+				return commandDetail(command, availability) + format.Separator + catalog.category(command.Name)
 			})
+			items := found.worded
+			if len(items) == 0 {
+				items = found.spelled
+			}
 			for i := range items {
 				items[i] = items[i].WithPrefix(commandPrefix)
 			}

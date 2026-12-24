@@ -385,7 +385,7 @@ func compileCommand(
 	if err != nil {
 		return extensions.SlashCommand{}, err
 	}
-	arguments, err := commandArgumentMode(name, declared.Arguments)
+	arguments, err := commandArguments(name, declared.Arguments)
 	if err != nil {
 		return extensions.SlashCommand{}, err
 	}
@@ -405,18 +405,17 @@ func compileCommand(
 	}, nil
 }
 
-const declaredNoArguments = "none"
-
-func commandArgumentMode(name, declared string) (extensions.ArgumentMode, error) {
-	value := strings.TrimSpace(declared)
-	if value == "" || value == declaredNoArguments {
-		return extensions.NoArguments, nil
+func commandArguments(name, declared string) (extensions.Arguments, error) {
+	switch strings.TrimSpace(declared) {
+	case "", "none":
+		return extensions.Arguments{}, nil
+	case "optional":
+		return extensions.Optional("[argument]"), nil
+	case "required":
+		return extensions.Required("<argument>"), nil
+	default:
+		return extensions.Arguments{}, fmt.Errorf("command %q has invalid arguments mode %q", name, declared)
 	}
-	mode := extensions.ArgumentMode(value)
-	if err := mode.Validate(); err != nil {
-		return "", fmt.Errorf("command %q has invalid arguments mode %q: %w", name, declared, err)
-	}
-	return mode, nil
 }
 
 func validCommandSpelling(value string) bool {

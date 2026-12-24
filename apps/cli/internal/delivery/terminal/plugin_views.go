@@ -101,15 +101,13 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 	for _, view := range p.views {
 		descriptor := extensions.CommandDescriptor{
 			Name: viewCommandIdentity(view), Title: view.Title, Category: commandCategoryExtensions,
-			Arguments: extensions.OptionalArguments,
 		}
 		run := func(argument string) error { return p.runPluginView(view, argument) }
 		var available func(*app) extensions.CommandAvailability
 		if view.HostAction != "" {
-			run, available = p.hostAction(host, view)
-			descriptor.Arguments = extensions.RequiredArguments
+			descriptor.Arguments, run, available = p.hostAction(host, view)
 		} else if usage := pluginViewUsage(view); usage != "" {
-			descriptor.Title += format.Separator + usage
+			descriptor.Arguments = extensions.Optional(usage)
 		}
 		if _, taken := p.commands.lookup(view.ID); !taken && names[view.ID] == 1 {
 			descriptor.Name, descriptor.Aliases = view.ID, []string{descriptor.Name}
@@ -125,31 +123,40 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 	}
 }
 
-func (p *pluginScreens) hostAction(host *app, view pluginview.View) (func(string) error, func(*app) extensions.CommandAvailability) {
+func (p *pluginScreens) hostAction(host *app, view pluginview.View) (extensions.Arguments, func(string) error, func(*app) extensions.CommandAvailability) {
 	admitted := func() bool { return p.viewAvailable(view) }
 	switch view.HostAction {
 	case extension.TerminalRecordFeedback:
 		source := view.Contribution.Source
-		return func(argument string) error { return host.recordLatestFeedback(source, argument) }, nil
+		return extensions.Required("<json>"), func(argument string) error { return host.recordLatestFeedback(source, argument) }, nil
 	case extension.TerminalImportSession:
-		return func(path string) error { return host.lifecycle.prepareSessionImport(path, admitted) }, availableWithSessionTransfer
+		return extensions.Required("<path>"), func(path string) error { return host.lifecycle.prepareSessionImport(path, admitted) }, availableWithSessionTransfer
 	case extension.TerminalExportSession:
-		return func(argument string) error { return host.lifecycle.exportSession(argument, admitted) }, availableWithSessionTransfer
+		return extensions.Required("<archive|markdown|trajectory> [path]"), func(argument string) error { return host.lifecycle.exportSession(argument, admitted) }, availableWithSessionTransfer
 	default:
 		panic("unrecognized admitted terminal host action: " + view.HostAction)
 	}
 }
 
 func pluginViewUsage(view pluginview.View) string {
-	actions := make([]string, 0, len(view.Actions))
+	var forms []string
+	var fields []string
+	for _, input := range view.List.Input {
+		if input.Value.Form != nil {
+			fields = append(fields, "["+strings.ToLower(input.Value.Form.Title)+"]")
+		}
+	}
+	if len(fields) > 0 {
+		forms = append(forms, strings.Join(fields, " "))
+	}
 	for _, action := range view.Actions {
 		usage := action.ID
 		if action.Target == extension.TerminalActionRow {
 			usage += " <" + strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()) + ">"
 		}
-		actions = append(actions, usage)
+		forms = append(forms, usage)
 	}
-	return strings.Join(actions, format.Separator)
+	return strings.Join(forms, " | ")
 }
 
 func (p *pluginScreens) pluginViewContext() pluginview.Context {
@@ -170,7 +177,7 @@ func (p *pluginScreens) runPluginView(view pluginview.View, argument string) err
 		return err
 	}
 	if len(words) > len(fields) {
-		return fmt.Errorf("/%s %s", p.commandName(view), pluginViewUsage(view))
+		return extensions.Optional(pluginViewUsage(view)).UsageError(p.commandName(view))
 	}
 	form := make(map[string]string, len(fields))
 	for index, field := range fields {

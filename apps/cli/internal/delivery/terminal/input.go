@@ -169,7 +169,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		if _, _, selected := a.composer.Controller().Selection(); selected {
 			return a.composer.Controller().Do(base.InsertNewline)
 		}
-		if a.completion.popup.Submit(a.completion.readyToRun()) {
+		if a.completion.submit() {
 			return true
 		}
 		a.submit()

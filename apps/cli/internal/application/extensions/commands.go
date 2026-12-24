@@ -19,37 +19,31 @@ type OwnedCommand struct {
 	Command  SlashCommand
 }
 
-type ArgumentMode string
-
-const (
-	NoArguments       ArgumentMode = ""
-	OptionalArguments ArgumentMode = "optional"
-	RequiredArguments ArgumentMode = "required"
-)
-
-func (a ArgumentMode) Validate() error {
-	if a != NoArguments && a != OptionalArguments && a != RequiredArguments {
-		return fmt.Errorf("slash command argument mode %q is invalid", a)
-	}
-	return nil
+// Arguments is what a command accepts after its name. The zero value accepts
+// nothing. The usage is shown to people, such as "<title>" or "[path]".
+type Arguments struct {
+	usage    string
+	required bool
 }
 
-func (a ArgumentMode) TakesInput() bool { return a != NoArguments }
+func Required(usage string) Arguments { return Arguments{usage: usage, required: true} }
+func Optional(usage string) Arguments { return Arguments{usage: usage} }
 
-func (a ArgumentMode) ValidateInvocation(name, argument string) error {
-	argument = strings.TrimSpace(argument)
-	switch a {
-	case NoArguments:
-		if argument != "" {
-			return fmt.Errorf("/%s does not accept arguments", name)
-		}
-	case OptionalArguments:
-	case RequiredArguments:
-		if argument == "" {
-			return fmt.Errorf("/%s needs an argument", name)
-		}
-	default:
-		return fmt.Errorf("/%s has an invalid argument contract", name)
+func (a Arguments) TakesInput() bool { return a.usage != "" }
+func (a Arguments) Required() bool   { return a.required }
+func (a Arguments) Usage() string    { return a.usage }
+
+func (a Arguments) UsageError(name string) error {
+	return fmt.Errorf("usage: /%s %s", name, a.usage)
+}
+
+func (a Arguments) ValidateInvocation(name, argument string) error {
+	present := strings.TrimSpace(argument) != ""
+	switch {
+	case present && !a.TakesInput():
+		return fmt.Errorf("/%s does not accept arguments", name)
+	case !present && a.required:
+		return a.UsageError(name)
 	}
 	return nil
 }
@@ -59,7 +53,7 @@ type CommandDescriptor struct {
 	Title     string
 	Category  string
 	Aliases   []string
-	Arguments ArgumentMode
+	Arguments Arguments
 }
 
 func (c CommandDescriptor) Validate() error {
@@ -70,10 +64,9 @@ func (c CommandDescriptor) Validate() error {
 		return fmt.Errorf("slash command %q has an invalid name", c.Name)
 	case strings.TrimSpace(c.Title) == "":
 		return fmt.Errorf("slash command %q has no title", c.Name)
+	case c.Arguments.required && c.Arguments.usage == "":
+		return fmt.Errorf("slash command %q requires arguments it does not describe", c.Name)
 	default:
-		if err := c.Arguments.Validate(); err != nil {
-			return fmt.Errorf("slash command %q: %w", c.Name, err)
-		}
 		return c.validateAliases()
 	}
 }

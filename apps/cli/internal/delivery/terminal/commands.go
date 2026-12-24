@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -14,7 +15,7 @@ import (
 type registeredCommand struct {
 	shortcut  string
 	category  string
-	arguments extensions.ArgumentMode
+	arguments extensions.Arguments
 	run       func(string, func())
 	evaluate  func(*app) extensions.CommandAvailability
 }
@@ -74,12 +75,49 @@ func (c *commandCatalog) shortcut(name string) string {
 	return command.shortcut
 }
 
-func (c *commandCatalog) arguments(name string) extensions.ArgumentMode {
-	_, command, found := c.index.Lookup(name)
-	if !found {
-		return extensions.NoArguments
-	}
+func (c *commandCatalog) arguments(name string) extensions.Arguments {
+	_, command, _ := c.index.Lookup(name)
 	return command.arguments
+}
+
+type commandMatches struct {
+	// named holds the commands with a name, or a part of one, that starts with
+	// the query. worded adds those with such a word in their description.
+	// spelled holds the names with its letters in order. Letters scattered over
+	// a description are no match: Enter runs what the list highlights.
+	named, worded, spelled []base.Candidate
+}
+
+func (c *commandCatalog) search(query string, host *app, detail func(base.Command, extensions.CommandAvailability) string) commandMatches {
+	prefix := strings.ToLower(query)
+	starts := func(value, boundary string) bool {
+		return strings.Contains(boundary+strings.ToLower(value), boundary+prefix)
+	}
+	var found commandMatches
+	for _, item := range c.index.Candidates(query, func(command base.Command) string {
+		return detail(command, c.availability(command.Name, host))
+	}) {
+		command, _, _ := c.index.Lookup(item.Text)
+		named := starts(command.Name, "-") ||
+			slices.ContainsFunc(command.Aliases, func(alias string) bool { return starts(alias, "-") })
+		if named {
+			found.named = append(found.named, item)
+		}
+		if named || starts(item.Detail, " ") {
+			found.worded = append(found.worded, item)
+		}
+		if len(item.DetailMatches) == 0 {
+			found.spelled = append(found.spelled, item)
+		}
+	}
+	return found
+}
+
+func commandDetail(command base.Command, availability extensions.CommandAvailability) string {
+	if !availability.Enabled() {
+		return "unavailable: " + availability.Reason()
+	}
+	return command.Title
 }
 
 func (c *commandCatalog) availability(name string, host *app) extensions.CommandAvailability {
@@ -99,7 +137,11 @@ func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *a
 			accept()
 			argument = strings.TrimLeftFunc(argument, unicode.IsSpace)
 		}
-		if err := runLocalCommandSafely(command, host, argument); err != nil {
+		err := runLocalCommandSafely(command, host, argument)
+		if errors.Is(err, errCommandUsage) {
+			err = command.Descriptor.Arguments.UsageError(command.Descriptor.Name)
+		}
+		if err != nil {
 			notify(err.Error())
 		}
 	}, command.Available)

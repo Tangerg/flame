@@ -119,7 +119,7 @@ waits for your next edit or cursor movement before following it again.
 | Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the active Run. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Follow the active response or tool | `F9` opens live output. With no active entry it lists retained session shells. |
-| Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
+| Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Enter` runs the highlighted command, or completes it when it still needs an argument. The arguments a completed command accepts appear after it. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
 | Complete a previous prompt | Click the dim suffix or press `Right` or `Tab` to insert it. `Esc` hides the suggestion and `Ctrl+_` undoes an insertion. |
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` or `Ctrl+C` to return to the draft. Exiting during a preview also preserves the unsent draft. |
 | Search prompt history | `Alt+R` or `/history` opens search. Repeat `Alt+R` to cycle through matches. `Enter` recalls the whole prompt, including files. In a nonempty composer this opens a preview until you edit or send it. |
@@ -578,7 +578,7 @@ actions. Press `?` in the list for every shortcut.
 | Attach local files | Press `Ctrl+O` while writing, run `/attach` to search, or enter `/attach <path>` for a text file or image. Use `/attachments` or `/files` to inspect, and `/detach <number, name or all>` to remove. |
 | Dictate or restore input | `F8` or `/voice` starts dictation at the caret. `/history` restores a prior prompt and its attachments into an empty draft. Review before sending. |
 | Reference a file in the target workspace | Type `@` and part of a path. The suggestions follow the dispatch workspace or the agent you are replying to. Accepting inserts a relative path such as `@"Release notes.md"` without uploading the file. |
-| Complete a command or reference | Start a command with `/`. Click a candidate or use the arrows and `Tab` to complete. `Esc` dismisses the menu or pending lookup. `Ctrl+P` or `/help` opens the searchable command list. In the list, `/` starts a command unless you are searching or using Vim navigation. |
+| Complete a command or reference | Start a command with `/`. Click a candidate or use the arrows and `Tab` to complete. `Enter` runs the highlighted command, or completes it when it still needs an argument. `Esc` dismisses the menu or pending lookup. `Ctrl+P` or `/help` opens the searchable command list. In the list, `/` starts a command unless you are searching or using Vim navigation. |
 | Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
 | Open a session | `Enter` in the list or an empty reply |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
