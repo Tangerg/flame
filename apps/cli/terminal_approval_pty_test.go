@@ -460,7 +460,7 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	checkSession("safe")
 
 	writeTerminalInput(t, session, "draft stays here\x1bp")
-	waitForVisibleTerminalText(t, session, "Runtime approval mode", "Safe · default", "Balanced", "Auto-review", "YOLO", "Plan · this session", "network")
+	waitForVisibleTerminalText(t, session, "Runtime approval mode", "Safe · default", "Balanced", "Auto-review", "YOLO", "Plan · this session", "Ask before anything except reading")
 	writeTerminalInput(t, session, "yolo")
 	// "yol" already matches just one mode. Enter targets the fully presented query.
 	waitForVisibleTerminalText(t, session, "❯ yolo", "1/5", "❯ YOLO", "enter review")

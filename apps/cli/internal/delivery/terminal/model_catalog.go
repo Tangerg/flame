@@ -1,10 +1,9 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -51,103 +50,77 @@ func modelCatalogDocument(models []protocol.ModelInfo) readerDocument {
 			title += " · deprecated"
 		}
 		sections = append(sections, toolSection{
-			Title: title, Style: toolSectionCode,
-			Text: strings.Join(modelCatalogLines(model), "\n"),
+			Title: title, Style: toolSectionFacts, Facts: modelFacts(model),
 		})
 	}
 	return readerDocument{Title: modelsTitle, Detail: fmt.Sprintf("%d available", len(models)), Sections: sections}
 }
 
-func modelCatalogLines(model protocol.ModelInfo) []string {
-	var lines []string
-	if limits := modelTokenLimits(model); limits != "" {
-		lines = append(lines, "tokens        "+limits)
-	}
-	if model.KnowledgeCutoff != "" {
-		lines = append(lines, "knowledge     through "+model.KnowledgeCutoff)
-	}
-	lines = append(lines, modelCapabilityLines(model.Capabilities)...)
-	for index, band := range model.Pricing {
-		label := "pricing       "
-		if index > 0 {
-			label = "              "
+func modelFacts(model protocol.ModelInfo) []fact {
+	capabilities := model.Capabilities
+	var reasoning string
+	if capabilities.Reasoning {
+		reasoning = cmp.Or(strings.Join(capabilities.Efforts, ", "), "yes")
+		if capabilities.DefaultEffort != "" {
+			reasoning += " (default " + capabilities.DefaultEffort + ")"
 		}
-		lines = append(lines, label+modelPricingText(band))
 	}
-	return lines
+	var supports []string
+	for _, modality := range capabilities.Input {
+		if modality != protocol.ModalityText {
+			supports = append(supports, string(modality)+" input")
+		}
+	}
+	for _, modality := range capabilities.Output {
+		if modality != protocol.ModalityText {
+			supports = append(supports, string(modality)+" output")
+		}
+	}
+	if capabilities.Tools {
+		supports = append(supports, "tools")
+	}
+	if capabilities.Structured {
+		supports = append(supports, "structured output")
+	}
+	facts := []fact{
+		{"Tokens", modelTokenLimits(model)},
+		{"Reasoning", reasoning},
+		{"Supports", strings.Join(supports, ", ")},
+	}
+	for index, band := range model.Pricing {
+		label := ""
+		if index == 0 {
+			label = "Price"
+		}
+		facts = append(facts, fact{label, modelPricingText(band)})
+	}
+	return append(facts, fact{"Knowledge", model.KnowledgeCutoff})
 }
 
 func modelTokenLimits(model protocol.ModelInfo) string {
 	var limits []string
-	for _, limit := range []struct{ name, value string }{
-		{"context", model.Limits.Context}, {"input", model.Limits.MaxInput}, {"output", model.Limits.MaxOutput},
+	for _, limit := range []struct{ value, name string }{
+		{model.Limits.Context, "context"}, {model.Limits.MaxInput, "input"}, {model.Limits.MaxOutput, "output"},
 	} {
-		if limit.value == "" {
-			continue
+		if limit.value != "" {
+			limits = append(limits, format.Digits(limit.value)+" "+limit.name)
 		}
-		value := limit.value
-		if tokens, err := strconv.ParseInt(value, 10, 64); err == nil {
-			value = format.Thousands(tokens)
-		}
-		limits = append(limits, limit.name+" "+value)
 	}
-	return strings.Join(limits, format.Separator)
-}
-
-func modelCapabilityLines(capabilities protocol.ModelCapabilities) []string {
-	var features []string
-	if capabilities.Reasoning {
-		reasoning := "reasoning"
-		if len(capabilities.Efforts) > 0 {
-			reasoning += " [" + strings.Join(capabilities.Efforts, ", ") + "]"
-			if capabilities.DefaultEffort != "" {
-				reasoning += " default " + capabilities.DefaultEffort
-			}
-		}
-		features = append(features, reasoning)
-	}
-	if slices.Contains(capabilities.Input, protocol.ModalityImage) {
-		features = append(features, "multimodal")
-	}
-	if capabilities.Tools {
-		features = append(features, "tool use")
-	}
-	if capabilities.Structured {
-		features = append(features, "structured output")
-	}
-	if len(features) == 0 {
-		features = append(features, "none advertised")
-	}
-	lines := []string{"capabilities  " + strings.Join(features, format.Separator)}
-	if len(capabilities.Input) > 0 {
-		lines = append(lines, "input         "+joinModalities(capabilities.Input))
-	}
-	if len(capabilities.Output) > 0 {
-		lines = append(lines, "output        "+joinModalities(capabilities.Output))
-	}
-	return lines
-}
-
-func joinModalities(modalities []protocol.Modality) string {
-	values := make([]string, len(modalities))
-	for index, modality := range modalities {
-		values[index] = string(modality)
-	}
-	return strings.Join(values, ", ")
+	return strings.Join(limits, ", ")
 }
 
 func modelPricingText(pricing protocol.PriceBand) string {
 	var rates []string
-	for _, rate := range []struct{ label, value string }{
-		{"input", pricing.Input}, {"output", pricing.Output}, {"cache read", pricing.CacheRead}, {"cache write", pricing.CacheWrite},
+	for _, rate := range []struct{ value, label string }{
+		{pricing.Input, "input"}, {pricing.Output, "output"}, {pricing.CacheRead, "cache read"}, {pricing.CacheWrite, "cache write"},
 	} {
 		if rate.value != "" {
-			rates = append(rates, rate.label+" "+format.Rate(pricing.Currency, rate.value)+"/M")
+			rates = append(rates, format.Rate(pricing.Currency, rate.value)+" "+rate.label)
 		}
 	}
-	text := strings.Join(rates, format.Separator)
+	text := strings.Join(rates, ", ") + " per million tokens"
 	if pricing.AboveInput != "0" {
-		text = "above " + pricing.AboveInput + " input tokens: " + text
+		text += " above " + format.Digits(pricing.AboveInput) + " input tokens"
 	}
 	return text
 }

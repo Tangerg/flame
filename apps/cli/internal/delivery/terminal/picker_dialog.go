@@ -69,7 +69,7 @@ func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
 		Scope:  cfg.theme.Scope(),
 		Glyphs: cfg.glyphs,
 		Where:  cfg.where,
-		Fit:    cfg.preview != nil,
+		Fit:    cfg.source == nil,
 	})
 	return d
 }

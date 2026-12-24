@@ -808,12 +808,12 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 	switchTo := func(id, prompt, hint string) {
 		t.Helper()
 		writeTerminalInput(t, s, "\x12")
-		waitForVisibleTerminalText(t, s, "Sessions", "search · s:state", "loaded sessions")
+		waitForVisibleTerminalText(t, s, "Sessions", "s:running", "loaded sessions")
 		query := "id:" + id[4:12]
 		writeTerminalInput(t, s, query)
-		waitForVisibleTerminalText(t, s, query, id, "No runs yet")
+		waitForVisibleTerminalText(t, s, query, "❯ ○ Untitled "+id[4:12], "No runs yet")
 		writeTerminalInput(t, s, "\r")
-		waitForVisibleTerminalText(t, s, id[:12], prompt, hint)
+		waitForVisibleTerminalText(t, s, "session · Untitled "+id[4:12], prompt, hint)
 	}
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "discarded note\x03")
@@ -1135,7 +1135,7 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	writeTerminalInput(t, s, "\x15s:run id:missing")
 	waitForVisibleTerminalText(t, s, "s:run id:missing", "No matches")
 	writeTerminalInput(t, s, "\x15s:run id:"+sessionID)
-	waitForVisibleTerminalText(t, s, sessionID, "❯ review now", "1/1")
+	waitForVisibleTerminalText(t, s, sessionID[len("ses_"):], "❯ review now", "1/1")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "also check tests", "ctrl+enter steer")
 	writeTerminalInput(t, s, "\x1b[13;5u")

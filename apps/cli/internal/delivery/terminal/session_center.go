@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"cmp"
 	"context"
 	"image"
 	"slices"
@@ -56,7 +55,7 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 		center.keys.SetPressOnly(binding.Action, true)
 	}
 	config := pickerConfig[conversation.Session]{
-		placeholder: "search · s:state w:path id:…",
+		placeholder: "search, or s:running w:path id:…",
 		label: func(session conversation.Session) string {
 			if dashboard != nil {
 				return dashboard.label(session)
@@ -307,7 +306,7 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 		view.Text(0, 1, "No loaded sessions", s.theme.Muted)
 		return
 	}
-	title := cmp.Or(statusLineText(session.Title), session.ID)
+	title := displayTitle(session)
 	if d := s.dashboard; d != nil {
 		title = d.title(session)
 		if d.currentID == session.ID {

@@ -194,7 +194,7 @@ func (d *agentDashboard) title(session conversation.Session) string {
 	if title := statusLineText(session.Title); title != "" {
 		return title
 	}
-	return cmp.Or(d.openingLabels[session.ID], shortIdentity(session.ID))
+	return cmp.Or(d.openingLabels[session.ID], untitledSession(session))
 }
 
 func (d *agentDashboard) label(session conversation.Session) string {

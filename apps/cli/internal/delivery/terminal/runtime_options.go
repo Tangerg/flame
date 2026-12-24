@@ -47,12 +47,8 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 		},
 		detail: func(model protocol.ModelInfo) string { return model.Provider + "/" + model.Model },
 		same:   func(a, b protocol.ModelInfo) bool { return a.Provider == b.Provider && a.Model == b.Model },
-		preview: func(model protocol.ModelInfo, _ int) kit.Stack {
-			var lines []text.Line
-			for _, line := range modelCatalogLines(model) {
-				lines = append(lines, text.Of(line, theme.Muted))
-			}
-			return previewLines(lines, glyphs)
+		preview: func(model protocol.ModelInfo, width int) kit.Stack {
+			return previewLines(factLines(theme, modelFacts(model), width-previewInset(glyphs)), glyphs)
 		},
 		choose:    o.selectSessionModel,
 		dismissed: func() { o.tasks.operations.Cancel(pickerCatalogOperation) },

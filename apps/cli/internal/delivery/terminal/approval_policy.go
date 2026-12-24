@@ -133,22 +133,32 @@ func (p *approvalScreens) refresh() {
 func (p *approvalScreens) choices() []approvalModeChoice {
 	items := make([]approvalModeChoice, 0, len(p.current.defaults.Allowed)+1)
 	for _, mode := range p.current.defaults.Allowed {
-		choice := approvalModeChoice{mode: string(mode)}
-		if mode == p.current.defaults.Mode {
-			choice.detail = approvalPolicyDetail(p.current.defaults.Gates)
-		}
-		items = append(items, choice)
+		items = append(items, approvalModeChoice{mode: string(mode), detail: approvalModeDetail(mode)})
 	}
 	if p.current.session.Version != "" && p.service.SupportsFeature(protocol.FeaturePlan) {
-		detail := "Enter read-only Plan · investigate before making changes"
+		detail := "Read and investigate without making changes"
 		if p.busy() {
 			detail = "Finish the active run or pending review first"
 		} else if p.current.session.PlanOnly {
-			detail = "Leave Plan · follow the Runtime default"
+			detail = "Leave Plan and follow the Runtime default"
 		}
 		items = append(items, approvalModeChoice{mode: "plan", detail: detail})
 	}
 	return items
+}
+
+func approvalModeDetail(mode protocol.ApprovalMode) string {
+	switch mode {
+	case protocol.ApprovalModeSafe:
+		return "Ask before anything except reading"
+	case protocol.ApprovalModeBalanced:
+		return "Allow edits and network access"
+	case protocol.ApprovalModeAuto:
+		return "Let AI review eligible edits and commands"
+	case protocol.ApprovalModeYolo:
+		return "Run routine actions without asking"
+	}
+	return ""
 }
 
 func (p *approvalScreens) presentModes(items []approvalModeChoice, selectCurrent bool) {
