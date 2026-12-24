@@ -262,7 +262,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 		t.Fatalf("Runtime received %q", messages)
 	}
 	writeTerminalInput(t, session, "\t\x1b[1;2D")
-	waitForVisibleTerminalText(t, session, "Reuse text", "tab prompt")
+	waitForVisibleTerminalText(t, session, "alt+u reuse", "tab prompt")
 	writeTerminalInput(t, session, "\x1bu")
 	waitForVisibleTerminalText(t, session, "❯ see note!", "enter send")
 	writeTerminalInput(t, session, "\r")
@@ -529,7 +529,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "\x1bOR")
 	pinned := waitForVisibleTerminalText(t, session, "Find ANCHOR  3/3", "esc clear", "ANCHOR third", "↑ ANCHOR first", "ANCHOR second")
 	clickTerminalLabel(t, session, pinned, "↑ ANCHOR first")
-	jumped := waitForVisibleTerminalText(t, session, "Reuse text", "ANCHOR first", "tab prompt")
+	jumped := waitForVisibleTerminalText(t, session, "alt+u reuse", "ANCHOR first", "tab prompt")
 	if strings.Contains(strings.Join(jumped.Rows(), "\n"), "ANCHOR second") {
 		t.Fatal("the pinned prompt did not jump back to the start of its turn")
 	}

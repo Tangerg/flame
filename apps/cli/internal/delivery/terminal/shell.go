@@ -139,18 +139,27 @@ func (a *app) newShellView(version string) *shellView {
 }
 
 func (a *app) hintPanel() scene.Element {
-	var guide scene.Snapshot[image.Rectangle]
+	var hints scene.Snapshot[promptHints]
 	return scene.NewElement(scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
-			guide.Stage(frame, a.prompt.drawHints(frame.View))
+			hints.Stage(frame, a.prompt.drawHints(frame.View))
 		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
-			if ok && mouse.Presses(input.ButtonLeft) {
-				if area, shown := event.Read(&guide); shown && mouse.Pos.In(area) {
-					a.ShowShortcuts()
-					return event.Result(true)
+			if !ok || !mouse.Presses(input.ButtonLeft) {
+				return event.Result(false)
+			}
+			shown, _ := event.Read(&hints)
+			for _, control := range shown.controls {
+				if !mouse.Pos.In(control.area) {
+					continue
 				}
+				if t := a.transcript; control.action == showShortcuts {
+					a.ShowShortcuts()
+				} else if t.Focused() && shown.entry == t.entries[t.selectedID()] {
+					a.handleTranscriptAction(control.action)
+				}
+				return event.Result(true)
 			}
 			return event.Result(false)
 		},

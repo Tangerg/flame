@@ -273,7 +273,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	writeTerminalInput(t, session, "\x03")
 	completed := waitForVisibleTerminalText(t, session, "branch completed", "tab read", "denied", "Feedback · "+feedback)
 	clickTerminalLabel(t, session, completed, "$ printf original")
-	expanded := waitForVisibleTerminalText(t, session, "▾ Run contract checks", "printf original", "Feedback", feedback, "Read full")
+	expanded := waitForVisibleTerminalText(t, session, "▾ Run contract checks", "printf original", "Feedback", feedback, "read full")
 	if strings.Contains(strings.Join(expanded.Rows(), "\n"), "Output") {
 		t.Fatal("approval feedback appeared as command output")
 	}
@@ -285,7 +285,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 		t.Fatal("a rejected command offered an output log")
 	}
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "branch completed", "Read full", feedback)
+	waitForVisibleTerminalText(t, session, "branch completed", "read full", feedback)
 	snapshot := readPTYSession(t, connection)
 	for _, block := range snapshot.Transcript {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" {

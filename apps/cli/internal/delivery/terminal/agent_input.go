@@ -372,7 +372,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	d := s.dashboard
 	var hints []keyHint
 	hint := func(action keymap.Action, label string) {
-		hints = append(hints, keyHint{firstKey(d.keys, action), label})
+		hints = append(hints, keyHint{key: firstKey(d.keys, action), label: label})
 	}
 	if d.editor.Element().FocusedWithin() {
 		token, open := d.completion.popup.Token()
@@ -405,11 +405,11 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 	}
 	if d.help {
 		hint(agentBack, "back")
-		drawKeyHints(view, s.theme, hints, keyHint{"?", "hide help"})
+		drawKeyHints(view, s.theme, hints, keyHint{key: "?", label: "hide help"})
 		return
 	}
 	if key := s.picker.Filter().KeysFor(base.Activate); len(key) > 0 {
-		hints = append(hints, keyHint{key[0].String(), "open"})
+		hints = append(hints, keyHint{key: key[0].String(), label: "open"})
 	}
 	if selected, ok := s.picker.Current(); ok && selected.Status == protocol.SessionStatusWaiting {
 		hint(agentSwitch, "review")
@@ -424,7 +424,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 		hint(agentMore, "more")
 	}
 	hint(agentBack, "back")
-	drawKeyHints(view, s.theme, hints, keyHint{"?", "shortcuts"})
+	drawKeyHints(view, s.theme, hints, keyHint{key: "?", label: "shortcuts"})
 }
 
 func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
@@ -432,7 +432,7 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 	column := 0
 	pair := func(key, label string) {
 		if key != "" {
-			rows = append(rows, keyHint{key, label})
+			rows = append(rows, keyHint{key: key, label: label})
 			column = max(column, text.Width(key)+2*columnGap)
 		}
 	}

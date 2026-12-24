@@ -3,6 +3,7 @@ package terminal
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"time"
 
@@ -321,7 +322,6 @@ type footerControl struct {
 type promptFooter struct {
 	editor   image.Rectangle
 	paste    *pastePreview
-	entry    *transcriptEntry
 	review   reviewShortcut
 	query    string
 	controls []footerControl
@@ -440,45 +440,13 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 	if parked {
 		add(openReview, p.interrupts.requestLabel(), p.theme.Text)
 	}
-	if t.Focused() && t.selectedID() != 0 {
-		footer.entry = t.entries[t.selectedID()]
-		read := func(action keymap.Action, label string) {
-			if key := firstKey(t.keys, action, p.reading); key != "" && text.Width(key)+text.Width(label)+3 <= right-left {
-				label = key + " " + label
-			}
-			add(action, label, p.theme.Text)
-		}
-		selected := t.selection.Active()
-		if !selected {
-			read(openReader, "Read full")
-			if user, ok := t.userTurn(t.selectedID()); !parked && ok && user.prompt != "" {
-				add(reusePrompt, "Reuse text", p.theme.Text)
-			}
-			switch t.selectedBlock().(type) {
-			case *markdownBlock:
-				if !parked && !showSearch {
-					read(openSource, "source")
-				}
-			case *toolBlock:
-				if !parked {
-					add(copyMetadata, "Copy command/path", p.theme.Muted)
-				}
-			}
-		}
-		if !parked && (selected || !showSearch) {
-			add(quoteSelection, "Quote", p.theme.Muted)
-		}
-		if selected || !parked {
-			add(base.Copy, "Copy", p.theme.Muted)
-		}
-	}
 	if !parked && !t.Focused() && p.multiline {
 		add(toggleMultiline, "Multiline", p.theme.Accent)
 	}
 	if count := len(p.composer.Controller().Elements()); count > 0 && !parked && !t.Focused() {
 		add(manageAttachments, countedNoun(count, attachmentNoun)+format.Separator+firstKey(p.keys, manageAttachments)+" manage", p.theme.Context)
 	}
-	footer.controls = append(footer.controls, p.drawRunOptions(frame.View, grid.Area(left, row, right-left, 1), !parked && !t.Focused())...)
+	footer.controls = append(footer.controls, p.drawRunOptions(frame.View, grid.Area(left, row, right-left, 1), !parked)...)
 	return footer
 }
 
@@ -560,9 +528,6 @@ func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 		return event.Result(false)
 	}
 	if footer, shown := event.Read(&p.footer); shown {
-		if footer.entry != nil && (!p.transcript.Focused() || footer.entry != p.transcript.entries[p.transcript.selectedID()]) {
-			return event.Result(true)
-		}
 		for _, control := range footer.controls {
 			if !mouse.Pos.In(control.area) {
 				continue
@@ -574,11 +539,14 @@ func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 			if footer.query != "" && footer.query != p.transcript.search.Query() {
 				return event.Result(true)
 			}
-			if footer.entry != nil && control.action != approvalMode && control.action != scrollBottom {
-				p.read(control.action)
-			} else {
-				p.activate(control.action)
+			switch control.action {
+			case searchTranscript, nextMatch, previousMatch, clearSearch:
+				if p.transcript.Focused() {
+					p.read(control.action)
+					return event.Result(true)
+				}
 			}
+			p.activate(control.action)
 			return event.Result(true)
 		}
 	}
@@ -598,84 +566,147 @@ func hintTheme(theme kit.Theme) kit.Theme {
 	return theme
 }
 
-type keyHint struct{ key, label string }
-
-func (p *promptView) drawHints(view grid.View) image.Rectangle {
-	var hints []keyHint
-	var guide keyHint
-	if p.contextHints(func(key, label string) { hints = append(hints, keyHint{key, label}) }) {
-		guide = keyHint{firstKey(p.keys, showShortcuts), "shortcuts"}
-	}
-	return drawKeyHints(view, p.theme, hints, guide)
+// keyHint names what a key does next. One with an action also answers a click.
+type keyHint struct {
+	key, label string
+	action     keymap.Action
 }
 
-// drawKeyHints keeps the primary action and a way to discover the rest. Hints
-// fit the optional pairs into the remaining cells, including with remapped keys.
-// It returns the area of the guide so a click can open it.
-func drawKeyHints(view grid.View, theme kit.Theme, pairs []keyHint, guide keyHint) image.Rectangle {
+func (h keyHint) width() int { return text.Width(h.key + " " + h.label) }
+
+// promptHints is the row under the composer as it was drawn. Its reading actions
+// apply to the entry selected then.
+type promptHints struct {
+	entry    *transcriptEntry
+	controls []footerControl
+}
+
+func (p *promptView) drawHints(view grid.View) promptHints {
+	var shown promptHints
+	var guide keyHint
+	hints, guided := p.contextHints()
+	if guided {
+		guide = keyHint{key: firstKey(p.keys, showShortcuts), label: "shortcuts", action: showShortcuts}
+	}
+	if t := p.transcript; t.Focused() {
+		shown.entry = t.entries[t.selectedID()]
+	}
+	shown.controls = drawKeyHints(view, p.theme, hints, guide)
+	return shown
+}
+
+// drawKeyHints keeps the primary action and a way to discover the rest. The
+// others fill the remaining cells in order, including with remapped keys.
+func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHint) []footerControl {
+	const gap = 4
 	w, h := view.Size()
 	if h == 0 {
-		return image.Rectangle{}
+		return nil
 	}
-	inset := 0
+	left := 0
 	if w >= 32 {
-		inset = 2
+		left = 2
 	}
+	right := w - left
 	theme = hintTheme(theme)
-	hints := kit.Hints{Theme: theme, Separator: "    "}
-	first := 0
-	for _, pair := range pairs {
-		if first == 0 && pair.key != "" {
-			first = text.Width(pair.key + " " + pair.label + hints.Separator)
+	var controls []footerControl
+	draw := func(hint keyHint, x int) {
+		area := grid.Area(x, 0, hint.width(), 1)
+		pair := kit.Hints{Theme: theme}
+		pair.Add(hint.key, hint.label)
+		pair.Draw(view.Sub(area))
+		if hint.action != "" {
+			controls = append(controls, footerControl{action: hint.action, area: area})
 		}
-		hints.Add(pair.key, pair.label)
 	}
-	room := w - 2*inset
-	var area image.Rectangle
+	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" })
 	if guide.key != "" {
-		width := text.Width(guide.key + " " + guide.label)
-		if first+width <= room {
-			area = grid.Area(w-inset-width, 0, width, 1)
-			help := kit.Hints{Theme: theme}
-			help.Add(guide.key, guide.label)
-			help.Draw(view.Sub(area))
-			room -= width + text.Width(hints.Separator)
+		primary := 0
+		if len(hints) > 0 {
+			primary = hints[0].width() + gap
+		}
+		if primary+guide.width() <= right-left {
+			draw(guide, right-guide.width())
+			right -= guide.width() + gap
 		}
 	}
-	hints.Draw(view.Sub(grid.Area(inset, 0, max(0, room), 1)))
-	return area
+	for index, hint := range hints {
+		if index > 0 && hint.width() > right-left {
+			break
+		}
+		draw(hint, left)
+		left += hint.width() + gap
+	}
+	return controls
 }
 
-func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
+// The shortcut list names every reading action. This row only has room to
+// suggest a few without turning into one.
+const maxReadingHints = 5
+
+// readingHints leads with what only the selected entry offers. A narrow row
+// drops hints from the end.
+func (p *promptView) readingHints() []keyHint {
+	t := p.transcript
+	var hints []keyHint
+	read := func(action keymap.Action, label string) {
+		hints = append(hints, keyHint{key: firstKey(t.keys, action, p.reading), label: label, action: action})
+	}
+	if firstKey(t.keys, toggleFolds, p.reading) != "" {
+		hints = append(hints, keyHint{key: "VIM", label: "j/k move"})
+	}
+	parked, selecting, searching := p.interrupts.parked(), t.selection.Active(), t.search.Query() != ""
+	switch {
+	case !parked:
+		read(transcriptPrompt, "prompt")
+	case !searching && !selecting:
+		hints = append(hints, keyHint{key: firstKey(p.keys, base.Dismiss), label: "draft"})
+	}
+	if t.selectedID() == 0 {
+		return hints
+	}
+	if selecting {
+		read(base.Copy, "copy")
+		if !parked {
+			read(quoteSelection, "quote")
+		}
+		return hints
+	}
+	if user, ok := t.userTurn(t.selectedID()); ok && user.prompt != "" && !parked {
+		read(reusePrompt, "reuse")
+	}
+	if !searching {
+		switch t.selectedDisclosure() {
+		case disclosureCollapsed:
+			read(base.Expand, "expand")
+		case disclosureExpanded:
+			read(base.Collapse, "collapse")
+		}
+	}
+	read(openReader, "read full")
+	if parked {
+		return hints
+	}
+	read(base.Copy, "copy")
+	if searching {
+		return hints
+	}
+	read(quoteSelection, "quote")
+	hints = append(hints, keyHint{key: firstKey(p.keys, searchTranscript), label: "find", action: searchTranscript})
+	return hints[:min(len(hints), maxReadingHints)]
+}
+
+func (p *promptView) contextHints() (hints []keyHint, showGuide bool) {
+	if p.transcript.Focused() {
+		return p.readingHints(), true
+	}
+	showGuide = p.composerHints(func(key, label string) { hints = append(hints, keyHint{key: key, label: label}) })
+	return hints, showGuide
+}
+
+func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 	action := func(binding keymap.Action, label string) { hint(firstKey(p.keys, binding), label) }
 	t := p.transcript
-	if t.Focused() {
-		transcriptKey := func(action keymap.Action) string { return firstKey(t.keys, action, p.reading) }
-		if transcriptKey(toggleFolds) != "" {
-			hint("VIM", "j/k move")
-		}
-		if !p.interrupts.parked() {
-			hint(transcriptKey(transcriptPrompt), "prompt")
-		} else if t.search.Query() == "" && !t.selection.Active() {
-			action(base.Dismiss, "draft")
-		}
-		if t.search.Query() != "" || t.selection.Active() {
-			return true
-		}
-		if t.selectedID() != 0 {
-			details := t.selectedDisclosure()
-			switch details {
-			case disclosureCollapsed:
-				hint(transcriptKey(base.Expand), "expand")
-			case disclosureExpanded:
-				hint(transcriptKey(base.Collapse), "collapse")
-			}
-		}
-		if !p.interrupts.parked() {
-			action(searchTranscript, "find")
-		}
-		return true
-	}
 	if !p.Element().FocusedWithin() {
 		return false
 	}
