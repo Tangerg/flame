@@ -22,14 +22,11 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 	if err != nil || len(calls) == 0 {
 		return err
 	}
-	pending, modelResults, err := i.rejectedFeedback(ctx, preparation.effect.Process, preparation.sequence-1, calls, settled, latestToolFeedback(request.Messages))
+	pending, err := i.rejectedFeedback(ctx, preparation.effect.Process, preparation.sequence-1, calls, settled, latestToolFeedback(request.Messages))
 	if err != nil {
 		return err
 	}
-	for index, result := range pending {
-		if index == len(pending)-1 {
-			result.committed.RoundResults = modelResults
-		}
+	for _, result := range pending {
 		if err := i.commitFact(ctx, result.member, result.committed); err != nil {
 			return err
 		}
@@ -72,31 +69,29 @@ func (i *interactionSession) rejectedFeedback(
 	calls []chat.ToolCall,
 	settled map[uint32]bool,
 	results map[string]chat.ToolResult,
-) ([]toolResultFact, []chat.ToolResult, error) {
+) ([]toolResultFact, error) {
 	var pending []toolResultFact
-	var modelResults []chat.ToolResult
 	for index, call := range calls {
-		result, found := results[call.ID]
-		if !found || result.Name != call.Name {
-			return nil, nil, errors.New("execution: canonical context lost a proposed Tool's feedback")
-		}
-		modelResults = append(modelResults, result.Clone())
 		if settled[uint32(index)] {
 			continue
 		}
+		result, found := results[call.ID]
+		if !found || result.Name != call.Name {
+			return nil, errors.New("execution: canonical context lost a proposed Tool's feedback")
+		}
 		if !result.IsError {
-			return nil, nil, errors.New("execution: unexecuted Tool proposal has successful feedback")
+			return nil, errors.New("execution: unexecuted Tool proposal has successful feedback")
 		}
 		entry := interaction.ResultEntry{ToolCallIndex: uint32(index), Call: call, Result: result, Disposition: interaction.ResultRejected}
 		projection, _, err := i.pendingToolResult(ctx, process, sequence, entry)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if projection != nil {
 			pending = append(pending, *projection)
 		}
 	}
-	return pending, modelResults, nil
+	return pending, nil
 }
 
 func (i *interactionSession) unexecutedProposals(tree *executionTree, process scoperun.ProcessID, sequence uint64) ([]chat.ToolCall, map[uint32]bool, error) {

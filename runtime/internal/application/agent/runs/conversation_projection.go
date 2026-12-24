@@ -22,18 +22,43 @@ func TerminalConversation(
 	messages []corechat.Message,
 	ending run.Ending,
 ) ([]corechat.Message, error) {
-	open, err := conversation.FindOpenToolCalls(messages)
-	if err != nil {
+	open, results, err := openToolRound(ctx, publications, sessionID, runID, messages)
+	if err != nil || open.Empty() {
 		return nil, err
 	}
-	if open.Empty() {
-		return nil, nil
+	return open.Close(terminalToolResult(ending), results)
+}
+
+// SettledToolRound answers the newest response once every call it proposed has
+// a published result. Until then the round stays open.
+func SettledToolRound(
+	ctx context.Context,
+	publications ToolResultPublications,
+	sessionID identity.SessionID, runID identity.RunID,
+	messages []corechat.Message,
+) ([]corechat.Message, error) {
+	open, results, err := openToolRound(ctx, publications, sessionID, runID, messages)
+	if err != nil || !open.AnsweredBy(results) {
+		return nil, err
 	}
-	completed, err := publications.UnpublishedToolResults(ctx, sessionID, runID)
+	return open.Close("", results)
+}
+
+func openToolRound(
+	ctx context.Context,
+	publications ToolResultPublications,
+	sessionID identity.SessionID, runID identity.RunID,
+	messages []corechat.Message,
+) (*conversation.OpenToolCalls, []corechat.ToolResult, error) {
+	open, err := conversation.FindOpenToolCalls(messages)
+	if err != nil || open.Empty() {
+		return open, nil, err
+	}
+	results, err := publications.UnpublishedToolResults(ctx, sessionID, runID)
 	if err != nil {
-		return nil, fmt.Errorf("runs: read exact Tool results for terminal Run %q: %w", runID, err)
+		return nil, nil, fmt.Errorf("runs: read exact Tool results of Run %q: %w", runID, err)
 	}
-	return open.Close(terminalToolResult(ending), completed)
+	return open, results, nil
 }
 
 func terminalToolResult(ending run.Ending) string {

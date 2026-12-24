@@ -108,11 +108,12 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 		if err != nil {
 			return fmt.Errorf("sqlite: encode exact Tool result: %w", err)
 		}
+		// Only a root Run answers the Session's conversation.
 		result, err := t.db.connection(ctx).ExecContext(ctx, `
 		INSERT INTO tool_invocations(call_id, item_id, session_id, run_id, segment_id, state, started_at, finished_at,
 			result_digest, model_result, source_message_seq)
 		SELECT ?, ?, session_id, run_id, ?, ?, ?, ?, ?, ?,
-			(SELECT max(seq) FROM messages WHERE messages.session_id = runs.session_id)
+			(SELECT max(seq) FROM messages WHERE messages.session_id = runs.session_id AND runs.parent_run_id = '')
 		FROM runs WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?
 		ON CONFLICT(call_id, segment_id) DO UPDATE SET
 			state = excluded.state, finished_at = excluded.finished_at,

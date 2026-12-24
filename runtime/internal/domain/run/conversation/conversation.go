@@ -3,6 +3,7 @@ package conversation
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 
@@ -59,6 +60,16 @@ func (calls *OpenToolCalls) open(call chat.ToolCall) {
 }
 
 func (calls *OpenToolCalls) Empty() bool { return len(calls.current) == 0 }
+
+// AnsweredBy reports whether results settle every open call.
+func (calls *OpenToolCalls) AnsweredBy(results []chat.ToolResult) bool {
+	for id := range calls.current {
+		if !slices.ContainsFunc(results, func(result chat.ToolResult) bool { return result.ID == id }) {
+			return false
+		}
+	}
+	return !calls.Empty()
+}
 
 func (calls *OpenToolCalls) Close(fallback string, resultsFromTools []chat.ToolResult) ([]chat.Message, error) {
 	completed, err := newCompletedToolResults(resultsFromTools)

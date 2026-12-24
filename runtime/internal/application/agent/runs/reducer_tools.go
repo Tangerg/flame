@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	corechat "github.com/Tangerg/scope/core/chat"
 )
 
 type openTool struct {
@@ -156,8 +155,5 @@ func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error
 		ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), ToolInvocationCompleted, finishedAt),
 		Publication: &result.Publication,
 	}}
-	if len(result.RoundResults) > 0 && r.cfg.Opened.Lineage().IsRoot() {
-		out.commit.ConversationMessages = []corechat.Message{corechat.NewToolMessage(result.RoundResults...)}
-	}
 	return out, nil
 }

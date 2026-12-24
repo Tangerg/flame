@@ -104,7 +104,7 @@ type Transactor func(ctx context.Context, fn func(context.Context) error) error
 type BindingTransactor func(context.Context, string, runs.ExecutorCheckpoint, func(context.Context) error) error
 
 type conversationStore interface {
-	Read(ctx context.Context, sessionID identity.SessionID) ([]chat.Message, error)
+	Last(ctx context.Context, sessionID identity.SessionID) (chat.Message, bool, error)
 	Write(ctx context.Context, sessionID identity.SessionID, messages ...chat.Message) error
 	Count(ctx context.Context, sessionID identity.SessionID) (int, error)
 }

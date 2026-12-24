@@ -6,7 +6,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
+	"github.com/Tangerg/scope/core/chat"
 )
 
 func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) error {
@@ -18,16 +21,14 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 	} else if err := e.runState.RequireActiveSegment(ctx, commit.SessionID, commit.RunID, commit.SegmentID); err != nil {
 		return fmt.Errorf("segment: require active event Segment: %w", err)
 	}
-	commit, err := e.closeTerminalConversation(ctx, commit)
-	if err != nil {
-		return err
-	}
-	// The Tool result must capture the source message before the round appends its feedback.
+	// A published result names the response it answers, so it is recorded while
+	// that response is still the newest message.
 	for _, apply := range []func(context.Context, runs.EventCommit) error{
 		e.applyCompaction,
 		e.applyItems,
 		e.applyToolInvocations,
 		e.applyConversation,
+		e.closeToolRound,
 		e.applyModelInvocations,
 		e.applyRun,
 		recordChildCancellation,
@@ -40,24 +41,32 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 	return nil
 }
 
-func (e *Effects) closeTerminalConversation(ctx context.Context, commit runs.EventCommit) (runs.EventCommit, error) {
-	if !commit.EndsRun() || !commit.Run.Lineage().IsRoot() {
-		return commit, nil
+// closeToolRound answers the newest response with the result that settles its
+// last call, or with what its root Run leaves behind.
+func (e *Effects) closeToolRound(ctx context.Context, commit runs.EventCommit) error {
+	_, published := commit.ResultReceipt()
+	ends := commit.EndsRun() && commit.Run.Lineage().IsRoot()
+	if !published && !ends {
+		return nil
 	}
-	messages, err := e.conversation.Read(ctx, commit.SessionID)
+	newest, found, err := e.conversation.Last(ctx, commit.SessionID)
 	if err != nil {
-		return commit, fmt.Errorf("segment: read terminal conversation: %w", err)
+		return fmt.Errorf("segment: read the newest message: %w", err)
 	}
-	ending, finished := commit.Run.Ending()
-	if !finished {
-		return commit, fmt.Errorf("segment: terminal Run %q has no ending", commit.RunID)
+	if !found {
+		return nil
 	}
-	closure, err := runs.TerminalConversation(ctx, e.runState, commit.SessionID, commit.RunID, append(messages, commit.ConversationMessages...), ending)
+	var closure []chat.Message
+	if ends {
+		ending, _ := commit.Run.Ending()
+		closure, err = runs.TerminalConversation(ctx, e.runState, commit.SessionID, commit.RunID, []chat.Message{newest}, ending)
+	} else {
+		closure, err = runs.SettledToolRound(ctx, e.runState, commit.SessionID, commit.RunID, []chat.Message{newest})
+	}
 	if err != nil {
-		return commit, err
+		return err
 	}
-	commit.ConversationMessages = append(commit.ConversationMessages, closure...)
-	return commit, nil
+	return e.appendConversation(ctx, commit.SessionID, closure)
 }
 
 func (e *Effects) applyCompaction(ctx context.Context, commit runs.EventCommit) error {
@@ -77,10 +86,14 @@ func (e *Effects) applyItems(ctx context.Context, commit runs.EventCommit) error
 }
 
 func (e *Effects) applyConversation(ctx context.Context, commit runs.EventCommit) error {
-	if len(commit.ConversationMessages) == 0 {
+	return e.appendConversation(ctx, commit.SessionID, commit.ConversationMessages)
+}
+
+func (e *Effects) appendConversation(ctx context.Context, sessionID identity.SessionID, messages []chat.Message) error {
+	if len(messages) == 0 {
 		return nil
 	}
-	if err := e.conversation.Write(ctx, commit.SessionID, commit.ConversationMessages...); err != nil {
+	if err := e.conversation.Write(ctx, sessionID, messages...); err != nil {
 		return fmt.Errorf("segment: append conversation messages: %w", err)
 	}
 	return nil

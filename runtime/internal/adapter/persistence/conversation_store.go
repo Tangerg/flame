@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -38,17 +39,44 @@ func (c *ConversationStore) Read(ctx context.Context, sessionID identity.Session
 			if err := rows.Scan(&seq, &blob); err != nil {
 				return nil, fmt.Errorf("sqlite: scan message: %w", err)
 			}
-			var msg chat.Message
-			if err := json.Unmarshal([]byte(blob), &msg); err != nil {
-				return nil, fmt.Errorf("sqlite: decode message row %d: %w", seq, err)
+			message, err := decodeMessage(seq, blob)
+			if err != nil {
+				return nil, err
 			}
-			out = append(out, msg)
+			out = append(out, message)
 		}
 		if err := rows.Err(); err != nil {
 			return nil, fmt.Errorf("sqlite: read messages: %w", err)
 		}
 		return out, nil
 	})
+}
+
+func (c *ConversationStore) Last(ctx context.Context, sessionID identity.SessionID) (chat.Message, bool, error) {
+	if err := validateResource("read conversation", sessionID); err != nil {
+		return chat.Message{}, false, err
+	}
+	return scopedPair(ctx, c.db.read, func(ctx context.Context) (chat.Message, bool, error) {
+		var seq int64
+		var blob string
+		err := c.db.connection(ctx).QueryRowContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq DESC LIMIT 1`, sessionID).Scan(&seq, &blob)
+		if errors.Is(err, sql.ErrNoRows) {
+			return chat.Message{}, false, nil
+		}
+		if err != nil {
+			return chat.Message{}, false, fmt.Errorf("sqlite: read newest message: %w", err)
+		}
+		message, err := decodeMessage(seq, blob)
+		return message, err == nil, err
+	})
+}
+
+func decodeMessage(seq int64, blob string) (chat.Message, error) {
+	var message chat.Message
+	if err := json.Unmarshal([]byte(blob), &message); err != nil {
+		return chat.Message{}, fmt.Errorf("sqlite: decode message row %d: %w", seq, err)
+	}
+	return message, nil
 }
 
 func (c *ConversationStore) Write(ctx context.Context, sessionID identity.SessionID, messages ...chat.Message) error {

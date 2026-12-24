@@ -25,17 +25,10 @@ type ToolResultCommitted struct {
 	Start        ToolCallStarted
 	Presentation ToolPresentation
 	Publication  ResultPublication
-	// Only the last new result of a complete round carries its ordered model feedback.
-	RoundResults []chat.ToolResult
 }
 
 func (t ToolResultCommitted) clone() ToolResultCommitted {
 	t.Presentation = t.Presentation.clone()
 	t.Publication = t.Publication.clone()
-	round := make([]chat.ToolResult, len(t.RoundResults))
-	for index, result := range t.RoundResults {
-		round[index] = result.Clone()
-	}
-	t.RoundResults = round
 	return t
 }

@@ -286,12 +286,6 @@ func (i *interactionSession) projectSettledToolResults(ctx context.Context, tree
 			return nil, err
 		}
 		retired = append(retired, roundRetired...)
-		if len(projections) > 0 && round.Complete() {
-			last := &projections[len(projections)-1]
-			for _, entry := range round.Entries() {
-				last.committed.RoundResults = append(last.committed.RoundResults, entry.Result.Clone())
-			}
-		}
 		for _, projection := range projections {
 			fact.Facts = append(fact.Facts, projection.event())
 		}
