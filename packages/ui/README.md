@@ -59,6 +59,7 @@ components use its variable groups in inline styles.
 | Explore observations | `Plot` | Series fields, units, exact labels, selection and a table of the values |
 | Explain a shape or process | `Diagram` | Logical geometry, translated description and optional target keys |
 | Review two versions | `TextDiff` | Original and revised text, language extension for code, localized labels |
+| Review many files on one page | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor` | Patches, folds, what each note is about and its text |
 | Inspect an image | `EvidenceImage` and `ImageViewport` | Source, dimensions, alt text and labels |
 
 ## Forms and feedback
@@ -159,6 +160,8 @@ in `PanelHeader`, filters and actions in `controls`, and scrolling content in
 the body. A hosted panel keeps its accessible heading when the shell presents
 the title. Let the host scroll by default. In a bounded flex column, provide
 `bodyViewportRef` and name the viewport with `bodyViewportLabelledBy`.
+Set `edgeToEdge` for content that scrolls itself and fills to the edge, such as
+a review. Its text starts at `layout.edgeGutter`, in line with other panels.
 
 [ReadingList](src/reading-list.tsx) delegates virtualization, anchor correction
 and end following to Legend. Use its handle for navigation. Stable keys let

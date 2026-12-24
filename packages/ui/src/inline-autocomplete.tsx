@@ -14,7 +14,7 @@ interface InlineAutocompleteProps<T> {
   results: readonly T[] | undefined;
   renderItem(item: T): ReactElement;
   emptyContent: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   classNames?: {
     header?: string;
     group?: string;

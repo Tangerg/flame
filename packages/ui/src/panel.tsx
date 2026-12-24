@@ -76,6 +76,23 @@ const styles = stylex.create({
     minHeight: 0,
     gap: layout.controlGap,
   },
+  edgePanel: { maxWidth: "none" },
+  edgeContent: {
+    flex: 1,
+    minHeight: 0,
+    gap: 0,
+    paddingInline: 0,
+    paddingBlock: 0,
+  },
+  edgeHeader: { paddingInline: layout.edgeGutter },
+  edgeControls: {
+    gap: layout.controlGap,
+    paddingInline: layout.edgeGutter,
+    paddingBlock: space.s1_5,
+    // The glyph of a closing icon button ends on the text edge, not its fill.
+    "--toolbar-end": "calc((1rem - var(--control-height-sm)) / 2)",
+  },
+  edgeBody: { flex: 1, minHeight: 0, gap: 0 },
   header: {
     display: "grid",
     gap: layout.controlGap,
@@ -148,6 +165,7 @@ const styles = stylex.create({
   },
   toolbarActions: {
     minHeight: "max(var(--control-height-md), var(--control-target-min))",
+    marginInlineEnd: "var(--toolbar-end, 0px)",
   },
   title: {
     margin: 0,
@@ -545,6 +563,7 @@ export function Panel({
   bodyViewportRef,
   bodyViewportLabelledBy,
   bodyScrollKey,
+  edgeToEdge = false,
   ref,
   className,
   ...props
@@ -557,13 +576,16 @@ export function Panel({
   bodyViewportLabelledBy?: string;
   // A stable reading identity allows the body to follow its position through width changes.
   bodyScrollKey?: object;
+  /** The body fills the panel up to its edges and scrolls by itself. */
+  edgeToEdge?: boolean;
 }) {
   const bounded = bodyViewportRef != null;
   const namedBody = bounded && bodyViewportLabelledBy != null;
   const styled = stylex.props(
     styles.panel,
     type.uiMd,
-    bounded && styles.viewportPanel,
+    (bounded || edgeToEdge) && styles.viewportPanel,
+    edgeToEdge && styles.edgePanel,
   );
   const compact = useContext(PanelHostContext) === "compact";
   const visible = useContentVisible();
@@ -589,6 +611,7 @@ export function Panel({
       {...props}
       ref={ref}
       data-slot="panel"
+      data-edge-to-edge={edgeToEdge ? "" : undefined}
       aria-label={label}
       {...styled}
       className={clsx(styled.className, className)}
@@ -598,9 +621,14 @@ export function Panel({
           styles.content,
           compact && styles.compactContent,
           bounded && styles.viewportContent,
+          edgeToEdge && styles.edgeContent,
         )}
       >
-        {header}
+        {edgeToEdge && header ? (
+          <div {...stylex.props(styles.edgeHeader)}>{header}</div>
+        ) : (
+          header
+        )}
         <HeadingLevel>
           {controls != null && (
             <div
@@ -608,6 +636,7 @@ export function Panel({
               {...stylex.props(
                 styles.controls,
                 compact && styles.compactControls,
+                edgeToEdge && styles.edgeControls,
               )}
             >
               <SurfaceContext value>{controls}</SurfaceContext>
@@ -625,7 +654,11 @@ export function Panel({
               role={namedBody ? "region" : undefined}
               aria-labelledby={namedBody ? bodyViewportLabelledBy : undefined}
               tabIndex={bounded ? (namedBody ? 0 : -1) : undefined}
-              {...stylex.props(styles.body, bounded && styles.bodyViewport)}
+              {...stylex.props(
+                styles.body,
+                bounded && styles.bodyViewport,
+                edgeToEdge && styles.edgeBody,
+              )}
             >
               {children}
             </div>

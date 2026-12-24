@@ -74,9 +74,21 @@ export class Composer {
   }
 
   // An unchanged draft is not an edit, so restoring recalled text into the editor keeps the recall.
-  edit(change: (draft: ComposerDraft) => ComposerDraft): Composer {
-    const draft = change(this.draft);
-    return draft === this.draft ? this : this.replaceDraft(draft, NOT_RECALLING);
+  edit(
+    change: (draft: ComposerDraft) => ComposerDraft,
+    sessionId = this.activeSessionId,
+  ): Composer {
+    const current = this.drafts.get(sessionId) ?? ComposerDraft.empty();
+    const draft = change(current);
+    if (draft === current) return this;
+    const recall = sessionId === this.activeSessionId ? NOT_RECALLING : this.recall;
+    return this.replaceDraft(draft, recall, sessionId);
+  }
+
+  /** The session whose draft holds an attachment. */
+  holderOf(attachmentId: string): string | undefined {
+    for (const [sessionId, draft] of this.drafts)
+      if (draft.attachment(attachmentId)) return sessionId;
   }
 
   clear(): Composer {

@@ -3,6 +3,7 @@ import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type { ComposerAttachment, ComposerDraft } from "@/features/composer/domain/composerDraft";
 import {
   type DraftContent,
+  type ComposerDraftReference,
   type ComposerReference,
   type LeadingSlashCommandEdit,
 } from "@/features/composer/domain/draft";
@@ -39,6 +40,15 @@ export type ComposerPersistenceState =
 export interface ComposerImageIntake {
   current(): boolean;
   addFiles(files: File[]): void;
+}
+
+/** References their author keeps current. Each waits in a draft until it is sent or taken out. */
+export interface HeldReferences {
+  /** Adds to the draft that was current when captured. False once another draft has replaced it. */
+  put(reference: ComposerDraftReference): boolean;
+  remove(id: string): void;
+  has(id: string): boolean;
+  subscribe(listener: () => void): () => void;
 }
 
 // The mounted editor owns the live document; the store keeps its checkpoint.
@@ -88,6 +98,7 @@ export interface ComposerStatePort {
   // The returned function adds to the draft that was current when it was
   // captured and reports false once another draft has replaced it.
   captureAddReference(): (reference: ComposerReference) => boolean;
+  captureHeldReferences(): HeldReferences;
   useAttachments(side: "beforeEditor" | "afterEditor"): readonly ComposerAttachment[];
   useHasInput(): boolean;
   /** Sessions still holding something unsent. */

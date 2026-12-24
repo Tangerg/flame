@@ -110,10 +110,11 @@ export function installDocumentAppearance<T extends AppearancePreference>(
       root.style.setProperty(property, value);
     }
     const computed = window.getComputedStyle(root);
-    appearance.publishTypography(fontSize, {
+    const pixels = (property: string) => Number.parseFloat(computed.getPropertyValue(property));
+    appearance.publishTypography(fontSize, pixels("--fs-code"), {
       fontFamily: computed.getPropertyValue("--font-sans").trim(),
       fontFamilyMono: computed.getPropertyValue("--font-mono").trim(),
-      fontSize: Number.parseFloat(computed.getPropertyValue("--fs-prose")),
+      fontSize: pixels("--fs-prose"),
     });
   }
 

@@ -222,6 +222,7 @@ export {
   CodeFrame,
   CodeWrapButton,
   DiffBody,
+  setCodeWrap,
   useCodeWrap,
   type CodeActionLabels,
 } from "./code-block";
@@ -232,7 +233,16 @@ export {
   type DiffLineRange,
   type DiffSourceComponent,
   type DiffSourceProps,
+  type ReviewNotePlace,
+  type ReviewPosition,
+  type ReviewReader,
+  type ReviewSourceComponent,
+  type ReviewSourceFile,
+  type ReviewSourceProps,
 } from "./source-renderers";
+export { ReviewBody, ReviewLoading, type ReviewFile } from "./review";
+export { ReviewJump } from "./review-jump";
+export { ReviewNote, ReviewNoteEditor } from "./review-note";
 export {
   copyText,
   useCopy,

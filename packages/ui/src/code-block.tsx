@@ -49,7 +49,7 @@ export function useCodeWrap(): boolean {
   return useSyncExternalStore(subscribeWrap, readWrap, readWrap);
 }
 
-function setCodeWrap(next: boolean): void {
+export function setCodeWrap(next: boolean): void {
   if (wrapCode === next) return;
   wrapCode = next;
   for (const listener of wrapListeners) listener();

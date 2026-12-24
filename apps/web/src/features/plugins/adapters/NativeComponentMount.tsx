@@ -141,11 +141,11 @@ function ownedInput(
         ...(workspaceFiles &&
           (runtime.changes || runtime.files) && {
             workspaceFiles: Object.freeze({
+              open: workspaceFiles.open,
               ...(runtime.files && {
                 useDirectory: workspaceFiles.useDirectory,
                 useNavigation: workspaceFiles.useNavigation,
                 setExpandedDirs: workspaceFiles.setExpandedDirs,
-                open: workspaceFiles.open,
                 reveal: workspaceFiles.reveal,
                 openBrowserPreview: workspaceFiles.openBrowserPreview,
               }),

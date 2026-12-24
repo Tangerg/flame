@@ -36,15 +36,14 @@ import { fileReferenceHref, readFileReference } from "@/features/workspace/publi
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
 import {
-  presentDiff,
+  commentsText,
+  commentSubject,
+  placeComment,
+} from "../../../../../plugins/diff/component/comments";
+import {
+  viewedPaths,
   worktreeReviewProgress,
 } from "../../../../../plugins/diff/component/diffRead";
-import {
-  readLineRange,
-  reviewReference,
-  reviewSource,
-  staleReviewNotes,
-} from "../../../../../plugins/diff/component/reviewFeedback";
 import { parseVisualDiff, readVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
 import { createHash } from "node:crypto";
 import {
@@ -1172,7 +1171,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const visual = await readDiff(fixture.client, { comparison, format: "unified" });
     expect(visual.files.map((f) => f.change)).toEqual(items);
     expect(visual.files[0]?.text).toContain("+新🙂\n\\ No newline at end of file\n");
-    expect([...parseVisualDiff(visual).rendered.keys()]).toEqual(["new-中文.txt", "tracked.txt"]);
+    expect([...parseVisualDiff(visual).patches.keys()]).toEqual(["new-中文.txt", "tracked.txt"]);
     const limited = await readDiff(fixture.client, {
       comparison,
       format: "unified",
@@ -1206,7 +1205,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     }
   }, 30_000);
 
-  it("binds copied patches, viewed files and review notes to the actual Git comparison", async () => {
+  it("binds copied patches, viewed files and review comments to the actual Git comparison", async () => {
     const path = join(fixture.root, "workspace-diff-review");
     await mkdir(path);
     const git = gitIn(path);
@@ -1225,86 +1224,74 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await git("add", ".");
 
     const signal = new AbortController().signal;
-    const query = { mode: "all" } as const;
     const workspaceId = await fixture.resolveWorkspaceId(path);
-    const read = async (file?: string) => ({
-      ...parseVisualDiff(
-        await readVisualDiff(fixture.client, workspaceId, { ...query, path: file }, signal),
-      ),
-      query: { ...query, path: file },
-      at: new Date().toISOString(),
-    });
+    const read = async () =>
+      parseVisualDiff(await readVisualDiff(fixture.client, workspaceId, "all", signal));
     const accepted = await read();
-    const { comparison, files } = accepted;
-    const reader = (path: string) =>
-      presentDiff({ loading: false, accepted }, { view: "file", path, returnTo: "files" }, query);
+    const { comparison } = accepted;
     const patch = async (...files: string[]) =>
       (await git("diff", "--no-color", "-M", "HEAD", "--", ...files)).stdout;
     const text = await patch("Notes.txt");
     const moved = await patch("Archive.txt", "Renamed.txt");
-    expect(accepted.clipboardPatch).toBe(text + moved);
-    expect(accepted.clipboardPartial).toBe(true);
-    expect(reader("Notes.txt").filePatch).toBe(text);
-    expect(reader("Renamed.txt")).toMatchObject({ filePatch: moved, readableRendering: undefined });
-    expect(reader("Image.bin").filePatch).toBeUndefined();
-    expect(reader("Legacy.txt").filePatch).toBeUndefined();
+    expect(accepted.patch).toBe(text + moved);
+    expect(accepted.files.map((file) => file.path).sort()).toEqual([
+      "Image.bin",
+      "Legacy.txt",
+      "Notes.txt",
+      "Renamed.txt",
+    ]);
 
     const viewed = new Map([
       ["Notes.txt", { comparison, patch: text }],
       ["Renamed.txt", { comparison, patch: moved }],
     ]);
     const current = { loading: false, accepted };
-    expect(worktreeReviewProgress(current, viewed)).toEqual({ remaining: 0, total: 2 });
-    expect(worktreeReviewProgress({ loading: true, accepted }, viewed)).toBeUndefined();
-    expect(
-      worktreeReviewProgress({ ...current, error: { cause: new Error("read failed") } }, viewed),
-    ).toBeUndefined();
-    expect(
-      worktreeReviewProgress({ loading: false, accepted: await read("Notes.txt") }, viewed),
-    ).toBeUndefined();
+    expect(worktreeReviewProgress(current, viewed)).toEqual({ viewed: 2, total: 2 });
+    const error = { cause: new Error("read failed"), mode: "all" as const };
+    expect(worktreeReviewProgress({ ...current, error }, viewed)).toBeUndefined();
 
-    const source = reviewSource(
-      accepted,
-      files.find((file) => file.path === "Notes.txt"),
-    )!;
-    expect(readLineRange(source, "after", "7")).toBeUndefined();
-    expect(readLineRange(source, "before", "7–15")).toBeUndefined();
-    expect(readLineRange(source, "before", "7–9")).toEqual({ side: "before", start: 7, end: 9 });
-    expect(readLineRange(source, "before", "30")).toEqual({ side: "before", start: 30, end: 30 });
-    expect(readLineRange(source, "before", "7–30")).toBeUndefined();
-    const lines = readLineRange(source, "before", "7");
-    const note = { id: "first", source, lines, text: "Keep the old wording." };
-    const stale = () =>
-      staleReviewNotes([note], (query) =>
-        readVisualDiff(fixture.client, workspaceId, query, signal),
-      );
-    const original = await stale();
-    expect(original).toEqual(new Set());
-    const reference = JSON.parse(reviewReference(path, [note], original));
-    expect(reference).toMatchObject({
-      workspace: path,
-      reviewFeedback: [
-        {
-          file: "Notes.txt",
-          comparison,
-          changeId: source.file.id,
-          afterBlob: (await git("rev-parse", "--short", ":Notes.txt")).stdout.trim(),
-          lines: { side: "before", start: 7, end: 7 },
-          excerpt: [{ line: 7, text: "Before\n" }],
-          comment: note.text,
-        },
-      ],
+    const comment = {
+      ...commentSubject(accepted, "Notes.txt", { side: "before", start: 7, end: 7 }),
+      id: "first",
+      text: "Keep the old wording.",
+    };
+    // Lines the diff leaves out are not part of what the reader pointed at.
+    expect(
+      commentSubject(accepted, "Notes.txt", { side: "before", start: 7, end: 30 }).lines,
+    ).toEqual({ side: "before", start: 7, end: 10 });
+    expect(commentsText(path, [comment], accepted)).toBe(
+      `Review comments on the uncommitted changes in ${path}\n\n` +
+        "Notes.txt:7 (in the version before the change)\n> Before\nKeep the old wording.",
+    );
+
+    const last = {
+      ...commentSubject(accepted, "Notes.txt", { side: "after", start: 24, end: 24 }),
+      id: "last",
+      text: "Say what changed.",
+    };
+    await writeFile(notes, `Above\n${edited}`);
+    const shifted = await read();
+    expect(viewedPaths(shifted, viewed)).toEqual(new Set(["Renamed.txt"]));
+    expect(placeComment(shifted, last)).toEqual({
+      path: "Notes.txt",
+      lines: { side: "after", start: 25, end: 25 },
+      outdated: false,
     });
     await writeFile(notes, "Different\n");
-    expect(await stale()).toEqual(new Set([note.id]));
-    expect(worktreeReviewProgress({ loading: false, accepted: await read() }, viewed)).toEqual({
-      remaining: 1,
+    const replaced = await read();
+    expect(placeComment(replaced, last)).toEqual({ path: "Notes.txt", outdated: true });
+    expect(commentsText(path, [last], replaced)).toContain(
+      "Notes.txt:24 (these lines have changed since)\n> changed\nSay what changed.",
+    );
+    expect(worktreeReviewProgress({ loading: false, accepted: replaced }, viewed)).toEqual({
+      viewed: 1,
       total: 2,
     });
     await writeFile(notes, edited);
     await git("commit", "--quiet", "--allow-empty", "--only", "-m", "advance HEAD");
-    expect((await read()).clipboardPatch).toBe(accepted.clipboardPatch);
-    expect(await stale()).toEqual(new Set([note.id]));
+    const advanced = await read();
+    expect(advanced.patch).toBe(accepted.patch);
+    expect(viewedPaths(advanced, viewed)).toEqual(new Set());
   }, 30_000);
 
   it("invalidates a Git comparison when its references change without file writes", async () => {
@@ -1548,7 +1535,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
 
     const workspaceId = await fixture.resolveWorkspaceId(workspaceRoot);
     const read = (mode: "all" | "base") =>
-      readVisualDiff(fixture.client, workspaceId, { mode }, new AbortController().signal);
+      readVisualDiff(fixture.client, workspaceId, mode, new AbortController().signal);
     await expect(read("base")).rejects.toMatchObject({
       data: {
         code: "vcs_unavailable",

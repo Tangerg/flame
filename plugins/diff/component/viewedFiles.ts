@@ -1,6 +1,6 @@
 import type { ComponentSource } from "@flame/component-sdk";
+import type { ComparisonMode } from "@flame/runtime-client/wire";
 import type { FileVersion, ViewedFiles } from "./diffRead";
-import type { Query } from "./visualDiff";
 
 function createViewedFiles() {
   const sessions = new Map<string, ViewedFiles>();
@@ -17,7 +17,7 @@ function createViewedFiles() {
     },
     update(
       scope: string,
-      mode: Query["mode"],
+      mode: ComparisonMode,
       path: string,
       version?: FileVersion,
     ) {

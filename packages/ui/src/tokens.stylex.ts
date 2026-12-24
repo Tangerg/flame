@@ -195,6 +195,8 @@ export const layout = stylex.defineConsts({
   pageGutter: "var(--layout-page-gutter)",
   pageBlock: "var(--layout-page-block)",
   compactGutter: "var(--layout-compact-gutter)",
+  // Where text starts in a panel without gutters, in line with the panels that have them.
+  edgeGutter: "calc(var(--layout-compact-gutter) + var(--focus-inset-edge))",
   contentGap: "var(--layout-content-gap)",
   labelGap: "var(--layout-label-gap)",
   rowPadding: "var(--layout-row-padding)",

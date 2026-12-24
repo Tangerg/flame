@@ -1,7 +1,7 @@
 import { Fragment, type KeyboardEvent, type ReactElement, type Ref, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Dropdown, Icon, Label, Separator, vocab } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { layout, space } from "@flame/ui/tokens.stylex";
 import { activeDockTab } from "@/ui/agent/context-dock";
 import { AgentRow } from "@/ui/agent/navigation-row";
 import { iconGlyph, type IconName } from "@/ui/icons/index";
@@ -13,7 +13,7 @@ const styles = stylex.create({
     // The list rests above the middle, where an otherwise empty pane is read first.
     gridTemplateRows: "minmax(0, 2fr) auto minmax(0, 3fr)",
     justifyItems: "center",
-    paddingInline: "var(--dock-content-edge)",
+    paddingInline: layout.edgeGutter,
     paddingBlock: space.s4,
     overflowY: "auto",
   },

@@ -247,9 +247,20 @@ function ComponentRecovery({
 
 // The draft is captured with the context, so a later Session switch cannot
 // redirect a component's text into another conversation.
-function captureComposer(composer: ComposerAccess, signal: AbortSignal): CapturedComposer {
+function captureComposer(
+  composer: ComposerAccess,
+  component: ComponentReference,
+  signal: AbortSignal,
+): CapturedComposer {
   const add = composer.captureAddReference();
+  const held = composer.captureHeldReferences();
   const images = composer.captureImageIntake();
+  const heldId = (id: string) => packageScopedId(component.installationId, id);
+  const checked = ({ label, text }: ComposerReference) => {
+    if (!label.trim() || /[\r\n]/.test(label)) throw new Error("Reference label must be one line.");
+    if (!text.trim()) throw new Error("Reference text is empty.");
+    return { label, text };
+  };
   return Object.freeze({
     addImage(file: File) {
       signal.throwIfAborted();
@@ -257,13 +268,22 @@ function captureComposer(composer: ComposerAccess, signal: AbortSignal): Capture
       images.addFiles([file]);
       return true;
     },
-    addReference({ label, text }: ComposerReference) {
+    addReference(reference: ComposerReference) {
       signal.throwIfAborted();
-      if (!label.trim() || /[\r\n]/.test(label))
-        throw new Error("Reference label must be one line.");
-      if (!text.trim()) throw new Error("Reference text is empty.");
-      return add({ label, text });
+      return add(checked(reference));
     },
+    references: Object.freeze({
+      put(id: string, reference: ComposerReference) {
+        signal.throwIfAborted();
+        return held.put({ ...checked(reference), id: heldId(id) });
+      },
+      remove(id: string) {
+        signal.throwIfAborted();
+        held.remove(heldId(id));
+      },
+      has: (id: string) => held.has(heldId(id)),
+      subscribe: held.subscribe,
+    }),
   });
 }
 
@@ -408,7 +428,9 @@ class ComponentInstance {
         : undefined,
       message: this.sources.message,
       toolResult: this.sources.toolResult,
-      composer: this.sources.composer ? captureComposer(this.sources.composer, signal) : undefined,
+      composer: this.sources.composer
+        ? captureComposer(this.sources.composer, component, signal)
+        : undefined,
       interaction:
         origin && this.sources.submitInput
           ? captureInteraction(runtime, this.sources.submitInput, origin, signal, track)

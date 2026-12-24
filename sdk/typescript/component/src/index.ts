@@ -279,6 +279,18 @@ export interface CapturedComposer {
   // False when another Session's draft has replaced the captured one.
   addReference(reference: ComposerReference): boolean;
   addImage?(file: File): boolean;
+  readonly references?: HeldReferences;
+}
+
+// References a component keeps current while the user is still working on them.
+// Unlike an added one, a held reference changes without taking the user to the
+// Composer. It waits in the draft until it is sent or either side takes it out.
+export interface HeldReferences {
+  /** Adds the reference, or updates the one put under this ID. */
+  put(id: string, reference: ComposerReference): boolean;
+  remove(id: string): void;
+  has(id: string): boolean;
+  subscribe(listener: () => void): () => void;
 }
 
 export interface SaveFileRequest {
@@ -548,7 +560,7 @@ export type WorkspaceComponentContext<Resources extends ComponentResource> =
           readonly composer?: CapturedComposer;
           readonly workspaceFiles?: Pick<
             CapturedWorkspaceFiles,
-            "refreshChanges" | "useChanges" | "openTerminal"
+            "refreshChanges" | "useChanges" | "openTerminal" | "open"
           >;
         }
       : {}) &

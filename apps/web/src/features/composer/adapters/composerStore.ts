@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { fileToInputImage } from "@/features/composer/adapters/imageFiles";
 import {
   DraftContent,
+  type ComposerDraftReference,
   type ComposerReference,
   type ImageReadResult,
   type LeadingSlashCommandEdit,
@@ -42,6 +43,8 @@ export interface DraftCapture {
 interface ComposerActions {
   checkpoint(content: DraftContent): void;
   addReference(reference: ComposerReference): void;
+  putReference(reference: ComposerDraftReference): void;
+  removeReference(id: string): void;
   startFileReference(prefix: string): void;
   startSlashCommand(command?: string): void;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
@@ -320,9 +323,10 @@ export function createComposerStore() {
     const edit = (
       change: Parameters<Composer["edit"]>[0],
       text: DraftAuthoring["text"] = "compared",
+      sessionId = current.state.composer.activeSessionId,
     ) =>
-      publish((state) => ({ composer: state.composer.edit(change) }), {
-        sessionId: current.state.composer.activeSessionId,
+      publish((state) => ({ composer: state.composer.edit(change, sessionId) }), {
+        sessionId,
         text,
       });
     return {
@@ -330,6 +334,18 @@ export function createComposerStore() {
       checkpoint: (content) => edit((draft) => draft.withContent(content)),
       addReference: (reference) =>
         edit((draft) => draft.addReference({ ...reference, id: newAttachmentId() })),
+      putReference: (reference) =>
+        edit(
+          (draft) => draft.putReference(reference),
+          "compared",
+          current.state.composer.holderOf(reference.id),
+        ),
+      removeReference: (id) =>
+        edit(
+          (draft) => draft.removeAttachment(id),
+          "compared",
+          current.state.composer.holderOf(id),
+        ),
       startFileReference: (prefix) => edit((draft) => draft.startFileReference(prefix)),
       startSlashCommand: (command) =>
         edit((draft) => draft.withContent(draft.content.startSlashCommand(command))),

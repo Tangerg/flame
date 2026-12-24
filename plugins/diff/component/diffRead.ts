@@ -9,31 +9,27 @@ import {
   type WorkspaceComponentContext,
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
-import type { Comparison, FileChange } from "@flame/runtime-client/wire";
-import { parseVisualDiff, readVisualDiff, type Query } from "./visualDiff";
+import type { Comparison, ComparisonMode } from "@flame/runtime-client/wire";
+import { parseVisualDiff, readVisualDiff, type VisualDiff } from "./visualDiff";
 
-export type Read = {
+export interface Read {
   loading: boolean;
-  accepted?: ReturnType<typeof parseVisualDiff> & { query: Query; at: string };
-  error?: { cause: unknown };
-};
-
-export type Selection =
-  | { view: "files"; path: string | null }
-  | { view: "file"; path: string; returnTo: "files" | "source" };
+  accepted?: VisualDiff;
+  /** Why the latest read failed. It stays until a read succeeds. */
+  error?: { cause: unknown; mode: ComparisonMode };
+}
 
 export type FileVersion = { comparison: Comparison; patch: string };
 export type ViewedFiles = Partial<
-  Record<Query["mode"], ReadonlyMap<string, FileVersion>>
+  Record<ComparisonMode, ReadonlyMap<string, FileVersion>>
 >;
-type ReviewState = "pending" | "viewed" | "changed";
 
-export function matchesFileVersion(
-  comparison: ReturnType<typeof parseVisualDiff>,
+function matchesFileVersion(
+  accepted: VisualDiff,
   path: string,
   version: FileVersion,
 ): boolean {
-  const current = comparison.comparison;
+  const current = accepted.comparison;
   const saved = version.comparison;
   const sameBaseline =
     current.workspaceId === saved.workspaceId &&
@@ -41,46 +37,28 @@ export function matchesFileVersion(
     current.mode === saved.mode &&
     current.before === saved.before &&
     (current.baseCommit ?? current.head) === (saved.baseCommit ?? saved.head);
-  return (
-    sameBaseline && comparison.rendered.get(path)?.source === version.patch
+  return sameBaseline && accepted.patches.get(path)?.source === version.patch;
+}
+
+/** The files that still read as they did when the reader marked them. */
+export function viewedPaths(
+  accepted: VisualDiff,
+  marks: ReadonlyMap<string, FileVersion> | undefined,
+): ReadonlySet<string> {
+  return new Set(
+    [...(marks ?? [])].flatMap(([path, version]) =>
+      matchesFileVersion(accepted, path, version) ? [path] : [],
+    ),
   );
 }
 
-export function reviewProgress(
-  accepted: NonNullable<Read["accepted"]>,
-  viewed: ReadonlyMap<string, FileVersion> | undefined,
-) {
-  const states = new Map<string, ReviewState>();
-  let remaining = 0;
-  for (const file of accepted.files) {
-    if (file.binary || !accepted.rendered.has(file.path)) continue;
-    const saved = viewed?.get(file.path);
-    const state = !saved
-      ? "pending"
-      : matchesFileVersion(accepted, file.path, saved)
-        ? "viewed"
-        : "changed";
-    states.set(file.path, state);
-    if (state !== "viewed") remaining += 1;
-  }
-  return { states, remaining };
-}
-
 export function worktreeReviewProgress(
-  read: Read,
-  viewed: ReadonlyMap<string, FileVersion> | undefined,
+  { error, accepted }: Read,
+  marks: ReadonlyMap<string, FileVersion> | undefined,
 ) {
-  const accepted = read.accepted;
-  if (
-    read.loading ||
-    read.error ||
-    !accepted ||
-    accepted.query.mode !== "all" ||
-    accepted.query.path !== undefined
-  )
-    return undefined;
-  const { states, remaining } = reviewProgress(accepted, viewed);
-  if (states.size > 0) return { total: states.size, remaining };
+  if (error || accepted?.comparison.mode !== "all") return;
+  const total = accepted.patches.size;
+  if (total > 0) return { total, viewed: viewedPaths(accepted, marks).size };
 }
 
 // Paths are addressed relative to the workspace root the diff reads.
@@ -101,139 +79,78 @@ export function diffWorkspace(
   };
 }
 
-// What the accepted read presents for the current selection and query.
-export function presentDiff(read: Read, selection: Selection, query: Query) {
-  const accepted = read.accepted;
-  const files = accepted?.files ?? [];
-  const selected = files.find((file) => file.path === selection.path);
-  const file = selection.view === "file" ? selected : undefined;
-  const rendered = file ? accepted?.rendered.get(file.path) : undefined;
-  const readable = rendered !== undefined && rendered.file.hunks.length > 0;
-  return {
-    accepted,
-    files,
-    hasFiles: files.length > 0,
-    selected,
-    file,
-    readableRendering: readable ? rendered : undefined,
-    filePatch: file?.binary ? undefined : rendered?.source,
-    returnsToFiles: selection.view === "file" && selection.returnTo === "files",
-    readingOverview:
-      read.loading &&
-      query.path === undefined &&
-      accepted?.query.path !== undefined,
-    scoped: Boolean(query.path || accepted?.query.path),
-    refreshFailed: Boolean(read.error && accepted),
-  };
-}
-
-export function fileNavigation(
-  files: FileChange[],
-  filter: string,
-  openPath: string | undefined,
-  pendingReview?: ReadonlyMap<string, ReviewState>,
-) {
-  const needle = filter.toLocaleLowerCase();
-  const matches = (item: FileChange) => {
-    const state = pendingReview?.get(item.path);
-    return (
-      (!pendingReview || state === "pending" || state === "changed") &&
-      `${item.path} ${item.oldPath ?? ""}`.toLocaleLowerCase().includes(needle)
-    );
-  };
-  const matching = files.filter(matches);
-  const isOpen = (item: FileChange) => item.path === openPath;
-  // A newly viewed file still anchors navigation between the remaining files.
-  const navigationFiles = matching.some(isOpen)
-    ? matching
-    : pendingReview
-      ? files.filter((item) => isOpen(item) || matches(item))
-      : files;
-  return {
-    matching,
-    navigationFiles,
-    index: navigationFiles.findIndex(isOpen),
-  };
-}
-
-// One read at a time: a new query or refresh aborts the read it supersedes, and
+// One read at a time: a new comparison or refresh aborts the read it supersedes, and
 // a failed read keeps the last accepted diff.
 export function useDiffRead({
   runtime,
   signal: componentSignal,
   track,
-  workspace,
-  query,
+  workspaceId,
+  mode,
   visible,
-  onAccepted,
-  onFailed,
 }: {
   runtime: WorkspaceComponentContext<"changes">["runtime"];
   signal: AbortSignal;
   track: WorkspaceComponentContext<"changes">["track"];
-  workspace: Pick<ReturnType<typeof diffWorkspace>, "workspaceId">;
-  query: Query;
+  workspaceId: string;
+  mode: ComparisonMode;
   visible: boolean;
-  onAccepted?(manifest: FileChange[]): void;
-  onFailed?(): void;
 }) {
   const [read, setRead] = useState<Read>({ loading: true });
   const [observationFailed, setObservationFailed] = useState(false);
   const reading = useRef<AbortController>(undefined);
-  const callbacks = useRef({ onAccepted, onFailed });
+  const accepted = useRef(read.accepted);
   useLayoutEffect(() => {
-    callbacks.current = { onAccepted, onFailed };
+    accepted.current = read.accepted;
   });
   const refresh = useCallback(async () => {
     reading.current?.abort();
     const controller = new AbortController();
     reading.current = controller;
     const signal = AbortSignal.any([componentSignal, controller.signal]);
-    setRead((previous) => ({ ...previous, loading: true, error: undefined }));
+    setRead((previous) => ({ ...previous, loading: true }));
     try {
       const diff = await track(() =>
-        readVisualDiff(runtime, workspace.workspaceId, query, signal),
+        readVisualDiff(runtime, workspaceId, mode, signal),
       );
-      if (!signal.aborted) {
-        const projected = parseVisualDiff(diff);
-        const at = new Date().toISOString();
-        callbacks.current.onAccepted?.(projected.files);
-        setRead({ loading: false, accepted: { ...projected, query, at } });
-        return true;
-      }
-    } catch (error) {
-      if (!signal.aborted) {
-        callbacks.current.onFailed?.();
+      if (signal.aborted) return false;
+      setRead({
+        loading: false,
+        accepted: parseVisualDiff(diff, accepted.current),
+      });
+      return true;
+    } catch (cause) {
+      if (!signal.aborted)
         setRead((previous) => ({
           ...previous,
           loading: false,
-          error: { cause: error },
+          error: { cause, mode },
         }));
-      }
+      return false;
     }
-    return false;
-  }, [runtime, componentSignal, track, query, workspace]);
+  }, [runtime, componentSignal, track, mode, workspaceId]);
   useEffect(() => {
     if (!visible) return;
     setObservationFailed(false);
     const stop = observeRuntimeSnapshot(
       { runtime, track, signal: componentSignal },
-      {
-        topics: [
-          {
-            name: "workspace",
-            workspaceId: workspace.workspaceId,
-            watchId: "diff",
-          },
-        ],
-      },
+      { topics: [{ name: "workspace", workspaceId, watchId: "diff" }] },
       () => void refresh(),
       () => setObservationFailed(true),
     );
+    // The Runtime reports its own edits and Git's. What another application
+    // saved is read when the reader comes back.
+    const returned = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    window.addEventListener("focus", returned);
+    document.addEventListener("visibilitychange", returned);
     return () => {
       stop();
+      window.removeEventListener("focus", returned);
+      document.removeEventListener("visibilitychange", returned);
       reading.current?.abort();
     };
-  }, [componentSignal, runtime, track, visible, workspace, refresh]);
+  }, [componentSignal, runtime, track, visible, workspaceId, refresh]);
   return { read, refresh, observationFailed };
 }

@@ -94,6 +94,11 @@ measure. An icon-only action needs an accessible name on its control.
   position. Reopening a pinned path returns to that reader. An explicit line
   jump replaces its position. Keep the visible passage through reflow and
   restore scroll only for the matching file version, range and mode.
+- Review changes on one page. A file's header stays in view while its lines
+  pass, and the fills of changed lines reach the edge of the Dock. A comment
+  sits under the lines it is about and waits in the draft with the others as one
+  reference. Folding, refreshing and changing the layout keep the reader's
+  place.
 - Qualify same-name files with the shortest distinguishing directory suffix.
   Reveal the full path on hover or focus. Keep a withdrawn panel's last known
   title while it remains open. Distinguish installed views by source.

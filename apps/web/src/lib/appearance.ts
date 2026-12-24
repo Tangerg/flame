@@ -22,6 +22,7 @@ interface AppearanceSnapshot {
   motionScale: number;
   motion: VisualStyleMotion;
   uiFontSize: number;
+  codeFontSize: number;
   readingTypography: ReadingTypography | null;
 }
 
@@ -36,6 +37,7 @@ export function createAppearanceProjection() {
     motionScale: 1,
     motion: DEFAULT_MOTION,
     uiFontSize: UI_FONT_SIZE_DEFAULT_PX,
+    codeFontSize: UI_FONT_SIZE_DEFAULT_PX,
     readingTypography: null,
   };
   const listeners = new Set<() => void>();
@@ -54,7 +56,7 @@ export function createAppearanceProjection() {
     publishScheme(next: Scheme) {
       if (next !== current.scheme) update({ scheme: next });
     },
-    publishTypography(value: number | null, reading: ReadingTypography) {
+    publishTypography(value: number | null, codeFontSize: number, reading: ReadingTypography) {
       const uiFontSize = normalizeUiFontSize(value);
       const previous = current.readingTypography;
       const readingTypography =
@@ -63,8 +65,12 @@ export function createAppearanceProjection() {
         previous.fontSize === reading.fontSize
           ? previous
           : reading;
-      if (uiFontSize !== current.uiFontSize || readingTypography !== previous) {
-        update({ uiFontSize, readingTypography });
+      if (
+        uiFontSize !== current.uiFontSize ||
+        codeFontSize !== current.codeFontSize ||
+        readingTypography !== previous
+      ) {
+        update({ uiFontSize, codeFontSize, readingTypography });
       }
     },
     publishMotionScale(next: number) {
@@ -104,6 +110,11 @@ export function useScheme(): Scheme {
 export function useUiFontSize(): number {
   const appearance = useAppearanceProjection();
   return useSyncExternalStore(appearance.subscribe, () => appearance.read().uiFontSize);
+}
+
+export function useCodeFontSize(): number {
+  const appearance = useAppearanceProjection();
+  return useSyncExternalStore(appearance.subscribe, () => appearance.read().codeFontSize);
 }
 
 export function useReadingTypography(): ReadingTypography | null {

@@ -1,40 +1,39 @@
 # Workspace Diff
 
-Open the changes summary to review the working tree. Switch to the branch
-comparison to review committed work as well. Opening a specific file starts
-with a working-tree read scoped to that path. **Files** returns to the
-workspace overview for the selected comparison.
+The changes page puts every changed file of a comparison on one page. It opens
+on all uncommitted work and can show what is staged, what is not, or the whole
+branch. Opening it for one file unfolds that file and brings it to the top.
 
 ## Review a change
 
-- Filter by path or show only files that still need review. A rename matches
-  both names. Previous and Next step through the filtered list.
+- A file's header stays in view while its lines pass. From there the reader
+  folds the file, opens it in the file reader or comments on all of it. Deleted
+  files start folded. Jump to a file by any part of its name, old or new.
 - **Viewed** records the exact patch and baseline for this Session, directory
-  and comparison. A changed patch or baseline puts the file back on the list.
-  The open reader keeps its position when the same version returns.
-- Copy a file's entire text patch from its reader. The overview copies complete
-  text patches and indicates when the result is partial. Binary markers cannot
-  reproduce file contents. Non-UTF-8 patches retain their manifest entries.
-- Add feedback from the gutter or toolbar. Choose the before or after side and
-  a continuous range of displayed lines. Use separate notes for changes divided
-  by omitted lines. The note keeps its original location and excerpt.
-- Before attaching feedback, the component reads each comparison again and
-  flags stale locations. You can still attach the original notes after seeing
-  the warning. The Composer owns the draft and its eventual delivery.
+  and comparison, and folds the file. A changed patch or baseline unfolds it.
+- Comment on a line, a dragged range or a whole file. A range ends where the
+  diff leaves lines out. Starting another comment keeps the one being written.
+- Comments wait in the Composer as one reference, which follows their lines when
+  they move. A comment whose lines changed stays with its file, keeps the code
+  it was written about and says that it is outdated. Sending the message or
+  removing the reference clears them.
+- Copying the patch takes every text patch as Git writes it. The command says so
+  when some files have none, such as binary or conflicted ones.
 
 ## Data and lifetime
 
-The [reader](component/diffRead.ts) requests `changes.diff` with
-`format: "visual"`. Runtime captures the Git baseline, bounded patch and
-manifest together. The [parser](component/visualDiff.ts) checks the rendered
-files and rename paths against the manifest. Counts and statuses come from
-that same response. A failed refresh retains the last accepted comparison.
-Partial, pending and failed reads cannot establish review completion.
+The [reader](component/diffRead.ts) lists a comparison, then reads the
+`unified` patches captured with it. The [parser](component/visualDiff.ts)
+checks each patch against its entry in the list. Counts and statuses come from
+the same response. A failed read keeps the last accepted comparison.
 
-[Review feedback](component/reviewFeedback.ts) and [viewed files](component/viewedFiles.ts)
-use the same version check. A visible reader subscribes to workspace changes
-before reading. Refresh remains available if observation fails. Navigation
-retains local review state for the component lifetime.
+The page reads again when Runtime reports a change in the workspace. What
+another application saved is read when the window regains focus. Refresh remains
+available if observation fails.
+
+[Comments](component/comments.ts) and [viewed files](component/viewedFiles.ts)
+last for the component lifetime, as do folds and the reading position. They are
+kept per Session and directory.
 
 This package has no backend. [Build and select the release](../README.md#shared-page-resources)
 to use changed component code. The [workspace integration tests](../../apps/web/tests/integration/runtime-http/workspace.e2e.test.ts)

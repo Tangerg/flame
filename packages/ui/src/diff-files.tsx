@@ -196,12 +196,10 @@ export function diffFileRow(
 function DiffFileListRow({
   file,
   directory,
-  current,
   onSelect,
 }: {
   file: DiffFileSummary;
   directory: string;
-  current: boolean;
   onSelect: (path: string, origin: HTMLButtonElement) => void;
 }) {
   const parent = parentDirectory(file.path);
@@ -218,7 +216,6 @@ function DiffFileListRow({
     >
       <RecordButton
         data-diff-file={file.path}
-        aria-current={current || undefined}
         styles={styles.listRow}
         onClick={(event) => onSelect(file.path, event.currentTarget)}
       >
@@ -242,7 +239,7 @@ function DiffFileListRow({
           </span>
           {directory && (
             <span
-              dir={parent ? "ltr" : "auto"}
+              dir="ltr"
               data-diff-path-part=""
               {...stylex.props(
                 styles.inlineDirectory,
@@ -273,26 +270,18 @@ function DiffFileListRow({
 
 export function DiffFileList({
   files,
-  allPaths,
-  rootLabel,
   label,
-  currentPath,
   onSelect,
   ref,
 }: {
   files: readonly DiffFileSummary[];
-  allPaths?: readonly string[];
-  rootLabel?: string;
   label: string;
-  currentPath?: string | null;
   onSelect: (path: string, origin: HTMLButtonElement) => void;
   ref?: Ref<HTMLElement>;
 }) {
   // Git paths use slash separators. A root prefix preserves literal backslashes.
   const directories = workspaceLabels(
-    (allPaths ?? files.map(({ path }) => path)).map(
-      (path) => `/${parentDirectory(path)}`,
-    ),
+    files.map(({ path }) => `/${parentDirectory(path)}`),
   );
   return (
     <RecordGroup
@@ -305,15 +294,13 @@ export function DiffFileList({
     >
       {files.map((file) => {
         const parent = parentDirectory(file.path);
-        const directory = parent
-          ? (directories.get(`/${parent}`)?.replace(/^\//, "") ?? parent)
-          : rootLabel;
         return (
           <DiffFileListRow
             key={file.path}
             file={file}
-            directory={directory ?? ""}
-            current={file.path === currentPath}
+            directory={
+              directories.get(`/${parent}`)?.replace(/^\//, "") ?? parent
+            }
             onSelect={onSelect}
           />
         );

@@ -338,6 +338,18 @@ export class ComposerDraft {
     return this.append([{ ...reference, kind: "reference" }]);
   }
 
+  /** Adds a reference, or brings the one here with the same id up to date. */
+  putReference(reference: ComposerDraftReference): ComposerDraft {
+    const current = this.attachment(reference.id);
+    if (!current) return this.append([{ ...reference, kind: "reference" }]);
+    if (
+      current.kind !== "reference" ||
+      (current.label === reference.label && current.text === reference.text)
+    )
+      return this;
+    return this.replaceAttachment(current, { ...reference, kind: "reference" });
+  }
+
   moveTextToEditor(id: string, text: string): ComposerDraft {
     const current = this.attachment(id);
     if (current?.kind !== "text") return this;

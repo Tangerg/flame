@@ -196,6 +196,11 @@ and render the public explanation with `failureText`.
   `saveFile({ filename, mime, bytes })` reports `requested` for a browser
   download request, `saved` for a confirmed write or `canceled`. A transfer
   cannot change the producer's revision or approval.
+- `composer.addReference` attaches text to the captured draft and takes the
+  user there. `composer.references` holds references a component keeps
+  current, such as comments still being written. `put` adds one under an ID of
+  the component's own or updates it in place. Sending the draft or removing the
+  reference from it ends the hold, which `has` reports.
 - Render captured results with `@flame/component-sdk/recorded-result`.
   `interaction.submit` sends Agent input referring to the original Run and
   Item. An `accepted` submission identifies the new input. For `unknown`,

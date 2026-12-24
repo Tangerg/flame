@@ -8,6 +8,7 @@ import { localeToBcp47, useLocale, useT } from "@/lib/i18n";
 import { PierreFile } from "./PierreFile";
 import { CODE_RENDERING } from "./pierreAppearance";
 import { PierreDiff } from "./PierreDiff";
+import { PierreReview } from "./PierreReview";
 
 const poolOptions = {
   // Blob workers inherit the page CSP, which grants worker-src blob: but no Wasm.
@@ -44,7 +45,7 @@ export function CodeHighlighting({ children }: { children: ReactNode }) {
   }, [locale, t]);
   return (
     <WorkerPoolContextProvider poolOptions={poolOptions} highlighterOptions={CODE_RENDERING}>
-      <CodeHighlightProvider code={HighlightedCodeSource} diff={PierreDiff}>
+      <CodeHighlightProvider code={HighlightedCodeSource} diff={PierreDiff} review={PierreReview}>
         {children}
       </CodeHighlightProvider>
     </WorkerPoolContextProvider>

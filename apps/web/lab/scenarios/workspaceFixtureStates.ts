@@ -41,7 +41,7 @@ export const VISUAL_WORKSPACE_SCENARIOS = [
   { id: "dock-review", title: { en: "Diff review", "zh-CN": "差异审阅" } },
   { id: "dock-diff-evidence", title: { en: "Diff · source evidence", "zh-CN": "差异 · 原文边界" } },
   { id: "dock-diff-conflict", title: { en: "Diff · merge conflict", "zh-CN": "差异 · 合并冲突" } },
-  { id: "dock-diff-large", title: { en: "Diff · row budget", "zh-CN": "差异 · 行数上限" } },
+  { id: "dock-diff-large", title: { en: "Diff · long file", "zh-CN": "差异 · 长文件" } },
   { id: "dock-trajectory", title: { en: "Session trajectory", "zh-CN": "会话轨迹" } },
   { id: "dock-runs", title: { en: "Run tree", "zh-CN": "运行树" } },
   { id: "dock-subagents", title: { en: "Subagents", "zh-CN": "子代理" } },

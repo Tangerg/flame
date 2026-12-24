@@ -116,13 +116,15 @@ export function trackHorizontalScroll(viewport: HTMLElement) {
 }
 
 // Some native hosts do not pan a focused scroller with arrows, so the reader owns the transition.
+// A handler on the reader's frame names the reader itself as the `region`.
 export function scrollWithHorizontalArrow(
   event: KeyboardEvent<HTMLElement>,
   scrollBy?: (delta: number) => void,
+  region: HTMLElement = event.currentTarget,
 ) {
   if (
     event.defaultPrevented ||
-    event.target !== event.currentTarget ||
+    event.target !== region ||
     event.altKey ||
     event.ctrlKey ||
     event.metaKey ||
@@ -131,7 +133,6 @@ export function scrollWithHorizontalArrow(
     (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
   )
     return;
-  const region = event.currentTarget;
   if (
     region.clientWidth <= 0 ||
     (!scrollBy && region.scrollWidth <= region.clientWidth)

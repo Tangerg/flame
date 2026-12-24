@@ -267,6 +267,22 @@ export function createComposer(
         return true;
       };
     },
+    captureHeldReferences: () => {
+      const source = inputScope;
+      const has = (id: string) => useComposerStore.getState().composer.holderOf(id) !== undefined;
+      return {
+        has,
+        put: (reference) => {
+          if (disposed || (source !== inputScope && !has(reference.id))) return false;
+          useComposerStore.getState().putReference(reference);
+          return true;
+        },
+        remove: (id) => {
+          if (!disposed) useComposerStore.getState().removeReference(id);
+        },
+        subscribe: (listener) => useComposerStore.subscribe(listener),
+      };
+    },
     useAttachments: (side) => useComposerStore((state) => state.composer.draft[side]),
     useHasInput: () => useComposerStore((state) => state.composer.draft.hasInput),
     useSessionsWithInput: () =>

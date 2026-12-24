@@ -71,13 +71,12 @@ console.log(renderToStaticMarkup(h(ProgressBar, {value: 3, max: 4, locale: 'en'}
 console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
 const currentFile = 'work/production/current/index.ts';
-const allPaths = [currentFile, 'work/review/current/index.ts', 'README.md', 'docs/later.md', 'work/docs/later.md'];
 const files = [
   {path: currentFile, added: 2, removed: 1},
-  {path: 'README.md', added: 1, removed: 0},
+  {path: 'work/review/current/index.ts', added: 1, removed: 0},
   {path: 'docs/later.md', status: 'Renamed', added: 0, removed: 0, previous: {path: 'docs/earlier.md', label: 'Renamed from'}},
 ];
-console.log(renderToStaticMarkup(h(DiffFileList, {files, allPaths, rootLabel: 'Workspace root', label: 'Changed files', onSelect() {}})));
+console.log(renderToStaticMarkup(h(DiffFileList, {files, label: 'Changed files', onSelect() {}})));
 const report = renderToStaticMarkup(h(ScrollFrame, {contentElement: h('table')},
   h('tbody', null, h('tr', null, h('td', null, 'Cycle distance')))));
 assert.match(report, /<table\\b[^>]*>/);
@@ -112,7 +111,6 @@ console.log(renderToStaticMarkup(h(FontScaleProvider, {fontSize: 18},
     assert.match(html, /Open details/);
     assert.match(html, /data-diff-file="work\/production\/current\/index\.ts"/);
     assert.match(html, />production\/current<\/span>/);
-    assert.match(html, />Workspace root<\/span>/);
     assert.match(html, />docs<\/span>/);
     assert.match(html, /<bdi dir="ltr">docs\/earlier\.md<\/bdi>/);
     assert.match(html, /Review coverage/);

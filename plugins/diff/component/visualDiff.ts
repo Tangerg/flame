@@ -2,76 +2,60 @@ import { processFile, type FileDiffMetadata } from "@pierre/diffs";
 import { readDiff, type WorkspaceRuntime } from "@flame/runtime-client";
 import type { ComparisonMode } from "@flame/runtime-client/wire";
 
-export type Query = {
-  mode: Extract<ComparisonMode, "all" | "base">;
-  path?: string;
-};
-
-type RenderedFile = {
+interface FilePatch {
   readonly source: string;
   readonly file: FileDiffMetadata;
-};
+}
 
-let nextRead = 0;
+export type VisualDiff = ReturnType<typeof parseVisualDiff>;
 
 export async function readVisualDiff(
   runtime: Pick<WorkspaceRuntime<"changes">, "content" | "changes">,
   workspaceId: string,
-  { mode, path }: Query,
+  mode: ComparisonMode,
   signal: AbortSignal,
 ) {
-  const listing = runtime.changes.list({ workspaceId, mode }, signal);
-  const { comparison } = await listing;
-  const changeIds =
-    path === undefined
-      ? undefined
-      : (await listing.autoPagingToArray())
-          .filter((change) => change.path === path || change.oldPath === path)
-          .map((change) => change.id);
-  return readDiff(
-    runtime,
-    { comparison, changeIds, format: "unified" },
+  const { comparison } = await runtime.changes.list(
+    { workspaceId, mode },
     signal,
   );
+  return readDiff(runtime, { comparison, format: "unified" }, signal);
 }
 
 export function parseVisualDiff(
   diff: Awaited<ReturnType<typeof readVisualDiff>>,
+  previous?: { readonly patches: ReadonlyMap<string, FilePatch> },
 ) {
-  const rendered = new Map<string, RenderedFile>();
-  const readKey = ++nextRead;
-  const patches: string[] = [];
-  for (const [
-    index,
-    { change, text: source, reason },
-  ] of diff.files.entries()) {
+  const patches = new Map<string, FilePatch>();
+  for (const { change, text: source, reason } of diff.files) {
     if (reason) continue;
     if (!source?.startsWith("diff --git "))
       throw new Error("workspace diff: expected a Git file patch");
-    const file = processFile(source, {
-      cacheKey: `workspace-diff:${readKey}:${index}`,
-      isGitDiff: true,
-      throwOnError: true,
-      disableLineMatching: true,
-    });
-
+    const read = previous?.patches.get(change.path);
+    const file =
+      read?.source === source
+        ? read.file
+        : processFile(source, {
+            isGitDiff: true,
+            throwOnError: true,
+            disableLineMatching: true,
+          });
     if (
       !file ||
       file.name !== change.path ||
       file.prevName !== change.oldPath ||
-      rendered.has(file.name)
+      patches.has(file.name)
     )
       throw new Error(
         `workspace diff: patch and change disagree for ${change.path}`,
       );
-    rendered.set(file.name, { source, file });
-    patches.push(source);
+    patches.set(file.name, { source, file });
   }
   return {
     comparison: diff.comparison,
     files: diff.files.map(({ change }) => change),
-    rendered,
-    clipboardPatch: patches.join(""),
-    clipboardPartial: patches.length !== diff.files.length,
+    patches,
+    /** The text patches as Git writes them, ready to apply. */
+    patch: [...patches.values()].map(({ source }) => source).join(""),
   };
 }

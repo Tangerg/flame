@@ -29,6 +29,19 @@ export function diffColumns(root: ParentNode): NodeListOf<Element> {
   return root.querySelectorAll("[data-code]");
 }
 
+export function isUnifiedColumn(column: Element): boolean {
+  return column.hasAttribute("data-unified");
+}
+
+export function isDeletionColumn(column: Element): boolean {
+  return column.hasAttribute("data-deletions");
+}
+
+// A row's number and its text, each a cell of its own.
+export function indexedCells(column: Element): NodeListOf<Element> {
+  return column.querySelectorAll("[data-line-index]");
+}
+
 export function indexedLines(column: Element): NodeListOf<Element> {
   return column.querySelectorAll("[data-line][data-line-index]");
 }

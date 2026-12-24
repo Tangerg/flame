@@ -63,7 +63,10 @@ const styles = stylex.create({
   },
   insetFocusEdge: {
     // Clip scrolling content before the reserved inset focus perimeter.
-    borderWidth: edge.focusInset,
+    borderWidth: {
+      default: edge.focusInset,
+      ":has(> * > [data-edge-to-edge])": 0,
+    },
     borderStyle: "solid",
     borderColor: "transparent",
   },
