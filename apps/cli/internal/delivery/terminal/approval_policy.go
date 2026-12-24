@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/layout"
@@ -87,14 +88,15 @@ func newApprovalScreens(host screenHost, service ApprovalPolicy, busy func() boo
 	})
 	p.modes.picker.hint = "· enter review · esc close"
 	p.rules = newPickerDialog(pickerDialogConfig[protocol.Rule]{
-		stack: host.stack, theme: host.theme, glyphs: host.glyphs, title: "Forget approval rule", search: "search by tool, subject, scope or ID",
+		stack: host.stack, theme: host.theme, glyphs: host.glyphs, title: "Remembered rules", search: "search rules",
 		where: layout.Placement{Width: wideDialogWidth, Height: runtimeOptionsDialogHeight},
 		label: func(rule protocol.Rule) string {
-			return rule.Tool.Name + " · " + conversation.ApprovalSubject(rule.Subject)
+			return ruleTool(rule.Tool) + "  " + ruleTarget(rule.Subject)
 		},
-		detail: func(rule protocol.Rule) string { return ruleSummary(rule) + " · " + rule.ID },
+		detail: ruleEffect,
 		choose: p.confirmForget,
 	})
+	p.rules.picker.hint = "· enter forget · esc close"
 	return p
 }
 
@@ -304,33 +306,40 @@ func (p *approvalScreens) setApprovalMode(request protocol.SetApprovalModeReques
 	}
 }
 
-func (p *approvalScreens) ShowApprovalRules() {
-	p.reader.show(p.approvalRulesReaderQuery())
-}
-
-func (p *approvalScreens) approvalRulesReaderQuery() *readerQuery {
-	sessionID := p.session.current.ID
-	return &readerQuery{
-		status: "loading approval rules", follows: followsTopic(protocol.TopicPolicy),
-		read: func(ctx context.Context) (readerDocument, error) {
-			rules, err := p.service.ListRules(ctx, sessionID)
-			if err != nil {
-				return readerDocument{}, err
-			}
-			return approvalRulesDocument(rules.Data)
-		},
+// ruleTarget names what a rule matches. Only a digest remains of the exact
+// arguments a rule was made for.
+func ruleTarget(subject protocol.MatchSubject) string {
+	switch {
+	case subject.Kind == protocol.ApprovalSubjectAll:
+		return "every call"
+	case subject.Field == protocol.MatchTools:
+		return strings.Join(subject.Names, ", ")
+	case subject.Field == protocol.MatchArguments:
+		return "one exact set of arguments"
 	}
+	return subject.Value
 }
 
-func ruleSummary(rule protocol.Rule) string {
-	label := string(rule.Decision) + " · " + string(rule.Scope)
+func ruleTool(tool protocol.ToolID) string {
+	if tool.ServerID != "" {
+		return tool.ServerID + "/" + tool.Name
+	}
+	return tool.Name
+}
+
+func ruleEffect(rule protocol.Rule) string {
+	scope := "this " + string(rule.Scope)
+	if rule.Scope == protocol.ApprovalRuleScopeGlobal {
+		scope = "everywhere"
+	}
+	effect := string(rule.Decision) + format.Separator + scope
 	if rule.Stale {
-		label += " · stale"
+		effect += format.Separator + "no longer applies"
 	}
-	return label
+	return effect
 }
 
-func (p *approvalScreens) PrepareDeleteApprovalRule(identity string) error {
+func (p *approvalScreens) ShowRules(identity string) error {
 	identity = strings.TrimSpace(identity)
 	sessionID := p.session.current.ID
 	p.status.notify("loading approval rules")
@@ -340,24 +349,22 @@ func (p *approvalScreens) PrepareDeleteApprovalRule(identity string) error {
 			return set.Data, err
 		},
 		func(rules []protocol.Rule, err error) {
-			if err != nil {
+			switch {
+			case err != nil:
 				p.message("load approval rules failed: " + err.Error())
-				return
-			}
-			if identity == "" {
-				if len(rules) == 0 {
-					p.message(noApprovalRules)
+			case identity != "":
+				rule, err := resolveApprovalRule(rules, identity)
+				if err != nil {
+					p.message(err.Error())
 					return
 				}
+				p.confirmForget(rule)
+			case len(rules) == 0:
+				p.message("No remembered approval rules.")
+			default:
+				p.status.notify("")
 				p.rules.show(rules)
-				return
 			}
-			rule, err := resolveApprovalRule(rules, identity)
-			if err != nil {
-				p.message(err.Error())
-				return
-			}
-			p.confirmForget(rule)
 		}) {
 		return approvalRuleOperation.busy()
 	}
@@ -365,20 +372,20 @@ func (p *approvalScreens) PrepareDeleteApprovalRule(identity string) error {
 }
 
 func (p *approvalScreens) confirmForget(rule protocol.Rule) {
-	source := conversation.RuleToolLabel(rule.Tool)
-	content := rule.Tool.Name + " · " + source + "\n" + conversation.ApprovalSubject(rule.Subject)
-	if rule.ScopeID != "" {
-		content += "\n" + rule.ScopeID
+	effect, subject := rememberedRule(rule.RuleSpec, "")
+	var stale string
+	if rule.Stale {
+		stale = "It no longer applies. The tool changed or the rule expired."
 	}
-	content += "\n\nRule ID · " + rule.ID
-	p.confirm("Forget approval rule", "Forget this rule · "+ruleSummary(rule)+"?", "Forget permanently", content, func() {
+	content := strings.Join(nonEmptyStrings([]string{effect, subject, stale}), "\n\n")
+	p.confirm("Remembered rule", "Forget this rule?", "Forget", content, func() {
 		p.deleteApprovalRule(protocol.RemoveRuleRequest{RuleID: rule.ID, Version: rule.Version})
 	})
 }
 
 func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest) {
 	sessionID := p.session.current.ID
-	p.status.notify("forgetting approval rule " + request.RuleID)
+	p.status.notify("forgetting approval rule")
 	if !p.tasks.admissionMutation(approvalRuleOperation,
 		func(ctx context.Context) (struct{}, error) {
 			return struct{}{}, p.service.RemoveRule(ctx, request)
@@ -388,9 +395,12 @@ func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest)
 				p.message("forget approval rule failed: " + err.Error())
 				return
 			}
-			p.status.notify("forget request processed · " + request.RuleID)
-			if p.session.current.ID == sessionID {
-				p.ShowApprovalRules()
+			if p.session.current.ID != sessionID {
+				return
+			}
+			// Runtime also acknowledges a rule that changed meanwhile and stayed.
+			if err := p.ShowRules(""); err != nil {
+				p.message(err.Error())
 			}
 		}) {
 		p.message(approvalRuleOperation.busy().Error())

@@ -91,8 +91,7 @@ func builtinCommands() []localCommand {
 				a.screens.options.ShowRuntimeStatus(a.runs.conversation().Outcome())
 				return nil
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rules", Title: "show remembered approval rules"}, Run: func(a *app, _ string) error { a.screens.approvals.ShowApprovalRules(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rule-delete", Title: "forget a remembered approval rule", Arguments: extensions.OptionalArguments}, Run: func(a *app, id string) error { return a.screens.approvals.PrepareDeleteApprovalRule(id) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rules", Title: "review or forget remembered approval rules", Arguments: extensions.OptionalArguments}, Run: func(a *app, id string) error { return a.screens.approvals.ShowRules(id) }},
 			localCommand{StagesDraft: true, Shortcut: steerPrompt, Descriptor: extensions.CommandDescriptor{Name: "steer", Title: "inject an instruction into the observed run", Arguments: extensions.RequiredArguments}, Available: availableWithSteer, Run: func(a *app, instruction string) error { return a.steering.steerRun(instruction) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal", Title: "inspect the current autonomous session goal"}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, _ string) error { a.screens.goals.ShowGoal(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-start", Title: "start autonomous pursuit for this session", Arguments: extensions.RequiredArguments}, Available: availableForGoalStart, Run: func(a *app, objective string) error { return a.screens.goals.StartGoal(objective) }},

@@ -2018,18 +2018,16 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if err != nil || len(remaining.Data) != 1 || remaining.Data[0].ID != rule.ID {
 		t.Fatalf("mismatched version removed a reviewed rule: %v, %v", remaining, err)
 	}
-	writeTerminalInput(t, session, "/rule-delete\r")
-	waitForVisibleTerminalText(t, session, "Forget approval rule", "printf edited", "allow · workspace")
+	writeTerminalInput(t, session, "/rules\r")
+	waitForVisibleTerminalText(t, session, "Remembered rules", "printf edited", "allow · this workspace")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Forget permanently", "Rule ID", "printf edited")
+	waitForVisibleTerminalText(t, session, "Forget this rule?", "without asking again in this workspace", "printf edited")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "No remembered approval rules.")
 	remaining, err = connection.ListRules(t.Context(), snapshot.Session.ID)
 	if err != nil || len(remaining.Data) != 0 {
 		t.Fatalf("forgotten rules = %v, %v", remaining, err)
 	}
-	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "Ask flame")
 	quitInteractiveSession(t, session)
 }
 

@@ -460,13 +460,12 @@ flame approvals delete RULE_ID --expect allow --yes
 and its policy table. `--json` prints the corresponding protocol response.
 The CLI requires `--yes` for a default change or rule deletion.
 
-Use `/rules` to read remembered permissions. `/rule-delete` searches by tool,
-subject, scope or ID. You can also give a rule ID or unique prefix. Review
-the decision and target before confirming. The terminal sends the decision
-you reviewed as a condition and reloads the list. The CLI equivalent is
-`--expect allow` or `--expect deny`. A mismatch leaves the rule in place.
-The server acknowledges the request in either case. Check the list for the
-result.
+Use `/rules` to review remembered permissions. Search by tool, target or
+scope and press `Enter` to forget one. You can also give a rule ID or unique
+prefix. The terminal only forgets the version you reviewed, then reloads the
+list. The CLI equivalent is `--expect allow` or `--expect deny`. A mismatch
+leaves the rule in place. The server acknowledges the request in either
+case. Check the list for the result.
 
 An approval, question or plan review takes the composer's place. The
 conversation ends above it, and the mouse wheel still scrolls it there. Press
