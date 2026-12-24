@@ -36,6 +36,12 @@ const (
 	Node   BackendRuntime = "node"
 )
 
+// Target is a host that a package was built for.
+type Target struct {
+	OS   string
+	Arch string
+}
+
 type Server struct {
 	Name            mcpserver.ServerName
 	Runtime         BackendRuntime
@@ -43,7 +49,11 @@ type Server struct {
 	ReceiptDatabase string
 	Args            []string
 	OnDemand        bool
+	// Targets come from the release inventory. An authored declaration has none.
+	Targets []Target
 }
+
+func (s Server) RunsOn(host Target) bool { return slices.Contains(s.Targets, host) }
 
 type Input struct {
 	ID       string
@@ -147,6 +157,7 @@ func cloneServers(servers []Server) []Server {
 
 func (s Server) clone() Server {
 	s.Args = slices.Clone(s.Args)
+	s.Targets = slices.Clone(s.Targets)
 	return s
 }
 
@@ -214,6 +225,16 @@ func (r Release) Server(name mcpserver.ServerName) (Server, bool) {
 		return Server{}, false
 	}
 	return r.declaration.Servers[index].clone(), true
+}
+
+func (r Release) Asset(component ContributionID, path string) (Asset, bool) {
+	index := slices.IndexFunc(r.declaration.Assets, func(asset Asset) bool {
+		return asset.Path == path && asset.ComponentID == component.String()
+	})
+	if index < 0 {
+		return Asset{}, false
+	}
+	return r.declaration.Assets[index], true
 }
 
 func (r Release) input(id string) (Input, bool) {
@@ -345,6 +366,11 @@ func (b *Builder) Release(digest framevalue.Digest) (Release, error) {
 	for _, component := range declaration.Components {
 		if component.Module.Profile == "" {
 			return Release{}, fmt.Errorf("%w: component %q has no admitted module profile", ErrInvalid, component.ID)
+		}
+	}
+	for _, server := range declaration.Servers {
+		if len(server.Targets) == 0 {
+			return Release{}, fmt.Errorf("%w: backend %q has no process entry", ErrInvalid, server.Name.String())
 		}
 	}
 	return Release{digest: digest, declaration: declaration}, nil

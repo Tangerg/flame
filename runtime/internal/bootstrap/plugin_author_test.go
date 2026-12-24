@@ -19,6 +19,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -282,7 +283,7 @@ func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 			t.Fatal(err)
 		}
 	}
-	release, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery)
+	release, err := pluginpackage.BuildRelease(t.Context(), source, plugin.Target{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		t.Fatalf("author plugin release: %v", err)
 	}

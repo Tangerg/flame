@@ -92,7 +92,7 @@ func TestManagedBackendLeasesCompleteGraphAndIgnoresAmbientNode(t *testing.T) {
 	if err != nil || string(output) != "original" {
 		t.Fatalf("leased managed graph: %s, %v", output, err)
 	}
-	server, found, err := r.Server(t.Context(), installation, release, testsupport.ServerName("backend"), plugins.Declared)
+	server, found, err := r.Server(installation, release, testsupport.ServerName("backend"))
 	if err != nil || !found {
 		t.Fatalf("server descriptor: found=%t, %v", found, err)
 	}

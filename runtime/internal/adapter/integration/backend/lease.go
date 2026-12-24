@@ -72,7 +72,7 @@ func (l *Lease) export(name string) (frame.ExportRef, bool) {
 // Borrow leases the backend's live instance, connecting a successor when its
 // previous instance ended.
 func (b *Backends) Borrow(ctx context.Context, id mcpserver.ID) (*Lease, error) {
-	live, err := b.await(ctx, id, b.config.Servers.Dispatchable)
+	live, err := b.await(ctx, id)
 	if err != nil {
 		return nil, unavailable(id, err)
 	}
@@ -94,7 +94,7 @@ func (b *Backends) borrowInstance(ctx context.Context, id mcpserver.ID, listed *
 // Activation is the binding of the backend's live instance. Re-reading current
 // selections would retarget waiting work after a collaborator changed its own.
 func (b *Backends) Activation(ctx context.Context, id mcpserver.ID) (plugin.Activation, error) {
-	live, err := b.await(ctx, id, b.config.Servers.Definition)
+	live, err := b.await(ctx, id)
 	if err != nil {
 		return plugin.Activation{}, unavailable(id, err)
 	}
@@ -128,8 +128,8 @@ func (b *Backends) BorrowActivation(ctx context.Context, id mcpserver.ID, activa
 	return lease, unavailable(id, err)
 }
 
-func (b *Backends) await(ctx context.Context, id mcpserver.ID, read func(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)) (*instance, error) {
-	server, found, err := read(ctx, id)
+func (b *Backends) await(ctx context.Context, id mcpserver.ID) (*instance, error) {
+	server, found, err := b.config.Servers.Definition(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +240,7 @@ func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use)
 	if !found || snapshot.Selected.Digest() != root.Release {
 		return nil, plugin.ErrStale
 	}
-	actor, server, err := backendActor(ctx, b.config.Packages, snapshot, id.Name())
+	actor, server, err := backendActor(b.config.Packages, snapshot, id.Name())
 	if err != nil {
 		return nil, err
 	}

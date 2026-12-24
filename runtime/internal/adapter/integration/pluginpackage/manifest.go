@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
@@ -48,6 +49,12 @@ func parse(ctx context.Context, root packageFiles, neutral distribution.Release,
 	for _, locale := range declaration.Locales {
 		if err := add(locale.Entry, "locale", ""); err != nil {
 			return plugin.Release{}, err
+		}
+	}
+	for index, server := range declaration.Servers {
+		unit, _ := neutral.Manifest.Unit(plugins.BackendUnit(server.Name))
+		for _, variant := range unit.Variants {
+			declaration.Servers[index].Targets = append(declaration.Servers[index].Targets, plugin.Target{OS: variant.OS, Arch: variant.Arch})
 		}
 	}
 	return plugin.NewRelease(neutral.Digest, declaration)

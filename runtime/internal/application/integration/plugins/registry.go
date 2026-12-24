@@ -24,15 +24,8 @@ type Store interface {
 }
 type packageSources interface {
 	Definitions(context.Context, plugin.Installation, plugin.Release) ([]mcpserver.Server, error)
-	Server(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName, Reach) (mcpserver.Server, bool, error)
+	Server(plugin.Installation, plugin.Release, mcpserver.ServerName) (mcpserver.Server, bool, error)
 }
-
-type Reach uint8
-
-const (
-	Declared Reach = iota + 1
-	Dispatchable
-)
 
 type userServers interface {
 	List(context.Context) ([]mcpserver.Server, error)
@@ -120,7 +113,7 @@ func (r *Registry) Definitions(ctx context.Context) ([]mcpserver.Server, error) 
 	return result, nil
 }
 
-func (r *Registry) resolve(ctx context.Context, id mcpserver.ID, reach Reach) (mcpserver.Server, bool, error) {
+func (r *Registry) Definition(ctx context.Context, id mcpserver.ID) (mcpserver.Server, bool, error) {
 	installationID, installed := id.Origin().Installation()
 	if !installed {
 		if r.user == nil {
@@ -135,15 +128,7 @@ func (r *Registry) resolve(ctx context.Context, id mcpserver.ID, reach Reach) (m
 	if !found {
 		return mcpserver.Server{}, false, nil
 	}
-	return r.packages.Server(ctx, snapshot.Installation, snapshot.Selected, id.Name(), reach)
-}
-
-func (r *Registry) Definition(ctx context.Context, id mcpserver.ID) (mcpserver.Server, bool, error) {
-	return r.resolve(ctx, id, Declared)
-}
-
-func (r *Registry) Dispatchable(ctx context.Context, id mcpserver.ID) (mcpserver.Server, bool, error) {
-	return r.resolve(ctx, id, Dispatchable)
+	return r.packages.Server(snapshot.Installation, snapshot.Selected, id.Name())
 }
 
 func (r *Registry) BackendPlan(ctx context.Context, id mcpserver.ID) (framehost.BindingPlan, error) {

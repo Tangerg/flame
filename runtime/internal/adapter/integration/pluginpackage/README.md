@@ -23,6 +23,13 @@ candidate. Discard closes that lease and requests reclamation. The Store
 checks installation, business and execution claims before collecting bytes.
 Release metadata survives collection for audit.
 
+Each claim makes the Store read and hash every file of the release. Runtime
+makes one where work depends on the files: an import, a move to another release,
+a process start and a resource read. Listing installations, admitting a Tool
+call and borrowing a running backend read no package files. A failed proof
+withholds the release. The next list repeats that proof, so a repaired release
+returns.
+
 A process retains its lease until exit is proven. Execution uses the packaged
 native target or the distribution's pinned Node and the expected digest.
 A missing target blocks activation. The physical parent of the data directory

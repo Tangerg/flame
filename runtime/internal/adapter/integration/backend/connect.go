@@ -169,7 +169,7 @@ func (a *attempt) connect(ctx context.Context) (_ *instance, _ mcpserver.Connect
 		}
 	}
 	id := a.target.ID()
-	server, found, err := b.config.Servers.Dispatchable(ctx, id)
+	server, found, err := b.config.Servers.Definition(ctx, id)
 	if err != nil {
 		return nil, mcpserver.FailureConfiguration, err
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go/value"
@@ -48,7 +49,7 @@ func run(args []string, output io.Writer) (err error) {
 		defer func() { err = errors.Join(err, out.discard()) }()
 		writer = io.MultiWriter(out.file, hash)
 	}
-	release, err := pluginpackage.BuildRelease(context.Background(), *source, pluginpackage.BuildTarget{OS: *osName, Arch: *arch}, writer, delivery.Contract().HasUnaryQuery)
+	release, err := pluginpackage.BuildRelease(context.Background(), *source, plugin.Target{OS: *osName, Arch: *arch}, writer, delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		return err
 	}

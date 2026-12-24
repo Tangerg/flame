@@ -108,7 +108,7 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 			t.Error(err)
 		}
 	}()
-	packages, err := buildPluginPackages(cfg, lifetime)
+	packages, err := buildPluginPackages(cfg, lifetime, func(invalidation.Notice) {})
 	if err != nil {
 		t.Fatal(err)
 	}

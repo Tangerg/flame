@@ -99,31 +99,44 @@ func (n Node) ExecutableDigest() string        { return n.expected }
 func (n Node) Identity() string                { return n.identity }
 func (n Node) Arguments(entry string) []string { return append(slices.Clone(n.arguments), entry) }
 
-func (n Node) Verify(ctx context.Context) (err error) {
-	if n.command == "" {
-		return errors.New("node companion: distribution selection is required")
-	}
-	if err := ctx.Err(); err != nil {
+// Inspect checks that the executable is present and not redirected. It reads no
+// bytes, so it says nothing about their digest.
+func (n Node) Inspect() error {
+	file, err := n.open()
+	if err != nil {
 		return err
+	}
+	return file.Close()
+}
+
+func (n Node) open() (_ *os.File, err error) {
+	if n.command == "" {
+		return nil, errors.New("node companion: distribution selection is required")
 	}
 	root, err := os.OpenRoot(n.distribution)
 	if err != nil {
-		return fmt.Errorf("node companion: open distribution: %w", err)
+		return nil, fmt.Errorf("node companion: open distribution: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	relative, err := filepath.Rel(n.distribution, n.command)
 	if err != nil || !filepath.IsLocal(relative) {
-		return errors.New("node companion: executable is outside distribution")
+		return nil, errors.New("node companion: executable is outside distribution")
 	}
 	selected, err := inspectExecutable(root, relative)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	file, err := root.OpenFile(relative, readOnlyFlags, 0)
 	if err != nil {
-		return fmt.Errorf("node companion: open executable: %w", err)
+		return nil, fmt.Errorf("node companion: open executable: %w", err)
 	}
-	defer func() { err = errors.Join(err, file.Close()) }()
+	if err := checkOpened(file, selected); err != nil {
+		return nil, errors.Join(err, file.Close())
+	}
+	return file, nil
+}
+
+func checkOpened(file *os.File, selected os.FileInfo) error {
 	info, err := file.Stat()
 	if err != nil {
 		return err
@@ -134,6 +147,19 @@ func (n Node) Verify(ctx context.Context) (err error) {
 	if !info.Mode().IsRegular() || runtime.GOOS != "windows" && info.Mode().Perm()&executableBits == 0 {
 		return errors.New("node companion: executable must be a regular executable file")
 	}
+	return nil
+}
+
+// Verify compares the bytes of the executable with the selected release.
+func (n Node) Verify(ctx context.Context) (err error) {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	file, err := n.open()
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, file.Close()) }()
 	digest, err := executableDigest(ctx, file)
 	if err != nil {
 		return err

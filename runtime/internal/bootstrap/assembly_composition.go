@@ -39,7 +39,7 @@ type policyComposition struct {
 
 func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime) (policyComposition, error) {
 	invalidations := newNotificationRelay[invalidation.Notice]()
-	packages, err := buildPluginPackages(cfg, lifetime)
+	packages, err := buildPluginPackages(cfg, lifetime, invalidations.publish)
 	if err != nil {
 		return policyComposition{}, err
 	}

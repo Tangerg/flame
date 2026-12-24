@@ -21,9 +21,9 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 	if !found || !installation.ServerEnabled(name) {
 		return program, plugin.ErrUnavailable
 	}
-	lease, err := r.content.Acquire(ctx, release.Digest())
+	lease, err := r.acquire(ctx, release.Digest())
 	if err != nil {
-		return program, errors.Join(plugin.ErrUnavailable, err)
+		return program, err
 	}
 	defer func() {
 		if err != nil {
@@ -47,15 +47,12 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 	if err := r.prepareData(installation.ID()); err != nil {
 		return program, fmt.Errorf("%w: prepare server %q backend: %w", plugin.ErrUnavailable, name, err)
 	}
-	if err := r.realizeBackend(ctx, declared, data, release.Isolated()); err != nil {
-		return program, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, name, err)
-	}
 	expected, err := r.expectedExecutable(declared, variant, manifest)
 	if err != nil {
 		return program, err
 	}
 	if release.Isolated() {
-		program, err = r.isolatedProgram(process, directory, data)
+		program, err = r.isolatedProgram(ctx, declared, process, directory, data)
 		if err != nil {
 			return program, err
 		}
@@ -76,7 +73,7 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 
 func (r *Releases) expectedExecutable(declared plugin.Server, variant distribution.Variant, manifest distribution.Manifest) (framevalue.Digest, error) {
 	if declared.Runtime == plugin.Node {
-		node, err := r.deployment.Node()
+		node, err := r.node()
 		if err != nil {
 			return framevalue.Digest{}, err
 		}

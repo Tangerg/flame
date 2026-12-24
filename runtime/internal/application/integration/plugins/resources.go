@@ -28,26 +28,18 @@ func (c *Coordinator) Asset(ctx context.Context, id identity.InstallationID, dig
 		if _, err := snapshot.Installation.AuthorizeComponent(snapshot.Selected, digest, component); err != nil {
 			return err
 		}
-		for _, asset := range snapshot.Selected.Declaration().Assets {
-			if asset.Path == resource && asset.ComponentID == component.String() {
-				result = ComponentAsset{Asset: asset, installation: snapshot.Installation}
-				return nil
-			}
+		asset, found := snapshot.Selected.Asset(component, resource)
+		if !found {
+			return plugin.ErrAssetForbidden
 		}
-		return plugin.ErrAssetForbidden
+		result = ComponentAsset{Asset: asset, installation: snapshot.Installation}
+		return nil
 	})
 	return result, err
 }
 
 func (c *Coordinator) ReadAsset(ctx context.Context, asset ComponentAsset) ([]byte, error) {
-	data, err := c.packages.ReadResource(ctx, asset.installation, asset.Path)
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) != asset.Bytes || framevalue.Hash(data) != asset.Digest {
-		return nil, plugin.ErrStale
-	}
-	return data, nil
+	return c.packages.ReadResource(ctx, asset.installation, asset.Path)
 }
 
 func (c *Coordinator) Locale(ctx context.Context, id identity.InstallationID, digest framevalue.Digest, tag string) (map[string]string, error) {

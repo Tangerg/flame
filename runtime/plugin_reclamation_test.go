@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -153,7 +154,7 @@ func buildContentRelease(t *testing.T, name, contents string) (source, digest st
 	if err := os.WriteFile(filepath.Join(source, "notes.txt"), []byte(contents), 0600); err != nil {
 		t.Fatal(err)
 	}
-	release, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{}, io.Discard, delivery.Contract().HasUnaryQuery)
+	release, err := pluginpackage.BuildRelease(t.Context(), source, plugin.Target{}, io.Discard, delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		t.Fatal(err)
 	}

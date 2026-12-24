@@ -8,9 +8,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -38,11 +40,16 @@ type Releases struct {
 	catalog       releaseCatalog
 	deployment    localruntime.Distribution
 	hasQuery      func(string) bool
+	publish       invalidation.Publish
+
+	mu sync.Mutex
+	// damaged holds the releases whose last proof failed.
+	damaged map[framevalue.Digest]struct{}
 }
 
-func New(content distribution.Store, dataDirectory string, catalog releaseCatalog, deployment localruntime.Distribution, hasQuery func(string) bool) (*Releases, error) {
-	if !content.Valid() || lo.IsNil(catalog) || !filepath.IsAbs(dataDirectory) || hasQuery == nil {
-		return nil, errors.New("pluginpackage: content store, absolute data directory, release catalog and Runtime query registry are required")
+func New(content distribution.Store, dataDirectory string, catalog releaseCatalog, deployment localruntime.Distribution, hasQuery func(string) bool, publish invalidation.Publish) (*Releases, error) {
+	if !content.Valid() || lo.IsNil(catalog) || !filepath.IsAbs(dataDirectory) || hasQuery == nil || publish == nil {
+		return nil, errors.New("pluginpackage: content store, absolute data directory, release catalog, Runtime query registry and invalidations are required")
 	}
 	if deployment.Directory() == "" {
 		return nil, errors.New("pluginpackage: runtime distribution is required")
@@ -60,7 +67,10 @@ func New(content distribution.Store, dataDirectory string, catalog releaseCatalo
 	if err != nil {
 		return nil, fmt.Errorf("pluginpackage: resolve data directory parent: %w", err)
 	}
-	return &Releases{content: content, dataDirectory: filepath.Join(parent, namespace), catalog: catalog, deployment: deployment, hasQuery: hasQuery}, nil
+	return &Releases{
+		content: content, dataDirectory: filepath.Join(parent, namespace), catalog: catalog, deployment: deployment,
+		hasQuery: hasQuery, publish: publish, damaged: make(map[framevalue.Digest]struct{}),
+	}, nil
 }
 
 func (r *Releases) Root(digest framevalue.Digest) (string, error) {
@@ -68,6 +78,63 @@ func (r *Releases) Root(digest framevalue.Digest) (string, error) {
 		return "", errors.Join(plugin.ErrInvalid, err)
 	}
 	return r.content.Path(digest)
+}
+
+// acquire proves every file of a release and holds it. The Store repeats the
+// proof for each claim, so only work that depends on the files makes one.
+func (r *Releases) acquire(ctx context.Context, digest framevalue.Digest) (distribution.Lease, error) {
+	lease, err := r.content.Acquire(ctx, digest)
+	switch {
+	case err == nil:
+		r.proved(digest, true)
+		return lease, nil
+	case errors.Is(err, distribution.ErrIntegrity), errors.Is(err, frame.ErrInvalid), errors.Is(err, fs.ErrNotExist):
+		r.proved(digest, false)
+		// The files are at fault, not the request that needed them.
+		return distribution.Lease{}, fmt.Errorf("%w: release %s: %v", plugin.ErrUnavailable, digest, err)
+	default:
+		return distribution.Lease{}, fmt.Errorf("pluginpackage: acquire release %s: %w", digest, err)
+	}
+}
+
+func (r *Releases) proved(digest framevalue.Digest, intact bool) {
+	r.mu.Lock()
+	before := len(r.damaged)
+	if intact {
+		delete(r.damaged, digest)
+	} else {
+		r.damaged[digest] = struct{}{}
+	}
+	changed := len(r.damaged) != before
+	r.mu.Unlock()
+	if changed {
+		r.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})
+	}
+}
+
+// intact answers from the last proof. Only one that failed is repeated, so a
+// repaired release returns.
+func (r *Releases) intact(ctx context.Context, digest framevalue.Digest) (bool, error) {
+	r.mu.Lock()
+	_, damaged := r.damaged[digest]
+	r.mu.Unlock()
+	if !damaged {
+		return true, nil
+	}
+	err := r.Verify(ctx, digest)
+	if errors.Is(err, plugin.ErrUnavailable) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// Verify proves a release before an installation moves to it.
+func (r *Releases) Verify(ctx context.Context, digest framevalue.Digest) error {
+	lease, err := r.acquire(ctx, digest)
+	if err != nil {
+		return err
+	}
+	return lease.Close()
 }
 
 type Candidate struct {
@@ -142,6 +209,7 @@ func (r *Releases) capture(ctx context.Context, source string, directory bool, p
 	if err != nil {
 		return nil, packageInputError(err)
 	}
+	r.proved(release.Digest(), true)
 	return &Candidate{releases: r, lease: lease, release: release}, nil
 }
 
@@ -174,7 +242,7 @@ func (r *Releases) readResource(ctx context.Context, installation plugin.Install
 	if !plugin.ValidResourcePath(name) {
 		return nil, fmt.Errorf("%w: invalid resource path", plugin.ErrInvalid)
 	}
-	lease, err := r.content.Acquire(ctx, installation.Selected())
+	lease, err := r.acquire(ctx, installation.Selected())
 	if err != nil {
 		return nil, err
 	}

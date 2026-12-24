@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -55,7 +56,7 @@ func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	releases, err := New(content, stores.DataDirectory, stores.PluginReleases, testsupport.CurrentDistribution(t), delivery.Contract().HasUnaryQuery)
+	releases, err := New(content, stores.DataDirectory, stores.PluginReleases, testsupport.CurrentDistribution(t), delivery.Contract().HasUnaryQuery, func(invalidation.Notice) {})
 	if err != nil {
 		t.Fatal(err)
 	}

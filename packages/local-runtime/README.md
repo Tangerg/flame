@@ -44,10 +44,13 @@ references commit in that SQLite database.
 
 `node-release.json` owns the exact managed Node release, target artifacts,
 checksums and launch arguments. `Distribution.Node` resolves it beneath the
-captured `runtimes/node/<os>-<arch>/` directory. `Node.Verify` checks the
-selected executable before plugin evaluation. There is no PATH, data-root,
-workspace or download fallback. Missing companions leave only affected managed
-activations unavailable. Native and UI-only plugins do not require Node.
+captured `runtimes/node/<os>-<arch>/` directory. `Node.Inspect` checks that the
+selected executable is present without reading its bytes. The runner compares
+those bytes with the release digest when it starts a plugin. An isolated plugin
+starts through the sandbox launcher, so Runtime calls `Node.Verify` for it first.
+There is no PATH, data-root, workspace or download fallback. Missing companions
+leave only affected managed activations unavailable. Native and UI-only plugins
+do not require Node.
 
 Product assembly stages the complete upstream distribution, including notices,
 through `tooling/node-companion.mjs`. Build preparation may acquire the pinned

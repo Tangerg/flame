@@ -99,7 +99,7 @@ func (t Tool) admit(ctx context.Context) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
-	current, found, err := t.backends.config.Servers.Dispatchable(ctx, t.server.ID())
+	current, found, err := t.backends.config.Servers.Definition(ctx, t.server.ID())
 	if cause := frame.ContextError(ctx); cause != nil {
 		return errors.Join(err, cause)
 	}
@@ -261,7 +261,7 @@ func (b *Backends) RestoreInstalledTools(ctx context.Context, refs []domaintool.
 	}()
 	restored := make(map[domaintool.Ref]toolcontract.Tool, len(refs))
 	for _, source := range sources {
-		server, found, err := b.config.Servers.Dispatchable(ctx, source)
+		server, found, err := b.config.Servers.Definition(ctx, source)
 		if err != nil {
 			return nil, nil, err
 		}

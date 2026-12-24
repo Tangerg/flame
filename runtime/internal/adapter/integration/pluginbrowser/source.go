@@ -14,20 +14,13 @@ import (
 	"github.com/samber/lo"
 )
 
-type resources interface {
-	ReadResource(context.Context, plugin.Installation, string) ([]byte, error)
-}
+type Source struct{ installations plugins.Store }
 
-type Source struct {
-	installations plugins.Store
-	resources     resources
-}
-
-func NewSource(installations plugins.Store, resources resources) (*Source, error) {
-	if lo.IsNil(installations) || lo.IsNil(resources) {
-		return nil, errors.New("plugin browser: original installation and release resource owners are required")
+func NewSource(installations plugins.Store) (*Source, error) {
+	if lo.IsNil(installations) {
+		return nil, errors.New("plugin browser: installations are required")
 	}
-	return &Source{installations: installations, resources: resources}, nil
+	return &Source{installations: installations}, nil
 }
 
 func (s *Source) component(ctx context.Context, binding framehost.UnitBinding) (plugin.Snapshot, plugin.ClientComponent, error) {
@@ -66,11 +59,11 @@ func (s *Source) Module(ctx context.Context, binding framehost.UnitBinding) (fra
 	if err != nil {
 		return framebrowser.Artifact{}, err
 	}
-	content, err := s.resources.ReadResource(ctx, snapshot.Installation, component.Entry)
-	if err != nil {
-		return framebrowser.Artifact{}, err
+	entry, found := snapshot.Selected.Asset(component.ID, component.Entry)
+	if !found {
+		return framebrowser.Artifact{}, plugin.ErrAssetForbidden
 	}
-	return framebrowser.Artifact{Path: component.Entry, Digest: framevalue.Hash(content)}, nil
+	return framebrowser.Artifact{Path: entry.Path, Digest: entry.Digest}, nil
 }
 
 type componentConfiguration struct {

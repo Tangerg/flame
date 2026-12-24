@@ -44,6 +44,12 @@ type storedServer struct {
 	ReceiptDatabase string                `json:"receiptDatabase,omitzero"`
 	Args            []string              `json:"args,omitzero"`
 	OnDemand        bool                  `json:"onDemand,omitzero"`
+	Targets         []storedTarget        `json:"targets"`
+}
+
+type storedTarget struct {
+	OS   string `json:"os"`
+	Arch string `json:"arch"`
 }
 
 type storedContribution struct {
@@ -223,7 +229,12 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 		Name:        declaration.Name,
 		Version:     declaration.Version,
 		Description: declaration.Description,
-		Servers:     convertEach(declaration.Servers, func(value plugin.Server) storedServer { return storedServer(value) }),
+		Servers: convertEach(declaration.Servers, func(value plugin.Server) storedServer {
+			return storedServer{
+				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, ReceiptDatabase: value.ReceiptDatabase, Args: value.Args, OnDemand: value.OnDemand,
+				Targets: convertEach(value.Targets, func(value plugin.Target) storedTarget { return storedTarget(value) }),
+			}
+		}),
 		Contributions: convertEach(declaration.Contributions, func(value plugin.Contribution) storedContribution {
 			return storedContribution{
 				ModelProviders: value.ModelProviders, Background: value.Background, AfterRun: value.AfterRun, ID: value.ID, Server: value.Server,
@@ -254,7 +265,12 @@ func (s storedDeclaration) declaration() plugin.Declaration {
 		Name:        s.Name,
 		Version:     s.Version,
 		Description: s.Description,
-		Servers:     convertEach(s.Servers, func(value storedServer) plugin.Server { return plugin.Server(value) }),
+		Servers: convertEach(s.Servers, func(value storedServer) plugin.Server {
+			return plugin.Server{
+				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, ReceiptDatabase: value.ReceiptDatabase, Args: value.Args, OnDemand: value.OnDemand,
+				Targets: convertEach(value.Targets, func(value storedTarget) plugin.Target { return plugin.Target(value) }),
+			}
+		}),
 		Contributions: convertEach(s.Contributions, func(value storedContribution) plugin.Contribution {
 			return plugin.Contribution{
 				ModelProviders: value.ModelProviders, Background: value.Background, AfterRun: value.AfterRun, ID: value.ID, Server: value.Server,

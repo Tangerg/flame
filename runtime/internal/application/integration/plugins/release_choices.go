@@ -86,10 +86,8 @@ func (c *Coordinator) Select(ctx context.Context, target InstallationTarget, dig
 
 func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, selected plugin.Release, reply operation.Reply[Inspection]) error {
 	id, digest := installation.ID(), selected.Digest()
-	if installation.Enabled() {
-		if err := c.packages.Prepare(ctx, installation, selected); err != nil {
-			return fmt.Errorf("%w: prepare selected release: %w", plugin.ErrUnavailable, err)
-		}
+	if err := c.packages.Verify(ctx, digest); err != nil {
+		return err
 	}
 	accept, err := c.prepareReceipt(ctx, installation, selected, reply)
 	if err != nil {

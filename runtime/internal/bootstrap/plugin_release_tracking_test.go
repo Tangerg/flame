@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -130,7 +131,7 @@ func publisherRelease(t *testing.T, version string) (string, catalogAsset) {
 		t.Fatal(err)
 	}
 	var archive bytes.Buffer
-	release, err := pluginpackage.BuildRelease(t.Context(), source, pluginpackage.BuildTarget{}, &archive, delivery.Contract().HasUnaryQuery)
+	release, err := pluginpackage.BuildRelease(t.Context(), source, plugin.Target{}, &archive, delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		t.Fatal(err)
 	}

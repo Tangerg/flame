@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/pluginhost"
@@ -31,7 +32,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 		}
 	})
 	definitions := pluginhost.New(t, stores)
-	packages, err := buildPluginPackages(assemblyConfig{stores: stores, deployment: testsupport.CurrentDistribution(t)}, lifetime)
+	packages, err := buildPluginPackages(assemblyConfig{stores: stores, deployment: testsupport.CurrentDistribution(t)}, lifetime, func(invalidation.Notice) {})
 	if err != nil {
 		t.Fatal(err)
 	}

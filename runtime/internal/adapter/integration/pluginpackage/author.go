@@ -23,21 +23,16 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-type BuildTarget struct {
-	OS   string
-	Arch string
-}
-
 var (
 	nativeOperatingSystems = []string{"darwin", "linux", "windows"}
 	nativeArchitectures    = []string{"amd64", "arm64"}
 )
 
-func (t BuildTarget) native() bool {
-	return slices.Contains(nativeOperatingSystems, t.OS) && slices.Contains(nativeArchitectures, t.Arch)
+func supportsNative(target plugin.Target) bool {
+	return slices.Contains(nativeOperatingSystems, target.OS) && slices.Contains(nativeArchitectures, target.Arch)
 }
 
-func BuildRelease(ctx context.Context, source string, target BuildTarget, archive io.Writer, hasQuery func(string) bool) (_ distribution.Release, err error) {
+func BuildRelease(ctx context.Context, source string, target plugin.Target, archive io.Writer, hasQuery func(string) bool) (_ distribution.Release, err error) {
 	if !filepath.IsAbs(source) || archive == nil {
 		return distribution.Release{}, plugin.ErrInvalid
 	}
@@ -122,7 +117,7 @@ func writeRecord(root *os.Root, name string, record any) error {
 	return root.WriteFile(name, append(encoded, '\n'), filesystem.PrivateFileMode)
 }
 
-func authorManifest(declaration plugin.Declaration, projection plugins.FrameworkDefinition, target BuildTarget) (distribution.Manifest, error) {
+func authorManifest(declaration plugin.Declaration, projection plugins.FrameworkDefinition, target plugin.Target) (distribution.Manifest, error) {
 	manifest := distribution.Manifest{Package: declaration.Name, Version: declaration.Version, Artifacts: []distribution.Artifact{}, Units: []distribution.Unit{}}
 	if manifest.Version == "" {
 		return manifest, fmt.Errorf("%w: a release version is required", plugin.ErrInvalid)
@@ -178,7 +173,7 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 	return manifest, nil
 }
 
-func processVariants(declaration plugin.Declaration, unitID frame.UnitID, target BuildTarget) ([]distribution.Variant, error) {
+func processVariants(declaration plugin.Declaration, unitID frame.UnitID, target plugin.Target) ([]distribution.Variant, error) {
 	name, err := plugins.BackendServer(unitID)
 	if err != nil {
 		return nil, err
@@ -189,7 +184,7 @@ func processVariants(declaration plugin.Declaration, unitID frame.UnitID, target
 	}
 	server := declaration.Servers[index]
 	if server.Runtime == plugin.Native {
-		if !target.native() {
+		if !supportsNative(target) {
 			return nil, fmt.Errorf("%w: native package target is required", plugin.ErrInvalid)
 		}
 		return []distribution.Variant{{OS: target.OS, Arch: target.Arch, Path: server.Entry}}, nil
@@ -217,7 +212,7 @@ func validateProjection(release plugin.Release, manifest distribution.Manifest) 
 	if err != nil {
 		return err
 	}
-	var target BuildTarget
+	var target plugin.Target
 	for _, unit := range manifest.Units {
 		if unit.Profile != frame.LocalProcess {
 			continue
@@ -229,8 +224,8 @@ func validateProjection(release plugin.Release, manifest distribution.Manifest) 
 			if len(unit.Variants) != 1 {
 				return fmt.Errorf("%w: a native Flame build has one target", plugin.ErrInvalid)
 			}
-			current := BuildTarget{OS: variant.OS, Arch: variant.Arch}
-			if target != (BuildTarget{}) && target != current {
+			current := plugin.Target{OS: variant.OS, Arch: variant.Arch}
+			if target != (plugin.Target{}) && target != current {
 				return fmt.Errorf("%w: inconsistent native build targets", plugin.ErrInvalid)
 			}
 			target = current

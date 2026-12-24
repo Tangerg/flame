@@ -33,7 +33,6 @@ type backendPlans interface {
 
 type serverRegistry interface {
 	Definition(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)
-	Dispatchable(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)
 }
 
 // ToolPreparation captures what one installed Tool call carries besides its

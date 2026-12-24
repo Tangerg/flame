@@ -21,7 +21,7 @@ import (
 type installedPackages interface {
 	RetainedReceipt(context.Context, plugin.Snapshot, plugin.CommandBinding) (pluginsdk.Receipt, error)
 	Program(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName) (managed.Program, error)
-	Server(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName, plugins.Reach) (mcpserver.Server, bool, error)
+	Server(plugin.Installation, plugin.Release, mcpserver.ServerName) (mcpserver.Server, bool, error)
 }
 
 // Programs starts the packaged process of a backend unit whose binding still

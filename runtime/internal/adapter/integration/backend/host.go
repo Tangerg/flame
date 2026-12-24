@@ -88,7 +88,7 @@ func (h *Host) Setup(ctx context.Context, preparation frame.Setup) ([]frame.Expo
 	if err != nil {
 		return nil, err
 	}
-	actor, _, err := backendActor(ctx, h.packages, snapshot, server)
+	actor, _, err := backendActor(h.packages, snapshot, server)
 	if err != nil {
 		return nil, err
 	}
@@ -117,8 +117,8 @@ func (h *Host) Setup(ctx context.Context, preparation frame.Setup) ([]frame.Expo
 
 // backendActor is the Runtime identity of one backend of an installation's
 // selected release.
-func backendActor(ctx context.Context, packages installedPackages, snapshot plugin.Snapshot, name mcpserver.ServerName) (operation.Actor, mcpserver.Server, error) {
-	server, found, err := packages.Server(ctx, snapshot.Installation, snapshot.Selected, name, plugins.Declared)
+func backendActor(packages installedPackages, snapshot plugin.Snapshot, name mcpserver.ServerName) (operation.Actor, mcpserver.Server, error) {
+	server, found, err := packages.Server(snapshot.Installation, snapshot.Selected, name)
 	if err != nil {
 		return operation.Actor{}, mcpserver.Server{}, err
 	}

@@ -30,7 +30,7 @@ type catalog interface {
 type packages interface {
 	Materialize(context.Context, string) (Candidate, error)
 	Reclaim(context.Context, ...framevalue.Digest) error
-	Prepare(context.Context, plugin.Installation, plugin.Release) error
+	Verify(context.Context, framevalue.Digest) error
 	Realize(context.Context, plugin.Installation, plugin.Release) (Realization, error)
 	ReadResource(context.Context, plugin.Installation, string) ([]byte, error)
 	ReadLocale(context.Context, plugin.Installation, plugin.Locale) (map[string]string, error)

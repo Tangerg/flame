@@ -113,9 +113,6 @@ func (item DistributionPackage) prepare(ctx context.Context, packages packages, 
 	if err != nil {
 		return distributionChange{}, err
 	}
-	if err := packages.Prepare(ctx, next, release); err != nil {
-		return distributionChange{}, err
-	}
 	realization, err := packages.Realize(ctx, next, release)
 	if err != nil {
 		return distributionChange{}, err

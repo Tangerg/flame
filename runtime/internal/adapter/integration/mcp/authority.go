@@ -14,7 +14,6 @@ import (
 
 type sourceRegistry interface {
 	Definition(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)
-	Dispatchable(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)
 }
 
 type authorizedTool struct {
@@ -47,7 +46,7 @@ func (t authorizedTool) verifySource(ctx context.Context) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
-	current, found, err := t.pool.registry.Dispatchable(ctx, t.source.server.ID())
+	current, found, err := t.pool.registry.Definition(ctx, t.source.server.ID())
 	if cause := frame.ContextError(ctx); cause != nil {
 		return errors.Join(err, cause)
 	}

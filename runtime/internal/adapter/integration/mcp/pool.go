@@ -88,7 +88,7 @@ func (p *Pool) Probe(ctx context.Context, server mcpserver.Server) error {
 }
 
 func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID) (*launch, error) {
-	server, found, err := p.registry.Dispatchable(ctx, name)
+	server, found, err := p.registry.Definition(ctx, name)
 	if err != nil {
 		return nil, err
 	}

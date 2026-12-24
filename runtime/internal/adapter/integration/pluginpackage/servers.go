@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
+	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -19,33 +20,10 @@ import (
 	pluginsqlite "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
 
-	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go"
 )
 
-func (r *Releases) Prepare(ctx context.Context, installation plugin.Installation, release plugin.Release) error {
-	if !installation.Enabled() {
-		return nil
-	}
-	lease, err := r.content.Acquire(ctx, release.Digest())
-	if err != nil {
-		return fmt.Errorf("pluginpackage: prepare release %s: %w", release.Digest(), err)
-	}
-	if err := lease.Close(); err != nil {
-		return fmt.Errorf("pluginpackage: close release %s: %w", release.Digest(), err)
-	}
-	if err := frame.ContextError(ctx); err != nil {
-		return err
-	}
-	for _, server := range release.Servers() {
-		if installation.ServerEnabled(server.Name) {
-			return r.prepareData(installation.ID())
-		}
-	}
-	return nil
-}
-
-func (r *Releases) Server(ctx context.Context, installation plugin.Installation, release plugin.Release, local mcpserver.ServerName, reach plugins.Reach) (_ mcpserver.Server, _ bool, err error) {
+func (r *Releases) Server(installation plugin.Installation, release plugin.Release, local mcpserver.ServerName) (mcpserver.Server, bool, error) {
 	declared, found := release.Server(local)
 	if !found {
 		return mcpserver.Server{}, false, nil
@@ -54,29 +32,8 @@ func (r *Releases) Server(ctx context.Context, installation plugin.Installation,
 	if err != nil {
 		return mcpserver.Server{}, false, fmt.Errorf("pluginpackage: release directory: %w", err)
 	}
-	data := r.dataRoot(installation.ID())
-	server, err := r.descriptorServer(installation, release, declared, dir, data)
-	if err != nil || reach == plugins.Declared || !server.Enabled {
-		return server, err == nil, err
-	}
-	if reach != plugins.Dispatchable {
-		return mcpserver.Server{}, false, fmt.Errorf("pluginpackage: unknown server reach %d", reach)
-	}
-	lease, err := r.content.Acquire(ctx, release.Digest())
-	if err != nil {
-		if cause := frame.ContextError(ctx); cause != nil {
-			return mcpserver.Server{}, false, errors.Join(err, cause)
-		}
-		return mcpserver.Server{}, false, fmt.Errorf("%w: verify release %s: %w", plugin.ErrUnavailable, release.Digest(), err)
-	}
-	defer func() { err = errors.Join(err, lease.Close()) }()
-	if _, err := selectedVariant(lease.Snapshot().Manifest, declared.Name); err != nil {
-		return mcpserver.Server{}, false, err
-	}
-	if err := r.realizeBackend(ctx, declared, data, release.Isolated()); err != nil {
-		return mcpserver.Server{}, false, fmt.Errorf("%w: server %q backend: %w", plugin.ErrUnavailable, declared.Name, err)
-	}
-	return server, true, nil
+	server, err := r.descriptorServer(installation, release, declared, dir, r.dataRoot(installation.ID()))
+	return server, err == nil, err
 }
 
 func (r *Releases) prepareData(id identity.InstallationID) (err error) {
@@ -132,37 +89,47 @@ func (r *Releases) Definitions(ctx context.Context, installation plugin.Installa
 	return result, nil
 }
 
-func (r *Releases) Realize(ctx context.Context, installation plugin.Installation, release plugin.Release) (_ plugins.Realization, err error) {
-	lease, err := r.content.Acquire(ctx, release.Digest())
-	switch {
-	case err == nil:
-	case errors.Is(err, distribution.ErrIntegrity), errors.Is(err, frame.ErrInvalid), errors.Is(err, fs.ErrNotExist):
-		return plugins.Realization{Release: plugins.ReleaseUnavailable}, nil
-	default:
-		return plugins.Realization{}, fmt.Errorf("pluginpackage: acquire release %s: %w", release.Digest(), err)
+// Realize reports what this host can use of an installation. It reads no
+// package files: every list asks for it, and each use proves what it reads.
+func (r *Releases) Realize(ctx context.Context, installation plugin.Installation, release plugin.Release) (plugins.Realization, error) {
+	intact, err := r.intact(ctx, release.Digest())
+	if err != nil {
+		return plugins.Realization{}, err
 	}
-	defer func() { err = errors.Join(err, lease.Close()) }()
+	if !intact {
+		return plugins.Realization{Release: plugins.ReleaseUnavailable}, nil
+	}
+	host := plugin.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}
 	result := plugins.Realization{Release: plugins.ReleaseAvailable}
-	data := r.dataRoot(installation.ID())
 	for _, declared := range release.Servers() {
-		if err := frame.ContextError(ctx); err != nil {
-			return plugins.Realization{}, err
-		}
-		if _, err := selectedVariant(lease.Snapshot().Manifest, declared.Name); err != nil {
-			result.UnavailableBackends = append(result.UnavailableBackends, declared.Name)
-			continue
-		}
-		if !installation.ServerEnabled(declared.Name) {
-			continue
-		}
-		if err := r.realizeBackend(ctx, declared, data, release.Isolated()); err != nil {
-			if cause := frame.ContextError(ctx); cause != nil {
-				return plugins.Realization{}, cause
-			}
+		if !declared.RunsOn(host) || installation.ServerEnabled(declared.Name) && !r.hosts(declared, release.Isolated()) {
 			result.UnavailableBackends = append(result.UnavailableBackends, declared.Name)
 		}
 	}
 	return result, nil
+}
+
+func (r *Releases) hosts(declared plugin.Server, isolated bool) bool {
+	if isolated && !sandbox.Available() {
+		return false
+	}
+	if declared.Runtime == plugin.Node {
+		_, err := r.node()
+		return err == nil
+	}
+	return true
+}
+
+// node selects the installed interpreter without reading its bytes.
+func (r *Releases) node() (localruntime.Node, error) {
+	node, err := r.deployment.Node()
+	if err == nil {
+		err = node.Inspect()
+	}
+	if err != nil {
+		return localruntime.Node{}, errors.Join(plugin.ErrUnavailable, err)
+	}
+	return node, nil
 }
 
 func declaredServer(installation plugin.Installation, release plugin.Release, declared plugin.Server) (mcpserver.Server, error) {
@@ -258,20 +225,4 @@ func (r *Releases) process(installation plugin.Installation, release plugin.Rele
 		}
 	}
 	return process, nil
-}
-
-func (r *Releases) realizeBackend(ctx context.Context, declared plugin.Server, data string, isolated bool) error {
-	if isolated && !sandbox.Available() {
-		return fmt.Errorf("%w: isolated backends require macOS Seatbelt", sandbox.ErrUnavailable)
-	}
-	if declared.Runtime == plugin.Node {
-		node, err := r.deployment.Node()
-		if err != nil {
-			return err
-		}
-		if err := node.Verify(ctx); err != nil {
-			return err
-		}
-	}
-	return unchangedDataRoot(data)
 }

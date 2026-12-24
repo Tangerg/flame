@@ -76,7 +76,7 @@ func (f *frameworkComposition) close(ctx context.Context) error {
 	return errors.Join(hostFailure, releaseErr, backendsErr, poolErr)
 }
 
-func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*pluginpackage.Releases, error) {
+func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime, publish invalidation.Publish) (*pluginpackage.Releases, error) {
 	pluginsDirectory := filepath.Join(cfg.stores.DataDirectory, "plugins")
 	content, err := distribution.Open(distribution.Config{
 		Directory: filepath.Join(pluginsDirectory, "frame"),
@@ -93,11 +93,11 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*plugin
 		return nil, err
 	}
 	lifetime.resources = append(lifetime.resources, content.Close)
-	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases, cfg.deployment, delivery.Contract().HasUnaryQuery)
+	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases, cfg.deployment, delivery.Contract().HasUnaryQuery, publish)
 }
 
-func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.Bundle, packages *pluginpackage.Releases, registry *plugins.Registry, publish invalidation.Publish) (*framebrowser.Bridge, *browseradapter.Service, error) {
-	source, err := browseradapter.NewSource(stores.Installations, packages)
+func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.Bundle, registry *plugins.Registry, publish invalidation.Publish) (*framebrowser.Bridge, *browseradapter.Service, error) {
+	source, err := browseradapter.NewSource(stores.Installations)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -172,7 +172,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	bridge, browser, err := buildBrowser(ctx, host, cfg.stores, packages, registry, publish)
+	bridge, browser, err := buildBrowser(ctx, host, cfg.stores, registry, publish)
 	if err != nil {
 		return nil, err
 	}

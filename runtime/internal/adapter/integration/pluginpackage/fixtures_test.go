@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -110,7 +111,7 @@ func materializePackage(ctx context.Context, releases *Releases, source string) 
 		return plugin.Release{}, err
 	}
 	if info.IsDir() {
-		if _, err := BuildRelease(ctx, source, BuildTarget{OS: runtime.GOOS, Arch: runtime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery); err != nil {
+		if _, err := BuildRelease(ctx, source, plugin.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery); err != nil {
 			return plugin.Release{}, err
 		}
 	}
@@ -149,7 +150,7 @@ func testReleases(t *testing.T) *Releases {
 			t.Error(err)
 		}
 	})
-	releases, err := New(content, filepath.Join(directory, "data"), db.PluginReleases, testsupport.CurrentDistribution(t), delivery.Contract().HasUnaryQuery)
+	releases, err := New(content, filepath.Join(directory, "data"), db.PluginReleases, testsupport.CurrentDistribution(t), delivery.Contract().HasUnaryQuery, func(invalidation.Notice) {})
 	if err != nil {
 		t.Fatal(err)
 	}

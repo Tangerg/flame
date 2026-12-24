@@ -109,7 +109,7 @@ func installDistribution(ctx context.Context, framework *FrameworkDefinitions, s
 		return nil, err
 	}
 	for _, source := range candidates {
-		if err := source.install(ctx, framework, store, packages); err != nil {
+		if err := source.install(ctx, framework, store); err != nil {
 			return nil, fmt.Errorf("plugins: initialize distribution source %q: %w", source.Directory, err)
 		}
 	}
@@ -121,7 +121,7 @@ type distributionCandidate struct {
 	candidate Candidate
 }
 
-func (entry distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages) error {
+func (entry distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store) error {
 	release := entry.candidate.Release()
 	source := entry.Entry.Source
 	id, err := firstPartyID(release.Declaration().Name)
@@ -134,7 +134,7 @@ func (entry distributionCandidate) install(ctx context.Context, framework *Frame
 		if existing.Selected.Digest() != release.Digest() || existing.Installation.Snapshot().Source != source {
 			return fmt.Errorf("%w: unfinished distribution differs from its original source", plugin.ErrStale)
 		}
-		return packages.Prepare(ctx, existing.Installation, existing.Selected)
+		return nil
 	}
 	installation, err := plugin.New(id, source, release)
 	if err != nil {
@@ -146,10 +146,7 @@ func (entry distributionCandidate) install(ctx context.Context, framework *Frame
 			return err
 		}
 	}
-	if err := framework.install(ctx, installation, release, InstallationIntent{Management: plugin.Distribution}); err != nil {
-		return err
-	}
-	return packages.Prepare(ctx, installation, release)
+	return framework.install(ctx, installation, release, InstallationIntent{Management: plugin.Distribution})
 }
 
 func firstPartyID(name string) (identity.InstallationID, error) {
