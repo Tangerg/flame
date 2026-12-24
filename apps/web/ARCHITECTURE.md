@@ -93,9 +93,10 @@ rewrites, interruption and recovery against disposable Runtime processes.
 ## Navigation and persistence
 
 The URL selects the Session, main view, Dock location and Settings pane.
-An incoming link carries its own target. A Session switch can recall the last
-Dock tab. Opening a material in the main pane preserves the Dock's return
-address. Closing a tab removes its address.
+An incoming link carries its own target. A Session switch recalls the Dock as
+it was left, closed or on its last tab. The Dock fills the workspace when the
+main view names the Dock's own tab. Opening another material in the main pane
+preserves the Dock's return address. Closing a tab removes its address.
 
 [Dock state](src/features/workspace/adapters/contextDockStore.ts) belongs to one
 Runtime store. The active Session owns its readers. A draft owns its own until

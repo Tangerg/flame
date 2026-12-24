@@ -2,7 +2,7 @@ export const en: Record<string, string> = {
   "worktree.open": "Review working tree changes ({{count}})",
   "worktree.files_one": "{{count}} file",
   "worktree.files_other": "{{count}} files",
-  "panel.title": "Workspace diff",
+  "panel.title": "Changes",
   refresh: "Refresh",
   "scope.label": "Comparison scope",
   "read.at": "Read at {{time}}",

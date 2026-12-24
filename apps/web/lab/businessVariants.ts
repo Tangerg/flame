@@ -149,10 +149,7 @@ export const attachmentVariants = [
   { id: "mixed", title: messages.variants.mixed },
 ] as const satisfies readonly (LabVariant & { id: AttachmentVariantId })[];
 
-export const catalogVariants = [
-  { id: "default", title: messages.variants.default, empty: false },
-  { id: "empty", title: messages.variants.empty, empty: true },
-] as const;
+export const launcherVariants = [{ id: "default", title: messages.variants.default }] as const;
 
 export const dataVariants = {
   ready: { id: "ready", title: messages.variants.ready },

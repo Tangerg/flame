@@ -1,7 +1,10 @@
 import { useMemo } from "react";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
-import { useActiveWorkspaceViewId } from "@/features/workspace/public/navigation";
+import {
+  useActiveWorkspaceViewId,
+  useWorkspaceDock,
+} from "@/features/workspace/public/navigation";
 import { useProjects } from "@/features/projects/public/projects";
 import {
   resolvedWorkspaceId,
@@ -27,7 +30,9 @@ export function useWorkIndex(): WorkIndex {
   const hiddenSessions = useHiddenSessions();
   const activeSessionId = useActiveSessionId();
   const workspace = useActiveSessionWorkspace();
-  const showingConversation = useActiveWorkspaceViewId() === null;
+  const dock = useWorkspaceDock();
+  // A Session's own Dock can fill the workspace without leaving the Session.
+  const inSession = useActiveWorkspaceViewId() === null || dock.filling;
   const reviews = useSessionReviews();
   const unsent = useComposer().useSessionsWithInput();
 
@@ -60,9 +65,8 @@ export function useWorkIndex(): WorkIndex {
 
   return {
     ...content,
-    activeSessionId: showingConversation ? activeSessionId : "",
-    activeWorkspaceId:
-      showingConversation && activeSessionId ? resolvedWorkspaceId(workspace) : undefined,
+    activeSessionId: inSession ? activeSessionId : "",
+    activeWorkspaceId: inSession && activeSessionId ? resolvedWorkspaceId(workspace) : undefined,
     isLoading: folders.isPending && groups === undefined,
     error: folders.isError && groups === undefined ? folders.error : undefined,
     retry: () => void folders.refetch(),

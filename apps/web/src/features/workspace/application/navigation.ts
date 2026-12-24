@@ -13,7 +13,7 @@ import {
   type WorkspaceInspection,
   type WorkspaceDockPresentation,
 } from "@/features/workspace/application/navigationState";
-export const WORKSPACE_DOCK_CATALOG = "catalog";
+export const WORKSPACE_DOCK_LAUNCHER = "launcher";
 
 export function inspectionSourceViewId(source: WorkspaceInspection["returnSource"]): string | null {
   switch (source.kind) {
@@ -21,8 +21,6 @@ export function inspectionSourceViewId(source: WorkspaceInspection["returnSource
       return source.viewId;
     case "dock":
       return source.tab?.viewId ?? null;
-    case "catalog":
-      return WORKSPACE_DOCK_CATALOG;
     case "conversation":
       return null;
   }
@@ -158,7 +156,7 @@ export function showWorkspaceDock(
   presentation?: WorkspaceDockPresentation,
   origin?: HTMLElement,
 ): void {
-  workspaceAccess.navigation.showDock(WORKSPACE_DOCK_CATALOG, presentation, origin);
+  workspaceAccess.navigation.showDock(WORKSPACE_DOCK_LAUNCHER, presentation, origin);
 }
 
 export function toggleWorkspaceDock(
@@ -166,17 +164,13 @@ export function toggleWorkspaceDock(
   origin?: HTMLElement,
   presentation: "dock" | "when-narrow" = "dock",
 ): void {
-  if (workspaceAccess.navigation.activeViewId() === WORKSPACE_DOCK_CATALOG) {
-    workspaceAccess.navigation.closeView(WORKSPACE_DOCK_CATALOG);
-    return;
-  }
   const dock = workspaceAccess.navigation.dock();
-  if (dock.open && presentation === "dock") {
+  if (dock.open && (presentation === "dock" || dock.filling || dock.reading)) {
     workspaceAccess.navigation.collapseDock();
     return;
   }
-  const openingCatalog = !dock.tabs.length || dock.activeViewId === WORKSPACE_DOCK_CATALOG;
-  showWorkspaceDock(workspaceAccess, presentation, openingCatalog ? origin : undefined);
+  const openingLauncher = !dock.tabs.length || dock.activeViewId === WORKSPACE_DOCK_LAUNCHER;
+  showWorkspaceDock(workspaceAccess, presentation, openingLauncher ? origin : undefined);
 }
 
 export function closeWorkspaceView(workspaceAccess: WorkspaceAccess, id: string): void {
@@ -243,6 +237,6 @@ export function openWorkspaceClientDiagnostics(
   if (views.length === 1) {
     openWorkspaceView(workspaceAccess, views[0]!.id, origin);
   } else {
-    openWorkspaceViewInDock(workspaceAccess, WORKSPACE_DOCK_CATALOG, origin);
+    openWorkspaceViewInDock(workspaceAccess, WORKSPACE_DOCK_LAUNCHER, origin);
   }
 }

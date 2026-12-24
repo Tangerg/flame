@@ -68,7 +68,6 @@ export interface DockViewAddress {
 type WorkspaceInspectionSource =
   | { readonly kind: "main"; readonly viewId: string }
   | { readonly kind: "dock"; readonly tab: WorkspaceDockTab | null }
-  | { readonly kind: "catalog" }
   | { readonly kind: "conversation" };
 
 export interface WorkspaceInspection {
@@ -86,7 +85,7 @@ export interface WorkspaceInspection {
   readonly previous: WorkspaceInspection | null;
 }
 
-export type WorkspaceDockPresentation = "dock" | "main" | "when-narrow";
+export type WorkspaceDockPresentation = "dock" | "when-narrow";
 
 export type WorkspaceChatPresentation = "preserve-dock" | "hide-dock";
 
@@ -120,6 +119,8 @@ export interface WorkspaceDrawer {
 
 export interface WorkspaceDockSnapshot {
   open: boolean;
+  /** The Dock's tab takes the conversation's room as well. */
+  filling: boolean;
   tabs: readonly WorkspaceDockTab[];
   fileReaders: ReadonlyMap<string, WorkspaceFileReader>;
   activeViewId: string | null;
@@ -170,6 +171,9 @@ export interface WorkspaceNavigationPort {
   viewReference(id: string, target: string): string;
   taskViewReference(id: string, target: string, openedTarget: string): string | undefined;
   selectDockView(id: string): void;
+  addDockView(id: string): void;
+  /** Gives the Dock the conversation's room, or gives that room back. */
+  fillWithDock(fill: boolean): void;
   closeDockView(id: string): void;
   closeOtherDockViews(id: string): void;
   closeAllDockViews(): void;

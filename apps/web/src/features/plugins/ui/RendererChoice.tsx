@@ -51,7 +51,7 @@ export function RendererFallback({ children }: { children: ReactNode }) {
   const settlement = packages.useSettlement();
   const t = useT();
   // Until the registry settles, an empty choice does not mean the renderer is missing.
-  if (operations && !settlement) return <SkeletonText label={t("packages.module.loading")} />;
+  if (operations && !settlement) return <SkeletonText label={t("common.loading")} />;
   return children;
 }
 

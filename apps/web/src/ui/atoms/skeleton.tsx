@@ -1,6 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
 import { motion, radius, space, surface } from "@flame/ui/tokens.stylex";
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
 const styles = stylex.create({
+  // Content that arrives at once should not be announced by a flash of placeholders.
+  delayed: {
+    animationName: appear,
+    animationDuration: motion.med,
+    animationDelay: "200ms",
+    animationFillMode: "backwards",
+  },
   line: {
     position: "relative",
     display: "inline-block",
@@ -56,7 +65,7 @@ function SkeletonLine({
 
 export function SkeletonText({ label = "Loading…" }: { label?: string }) {
   return (
-    <output {...stylex.props(styles.text)} aria-busy="true" aria-live="polite">
+    <output {...stylex.props(styles.text, styles.delayed)} aria-busy="true" aria-live="polite">
       <span className="sr-only">{label}</span>
       <SkeletonLine height="0.65em" />
       <SkeletonLine width="88%" height="0.65em" />
@@ -101,7 +110,10 @@ export function SkeletonList({
   const Container = announcesLoading ? "output" : "div";
   return (
     <Container
-      {...stylex.props(variant === "stacked" ? styles.listStacked : styles.listCompact)}
+      {...stylex.props(
+        variant === "stacked" ? styles.listStacked : styles.listCompact,
+        styles.delayed,
+      )}
       aria-busy="true"
       aria-live={announcesLoading ? "polite" : undefined}
     >

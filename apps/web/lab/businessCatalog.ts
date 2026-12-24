@@ -10,10 +10,10 @@ import { businessMessages as messages } from "./businessMessages";
 import {
   activityVariants,
   attachmentVariants,
-  catalogVariants,
   composerVariants,
   dataVariants,
   fileVariants,
+  launcherVariants,
   messageVariants,
   navigationVariants,
   referenceVariants,
@@ -24,7 +24,7 @@ import type { FixtureVariant, LabFixtureTarget, LabStory } from "./story";
 
 const COMPACT_PREVIEW = { width: 480, height: 260 } as const;
 const READING_PREVIEW = { width: 560, height: 360 } as const;
-const CATALOG_PREVIEW = { width: 480, height: 420 } as const;
+const LAUNCHER_PREVIEW = { width: 480, height: 420 } as const;
 const PRODUCT_PREVIEW = { width: 1440, height: 900 } as const;
 
 function variantsFrom<T extends readonly [unknown, ...unknown[]]>(
@@ -146,14 +146,14 @@ export const businessStories: readonly LabStory[] = [
   {
     kind: "component",
     panel: "business",
-    id: "business-catalog",
-    ...messages.stories.catalog,
+    id: "business-launcher",
+    ...messages.stories.launcher,
     group: messages.groups.workspace,
-    source: "apps/web/src/ui/agent/dock-catalog.tsx",
-    ...CATALOG_PREVIEW,
-    variants: catalogVariants,
+    source: "apps/web/src/ui/agent/dock-launcher.tsx",
+    ...LAUNCHER_PREVIEW,
+    variants: launcherVariants,
     load: () =>
-      import("./businessCatalogPreview").then((module) => ({ default: module.CatalogExample })),
+      import("./businessLauncher").then((module) => ({ default: module.LauncherExample })),
   },
   {
     kind: "component",

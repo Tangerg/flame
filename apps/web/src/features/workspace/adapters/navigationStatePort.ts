@@ -12,7 +12,7 @@ import { inspectionSourceViewId } from "@/features/workspace/application/navigat
 import {
   markedDockViewId,
   resolveInspectionReturn,
-  WORKSPACE_DOCK_CATALOG,
+  WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import {
@@ -62,6 +62,11 @@ function shownFolderVisit(
   return current?.id === target ? current : "expired";
 }
 
+// The Dock's own tab in the main pane. The Dock keeps its tabs and only takes more room.
+function dockFills({ view, dock, target }: AppLocation): boolean {
+  return view !== null && view === dock && folderVisitId(target) === undefined;
+}
+
 type SettingsVisit = Pick<AppLocation, "session" | "view" | "target" | "source"> & {
   prepareReturn?: () => void;
   unsubscribe: () => void;
@@ -106,19 +111,23 @@ export function createWorkspaceNavigation(
     const closedMain = !folder && closedFile(location.view);
     const closedDock = closedFile(location.dock) ? location.dock : null;
     if (closedMain || closedDock) {
-      if (closedDock !== null) state.closeDockTab(closedDock);
+      const next = closedDock !== null ? state.closeDockTab(closedDock) : null;
       const view = closedMain ? null : location.view;
-      const dock = closedDock ? state.dockTabToShow(WORKSPACE_DOCK_CATALOG) : location.dock;
+      const dock = closedDock ? next : location.dock;
       navigation.go({ view, dock, ...(view === null ? dockAddress(dock) : {}) }, { replace: true });
       return;
     }
     const shown = location.view ?? location.dock;
     if (shown && !folder) state.rememberFileReader(shown);
+    const dockOpen = location.dock !== null;
+    // A view over the whole workspace says nothing about the Dock beside the conversation.
+    if ((dockOpen || location.view === null) && state.dockOpen !== dockOpen)
+      useContextDockStore.setState({ dockOpen });
     if (!location.dock) return;
-    // A full-pane view owns the URL target even when it uses the same reader.
+    // Another full-pane view owns the URL target even when it uses the same reader.
     state.adoptDockLocation(
       location.dock,
-      location.view === null ? addressOf(location) : undefined,
+      location.view === null || dockFills(location) ? addressOf(location) : undefined,
     );
   }
 
@@ -135,7 +144,7 @@ export function createWorkspaceNavigation(
       "getLifecycleSnapshot" | "subscribeLifecycle" | "subscribeDraftOpened"
     >,
   ) {
-    let initialLocation = true;
+    let presented = false;
     const present = ({
       storeNamespace,
       activeSessionId,
@@ -147,15 +156,14 @@ export function createWorkspaceNavigation(
       if (activeSessionId && !openSessionIds.includes(activeSessionId)) return;
 
       const state = useContextDockStore.getState();
-      if (!initialLocation && state.activeSessionScopeId === activeSessionId) return;
+      if (presented && state.activeSessionScopeId === activeSessionId) return;
+      presented = true;
       const location = navigation.get();
       const remembered = state.activateSessionScope(activeSessionId);
-      // An incoming link supplies its own address. A sidebar Session switch recalls its Dock.
-      if (initialLocation || location.dock !== null) rememberWorkspaceLocation(location);
-      else if (location.view === null && remembered !== null) {
+      // A link names the view it wants. Otherwise the Session comes back with the Dock it had.
+      if (location.view === null && location.dock === null && remembered !== null)
         navigation.go({ dock: remembered, ...dockAddress(remembered) }, { replace: true });
-      }
-      initialLocation = false;
+      else rememberWorkspaceLocation(location);
     };
     const stops = [
       sessions.subscribeLifecycle(present),
@@ -234,21 +242,23 @@ export function createWorkspaceNavigation(
 
   function collapseDock(): void {
     const { inspection } = useContextDockStore.getState();
-    const closingCatalog =
-      navigation.get().dock === WORKSPACE_DOCK_CATALOG &&
-      inspection?.viewId === WORKSPACE_DOCK_CATALOG;
+    const closingLauncher =
+      navigation.get().dock === WORKSPACE_DOCK_LAUNCHER &&
+      inspection?.viewId === WORKSPACE_DOCK_LAUNCHER;
     useContextDockStore.setState({
       readingDockViewId: null,
-      inspection: closingCatalog ? null : inspection,
+      inspection: closingLauncher ? null : inspection,
     });
-    navigation.go({ dock: null });
+    navigation.go({ dock: null, ...(dockFills(navigation.get()) ? { view: null } : {}) });
   }
 
   function dockSnapshot() {
-    const activeViewId = navigation.get().dock;
+    const location = navigation.get();
+    const activeViewId = location.dock;
     const { dockTabs, fileReaders, readingDockViewId } = useContextDockStore.getState();
     return {
       open: activeViewId !== null,
+      filling: dockFills(location),
       tabs: dockTabs,
       fileReaders,
       activeViewId,
@@ -256,7 +266,8 @@ export function createWorkspaceNavigation(
     };
   }
 
-  type DockArrival = "open" | "switch";
+  // Beside the conversation, or wherever the Dock is now.
+  type DockArrival = "beside" | "in-place";
   type ViewTarget = Partial<Pick<AppLocation, "target" | "source" | "subagent">>;
 
   function inspectFrom(
@@ -267,26 +278,25 @@ export function createWorkspaceNavigation(
     if (!origin) return;
     const location = navigation.get();
     const state = useContextDockStore.getState();
+    const mainViewId = dockFills(location) ? null : location.view;
     const restoreDockOnReturn =
-      location.view === null && registeredView(id)?.dock?.restoreDockOnReturn === true;
+      mainViewId === null && registeredView(id)?.dock?.restoreDockOnReturn === true;
     const returnDockId = restoreDockOnReturn ? location.dock : markedDockViewId(origin);
     const hiddenDockViewId =
       restoreDockOnReturn && location.dock === null
-        ? state.dockTabToShow(WORKSPACE_DOCK_CATALOG)
+        ? state.dockTabToShow(WORKSPACE_DOCK_LAUNCHER)
         : null;
-    const sourceViewId = location.view ?? (returnDockId === location.dock ? returnDockId : null);
+    const sourceViewId = mainViewId ?? (returnDockId === location.dock ? returnDockId : null);
     const transcript = target ? transcriptSourceAt("tool", origin) : undefined;
     const returnSource: WorkspaceInspection["returnSource"] =
-      location.view !== null
-        ? { kind: "main", viewId: location.view }
-        : returnDockId === WORKSPACE_DOCK_CATALOG
-          ? { kind: "catalog" }
-          : returnDockId !== null
-            ? {
-                kind: "dock",
-                tab: state.dockTabs.find(({ viewId }) => viewId === returnDockId) ?? null,
-              }
-            : { kind: "conversation" };
+      mainViewId !== null
+        ? { kind: "main", viewId: mainViewId }
+        : returnDockId !== null
+          ? {
+              kind: "dock",
+              tab: state.dockTabs.find(({ viewId }) => viewId === returnDockId) ?? null,
+            }
+          : { kind: "conversation" };
     useContextDockStore.setState({
       inspection: {
         viewId: id,
@@ -310,7 +320,7 @@ export function createWorkspaceNavigation(
             : fileViewerAt(
                 state,
                 sourceViewId,
-                location.view === "file" ? folderVisitId(location.target) : undefined,
+                mainViewId === "file" ? folderVisitId(location.target) : undefined,
               ),
         previous:
           sourceViewId !== null && state.inspection?.viewId === sourceViewId
@@ -326,16 +336,17 @@ export function createWorkspaceNavigation(
     origin?: HTMLElement,
     target: ViewTarget = {},
   ): void {
+    const filling = arrival === "in-place" && dockFills(navigation.get());
     inspectFrom(id, origin, { target: target.target ?? undefined });
     useContextDockStore.setState({ readingDockViewId: id });
     useContextDockStore.getState().adoptDockLocation(id);
-    if (arrival === "switch" && navigation.get().view !== null) {
+    if (arrival === "in-place" && !filling && navigation.get().view !== null) {
       navigation.go({ dock: id });
       return;
     }
     const remembered = dockAddress(id);
     navigation.go({
-      view: null,
+      view: filling ? id : null,
       dock: id,
       ...remembered,
       ...(target.target !== undefined && target.target !== remembered.target
@@ -360,11 +371,12 @@ export function createWorkspaceNavigation(
     }
 
     const dock = registeredView(id)?.dock;
+    const filling = dockFills(location);
     const shown =
-      location.view === id
-        ? "main"
-        : location.view === null && location.dock === id
-          ? "dock"
+      location.dock === id && (location.view === null || filling)
+        ? "dock"
+        : location.view === id
+          ? "main"
           : undefined;
     const requested = placement ?? shown ?? dock?.defaultPlacement;
     const targetPatch: ViewTarget = {
@@ -383,22 +395,30 @@ export function createWorkspaceNavigation(
       markedDockViewId(origin) !== id;
     const opener = shown === undefined || newTarget || reopeningFromOutside ? origin : undefined;
     const docked = useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id);
-    if (requested === "dock" && (dock || docked || id === WORKSPACE_DOCK_CATALOG)) {
-      showDockView(id, "open", opener, targetPatch);
+    if (requested === "dock" && (dock || docked || id === WORKSPACE_DOCK_LAUNCHER)) {
+      const inPlace = filling && placement === undefined;
+      showDockView(id, inPlace ? "in-place" : "beside", opener, targetPatch);
       return;
     }
+    const fills = docked && folderVisitId(target ?? null) === undefined;
     const remembered =
-      placement === "main" && shown !== "main" && docked && target === undefined
+      placement === "main" && shown !== "main" && fills && target === undefined
         ? dockAddress(id)
         : {};
     inspectFrom(id, opener, { target });
-    navigation.go({ view: id, ...remembered, ...targetPatch });
+    navigation.go({ view: id, ...(fills ? { dock: id } : {}), ...remembered, ...targetPatch });
   }
 
   function closeDockView(id: string): void {
-    const state = useContextDockStore.getState();
-    const next = state.closeDockTab(id);
-    if (navigation.get().dock === id) showDockView(next ?? WORKSPACE_DOCK_CATALOG, "switch");
+    const next = useContextDockStore.getState().closeDockTab(id);
+    if (navigation.get().dock !== id) return;
+    if (next !== null) showDockView(next, "in-place");
+    else collapseDock();
+  }
+
+  function fillWithDock(fill: boolean): void {
+    const { dock } = navigation.get();
+    if (dock !== null) navigation.go({ view: fill ? dock : null, ...dockAddress(dock) });
   }
 
   const shownTarget = (id: string, location: AppLocation) =>
@@ -419,7 +439,8 @@ export function createWorkspaceNavigation(
       const reading = useContextDockStore(
         ({ readingDockViewId }) => readingDockViewId !== null && readingDockViewId === activeViewId,
       );
-      return { open: activeViewId !== null, tabs, fileReaders, activeViewId, reading };
+      const filling = navigation.use(dockFills);
+      return { open: activeViewId !== null, filling, tabs, fileReaders, activeViewId, reading };
     },
     useInspection: () => useContextDockStore((state) => state.inspection),
     useMaterialLinkSource: () => navigation.use((location) => location.source),
@@ -453,10 +474,11 @@ export function createWorkspaceNavigation(
       const replacesDock =
         dockViewId !== null ||
         inspection.dockReturn !== undefined ||
-        inspection.viewId === WORKSPACE_DOCK_CATALOG;
-      const dock = replacesDock ? dockViewId : navigation.get().dock;
+        inspection.viewId === WORKSPACE_DOCK_LAUNCHER;
+      const location = navigation.get();
+      const dock = replacesDock ? dockViewId : location.dock;
       navigation.go({
-        view: mainViewId,
+        view: mainViewId ?? (dockFills(location) ? dockViewId : null),
         ...(replacesDock ? { dock } : {}),
         ...(viewId ? { target, source: linkSource } : dockAddress(dock)),
         ...(viewId === "subagents" ? { subagent: subagentRunId } : {}),
@@ -572,30 +594,29 @@ export function createWorkspaceNavigation(
     },
     selectDockView: (id) => {
       if (useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id))
-        showDockView(id, "switch");
+        showDockView(id, "in-place");
     },
+    addDockView: (id) => showDockView(id, "in-place"),
+    fillWithDock,
     closeDockView,
     closeOtherDockViews: (id) => {
       const state = useContextDockStore.getState();
       if (!state.dockTabs.some(({ viewId }) => viewId === id)) return;
       state.closeOtherDockTabs(id);
-      showDockView(id, "switch");
+      showDockView(id, "in-place");
     },
     closeAllDockViews: () => {
       useContextDockStore.getState().closeAllDockTabs();
-      showDockView(WORKSPACE_DOCK_CATALOG, "switch");
+      collapseDock();
     },
     pinFileView: (id) => useContextDockStore.getState().pinFileView(id),
     reorderDockView: (id, toIndex) => useContextDockStore.getState().reorderDockTab(id, toIndex),
     collapseDock,
     showDock: (defaultViewId, presentation = "dock", origin) => {
       const target =
-        (presentation !== "dock" ? navigation.get().dock : null) ??
+        (presentation === "when-narrow" ? navigation.get().dock : null) ??
         useContextDockStore.getState().dockTabToShow(defaultViewId);
-      if (presentation === "main") {
-        inspectFrom(target, origin);
-        navigation.go({ view: target, ...dockAddress(target) });
-      } else showDockView(target, "open", origin);
+      showDockView(target, "beside", origin);
     },
     closeView: (id) => {
       const location = navigation.get();
@@ -614,7 +635,7 @@ export function createWorkspaceNavigation(
         navigation.go({ view: visit.view, target: visit.target, source: visit.source });
         return;
       }
-      if (id === WORKSPACE_DOCK_CATALOG && useContextDockStore.getState().inspection?.viewId === id)
+      if (id === WORKSPACE_DOCK_LAUNCHER && useContextDockStore.getState().inspection?.viewId === id)
         useContextDockStore.setState({ inspection: null });
       selectChat();
     },
@@ -669,11 +690,9 @@ export function createWorkspaceNavigation(
           viewId,
           folderId
             ? { placement: "main", target: folderId }
-            : readingBesideTree && location.view === shown
-              ? { placement: "main" }
-              : currentFolderId !== undefined
-                ? { target: null }
-                : undefined,
+            : currentFolderId !== undefined
+              ? { target: null }
+              : undefined,
         );
       }
       return viewer.intent;
@@ -684,7 +703,7 @@ export function createWorkspaceNavigation(
       const location = navigation.get();
       if (folderId && (location.view !== "file" || location.target !== folderId)) return;
       useContextDockStore.getState().setFileViewer(viewId, null, folderId);
-      if (location.view === viewId) selectChat();
+      if (location.view === viewId && !dockFills(location)) selectChat();
       if (!folderId) closeDockView(viewId);
     },
   } satisfies WorkspaceNavigationPort & {

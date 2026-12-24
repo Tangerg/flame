@@ -76,13 +76,20 @@ measure. An icon-only action needs an accessible name on its control.
   that could not be sent.
 - Show that work has started in the place its first words will take, under the
   message or, for a goal, at the top of the page.
+- Head the Dock with its tabs, and follow the last one with the button that
+  opens another view. An empty Dock lists the views people open every day and
+  keeps the others behind one row. Long tab names give way before the strip
+  scrolls. Enlarging the Dock leaves its tabs and controls in their places.
+  Closing the last tab closes the Dock. A Session comes back with its Dock as
+  it was left.
 - Size the Dock from [available panel space](src/features/shell/workbench/panel/shellGeometry.ts).
-  Save a ratio only after an explicit resize. When the reader and conversation
-  cannot both fit, give the reader the available width. Restore the split when
-  space returns. Respect an explicit full-width choice. Keep the reading
-  width of a hidden pane and its tab strip during the transition. Dragging
-  follows the pointer. A pointer toggle preserves the draft selection unless
-  the newly opened view needs focus for input.
+  Give every view the same width, so changing tabs never moves the
+  conversation. Save a ratio only after an explicit resize. When the reader and
+  conversation cannot both fit, give the reader the available width. Restore
+  the split when space returns. Respect an explicit full-width choice. Keep the
+  reading width of a hidden pane and its tab strip during the transition.
+  Dragging follows the pointer. A pointer toggle preserves the draft selection
+  unless the newly opened view needs focus for input.
 - A plain file open reuses the preview. Pinning reserves the tab and reading
   position. Reopening a pinned path returns to that reader. An explicit line
   jump replaces its position. Keep the visible passage through reflow and

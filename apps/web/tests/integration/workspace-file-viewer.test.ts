@@ -2,7 +2,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { createBrowserHost } from "@/platform/browserHost";
-import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
+import { WORKSPACE_DOCK_LAUNCHER } from "@/features/workspace/public/navigation";
 import { fileView } from "@/features/workspace/views";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 
@@ -37,8 +37,26 @@ it("returns to chat in one close without losing the file available beside it", (
   expect(workspace.activeViewId()).toBeNull();
   expect(workspace.dock()).toMatchObject({ activeViewId: id, reading: false });
 
-  workspace.showDock(WORKSPACE_DOCK_CATALOG, "when-narrow", undefined);
+  workspace.showDock(WORKSPACE_DOCK_LAUNCHER, "when-narrow", undefined);
   expect(workspace.dock()).toMatchObject({ activeViewId: id, reading: true });
+});
+
+it("fills the workspace with the Dock and closes it with its last tab", () => {
+  const { workspace } = fileWorkspace();
+  workspace.openFile("docs/notes.md");
+  const notes = workspace.dock().activeViewId;
+  if (!notes) throw new Error("opening a file did not select its Dock tab");
+  workspace.pinFileView(notes);
+
+  workspace.fillWithDock(true);
+  workspace.openFile("README.md");
+  expect(workspace.dock()).toMatchObject({ filling: true, tabs: [{ viewId: notes }, {}] });
+
+  workspace.closeDockView(workspace.dock().activeViewId!);
+  expect(workspace.dock()).toMatchObject({ activeViewId: notes, filling: true });
+  workspace.closeDockView(notes);
+  expect(workspace.dock()).toMatchObject({ open: false, tabs: [] });
+  expect(workspace.activeViewId()).toBeNull();
 });
 
 it("keeps a pinned file in its tab while plain opens reuse the preview", () => {

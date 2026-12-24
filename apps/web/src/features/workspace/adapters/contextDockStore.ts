@@ -2,7 +2,7 @@ import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { rehydrateOrDefault, ScopedPersistence } from "@/lib/persistedStore";
-import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/application/navigation";
+import { WORKSPACE_DOCK_LAUNCHER } from "@/features/workspace/application/navigation";
 import {
   type DockTabPosition,
   type DockViewAddress,
@@ -26,7 +26,7 @@ const persistedReaderSchema = z.object({
 });
 
 const persistedDockScopeSchema = z.object({
-  dockViewIds: z.array(z.string().refine((id) => id !== WORKSPACE_DOCK_CATALOG)),
+  dockViewIds: z.array(z.string().refine((id) => id !== WORKSPACE_DOCK_LAUNCHER)),
   dockAddresses: z.array(
     z.tuple([
       z.string(),
@@ -34,6 +34,7 @@ const persistedDockScopeSchema = z.object({
     ]),
   ),
   lastViewId: z.string().nullable(),
+  dockOpen: z.boolean(),
   fileFocus: z.object({ path: z.string(), revision: z.string().regex(NON_NEGATIVE_DECIMAL) }),
   fileReaders: z.array(z.tuple([z.string(), persistedReaderSchema])),
   memory: z.object({
@@ -94,6 +95,7 @@ interface ContextDockSessionScope {
   dockTabs: readonly WorkspaceDockTab[];
   dockAddresses: ReadonlyMap<string, DockViewAddress>;
   lastViewId: string | null;
+  dockOpen: boolean;
   fileFocus: WorkspaceFileFocus;
   expandedToolIds: Set<string>;
 }
@@ -108,6 +110,7 @@ interface ContextDockState extends ContextDockSessionScope {
 
 interface ContextDockActions {
   adoptDockLocation: (id: string, address?: DockViewAddress) => void;
+  /** Returns the tab that takes its place. */
   closeDockTab: (id: string) => string | null;
   closeOtherDockTabs: (id: string) => void;
   closeAllDockTabs: () => void;
@@ -126,6 +129,7 @@ interface ContextDockActions {
   remember: (change: Partial<WorkspaceViewMemory>, folderVisitId?: string) => void;
   setToolExpanded: (id: string, expanded: boolean) => void;
   // "" is the page a new Session starts on. Its Dock is kept like any other.
+  // Returns the view its Dock was open on.
   activateSessionScope: (sessionId: string | null) => string | null;
   /** The Dock opened beside a draft goes on with the Session its first message starts. */
   nameDraftScope: (sessionId: string) => void;
@@ -140,6 +144,7 @@ function emptySessionScope(): ContextDockSessionScope {
     dockTabs: [],
     dockAddresses: new Map(),
     lastViewId: null,
+    dockOpen: false,
     memory: EMPTY_MEMORY,
   };
 }
@@ -186,6 +191,11 @@ function keepFileReaders(
   return next;
 }
 
+function rememberedTab({ dockTabs, lastViewId }: ContextDockSessionScope): string | null {
+  const last = dockTabs.find(({ viewId }) => viewId === lastViewId);
+  return (last ?? dockTabs[0])?.viewId ?? null;
+}
+
 export function createContextDockStore() {
   const persistence = new ScopedPersistence<ContextDockState>(CONTEXT_DOCK_STORAGE_KEY);
 
@@ -201,6 +211,7 @@ export function createContextDockStore() {
       dockTabs: scope.dockTabs,
       dockAddresses: scope.dockAddresses,
       lastViewId: scope.lastViewId,
+      dockOpen: scope.dockOpen,
       memory: scope.memory,
     };
   }
@@ -214,6 +225,7 @@ export function createContextDockStore() {
         dockViewIds: scope.dockTabs.map(({ viewId }) => viewId),
         dockAddresses: [...scope.dockAddresses],
         lastViewId: scope.lastViewId,
+        dockOpen: scope.dockOpen,
         fileFocus: { path: scope.fileFocus.path, revision: scope.fileFocus.revision.toString() },
         fileReaders: [...scope.fileReaders].map(([id, { pinned, viewer }]) => [
           id,
@@ -234,6 +246,7 @@ export function createContextDockStore() {
       dockTabs: [...ids].map((viewId) => ({ viewId })),
       dockAddresses: new Map(scope.dockAddresses.filter(([id]) => ids.has(id))),
       lastViewId: scope.lastViewId,
+      dockOpen: scope.dockOpen,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
       fileReaders: new Map(scope.fileReaders.map(([id, { path, line, mode, pinned }]) => [
         id,
@@ -250,7 +263,7 @@ export function createContextDockStore() {
 
         adoptDockLocation: (id, address) =>
           set((state) => {
-            if (id === WORKSPACE_DOCK_CATALOG) return { lastViewId: id };
+            if (id === WORKSPACE_DOCK_LAUNCHER) return { lastViewId: id };
             const dockTabs = state.dockTabs.some(({ viewId }) => viewId === id)
               ? state.dockTabs
               : [...state.dockTabs, { viewId: id }];
@@ -272,7 +285,7 @@ export function createContextDockStore() {
         closeDockTab: (id) => {
           const { dockTabs, dockAddresses, lastViewId, fileReaders } = get();
           const index = dockTabs.findIndex(({ viewId }) => viewId === id);
-          if (index < 0) return null;
+          if (index < 0) return rememberedTab(get());
           const remaining = dockTabs.filter(({ viewId }) => viewId !== id);
           const next = (remaining[index] ?? remaining[index - 1])?.viewId ?? null;
           const addresses = new Map(dockAddresses);
@@ -321,12 +334,7 @@ export function createContextDockStore() {
           set({ dockTabs });
           return { position: to + 1, total: dockTabs.length };
         },
-        dockTabToShow: (defaultViewId) => {
-          const { dockTabs, lastViewId } = get();
-          return lastViewId !== null && dockTabs.some(({ viewId }) => viewId === lastViewId)
-            ? lastViewId
-            : (dockTabs[0]?.viewId ?? defaultViewId);
-        },
+        dockTabToShow: (defaultViewId) => rememberedTab(get()) ?? defaultViewId,
         focusFile: (path) =>
           set((state) => ({
             fileFocus: state.fileFocus.moveTo(path),
@@ -396,7 +404,8 @@ export function createContextDockStore() {
         },
         activateSessionScope: (sessionId) => {
           const state = get();
-          if (state.activeSessionScopeId === sessionId) return state.lastViewId;
+          if (state.activeSessionScopeId === sessionId)
+            return state.dockOpen ? state.lastViewId : null;
           const inactiveSessions = new Map(state.inactiveSessions);
           if (state.activeSessionScopeId !== null)
             inactiveSessions.set(state.activeSessionScopeId, parkSession(state));
@@ -410,7 +419,7 @@ export function createContextDockStore() {
             inactiveSessions,
             ...scope,
           });
-          return scope.lastViewId;
+          return scope.dockOpen ? scope.lastViewId : null;
         },
         nameDraftScope: (sessionId) =>
           set((state) =>

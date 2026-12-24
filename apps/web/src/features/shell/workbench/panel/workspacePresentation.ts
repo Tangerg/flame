@@ -3,7 +3,7 @@ import {
   resolveInspectionReturn,
   useWorkspaceDock,
   useWorkspaceInspection,
-  WORKSPACE_DOCK_CATALOG,
+  WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { composerFocusRegion } from "@/features/shell/workbench/panel/FloatingComposer";
@@ -16,9 +16,19 @@ export function returnAction(
   tabs: WorkspaceDock["tabs"],
   viewTitle: (id: string) => string | undefined,
 ): { label: string; onReturn: () => void } | undefined {
-  if (!returning || returning.inspection.viewId === WORKSPACE_DOCK_CATALOG) return undefined;
+  if (!returning || returning.inspection.viewId === WORKSPACE_DOCK_LAUNCHER) return undefined;
   const { inspection, onReturn } = returning;
   return { label: returnLabel(t, inspection, tabs, viewTitle), onReturn };
+}
+
+/** Whether what was read before gave up its own tab, which leaves no tab to go back to. */
+export function returnsWithinTab(
+  returning: InspectionFocus["inspectionReturn"],
+  tabs: WorkspaceDock["tabs"],
+): boolean {
+  if (!returning) return false;
+  const { inspection } = returning;
+  return resolveInspectionReturn(inspection, tabs).viewId === inspection.viewId;
 }
 
 function returnLabel(
@@ -29,7 +39,6 @@ function returnLabel(
 ): string {
   const { viewId: returnViewId, subagentRunId } = resolveInspectionReturn(inspection, tabs);
   if (returnViewId === "subagents" && subagentRunId) return t("dock.action.returnToTask");
-  if (returnViewId === WORKSPACE_DOCK_CATALOG) return t("dock.action.returnToCatalog");
   const returnTitle = returnViewId ? viewTitle(returnViewId) : undefined;
   return returnTitle
     ? t("dock.action.returnToView", { view: returnTitle })
@@ -48,8 +57,6 @@ export function applyComposerReadingLimit({ currentTarget, target }: FocusEvent<
   );
 }
 
-export const CATALOG_VIEW_TITLE = "dock.catalog.title";
-
 export type InspectionFocus = ReturnType<typeof useInspectionFocus>;
 
 type WorkspaceDock = ReturnType<typeof useWorkspaceDock>;
@@ -66,7 +73,7 @@ function narrowDockView(
 }
 
 function dockTabValue(presentedViewId: string | null): string | null {
-  return presentedViewId === WORKSPACE_DOCK_CATALOG ? null : presentedViewId;
+  return presentedViewId === WORKSPACE_DOCK_LAUNCHER ? null : presentedViewId;
 }
 
 function panelLayout(main: boolean, dockVisible: boolean): "main" | "dock" | "closed" {
@@ -85,10 +92,14 @@ function dockPlacement({
   activeMainView: string | null;
   dockFits: boolean | null;
 }) {
-  const showingCatalog = dock.activeViewId === WORKSPACE_DOCK_CATALOG;
-  const dockOpen = dock.open && (showingCatalog || dock.tabs.length > 0);
-  const fullPaneViewId = activeMainView ?? narrowDockView(dock, dockOpen, dockFits);
-  return { fullPaneViewId, dockVisible: dockOpen && dockFits === true };
+  const showingLauncher = dock.activeViewId === WORKSPACE_DOCK_LAUNCHER;
+  const dockOpen = dock.open && (showingLauncher || dock.tabs.length > 0);
+  const narrowViewId = narrowDockView(dock, dockOpen, dockFits);
+  return {
+    fullPaneViewId: activeMainView ?? narrowViewId,
+    dockFills: dock.filling || (activeMainView === null && narrowViewId !== null),
+    dockVisible: dockOpen && dockFits === true,
+  };
 }
 
 // Which view the workspace presents, and where: a main view wins over the dock.
@@ -107,7 +118,7 @@ export function workspacePresentation({
   dockFits: boolean | null;
   conversationReady: boolean;
 }) {
-  const { fullPaneViewId, dockVisible } = dockPlacement({
+  const { fullPaneViewId, dockFills, dockVisible } = dockPlacement({
     dock,
     activeMainView: workspaceMainViewId,
     dockFits,
@@ -122,19 +133,20 @@ export function workspacePresentation({
   return {
     settingsMounted,
     dockVisible,
-    openViewIds,
+    dockFills,
     mountedViewIds,
-    dockAddressable: workspaceMainViewId === null,
+    dockAddressable: workspaceMainViewId === null || dockFills,
     fullPaneViewId,
     presentation: main ? ("main" as const) : ("dock" as const),
     presentedViewId: fullPaneViewId ?? dock.activeViewId,
-    // The catalog is no tab of its own, so the dock tabs show no selection for it.
+    // The launcher is no tab of its own, so the Dock tabs show no selection for it.
     dockTabValue: dockTabValue(fullPaneViewId ?? dock.activeViewId),
     viewsReady,
     panelLayout: panelLayout(main, dockVisible),
-    // The dock's tabs and resize handle show only beside the conversation.
-    dockChromeVisible: !main && dockVisible,
-    dockToggleShown: viewsReady && !main,
+    resizable: !main && dockVisible,
+    // Another view over the whole workspace has a header of its own.
+    dockHeaderShown: main ? dockFills : dockVisible,
+    dockControlShown: viewsReady && (!main || dockFills),
   };
 }
 
@@ -149,6 +161,6 @@ function mountedWorkspaceViews(
     if (returnSource.kind === "main" && returnSource.viewId !== source.viewId)
       mounted.add(returnSource.viewId);
   }
-  mounted.delete(WORKSPACE_DOCK_CATALOG);
+  mounted.delete(WORKSPACE_DOCK_LAUNCHER);
   return mounted;
 }

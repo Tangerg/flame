@@ -3,7 +3,7 @@ export const es: Record<string, string> = {
   "worktree.files_one": "{{count}} archivo",
   "worktree.files_many": "{{count}} archivos",
   "worktree.files_other": "{{count}} archivos",
-  "panel.title": "Diff del espacio de trabajo",
+  "panel.title": "Cambios",
   refresh: "Actualizar",
   "scope.label": "Alcance de la comparación",
   "read.failedShort": "Error de lectura",

@@ -12,7 +12,7 @@ export const businessStyles = stylex.create({
     lineHeight: leading.body,
     paddingBlock: space.s3,
   },
-  catalog: { minHeight: 0, height: "22rem" },
+  launcher: { minHeight: 0, height: "22rem" },
   popup: {
     display: "flex",
     flexDirection: "column",

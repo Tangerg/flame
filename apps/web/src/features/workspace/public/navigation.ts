@@ -1,5 +1,5 @@
 export {
-  WORKSPACE_DOCK_CATALOG,
+  WORKSPACE_DOCK_LAUNCHER,
   useWorkspaceSubagentRunId,
   openWorkspaceSubagentRun,
   closeActiveWorkspaceView,

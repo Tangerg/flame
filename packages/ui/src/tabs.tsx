@@ -195,7 +195,7 @@ function TabsList({
             <div {...listProps} />
           </ScrollShadow>
           <button
-            aria-label={vertical ? "Scroll tabs up" : "Scroll tabs left"}
+            aria-hidden="true"
             data-tabs-scroll="prev"
             className={slots?.scrollPrev()}
             tabIndex={-1}
@@ -205,7 +205,7 @@ function TabsList({
             {vertical ? <ChevronUp /> : <ChevronLeft />}
           </button>
           <button
-            aria-label={vertical ? "Scroll tabs down" : "Scroll tabs right"}
+            aria-hidden="true"
             data-tabs-scroll="next"
             className={slots?.scrollNext()}
             tabIndex={-1}

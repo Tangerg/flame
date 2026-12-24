@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { Activity, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { PanelHost } from "@flame/ui/panel";
 import { EmptyState, handoffFocus } from "@flame/ui";
 import { layout } from "@flame/ui/tokens.stylex";
@@ -14,18 +14,19 @@ import {
   type FileBrowserControls,
   type WorkspaceFolderVisit,
 } from "@/features/workspace/public/fileBrowser";
-import { type ContextDockDestinationGroup } from "@/features/workspace/public/contextDockCatalog";
 import { type InstalledViewIssue } from "@/features/plugins/public/views";
-import { dockViewMarker, WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
+import { dockViewMarker, WORKSPACE_DOCK_LAUNCHER } from "@/features/workspace/public/navigation";
+import { AgentDockLauncher } from "@/ui/agent/index";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useT } from "@/lib/i18n/index";
-import { isFileBrowser, soleFileBrowser, type WorkspaceViewSpec } from "@/features/workspace/public/views";
-import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import {
-  CATALOG_VIEW_TITLE,
-  type InspectionFocus,
-} from "@/features/shell/workbench/panel/workspacePresentation";
-import { DockCatalogPage, type OpenDockPanel } from "@/features/shell/workbench/panel/DockHeader";
+  type DockOffers,
+  isFileBrowser,
+  soleFileBrowser,
+  type WorkspaceViewSpec,
+} from "@/features/workspace/public/views";
+import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { type InspectionFocus } from "@/features/shell/workbench/panel/workspacePresentation";
 import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
 
 // Reserve the reader's usable width after the tree and gutter are allocated.
@@ -57,35 +58,36 @@ function ExpiredFolder() {
 
 export function WorkspaceViewStack({
   presentation,
+  tabbed,
   shown,
   presentedViewId,
   addressable,
   mountedViewIds,
   mainViewRef,
-  catalogSearchRef,
+  launcherRef,
   presentationRef,
-  catalog,
+  offers,
   viewsById,
   fileViewIds,
   viewTitle,
   issues,
-  openPanels,
   folderVisit,
 }: {
   presentation: "main" | "dock";
+  /** The Dock's tabs head the view, so the view answers to its tab. */
+  tabbed: boolean;
   shown: boolean;
   presentedViewId: string | null;
   addressable: boolean;
   mountedViewIds: ReadonlySet<string>;
   mainViewRef?: InspectionFocus["mainViewRef"];
-  catalogSearchRef: InspectionFocus["catalogSearchRef"];
+  launcherRef: InspectionFocus["launcherRef"];
   presentationRef: InspectionFocus["presentationRef"];
-  catalog: ContextDockDestinationGroup[];
+  offers: DockOffers;
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
   fileViewIds: ReadonlySet<string>;
   viewTitle: (id: string) => string;
   issues: ReadonlyMap<string, InstalledViewIssue>;
-  openPanels: ReadonlyMap<string, OpenDockPanel>;
   folderVisit: WorkspaceFolderVisit | "expired" | null;
 }) {
   const t = useT();
@@ -169,19 +171,29 @@ export function WorkspaceViewStack({
         stylex.props(sh.anchor, styles.stack, split && styles.split).className,
       )}
     >
-      <Activity mode={presentedViewId === WORKSPACE_DOCK_CATALOG ? "visible" : "hidden"}>
+      {presentedViewId === WORKSPACE_DOCK_LAUNCHER && (
         <div
-          ref={mainViewId === WORKSPACE_DOCK_CATALOG ? mainViewRef : undefined}
-          role={main ? "region" : undefined}
-          aria-label={main ? t(CATALOG_VIEW_TITLE) : undefined}
+          ref={main ? mainViewRef : undefined}
           tabIndex={main ? -1 : undefined}
           data-focus-inset=""
-          {...dockViewMarker(WORKSPACE_DOCK_CATALOG)}
           {...stylex.props(sh.overlay)}
         >
-          <DockCatalogPage groups={catalog} openPanels={openPanels} searchRef={catalogSearchRef} />
+          <AgentDockLauncher
+            label={t("dock.action.add")}
+            {...(offers.everyday.length === 0
+              ? { items: offers.occasional }
+              : {
+                  items: offers.everyday,
+                  more:
+                    offers.occasional.length > 0
+                      ? { label: t("common.more"), items: offers.occasional }
+                      : undefined,
+                })}
+            firstRef={launcherRef}
+            onOpen={workspace.navigation.addDockView}
+          />
         </div>
-      </Activity>
+      )}
       {/* Moving retained readers with the tab strip can reset their WebKit scroll positions. */}
       {viewIds.map((viewId) => {
         const isBrowser = viewId === browserViewId;
@@ -192,7 +204,7 @@ export function WorkspaceViewStack({
         const file = fileViewIds.has(viewId);
         const title = viewTitle(viewId);
         const headerTitle =
-          file && !folderAtView && (main || openPanels.size === 1) ? title : undefined;
+          file && !folderAtView && (!tabbed || mountedViewIds.size === 1) ? title : undefined;
         const column = split && visible && (isBrowser || file);
         return (
           <div
@@ -225,7 +237,7 @@ export function WorkspaceViewStack({
                         }
                         title={title}
                         issue={issues.get(viewId)}
-                        presentation={companion ? "companion" : presentation}
+                        presentation={companion ? "companion" : tabbed ? "dock" : presentation}
                         onClose={(origin) => {
                           const navigation = workspace.navigation;
                           handoffFocus(origin, presentationRef.current);

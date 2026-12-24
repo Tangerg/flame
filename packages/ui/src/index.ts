@@ -113,8 +113,6 @@ export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
 export {
-  CatalogList,
-  CatalogPicker,
   RankedCatalogPicker,
   type CatalogPickerGroup,
 } from "./catalog-picker";

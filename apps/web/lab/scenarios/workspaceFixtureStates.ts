@@ -74,7 +74,7 @@ export const VISUAL_WORKSPACE_SCENARIOS = [
   { id: "dock-file-error", title: { en: "File read failure", "zh-CN": "文件读取失败" } },
   { id: "dock-file-unsupported", title: { en: "Unsupported file", "zh-CN": "不支持的文件" } },
   { id: "dock-empty", title: { en: "Diff · empty", "zh-CN": "差异 · 空状态" } },
-  { id: "dock-catalog", title: { en: "Dock catalogue", "zh-CN": "面板目录" } },
+  { id: "dock-launcher", title: { en: "Empty Dock", "zh-CN": "空面板" } },
   { id: "dock-loading", title: { en: "Diff · loading", "zh-CN": "差异 · 加载中" } },
   { id: "dock-error", title: { en: "Diff · error", "zh-CN": "差异 · 加载失败" } },
   { id: "full-view", title: { en: "Full view", "zh-CN": "全宽阅读" } },

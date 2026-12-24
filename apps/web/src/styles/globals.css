@@ -776,17 +776,14 @@ body,
   background: transparent;
 }
 
-/* Reveal the tabs at the same width as the reader without covering the window controls. */
-.agent-dock-header {
-  flex-shrink: 0;
-  margin-inline-end: var(--dock-control-span);
-  overflow: clip;
+.agent-surface-header.agent-dock-header {
+  gap: var(--spacing);
+  padding-inline: calc(var(--dock-content-edge) - var(--dock-tab-inset)) var(--dock-control-span);
 }
 
-.agent-dock-header > .agent-surface-header {
-  min-inline-size: calc(var(--dock-content-width) - var(--dock-control-span));
-  gap: calc(var(--spacing) * 1);
-  padding-inline: calc(var(--dock-content-edge) - var(--dock-tab-inset)) 0;
+/* The tabs are laid out at the reader's width while the Dock slides open. */
+.agent-dock-row[data-presentation="dock"] .agent-dock-header {
+  min-inline-size: var(--dock-content-width);
 }
 
 .agent-composer-footer {
@@ -797,20 +794,13 @@ body,
   --dock-tab-edge: calc(var(--spacing) * 4);
   display: flex;
   min-width: 0;
-  flex: 1;
-  container-type: inline-size;
+  flex: 0 1 auto;
   align-items: center;
   padding-block: var(--spacing);
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scroll-padding-inline: var(--dock-tab-edge);
   scrollbar-width: none;
-}
-
-.agent-dock-tabs[data-single] {
-  --dock-tab-active-surface: transparent;
-  --dock-label-limit: none;
-  --dock-tab-edge: 0px;
 }
 
 @media (hover: hover) {
@@ -824,7 +814,7 @@ body,
 }
 
 @media (forced-colors: active) {
-  .agent-dock-tabs:not([data-single]) [data-slot="tabs-indicator"] {
+  .agent-dock-tabs [data-slot="tabs-indicator"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

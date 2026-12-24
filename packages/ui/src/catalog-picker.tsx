@@ -4,7 +4,6 @@ import {
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
-  type Ref,
   type RefObject,
   useEffect,
   useId,
@@ -15,7 +14,6 @@ import {
 import { ArrowLeft, Check, CircleInfo, Plus } from "@flame/icons/react";
 import { Button } from "./button";
 import { floatingRow } from "./option-row";
-import { guardComboboxEnter } from "./combobox-enter";
 import { isImeKey } from "./keyboard";
 import { MENU_SURFACE } from "./control-surface";
 import { Popover } from "./popover";
@@ -48,13 +46,6 @@ const focusedChoiceOrDetails =
   ':has(:focus-visible, [data-slot="button"]:focus)';
 
 const styles = stylex.create({
-  content: {
-    display: "flex",
-    flex: 1,
-    minHeight: 0,
-    flexDirection: "column",
-    gap: space.s1,
-  },
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
   searchBox: { flexShrink: 0 },
   searchGroup: {
@@ -62,7 +53,6 @@ const styles = stylex.create({
   },
   searchIcon: { marginInlineStart: space.s2 },
 
-  row: { cursor: "default", userSelect: "none" },
   rowText: { minWidth: 0 },
   rowLine: {
     display: "flex",
@@ -84,9 +74,6 @@ const styles = stylex.create({
     flexDirection: "column",
     overflow: "hidden",
     borderRadius: radius.floatingPanel,
-  },
-  stackedPopup: {
-    maxHeight: "min(38rem, var(--available-height))",
   },
   rankedPopup: {
     maxHeight:
@@ -113,9 +100,6 @@ const styles = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain",
     scrollPaddingBlock: layout.menuInset,
-  },
-  hideWhenListEmpty: {
-    display: { default: null, ":is([data-empty])": "none" },
   },
   groupedList: {
     display: "flex",
@@ -365,40 +349,6 @@ function CatalogSearchField({
   );
 }
 
-function CatalogSearch({
-  placeholder,
-  clearLabel,
-  onClear,
-  ref,
-  listRef,
-}: {
-  placeholder: string;
-  clearLabel: string;
-  onClear: () => void;
-  ref?: Ref<HTMLInputElement>;
-  listRef: RefObject<HTMLDivElement | null>;
-}) {
-  return (
-    <ComboboxPrimitive.Input
-      ref={ref}
-      onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
-      render={({ defaultValue: _defaultValue, ...input }) => (
-        <CatalogSearchField
-          placeholder={placeholder}
-          clearLabel={clearLabel}
-          value={
-            "value" in input && typeof input.value === "string"
-              ? input.value
-              : ""
-          }
-          onClear={onClear}
-          input={input}
-        />
-      )}
-    />
-  );
-}
-
 function CatalogChoiceContents({
   item,
   groupLabel,
@@ -439,199 +389,6 @@ function CatalogChoiceContents({
         <Icon glyph={Check} size="xs" {...stylex.props(styles.mark)} />
       )}
     </>
-  );
-}
-
-function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
-  return (
-    <ComboboxPrimitive.Item
-      key={item.id}
-      value={item}
-      title={item.label}
-      aria-description={item.warning}
-      aria-current={item.active || undefined}
-      data-current={item.active ? "" : undefined}
-      {...stylex.props(
-        floatingRow(item.leading ? "pick" : "pickPlain", "md"),
-        styles.row,
-        item.active && styles.rowCurrent,
-      )}
-    >
-      <CatalogChoiceContents item={item} groupLabel={groupLabel} />
-    </ComboboxPrimitive.Item>
-  );
-}
-
-function CatalogGroup({ group }: { group: CatalogPickerGroup }) {
-  return (
-    <ComboboxPrimitive.Group
-      items={group.items}
-      {...stylex.props(styles.group)}
-    >
-      {group.label && (
-        <ComboboxPrimitive.GroupLabel
-          {...stylex.props(styles.groupLabel, type.uiXs)}
-        >
-          {group.label}
-        </ComboboxPrimitive.GroupLabel>
-      )}
-      <ComboboxPrimitive.Collection>
-        {(item: CatalogPickerItem) => CatalogRow(item, group.label)}
-      </ComboboxPrimitive.Collection>
-    </ComboboxPrimitive.Group>
-  );
-}
-
-function CatalogResults({
-  label,
-  emptyLabel,
-  searching,
-  listRef,
-}: {
-  label: string;
-  emptyLabel: ReactNode;
-  searching: boolean;
-  listRef: RefObject<HTMLDivElement | null>;
-}) {
-  return (
-    <>
-      <ComboboxPrimitive.Empty
-        {...stylex.props(styles.empty, styles.hideWhenEmpty, type.uiSm)}
-      >
-        {emptyLabel}
-      </ComboboxPrimitive.Empty>
-      <ComboboxPrimitive.List
-        ref={listRef}
-        aria-label={label}
-        {...stylex.props(
-          styles.list,
-          styles.groupedList,
-          styles.hideWhenListEmpty,
-        )}
-      >
-        {searching
-          ? (item: CatalogPickerItem) => CatalogRow(item)
-          : (group: CatalogPickerGroup) => (
-              <CatalogGroup key={group.id} group={group} />
-            )}
-      </ComboboxPrimitive.List>
-    </>
-  );
-}
-
-export function CatalogList({
-  groups,
-  label,
-  placeholder,
-  emptyLabel,
-  clearLabel,
-  onSelect,
-  inputRef,
-}: Pick<
-  CatalogSurfaceProps,
-  "label" | "placeholder" | "emptyLabel" | "clearLabel" | "onSelect"
-> & {
-  groups: CatalogPickerGroup[];
-  inputRef?: Ref<HTMLInputElement>;
-}) {
-  const { query, setQuery, searching, items } = useCatalogSearch(groups);
-  const listRef = useRef<HTMLDivElement>(null);
-  return (
-    <ComboboxPrimitive.Root<CatalogPickerItem>
-      items={items}
-      filter={null}
-      value={null}
-      inputValue={query}
-      onInputValueChange={setQuery}
-      onValueChange={(item) => {
-        if (item) onSelect(item);
-      }}
-      itemToStringLabel={(item) => item.label}
-      autoHighlight
-      inline
-      open
-    >
-      <div {...stylex.props(styles.content)}>
-        <CatalogSearch
-          ref={inputRef}
-          listRef={listRef}
-          placeholder={placeholder}
-          clearLabel={clearLabel}
-          onClear={() => setQuery("")}
-        />
-        <CatalogResults
-          label={label}
-          emptyLabel={emptyLabel}
-          searching={searching}
-          listRef={listRef}
-        />
-      </div>
-    </ComboboxPrimitive.Root>
-  );
-}
-
-export function CatalogPicker({
-  groups,
-  label,
-  placeholder,
-  emptyLabel,
-  clearLabel,
-  onSelect,
-  className,
-  contentClassName,
-  trigger,
-  placement = "bottom end",
-}: CatalogSurfaceProps & { groups: CatalogPickerGroup[] }) {
-  const [open, setOpen] = useState(false);
-  const selection = useRef<{
-    active: boolean;
-    deliver: (() => void) | undefined;
-  } | null>(null);
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
-        if (nextOpen) selection.current = null;
-      }}
-      onOpenChangeComplete={(open) => {
-        if (open) return;
-        // Keep the selection marker: Base UI may settle focus after this delivery.
-        const select = selection.current?.deliver;
-        if (selection.current) selection.current.deliver = undefined;
-        select?.();
-      }}
-    >
-      {catalogTrigger(trigger, label, className)}
-
-      <Popover.Content
-        aria-label={label}
-        finalFocus={() => selection.current?.active ?? true}
-        placement={placement}
-        offset={6}
-        className={clsx(
-          stylex.props(MENU_SURFACE.content, styles.popup, styles.stackedPopup)
-            .className,
-          contentClassName,
-        )}
-      >
-        <CatalogList
-          groups={groups}
-          label={label}
-          placeholder={placeholder}
-          emptyLabel={emptyLabel}
-          clearLabel={clearLabel}
-          onSelect={(item) => {
-            selection.current = {
-              active: item.active === true,
-              deliver: () => onSelect(item),
-            };
-            setOpen(false);
-          }}
-        />
-      </Popover.Content>
-    </Popover>
   );
 }
 

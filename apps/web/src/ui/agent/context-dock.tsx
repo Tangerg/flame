@@ -154,10 +154,12 @@ const styles = stylex.create({
     position: "relative",
     display: "flex",
     height: "var(--dock-tab-height)",
-    minWidth: 0,
-    // The full row must fit between the strip's two overflow fades.
-    maxInlineSize: "calc(100cqi - 2 * var(--dock-tab-edge))",
+    // Long names give way before the strip scrolls. A short name keeps its own width.
+    flexBasis: "calc(var(--dock-tab-inset) * 2 + var(--icon-sm) + var(--spacing) + 4 * var(--fs-ui-sm))",
+    flexGrow: 1,
     flexShrink: 0,
+    minWidth: 0,
+    maxWidth: "max-content",
     alignItems: "center",
     borderRadius: "var(--dock-tab-radius)",
     outline: { ":has(> [role=tab]:focus-visible)": "var(--focus-ring)" },
@@ -195,7 +197,7 @@ const styles = stylex.create({
     display: "inline-flex",
     height: "100%",
     minWidth: 0,
-    maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 40))",
+    maxWidth: "calc(var(--spacing) * 44)",
     alignItems: "center",
     gap: space.s1,
     borderRadius: "inherit",
@@ -207,7 +209,7 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     color: "inherit",
   },
-  qualifiedFile: { maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 48))" },
+  qualifiedFile: { maxWidth: "calc(var(--spacing) * 52)" },
   fileName: { flexShrink: 0, maxWidth: "60%" },
   fileDirectory: { minWidth: 0, color: color.muted, fontWeight: weight.regular },
   tabAction: {
@@ -384,8 +386,13 @@ function reflectDockTabOverflow(element: HTMLElement): void {
   element.toggleAttribute("data-overflow-end", maxScrollLeft - element.scrollLeft > 1);
 }
 
-function activeDockTab(strip: HTMLElement) {
-  return strip.querySelector<HTMLElement>('[data-dock-tab-row][data-active] [role="tab"]');
+/** The current tab of the Dock that holds the element. */
+export function activeDockTab(element: HTMLElement | null) {
+  return (
+    element
+      ?.closest(".agent-context-dock")
+      ?.querySelector<HTMLElement>('[data-dock-tab-row][data-active] [role="tab"]') ?? null
+  );
 }
 
 function keepActiveDockTabInsideFade(element: HTMLElement): void {
@@ -524,12 +531,11 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
     action();
   };
   return (
-    // Keep the focus recovery owner while closing the last tab reveals the directory.
+    // The strip keeps the focus of a closed tab until the Dock settles on the next one.
     <div
       ref={rootRef}
       tabIndex={-1}
       hidden={tabs.length === 0}
-      data-single={tabs.length === 1 ? "" : undefined}
       className={tabs.length ? "agent-dock-tabs" : undefined}
     >
       <span role="status" aria-live="polite" className="sr-only">

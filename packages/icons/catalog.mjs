@@ -193,6 +193,13 @@ export const families = [
     tags: [],
   },
   {
+    name: "minimize",
+    component: "Minimize",
+    label: "Minimize",
+    group: "Navigation",
+    tags: ["restore", "shrink"],
+  },
+  {
     name: "fit-to-view",
     component: "FitToView",
     label: "Fit to View",

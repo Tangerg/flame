@@ -1,7 +1,7 @@
 export const ko: Record<string, string> = {
   "worktree.open": "변경 사항 보기({{count}})",
   "worktree.files_other": "파일 {{count}}개",
-  "panel.title": "작업 공간 diff",
+  "panel.title": "변경 사항",
   refresh: "새로 고침",
   "scope.label": "비교 범위",
   "read.failedShort": "읽기 실패",

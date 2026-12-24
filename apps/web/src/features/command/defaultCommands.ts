@@ -16,7 +16,7 @@ import {
   closeWorkspaceView,
   toggleWorkspaceDock,
   toggleWorkspaceSidebar,
-  WORKSPACE_DOCK_CATALOG,
+  WORKSPACE_DOCK_LAUNCHER,
 } from "@/features/workspace/public/navigation";
 import { definePlugin } from "@/extensions/definePlugin";
 
@@ -127,13 +127,13 @@ function prepareFocusedClose(
   if (surface.dataset.workbenchClose === "conversation") {
     if (!session) return null;
     close = () => agentAccess.closeActiveAgentSession();
-  } else if (view) {
+  } else if (view && !workspace.dock().filling) {
     close = () => closeWorkspaceView(workspaceAccess, view);
   } else {
     if (!dock) return null;
     const tab = origin.closest<HTMLElement>("[data-dock-tab-row]")?.dataset.dockTabRow ?? dock;
     close = () => {
-      if (tab === WORKSPACE_DOCK_CATALOG) workspace.collapseDock();
+      if (tab === WORKSPACE_DOCK_LAUNCHER) workspace.collapseDock();
       else if (workspace.dock().tabs.some(({ viewId }) => viewId === tab)) {
         handoffFocus(origin, surface);
         workspace.closeDockView(tab);

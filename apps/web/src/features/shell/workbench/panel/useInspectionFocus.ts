@@ -5,15 +5,15 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { handoffFocus, isConcealed, isImeKey } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
+import { activeDockTab } from "@/ui/agent/index";
 import { readTranscriptSource } from "@/ui/agent/transcript-source";
 import {
-  closeWorkspaceView,
   collapseWorkspaceDock,
   resolveInspectionReturn,
   returnFromWorkspaceInspection,
   selectWorkspaceChat,
   useWorkspaceSubagentRunId,
-  WORKSPACE_DOCK_CATALOG,
+  WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { type WorkspaceInspection } from "@/features/workspace/public/navigation";
@@ -67,6 +67,7 @@ export function useInspectionFocus({
   mainViewId,
   workspaceFullPaneViewId,
   dockViewId,
+  dockFills,
   workspaceDockVisible,
   dockAvailable,
 }: {
@@ -75,6 +76,7 @@ export function useInspectionFocus({
   mainViewId: string | null;
   workspaceFullPaneViewId: string | null;
   dockViewId: string | null;
+  dockFills: boolean;
   workspaceDockVisible: boolean;
   dockAvailable: boolean;
 }) {
@@ -88,10 +90,9 @@ export function useInspectionFocus({
   const settingsOpen = mainViewId === WORKSPACE_SETTINGS_VIEW;
   const fullPaneViewId = settingsOpen ? WORKSPACE_SETTINGS_VIEW : workspaceFullPaneViewId;
   const dockVisible = !settingsOpen && workspaceDockVisible;
-  const fullDock = mainViewId === null && fullPaneViewId !== null && fullPaneViewId === dockViewId;
   const materialViewId = workspaceFullPaneViewId ?? (workspaceDockVisible ? dockViewId : null);
   const presentedViewId = settingsOpen ? WORKSPACE_SETTINGS_VIEW : materialViewId;
-  const showingCatalog = presentedViewId === WORKSPACE_DOCK_CATALOG;
+  const showingLauncher = presentedViewId === WORKSPACE_DOCK_LAUNCHER;
 
   const subagentRunId = useWorkspaceSubagentRunId();
   const delivered = useRef<WorkspaceInspection | null>(null);
@@ -100,21 +101,15 @@ export function useInspectionFocus({
   const workspaceLayerRef = useRef<HTMLDivElement>(null);
   const settingsLayerRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLElement>(null);
-  const catalogSearchRef = useRef<HTMLInputElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const mainViewRef = useRef<HTMLDivElement>(null);
   const presentationRef = fullPaneViewId ? mainViewRef : dockVisible ? dockRef : conversationRef;
-  const dockFallbackFocus = () => {
-    const search = catalogSearchRef.current;
-    return search?.checkVisibility({ visibilityProperty: true }) && !isConcealed(search)
-      ? search
-      : dockRef.current;
-  };
   const previousPresentation = useRef({
     conversationKey,
     fullPaneViewId: null as string | null,
     dockVisible,
-    showingCatalog,
+    showingLauncher,
   });
   const composerRequest = useRef<ComposerRequest | null>(null);
   const [composerRender, setComposerRender] = useState<symbol | null>(null);
@@ -188,7 +183,7 @@ export function useInspectionFocus({
       return;
     }
     const material = fullPaneViewId !== null ? mainViewRef.current : dockVisible && dockRef.current;
-    const openingCatalog = inspection.viewId === WORKSPACE_DOCK_CATALOG;
+    const openingLauncher = inspection.viewId === WORKSPACE_DOCK_LAUNCHER;
     const isDockInspection = mainViewId === null && dockViewId === inspection.viewId;
     const isMainInspection = mainViewId === inspection.viewId;
     if (
@@ -198,7 +193,7 @@ export function useInspectionFocus({
     )
       return;
     delivered.current = inspection;
-    const target = openingCatalog ? (catalogSearchRef.current ?? material) : material;
+    const target = openingLauncher ? (launcherRef.current ?? material) : material;
     const doc = target.ownerDocument;
     const active = doc.activeElement;
     if (active === inspection.activeElement || active === doc.body) {
@@ -258,19 +253,20 @@ export function useInspectionFocus({
 
   useLayoutEffect(() => {
     const previous = previousPresentation.current;
-    previousPresentation.current = { conversationKey, fullPaneViewId, dockVisible, showingCatalog };
+    previousPresentation.current = { conversationKey, fullPaneViewId, dockVisible, showingLauncher };
     const settingsReturning = settingsReturningRef.current;
     settingsReturningRef.current = null;
-    const enteringCatalog = showingCatalog && !previous.showingCatalog;
+    const launcherMoved = showingLauncher !== previous.showingLauncher;
     if (
-      (!enteringCatalog &&
+      (!launcherMoved &&
         previous.conversationKey === conversationKey &&
         previous.fullPaneViewId === fullPaneViewId &&
         (dockVisible || !previous.dockVisible)) ||
       returningRef.current
     )
       return;
-    const target = (showingCatalog ? catalogSearchRef.current : null) ?? presentationRef.current;
+    const dockTarget = showingLauncher ? launcherRef.current : activeDockTab(dockRef.current);
+    const target = (launcherMoved ? dockTarget : null) ?? presentationRef.current;
     if (!target) return;
     const doc = target.ownerDocument;
     const active = doc.activeElement;
@@ -288,16 +284,17 @@ export function useInspectionFocus({
     if (active?.closest(`[${fileBrowserCompanionAttribute}]`) && !isConcealed(active)) return;
     // A presentation change hides owned content before WebKit settles focus:
     // Settings covers the workspace, including the header outside the two panes.
-    // Other full-pane routes hide the conversation and Dock. Collapsing the
-    // Dock hides it in place, and revealing it hides nothing.
+    // Other full-pane routes hide the conversation and the Dock's chrome, which a
+    // Dock that fills the workspace keeps. Collapsing the Dock hides it in place,
+    // and revealing it hides nothing.
     const hiddenPanes =
       fullPaneViewId === WORKSPACE_SETTINGS_VIEW
         ? [workspaceLayerRef.current]
-        : fullPaneViewId !== null
-          ? [settingsLayerRef.current, conversationRef.current, dockRef.current]
-          : dockVisible
-            ? [settingsLayerRef.current]
-            : [settingsLayerRef.current, dockRef.current];
+        : [
+            settingsLayerRef.current,
+            fullPaneViewId !== null && conversationRef.current,
+            !dockFills && !(fullPaneViewId === null && dockVisible) && dockRef.current,
+          ].filter((pane) => pane instanceof HTMLElement);
     // Settings also conceals the sidebar, which sits outside the workspace layer.
     const enteringSettings =
       fullPaneViewId === WORKSPACE_SETTINGS_VIEW &&
@@ -309,12 +306,12 @@ export function useInspectionFocus({
     if (
       active === doc.body ||
       (previous.fullPaneViewId === null && active === dockRef.current) ||
-      (enteringCatalog && active && dockRef.current?.contains(active) && isConcealed(active)) ||
+      (launcherMoved && active && dockRef.current?.contains(active) && isConcealed(active)) ||
       hiddenOrigin
     ) {
       target.focus({ preventScroll: true });
     }
-  }, [conversationKey, fullPaneViewId, dockVisible, showingCatalog, presentationRef]);
+  }, [conversationKey, fullPaneViewId, dockFills, dockVisible, showingLauncher, presentationRef]);
 
   // Settings keeps the underlying controls mounted so its captured focus can return.
   const inspectionReturn =
@@ -351,7 +348,10 @@ export function useInspectionFocus({
       source !== "reference" ||
       !workspaceAccess.navigation.resumeChatFromMaterial(dockAvailable)
     ) {
-      selectWorkspaceChat(workspaceAccess, fullDock ? "hide-dock" : "preserve-dock");
+      selectWorkspaceChat(
+        workspaceAccess,
+        dockFills && mainViewId === null ? "hide-dock" : "preserve-dock",
+      );
     }
     const request: ComposerRequest = {
       completion: Symbol(),
@@ -364,15 +364,15 @@ export function useInspectionFocus({
     composerRequest.current = request;
     setComposerRender(request.completion);
   };
+  const { navigation } = workspaceAccess;
+  const besideConversation =
+    dockFills && dockAvailable ? navigation.fillWithDock.bind(navigation, false) : undefined;
   const leaveMaterial =
+    besideConversation ??
     returnToTaskSource ??
     inspectionReturn?.onReturn ??
-    (showingCatalog || fullDock
-      ? () => {
-          if (mainViewId === WORKSPACE_DOCK_CATALOG)
-            closeWorkspaceView(workspaceAccess, WORKSPACE_DOCK_CATALOG);
-          else collapseWorkspaceDock(workspaceAccess);
-        }
+    (showingLauncher || dockFills
+      ? collapseWorkspaceDock.bind(null, workspaceAccess)
       : undefined);
   const onMaterialKeyDown =
     !settingsOpen && leaveMaterial
@@ -394,8 +394,7 @@ export function useInspectionFocus({
     workspaceLayerRef,
     settingsLayerRef,
     dockRef,
-    catalogSearchRef,
-    dockFallbackFocus,
+    launcherRef,
     conversationRef,
     mainViewRef,
     presentationRef,

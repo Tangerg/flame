@@ -51,7 +51,7 @@ import { Usage } from "../../../../plugins/usage/component/component";
 import { Memory } from "../../../../plugins/memory/component/component";
 import { createElement, useMemo } from "react";
 import { createBrowserHost } from "@/platform/browserHost";
-import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
+import { WORKSPACE_DOCK_LAUNCHER } from "@/features/workspace/public/navigation";
 import { splitFilePath } from "@/lib/path";
 import appearanceSettings from "@/features/settings/appearance";
 import approvalsSettings from "@/features/approvals/index";
@@ -789,15 +789,15 @@ export function visualWorkspaceRuntime(
 
 // Each workspace state opens the file its scenario reads, or none.
 function visualFileViewer(state: VisualWorkspaceState) {
-  if (state === "dock-files" || state === "dock-catalog") return null;
+  if (state === "dock-files" || state === "dock-launcher") return null;
   if (state === "dock-file-error") return { path: "README.md", line: 0 };
   if (state === "dock-file-unsupported") return { path: UNSUPPORTED_IMAGE.path, line: 0 };
   return { path: ACTIVE_DIFF_FILE, line: 6 };
 }
 
-// The review scenario gives the dock its wider share; the catalog keeps the default layout.
+// The review scenario gives the dock its wider share; the launcher keeps the default layout.
 function visualDockLayout(state: VisualWorkspaceState) {
-  if (state === "dock-catalog") return null;
+  if (state === "dock-launcher") return null;
   const dock = state === "dock-review" ? VISUAL_REVIEW_DOCK_WIDTH_RATIO : VISUAL_DOCK_WIDTH_RATIO;
   return { dock: dock * 100, conversation: (1 - dock) * 100 };
 }
@@ -834,15 +834,15 @@ export async function installVisualWorkspaceFixture(
   );
 
   const dockViewId =
-    state === "dock-catalog"
-      ? WORKSPACE_DOCK_CATALOG
+    state === "dock-launcher"
+      ? WORKSPACE_DOCK_LAUNCHER
       : (DOCK_VIEW_BY_STATE[state] ?? "package:visual:diff");
   const fileViewer = visualFileViewer(state);
   visual.workspace.dock.store.setState({
     activeSessionScopeId: VISUAL_SESSION_ID,
     inactiveSessions: new Map(),
     dockTabs:
-      state === "dock-catalog"
+      state === "dock-launcher"
         ? []
         : [
             ...(OPENED_BY_ITS_OWN_STATE.has(dockViewId) ? [dockViewId] : []),
@@ -851,7 +851,7 @@ export async function installVisualWorkspaceFixture(
             "package:visual:diff",
             "package:visual:trajectory",
           ].map((viewId) => ({ viewId })),
-    lastViewId: state === "dock-catalog" ? null : dockViewId,
+    lastViewId: state === "dock-launcher" ? null : dockViewId,
     fileFocus: WorkspaceFileFocus.empty().moveTo(ACTIVE_DIFF_FILE),
     fileReaders: new Map(),
     memory: { expandedDirs: [], lastFilePath: null },

@@ -12,7 +12,6 @@ import {
   useCallback,
   useImperativeHandle,
   useLayoutEffect,
-  useRef,
   useState,
   type Ref,
 } from "react";
@@ -43,11 +42,11 @@ import {
   useActiveWorkspaceViewId,
   useWorkspaceDock,
   useWorkspaceInspection,
-  WORKSPACE_DOCK_CATALOG,
+  WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
-import { contextDockDestinationGroups } from "@/features/workspace/public/contextDockCatalog";
 import {
+  dockOffers,
   offeredViews,
   WORKSPACE_VIEW,
   type WorkspaceViewDisplayTitle,
@@ -60,6 +59,7 @@ import { useT } from "@/lib/i18n/index";
 import { fileIconName } from "@/ui/icons/fileIcon";
 import {
   CONVERSATION_READING_MIN_PX,
+  DOCK_DEFAULT_PX,
   fitDockAllocation,
 } from "@/features/shell/workbench/panel/shellGeometry";
 import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspectionFocus";
@@ -68,9 +68,9 @@ import {
   workspaceFileViewTitles,
 } from "@/features/shell/workbench/panel/useWorkspaceViewTitles";
 import {
-  CATALOG_VIEW_TITLE,
   applyComposerReadingLimit,
   returnAction,
+  returnsWithinTab,
   workspacePresentation,
 } from "@/features/shell/workbench/panel/workspacePresentation";
 import {
@@ -78,11 +78,7 @@ import {
   FullPaneHeader,
   paneStyles,
 } from "@/features/shell/workbench/panel/ConversationPane";
-import {
-  DockHeader,
-  type OpenDockPanel,
-  WorkspaceViewPicker,
-} from "@/features/shell/workbench/panel/DockHeader";
+import { DockHeader } from "@/features/shell/workbench/panel/DockHeader";
 import { WorkspaceViewStack } from "@/features/shell/workbench/panel/WorkspaceViewStack";
 import {
   TASK_OVERVIEW_ID,
@@ -122,45 +118,41 @@ const styles = stylex.create({
 
 // Capacity commits can resize body portals and start ancestor observers, so the row
 // publishes its allocation from animation frames before ResizeObserver delivery.
-function useDockAllocation(contentMinimum: number | undefined) {
+function useDockAllocation() {
   const [allocation, setAllocation] = useState<number | null>();
-  const dockRowRef = useCallback(
-    (row: HTMLDivElement | null) => {
-      if (!row) return;
-      const view = row.ownerDocument.defaultView!;
-      const measure = () =>
-        fitDockAllocation(
-          row.getBoundingClientRect().width,
-          Number.parseFloat(view.getComputedStyle(row).columnGap),
-          contentMinimum,
-        );
-      let current = measure();
-      let frame = 0;
-      let retired = false;
-      setAllocation(current);
-      const sample = () => {
-        if (retired) return;
-        frame = 0;
-        const next = measure();
-        if (next !== current) {
-          const capacityChanged = (next === null) !== (current === null);
-          current = next;
-          if (capacityChanged) {
-            flushSync(() => setAllocation(next));
-          } else {
-            setAllocation(next);
-          }
+  const dockRowRef = useCallback((row: HTMLDivElement | null) => {
+    if (!row) return;
+    const view = row.ownerDocument.defaultView!;
+    const measure = () =>
+      fitDockAllocation(
+        row.getBoundingClientRect().width,
+        Number.parseFloat(view.getComputedStyle(row).columnGap),
+      );
+    let current = measure();
+    let frame = 0;
+    let retired = false;
+    setAllocation(current);
+    const sample = () => {
+      if (retired) return;
+      frame = 0;
+      const next = measure();
+      if (next !== current) {
+        const capacityChanged = (next === null) !== (current === null);
+        current = next;
+        if (capacityChanged) {
+          flushSync(() => setAllocation(next));
+        } else {
+          setAllocation(next);
         }
-        if (!retired) frame = view.requestAnimationFrame(sample);
-      };
-      frame = view.requestAnimationFrame(sample);
-      return () => {
-        retired = true;
-        view.cancelAnimationFrame(frame);
-      };
-    },
-    [contentMinimum],
-  );
+      }
+      if (!retired) frame = view.requestAnimationFrame(sample);
+    };
+    frame = view.requestAnimationFrame(sample);
+    return () => {
+      retired = true;
+      view.cancelAnimationFrame(frame);
+    };
+  }, []);
   return [allocation, dockRowRef] as const;
 }
 
@@ -232,7 +224,6 @@ function StartFolderSession({ folder }: { folder: WorkspaceFolderVisit }) {
 
 export function ChatPanel({ ref }: Props) {
   const dockShortcut = useCommandShortcutLabel("view.toggle-dock");
-  const pickerRef = useRef<HTMLButtonElement>(null);
   const composerAccess = useComposer();
   const workspaceAccess = useWorkspace();
   const folderVisit = workspaceAccess.navigation.useFolderVisit();
@@ -269,25 +260,23 @@ export function ChatPanel({ ref }: Props) {
     }
   }
   const viewDocks = (id: string) => viewsById.get(id)?.dock !== undefined;
-  const materialViewId = workspaceMainViewId ?? dock.activeViewId;
-  const contentMinimum =
-    materialViewId !== null ? viewsById.get(materialViewId)?.dock?.minInlineSize : undefined;
-  const [dockAllocation, dockRowRef] = useDockAllocation(contentMinimum);
+  const [dockAllocation, dockRowRef] = useDockAllocation();
   const dockAvailable = typeof dockAllocation === "number";
 
   const {
     settingsMounted,
     dockVisible,
+    dockFills,
     fullPaneViewId,
     presentation,
     presentedViewId,
     panelLayout,
-    dockChromeVisible,
-    dockToggleShown,
+    resizable,
+    dockHeaderShown,
+    dockControlShown,
     dockTabValue,
     viewsReady,
     dockAddressable,
-    openViewIds,
     mountedViewIds,
   } = workspacePresentation({
     dock,
@@ -301,8 +290,7 @@ export function ChatPanel({ ref }: Props) {
     workspaceLayerRef,
     settingsLayerRef,
     dockRef,
-    catalogSearchRef,
-    dockFallbackFocus,
+    launcherRef,
     conversationRef,
     mainViewRef,
     presentationRef,
@@ -316,6 +304,7 @@ export function ChatPanel({ ref }: Props) {
     mainViewId: activeMainView,
     workspaceFullPaneViewId: fullPaneViewId,
     dockViewId: dock.activeViewId,
+    dockFills,
     workspaceDockVisible: dockVisible,
     dockAvailable,
   });
@@ -339,7 +328,7 @@ export function ChatPanel({ ref }: Props) {
     (id) => issues.get(id)?.title,
   );
   const viewTitle = (id: string) => displayTitle(id)?.label;
-  const catalog = contextDockDestinationGroups(offeredViews(views, activeSessionId), displayTitle);
+  const offers = dockOffers(offeredViews(views, activeSessionId), displayTitle);
   const materialReturn = returnToTaskSource
     ? { label: t("dock.action.returnToTask"), onReturn: returnToTaskSource }
     : returnAction(t, inspectionReturn, dock.tabs, viewTitle);
@@ -347,23 +336,10 @@ export function ChatPanel({ ref }: Props) {
   const isViewLoading = (id: string) =>
     issues.get(id)?.kind === "checking" && phase !== "reconnecting" && phase !== "unavailable";
   const describePanel = (id: string): WorkspaceViewDisplayTitle =>
-    id === WORKSPACE_DOCK_CATALOG
-      ? { label: t(CATALOG_VIEW_TITLE) }
-      : (displayTitle(id) ?? {
-          label: t(
-            isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title",
-          ),
-        });
+    displayTitle(id) ?? {
+      label: t(isViewLoading(id) ? "common.loading" : "workspace.view.unavailable.title"),
+    };
   const panelTitle = (id: string) => describePanel(id).label;
-
-  const openPanels = new Map<string, OpenDockPanel>();
-  for (const id of openViewIds) {
-    if (id === WORKSPACE_DOCK_CATALOG) continue;
-    openPanels.set(id, {
-      label: panelTitle(id),
-      filePath: dock.fileReaders.get(id)?.viewer.intent.path,
-    });
-  }
   const dockTabs = useDockTabs(
     dock.tabs,
     viewsById,
@@ -390,35 +366,25 @@ export function ChatPanel({ ref }: Props) {
           aria-hidden={settingsOpen || undefined}
           {...stylex.props(sh.paneNarrow, settingsOpen && paneStyles.inactiveView)}
         >
-          {fullPaneViewId !== null && (
+          {fullPaneViewId !== null && !dockFills && (
             <FullPaneHeader
               viewId={fullPaneViewId}
               title={folderName ?? panelTitle(fullPaneViewId)}
               titleHint={folder?.cwd}
               dockAvailable={
-                folderVisit === null &&
-                dockAvailable &&
-                (fullPaneViewId === WORKSPACE_DOCK_CATALOG || viewDocks(fullPaneViewId))
+                folderVisit === null && dockAvailable && viewDocks(fullPaneViewId)
               }
               returnAction={materialReturn}
               onKeyDown={onMaterialKeyDown}
             >
               {folder && <StartFolderSession folder={folder} />}
-              {folderVisit === null && viewDocks(fullPaneViewId) && (
-                <WorkspaceViewPicker
-                  triggerRef={pickerRef}
-                  key={conversationKey}
-                  groups={catalog}
-                  openPanels={openPanels}
-                  activeViewId={fullPaneViewId}
-                  onSelect={(id, origin) =>
-                    workspaceAccess.navigation.openView(id, { origin, placement: "main" })
-                  }
-                />
-              )}
             </FullPaneHeader>
           )}
-          <AgentDockRow ref={dockRowRef} open={dockVisible} presentation={presentation}>
+          <AgentDockRow
+            ref={dockRowRef}
+            open={dockVisible || dockFills}
+            presentation={presentation}
+          >
             <Group
               orientation="horizontal"
               defaultLayout={initialDockLayout}
@@ -440,14 +406,20 @@ export function ChatPanel({ ref }: Props) {
                 <ConversationPane
                   ref={conversationRef}
                   hidden={presentation === "main"}
+                  belowHeader={!dockFills}
                   fullWidth={!dockVisible}
                   fallbackFocus={presentationRef}
                   ready={conversationReady}
                   sessionId={activeSessionId}
                 />
               </Panel>
-              {dockChromeVisible && <AgentDockSeparator label={t("dock.action.resize")} />}
-              <Panel id="dock" defaultSize="36%" style={{ overflow: "clip" }} {...panelSizes.dock}>
+              {resizable && <AgentDockSeparator label={t("dock.action.resize")} />}
+              <Panel
+                id="dock"
+                defaultSize={DOCK_DEFAULT_PX}
+                style={{ overflow: "clip" }}
+                {...panelSizes.dock}
+              >
                 {viewsReady && (
                   <Fragment key={conversationKey}>
                     <AgentContextDock
@@ -457,13 +429,14 @@ export function ChatPanel({ ref }: Props) {
                       }}
                       ref={dockRef}
                       inert={panelLayout === "closed"}
-                      {...(presentation === "main"
+                      {...(presentation === "main" && !dockFills
                         ? { role: "presentation" }
                         : {
                             tabIndex: -1,
-                            "aria-label": dock.activeViewId
-                              ? panelTitle(dock.activeViewId)
-                              : t("dock.tabs.label"),
+                            "aria-label":
+                              dock.activeViewId && dock.activeViewId !== WORKSPACE_DOCK_LAUNCHER
+                                ? panelTitle(dock.activeViewId)
+                                : t("dock.tabs.label"),
                           })}
                       data-focus-inset=""
                       data-workbench-close={
@@ -471,33 +444,35 @@ export function ChatPanel({ ref }: Props) {
                       }
                       onKeyDown={onMaterialKeyDown}
                     >
-                      {dockChromeVisible && presentedViewId !== null && (
-                        <div className="agent-dock-header">
-                          <DockHeader
-                            activeViewId={presentedViewId}
-                            tabs={dockTabs}
-                            groups={catalog}
-                            openPanels={openPanels}
-                            fallbackFocus={dockFallbackFocus}
-                            returnAction={materialReturn}
-                          />
-                        </div>
+                      {dockHeaderShown && (
+                        <DockHeader
+                          tabs={dockTabs}
+                          offers={offers}
+                          filling={dockFills}
+                          canFill={dockAvailable && dock.tabs.length > 0}
+                          fallbackFocus={() => conversationRef.current}
+                          returnAction={
+                            returnToTaskSource || returnsWithinTab(inspectionReturn, dock.tabs)
+                              ? materialReturn
+                              : undefined
+                          }
+                        />
                       )}
                       <WorkspaceViewStack
                         presentation={presentation}
+                        tabbed={dockFills || presentation === "dock"}
                         shown={presentation === "main" || dockVisible}
                         presentedViewId={presentedViewId}
                         addressable={dockAddressable}
                         mountedViewIds={mountedViewIds}
                         mainViewRef={settingsOpen ? undefined : mainViewRef}
-                        catalogSearchRef={catalogSearchRef}
+                        launcherRef={launcherRef}
                         presentationRef={presentationRef}
-                        catalog={catalog}
+                        offers={offers}
                         viewsById={viewsById}
                         fileViewIds={new Set(["file", ...dock.fileReaders.keys()])}
                         viewTitle={panelTitle}
                         issues={issues}
-                        openPanels={openPanels}
                         folderVisit={folderVisit}
                       />
                     </AgentContextDock>
@@ -505,7 +480,7 @@ export function ChatPanel({ ref }: Props) {
                 )}
               </Panel>
             </Group>
-            {dockToggleShown && (
+            {dockControlShown && (
               <div className="agent-dock-control">
                 {activeSessionId && (
                   <TaskOverviewAction
@@ -517,7 +492,7 @@ export function ChatPanel({ ref }: Props) {
                   />
                 )}
                 <AgentDockToggle
-                  open={dockVisible}
+                  open={dockVisible || dockFills}
                   shortcut={dockShortcut}
                   onToggle={(origin) =>
                     toggleWorkspaceDock(
@@ -526,7 +501,7 @@ export function ChatPanel({ ref }: Props) {
                       dockAvailable ? "dock" : "when-narrow",
                     )
                   }
-                  showLabel={dockAvailable ? t("dock.action.show") : t("dock.action.openFull")}
+                  showLabel={t("dock.action.show")}
                   hideLabel={t("dock.action.hide")}
                 />
               </div>

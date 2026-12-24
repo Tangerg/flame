@@ -21,7 +21,7 @@ import { useContentVisible, Alert, Icon, Button } from "@flame/ui";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { RealmError } from "@frame/runtime/browser";
-import { FailureDetails } from "@/ui/index";
+import { FailureDetails, SkeletonText } from "@/ui/index";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import {
   type CapturedFile,
@@ -152,16 +152,28 @@ export class ComponentBoundary extends Component<
   }
 }
 
-export function ComponentLoading() {
-  const t = useT();
-  return <p role="status">{t("packages.module.loading")}</p>;
-}
-
-const recoveryStyles = stylex.create({
+const placeholderStyles = stylex.create({
   notice: { display: "flex", flexDirection: "column", gap: layout.contentGap },
   compact: { paddingInline: layout.compactGutter, paddingBlock: layout.compactGutter },
   page: { paddingBlock: space.s4 },
 });
+
+/** The host's gutters, for what stands in while the component draws nothing itself. */
+function useHostGutters() {
+  const density = usePanelHostDensity();
+  if (density === "compact") return placeholderStyles.compact;
+  return density === "page" && [readingColumn.box, readingColumn.gutter, placeholderStyles.page];
+}
+
+export function ComponentLoading() {
+  const t = useT();
+  const gutters = useHostGutters();
+  return (
+    <div {...stylex.props(gutters)}>
+      <SkeletonText label={t("common.loading")} />
+    </div>
+  );
+}
 
 function ComponentRecovery({
   failure,
@@ -171,7 +183,7 @@ function ComponentRecovery({
   reload?: () => Promise<void>;
 }) {
   const t = useT();
-  const density = usePanelHostDensity();
+  const gutters = useHostGutters();
   const visible = useContentVisible();
   const runtimeStore = useRuntimeGeneration()?.storeNamespace;
   const [pending, setPending] = useState(false);
@@ -197,11 +209,7 @@ function ComponentRecovery({
   return (
     <div
       data-slot={reloadRequired && visible && reload ? "installed-component-reload" : undefined}
-      {...stylex.props(
-        recoveryStyles.notice,
-        density === "compact" && recoveryStyles.compact,
-        density === "page" && [readingColumn.box, readingColumn.gutter, recoveryStyles.page],
-      )}
+      {...stylex.props(placeholderStyles.notice, gutters)}
     >
       <Alert
         role={reloadWarning ? "status" : "alert"}

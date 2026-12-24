@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ComponentScope, PluginClientComponent, ReleaseID } from "@flame/runtime-client/wire";
-import { useLocale, type Label, type MessageKey, labelText } from "@/lib/i18n/index";
+import { useLocale, type Label, labelText } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { type ComponentType, type ReactNode } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
@@ -25,8 +25,6 @@ export interface WorkspaceFileRendererSpec {
   component: ComponentType<WorkspaceFileRendererProps>;
 }
 
-export type ContextDockGroupId = "outputs" | "files" | "activity" | "environment";
-
 export interface WorkspaceViewSpec {
   release?: ReleaseID;
   material?: string;
@@ -38,10 +36,9 @@ export interface WorkspaceViewSpec {
   order?: number;
   dock?: {
     defaultPlacement: "dock" | "main";
-    minInlineSize?: number;
-    group?: ContextDockGroupId;
     icon?: IconName;
-    searchHint?: MessageKey;
+    /** How the Dock offers the view, in the views' order. Others open from elsewhere. */
+    offer?: "everyday" | "occasional";
     restoreDockOnReturn?: true;
   };
   target?: ComponentScope | "project";
@@ -49,43 +46,22 @@ export interface WorkspaceViewSpec {
 }
 
 type DockPlacement = NonNullable<WorkspaceViewSpec["dock"]>;
-const fileReader = { defaultPlacement: "dock", group: "files" } satisfies DockPlacement;
-const environmentPanel = { defaultPlacement: "main", group: "environment" } satisfies DockPlacement;
+const everyday = { defaultPlacement: "dock", offer: "everyday" } satisfies DockPlacement;
+const occasional = { defaultPlacement: "dock", offer: "occasional" } satisfies DockPlacement;
+const report = { defaultPlacement: "main", offer: "occasional" } satisfies DockPlacement;
 
-const dockByMaterial = new Map<string, DockPlacement>([
-  ["files", { ...fileReader, icon: "folder" }],
-  ["worktrees", { ...fileReader, icon: "git-branch" }],
-  ["computer-control", { ...fileReader, icon: "monitor" }],
-  ["terminal", { ...fileReader, icon: "terminal" }],
-  ["browser", { ...fileReader, icon: "web-window" }],
-  ["trajectory", { defaultPlacement: "dock", group: "activity", icon: "activity" }],
-  [
-    "diff",
-    {
-      ...fileReader,
-      icon: "file-diff",
-      minInlineSize: 600,
-      searchHint: "contextDock.destination.diff",
-    },
-  ],
-  [
-    "document",
-    { defaultPlacement: "dock", group: "outputs", icon: "file-output", minInlineSize: 560 },
-  ],
-  [
-    "diagnostics",
-    { ...environmentPanel, icon: "bug", searchHint: "contextDock.destination.diagnostics" },
-  ],
-  ["usage", { ...environmentPanel, icon: "chart", searchHint: "contextDock.destination.reports" }],
-  [
-    "usage-live",
-    {
-      defaultPlacement: "dock",
-      group: "environment",
-      icon: "gauge",
-      searchHint: "contextDock.destination.usage",
-    },
-  ],
+const dockByMaterial = new Map<string, Required<Pick<WorkspaceViewSpec, "order" | "dock">>>([
+  ["diff", { order: 40, dock: { ...everyday, icon: "file-diff" } }],
+  ["files", { order: 50, dock: { ...everyday, icon: "folder" } }],
+  ["terminal", { order: 60, dock: { ...everyday, icon: "terminal" } }],
+  ["browser", { order: 70, dock: { ...everyday, icon: "web-window" } }],
+  ["document", { order: 90, dock: { ...occasional, icon: "file-output" } }],
+  ["worktrees", { order: 100, dock: { ...occasional, icon: "git-branch" } }],
+  ["trajectory", { order: 110, dock: { ...occasional, icon: "activity" } }],
+  ["computer-control", { order: 120, dock: { ...occasional, icon: "monitor" } }],
+  ["usage-live", { order: 130, dock: { ...occasional, icon: "gauge" } }],
+  ["usage", { order: 140, dock: { ...report, icon: "chart" } }],
+  ["diagnostics", { order: 150, dock: { ...report, icon: "bug" } }],
 ]);
 
 export function workspaceViewDestination({
@@ -94,10 +70,10 @@ export function workspaceViewDestination({
   material,
 }: Pick<PluginClientComponent, "placement" | "scope" | "material">): Pick<
   WorkspaceViewSpec,
-  "target" | "material" | "dock"
+  "target" | "material" | "order" | "dock"
 > {
   if (placement === "projectView") return { target: "project" };
-  return { target: scope, material, dock: material ? dockByMaterial.get(material) : undefined };
+  return { target: scope, material, ...(material ? dockByMaterial.get(material) : undefined) };
 }
 
 /** A view of a Session has nothing to show before one starts. */
@@ -161,6 +137,23 @@ export function describeWorkspaceViews(
       : source;
     return { label: `${label} · ${displaySource}`, unqualified: label, qualifier: displaySource };
   };
+}
+
+export type DockOffers = Record<
+  NonNullable<DockPlacement["offer"]>,
+  { id: string; title: string; icon?: IconName }[]
+>;
+
+export function dockOffers(
+  views: readonly WorkspaceViewSpec[],
+  titleFor: (id: string) => WorkspaceViewDisplayTitle | undefined,
+): DockOffers {
+  const offered = (offer: DockPlacement["offer"]) =>
+    views.flatMap(({ id, dock }) => {
+      const title = dock?.offer === offer ? titleFor(id) : undefined;
+      return title ? [{ id, title: title.label, icon: dock?.icon }] : [];
+    });
+  return { everyday: offered("everyday"), occasional: offered("occasional") };
 }
 
 export function soleFileBrowser(views: Iterable<WorkspaceViewSpec>): WorkspaceViewSpec | undefined {

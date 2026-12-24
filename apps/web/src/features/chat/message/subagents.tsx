@@ -7,9 +7,9 @@ export const subagentsView = definePlugin({
     ctx.contributions.add(WORKSPACE_VIEW, {
       id: "subagents",
       title: "subagents.title",
-      order: 130,
+      order: 80,
       target: "session",
-      dock: { defaultPlacement: "dock", group: "activity", icon: "bot" },
+      dock: { defaultPlacement: "dock", offer: "occasional", icon: "bot" },
       component: lazy(() =>
         import(/* @flame-lazy:workspace */ "@/features/chat/message/ui/SubagentsPanel").then(
           (m) => ({

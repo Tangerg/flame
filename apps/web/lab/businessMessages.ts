@@ -54,11 +54,11 @@ export const businessMessages = {
         en: "Inspect live previews, supporting text and retained reading position.",
       },
     },
-    catalog: {
-      title: { "zh-CN": "面板目录", en: "Panel catalog" },
+    launcher: {
+      title: { "zh-CN": "空面板", en: "Empty Dock" },
       summary: {
-        "zh-CN": "搜索与选择生产目录组件中的本地条目。",
-        en: "Search and select local entries in the production catalog component.",
+        "zh-CN": "用鼠标或方向键选择一个本地面板。",
+        en: "Pick a local panel with the pointer or the arrow keys.",
       },
     },
     data: {
@@ -230,12 +230,10 @@ export const businessMessages = {
       "zh-CN": "检查附件后继续编辑这份草稿。",
       en: "Keep this draft while reviewing attachments.",
     },
-    catalog: { "zh-CN": "浏览面板", en: "Browse panels" },
-    search: { "zh-CN": "搜索面板…", en: "Search panels…" },
-    noMatches: { "zh-CN": "没有匹配的面板", en: "No matching panels" },
-    clear: { "zh-CN": "清空搜索", en: "Clear search" },
+    launcher: { "zh-CN": "打开面板", en: "Open a panel" },
+    more: { "zh-CN": "更多", en: "More" },
     files: { "zh-CN": "文件", en: "Files" },
-    changes: { "zh-CN": "修改对比", en: "Changes" },
+    changes: { "zh-CN": "改动", en: "Changes" },
     trajectory: { "zh-CN": "会话轨迹", en: "Session trajectory" },
     diagnostics: { "zh-CN": "诊断", en: "Diagnostics" },
     emptyTitle: { "zh-CN": "没有已记录的文件", en: "No captured files" },

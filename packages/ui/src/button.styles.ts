@@ -119,6 +119,7 @@ const styles = stylex.create({
     "@layer components": {
       width: "var(--button-size)",
       height: "var(--button-size)",
+      flexShrink: 0,
       paddingInline: 0,
       paddingBlock: 0,
       whiteSpace: "nowrap",

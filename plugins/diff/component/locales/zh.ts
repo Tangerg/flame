@@ -1,7 +1,7 @@
 export const zh: Record<string, string> = {
   "worktree.open": "查看工作区差异（{{count}} 个文件）",
   "worktree.files_other": "{{count}} 个文件",
-  "panel.title": "工作区差异",
+  "panel.title": "改动",
   refresh: "刷新",
   "scope.label": "比较范围",
   "read.failedShort": "读取失败",

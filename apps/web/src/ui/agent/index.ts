@@ -18,8 +18,9 @@ export {
 } from "@/ui/agent/composer-surface";
 export { AgentComposerTray, AgentTrayRow } from "@/ui/agent/composer-top-tray-surface";
 export { AgentContentCard } from "@/ui/agent/content-card";
-export { AgentDockCatalog } from "@/ui/agent/dock-catalog";
+export { AgentDockLauncher, AgentDockMenu } from "@/ui/agent/dock-launcher";
 export {
+  activeDockTab,
   AgentContextDock,
   AgentDockRow,
   AgentDockTabs,

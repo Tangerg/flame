@@ -83,7 +83,7 @@ export function useWorkspaceViewTitles(
   }
   const addressable = new Map(titles);
   for (const [id, view] of registered) {
-    if (view.dock?.group || open.has(id)) addressable.set(id, view);
+    if (view.dock?.offer || open.has(id)) addressable.set(id, view);
   }
   for (const id of open) {
     const view = unavailableTitle(id);

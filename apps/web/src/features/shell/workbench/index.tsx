@@ -52,7 +52,6 @@ export const workbenchChat = definePlugin({
       target: "session",
       dock: {
         defaultPlacement: "dock",
-        group: "outputs",
         icon: TASK_OVERVIEW_ICON,
         restoreDockOnReturn: true,
       },

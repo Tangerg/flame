@@ -69,11 +69,14 @@ function ConversationContent({ ready, sessionId, fullWidth }: ConversationConten
 export function ConversationPane({
   ref,
   hidden,
+  belowHeader,
   fallbackFocus,
   ...content
 }: ConversationContentProps & {
   ref: Ref<HTMLDivElement>;
   hidden: boolean;
+  /** Another view's header stands above the panes and takes over this one's room. */
+  belowHeader: boolean;
   fallbackFocus: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
@@ -92,7 +95,11 @@ export function ConversationPane({
         stylex.props(
           sh.paneNarrow,
           paneStyles.conversation,
-          hidden && [paneStyles.inactiveView, paneStyles.coveredConversation],
+          hidden && [
+            paneStyles.inactiveView,
+            paneStyles.coveredConversation,
+            belowHeader && paneStyles.belowHeader,
+          ],
         ).className,
       )}
     >
@@ -153,12 +160,10 @@ export const paneStyles = stylex.create({
     containerType: "inline-size",
     containerName: "conversation",
   },
-  // The full-width header takes over the conversation header's space above the split.
-  coveredConversation: {
-    minWidth: "var(--conversation-width, 0px)",
+  coveredConversation: { minWidth: "var(--conversation-width, 0px)", opacity: 0 },
+  belowHeader: {
     marginBlockStart: "calc(-1 * var(--window-header-height))",
     height: "calc(100% + var(--window-header-height))",
-    opacity: 0,
   },
   pendingConnection: { paddingBlock: space.s4 },
   // Removing layout makes WebKit reset the retained scrollport's reading position.

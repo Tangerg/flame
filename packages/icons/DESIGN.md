@@ -43,7 +43,7 @@ Compare the whole sequence at 14px and both master sizes.
 - Put the search handle at the lower right. Reuse `search-corner` for a
   search scoped to another object. Keep the lens and outer contour still
   across zoom actions. Keep the corners of Maximize for Fit to View, with
-  the entire object visible inside them.
+  the entire object visible inside them. Minimize turns the same corners in.
 - A clock inside a message or folder identifies checkpoint scope. Use a
   history arrow for restore and a clockwise arrow for rerun. Reserve the
   skip arrow and bar for media.
