@@ -37,6 +37,35 @@ Remove this entry with the first Frame release that contains commit `253c8eb`.
 That release settles a lost acquisition itself, so also remove the receipt lookup
 and the repeated request from [component acquisition](../../apps/web/src/features/plugins/adapters/componentLifetime.ts).
 
+## Frame claims of a stored release
+
+`Store.Acquire` of Frame v0.30.0 reads and hashes every file of a release before
+it returns the claim. Each claim repeats this, even while another one holds the
+same release. A caller that needs a single file pays for all of them: on Apple
+silicon the claim of a 66 MB release takes 31 ms, and reading one 61 KB file
+through it takes 0.6 ms.
+
+Runtime claims a release only where it uses the files, so listing installations
+and calling Tools no longer pay for it. Every component module, locale and Skill
+file still costs one read of its whole package.
+
+Remove this entry when Frame proves a single file by itself or shares the proof of
+an open claim, and read [package resources](../../runtime/internal/adapter/integration/pluginpackage/releases.go)
+that way.
+
+## Frame copies of an executable
+
+The runner of Frame v0.30.0 writes a private copy of the executable for each
+process and removes it after the exit. macOS checks every new executable file on
+its first run, which takes longer the larger the file is. On Apple silicon the
+first run of a copy takes 0.96 s for Node (147 MB), 0.51 s for a 65 MB program and
+0.22 s for one of 16 MB. A second run of the same copy takes 10 to 20 ms.
+
+Every start of an installed backend pays for this. The first call of a Node
+backend takes 1.2 s.
+
+Remove this entry when the runner reuses one verified copy per digest.
+
 ## Frame and Scope JSON Schema releases
 
 Frame v0.30.0 reads `jsonschema.ResourceURIPattern`, which Scope removed in
@@ -124,6 +153,22 @@ notes in each frame whether the match belongs in view and reveals it again
 after the rescan. Remove that record when Oolong keeps a revealed match until
 the next scroll command. Select a row of a running command, wait for new
 output, press `n`, then make the window smaller.
+
+## Oolong clicks during a repaint
+
+Oolong UI v0.44.0 drops a press that arrives while the next frame is prepared or
+written, although the frame it was aimed at is still on the screen. While a frame
+is pending, `Root.CaptureInput` ties the press to that frame only, and during a
+write `Writer.WrittenAt` knows no frame. A program that repaints every 16 ms lost
+about 2 of 100 presses on Apple silicon.
+
+In Flame, a click can do nothing while a reply streams or the first screen
+settles. A terminal test that clicks as soon as it sees a label can fail for the
+same reason, more often on a slow machine.
+
+Remove this entry when Oolong delivers such a press if both frames show the same
+target under the pointer. To check, repaint one row on every frame, press a
+control in another row 300 times and count the presses that arrive.
 
 ## Oolong editor reflow
 
