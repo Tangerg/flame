@@ -8,7 +8,9 @@ enable the package and select `hook-provider`. The backend starts on first use.
 Global rules live in `<home>/.flame/hooks.json`. Repository rules follow the
 path from the captured repository root to the working directory. Runtime
 controls trust. You can inspect untrusted files in [settings](component/component.tsx)
-without letting their rules run or block valid global hooks.
+without letting their rules run or block valid global hooks. Trust covers the
+files and rules you reviewed. Changing either or choosing another provider
+withdraws it. Updating this package keeps it.
 
 Trust permits shell execution. Commands inherit the installed process's
 environment and launch PATH. Set any other required variables in the trusted

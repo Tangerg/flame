@@ -40,7 +40,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     const publication = await review;
     expect(publication).toMatchObject({
       state: "published",
-      effects: [{ state: "confirmed", source: author }],
+      effects: [{ state: "confirmed" }],
     });
     const original = await skills.library().autoPagingToArray();
     const target = await managedSkillTarget(fixture.client, name);
@@ -59,11 +59,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     await expect(bindings.roles({ role })).resolves.toMatchObject({
       items: [
         {
-          choice: {
-            installationId: author.installationId,
-            contributionId: author.contributionId,
-            contractDigest: author.contractDigest,
-          },
+          choice: author,
           availability: "disabled",
           resolved: null,
           candidates: [],
@@ -377,7 +373,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
       proposalId: projectProposal.id,
       state: "published",
       decision: "approved",
-      effects: [{ state: "confirmed", source: projectProposal.author }],
+      effects: [{ state: "confirmed" }],
     });
     await expect(
       fixture.client.skills.proposals({ workspaceId, status: "approved" }),

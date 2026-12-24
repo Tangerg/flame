@@ -64,7 +64,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 		}
 	}
 	pending, err := c.vault.PrepareDirectoryChange(ctx, mcpapp.PendingDirectoryChange{
-		Intent: mcpapp.DirectoryIntent{Source: u.source.ContributionSource(), Invocation: invocation, Change: input}, Receipt: submission.Receipt,
+		Intent: mcpapp.DirectoryIntent{Connector: u.source.Choice(), Invocation: invocation, Change: input}, Receipt: submission.Receipt,
 	}, replacement)
 	if err != nil {
 		return nil, err
@@ -99,7 +99,7 @@ func (c *ExternalConnector) restoreDirectoryChanges(ctx context.Context) error {
 }
 
 func (c *ExternalConnector) resumeDirectoryChange(ctx context.Context, pending mcpapp.PendingDirectoryChange) (settle *mcpapp.DirectorySettlement, err error) {
-	u, err := c.acquireCaptured(ctx, pending.Intent.Source)
+	u, err := c.acquireOriginal(ctx, pending.Intent.Connector)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
@@ -113,7 +113,7 @@ func (c *ExternalConnector) resumeDirectoryChange(ctx context.Context, pending m
 
 func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse, pending mcpapp.PendingDirectoryChange, recoverReceipt bool) (*mcpapp.DirectorySettlement, error) {
 	intent := pending.Intent
-	ctx, method, err := bindConnectorCommand(ctx, u, intent.Source, intent.Invocation, c.methods.Change)
+	ctx, method, err := bindConnectorCommand(ctx, u, intent.Connector, intent.Invocation, c.methods.Change)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
@@ -124,7 +124,7 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 	}
 	if err == nil && !found {
 		// The Connector commits the directory and its receipt in one transaction.
-		// The exact retained command can reach that same owner again after a lost request.
+		// The retained command can reach that same owner again after a lost request.
 		decision, err = method.Call(ctx, intent.Change)
 	}
 	if err != nil {
@@ -188,8 +188,8 @@ type connectorCommand[P, R any] struct {
 	method frame.TypedMethod[P, R]
 }
 
-func bindConnectorCommand[P, R any](ctx context.Context, u *connectorUse, source extension.ContributionSource, invocation framecall.Invocation, method frame.TypedMethod[P, R]) (context.Context, connectorCommand[P, R], error) {
-	if source != u.source.ContributionSource() {
+func bindConnectorCommand[P, R any](ctx context.Context, u *connectorUse, connector plugin.BindingChoice, invocation framecall.Invocation, method frame.TypedMethod[P, R]) (context.Context, connectorCommand[P, R], error) {
+	if connector != u.source.Choice() {
 		return ctx, connectorCommand[P, R]{}, plugin.ErrStale
 	}
 	ctx, err := framecall.WithInvocation(ctx, invocation)
@@ -208,7 +208,7 @@ func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, in
 	if intent.Change.Replacement == nil || intent.Change.Replacement.LaunchGrant != token {
 		return mcpapp.ErrInvalidServerConfiguration
 	}
-	ctx, method, err := bindConnectorCommand(ctx, u, intent.Source, intent.Invocation, c.methods.Change)
+	ctx, method, err := bindConnectorCommand(ctx, u, intent.Connector, intent.Invocation, c.methods.Change)
 	if err != nil {
 		return err
 	}

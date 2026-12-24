@@ -809,7 +809,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       itemId: item.id,
     });
     const [note] = trace.items[0]!.annotations;
-    expect(note?.author).toEqual(author.delegated.actor);
+    const { kind, id, source } = author.delegated.actor;
+    expect(note?.author).toEqual({ kind, id, source });
     await expect(
       client.feedback.record({ ...request, supersedesId: note!.id }),
     ).rejects.toMatchObject({ data: { code: "source_changed" } });

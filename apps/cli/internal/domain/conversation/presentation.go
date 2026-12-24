@@ -307,9 +307,6 @@ func (o Outcome) Clone() Outcome {
 	o.Unresolved = slices.Clone(o.Unresolved)
 	for i := range o.Unresolved {
 		effect := &o.Unresolved[i]
-		if effect.Source != nil {
-			effect.Source = new(*effect.Source)
-		}
 		if effect.Subject != nil {
 			effect.Subject = new(*effect.Subject)
 		}

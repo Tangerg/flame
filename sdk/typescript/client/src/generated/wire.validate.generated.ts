@@ -1523,7 +1523,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: text(),
     kind: text(),
     problem: ref(() => CHECKS.FailureData),
-    source: ref(() => CHECKS.Source),
     state: ref(() => CHECKS.EffectState),
     subject: ref(() => CHECKS.Ref),
     updatedAt: text(),
@@ -4328,7 +4327,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["changeId", "comparison", "firstLine", "lastLine", "path", "side"]),
   ReviewSide: enumOf(["before", "after"]),
   ReviewSkillRequest: object({
-    author: ref(() => CHECKS.Source),
+    author: ref(() => CHECKS.BindingChoice),
     decision: ref(() => CHECKS.SkillDecision),
     digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     proposalId: allOf([text(), minLength(1)]),
@@ -5026,7 +5025,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     name: allOf([text(), minLength(1)]),
   }, ["detail", "name"]),
   SkillProposal: object({
-    author: ref(() => CHECKS.Source),
+    author: ref(() => CHECKS.BindingChoice),
     description: allOf([text(), minLength(1)]),
     digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     id: allOf([text(), minLength(1)]),

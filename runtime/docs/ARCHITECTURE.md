@@ -55,9 +55,10 @@ The [generated reference](../contract/API_REFERENCE.md) lists methods.
    records the opening independently of subsequent progress. `commands.get`
    can recover the original IDs even after the Run has finished.
 3. For an [installed backend](../../docs/decisions/installed-backends-on-frame.md),
-   query its receipt through the captured installation and release. Frame
-   transports the call. The backend owns its business transaction. Missing
-   evidence leaves the result unconfirmed, even if a newer installation is live.
+   query its receipt through the captured installation. An unconfirmed command
+   also needs the captured release. Frame transports the call. The backend owns
+   its business transaction. Missing evidence leaves the result unconfirmed,
+   even if a newer installation is live.
 
 For work spanning a database commit and an external call,
 the owner commits the reservation and the recovery intent together.

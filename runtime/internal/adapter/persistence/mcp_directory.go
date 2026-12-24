@@ -36,7 +36,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 		var previous bool
 		if err := db.QueryRowContext(tx, `SELECT EXISTS (
 			SELECT 1 FROM pending_mcp_directory_changes WHERE connector=? AND name=?
-		)`, intent.Source.InstallationID, intent.Change.Name).Scan(&previous); err != nil {
+		)`, intent.Connector.Installation.String(), intent.Change.Name).Scan(&previous); err != nil {
 			return err
 		}
 		if previous {
@@ -54,7 +54,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 			grant := &intent.Change.Replacement.LaunchGrant
 			err := db.QueryRowContext(tx, `SELECT grant_id FROM mcp_launch_grants
 				WHERE connector=? AND source_id=`+mcpSourceIDQuery+` AND material=? AND proposal IS NULL`,
-				intent.Source.InstallationID, string(mcpserver.OriginUser), nil, intent.Change.Name, material).Scan(grant)
+				intent.Connector.Installation.String(), string(mcpserver.OriginUser), nil, intent.Change.Name, material).Scan(grant)
 			if errors.Is(err, sql.ErrNoRows) {
 				newGrant = rand.Text()
 				*grant = newGrant
@@ -79,7 +79,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 			return err
 		}
 		_, err = db.ExecContext(tx, `INSERT INTO mcp_launch_grants(grant_id,connector,source_id,material,proposal)
-			VALUES(?,?,`+mcpSourceIDQuery+`,?,?)`, newGrant, intent.Source.InstallationID, string(mcpserver.OriginUser), nil, intent.Change.Name, material, intent.Invocation.ID)
+			VALUES(?,?,`+mcpSourceIDQuery+`,?,?)`, newGrant, intent.Connector.Installation.String(), string(mcpserver.OriginUser), nil, intent.Change.Name, material, intent.Invocation.ID)
 		return err
 	})
 	if err != nil {

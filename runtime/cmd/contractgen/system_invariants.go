@@ -36,8 +36,12 @@ func systemInvariants() []invariantEntry {
 		Boundaries: []string{"bindings.roles", "bindings.choose", "bindings.compositions", "bindings.compose", "bindings.resolve", "plugins.call", "commands.get"},
 	}, {
 		Key:        "authors_outlive_releases",
-		Why:        "A Goal and each Plan version name their author by installation, contribution and contract. Another release of that installation continues the work. No other installation decides for a Goal or presents a Plan version it did not write. The selected provider writes the next Plan version. Restoring, copying or rolling back a recorded Plan needs no provider.",
-		Boundaries: []string{"goals.start", "goals.resume", "plans.get", "runs.respond", "history.restore", "history.fork", "history.rollback"},
+		Why:        "A Goal, each Plan version and each Skill proposal name their author by installation, contribution and contract. Another release of that installation continues the work. No other installation decides for a Goal, presents a Plan version it did not write or settles another's proposal. The selected provider writes the next Plan version. Restoring, copying or rolling back a recorded Plan needs no provider.",
+		Boundaries: []string{"goals.start", "goals.resume", "plans.get", "runs.respond", "history.restore", "history.fork", "history.rollback", "skills.proposals", "skills.review"},
+	}, {
+		Key:        "consent_and_opinions_outlive_releases",
+		Why:        "Trust in repository hooks covers the directory, rule files, rules and the provider's installation, contribution and contract. A later observation may supersede one by the same author, provider and subject. Another release of the same installation changes neither.",
+		Boundaries: []string{"hooks.list", "hooks.setTrust", "feedback.record", "trajectory.list"},
 	}, {
 		Key:        "selection_changes_invalidate_dependent_resources",
 		Why:        "A changed effective source invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.",

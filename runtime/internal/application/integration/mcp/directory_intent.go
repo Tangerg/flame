@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/duration"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
@@ -14,19 +15,19 @@ import (
 )
 
 type DirectoryIntent struct {
-	Source     extension.ContributionSource `json:"source"`
-	Invocation framecall.Invocation         `json:"invocation"`
-	Change     wire.Change                  `json:"change"`
+	Connector  plugin.BindingChoice `json:"connector"`
+	Invocation framecall.Invocation `json:"invocation"`
+	Change     wire.Change          `json:"change"`
 }
 
 func (i DirectoryIntent) Validate() error {
-	if err := i.Source.Validate(); err != nil {
+	if err := i.Connector.Validate(); err != nil {
 		return err
 	}
 	if err := extension.ValidateInvocation(i.Invocation); err != nil {
 		return err
 	}
-	if i.Invocation.Target != (framecall.Target{Scope: extension.ScopeInstallation, Reference: i.Source.InstallationID}) {
+	if i.Invocation.Target != (framecall.Target{Scope: extension.ScopeInstallation, Reference: i.Connector.Installation.String()}) {
 		return errors.New("mcp: directory invocation target differs from its connector")
 	}
 	if !i.Change.Valid() {

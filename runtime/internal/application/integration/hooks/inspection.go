@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 )
 
@@ -81,7 +81,7 @@ type Inspection struct {
 	configuration  string
 }
 
-func (i *Inspection) Capture(source extension.ContributionSource, files []string) error {
+func (i *Inspection) Capture(provider plugin.BindingChoice, files []string) error {
 	var rules []hookdata.Hook
 	for _, rule := range i.Hooks {
 		if rule.Scope == hookdata.ScopeRepository {
@@ -90,10 +90,10 @@ func (i *Inspection) Capture(source extension.ContributionSource, files []string
 	}
 	raw, err := json.Marshal(struct {
 		WorkspaceID, RepositoryID string
-		Source                    extension.ContributionSource
+		Provider                  plugin.BindingChoice
 		Files                     []string
 		Rules                     []hookdata.Hook
-	}{i.WorkspaceID, i.RepositoryID, source, files, rules})
+	}{i.WorkspaceID, i.RepositoryID, provider, files, rules})
 	if err != nil {
 		return err
 	}

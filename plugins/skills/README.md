@@ -20,8 +20,8 @@ proposal before approving or rejecting it. Its revision is the originating
 command ID. A fork preserves the original proposal and source Session.
 
 Switching providers selects another queue. A previous queue still needs its
-original enabled release. Disabling, replacing or uninstalling that release
-prevents its pending work from publishing.
+original installation, in whichever release that runs. Disabling or
+uninstalling it prevents its pending work from publishing.
 
 ## Publication and recovery
 

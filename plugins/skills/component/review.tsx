@@ -62,7 +62,6 @@ export function SkillReviewForm({
                 [t("fact.revision"), review.proposal.version],
                 ["SHA-256", review.proposal.digest],
                 [t("fact.installation"), review.proposal.author.installationId],
-                [t("fact.release"), review.proposal.author.release],
               ]}
             />
           </Disclosure.Body>

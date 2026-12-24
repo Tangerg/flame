@@ -43,7 +43,7 @@ function skillFacts(
     [t("fact.scope"), "scope" in item ? t(`scope.${item.scope}`) : undefined],
     [t("fact.revision"), item.version],
     [t("fact.installation"), installation?.installationId],
-    [t("fact.release"), installation?.release],
+    [t("fact.release"), "release" in item ? item.release?.release : undefined],
     [t("fact.origin"), "origin" in item ? item.origin : undefined],
     [
       t("fact.sourceSession"),

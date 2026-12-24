@@ -9,7 +9,7 @@ import (
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 )
 
 func (m *MCPServerStore) PrepareAuthorizationStart(ctx context.Context, pending mcpapp.PendingAuthorizationStart) error {
@@ -24,7 +24,7 @@ func (m *MCPServerStore) PrepareAuthorizationStart(ctx context.Context, pending 
 		db := m.db.connection(tx)
 		var existing bool
 		if err := db.QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM pending_mcp_authorization_starts WHERE connector=? AND epoch=? AND name=?)`,
-			pending.Intent.Source.InstallationID, pending.Intent.Start.Epoch, pending.Intent.Start.Name).Scan(&existing); err != nil {
+			pending.Intent.Connector.Installation.String(), pending.Intent.Start.Epoch, pending.Intent.Start.Name).Scan(&existing); err != nil {
 			return err
 		}
 		if existing {
@@ -107,13 +107,13 @@ func (m *MCPServerStore) CompleteAuthorizationStart(ctx context.Context, pending
 			return operation.ErrClaimLost
 		}
 		if accepted {
-			source, err := json.Marshal(pending.Intent.Source)
+			connector, err := encodeStoredJSON(pending.Intent.Connector)
 			if err != nil {
 				return err
 			}
 			start := pending.Intent.Start
-			_, err = m.db.connection(tx).ExecContext(tx, `INSERT INTO mcp_authorization_routes(attempt,source,name,epoch) VALUES (?,?,?,?)`,
-				start.AttemptID, string(source), start.Name, start.Epoch)
+			_, err = m.db.connection(tx).ExecContext(tx, `INSERT INTO mcp_authorization_routes(attempt,connector,name,epoch) VALUES (?,?,?,?)`,
+				start.AttemptID, string(connector), start.Name, start.Epoch)
 			if err != nil {
 				return err
 			}
@@ -125,62 +125,60 @@ func (m *MCPServerStore) CompleteAuthorizationStart(ctx context.Context, pending
 
 func (m *MCPServerStore) AuthorizationRoute(ctx context.Context, id mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationRoute, bool, error) {
 	return scopedPair(ctx, m.db.read, func(tx context.Context) (mcpapp.AuthorizationRoute, bool, error) {
-		var source, name, epoch string
-		err := m.db.connection(tx).QueryRowContext(tx, `SELECT source,name,epoch FROM mcp_authorization_routes WHERE attempt=?`, id.String()).Scan(&source, &name, &epoch)
+		var connector, name, epoch string
+		err := m.db.connection(tx).QueryRowContext(tx, `SELECT connector,name,epoch FROM mcp_authorization_routes WHERE attempt=?`, id.String()).Scan(&connector, &name, &epoch)
 		if errors.Is(err, sql.ErrNoRows) {
 			return mcpapp.AuthorizationRoute{}, false, nil
 		}
 		if err != nil {
 			return mcpapp.AuthorizationRoute{}, false, err
 		}
-		route, err := decodeAuthorizationRoute(source, name, epoch)
+		route, err := decodeAuthorizationRoute(connector, name, epoch)
 		return route, err == nil, err
 	})
 }
 
-func decodeAuthorizationRoute(source, name, epoch string) (mcpapp.AuthorizationRoute, error) {
-	var binding extension.ContributionSource
-	if err := json.Unmarshal([]byte(source), &binding, json.RejectUnknownMembers(true)); err != nil {
+func decodeAuthorizationRoute(connector, name, epoch string) (mcpapp.AuthorizationRoute, error) {
+	route := mcpapp.AuthorizationRoute{Epoch: epoch}
+	if err := decodeStoredJSON([]byte(connector), &route.Connector); err != nil {
 		return mcpapp.AuthorizationRoute{}, err
 	}
-	server, err := mcpserver.ParseServerName(name)
-	if err != nil {
-		return mcpapp.AuthorizationRoute{}, err
-	}
-	return mcpapp.AuthorizationRoute{Source: binding, Name: server, Epoch: epoch}, nil
+	var err error
+	route.Name, err = mcpserver.ParseServerName(name)
+	return route, err
 }
 
-func (m *MCPServerStore) AuthorizationConnectors(ctx context.Context) ([]extension.ContributionSource, error) {
-	return scopedValue(ctx, m.db.read, func(tx context.Context) ([]extension.ContributionSource, error) {
-		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT DISTINCT source FROM mcp_authorization_routes ORDER BY source`)
+func (m *MCPServerStore) AuthorizationConnectors(ctx context.Context) ([]plugin.BindingChoice, error) {
+	return scopedValue(ctx, m.db.read, func(tx context.Context) ([]plugin.BindingChoice, error) {
+		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT DISTINCT connector FROM mcp_authorization_routes ORDER BY connector`)
 		if err != nil {
 			return nil, err
 		}
 		defer rows.Close()
-		var connectors []extension.ContributionSource
+		var connectors []plugin.BindingChoice
 		for rows.Next() {
-			var source string
-			if err := rows.Scan(&source); err != nil {
+			var encoded []byte
+			if err := rows.Scan(&encoded); err != nil {
 				return nil, err
 			}
-			var binding extension.ContributionSource
-			if err := json.Unmarshal([]byte(source), &binding, json.RejectUnknownMembers(true)); err != nil {
+			var connector plugin.BindingChoice
+			if err := decodeStoredJSON(encoded, &connector); err != nil {
 				return nil, err
 			}
-			connectors = append(connectors, binding)
+			connectors = append(connectors, connector)
 		}
 		return connectors, rows.Err()
 	})
 }
 
-func (m *MCPServerStore) LatestAuthorizations(ctx context.Context, source extension.ContributionSource, epoch string) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
-	encoded, err := json.Marshal(source)
+func (m *MCPServerStore) LatestAuthorizations(ctx context.Context, connector plugin.BindingChoice, epoch string) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
+	encoded, err := encodeStoredJSON(connector)
 	if err != nil {
 		return nil, err
 	}
 	return scopedValue(ctx, m.db.read, func(tx context.Context) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
 		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT name,attempt FROM mcp_authorization_routes WHERE rowid IN (
- SELECT max(rowid) FROM mcp_authorization_routes WHERE source=? AND epoch=? GROUP BY name)`, string(encoded), epoch)
+ SELECT max(rowid) FROM mcp_authorization_routes WHERE connector=? AND epoch=? GROUP BY name)`, string(encoded), epoch)
 		if err != nil {
 			return nil, err
 		}

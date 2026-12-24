@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -11,7 +12,7 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-func originalSkillReceipt[R any](ctx context.Context, calls *CommandCalls, record plugin.CommandBinding) (_ R, returned error) {
+func originalSkillReceipt[R any](ctx context.Context, calls *CommandCalls, source plugins.ContributionBinding, record plugin.CommandBinding) (_ R, returned error) {
 	var value R
 	contract, err := plugincontract.ParseCapability(record.Contract.Bytes())
 	if err != nil {
@@ -21,15 +22,11 @@ func originalSkillReceipt[R any](ctx context.Context, calls *CommandCalls, recor
 	if !found {
 		return value, frame.ErrContractMismatch
 	}
-	source, err := calls.original(ctx, record)
-	if err != nil {
-		return value, err
-	}
 	ctx, err = framecall.WithInvocation(ctx, record.Invocation)
 	if err != nil {
 		return value, err
 	}
-	connection, err := calls.backends.BorrowActivation(ctx, source.ServerID(), record.Activation)
+	connection, err := borrowContribution(ctx, calls.backends, source)
 	if err != nil {
 		return value, err
 	}

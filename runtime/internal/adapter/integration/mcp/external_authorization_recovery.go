@@ -45,7 +45,7 @@ func (c *ExternalConnector) restoreAuthorizationStarts(ctx context.Context) erro
 }
 
 func (c *ExternalConnector) resumeAuthorizationStart(ctx context.Context, pending mcpapp.PendingAuthorizationStart) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {
-	u, err := c.acquireCaptured(ctx, pending.Intent.Source)
+	u, err := c.acquireOriginal(ctx, pending.Intent.Connector)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
@@ -63,7 +63,7 @@ func (c *ExternalConnector) settleAuthorizationStart(ctx context.Context, u *con
 	if intent.Start.Epoch != u.epoch {
 		operationMethod = c.methods.RetireStart
 	}
-	ctx, method, err := bindConnectorCommand(ctx, u, intent.Source, intent.Invocation, operationMethod)
+	ctx, method, err := bindConnectorCommand(ctx, u, intent.Connector, intent.Invocation, operationMethod)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}

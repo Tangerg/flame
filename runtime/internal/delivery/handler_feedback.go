@@ -48,7 +48,7 @@ func (s *Handler) commitFeedback(ctx context.Context, in protocol.FeedbackReques
 	}
 }
 
-func feedbackProvider(source extension.AnnotationSource) protocol.Source {
+func presentAnnotationSource(source extension.AnnotationSource) protocol.Source {
 	return protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: source.ContractReference, ContractDigest: source.ContractDigest}
 }
 
@@ -130,18 +130,18 @@ func (s *Handler) feedbackCommand(ctx context.Context, in protocol.FeedbackReque
 	if err != nil {
 		return zero, err
 	}
-	author := annotation.Author{ID: actor.ID, ContextDigest: actor.ContextDigest}
+	var component *extension.AnnotationSource
 	switch actor.Kind {
 	case protocol.ActorOwner:
 	case protocol.ActorComponent:
 		if actor.Source == nil {
 			return zero, protocol.ErrSourceChanged
 		}
-		author.Component = new(annotationSource(*actor.Source))
+		component = new(annotationSource(*actor.Source))
 	default:
 		return zero, protocol.ErrWorkflowUnavailable
 	}
-	return feedback.Command{Subject: annotation.Subject{SessionID: row.SessionID(), RunID: row.RunID(), ItemID: row.ID(), HistoryID: row.HistoryID, Digest: item.EvidenceDigest}, Author: author, Source: source, Payload: payload, Position: position, SupersedesID: in.SupersedesID}, nil
+	return feedback.Command{Subject: annotation.Subject{SessionID: row.SessionID(), RunID: row.RunID(), ItemID: row.ID(), HistoryID: row.HistoryID, Digest: item.EvidenceDigest}, Component: component, Source: source, Payload: payload, Position: position, SupersedesID: in.SupersedesID}, nil
 }
 
 func presentAnnotation(note annotation.Entry) (*protocol.Annotation, error) {
@@ -149,12 +149,10 @@ func presentAnnotation(note annotation.Entry) (*protocol.Annotation, error) {
 	if err := decodeStoredJSON(note.Position.Bytes(), &position); err != nil {
 		return nil, err
 	}
-	actor := protocol.Actor{Kind: protocol.ActorOwner, ID: note.Author.ID}
-	if component := note.Author.Component; component != nil {
-		actor.Kind = protocol.ActorComponent
-		actor.ContextDigest = note.Author.ContextDigest
-		actor.Source = new(feedbackProvider(*component))
+	actor := ownerActor()
+	if component := note.Component; component != nil {
+		actor = protocol.Actor{Kind: protocol.ActorComponent, ID: component.Contribution, Source: new(presentAnnotationSource(*component))}
 	}
 	return &protocol.Annotation{ID: note.CommandID, SessionID: note.Subject.SessionID.String(), Author: actor, CreatedAt: note.CreatedAt,
-		Observation: protocol.Observation{Target: protocol.Ref{Type: "Item", ID: note.Subject.ItemID.String()}, Digest: note.Subject.Digest, Source: feedbackProvider(note.Source), Payload: note.Content.Bytes(), Block: position.Block, Span: position.Span, Location: position.Location, SupersedesID: note.SupersedesID}}, nil
+		Observation: protocol.Observation{Target: protocol.Ref{Type: "Item", ID: note.Subject.ItemID.String()}, Digest: note.Subject.Digest, Source: presentAnnotationSource(note.Source), Payload: note.Content.Bytes(), Block: position.Block, Span: position.Span, Location: position.Location, SupersedesID: note.SupersedesID}}, nil
 }

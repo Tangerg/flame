@@ -8,8 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -90,14 +88,6 @@ func (s *Handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetai
 	return nil, protocol.ErrSourceChanged
 }
 
-func skillProvider(source extension.ContributionSource) (protocol.Source, error) {
-	contract, err := skilllearning.Contract()
-	if err != nil {
-		return protocol.Source{}, err
-	}
-	return protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}, nil
-}
-
 func (s *Handler) ListManagedSkills(ctx context.Context, in protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
 	entries, err := s.workspaceSkills.Managed(ctx)
 	if err != nil {
@@ -140,26 +130,23 @@ func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillP
 	return catalogPage(ctx, s, out, SkillsProposalsList, in.PageQuery, []string{in.WorkspaceID, string(in.Status)}, func(v protocol.SkillProposal) string { return v.ID })
 }
 
-func presentSkillProposal(workspaceID string, p skills.ProposalReview) (protocol.SkillProposal, error) {
-	scope, ok := presentSkillProposalScope(p.Ref.Scope)
+func presentSkillProposal(workspaceID string, review workspace.SkillReview) (protocol.SkillProposal, error) {
+	p := review.Proposal
+	scope, ok := presentSkillProposalScope(p.Scope)
 	if !ok {
-		return protocol.SkillProposal{}, fmt.Errorf("skills.proposals: unsupported scope %q", p.Ref.Scope)
+		return protocol.SkillProposal{}, fmt.Errorf("skills.proposals: unsupported scope %q", p.Scope)
 	}
 	origin, ok := presentSkillProposalOrigin(p.Origin)
 	if !ok {
 		return protocol.SkillProposal{}, fmt.Errorf("skills.proposals: unsupported origin %q", p.Origin)
 	}
-	author, err := skillProvider(p.Author)
-	if err != nil {
-		return protocol.SkillProposal{}, err
-	}
-	row := protocol.SkillProposal{ID: p.Ref.Revision, WorkspaceID: workspaceID, Author: author, Scope: scope, Name: p.Ref.Name, Description: p.Description, Instructions: p.Instructions, Digest: protocol.ContentDigest([]byte(p.Instructions)), Revises: p.Revises, Origin: origin, SourceSessionID: p.SourceSession, Status: protocol.ProposalStatus(p.Status)}
+	row := protocol.SkillProposal{ID: review.Revision, WorkspaceID: workspaceID, Author: presentChoice(review.Author), Scope: scope, Name: p.Name, Description: p.Description, Instructions: p.Instructions, Digest: protocol.ContentDigest([]byte(p.Instructions)), Revises: p.Revises, Origin: origin, SourceSessionID: p.SourceSession, Status: protocol.ProposalStatus(review.Status)}
 	row.Version = skillProposalVersion(row)
 	return row, nil
 }
 
 func skillProposalVersion(row protocol.SkillProposal) string {
-	return protocol.ContentDigest(fmt.Appendf(nil, "%q", []string{row.ID, row.WorkspaceID, string(row.Status), row.Author.InstallationID, row.Author.Release, row.Author.ContributionID, row.Digest}))
+	return protocol.ContentDigest(fmt.Appendf(nil, "%q", []string{row.ID, row.WorkspaceID, string(row.Status), row.Author.InstallationID, row.Author.ContributionID, row.Author.ContractDigest, row.Digest}))
 }
 
 func presentSkillProposalScope(scope skills.Scope) (protocol.SkillProposalScope, bool) {

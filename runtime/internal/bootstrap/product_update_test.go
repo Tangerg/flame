@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,7 +13,9 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -23,6 +27,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 	const (
 		planRequest   = "Plan the upload change before editing."
 		goalObjective = "Ship the upload change."
+		skillRequest  = "Propose a skill for upload reviews."
 	)
 	var updated atomic.Bool
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -48,28 +53,39 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 				report = chat.ToolCall{ID: "completed", Name: string(builtin.ReportGoalOutcome), Arguments: `{"outcome":"completed"}`}
 			}
 			return nextScriptedCall(request, "The goal reported its outcome.", report)
+		case asked(skillRequest):
+			return nextScriptedCall(request, "The skill is proposed.", chat.ToolCall{ID: "skill", Name: string(builtin.ProposeSkill),
+				Arguments: `{"scope":"user","name":"upload-review","description":"Review upload changes","instructions":"Check the size limit."}`})
 		}
-		return completedTextResponse("Nothing to do."), nil
+		return completedTextResponse("Rate this reply."), nil
 	})})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := distributionRuntime(t, `{
-        "packages":{"plans":true,"goals":true},
+        "packages":{"plans":true,"goals":true,"skills":true,"hooks":true,"feedback":true},
         "providers":[
             {"package":"flame.plans","contribution":"plan-workflow"},
-            {"package":"flame.goals","contribution":"goal-workflow"}
+            {"package":"flame.goals","contribution":"goal-workflow"},
+            {"package":"flame.skills","contribution":"skill-learning"},
+            {"package":"flame.hooks","contribution":"hook-provider"},
+            {"package":"flame.feedback","contribution":"feedback"}
         ],
         "workspaceTools":"read-only"
     }`)
 	cfg.modelProviders = testChatResolver(client)
+	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeHookSource(t, cfg.defaultWorkspacePath, `{"hooks":[{"event":"UserPromptSubmit","inject":"trusted project"}]}`)
+
 	r := poMCPOpen(t, cfg)
 	workspace := protocol.WorkspaceRequest{WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}
 	create := func(title string) *protocol.SessionInfo {
 		t.Helper()
 		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: workspace.WorkspaceID, Title: title}}, fixtureCommandKey("create-"+title)).(*protocol.SessionInfo)
 	}
-	planned, pursued := create("Plan"), create("Goal")
+	planned, pursued, taught, rated := create("Plan"), create("Goal"), create("Skill"), create("Rating")
 
 	planRun := r.runText(planned.ID, planRequest, fixtureCommandKey("plan"))
 	r.pendingRequest(planRun, protocol.RequestPlanReview)
@@ -84,19 +100,35 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 		return slot.Current != nil && slot.Current.Status == protocol.GoalBlocked && slot.Current.CurrentRunID == ""
 	})
 
-	before := listedInstallations(r)
-	r.close()
+	r.runText(taught.ID, skillRequest, fixtureCommandKey("skill"))
+	proposals := protocol.ListSkillProposalsRequest{WorkspaceID: workspace.WorkspaceID, Status: protocol.ProposalOpen}
+	if open := r.must(delivery.SkillsProposalsList, proposals, "").(*protocol.Page[protocol.SkillProposal]).Data; len(open) != 1 {
+		t.Fatalf("open skill proposals before the update: %+v", open)
+	}
 
-	for name := range cfg.distribution.Packages {
-		rebuildPackage(t, filepath.Join(cfg.deployment.PluginDirectory(), name))
+	hooks := r.must("hooks.list", workspace, "").(*protocol.Hooks)
+	r.must("hooks.setTrust", protocol.SetHookTrustRequest{WorkspaceID: workspace.WorkspaceID, Version: hooks.Version, Trusted: true}, fixtureCommandKey("trust-hooks"))
+
+	ratedRun := r.runText(rated.ID, "Answer me.", fixtureCommandKey("reply"))
+	rate := func(payload, supersedes, key string) protocol.OperationResult {
+		t.Helper()
+		items := r.must("items.list", protocol.ListItemsRequest{SessionKey: rated.Key(), RunID: ratedRun, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+		index := slices.IndexFunc(items.Data, func(item protocol.Item) bool { return item.Kind == protocol.ItemAssistant })
+		if index < 0 {
+			t.Fatalf("no reply to rate: %+v", items.Data)
+		}
+		reply := items.Data[index]
+		return r.invoke("feedback.record", protocol.FeedbackRequest{SessionKey: rated.Key(), Observation: protocol.Observation{
+			Target: protocol.Ref{Type: "Item", ID: reply.ID}, Digest: reply.EvidenceDigest,
+			Source: *r.role(pluginsdk.FeedbackReference).Resolved, Payload: []byte(payload), SupersedesID: supersedes,
+		}}, key)
+	}
+	first := rate(`{"rating":"negative"}`, "", fixtureCommandKey("rate"))
+	if first.Failure != nil {
+		t.Fatal(first.Failure)
 	}
 	updated.Store(true)
-	r = reopenPluginRuntime(t, r, &cfg)
-	for name, installation := range listedInstallations(r) {
-		if installation.ID != before[name].ID || installation.Selected.Digest == before[name].Selected.Digest {
-			t.Fatalf("%s did not update in place: %+v", name, installation)
-		}
-	}
+	r = updateProduct(t, r, &cfg, listedInstallations(r))
 
 	t.Run("a reviewed plan is approved and revised", func(t *testing.T) {
 		pending := r.pendingRequest(planRun, protocol.RequestPlanReview)
@@ -126,6 +158,93 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 			t.Fatalf("the goal ended as %+v", ended.Last)
 		}
 	})
+	t.Run("an open skill proposal is published", func(t *testing.T) {
+		open := r.must(delivery.SkillsProposalsList, proposals, "").(*protocol.Page[protocol.SkillProposal]).Data
+		if len(open) != 1 {
+			t.Fatalf("the update dropped the open proposal: %+v", open)
+		}
+		published := r.must(delivery.SkillsReview, reviewSkill(open[0], protocol.SkillApprove), fixtureCommandKey("publish-skill")).(*protocol.Publication)
+		if published.State != protocol.PublicationPublished {
+			t.Fatalf("publication = %+v", published)
+		}
+	})
+	t.Run("trusted hooks stay trusted", func(t *testing.T) {
+		if hooks := r.must("hooks.list", workspace, "").(*protocol.Hooks); !hooks.Trusted {
+			t.Fatalf("unchanged hooks lost the user's trust: %+v", hooks)
+		}
+	})
+	t.Run("a rating can be changed", func(t *testing.T) {
+		if changed := rate(`{"rating":"positive"}`, first.Value.(*protocol.Annotation).ID, fixtureCommandKey("change-rating")); changed.Failure != nil {
+			t.Fatalf("the earlier rating belongs to nobody: %v", changed.Failure)
+		}
+	})
+}
+
+func TestInterruptedConnectorWorkSettlesAcrossAProductUpdate(t *testing.T) {
+	remote := poMCPRemote(t, "record")
+	cfg := distributionRuntime(t, `{
+        "packages":{"mcp":true},
+        "providers":[{"package":"flame.mcp","contribution":"external-servers"}],
+        "workspaceTools":"read-only"
+    }`)
+	r := poMCPOpen(t, cfg)
+	before := listedInstallations(r)
+	server := r.createUserServer(protocol.MCPServerDraft{
+		Name: "uploads", Enabled: true,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
+		HandshakeMS: 5000,
+	}, fixtureCommandKey("add-server"))
+	connected := func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" }
+	r.poMCPTools(&server, connected)
+
+	connector := authorizationCrashStore(t, filepath.Join(cfg.stores.DataDirectory, "plugins", "data", before["flame.mcp"].ID, "external-servers.db"))
+	if _, err := connector.ExecContext(t.Context(), `CREATE TRIGGER refuse_sign_in_outcome BEFORE UPDATE OF status ON attempts
+		WHEN NEW.status='succeeded' BEGIN SELECT RAISE(ABORT, 'sign-in outcome refused'); END`); err != nil {
+		t.Fatal(err)
+	}
+	store, err := persistencefixture.OpenRawSQL(cfg.stores.DataDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	signIn := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(server), fixtureCommandKey("sign-in")).(*protocol.MCPAuthorization)
+	awaitPrivateAuthorizationSuccess(t, store, `SELECT outcome FROM pending_mcp_authorization_finishes WHERE attempt=?`, signIn.ID)
+
+	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
+	describe := protocol.UpdateMCPServerRequest{MCPServerTarget: r.serverTarget(server), Description: new("Upload records")}
+	if interrupted := r.invoke(delivery.MCPServersUpdate, describe, fixtureCommandKey("describe")); !errors.Is(interrupted.Failure, protocol.ErrDispatchUnconfirmed) {
+		t.Fatalf("the server change was not interrupted: %+v", interrupted)
+	}
+	r.close()
+	allowReceipt()
+	if _, err := connector.ExecContext(t.Context(), "DROP TRIGGER refuse_sign_in_outcome"); err != nil {
+		t.Fatal(err)
+	}
+	r = updateProduct(t, r, &cfg, before)
+
+	if attempt := awaitMCPAuthorization(t, r, signIn.ID); attempt.State != protocol.MCPAuthorizationConnected {
+		t.Fatalf("the finished sign-in was recorded as %+v", attempt)
+	}
+	if described := r.must(delivery.MCPServersUpdate, describe, fixtureCommandKey("describe")).(*protocol.MCPServer); described.Description != *describe.Description {
+		t.Fatalf("the interrupted change settled as %+v", described)
+	}
+	r.must(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{MCPServerTarget: r.serverTarget(server), Description: new("Uploads")}, fixtureCommandKey("describe-again"))
+	r.poMCPTools(&server, connected)
+}
+
+func updateProduct(t *testing.T, r *poMCPRuntime, cfg *assemblyConfig, before map[string]protocol.PluginInstallation) *poMCPRuntime {
+	t.Helper()
+	r.close()
+	for name := range cfg.distribution.Packages {
+		rebuildPackage(t, filepath.Join(cfg.deployment.PluginDirectory(), name))
+	}
+	r = reopenPluginRuntime(t, r, cfg)
+	for name, installation := range listedInstallations(r) {
+		if installation.ID != before[name].ID || installation.Selected.Digest == before[name].Selected.Digest {
+			t.Fatalf("%s did not update in place: %+v", name, installation)
+		}
+	}
+	return r
 }
 
 // nextScriptedCall makes the first scripted call that has no result yet.

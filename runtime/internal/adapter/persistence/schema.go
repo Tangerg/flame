@@ -534,7 +534,7 @@ func currentSchema() []string {
 		`CREATE TABLE IF NOT EXISTS pending_mcp_directory_changes (
 			intent TEXT NOT NULL CHECK (json_valid(intent)),
 			invocation TEXT GENERATED ALWAYS AS (json_extract(intent, '$.invocation.id')) STORED NOT NULL UNIQUE,
-			connector TEXT GENERATED ALWAYS AS (json_extract(intent, '$.source.installationId')) STORED NOT NULL,
+			connector TEXT GENERATED ALWAYS AS (json_extract(intent, '$.connector.installation')) STORED NOT NULL,
 			name TEXT GENERATED ALWAYS AS (json_extract(intent, '$.change.name')) STORED NOT NULL,
 			receipt_key TEXT NOT NULL UNIQUE REFERENCES idempotency_records(key) ON DELETE RESTRICT,
 			UNIQUE(connector,name)
@@ -542,7 +542,7 @@ func currentSchema() []string {
 		`CREATE TABLE IF NOT EXISTS pending_mcp_authorization_starts (
 			intent TEXT NOT NULL CHECK (json_valid(intent)),
 			invocation TEXT GENERATED ALWAYS AS (json_extract(intent, '$.invocation.id')) STORED NOT NULL UNIQUE,
-			connector TEXT GENERATED ALWAYS AS (json_extract(intent, '$.source.installationId')) STORED NOT NULL,
+			connector TEXT GENERATED ALWAYS AS (json_extract(intent, '$.connector.installation')) STORED NOT NULL,
 			epoch TEXT GENERATED ALWAYS AS (json_extract(intent, '$.start.epoch')) STORED NOT NULL,
 			name TEXT GENERATED ALWAYS AS (json_extract(intent, '$.start.name')) STORED NOT NULL,
 			receipt_key TEXT NOT NULL UNIQUE REFERENCES idempotency_records(key) ON DELETE RESTRICT,
@@ -550,7 +550,7 @@ func currentSchema() []string {
 		)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_authorization_routes (
 			attempt TEXT PRIMARY KEY,
-			source TEXT NOT NULL CHECK (json_valid(source)),
+			connector TEXT NOT NULL CHECK (json_valid(connector)),
 			name TEXT NOT NULL CHECK (%s),
 			epoch TEXT NOT NULL CHECK (length(epoch) > 0)
 		)`, serverNameCheck()),
@@ -568,9 +568,17 @@ func currentSchema() []string {
 		)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_active_launch_grant
 			ON mcp_launch_grants(connector,source_id) WHERE proposal IS NULL`,
-		`CREATE TRIGGER IF NOT EXISTS revoke_uninstalled_mcp_connector
+		// Only the connector's own directory can settle these records.
+		`CREATE TRIGGER IF NOT EXISTS retire_uninstalled_mcp_connector
 			AFTER DELETE ON plugin_installations
-			BEGIN DELETE FROM mcp_launch_grants WHERE connector=OLD.id; END`,
+			BEGIN
+				DELETE FROM mcp_launch_grants WHERE connector=OLD.id;
+				DELETE FROM pending_mcp_directory_changes WHERE connector=OLD.id;
+				DELETE FROM pending_mcp_authorization_starts WHERE connector=OLD.id;
+				DELETE FROM pending_mcp_authorization_finishes WHERE attempt IN (
+					SELECT attempt FROM mcp_authorization_routes WHERE json_extract(connector, '$.installation')=OLD.id);
+				DELETE FROM mcp_authorization_routes WHERE json_extract(connector, '$.installation')=OLD.id;
+			END`,
 		fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS retire_ungranted_mcp_source
 			AFTER DELETE ON mcp_launch_grants
 			WHEN NOT EXISTS (SELECT 1 FROM mcp_launch_grants WHERE source_id=OLD.source_id)
@@ -788,7 +796,7 @@ func currentSchema() []string {
 			installation TEXT NOT NULL, release TEXT NOT NULL, contribution TEXT NOT NULL, contract TEXT NOT NULL,
 			session_id TEXT NOT NULL, run_id TEXT NOT NULL, item_id TEXT NOT NULL,
             history_id TEXT NOT NULL, digest TEXT NOT NULL, contract_digest TEXT NOT NULL,
-            author TEXT NOT NULL CHECK(json_valid(author)), supersedes_id TEXT UNIQUE REFERENCES session_annotations(command_id),
+            component TEXT NOT NULL CHECK(json_valid(component)), supersedes_id TEXT UNIQUE REFERENCES session_annotations(command_id),
             position TEXT NOT NULL CHECK(json_valid(position)),
             content TEXT NOT NULL CHECK(json_valid(content)),
 			created_at_ns INTEGER NOT NULL,

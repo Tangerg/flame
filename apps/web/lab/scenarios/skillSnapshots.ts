@@ -82,12 +82,10 @@ export function visualSkillDiscovery(documents: readonly SkillDetail[]): Discove
   };
 }
 
-const provider = {
+const author = {
   installationId: "55555555-5555-4555-8555-555555555555",
-  release: "a".repeat(64),
-  contract: "flame.skill-learning.v2",
-  contractDigest: "b".repeat(64),
   contributionId: "skill-learning",
+  contractDigest: "b".repeat(64),
 };
 export const VISUAL_SKILL_LIBRARY: Page<ManagedSkill> = {
   items: [
@@ -123,7 +121,7 @@ export const VISUAL_SKILL_PROPOSALS: Page<SkillProposal> = {
       digest: "3".repeat(64),
       status: "open",
       workspaceId: VISUAL_WORKSPACE_ID,
-      author: provider,
+      author,
       sourceSessionId: VISUAL_SESSION_ID,
       instructions: "Start from the riskiest hunk.",
     },
@@ -138,7 +136,7 @@ export const VISUAL_SKILL_PROPOSALS: Page<SkillProposal> = {
       digest: "4".repeat(64),
       status: "open",
       workspaceId: VISUAL_WORKSPACE_ID,
-      author: provider,
+      author,
       sourceSessionId: VISUAL_SESSION_ID,
       instructions: "Describe the final behavior and its verification.",
     },

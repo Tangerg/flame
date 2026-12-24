@@ -37,8 +37,8 @@ type connectorStore interface {
 	PendingAuthorizationStarts(context.Context) ([]mcpapp.PendingAuthorizationStart, error)
 	CompleteAuthorizationStart(context.Context, mcpapp.PendingAuthorizationStart, bool, []byte) error
 	AuthorizationRoute(context.Context, mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationRoute, bool, error)
-	LatestAuthorizations(context.Context, extension.ContributionSource, string) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error)
-	AuthorizationConnectors(context.Context) ([]extension.ContributionSource, error)
+	LatestAuthorizations(context.Context, plugin.BindingChoice, string) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error)
+	AuthorizationConnectors(context.Context) ([]plugin.BindingChoice, error)
 	RecordAuthorizationFinish(context.Context, mcpapp.AuthorizationFinish) error
 	PendingAuthorizationFinishes(context.Context) ([]mcpapp.PendingAuthorizationFinish, error)
 	CompleteAuthorizationFinish(context.Context, mcpapp.AuthorizationAttemptID) error
@@ -53,7 +53,7 @@ type ConnectorReceipts struct {
 type ExternalConnector struct {
 	publish           invalidation.Publish
 	authorizationMu   sync.Mutex
-	recovered         map[extension.ContributionSource]string
+	recovered         map[plugin.BindingChoice]string
 	host              framehost.Host
 	backends          *backend.Backends
 	installations     plugins.Store
@@ -74,7 +74,7 @@ func NewExternalConnector(host framehost.Host, backends *backend.Backends, insta
 		return nil, err
 	}
 	connector := &ExternalConnector{
-		recovered:         make(map[extension.ContributionSource]string),
+		recovered:         make(map[plugin.BindingChoice]string),
 		host:              host,
 		backends:          backends,
 		installations:     installations,
@@ -112,15 +112,17 @@ func (c *ExternalConnector) acquire(ctx context.Context) (*connectorUse, error) 
 	return c.acquireBinding(ctx, b)
 }
 
-func (c *ExternalConnector) acquireCaptured(ctx context.Context, source extension.ContributionSource) (*connectorUse, error) {
-	binding, found, err := plugins.CapturedContribution(ctx, c.host, c.installations, c.methods.Contract, source)
+// The connector keeps its directory, attempts and receipts across releases, so
+// whichever release its installation runs settles a retained command.
+func (c *ExternalConnector) acquireOriginal(ctx context.Context, connector plugin.BindingChoice) (*connectorUse, error) {
+	resolved, err := plugins.ResolveChoice(ctx, c.host, c.installations, c.methods.Contract, connector)
 	if err != nil {
 		return nil, err
 	}
-	if !found {
+	if resolved.Availability != plugin.Available {
 		return nil, plugin.ErrUnavailable
 	}
-	return c.acquireBinding(ctx, binding)
+	return c.acquireBinding(ctx, resolved.Binding)
 }
 
 func (c *ExternalConnector) acquireBinding(ctx context.Context, b plugins.ContributionBinding) (*connectorUse, error) {
@@ -284,8 +286,8 @@ func (c *ExternalConnector) Affected(ctx context.Context, servers []mcpserver.ID
 func (c *ExternalConnector) recoverAuthorizationEpoch(ctx context.Context, u *connectorUse) error {
 	c.authorizationMu.Lock()
 	defer c.authorizationMu.Unlock()
-	source := u.source.ContributionSource()
-	if c.recovered[source] == u.epoch {
+	connector := u.source.Choice()
+	if c.recovered[connector] == u.epoch {
 		return nil
 	}
 	// A recorded outcome must reach its owner before the epoch is retired.
@@ -300,7 +302,7 @@ func (c *ExternalConnector) recoverAuthorizationEpoch(ctx context.Context, u *co
 	if decision != wire.Applied {
 		return mcpapp.ErrInvalidServerConfiguration
 	}
-	c.recovered[source] = u.epoch
+	c.recovered[connector] = u.epoch
 	c.publish.Notify(invalidation.ForMCP())
 	return nil
 }

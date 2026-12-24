@@ -9,8 +9,6 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -80,11 +78,7 @@ func (s *SkillLearning) mine(ctx context.Context, binding plugins.ContributionBi
 		return err
 	}
 	mining := maintenanceInvocation(ctx, method.Method().Name(), plan, binding)
-	binding, err = s.miningBinding(ctx, mining, binding)
-	if err != nil {
-		return err
-	}
-	library, err := s.proposals.libraryID(ctx, plan.Workspace, skills.ScopeUser, binding)
+	library, err := s.proposals.libraryID(ctx, plan.Workspace, skills.ScopeUser)
 	if err != nil {
 		return err
 	}
@@ -109,17 +103,6 @@ func (s *SkillLearning) mine(ctx context.Context, binding plugins.ContributionBi
 	s.proposals.changed()
 	recordMinedSkillProposal(ctx, advice.Revises)
 	return nil
-}
-
-func (s *SkillLearning) miningBinding(ctx, mining context.Context, selected plugins.ContributionBinding) (plugins.ContributionBinding, error) {
-	record, err := s.commands.routing.Get(mining, operation.Identity(mining))
-	if errors.Is(err, plugin.ErrNotFound) || errors.Is(err, plugin.ErrCommandUnconfirmed) {
-		return selected, nil
-	}
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	return s.commands.original(ctx, record.Snapshot())
 }
 
 func (s *SkillLearning) archive(ctx context.Context, binding plugins.ContributionBinding, plan runs.MaintenancePlan, now time.Time) error {

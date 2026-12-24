@@ -11,7 +11,7 @@ Installed package backends keep their own Frame bindings.
   name/value sets. Leave masked values untouched to keep them. Editing a
   set replaces it, and removal is explicit.
 - [Managed credentials](../../runtime/README.md#managed-credentials) bind
-  to the connector release, server name and exact transport recipient.
+  to the connector installation, server name and exact transport recipient.
   The connector receives an opaque launch grant. A revoked reference can
   still be cleared or replaced.
 - Set the handshake timeout in positive whole seconds within the
@@ -35,7 +35,9 @@ grant and settings. The `external-servers` backend commits the definition,
 new revision and command receipt together in `external-servers.db`. The grant
 belongs to one installation and server. Runtime retains the original request
 and uses that receipt to settle launch material. An accepted disable or
-removal withdraws the Tools even if acknowledgement is delayed.
+removal withdraws the Tools even if acknowledgement is delayed. An update of
+the Connector keeps its directory: the new release settles requests and
+sign-ins that an earlier release left open. Uninstalling it ends them.
 
 Switching Connectors changes the active directory after selection commits.
 Disabling the selected Connector withdraws external Tools. Reselecting the

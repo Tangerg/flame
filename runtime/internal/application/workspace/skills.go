@@ -36,9 +36,37 @@ type SkillCurator interface {
 
 type SkillProposals interface {
 	SubmitProposal(ctx context.Context, repositoryRoot string, proposal skills.Proposal) (skills.ProposalRef, error)
-	ListProposals(ctx context.Context, repositoryRoot string) ([]skills.ProposalReview, error)
+	ListProposals(ctx context.Context, repositoryRoot string) ([]SkillReview, error)
 	ApproveProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) error
 	RejectProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) error
+}
+
+type SkillReviewStatus string
+
+const (
+	SkillReviewOpen     SkillReviewStatus = "open"
+	SkillReviewApproved SkillReviewStatus = "approved"
+	SkillReviewRejected SkillReviewStatus = "rejected"
+)
+
+type SkillReview struct {
+	Author   plugin.BindingChoice
+	Status   SkillReviewStatus
+	Revision string
+	Proposal skills.Proposal
+}
+
+func (r SkillReview) Ref() skills.ProposalRef {
+	return skills.CommandRef(r.Proposal.Scope, r.Proposal.Name, r.Revision)
+}
+
+func (r SkillReview) Validate() error {
+	switch r.Status {
+	case SkillReviewOpen, SkillReviewApproved, SkillReviewRejected:
+	default:
+		return fmt.Errorf("workspace: invalid Skill review status %q", r.Status)
+	}
+	return errors.Join(r.Author.Validate(), r.Ref().Validate(), r.Proposal.Validate())
 }
 
 type Skills struct {
@@ -178,37 +206,37 @@ func (s *Skills) SubmitProposal(ctx context.Context, cwd string, proposal skills
 	return s.proposals.SubmitProposal(ctx, root, proposal)
 }
 
-func (s *Skills) Proposals(ctx context.Context, cwd string) ([]skills.ProposalReview, error) {
+func (s *Skills) Proposals(ctx context.Context, cwd string) ([]SkillReview, error) {
 	root, err := s.scope.ResolveRoot(cwd)
 	if err != nil {
 		return nil, err
 	}
-	proposals, err := s.proposals.ListProposals(ctx, root)
+	reviews, err := s.proposals.ListProposals(ctx, root)
 	if err != nil {
 		return nil, err
 	}
-	if open := lo.CountBy(proposals, func(p skills.ProposalReview) bool { return p.Status == skills.ReviewOpen }); open > 2*plugin.MaxInstallations*skill.MaxPendingProposalsPerScope {
+	if open := lo.CountBy(reviews, func(r SkillReview) bool { return r.Status == SkillReviewOpen }); open > 2*plugin.MaxInstallations*skill.MaxPendingProposalsPerScope {
 		return nil, fmt.Errorf("%w: review catalog contains %d pending proposals", skills.ErrProposalQueueFull, open)
 	}
-	for index, proposal := range proposals {
-		if err := proposal.Validate(); err != nil {
+	for index, review := range reviews {
+		if err := review.Validate(); err != nil {
 			return nil, fmt.Errorf("workspace: Skill proposal %d is invalid: %w", index+1, err)
 		}
 	}
-	slices.SortFunc(proposals, func(first, second skills.ProposalReview) int {
+	slices.SortFunc(reviews, func(first, second SkillReview) int {
 		return cmp.Or(
-			cmp.Compare(string(first.Ref.Scope), string(second.Ref.Scope)),
-			cmp.Compare(first.Ref.Name, second.Ref.Name),
-			cmp.Compare(first.Ref.Revision, second.Ref.Revision),
+			cmp.Compare(string(first.Proposal.Scope), string(second.Proposal.Scope)),
+			cmp.Compare(first.Proposal.Name, second.Proposal.Name),
+			cmp.Compare(first.Revision, second.Revision),
 		)
 	})
-	for index := 1; index < len(proposals); index++ {
-		previous, current := proposals[index-1].Ref, proposals[index].Ref
+	for index := 1; index < len(reviews); index++ {
+		previous, current := reviews[index-1].Ref(), reviews[index].Ref()
 		if current == previous {
 			return nil, fmt.Errorf("workspace: skill proposal catalog repeats current slot %s/%s", current.Scope, current.Name)
 		}
 	}
-	return proposals, nil
+	return reviews, nil
 }
 
 func validateSkillSummary(summary SkillSummary) error {

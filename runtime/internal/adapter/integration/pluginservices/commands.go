@@ -60,12 +60,15 @@ type commandReply[T any] struct {
 	binding plugins.ContributionBinding
 }
 
+// Only the release and process graph that admitted a command may finish it. A
+// settled reply belongs to the installation, whose current release reads it.
 func (c *CommandCalls) captured(ctx context.Context, record plugin.CommandBinding) (plugin.Snapshot, plugins.ContributionBinding, error) {
 	snapshot, found, err := c.installations.Get(ctx, record.Provider.InstallationID)
 	if err != nil {
 		return plugin.Snapshot{}, plugins.ContributionBinding{}, err
 	}
-	if !found || snapshot.Selected.Digest() != record.Provider.Digest {
+	settled := record.Phase.Settled()
+	if !found || !settled && snapshot.Selected.Digest() != record.Provider.Digest {
 		return plugin.Snapshot{}, plugins.ContributionBinding{}, plugin.ErrUnavailable
 	}
 	contribution, found := snapshot.Selected.Contribution(record.Contribution)
@@ -73,7 +76,9 @@ func (c *CommandCalls) captured(ctx context.Context, record plugin.CommandBindin
 		return plugin.Snapshot{}, plugins.ContributionBinding{}, plugin.ErrUnavailable
 	}
 	binding, err := plugins.BindContribution(snapshot, contribution)
-	binding.Activation = record.Activation
+	if !settled {
+		binding.Activation = record.Activation
+	}
 	return snapshot, binding, err
 }
 
@@ -191,7 +196,7 @@ func (c *CommandCalls) openCommand(ctx context.Context, route commandRoute) (con
 		opened.binding, err = c.original(ctx, record)
 	}
 	if err == nil {
-		opened.lease, err = c.backends.BorrowActivation(ctx, opened.binding.ServerID(), record.Activation)
+		opened.lease, err = borrowContribution(ctx, c.backends, opened.binding)
 	}
 	if err != nil {
 		return ctx, nil, opened.failure(err)
@@ -398,8 +403,7 @@ func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route co
 	}, capture)
 }
 
-// Receipt never obtains dispatch authority. The selected release must match
-// the captured binding even when the backend has been withdrawn.
+// Receipt never obtains dispatch authority.
 func (c *CommandCalls) Receipt(ctx context.Context, command *plugin.Command, streaming bool) (_ plugins.CommandReceipt, returned error) {
 	var empty plugins.CommandReceipt
 	if err := admitCaller(ctx); err != nil {
@@ -435,7 +439,7 @@ func (c *CommandCalls) Receipt(ctx context.Context, command *plugin.Command, str
 	if err != nil {
 		return empty, err
 	}
-	opened.lease, err = c.backends.BorrowActivation(ctx, binding.ServerID(), record.Activation)
+	opened.lease, err = borrowContribution(ctx, c.backends, binding)
 	if err != nil {
 		return empty, opened.failure(err)
 	}

@@ -62,6 +62,11 @@ type CommandBinding struct {
 	Invocation   framecall.Invocation
 }
 
+// Choice names the contribution that owns the command's settled result.
+func (record CommandBinding) Choice() BindingChoice {
+	return BindingChoice{Installation: record.Provider.InstallationID, Contribution: record.Contribution, ContractDigest: record.Contract.Digest()}
+}
+
 type Command struct {
 	record            CommandBinding
 	contractReference string

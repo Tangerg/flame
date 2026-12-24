@@ -30,13 +30,11 @@ function recordedRating(entry?: Annotation) {
     return payload.rating;
 }
 
-function sameSource(a: Source, b: Source) {
+// A later release of an installation keeps the ratings it recorded.
+function sameParty(a?: Source, b?: Source) {
   return (
-    a.installationId === b.installationId &&
-    a.release === b.release &&
-    a.contributionId === b.contributionId &&
-    a.contract === b.contract &&
-    a.contractDigest === b.contractDigest
+    a?.installationId === b?.installationId &&
+    a?.contributionId === b?.contributionId
   );
 }
 
@@ -119,7 +117,8 @@ export const RateResponse = defineComponent<
       message?.sessionId,
       message?.historyId,
       message?.evidenceDigest,
-      binding?.release,
+      binding?.installationId,
+      binding?.contributionId,
       message?.itemId,
     ]);
     const state = useSyncExternalStore(ratings.subscribe, () =>
@@ -147,12 +146,8 @@ export const RateResponse = defineComponent<
           entry.digest === evidenceDigest &&
           !superseded.has(entry.id) &&
           entry.author.kind === actor.kind &&
-          entry.author.id === actor.id &&
-          entry.author.contextDigest === actor.contextDigest &&
-          actor.source &&
-          entry.author.source &&
-          sameSource(actor.source, entry.author.source) &&
-          sameSource(source, entry.source) &&
+          sameParty(entry.author.source, actor.source) &&
+          sameParty(entry.source, source) &&
           recordedRating(entry) !== undefined,
       );
     };

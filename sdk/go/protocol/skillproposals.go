@@ -57,7 +57,7 @@ const (
 type SkillProposal struct {
 	ID              string              `json:"id"`
 	Version         string              `json:"version"`
-	Author          Source              `json:"author"`
+	Author          BindingChoice       `json:"author"`
 	WorkspaceID     string              `json:"workspaceId"`
 	Scope           SkillProposalScope  `json:"scope"`
 	Name            string              `json:"name"`
@@ -87,7 +87,7 @@ type ReviewSkillRequest struct {
 	WorkspaceID string        `json:"workspaceId"`
 	ProposalID  string        `json:"proposalId"`
 	Version     string        `json:"version"`
-	Author      Source        `json:"author"`
+	Author      BindingChoice `json:"author"`
 	Digest      string        `json:"digest"`
 	Decision    SkillDecision `json:"decision"`
 }

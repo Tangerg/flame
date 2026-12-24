@@ -82,7 +82,7 @@ func (c *ExternalConnector) prepareAuthorizationStart(ctx context.Context, u *co
 		return mcpapp.AuthorizationIntent{}, err
 	}
 	return mcpapp.AuthorizationIntent{
-		Source: u.source.ContributionSource(), Invocation: invocation,
+		Connector: u.source.Choice(), Invocation: invocation,
 		Start:     wire.Start{Name: e.Name, Grant: e.LaunchGrant, Epoch: u.epoch, AttemptID: id.String()},
 		Recipient: target.Fingerprint(), Owner: operation.ScopedKey(ctx, "mcp-authorization"),
 	}, nil
@@ -96,7 +96,7 @@ func (c *ExternalConnector) ReadAuthorization(ctx context.Context, id mcpapp.Aut
 	if !found {
 		return mcpapp.AuthorizationAttempt{}, mcpapp.ErrAuthorizationAttemptNotFound
 	}
-	u, err := c.acquireCaptured(ctx, route.Source)
+	u, err := c.acquireOriginal(ctx, route.Connector)
 	if errors.Is(err, plugin.ErrUnavailable) {
 		return mcpapp.AuthorizationAttempt{}, errors.Join(mcpapp.ErrAuthorizationOwnerUnavailable, err)
 	}
@@ -158,7 +158,7 @@ func (c *ExternalConnector) readAuthorization(ctx context.Context, u *connectorU
 func (c *ExternalConnector) CurrentAuthorizations(ctx context.Context) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
 	current := make(map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID)
 	_, err := c.use(ctx, func(u *connectorUse) error {
-		latest, err := c.vault.LatestAuthorizations(ctx, u.source.ContributionSource(), u.epoch)
+		latest, err := c.vault.LatestAuthorizations(ctx, u.source.Choice(), u.epoch)
 		if err != nil {
 			return err
 		}

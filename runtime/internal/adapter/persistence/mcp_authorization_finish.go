@@ -22,7 +22,7 @@ func (m *MCPServerStore) RecordAuthorizationFinish(ctx context.Context, finish m
 
 func (m *MCPServerStore) PendingAuthorizationFinishes(ctx context.Context) ([]mcpapp.PendingAuthorizationFinish, error) {
 	return scopedValue(ctx, m.db.read, func(tx context.Context) ([]mcpapp.PendingAuthorizationFinish, error) {
-		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT f.attempt,f.outcome,f.invocation,r.source,r.name,r.epoch
+		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT f.attempt,f.outcome,f.invocation,r.connector,r.name,r.epoch
 			FROM pending_mcp_authorization_finishes f JOIN mcp_authorization_routes r ON f.attempt=r.attempt
 			ORDER BY f.rowid`)
 		if err != nil {
@@ -31,16 +31,16 @@ func (m *MCPServerStore) PendingAuthorizationFinishes(ctx context.Context) ([]mc
 		defer rows.Close()
 		var finishes []mcpapp.PendingAuthorizationFinish
 		for rows.Next() {
-			var id, invocation, source, name, epoch string
+			var id, invocation, connector, name, epoch string
 			var pending mcpapp.PendingAuthorizationFinish
-			if err := rows.Scan(&id, &pending.Outcome, &invocation, &source, &name, &epoch); err != nil {
+			if err := rows.Scan(&id, &pending.Outcome, &invocation, &connector, &name, &epoch); err != nil {
 				return nil, err
 			}
 			pending.ID, err = mcpapp.ParseAuthorizationAttemptID(id)
 			if err != nil {
 				return nil, err
 			}
-			pending.Route, err = decodeAuthorizationRoute(source, name, epoch)
+			pending.Route, err = decodeAuthorizationRoute(connector, name, epoch)
 			if err != nil {
 				return nil, err
 			}

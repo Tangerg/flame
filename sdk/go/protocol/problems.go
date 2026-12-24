@@ -344,9 +344,6 @@ func (data *FailureData) Clone() *FailureData {
 		if effect.Subject != nil {
 			effect.Subject = new(*effect.Subject)
 		}
-		if effect.Source != nil {
-			effect.Source = new(*effect.Source)
-		}
 		effect.Problem = effect.Problem.Clone()
 		copy.Effects[i] = effect
 	}

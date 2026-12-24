@@ -27,6 +27,7 @@ grant. Frame transports that evidence. Only Runtime can validate its authority.
 ## Lost replies
 
 The Frame command ID carries the idempotency key. A business refusal settles
-the command. An unexpected failure leaves its outcome unknown. Recover from
-the original backend's [receipt](../../sdk/go/plugin/README.md#outcomes-and-receipts)
-even if the installation now selects another release.
+the command. An unexpected failure leaves its outcome unknown. Only the original
+backend's [receipt](../../sdk/go/plugin/README.md#outcomes-and-receipts) can
+settle it, so an update waits for unconfirmed commands. The installation's
+current release reads every settled receipt.

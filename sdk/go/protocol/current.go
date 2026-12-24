@@ -101,7 +101,6 @@ type Effect struct {
 	Kind      string       `json:"kind"`
 	State     EffectState  `json:"state"`
 	Subject   *Ref         `json:"subject,omitzero"`
-	Source    *Source      `json:"source,omitzero"`
 	UpdatedAt time.Time    `json:"updatedAt"`
 	Problem   *FailureData `json:"problem,omitzero"`
 }

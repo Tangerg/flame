@@ -218,7 +218,8 @@ reports `expired` and a late submission cannot repeat the write.
 For installed commands, `commands.get` distinguishes an unconfirmed dispatch
 from a verified provider success or refusal. The receipt names the installation,
 release, contribution, contract reference and digest captured before dispatch.
-It remains bound to this source across upgrades. A confirmed command
+Only that release can finish an unconfirmed command. A settled reply belongs to
+the installation and stays readable after an upgrade. A confirmed command
 refusal has `state: "failed"` with `failure.code: "plugin_refused"`. The
 provider's own code and message are carried by `failure.plugin`. A different
 installed server cannot look up or retire that delegated key.
@@ -493,9 +494,10 @@ Run, Item, and model evidence without maintaining another history store. The
 cursor belongs to the Session and descendant filter. Use the trajectory export
 for a consistent complete document across source records. An annotation
 binds the evidence digest, author and selected provider independently.
-`supersedesId` requires the original author and subject. A settled Item carries an `evidenceDigest`
-independent of current bindings. Select the authorized source separately
-through `bindings.roles`. A vote advances the annotation ledger and count
+`supersedesId` requires the original author, provider and subject. An installed
+contribution stays the same author or provider across releases. A settled Item
+carries an `evidenceDigest` independent of current bindings. Select the
+authorized source separately through `bindings.roles`. A vote advances the annotation ledger and count
 without changing the Item or its evidence digest. `info.annotationCount` and the `feedback`
 invalidation cover changes outside the watched Item page as well.
 
@@ -690,8 +692,9 @@ with `prompt_source_too_large`. Shorten its source files before retrying.
 in a captured library. `skills.setState` requires the current content and
 directory version and a different destination state. Proposal review and
 discovery use their own author contracts. `propose_skill` requires an available
-proposal author. New proposals capture that source and the file preimage.
-Subsequent resolution follows the captured command.
+proposal author. A new proposal captures that contribution and the file preimage.
+Only the installation that recorded a proposal can settle it, in whichever
+release it runs.
 
 `plugins.release` returns immutable declarations, including each operation's
 audience. Read `plugins.contract` under the current caller for callability

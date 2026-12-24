@@ -19,17 +19,11 @@ type Subject struct {
 	ItemID    identity.ItemID
 }
 
-// Author identifies who submitted the observation. The selected provider
-// interprets its payload and can be a different contribution entirely.
-type Author struct {
-	ContextDigest string                      `json:"contextDigest,omitempty"`
-	ID            string                      `json:"id"`
-	Component     *extension.AnnotationSource `json:"component,omitzero"`
-}
-
 type Entry struct {
-	CommandID    string
-	Author       Author
+	CommandID string
+	// The local owner submits an observation without a component. The provider
+	// that interprets it can be a different contribution entirely.
+	Component    *extension.AnnotationSource
 	Position     framevalue.JSON
 	SupersedesID string
 	Source       extension.AnnotationSource
@@ -41,18 +35,12 @@ type Entry struct {
 var ErrConflict = errors.New("annotation: command already produced another observation")
 
 func (e Entry) Validate() error {
-	if e.CommandID == "" || e.Author.ID == "" || e.SupersedesID == e.CommandID || e.Subject.HistoryID == "" || e.CreatedAt.IsZero() {
+	if e.CommandID == "" || e.SupersedesID == e.CommandID || e.Subject.HistoryID == "" || e.CreatedAt.IsZero() {
 		return errors.New("annotation: evidence is incomplete")
 	}
-	if component := e.Author.Component; component != nil {
-		if err := component.Validate(); err != nil {
+	if e.Component != nil {
+		if err := e.Component.Validate(); err != nil {
 			return err
-		}
-		if _, err := framevalue.ParseDigest(e.Author.ContextDigest); err != nil {
-			return err
-		}
-		if e.Author.ID != component.Contribution {
-			return errors.New("annotation: author does not identify the component")
 		}
 	}
 	if err := e.Source.Validate(); err != nil {
@@ -62,4 +50,19 @@ func (e Entry) Validate() error {
 		return err
 	}
 	return errors.Join(e.Subject.SessionID.Validate(), e.Subject.RunID.Validate(), e.Subject.ItemID.Validate(), e.Position.Validate(), e.Content.Validate(), instant.Validate(e.CreatedAt))
+}
+
+// Supersedes reports whether e is its author's later view of the same evidence
+// through the same provider.
+func (e Entry) Supersedes(previous Entry) bool {
+	return e.SupersedesID == previous.CommandID && e.Subject == previous.Subject &&
+		sameParty(&e.Source, &previous.Source) && sameParty(e.Component, previous.Component)
+}
+
+// Every release of an installed contribution speaks for the same party.
+func sameParty(a, b *extension.AnnotationSource) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.InstallationID == b.InstallationID && a.Contribution == b.Contribution
 }

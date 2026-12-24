@@ -190,7 +190,7 @@ func (m *MCPServerStore) settleLaunchGrants(ctx context.Context, intent mcpapp.D
 		_, err := db.ExecContext(ctx, `DELETE FROM mcp_launch_grants WHERE proposal=?`, intent.Invocation.ID)
 		return err
 	}
-	source := []any{intent.Source.InstallationID, string(mcpserver.OriginUser), nil, intent.Change.Name}
+	source := []any{intent.Connector.Installation.String(), string(mcpserver.OriginUser), nil, intent.Change.Name}
 	if intent.Change.Replacement == nil {
 		_, err := db.ExecContext(ctx, `DELETE FROM mcp_launch_grants WHERE connector=? AND source_id=`+mcpSourceIDQuery, source...)
 		return err

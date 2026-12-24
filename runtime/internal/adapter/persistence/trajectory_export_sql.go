@@ -35,7 +35,7 @@ func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID ident
 			+ octet_length(run_id) + octet_length(segment_id) + octet_length(state)) FROM tool_invocations WHERE session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(octet_length(content) + octet_length(session_id)
 			+ octet_length(run_id) + octet_length(item_id) + octet_length(command_id)
-			+ octet_length(author)+octet_length(installation)+octet_length(release)+octet_length(contribution)+octet_length(contract)+octet_length(position)+octet_length(digest)+octet_length(contract_digest)) FROM session_annotations WHERE ` + sessionAnnotationPredicate + `
+			+ octet_length(component)+octet_length(installation)+octet_length(release)+octet_length(contribution)+octet_length(contract)+octet_length(position)+octet_length(digest)+octet_length(contract_digest)) FROM session_annotations WHERE ` + sessionAnnotationPredicate + `
 	)`
 		if err = s.db.connection(ctx).QueryRowContext(ctx, query, sessionID).Scan(&records, &bytes); err != nil {
 			err = fmt.Errorf("sqlite: measure trajectory export: %w", err)

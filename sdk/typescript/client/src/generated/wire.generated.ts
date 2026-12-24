@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.6358c3d93b7688fc3d14612255875b09e9bce31c824e4fd00a75b71ae5069703";
+export const PROTOCOL_VERSION = "flame.rpc.5e6f99cbd85f45f6d6a84b39f9b025c0ef03be58bab893bee25df7bae33e0ff7";
 
 export const ARCHIVE_REVISION = "flame.archive.3";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -1054,7 +1054,6 @@ export interface Effect {
   id: string;
   kind: string;
   problem?: FailureData;
-  source?: Source;
   state: EffectState;
   subject?: Ref;
   updatedAt: string;
@@ -2918,7 +2917,7 @@ export interface ReviewLocation {
 export type ReviewSide = "before" | "after";
 
 export interface ReviewSkillRequest {
-  author: Source;
+  author: BindingChoice;
   decision: SkillDecision;
   digest: string;
   proposalId: string;
@@ -3453,7 +3452,7 @@ export interface SkillIssue {
 }
 
 export interface SkillProposal {
-  author: Source;
+  author: BindingChoice;
   description: string;
   digest: string;
   id: string;

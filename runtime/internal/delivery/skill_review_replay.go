@@ -66,7 +66,7 @@ func (s *Handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkil
 		return zero, skillDecisionError(err)
 	}
 	for _, proposal := range proposals {
-		if proposal.Ref.Revision != in.ProposalID {
+		if proposal.Revision != in.ProposalID {
 			continue
 		}
 		row, err := presentSkillProposal(in.WorkspaceID, proposal)
@@ -76,7 +76,7 @@ func (s *Handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkil
 		if row.Status != protocol.ProposalOpen || row.Version != in.Version || row.Author != in.Author || row.Digest != in.Digest {
 			return zero, protocol.ErrProposalChanged
 		}
-		return s.workspaceSkills.ResolveReviewTarget(root, proposal.Ref)
+		return s.workspaceSkills.ResolveReviewTarget(root, proposal.Ref())
 	}
 	return zero, protocol.ErrProposalChanged
 }
@@ -117,7 +117,7 @@ func settleSkillReview(call keyedCall, in protocol.ReviewSkillRequest, err error
 		review.Status = protocol.ProposalApproved
 		result.Decision = protocol.PublicationApproved
 		result.State = protocol.PublicationPublished
-		effect := protocol.Effect{ID: in.ProposalID, Kind: "skill.publication", State: protocol.EffectConfirmed, Source: &in.Author, UpdatedAt: time.Now().UTC()}
+		effect := protocol.Effect{ID: in.ProposalID, Kind: "skill.publication", State: protocol.EffectConfirmed, UpdatedAt: time.Now().UTC()}
 		if errors.Is(err, skills.ErrPublicationRefused) {
 			result.State = protocol.PublicationFailed
 			result.Problem = new(protocol.NewFailure(protocol.ErrProposalChanged, "The approved document could not be published at its reviewed target.").Problem())

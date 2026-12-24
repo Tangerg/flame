@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.6358c3d93b7688fc3d14612255875b09e9bce31c824e4fd00a75b71ae5069703` · 134 methods
+Protocol `flame.rpc.5e6f99cbd85f45f6d6a84b39f9b025c0ef03be58bab893bee25df7bae33e0ff7` · 134 methods
 
 ## Methods
 
@@ -1317,8 +1317,10 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `plugins.list`, `plugins.setManagement`, `plugins.select`, `plugins.stage`, `plugins.track`, `plugins.uninstall`
 - **`binding_choices_outlive_releases`** — Roles and ordered members choose an installation, contribution and accepted contract digest. A new call captures the resolved source. Disappearance or changed authority never selects a substitute or redirects an earlier capture.
   - maintained by: `bindings.roles`, `bindings.choose`, `bindings.compositions`, `bindings.compose`, `bindings.resolve`, `plugins.call`, `commands.get`
-- **`authors_outlive_releases`** — A Goal and each Plan version name their author by installation, contribution and contract. Another release of that installation continues the work. No other installation decides for a Goal or presents a Plan version it did not write. The selected provider writes the next Plan version. Restoring, copying or rolling back a recorded Plan needs no provider.
-  - maintained by: `goals.start`, `goals.resume`, `plans.get`, `runs.respond`, `history.restore`, `history.fork`, `history.rollback`
+- **`authors_outlive_releases`** — A Goal, each Plan version and each Skill proposal name their author by installation, contribution and contract. Another release of that installation continues the work. No other installation decides for a Goal, presents a Plan version it did not write or settles another's proposal. The selected provider writes the next Plan version. Restoring, copying or rolling back a recorded Plan needs no provider.
+  - maintained by: `goals.start`, `goals.resume`, `plans.get`, `runs.respond`, `history.restore`, `history.fork`, `history.rollback`, `skills.proposals`, `skills.review`
+- **`consent_and_opinions_outlive_releases`** — Trust in repository hooks covers the directory, rule files, rules and the provider's installation, contribution and contract. A later observation may supersede one by the same author, provider and subject. Another release of the same installation changes neither.
+  - maintained by: `hooks.list`, `hooks.setTrust`, `feedback.record`, `trajectory.list`
 - **`selection_changes_invalidate_dependent_resources`** — A changed effective source invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.
   - maintained by: `bindings.choose`, `plugins.select`, `plugins.setEnabled`, `runtime.watch`
 - **`host_managed_resources_survive_author_withdrawal`** — A missing adapter cannot hide a saved configuration, reassign a proposal, prevent a personal library move or forbid clearing an eligible Goal. Actions requiring an original author keep that authority.

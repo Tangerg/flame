@@ -71,11 +71,11 @@ func (c *ExternalConnector) deliverAuthorizationFinishesLocked(ctx context.Conte
 	var result error
 	for _, pending := range finishes {
 		u := scope
-		if scope != nil && pending.Route.Source != scope.source.ContributionSource() {
+		if scope != nil && pending.Route.Connector != scope.source.Choice() {
 			continue
 		}
 		if u == nil {
-			u, err = c.acquireCaptured(ctx, pending.Route.Source)
+			u, err = c.acquireOriginal(ctx, pending.Route.Connector)
 			if err != nil {
 				result = errors.Join(result, fmt.Errorf("mcp: borrow the owner of %s: %w", pending.ID, err))
 				continue
@@ -93,7 +93,7 @@ func (c *ExternalConnector) deliverAuthorizationFinishesLocked(ctx context.Conte
 }
 
 func (c *ExternalConnector) settleAuthorizationFinish(ctx context.Context, u *connectorUse, pending mcpapp.PendingAuthorizationFinish) error {
-	ctx, method, err := bindConnectorCommand(ctx, u, pending.Route.Source, pending.Invocation, c.methods.Finish)
+	ctx, method, err := bindConnectorCommand(ctx, u, pending.Route.Connector, pending.Invocation, c.methods.Finish)
 	if err != nil {
 		return err
 	}
@@ -127,8 +127,8 @@ func (c *ExternalConnector) restoreAuthorizationEpochs(ctx context.Context) erro
 		return err
 	}
 	var result error
-	for _, source := range connectors {
-		u, err := c.acquireCaptured(ctx, source)
+	for _, connector := range connectors {
+		u, err := c.acquireOriginal(ctx, connector)
 		if errors.Is(err, plugin.ErrUnavailable) {
 			continue
 		}

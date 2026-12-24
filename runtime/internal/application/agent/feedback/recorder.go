@@ -25,7 +25,7 @@ type ledger interface {
 type Command struct {
 	Subject      annotation.Subject
 	Source       extension.AnnotationSource
-	Author       annotation.Author
+	Component    *extension.AnnotationSource
 	Position     framevalue.JSON
 	SupersedesID string
 	Payload      framevalue.JSON
@@ -64,7 +64,7 @@ func (r *Recorder) Record(ctx context.Context, in Command, complete operation.Re
 	if source != in.Source {
 		return annotation.ErrConflict
 	}
-	note := annotation.Entry{CommandID: operation.Identity(ctx), Source: source, Subject: in.Subject, Content: content, CreatedAt: r.now().UTC(), Author: in.Author, Position: in.Position, SupersedesID: in.SupersedesID}
+	note := annotation.Entry{CommandID: operation.Identity(ctx), Source: source, Subject: in.Subject, Content: content, CreatedAt: r.now().UTC(), Component: in.Component, Position: in.Position, SupersedesID: in.SupersedesID}
 	if err := complete(ctx, func(tx context.Context) (annotation.Entry, error) {
 		// Preparation can outlive its selection. Recheck it in the append transaction.
 		current, active, err := r.source.FeedbackSource(tx)

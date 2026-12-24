@@ -8,8 +8,8 @@ import (
 	"slices"
 
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
@@ -22,7 +22,7 @@ type Source interface {
 }
 
 type Use interface {
-	Source() extension.ContributionSource
+	Provider() plugin.BindingChoice
 	Discover(context.Context, hookprovider.Discovery) ([]hook.Hook, error)
 	Evaluate(context.Context, hookprovider.Evaluation) (hookprovider.Advice, error)
 	Close() error
@@ -149,7 +149,7 @@ func (r *Resolver) inspect(ctx context.Context, cwd string, use Use, review bool
 		}
 		files = append(files, version)
 	}
-	if err := inspection.Capture(use.Source(), files); err != nil {
+	if err := inspection.Capture(use.Provider(), files); err != nil {
 		return empty, err
 	}
 	return inspection, nil

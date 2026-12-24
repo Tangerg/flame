@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/destructive"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
@@ -168,44 +167,6 @@ func (p ProposalRef) Validate() error {
 		return errors.New("proposal reference revision must be a lowercase SHA-256 digest")
 	}
 	return nil
-}
-
-type ReviewStatus string
-
-const (
-	ReviewOpen     ReviewStatus = "open"
-	ReviewApproved ReviewStatus = "approved"
-	ReviewRejected ReviewStatus = "rejected"
-)
-
-type ProposalReview struct {
-	Author        extension.ContributionSource
-	Status        ReviewStatus
-	Ref           ProposalRef
-	Description   string
-	Instructions  string
-	Origin        ProposalOrigin
-	SourceSession string
-	Revises       bool
-}
-
-func (p ProposalReview) Validate() error {
-	if err := p.Author.Validate(); err != nil {
-		return err
-	}
-	switch p.Status {
-	case ReviewOpen, ReviewApproved, ReviewRejected:
-	default:
-		return ErrProposalChanged
-	}
-	if err := p.Ref.Validate(); err != nil {
-		return err
-	}
-	return (Proposal{
-		Scope: p.Ref.Scope, Name: p.Ref.Name, Description: p.Description,
-		Instructions: p.Instructions, Origin: p.Origin,
-		SourceSession: p.SourceSession, Revises: p.Revises,
-	}).Validate()
 }
 
 func (p Proposal) Validate() error {
