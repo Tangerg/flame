@@ -225,6 +225,9 @@ func (t *transcriptView) selectedText() (string, error) {
 		if block.hasLog() && len(block.rows[0].log.lines) > 0 {
 			return block.rows[0].log.plainText(), nil
 		}
+		if changes := block.rows[0].changes(); len(changes) > 0 {
+			return patchText(changes...), nil
+		}
 	}
 	value, _ := t.content.Layout().BlockText(t.selectedID())
 	return strings.TrimRight(value, "\n"), nil

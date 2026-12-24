@@ -7,6 +7,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/text"
 )
 
 func (a *app) chooseCommand(item base.Candidate) {
@@ -47,7 +48,7 @@ func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose fu
 			},
 			label:   base.Candidate.DisplayLabel,
 			detail:  func(item base.Candidate) string { return item.Detail },
-			aside:   func(item base.Candidate) string { return catalog.shortcut(item.Text) },
+			aside:   func(item base.Candidate) text.Line { return text.Line{{Text: catalog.shortcut(item.Text)}} },
 			matched: func(item base.Candidate) ([]int, []int) { return item.LabelMatches, item.DetailMatches },
 			heading: func(item base.Candidate) (string, bool) { return item.Label, item.Text == "" },
 		},

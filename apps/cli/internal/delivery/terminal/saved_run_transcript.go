@@ -12,7 +12,7 @@ import (
 )
 
 func (a *app) showSavedRunTranscript(run conversation.Run) {
-	presentation := a.transcript.blockPresentation().passive()
+	presentation := a.transcript.blockPresentation.passive()
 	width := a.transcript.readerWidth()
 	a.reader.show(&readerQuery{
 		status: "loading saved run transcript",
@@ -42,7 +42,7 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 	}
 	details := readerDocument{Title: document.Title, Detail: facts(run.ID), alternate: "conversation"}
 	for _, block := range blocks {
-		presentation.Speaker = history.Speaker(block)
+		presentation.speaker = history.Speaker(block)
 		rendered, err := presentation.present(block)
 		if err != nil {
 			return readerDocument{}, err
@@ -70,9 +70,9 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 // passive presents blocks outside the conversation. Nothing unfolds there, so
 // a row must not look as if it did.
 func (p blockPresentation) passive() blockPresentation {
-	p.Theme.Glyphs.Collapsed = p.Theme.Glyphs.Bullet
-	p.Image = func(image conversation.InlineImage) grid.Drawable {
-		return newNoteBlock(p.Theme, "image", inlineImageLabel(image), p.Theme.Text)
+	p.theme.Glyphs.Collapsed = p.theme.Glyphs.Bullet
+	p.image = func(image conversation.InlineImage) grid.Drawable {
+		return newNoteBlock(p.theme, "image", inlineImageLabel(image), p.theme.Text)
 	}
 	return p
 }

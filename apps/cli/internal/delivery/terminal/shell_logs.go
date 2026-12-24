@@ -72,10 +72,7 @@ func (a *app) openShell(sh protocol.Shell) {
 		body: kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}
 	r.open(nil, loading)
 	r.pane.mode = readerOutput
-	r.pane.backToShells = func() {
-		r.dismiss()
-		a.reopenShells()
-	}
+	r.returnTo(a.reopenShells)
 	r.pane.metadata = printableSource(sh.Title)
 	r.pane.scroll.ToBottom()
 	a.enableReaderQuotes()

@@ -56,6 +56,7 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.blocksAdmission)
 	a.prompt.approvals = a.screens.approvals
 	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.runtime}
+	a.screens.inspection.buildChangeList()
 	a.screens.goals = &goalScreens{screenHost: host, service: a.runtime, options: &a.options, header: a.header}
 	a.screens.modelConfig = &modelConfigScreens{screenHost: host, service: a.runtime}
 	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}

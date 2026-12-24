@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,12 +15,15 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
 	"github.com/Tangerg/scope/tools/fs"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 )
 
 const (
@@ -40,7 +44,6 @@ func prettyJSON(encoded []byte) string {
 const (
 	commandSection   = "Command"
 	patchSection     = "Requested patch"
-	replaceSection   = "Replace once"
 	argumentsSection = "Proposed arguments"
 	requestSection   = "Request"
 	problemSection   = "Problem"
@@ -63,7 +66,7 @@ type toolSectionStyle uint8
 
 const (
 	toolSectionCode toolSectionStyle = iota
-	toolSectionDiffRows
+	toolSectionChange
 	toolSectionParagraph
 	toolSectionSteps
 	toolSectionMarkdown
@@ -76,7 +79,7 @@ type toolSection struct {
 	Style     toolSectionStyle
 	Language  string
 	Text      string
-	Rows      []protocol.DiffRow
+	Change    workspace.FileDiff
 	Steps     []protocol.PlanStep
 	Table     factTable
 	Facts     []fact
@@ -84,7 +87,20 @@ type toolSection struct {
 	Links     bool
 }
 
-func (s toolSection) empty() bool { return s.Text == "" && len(s.Steps) == 0 }
+// heading keeps the size of a change beside the file it names.
+func (s toolSection) heading(theme kit.Theme, style grid.Style) *kit.Paragraph {
+	name, note, _ := strings.Cut(s.Title, format.Separator)
+	line := text.Of(name, style)
+	if note != "" {
+		line = append(line, text.Span{Text: format.Separator + note, Style: theme.Muted})
+	}
+	if count := changeCount(theme, s.Change); len(count) > 0 {
+		line = slices.Concat(line, text.Of("  ", grid.Style{}), count)
+	}
+	heading := &kit.Paragraph{}
+	heading.SetText([]text.Line{line})
+	return heading
+}
 
 func groupableTool(call conversation.ToolCall) bool {
 	category := call.Builtin().Category()
@@ -103,14 +119,10 @@ func toolLabel(call conversation.ToolCall) string {
 			return "Shell"
 		}
 		return shellCommandLabel(primary)
-	case builtin.CategoryEdit, builtin.CategoryRead:
-		path := toolPrimary(call.Path, call.Summary)
-		if call.FirstLine > 1 {
-			path += ":" + strconv.Itoa(call.FirstLine)
-		}
-		return strings.TrimSpace(toolVerb(category) + " " + path)
-	case builtin.CategorySearch:
-		return strings.TrimSpace(toolVerb(category) + " " + toolPrimary(call.Query, call.Summary))
+	case builtin.CategoryEdit:
+		return joinActions(editActions(call))
+	case builtin.CategoryRead, builtin.CategorySearch:
+		return joinActions([]toolAction{lookup(call)})
 	case builtin.CategoryTask:
 		return toolPrimary(call.Summary, call.Name)
 	default:
@@ -118,17 +130,66 @@ func toolLabel(call conversation.ToolCall) string {
 	}
 }
 
-func toolVerb(category builtin.ToolCategory) string {
-	switch category {
-	case builtin.CategoryEdit:
-		return "Edit"
-	case builtin.CategoryRead:
-		return "Read"
-	case builtin.CategorySearch:
-		return "Search"
-	default:
-		return ""
+// toolAction is one thing that a call does, such as reading a file.
+type toolAction struct{ verb, object string }
+
+func lookup(call conversation.ToolCall) toolAction {
+	if call.Builtin().Category() == builtin.CategorySearch {
+		return toolAction{"Search", toolPrimary(call.Query, call.Summary)}
 	}
+	path := toolPrimary(call.Path, call.Summary)
+	if call.FirstLine > 1 {
+		path += ":" + strconv.Itoa(call.FirstLine)
+	}
+	return toolAction{"Read", path}
+}
+
+func editActions(call conversation.ToolCall) []toolAction {
+	changes := requestedChanges(call.Builtin(), call.ArgumentsJSON)
+	if len(changes) == 0 || call.Builtin() == builtin.Edit {
+		verb := "Edit"
+		if replacesEveryMatch(call.Builtin(), call.ArgumentsJSON) {
+			verb = "Replace every match in"
+		}
+		return []toolAction{{verb, toolPrimary(call.Path, call.Summary)}}
+	}
+	actions := make([]toolAction, len(changes))
+	for i, change := range changes {
+		action := toolAction{"Edit", text.Printable(change.Path)}
+		switch change.Status {
+		case protocol.ChangeAdded:
+			action.verb = "Create"
+		case protocol.ChangeDeleted:
+			action.verb = "Delete"
+		case protocol.ChangeRenamed:
+			action = toolAction{"Rename", changeName(change.Change)}
+		}
+		actions[i] = action
+	}
+	if len(actions) > 1 && text.Width(joinActions(actions)) > listedActionColumns {
+		return []toolAction{{"Edit", countedNoun(len(actions), "file")}}
+	}
+	return actions
+}
+
+// A few actions are listed by name. More of them give way to their number.
+const listedActionColumns = 64
+
+// joinActions repeats a verb only where it changes.
+func joinActions(actions []toolAction) string {
+	var listed strings.Builder
+	for i, action := range actions {
+		verb := action.verb
+		if i > 0 {
+			listed.WriteString(", ")
+			if verb == actions[i-1].verb {
+				verb = ""
+			}
+			verb = strings.ToLower(verb)
+		}
+		listed.WriteString(strings.TrimSpace(verb + " " + action.object))
+	}
+	return listed.String()
 }
 
 func shellPreviewText(command string) string {
@@ -145,7 +206,17 @@ func shellCommandLabel(command string) string {
 
 // Previews describe the requested operation, never the current workspace. An
 // unrecognized request is still inspectable as its original arguments.
-func invocationPreview(name builtin.Name, arguments []byte) toolSection {
+func invocationPreview(name builtin.Name, arguments []byte) []toolSection {
+	if changes := requestedChanges(name, arguments); len(changes) > 0 {
+		sections := make([]toolSection, len(changes))
+		for i, change := range changes {
+			sections[i] = toolSection{Title: changeTitle(change.Change), Style: toolSectionChange, Change: change}
+		}
+		if replacesEveryMatch(name, arguments) {
+			sections[0].Title += format.Separator + "every match"
+		}
+		return sections
+	}
 	switch name {
 	case builtin.Shell:
 		var request builtin.ShellArguments
@@ -154,24 +225,12 @@ func invocationPreview(name builtin.Name, arguments []byte) toolSection {
 			if request.Description != "" && request.Description != request.Command {
 				title += format.Separator + statusLineText(request.Description)
 			}
-			return toolSection{Title: title, Language: codeLanguageBash, Text: request.Command}
+			return []toolSection{{Title: title, Language: codeLanguageBash, Text: request.Command}}
 		}
 	case builtin.ApplyPatch:
 		var request fs.ApplyPatchRequest
 		if json.Unmarshal(arguments, &request) == nil && request.Patch != "" {
-			return toolSection{Title: patchSection, Language: codeLanguageDiff, Text: request.Patch}
-		}
-	case builtin.Edit:
-		var request fs.EditRequest
-		if json.Unmarshal(arguments, &request) == nil && request.Path != "" && request.OldString != request.NewString {
-			title := replaceSection
-			if request.ReplaceAll {
-				title = "Replace all"
-			}
-			return toolSection{
-				Title: title + format.Separator + text.Printable(request.Path), Language: codeLanguageDiff,
-				Text: replacementText(request.OldString, request.NewString),
-			}
+			return []toolSection{{Title: patchSection, Language: codeLanguageDiff, Text: request.Patch}}
 		}
 	case builtin.SetPlan:
 		var proposal planworkflow.Proposal
@@ -180,42 +239,24 @@ func invocationPreview(name builtin.Name, arguments []byte) toolSection {
 			for i, step := range proposal.Steps {
 				steps[i] = protocol.PlanStep{ID: step.ID, Description: step.Description, Status: protocol.PlanStatus(step.Status)}
 			}
-			return toolSection{Title: "Plan", Style: toolSectionSteps, Steps: steps}
+			return []toolSection{{Title: "Plan", Style: toolSectionSteps, Steps: steps}}
 		}
 	case builtin.DelegateTask:
 		var task struct {
 			Instructions string `json:"instructions"`
 		}
-		if json.Unmarshal(arguments, &task) == nil {
-			return toolSection{Title: instructionSpeaker, Style: toolSectionParagraph, Text: task.Instructions}
+		if json.Unmarshal(arguments, &task) == nil && task.Instructions != "" {
+			return []toolSection{{Title: instructionSpeaker, Style: toolSectionParagraph, Text: task.Instructions}}
 		}
 	case builtin.ReportGoalOutcome:
 		var outcome struct {
 			Reason string `json:"reason"`
 		}
-		if json.Unmarshal(arguments, &outcome) == nil {
-			return toolSection{Title: reasonSection, Style: toolSectionParagraph, Text: outcome.Reason}
+		if json.Unmarshal(arguments, &outcome) == nil && outcome.Reason != "" {
+			return []toolSection{{Title: reasonSection, Style: toolSectionParagraph, Text: outcome.Reason}}
 		}
 	}
-	return toolSection{}
-}
-
-func replacementText(before, after string) string {
-	var lines []string
-	for line := range strings.Lines(before) {
-		lines = append(lines, "-"+strings.TrimSuffix(line, "\n"))
-	}
-	for line := range strings.Lines(after) {
-		lines = append(lines, "+"+strings.TrimSuffix(line, "\n"))
-	}
-	oldNewline, newNewline := strings.HasSuffix(before, "\n"), strings.HasSuffix(after, "\n")
-	switch {
-	case oldNewline && !newNewline:
-		lines = append(lines, "\\ Removed trailing newline")
-	case !oldNewline && newNewline:
-		lines = append(lines, "\\ Added trailing newline")
-	}
-	return strings.Join(lines, "\n")
+	return nil
 }
 
 func toolOutputSection(call conversation.ToolCall) toolSection {
@@ -337,28 +378,28 @@ func hasCommandOutput(call conversation.ToolCall) bool {
 	return !toolRejected(call) && call.Builtin().ResultShape() == extension.ResultShapeCommand
 }
 
-// repeatsKnownResult reports a result the reader has already seen: the steps
-// just written, or a reply that the subagent's own entries hold.
+// repeatsKnownResult reports a result the reader has already seen: the steps or
+// changes just written, or a reply that the subagent's own entries hold.
 func repeatsKnownResult(call conversation.ToolCall, detail toolDetail) bool {
-	switch {
-	case call.Status != conversation.ToolOK:
+	if call.Status != conversation.ToolOK {
 		return false
-	case call.Builtin() == builtin.SetPlan:
+	}
+	switch call.Builtin() {
+	case builtin.SetPlan, builtin.Edit, builtin.ApplyPatch:
 		return detail != fullToolDetail
+	case builtin.DelegateTask:
+		return detail == inlineToolDetail
 	default:
-		return call.Builtin() == builtin.DelegateTask && detail == inlineToolDetail
+		return false
 	}
 }
 
-func toolSections(call conversation.ToolCall, preview toolSection, detail toolDetail) []toolSection {
-	var sections []toolSection
-	if !preview.empty() {
-		sections = append(sections, preview)
-	}
+func toolSections(call conversation.ToolCall, preview []toolSection, detail toolDetail) []toolSection {
+	sections := slices.Clone(preview)
 	rejected := toolRejected(call)
 	answered := !rejected && strings.TrimSpace(call.Reply()) != ""
 	var output toolSection
-	if strings.TrimSpace(call.Output) != "" && !hasCommandOutput(call) && (preview.empty() || !repeatsKnownResult(call, detail)) {
+	if strings.TrimSpace(call.Output) != "" && !hasCommandOutput(call) && (len(preview) == 0 || !repeatsKnownResult(call, detail)) {
 		output = toolOutputSection(call)
 		sections = append(sections, output)
 	}
@@ -380,7 +421,7 @@ func toolSections(call conversation.ToolCall, preview toolSection, detail toolDe
 		}
 		sections = append(sections, jsonSection(problemSection, prettyJSON(encoded)))
 	}
-	if detail == fullToolDetail || (preview.empty() && !answered) {
+	if detail == fullToolDetail || (len(preview) == 0 && !answered) {
 		if call.ArgumentsText != "" {
 			sections = append(sections, toolSection{Title: argumentsSection, Style: toolSectionCode, Text: call.ArgumentsText})
 		} else if len(call.ArgumentsJSON) != 0 {

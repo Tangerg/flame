@@ -5,8 +5,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/extensions/highlight"
-	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -20,9 +18,7 @@ import (
 const minimumTranscriptRetain = 4
 
 type transcriptView struct {
-	theme  kit.Theme
-	look   markdown.Look
-	syntax highlight.Renderer
+	blockPresentation
 
 	surface          *kit.Transcript
 	content          *base.Transcript
@@ -36,7 +32,6 @@ type transcriptView struct {
 	search           readingSearch
 	retain           int
 	details          bool
-	promptMargin     int
 	clipboard        base.Clipboard
 	entries          map[base.BlockID]*transcriptEntry
 	onCopy           func(error)
@@ -144,8 +139,9 @@ func (t *transcriptView) ToggleDetails() string {
 
 func newTranscriptView(appearance terminalAppearance, retain int, details bool, media *transcriptMedia) *transcriptView {
 	c := &transcriptView{
-		theme: appearance.theme, syntax: appearance.syntax,
-		look:   markdownLook(appearance, media.runtime.Environment().Locale()),
+		blockPresentation: blockPresentation{
+			terminalAppearance: appearance, look: markdownLook(appearance, media.runtime.Environment().Locale()),
+		},
 		media:  media,
 		retain: max(retain, minimumTranscriptRetain), details: details,
 		clipboard: media.runtime.Clipboard(), entries: make(map[base.BlockID]*transcriptEntry),

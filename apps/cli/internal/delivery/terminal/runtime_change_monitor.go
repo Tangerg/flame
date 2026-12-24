@@ -62,7 +62,6 @@ func (a *app) followCatalog(name string, topics []protocol.Topic, active workspa
 				if name == "file" {
 					a.operations.Cancel(gitReadOperation)
 					a.header.SetWorkspaceChanges(nil)
-					a.screens.inspection.showChanges(nil, err)
 				}
 				a.message(name + " change observation stopped: " + err.Error())
 			})
@@ -81,13 +80,15 @@ func (a *app) refreshWorkspaceChanges(active workspace.Workspace) {
 				return
 			}
 			if err != nil {
-				changes = nil
+				a.header.SetWorkspaceChanges(nil)
 				if !errors.Is(err, workspace.ErrVersionControlUnavailable) {
 					a.message("workspace changes unavailable: " + err.Error())
 				}
+				return
 			}
-			a.header.SetWorkspaceChanges(changes)
-			a.screens.inspection.showChanges(changes, err)
+			files := changedFiles(changes)
+			a.header.SetWorkspaceChanges(files)
+			a.screens.inspection.followChanges(files)
 		})
 }
 

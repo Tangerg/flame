@@ -51,7 +51,7 @@ type sessionHeader struct {
 	theme   kit.Theme
 	session conversation.Session
 	goal    *protocol.Goal
-	changes []workspace.Change
+	changes []workspace.FileDiff
 }
 
 func newSessionHeader(theme kit.Theme, session conversation.Session) *sessionHeader {
@@ -69,8 +69,8 @@ func (s *sessionHeader) SetGoal(current *protocol.Goal) {
 	s.goal = &goal
 }
 
-func (s *sessionHeader) SetWorkspaceChanges(changes []workspace.Change) {
-	s.changes = changes
+func (s *sessionHeader) SetWorkspaceChanges(files []workspace.FileDiff) {
+	s.changes = files
 }
 
 func (s *sessionHeader) HeightForWidth(width int) int {

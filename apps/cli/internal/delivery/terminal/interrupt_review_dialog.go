@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -116,8 +117,10 @@ func (p *interruptPrompts) reviewedApproval(request conversation.Approval, answe
 	if edited {
 		arguments = string(answer.ArgumentOverride.JSON())
 		if request.Tool != nil {
-			if command := invocationPreview(request.Tool.Builtin(), answer.ArgumentOverride.JSON()); command.Language == codeLanguageBash {
-				label, arguments = shellCommandLabel(command.Text), ""
+			if request.Tool.Builtin() == builtin.Shell {
+				if command := invocationPreview(builtin.Shell, answer.ArgumentOverride.JSON()); len(command) > 0 {
+					label, arguments = shellCommandLabel(command[0].Text), ""
+				}
 			}
 		}
 	}

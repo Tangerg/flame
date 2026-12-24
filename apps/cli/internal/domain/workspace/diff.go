@@ -18,20 +18,6 @@ type Change struct {
 	NonUTF8Patch bool
 }
 
-func (c Change) Stat() string {
-	if c.Binary {
-		return "binary"
-	}
-	parts := make([]string, 0, 2)
-	if c.Added != nil {
-		parts = append(parts, fmt.Sprintf("+%d", *c.Added))
-	}
-	if c.Removed != nil {
-		parts = append(parts, fmt.Sprintf("-%d", *c.Removed))
-	}
-	return strings.Join(parts, " ")
-}
-
 type DiffRequest struct {
 	Workspace string
 	Path      string

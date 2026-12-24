@@ -1,94 +1,57 @@
 package terminal
 
 import (
-	"strconv"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/ui/core/diff"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 func workspaceDiffDocument(request workspace.DiffRequest, diff workspace.Diff) readerDocument {
-	detail := string(request.Mode) + format.Separator + string(request.Format)
+	document := readerDocument{Title: "Workspace changes"}
 	if request.Path != "" {
-		detail += format.Separator + request.Path
+		document.Title = "Changes in " + request.Path
 	}
-	if diff.Truncated {
-		detail += format.Separator + "truncated"
+	for _, file := range diff.Files {
+		document.Sections = append(document.Sections, toolSection{Title: changeTitle(file.Change), Style: toolSectionChange, Change: file})
 	}
-	var baseline string
-	switch diff.Comparison.Before {
-	case protocol.BeforeHead:
-		baseline = "HEAD " + diff.Comparison.Head + " → working tree, including untracked files"
-	case protocol.BeforeMergeBase:
-		baseline = "Merge base " + diff.Comparison.BaseCommit + " → working tree, including untracked files"
-	case protocol.BeforeEmpty:
-		baseline = "Empty tree → working tree, including untracked files"
+	files := countedNoun(len(diff.Files), "file")
+	if len(diff.Files) == 1 && diff.Files[0].Path == request.Path {
+		document.Title, document.Sections[0].Title, files = document.Sections[0].Title, "", ""
 	}
-	document := readerDocument{Title: "Workspace diff", Detail: detail, Sections: []toolSection{{Title: "Comparison", Style: toolSectionParagraph, Text: baseline}}}
-	if request.Format == protocol.DiffFormatUnified {
-		if diff.Patch != "" {
-			document.Sections = append(document.Sections, toolSection{Title: "Changes", Style: toolSectionCode, Language: codeLanguageDiff, Text: diff.Patch})
-		}
-	} else {
-		for _, file := range diff.Files {
-			document.Sections = append(document.Sections, fileDiffSection(file))
-		}
+	if len(diff.Files) == 0 {
+		files = ""
 	}
-	if len(document.Sections) == 1 {
-		message := "No workspace differences."
-		if diff.Truncated {
-			message = "No complete file fits the requested row limit."
-		}
-		document.Sections = append(document.Sections, toolSection{Style: toolSectionParagraph, Text: message})
+	document.Detail = strings.Join(nonEmptyStrings([]string{files, lineCount(diff.Files...), comparedWith(diff.Comparison)}), format.Separator)
+	if diff.Patch != "" {
+		document.Sections = append(document.Sections, toolSection{Style: toolSectionCode, Language: codeLanguageDiff, Text: diff.Patch})
+	}
+	var note string
+	switch shown := len(document.Sections) > 0; {
+	case shown && diff.Truncated:
+		note = "More has changed than fits here. /diff with a path shows one file."
+	case diff.Truncated:
+		note = "No complete file fits the requested row limit."
+	case !shown:
+		note = "Nothing has changed."
+	}
+	if note != "" {
+		document.Sections = append(document.Sections, toolSection{Style: toolSectionParagraph, Text: note})
 	}
 	return document
 }
 
-func renderDiffRows(theme kit.Theme, rows []protocol.DiffRow) *kit.Code {
-	lines := make([]kit.DiffRow, 0, len(rows))
-	for _, row := range rows {
-		if row.Kind == protocol.DiffRowHunk {
-			lines = append(lines, kit.DiffRow{Note: row.Text})
-			continue
-		}
-		line := &diff.Line{Text: row.Text, Old: row.LeftLine, New: row.RightLine}
-		switch row.Kind {
-		case protocol.DiffRowAdded:
-			line.Kind = diff.Added
-		case protocol.DiffRowDeleted:
-			line.Kind = diff.Removed
-		case protocol.DiffRowContext:
-			line.Kind = diff.Context
-		}
-		lines = append(lines, kit.DiffRow{Line: line})
-		if row.NoNewline {
-			lines = append(lines, kit.DiffRow{Note: "\\ No newline at end of file"})
-		}
-	}
-	return kit.DiffCode(theme, lines)
-}
+const shortCommitLength = 7
 
-func fileDiffSection(file workspace.FileDiff) toolSection {
-	title := strconv.Quote(file.Path)
-	if file.PreviousPath != "" {
-		title = strconv.Quote(file.PreviousPath) + " → " + title
+func comparedWith(comparison protocol.Comparison) string {
+	short := func(commit string) string { return commit[:min(len(commit), shortCommitLength)] }
+	switch comparison.Before {
+	case protocol.BeforeHead:
+		return "since HEAD " + short(comparison.Head)
+	case protocol.BeforeMergeBase:
+		return "since merge base " + short(comparison.BaseCommit)
+	default:
+		return "before the first commit"
 	}
-	title += format.Separator + string(file.Status)
-	if stat := file.Stat(); stat != "" {
-		title += format.Separator + stat
-	}
-	if len(file.Rows) > 0 {
-		return toolSection{Title: title, Style: toolSectionDiffRows, Rows: file.Rows}
-	}
-	text := "No text changes."
-	switch {
-	case file.NonUTF8Patch:
-		text = "Text preview unavailable. The patch contains bytes outside UTF-8."
-	case file.Binary:
-		text = "Binary file."
-	}
-	return toolSection{Title: title, Style: toolSectionParagraph, Text: text}
 }

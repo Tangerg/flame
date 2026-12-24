@@ -25,13 +25,13 @@ type sessionPreview struct {
 }
 
 func previewSession(snapshot conversation.SessionSnapshot, presentation blockPresentation) (*sessionPreview, error) {
-	theme := presentation.Theme
+	theme := presentation.theme
 	preview := &sessionPreview{}
 	add := func(value string, style grid.Style) { preview.attend(theme, value, style) }
 	history := newTranscriptHistory()
 	history.ReplaceRuns(snapshot.Runs)
 	for _, interrupt := range snapshot.Interrupts {
-		add(history.requestTitle(interrupt, presentation.Theme.Glyphs), theme.Warning)
+		add(history.requestTitle(interrupt, presentation.theme.Glyphs), theme.Warning)
 	}
 	if goal := snapshot.Goal; goal != nil {
 		add("Goal · "+string(goal.Status)+" · "+goal.Objective, theme.Accent)
@@ -53,7 +53,7 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 			}
 		}
 	}
-	preview.stats = joinStatusLabels(countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage, presentation.Theme.Glyphs))
+	preview.stats = joinStatusLabels(countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage, presentation.theme.Glyphs))
 	if children > 0 {
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
 	}

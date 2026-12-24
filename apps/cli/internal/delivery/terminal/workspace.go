@@ -41,7 +41,7 @@ func (a *app) buildWorkspacePicker() {
 				}
 				return choice.workspace.Path
 			},
-			aside: func(choice workspaceChoice) string { return choice.sessions },
+			aside: func(choice workspaceChoice) text.Line { return text.Line{{Text: choice.sessions}} },
 			indicator: func(choice workspaceChoice) text.Line {
 				return chosenMark(a.stack.theme, choice.current)
 			},

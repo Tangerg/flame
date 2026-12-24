@@ -331,10 +331,10 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 	})
 }
 
-func (a *app) interruptForms(run interruptRun, theme kit.Theme, history func() *transcriptHistory, leave func()) *interruptPrompts {
+func (a *app) interruptForms(run interruptRun, history func() *transcriptHistory, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, runs: history, preview: a.previewApproval, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
-		stack: a.stack, theme: theme, syntax: a.appearance.syntax,
+		stack: a.stack, appearance: a.appearance,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
 }
@@ -370,14 +370,14 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 		columns: func(space image.Point) int { return a.shell.bounds(space).Dx() },
 	})
 	readerConfig := readerSurfaceConfig{catalog: a.runtime,
-		theme: theme, syntax: a.appearance.syntax, look: a.transcript.look, stack: a.stack, loop: a.loop,
+		presentation: a.transcript.blockPresentation, stack: a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
 		followShell: a.followShell, confirmShell: a.confirmShell,
 	}
 	a.reader = newReaderSurface(readerConfig)
 	a.reviewReader = newReaderSurface(readerConfig)
 	a.activity.reader = a.reader
-	a.prompts = a.interruptForms(a.runs, theme, func() *transcriptHistory { return &a.transcript.history }, nil)
+	a.prompts = a.interruptForms(a.runs, func() *transcriptHistory { return &a.transcript.history }, nil)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker()
 	a.buildTimeline()
@@ -421,7 +421,7 @@ func (a *app) buildSessionPicker(theme kit.Theme, replayPolicy mutation.ReplayPo
 		session: &a.lifecycle.state, tasks: a.tasks, stack: a.stack, theme: theme,
 		clipboard: a.loop.Clipboard(), notify: a.message, confirm: a.confirm, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
 		switchTo:     a.lifecycle.switchSession,
-		presentation: func() blockPresentation { return a.transcript.blockPresentation().passive() },
+		presentation: func() blockPresentation { return a.transcript.blockPresentation.passive() },
 	}
 	a.sessions.agentEdits = newDraftSession(a.sessions.catalogNotice)
 }

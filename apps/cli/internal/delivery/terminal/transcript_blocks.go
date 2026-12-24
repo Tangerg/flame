@@ -44,7 +44,7 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 }
 
 func (t *transcriptView) endTurn(run conversation.Run, sealed bool) {
-	if block := newOutcomeBlock(t.blockPresentation(), run, sealed); block != nil {
+	if block := newOutcomeBlock(t.blockPresentation, run, sealed); block != nil {
 		t.sealToolGroup()
 		t.place(t.newEntry(block, entryOrigin{run: run.ID, block: outcomeOrigin}), settledEntry)
 	}
@@ -78,7 +78,7 @@ func (t *transcriptView) placeTool(block conversation.Block, state transcriptEnt
 	}
 
 	t.sealToolGroup()
-	tool := newToolBlock(t.blockPresentation(), *block.Tool)
+	tool := newToolBlock(t.blockPresentation, *block.Tool)
 	tool.expanded = t.details
 	entry := &toolEntry{runID: block.RunID, block: tool}
 	if groupable {
@@ -159,7 +159,10 @@ func (t *transcriptView) liveActivity() string {
 		for _, row := range slices.Backward(block.rows) {
 			if row.call.Status == conversation.ToolRunning {
 				label = strings.TrimSpace(row.call.Summary)
-				if label == "" {
+				switch {
+				case groupableTool(row.call) || row.call.Builtin().Category() == builtin.CategoryEdit:
+					label = row.label
+				case label == "":
 					label = "using " + row.label
 				}
 				break
@@ -173,9 +176,9 @@ func (t *transcriptView) liveActivity() string {
 }
 
 func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, error) {
-	presentation := t.blockPresentation()
-	presentation.Speaker = t.history.Speaker(block)
-	presentation.Image = t.presentImage
+	presentation := t.blockPresentation
+	presentation.speaker = t.history.Speaker(block)
+	presentation.image = t.presentImage
 	rendered, err := presentation.present(block)
 	if !t.history.root(block.RunID) && block.Status != conversation.BlockStatusIncomplete {
 		for _, item := range rendered {
@@ -185,12 +188,6 @@ func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, err
 		}
 	}
 	return rendered, err
-}
-
-func (t *transcriptView) blockPresentation() blockPresentation {
-	return blockPresentation{
-		Theme: t.theme, Look: t.look, Syntax: t.syntax, PromptMargin: t.promptMargin,
-	}
 }
 
 func (p blockPresentation) present(block conversation.Block) ([]grid.Drawable, error) {

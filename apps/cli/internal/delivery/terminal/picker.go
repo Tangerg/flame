@@ -35,7 +35,7 @@ type candidateRow struct {
 	// column starts every detail at one column, so a list scans in columns.
 	// Without it a detail ends at the right edge, which otherwise is for aside.
 	column int
-	aside  string
+	aside  text.Line
 }
 
 func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
@@ -51,8 +51,11 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		r.lead[i].Style = band.Merge(r.lead[i].Style)
 	}
 	left += r.lead.Draw(view.View, left, 0)
-	if aside := text.Width(r.aside); aside > 0 && width >= asideMinColumns {
-		view.Text(right-aside, 0, r.aside, muted)
+	if aside := r.aside.Width(); aside > 0 && width >= asideMinColumns {
+		for i := range r.aside {
+			r.aside[i].Style = muted.Merge(r.aside[i].Style)
+		}
+		r.aside.Draw(view.View, right-aside, 0)
 		right -= aside + columnGap
 	}
 	label := text.Highlight(item.DisplayLabel(), item.LabelMatches, band, marked)
@@ -93,9 +96,10 @@ type pickerConfig[T any] struct {
 	// key names a choice, so the selection follows it through a refresh.
 	key func(T) string
 	// label, detail and aside are drawn as in [candidateRow].
-	label, detail, aside func(T) string
-	column               int
-	indicator            func(T) text.Line
+	label, detail func(T) string
+	aside         func(T) text.Line
+	column        int
+	indicator     func(T) text.Line
 	// matched marks what source has found.
 	matched func(T) (label, detail []int)
 	// heading reports an entry that names the group below it, or that only sets
@@ -296,7 +300,7 @@ func (p *picker[T]) Element() scene.Element { return p.Picker.Element() }
 
 // parts are the texts of a row. A local filter searches them joined by one
 // space.
-func (p *picker[T]) parts(item T) (label, detail, aside string) {
+func (p *picker[T]) parts(item T) (label, detail string, aside text.Line) {
 	label = p.label(item)
 	if p.detail != nil {
 		detail = p.detail(item)
@@ -312,7 +316,7 @@ func (p *picker[T]) text(item T) string {
 		return ""
 	}
 	label, detail, aside := p.parts(item)
-	return label + " " + detail + " " + aside
+	return label + " " + detail + " " + aside.String()
 }
 
 func (p *picker[T]) row(view base.RowView, row base.Row[T]) {

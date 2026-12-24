@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -29,9 +28,8 @@ type interruptPrompts struct {
 	preview  func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
 	runs     func() *transcriptHistory
 
-	stack     *workspaceScene
-	theme     kit.Theme
-	syntax    highlight.Renderer
+	stack *workspaceScene
+	terminalAppearance
 	clipboard program.Clipboard
 
 	review *interruptReview
@@ -61,8 +59,7 @@ type interruptPromptsConfig struct {
 	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
 	runs        func() *transcriptHistory
 	stack       *workspaceScene
-	theme       kit.Theme
-	syntax      highlight.Renderer
+	appearance  terminalAppearance
 	clipboard   program.Clipboard
 	shell       *shellView
 	reader      *readerSurface
@@ -73,12 +70,12 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
 		run: cfg.run, preview: cfg.preview, runs: cfg.runs, remember: cfg.remember,
 		shell: cfg.shell, reader: cfg.reader, leaveReview: cfg.leaveReview, keys: base.DefaultFormKeys(),
-		stack: cfg.stack, theme: cfg.theme, syntax: cfg.syntax, clipboard: cfg.clipboard,
+		stack: cfg.stack, terminalAppearance: cfg.appearance, clipboard: cfg.clipboard,
 	}
 	p.keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
 	p.keys.SetPressOnly(reviewDetails, true)
 	p.approvalPane = approvalPane{
-		theme: cfg.theme, detail: kit.NewParagraph("", cfg.theme.Text),
+		theme: p.theme, detail: kit.NewParagraph("", p.theme.Text),
 		inspect: p.showReviewDetails, notify: p.run.message,
 	}
 	p.approvalPane.initialize()
@@ -177,13 +174,14 @@ func (p *interruptPrompts) requestLabel() string {
 	}
 	if call := p.approval.Tool; call != nil {
 		_, total := p.review.Position()
+		named := call.Command != "" || call.Builtin().Category() == builtin.CategoryEdit
 		switch {
-		case call.Command != "" && total == 1:
+		case named && total == 1:
 			label = toolLabel(*call)
-		case call.Command != "":
+		case named:
 			label += " · " + toolLabel(*call)
-		case call.Path != "" || call.Builtin() == builtin.ApplyPatch:
-			label += " · " + toolPrimary(call.Path, call.Summary)
+		case call.Path != "":
+			label += " · " + call.Path
 		}
 	}
 	return statusLineText(string(p.approval.Risk) + " risk · " + label)

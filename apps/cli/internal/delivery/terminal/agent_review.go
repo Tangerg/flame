@@ -47,7 +47,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	target := &agentReview{browser: b, sessionID: session.ID, runID: d.activeRunID, cancel: func(runID, reason string) { a.stopAgentRun(session, runID, reason) }}
-	b.review = a.interruptForms(target, b.theme, func() *transcriptHistory { return &d.waitingRuns }, b.closeAgentReview)
+	b.review = a.interruptForms(target, func() *transcriptHistory { return &d.waitingRuns }, b.closeAgentReview)
 	b.review.open(d.waiting)
 }
 

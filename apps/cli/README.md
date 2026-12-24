@@ -258,8 +258,9 @@ The plan above the composer folds to its count once every step is done.
 Click the plan in either layout, press
 `F7` or run `/view-plan` to read and search all steps. The reader follows plan
 updates from Runtime. Click the Git change count in the header or run
-`/changes` for the complete list. In the sidebar, click a file to inspect
-its diff or the **Changes** heading for the list.
+`/changes` for the changed files. `Enter` reads the diff of a file or of all of
+them, and `b` returns to the list. In the sidebar, click a file to read its
+diff or the **Changes** heading for the list.
 The view follows the retained transcript.
 Use `Ctrl+G` or `/timeline` to browse older Runs.
 
@@ -671,8 +672,11 @@ pending decisions and local queued work before leaving the attached session.
   Repeat the exact `/fork` or `/mcp-auth <server>` request to recover its receipt.
   A terminal form holds its captured arguments and command identity until a
   committed acceptance or definite refusal.
-- `/diff --raw` shows the original patch. `/diff --rows` reads Runtime's bounded
-  review rows. `/preview [--lines N] <path>` reads the first 80 lines by default.
+- `/diff` reads every change, `/diff <path>` those of one file. `--base` compares
+  with the merge base instead of `HEAD`, `--raw` shows the original patch and
+  `--limit N` stops after that many rows. A copy of them, or of a patch in the
+  conversation, is text that `git apply` accepts.
+  `/preview [--lines N] <path>` reads the first 80 lines by default.
   `/grep --scan-all` continues through the catalog within Runtime's source budget.
 - `/mcp-tools` lists tools by server and `/mcp-tools <server>` reads their full
   descriptions and schemas. MCP commands accept a server name while it is unique.

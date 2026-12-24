@@ -9,13 +9,13 @@ import (
 )
 
 func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable {
-	speaker := p.Speaker
+	speaker := p.speaker
 	if speaker == "" {
 		speaker = selfSpeaker
 	}
-	prompt := newUserMessageBlock(p.Theme, speaker, block)
+	prompt := newUserMessageBlock(p.theme, speaker, block)
 	if speaker == selfSpeaker {
-		prompt.margin = p.PromptMargin
+		prompt.margin = p.promptMargin
 	}
 	return []grid.Drawable{prompt}
 }
@@ -23,17 +23,17 @@ func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable 
 func presentMarkdown(speaker string) func(blockPresentation, conversation.Block) []grid.Drawable {
 	return func(p blockPresentation, block conversation.Block) []grid.Drawable {
 		label := speaker
-		if p.Speaker != "" {
-			label = p.Speaker
+		if p.speaker != "" {
+			label = p.speaker
 		}
-		message := newMarkdownBlock(p.Theme, p.Look, label, block.Kind)
+		message := newMarkdownBlock(p.theme, p.look, label, block.Kind)
 		if block.Kind == conversation.BlockReasoning && block.Status == conversation.BlockStatusIncomplete {
 			message.details = disclosureExpanded
 		}
 		message.setSource(context.Background(), block.Text)
 		rendered := []grid.Drawable{message}
 		for _, image := range block.Images {
-			rendered = append(rendered, p.Image(image))
+			rendered = append(rendered, p.image(image))
 		}
 		return rendered
 	}
@@ -43,13 +43,13 @@ func presentQuestion(p blockPresentation, block conversation.Block) []grid.Drawa
 	if block.Question == nil {
 		return nil
 	}
-	return []grid.Drawable{newQuestionBlock(p.Theme, *block.Question)}
+	return []grid.Drawable{newQuestionBlock(p.theme, *block.Question)}
 }
 
 func presentNotice(p blockPresentation, block conversation.Block) []grid.Drawable {
-	return []grid.Drawable{newNoteBlock(p.Theme, cmp.Or(block.Title, "Notice"), block.Text, p.Theme.Text)}
+	return []grid.Drawable{newNoteBlock(p.theme, cmp.Or(block.Title, "Notice"), block.Text, p.theme.Text)}
 }
 
 func presentFailure(p blockPresentation, block conversation.Block) []grid.Drawable {
-	return []grid.Drawable{presentError(p.Theme, block.Text)}
+	return []grid.Drawable{presentError(p.theme, block.Text)}
 }

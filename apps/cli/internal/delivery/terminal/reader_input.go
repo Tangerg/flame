@@ -12,7 +12,7 @@ import (
 const (
 	openReview   keymap.Action = "review request"
 	readerSelect keymap.Action = "select rows"
-	backToShells keymap.Action = "back to shells"
+	backToList   keymap.Action = "back to list"
 	stopShell    keymap.Action = "stop shell"
 	releaseShell keymap.Action = "release shell"
 )
@@ -23,7 +23,7 @@ func readerKeys() *keymap.Map {
 		'/': searchTranscript, 'n': nextMatch, 'N': previousMatch, 'x': clearSearch,
 		'j': base.ScrollDown, 'k': base.ScrollUp, 'g': base.ScrollTop, 'G': base.ScrollBottom,
 		'v': readerSelect, 'y': base.Copy, 'Y': copyMetadata, 'r': openSource,
-		's': stopShell, 'd': releaseShell, 'b': backToShells,
+		's': stopShell, 'd': releaseShell, 'b': backToList,
 	} {
 		keys.Bind(action, input.Chord{Rune: key})
 	}
@@ -39,7 +39,7 @@ func readerKeys() *keymap.Map {
 	keys.Bind(quoteSelection, input.Alt.Rune('q'))
 	keys.Bind(base.Close, input.Chord{Code: input.Esc})
 	keys.Bind(base.Close, input.Chord{Rune: 'q'})
-	for _, action := range []keymap.Action{searchTranscript, clearSearch, readerSelect, base.Copy, copyMetadata, openSource, quoteSelection, base.Close, stopShell, releaseShell, backToShells} {
+	for _, action := range []keymap.Action{searchTranscript, clearSearch, readerSelect, base.Copy, copyMetadata, openSource, quoteSelection, base.Close, stopShell, releaseShell, backToList} {
 		keys.SetPressOnly(action, true)
 	}
 	return keys
@@ -133,9 +133,9 @@ func (r *readerPane) do(action keymap.Action) bool {
 		if r.toggleSource != nil && r.alternate != "" && !r.selection.Active() {
 			r.toggleSource()
 		}
-	case backToShells:
-		if r.backToShells != nil && !r.selection.Active() {
-			r.backToShells()
+	case backToList:
+		if r.backToList != nil && !r.selection.Active() {
+			r.backToList()
 		}
 	case stopShell, releaseShell:
 		if !r.selection.Active() && r.shellAction == action {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -16,8 +15,10 @@ import (
 
 type workspaceScreens struct {
 	screenHost
-	service     Workspaces
-	changesView *readerQuery
+	service Workspaces
+	changes *pickerDialog[changeChoice]
+	// changed is the workspace that changes lists.
+	changed string
 }
 
 func (w *workspaceScreens) ShowWorkspaces() {
@@ -48,20 +49,6 @@ func (w *workspaceScreens) ShowWorkspaces() {
 		})
 }
 
-func (w *workspaceScreens) ShowWorkspaceChanges(path string) {
-	view := &readerQuery{status: "loading workspace changes", read: func(ctx context.Context) (readerDocument, error) {
-		changes, err := w.service.Changes(ctx, path)
-		if err != nil {
-			return readerDocument{}, err
-		}
-		return workspaceChangesDocument(path, changes), nil
-	}}
-	if path == w.session.current.Workspace.Path {
-		w.changesView = view
-	}
-	w.reader.show(view)
-}
-
 func (w *workspaceScreens) ShowWorkspaceDiff(root, argument string) error {
 	selection, err := parseWorkspaceDiffSelection(argument)
 	if err != nil {
@@ -70,19 +57,19 @@ func (w *workspaceScreens) ShowWorkspaceDiff(root, argument string) error {
 	w.showDiff(workspace.DiffRequest{
 		Workspace: root, Path: selection.path,
 		Mode: selection.mode, Format: selection.format, RowLimit: selection.limit,
-	})
+	}, nil)
 	return nil
 }
 
-func (w *workspaceScreens) showDiff(request workspace.DiffRequest) {
-	w.runWorkspaceQuery("loading workspace diff",
-		func(ctx context.Context) (readerDocument, error) {
+func (w *workspaceScreens) showDiff(request workspace.DiffRequest, list func()) {
+	w.reader.show(&readerQuery{status: "loading workspace diff", list: list,
+		read: func(ctx context.Context) (readerDocument, error) {
 			diff, err := w.service.Diff(ctx, request)
 			if err != nil {
 				return readerDocument{}, err
 			}
 			return workspaceDiffDocument(request, diff), nil
-		})
+		}})
 }
 
 func (w *workspaceScreens) PreviewWorkspaceFile(root, argument string) error {
@@ -251,30 +238,4 @@ func textDocument(title, detail, text string) readerDocument {
 	return readerDocument{Title: title, Detail: detail, Sections: []toolSection{{
 		Title: contentSectionTitle, Style: toolSectionCode, Language: codeLanguagePlain, Text: text,
 	}}}
-}
-
-func workspaceChangesDocument(path string, changes []workspace.Change) readerDocument {
-	ordered := append([]workspace.Change(nil), changes...)
-	sort.Slice(ordered, func(left, right int) bool { return ordered[left].Path < ordered[right].Path })
-	lines := make([]string, 0, len(ordered))
-	for _, change := range ordered {
-		pathLabel := change.Path
-		if change.PreviousPath != "" {
-			pathLabel = change.PreviousPath + " → " + change.Path
-		}
-		stat := change.Stat()
-		if stat != "" {
-			stat = "  " + stat
-		}
-		lines = append(lines, fmt.Sprintf("%-10s %s%s", change.Status, pathLabel, stat))
-	}
-	return paragraphDocument("Workspace changes", countedNoun(len(changes), "file")+format.Separator+path, lines)
-}
-
-func (w *workspaceScreens) showChanges(changes []workspace.Change, err error) {
-	if err != nil {
-		w.reader.update(w.changesView, paragraphDocument("Workspace changes", "unavailable", []string{err.Error()}))
-		return
-	}
-	w.reader.update(w.changesView, workspaceChangesDocument(w.session.current.Workspace.Path, changes))
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -21,7 +22,7 @@ const commandDetailColumn = 20
 func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Candidate]) {
 	painter := candidateRow{theme: c.theme}
 	if name, command := strings.CutPrefix(row.Item.DisplayLabel(), commandPrefix); command {
-		painter.column, painter.aside = commandDetailColumn, c.commands.shortcut(name)
+		painter.column, painter.aside = commandDetailColumn, text.Line{{Text: c.commands.shortcut(name)}}
 	}
 	painter.paint(view, row)
 }

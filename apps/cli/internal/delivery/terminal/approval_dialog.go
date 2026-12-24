@@ -442,7 +442,7 @@ func (p *interruptPrompts) approvalSummary() string {
 func (p *interruptPrompts) setApprovalPreview() {
 	pane := &p.approvalPane
 	pane.preview = p.approvalPreview()
-	presentation := blockPresentation{Theme: pane.theme, Syntax: p.syntax}
+	presentation := blockPresentation{terminalAppearance: p.terminalAppearance}
 	var blocks kit.Stack
 	for _, section := range pane.preview.shown {
 		if section.Language == codeLanguageBash {
@@ -461,7 +461,11 @@ func (p *interruptPrompts) setApprovalPreview() {
 			blocks = append(blocks, kit.Gap(1))
 		}
 		if section.Title != "" {
-			blocks = append(blocks, kit.NewParagraph(section.Title, pane.theme.Muted))
+			style := pane.theme.Muted
+			if section.Style == toolSectionChange {
+				style = pane.theme.Text
+			}
+			blocks = append(blocks, section.heading(pane.theme, style))
 		}
 		blocks = append(blocks, content...)
 	}

@@ -69,7 +69,7 @@ func (a *app) openSidebarTarget(target sidebarTarget) {
 		a.screens.inspection.showDiff(workspace.DiffRequest{
 			Workspace: a.lifecycle.state.current.Workspace.Path, Path: target.file,
 			Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
-		})
+		}, nil)
 	}
 }
 
@@ -150,19 +150,19 @@ func (a *app) showWorkspaceChanges() {
 func (a *app) drawChangedFiles(view grid.View, rows []sidebarTarget) {
 	w, _ := view.Size()
 	theme := a.appearance.theme
-	changes := a.header.changes
-	title := fmt.Sprintf("Changes  %d", len(changes))
+	files := a.header.changes
+	title := fmt.Sprintf("Changes  %d", len(files))
 	kit.Split{Start: text.Of(title, theme.Heading), End: text.Of("/changes", theme.Accent)}.Draw(view.Sub(grid.Area(0, 0, w, 1)))
 	rows[0] = sidebarTarget{changes: true}
-	for i, change := range changes[:len(rows)-1] {
-		stat := change.Stat()
-		if stat == "" {
-			stat = string(change.Status)
+	for i, file := range files[:len(rows)-1] {
+		extent := changeColumns(theme, files[i:i+1], files)
+		if added, removed := changedLines(files[i : i+1]); added+removed == 0 {
+			extent = text.Of(changeNote(file.Change), theme.Muted)
 		}
 		kit.Split{
-			Start: text.Of(statusLineText(change.Path), theme.Text), End: text.Of(stat, theme.Muted),
+			Start: text.Of(statusLineText(file.Path), theme.Text), End: extent,
 			Gap: 1, Ellipsis: theme.Glyphs.Ellipsis,
 		}.Draw(view.Sub(grid.Area(0, i+1, w, 1)))
-		rows[i+1] = sidebarTarget{file: change.Path}
+		rows[i+1] = sidebarTarget{file: file.Path}
 	}
 }

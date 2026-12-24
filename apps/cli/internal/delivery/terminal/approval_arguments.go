@@ -54,7 +54,7 @@ func unpreviewedArguments(name builtin.Name, arguments []byte, request toolSecti
 		named = []string{"path", "old_string", "new_string", "replace_all"}
 	}
 	var fields map[string]jsontext.Value
-	if len(named) == 0 || invocationPreview(name, arguments).Text == "" || json.Unmarshal(arguments, &fields) != nil {
+	if len(named) == 0 || len(invocationPreview(name, arguments)) == 0 || json.Unmarshal(arguments, &fields) != nil {
 		return []toolSection{request}
 	}
 	var lines []string
@@ -107,11 +107,11 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 	}
 	replacement := p.approvalOverride.JSON()
 	var edited []toolSection
-	if preview := invocationPreview(name, replacement); preview.Text != "" {
+	if preview := invocationPreview(name, replacement); len(preview) > 0 {
 		if name == builtin.Shell {
-			view.replacement = editedRequest + format.Separator + shellCommandLabel(preview.Text)
+			view.replacement = editedRequest + format.Separator + shellCommandLabel(preview[0].Text)
 		}
-		edited = append(edited, preview)
+		edited = append(edited, preview...)
 	}
 	edited = append(edited, jsonSection(argumentsSection, p.editableApprovalArguments()))
 	view.sections = append(versionSections(editedRequest, edited), versionSections(originalRequest, original)...)
@@ -138,7 +138,7 @@ func sheetSections(name builtin.Name, arguments []byte, sections []toolSection) 
 // sheetCaption is what a section title says beyond the title of the sheet,
 // which names the tool.
 func sheetCaption(title string) string {
-	for _, known := range []string{commandSection, patchSection, replaceSection} {
+	for _, known := range []string{commandSection, patchSection} {
 		if rest, ok := strings.CutPrefix(title, known); ok {
 			return strings.TrimPrefix(rest, format.Separator)
 		}

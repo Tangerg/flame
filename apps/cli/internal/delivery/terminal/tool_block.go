@@ -3,19 +3,21 @@ package terminal
 import (
 	"cmp"
 	"context"
+	json "encoding/json/v2"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/oolong/extensions/highlight"
-	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
+	"github.com/Tangerg/scope/tools/fs"
 )
 
 const (
@@ -25,7 +27,7 @@ const (
 
 type toolRow struct {
 	call       conversation.ToolCall
-	invocation toolSection
+	invocation []toolSection
 	log        *shellLog
 	// awaiting names what the user must give before the tool can go on.
 	awaiting string
@@ -34,14 +36,23 @@ type toolRow struct {
 	body     kit.Stack
 }
 
+// changes is what the call asked for in each file.
+func (r *toolRow) changes() []workspace.FileDiff {
+	var changes []workspace.FileDiff
+	for _, section := range r.invocation {
+		if section.Style == toolSectionChange {
+			changes = append(changes, section.Change)
+		}
+	}
+	return changes
+}
+
 func (r *toolRow) expandable() bool {
 	return r.call.Status == conversation.ToolRunning || len(r.sections) > 0 || (r.log != nil && r.call.Output != "")
 }
 
 type toolBlock struct {
-	theme    kit.Theme
-	syntax   highlight.Renderer
-	look     markdown.Look
+	blockPresentation
 	rows     []toolRow
 	expanded bool
 	onChange func()
@@ -54,7 +65,7 @@ var (
 )
 
 func newToolBlock(p blockPresentation, call conversation.ToolCall) *toolBlock {
-	t := &toolBlock{theme: p.Theme, syntax: p.Syntax, look: p.Look}
+	t := &toolBlock{blockPresentation: p}
 	t.add(call)
 	return t
 }
@@ -71,9 +82,9 @@ func (t *toolBlock) update(index int, call conversation.ToolCall) {
 	row.call = call.Clone()
 	row.invocation = invocationPreview(call.Builtin(), call.ArgumentsJSON)
 	// Runtime keeps the proposal as evidence. Only its target reflects an approved edit.
-	if call.Builtin() == builtin.Shell && row.invocation.Text != "" && call.Command != "" && call.Command != row.invocation.Text {
+	if call.Builtin() == builtin.Shell && len(row.invocation) > 0 && call.Command != "" && call.Command != row.invocation[0].Text {
 		row.call.Summary = ""
-		row.invocation = toolSection{Title: "Reviewed command", Language: codeLanguageBash, Text: call.Command}
+		row.invocation = []toolSection{{Title: "Reviewed command", Language: codeLanguageBash, Text: call.Command}}
 	}
 	row.log = nil
 	if hasCommandOutput(call) {
@@ -144,7 +155,11 @@ func (t *toolBlock) view() kit.Stack {
 	}
 	header := t.groupHeader()
 	if !t.expanded {
-		if listed := t.groupTargets(); text.Width(listed) <= groupTargetColumns {
+		actions := make([]toolAction, len(t.rows))
+		for i := range t.rows {
+			actions[i] = lookup(t.rows[i].call)
+		}
+		if listed := text.Printable(joinActions(actions)); text.Width(listed) <= listedActionColumns {
 			header.label = listed
 		}
 		for i := range t.rows {
@@ -155,28 +170,6 @@ func (t *toolBlock) view() kit.Stack {
 		}
 	}
 	return t.section(header, details, t.expanded)
-}
-
-// A short group names what it touched. A long one gives way to its counts.
-const groupTargetColumns = 64
-
-func (t *toolBlock) groupTargets() string {
-	var listed strings.Builder
-	var previous string
-	for i := range t.rows {
-		label, verb := t.rows[i].label, toolVerb(t.rows[i].call.Builtin().Category())
-		if i > 0 {
-			listed.WriteString(", ")
-			if verb == previous {
-				label = strings.TrimPrefix(label, verb+" ")
-			} else {
-				label = strings.ToLower(verb) + strings.TrimPrefix(label, verb)
-			}
-		}
-		listed.WriteString(label)
-		previous = verb
-	}
-	return listed.String()
 }
 
 // compact reports whether the block is a single row in the transcript.
@@ -194,7 +187,7 @@ func (t *toolBlock) compact() bool {
 
 func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 	if open && row.expandable() && row.body == nil {
-		row.body = renderToolSections(blockPresentation{Theme: t.theme, Look: t.look, Syntax: t.syntax}, row.sections, inlineToolDetail)
+		row.body = renderToolSections(t.blockPresentation, row.sections, inlineToolDetail)
 		if lines := row.log.snapshot(); len(lines) > 0 {
 			lines = truncateLines(lines, func(label string) text.Line { return text.Of(label, t.theme.Subtle) })
 			row.body = append(row.body, kit.Label{Text: outputSectionTitle, Style: t.theme.Muted, Ellipsis: t.theme.Glyphs.Ellipsis}, kit.NewCode(lines))
@@ -274,7 +267,10 @@ func (t *toolBlock) summary(header toolHeader, open bool) toolSummary {
 	}
 	summary := toolSummary{label: text.Of(header.label, style), ellipsis: t.theme.Glyphs.Ellipsis}
 	// Success is the ordinary outcome, so only the others need a word.
-	if !header.settled && header.status != "" {
+	switch {
+	case header.settled:
+		summary.status = header.extent
+	case header.status != "":
 		summary.status = text.Of(header.status, header.style)
 	}
 	return summary
@@ -325,10 +321,12 @@ func (t *toolBlock) section(header toolHeader, details kit.Stack, open bool) kit
 
 type toolHeader struct {
 	label, status string
-	preview       kit.Stack
-	style         grid.Style
-	expandable    bool
-	settled       bool
+	// extent is how much a finished edit changed.
+	extent     text.Line
+	preview    kit.Stack
+	style      grid.Style
+	expandable bool
+	settled    bool
 }
 
 func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
@@ -380,7 +378,21 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 			status, settled = status+" · /shells", false
 		}
 	}
-	return toolHeader{label: row.label, status: strings.TrimSpace(status), style: statusStyle, expandable: row.expandable(), settled: settled}
+	header := toolHeader{label: row.label, status: strings.TrimSpace(status), style: statusStyle, expandable: row.expandable(), settled: settled}
+	if settled {
+		header.extent = t.editExtent(row)
+	}
+	return header
+}
+
+func (t *toolBlock) editExtent(row *toolRow) text.Line {
+	if replacesEveryMatch(row.call.Builtin(), row.call.ArgumentsJSON) {
+		var edit fs.EditResponse
+		if json.Unmarshal(row.call.ResultJSON, &edit) == nil && edit.Replacements > 1 {
+			return text.Of(countedNoun(edit.Replacements, "place"), t.theme.Muted)
+		}
+	}
+	return changeCount(t.theme, row.changes()...)
 }
 
 func (t *toolBlock) groupHeader() toolHeader {
@@ -499,9 +511,9 @@ func (t *toolBlock) resultDocument() readerDocument {
 	if len(t.rows) == 1 {
 		header = t.rowHeader(&t.rows[0])
 	}
-	document := readerDocument{Title: header.label, alternate: "details"}
-	if !header.settled {
-		document.Detail = header.status
+	document := readerDocument{Title: header.label, Detail: header.status, alternate: "details"}
+	if header.settled {
+		document.Detail = header.extent.String()
 	}
 	for index := range t.rows {
 		row := &t.rows[index]
@@ -514,7 +526,11 @@ func (t *toolBlock) resultDocument() readerDocument {
 			if len(t.rows) > 1 && i == 0 {
 				titles = append(titles, row.label)
 			}
-			if title := sections[i].Title; title != "" && title != contentSectionTitle {
+			title := sections[i].Title
+			if sections[i].Style == toolSectionChange && len(row.changes()) == 1 {
+				title = ""
+			}
+			if title != "" && title != contentSectionTitle {
 				titles = append(titles, title)
 			}
 			sections[i].Title = strings.Join(titles, format.Separator)
@@ -536,19 +552,36 @@ const (
 
 func renderToolSections(p blockPresentation, sections []toolSection, detail toolDetail) []grid.Drawable {
 	blocks := make([]grid.Drawable, 0, len(sections))
+	files, room := 0, math.MaxInt
+	for _, section := range sections {
+		if section.Style == toolSectionChange {
+			files++
+		}
+	}
+	if detail == inlineToolDetail {
+		room = maxToolDetailLines
+	}
 	for _, section := range sections {
 		switch section.Style {
-		case toolSectionDiffRows:
-			blocks = append(blocks, renderDiffRows(p.Theme, section.Rows))
+		case toolSectionChange:
+			// The row above already names a single file.
+			if detail == inlineToolDetail && files > 1 {
+				if len(blocks) > 0 {
+					blocks = append(blocks, kit.Gap(1))
+				}
+				blocks = append(blocks, section.heading(p.theme, p.theme.Text))
+			}
+			blocks = append(blocks, changedSource(p.terminalAppearance, section.Change, room))
+			room = max(room-len(section.Change.Rows), 0)
 			continue
 		case toolSectionSteps:
-			blocks = append(blocks, planSteps(p.Theme, section.Steps)...)
+			blocks = append(blocks, planSteps(p.theme, section.Steps)...)
 			continue
 		case toolSectionTable:
-			blocks = append(blocks, &fittedLines{lay: func(room int) []text.Line { return section.Table.lines(p.Theme, room) }})
+			blocks = append(blocks, &fittedLines{lay: func(room int) []text.Line { return section.Table.lines(p.theme, room) }})
 			continue
 		case toolSectionFacts:
-			blocks = append(blocks, &fittedLines{lay: func(room int) []text.Line { return factLines(p.Theme, section.Facts, room) }})
+			blocks = append(blocks, &fittedLines{lay: func(room int) []text.Line { return factLines(p.theme, section.Facts, room) }})
 			continue
 		}
 		value := section.Text
@@ -568,21 +601,21 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 			untitled = len(sections) == 1
 		}
 		if detail == inlineToolDetail && !untitled {
-			blocks = append(blocks, kit.Label{Text: section.Title, Style: p.Theme.Muted, Ellipsis: p.Theme.Glyphs.Ellipsis})
+			blocks = append(blocks, kit.Label{Text: section.Title, Style: p.theme.Muted, Ellipsis: p.theme.Glyphs.Ellipsis})
 		}
 		switch section.Style {
 		case toolSectionParagraph:
-			paragraph := kit.NewParagraph(value, p.Theme.Text)
+			paragraph := kit.NewParagraph(value, p.theme.Text)
 			paragraph.SetLinks(kit.LinkConfig{Enabled: section.Links})
 			blocks = append(blocks, paragraph)
 		case toolSectionMarkdown:
-			message := newMarkdownBlock(p.Theme, p.Look, assistantSpeaker, conversation.BlockAssistant)
+			message := newMarkdownBlock(p.theme, p.look, assistantSpeaker, conversation.BlockAssistant)
 			message.setSource(context.Background(), value)
 			blocks = append(blocks, message.body())
 		case toolSectionCode:
 			code := kit.NewCode(sectionLines(p, section, detail, value))
 			if section.FirstLine > 0 && !truncated {
-				code.Gutter = kit.LineNumbers{First: section.FirstLine, Style: p.Theme.Subtle, Separator: p.Theme.Glyphs.Vertical.String()}
+				code.Gutter = kit.LineNumbers{First: section.FirstLine, Style: p.theme.Subtle, Separator: p.theme.Glyphs.Vertical.String()}
 			}
 			blocks = append(blocks, code)
 		}
@@ -592,11 +625,11 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 
 func sectionLines(p blockPresentation, section toolSection, detail toolDetail, value string) []text.Line {
 	if section.Language != "" && section.Language != codeLanguagePlain && (detail == fullToolDetail || section.FirstLine == 0) {
-		return p.Syntax.Lines(section.Language, value)
+		return p.syntax.Lines(section.Language, value)
 	}
 	var lines []text.Line
 	for line := range text.LogicalLines(value) {
-		lines = append(lines, text.Of(line, p.Theme.Text))
+		lines = append(lines, text.Of(line, p.theme.Text))
 	}
 	return lines
 }

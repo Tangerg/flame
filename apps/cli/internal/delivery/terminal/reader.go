@@ -7,8 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/oolong/extensions/highlight"
-	"github.com/Tangerg/oolong/extensions/markdown"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -43,16 +42,16 @@ type readerSectionKey struct {
 }
 
 type readerSection struct {
-	key  readerSectionKey
-	body grid.Drawable
+	key    readerSectionKey
+	body   grid.Drawable
+	change *workspace.FileDiff
 }
 
 type readerPane struct {
 	scene.Element
+	blockPresentation
 	sections  map[readerSectionKey]base.BlockID
-	theme     kit.Theme
-	syntax    highlight.Renderer
-	look      markdown.Look
+	changes   map[base.BlockID]workspace.FileDiff
 	clipboard base.Clipboard
 	keys      *keymap.Map
 
@@ -78,7 +77,7 @@ type readerPane struct {
 	prompts      *interruptPrompts
 	close        func()
 	toggleSource func()
-	backToShells func()
+	backToList   func()
 	quote        func(string)
 	resume       func()
 	metadata     string
@@ -103,9 +102,9 @@ type readerFooter struct {
 	rows int
 }
 
-func newReaderPane(theme kit.Theme, syntax highlight.Renderer, look markdown.Look, clipboard base.Clipboard) *readerPane {
+func newReaderPane(presentation blockPresentation, clipboard base.Clipboard) *readerPane {
 	r := &readerPane{
-		theme: theme, syntax: syntax, look: look, clipboard: clipboard,
+		blockPresentation: presentation, clipboard: clipboard,
 		keys: readerKeys(),
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
@@ -160,14 +159,17 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: index + 1}, body: entry})
 	}
 	counts := make(map[readerSectionKey]int)
-	presentation := blockPresentation{Theme: r.theme, Look: r.look, Syntax: r.syntax}
 	for _, section := range document.Sections {
-		rendered := renderToolSections(presentation, []toolSection{section}, fullToolDetail)
+		rendered := renderToolSections(r.blockPresentation, []toolSection{section}, fullToolDetail)
 		for _, block := range rendered {
 			key := readerSectionKey{title: section.Title, style: section.Style}
 			counts[key]++
 			key.ordinal = counts[key]
-			blocks = append(blocks, readerSection{key: key, body: newReaderSectionBlock(r.theme, section.Title, block)})
+			shown := readerSection{key: key, body: newReaderSectionBlock(r.theme, section, block)}
+			if section.Style == toolSectionChange {
+				shown.change = &section.Change
+			}
+			blocks = append(blocks, shown)
 		}
 	}
 	if len(blocks) == 0 {
@@ -178,6 +180,7 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 
 func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacement) {
 	r.sections = make(map[readerSectionKey]base.BlockID, len(blocks))
+	r.changes = make(map[base.BlockID]workspace.FileDiff)
 	if r.content != nil {
 		r.content.Close()
 	}
@@ -197,6 +200,9 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 			panic(err)
 		}
 		r.sections[block.key] = item.ID()
+		if block.change != nil {
+			r.changes[item.ID()] = *block.change
+		}
 		if id, ok := placement.sections[block.key]; ok {
 			targets[id] = item.ID()
 		}
@@ -375,8 +381,8 @@ func (r *readerPane) hints(shown readerFooter, width int) []keyHint {
 	if r.toggleSource != nil && r.alternate != "" {
 		add(openSource, r.alternate)
 	}
-	if r.backToShells != nil {
-		add(backToShells, "list")
+	if r.backToList != nil {
+		add(backToList, "list")
 	}
 	if shown.query == "" {
 		add(searchTranscript, "find")
@@ -408,10 +414,27 @@ func (r *readerPane) copy() {
 		r.copyNotice = "could not read selection: " + statusLineText(err.Error())
 		return
 	}
-	if !r.selection.Active() {
+	switch {
+	case r.selection.Active():
+	case len(r.changes) > 0:
+		value = r.changedText(layout)
+	default:
 		value = strings.TrimRight(layout.Text(), "\n")
 	}
 	r.copyValue(value)
+}
+
+// changedText writes the marks of changed source, which its rows leave out.
+func (r *readerPane) changedText(layout base.TranscriptLayout) string {
+	var out strings.Builder
+	for _, id := range r.content.BlockIDs() {
+		if change, ok := r.changes[id]; ok {
+			out.WriteString(patchText(change))
+		} else if part, _ := layout.BlockText(id); part != "" {
+			out.WriteString(strings.TrimRight(part, "\n") + "\n")
+		}
+	}
+	return out.String()
 }
 
 func (r *readerPane) copyValue(value string) {
@@ -428,10 +451,10 @@ func (r *readerPane) Shutdown() {
 	r.content.Close()
 }
 
-func newReaderSectionBlock(theme kit.Theme, title string, content grid.Drawable) grid.Drawable {
+func newReaderSectionBlock(theme kit.Theme, section toolSection, content grid.Drawable) grid.Drawable {
 	var blocks kit.Stack
-	if label := strings.TrimSpace(title); label != "" {
-		blocks = append(blocks, kit.Split{Start: text.Of(label, theme.Strong)})
+	if section.Title != "" {
+		blocks = append(blocks, section.heading(theme, theme.Strong))
 	}
 	return append(blocks, content, kit.Gap(1))
 }

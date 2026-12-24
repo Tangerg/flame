@@ -14,8 +14,6 @@ const (
 	optionPrefix     = "--"
 	optionTerminator = "--"
 	baseOption       = "--base"
-	worktreeOption   = "--worktree"
-	rowsOption       = "--rows"
 	rawOption        = "--raw"
 	limitOption      = "--limit"
 	linesOption      = "--lines"
@@ -30,19 +28,6 @@ const (
 )
 
 const defaultPreviewLines = 80
-
-type exclusiveOptions struct {
-	group  string
-	chosen string
-}
-
-func (g *exclusiveOptions) choose(option string) error {
-	if g.chosen != "" {
-		return fmt.Errorf("workspace diff %s was specified more than once", g.group)
-	}
-	g.chosen = option
-	return nil
-}
 
 type commandOptionCursor struct {
 	remaining string
@@ -117,12 +102,9 @@ type workspaceDiffSelection struct {
 
 func parseWorkspaceDiffSelection(argument string) (workspaceDiffSelection, error) {
 	selection := workspaceDiffSelection{
-		mode: protocol.CompareAll, format: protocol.DiffFormatUnified,
-		limit: workspace.DefaultDiffRowLimit(),
+		mode: protocol.CompareAll, format: protocol.DiffFormatRows, limit: workspace.DefaultDiffRowLimit(),
 	}
 	cursor := newCommandOptionCursor(argument)
-	mode := exclusiveOptions{group: "mode"}
-	format := exclusiveOptions{group: "format"}
 	for {
 		option, ok, err := cursor.Next()
 		if err != nil {
@@ -132,20 +114,10 @@ func parseWorkspaceDiffSelection(argument string) (workspaceDiffSelection, error
 			break
 		}
 		switch option {
-		case baseOption, worktreeOption:
-			if err := mode.choose(option); err != nil {
-				return workspaceDiffSelection{}, err
-			}
-			if option == baseOption {
-				selection.mode = protocol.CompareBase
-			}
-		case rowsOption, rawOption:
-			if err := format.choose(option); err != nil {
-				return workspaceDiffSelection{}, err
-			}
-			if option == rowsOption {
-				selection.format = protocol.DiffFormatRows
-			}
+		case baseOption:
+			selection.mode = protocol.CompareBase
+		case rawOption:
+			selection.format = protocol.DiffFormatUnified
 		case limitOption:
 			rows, parseErr := cursor.PositiveInt(option)
 			if parseErr != nil {
@@ -160,8 +132,8 @@ func parseWorkspaceDiffSelection(argument string) (workspaceDiffSelection, error
 		}
 	}
 	selection.path = cursor.Rest()
-	if selection.limit.Rows() > 0 && selection.format != protocol.DiffFormatRows {
-		return workspaceDiffSelection{}, errors.New("workspace diff --limit requires --rows")
+	if selection.limit.Rows() > 0 && selection.format == protocol.DiffFormatUnified {
+		return workspaceDiffSelection{}, fmt.Errorf("%s counts rows and cannot limit a %s patch", limitOption, rawOption)
 	}
 	return selection, nil
 }

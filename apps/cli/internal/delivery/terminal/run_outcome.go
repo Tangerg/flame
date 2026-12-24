@@ -20,13 +20,13 @@ type outcomeBlock struct {
 }
 
 func newOutcomeBlock(presentation blockPresentation, run conversation.Run, sealed bool) *outcomeBlock {
-	theme := presentation.Theme
+	theme := presentation.theme
 	mark, style := text.Of("! ", theme.Warning), theme.Text
 	switch run.Outcome.Kind {
 	case runoutcome.Failed, runoutcome.Lost:
 		mark = text.Of("! ", theme.Danger)
 	case runoutcome.Canceled, runoutcome.TimedOut:
-		mark, style = text.Of(presentation.Theme.Glyphs.Free+" ", theme.Warning), theme.Muted
+		mark, style = text.Of(presentation.theme.Glyphs.Free+" ", theme.Warning), theme.Muted
 	}
 	block := &outcomeBlock{run: run}
 	if summary := outcomeSummary(run.Outcome); summary != "" {

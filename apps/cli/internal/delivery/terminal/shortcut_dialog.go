@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/text"
 )
 
 // shortcutRow is a shortcut, or the area of those below if it has no key.
@@ -35,7 +36,7 @@ func (a *app) ShowShortcuts() {
 				}
 				return row.description + format.Separator + row.area
 			},
-			aside:   func(row shortcutRow) string { return row.others },
+			aside:   func(row shortcutRow) text.Line { return text.Line{{Text: row.others}} },
 			heading: func(row shortcutRow) (string, bool) { return row.area, row.key == "" },
 			choose: func(row shortcutRow) {
 				keys := row.key
@@ -136,7 +137,7 @@ func (a *app) shortcutRows() []shortcutRow {
 		{area: "Reader", action: base.ScrollUp, description: "scroll up or extend the selection", keys: readerKeys},
 		{area: "Reader", action: base.ScrollDown, description: "scroll down or extend the selection", keys: readerKeys},
 		{area: "Reader", action: openSource, description: "switch text and Markdown or shell output and details", keys: readerKeys},
-		{area: "Reader", action: backToShells, description: "return to the filtered shell list", keys: readerKeys},
+		{area: "Reader", action: backToList, description: "return to the list this was opened from", keys: readerKeys},
 		{area: "Reader", action: stopShell, description: "review stopping this shell", keys: readerKeys},
 		{area: "Reader", action: releaseShell, description: "review releasing this shell log", keys: readerKeys},
 		{area: "Reader", action: base.ScrollBottom, description: "follow the latest output", keys: readerKeys},

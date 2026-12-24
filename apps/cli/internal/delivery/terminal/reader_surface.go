@@ -7,14 +7,11 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/extensions/highlight"
-	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type readerQuery struct {
@@ -23,6 +20,8 @@ type readerQuery struct {
 	read      func(context.Context) (readerDocument, error)
 	follows   func(protocol.CatalogEvent) bool
 	available func() bool
+	// list shows the choices again that the document was opened from.
+	list func()
 }
 
 func followsTopic(topics ...protocol.TopicName) func(protocol.CatalogEvent) bool {
@@ -57,9 +56,7 @@ type readerSurface struct {
 
 type readerSurfaceConfig struct {
 	catalog      CatalogChanges
-	theme        kit.Theme
-	syntax       highlight.Renderer
-	look         markdown.Look
+	presentation blockPresentation
 	stack        *workspaceScene
 	loop         *program.Runtime
 	followShell  func(string, string)
@@ -71,7 +68,7 @@ type readerSurfaceConfig struct {
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell, documentOperation: latestSlot(), watchOperation: latestSlot(), catalog: cfg.catalog}
-	r.pane = newReaderPane(cfg.theme, cfg.syntax, cfg.look, cfg.loop.Clipboard())
+	r.pane = newReaderPane(cfg.presentation, cfg.loop.Clipboard())
 	r.pane.confirmShell = cfg.confirmShell
 	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element})
 	// Keep rendered prose, search and pointer targets in one reading column.
@@ -101,7 +98,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		Content: column.Element(), Dismissed: r.releaseDocument, CloseRequest: r.pane.leave,
 	})
 	r.pane.title, r.pane.close = r.dialog.Title, r.dismiss
-	r.pane.find = newFindBar(cfg.stack, cfg.theme, findConfig{
+	r.pane.find = newFindBar(cfg.stack, cfg.presentation.theme, findConfig{
 		title: "Find in the reader", clipboard: r.pane.clipboard, notify: cfg.message, reader: layers,
 		target: func() (*readingSearch, *base.Transcript) {
 			return &r.pane.search, r.pane.content
@@ -145,10 +142,22 @@ func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 		r.enableDetails(document, *document.details)
 	}
 	r.dialog.Show()
-	if query != nil && query.watch != nil {
+	if query == nil {
+		return
+	}
+	if query.list != nil {
+		r.returnTo(query.list)
+	}
+	if query.watch != nil {
 		r.followCatalog(query)
 	}
+}
 
+func (r *readerSurface) returnTo(list func()) {
+	r.pane.backToList = func() {
+		r.dismiss()
+		list()
+	}
 }
 
 func (e *transcriptEntry) watchReader(refresh func()) {
@@ -281,7 +290,7 @@ func (r *readerSurface) releaseDocument() {
 	r.pane.Find("")
 	r.pane.quote = nil
 	r.pane.toggleSource = nil
-	r.pane.backToShells = nil
+	r.pane.backToList = nil
 	r.pane.metadata = ""
 }
 
