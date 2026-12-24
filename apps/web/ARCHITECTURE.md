@@ -36,6 +36,9 @@ workspace and policy queries for writes by any client. A command receipt can
 select the created resource or settle its own action. Refetching the catalog
 from that receipt would cancel reads already started by the observation.
 On a new connection, invalidate the old reads before releasing the new ones.
+The [connection](src/features/connection/adapters/runtimeConnection.ts) keeps
+one [stream socket](../../sdk/typescript/client/README.md) for the window and
+its components, so the number of open views never holds up a request.
 
 Capture a client once per logical read, including every page. A feed reconnect
 can continue the same command against its original store. Selecting a target

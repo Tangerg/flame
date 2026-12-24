@@ -56,6 +56,7 @@ const (
 	EndpointKindRPC     EndpointKind = "rpc"
 	EndpointKindSidecar EndpointKind = "sidecar"
 	EndpointKindContent EndpointKind = "content"
+	endpointKindStreams EndpointKind = "streams"
 	endpointKindControl EndpointKind = "pluginControl"
 )
 
@@ -65,6 +66,8 @@ const (
 	EndpointAuthenticationNone       EndpointAuthentication = "none"
 	EndpointAuthenticationLocalToken EndpointAuthentication = "localToken"
 	EndpointAuthenticationRealm      EndpointAuthentication = "pluginRealm"
+	// The upgrade carries no credential. Every stream on it presents its own.
+	EndpointAuthenticationStream EndpointAuthentication = "perStream"
 )
 
 const (
@@ -74,7 +77,10 @@ const (
 	endpointReadiness = "readiness"
 )
 
-const PluginControlPath = "/frame"
+const (
+	PluginControlPath = "/frame"
+	rpcPath           = "/rpc"
+)
 
 type EndpointSpec struct {
 	Name           string
@@ -139,11 +145,15 @@ var endpointRegistry = struct {
 				Name:             endpointRPC,
 				Kind:             EndpointKindRPC,
 				Method:           http.MethodPost,
-				Path:             "/rpc",
+				Path:             rpcPath,
 				Authentication:   EndpointAuthenticationLocalToken,
 				ResponseStatuses: []int{protocol.RPCCallStatus},
 			},
 			handler: func(server *Server, w http.ResponseWriter, r *http.Request) { server.rpc.ServeHTTP(w, r) },
+		},
+		{
+			EndpointSpec: EndpointSpec{Name: "streams", Kind: endpointKindStreams, Method: http.MethodGet, Path: rpcPath + "/streams", Authentication: EndpointAuthenticationStream, ResponseStatuses: []int{http.StatusSwitchingProtocols}},
+			handler:      (*Server).serveStreamSocket,
 		},
 		{
 			EndpointSpec: EndpointSpec{
@@ -232,6 +242,15 @@ func registerEndpoints(router *chi.Mux, server *Server) {
 					return
 				}
 				control.ServeHTTP(w, r)
+			})
+		case EndpointAuthenticationStream:
+			socket := routed
+			routed = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !server.trustedRequest(r) {
+					writeProblem(w, protocol.ErrForbidden, "request authority is not trusted by this server")
+					return
+				}
+				socket.ServeHTTP(w, r)
 			})
 		case EndpointAuthenticationNone:
 		default:

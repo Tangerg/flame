@@ -193,6 +193,18 @@ new connection and cannot establish the outcome of a previous command.
 Streaming calls also accept `text/event-stream` and consume `event: rpc`
 records. A stream can fail with a JSON response before the first record.
 
+A browser opens at most six HTTP/1.1 connections to one host, and every open
+stream keeps one of them. The WebSocket at `GET /rpc/streams` carries any
+number of streams instead. Each one is still a `POST /rpc` that presents its
+own credentials. A text message holds one line of JSON:
+
+- The client sends `open` with a `stream` number, its `headers` and a `window`
+  in bytes. The request body follows on the next line. It sends `window` again
+  as it reads, and `cancel` to leave.
+- The Runtime answers with `response`, which carries the `status` and
+  `headers`, and with `end`. The body arrives between them in binary messages,
+  each after its four-byte stream number.
+
 Every durable command requires a caller-retained key. Generate one key
 per intent with at least 128 random bits (for example, `crypto/rand.Text()`
 in Go) and keep it with the original input and scope. Use 22 to 128 ASCII

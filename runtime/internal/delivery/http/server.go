@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -28,6 +29,7 @@ type Server struct {
 
 	endpoint      *delivery.Endpoint
 	rpc           http.Handler
+	streamed      http.Handler
 	pluginControl http.Handler
 	web           http.Handler
 
@@ -35,6 +37,7 @@ type Server struct {
 	handlerCtx   context.Context
 	stopHandlers context.CancelFunc
 	unstarted    unstartedConnections
+	sockets      sync.WaitGroup
 }
 
 type Config struct {
@@ -103,6 +106,7 @@ func NewServer(cfg Config) (*Server, error) {
 		unstarted:     unstartedConnections{waiting: make(map[net.Conn]struct{})},
 		info:          protocol.RuntimeInfo{Product: "flame", Revision: protocol.Version, Build: cfg.ServerInfo.Build},
 	}
+	s.streamed = s.instrumentRequests(s.protectRuntime(rpc))
 	s.httpServer = &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           s.Handler(),
@@ -186,7 +190,21 @@ func (s *Server) Start(ctx context.Context) (net.Addr, <-chan error, error) {
 
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.stopTransport()
-	return s.httpServer.Shutdown(ctx)
+	if err := s.httpServer.Shutdown(ctx); err != nil {
+		return err
+	}
+	// net/http stops counting a connection once a socket takes it over.
+	settled := make(chan struct{})
+	go func() {
+		s.sockets.Wait()
+		close(settled)
+	}()
+	select {
+	case <-settled:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (s *Server) Close() error {

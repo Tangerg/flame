@@ -128,6 +128,8 @@ func reportListener(w io.Writer, address net.Addr, token *localruntime.Token) {
 			gate = "no auth"
 		case endpoint.Authentication == runtimehttp.EndpointAuthenticationRealm:
 			gate = "realm-gated"
+		case endpoint.Authentication == runtimehttp.EndpointAuthenticationStream:
+			gate = "token-gated per stream"
 		}
 		detail := ""
 		if endpoint.Kind == runtimehttp.EndpointKindRPC {

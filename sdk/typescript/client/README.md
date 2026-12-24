@@ -35,6 +35,11 @@ export async function withRuntime<T>(
 }
 ```
 
+A browser window opens one `createStreamSocket(baseUrl)` and passes it as
+`streams` to every transport it creates, those of its components included.
+Otherwise each open stream takes one of the browser's six connections, and the
+next request waits. Close the socket after its clients.
+
 Use the [public API](src/index.ts) for typed calls. The package also exports
 `wire`, `methods`, `validation`, `testing` and `testing/samples/*`. Edit the
 Runtime registry, protocol types or original samples and run `make generate`

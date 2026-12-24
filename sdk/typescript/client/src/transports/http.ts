@@ -12,6 +12,7 @@ import {
 } from "./document";
 import { endpointAcceptsBearer, requireRuntimeEndpoint } from "../endpoint";
 import { isIdempotencyKey } from "../idempotencyKey";
+import type { StreamSocket } from "./streamSocket";
 import {
   context,
   propagation,
@@ -101,6 +102,8 @@ export interface HttpTransportConfig {
   expectedScope?: string;
   localToken?: string;
   fetch?: typeof fetch;
+  /** Carries the streaming calls. Without it each one keeps a connection of its own. */
+  streams?: StreamSocket;
   maximumResponseBytes?: number;
   maximumEventStreamFrameCharacters?: number;
   maximumEventStreamFrameBytes?: number;
@@ -115,7 +118,7 @@ function requireExactHeaderValues(headers: Record<string, string>): void {
 }
 
 export function createHttpTransport(config: HttpTransportConfig): Transport {
-  const { localToken, expectedScope, maximumEventStreamFrameBytes } = config;
+  const { localToken, expectedScope, maximumEventStreamFrameBytes, streams } = config;
   let scope: string | undefined;
   const info = createSidecarClient(config);
 
@@ -306,16 +309,17 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     propagation.inject(trace.setSpan(context.active(), span), headers);
 
     let res: Response;
+    const request = { headers, body, signal: requestSignal };
     try {
-      res = await fetchImpl(url, {
-        method: HTTP_ENDPOINTS.rpc.method,
-        // Let this small authenticated seal request outlive the document.
-        keepalive: method === "host.seal",
-        redirect: "error",
-        headers,
-        body,
-        signal: requestSignal,
-      });
+      if (streams && isWireStreamingMethodName(method)) res = await streams.open(request);
+      else
+        res = await fetchImpl(url, {
+          method: HTTP_ENDPOINTS.rpc.method,
+          // Let this small authenticated seal request outlive the document.
+          keepalive: method === "host.seal",
+          redirect: "error",
+          ...request,
+        });
     } catch (err) {
       endSpan(span, err);
       const error = new RpcConnectionError(`fetch failed: ${errorMessage(err)}`);

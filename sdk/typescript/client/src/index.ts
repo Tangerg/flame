@@ -239,6 +239,7 @@ export { createSidecarClient } from "./sidecar";
 export type { LivenessStatus, ReadinessStatus, RuntimeInfo, SidecarClient } from "./sidecar";
 export { contentDigest } from "./request";
 export { createHttpTransport } from "./transports/http";
+export { createStreamSocket } from "./transports/streamSocket";
 export { JSONRPC_VERSION } from "./rpcMessage";
 export { endpointAcceptsBearer, isLoopbackEndpoint, normalizeRuntimeEndpoint } from "./endpoint";
 
@@ -262,6 +263,7 @@ export type {
   TransportResponseMetadata,
 } from "./transport";
 export type { HttpTransportConfig, BrowserUse } from "./transports/http";
+export type { StreamSocket } from "./transports/streamSocket";
 
 export { mutationSettlementIsUnknown } from "./mutation";
 

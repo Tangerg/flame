@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.5e6f99cbd85f45f6d6a84b39f9b025c0ef03be58bab893bee25df7bae33e0ff7` · 134 methods
+Protocol `flame.rpc.75de60a913de81ef1ba5ba722afa9c66038704909038c6c15f7330f191eb40b6` · 134 methods
 
 ## Methods
 
@@ -294,6 +294,7 @@ Response statuses identify the endpoint result, including a readiness result whe
 | `readContent` | content | `GET` | `/content/{ref}` | localToken | 200, 206, 304 | — |
 | `pluginControl` | pluginControl | `POST` | `/frame` | pluginRealm | 200 | — |
 | `rpc` | rpc | `POST` | `/rpc` | localToken | 200 | — |
+| `streams` | streams | `GET` | `/rpc/streams` | perStream | 101 | — |
 | `info` | sidecar | `GET` | `/info` | none | 200 | `schema.json#/$defs/RuntimeInfo` |
 | `liveness` | sidecar | `GET` | `/health/live` | none | 200 | `schema.json#/$defs/LivenessStatus` |
 | `readiness` | sidecar | `GET` | `/health/ready` | none | 200, 503 | `schema.json#/$defs/ReadinessStatus` |

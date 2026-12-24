@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.5e6f99cbd85f45f6d6a84b39f9b025c0ef03be58bab893bee25df7bae33e0ff7";
+export const PROTOCOL_VERSION = "flame.rpc.75de60a913de81ef1ba5ba722afa9c66038704909038c6c15f7330f191eb40b6";
 
 export const ARCHIVE_REVISION = "flame.archive.3";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -100,6 +100,13 @@ export const HTTP_ENDPOINTS = {
     path: "/rpc",
     authentication: "localToken",
     responseStatuses: [200],
+  },
+  streams: {
+    kind: "streams",
+    method: "GET",
+    path: "/rpc/streams",
+    authentication: "perStream",
+    responseStatuses: [101],
   },
   info: {
     kind: "sidecar",

@@ -6,6 +6,7 @@ import {
   type BrowserUse,
   type MutationJournalStorage,
   type SidecarClient,
+  type StreamSocket,
 } from "@flame/runtime-client";
 import {
   createRuntimeEndpoint,
@@ -23,6 +24,7 @@ import {
   connectComponentClient,
   type ComponentClient,
   createSidecarClient,
+  createStreamSocket,
 } from "@flame/runtime-client";
 export function createRuntimeConnection(host: ClientHost, storage: MutationJournalStorage) {
   const projection = createRuntimeConnectionProjection();
@@ -88,6 +90,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
     client: FlameClient;
   } | null = null;
   let sidecar: { endpoint: string; client: SidecarClient } | null = null;
+  let streaming: { endpoint: string; socket: StreamSocket } | null = null;
   const retiring = new Set<Promise<void>>();
   const retirementFailures: unknown[] = [];
   let hostBootstrap: ClientBootstrap | null = null;
@@ -120,15 +123,23 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
     return true;
   };
   const target = (): RuntimeEndpointTarget => configuration?.read() ?? bootstrap().runtime;
+  // The host and every component stream over one socket.
+  const streamsAt = (endpoint: string) => {
+    if (streaming?.endpoint === endpoint) return streaming.socket;
+    streaming?.socket.close();
+    const socket = createStreamSocket(endpoint);
+    streaming = { endpoint, socket };
+    return socket;
+  };
   const clientAt = ({ endpoint: baseUrl, localToken, expectedScope }: RuntimeEndpointTarget) => {
     assertOpen();
     const signature = tupleKey(baseUrl, localToken ?? "", expectedScope ?? "");
     if (shared?.signature === signature) return shared.client;
     if (shared) retire(shared.client);
-    const client = createFlameClient(createHttpTransport({ baseUrl, localToken, expectedScope }), {
-      capabilities: projection.capabilities.current,
-      mutationStorage: storage,
-    });
+    const client = createFlameClient(
+      createHttpTransport({ baseUrl, localToken, expectedScope, streams: streamsAt(baseUrl) }),
+      { capabilities: projection.capabilities.current, mutationStorage: storage },
+    );
     shared = { signature, client };
     return client;
   };
@@ -158,7 +169,12 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
       if (source) {
         if (!browser) throw new TypeError("Component acquisition requires an active browser use");
         const client = await connectComponentClient(
-          createHttpTransport({ baseUrl: endpoint, localToken, browser }),
+          createHttpTransport({
+            baseUrl: endpoint,
+            localToken,
+            browser,
+            streams: streamsAt(endpoint),
+          }),
           capabilities,
           source,
           { mutationStorage: storage, signal },
@@ -175,6 +191,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
           localToken,
           expectedScope: generation.storeNamespace,
           browser,
+          streams: streamsAt(endpoint),
         }),
         { capabilities: () => capabilities, mutationStorage: storage },
       );
@@ -235,6 +252,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
       shared = null;
       sidecar = null;
       disposal = Promise.all(retiring).then(() => {
+        streaming?.socket.close();
         if (retirementFailures.length) {
           throw new AggregateError(retirementFailures, "Runtime connection cleanup failed");
         }

@@ -59,6 +59,7 @@ require (
 	github.com/Tangerg/scope/tools v0.81.0
 	github.com/Tangerg/scope/tools/skills v0.81.0
 	github.com/Tangerg/sse v0.4.0
+	github.com/coder/websocket v1.8.17
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-chi/cors v1.2.2
