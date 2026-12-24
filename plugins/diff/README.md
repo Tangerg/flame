@@ -33,7 +33,8 @@ available if observation fails.
 
 [Comments](component/comments.ts) and [viewed files](component/viewedFiles.ts)
 last for the component lifetime, as do folds and the reading position. They are
-kept per Session and directory.
+kept per Session and directory. The last comparison is kept per directory, so
+coming back shows it at once, at the same place, while it is read again.
 
 This package has no backend. [Build and select the release](../README.md#shared-page-resources)
 to use changed component code. The [workspace integration tests](../../apps/web/tests/integration/runtime-http/workspace.e2e.test.ts)

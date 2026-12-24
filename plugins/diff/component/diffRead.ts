@@ -88,6 +88,7 @@ export function useDiffRead({
   workspaceId,
   mode,
   visible,
+  kept,
 }: {
   runtime: WorkspaceComponentContext<"changes">["runtime"];
   signal: AbortSignal;
@@ -95,8 +96,16 @@ export function useDiffRead({
   workspaceId: string;
   mode: ComparisonMode;
   visible: boolean;
+  /** The last comparison of each workspace, shown until the first read is done. */
+  kept?: Map<string, VisualDiff>;
 }) {
-  const [read, setRead] = useState<Read>({ loading: true });
+  const [read, setRead] = useState<Read>(() => {
+    const last = kept?.get(workspaceId);
+    return {
+      loading: true,
+      accepted: last?.comparison.mode === mode ? last : undefined,
+    };
+  });
   const [observationFailed, setObservationFailed] = useState(false);
   const reading = useRef<AbortController>(undefined);
   const accepted = useRef(read.accepted);
@@ -114,10 +123,9 @@ export function useDiffRead({
         readVisualDiff(runtime, workspaceId, mode, signal),
       );
       if (signal.aborted) return false;
-      setRead({
-        loading: false,
-        accepted: parseVisualDiff(diff, accepted.current),
-      });
+      const next = parseVisualDiff(diff, accepted.current);
+      kept?.set(workspaceId, next);
+      setRead({ loading: false, accepted: next });
       return true;
     } catch (cause) {
       if (!signal.aborted)
@@ -128,7 +136,7 @@ export function useDiffRead({
         }));
       return false;
     }
-  }, [runtime, componentSignal, track, mode, workspaceId]);
+  }, [runtime, componentSignal, track, mode, workspaceId, kept]);
   useEffect(() => {
     if (!visible) return;
     setObservationFailed(false);

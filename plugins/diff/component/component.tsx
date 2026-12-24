@@ -28,6 +28,7 @@ import {
   viewedFilesScope,
   type ViewedFileStore,
 } from "./viewedFiles";
+import type { VisualDiff } from "./visualDiff";
 import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
@@ -39,12 +40,14 @@ export const WorkspaceDiff = defineComponent<
 >((source) => {
   const bookmarks = new Map<string, Bookmark>();
   const reviews = new Map<string, Review>();
+  const comparisons = new Map<string, VisualDiff>();
   const viewedFiles = captureViewedFiles(source);
   source.signal.addEventListener(
     "abort",
     () => {
       bookmarks.clear();
       reviews.clear();
+      comparisons.clear();
     },
     { once: true },
   );
@@ -77,6 +80,7 @@ export const WorkspaceDiff = defineComponent<
         onReview={(review) => keep(reviews, scope, review)}
         scope={scope}
         viewedFiles={viewedFiles}
+        comparisons={comparisons}
       />
     );
   };

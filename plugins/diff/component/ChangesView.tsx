@@ -47,6 +47,7 @@ import {
 } from "./comments";
 import { useDiffRead, viewedPaths, type diffWorkspace } from "./diffRead";
 import type { ViewedFileStore } from "./viewedFiles";
+import type { VisualDiff } from "./visualDiff";
 
 /** Comments wait in the draft as one reference. They last as long as it does. */
 export interface Review {
@@ -94,6 +95,7 @@ export function ChangesView({
   onReview,
   scope,
   viewedFiles,
+  comparisons,
 }: {
   context: WorkspaceComponentContext<"changes">;
   t: Translate;
@@ -104,6 +106,7 @@ export function ChangesView({
   onReview(review: Review | undefined): void;
   scope: string;
   viewedFiles: ViewedFileStore;
+  comparisons: Map<string, VisualDiff>;
 }) {
   const { runtime, signal, track, workspaceFiles } = context;
   const { workspaceId, hostPath, focusPath, focusRevision } = workspace;
@@ -126,6 +129,7 @@ export function ChangesView({
     workspaceId,
     mode,
     visible,
+    kept: comparisons,
   });
   const accepted = read.accepted;
   const settled = accepted?.comparison.mode === mode;
@@ -232,12 +236,14 @@ export function ChangesView({
     return () => leaving(bookmarked.current!());
   }, []);
 
-  const wanted = settled && !read.loading ? focus.path : undefined;
+  const wanted = settled ? focus.path : undefined;
   useEffect(() => {
     if (wanted === undefined || !accepted) return;
     const file = accepted.files.find(
       ({ path, oldPath }) => path === wanted || oldPath === wanted,
     );
+    // The read that is under way may still find it.
+    if (!file && read.loading) return;
     setFocus(({ revision }) => ({
       revision,
       missing: file ? undefined : wanted,
@@ -245,7 +251,7 @@ export function ChangesView({
     if (!file) return;
     fold(file.path, false);
     reader.current?.reveal(file.path);
-  }, [wanted, accepted, fold]);
+  }, [wanted, accepted, read.loading, fold]);
 
   const put = useCallback(
     (id: string, comments: readonly ReviewComment[]) =>
