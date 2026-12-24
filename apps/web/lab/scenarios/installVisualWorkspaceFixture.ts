@@ -14,6 +14,8 @@ import { FileBrowser } from "../../../../plugins/file-browser/component/componen
 import fileBrowserDeclaration from "../../../../plugins/file-browser/package/io.github.tangerg.flame/declaration.json";
 import { WorkspaceChangesAction } from "@/features/plugins/ui/WorkspaceChangesAction";
 import { Schedules } from "../../../../plugins/schedules/component/component";
+import { FileWatch } from "../../../../plugins/filewatch/component/component";
+import fileWatchDeclaration from "../../../../plugins/filewatch/package/io.github.tangerg.flame/declaration.json";
 import { TaskWorktrees } from "../../../../plugins/task-worktrees/component/component";
 import taskWorktreesDeclaration from "../../../../plugins/task-worktrees/package/io.github.tangerg.flame/declaration.json";
 import { Hooks } from "../../../../plugins/hooks/component/component";
@@ -83,6 +85,7 @@ import {
   VISUAL_WORKSPACE_PATH,
 } from "./agentFixtureFacts";
 import {
+  VISUAL_FILE_WATCH_BINDING,
   VISUAL_MEMORY_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
@@ -588,6 +591,7 @@ function workspaceDataPlugin(
         VISUAL_SCHEDULES_BINDING,
       );
       addView(skillsDeclaration, "skills", () => Skills);
+      addView(fileWatchDeclaration, "filewatch", () => FileWatch, VISUAL_FILE_WATCH_BINDING);
       addView(taskWorktreesDeclaration, "tasks", (sources) =>
         visualTaskEntry(visualEntry(TaskWorktrees, sources)),
       );
@@ -737,6 +741,7 @@ const OPENED_BY_ITS_OWN_STATE = new Set([
   "package:visual:schedules",
   "package:visual:skills",
   "package:visual:tasks",
+  "package:visual:filewatch",
 ]);
 
 const FULL_VIEW_ID = "file";

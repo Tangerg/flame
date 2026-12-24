@@ -5,10 +5,10 @@ import {
   Button,
   Facts,
   ListRow,
-  Metadata,
   Dropdown,
   Icon,
   Disclosure,
+  Notice,
   RecordBody,
   RecordExcerpt,
   RecordMeta,
@@ -17,12 +17,12 @@ import {
 } from "@flame/ui";
 import { type Schedule } from "./types";
 import { type ScheduleState } from "./useSchedules";
-import { METHODS } from "./methods";
 
 export function ScheduleDeletion({
   t,
   item,
   feedback,
+  command,
   busy,
   deleteCancel,
   resolveOpener,
@@ -31,6 +31,7 @@ export function ScheduleDeletion({
 }: Pick<
   ScheduleState,
   | "t"
+  | "command"
   | "busy"
   | "deleteCancel"
   | "resolveOpener"
@@ -45,8 +46,8 @@ export function ScheduleDeletion({
       }}
     >
       <AlertDialog.Backdrop
-        isDismissable={!busy}
-        isKeyboardDismissDisabled={!!busy}
+        isDismissable={!command}
+        isKeyboardDismissDisabled={!!command}
       >
         <AlertDialog.Container
           size="sm"
@@ -56,7 +57,7 @@ export function ScheduleDeletion({
           <AlertDialog.Dialog>
             <AlertDialog.CloseTrigger
               aria-label={t("delete.close")}
-              disabled={!!busy}
+              disabled={!!command}
             />
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
@@ -68,18 +69,20 @@ export function ScheduleDeletion({
               <AlertDialog.Description>
                 {t("delete.description")}
               </AlertDialog.Description>
+              {feedback}
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button
                 ref={deleteCancel}
                 variant="tertiary"
-                disabled={busy}
+                disabled={!!command}
                 onClick={cancelTask}
               >
                 {t("cancel")}
               </Button>
               <Button
                 disabled={busy}
+                isPending={!!command && !command.recovering}
                 onClick={deleteConfirmed}
                 variant="danger"
               >
@@ -97,9 +100,8 @@ export function ScheduleRow({
   t,
   dateTime,
   item,
-  disabled,
+  busy,
   command,
-  feedbackElement,
   runNow,
   editSchedule,
   toggleEnabled,
@@ -110,9 +112,8 @@ export function ScheduleRow({
   ScheduleState,
   | "t"
   | "dateTime"
-  | "disabled"
+  | "busy"
   | "command"
-  | "feedbackElement"
   | "runNow"
   | "editSchedule"
   | "toggleEnabled"
@@ -126,6 +127,8 @@ export function ScheduleRow({
   const actionsLabel = t("actions.more", { name: title });
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const nextRunAt = item.nextRunAt;
+  const progress =
+    command?.row?.id === item.id ? command.row.progress : undefined;
   const { provider, model, reasoningEffort } = item.modelSelection;
   const [expanded, setExpanded] = useState(false);
   const lastConversation = useConversation(
@@ -143,8 +146,8 @@ export function ScheduleRow({
               title={title}
               // Enabled is the resting state; only a paused schedule needs a word.
               status={
-                nextRunAt === undefined && (
-                  <RecordMeta>{t("status.disabled")}</RecordMeta>
+                (progress || nextRunAt === undefined) && (
+                  <RecordMeta>{progress ?? t("status.disabled")}</RecordMeta>
                 )
               }
               description={
@@ -169,19 +172,14 @@ export function ScheduleRow({
             <Button
               ref={actionsTrigger}
               aria-label={actionsLabel}
-              disabled={disabled}
+              disabled={busy}
+              focusableWhenDisabled
               variant="ghost"
               isIconOnly
             >
               <Icon glyph={Ellipsis} />
             </Button>
-            <Dropdown.Popover
-              placement="bottom end"
-              aria-label={actionsLabel}
-              finalFocus={
-                command?.method === METHODS.runNow ? feedbackElement : undefined
-              }
-            >
+            <Dropdown.Popover placement="bottom end" aria-label={actionsLabel}>
               <Dropdown.Menu>
                 <Dropdown.Item onClick={() => runNow(item)}>
                   {t("action.runNow")}
@@ -218,8 +216,6 @@ export function ScheduleRow({
               values={[
                 [t("fact.cron"), item.cron],
                 [t("fact.timeZone"), item.timeZone],
-                [t("fact.schedule"), item.id],
-                [t("fact.revision"), String(item.revision)],
                 [t("fact.workspace"), item.cwd || t("runtimeDefault")],
                 [
                   t("field.model"),
@@ -241,81 +237,67 @@ export function ScheduleRow({
         </Disclosure.Content>
       </Disclosure>
       {lastConversation.problem && (
-        <p role="alert">{lastConversation.problem}</p>
+        <Notice status="warning">{lastConversation.problem}</Notice>
       )}
     </ListRow>
   );
 }
 
+/** What came of the last command: beside the dialog that sent it, or above the list. */
 export function ScheduleFeedback({
   t,
-  notice,
-  feedbackElement,
+  outcome,
   command,
   pending,
   reconcile,
+  edit,
   openSession,
   signal,
 }: Pick<
   ScheduleState,
-  "t" | "notice" | "feedbackElement" | "command" | "pending" | "reconcile"
+  "t" | "outcome" | "command" | "pending" | "reconcile" | "edit"
 > & { openSession: WorkbenchContext["openSession"]; signal: AbortSignal }) {
   const conversation = useConversation(
-    typeof notice === "object" ? notice.sessionId : undefined,
+    outcome?.kind === "started" ? outcome.sessionId : undefined,
     openSession,
     signal,
     t,
   );
-  return (
-    <section
-      ref={feedbackElement}
-      tabIndex={-1}
-      data-focus-inset=""
-      aria-label={t("command.status.label")}
-    >
-      {notice &&
-        (typeof notice === "string" ? (
-          <p role="status">{notice}</p>
-        ) : (
-          <>
-            <p role="status">
-              {t("notice.accepted", {
-                run: notice.runId,
-                session: notice.sessionId,
-              })}
-            </p>
-            {conversation.open && (
-              <Button
-                onClick={conversation.open}
-                variant="tertiary"
-                isPending={conversation.pending}
-              >
-                {t("notice.openSession")}
-              </Button>
-            )}
-            {conversation.problem && <p role="alert">{conversation.problem}</p>}
-          </>
-        ))}
-      {command && (
-        <p role="status">{t("command.progress", { label: command.label })}</p>
-      )}
-      {pending && (
-        <>
-          <p role="alert">{t("command.uncertain")}</p>
-          <Metadata>
-            {t("command.original", { key: pending.idempotencyKey })}
-          </Metadata>
-          <Button
-            disabled={command !== undefined}
-            onClick={() => reconcile(pending.idempotencyKey)}
-            variant="tertiary"
-          >
-            {t("command.reconcile")}
-          </Button>
-        </>
-      )}
-    </section>
-  );
+  if (pending || command?.recovering)
+    return (
+      <Notice
+        status="warning"
+        title={t("command.uncertain")}
+        action={{
+          label: t("command.reconcile"),
+          onClick: () => pending && reconcile(pending.idempotencyKey),
+          isPending: command?.recovering,
+        }}
+      >
+        {outcome?.kind === "problem" && outcome.text}
+      </Notice>
+    );
+  if (conversation.problem)
+    return <Notice status="warning">{conversation.problem}</Notice>;
+  if (outcome?.kind === "started")
+    return (
+      <Notice
+        status="success"
+        action={
+          conversation.open && {
+            label: t("notice.openSession"),
+            onClick: conversation.open,
+            isPending: conversation.pending,
+          }
+        }
+      >
+        {t("notice.started")}
+      </Notice>
+    );
+  // The editor marks the field a refusal is about.
+  if (outcome?.kind === "problem" && !(edit && outcome.field))
+    return <Notice status="danger">{outcome.text}</Notice>;
+  return null;
 }
 
 function useConversation(

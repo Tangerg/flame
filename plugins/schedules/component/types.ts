@@ -12,9 +12,20 @@ export type Draft = MethodInputs[typeof METHODS.create] &
 export type Command = {
   method: AuthoringMethod;
   label: string;
+  /** The listed schedule it changes, and what that row says meanwhile. */
+  row?: { id: string; progress: string };
+  /** It asks for the outcome of a command that was never answered. */
+  recovering?: true;
 };
-export type Notice = string | MethodOutputs[typeof METHODS.runNow];
+export type Outcome =
+  | { kind: "completed"; text: string }
+  | { kind: "started"; sessionId: string }
+  | { kind: "problem"; text: string; field?: keyof Draft };
 export type Edit = { basis?: Schedule; draft: Draft };
+export type ProjectRead = {
+  items: readonly { id: string; name: string }[];
+  error?: string;
+};
 export type ModelRead = {
   source: Pick<WorkbenchContext, "runtime" | "track" | "signal">;
   catalogs: Map<string, ModelInfo[]>;

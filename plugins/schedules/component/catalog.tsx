@@ -8,6 +8,7 @@ import {
   Icon,
   SearchField,
   FilterBar,
+  RecordMeta,
   Select,
   Toolbar,
   Tooltip,
@@ -26,8 +27,6 @@ export function ScheduleControls({
   search,
   filterPage,
   status,
-  editorOpen,
-  actionsDisabled,
   add,
   read,
   busy,
@@ -39,8 +38,6 @@ export function ScheduleControls({
   | "search"
   | "filterPage"
   | "status"
-  | "editorOpen"
-  | "actionsDisabled"
   | "add"
   | "read"
   | "busy"
@@ -67,8 +64,9 @@ export function ScheduleControls({
       actions={
         <Toolbar label={t("actions.label")}>
           <Button
-            variant={editorOpen ? "outline" : "primary"}
-            disabled={actionsDisabled}
+            variant="primary"
+            disabled={busy}
+            focusableWhenDisabled
             onClick={(event) => add(event.currentTarget)}
           >
             <Icon glyph={Plus} size="sm" /> {t("add")}
@@ -77,7 +75,8 @@ export function ScheduleControls({
             <Button
               ref={templatesTrigger}
               aria-label={t("templates.label")}
-              disabled={actionsDisabled}
+              disabled={busy}
+              focusableWhenDisabled
               variant="ghost"
             >
               {t("templates.trigger")} <Icon glyph={ChevronDown} size="sm" />
@@ -100,7 +99,6 @@ export function ScheduleControls({
           </Dropdown>
           <Tooltip.Button
             aria-label={t("refresh")}
-            disabled={busy}
             onClick={() => void refresh()}
             variant="ghost"
             isIconOnly
@@ -187,6 +185,7 @@ export function ScheduleCatalogEmpty({
 
 export function SchedulePager({
   t,
+  position,
   cursors,
   nextCursor,
   loading,
@@ -194,6 +193,7 @@ export function SchedulePager({
   onPage,
 }: {
   t: Translate;
+  position: ScheduleState["pagePosition"];
   cursors: readonly string[];
   nextCursor: string | undefined;
   loading: boolean;
@@ -211,6 +211,11 @@ export function SchedulePager({
         >
           {t("pages.previous")}
         </Button>
+        <span ref={position} tabIndex={-1}>
+          <RecordMeta>
+            {t("pages.current", { page: cursors.length + 1 })}
+          </RecordMeta>
+        </span>
         <Button
           focusableWhenDisabled={!busy}
           disabled={loading || busy || !nextCursor}

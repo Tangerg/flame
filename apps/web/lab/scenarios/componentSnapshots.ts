@@ -6,16 +6,15 @@ import {
   type Source,
   type Release,
 } from "@flame/runtime-client/wire";
+import { CAPABILITY as FILE_WATCH_CAPABILITY } from "../../../../plugins/filewatch/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as MEMORY_CAPABILITY } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as SCHEDULES_CAPABILITY } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as USAGE_REPORTS_CAPABILITY } from "../../../../plugins/usagereports/component/methods.generated";
 import { VISUAL_PLUGIN_DIGEST, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { type MethodOutputs as MemoryOutputs } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
-import { type MethodOutputs as ScheduleOutputs } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { type MethodOutputs as UsageReportOutputs } from "../../../../plugins/usagereports/component/methods.generated";
 import { VISUAL_SESSION_ID } from "./agentSessionSnapshots";
 import { METHODS as MEMORY_METHODS } from "../../../../plugins/memory/component/methods";
-import { METHODS as SCHEDULE_METHODS } from "../../../../plugins/schedules/component/methods";
 import { METHODS as USAGE_REPORT_METHODS } from "../../../../plugins/usagereports/contracts/methods";
 const visualMemory: MemoryOutputs[typeof MEMORY_METHODS.list]["rows"] = [
   {
@@ -238,51 +237,6 @@ export const VISUAL_LONG_USER_MEMORY_PAGE: MemoryOutputs[typeof MEMORY_METHODS.l
   ],
 };
 
-const VISUAL_SCHEDULE_INSTRUCTION_LINES = [
-  "Inspect workspace dependencies.",
-  "Run accepted checks.",
-  "",
-  "Report:",
-  "- State concrete risks.",
-  "- Preserve exact output.",
-  "",
-  `/Users/visual/${"retained-evidence-".repeat(8)}request.json`,
-] as const;
-
-export const VISUAL_SCHEDULES_PAGE: ScheduleOutputs[typeof SCHEDULE_METHODS.list] = {
-  rows: [
-    {
-      id: "sch_nightly",
-      revision: 3,
-      title: "Nightly dependency audit",
-      instructions: VISUAL_SCHEDULE_INSTRUCTION_LINES.join("\n"),
-      cron: "0 2 * * *",
-      timeZone: "UTC",
-      cwd: "/Users/visual/scope",
-      modelSelection: { provider: "openai", model: "gpt-5.6-sol", reasoningEffort: "medium" },
-      createdAt: "2026-07-29T08:00:00Z",
-      latestRun: {
-        sessionId: "ses_visual",
-        runId: "run_20260731",
-        firedAt: "2026-07-31T02:00:00Z",
-      },
-      nextRunAt: "2026-08-01T02:00:00Z",
-    },
-    {
-      id: "sch_weekly",
-      revision: 3,
-      title: "Weekly maintenance notes",
-      instructions: "Summarize maintenance work and open questions.",
-      cron: "0 9 * * 1",
-      timeZone: "UTC",
-      cwd: "/Users/visual/scope",
-      modelSelection: { provider: "", model: "", reasoningEffort: "" },
-      createdAt: "2026-07-28T08:00:00Z",
-    },
-  ],
-  nextCursor: "",
-};
-
 export const VISUAL_MEMORY_BINDING: Source = {
   installationId: "11111111-1111-4111-8111-111111111111",
   release: VISUAL_PLUGIN_DIGEST,
@@ -297,6 +251,14 @@ export const VISUAL_SCHEDULES_BINDING: Source = {
   contributionId: "schedules-provider",
   contract: SCHEDULES_CAPABILITY.reference,
   contractDigest: SCHEDULES_CAPABILITY.contract,
+};
+
+export const VISUAL_FILE_WATCH_BINDING: Source = {
+  installationId: "55555555-5555-4555-8555-555555555555",
+  release: VISUAL_PLUGIN_DIGEST,
+  contributionId: "filewatch-operations",
+  contract: FILE_WATCH_CAPABILITY.reference,
+  contractDigest: FILE_WATCH_CAPABILITY.contract,
 };
 
 export const VISUAL_USAGE_REPORTS_BINDING: Source = {
@@ -454,6 +416,7 @@ const sources = [
   [VISUAL_MEMORY_BINDING, "memory", MEMORY_CAPABILITY],
   [VISUAL_SCHEDULES_BINDING, "schedules", SCHEDULES_CAPABILITY],
   [VISUAL_USAGE_REPORTS_BINDING, "usagereports", USAGE_REPORTS_CAPABILITY],
+  [VISUAL_FILE_WATCH_BINDING, "filewatch", FILE_WATCH_CAPABILITY],
 ] as const;
 
 export const VISUAL_PACKAGES = sources.map(([source, server, contract]) =>

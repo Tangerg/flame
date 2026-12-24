@@ -12,10 +12,9 @@ import {
   type VisualFileListState,
 } from "./agentFixtureFacts";
 import { type ServerCapabilities, type Diff, type SessionCard } from "@flame/runtime-client/wire";
-import {
-  VISUAL_REMOVE_SCHEDULE_EVENT,
-  createVisualRuntimeTransport,
-} from "./createVisualRuntimeTransport";
+import { createVisualRuntimeTransport } from "./createVisualRuntimeTransport";
+import { isVisualFileWatchState } from "./fileWatchSnapshot";
+import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { VISUAL_LONG_SKILL_DOCUMENTS } from "./skillSnapshots";
 import { VISUAL_LONG_MEMORY_PAGE, VISUAL_LONG_USER_MEMORY_PAGE } from "./componentSnapshots";
@@ -229,6 +228,16 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
 
     if (!container) throw new Error("Visual fixture root element is missing");
 
+    const requestedFileWatch = () => {
+      const requested = query.get("file-watch");
+      return isVisualFileWatchState(requested) ? requested : "watching";
+    };
+
+    const requestedScheduleCommand = () => {
+      const requested = query.get("schedules");
+      return isVisualScheduleCommand(requested) ? requested : undefined;
+    };
+
     async function installVisualRuntimeClient(
       snapshot: RuntimeAgentSessionSnapshot,
       capabilities: ServerCapabilities,
@@ -244,6 +253,8 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           query.has("usage-refresh-error"),
         sessionCatalog,
         worktrees: workspaceState === "dock-worktrees",
+        fileWatch: workspaceState === "dock-file-watch" ? requestedFileWatch() : undefined,
+        scheduleCommand: requestedScheduleCommand(),
         modelFacts:
           workspaceState === "dock-schedules-models"
             ? SCROLLING_MODEL_FACTS
@@ -304,17 +315,10 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         definePlugin({
           name: "flame.visual.runtime-client",
           setup(ctx) {
-            const removeSchedule = (event: Event) => {
-              if (!(event instanceof CustomEvent) || typeof event.detail !== "string")
-                throw new Error("visual schedule removal requires a record identity");
-              transport.removeSchedule(event.detail);
-            };
-            window.addEventListener(VISUAL_REMOVE_SCHEDULE_EVENT, removeSchedule);
             const notifyDirectoryChange = () => transport.notifyDirectoryChange();
             if (fixture === "workspace" && directoryState === "refresh-error")
               window.addEventListener(VISUAL_DIRECTORY_CHANGED_EVENT, notifyDirectoryChange);
             ctx.lifetime.defer(() => {
-              window.removeEventListener(VISUAL_REMOVE_SCHEDULE_EVENT, removeSchedule);
               window.removeEventListener(VISUAL_DIRECTORY_CHANGED_EVENT, notifyDirectoryChange);
               return client.close();
             });

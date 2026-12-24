@@ -13,8 +13,12 @@ import {
   type ListChangesRequest,
   type ComparisonMode,
   type CallPluginRequest,
+  type CommandLookup,
+  type GetCommandRequest,
+  type Receipt,
   type GetModelRoleRequest,
   type ListModelsRequest,
+  type ListRunsRequest,
   type SessionCard,
   type SessionInfo,
   type GetSessionRequest,
@@ -27,6 +31,7 @@ import {
   type ServerCapabilities,
   type SetApprovalModeRequest,
   type SkillDetail,
+  type Source,
   type SkillDetailRequest,
   type ReviewSkillRequest,
   type UsageReportRequest,
@@ -43,7 +48,7 @@ import {
 import {
   VISUAL_MEMORY_PAGE,
   VISUAL_USER_MEMORY_PAGE,
-  VISUAL_SCHEDULES_PAGE,
+  VISUAL_FILE_WATCH_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS,
   VISUAL_PACKAGES,
@@ -67,8 +72,10 @@ import {
   visualTrajectory,
 } from "./trajectorySnapshot";
 import { VISUAL_HOOKS } from "./hookSnapshot";
-import { VisualRefusal } from "./visualRefusal";
+import { VisualLostReply, VisualRefusal } from "./visualRefusal";
+import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualWorktrees } from "./worktreeSnapshot";
+import { VisualFileWatch, type VisualFileWatchState } from "./fileWatchSnapshot";
 import { visualUsage } from "./usageSnapshot";
 import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
 import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
@@ -79,10 +86,7 @@ import {
   visualSkillDiscovery,
 } from "./skillSnapshots";
 import { METHODS as MEMORY_METHODS } from "../../../../plugins/memory/component/methods";
-import { METHODS as SCHEDULE_METHODS } from "../../../../plugins/schedules/component/methods";
 import { METHODS as USAGE_REPORT_METHODS } from "../../../../plugins/usagereports/contracts/methods";
-
-export const VISUAL_REMOVE_SCHEDULE_EVENT = "flame:visual-remove-schedule";
 
 type VisualMemoryPages = Readonly<
   Record<
@@ -294,6 +298,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   },
   "workspaces.checkout": (params, facts) =>
     recordedWorktrees(facts).checkout((params as WorkspaceRequest).workspaceId),
+  "projects.list": () => ({ items: VISUAL_PROJECTS }),
   "tasks.list": (params, facts) => recordedWorktrees(facts).list(params as ListTasksRequest),
   "tasks.create": (params, facts) => recordedWorktrees(facts).create(params as CreateTaskRequest),
   "tasks.previewHandoff": (params, facts) => recordedWorktrees(facts).preview(params as TaskKey),
@@ -477,8 +482,10 @@ export function createVisualRuntimeTransport(
     memoryPages?: VisualMemoryPages;
     sessionCatalog?: readonly SessionCard[];
     worktrees?: boolean;
+    fileWatch?: VisualFileWatchState;
+    scheduleCommand?: VisualScheduleCommand;
   } = {},
-): Transport & { removeSchedule(id: string): void; notifyDirectoryChange(): void } {
+): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
   const comparisons = new Map<string, Diff>();
   const skillDocuments = structuredClone([
@@ -490,14 +497,14 @@ export function createVisualRuntimeTransport(
   const skillProposals = structuredClone(VISUAL_SKILL_PROPOSALS);
   const models = structuredClone(configuration.modelFacts ?? VISUAL_MODEL_FACTS);
   const mcpServers = structuredClone(configuration.mcpServers ?? []);
-  const schedules = structuredClone(VISUAL_SCHEDULES_PAGE);
+  const unanswered = new Map<string, CommandLookup>();
   const watches = new Map<
     TransportRequest["id"],
     { topics: WatchRuntimeRequest["topics"]; signal?: AbortSignal }
   >();
   const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
-  const publish = (name: "workspace" | "contribution" | "tasks") => {
+  const publish = (name: "workspace" | "contribution" | "tasks", source?: Source) => {
     for (const [rpcId, watch] of watches) {
       if (watch.signal?.aborted) continue;
       for (const topic of watch.topics) {
@@ -505,9 +512,9 @@ export function createVisualRuntimeTransport(
         if (name === "workspace" && topic.workspaceId !== VISUAL_WORKSPACE_ID) continue;
         if (
           name === "contribution" &&
-          (topic.source?.installationId !== VISUAL_SCHEDULES_BINDING.installationId ||
-            topic.source.release !== VISUAL_SCHEDULES_BINDING.release ||
-            topic.source.contributionId !== VISUAL_SCHEDULES_BINDING.contributionId)
+          (topic.source?.installationId !== source?.installationId ||
+            topic.source?.release !== source?.release ||
+            topic.source?.contributionId !== source?.contributionId)
         )
           continue;
         const params = {
@@ -527,6 +534,14 @@ export function createVisualRuntimeTransport(
   const worktrees = configuration.worktrees
     ? new VisualWorktrees(() => publish("tasks"))
     : undefined;
+  const fileWatch =
+    configuration.fileWatch &&
+    new VisualFileWatch(configuration.fileWatch, () =>
+      publish("contribution", VISUAL_FILE_WATCH_BINDING),
+    );
+  const schedules = new VisualSchedules(configuration.scheduleCommand, () =>
+    publish("contribution", VISUAL_SCHEDULES_BINDING),
+  );
   const answer = (request: TransportRequest, signal?: AbortSignal): unknown => {
     if (REFUSED_METHODS.has(request.method))
       throw new VisualRefusal(
@@ -542,11 +557,25 @@ export function createVisualRuntimeTransport(
       refuseSevenDayRead = false;
       throw new VisualRefusal("internal", "The recorded Usage refresh was refused.");
     }
+    if (request.method === "commands.get") {
+      const { key } = request.params as GetCommandRequest;
+      return unanswered.get(key) ?? { key, state: "absent" };
+    }
     if (
       request.method === "plugins.call" &&
-      (request.params as CallPluginRequest).operation === SCHEDULE_METHODS.list
+      (request.params as CallPluginRequest).source.installationId ===
+        VISUAL_SCHEDULES_BINDING.installationId
     )
-      return { output: schedules };
+      return { output: schedules.call(request.params as CallPluginRequest) };
+    if (
+      fileWatch &&
+      request.method === "plugins.call" &&
+      (request.params as CallPluginRequest).source.installationId ===
+        VISUAL_FILE_WATCH_BINDING.installationId
+    )
+      return { output: fileWatch.call(request.params as CallPluginRequest) };
+    if (fileWatch && request.method === "runs.list")
+      return { items: fileWatch.runs((request.params as ListRunsRequest).sessionId) };
     if (request.method === "skills.proposals") return structuredClone(skillProposals);
     if (configuration.acceptSkillProposals && request.method === "skills.review")
       return decideProposal(structuredClone(request.params as ReviewSkillRequest));
@@ -602,20 +631,37 @@ export function createVisualRuntimeTransport(
     notifyDirectoryChange() {
       publish("workspace");
     },
-    removeSchedule(id) {
-      const index = schedules.rows.findIndex((row) => row.id === id);
-      if (index < 0) throw new Error(`visual schedules has no record named "${id}"`);
-      schedules.rows.splice(index, 1);
-      publish("contribution");
-    },
     async send(request, signal, options) {
       signal?.throwIfAborted();
       let result: unknown;
       try {
         result = await answer(request, signal);
       } catch (error) {
+        if (error instanceof VisualLostReply && options?.command) {
+          const { key } = options.command;
+          const { source, operation } = request.params as CallPluginRequest;
+          const receipt: Receipt = {
+            scope: capabilities.scope,
+            key,
+            method: request.method,
+            requestId: String(request.id),
+            decidedAt: new Date().toISOString(),
+            refs: [],
+            source,
+            operation,
+          };
+          unanswered.set(key, {
+            key,
+            state: "accepted",
+            receipt,
+            outcome: "done",
+            body: { state: "included", refs: [] },
+            decision: { state: "done", receipt, value: error.value },
+          });
+          error = new VisualRefusal("internal", error.message);
+        }
         if (!(error instanceof VisualRefusal)) throw error;
-        const { code, message, recorded } = error;
+        const { code, message, recorded, plugin } = error;
         await transport.send(request, signal, options);
         transport.inject({
           jsonrpc: "2.0",
@@ -628,6 +674,7 @@ export function createVisualRuntimeTransport(
               recovery: PROBLEM_RECOVERY[code],
               message,
               recorded,
+              plugin,
             } satisfies FailureData,
           },
         });

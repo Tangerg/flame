@@ -42,11 +42,11 @@ import {
   type Schedule,
   type Draft,
   type Command,
-  type Notice,
+  type Outcome,
   type Edit,
   type ModelRead,
+  type ProjectRead,
 } from "./types";
-import { isConcealed } from "@flame/ui";
 import {
   AUTHORING_LABELS,
   METHODS,
@@ -63,14 +63,19 @@ export const selection = (model?: ModelInfo, reasoningEffort = "") => ({
   model: model?.model ?? "",
   reasoningEffort,
 });
-// The schedules backend refuses a stale expected revision with this code.
+// What the schedules backend refuses, by its codes.
 const REVISION_CONFLICT = "revision";
+const NOT_FOUND = "not_found";
+const REFUSED_FIELDS: Readonly<Record<string, keyof Draft>> = {
+  invalid_cron: "cron",
+  invalid_time_zone: "timeZone",
+  invalid_project: "projectId",
+  workspace: "cwd",
+  model: "modelSelection",
+  model_input: "modelSelection",
+};
 
-function isRevisionConflict(error: unknown): boolean {
-  return error instanceof OperationFailure && error.code === REVISION_CONFLICT;
-}
-
-// The unset model or reasoning choice: the Run uses the Runtime default.
+// The unset project, model or reasoning choice.
 export const DEFAULT_CHOICE = "default";
 
 // "all" lifts the status filter; the others keep schedules in that state.
@@ -91,8 +96,8 @@ export function useScheduleTranslation(locale: string) {
   return useTranslator(CATALOGS, locale);
 }
 
-function targetsExistingSchedule(task: ScheduleTask): boolean {
-  return task.kind === "delete" || task.edit.basis !== undefined;
+function scheduleOf(task: ScheduleTask): Schedule | undefined {
+  return task.kind === "delete" ? task.schedule : task.edit.basis;
 }
 
 export function useSchedules(
@@ -122,6 +127,7 @@ export function useSchedules(
   );
   const read = useSyncExternalStore(catalog.subscribe, catalog.snapshot);
   const { refresh, openPage } = catalog;
+  const [projects, setProjects] = useState<ProjectRead>();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<ScheduleFilter>(UNFILTERED);
   const modelSource = useMemo(
@@ -164,10 +170,9 @@ export function useSchedules(
     ? undefined
     : operations.originalCommand();
   const pending = original?.state === "recoverable" ? original : undefined;
-  const [notice, setNotice] = useState<Notice>();
-  const feedbackElement = useRef<HTMLElement>(null);
+  const [outcome, setOutcome] = useState<Outcome>();
   const [liveError, setLiveError] = useState<string>();
-  const summary = useRef<HTMLSpanElement>(null);
+  const pagePosition = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const control = read.accepted?.focusFrom;
     const active = control?.ownerDocument.activeElement;
@@ -175,7 +180,7 @@ export function useSchedules(
       control &&
       (active === control || active === control.ownerDocument.body)
     )
-      summary.current?.focus();
+      pagePosition.current?.focus();
   }, [read.accepted]);
   useEffect(() => {
     setLiveError(undefined);
@@ -239,6 +244,60 @@ export function useSchedules(
     return () => controller.abort();
   }, [modelSource, modelRefresh]);
 
+  const choosesProject = edit !== undefined && projectId === undefined;
+  useEffect(() => {
+    if (!choosesProject) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([context.signal, controller.signal]);
+    void context.track(async () => {
+      try {
+        const items = await context.runtime.projects
+          .list({ archived: false }, signal)
+          .autoPagingToArray();
+        if (!signal.aborted) setProjects({ items });
+      } catch (error) {
+        if (!signal.aborted)
+          setProjects((previous) => ({
+            items: previous?.items ?? [],
+            error: failure(error),
+          }));
+      }
+    });
+    return () => controller.abort();
+  }, [choosesProject, context]);
+
+  function problem(
+    code: string | undefined,
+    fallback: string,
+    owner?: ScheduleTask,
+  ): Outcome {
+    if (code === REVISION_CONFLICT)
+      return { kind: "problem", text: t(`conflict.${owner?.kind ?? "row"}`) };
+    if (code === NOT_FOUND)
+      return { kind: "problem", text: t("refused.notFound") };
+    const field = code && REFUSED_FIELDS[code];
+    return field
+      ? { kind: "problem", text: t(`refused.${field}`), field }
+      : { kind: "problem", text: fallback };
+  }
+
+  // The dialog stays open on the revision it conflicted with, so confirming it
+  // again is a decision about that revision.
+  async function adoptLatest(owned: ScheduleTask) {
+    await refresh();
+    const id = scheduleOf(owned)?.id;
+    const latest = catalog
+      .snapshot()
+      .accepted?.page.rows.find((row) => row.id === id);
+    if (!latest || context.signal.aborted) return;
+    setTask((current) => {
+      if (!current || scheduleOf(current)?.id !== id) return current;
+      return current.kind === "delete"
+        ? { ...current, schedule: latest }
+        : { ...current, edit: { ...current.edit, basis: latest } };
+    });
+  }
+
   const resolveTask = useEffectEvent((change: PluginCommandChange) => {
     const retained = retainedTask.current;
     if (
@@ -250,23 +309,21 @@ export function useSchedules(
     const { resolution } = change;
     if (task !== retained.task) return;
     if (resolution.type === "retired") {
-      if (!observation.snapshot()) setNotice(undefined);
+      if (!observation.snapshot()) setOutcome(undefined);
       return;
     }
-    const stale =
-      resolution.type === "refused" && resolution.code === REVISION_CONFLICT;
-    if (resolution.type === "confirmed")
-      closeTask(retained.task, targetsExistingSchedule(retained.task));
-    else if (stale) closeTask(retained.task, true);
+    if (resolution.type === "confirmed") completeTask(retained.task);
     if (observation.snapshot()) return;
-    setNotice(
-      resolution.type === "confirmed"
-        ? t("notice.completed", { label: retained.label })
-        : stale
-          ? t("notice.revision")
-          : t("notice.refused"),
-    );
-    void refresh();
+    if (resolution.type === "confirmed") {
+      setOutcome({
+        kind: "completed",
+        text: t("notice.completed", { label: retained.label }),
+      });
+      void refresh();
+      return;
+    }
+    setOutcome(problem(resolution.code, t("notice.refused"), retained.task));
+    void adoptLatest(retained.task);
   });
   useEffect(() => operations.subscribeCommands(resolveTask), [operations]);
 
@@ -280,21 +337,23 @@ export function useSchedules(
       try {
         const attempt = execute();
         if (!attempt) return;
-        setNotice(undefined);
+        if (!command.recovering) setOutcome(undefined);
         const output = await attempt;
         if (context.signal.aborted) return;
-        if (owner) closeTask(owner, targetsExistingSchedule(owner));
-        setNotice(
+        if (owner) completeTask(owner);
+        setOutcome(
           "runId" in output
-            ? output
-            : t("notice.completed", { label: command.label }),
+            ? { kind: "started", sessionId: output.sessionId }
+            : {
+                kind: "completed",
+                text: t("notice.completed", { label: command.label }),
+              },
         );
         void refresh();
       } catch (error) {
         if (context.signal.aborted) return;
-        const stale = isRevisionConflict(error);
-        setNotice(stale ? t("notice.revision") : failure(error));
-        if (stale && owner) closeTask(owner, true);
+        const code = error instanceof OperationFailure ? error.code : undefined;
+        setOutcome(problem(code, failure(error), owner));
         const unresolved = mutationSettlementIsUnknown(error);
         if (unresolved && owner) {
           const original = operations.originalCommand();
@@ -309,17 +368,23 @@ export function useSchedules(
             };
           }
         }
-        if (!unresolved) void refresh();
+        if (unresolved) return;
+        if (owner) void adoptLatest(owner);
+        else void refresh();
       }
     });
   }
   function submit<K extends AuthoringMethod>(
     method: K,
     input: MethodInputs[K],
-    label: string,
+    command: Omit<Command, "method">,
     owner?: ScheduleTask,
   ) {
-    observe({ method, label }, () => operations.submit(method, input), owner);
+    observe(
+      { ...command, method },
+      () => operations.submit(method, input),
+      owner,
+    );
   }
   function reconcile(key: string) {
     if (context.signal.aborted) return;
@@ -328,30 +393,29 @@ export function useSchedules(
       return;
     const { method } = original;
     if (!isAuthoringMethod(method)) return;
-    observe({ method, label: t(AUTHORING_LABELS[method]) }, () => {
-      const feedback = feedbackElement.current;
-      if (
-        feedback &&
-        !isConcealed(feedback) &&
-        (feedback.contains(feedback.ownerDocument.activeElement) ||
-          feedback.ownerDocument.activeElement === feedback.ownerDocument.body)
-      )
-        feedback.focus({ preventScroll: true });
-      return original.recover();
-    });
+    const retained = retainedTask.current;
+    observe(
+      { method, label: t(AUTHORING_LABELS[method]), recovering: true },
+      () => original.recover(),
+      retained?.idempotencyKey === key ? retained.task : undefined,
+    );
   }
   function beginTask(opener: HTMLElement, next: ScheduleTask) {
     if (busy) return;
     taskOpener.current = opener;
-    setNotice(undefined);
+    setOutcome(undefined);
     retainedTask.current = undefined;
     setTask(next);
   }
-  function closeTask(owned: ScheduleTask, focusSearch: boolean) {
+  function closeTask(owned: ScheduleTask) {
     if (owned !== task) return;
-    if (focusSearch) taskOpener.current = searchElement.current;
     if (retainedTask.current?.task === owned) retainedTask.current = undefined;
     setTask((current) => (current === owned ? undefined : current));
+  }
+  function completeTask(owned: ScheduleTask) {
+    // A deleted row takes its menu with it.
+    if (owned.kind === "delete") taskOpener.current = searchElement.current;
+    closeTask(owned);
   }
   function add(opener: HTMLElement, template?: (typeof templates)[number]) {
     const canUseCurrentFolder =
@@ -401,13 +465,20 @@ export function useSchedules(
       submit(
         METHODS.delete,
         { id, expectedRevision: revision },
-        t("command.delete"),
+        { label: t("command.delete") },
         task,
       );
     }
   }
   function runNow(item: Schedule) {
-    submit(METHODS.runNow, { id: item.id }, t("command.runNow"));
+    submit(
+      METHODS.runNow,
+      { id: item.id },
+      {
+        label: t("command.runNow"),
+        row: { id: item.id, progress: t("progress.runNow") },
+      },
+    );
   }
   function toggleEnabled(item: Schedule) {
     const next = !enabled(item);
@@ -418,10 +489,18 @@ export function useSchedules(
         expectedRevision: item.revision,
         enabled: next,
       },
-      next ? t("command.enable") : t("command.disable"),
+      {
+        label: t(next ? "command.enable" : "command.disable"),
+        row: {
+          id: item.id,
+          progress: t(next ? "progress.enable" : "progress.disable"),
+        },
+      },
     );
   }
   function patch<K extends keyof Draft>(key: K, value: Draft[K]) {
+    if (outcome?.kind === "problem" && outcome.field === key)
+      setOutcome(undefined);
     setTask((current) =>
       current?.kind === "edit"
         ? {
@@ -460,19 +539,15 @@ export function useSchedules(
           enabled: draft.enabled,
           modelSelection: draft.modelSelection,
         },
-        t("command.save"),
+        { label: t("command.save") },
         task,
       );
-    else submit(METHODS.create, draft, t("command.create"), task);
+    else submit(METHODS.create, draft, { label: t("command.create") }, task);
   }
   function cancelTask() {
-    if (busy || !task) return;
-    // Base UI resolves the target before sibling buttons are re-enabled.
-    // Catalog reads, rather than the retiring editor, can keep them disabled.
-    closeTask(
-      task,
-      targetsExistingSchedule(task) && Boolean(read.loading || read.error),
-    );
+    if (command || !task) return;
+    if (!pending) setOutcome(undefined);
+    closeTask(task);
   }
   function filterPage(nextSearch: string, nextStatus: ScheduleFilter = status) {
     if (nextSearch === search && nextStatus === status) return;
@@ -498,9 +573,6 @@ export function useSchedules(
     edit.draft.cron.trim() &&
     edit.draft.timeZone.trim(),
   );
-  const editorOpen = task !== undefined;
-  const actionsDisabled = busy || editorOpen;
-  const disabled = actionsDisabled || read.loading || Boolean(read.error);
   const selectedModel = models.find(
     (model) =>
       model.provider === edit?.draft.modelSelection.provider &&
@@ -515,25 +587,24 @@ export function useSchedules(
       : DEFAULT_CHOICE;
   return {
     t,
-    projectScoped: projectId !== undefined,
+    choosesProject,
+    projects,
+    currentProject: context.project,
     dateTime,
-    notice,
-    feedbackElement,
+    outcome,
     command,
     pending,
     reconcile,
     searchElement,
     search,
     filterPage,
-    editorOpen,
-    actionsDisabled,
     add,
     status,
     read,
     busy,
     refresh,
     openPage,
-    summary,
+    pagePosition,
     liveError,
     edit,
     titleElement,
@@ -552,7 +623,6 @@ export function useSchedules(
     page,
     rows,
     matching,
-    disabled,
     editSchedule,
     confirmDeletion,
     deleteConfirmed,
