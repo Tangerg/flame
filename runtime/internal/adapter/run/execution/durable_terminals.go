@@ -49,28 +49,31 @@ func (i *interactionSession) terminalFacts(change treeChange) ([]runs.ExecutorEv
 	return facts, children, nil
 }
 
-// Scope exits a terminated process while its Unknown Effects stay Unknown, so the
-// Run is lost unless a classified model failure already decided it. A
-// cancellation abandons every model reply in flight, so only an Effect outside a
-// model call leaves a canceled subtree's outcome unknown.
+// Scope exits a terminated process while its Unknown Effects stay Unknown. A Run
+// that ended by itself was waiting for no model reply and a canceled one abandons
+// it, so only an Effect outside a model call leaves their outcome unknown. Any
+// other end loses the Run unless a classified model failure already decided it.
 func (i *interactionSession) terminalFact(processID scoperun.ProcessID, termination scoperun.Termination, unknown []unresolvedExecutionEffect, duration time.Duration) (runs.SegmentEnded, error) {
 	cancellation, canceled := cancellationFromTermination(termination)
+	endedItself := termination.Status() == scoperun.StatusCompleted || termination.Status() == scoperun.StatusFailed
 	unresolvedBeyondModel := slices.ContainsFunc(unknown, func(pending unresolvedExecutionEffect) bool {
 		return processID.Contains(pending.id.Process) && pending.modelCallID == ""
 	})
-	if canceled && !unresolvedBeyondModel {
-		return runs.NewCancellationEnded(cancellation, duration), nil
-	}
-	effects, loss, err := i.unresolvedEvidence(processID, unknown, unresolvedCause{cause: run.UnresolvedAtTermination})
-	if err != nil {
-		return runs.SegmentEnded{}, err
-	}
-	if loss != "" {
-		var ending run.Ending = run.Lost{Loss: run.Loss{Reason: loss}}
-		if classified, found := i.modelFailures.lookup(processID); found && i.lifetime.execution.Err() == nil {
-			ending = run.Failed{Failure: classified}
+	if unresolvedBeyondModel || !canceled && !endedItself {
+		effects, loss, err := i.unresolvedEvidence(processID, unknown, unresolvedCause{cause: run.UnresolvedAtTermination})
+		if err != nil {
+			return runs.SegmentEnded{}, err
 		}
-		return runs.NewSegmentEnded(ending, duration).WithUnresolvedEffects(effects), nil
+		if loss != "" {
+			var ending run.Ending = run.Lost{Loss: run.Loss{Reason: loss}}
+			if classified, found := i.modelFailures.lookup(processID); found && i.lifetime.execution.Err() == nil {
+				ending = run.Failed{Failure: classified}
+			}
+			return runs.NewSegmentEnded(ending, duration).WithUnresolvedEffects(effects), nil
+		}
+	}
+	if canceled {
+		return runs.NewCancellationEnded(cancellation, duration), nil
 	}
 	return runs.NewSegmentEnded(i.endingForProcess(processID, termination), duration), nil
 }

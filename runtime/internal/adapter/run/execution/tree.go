@@ -165,6 +165,8 @@ func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspect
 	return interruptions, nil
 }
 
+// unknownEffectIDs finds the Effects the tree cannot continue without. A process
+// that has ended waits for no model reply.
 func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.EffectID, error) {
 	if i.state.processHandle() == nil {
 		return nil, runs.ErrExecutorNotLive
@@ -179,8 +181,15 @@ func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.E
 			continue
 		}
 		for _, pending := range member.PendingEffects {
-			if pending.Outcome.Status() == scoperun.SettlementStatusUnknown {
-				ids = append(ids, pending.Request.ID())
+			if pending.Outcome.Status() != scoperun.SettlementStatusUnknown {
+				continue
+			}
+			effect, err := i.observeUnresolvedEffect(pending)
+			if err != nil {
+				return nil, err
+			}
+			if member.Status != scoperun.StatusDraining || effect.modelCallID == "" {
+				ids = append(ids, effect.id)
 			}
 		}
 	}

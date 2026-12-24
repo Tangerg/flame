@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -114,10 +115,60 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 	}
 }
 
-// cancelTreeScript delegates two children that block until canceled and then
-// fail as a provider does when its open exchange is abandoned.
+func TestCancelingOneChildMidReplyLeavesItsParentRunning(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	childEntered, answer := make(chan string, 2), make(chan struct{})
+	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered, answer: answer}.Call)}
+
+	ctx := t.Context()
+	_, api, _ := openProtocolRuntime(t, model)
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel one of two children",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both children"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		select {
+		case <-childEntered:
+		case <-time.After(lifecycleWaitBudget(t)):
+			t.Fatal("a delegated child did not reach its provider call")
+		}
+	}
+	listed, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := listed.Data[slices.IndexFunc(listed.Data, func(run protocol.Run) bool { return run.ParentRunID == started.RunID })]
+	canceled, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, child.ID, "one part is enough"))
+	if err != nil || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled {
+		t.Fatalf("the child did not finish its cancellation: %+v, %v", canceled, err)
+	}
+	close(answer)
+	awaitBoundary(t, events, "the parent of a canceled child")
+
+	root, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root.Run.Outcome == nil || root.Run.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("canceling one child ended its parent as %+v", root.Run.Outcome)
+	}
+	if _, _, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "after the cancel"}}, nil); err != nil {
+		t.Fatalf("start after canceling one child = %v, want the Session to continue", err)
+	}
+}
+
+// cancelTreeScript delegates two children that wait for answer. One canceled
+// first fails as a provider does when its open exchange is abandoned.
 type cancelTreeScript struct {
 	childEntered chan<- string
+	answer       <-chan struct{}
 }
 
 func (s cancelTreeScript) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
@@ -126,8 +177,13 @@ func (s cancelTreeScript) Call(ctx context.Context, request *chat.Request) (*cha
 	switch {
 	case delegatedChild != "":
 		s.childEntered <- delegatedChild
-		<-ctx.Done()
-		return nil, ctx.Err()
+		select {
+		case <-s.answer:
+			report := chat.NewAssistantMessage(chat.NewTextPart("child done"))
+			return chat.NewResponse(&report, chat.FinishReasonStop, meta)
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	case hasResult:
 		stop := chat.NewAssistantMessage(chat.NewTextPart("parent done"))
 		return chat.NewResponse(&stop, chat.FinishReasonStop, meta)
