@@ -271,7 +271,8 @@ export function projectToolCall(
           : item.state === "settled" && !problem
             ? "ok"
             : "err",
-    error: problem?.message,
+    // Runtime repeats the code where it has nothing more to say.
+    error: problem?.message === problem?.code ? undefined : problem?.message,
     approvalDecision,
     durationMillis: duration !== undefined && duration >= 0 ? duration : undefined,
     ...categoryFields(tool, asRecord(result)),

@@ -39,6 +39,7 @@ import {
 } from "@/features/chat/message/application/renderUnitAnchor";
 import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { seamStep } from "@/features/chat/message/ui/messageStyles";
+import { isAgentRunFailure, runFailureProblem } from "@/features/agent/public/run";
 import {
   DelegatedRunControls,
   DelegatedRunLink,
@@ -66,6 +67,7 @@ function renderToolBlock(
   if (!tool) return null;
   const delegatedRuns = facts.delegatedRuns[tool.id] ?? [];
   const [only] = delegatedRuns.length === 1 ? delegatedRuns : [];
+  const outcome = only?.run.outcome;
   return (
     <ToolCard
       key={tool.id}
@@ -75,6 +77,7 @@ function renderToolBlock(
       onExpandedChange={(expanded) => ctx.onExpandedChange(tool.id, expanded)}
       status={only && <DelegatedRunStatus run={only.run} facts={facts} />}
       controls={only && <DelegatedRunControls run={only.run} taskLabel={tool.fn} />}
+      problem={isAgentRunFailure(outcome) ? runFailureProblem(outcome) : undefined}
     >
       {delegatedRuns.length > 1 && (
         <div {...stylex.props(styles.delegatedRuns)}>

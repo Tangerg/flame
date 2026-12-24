@@ -20,10 +20,10 @@ const ICONS: Record<BuiltinToolName, IconName> = {
   load_skill: "book-open",
   propose_skill: "book-open",
   read: "file-text",
-  read_shell_output: "file-terminal",
+  read_shell_output: "terminal",
   read_skill_resource: "book-open",
   read_tool_result: "file-output",
-  release_shell: "file-terminal",
+  release_shell: "terminal",
   report_goal_outcome: "target",
   run_script: "file-code",
   search_tools: "tool-search",
@@ -45,7 +45,7 @@ const ACTIVITY_ICONS: Record<Activity, IconName> = {
   plan: "list-checks",
   goal: "target",
   ask: "question",
-  output: "file-terminal",
+  output: "terminal",
   lookUp: "search",
 };
 

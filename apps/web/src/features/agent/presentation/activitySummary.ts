@@ -74,8 +74,16 @@ export function activityStatus(tools: readonly ToolCall[]): ToolCall["status"] {
   return OUTCOMES.find((status) => tools.some((tool) => tool.status === status)) ?? "ok";
 }
 
+// These took place even when they failed.
+const ATTEMPTS = new Set<Activity>(["run", "delegate", "call"]);
+
+function tookEffect(tool: ToolCall): boolean {
+  if (tool.status === "err") return ATTEMPTS.has(toolActivity(tool));
+  return tool.status !== "denied";
+}
+
 function groupByActivity(tools: readonly ToolCall[]): [Activity, ToolCall[]][] {
-  const effective = tools.filter(({ status }) => status === "running" || status === "ok");
+  const effective = tools.filter(tookEffect);
   const groups = new Map<Activity, ToolCall[]>();
   for (const tool of effective.length > 0 ? effective : tools) {
     const activity = toolActivity(tool);

@@ -9,6 +9,7 @@ import { type Translate } from "@/lib/i18n/index";
 import { describeFailureCode } from "@/lib/rpcErrors";
 import {
   isAgentRunFailure,
+  runFailureProblem,
   terminalRunPresentationState,
   type TerminalRunPresentationState,
 } from "@/features/agent/application/view/runOutcome";
@@ -71,8 +72,8 @@ export function agentRunDetail(
     const tool = Object.values(tools).find((t) => t.runId === run.id && t.status === "running");
     return tool ? toolActionLabel(t, tool, "doing").value : null;
   }
-  if (run.outcome?.type === "lost") return t(`agent.loss.${run.outcome.loss.reason}`);
-  if (isAgentRunFailure(run.outcome)) return run.outcome.error.message ?? null;
+  if (isAgentRunFailure(run.outcome))
+    return describeSessionProblem(t, runFailureProblem(run.outcome)).headline;
   switch (run.outcome?.type) {
     case "canceled":
       return run.outcome.detail ?? null;

@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, type ReactNode } from "react";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import { type AgentProblem, type ToolCall } from "@/features/agent/public/sessionView";
+import { describeSessionProblem } from "@/features/agent/public/run";
 import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import { settledApproval, type ToolMetaItem } from "@/features/agent/public/messagePresentation";
 import { DiffStat, vocab } from "@flame/ui";
@@ -28,6 +29,8 @@ interface Props {
   /** Replaces the call's own mark. */
   status?: ReactNode;
   controls?: ReactNode;
+  /** What went wrong, where the call's own error only repeats it. */
+  problem?: AgentProblem;
   children?: ReactNode;
 }
 
@@ -56,6 +59,7 @@ export function ToolCard({
   onExpandedChange,
   status,
   controls,
+  problem,
   children,
 }: Props) {
   const t = useT();
@@ -136,7 +140,12 @@ export function ToolCard({
         onOpenChange={onExpandedChange}
       >
         {model.disclosable ? (
-          <ToolPreview tool={tool} raw={inlineRenderer !== undefined} expandedPath={expandedPath} />
+          <ToolPreview
+            tool={tool}
+            reason={problem ? describeSessionProblem(t, problem).headline : tool.error}
+            raw={inlineRenderer !== undefined}
+            expandedPath={expandedPath}
+          />
         ) : undefined}
       </AgentActivityDisclosure>
       {children}
