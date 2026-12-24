@@ -37,17 +37,23 @@ Remove this entry with the first Frame release that contains commit `253c8eb`.
 That release settles a lost acquisition itself, so also remove the receipt lookup
 and the repeated request from [component acquisition](../../apps/web/src/features/plugins/adapters/componentLifetime.ts).
 
+## Frame and Scope JSON Schema releases
+
+Frame v0.30.0 reads `jsonschema.ResourceURIPattern`, which Scope removed in
+`jsonschema/v0.82.0`. A module that selects Frame v0.30.0 together with Scope
+v0.82.0 or later does not compile.
+
+Runtime and the Go SDK need both, so Flame stays on Scope v0.81.0. Upgrade Scope
+with the first Frame release that owns that pattern, and remove this entry.
+
 ## A2UI parser dependency
 
-`@a2ui/web_core@0.19.0` and `@a2ui/react@0.17.2` declare `zod@^4.6.6`, but their code still
-reads Zod 3 internals. On Zod 4 a rejected component throws a `TypeError` instead of an
-`A2uiValidationError`, and the child references of a component are not found. The root
-`overrides` give both packages `zod@3.25.76`, the release upstream tests them with.
-That release is not covered by the fix for
+`@a2ui/web_core@0.19.1` and `@a2ui/react@0.17.3` read Zod 3 internals and depend on
+`zod@^3.25.76`. No release in that range is covered by the fix for
 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 
-Remove both overrides, and the `zod3` alias GenUI writes its schemas with, when A2UI runs on
-Zod 4 ([#4884](https://github.com/a2ui-project/a2ui/pull/4884)). Reject an unknown component
+Remove the `zod3` alias GenUI writes its schemas with when A2UI runs on Zod 4
+([#4884](https://github.com/a2ui-project/a2ui/pull/4884)). Reject an unknown component
 property and read the child references of a `Button` to check.
 
 Retest the installed GenUI catalog and bounded Express admission when that

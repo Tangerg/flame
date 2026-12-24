@@ -30,8 +30,6 @@
     "rolldown": "^1.6.0"
   },
   "overrides": {
-    "@a2ui/react": { "zod": "3.25.76" },
-    "@a2ui/web_core": { "zod": "3.25.76" },
     "katex": "0.19.1",
     "uuid": "14.0.3",
     "image-size": "2.4.0"

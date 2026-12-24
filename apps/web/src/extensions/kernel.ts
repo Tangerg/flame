@@ -8,14 +8,14 @@ type Contributions<T> = ReadonlyArray<ContributionEntry<T>>;
 const NOTHING: Contributions<never> = Object.freeze([]);
 const EMPTY_NAMES: ReadonlyArray<string> = Object.freeze([]);
 
-const [kernel, setKernel] = signal<Host | undefined>(undefined);
+const [kernel, setKernel, latestKernel] = signal<Host | undefined>(undefined);
 
 export function publishKernel(host: Host): void {
   setKernel(host);
 }
 
 export function retractKernel(host: Host): void {
-  if (kernel.get() === host) setKernel(undefined);
+  if (latestKernel() === host) setKernel(undefined);
 }
 
 const pluginNames = computed<ReadonlyArray<string>>(() => {
