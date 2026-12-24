@@ -945,7 +945,7 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 	writeTerminalInput(t, session, "review draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 running", "1 idle", "❯ examine patch")
 	writeTerminalInput(t, session, "\x18")
-	waitForVisibleTerminalText(t, session, "Stop the current run", "Cancel")
+	waitForVisibleTerminalText(t, session, "Stop this run?", "Cancel")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "ctrl+x stop")
 	writeTerminalInput(t, session, "j")
@@ -962,7 +962,7 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "\x07/review")
-	waitForVisibleTerminalText(t, session, "by workspace", "❯ examine patch")
+	waitForVisibleTerminalText(t, session, "❯ review", "❯ examine patch")
 	close(resume)
 	waitForVisibleTerminalText(t, session, "2 idle", "All clear")
 	writeTerminalInput(t, session, "\r")
@@ -994,9 +994,9 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	writeTerminalInput(t, session, "original draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "ctrl+n new")
 	writeTerminalInput(t, session, "\x0e")
-	waitForVisibleTerminalText(t, session, "Dispatch a new agent")
+	waitForVisibleTerminalText(t, session, "New agent in ")
 	writeTerminalInput(t, session, "inspect parser\rinspect tests\r")
-	waitForVisibleTerminalText(t, session, "2 running", "1 idle", "Dispatch a new agent")
+	waitForVisibleTerminalText(t, session, "2 running", "1 idle", "New agent in ")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	for range 2 {
@@ -1029,16 +1029,16 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 		t.Fatalf("expected two independent prompts, got %v", agents)
 	}
 	writeTerminalInput(t, session, "\ts:running")
-	waitForVisibleTerminalText(t, session, "2/3 loaded sessions", "inspect parser", "inspect tests")
+	waitForVisibleTerminalText(t, session, "❯ s:running", "inspect parser", "inspect tests")
 	writeTerminalInput(t, session, "\x06a:Parser")
-	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "❯ inspect parser")
+	waitForVisibleTerminalText(t, session, "❯ a:Parser", "❯ ● inspect parser")
 	const target, other = "inspect parser", "inspect tests"
 	writeTerminalInput(t, session, "\tcheck edge cases\x1b\rinclude 中文\rreport back\r")
 	waitForVisibleTerminalText(t, session, "2 queued", "2 running")
 	writeTerminalInput(t, session, "\t\x06a:tests")
-	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "❯ "+other, "ctrl+x stop")
+	waitForVisibleTerminalText(t, session, "❯ a:tests", "❯ ● "+other, "ctrl+x stop")
 	writeTerminalInput(t, session, "\x18")
-	waitForVisibleTerminalText(t, session, "Stop the current run", "Cancel")
+	waitForVisibleTerminalText(t, session, "Stop this run?", "Cancel")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "1 running", "canceled", "❯ "+other)
 	stopped, err := connection.GetSession(t.Context(), agents[other])
@@ -1047,13 +1047,13 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	}
 	requireSingleCanceledRun(t, stopped.Runs)
 	writeTerminalInput(t, session, "\x06\x1b[H")
-	waitForVisibleTerminalText(t, session, "3/3 loaded sessions", "❯ "+target, "2 queued")
+	waitForVisibleTerminalText(t, session, "❯ "+target, other, "2 queued")
 	close(resume)
 	waitForVisibleTerminalText(t, session, "❯ report back", "3 idle", "All clear")
 	writeTerminalInput(t, session, "s:canceled")
-	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "❯ "+other)
+	waitForVisibleTerminalText(t, session, "❯ s:canceled", "canceled", "❯ "+other)
 	writeTerminalInput(t, session, "\x06s:completed")
-	waitForVisibleTerminalText(t, session, "1/3 loaded sessions", "❯ report back")
+	waitForVisibleTerminalText(t, session, "❯ s:completed", "❯ report back")
 	for id, want := range map[string][]string{
 		source.ID: nil, agents[target]: {target, "check edge cases\ninclude 中文", "report back"}, agents[other]: {other},
 	} {
@@ -1135,13 +1135,13 @@ func TestInteractiveAgentDashboardKeepsTheReplyWhileAnotherSessionChanges(t *tes
 	}
 	rename("Documentation")
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Agent Dashboard", "❯ ○ Documentation", "here · Design")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "❯ ○ Documentation", "Design", "current")
 	writeTerminalInput(t, session, "\x1b[B")
-	waitForVisibleTerminalText(t, session, "❯ ○ here · Design")
+	waitForVisibleTerminalText(t, session, "❯ ○ Design")
 	writeTerminalInput(t, session, "\treview")
 	waitForVisibleTerminalText(t, session, "❯ review", "enter send")
 	rename("Release notes")
-	waitForVisibleTerminalText(t, session, "Release notes", "❯ ○ here · Design", "❯ review")
+	waitForVisibleTerminalText(t, session, "Release notes", "❯ ○ Design", "❯ review")
 	writeTerminalInput(t, session, " colors\x13")
 	waitForVisibleTerminalText(t, session, "Ask flame", "input received")
 	snapshot, err := connection.ReadSessionTranscript(t.Context(), design.ID)
@@ -1174,7 +1174,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	writeTerminalInput(t, session, "\x0e/att")
 	// The command can already be offered for "/a". Tab accepts only the
 	// selection presented for the editor's current query.
-	waitForVisibleTerminalText(t, session, "/att ", "/attach", "run command")
+	waitForVisibleTerminalText(t, session, "/att ", "/attach", "enter run")
 	writeTerminalInput(t, session, "\tbrief.txt\r")
 	waitForVisibleTerminalText(t, session, "attached brief.txt", "@brief.txt")
 	writeTerminalInput(t, session, "/attach brief.txt\r")
@@ -1186,13 +1186,13 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	writeTerminalInput(t, session, "\t\t/attach reply notes.txt\r")
 	waitForVisibleTerminalText(t, session, "attached reply notes.txt", "@reply notes.txt")
 	writeTerminalInput(t, session, "\x0e")
-	waitForVisibleTerminalText(t, session, "+ New Agent", "@brief.txt")
+	waitForVisibleTerminalText(t, session, "New agent in ", "@brief.txt")
 	writeTerminalInput(t, session, "Check brief\r")
 	waitForVisibleTerminalText(t, session, "1 running", "agent dispatched")
 	writeTerminalInput(t, session, "\ta:Check brief")
 	waitForVisibleTerminalText(t, session, "❯ a:Check brief")
 	writeTerminalInput(t, session, "\t/attach reply notes.txt\r")
-	waitForVisibleTerminalText(t, session, "Queue reply", "@reply notes.txt")
+	waitForVisibleTerminalText(t, session, "Queue a reply to", "@reply notes.txt")
 	writeTerminalInput(t, session, "Confirm scope\r")
 	waitForVisibleTerminalText(t, session, "1 queued")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
@@ -1238,16 +1238,16 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 			t.Fatalf("unexpected attachment delivery: %q", prompts)
 		}
 	}
-	writeTerminalInput(t, session, "\t\x06here")
-	waitForVisibleTerminalText(t, session, "❯ here")
+	writeTerminalInput(t, session, "\t\x06id:"+source.ID[:12])
+	waitForVisibleTerminalText(t, session, "❯ id:"+source.ID[:12], "current")
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "@reply notes.txt", "Reply ·")
+	waitForVisibleTerminalText(t, session, "@reply notes.txt", "Reply to ")
 	writeTerminalInput(t, session, "/det")
 	waitForVisibleTerminalText(t, session, "/det ", "/detach", "add arguments")
 	writeTerminalInput(t, session, "\t1\r")
 	waitForVisibleTerminalText(t, session, "detached reply notes.txt")
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	quitInteractiveSession(t, session)
 }
 
@@ -1282,9 +1282,9 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 	writeTerminalInput(t, session, "\x0c")
 	waitForVisibleTerminalText(t, session, "Workspaces", "mobile")
 	writeTerminalInput(t, session, "mobile")
-	waitForVisibleTerminalText(t, session, "❯ mobile  ", "mobile ·")
+	waitForVisibleTerminalText(t, session, "❯ mobile", "❯   mobile", "1 session")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "Dispatch a new agent")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
 	writeTerminalInput(t, session, "Check @Rel")
 	waitForVisibleTerminalText(t, session, "files · mobile", "@Release notes.md", "tab reference")
 	writeTerminalInput(t, session, "\t")
@@ -1292,7 +1292,7 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 	writeTerminalInput(t, session, "\ta:Mobile QA")
 	waitForVisibleTerminalText(t, session, "❯ a:Mobile QA")
 	writeTerminalInput(t, session, "\tReview @设")
-	waitForVisibleTerminalText(t, session, "Reply · Mobile QA", "@文档/设计.md", "tab reference")
+	waitForVisibleTerminalText(t, session, "Reply to Mobile QA", "@文档/设计.md", "tab reference")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "Review @设", "enter send")
 	writeTerminalInput(t, session, "计")
@@ -1326,7 +1326,7 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 		}
 	}
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	quitInteractiveSession(t, session)
 }
 
@@ -1346,9 +1346,9 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	source := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "\x0e/cd missing\r")
-	waitForVisibleTerminalText(t, session, "workspace unavailable", "Dispatch a new agent")
+	waitForVisibleTerminalText(t, session, "workspace unavailable", "New agent in ")
 	writeTerminalInput(t, session, "/cd mobile\r")
-	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "Dispatch a new agent")
+	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
 	writeTerminalInput(t, session, "/preview @pl")
 	waitForVisibleTerminalText(t, session, "files · mobile", "@plan.md", "tab path")
 	writeTerminalInput(t, session, "\t\r")
@@ -1368,7 +1368,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	writeTerminalInput(t, session, "\t/read plan.md\r")
 	waitForVisibleTerminalText(t, session, "Workspace file", "MOBILE_VERSION")
 	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "Reply ·")
+	waitForVisibleTerminalText(t, session, "Reply to ")
 	writeTerminalInput(t, session, "/help\r")
 	waitForVisibleTerminalText(t, session, "Agent commands", "search commands")
 	writeTerminalInput(t, session, "rename")
@@ -1376,9 +1376,9 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "❯ /rename")
 	writeTerminalInput(t, session, "Phone QA\r")
-	waitForVisibleTerminalText(t, session, "renaming session complete", "Phone QA")
+	waitForVisibleTerminalText(t, session, "Reply to Phone QA")
 	writeTerminalInput(t, session, "/pin\r")
-	waitForVisibleTerminalText(t, session, "updating favorite complete")
+	waitForVisibleTerminalText(t, session, "* Phone QA")
 	writeTerminalInput(t, session, "retain this draft\x10")
 	waitForVisibleTerminalText(t, session, "Agent commands", "search commands")
 	writeTerminalInput(t, session, "rename")
@@ -1405,7 +1405,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 		}
 	}
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	quitInteractiveSession(t, session)
 }
 
@@ -1436,7 +1436,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "Review diagram\r")
-	waitForVisibleTerminalText(t, session, "ctrl+y to review", "read attachment")
+	waitForVisibleTerminalText(t, session, "could not start the agent", "ctrl+y to review: read attachment")
 	if current := readPTYSession(t, connection); current.Session.ID != source.ID || len(current.Runs) != 0 {
 		t.Fatal("dispatched partial input without the required image")
 	}
@@ -1446,7 +1446,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 	writeTerminalInput(t, session, "\t\x19")
 	waitForVisibleTerminalText(t, session, "Pending new agents", "Review diagram")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Retry the original prompt?", "diagram.png")
+	waitForVisibleTerminalText(t, session, "Send the original prompt again?", "diagram.png")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "agent dispatched", "2 idle")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
@@ -1466,7 +1466,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 		}
 	}
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	quitInteractiveSession(t, session)
 }
 
@@ -1482,27 +1482,28 @@ func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraf
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "dashboard")
-	waitForVisibleTerminalText(t, session, "Agent Dashboard", "2 idle")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	writeTerminalInput(t, session, "\x0c")
 	waitForVisibleTerminalText(t, session, "Workspaces", "mobile")
 	writeTerminalInput(t, session, "mobile")
-	waitForVisibleTerminalText(t, session, "❯ mobile  ", "mobile ·")
+	waitForVisibleTerminalText(t, session, "❯ mobile", "❯   mobile", "1 session")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Dispatch a new agent", "Dispatch in mobile")
+	waitForVisibleTerminalText(t, session, "New agent in ", "Dispatch in mobile")
 	writeTerminalInput(t, session, "review layout\r")
-	waitForVisibleTerminalText(t, session, "3 idle", "agent dispatched")
+	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 3 || !slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
 		return item.ID != other.ID && item.Workspace.Path == other.Workspace.Path
 	}) {
 		t.Fatalf("new workspace agent = %+v, %v", page, err)
 	}
+	current := page.Items[slices.IndexFunc(page.Items, func(item conversation.Session) bool { return item.Workspace.Path != other.Workspace.Path })]
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	writeTerminalInput(t, session, "preserve me\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
-	writeTerminalInput(t, session, "here")
-	waitForVisibleTerminalText(t, session, "❯ here")
+	writeTerminalInput(t, session, "id:"+current.ID[:12])
+	waitForVisibleTerminalText(t, session, "❯ id:"+current.ID[:12], "Reply to ", "current")
 	writeTerminalInput(t, session, "\treview desktop\r")
 	waitForVisibleTerminalText(t, session, "❯ review desktop", "input received")
 	writeTerminalInput(t, session, "\x1c")
@@ -1534,7 +1535,7 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Create a worktree from HEAD?")
 	writeTerminalInput(t, session, "\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "worktree ready", "Dispatch a new agent")
+	waitForVisibleTerminalText(t, session, "worktree ready", "New agent in ")
 	writeTerminalInput(t, session, "review isolated\r")
 	waitForVisibleTerminalText(t, session, "agent dispatched", "2 idle")
 	catalog, err := connection.ListTaskWorktrees(t.Context(), hosted.workspace)
@@ -1556,7 +1557,7 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in "+filepath.Base(catalog.Source.Path))
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	quitInteractiveSession(t, session)
 }
 
@@ -1636,6 +1637,10 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	source := readPTYSession(t, connection).Session
 	other, err := connection.CreateSession(t.Context(), hosted.workspace)
 	if err != nil {
+		t.Fatal(err)
+	}
+	title := "Release notes"
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: other.ID, Title: &title, Version: other.Version}); err != nil {
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "then document it\r")
@@ -1745,7 +1750,7 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--config", config, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	writeTerminalInput(t, session, "/att")
-	waitForVisibleTerminalText(t, session, "/att ", "/attach", "run command")
+	waitForVisibleTerminalText(t, session, "/att ", "/attach", "enter run")
 	writeTerminalInput(t, session, "\t@extra")
 	waitForVisibleTerminalText(t, session, "local files", "@extra.txt", "tab path")
 	writeTerminalInput(t, session, "\t")
@@ -1753,11 +1758,11 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	writeTerminalInput(t, session, "\x15\x0e/attach\r")
 	waitForVisibleTerminalText(t, session, "Attach local file", "brief notes.md", "extra.txt")
 	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "Dispatch a new agent", "tab list")
+	waitForVisibleTerminalText(t, session, "New agent in ", "tab list")
 	writeTerminalInput(t, session, "Review \x0f")
 	waitForVisibleTerminalText(t, session, "Attach local file", "search local files")
 	writeTerminalInput(t, session, "brf")
-	waitForVisibleTerminalText(t, session, "❯ brf", "brief notes.md", "1/1")
+	waitForVisibleTerminalText(t, session, "❯ brf", "❯ brief notes.md")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "attached brief notes.md", "Review @brief notes.md")
 	const f8 = "\x1b[19~"
@@ -1767,28 +1772,28 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	waitForVisibleTerminalText(t, session, "voice input added to draft", "Review @brief notes.md 你好 world")
 	writeTerminalInput(t, session, "\t\t/voice\r")
 	waitForVisibleTerminalText(t, session, "Listening")
-	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "Reply to this agent", "enter open")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "Reply to ", "enter open")
 	if snapshot := readPTYSession(t, connection); len(snapshot.Runs) != 0 {
 		t.Fatalf("draft editing sent a prompt: %+v", snapshot)
 	}
 	const newAgent = "\x1bOQ\x1bOR"
 	writeTerminalInput(t, session, newAgent)
-	waitForVisibleTerminalText(t, session, "+ New Agent", "Review @brief notes.md 你好 world")
+	waitForVisibleTerminalText(t, session, "New agent in ", "Review @brief notes.md 你好 world")
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	writeTerminalInput(t, session, "\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "f2 f3 new")
 	writeTerminalInput(t, session, newAgent+"\x1f")
-	waitForVisibleTerminalText(t, session, "+ New Agent", "Review @brief notes.md 你好 world")
+	waitForVisibleTerminalText(t, session, "New agent in ", "Review @brief notes.md 你好 world")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
 	writeTerminalInput(t, session, "/history\r")
 	waitForVisibleTerminalText(t, session, "Prompt history", "Review 你好 world", "@brief notes.md")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "+ New Agent", "enter send", "@brief notes.md", "Review 你好 world")
+	waitForVisibleTerminalText(t, session, "New agent in ", "enter send", "@brief notes.md", "Review 你好 world")
 	writeTerminalInput(t, session, "\x1c")
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	quitInteractiveSession(t, session)
 }
 
@@ -2159,7 +2164,7 @@ func reviewedChoices(block conversation.Block, checks string) bool {
 
 func confirmEditedApproval(t *testing.T, session *ptytest.Session) {
 	t.Helper()
-	waitForVisibleTerminalText(t, session, "╭─Always allow edited in this workspace", "this command without asking again in this workspace", "printf edited", "Allow and remember")
+	waitForVisibleTerminalText(t, session, "╭─ Remember this decision?", "this command without asking again in this workspace", "printf edited", "○ Always allow edited in this workspace")
 	writeTerminalInput(t, session, "\x1b[B\r")
 }
 

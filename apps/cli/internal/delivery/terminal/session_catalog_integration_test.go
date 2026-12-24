@@ -30,22 +30,29 @@ func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
 		Connection: connection, destinationID: target.ID, read: heldSessionRead{release: release},
 	}, source)
 	invokeTerminalAction(t, host, "/sessions")
-	host.Shows(t, "loaded sessions")
+	host.Shows(t, "search sessions")
 	if !host.Type("a:" + title) {
 		t.Fatal("terminal refused to filter sessions")
 	}
-	host.Shows(t, "a:"+title)
-	host.Shows(t, "1/2")
+	host.Shows(t, "❯ ○ "+title)
 	select {
 	case release <- struct{}{}:
 	case <-ctx.Done():
 		t.Fatal("terminal did not request the selected preview")
 	}
 	host.Shows(t, "No runs yet")
-	if _, err := connection.CreateSession(ctx, ""); err != nil {
+	created, err := connection.CreateSession(ctx, "")
+	if err != nil {
 		t.Fatal(err)
 	}
-	host.Shows(t, "1/3")
+	similar := title + " two"
+	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{
+		SessionID: created.ID, Version: created.Version, Title: &similar,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	host.Shows(t, similar)
+	host.Shows(t, "❯ ○ "+title+" ")
 	host.Shows(t, "No runs yet")
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open the selected session")
@@ -77,7 +84,7 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	}
 	older := create("Navigation candidate A")
 	newer := create("Navigation candidate B")
-	for range conversation.DefaultPageRows {
+	for range conversation.MaximumPageRows {
 		create("")
 	}
 	const incoming = "Navigation candidate C"
@@ -91,12 +98,11 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}
-	host.Shows(t, "loaded sessions")
-	host.Shows(t, "alt+l load more")
+	host.Shows(t, "alt+l more")
 	if !host.Send(input.Key{Code: input.Character, Rune: 'l', Mods: input.Alt}) {
 		t.Fatal("terminal refused to load the next Session page")
 	}
-	host.Hides(t, "alt+l load more")
+	host.Hides(t, "alt+l more")
 	const search = "navigation candidate"
 	if !host.Type(search) {
 		t.Fatal("terminal refused to search loaded Sessions")

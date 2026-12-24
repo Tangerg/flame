@@ -379,14 +379,14 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "r details", "watcher ready", "running", "s stop")
 	writeTerminalInput(t, session, "s")
-	waitForVisibleTerminalText(t, session, "Stop background shell", "Cancel")
+	waitForVisibleTerminalText(t, session, "Stop this process?", "Cancel")
 	release()
 	screen := waitForVisibleTerminalText(t, session, "esc close", "watcher finished", "exit 9", "d release")
 	if strings.Count(strings.Join(screen.Rows(), "\n"), "watcher ready") != 1 {
 		t.Fatal("the original log was lost or appended twice while following the retained process")
 	}
 	writeTerminalInput(t, session, "d")
-	waitForVisibleTerminalText(t, session, "Release shell log", "Cancel")
+	waitForVisibleTerminalText(t, session, "Discard this log?", "Cancel")
 	sessionID := readPTYSession(t, other).Session.ID
 	shells, err := other.ListSessionShells(t.Context(), sessionID)
 	if err != nil || len(shells) != 1 {
@@ -396,7 +396,7 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen = waitForVisibleTerminalText(t, session, "esc close", "released", "watcher finished")
-	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "d release") || strings.Contains(rows, "Release shell log") {
+	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "d release") || strings.Contains(rows, "Discard this log?") {
 		t.Fatalf("stale release action after another client discarded the log: %s", rows)
 	}
 	writeTerminalInput(t, session, "q")
@@ -420,13 +420,13 @@ func TestInteractiveShellListTracksExit(t *testing.T) {
 	writeTerminalInput(t, session, "watcheR")
 	waitForVisibleTerminalText(t, session, "watcheR", "enter read log", "ctrl+r running only")
 	writeTerminalInput(t, session, "\x12")
-	screen := waitForVisibleTerminalText(t, session, "watcheR", "ctrl+r show all", "1 running", "alt+s stop")
+	screen := waitForVisibleTerminalText(t, session, "watcheR", "ctrl+r show all", "running", "alt+s stop")
 	clickTerminalLabel(t, session, screen, "alt+s stop")
-	waitForVisibleTerminalText(t, session, "Stop background shell", "Cancel", "Stop process")
+	waitForVisibleTerminalText(t, session, "Stop this process?", "Cancel", "Stop process")
 	release()
 	waitForVisibleTerminalText(t, session, "watcheR", "No running shells", "ctrl+r show all")
 	writeTerminalInput(t, session, "\x12")
-	waitForVisibleTerminalText(t, session, "watcheR", "0 running", "exit 9")
+	waitForVisibleTerminalText(t, session, "watcheR", "exit 9")
 	writeTerminalInput(t, session, "\r")
 	screen = waitForVisibleTerminalText(t, session, "watcher finished", "exit 9", "r details", "b list")
 	clickTerminalLabel(t, session, screen, "b list")
@@ -468,7 +468,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	writeTerminalInput(t, session, "pending note\x18")
 	waitForVisibleTerminalText(t, session, "Shortcuts", "search keys or actions")
 	writeTerminalInput(t, session, "session shells")
-	waitForVisibleTerminalText(t, session, "alt+s", "stopping the selected shell · Session shells", "alt+d", "releasing the selected log · Session shells")
+	waitForVisibleTerminalText(t, session, "alt+s", "review stopping the selected shell", "alt+d", "review releasing the selected log")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "pending note", "enter send")
 	writeTerminalInput(t, session, "\x1b[20~")
@@ -476,7 +476,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	writeTerminalInput(t, session, "wATcher")
 	waitForVisibleTerminalText(t, session, "wATcher", "alt+s stop")
 	writeTerminalInput(t, session, "\x1bs")
-	waitForVisibleTerminalText(t, session, "Stop background shell", id, "Stop process")
+	waitForVisibleTerminalText(t, session, "Stop this process?", id, "Stop process")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "wATcher", "stopped", "alt+d release")
 	shells, err = connection.ListSessionShells(t.Context(), sessionID)
@@ -484,11 +484,11 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 		t.Fatalf("stopped watcher: %+v, %v", shells, err)
 	}
 	writeTerminalInput(t, session, "\x1bd")
-	waitForVisibleTerminalText(t, session, "Release shell log", id, "Cancel")
+	waitForVisibleTerminalText(t, session, "Discard this log?", id, "Cancel")
 	writeTerminalInput(t, session, "\r")
 	screen := waitForVisibleTerminalText(t, session, "wATcher", "alt+d release")
 	clickTerminalLabel(t, session, screen, "alt+d release")
-	waitForVisibleTerminalText(t, session, "Release shell log", id)
+	waitForVisibleTerminalText(t, session, "Discard this log?", id)
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "pending note", "enter send")
 	if remaining, err := connection.ListSessionShells(t.Context(), sessionID); err != nil || len(remaining) != 0 {
@@ -596,11 +596,11 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "next build\x1b[20~")
-	waitForVisibleTerminalText(t, session, "Session shells", "1 running")
+	waitForVisibleTerminalText(t, session, "Session shells", "running")
 	writeTerminalInput(t, session, "\r")
 	screen := waitForVisibleTerminalText(t, session, "esc close", "watcher ready", "s stop", "live")
 	clickTerminalLabel(t, session, screen, "s stop")
-	waitForVisibleTerminalText(t, session, "Stop background shell", id, "Cancel", "Stop process")
+	waitForVisibleTerminalText(t, session, "Stop this process?", id, "Cancel", "Stop process")
 	writeTerminalInput(t, session, "\rr")
 	waitForVisibleTerminalText(t, session, "Command", "r output")
 	writeTerminalInput(t, session, "r")
@@ -609,7 +609,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 		t.Fatalf("default confirmation stopped the watcher: %+v", current)
 	}
 	writeTerminalInput(t, session, "s")
-	waitForVisibleTerminalText(t, session, "Stop background shell", id)
+	waitForVisibleTerminalText(t, session, "Stop this process?", id)
 	writeTerminalInput(t, session, "\x1b[B\r")
 	screen = waitForVisibleTerminalText(t, session, "watcher ready", "stopped", "d release")
 	if current := list(); len(current) != 1 || current[0].ID != id || current[0].State != protocol.ShellExited || current[0].Signal == "" {
@@ -621,17 +621,17 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 		t.Fatal("missing stop receipt after the watcher exited")
 	}
 	clickTerminalLabel(t, session, screen, "d release")
-	waitForVisibleTerminalText(t, session, "Release shell log", id, "Cancel")
+	waitForVisibleTerminalText(t, session, "Discard this log?", id, "Cancel")
 	writeTerminalInput(t, session, "\x03r")
 	waitForVisibleTerminalText(t, session, "Command", "r output")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "watcher ready", "d release")
 	writeTerminalInput(t, session, "d")
-	waitForVisibleTerminalText(t, session, "Release shell log", id)
+	waitForVisibleTerminalText(t, session, "Discard this log?", id)
 	if err := session.Resize(ptytest.Size{Cols: 100, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, id, "Discard the retained log for all clients?")
+	waitForVisibleTerminalText(t, session, id, "Discard this log?")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	screen = waitForVisibleTerminalText(t, session, "next build", "watcher ready", "enter send")
 	if current := list(); len(current) != 0 {

@@ -33,6 +33,7 @@ type sessionFrame struct {
 	Workspace            workspaceFrame `json:"workspace"`
 	CreatedAt            time.Time      `json:"createdAt,omitzero"`
 	UpdatedAt            time.Time      `json:"updatedAt,omitzero"`
+	LastActivityAt       time.Time      `json:"lastActivityAt,omitzero"`
 	DefaultsVersion      string         `json:"defaultsVersion,omitzero"`
 	DefaultMaxModelCalls int64          `json:"defaultMaxModelCalls,omitzero"`
 	PreferencesVersion   string         `json:"preferencesVersion,omitzero"`
@@ -124,7 +125,7 @@ func encodeSession(session conversation.Session) sessionFrame {
 			Path: session.Workspace.Path, RepositoryRoot: session.Workspace.RepositoryRoot,
 			Availability: string(session.Workspace.State),
 		},
-		CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt,
+		CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt, LastActivityAt: session.LastActivityAt,
 		DefaultsVersion: session.DefaultsVersion, DefaultMaxModelCalls: session.DefaultMaxModelCalls,
 		PreferencesVersion: session.PreferencesVersion, Favorite: session.Favorite, Version: session.Version,
 	}

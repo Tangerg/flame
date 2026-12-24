@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -12,7 +13,7 @@ type screenHost struct {
 	reader       *readerSurface
 	status       *statusView
 	message      func(string)
-	confirm      func(title, question, action, content string, run func())
+	confirm      func(question, action, content string, run func())
 	session      *sessionState
 	stack        *workspaceScene
 	theme        kit.Theme
@@ -49,8 +50,9 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.options = &runOptionScreens{
 		screenHost: host, service: a.runtime, options: &a.options, lifecycle: a.lifecycle,
 		observing: a.runs.observing, displayOptions: a.displayOptions, presentOptions: a.presentOptions,
+		offered: func() []protocol.ModelInfo { return a.models }, refreshModels: a.refreshModels,
 	}
-	a.screens.options.buildModelPicker(host.theme)
+	a.screens.options.buildModelPicker()
 	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.blocksAdmission)
 	a.prompt.approvals = a.screens.approvals
 	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.runtime}

@@ -89,7 +89,8 @@ func (r *Connection) projectSessionPage(ctx context.Context, page *protocol.Page
 func projectSessionCard(value protocol.SessionCard, bound workspace.Workspace) conversation.Session {
 	session := conversation.Session{
 		ID: value.ID, Title: value.Title, Status: value.Activity, HistoryID: value.HistoryID, LastRootID: value.LastRootID,
-		Workspace: bound, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, Favorite: value.Favorite, Version: value.Version,
+		Workspace: bound, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, LastActivityAt: value.LastActivityAt,
+		Favorite: value.Favorite, Version: value.Version,
 	}
 	if value.LastRootOutcome != nil {
 		session.LastRootOutcome = value.LastRootOutcome.Kind

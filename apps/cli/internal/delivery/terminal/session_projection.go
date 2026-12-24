@@ -218,7 +218,11 @@ func (a *app) displayOptions() authoring.RunOptions {
 		options.Provider, options.Model = session.Provider, session.Model
 		options.ReasoningEffort = session.ReasoningEffort
 		if options.Provider == "" && options.Model == "" {
-			options.Provider, options.Model = a.runtimeModel.Provider, a.runtimeModel.Model
+			for _, model := range a.models {
+				if model.Default {
+					options.Provider, options.Model = model.Provider, model.Model
+				}
+			}
 		}
 	}
 	return options

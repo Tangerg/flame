@@ -14,28 +14,16 @@ import (
 
 const fileCompletionPrefix = "@"
 
-const commandDetailColumn = 23
+const commandDetailColumn = 20
 
-// completionRows lists commands in columns and leaves the right-aligned
-// metadata on file candidates.
-type completionRows struct{ columnRows }
-
-func newCompletionRows(glyphs kit.Glyphs, commands *commandCatalog) completionRows {
-	return completionRows{columnRows{
-		candidateRows: candidateRows{marker: glyphs.Marker},
-		column:        commandDetailColumn,
-		key: func(item base.Candidate) string {
-			return commands.shortcut(strings.TrimPrefix(item.DisplayLabel(), commandPrefix))
-		},
-	}}
-}
-
-func (r completionRows) paint(view base.RowView, row base.Row[base.Candidate]) {
-	if strings.HasPrefix(row.Item.DisplayLabel(), commandPrefix) {
-		r.columnRows.paint(view, row)
-		return
+// candidateRow lists commands in columns and leaves the details of files at the
+// right edge.
+func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Candidate]) {
+	painter := candidateRow{theme: c.theme}
+	if name, command := strings.CutPrefix(row.Item.DisplayLabel(), commandPrefix); command {
+		painter.column, painter.aside = commandDetailColumn, c.commands.shortcut(name)
 	}
-	r.candidateRows.paint(view, row)
+	painter.paint(view, row)
 }
 
 // completedEditor is an editor with the suggestions for the text at its cursor.
@@ -76,14 +64,13 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	c := &promptCompletion{promptCompletionConfig: cfg, choices: base.DefaultCompletionKeys()}
 	c.choices.Bind(base.Accept, input.Chord{Code: input.Enter})
 	c.panel = kit.NewPanel(kit.PanelConfig{
-		Scope: c.theme.Scope(), Frame: kit.Frame{Padding: layout.Symmetric(0, 1), FooterAlign: layout.End},
+		Scope: quietFrame(c.theme).Scope(), Frame: kit.Frame{Padding: layout.Symmetric(0, 1)},
 		Title: func() string {
 			if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
-				return c.files().title
+				return " " + c.files().title + " "
 			}
-			return "commands"
+			return " Commands "
 		},
-		Footer: c.footer,
 	})
 	return c
 }
@@ -92,7 +79,7 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 	draft := editor.Controller()
 	return completedEditor{Editor: editor, popup: base.NewCompletion(base.CompletionConfig{
 		Look: c.theme.Look(), Keys: c.choices, ClickAccept: true, Editor: draft, Source: c.lookup,
-		Row:          newCompletionRows(c.theme.Glyphs, c.commands).paint,
+		Row:          c.candidateRow,
 		CurrentToken: func() (base.Token, bool) { return c.currentToken(draft) },
 		Accept: func(candidate base.Candidate, token base.Token) {
 			if token.Trigger.Prefix == fileCompletionPrefix {
@@ -241,15 +228,16 @@ func (c *promptCompletion) acceptKey() string {
 	return firstKey(c.keys, sendPrompt)
 }
 
-func (c *promptCompletion) footer() string {
+// hint names the key that takes the current suggestion and what that does.
+func (c *promptCompletion) hint() keyHint {
 	if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
-		return c.acceptKey() + " " + c.files().hint
+		return keyHint{key: c.acceptKey(), label: c.files().hint}
 	}
-	send := firstKey(c.keys, sendPrompt)
+	hint := keyHint{key: firstKey(c.keys, sendPrompt), label: "add arguments"}
 	if c.runsSelection() {
-		return send + " run"
+		hint.label = "run"
 	}
-	return send + " add arguments"
+	return hint
 }
 
 func completionCandidate(token base.Token, value, detail string, offsets []int) base.Candidate {

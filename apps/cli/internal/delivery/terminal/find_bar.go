@@ -15,6 +15,8 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
+const findBarHeight = 4
+
 type findConfig struct {
 	title     string
 	clipboard base.Clipboard

@@ -1,16 +1,18 @@
 package terminal
 
 import (
+	"slices"
+
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
+// shortcutRow is a shortcut, or the area of those below if it has no key.
 type shortcutRow struct {
-	area        string
-	key         string
-	description string
+	area, key, description string
+	// others are more keys for the same action.
+	others string
 }
 
 type shortcutDefinition struct {
@@ -21,41 +23,40 @@ type shortcutDefinition struct {
 }
 
 func (a *app) ShowShortcuts() {
-	guideKeys := pickerKeys()
-	for _, binding := range base.DefaultDialogKeys().Keys(base.Close) {
-		guideKeys.Bind(base.Close, binding...)
-	}
-	guide := newPickerDialog(pickerDialogConfig[shortcutRow]{
-		stack: a.stack, theme: a.prompt.theme,
-		title: "Shortcuts", search: "search keys or actions",
-		where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
-		label:  func(row shortcutRow) string { return row.key },
-		detail: func(row shortcutRow) string { return row.description + format.Separator + row.area },
-		choose: func(row shortcutRow) {
-			a.flashPrompt(row.key + " · " + row.description)
+	var guide *pickerDialog[shortcutRow]
+	guide = newPickerDialog(pickerDialogConfig[shortcutRow]{
+		stack: a.stack, title: "Shortcuts", verb: always[shortcutRow]("show hint"),
+		pickerConfig: pickerConfig[shortcutRow]{
+			placeholder: "search keys or actions", column: shortcutDetailColumn,
+			label: func(row shortcutRow) string { return row.key },
+			detail: func(row shortcutRow) string {
+				if guide.picker.Query().Empty() {
+					return row.description
+				}
+				return row.description + format.Separator + row.area
+			},
+			aside:   func(row shortcutRow) string { return row.others },
+			heading: func(row shortcutRow) (string, bool) { return row.area, row.key == "" },
+			choose: func(row shortcutRow) {
+				keys := row.key
+				if row.others != "" {
+					keys += " / " + row.others
+				}
+				a.flashPrompt(keys + format.Separator + row.description)
+			},
 		},
 	})
-	guide.picker.hint = "· enter show hint · esc close"
-	guide.picker.paint = columnRows{
-		candidateRows: candidateRows{marker: a.prompt.theme.Glyphs.Marker}, column: shortcutDetailColumn,
-	}.paint
 	a.inputDialog = guide.dialog
-	guide.show(a.shortcutRows(guideKeys))
+	guide.show(a.shortcutRows())
 }
 
-const (
-	shortcutAreaGuide    = "Guide"
-	shortcutDetailColumn = 20
-)
+const shortcutDetailColumn = 18
 
-func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
+func (a *app) shortcutRows() []shortcutRow {
 	keys := a.keys.keyBindings
 	transcriptKeys, readerKeys, shellKeys := a.transcript.keys, a.reader.pane.keys, &a.shellPicker.keys
 	applicationKeys := keys.application
 	definitions := []shortcutDefinition{
-		{area: shortcutAreaGuide, action: base.SelectPrev, description: "previous shortcut", keys: guideKeys},
-		{area: shortcutAreaGuide, action: base.SelectNext, description: "next shortcut", keys: guideKeys},
-		{area: shortcutAreaGuide, action: base.Close, description: "close this guide", keys: guideKeys},
 		{area: commandCategoryComposer, action: sendPrompt, description: "send prompt or queue follow-up", keys: applicationKeys},
 		{area: commandCategoryComposer, action: insertNewline, description: "insert a newline", keys: applicationKeys},
 		{area: commandCategoryComposer, action: base.SelectAll, description: "select the entire draft", keys: keys.editor},
@@ -77,8 +78,8 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 		{area: commandCategoryComposer, action: stashPrompt, description: "stash draft or restore newest stash", keys: applicationKeys},
 		{area: commandCategoryComposer, action: editPrompt, description: "edit prompt in external editor", keys: applicationKeys},
 		{area: commandCategoryComposer, action: voiceInput, description: "voice input, Esc to discard", keys: applicationKeys},
-		{area: commandCategoryRuntime, action: approvalMode, description: "change Runtime approvals or switch session Plan mode", keys: applicationKeys},
-		{area: "Tool approval", action: alwaysApprove, description: "switch the Runtime default to YOLO or back to Safe", keys: keys.approval},
+		{area: commandCategoryRuntime, action: approvalMode, description: "change the default approval mode or enter Plan", keys: applicationKeys},
+		{area: "Tool approval", action: alwaysApprove, description: "make YOLO the default approval mode, or Safe again", keys: keys.approval},
 		{area: commandCategoryComposer, action: chooseModel, description: "choose provider and model", keys: applicationKeys},
 		{area: commandCategoryApplication, action: commandPalette, description: "open command palette", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showShortcuts, description: "show shortcut keys", keys: applicationKeys},
@@ -153,7 +154,8 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 	if a.shell.TranscriptFocused() {
 		current = commandCategoryTranscript
 	}
-	var first, rest []shortcutRow
+	areas := []string{current}
+	rows := make(map[string][]shortcutRow)
 	for _, definition := range definitions {
 		var earlier *keymap.Map
 		switch definition.keys {
@@ -168,16 +170,24 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 		if len(bindings) == 0 {
 			continue
 		}
-		row := shortcutRow{area: definition.area, key: bindings[0].String(), description: definition.description}
-		// Keep alternate bindings searchable without pushing the action off screen.
-		if len(bindings) > 1 {
-			row.description += " · " + formatKeySequences(bindings[1:], " / ")
+		area := definition.area
+		if !slices.Contains(areas, area) {
+			areas = append(areas, area)
 		}
-		if row.area == current {
-			first = append(first, row)
-		} else {
-			rest = append(rest, row)
-		}
+		rows[area] = append(rows[area], shortcutRow{
+			area: area, key: bindings[0].String(), description: definition.description,
+			others: formatKeySequences(bindings[1:], " / "),
+		})
 	}
-	return append(first, rest...)
+	var grouped []shortcutRow
+	for _, area := range areas {
+		if len(rows[area]) == 0 {
+			continue
+		}
+		if len(grouped) > 0 {
+			grouped = append(grouped, shortcutRow{})
+		}
+		grouped = append(append(grouped, shortcutRow{area: area}), rows[area]...)
+	}
+	return grouped
 }

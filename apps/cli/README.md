@@ -127,10 +127,10 @@ waits for your next edit or cursor movement before following it again.
 | Insert earlier text | In the main composer's history search, `Tab` inserts the selected prompt's text at the caret or replaces your selection. Files from history stay behind. Undo with `Ctrl+_`. |
 | Add files | Type `@`, press `Alt+O` or run `/attach` to search local files. Choose one to insert at the caret, or run `/attach <path>`. |
 | Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
-| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to restore a copy. Both restore the caret and selection, even after a restart. |
+| Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to restore a copy, or `Alt+D` there to delete one. Both restore the caret and selection, even after a restart. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. Point at a prompt to send, edit or remove it with the mouse. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
-| Review the Runtime approval mode | `Alt+P`, `/mode` or `/approval` |
+| Change the default approval mode | `Alt+P`, `/mode` or `/approval` |
 | Start a new Session | Press `Ctrl+N` twice |
 
 The composer selects a combined character or emoji as one unit. When a wide
@@ -428,10 +428,11 @@ While reading, unbound letters leave the draft untouched.
 The composer shows the effective session mode. `Alt+P` opens the Runtime's
 policy table for writes, commands and network access. Select a mode and
 press `Enter` to review it. Confirmation starts on Cancel. You can also use
-`/mode safe`, `/mode balanced`, `/mode auto` or `/mode yolo`. These change the Runtime default
-for **all clients**. Other connected terminals follow changes automatically.
+`/mode safe`, `/mode balanced`, `/mode auto` or `/mode yolo`. These change the
+default approval mode for **all clients**. Other connected terminals follow
+changes automatically.
 
-Use `/auto` to switch the Runtime default to Auto-review or back to Safe.
+Use `/auto` to make Auto-review the default approval mode, or Safe again.
 Auto-review sends eligible local shell and workspace edit arguments to the
 utility model. Uncertain, unavailable or malformed reviews ask for approval.
 See [Runtime approvals](../../runtime/README.md#approvals) for the scope.
@@ -447,10 +448,9 @@ Use `/plan` to enter read-only Plan in the current idle session. Use
 entry or `/mode default` to leave Plan without approving the plan or running
 anything. Runtime rejects manual changes during a run or a pending decision.
 
-The footer shows the Runtime default alongside Plan. Rejecting a proposed
-plan keeps the session read-only. Approving the current revision or leaving
-manually returns the session to the then-current default. `F7` opens the
-saved steps even after leaving Plan.
+Rejecting a proposed plan keeps the session read-only. Approving the current
+revision or leaving manually returns the session to the then-current default.
+`F7` opens the saved steps even after leaving Plan.
 
 ```sh
 flame approvals mode
@@ -538,6 +538,11 @@ During file completion, `Tab` still accepts the file and `Shift+Tab` opens
 the request. Use `Right` to accept a dim suggestion. With custom bindings,
 follow the shortcut shown next to the request.
 
+A request can also come up just as you start to type. Text typed or pasted at
+its choices goes on in your draft, so the `Enter` that ends a message queues it
+and never answers the request. Only a choice that takes words, such as a denial,
+keeps them.
+
 While the request waits, `Enter` on a follow-up queues it for a later turn.
 An empty prompt leaves the queue alone. Finish the review before running
 slash commands or managing the queue. Outside the form, `Ctrl+C` leaves
@@ -557,12 +562,16 @@ opens the timeline if the composer is empty and the transcript has entries.
 
 ### Sessions
 
-Press `Ctrl+R` or run `/sessions` to search loaded sessions. The preview
-shows the selected session's workspace, goal and pending decisions, then its
-latest prompt and reply as the conversation shows them. `Esc` returns to the draft. You can browse while a Run
-is active. Switching sessions leaves accepted work running in Runtime.
-Finish pending decisions and wait for queued prompts or remove them before
-switching away from an active Run.
+Press `Ctrl+R` or run `/sessions` to search loaded sessions, latest activity
+first. The preview shows the selected session's goal and pending decisions,
+then its latest prompt and reply as the conversation shows them. `Alt+R`,
+`Alt+F` and `Alt+D` rename, favorite and delete it. `Esc` returns to the draft.
+You can browse while a Run is active. Switching sessions leaves accepted work
+running in Runtime. Finish pending decisions and wait for queued prompts or
+remove them before switching away from an active Run.
+
+Sessions that were opened and left without a message are not listed, here or
+in the dashboard. A search with `id:` finds them too.
 
 Both the session picker and dashboard accept filters after an optional search
 term. Combine `s:running` or `s:favorite` with `w:workspace`, `id:session-id`,

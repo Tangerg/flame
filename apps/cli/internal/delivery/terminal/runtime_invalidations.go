@@ -36,10 +36,7 @@ func (a *app) applyRuntimeInvalidation(event protocol.CatalogEvent) {
 		a.screens.plugins.loadPluginViews()
 	}
 	if event.Affects(protocol.TopicModels) {
-		a.refreshDefaultModel()
-		if a.screens.options.models.dialog.Open() {
-			a.screens.options.refreshModelPicker()
-		}
+		a.refreshModels()
 	}
 	if event.Affects(protocol.TopicSessions, protocol.TopicRuns) {
 		a.sessions.advanceAgentQueues(event)

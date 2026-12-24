@@ -138,7 +138,7 @@ func (b *sessionBrowser) readSessionCatalog(ctx context.Context, catalog session
 	catalog.traversal = catalog.traversal.Clone()
 	for catalog.traversal.Pages() < pages {
 		page, err := b.runtime.ListSessions(ctx, conversation.SessionQuery{
-			Cursor: catalog.traversal.Cursor(),
+			Cursor: catalog.traversal.Cursor(), PageSize: conversation.MaximumPageSize(),
 		})
 		if err != nil {
 			return sessionCatalog{}, err

@@ -85,18 +85,14 @@ func (l *sessionLifecycle) ForkSession(title string) {
 	l.forkSession(conversation.ForkSession{SessionID: l.state.current.ID, Title: strings.TrimSpace(title)})
 }
 
-func (l *sessionLifecycle) forkSessionFromRun(runID string) {
+func (l *sessionLifecycle) forkSessionFromRun(runID, label string) {
 	l.forkSession(conversation.ForkSession{
-		SessionID: l.state.current.ID, FromRunID: runID, Title: "Fork from " + shortIdentity(runID),
+		SessionID: l.state.current.ID, FromRunID: runID, Title: "Fork from " + label,
 	})
 }
 
 func (l *sessionLifecycle) forkSession(request conversation.ForkSession) {
-	text := sessionChangeText{working: "forking session", committed: "forked session"}
-	if request.FromRunID != "" {
-		text.working += " from " + shortIdentity(request.FromRunID)
-	}
-	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
+	l.runSessionMutation(sessionChangeText{working: "forking session", committed: "forked session"}, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
 		forked, err := session.Fork(ctx, l.runtime, l.workbench, request, l.replayPolicy)
 		return sessionMutationResult{session: forked.Session, cleanupErr: forked.LocalCleanupError}, err
 	})

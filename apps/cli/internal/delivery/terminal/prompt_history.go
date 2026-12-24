@@ -8,7 +8,9 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/fuzzy"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -188,8 +190,8 @@ func (p *promptView) historyPanel() scene.Element {
 			if p.composer.recall == nil {
 				return
 			}
-			frame.Fill(frame.Bounds(), p.theme.Surface)
-			box := kit.Box{Theme: p.theme, Frame: kit.Frame{Title: "Prompt history"}}
+			frame.Fill(frame.Bounds(), grid.Style{})
+			box := kit.Box{Theme: quietFrame(p.theme), Frame: kit.Frame{Title: " Prompt history ", Padding: layout.Symmetric(0, 1)}}
 			inner := box.Draw(frame.View)
 			w, h := inner.Size()
 			if w <= 0 || h <= 0 {

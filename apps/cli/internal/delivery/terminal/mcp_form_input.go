@@ -161,7 +161,7 @@ func mcpSlots(mode formChange, text string, current map[string]protocol.SecretSt
 	}
 	edits := make(map[string]protocol.SecretEdit)
 	if mode == formChangeSet {
-		values, err := parseMCPStringMap(text)
+		values, err := decodeMCPStrings[map[string]string](text, "a JSON object")
 		if err != nil {
 			return nil, err
 		}
@@ -190,8 +190,12 @@ func mcpSlots(mode formChange, text string, current map[string]protocol.SecretSt
 
 // JSON null otherwise decodes as an empty string, which is valid process material.
 var mcpFormStringDecoding = json.WithUnmarshalers(json.UnmarshalFromFunc(func(decoder *jsontext.Decoder, value *string) error {
-	if decoder.PeekKind() != jsontext.KindString {
-		return errors.New("must be a JSON string")
+	if kind := decoder.PeekKind(); kind != jsontext.KindString && kind != jsontext.KindInvalid {
+		place := strconv.Quote(decoder.StackPointer().LastToken())
+		if parent, items := decoder.StackIndex(decoder.StackDepth()); parent == jsontext.KindBeginArray {
+			place = fmt.Sprintf("item %d", items+1)
+		}
+		return fmt.Errorf("%s must be a JSON string", place)
 	}
 	token, err := decoder.ReadToken()
 	if err != nil {
@@ -201,30 +205,30 @@ var mcpFormStringDecoding = json.WithUnmarshalers(json.UnmarshalFromFunc(func(de
 	return nil
 }))
 
-func parseMCPStringMap(value string) (map[string]string, error) {
-	var parsed map[string]string
-	if err := json.Unmarshal([]byte(value), &parsed, mcpFormStringDecoding); err != nil {
-		return nil, err
+// decodeMCPStrings reads a value that the form hides, so a problem has to say
+// what to change without the text. shape is what the whole value has to be.
+func decodeMCPStrings[T []string | map[string]string](value, shape string) (T, error) {
+	var decoded T
+	err := json.Unmarshal([]byte(value), &decoded, mcpFormStringDecoding)
+	if syntax, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
+		return nil, fmt.Errorf("not valid JSON: %w", syntax.Err)
 	}
-	if parsed == nil {
-		return nil, errors.New("expected a JSON object")
+	semantic, mismatch := errors.AsType[*json.SemanticError](err)
+	switch {
+	case mismatch && semantic.Err != nil:
+		return nil, semantic.Err
+	case mismatch, err == nil && decoded == nil:
+		return nil, errors.New("expected " + shape)
+	default:
+		return decoded, err
 	}
-	return parsed, nil
 }
 
 func parseMCPArguments(value string) ([]string, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
+	if strings.TrimSpace(value) == "" {
 		return nil, errors.New("enter the complete argument array, or [] for none")
 	}
-	var arguments []string
-	if err := json.Unmarshal([]byte(value), &arguments, mcpFormStringDecoding); err != nil {
-		return nil, err
-	}
-	if arguments == nil {
-		return nil, errors.New("expected a JSON argument array")
-	}
-	return arguments, nil
+	return decodeMCPStrings[[]string](value, "a JSON array of arguments")
 }
 
 func parseMCPTimeout(text string) (duration.PositiveMilliseconds, error) {

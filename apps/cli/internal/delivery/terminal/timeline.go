@@ -10,19 +10,20 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const forkRun keymap.Action = "fork-run"
 
-const timelineDialogHeight = 20
-
 const goalRoundLabel = "Goal round"
+
+// forkTitleColumns leaves the title of a fork as much of its prompt as a list
+// of sessions shows.
+const forkTitleColumns = 60
 
 type timelineEntry struct {
 	Run    conversation.Run
@@ -52,45 +53,6 @@ func (e timelineEntry) detail() string {
 		return age
 	}
 	return cmp.Or(string(e.Run.Outcome.Kind), string(e.Run.Status)) + format.Separator + age
-}
-
-type timelinePane struct {
-	scene.Element
-	picker *picker[timelineEntry]
-	keys   keymap.Map
-	live   bool
-}
-
-func newTimelinePane(theme kit.Theme, jump func(timelineEntry), fork func(timelineEntry)) *timelinePane {
-	pane := &timelinePane{}
-	pane.keys.Bind(forkRun, input.Alt.Rune('f'))
-	pane.keys.SetPressOnly(forkRun, true)
-	pane.picker = newPicker(theme, pickerConfig[timelineEntry]{
-		placeholder: "search prompts",
-		label:       func(entry timelineEntry) string { return entry.label(theme.Glyphs) },
-		detail:      timelineEntry.detail,
-		key:         func(entry timelineEntry) string { return entry.Run.ID },
-		choose:      jump,
-	})
-	pane.Element = base.NewShortcuts(base.ShortcutsConfig{
-		Content: pane.picker.Element(), Keys: &pane.keys, First: true,
-		Do: func(keymap.Action) bool {
-			if entry, visible := pane.picker.List().PresentedCurrent(); visible && !pane.live {
-				fork(entry)
-			}
-			return true
-		},
-	}).Element()
-	return pane
-}
-
-func (t *timelinePane) SetLive(live bool) {
-	t.live = live
-	t.picker.hint = "· enter open"
-	if !live {
-		t.picker.hint += format.Separator + firstKey(&t.keys, forkRun) + " fork"
-	}
-	t.picker.hint += " · esc close"
 }
 
 func buildTimelineEntries(runs []conversation.Run, prompts map[string]string) []timelineEntry {
@@ -123,49 +85,55 @@ func appendTimelineDescendants(entries *[]timelineEntry, children map[string][]c
 }
 
 type timelineDialog struct {
-	pane    *timelinePane
-	dialog  *base.Dialog
+	*pickerDialog[timelineEntry]
+	keys    keymap.Map
 	runs    []conversation.Run
 	prompts map[string]string
+	live    bool
 }
 
-func newTimelineDialog(stack *workspaceScene, theme kit.Theme, jump, fork func(timelineEntry)) *timelineDialog {
+func newTimelineDialog(stack *workspaceScene, jump, fork func(timelineEntry)) *timelineDialog {
 	t := &timelineDialog{}
-	chosen := func(act func(timelineEntry)) func(timelineEntry) {
-		return func(entry timelineEntry) {
-			if t.dialog.Open() {
-				act(entry)
-			}
-		}
-	}
-	t.pane = newTimelinePane(theme, chosen(jump), chosen(fork))
-	t.dialog = stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   "Timeline",
-			Content: t.pane.Element,
-			Dismissed: func() {
-				t.runs, t.prompts = nil, nil
-				t.pane.picker.Reset()
-				t.present()
-			},
+	t.keys.Bind(forkRun, input.Alt.Rune('f'))
+	t.keys.SetPressOnly(forkRun, true)
+	t.pickerDialog = newPickerDialog(pickerDialogConfig[timelineEntry]{
+		stack: stack, title: "Timeline", verb: always[timelineEntry]("open"),
+		pickerConfig: pickerConfig[timelineEntry]{
+			placeholder: "search prompts",
+			label:       func(entry timelineEntry) string { return entry.label(stack.theme.Glyphs) },
+			detail:      timelineEntry.detail,
+			key:         func(entry timelineEntry) string { return entry.Run.ID },
+			choose:      jump,
 		},
-		Scope: theme.Scope(),
-		Where: layout.Placement{Width: standardDialogWidth, Height: timelineDialogHeight},
-		Fit:   true,
+		hints: func() []keyHint {
+			if t.live {
+				return nil
+			}
+			return []keyHint{{key: firstKey(&t.keys, forkRun), label: "fork", action: forkRun}}
+		},
+		keys: &t.keys,
+		do: func(keymap.Action) bool {
+			if entry, visible := t.picker.List().PresentedCurrent(); visible && !t.live {
+				fork(entry)
+			}
+			return true
+		},
+		dismissed: func() {
+			t.runs, t.prompts = nil, nil
+			t.picker.Reset()
+			t.present()
+		},
 	})
 	return t
 }
 
 func (t *timelineDialog) present() {
-	t.pane.picker.List().SetItems(buildTimelineEntries(t.runs, t.prompts))
+	t.picker.List().SetItems(buildTimelineEntries(t.runs, t.prompts))
 }
 
 func (t *timelineDialog) show(history timelineHistory, live bool) {
-	t.runs, t.prompts = history.runs, history.prompts
-	t.pane.SetLive(live)
-	t.pane.picker.Reset()
-	t.present()
-	t.dialog.Show()
+	t.runs, t.prompts, t.live = history.runs, history.prompts, live
+	t.pickerDialog.show(buildTimelineEntries(t.runs, t.prompts))
 }
 
 func (t *timelineDialog) refresh(runs []conversation.Run, turns []turnChoice, live bool) {
@@ -185,14 +153,13 @@ func (t *timelineDialog) refresh(runs []conversation.Run, turns []turnChoice, li
 			t.prompts[turn.origin.run] = turn.source
 		}
 	}
-	t.pane.SetLive(live)
+	t.live = live
 	t.present()
 }
 
-func (a *app) buildTimeline(theme kit.Theme) {
-	a.timeline = newTimelineDialog(a.stack, theme,
+func (a *app) buildTimeline() {
+	a.timeline = newTimelineDialog(a.stack,
 		func(entry timelineEntry) {
-			a.timeline.dialog.Dismiss()
 			if entry.Run.Status != protocol.RunStatusFinished && a.transcript.JumpToRun(entry.Run.ID) {
 				if err := a.shell.FocusTranscript(); err != nil {
 					a.message("could not focus the transcript: " + err.Error())
@@ -207,7 +174,8 @@ func (a *app) buildTimeline(theme kit.Theme) {
 				return
 			}
 			a.timeline.dialog.Dismiss()
-			a.lifecycle.forkSessionFromRun(entry.Run.ID)
+			label := text.Of(entry.label(a.prompt.theme.Glyphs), grid.Style{}).Truncate(forkTitleColumns, a.prompt.theme.Glyphs.Ellipsis)
+			a.lifecycle.forkSessionFromRun(entry.Run.ID, label.String())
 		},
 	)
 }

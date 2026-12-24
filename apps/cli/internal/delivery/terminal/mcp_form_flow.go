@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type mcpFormStep uint8
@@ -52,8 +51,7 @@ type mcpFormFlow struct {
 	secretFields []*base.Editor
 	state        mcpFormState
 	submission   *mcpFormSubmission
-	dialog       *base.Dialog
-	view         *kit.Form
+	dialog       *dialogFrame
 }
 
 func newMCPFormFlow(mode mcpFormMode, server protocol.MCPServer) *mcpFormFlow {
@@ -113,20 +111,18 @@ func (m *mcpFormFlow) back() bool {
 	}
 }
 
-func (m *mcpFormFlow) progress() (int, int, string) {
-	total := 2
+func (m *mcpFormFlow) progress() (step, total int) {
+	total = 2
 	if m.replacesConnection() {
 		total = 3
 	}
 	switch m.step {
 	case mcpFormGeneral:
-		return 1, total, "General"
-	case mcpFormHTTP:
-		return 2, total, "HTTP connection"
-	case mcpFormStdio:
-		return 2, total, "stdio connection"
+		return 1, total
+	case mcpFormHTTP, mcpFormStdio:
+		return 2, total
 	default:
-		return total, total, "Tool policy"
+		return total, total
 	}
 }
 
@@ -208,12 +204,6 @@ func (m *mcpFormFlow) close() {
 		m.dialog.Dismiss()
 		m.dialog = nil
 	}
-	m.view = nil
-}
-
-func (m *mcpFormFlow) feedback(message string) {
-	m.view.Controller().SetTitle(message)
-	m.dialog.SetDescription(message)
 }
 
 func (m *mcpFormFlow) clearSecrets() {

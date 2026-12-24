@@ -248,8 +248,6 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = p.notice
 	case p.transcript.search.Query() != "":
 		showSearch = true
-	case review.dialog != nil && p.transcript.Focused():
-		box.Title, box.Theme.Border = "Waiting for you", p.theme.Warning
 	case p.transcript.Focused() && p.transcript.selectedID() != 0:
 		t := p.transcript
 		box.Title = fmt.Sprintf("Reading %d/%d", t.content.BlockIndex(t.selectedID())+1, t.content.Len())
@@ -646,8 +644,8 @@ func (p *promptView) drawHints(view grid.View) promptHints {
 	var shown promptHints
 	var guide keyHint
 	hints, guided := p.contextHints()
-	if guided {
-		guide = keyHint{key: firstKey(p.keys, showShortcuts), label: "shortcuts", action: showShortcuts}
+	if key := firstKey(p.keys, showShortcuts); guided && key != "" {
+		guide = keyHint{key: key, label: "shortcuts", action: showShortcuts}
 	}
 	if t := p.transcript; t.Focused() {
 		shown.entry = t.entries[t.selectedID()]
@@ -660,7 +658,8 @@ func (p *promptView) drawHints(view grid.View) promptHints {
 const controlGap = 4
 
 // drawKeyHints keeps the primary action and a way to discover the rest. The
-// others fill the remaining cells in order, including with remapped keys.
+// others fill the remaining cells in order, including with remapped keys. A
+// guide without a key is a note at the end of the row.
 func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHint) []footerControl {
 	width, height := view.Size()
 	if height == 0 {
@@ -676,12 +675,12 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 		return used + controlGap
 	}
 	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" })
-	if guide.key != "" {
+	if used := guide.line(theme).Width(); used > 0 {
 		primary := 0
 		if len(hints) > 0 {
 			primary = hints[0].line(theme).Width() + controlGap
 		}
-		if used := guide.line(theme).Width(); primary+used <= right {
+		if primary+used <= right {
 			right -= draw(guide, right-used)
 		}
 	}
@@ -695,11 +694,17 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 }
 
 // newKeyHintRow shows what the keys do next. A click on a hint with an action
-// runs it.
-func newKeyHintRow(theme kit.Theme, hints func() []keyHint, act func(keymap.Action)) scene.Element {
+// runs it. guide may be nil.
+func newKeyHintRow(theme kit.Theme, hints func() []keyHint, guide func() keyHint, act func(keymap.Action)) scene.Element {
 	var shown scene.Snapshot[[]footerControl]
 	return scene.NewElement(scene.ElementConfig{
-		Paint: func(frame scene.Frame) { shown.Stage(frame, drawKeyHints(frame.View, theme, hints(), keyHint{})) },
+		Paint: func(frame scene.Frame) {
+			var last keyHint
+			if guide != nil {
+				last = guide()
+			}
+			shown.Stage(frame, drawKeyHints(frame.View, theme, hints(), last))
+		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
 			if !ok || !mouse.Presses(input.ButtonLeft) {
@@ -791,6 +796,8 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		return false
 	}
 	if p.composer.popup.Open() {
+		accept := p.completion.hint()
+		hint(accept.key, accept.label)
 		action(base.Dismiss, "dismiss")
 		return false
 	}

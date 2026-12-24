@@ -7,8 +7,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
 type worktreeChoice struct {
@@ -53,7 +51,7 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalo
 		label: "+ New worktree from HEAD", detail: source.Path,
 		selectTarget: func() {
 			content := source.Path + "\n\nThe detached checkout includes committed files only. Uncommitted changes stay in the source workspace."
-			a.confirm.ask("New worktree", "Create a worktree from HEAD?", "Create", content, func() {
+			a.confirm.ask("Create a worktree from HEAD?", "Create", content, func() {
 				guard, err := b.replayPolicy.NewGuard()
 				if err != nil {
 					b.catalogNotice(err.Error())
@@ -70,7 +68,7 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalo
 		create = worktreeChoice{
 			label: "Resolve previous worktree creation", detail: pending.sourcePath,
 			selectTarget: func() {
-				a.confirm.ask("Pending worktree", "Check the original worktree request?", "Check", pending.sourcePath, func() {
+				a.confirm.ask("Check the original worktree request?", "Check", pending.sourcePath, func() {
 					b.createAgentWorktree(d, *pending)
 				})
 			},
@@ -88,11 +86,13 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalo
 		})
 	}
 	b.worktrees = newPickerDialog(pickerDialogConfig[worktreeChoice]{
-		stack: b.stack, theme: b.theme, title: "Task worktrees", search: "search worktrees",
-		where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
-		label:  func(choice worktreeChoice) string { return choice.label },
-		detail: func(choice worktreeChoice) string { return choice.detail },
-		choose: func(choice worktreeChoice) { choice.selectTarget() },
+		stack: b.stack, title: "Task worktrees", verb: always[worktreeChoice]("choose"),
+		pickerConfig: pickerConfig[worktreeChoice]{
+			placeholder: "search worktrees",
+			label:       func(choice worktreeChoice) string { return choice.label },
+			detail:      func(choice worktreeChoice) string { return choice.detail },
+			choose:      func(choice worktreeChoice) { choice.selectTarget() },
+		},
 	})
 	b.worktrees.show(items)
 }

@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
 func (a *app) chooseCommand(item base.Candidate) {
@@ -33,29 +32,44 @@ func (a *app) showCommandPalette() {
 }
 
 func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose func(base.Candidate)) *pickerDialog[base.Candidate] {
-	palette := newPickerDialog(pickerDialogConfig[base.Candidate]{
-		source: func(_ context.Context, query string, deliver func(base.Matches[base.Candidate])) {
-			query = strings.TrimPrefix(strings.TrimSpace(query), commandPrefix)
-			found := catalog.search(query, a, func(command base.Command, availability extensions.CommandAvailability) string {
-				return commandDetail(command, availability) + format.Separator + catalog.category(command.Name)
-			})
-			items := found.worded
-			if len(items) == 0 {
-				items = found.spelled
+	return newPickerDialog(pickerDialogConfig[base.Candidate]{
+		stack: a.stack, title: title,
+		verb: func(item base.Candidate) string {
+			if catalog.arguments(item.Text).Required() {
+				return "add arguments"
 			}
-			for i := range items {
-				items[i] = items[i].WithPrefix(commandPrefix)
-			}
-			deliver(base.Matches[base.Candidate]{Items: items})
+			return "run"
 		},
-		stack: a.stack, theme: a.prompt.theme, title: title, search: "search commands",
-		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label:  base.Candidate.DisplayLabel,
-		detail: func(item base.Candidate) string { return item.Detail },
-		choose: choose,
+		pickerConfig: pickerConfig[base.Candidate]{
+			placeholder: "search commands", column: commandDetailColumn, choose: choose,
+			source: func(_ context.Context, query string, deliver func(base.Matches[base.Candidate])) {
+				deliver(base.Matches[base.Candidate]{Items: catalog.choices(query, a)})
+			},
+			label:   base.Candidate.DisplayLabel,
+			detail:  func(item base.Candidate) string { return item.Detail },
+			aside:   func(item base.Candidate) string { return catalog.shortcut(item.Text) },
+			matched: func(item base.Candidate) ([]int, []int) { return item.LabelMatches, item.DetailMatches },
+			heading: func(item base.Candidate) (string, bool) { return item.Label, item.Text == "" },
+		},
 	})
-	palette.picker.total = catalog.index.Len
-	palette.picker.paint = newCompletionRows(a.prompt.theme.Glyphs, catalog).paint
-	palette.picker.matched = func(item base.Candidate) ([]int, []int) { return item.LabelMatches, item.DetailMatches }
-	return palette
+}
+
+// choices are the commands for a palette. Found ones name their category
+// themselves.
+func (c *commandCatalog) choices(query string, host *app) []base.Candidate {
+	query = strings.TrimPrefix(strings.TrimSpace(query), commandPrefix)
+	if query == "" {
+		return c.grouped(host)
+	}
+	found := c.search(query, host, func(command base.Command, availability extensions.CommandAvailability) string {
+		return commandDetail(command, availability) + format.Separator + c.category(command.Name)
+	})
+	items := found.worded
+	if len(items) == 0 {
+		items = found.spelled
+	}
+	for i := range items {
+		items[i] = items[i].WithPrefix(commandPrefix)
+	}
+	return items
 }

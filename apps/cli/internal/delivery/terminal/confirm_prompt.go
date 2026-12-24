@@ -3,32 +3,28 @@ package terminal
 import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const cancelLabel = "Cancel"
 
-const (
-	confirmDialogHeight       = 9
-	confirmDetailDialogHeight = 26
-)
-
+// confirmPrompt asks before an action. The question is the title of the dialog,
+// and the content says what it is about.
 type confirmPrompt struct {
 	stack    *workspaceScene
 	theme    kit.Theme
 	session  *sessionState
-	dialog   *base.Dialog
+	dialog   *dialogFrame
 	admitted func() bool
 }
 
-func (c *confirmPrompt) ask(title, question, action, content string, confirm func()) {
-	c.askWhile(title, question, action, content, nil, confirm)
+func (c *confirmPrompt) ask(question, action, content string, confirm func()) {
+	c.askWhile(question, action, content, nil, confirm)
 }
 
-func (c *confirmPrompt) askWhile(title, question, action, content string, admitted func() bool, confirm func()) {
-	c.chooseWhile(title, question, content, admitted, []confirmAction{{action, confirm}})
+func (c *confirmPrompt) askWhile(question, action, content string, admitted func() bool, confirm func()) {
+	c.chooseWhile(question, content, admitted, []confirmAction{{action, confirm}})
 }
 
 type confirmAction struct {
@@ -36,23 +32,25 @@ type confirmAction struct {
 	apply func()
 }
 
-func (c *confirmPrompt) chooseWhile(title, question, content string, admitted func() bool, actions []confirmAction) {
+func (c *confirmPrompt) chooseWhile(question, content string, admitted func() bool, actions []confirmAction) {
 	c.dismiss()
 	generation := c.session.context
 	options := []base.Option[int]{{Label: cancelLabel}}
 	for i, action := range actions {
 		options = append(options, base.Option[int]{Label: action.label, Value: i + 1})
 	}
-	choice := base.NewSelect(base.SelectConfig[int]{OptionsConfig: base.OptionsConfig[int]{Items: options}})
-	var dialog *base.Dialog
+	choice := base.NewSelect(base.SelectConfig[int]{OptionsConfig: base.OptionsConfig[int]{
+		Items: options, Keys: reviewListKeys(base.DefaultListKeys()), Look: c.theme, Row: drawOption[int](c.theme),
+	}})
+	var dialog *dialogFrame
 	dismiss := func() {
 		if c.dialog == dialog {
 			c.dismiss()
 		}
 	}
-	formBody := kit.NewForm(kit.FormConfig{
+	form := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Fields: []*base.Field{base.NewField(base.FieldConfig{Label: question, Control: choice})},
+			Fields: []*base.Field{base.NewField(base.FieldConfig{Control: choice})},
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
 				if c.dialog != dialog {
 					return scene.Unchanged, scene.ErrStale
@@ -65,24 +63,13 @@ func (c *confirmPrompt) chooseWhile(title, question, content string, admitted fu
 			},
 		},
 		Scope: c.theme.Scope(),
-		Hints: []keymap.Action{base.Submit, base.Cancel},
 	})
-	body := formBody.Element()
-	placement := layout.Placement{Width: standardDialogWidth, Height: confirmDialogHeight + len(actions) - 1}
-	if content != "" {
-		pane := newConfirmationContent(c.theme, kit.NewParagraph(content, c.theme.Text), formBody)
-		pane.gap = 1
-		body = pane.Element()
-		placement = layout.Placement{Width: wideDialogWidth, Height: confirmDetailDialogHeight}
-	}
-	dialog = c.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   title,
-			Content: body, CloseRequest: dismiss,
-		},
-		Scope: c.theme.Scope(),
-		Where: placement,
-		Fit:   content != "",
+	pane := newConfirmationContent(c.theme, kit.NewParagraph(content, c.theme.Text), form)
+	dialog = c.stack.dialog(dialogConfig{
+		title: question, content: pane.Element(), columns: dialogColumns, rows: dialogRows, fitted: true,
+		hints: func() []keyHint { return append([]keyHint{submitHint("choose")}, pane.hints()...) },
+		act:   func(action keymap.Action) { form.Controller().Do(action) },
+		leave: "cancel", closeRequest: dismiss,
 	})
 	c.dialog, c.admitted = dialog, admitted
 	dialog.Show()

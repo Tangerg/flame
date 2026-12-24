@@ -322,6 +322,7 @@ func (p *interruptPrompts) prepareQuestionField() {
 		title: review.Title(), content: form.pane.Element(), form: func() *kit.Form { return form.Form },
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
 		hints: func() []keyHint { return p.questionHints(form) },
+		write: func(event input.Event) bool { return p.write(review.sheet.Dialog, form.choices, event) },
 		leave: func() {
 			switch {
 			case !current():

@@ -3,7 +3,9 @@ package terminal
 import (
 	"cmp"
 	"context"
+	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -27,15 +29,18 @@ func (a *app) showSavedRunTranscript(run conversation.Run) {
 // A saved Run opens the way the conversation showed it. Its arguments, times
 // and complete results stay one key away.
 func savedRunDocument(run conversation.Run, blocks []conversation.Block, presentation blockPresentation, width int) (readerDocument, error) {
-	facts := joinStatusLabels(cmp.Or(string(run.Outcome.Kind), string(run.Status)), run.Model)
+	facts := func(last string) string {
+		state := cmp.Or(string(run.Outcome.Kind), string(run.Status))
+		return strings.Join(nonEmptyStrings([]string{state, run.Model, last}), format.Separator)
+	}
 	history := newTranscriptHistory()
 	history.Observe(run)
 	document := readerDocument{
 		Title:  cmp.Or(history.task(run.ID), "Saved run"),
-		Detail: joinStatusLabels(facts, compactRelativeAge(run.CreatedAt)),
+		Detail: facts(compactRelativeAge(run.CreatedAt)),
 		prose:  true, alternate: "details",
 	}
-	details := readerDocument{Title: document.Title, Detail: joinStatusLabels(facts, run.ID), alternate: "conversation"}
+	details := readerDocument{Title: document.Title, Detail: facts(run.ID), alternate: "conversation"}
 	for _, block := range blocks {
 		presentation.Speaker = history.Speaker(block)
 		rendered, err := presentation.present(block)

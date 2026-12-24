@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -117,6 +118,38 @@ func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveApprovalDoesNotTakeTheNextMessage(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	const prompt, next = "exercise the shell branch", "show the release checklist"
+	writeTerminalInput(t, s, prompt+"\r")
+	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once")
+
+	// The request came up while its user wrote on. The Enter ends a message.
+	writeTerminalInput(t, s, next+"\r")
+	waitForVisibleTerminalText(t, s, "1 queued", "tab approval")
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once")
+	writeTerminalInput(t, s, "\x1b[200~notes\nfor later\x1b[201~")
+	waitForVisibleTerminalText(t, s, "notes", "for later", "tab approval")
+	pending := readPTYSession(t, connection)
+	if len(pending.Runs) != 1 || len(pending.Interrupts) != 1 {
+		t.Fatalf("writing answered the request: %d runs, %d interrupts", len(pending.Runs), len(pending.Interrupts))
+	}
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "item 你好", "for later", "enter send")
+	snapshot := readPTYSession(t, connection)
+	messages := submittedUserTexts(snapshot)
+	if len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 || !slices.Equal(messages, []string{prompt, next}) {
+		t.Fatalf("got %d runs, %d interrupts, prompts %q", len(snapshot.Runs), len(snapshot.Interrupts), messages)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
 	hosted, respond := startPausedInteractiveModel(t)
 	connection := observePTYRuntime(t, hosted.remote)
@@ -189,7 +222,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "╭─ Approve ", "1. Allow once")
 	writeTerminalInput(t, session, "\x0f")
-	waitForVisibleTerminalText(t, session, "Change Runtime approval mode", "Set default to YOLO", "Pending approvals")
+	waitForVisibleTerminalText(t, session, "Make YOLO the default approval mode?", "Set default to YOLO", "Pending approvals")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "╭─ Approve ", "1. Allow once")
 	writeTerminalInput(t, session, "e")
@@ -345,7 +378,7 @@ func TestInteractiveReviewedCommandInToolDetails(t *testing.T) {
 	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf reviewed\nprintf result","description":"Print the result"}`+"\x13")
 	waitForVisibleTerminalText(t, session, "Allow edited once", "printf reviewed")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "╭─Allow edited once", "Run the edited request?", "printf reviewed")
+	waitForVisibleTerminalText(t, session, "╭─ Run the edited request?", "printf reviewed")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	done := waitForVisibleTerminalText(t, session, "reviewedresult", "branch completed", "tab read")
 	clickTerminalLabel(t, session, done, "reviewedresult")
@@ -382,7 +415,7 @@ func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 	if len(readPTYSession(t, connection).Interrupts) != 1 {
 		t.Fatal("reading the command resolved the pending decision")
 	}
-	clickTerminalLabel(t, session, parked, "Waiting for you")
+	clickTerminalLabel(t, session, parked, "tab approval")
 	waitForVisibleTerminalText(t, session, "╭─ Approve ", "exit 7", "1. Allow once")
 	writeTerminalInput(t, session, "\r")
 	result := waitForVisibleTerminalText(t, session, "exit 7", "earlier lines", "last result", "branch completed", "tab read")
@@ -468,12 +501,12 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	checkSession("safe")
 
 	writeTerminalInput(t, session, "draft stays here\x1bp")
-	waitForVisibleTerminalText(t, session, "Runtime approval mode", "Safe · default", "Balanced", "Auto-review", "YOLO", "Plan · this session", "Ask before anything except reading")
+	waitForVisibleTerminalText(t, session, "Approval mode", "● Safe", "Balanced", "Auto-review", "YOLO", "in this session only", "Ask before anything except reading")
 	writeTerminalInput(t, session, "yolo")
 	// "yol" already matches just one mode. Enter targets the fully presented query.
-	waitForVisibleTerminalText(t, session, "❯ yolo", "1/5", "❯ YOLO", "enter review")
+	waitForVisibleTerminalText(t, session, "❯ yolo", "❯   YOLO", "enter change")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Change Runtime approval mode", "all clients", "Set default to YOLO")
+	waitForVisibleTerminalText(t, session, "Make YOLO the default approval mode?", "all sessions and clients", "Set default to YOLO")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "draft stays here", "Safe", "enter send")
 	if current := mode(); current.Mode != protocol.ApprovalModeSafe {
@@ -497,7 +530,7 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	writeTerminalInput(t, session, "/mode safe")
 	waitForVisibleTerminalText(t, session, "YOLO", "/mode safe")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Change Runtime approval mode", "Set default to Safe")
+	waitForVisibleTerminalText(t, session, "Make Safe the default approval mode?", "Set default to Safe")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "─ Safe · ")
 	checkSession("safe")
@@ -509,32 +542,31 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "─ Auto-review · ")
 	checkSession("auto")
 	writeTerminalInput(t, session, "/plan\r")
-	waitForVisibleTerminalText(t, session, "Plan", "default Auto-review", "Ask flame")
+	waitForVisibleTerminalText(t, session, "─ Plan · ", "Ask flame")
 	checkSession("plan")
 	writeTerminalInput(t, session, "/auto\r")
 	waitForVisibleTerminalText(t, session, "Set default to Safe", "stays in read-only Plan")
 	writeTerminalInput(t, session, "\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "Plan", "default Safe")
+	waitForVisibleTerminalText(t, session, "Safe is now the default approval mode", "─ Plan · ")
 	writeTerminalInput(t, session, "/mode default\r")
 	waitForVisibleTerminalText(t, session, "Leave Plan for this session only?", "starts no work")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "─ Safe · ")
 	checkSession("safe")
 	runTestBinary(t, binary, env, "approvals", "mode", "plan", "--session", id, "--yes")
-	waitForVisibleTerminalText(t, session, "Plan", "default Safe")
+	waitForVisibleTerminalText(t, session, "─ Plan · ")
 	runTestBinary(t, binary, env, "approvals", "mode", "default", "--session", id, "--yes")
 	waitForVisibleTerminalText(t, session, "─ Safe · ")
 	writeTerminalInput(t, session, "/plan propose a read-only plan\r")
 	waitForVisibleTerminalText(t, session, "╭─ Plan review", "Approve plan", "Request changes")
 	checkSession("plan")
 	writeTerminalInput(t, session, "\x1b")
-	parked := waitForVisibleTerminalText(t, session, "Plan", "default Safe", "tab question")
-	clickTerminalLabel(t, session, parked, "Plan · default Safe")
-	waitForVisibleTerminalText(t, session, "Runtime approval mode · session Plan", "Safe · default", "Finish the active run")
+	parked := waitForVisibleTerminalText(t, session, "─ Plan ─", "tab question")
+	clickTerminalLabel(t, session, parked, "Plan ─")
+	waitForVisibleTerminalText(t, session, "Approval mode", "● Plan", "Finish the active run")
 	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "tab question", "default Safe")
+	waitForVisibleTerminalText(t, session, "─ Plan ─", "tab question")
 	mode("balanced", "--yes")
-	waitForVisibleTerminalText(t, session, "Plan", "default Balanced")
 	checkSession("plan")
 	if got := readPTYSession(t, connection).Interrupts; len(got) != 1 {
 		t.Fatalf("pending Plan review=%+v", got)

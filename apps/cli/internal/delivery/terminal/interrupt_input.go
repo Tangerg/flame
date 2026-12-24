@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -79,15 +80,11 @@ func (p *interruptPrompts) approvalKey(key input.Key) bool {
 		}
 		return true
 	}
-	denying := choice.rows.takesWords()
-	switch typed := key.Typed(); {
-	case typed == "", typed == "j", typed == "k":
-		return false
-	case typed == "e" && !denying:
+	if key.Typed() == "e" && !choice.rows.takesWords() {
 		p.openApprovalArgumentEditor()
 		return true
 	}
-	return denying && p.write(pane.reason, key)
+	return false
 }
 
 // approvalHints names the keys that act on the verdict in force.
@@ -150,11 +147,7 @@ func (p *interruptPrompts) questionKey(question *questionForm, key input.Key) bo
 		question.chooseNumber(index)
 		return true
 	}
-	switch key.Typed() {
-	case "", " ", "j", "k":
-		return false
-	}
-	return question.choices.takesWords() && p.write(question.words, key)
+	return false
 }
 
 func (p *interruptPrompts) questionHints(question *questionForm) []keyHint {
@@ -183,17 +176,48 @@ func chooseNumber(options choiceRows, index int) {
 	}
 }
 
-// write starts the words of an answer with a key typed at its choices.
-func (p *interruptPrompts) write(words *base.Editor, key input.Key) bool {
-	return p.focusWords(words) && words.Bindings().Handle(key)
-}
-
 func (p *interruptPrompts) focusWords(words *base.Editor) bool {
 	if err := words.Element().RequestFocusFirst(); err != nil {
 		p.run.message("could not focus the answer: " + err.Error())
 		return false
 	}
 	return true
+}
+
+// write puts text typed or pasted at the choices into the words of the current
+// one. Text that a request has no place for goes on in the draft: the request
+// can come up while the user writes one message after another, and the Enter
+// that ends a message must not decide it.
+func (p *interruptPrompts) write(dialog *base.Dialog, choices *wordedChoices, event input.Event) bool {
+	key, typed := event.(input.Key)
+	paste, pasted := event.(input.Paste)
+	if !pasted && (!typed || !key.Down() || strings.TrimSpace(key.Typed()) == "") {
+		return false
+	}
+	draft := p.shell.prompt
+	switch {
+	case choices != nil && choices.takesWords():
+		if !p.focusWords(choices.words) {
+			return false
+		}
+		if pasted {
+			choices.words.Insert(paste.Text)
+			return true
+		}
+		return choices.words.Bindings().Handle(key)
+	case p.leaveReview != nil:
+		return false
+	}
+	dialog.Pause()
+	if err := p.shell.FocusPrompt(); err != nil {
+		p.run.message("could not focus the prompt: " + err.Error())
+		return true
+	}
+	if pasted {
+		draft.insertPaste(paste.Text)
+		return true
+	}
+	return draft.composer.Controller().Bindings().Handle(key)
 }
 
 // leaveWords lets the arrows go on through the choices from the words of one.

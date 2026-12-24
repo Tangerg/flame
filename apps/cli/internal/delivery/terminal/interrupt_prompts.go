@@ -24,11 +24,10 @@ type interruptRun interface {
 }
 
 type interruptPrompts struct {
-	run         interruptRun
-	editContext func(contextEditorRequest) *contextEditorSession
-	remember    func() settings.RememberPreference
-	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
-	runs        func() *transcriptHistory
+	run      interruptRun
+	remember func() settings.RememberPreference
+	preview  func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
+	runs     func() *transcriptHistory
 
 	stack     *workspaceScene
 	theme     kit.Theme
@@ -48,7 +47,7 @@ type interruptPrompts struct {
 
 	approval         *conversation.Approval
 	approvalOverride *conversation.ToolArgumentOverride
-	approvalEditor   *contextEditorSession
+	approvalEditor   *argumentsEditor
 	approvalPane     approvalPane
 	approvalDialog   *decisionSheet
 
@@ -58,7 +57,6 @@ type interruptPrompts struct {
 
 type interruptPromptsConfig struct {
 	run         interruptRun
-	editContext func(contextEditorRequest) *contextEditorSession
 	remember    func() settings.RememberPreference
 	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
 	runs        func() *transcriptHistory
@@ -73,7 +71,7 @@ type interruptPromptsConfig struct {
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
-		run: cfg.run, preview: cfg.preview, runs: cfg.runs, editContext: cfg.editContext, remember: cfg.remember,
+		run: cfg.run, preview: cfg.preview, runs: cfg.runs, remember: cfg.remember,
 		shell: cfg.shell, reader: cfg.reader, leaveReview: cfg.leaveReview, keys: base.DefaultFormKeys(),
 		stack: cfg.stack, theme: cfg.theme, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
@@ -88,6 +86,9 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p.approvalDialog = p.newDecisionSheet(decisionSheetConfig{
 		title: "Approval", content: p.approvalPane.Element(), keys: p.approvalKey, hints: p.approvalHints,
 		form: func() *kit.Form { return p.approvalPane.form },
+		write: func(event input.Event) bool {
+			return p.approval != nil && p.write(p.approvalDialog.Dialog, p.approvalPane.choice.rows, event)
+		},
 		leave: func() {
 			if leave := p.approvalPane.leave; leave != nil {
 				leave()

@@ -73,14 +73,14 @@ func (r *agentReview) abortRun(reason string) {
 func (r *agentReview) resumeInterrupts(review *interruptReview) {
 	b := r.browser
 	b.closeAgentReview()
-	r.message("submitting decisions · " + shortIdentity(r.sessionID))
+	r.message("submitting decisions")
 	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, r.submit(ctx, review)
 	}, func(_ struct{}, err error) {
 		if err != nil {
 			r.message("agent review · " + err.Error())
 		} else {
-			r.message("decisions submitted · " + shortIdentity(r.sessionID))
+			r.message("decisions submitted")
 		}
 		b.refreshOpenCatalog()
 	}) {

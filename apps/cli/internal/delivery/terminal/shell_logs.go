@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -222,7 +223,7 @@ func (a *app) confirmShell(action keymap.Action) {
 			return
 		}
 		ref = protocol.ShellKey{SessionID: a.lifecycle.state.current.ID, ShellID: sh.ID}
-		dialog, problem = d.dialog, d.dialog.SetDescription
+		dialog, problem = d.dialog.Dialog, d.dialog.warn
 		available = func() bool {
 			selected, ok := d.picker.List().Current()
 			return ok && selected.ID == ref.ShellID && shellAction(selected) == action
@@ -264,12 +265,12 @@ func (a *app) confirmShell(action keymap.Action) {
 			problem("check shell: " + statusLineText(err.Error()))
 			return
 		}
-		detail := sh.ID + "\n" + sh.RunID + "\n\n" + printableSource(sh.Title)
-		title, question, label := "Stop background shell", "Stop this process and keep its log?", "Stop process"
+		question, label, effect := "Stop this process?", "Stop process", "Its log stays available."
 		if action == releaseShell {
-			title, question, label = "Release shell log", "Discard the retained log for all clients?", "Release log"
+			question, label, effect = "Discard this log?", "Discard log", "It goes away for all clients."
 		}
-		a.confirm.askWhile(title, question, label, detail, current, func() {
+		detail := strings.Join([]string{printableSource(sh.Title), effect, sh.ID}, "\n\n")
+		a.confirm.askWhile(question, label, detail, current, func() {
 			a.controlShell(ref, sh.Version, action)
 		})
 	}) {
@@ -293,7 +294,7 @@ func (a *app) controlShell(ref protocol.ShellKey, version string, action keymap.
 		if reading() {
 			a.reader.pane.RefreshFailed(message)
 		} else if a.shellPicker.dialog.Open() {
-			a.shellPicker.dialog.SetDescription(message)
+			a.shellPicker.dialog.warn(message)
 		}
 		a.message(message)
 	}

@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -10,12 +11,9 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
-
-const runtimeOptionsDialogHeight = 14
 
 type runOptionScreens struct {
 	screenHost
@@ -27,56 +25,63 @@ type runOptionScreens struct {
 	observing      func() bool
 	displayOptions func() authoring.RunOptions
 	presentOptions func()
+	offered        func() []protocol.ModelInfo
+	refreshModels  func()
 }
 
-func (o *runOptionScreens) buildModelPicker(theme kit.Theme) {
+func (o *runOptionScreens) buildModelPicker() {
+	theme := o.theme
 	o.models = newPickerDialog(pickerDialogConfig[protocol.ModelInfo]{
-		stack: o.stack, theme: theme, title: modelsTitle, search: "search models",
-		where: layout.Placement{Width: wideDialogWidth, Height: standardDialogHeight},
-		label: func(model protocol.ModelInfo) string {
-			label := model.Name
-			if label == "" {
-				label = model.Model
-			}
-			if model.Deprecated {
-				label += " · deprecated"
-			}
-			return label
+		stack: o.stack, title: modelsTitle, verb: always[protocol.ModelInfo]("choose"),
+		pickerConfig: pickerConfig[protocol.ModelInfo]{
+			placeholder: "search models",
+			label:       func(model protocol.ModelInfo) string { return cmp.Or(model.Name, model.Model) },
+			detail: func(model protocol.ModelInfo) string {
+				detail := model.Provider + "/" + model.Model
+				if model.Deprecated {
+					detail = joinStatusLabels("deprecated", detail)
+				}
+				return detail
+			},
+			key: func(model protocol.ModelInfo) string { return model.Provider + "\x00" + model.Model },
+			indicator: func(model protocol.ModelInfo) text.Line {
+				return chosenMark(theme, o.isCurrentModel(model))
+			},
+			empty: func() string {
+				switch {
+				case o.tasks.operations.Active(modelCatalogOperation):
+					return "Loading models" + theme.Glyphs.Ellipsis
+				case o.models.picker.List().Len() == 0:
+					return "No models available"
+				}
+				return ""
+			},
+			preview: func(model protocol.ModelInfo, width int) kit.Stack {
+				return previewLines(factLines(theme, modelFacts(model), width-previewInset(theme.Glyphs)), theme.Glyphs)
+			},
+			choose: o.selectSessionModel,
 		},
-		detail: func(model protocol.ModelInfo) string { return model.Provider + "/" + model.Model },
-		key:    func(model protocol.ModelInfo) string { return model.Provider + "\x00" + model.Model },
-		preview: func(model protocol.ModelInfo, width int) kit.Stack {
-			return previewLines(factLines(theme, modelFacts(model), width-previewInset(theme.Glyphs)), theme.Glyphs)
-		},
-		choose:    o.selectSessionModel,
-		dismissed: func() { o.tasks.operations.Cancel(pickerCatalogOperation) },
 	})
-	o.models.picker.indicator = func(model protocol.ModelInfo) text.Line {
-		if o.isCurrentModel(model) {
-			return text.Of(theme.Glyphs.Taken+" ", theme.Success)
-		}
-		return text.Of("  ", theme.Subtle)
-	}
-	o.models.picker.empty = func() string {
-		if o.tasks.operations.Active(pickerCatalogOperation) {
-			return "Loading models" + theme.Glyphs.Ellipsis
-		}
-		return "No models available · esc close"
-	}
 }
 
-func (a *app) refreshDefaultModel() {
-	a.tasks.application(defaultModelOperation, a.runtime.ListModels, func(models []protocol.ModelInfo, err error) {
-		a.runtimeModel = conversation.ModelRef{}
-		for _, model := range models {
-			if model.Default {
-				a.runtimeModel = conversation.ModelRef{Provider: model.Provider, Model: model.Model}
-				break
-			}
+// chosenMark stands before the choice in force and keeps its column free
+// before the others.
+func chosenMark(theme kit.Theme, chosen bool) text.Line {
+	if chosen {
+		return text.Of(theme.Glyphs.Taken+" ", theme.Success)
+	}
+	return text.Of(strings.Repeat(" ", text.Width(theme.Glyphs.Taken)+1), theme.Text)
+}
+
+func (a *app) refreshModels() {
+	a.tasks.application(modelCatalogOperation, a.runtime.ListModels, func(models []protocol.ModelInfo, err error) {
+		if err == nil || len(models) > 0 {
+			a.models = models
 		}
 		a.presentOptions()
+		a.screens.options.presentModels()
 		if err != nil {
-			a.message("load default model: " + statusLineText(err.Error()))
+			a.screens.options.modelProblem("could not load models: " + statusLineText(err.Error()))
 		}
 	})
 }
@@ -111,46 +116,40 @@ func (o *runOptionScreens) ChooseModel() {
 		o.message("model changes apply between runs")
 		return
 	}
-	o.models.show(nil)
-	o.refreshModelPicker()
+	o.models.show(o.offered())
+	o.selectCurrentModel()
+	o.refreshModels()
 }
 
-func (o *runOptionScreens) refreshModelPicker() {
-	presentation := o.models.dialog.Presentation()
-	if !presentation.Valid() {
+func (o *runOptionScreens) selectCurrentModel() {
+	if index := slices.IndexFunc(o.offered(), o.isCurrentModel); index >= 0 {
+		o.models.picker.List().Select(index)
+	}
+}
+
+func (o *runOptionScreens) presentModels() {
+	if !o.models.dialog.Open() {
 		return
 	}
-	o.tasks.session(pickerCatalogOperation,
-		func(ctx context.Context) ([]protocol.ModelInfo, error) { return o.service.ListModels(ctx) },
-		func(models []protocol.ModelInfo, err error) {
-			if !presentation.Valid() {
-				return
-			}
-			if err != nil && len(models) == 0 {
-				if o.models.picker.List().Len() == 0 {
-					o.models.dialog.Dismiss()
-				}
-				o.message("could not load models: " + err.Error())
-				return
-			}
-			picker := o.models.picker
-			initial := picker.List().Len() == 0 && picker.Query().Empty()
-			picker.List().SetItems(models)
-			if initial {
-				if index := slices.IndexFunc(models, o.isCurrentModel); index >= 0 {
-					picker.List().Select(index)
-				}
-			}
-			if err != nil {
-				o.message("model catalog incomplete: " + err.Error())
-			}
-		},
-	)
+	picker := o.models.picker
+	first := picker.List().Len() == 0 && picker.Query().Empty()
+	picker.List().SetItems(o.offered())
+	if first {
+		o.selectCurrentModel()
+	}
+}
+
+func (o *runOptionScreens) modelProblem(problem string) {
+	if o.models.dialog.Open() {
+		o.models.dialog.warn(problem)
+		return
+	}
+	o.message(problem)
 }
 
 func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {
 	sessionID := o.session.current.ID
-	o.tasks.session(pickerCatalogOperation,
+	o.tasks.session(runtimeStatusOperation,
 		func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, o.service, sessionID) },
 		func(result approvalModes, err error) {
 			document := readerDocument{Title: "Status", Sections: []toolSection{{Title: "Session", Style: toolSectionParagraph, Text: sessionID}}}

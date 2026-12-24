@@ -11,11 +11,13 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const insertPromptText keymap.Action = "insert prompt text"
+const (
+	insertPromptText keymap.Action = "insert prompt text"
+	deleteStash      keymap.Action = "delete stash"
+)
 
 func (c *promptComposer) moveDraftToHistory(message authoring.Message) error {
 	sessionID := c.session.current.ID
@@ -114,7 +116,7 @@ func (a *app) showPromptHistory() {
 	a.inputDialog = dialog
 }
 
-func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), insert func(string)) (*base.Dialog, error) {
+func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), insert func(string)) (modal, error) {
 	history := a.workbench.History()
 	if len(history) == 0 {
 		return nil, errors.New("prompt history is empty")
@@ -138,12 +140,18 @@ func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), 
 	}
 	var picker *pickerDialog[historyEntry]
 	picker = newPickerDialog(pickerDialogConfig[historyEntry]{
-		stack: a.stack, theme: a.prompt.theme, title: "Prompt history", search: "search prompts",
-		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label:  func(entry historyEntry) string { return promptSearchLabel(entry.message) },
-		detail: func(entry historyEntry) string { return promptDetails(entry.message) },
-		preview: func(entry historyEntry, width int) kit.Stack {
-			return a.prompt.previewPrompt(entry.message, picker.picker.List().Pattern(), width, width-previewInset(a.transcript.theme.Glyphs))
+		stack: a.stack, title: "Prompt history", verb: always[historyEntry]("recall"),
+		pickerConfig: pickerConfig[historyEntry]{
+			placeholder: "search prompts",
+			label:       func(entry historyEntry) string { return promptSearchLabel(entry.message) },
+			detail:      func(entry historyEntry) string { return promptDetails(entry.message) },
+			preview: func(entry historyEntry, width int) kit.Stack {
+				return a.prompt.previewPrompt(entry.message, picker.picker.List().Pattern(), width, width-previewInset(a.stack.theme.Glyphs))
+			},
+			choose: choose,
+		},
+		hints: func() []keyHint {
+			return []keyHint{{key: firstKey(&keys, insertPromptText), label: "insert text", action: insertPromptText}}
 		},
 		keys: &keys,
 		do: func(action keymap.Action) bool {
@@ -158,43 +166,56 @@ func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), 
 			}
 			return true
 		},
-		choose: choose,
 	})
-	hint := "· enter recall"
-	if insert != nil {
-		hint += " · tab insert text"
-	}
-	hint += " · esc close"
-	if key := firstKey(&keys, promptHistory); key != "" {
-		hint += " · " + key + " next"
-	}
-	picker.picker.hint = hint
 	picker.show(entries)
 	return picker.dialog, nil
 }
 
 func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
+	var keys keymap.Map
+	keys.Bind(deleteStash, input.Alt.Rune('d'))
+	keys.SetPressOnly(deleteStash, true)
 	var picker *pickerDialog[workbench.Stash]
 	picker = newPickerDialog(pickerDialogConfig[workbench.Stash]{
-		stack: a.stack, theme: a.prompt.theme, title: "Stashed drafts", search: "search drafts or IDs",
-		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label: func(stash workbench.Stash) string { return promptSearchLabel(stash.Message) },
-		preview: func(stash workbench.Stash, width int) kit.Stack {
-			return a.prompt.previewPrompt(stash.Message, picker.picker.List().Pattern(), width, width/3)
+		stack: a.stack, title: "Stashed drafts", verb: always[workbench.Stash]("restore a copy"),
+		pickerConfig: pickerConfig[workbench.Stash]{
+			placeholder: "search drafts",
+			label:       func(stash workbench.Stash) string { return promptSearchLabel(stash.Message) },
+			preview: func(stash workbench.Stash, width int) kit.Stack {
+				return a.prompt.previewPrompt(stash.Message, picker.picker.List().Pattern(), width, width/3)
+			},
+			detail: func(stash workbench.Stash) string {
+				return joinStatusLabels(promptDetails(stash.Message), compactRelativeAge(stash.CreatedAt))
+			},
+			key: func(stash workbench.Stash) string { return stash.ID },
+			choose: func(stash workbench.Stash) {
+				if err := a.composer.applyStash(stash); err != nil {
+					a.message(err.Error())
+					return
+				}
+				a.focusPrompt()
+			},
 		},
-		detail: func(stash workbench.Stash) string {
-			label := compactRelativeAge(stash.CreatedAt) + format.Separator + stash.ID
-			if details := promptDetails(stash.Message); details != "" {
-				label = details + format.Separator + label
-			}
-			return label
+		hints: func() []keyHint {
+			return []keyHint{{key: firstKey(&keys, deleteStash), label: "delete", action: deleteStash}}
 		},
-		choose: func(item workbench.Stash) {
-			if err := a.composer.applyPromptStash(item.ID); err != nil {
-				a.message(err.Error())
-				return
+		keys: &keys,
+		do: func(keymap.Action) bool {
+			stash, ok := picker.picker.List().PresentedCurrent()
+			if !ok {
+				return true
 			}
-			a.focusPrompt()
+			a.confirm.ask("Delete this draft?", "Delete permanently", promptSummary(stash.Message), func() {
+				if err := a.composer.deleteStash(stash); err != nil {
+					a.message(err.Error())
+				}
+				stashes := a.workbench.Stashes()
+				picker.picker.List().SetItems(stashes)
+				if len(stashes) == 0 {
+					picker.dialog.Dismiss()
+				}
+			})
+			return true
 		},
 	})
 	return picker
@@ -209,61 +230,31 @@ func (a *app) showPromptStashes() {
 	a.stashes.show(stashes)
 }
 
-func (c *promptComposer) applyPromptStash(identity string) error {
+func (c *promptComposer) applyStash(stash workbench.Stash) error {
 	if draft, err := c.message(); err != nil {
 		return err
 	} else if !draft.IsEmpty() {
-		return errors.New("the composer is not empty; stash or clear it before applying another prompt")
+		return errors.New("the composer is not empty. Stash or clear it first")
 	}
-	stash, err := c.findPromptStash(identity)
-	if err != nil {
-		return err
-	}
-	err = c.saveDraft(stash.Draft())
+	err := c.saveDraft(stash.Draft())
 	c.report(workbenchDraft, err)
 	if err != nil {
-		return fmt.Errorf("apply prompt stash: save session draft: %w", err)
+		return fmt.Errorf("restore stashed prompt: save session draft: %w", err)
 	}
 	c.restoreDraft(stash.Draft())
-	c.flash("applied prompt stash · " + stash.ID)
+	c.flash("restored a copy of the stashed prompt")
 	return nil
 }
 
-func (c *promptComposer) deletePromptStash(identity string) error {
-	stash, err := c.findPromptStash(identity)
-	if err != nil {
-		return err
-	}
+func (c *promptComposer) deleteStash(stash workbench.Stash) error {
 	deleted, err := c.workbench.DeleteStash(stash.ID)
 	if err != nil {
 		return err
 	}
 	if !deleted {
-		return errors.New("prompt stash disappeared before it could be deleted")
+		return errors.New("the stashed prompt was already gone")
 	}
-	c.flash("deleted prompt stash · " + stash.ID)
 	return nil
-}
-
-func (c *promptComposer) findPromptStash(identity string) (workbench.Stash, error) {
-	identity = strings.TrimSpace(identity)
-	if identity == "" {
-		return workbench.Stash{}, errors.New("a prompt stash id or unique prefix is required")
-	}
-	var matches []workbench.Stash
-	for _, stash := range c.workbench.Stashes() {
-		if strings.HasPrefix(stash.ID, identity) {
-			matches = append(matches, stash)
-		}
-	}
-	switch len(matches) {
-	case 0:
-		return workbench.Stash{}, fmt.Errorf("prompt stash %q was not found", identity)
-	case 1:
-		return matches[0], nil
-	default:
-		return workbench.Stash{}, fmt.Errorf("prompt stash prefix %q is ambiguous", identity)
-	}
 }
 
 func promptSummary(message authoring.Message) string {

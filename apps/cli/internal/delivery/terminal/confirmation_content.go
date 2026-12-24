@@ -18,10 +18,8 @@ type confirmationContentPane struct {
 	theme    kit.Theme
 	viewport *base.Viewport
 	form     *kit.Form
-	// gap sets the form's key hints apart from its fields.
-	gap     int
-	scrolls bool
-	group   *scene.Group
+	scrolls  bool
+	group    *scene.Group
 }
 
 // The row below the content also says how much of it is out of view.
@@ -55,11 +53,11 @@ func newConfirmationContent(theme kit.Theme, content grid.Drawable, form *kit.Fo
 func (p *confirmationContentPane) Element() scene.Element { return p.group.Element() }
 
 func (p *confirmationContentPane) HeightForWidth(width int) int {
-	return p.viewport.HeightForWidth(width) + contentFooterRows + p.form.HeightForWidth(width) + p.gap
+	return p.viewport.HeightForWidth(width) + contentFooterRows + p.form.HeightForWidth(width)
 }
 
 func (p *confirmationContentPane) contentRows(space image.Point) int {
-	return max(space.Y-contentFooterRows-p.form.HeightForWidth(space.X)-p.gap, min(space.Y, 1))
+	return max(space.Y-contentFooterRows-p.form.HeightForWidth(space.X), min(space.Y, 1))
 }
 
 func (p *confirmationContentPane) drawPosition(frame scene.Frame) {
@@ -69,11 +67,8 @@ func (p *confirmationContentPane) drawPosition(frame scene.Frame) {
 		return
 	}
 	start := p.viewport.Scroll().Resolve(total, rows)
-	position := kit.Split{End: text.Of(fmt.Sprintf("%d–%d/%d", start+1, start+rows, total), p.theme.Muted)}
-	if p.gap > 0 {
-		position.Start = text.Of(scrollHint.key+" "+scrollHint.label, p.theme.Muted)
-	}
-	position.Draw(frame.View.Sub(grid.Area(0, rows, width, 1)))
+	kit.Split{End: text.Of(fmt.Sprintf("%d–%d/%d", start+1, start+rows, total), p.theme.Muted)}.
+		Draw(frame.View.Sub(grid.Area(0, rows, width, 1)))
 }
 
 // hints names the keys that reach what is out of view.

@@ -14,31 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/builtin"
 )
 
-func (p *interruptPrompts) openApprovalArgumentEditor() {
-	if p.approval == nil || len(p.approval.EditablePaths) == 0 {
-		return
-	}
-	p.approvalEditor = p.editContext(contextEditorRequest{
-		Title:       "Edit tool arguments",
-		Description: "Change values in existing editable fields. Save to review the changes before deciding.",
-		Content:     p.editableApprovalArguments(),
-		Placeholder: "{\n  \"argument\": \"replacement\"\n}",
-		Save: func(value string, complete func(error) bool) error {
-			override, err := conversation.ParseToolArgumentOverride([]byte(value))
-			if err != nil {
-				complete(err)
-				return nil
-			}
-			if complete(nil) {
-				p.approvalEditor = nil
-				p.reviewArguments(override)
-			}
-			return nil
-		},
-		Dismissed: func() { p.approvalEditor = nil },
-	})
-}
-
 func (p *interruptPrompts) reviewArguments(override *conversation.ToolArgumentOverride) {
 	p.approvalOverride = override
 	p.setApprovalPreview()
@@ -191,14 +166,6 @@ func versionSections(version string, sections []toolSection) []toolSection {
 		}
 	}
 	return titled
-}
-
-func (p *interruptPrompts) dismissApprovalEditor() {
-	if p.approvalEditor == nil {
-		return
-	}
-	p.approvalEditor.Dismiss()
-	p.approvalEditor = nil
 }
 
 func (p *interruptPrompts) editableApprovalArguments() string {

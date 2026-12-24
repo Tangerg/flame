@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -26,7 +27,10 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const composerMaxRows = 6
+const (
+	composerMaxRows   = 6
+	promptPlaceholder = "Ask flame anything, / for commands, @ for files"
+)
 
 const (
 	sendPrompt                      = keymap.Action(settings.ActionSend)
@@ -78,7 +82,6 @@ type app struct {
 	tasks            taskRunner
 	runs             *runs
 	steering         *steerDesk
-	contextEditors   *contextEditing
 	reader           *readerSurface
 	reviewReader     *readerSurface
 	prompts          *interruptPrompts
@@ -93,7 +96,7 @@ type app struct {
 	shellPicker      *shellCatalog
 	palette          *pickerDialog[base.Candidate]
 	stashes          *pickerDialog[workbench.Stash]
-	inputDialog      *base.Dialog
+	inputDialog      modal
 	search           *liveSearch
 	queueEditor      *queueEditor
 	extensions       *localExtensions
@@ -107,7 +110,7 @@ type app struct {
 	settings   settings.Config
 
 	options        authoring.RunOptions
-	runtimeModel   conversation.ModelRef
+	models         []protocol.ModelInfo
 	composer       *promptComposer
 	prompt         *promptView
 	commands       commandCatalog
@@ -216,7 +219,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		attention:      newAttentionCenter(),
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
-	a.stack = newWorkspaceScene(a.handleKey, a.observeInput)
+	a.stack = newWorkspaceScene(appearance.theme, a.handleKey, a.observeInput, func() { a.status.notify("") })
 	a.operations.onFailure = loop.Quit
 	cfg.keyBindings.setResolver(func(delay time.Duration, resolve func()) func() {
 		return a.after(delay, func() {
@@ -299,7 +302,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 
 func (a *app) prepareFrame(width, height int) (bool, error) {
 	a.shell.reflowDraft(width, height)
-	a.shell.cover(a.prompts.fitDecision(width, height))
+	a.shell.cover(a.prompts.fitDecision(width, height), a.queueEditor.rows())
 	if review := a.sessions.review; review != nil {
 		review.fitDecision(width, height)
 	}
@@ -344,7 +347,7 @@ func (a *app) newPromptEditor() completedEditor {
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
 			Session: newDraftSession(a.message), MaxRows: composerMaxRows,
-			Placeholder: "Ask flame anything, / for commands, @ for files",
+			Placeholder: promptPlaceholder,
 			Gutter:      promptLineNumbers{kit.LineNumbers{Style: appearance.theme.Muted, Separator: appearance.theme.Glyphs.Vertical.String()}},
 			Keys:        a.keys.editor,
 			Clipboard:   a.loop.Clipboard(),
@@ -369,7 +372,7 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 
 func (a *app) interruptForms(run interruptRun, theme kit.Theme, history func() *transcriptHistory, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
-		run: run, runs: history, preview: a.previewApproval, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
+		run: run, runs: history, preview: a.previewApproval, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		stack: a.stack, theme: theme, syntax: a.appearance.syntax,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
@@ -403,8 +406,8 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.queueEditor = newQueueEditor(queueEditorConfig{
 		queue: a.queue, session: &a.lifecycle.state, run: a.runs, view: a.queueView,
 		stack: a.stack, theme: theme, keys: a.keys.queue, clip: a.loop.Clipboard(),
+		columns: func(space image.Point) int { return a.shell.bounds(space).Dx() },
 	})
-	a.contextEditors = &contextEditing{stack: a.stack, theme: theme, clipboard: a.loop.Clipboard(), notify: a.message}
 	readerConfig := readerSurfaceConfig{catalog: a.runtime,
 		theme: theme, syntax: a.appearance.syntax, look: a.transcript.look, stack: a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
@@ -415,8 +418,8 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.activity.reader = a.reader
 	a.prompts = a.interruptForms(a.runs, theme, func() *transcriptHistory { return &a.transcript.history }, nil)
 	a.prompt.interrupts = a.prompts
-	a.buildWorkspacePicker(theme)
-	a.buildTimeline(theme)
+	a.buildWorkspacePicker()
+	a.buildTimeline()
 	a.rollbacks = a.newRollbackPicker()
 	a.turnPicker = a.newTurnPicker()
 	a.shellPicker = a.newShellPicker()
@@ -455,7 +458,7 @@ func (a *app) buildSessionPicker(theme kit.Theme, replayPolicy mutation.ReplayPo
 		promptDrafts: make(map[string]promptDraft),
 		runtime:      a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, stack: a.stack, theme: theme,
-		clipboard: a.loop.Clipboard(), notify: a.message, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
+		clipboard: a.loop.Clipboard(), notify: a.message, confirm: a.confirm, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
 		switchTo:     a.lifecycle.switchSession,
 		presentation: func() blockPresentation { return a.transcript.blockPresentation().passive() },
 	}

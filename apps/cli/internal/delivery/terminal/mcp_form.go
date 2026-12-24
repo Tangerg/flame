@@ -9,8 +9,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -56,19 +54,13 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 	}
 	fields, secretFields, capture := m.mcpFormFields(flow)
 	flow.secretFields = append(flow.secretFields, secretFields...)
-	form := kit.FormConfig{
-		Behavior: base.FormConfig{
-			Fields: fields,
-		},
-		Scope: m.theme.Scope(),
-		Hints: []keymap.Action{base.Submit, base.Cancel},
-	}
-	var dialog *base.Dialog
+	var dialog *dialogFrame
 	// A step's callbacks act only while this step is the one presented.
 	superseded := func() bool {
 		return m.form != flow || flow.dialog != dialog || flow.state != mcpFormEditing
 	}
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
+	config := formDialogConfig{title: flow.title(), submit: flow.submitLabel(), leave: "back"}
+	config.FormConfig = base.FormConfig{Fields: fields, Gap: formGap, Submit: func(base.SubmissionID) (scene.ActionState, error) {
 		if superseded() {
 			return scene.Unchanged, nil
 		}
@@ -79,8 +71,8 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 		}
 		m.submitMCPForm(flow)
 		return scene.Applied, nil
-	}
-	leave := func() {
+	}}
+	config.closeRequest = func() {
 		if superseded() {
 			return
 		}
@@ -91,34 +83,39 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 		}
 		m.closeMCPForm(flow)
 	}
-	body := kit.NewForm(form)
-	_, _, label := flow.progress()
-	dialog = m.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   flow.title(),
-			Content: body.Element(), CloseRequest: leave,
-		},
-		Scope: m.theme.Scope(),
-		Where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
-		Fit:   true,
-	})
-	dialog.SetDescription(label)
+	step, total := flow.progress()
+	config.note = fmt.Sprintf("%d of %d", step, total)
+	if step == 1 {
+		config.leave = "cancel"
+	}
+	dialog = m.stack.form(config)
 	flow.dialog = dialog
-	flow.view = body
 	dialog.Show()
 }
 
 func (f *mcpFormFlow) title() string {
-	title := "Create MCP server"
 	switch f.mode {
 	case mcpFormProbe:
-		title = "Test MCP candidate"
+		return "Test MCP candidate"
 	case mcpFormUpdate:
-		title = "Configure MCP server · " + mcp.ServerLabel(f.server)
-	case mcpFormCreate:
+		return "Configure MCP server · " + mcp.ServerLabel(f.server)
+	default:
+		return "Create MCP server"
 	}
-	step, total, _ := f.progress()
-	return title + fmt.Sprintf(" · %d/%d", step, total)
+}
+
+func (f *mcpFormFlow) submitLabel() string {
+	if step, total := f.progress(); step < total {
+		return "next"
+	}
+	switch f.mode {
+	case mcpFormProbe:
+		return "test"
+	case mcpFormUpdate:
+		return "save"
+	default:
+		return "create"
+	}
 }
 
 func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
@@ -127,7 +124,7 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 	}
 	submission, err := flow.prepare(m.service, m.replayPolicy)
 	if err != nil {
-		flow.feedback("MCP form: " + err.Error())
+		flow.dialog.warn(err.Error())
 		return
 	}
 	if submission == nil {
@@ -144,7 +141,7 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 			message := submission.label + " failed: " + err.Error()
 			if flow.state == mcpFormEditing {
 				m.showMCPFormStep(flow)
-				flow.feedback(message)
+				flow.dialog.warn(message)
 			} else {
 				message = submission.label + " outcome unknown: " + err.Error()
 				m.showMCPFormSubmission(flow, message)
@@ -167,7 +164,7 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 	retained := flow.state == mcpFormUncertain
 	started := m.tasks.admissionMutation(mcpOperation, func(ctx context.Context) (mcpFormResult, error) { return submission.work(ctx, retained) }, apply)
 	if !started {
-		flow.feedback(mcpOperation.busy().Error())
+		flow.dialog.warn(mcpOperation.busy().Error())
 		m.message(mcpOperation.busy().Error())
 		return
 	}
@@ -178,43 +175,29 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 
 func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 	flow.dialog.Dismiss()
-	form := kit.FormConfig{Scope: m.theme.Scope()}
-	var dialog *base.Dialog
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if m.form == flow && flow.dialog == dialog {
+	var dialog *dialogFrame
+	current := func() bool { return m.form == flow && flow.dialog == dialog }
+	config := formDialogConfig{title: "Submitting MCP form", closeRequest: func() {
+		if current() {
+			m.closeMCPForm(flow)
+		}
+	}}
+	switch flow.state {
+	case mcpFormUncertain:
+		config.title, config.submit = "MCP outcome unknown", "retry the original request"
+	case mcpFormBlocked:
+		config.title = "MCP outcome unknown · replay is unavailable"
+	case mcpFormEditing, mcpFormPending, mcpFormClosed:
+	}
+	config.Submit = func(base.SubmissionID) (scene.ActionState, error) {
+		if current() {
 			m.submitMCPForm(flow)
 		}
 		return scene.Applied, nil
 	}
-	leave := func() {
-		if m.form == flow && flow.dialog == dialog {
-			m.closeMCPForm(flow)
-		}
-	}
-	title := "Submitting MCP form"
-	hints := []keymap.Action{base.Cancel}
-	switch flow.state {
-	case mcpFormUncertain:
-		title = "Outcome unknown · Enter retries the original request"
-		hints = append([]keymap.Action{base.Submit}, hints...)
-	case mcpFormBlocked:
-		title = "Outcome unknown · replay is unavailable"
-	case mcpFormEditing, mcpFormPending, mcpFormClosed:
-	}
-	form.Behavior.Title, form.Hints = title+"\n"+message, hints
-	body := kit.NewForm(form)
-	dialog = m.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:       "MCP submission",
-			Description: message,
-			Content:     body.Element(), CloseRequest: leave,
-		},
-		Scope: m.theme.Scope(),
-		Where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
-		Fit:   true,
-	})
+	dialog = m.stack.form(config)
+	dialog.tell(message)
 	flow.dialog = dialog
-	flow.view = body
 	dialog.Show()
 }
 
@@ -226,7 +209,7 @@ func (m *mcpScreens) closeMCPForm(flow *mcpFormFlow) {
 }
 
 func (m *mcpScreens) mcpFormFields(flow *mcpFormFlow) ([]*base.Field, []*base.Editor, func()) {
-	set := &mcpFieldSet{clipboard: m.clipboard}
+	set := &mcpFieldSet{theme: m.theme, clipboard: m.clipboard}
 	switch flow.step {
 	case mcpFormGeneral:
 		set.generalFields(flow)
@@ -244,6 +227,7 @@ func (m *mcpScreens) mcpFormFields(flow *mcpFormFlow) ([]*base.Field, []*base.Ed
 }
 
 type mcpFieldSet struct {
+	theme     kit.Theme
 	clipboard base.Clipboard
 	fields    []*base.Field
 	secrets   []*base.Editor
@@ -276,7 +260,7 @@ func (s *mcpFieldSet) line(label string, config base.EditorConfig, value *string
 }
 
 func choiceField[T comparable](s *mcpFieldSet, label string, options []base.Option[T], value *T) *base.Select[T] {
-	choice := base.NewSelect(base.SelectConfig[T]{Initial: *value, OptionsConfig: base.OptionsConfig[T]{Items: options}})
+	choice := base.NewSelect(base.SelectConfig[T]{Initial: *value, OptionsConfig: base.OptionsConfig[T]{Items: options, Row: drawOption[T](s.theme)}})
 	s.capture = append(s.capture, func() { *value = choice.Value() })
 	s.fields = append(s.fields, base.NewField(base.FieldConfig{Label: label, Control: choice}))
 	return choice

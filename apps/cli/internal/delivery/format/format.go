@@ -66,7 +66,12 @@ func currencyPrefix(currency string) string {
 }
 
 // Rate keeps the exact amount a price list publishes.
-func Rate(currency, amount string) string { return currencyPrefix(currency) + amount }
+func Rate(currency, amount string) string {
+	if _, cents, found := strings.Cut(amount, "."); found && len(cents) == 1 {
+		amount += "0"
+	}
+	return currencyPrefix(currency) + amount
+}
 
 // Amount is the exact recorded cost, for readers that account for spending.
 func Amount(cost protocol.Money) string { return cost.Currency + " " + cost.Amount }

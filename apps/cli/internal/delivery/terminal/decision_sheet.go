@@ -40,6 +40,9 @@ type decisionSheetConfig struct {
 	// them between submitting and leaving.
 	keys  func(input.Key) bool
 	hints func() []keyHint
+	// write takes text that no control of the form did, if the request has a
+	// place for it.
+	write func(input.Event) bool
 	leave func()
 }
 
@@ -53,7 +56,7 @@ func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisio
 		submit := keyHint{key: firstKey(p.keys, base.Submit), label: "submit", action: base.Submit}
 		leave := keyHint{key: firstKey(base.DefaultDialogKeys(), base.Close), label: p.leaving, action: base.Close}
 		return slices.Concat([]keyHint{submit}, config.hints(), []keyHint{leave})
-	}, func(action keymap.Action) {
+	}, nil, func(action keymap.Action) {
 		switch action {
 		case base.Submit:
 			config.form().Controller().Do(base.Submit)
@@ -85,10 +88,14 @@ func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisio
 			},
 			Handle: func(event scene.Event) scene.EventResult {
 				mouse, ok := event.Input().(input.Mouse)
-				if !ok || p.leaveReview != nil || mouse.Pos.Y >= s.area.Min.Y {
+				switch {
+				case !ok:
+					return event.Result(config.write != nil && config.write(event.Input()))
+				case p.leaveReview != nil || mouse.Pos.Y >= s.area.Min.Y:
 					return event.Result(false)
+				default:
+					return scrollFromMargin(event, p.shell.transcript.content)
 				}
-				return scrollFromMargin(event, p.shell.transcript.content)
 			},
 		},
 	})
@@ -119,10 +126,7 @@ func sheetFrame(padding int) kit.Frame { return kit.Frame{Padding: layout.Symmet
 // fitDecision sizes the open request for this terminal and returns the rows it
 // covers.
 func (p *interruptPrompts) fitDecision(width, height int) int {
-	space, below := image.Pt(width, height), hintHeight(width, height)
-	if below > 0 {
-		below += pageMargin(height)
-	}
+	space := image.Pt(width, height)
 	if p.leaveReview == nil {
 		width = p.shell.bounds(space).Dx()
 	}
@@ -139,7 +143,8 @@ func (p *interruptPrompts) fitDecision(width, height int) int {
 	default:
 		return 0
 	}
-	limit := min(height, max(decisionSheetMinRows, height*2/3)) - below
+	p.stack.request = sheet
+	limit := min(height, max(decisionSheetMinRows, height*2/3)) - belowComposer(space)
 	columns, rows, padding := width-sheetFrameColumns, limit-sheetFrameRows, rowGap(height)
 	if !fit(columns, rows-2*padding) {
 		padding = 0
@@ -148,13 +153,7 @@ func (p *interruptPrompts) fitDecision(width, height int) int {
 	if frame := sheetFrame(padding); frame.Padding != sheet.panel.Frame().Padding {
 		sheet.panel.SetFrame(frame)
 	}
-	area := layout.Placement{Anchor: layout.Bottom, Width: width, Height: min(limit, sheet.panel.HeightForWidth(width))}.
-		In(image.Pt(space.X, height-below))
-	var hints image.Rectangle
-	if below > 0 {
-		margin := textMargin(width)
-		hints = grid.Area(area.Min.X+margin, height-pageMargin(height)-1, width-2*margin, 1)
-	}
+	area, hints := inComposerPlace(space, width, min(limit, sheet.panel.HeightForWidth(width)))
 	if sheet.area != area || sheet.hints != hints {
 		sheet.area, sheet.hints = area, hints
 		sheet.Element().Invalidate()

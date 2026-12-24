@@ -59,9 +59,7 @@ func builtinCommands() []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "detach", Title: "remove an attachment", Arguments: extensions.Required("<name|number|all>")}, Run: func(a *app, value string) error { return a.composer.removeAttachment(value) }},
 			localCommand{Shortcut: manageAttachments, Descriptor: extensions.CommandDescriptor{Name: "attachments", Title: "inspect or remove files from the draft", Aliases: []string{"files"}}, Run: func(a *app, _ string) error { return a.showAttachments() }},
 			localCommand{Shortcut: stashPrompt, Descriptor: extensions.CommandDescriptor{Name: "stash", Title: "stash the current prompt and clear the composer"}, Available: availableWithDraft, Run: func(a *app, _ string) error { return a.composer.stashPrompt() }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stashes", Title: "search saved drafts and restore a copy"}, Run: func(a *app, _ string) error { a.showPromptStashes(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stash-apply", Title: "apply a prompt stash", Arguments: extensions.Required("<id>")}, Available: availableWithEmptyDraft, Run: func(a *app, id string) error { return a.composer.applyPromptStash(id) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stash-delete", Title: "delete a prompt stash", Arguments: extensions.Required("<id>")}, Run: func(a *app, id string) error { return a.composer.deletePromptStash(id) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stashes", Title: "restore or delete stashed drafts"}, Run: func(a *app, _ string) error { a.showPromptStashes(); return nil }},
 			localCommand{Shortcut: editPrompt, Descriptor: extensions.CommandDescriptor{Name: "editor", Title: "edit the current prompt in the configured external editor"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { return a.composer.editExternally() }},
 		),
 		commandGroup(commandCategoryRuntime,
@@ -79,12 +77,12 @@ func builtinCommands() []localCommand {
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-test", Title: "test a configured provider", Arguments: extensions.Required("<provider>")}, Run: func(a *app, provider string) error { return a.screens.modelConfig.TestConfiguredProvider(provider) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-config", Title: "configure provider endpoint and credentials", Arguments: extensions.Required("<provider>")}, Run: func(a *app, provider string) error { return a.screens.modelConfig.ConfigureProvider(provider) }},
-			localCommand{Shortcut: approvalMode, Descriptor: extensions.CommandDescriptor{Name: "approval", Title: "change the Runtime default or switch session Plan mode", Aliases: []string{"mode", "permissions", "permission"}, Arguments: extensions.Optional("[mode]")}, Run: func(a *app, name string) error { return a.screens.approvals.ChooseApprovalMode(name) }},
+			localCommand{Shortcut: approvalMode, Descriptor: extensions.CommandDescriptor{Name: "approval", Title: "change the default approval mode or enter Plan", Aliases: []string{"mode", "permissions", "permission"}, Arguments: extensions.Optional("[mode]")}, Run: func(a *app, name string) error { return a.screens.approvals.ChooseApprovalMode(name) }},
 			localCommand{StagesDraft: true, Descriptor: extensions.CommandDescriptor{Name: "plan", Title: "enter read-only Plan for this session and optionally send a task", Arguments: extensions.Optional("[task]")}, Available: requiresRuntimeFeature(protocol.FeaturePlan), Run: (*app).enterPlan},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "auto", Title: "switch the Runtime default to Auto-review or back to Safe"}, Run: func(a *app, _ string) error {
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "auto", Title: "make Auto-review the default approval mode, or Safe again"}, Run: func(a *app, _ string) error {
 				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeAuto)
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: string(alwaysApprove), Title: "switch the Runtime default to YOLO or back to Safe"}, Run: func(a *app, _ string) error {
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: string(alwaysApprove), Title: "make YOLO the default approval mode, or Safe again"}, Run: func(a *app, _ string) error {
 				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeYolo)
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "status", Title: "show errors, model and approvals"}, Run: func(a *app, _ string) error {
@@ -221,17 +219,6 @@ func availableWithDraft(a *app) extensions.CommandAvailability {
 	}
 	if !present {
 		return extensions.CommandUnavailable("the composer is empty")
-	}
-	return extensions.CommandAvailable()
-}
-
-func availableWithEmptyDraft(a *app) extensions.CommandAvailability {
-	present, err := a.pendingDraft()
-	if err != nil {
-		return extensions.CommandUnavailable(err.Error())
-	}
-	if present {
-		return extensions.CommandUnavailable("stash or clear the current draft first")
 	}
 	return extensions.CommandAvailable()
 }

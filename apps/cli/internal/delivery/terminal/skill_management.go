@@ -234,8 +234,7 @@ func (s *skillScreens) confirmSkillProposalDecision(decision protocol.SkillPropo
 	for _, section := range skillProposalsDocument([]protocol.SkillProposal{decision}).Sections {
 		content.WriteString(section.Title + "\n" + section.Text + "\n\n")
 	}
-	question := "Decide this exact revision · PgUp/PgDn scroll"
-	s.confirm(verdict.title()+" Skill proposal", question, verdict.confirmation(), content.String(), func() {
+	s.confirm(verdict.title()+" this Skill proposal?", verdict.confirmation(), strings.TrimSpace(content.String()), func() {
 		s.decideSkillProposal(decision, verdict)
 	})
 }

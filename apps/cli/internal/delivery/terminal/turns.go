@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -65,16 +64,17 @@ func (t *transcriptView) turns() []turnChoice {
 
 func (a *app) newTurnPicker() *pickerDialog[turnChoice] {
 	return newPickerDialog(pickerDialogConfig[turnChoice]{
-		stack: a.stack, theme: a.prompt.theme,
-		title: "Jump to turn", search: "search recent prompts",
-		where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
-		label:  func(turn turnChoice) string { return statusLineText(turn.source) },
-		detail: func(turn turnChoice) string { return compactRelativeAge(turn.at) },
-		preview: func(turn turnChoice, width int) kit.Stack {
-			return a.transcript.previewTurn(turn, width)
+		stack: a.stack, title: "Jump to turn", verb: always[turnChoice]("jump"),
+		pickerConfig: pickerConfig[turnChoice]{
+			placeholder: "search recent prompts",
+			label:       func(turn turnChoice) string { return statusLineText(turn.source) },
+			detail:      func(turn turnChoice) string { return compactRelativeAge(turn.at) },
+			preview: func(turn turnChoice, width int) kit.Stack {
+				return a.transcript.previewTurn(turn, width)
+			},
+			previewRows: turnPreviewRows,
+			choose:      func(turn turnChoice) { a.goToTurn(turn.origin) },
 		},
-		previewRows: turnPreviewRows,
-		choose:      func(turn turnChoice) { a.goToTurn(turn.origin) },
 	})
 }
 

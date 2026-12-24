@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -24,7 +23,7 @@ func (a *app) recordLatestFeedback(source protocol.Source, argument string) erro
 				a.message("record feedback failed: " + err.Error())
 				return
 			}
-			a.message("feedback recorded" + format.Separator + "assistant item " + shortIdentity(itemID))
+			a.message("feedback recorded")
 		},
 	) {
 		return feedbackOperation.busy()

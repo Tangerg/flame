@@ -3,6 +3,7 @@ package terminal
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -18,26 +19,32 @@ import (
 
 const queueButtonMinColumn = 8
 
-func (q *queueDrawer) Place(space image.Point) layout.Placement {
-	if space.X <= 0 || space.Y <= 0 {
-		return layout.Placement{}
-	}
-	overhead := q.box().Overhead().Y
-	innerRows := min(max(q.list.Len(), 1), queueDrawerVisibleRows)
+// place puts the drawer over the composer, down to its key hints.
+func (q *queueDrawer) place(space image.Point, width int) image.Rectangle {
+	frame, hints := inComposerPlace(space, width, min(q.rows(), space.Y))
+	area := image.Rect(0, frame.Min.Y, space.X, space.Y)
+	q.frame, q.hints = frame.Sub(area.Min), hints.Sub(area.Min)
+	return area
+}
+
+func (q *queueDrawer) rows() int {
+	rows := min(max(q.list.Len(), 1), queueDrawerVisibleRows)
 	if q.Editing() {
-		innerRows = queueEditorMaxRows
+		rows = queueEditorMaxRows
 	}
-	return layout.Placement{Anchor: layout.Bottom, Height: min(innerRows+overhead, space.Y)}
+	return rows + q.box().Overhead().Y
 }
 
 func (q *queueDrawer) box() kit.Box {
-	return kit.Box{Theme: q.theme, Frame: kit.Frame{
-		Padding: layout.Symmetric(0, 1),
-		Title:   q.title(), Footer: q.footer(), FooterAlign: layout.End,
-	}}
+	return kit.Box{Theme: quietFrame(q.theme), Frame: kit.Frame{Padding: layout.Symmetric(0, 1), Title: " " + q.title() + " "}}
 }
 
-func (q *queueDrawer) Draw(frame scene.Frame) { q.box().Draw(frame.View) }
+func (q *queueDrawer) draw(frame scene.Frame) {
+	frame.Fill(frame.Bounds(), grid.Style{})
+	box := q.box()
+	box.Theme.Border = box.Theme.Accent
+	box.Draw(frame.View.Sub(q.frame))
+}
 
 func (q *queueDrawer) title() string {
 	if q.Editing() {
@@ -54,55 +61,45 @@ func (q *queueDrawer) title() string {
 	return title
 }
 
-func (q *queueDrawer) footer() string {
-	if q.notice != "" {
-		return q.notice
-	}
+func (q *queueDrawer) keyHints() []keyHint {
 	keys := q.keys.list
-	var labels []string
-	add := func(label string, actions ...keymap.Action) {
-		var shortcuts []string
-		for _, action := range actions {
-			if key := firstKey(keys, action); key != "" {
-				shortcuts = append(shortcuts, key)
-			}
-		}
-		if len(shortcuts) > 0 {
-			labels = append(labels, strings.Join(shortcuts, "/")+" "+label)
-		}
-	}
 	if q.Editing() {
 		keys = q.keys.editor
-		add("save", sendPrompt)
-		add("newline", insertNewline)
-		add("send now", queueSend)
-		add("discard", base.Cancel)
-	} else {
-		add("edit", queueEdit)
-		add("send now", queueSend)
-		add("remove", queueRemove)
-		add("reorder", queueLater, queueEarlier)
-		add("close", base.Close)
 	}
-	return strings.Join(labels, " · ")
+	hint := func(action keymap.Action, label string) keyHint {
+		return keyHint{key: firstKey(keys, action), label: label, action: action}
+	}
+	if q.Editing() {
+		return []keyHint{
+			hint(sendPrompt, "save"), hint(insertNewline, "newline"), hint(queueSend, "send now"), hint(base.Cancel, "discard"),
+		}
+	}
+	reorder := hint(queueLater, "reorder")
+	reorder.key, reorder.action = joinKeys(reorder.key, firstKey(keys, queueEarlier)), ""
+	return []keyHint{
+		hint(queueEdit, "edit"), hint(queueSend, "send now"), hint(queueRemove, "remove"), reorder, hint(base.Close, "close"),
+	}
+}
+
+func joinKeys(keys ...string) string {
+	return strings.Join(slices.DeleteFunc(keys, func(key string) bool { return key == "" }), "/")
 }
 
 func (q *queueDrawer) drawEntry(view base.RowView, row base.Row[authoring.QueueEntry]) {
 	width, _ := view.Size()
 	hovered := view.Hovered()
 	style := view.Band(row.Selected || hovered)
-	marker := " "
 	if row.Selected {
-		marker = q.theme.Glyphs.Marker
+		view.Text(0, 0, q.theme.Glyphs.Marker, style.Merge(q.theme.Accent))
 	}
-	prefix := fmt.Sprintf("%s %d. ", marker, row.At+1)
+	number := fmt.Sprintf("%d. ", row.At+1)
 	right := width
 	// The keys are in the footer. A pointer over the row gets its buttons.
 	if width >= 40 && (hovered || view.Pressed()) {
 		right = q.drawActions(view, right, style)
 	}
-	view.Text(0, 0, prefix, style.Merge(q.theme.Muted))
-	left := text.Width(prefix)
+	left := previewInset(q.theme.Glyphs)
+	left += view.Text(left, 0, number, style.Merge(q.theme.Muted))
 	kit.Split{
 		Start: text.Of(cleanQueueText(queueEntryLabel(row.Item)), style), End: text.Of(queueEntryRest(row.Item), style.Merge(q.theme.Muted)),
 		Gap: 2, Ellipsis: q.theme.Glyphs.Ellipsis,

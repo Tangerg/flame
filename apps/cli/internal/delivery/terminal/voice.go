@@ -9,15 +9,23 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/dictation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
+const (
+	finishVoice keymap.Action = "finish-voice"
+	// voiceRows hold the state and the end of the recognized text.
+	voiceRows = 4
+)
+
 type voiceCapture struct {
-	dialog  *base.Dialog
+	dialog  *dialogFrame
 	finish  chan struct{}
 	started time.Time
 	preview string
@@ -53,37 +61,26 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func
 	finish := make(chan struct{})
 	v := &voiceCapture{finish: finish}
 	content := scene.NewElement(scene.ElementConfig{
-		Focusable: func() bool { return true },
-		Handle: func(event scene.Event) scene.EventResult {
-			if key, ok := event.Input().(input.Key); ok && key.Transition == input.Press {
-				switch {
-				case key.Is(input.Esc, 0):
-					v.dialog.Dismiss()
-				case key.Is(input.Enter, 0):
-					v.stop()
-				}
-				return scene.EventResult{Consumed: true}
+		Focusable: func() bool { return true }, Measure: layout.MeasureRows(func(int) int { return voiceRows }),
+		Handle: onKey(func(key input.Key) bool {
+			if key.Is(input.Enter, 0) {
+				v.stop()
 			}
-			return scene.EventResult{}
-		},
-		Paint: func(frame scene.Frame) {
-			v.draw(frame, a.prompt.theme, firstKey(a.keys.application, voiceInput))
-		},
+			return !key.Is(input.Esc, 0)
+		}),
+		Paint: func(frame scene.Frame) { v.draw(frame.View, a.prompt.theme) },
 	})
 	var stopClock func()
-	v.dialog = a.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title: "Voice input", Content: content,
-			Dismissed: func() {
-				if stopClock != nil {
-					stopClock()
-				}
-				a.operations.Cancel(voiceOperation)
-				a.voice = nil
-			},
+	v.dialog = a.stack.dialog(dialogConfig{
+		title: "Voice input", content: content, columns: compactDialogColumns, rows: dialogRows, fitted: true,
+		hints: v.hints, act: func(keymap.Action) { v.stop() }, leave: "discard",
+		dismissed: func() {
+			if stopClock != nil {
+				stopClock()
+			}
+			a.operations.Cancel(voiceOperation)
+			a.voice = nil
 		},
-		Scope: a.prompt.theme.Scope(),
-		Where: layout.Placement{Width: compactDialogWidth, Height: 7},
 	})
 	a.voice = v
 	v.dialog.Show()
@@ -123,37 +120,32 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func
 	return nil
 }
 
-func (v *voiceCapture) draw(frame scene.Frame, theme kit.Theme, key string) {
-	width, height := frame.Size()
-	if width <= 0 || height <= 0 {
-		return
+func (v *voiceCapture) listening() bool { return v.finish != nil && !v.started.IsZero() }
+
+func (v *voiceCapture) hints() []keyHint {
+	if !v.listening() {
+		return nil
 	}
-	state := "Starting voice input…"
-	hint := "esc discard"
+	return []keyHint{{key: input.Chord{Code: input.Enter}.String(), label: "insert", action: finishVoice}}
+}
+
+func (v *voiceCapture) draw(view grid.View, theme kit.Theme) {
+	state := "Starting…"
 	switch {
 	case v.finish == nil:
-		state = "Finishing transcription…"
-	case !v.started.IsZero():
+		state = "Finishing the transcription…"
+	case v.listening():
 		seconds := int(time.Since(v.started).Seconds())
 		state = fmt.Sprintf("Listening  %d:%02d", seconds/60, seconds%60)
-		hint = "enter insert   " + hint
-		if key != "" {
-			hint = key + " finish   " + hint
-		}
 	}
-	frame.Text(0, 0, state, theme.Accent)
-	if height > 1 {
-		frame.Text(0, height-1, hint, theme.Subtle)
-	}
-	if height < 3 {
-		return
-	}
+	view.Text(0, 0, state, theme.Accent)
 	if v.preview == "" {
-		frame.Text(0, 1, "Text goes into your draft for review.", theme.Muted)
+		view.Text(0, 1, "The text goes into your draft.", theme.Subtle)
 		return
 	}
+	width, height := view.Size()
 	lines := text.Of(v.preview, theme.Text).Wrap(width)
-	for i, line := range lines[max(0, len(lines)-height+2):] {
-		line.Draw(frame.View, 0, i+1)
+	for i, line := range lines[max(0, len(lines)-height+1):] {
+		line.Draw(view, 0, i+1)
 	}
 }

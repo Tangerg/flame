@@ -20,7 +20,7 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 		"shortcuts": func(string) error {
 			b.pane.focusOverview()
 			d.help = true
-			b.pane.Element().Invalidate()
+			b.pane.group.Element().Invalidate()
 			return nil
 		},
 		"new":       func(string) error { d.dispatchIn(d.workspace); return nil },

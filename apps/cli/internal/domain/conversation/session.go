@@ -17,19 +17,21 @@ import (
 )
 
 type Session struct {
-	Start                protocol.Action
-	HistoryID            string
-	LastRootID           string
-	ID                   string
-	Title                string
-	Status               protocol.SessionStatus
-	LastRootOutcome      runoutcome.Kind
-	Provider             string
-	Model                string
-	ReasoningEffort      string
-	Workspace            workspace.Workspace
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	Start           protocol.Action
+	HistoryID       string
+	LastRootID      string
+	ID              string
+	Title           string
+	Status          protocol.SessionStatus
+	LastRootOutcome runoutcome.Kind
+	Provider        string
+	Model           string
+	ReasoningEffort string
+	Workspace       workspace.Workspace
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	// LastActivityAt orders the catalog. A Run moves it and leaves UpdatedAt alone.
+	LastActivityAt       time.Time
 	DefaultsVersion      string
 	DefaultMaxModelCalls int64
 	PreferencesVersion   string
@@ -52,7 +54,7 @@ func (s Session) Equal(other Session) bool {
 		s.LastRootOutcome == other.LastRootOutcome &&
 		s.Provider == other.Provider && s.Model == other.Model && s.ReasoningEffort == other.ReasoningEffort &&
 		s.Workspace == other.Workspace &&
-		s.CreatedAt.Equal(other.CreatedAt) && s.UpdatedAt.Equal(other.UpdatedAt) &&
+		s.CreatedAt.Equal(other.CreatedAt) && s.UpdatedAt.Equal(other.UpdatedAt) && s.LastActivityAt.Equal(other.LastActivityAt) &&
 		s.DefaultsVersion == other.DefaultsVersion && s.DefaultMaxModelCalls == other.DefaultMaxModelCalls &&
 		s.PreferencesVersion == other.PreferencesVersion && s.Favorite == other.Favorite && s.Version == other.Version
 }
@@ -89,8 +91,6 @@ func (m ModelRef) Validate() error {
 	}
 	return nil
 }
-
-func (m ModelRef) String() string { return m.Provider + modelRefSeparator + m.Model }
 
 type SessionQuery struct {
 	Cursor    string

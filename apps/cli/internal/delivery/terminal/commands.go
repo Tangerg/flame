@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 )
 
 type registeredCommand struct {
+	order     int
 	shortcut  string
 	category  string
 	arguments extensions.Arguments
@@ -33,7 +35,8 @@ func (r registeredCommand) availability(host *app) (availability extensions.Comm
 }
 
 type commandCatalog struct {
-	index base.Commands[registeredCommand]
+	index  base.Commands[registeredCommand]
+	recent []string
 }
 
 func (c *commandCatalog) add(owner string, descriptor extensions.CommandDescriptor, shortcut string, run func(string, func()), evaluate func(*app) extensions.CommandAvailability) error {
@@ -45,7 +48,7 @@ func (c *commandCatalog) add(owner string, descriptor extensions.CommandDescript
 	c.index.Add(base.Command{
 		Name: descriptor.Name, Title: descriptor.Title, Aliases: descriptor.Aliases,
 	}, registeredCommand{
-		shortcut: shortcut, category: descriptor.CategoryLabel(), arguments: descriptor.Arguments, run: run, evaluate: evaluate,
+		order: c.index.Len(), shortcut: shortcut, category: descriptor.CategoryLabel(), arguments: descriptor.Arguments, run: run, evaluate: evaluate,
 	})
 	return nil
 }
@@ -55,8 +58,55 @@ func (c *commandCatalog) lookup(identity string) (base.Command, bool) {
 	return command, found
 }
 
+const recentCommands = 3
+
 func (c *commandCatalog) used(name string) {
 	c.index.Used(name)
+	c.recent = slices.DeleteFunc(c.recent, func(recent string) bool { return recent == name })
+	c.recent = slices.Insert(c.recent, 0, name)
+	c.recent = c.recent[:min(len(c.recent), recentCommands)]
+}
+
+// grouped lists the commands used last and then all of them by category, in the
+// order in which they were registered. An entry without a command is a heading.
+func (c *commandCatalog) grouped(host *app) []base.Candidate {
+	var rows []base.Candidate
+	group := func(title string, names []string) {
+		if len(names) == 0 {
+			return
+		}
+		if len(rows) > 0 {
+			rows = append(rows, base.Candidate{})
+		}
+		rows = append(rows, base.Candidate{Label: title})
+		for _, name := range names {
+			command, registered, _ := c.index.Lookup(name)
+			rows = append(rows, base.Candidate{
+				Text: name, Label: commandPrefix + name, Detail: commandDetail(command, registered.availability(host)),
+			})
+		}
+	}
+	group("Recent", slices.DeleteFunc(slices.Clone(c.recent), func(name string) bool {
+		_, found := c.lookup(name)
+		return !found
+	}))
+	commands := c.index.Find("")
+	slices.SortFunc(commands, func(left, right base.CommandMatch[registeredCommand]) int {
+		return cmp.Compare(left.Value.order, right.Value.order)
+	})
+	var categories []string
+	names := make(map[string][]string)
+	for _, command := range commands {
+		category := command.Value.category
+		if names[category] == nil {
+			categories = append(categories, category)
+		}
+		names[category] = append(names[category], command.Command.Name)
+	}
+	for _, category := range categories {
+		group(category, names[category])
+	}
+	return rows
 }
 
 func (c *commandCatalog) category(name string) string {

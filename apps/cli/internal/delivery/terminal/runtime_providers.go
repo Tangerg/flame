@@ -9,16 +9,13 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type modelConfigScreens struct {
 	screenHost
 	service        ModelConfiguration
-	providerDialog *base.Dialog
+	providerDialog *dialogFrame
 }
 
 func (m *modelConfigScreens) TestConfiguredProvider(providerID string) error {
@@ -78,12 +75,7 @@ func (m *modelConfigScreens) ConfigureProvider(providerID string) error {
 
 func (m *modelConfigScreens) openProviderConfig(provider protocol.Provider) {
 	endpoint, key := m.providerEndpointFields(provider), m.providerKeyFields(provider)
-	form := kit.FormConfig{
-		Behavior: base.FormConfig{Fields: append(endpoint.fields, key.fields...)},
-		Scope:    m.theme.Scope(),
-		Hints:    []keymap.Action{base.Submit, base.Cancel},
-	}
-	var dialog *base.Dialog
+	var dialog *dialogFrame
 	clearKey := func() { key.value.Session().Reset("") }
 	dismiss := func() {
 		clearKey()
@@ -92,37 +84,29 @@ func (m *modelConfigScreens) openProviderConfig(provider protocol.Provider) {
 			m.providerDialog = nil
 		}
 	}
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if m.providerDialog != dialog {
-			clearKey()
-			return scene.Unchanged, nil
-		}
-		update, err := providerUpdate(provider, endpoint.change.Value(), endpoint.value.Text(), key.change.Value(), key.value.Text())
-		if err != nil {
-			return scene.Unchanged, fmt.Errorf("provider form: %w", err)
-		}
-		dismiss()
-		if update.BaseURL.IsZero() && update.Credential == nil && update.Enabled == nil {
-			m.message("provider configuration unchanged")
-			return scene.Unchanged, nil
-		}
-		m.updateProvider(update)
-		return scene.Applied, nil
-	}
-
 	title := "Configure provider · " + provider.ID
 	if provider.Profile == nil {
 		title += " · unavailable"
 	}
-	dressed := kit.NewForm(form)
-	dialog = m.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   title,
-			Content: dressed.Element(), CloseRequest: dismiss,
-		},
-		Scope: m.theme.Scope(),
-		Where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		Fit:   true,
+	dialog = m.stack.form(formDialogConfig{
+		title: title, submit: "save", leave: "cancel", closeRequest: dismiss,
+		FormConfig: base.FormConfig{Fields: append(endpoint.fields, key.fields...), Gap: formGap, Submit: func(base.SubmissionID) (scene.ActionState, error) {
+			if m.providerDialog != dialog {
+				clearKey()
+				return scene.Unchanged, nil
+			}
+			update, err := providerUpdate(provider, endpoint.change.Value(), endpoint.value.Text(), key.change.Value(), key.value.Text())
+			if err != nil {
+				return scene.Unchanged, fmt.Errorf("provider form: %w", err)
+			}
+			dismiss()
+			if update.BaseURL.IsZero() && update.Credential == nil && update.Enabled == nil {
+				m.message("provider configuration unchanged")
+				return scene.Unchanged, nil
+			}
+			m.updateProvider(update)
+			return scene.Applied, nil
+		}},
 	})
 	m.providerDialog = dialog
 	dialog.Show()
@@ -135,8 +119,8 @@ type providerFields struct {
 	fields []*base.Field
 }
 
-func newProviderFields(label string, options []base.Option[formChange], initial formChange, valueLabel string, value base.EditorConfig, check func(string) error) providerFields {
-	change := base.NewSelect(base.SelectConfig[formChange]{Initial: initial, OptionsConfig: base.OptionsConfig[formChange]{Items: options}})
+func (m *modelConfigScreens) newProviderFields(label string, options []base.Option[formChange], initial formChange, valueLabel string, value base.EditorConfig, check func(string) error) providerFields {
+	change := base.NewSelect(base.SelectConfig[formChange]{Initial: initial, OptionsConfig: base.OptionsConfig[formChange]{Items: options, Row: drawOption[formChange](m.theme)}})
 	editor, field := lineField(valueLabel, value, func(value string) error {
 		if !change.Value().SetsValue() {
 			return nil
@@ -170,7 +154,7 @@ func (m *modelConfigScreens) providerEndpointFields(provider protocol.Provider) 
 		options = append(options, base.Option[formChange]{Label: "Clear endpoint", Value: formChangeClear})
 	}
 	value := base.EditorConfig{Placeholder: policy.Example, Initial: baseURL, Clipboard: m.clipboard}
-	return newProviderFields("Endpoint change", options, baseMode, providerEndpointLabel(policy, baseURL), value, func(value string) error {
+	return m.newProviderFields("Endpoint change", options, baseMode, providerEndpointLabel(policy, baseURL), value, func(value string) error {
 		if err := requiredText(value); err != nil {
 			return err
 		}
@@ -195,7 +179,7 @@ func (m *modelConfigScreens) providerKeyFields(provider protocol.Provider) provi
 	if provider.Credential.Configured {
 		value.Placeholder = "configured · " + string(provider.CredentialSource)
 	}
-	return newProviderFields("API key change", keyOptions, formChangeKeep, "New API key", value, requiredText)
+	return m.newProviderFields("API key change", keyOptions, formChangeKeep, "New API key", value, requiredText)
 }
 
 func providerEndpointLabel(policy flamemodel.EndpointPolicy, value string) string {

@@ -171,7 +171,7 @@ func (m *mcpScreens) PrepareDeleteMCPServer(argument string) error {
 	return m.loadEditableMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
 		target := mcp.Target(server)
 		label := mcp.ServerLabel(server)
-		m.confirm("Delete MCP server", "Delete "+label+" and its live connection?", "Delete permanently", "", func() {
+		m.confirm("Delete this MCP server and its live connection?", "Delete permanently", label, func() {
 			m.runMCPAck("deleting MCP server "+label, func(ctx context.Context) error {
 				return m.service.DeleteServer(ctx, target)
 			})

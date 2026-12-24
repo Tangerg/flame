@@ -36,6 +36,8 @@ type queueEditorConfig struct {
 	theme   kit.Theme
 	keys    queueKeys
 	clip    program.Clipboard
+	// columns are those of the composer.
+	columns func(image.Point) int
 }
 
 func newQueueEditor(cfg queueEditorConfig) *queueEditor {
@@ -52,7 +54,7 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 	q.dialog = base.NewDialog(base.DialogConfig{
 		Layers: cfg.stack.Layers, Title: "Queue",
 		Content: cfg.stack.layer(q.drawer.Element()),
-		Place:   func(space image.Point) image.Rectangle { return q.drawer.Place(space).In(space) },
+		Place:   func(space image.Point) image.Rectangle { return q.drawer.place(space, cfg.columns(space)) },
 		CloseRequest: func() {
 			if q.drawer.Editing() {
 				q.drawer.cancelEdit()
@@ -67,6 +69,14 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		},
 	})
 	return q
+}
+
+// rows is the height of the open drawer.
+func (q *queueEditor) rows() int {
+	if !q.dialog.Open() {
+		return 0
+	}
+	return q.drawer.rows()
 }
 
 func (q *queueEditor) sync() authoring.QueueSnapshot {

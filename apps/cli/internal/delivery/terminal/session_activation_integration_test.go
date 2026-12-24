@@ -69,8 +69,8 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}
-	host.Shows(t, "loaded sessions")
-	openSessionByTitle(t, host, title, "Loading activity…")
+	host.Shows(t, "search sessions")
+	openSessionByTitle(t, host, title)
 	awaitSessionRead(t, ctx, captured, "destination snapshot")
 	if !host.Press(input.End) || !host.Type(edit) {
 		t.Fatal("terminal refused edits during navigation")

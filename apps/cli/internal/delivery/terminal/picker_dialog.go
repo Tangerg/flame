@@ -1,66 +1,83 @@
 package terminal
 
 import (
-	"context"
-
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type pickerDialog[T any] struct {
 	picker *picker[T]
-	dialog *base.Dialog
+	dialog *dialogFrame
 }
 
 type pickerDialogConfig[T any] struct {
-	stack       *workspaceScene
-	theme       kit.Theme
-	title       string
-	search      string
-	source      func(context.Context, string, func(base.Matches[T]))
-	key         func(T) string
-	where       layout.Placement
-	footer      scene.Element
-	label       func(T) string
-	detail      func(T) string
-	preview     func(T, int) kit.Stack
-	previewRows int
-	choose      func(T)
-	// keys run do before the search field reads them.
+	pickerConfig[T]
+	stack *workspaceScene
+	title string
+	// verb says what choosing does.
+	verb func(T) string
+	// hints name the keys that run do before the search field reads them.
+	hints     func() []keyHint
 	keys      *keymap.Map
 	do        func(keymap.Action) bool
 	dismissed func()
 }
 
-func newPickerDialog[T any](cfg pickerDialogConfig[T]) *pickerDialog[T] {
+func newPickerDialog[T any](config pickerDialogConfig[T]) *pickerDialog[T] {
 	d := &pickerDialog[T]{}
-	d.picker = newPicker(cfg.theme, pickerConfig[T]{
-		footer:      cfg.footer,
-		placeholder: cfg.search, source: cfg.source, key: cfg.key, label: cfg.label, detail: cfg.detail,
-		preview: cfg.preview, previewRows: cfg.previewRows,
-		choose: func(item T) {
-			if !d.dialog.Open() {
-				return
-			}
+	choose := config.choose
+	config.choose = func(item T) {
+		if d.dialog.Open() {
 			d.dialog.Dismiss()
-			cfg.choose(item)
-		},
-	})
-	content := d.picker.Element()
-	if cfg.keys != nil {
-		content = base.NewShortcuts(base.ShortcutsConfig{Content: content, Keys: cfg.keys, Do: cfg.do, First: true}).Element()
+			choose(item)
+		}
 	}
-	d.dialog = cfg.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{Title: cfg.title, Content: content, Dismissed: cfg.dismissed},
-		Scope:    cfg.theme.Scope(),
-		Where:    cfg.where,
-		Fit:      cfg.source == nil,
+	d.picker = newPicker(config.stack.theme, config.pickerConfig)
+	content := d.picker.Element()
+	if config.keys != nil {
+		content = base.NewShortcuts(base.ShortcutsConfig{Content: content, Keys: config.keys, Do: config.do, First: true}).Element()
+	}
+	d.dialog = config.stack.dialog(dialogConfig{
+		title: config.title, content: content, columns: dialogColumns, rows: dialogRows, fitted: config.source == nil,
+		hints: func() []keyHint {
+			hints := d.picker.hints(config.verb)
+			if config.hints != nil {
+				hints = append(hints, config.hints()...)
+			}
+			return hints
+		},
+		act: func(action keymap.Action) {
+			if !d.picker.activate(action) {
+				config.do(action)
+			}
+		},
+		note: d.picker.position, passing: true, dismissed: config.dismissed,
 	})
 	return d
 }
+
+// hints name the key that chooses, while there is a choice.
+func (p *picker[T]) hints(verb func(T) string) []keyHint {
+	item, ok := p.List().Current()
+	if !ok {
+		return nil
+	}
+	return []keyHint{{key: firstKey(pickerKeys(), base.Activate), label: verb(item), action: base.Activate}}
+}
+
+// activate chooses what the screen shows as current.
+func (p *picker[T]) activate(action keymap.Action) bool {
+	if action != base.Activate {
+		return false
+	}
+	if _, shown := p.List().PresentedCurrent(); shown {
+		p.List().Do(action)
+	}
+	return true
+}
+
+// always is the verb of choices that all do the same.
+func always[T any](verb string) func(T) string { return func(T) string { return verb } }
 
 func (d *pickerDialog[T]) show(items []T) {
 	d.picker.List().SetItems(items)
@@ -70,5 +87,6 @@ func (d *pickerDialog[T]) show(items []T) {
 // search opens a dialog whose source finds the items.
 func (d *pickerDialog[T]) search() {
 	d.picker.Reset()
+	d.dialog.tell("")
 	d.dialog.Show()
 }

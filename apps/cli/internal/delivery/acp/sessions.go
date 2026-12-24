@@ -38,7 +38,7 @@ func (a *agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp
 	for _, session := range page.Items {
 		info := acp.SessionInfo{
 			SessionID: acp.SessionID(session.ID), Cwd: session.Workspace.Path,
-			UpdatedAt: acp.OptValue(session.UpdatedAt.Format(time.RFC3339Nano)),
+			UpdatedAt: acp.OptValue(session.LastActivityAt.Format(time.RFC3339Nano)),
 		}
 		if session.Title != "" {
 			info.Title = acp.OptValue(session.Title)

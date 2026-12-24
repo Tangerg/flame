@@ -13,8 +13,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
 // Only queues submitted from this terminal are eligible to advance without
@@ -80,7 +78,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 		b.catalogNotice("dispatching new agent")
 		b.startAgentTurn(id)
 	} else {
-		b.catalogNotice("reply queued · " + shortIdentity(id))
+		b.catalogNotice("reply queued")
 		b.checkAgentQueue(id)
 	}
 	return nil
@@ -185,7 +183,7 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 				b.pane.showOpening(opened.SessionID, command.Message)
 			}
 		}
-		b.catalogNotice(label + " · " + shortIdentity(opened.SessionID))
+		b.catalogNotice(label)
 		b.refreshOpenCatalog()
 		if _, more := queue.Head(id); more {
 			b.checkAgentQueue(id)
@@ -206,11 +204,11 @@ func (b *sessionBrowser) attachAfterSend(id string, delivery *agentDelivery) {
 
 func (b *sessionBrowser) pauseDelivery(id string, err error) {
 	delete(b.deliveries, id)
-	action := "open session to review"
+	notice := "could not send the reply, open the session to review: %v"
 	if head, found := b.workbench.Queue().Head(id); found && head.Command.Opening != nil {
-		action = "ctrl+y to review"
+		notice = "could not start the agent, ctrl+y to review: %v"
 	}
-	b.catalogNotice(fmt.Sprintf("%s · %s · %v", shortIdentity(id), action, err))
+	b.catalogNotice(fmt.Sprintf(notice, err))
 }
 
 func (b *sessionBrowser) checkAgentTransfer(id string) error {
@@ -232,7 +230,7 @@ func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 		if err != nil {
 			b.catalogNotice("could not stop run · " + err.Error())
 		} else {
-			b.catalogNotice(status + " · " + shortIdentity(runID))
+			b.catalogNotice(status)
 		}
 		b.refreshOpenCatalog()
 	}) {
@@ -258,32 +256,32 @@ func (a *app) reviewAgentOpenings() {
 		return strings.Compare(left.Command.QueueKey(), right.Command.QueueKey())
 	})
 	b.openings = newPickerDialog(pickerDialogConfig[workbench.PendingRun]{
-		stack: b.stack, theme: b.theme, title: "Pending new agents", search: "search prompts",
-		where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
-		label: func(head workbench.PendingRun) string {
-			return shortIdentity(head.Command.QueueKey()) + " · " + statusLineText(promptSummary(head.Command.Message))
-		},
-		detail: func(head workbench.PendingRun) string { return head.Command.Opening.Workspace },
-		choose: func(head workbench.PendingRun) {
-			command := head.Command
-			id := command.QueueKey()
-			content := command.Opening.Workspace + "\n\n" + command.Message.Text
-			if len(command.Message.Attachments) != 0 {
-				content += "\n\n" + strings.Join(attachmentLines(command.Message), "\n")
-			}
-			a.confirm.ask("Pending agent", "Retry the original prompt?", "Retry", content, func() {
-				current, ok := a.queue.Head(id)
-				if !ok || current.Command.CommandID != command.CommandID || b.deliveries[id] != nil {
-					b.catalogNotice("pending agent changed")
-					return
+		stack: b.stack, title: "Pending new agents", verb: always[workbench.PendingRun]("review"),
+		pickerConfig: pickerConfig[workbench.PendingRun]{
+			placeholder: "search prompts",
+			label:       func(head workbench.PendingRun) string { return statusLineText(promptSummary(head.Command.Message)) },
+			detail:      func(head workbench.PendingRun) string { return workspaceName(head.Command.Opening.Workspace) },
+			choose: func(head workbench.PendingRun) {
+				command := head.Command
+				id := command.QueueKey()
+				content := command.Opening.Workspace + "\n\n" + command.Message.Text
+				if len(command.Message.Attachments) != 0 {
+					content += "\n\n" + strings.Join(attachmentLines(command.Message), "\n")
 				}
-				b.deliveries[id] = &agentDelivery{slot: exclusiveSlot("agent dispatch")}
-				if current.Dispatch != nil {
-					b.deliverAgentTurn(current)
-				} else {
-					b.startAgentTurn(id)
-				}
-			})
+				a.confirm.ask("Send the original prompt again?", "Retry", content, func() {
+					current, ok := a.queue.Head(id)
+					if !ok || current.Command.CommandID != command.CommandID || b.deliveries[id] != nil {
+						b.catalogNotice("pending agent changed")
+						return
+					}
+					b.deliveries[id] = &agentDelivery{slot: exclusiveSlot("agent dispatch")}
+					if current.Dispatch != nil {
+						b.deliverAgentTurn(current)
+					} else {
+						b.startAgentTurn(id)
+					}
+				})
+			},
 		},
 	})
 	b.openings.show(items)

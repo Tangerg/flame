@@ -19,10 +19,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/timezone"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const (
@@ -38,7 +35,7 @@ type pluginScreens struct {
 	viewsChanged func()
 	views        []pluginview.View
 	open         *openPluginView
-	dialog       *base.Dialog
+	dialog       *dialogFrame
 }
 
 type openPluginView struct {
@@ -413,7 +410,7 @@ func (p *pluginScreens) preparePluginViewAction(view pluginview.View, here plugi
 		if key != "" {
 			subject += " " + key
 		}
-		p.confirm(action.Title, action.Title+" "+subject+"?", action.Title, "", func() {
+		p.confirm(action.Title+"?", action.Title, subject, func() {
 			p.runPluginViewAction(view, here, action, row, key, form)
 		})
 	}
@@ -500,7 +497,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 				options = []string{"true", "false"}
 			}
 			choice := base.NewSelect(base.SelectConfig[string]{Initial: field.Initial, OptionsConfig: base.OptionsConfig[string]{
-				Items: base.Options(options...), MaxRows: pluginChoiceRows,
+				Items: base.Options(options...), MaxRows: pluginChoiceRows, Row: drawOption[string](p.theme),
 			}})
 			values[field.Path] = choice.Value
 			controls = append(controls, base.NewField(base.FieldConfig{Label: field.Title, Control: choice}))
@@ -510,49 +507,34 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 			controls = append(controls, control)
 		}
 	}
-	form := kit.FormConfig{
-		Behavior: base.FormConfig{
-			Fields: controls,
-		},
-		Scope: p.theme.Scope(),
-		Hints: []keymap.Action{base.Submit, base.Cancel},
+	title := action.Title + format.Separator + view.Title
+	if key != "" {
+		title += format.Separator + key
 	}
-	var dialog *base.Dialog
+	var dialog *dialogFrame
 	dismiss := func() {
 		if p.dialog == dialog {
 			dialog.Dismiss()
 			p.dialog = nil
 		}
 	}
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if p.dialog != dialog || !p.session.context.current(generation) {
-			return scene.Unchanged, nil
-		}
-		if err := p.requireFreeAction(view, action, key); err != nil {
-			return scene.Unchanged, err
-		}
-		entered := make(map[string]string, len(values))
-		for path, value := range values {
-			entered[path] = value()
-		}
-		dismiss()
-		submit(entered)
-		return scene.Applied, nil
-	}
-
-	body := kit.NewForm(form)
-	title := action.Title + format.Separator + view.Title
-	if key != "" {
-		title += format.Separator + key
-	}
-	dialog = p.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   title,
-			Content: body.Element(), CloseRequest: dismiss,
-		},
-		Scope: p.theme.Scope(),
-		Where: layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
-		Fit:   true,
+	dialog = p.stack.form(formDialogConfig{
+		title: title, submit: "submit", leave: "cancel", closeRequest: dismiss,
+		FormConfig: base.FormConfig{Fields: controls, Gap: formGap, Submit: func(base.SubmissionID) (scene.ActionState, error) {
+			if p.dialog != dialog || !p.session.context.current(generation) {
+				return scene.Unchanged, nil
+			}
+			if err := p.requireFreeAction(view, action, key); err != nil {
+				return scene.Unchanged, err
+			}
+			entered := make(map[string]string, len(values))
+			for path, value := range values {
+				entered[path] = value()
+			}
+			dismiss()
+			submit(entered)
+			return scene.Applied, nil
+		}},
 	})
 	p.dialog = dialog
 	dialog.Show()

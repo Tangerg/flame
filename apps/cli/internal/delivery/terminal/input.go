@@ -102,7 +102,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			a.screens.approvals.rules.dialog.Dismiss()
 			return true
 		case a.prompts.approvalEditor != nil:
-			a.prompts.dismissApprovalEditor()
+			a.prompts.approvalEditor.close()
 			return true
 		case a.shellPicker.dialog.Foreground():
 			a.shellPicker.dialog.Dismiss()

@@ -67,6 +67,8 @@ type shellView struct {
 	prompt     *promptView
 	sidebar    sidebarMode
 	covered    int
+	// drawer is the height of a list that stands in for the composer.
+	drawer int
 }
 
 type sidebarMode uint8
@@ -265,6 +267,27 @@ func hintHeight(width, height int) int {
 	return rowGap(height) + 1
 }
 
+// belowComposer is what the terminal keeps under the composer's frame.
+func belowComposer(space image.Point) int {
+	rows := hintHeight(space.X, space.Y)
+	if rows > 0 {
+		rows += pageMargin(space.Y)
+	}
+	return rows
+}
+
+// inComposerPlace returns a frame of so many rows that ends where the
+// composer's does, and the row of its keys.
+func inComposerPlace(space image.Point, width, rows int) (frame, keys image.Rectangle) {
+	below := belowComposer(space)
+	frame = layout.Placement{Anchor: layout.Bottom, Width: width, Height: rows}.In(image.Pt(space.X, space.Y-below))
+	if below > 0 {
+		margin := textMargin(width)
+		keys = grid.Area(frame.Min.X+margin, space.Y-pageMargin(space.Y)-1, width-2*margin, 1)
+	}
+	return frame, keys
+}
+
 // Constrain the whole workbench so the editor, search and reading column share
 // their margins.
 func (s *shellView) bounds(space image.Point) image.Rectangle {
@@ -285,10 +308,11 @@ func (s *shellView) reflowDraft(width, height int) {
 	}
 }
 
-// cover ends the conversation above a request that takes the composer's place.
-func (s *shellView) cover(rows int) {
-	if s.covered != rows {
-		s.covered = rows
+// cover ends the conversation above a request that takes the composer's place,
+// and keeps the status above a drawer.
+func (s *shellView) cover(request, drawer int) {
+	if s.covered != request || s.drawer != drawer {
+		s.covered, s.drawer = request, drawer
 		s.Invalidate()
 	}
 }
@@ -319,7 +343,9 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	headerRows, queueRows, planRows := 0, 0, 0
 	if !density.hidesOptionalPanes() {
 		headerRows = items[header].Element.Measure(layout.Down, inner)
-		queueRows = items[queue].Element.Measure(layout.Down, inner)
+		if s.drawer == 0 {
+			queueRows = items[queue].Element.Measure(layout.Down, inner)
+		}
 		if !wide {
 			planRows = items[plan].Element.Measure(layout.Down, inner)
 		}
@@ -353,13 +379,18 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		queueRows, planRows, statusRows, hintRows = 0, 0, 0, 0
 	}
 	budget := space.Y - headerRows - queueRows - statusRows - hintRows - textGap - 2*gap - chatGap - conversationMinRows
-	planRows = max(0, min(planRows, budget-promptPaneMinRows))
-	editor := layout.Fixed(1)
-	if finding {
+	planRows = max(0, min(planRows, budget-max(promptPaneMinRows, s.drawer)))
+	var editor layout.Sizing
+	switch {
+	case finding:
 		editor = layout.Fixed(findBarHeight)
-	} else if covered > 0 {
+	case covered > 0:
 		editor = layout.Fixed(covered - gap)
-	} else if !density.usesMinimalPrompt() {
+	case density.usesMinimalPrompt():
+		editor = layout.Fixed(1)
+	case s.drawer > 0:
+		editor = layout.Fixed(s.drawer)
+	default:
 		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
 	}
 	slots := []layout.Slot{

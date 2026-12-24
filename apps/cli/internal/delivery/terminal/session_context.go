@@ -53,7 +53,6 @@ func (a *app) dismissModals() {
 	a.prompts.dismiss()
 	a.confirm.dismiss()
 	a.reader.dismiss()
-	a.contextEditors.dismiss()
 	a.search.dismiss()
 	a.palette.dialog.Dismiss()
 	if a.inputDialog != nil {

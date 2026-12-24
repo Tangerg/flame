@@ -36,11 +36,11 @@ func (h *hookScreens) PrepareHookTrust(trusted bool) error {
 				h.message("repository hooks are already " + state + format.Separator + current.RepositoryRoot)
 				return
 			}
-			title, question, action := "Revoke repository hooks", "Disable repository hooks from "+current.RepositoryRoot+"?", "Revoke trust"
+			question, action := "Disable the hooks of this repository?", "Revoke trust"
 			if trusted {
-				title, question, action = "Trust repository hooks", "Allow reviewed repository hooks from "+current.RepositoryRoot+" to execute?", "Trust hooks"
+				question, action = "Allow the reviewed hooks of this repository to run?", "Trust hooks"
 			}
-			h.confirm(title, question, action, "", func() { h.setHookTrust(current, trusted) })
+			h.confirm(question, action, current.RepositoryRoot, func() { h.setHookTrust(current, trusted) })
 		},
 	) {
 		return hookOperation.busy()

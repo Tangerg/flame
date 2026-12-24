@@ -45,6 +45,7 @@ type queueDrawer struct {
 	editor       *kit.Editor
 	notice       string
 	group        *scene.Group
+	frame, hints image.Rectangle
 }
 
 func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, actions queueDrawerActions) *queueDrawer {
@@ -61,11 +62,14 @@ func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, a
 			return scene.Applied, nil
 		},
 	}})
+	hints := newKeyHintRow(theme, drawer.keyHints, func() keyHint { return keyHint{label: drawer.notice} }, func(action keymap.Action) {
+		drawer.handleAction(action)
+	})
 	drawer.group = scene.NewGroup(scene.GroupConfig{
-		Element: scene.ElementConfig{Paint: drawer.Draw},
-		Items:   []scene.Item{{Element: drawer.list.Element()}},
-		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
-			return []image.Rectangle{drawer.box().InnerRect(space.Point)}
+		Element: scene.ElementConfig{Paint: drawer.draw},
+		Items:   []scene.Item{{Element: drawer.list.Element()}, {Element: hints}},
+		Layout: func(scene.Space, []scene.Item) []image.Rectangle {
+			return []image.Rectangle{drawer.box().InnerRect(drawer.frame.Size()).Add(drawer.frame.Min), drawer.hints}
 		},
 	})
 	return drawer
@@ -74,7 +78,9 @@ func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, a
 func (q *queueDrawer) Element() scene.Element { return q.group.Element() }
 
 func (q *queueDrawer) showBody(body scene.Element) {
-	if err := q.group.Set(scene.Item{Element: body}); err != nil {
+	items := q.group.Items()
+	items[0].Element = body
+	if err := q.group.Set(items...); err != nil {
 		panic(err)
 	}
 	if body.Alive() {

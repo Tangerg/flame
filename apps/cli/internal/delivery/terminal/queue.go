@@ -73,10 +73,6 @@ func (a *app) queuePanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.queueView.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			// The open drawer lists the same prompts just below.
-			if a.queueEditor.dialog.Open() {
-				return
-			}
 			var manage keyHint
 			if !a.prompts.parked() {
 				manage = keyHint{key: firstKey(a.keys.application, manageQueue), label: "manage"}

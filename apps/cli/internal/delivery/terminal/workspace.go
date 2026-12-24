@@ -3,50 +3,50 @@ package terminal
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/kit"
+	"github.com/Tangerg/oolong/ui/core/text"
 )
-
-const workspaceDialogHeight = 20
 
 type workspaceChoice struct {
 	workspace workbench.Workspace
 	current   bool
 	available bool
-	detail    string
+	sessions  string
 }
 
 func workspaceName(reference string) string {
 	return statusLineText(path.Base(strings.ReplaceAll(reference, "\\", "/")))
 }
 
-func (a *app) buildWorkspacePicker(theme kit.Theme) {
+const workspaceColumn = 22
+
+func (a *app) buildWorkspacePicker() {
 	a.workspaceChoices = newPickerDialog(pickerDialogConfig[workspaceChoice]{
-		stack: a.stack, theme: theme, title: "Workspaces", search: "search recent workspaces",
-		where: layout.Placement{Width: wideDialogWidth, Height: workspaceDialogHeight},
-		label: func(choice workspaceChoice) string {
-			return workspaceName(choice.workspace.Path) + " · " + choice.workspace.Path
+		stack: a.stack, title: "Workspaces", verb: always[workspaceChoice]("choose"),
+		pickerConfig: pickerConfig[workspaceChoice]{
+			placeholder: "search recent workspaces", column: workspaceColumn,
+			label: func(choice workspaceChoice) string { return workspaceName(choice.workspace.Path) },
+			detail: func(choice workspaceChoice) string {
+				if !choice.available {
+					return "missing" + format.Separator + choice.workspace.Path
+				}
+				return choice.workspace.Path
+			},
+			aside: func(choice workspaceChoice) string { return choice.sessions },
+			indicator: func(choice workspaceChoice) text.Line {
+				return chosenMark(a.stack.theme, choice.current)
+			},
+			choose: func(choice workspaceChoice) { a.lifecycle.chooseWorkspaceChoice(choice) },
 		},
-		detail: func(choice workspaceChoice) string {
-			if choice.current {
-				return "current"
-			}
-			if choice.detail != "" {
-				return choice.detail
-			}
-			return compactRelativeAge(choice.workspace.LastOpened)
-		},
-		choose: func(choice workspaceChoice) { a.lifecycle.chooseWorkspaceChoice(choice) },
 	})
 }
 
@@ -137,7 +137,6 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 				return
 			}
 			l.workspaceChoices.show(choices)
-			l.status.notify("")
 		},
 	)
 }
@@ -153,14 +152,11 @@ func mergeWorkspaceChoices(
 		if summary.LastActive != nil {
 			lastOpened = *summary.LastActive
 		}
-		detail := fmt.Sprintf("%d sessions", summary.Sessions)
-		if !summary.Workspace.IsAvailable() {
-			detail += " · missing"
-		}
 		byPath[summary.Workspace.Path] = workspaceChoice{
 			workspace: workbench.Workspace{Path: summary.Workspace.Path, LastOpened: lastOpened},
 			current:   summary.Workspace.Path == currentWorkspace,
-			available: summary.Workspace.IsAvailable(), detail: detail,
+			available: summary.Workspace.IsAvailable(),
+			sessions:  countedNoun(summary.Sessions, "session"),
 		}
 	}
 	for _, remembered := range recent {

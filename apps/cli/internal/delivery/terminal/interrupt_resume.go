@@ -172,14 +172,11 @@ func (a *app) previewApproval(prompts *interruptPrompts, answer conversation.App
 		if !shown.Valid() || !prompts.approvalDialog.Foreground() {
 			return
 		}
-		question, action := "Run the edited request?", "Allow edited"
+		question := "Run the edited request?"
 		if preview.Rule != nil {
-			question, action = "Remember this decision?", "Allow and remember"
-			if preview.Decision == protocol.ApprovalRuleDecisionDeny {
-				action = "Deny and remember"
-			}
+			question = "Remember this decision?"
 		}
-		a.confirm.askWhile(prompts.approvalPane.decision().String(), question, action, content, current, func() {
+		a.confirm.askWhile(question, prompts.approvalPane.decision().String(), content, current, func() {
 			answer.Preview = &preview.Preview
 			prompts.acceptAnswer(answer)
 		})

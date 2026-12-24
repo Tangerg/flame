@@ -197,7 +197,7 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 				if title == "" {
 					title = "(untitled)"
 				}
-				if _, fprintfErr := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", session.ID, relativeAge(session.UpdatedAt), title, sessionWorkspaceLabel(session)); fprintfErr != nil {
+				if _, fprintfErr := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", session.ID, relativeAge(session.LastActivityAt), title, sessionWorkspaceLabel(session)); fprintfErr != nil {
 					return fprintfErr
 				}
 			}

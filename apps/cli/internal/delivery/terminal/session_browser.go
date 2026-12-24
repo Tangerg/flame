@@ -12,24 +12,17 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const (
-	renameSessionDialogHeight = 11
-	deleteSessionDialogHeight = 8
-)
-
 type sessionBrowser struct {
 	pane                  *sessionCenterPane
-	dialog                *base.Dialog
-	renameDialog          *base.Dialog
-	deleteDialog          *base.Dialog
+	dialog                modal
+	renameDialog          *dialogFrame
 	openings              *pickerDialog[workbench.PendingRun]
 	worktrees             *pickerDialog[worktreeChoice]
 	pendingWorktree       *worktreeCreation
@@ -47,6 +40,7 @@ type sessionBrowser struct {
 	session      *sessionState
 	tasks        taskRunner
 	stack        *workspaceScene
+	confirm      *confirmPrompt
 	theme        kit.Theme
 	clipboard    program.Clipboard
 	presentation func() blockPresentation
@@ -60,30 +54,45 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	if b.dialog != nil && b.dialog.Open() || b.tasks.operations.Active(sessionCatalogOperation) {
 		return
 	}
-	where := layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight}
-	if dashboard != nil {
-		where = layout.Placement{}
+	pane := &sessionCenterPane{
+		theme: b.theme, keys: sessionKeys(), currentID: b.session.current.ID, dashboard: dashboard,
+		untouched: b.untouched, rowsChanged: b.refreshPreview, dismiss: b.dismissCatalog,
+		loadMore: b.loadMoreSessions, toggleFavorite: b.toggleSessionFavorite, rename: b.openSessionRename, delete: b.openSessionDelete,
 	}
-	b.pane = newSessionCenterPane(b.theme, dashboard, func(session conversation.Session) {
+	b.pane = pane
+	rows := pane.rows(func(session conversation.Session) {
 		b.dismissCatalog()
 		b.switchTo(session.ID)
 	})
-	b.pane.loadMore = b.loadMoreSessions
-	b.pane.toggleFavorite = b.toggleSessionFavorite
-	b.pane.rename = b.openSessionRename
-	b.pane.delete = b.openSessionDelete
-	b.pane.rowsChanged = b.refreshPreview
-	b.dialog = b.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:     b.pane.title(),
-			Content:   b.pane.Element(),
-			Dismissed: b.stopCatalogReads,
-		},
-		Scope: b.theme.Scope(),
-		Where: where,
-	})
-	b.pane.dismiss = b.dismissCatalog
+	if dashboard != nil {
+		pane.picker = newPicker(b.theme, rows)
+		pane.tell = func(notice string) {
+			dashboard.told = statusLineText(notice)
+			pane.group.Element().Invalidate()
+		}
+		b.dialog = b.stack.page(base.DialogConfig{Title: dashboardTitle, Content: pane.page(), Dismissed: b.stopCatalogReads})
+	} else {
+		rows.preview, rows.previewRows = pane.caption, sessionPreviewRows
+		sessions := newPickerDialog(pickerDialogConfig[conversation.Session]{
+			pickerConfig: rows, stack: b.stack, title: "Sessions", verb: always[conversation.Session]("open"),
+			hints: pane.hints, keys: pane.keys, do: pane.act, dismissed: b.stopCatalogReads,
+		})
+		pane.picker, pane.tell, b.dialog = sessions.picker, sessions.dialog.tell, sessions.dialog
+	}
+	pane.watch()
 	b.loadSessionCatalog(openSessionCatalog)
+}
+
+// untouched sessions were opened and left without a word, like most that a
+// terminal starts with. Without a current session, one of them can be its
+// replacement.
+func (b *sessionBrowser) untouched(session conversation.Session) bool {
+	if b.session.freshness == sessionMissing || session.LastRootID != "" || session.Title != "" || session.Favorite || session.Status != protocol.SessionStatusIdle ||
+		session.ID == b.session.current.ID || b.deliveries[session.ID] != nil {
+		return false
+	}
+	_, drafted := b.workbench.Draft(session.ID)
+	return !drafted && b.workbench.Queue().WaitingCount(session.ID) == 0
 }
 
 func (b *sessionBrowser) dismiss() {
@@ -101,15 +110,11 @@ func (b *sessionBrowser) dismiss() {
 		b.renameDialog.Dismiss()
 		b.renameDialog = nil
 	}
-	if b.deleteDialog != nil {
-		b.deleteDialog.Dismiss()
-		b.deleteDialog = nil
-	}
 }
 
 func (b *sessionBrowser) catalogNotice(label string) {
 	if b.dialog != nil && b.dialog.Open() {
-		b.dialog.SetTitle(b.pane.title() + " · " + statusLineText(label))
+		b.pane.tell(label)
 		return
 	}
 	b.notify(label)
@@ -137,59 +142,47 @@ func (b *sessionBrowser) renameFromCenter(session conversation.Session, title st
 }
 
 func (b *sessionBrowser) openSessionRename(session conversation.Session) {
-	title, field := lineField("Session title", base.EditorConfig{Initial: session.Title, Clipboard: b.clipboard}, requiredText)
-	form := kit.FormConfig{
-		Behavior: base.FormConfig{Fields: []*base.Field{field}},
-		Scope:    b.theme.Scope(),
-		Hints:    []keymap.Action{base.Submit, base.Cancel},
-	}
-	var dressed *kit.Form
-	var dialog *base.Dialog
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if b.renameDialog != dialog {
-			return scene.Unchanged, nil
-		}
-		trimmed := strings.TrimSpace(title.Text())
-		if trimmed == strings.TrimSpace(session.Title) {
-			dialog.Dismiss()
-			b.renameDialog = nil
-			return scene.Unchanged, nil
-		}
-		started := b.renameFromCenter(session, trimmed, func(err error) {
-			if b.renameDialog != dialog {
-				return
-			}
-			if err != nil {
-				dressed.Controller().SetTitle("Rename failed: " + err.Error())
-				if errors.Is(err, conversation.ErrRevisionConflict) {
-					dressed.Controller().SetTitle(dressed.Controller().Title() + "\nClose this edit and reopen Sessions to load the current title.")
-				}
-				dialog.Show()
-				return
-			}
-			b.renameDialog = nil
-		})
-		if started {
-			dialog.Dismiss()
-		} else {
-			dressed.Controller().SetTitle("Wait for the current Session action to finish.")
-		}
-		return scene.Applied, nil
-	}
+	title, field := lineField("Title", base.EditorConfig{Initial: session.Title, Clipboard: b.clipboard}, requiredText)
+	var dialog *dialogFrame
 	leave := func() {
 		if b.renameDialog == dialog {
 			dialog.Dismiss()
 			b.renameDialog = nil
 		}
 	}
-	dressed = kit.NewForm(form)
-	dialog = b.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   "Rename session",
-			Content: dressed.Element(), CloseRequest: leave,
-		},
-		Scope: b.theme.Scope(),
-		Where: layout.Placement{Width: compactDialogWidth, Height: renameSessionDialogHeight},
+	settled := func(err error) {
+		if b.renameDialog != dialog {
+			return
+		}
+		if err == nil {
+			b.renameDialog = nil
+			return
+		}
+		problem := err.Error()
+		if errors.Is(err, conversation.ErrRevisionConflict) {
+			problem += ". Close this edit and reopen Sessions to load the current title."
+		}
+		dialog.Show()
+		dialog.warn(problem)
+	}
+	submit := func(base.SubmissionID) (scene.ActionState, error) {
+		trimmed := strings.TrimSpace(title.Text())
+		switch {
+		case b.renameDialog != dialog:
+			return scene.Unchanged, nil
+		case trimmed == strings.TrimSpace(session.Title):
+			leave()
+			return scene.Unchanged, nil
+		case b.renameFromCenter(session, trimmed, settled):
+			dialog.Dismiss()
+		default:
+			dialog.warn(sessionCenterOperation.busy().Error())
+		}
+		return scene.Applied, nil
+	}
+	dialog = b.stack.form(formDialogConfig{
+		title: "Rename session", submit: "rename", leave: "cancel", closeRequest: leave,
+		FormConfig: base.FormConfig{Fields: []*base.Field{field}, Submit: submit},
 	})
 	b.renameDialog = dialog
 	dialog.Show()
@@ -204,45 +197,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		b.catalogNotice("wait for pending replies before deleting this session")
 		return
 	}
-	choice := base.NewSelect(base.SelectConfig[bool]{OptionsConfig: base.OptionsConfig[bool]{
-		Items: []base.Option[bool]{{Label: cancelLabel, Value: false}, {Label: "Delete permanently", Value: true}},
-	}})
-	form := kit.FormConfig{
-		Behavior: base.FormConfig{
-			Fields: []*base.Field{base.NewField(base.FieldConfig{Label: "Delete " + displayTitle(session) + "?", Control: choice})},
-		},
-		Scope: b.theme.Scope(),
-		Hints: []keymap.Action{base.Submit, base.Cancel},
-	}
-	var dialog *base.Dialog
-	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if b.deleteDialog != dialog {
-			return scene.Unchanged, nil
-		}
-		dialog.Dismiss()
-		b.deleteDialog = nil
-		if choice.Value() {
-			b.deleteSessionFromCenter(session)
-		}
-		return scene.Applied, nil
-	}
-	leave := func() {
-		if b.deleteDialog == dialog {
-			dialog.Dismiss()
-			b.deleteDialog = nil
-		}
-	}
-	dressed := kit.NewForm(form)
-	dialog = b.stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title:   "Delete session",
-			Content: dressed.Element(), CloseRequest: leave,
-		},
-		Scope: b.theme.Scope(),
-		Where: layout.Placement{Width: compactDialogWidth, Height: deleteSessionDialogHeight},
-	})
-	b.deleteDialog = dialog
-	dialog.Show()
+	b.confirm.ask("Delete this session permanently?", "Delete", displayTitle(session), func() { b.deleteSessionFromCenter(session) })
 }
 
 func (b *sessionBrowser) updateSessionFromCenter(write func(context.Context) (conversation.Session, error), label string, settled func(error)) bool {
@@ -260,7 +215,6 @@ func (b *sessionBrowser) updateSessionFromCenter(write func(context.Context) (co
 				b.adoptCurrent(updated)
 			}
 			b.refreshOpenCatalog()
-			b.catalogNotice(label + " complete")
 			if settled != nil {
 				settled(nil)
 			}
@@ -290,9 +244,7 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) 
 			b.refreshOpenCatalog()
 			if result.LocalCleanupError != nil {
 				b.catalogNotice("session deleted. Local state cleanup is pending (" + result.LocalCleanupError.Error() + ")")
-				return
 			}
-			b.catalogNotice("deleted session")
 		},
 	)
 	if !started {

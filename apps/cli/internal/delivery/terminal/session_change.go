@@ -125,7 +125,7 @@ func (l *sessionLifecycle) beginSessionChange(label string, kind sessionChangeKi
 		l.root.message(sessionCenterOperation.busy().Error())
 		return false
 	}
-	l.tasks.operations.Cancel(pickerCatalogOperation)
+	l.tasks.operations.Cancel(runtimeStatusOperation)
 	l.sessions.dismissCatalog()
 	baseline, err := l.composer.unsentDraft()
 	if err != nil {

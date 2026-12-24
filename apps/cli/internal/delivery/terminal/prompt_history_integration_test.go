@@ -63,7 +63,7 @@ func TestPromptHistoryDoesNotRestoreAnotherSessionsDraft(t *testing.T) {
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}
-	host.Shows(t, "loaded sessions")
+	host.Shows(t, "search sessions")
 	if !host.Type(title) {
 		t.Fatal("terminal refused to search Sessions")
 	}

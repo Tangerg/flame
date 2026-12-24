@@ -3,12 +3,13 @@ package terminal
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/text"
 )
 
 type approvalModes struct {
@@ -39,11 +40,7 @@ func (m approvalModes) label() string {
 	if m.session.Version == "" {
 		return "Approval mode"
 	}
-	label := approvalModeTitle(m.selected())
-	if m.session.PlanOnly {
-		label += " · default " + approvalModeTitle(m.session.Base)
-	}
-	return label
+	return approvalModeTitle(m.selected())
 }
 
 type approvalModeChoice struct {
@@ -63,41 +60,45 @@ type approvalScreens struct {
 func newApprovalScreens(host screenHost, service ApprovalPolicy, busy func() bool) *approvalScreens {
 	p := &approvalScreens{screenHost: host, service: service, busy: busy}
 	p.modes = newPickerDialog(pickerDialogConfig[approvalModeChoice]{
-		stack: host.stack, theme: host.theme, title: "Runtime approval mode", search: "search approval modes",
-		where: layout.Placement{Width: wideDialogWidth, Height: 11},
-		label: func(choice approvalModeChoice) string {
-			label := approvalModeTitle(choice.mode)
-			if choice.mode == "plan" {
-				return label + " · this session"
-			}
-			if choice.mode == string(p.current.defaults.Mode) {
-				label += " · default"
-			}
-			return label
-		},
-		detail: func(choice approvalModeChoice) string { return choice.detail },
-		key:    func(choice approvalModeChoice) string { return choice.mode },
-		choose: func(choice approvalModeChoice) {
-			if choice.mode == "plan" {
-				p.confirmPlanMode(!p.current.session.PlanOnly)
-				return
-			}
-			p.confirmMode(choice)
+		stack: host.stack, title: "Approval mode", verb: always[approvalModeChoice]("change"),
+		pickerConfig: pickerConfig[approvalModeChoice]{
+			placeholder: "search approval modes", column: approvalModeColumn,
+			label:  func(choice approvalModeChoice) string { return approvalModeTitle(choice.mode) },
+			detail: func(choice approvalModeChoice) string { return choice.detail },
+			key:    func(choice approvalModeChoice) string { return choice.mode },
+			indicator: func(choice approvalModeChoice) text.Line {
+				return chosenMark(host.theme, choice.mode == p.current.selected())
+			},
+			empty: func() string {
+				if len(p.current.defaults.Allowed) == 0 {
+					return "Reading approval modes" + host.theme.Glyphs.Ellipsis
+				}
+				return ""
+			},
+			choose: func(choice approvalModeChoice) {
+				if choice.mode == "plan" {
+					p.confirmPlanMode(!p.current.session.PlanOnly)
+					return
+				}
+				p.confirmMode(choice)
+			},
 		},
 	})
-	p.modes.picker.hint = "· enter review · esc close"
 	p.rules = newPickerDialog(pickerDialogConfig[protocol.Rule]{
-		stack: host.stack, theme: host.theme, title: "Remembered rules", search: "search rules",
-		where: layout.Placement{Width: wideDialogWidth, Height: runtimeOptionsDialogHeight},
-		label: func(rule protocol.Rule) string {
-			return ruleTool(rule.Tool) + "  " + ruleTarget(rule.Subject)
+		stack: host.stack, title: "Remembered rules", verb: always[protocol.Rule]("forget"),
+		pickerConfig: pickerConfig[protocol.Rule]{
+			placeholder: "search rules",
+			label: func(rule protocol.Rule) string {
+				return ruleTool(rule.Tool) + "  " + ruleTarget(rule.Subject)
+			},
+			detail: ruleEffect,
+			choose: p.confirmForget,
 		},
-		detail: ruleEffect,
-		choose: p.confirmForget,
 	})
-	p.rules.picker.hint = "· enter forget · esc close"
 	return p
 }
+
+const approvalModeColumn = 14
 
 func (p *approvalScreens) changeSession() {
 	p.current = approvalModes{}
@@ -117,9 +118,10 @@ func (p *approvalScreens) refresh() {
 				return
 			}
 			if p.modes.dialog.Open() {
-				items := p.choices()
-				p.modes.picker.List().SetItems(items)
-				p.presentModes(items, previous.session.Version == "")
+				p.modes.picker.List().SetItems(p.choices())
+				if previous.session.Version == "" {
+					p.selectCurrentMode()
+				}
 			}
 		})
 }
@@ -130,11 +132,11 @@ func (p *approvalScreens) choices() []approvalModeChoice {
 		items = append(items, approvalModeChoice{mode: string(mode), detail: approvalModeDetail(mode)})
 	}
 	if p.current.session.Version != "" && p.service.SupportsFeature(protocol.FeaturePlan) {
-		detail := "Read and investigate without making changes"
+		detail := "Investigate without making changes, in this session only"
 		if p.busy() {
 			detail = "Finish the active run or pending review first"
 		} else if p.current.session.PlanOnly {
-			detail = "Leave Plan and follow the Runtime default"
+			detail = "Leave Plan and follow the default, " + approvalModeTitle(p.current.defaults.Mode)
 		}
 		items = append(items, approvalModeChoice{mode: "plan", detail: detail})
 	}
@@ -155,24 +157,18 @@ func approvalModeDetail(mode protocol.ApprovalMode) string {
 	return ""
 }
 
-func (p *approvalScreens) presentModes(items []approvalModeChoice, selectCurrent bool) {
-	p.modes.dialog.SetTitle("Runtime approval mode · session " + p.current.label())
-	if selectCurrent {
-		for i, choice := range items {
-			if choice.mode == p.current.selected() {
-				p.modes.picker.List().Select(i)
-				break
-			}
-		}
+func (p *approvalScreens) selectCurrentMode() {
+	current := func(choice approvalModeChoice) bool { return choice.mode == p.current.selected() }
+	if index := slices.IndexFunc(p.choices(), current); index >= 0 {
+		p.modes.picker.List().Select(index)
 	}
 }
 
 func (p *approvalScreens) ChooseApprovalMode(name string) error {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
-		items := p.choices()
-		p.modes.show(items)
-		p.presentModes(items, true)
+		p.modes.show(p.choices())
+		p.selectCurrentMode()
 		p.refresh()
 		return nil
 	}
@@ -207,20 +203,18 @@ func (p *approvalScreens) confirmMode(choice approvalModeChoice) {
 	mode := protocol.ApprovalMode(choice.mode)
 	target := approvalModeTitle(mode)
 	if mode == p.current.defaults.Mode {
-		p.message("Runtime default is already " + target)
+		p.message(target + " is already the default approval mode")
 		return
 	}
-	question := "Set " + target + " as the Runtime default for all clients?"
-	detail := target
+	detail := "This affects future tool checks in all sessions and clients. Pending approvals still need an answer."
 	if mode == protocol.ApprovalModeAuto {
-		detail += "\nThe utility model sees eligible tool arguments. Uncertain or failed reviews ask you."
+		detail += "\n\nThe utility model sees eligible tool arguments. Uncertain or failed reviews ask you."
 	}
-	detail += "\n\nThis affects future tool checks across sessions. Pending approvals still need an answer."
 	if p.current.session.PlanOnly {
-		detail += "\nThis session stays in read-only Plan."
+		detail += "\n\nThis session stays in read-only Plan."
 	}
 	request := protocol.SetApprovalModeRequest{Version: p.current.defaults.Version, Mode: mode}
-	p.confirm("Change Runtime approval mode", question, "Set default to "+target, detail, func() { p.setApprovalMode(request) })
+	p.confirm("Make "+target+" the default approval mode?", "Set default to "+target, detail, func() { p.setApprovalMode(request) })
 }
 
 func (p *approvalScreens) confirmPlanMode(enabled bool) {
@@ -236,10 +230,10 @@ func (p *approvalScreens) confirmPlanMode(enabled bool) {
 	detail := "Read-only investigation. Writes, commands and network access are blocked. Use /mode default to leave."
 	if !enabled {
 		action = "Leave Plan"
-		detail = "Use the Runtime default (currently " + approvalModeTitle(p.current.defaults.Mode) + "). This starts no work and leaves the saved plan unchanged."
+		detail = "It follows the default approval mode again, " + approvalModeTitle(p.current.defaults.Mode) + ". This starts no work and leaves the saved plan unchanged."
 	}
 	request := protocol.SetPlanModeRequest{SessionID: p.session.current.ID, Version: p.current.session.Version, Enabled: enabled}
-	p.confirm("Session Plan mode", action+" for this session only?", action, detail, func() {
+	p.confirm(action+" for this session only?", action, detail, func() {
 		if err := p.setPlanMode(request, nil); err != nil {
 			p.message(err.Error())
 		}
@@ -304,7 +298,7 @@ func (p *approvalScreens) setApprovalMode(request protocol.SetApprovalModeReques
 				p.message("could not set approval mode: " + err.Error())
 				return
 			}
-			p.message("Runtime default · " + approvalModeTitle(applied.Mode))
+			p.message(approvalModeTitle(applied.Mode) + " is now the default approval mode")
 		}) {
 		p.message(approvalModeOperation.busy().Error())
 	}
@@ -366,7 +360,6 @@ func (p *approvalScreens) ShowRules(identity string) error {
 			case len(rules) == 0:
 				p.message("No remembered approval rules.")
 			default:
-				p.status.notify("")
 				p.rules.show(rules)
 			}
 		}) {
@@ -382,7 +375,7 @@ func (p *approvalScreens) confirmForget(rule protocol.Rule) {
 		stale = "It no longer applies. The tool changed or the rule expired."
 	}
 	content := strings.Join(nonEmptyStrings([]string{effect, subject, stale}), "\n\n")
-	p.confirm("Remembered rule", "Forget this rule?", "Forget", content, func() {
+	p.confirm("Forget this rule?", "Forget", content, func() {
 		p.deleteApprovalRule(protocol.RemoveRuleRequest{RuleID: rule.ID, Version: rule.Version})
 	})
 }
@@ -414,7 +407,7 @@ func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest)
 func (p *approvalScreens) setApprovalRule(request protocol.PutRuleRequest) error {
 	source := conversation.RuleToolLabel(request.Spec.Tool)
 	action := "global " + string(request.Spec.Decision)
-	p.confirm("Remember MCP permission", "Apply "+action+" to all calls to this tool?", "Remember "+action, source, func() {
+	p.confirm("Apply "+action+" to all calls to this tool?", "Remember "+action, source, func() {
 		label := "remembering " + action + " for " + source
 		p.status.notify(label)
 		if !p.tasks.admissionMutation(approvalRuleOperation,

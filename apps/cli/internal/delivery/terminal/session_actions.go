@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
 func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
@@ -47,6 +46,7 @@ func (l *sessionLifecycle) reviewRollback(question string, target conversation.R
 		previews []session.RollbackPreview
 		withheld error
 	}
+	l.status.notify("loading rollback preview")
 	if !l.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (review, error) {
 			var result review
@@ -83,10 +83,13 @@ func (l *sessionLifecycle) reviewRollback(question string, target conversation.R
 			if restores {
 				notes = append(notes, "Ignored and oversized files are not archived. Content that conflicts with the archive stops the restore.")
 			}
-			if result.withheld != nil {
+			switch {
+			case errors.Is(result.withheld, protocol.ErrBoundaryInvalid):
+				notes = append(notes, "Files cannot be restored. None were saved at that point.")
+			case result.withheld != nil:
 				notes = append(notes, "Files cannot be restored: "+result.withheld.Error())
 			}
-			l.confirm.chooseWhile("Roll back session", question, strings.Join(notes, "\n"), nil, actions)
+			l.confirm.chooseWhile(question, strings.Join(notes, "\n"), nil, actions)
 		},
 	) {
 		return sessionOutputOperation.busy()
@@ -106,24 +109,24 @@ func rollbackLabel(preview session.RollbackPreview) string {
 }
 
 func (a *app) newRollbackPicker() *pickerDialog[timelineEntry] {
-	picker := newPickerDialog(pickerDialogConfig[timelineEntry]{
-		stack: a.stack, theme: a.prompt.theme, title: "Go back to before", search: "search prompts",
-		where:  layout.Placement{Width: standardDialogWidth, Height: timelineDialogHeight},
-		label:  func(entry timelineEntry) string { return entry.label(a.prompt.theme.Glyphs) },
-		detail: timelineEntry.detail,
-		choose: func(entry timelineEntry) {
-			target := conversation.RollbackTarget{SessionID: entry.Run.SessionID, ToRunID: entry.Previous}
-			scopes := []protocol.RollbackScope{protocol.RollbackHistory}
-			if a.runtime.SupportsFeature(protocol.FeatureCheckpoints) {
-				scopes = append(scopes, protocol.RollbackHistoryAndFiles, protocol.RollbackFiles)
-			}
-			if err := a.lifecycle.reviewRollback("Go back to before “"+entry.label(a.prompt.theme.Glyphs)+"”?", target, scopes...); err != nil {
-				a.message(err.Error())
-			}
+	return newPickerDialog(pickerDialogConfig[timelineEntry]{
+		stack: a.stack, title: "Go back to before", verb: always[timelineEntry]("choose"),
+		pickerConfig: pickerConfig[timelineEntry]{
+			placeholder: "search prompts",
+			label:       func(entry timelineEntry) string { return entry.label(a.prompt.theme.Glyphs) },
+			detail:      timelineEntry.detail,
+			choose: func(entry timelineEntry) {
+				target := conversation.RollbackTarget{SessionID: entry.Run.SessionID, ToRunID: entry.Previous}
+				scopes := []protocol.RollbackScope{protocol.RollbackHistory}
+				if a.runtime.SupportsFeature(protocol.FeatureCheckpoints) {
+					scopes = append(scopes, protocol.RollbackHistoryAndFiles, protocol.RollbackFiles)
+				}
+				if err := a.lifecycle.reviewRollback("Go back to before “"+entry.label(a.prompt.theme.Glyphs)+"”?", target, scopes...); err != nil {
+					a.message(err.Error())
+				}
+			},
 		},
 	})
-	picker.picker.hint = "· enter choose · esc close"
-	return picker
 }
 
 func (a *app) rollBack(argument string) error {

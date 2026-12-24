@@ -58,7 +58,7 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 				}
 				actions = append(actions, confirmAction{action, func() { l.importSession(current) }})
 			}
-			l.confirm.chooseWhile("Import session", detail, "", admitted, actions)
+			l.confirm.chooseWhile("Import this session?", detail, admitted, actions)
 		},
 	)
 	if !started {
