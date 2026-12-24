@@ -142,7 +142,7 @@ func (c *promptCompletion) lookup(ctx context.Context, token base.Token, deliver
 }
 
 func (c *promptCompletion) currentToken(editor *base.Editor) (base.Token, bool) {
-	if !editor.Element().Focused() || c.prompt != nil && c.prompt.composer.recall != nil {
+	if c.prompt != nil && c.prompt.composer.recall != nil {
 		return base.Token{}, false
 	}
 	token, ok := editor.TokenAtCursor(

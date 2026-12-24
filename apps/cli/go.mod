@@ -7,17 +7,17 @@ require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
 	github.com/Tangerg/frame v0.30.0
-	github.com/Tangerg/oolong/extensions/highlight v0.28.3
-	github.com/Tangerg/oolong/extensions/latex v0.31.5
-	github.com/Tangerg/oolong/extensions/markdown v0.36.0
-	github.com/Tangerg/oolong/extensions/mermaid v0.30.2
-	github.com/Tangerg/oolong/ui v0.43.0
+	github.com/Tangerg/oolong/extensions/highlight v0.28.4
+	github.com/Tangerg/oolong/extensions/latex v0.31.6
+	github.com/Tangerg/oolong/extensions/markdown v0.36.1
+	github.com/Tangerg/oolong/extensions/mermaid v0.30.3
+	github.com/Tangerg/oolong/ui v0.44.0
 	github.com/Tangerg/scope/httpguard v0.81.0
 	github.com/Tangerg/scope/tools v0.81.0
 	github.com/mattn/go-shellwords v1.0.18
 	github.com/muesli/cancelreader v0.2.2
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/fileflow v0.7.0
+	github.com/spf13/fileflow v0.7.1
 	github.com/spf13/pathologize v1.2.0
 	github.com/spf13/pflag v1.1.0
 	github.com/spf13/viper v1.21.0

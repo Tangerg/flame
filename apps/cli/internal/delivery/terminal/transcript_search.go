@@ -21,24 +21,37 @@ type readingSearch struct {
 	// Navigation can arrive before the scan. A rescan alone must not
 	// change the selected entry.
 	selectAfterScan bool
-	window          scene.Snapshot[searchWindow]
+	// asked counts the requests to go to a match.
+	asked  uint64
+	window scene.Snapshot[searchWindow]
 }
 
-// searchWindow is what the last frame showed of the content, and whether the
-// current match was in it.
+// searchWindow is what the last frame showed of the content, the last request
+// it knew, and whether the current match belongs in it.
 type searchWindow struct {
 	from, width, rows int
+	asked             uint64
 	match             bool
 }
 
+// Step counts the request, because Oolong forgets the match to go to when the
+// text around it changes before the next frame.
+func (s *readingSearch) Step(content *base.Transcript, delta int) bool {
+	stepped := s.TranscriptSearch.Step(content, delta)
+	if stepped {
+		s.asked++
+	}
+	return stepped
+}
+
 func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view base.TranscriptView, rows int) {
-	window := searchWindow{from: view.BodyFrom, width: view.Content.Width(), rows: rows}
+	window := searchWindow{from: view.BodyFrom, width: view.Content.Width(), rows: rows, asked: s.asked}
 	if s.Pending(view.Content) {
 		// Matches are unknown until the scan ends. A resize meanwhile must not
 		// cost the match its place, but scrolling away does.
 		last := s.window.Value()
 		resized := last.width != window.width || last.rows != rows
-		window.match = last.match && (resized || last.from == window.from)
+		window.match = last.asked != s.asked || last.match && (resized || last.from == window.from)
 	} else if current := content.CurrentMatch(view.Content); current >= 0 {
 		for index := range content.MatchesIn(view.Content, window.from, window.from+rows) {
 			window.match = window.match || index == current
@@ -90,6 +103,7 @@ func (s *readingSearch) cancelPreview(content *base.Transcript) {
 	}
 	s.preview = nil
 	s.problem, s.selectAfterScan = nil, false
+	s.asked = s.window.Value().asked
 	s.Restore(content, before.state, before.targets)
 	if s.folds != nil {
 		s.folds(s.Query() != "")
@@ -102,6 +116,7 @@ func (s *readingSearch) begin(content *base.Transcript, query string) {
 		s.folds(query != "")
 	}
 	s.problem, s.selectAfterScan = nil, false
+	s.asked++
 	s.Find(content, query)
 }
 

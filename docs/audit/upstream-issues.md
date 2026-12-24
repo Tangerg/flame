@@ -85,7 +85,7 @@ reassignment, and immediately pressing Command+K to open session search.
 
 ## Oolong line breaks in Chinese prose
 
-Oolong UI v0.43.0 prefers spaces when wrapping a line, then falls back to
+Oolong UI v0.44.0 prefers spaces when wrapping a line, then falls back to
 grapheme boundaries. In a narrow transcript this can leave closing punctuation
 alone on a row. For example, `text.Of("甲乙。", grid.Style{}).Wrap(4)` produces
 `甲乙` and `。`. Inserting breaks in the Markdown source would change the text
@@ -102,7 +102,7 @@ selected and copying restores the original paragraph.
 
 ## Oolong tab stops
 
-`text.TabStop` is fixed at eight cells through Oolong UI v0.43.0. Go code in a
+`text.TabStop` is fixed at eight cells through Oolong UI v0.44.0. Go code in a
 reply, a file preview or a diff indents twice as far as readers expect and
 wraps early in a narrow terminal. Expanding tabs before rendering would put
 spaces into copied code.
@@ -111,9 +111,23 @@ Remove this entry when the tab width can be set for displayed text. Open a Go
 file in the reader, check that each level indents by four cells and that a copy
 still contains tabs.
 
+## Oolong match reveal
+
+In Oolong UI v0.44.0, `Transcript.RevealMatch` finds its target by the text of
+the item. When that item changes, the target is dropped: a match in view no
+longer stays there across a resize, and a step taken since the last frame never
+scrolls. `RevealBlock` survives the same change. In a log that keeps growing,
+the key for the next match then does nothing.
+
+Flame's [reader search](../../apps/cli/internal/delivery/terminal/transcript_search.go)
+notes in each frame whether the match belongs in view and reveals it again
+after the rescan. Remove that record when Oolong keeps a revealed match until
+the next scroll command. Select a row of a running command, wait for new
+output, press `n`, then make the window smaller.
+
 ## Oolong editor reflow
 
-In Oolong UI v0.43.0, place the caret near the end of a wrapped draft in
+In Oolong UI v0.44.0, place the caret near the end of a wrapped draft in
 a height-limited editor, then narrow the window. The caret can leave the
 viewport as earlier lines wrap. Setting the cursor again splits the undo
 group even if the position is unchanged.
