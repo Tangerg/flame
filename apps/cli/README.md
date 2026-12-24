@@ -305,7 +305,8 @@ settlement. The preview combines stdout and stderr, keeps terminal colors
 and updates progress in place, including tools that move up to redraw
 multiple lines. A tool that succeeded shows no status. Running, waiting,
 failed, denied and canceled tools say so next to their name, along with
-nonzero exits and incomplete output. Click a
+nonzero exits and incomplete output. A command that you stop keeps its
+output and reads `stopped`, and the session takes your next prompt. Click a
 preview line to open the output reader. On a folded command with output,
 `Alt+C` and `Alt+Q` copy or quote the decoded output available in the
 transcript, including hidden lines. A text selection takes precedence.

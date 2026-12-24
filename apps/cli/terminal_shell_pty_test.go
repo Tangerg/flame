@@ -19,6 +19,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
@@ -142,6 +143,28 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 		}
 	}
 	t.Fatal("approved shell result missing from the conversation")
+}
+
+// The process is known to have ended, so its Run is canceled, not lost, and the
+// session goes on.
+func TestInteractiveStopOfARunningCommandKeepsTheSession(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	shellGate(t, hosted.workspace, "advance")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 30}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "follow the build log\r")
+	waitForVisibleTerminalText(t, session, "Build the workspace", "1. Allow once")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "compile running", "ctrl+c stop")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "stopped", "compile running", "Canceled", "Ask flame")
+	writeTerminalInput(t, session, "run after cancellation\r")
+	waitForVisibleTerminalText(t, session, "run after cancellation", "input received", "complete")
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
+	if len(snapshot.Runs) != 2 || snapshot.Runs[0].Outcome.Kind != runoutcome.Canceled || snapshot.Runs[1].Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("stopping the command cost the session its next Run: %+v", snapshot.Runs)
+	}
+	quitInteractiveSession(t, session)
 }
 
 func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {

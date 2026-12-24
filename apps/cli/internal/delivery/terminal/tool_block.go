@@ -356,8 +356,12 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 	default:
 		status = string(row.call.Status)
 	}
-	if row.call.ExitCode != nil && *row.call.ExitCode != 0 {
-		status, statusStyle, settled = "exit "+strconv.Itoa(*row.call.ExitCode), t.theme.Danger, false
+	if code := row.call.ExitCode; code != nil && *code != 0 {
+		status, statusStyle, settled = "exit "+strconv.Itoa(*code), t.theme.Danger, false
+		if *code < 0 {
+			// A signal ended the command before it could report a code.
+			status, statusStyle = "stopped", t.theme.Warning
+		}
 	}
 	if page := row.call.OutputPage; page != nil {
 		if row.call.Status == conversation.ToolOK && page.ShellID != "" && page.Status != "" && row.call.ExitCode == nil {

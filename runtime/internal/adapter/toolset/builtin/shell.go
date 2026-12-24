@@ -146,13 +146,15 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if a.AutoBackgroundAfterSeconds != nil {
 		after = *a.AutoBackgroundAfterSeconds
 	}
-	if err := waitForShell(ctx, sh, 0, after.Duration()); err != nil {
+	waitForShell(ctx, sh, 0, after.Duration())
+	if ctx.Err() != nil {
 		return c.cancelForeground(ctx, sh)
 	}
 	return c.collect(sh, nil)
 }
 
-func waitForShell(ctx context.Context, sh *shell.Shell, offset int64, timeout time.Duration) error {
+// waitForShell returns when the command or the context ends, or after timeout.
+func waitForShell(ctx context.Context, sh *shell.Shell, offset int64, timeout time.Duration) {
 	var deadline <-chan time.Time
 	if timeout > 0 {
 		deadline = time.After(timeout)
@@ -181,11 +183,11 @@ func waitForShell(ctx context.Context, sh *shell.Shell, offset int64, timeout ti
 			if preview.offset > offset {
 				preview.drain(ctx, sh)
 			}
-			return nil
+			return
 		case <-deadline:
-			return nil
+			return
 		case <-ctx.Done():
-			return frame.ContextError(ctx)
+			return
 		}
 	}
 }
@@ -238,15 +240,14 @@ func (c *commandTools) collect(sh *shell.Shell, cause error) (string, error) {
 	return shellPageResult(output, errors.Join(cause, readErr))
 }
 
+// A command that has ended has a known outcome, also when a stop ended it.
+// Only one that could not be stopped leaves the Run without a provable result.
 func (c *commandTools) cancelForeground(ctx context.Context, sh *shell.Shell) (string, error) {
-	requested, err := sh.RequestStop()
-	if !requested {
-		return c.collect(sh, nil)
+	if _, err := sh.RequestStop(); err != nil {
+		return c.collect(sh, errors.Join(frame.ContextError(ctx), err))
 	}
-	if err == nil {
-		<-sh.Done()
-	}
-	return c.collect(sh, errors.Join(frame.ContextError(ctx), err))
+	<-sh.Done()
+	return c.collect(sh, nil)
 }
 
 func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, error) {
@@ -254,19 +255,19 @@ func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, e
 		return "", pluginsdk.DefiniteToolFailure(err)
 	}
 	sessionID := executionctx.SessionID(ctx).String()
-	var waitErr error
 	if a.Wait {
 		sh, err := c.shells.Retained(sessionID, a.ShellID)
 		if err != nil {
 			return "", pluginsdk.DefiniteToolFailure(err)
 		}
-		waitErr = waitForShell(ctx, sh, a.Offset, a.TimeoutMillis.Duration())
+		// Reading changes nothing, so a wait cut short still has its page.
+		waitForShell(ctx, sh, a.Offset, a.TimeoutMillis.Duration())
 	}
 	output, readErr := c.shells.Read(sessionID, a.ShellID, a.Offset)
 	if errors.Is(readErr, session.ErrShellNotFound) || errors.Is(readErr, session.ErrShellOffset) {
-		return "", pluginsdk.DefiniteToolFailure(errors.Join(waitErr, readErr))
+		return "", pluginsdk.DefiniteToolFailure(readErr)
 	}
-	return shellPageResult(output, errors.Join(waitErr, readErr))
+	return shellPageResult(output, readErr)
 }
 
 func shellPageResult(output session.ShellOutput, cause error) (string, error) {
