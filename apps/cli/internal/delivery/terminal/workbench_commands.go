@@ -15,6 +15,8 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
+const insertPromptText keymap.Action = "insert prompt text"
+
 func (c *promptComposer) moveDraftToHistory(message authoring.Message) error {
 	sessionID := c.session.current.ID
 	err := c.commitAuthoring(func() error { return c.workbench.MoveDraftToHistory(sessionID, message) })
@@ -124,33 +126,33 @@ func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), 
 	}
 	// A printable or multi-key binding for opening history must not capture
 	// characters from the search field.
-	var cycle keymap.Map
-	for _, keys := range a.keys.application.KeysAfter(promptHistory, a.keys.global) {
-		if len(keys) == 1 && keys[0].Mods&(input.Alt|input.Ctrl|input.Super) != 0 {
-			cycle.Bind(promptHistory, keys[0])
+	var keys keymap.Map
+	for _, chords := range a.keys.application.KeysAfter(promptHistory, a.keys.global) {
+		if len(chords) == 1 && chords[0].Mods&(input.Alt|input.Ctrl|input.Super) != 0 {
+			keys.Bind(promptHistory, chords[0])
 		}
+	}
+	if insert != nil {
+		keys.Bind(insertPromptText, input.Chord{Code: input.Tab})
+		keys.SetPressOnly(insertPromptText, true)
 	}
 	var picker *pickerDialog[historyEntry]
 	picker = newPickerDialog(pickerDialogConfig[historyEntry]{
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Prompt history", search: "search prompts",
+		stack: a.stack, theme: a.prompt.theme, title: "Prompt history", search: "search prompts",
 		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label:  func(entry historyEntry) string { return promptSearchLabel(entry.message) },
 		detail: func(entry historyEntry) string { return promptDetails(entry.message) },
 		preview: func(entry historyEntry, width int) kit.Stack {
-			return a.prompt.previewPrompt(entry.message, picker.picker.Filter().Pattern(), width, width-previewInset(a.transcript.glyphs))
+			return a.prompt.previewPrompt(entry.message, picker.picker.List().Pattern(), width, width-previewInset(a.transcript.theme.Glyphs))
 		},
-		key: func(key input.Key) bool {
-			filter := picker.picker.Filter()
-			if _, ok := cycle.ActionFor(key); ok {
-				if n := filter.Matched(); n > 0 {
-					filter.Select((filter.Selected() + 1) % n)
+		keys: &keys,
+		do: func(action keymap.Action) bool {
+			list := picker.picker.List()
+			if action == promptHistory {
+				if n := list.Shown(); n > 0 {
+					list.Select((list.Selected() + 1) % n)
 				}
-				return true
-			}
-			if insert == nil || !key.Is(input.Tab, 0) {
-				return false
-			}
-			if entry, ok := filter.PresentedCurrent(); ok && key.Transition == input.Press && entry.message.HasTextInput() {
+			} else if entry, ok := list.PresentedCurrent(); ok && entry.message.HasTextInput() {
 				picker.dialog.Dismiss()
 				insert(entry.message.Text)
 			}
@@ -163,7 +165,7 @@ func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), 
 		hint += " · tab insert text"
 	}
 	hint += " · esc close"
-	if key := firstKey(&cycle, promptHistory); key != "" {
+	if key := firstKey(&keys, promptHistory); key != "" {
 		hint += " · " + key + " next"
 	}
 	picker.picker.hint = hint
@@ -174,11 +176,11 @@ func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), 
 func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
 	var picker *pickerDialog[workbench.Stash]
 	picker = newPickerDialog(pickerDialogConfig[workbench.Stash]{
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Stashed drafts", search: "search drafts or IDs",
+		stack: a.stack, theme: a.prompt.theme, title: "Stashed drafts", search: "search drafts or IDs",
 		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label: func(stash workbench.Stash) string { return promptSearchLabel(stash.Message) },
 		preview: func(stash workbench.Stash, width int) kit.Stack {
-			return a.prompt.previewPrompt(stash.Message, picker.picker.Filter().Pattern(), width, width/3)
+			return a.prompt.previewPrompt(stash.Message, picker.picker.List().Pattern(), width, width/3)
 		},
 		detail: func(stash workbench.Stash) string {
 			label := compactRelativeAge(stash.CreatedAt) + format.Separator + stash.ID

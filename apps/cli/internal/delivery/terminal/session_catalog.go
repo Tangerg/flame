@@ -65,12 +65,7 @@ func (b *sessionBrowser) dismissCatalog() {
 func (b *sessionBrowser) stopCatalogReads() {
 	if b.pane != nil && b.pane.dashboard != nil {
 		d := b.pane.dashboard
-		if d.stopEditing != nil {
-			d.stopEditing()
-			d.stopEditing = nil
-			d.saveDraft()
-			b.agentEdits.Reset("")
-		}
+		d.setAside()
 		if d.inputDialog != nil {
 			d.inputDialog.Dismiss()
 		}
@@ -128,13 +123,10 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 				return
 			}
 			if intent == openSessionCatalog {
-				if d := b.pane.dashboard; d != nil {
-					d.observeEditor()
-				}
 				b.dialog.Show()
 			}
 			if !b.pane.replaceCatalogRows(catalog) {
-				if selected, ok := b.pane.picker.Current(); ok {
+				if selected, ok := b.pane.picker.List().Current(); ok {
 					b.loadPreview(selected.ID)
 				}
 			}

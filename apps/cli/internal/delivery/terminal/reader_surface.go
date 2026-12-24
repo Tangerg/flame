@@ -59,7 +59,6 @@ type readerSurface struct {
 type readerSurfaceConfig struct {
 	catalog      CatalogChanges
 	theme        kit.Theme
-	glyphs       kit.Glyphs
 	syntax       highlight.Renderer
 	look         markdown.Look
 	stack        *workspaceScene
@@ -73,9 +72,9 @@ type readerSurfaceConfig struct {
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell, documentOperation: latestSlot(), watchOperation: latestSlot(), catalog: cfg.catalog}
-	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.look, cfg.loop.Clipboard())
+	r.pane = newReaderPane(cfg.theme, cfg.syntax, cfg.look, cfg.loop.Clipboard())
 	r.pane.confirmShell = cfg.confirmShell
-	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element()})
+	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element})
 	// Keep rendered prose, search and pointer targets in one reading column.
 	// Source, diffs and logs can use the full width of the terminal.
 	column := scene.NewGroup(scene.GroupConfig{
@@ -91,12 +90,12 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 			},
 		},
 		Items: []scene.Item{{Element: layers.Element()}},
-		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
 			var where layout.Placement
 			if r.pane.prose {
 				where.Width = readingColumns
 			}
-			return []image.Rectangle{where.In(space)}
+			return []image.Rectangle{where.In(space.Point)}
 		},
 	})
 	r.dialog = cfg.stack.dialog(kit.DialogConfig{
@@ -104,12 +103,11 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 			Content: column.Element(), Dismissed: r.releaseDocument,
 			CloseRequest: r.pane.leave,
 		},
-		Scope:  cfg.theme.Scope(),
-		Glyphs: cfg.glyphs,
-		Where:  layout.Placement{},
+		Scope: cfg.theme.Scope(),
+		Where: layout.Placement{},
 	})
 	r.pane.close = r.dismiss
-	r.pane.find = newFindBar(cfg.stack, cfg.theme, cfg.glyphs, findConfig{
+	r.pane.find = newFindBar(cfg.stack, cfg.theme, findConfig{
 		title: "Find in the reader", clipboard: r.pane.clipboard, notify: cfg.message, reader: layers,
 		target: func() (*readingSearch, *base.Transcript) {
 			return &r.pane.search, r.pane.content
@@ -313,8 +311,6 @@ func (r *readerSurface) shutdown() {
 	r.releaseDocument()
 	r.pane.Shutdown()
 }
-
-var _ interface{ Element() scene.Element } = (*readerPane)(nil)
 
 func (a *app) OpenReader() {
 	a.openTranscriptReader(readerRendered)

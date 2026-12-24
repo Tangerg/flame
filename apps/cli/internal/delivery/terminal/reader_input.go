@@ -57,34 +57,24 @@ func (r *readerPane) handleGesture(gesture base.TranscriptGesture) {
 	}
 }
 
-func (r *readerPane) preview(event scene.Event) scene.EventResult {
-	switch ev := event.Input().(type) {
-	case input.Key:
-		if ev.Down() {
-			action, _ := r.keys.ActionFor(ev)
-			if action == openReview {
-				if shown, ok := r.footer.Presented(r.Element()); ok {
-					r.prompts.resumeReview(shown.review)
-				}
-				return event.Result(true)
+func (r *readerPane) clickFooter(event scene.Event) scene.EventResult {
+	mouse, ok := event.Input().(input.Mouse)
+	if !ok || !mouse.Presses(input.ButtonLeft) {
+		return event.Result(false)
+	}
+	footer, ok := event.Read(&r.footer)
+	if !ok {
+		return event.Result(false)
+	}
+	for _, control := range footer.controls {
+		if mouse.Pos.In(control.area) {
+			start, end := r.selection.Range()
+			if control.action == openReview {
+				r.prompts.resumeReview(footer.review)
+			} else if footer.content == r.content && footer.query == r.search.Query() && footer.start == start && footer.end == end {
+				r.do(control.action)
 			}
-			return event.Result(r.do(action))
-		}
-	case input.Mouse:
-		footer, ok := event.Read(&r.footer)
-		if !ok || !ev.Presses(input.ButtonLeft) {
-			break
-		}
-		for _, control := range footer.controls {
-			if ev.Pos.In(control.area) {
-				start, end := r.selection.Range()
-				if control.action == openReview {
-					r.prompts.resumeReview(footer.review)
-				} else if footer.content == r.content && footer.query == r.search.Query() && footer.start == start && footer.end == end {
-					r.do(control.action)
-				}
-				return event.Result(true)
-			}
+			return event.Result(true)
 		}
 	}
 	return event.Result(false)
@@ -94,6 +84,10 @@ func (r *readerPane) do(action keymap.Action) bool {
 	r.selection.Done()
 	r.copyNotice = ""
 	switch action {
+	case openReview:
+		if shown, ok := r.footer.Presented(r.group.Element()); ok {
+			r.prompts.resumeReview(shown.review)
+		}
 	case base.Close:
 		r.leave()
 	case clearSearch:

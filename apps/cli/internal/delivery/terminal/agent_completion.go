@@ -17,14 +17,10 @@ func (d *agentDashboard) targetWorkspace() string {
 func (d *agentDashboard) configureCompletion(a *app) {
 	d.completion = newPromptCompletion(promptCompletionConfig{
 		editor: &d.editor, keys: d.keys, tasks: a.tasks, commands: &d.commands,
-		theme: a.sessions.theme, glyphs: a.sessions.glyphs, notify: d.notice,
+		theme: a.sessions.theme, notify: d.notice,
 		search: func(query string) commandMatches { return d.commands.search(query, a, commandDetail) },
 		files:  func() fileCompletion { return d.fileCompletion(a.runtime) },
 	})
-}
-
-func (d *agentDashboard) observeEditor() {
-	d.stopEditing = d.completion.popup.Bind(d.editor.Controller(), d.completion.lookup)
 }
 
 func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {

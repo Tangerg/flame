@@ -26,7 +26,7 @@ func newOutcomeBlock(presentation blockPresentation, run conversation.Run, seale
 	case runoutcome.Failed, runoutcome.Lost:
 		mark = text.Of("! ", theme.Danger)
 	case runoutcome.Canceled, runoutcome.TimedOut:
-		mark, style = text.Of(presentation.Glyphs.Free+" ", theme.Warning), theme.Muted
+		mark, style = text.Of(presentation.Theme.Glyphs.Free+" ", theme.Warning), theme.Muted
 	}
 	block := &outcomeBlock{run: run}
 	if summary := outcomeSummary(run.Outcome); summary != "" {

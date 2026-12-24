@@ -58,7 +58,7 @@ func promptSource(block conversation.Block) string {
 	return source
 }
 
-func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, block conversation.Block) *userMessageBlock {
+func newUserMessageBlock(theme kit.Theme, speaker string, block conversation.Block) *userMessageBlock {
 	m := &userMessageBlock{speaker: speaker, prompt: block.UserPrompt, source: promptSource(block), surface: theme.Sunken, at: block.CreatedAt}
 	if speaker == selfSpeaker {
 		theme = onSurface(theme, m.surface)
@@ -67,13 +67,13 @@ func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, blo
 	if speaker != selfSpeaker {
 		m.full = kit.Stack{
 			kit.Label{Text: speaker, Style: theme.Muted},
-			kit.Indent{Body: paragraph, Left: 2, Rule: glyphs.Vertical, RuleStyle: theme.Muted},
+			kit.Indent{Body: paragraph, Left: 2, Rule: theme.Glyphs.Vertical, RuleStyle: theme.Muted},
 		}
 		return m
 	}
 	// The marker matches the composer's, and the prompt starts on the same
 	// column as replies and tools.
-	m.marker = text.Of(glyphs.Marker+" ", theme.Accent)
+	m.marker = text.Of(theme.Glyphs.Marker+" ", theme.Accent)
 	paragraph.Indent = m.marker.Width()
 	m.full = kit.Stack{paragraph}
 	const previewRows = 3
@@ -81,8 +81,8 @@ func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, blo
 		m.details = disclosureCollapsed
 		head := strings.SplitN(block.Text, "\n", previewRows+1)[:previewRows]
 		short := kit.NewParagraph(strings.Join(head, "\n"), theme.Text)
-		short.MaxRows, short.Indent, short.Ellipsis = previewRows, paragraph.Indent, glyphs.Ellipsis
-		label := glyphs.Collapsed + " " + countedNoun(lines, "line")
+		short.MaxRows, short.Indent, short.Ellipsis = previewRows, paragraph.Indent, theme.Glyphs.Ellipsis
+		label := theme.Glyphs.Collapsed + " " + countedNoun(lines, "line")
 		if len(block.Attachments) != 0 {
 			label += " · " + countedNoun(len(block.Attachments), attachmentNoun)
 		}
@@ -99,12 +99,12 @@ func onSurface(theme kit.Theme, surface grid.Style) kit.Theme {
 const promptExcerptRows = 2
 
 // newPromptExcerpt names the prompt that a preview belongs to.
-func newPromptExcerpt(theme kit.Theme, glyphs kit.Glyphs, source string) *userMessageBlock {
+func newPromptExcerpt(theme kit.Theme, source string) *userMessageBlock {
 	surface := theme.Sunken
 	theme = onSurface(theme, surface)
-	m := &userMessageBlock{speaker: selfSpeaker, source: source, surface: surface, marker: text.Of(glyphs.Marker+" ", theme.Accent)}
+	m := &userMessageBlock{speaker: selfSpeaker, source: source, surface: surface, marker: text.Of(theme.Glyphs.Marker+" ", theme.Accent)}
 	paragraph := kit.NewParagraph(statusLineText(source), theme.Text)
-	paragraph.MaxRows, paragraph.Indent, paragraph.Ellipsis = promptExcerptRows, m.marker.Width(), glyphs.Ellipsis
+	paragraph.MaxRows, paragraph.Indent, paragraph.Ellipsis = promptExcerptRows, m.marker.Width(), theme.Glyphs.Ellipsis
 	m.full = kit.Stack{paragraph}
 	return m
 }
@@ -128,7 +128,6 @@ func (m *userMessageBlock) Draw(view grid.View) {
 }
 
 type markdownBlock struct {
-	glyphs     kit.Glyphs
 	theme      kit.Theme
 	speaker    string
 	details    entryDisclosure
@@ -140,13 +139,13 @@ type markdownBlock struct {
 	diagnostic error
 }
 
-func newMarkdownBlock(theme kit.Theme, glyphs kit.Glyphs, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
+func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
 	details := disclosureExpanded
 	if kind == conversation.BlockReasoning {
 		details = disclosureCollapsed
 		look.Text, look.Strong = theme.Muted, theme.Subtle
 	}
-	return &markdownBlock{assistant: kind == conversation.BlockAssistant, theme: theme, glyphs: glyphs, speaker: speaker, render: look.Incremental(), details: details}
+	return &markdownBlock{assistant: kind == conversation.BlockAssistant, theme: theme, speaker: speaker, render: look.Incremental(), details: details}
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
@@ -207,18 +206,18 @@ func assistantMarkdown(source string) string {
 
 func (m *markdownBlock) heading() text.Line {
 	if m.details == disclosureCollapsed {
-		line := text.Of(m.glyphs.Collapsed+" "+m.label(), m.theme.Muted)
+		line := text.Of(m.theme.Glyphs.Collapsed+" "+m.label(), m.theme.Muted)
 		if lines := strings.Count(strings.TrimSpace(m.source), "\n") + 1; m.source != "" {
 			line = append(line, text.Of("  "+countedNoun(lines, "line"), m.theme.Subtle)...)
 		}
 		return line
 	}
 	if m.speaker == reasoningSpeaker {
-		return text.Of(m.glyphs.Expanded+" "+m.speaker, m.theme.Muted)
+		return text.Of(m.theme.Glyphs.Expanded+" "+m.speaker, m.theme.Muted)
 	}
-	mark := m.glyphs.Taken
+	mark := m.theme.Glyphs.Taken
 	if m.streaming {
-		mark = m.glyphs.Marker
+		mark = m.theme.Glyphs.Marker
 	}
 	return append(text.Of(mark+" ", m.theme.Accent), text.Of(m.speaker, m.theme.Heading)...)
 }
@@ -249,7 +248,7 @@ const messagePreviewRows = 5
 func (m *markdownBlock) insetBody() kit.Indent {
 	body := kit.Indent{Body: m.body(), Left: 2}
 	if m.speaker == reasoningSpeaker {
-		body.Rule, body.RuleStyle = m.glyphs.Vertical, m.theme.Divider
+		body.Rule, body.RuleStyle = m.theme.Glyphs.Vertical, m.theme.Divider
 	}
 	return body
 }
@@ -264,12 +263,12 @@ func (m *markdownBlock) previewRows(width int) int {
 }
 
 func (m *markdownBlock) view(width int) kit.Stack {
-	heading := kit.Split{Start: m.heading(), Ellipsis: m.glyphs.Ellipsis}
+	heading := kit.Split{Start: m.heading(), Ellipsis: m.theme.Glyphs.Ellipsis}
 	if m.details == disclosureCollapsed {
 		return kit.Stack{heading}
 	}
 	if rows := m.previewRows(width); rows > 0 {
-		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.glyphs.Collapsed, m.label(), messagePreviewRows, rows)
+		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.theme.Glyphs.Collapsed, m.label(), messagePreviewRows, rows)
 		heading.Start = text.Of(label, m.theme.Muted)
 		return kit.Stack{heading, messageTail{body: m.insetBody(), rows: rows}}
 	}

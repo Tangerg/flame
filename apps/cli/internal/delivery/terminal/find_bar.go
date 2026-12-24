@@ -41,19 +41,19 @@ type findFooter struct {
 	controls []footerControl
 }
 
-func newFindBar(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, config findConfig) *findBar {
+func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *findBar {
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{SingleLine: true, Placeholder: "Search text", Clipboard: config.clipboard},
-		Scope:    theme.Scope(), Glyphs: glyphs, Prompt: glyphs.Marker + " ",
+		Scope:    theme.Scope(), Prompt: kit.Glyphs.Prompt,
 	})
 	p := &findBar{field: editor.Controller(), config: config}
 	footer := scene.NewElement(scene.ElementConfig{
-		Paint:  func(frame scene.Frame) { p.drawFooter(frame, theme, glyphs) },
+		Paint:  func(frame scene.Frame) { p.drawFooter(frame, theme) },
 		Handle: p.click,
 	})
 	body := scene.NewGroup(scene.GroupConfig{
 		Axis:    layout.Down,
-		Element: scene.ElementConfig{Preview: p.preview},
+		Element: scene.ElementConfig{Shortcut: onKey(p.handleKey)},
 		Items: []scene.Item{
 			{Element: editor.Element(), Size: layout.Fixed(1)},
 			{Element: footer, Size: layout.Fixed(1)},
@@ -61,39 +61,37 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, confi
 	})
 	where := layout.Placement{Anchor: layout.Bottom, Height: findBarHeight}
 	var panel scene.Element
-	var overlay scene.ElementConfig
 	if config.reader != nil {
 		// The reader already supplies the outer border and global shortcuts.
 		p.layers = config.reader
 		where.Height = readerFindHeight
 		heading := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
 			width, _ := frame.Size()
-			text.Of(glyphs.Rule, theme.Divider).Tile(frame.View, 0)
-			text.Of(" "+config.title+" ", theme.Strong).Truncate(max(0, width-1), glyphs.Ellipsis).Draw(frame.View, 1, 0)
+			text.Of(theme.Glyphs.Rule, theme.Divider).Tile(frame.View, 0)
+			text.Of(" "+config.title+" ", theme.Strong).Truncate(max(0, width-1), theme.Glyphs.Ellipsis).Draw(frame.View, 1, 0)
 		}})
 		panel = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Items: []scene.Item{
 			{Element: heading, Size: layout.Fixed(1)},
 			{Element: body.Element(), Size: layout.Flex(1)},
 		}}).Element()
 	} else {
-		p.layers = &stack.Layers
-		overlay.Preview = stack.preview
-		panel = kit.NewPanel(kit.PanelConfig{
+		p.layers = stack.Layers
+		panel = stack.layer(kit.NewPanel(kit.PanelConfig{
 			Scope: theme.Scope(), Content: body.Element(),
-			Box: kit.Box{Title: config.title, Glyphs: glyphs, Padding: layout.Symmetric(0, 1)},
-		}).Element()
+			Frame: kit.Frame{Title: config.title, Padding: layout.Symmetric(0, 1)},
+		}).Element())
 	}
 	// A local query can start in the same input batch as its shortcut. Keep
 	// it in the current layer so keys and bracketed pastes reach one editor.
 	p.bar = scene.NewGroup(scene.GroupConfig{
-		Overlay: true, Element: overlay,
-		Items: []scene.Item{{Element: panel}},
-		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
+		Overlay: true,
+		Items:   []scene.Item{{Element: panel}},
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
+			bounds := image.Rectangle{Max: space.Point}
 			if config.bounds != nil {
-				bounds := config.bounds(space)
-				return []image.Rectangle{where.In(bounds.Size()).Add(bounds.Min)}
+				bounds = config.bounds(space.Point)
 			}
-			return []image.Rectangle{where.In(space)}
+			return []image.Rectangle{where.In(bounds.Size()).Add(bounds.Min)}
 		},
 	}).Element()
 	p.field.Session().Subscribe(func(base.ChangeMap) {
@@ -131,11 +129,7 @@ func (p *findBar) dismiss() {
 	}
 }
 
-func (p *findBar) preview(event scene.Event) scene.EventResult {
-	key, ok := event.Input().(input.Key)
-	if !ok || !key.Down() {
-		return event.Result(false)
-	}
+func (p *findBar) handleKey(key input.Key) bool {
 	switch {
 	case key.Is(input.Esc, 0):
 		if key.Transition == input.Press {
@@ -154,9 +148,9 @@ func (p *findBar) preview(event scene.Event) scene.EventResult {
 	case key.Is(input.F3, input.Shift), key.Is(input.Up, 0), key.Chord() == input.Ctrl.Rune('p'):
 		p.do(previousMatch)
 	default:
-		return event.Result(false)
+		return false
 	}
-	return event.Result(true)
+	return true
 }
 
 func (p *findBar) do(action keymap.Action) {
@@ -184,7 +178,7 @@ func (p *findBar) do(action keymap.Action) {
 	}
 }
 
-func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyphs) {
+func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 	search, content := p.config.target()
 	shown := findFooter{revision: p.field.Revision(), review: p.prompts.shortcut()}
 	width := shown.review.draw(frame.View, 0, theme, &shown.controls)
@@ -193,7 +187,7 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyp
 	matches := 0
 	switch {
 	case search.Pending(view):
-		status = "Searching" + glyphs.Ellipsis
+		status = "Searching" + theme.Glyphs.Ellipsis
 	case search.problem != nil:
 		status, style = "Search failed · "+statusLineText(search.problem.Error()), theme.Danger
 	case search.Query() != "":
@@ -210,7 +204,7 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyp
 		cancel = "esc"
 	}
 	room := max(0, width-text.Width(cancel)-2)
-	x := text.Of(status, style).Truncate(room, glyphs.Ellipsis).Draw(frame.View, 0, 0)
+	x := text.Of(status, style).Truncate(room, theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
 	if x > 0 {
 		x += 2
 	}
@@ -228,8 +222,8 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyp
 	}
 	add(base.Cancel, cancel)
 	if matches > 1 {
-		add(previousMatch, glyphs.Ascending+" prev")
-		add(nextMatch, glyphs.Descending+" next")
+		add(previousMatch, theme.Glyphs.Ascending+" prev")
+		add(nextMatch, theme.Glyphs.Descending+" next")
 	}
 	p.footer.Stage(frame, shown)
 }

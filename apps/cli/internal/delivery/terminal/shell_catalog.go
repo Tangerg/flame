@@ -31,32 +31,33 @@ type shellCatalog struct {
 }
 
 func (a *app) newShellPicker() *shellCatalog {
-	theme, glyphs := a.appearance.theme, a.appearance.glyphs
+	theme := a.appearance.theme
 	d := &shellCatalog{confirm: a.confirmShell}
 	d.keys.Bind(toggleRunningShells, input.Ctrl.Rune('r'))
 	d.keys.Bind(stopShell, input.Alt.Rune('s'))
 	d.keys.Bind(releaseShell, input.Alt.Rune('d'))
+	for _, binding := range d.keys.Bindings() {
+		d.keys.SetPressOnly(binding.Action, true)
+	}
 	d.pickerDialog = newPickerDialog(pickerDialogConfig[protocol.Shell]{
-		stack: &a.stack, theme: theme, glyphs: glyphs,
-		footer: d.footer(theme, glyphs),
+		stack: a.stack, theme: theme,
+		footer: d.footer(theme),
 		title:  shellPickerTitle, search: "search titles or shell IDs", where: layout.Placement{Width: standardDialogWidth, Height: 14},
 		label: func(sh protocol.Shell) string {
 			return shellStatus(sh.State, sh.ExitCode, sh.Signal) + format.Separator + statusLineText(sh.Title)
 		},
 		detail: func(sh protocol.Shell) string { return sh.ID },
-		same:   func(left, right protocol.Shell) bool { return left.ID == right.ID },
-		key: func(key input.Key) bool {
-			action, ok := d.keys.ActionFor(key)
-			if ok && key.Transition == input.Press {
-				d.do(action)
-			}
-			return ok
+		key:    func(sh protocol.Shell) string { return sh.ID },
+		keys:   &d.keys,
+		do: func(action keymap.Action) bool {
+			d.do(action)
+			return true
 		},
 		preview: func(sh protocol.Shell, width int) kit.Stack {
 			status := shellStatus(sh.State, sh.ExitCode, sh.Signal)
-			lines := []text.Line{text.Of(status+format.Separator+sh.ID, theme.Muted), text.Of(sh.RunID, theme.Text).Truncate(width, glyphs.Ellipsis)}
+			lines := []text.Line{text.Of(status+format.Separator+sh.ID, theme.Muted), text.Of(sh.RunID, theme.Text).Truncate(width, theme.Glyphs.Ellipsis)}
 			command := text.Of(statusLineText(sh.Title), theme.Strong)
-			return previewLines(append(lines, command.Preview(width-previewInset(glyphs), 2, glyphs.Ellipsis)...), glyphs)
+			return previewLines(append(lines, command.Preview(width-previewInset(theme.Glyphs), 2, theme.Glyphs.Ellipsis)...), theme.Glyphs)
 		},
 		choose: a.openShell,
 	})
@@ -70,7 +71,7 @@ func (a *app) newShellPicker() *shellCatalog {
 		case sh.State == protocol.ShellLost || sh.ExitCode != nil && *sh.ExitCode != 0:
 			style = theme.Danger
 		}
-		return text.Of(glyphs.Taken+" ", style)
+		return text.Of(theme.Glyphs.Taken+" ", style)
 	}
 	return d
 }
@@ -94,7 +95,7 @@ func (a *app) reopenShells() {
 	// The status bar already follows this catalog while the picker is closed.
 	if len(d.shells) == 0 {
 		d.dialog.SetTitle(shellPickerTitle)
-		d.picker.SetItems(nil)
+		d.picker.List().SetItems(nil)
 		a.refreshShells()
 		return
 	}
@@ -116,7 +117,7 @@ func (d *shellCatalog) display() {
 	if d.runningOnly {
 		items = items[:running]
 	}
-	d.picker.SetItems(items)
+	d.picker.List().SetItems(items)
 }
 
 func (a *app) refreshShells() {
@@ -182,15 +183,15 @@ func (d *shellCatalog) do(action keymap.Action) {
 	case base.Dismiss:
 		d.dialog.Dismiss()
 	case base.Activate:
-		if _, ok := d.picker.Filter().PresentedCurrent(); ok {
-			d.picker.Filter().Do(base.Activate)
+		if _, ok := d.picker.List().PresentedCurrent(); ok {
+			d.picker.List().Do(base.Activate)
 		}
 	case stopShell, releaseShell:
 		d.confirm(action)
 	}
 }
 
-func (d *shellCatalog) footer(theme kit.Theme, glyphs kit.Glyphs) scene.Element {
+func (d *shellCatalog) footer(theme kit.Theme) scene.Element {
 	type panel struct {
 		id       string
 		controls []footerControl
@@ -200,7 +201,7 @@ func (d *shellCatalog) footer(theme kit.Theme, glyphs kit.Glyphs) scene.Element 
 	return scene.NewElement(scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
 			width, _ := frame.Size()
-			sh, selected := d.picker.Current()
+			sh, selected := d.picker.List().Current()
 			bar := panel{id: sh.ID}
 			x := 0
 			add := func(action keymap.Action, key, label string) {
@@ -232,11 +233,11 @@ func (d *shellCatalog) footer(theme kit.Theme, glyphs kit.Glyphs) scene.Element 
 			} else {
 				message := "No matches"
 				if len(d.shells) == 0 {
-					message = "Reading session shells" + glyphs.Ellipsis
+					message = "Reading session shells" + theme.Glyphs.Ellipsis
 				} else if d.runningOnly && d.running() == 0 {
 					message = "No running shells"
 				}
-				line := text.Of(message, theme.Subtle).Truncate(width, glyphs.Ellipsis)
+				line := text.Of(message, theme.Subtle).Truncate(width, theme.Glyphs.Ellipsis)
 				line.Draw(frame.View, 0, 0)
 				x = line.Width() + 2
 			}
@@ -249,9 +250,9 @@ func (d *shellCatalog) footer(theme kit.Theme, glyphs kit.Glyphs) scene.Element 
 			}
 			add(toggleRunningShells, toggleKey, toggle)
 			add(base.Dismiss, "esc", "close")
-			filter := d.picker.Filter()
-			count := fmt.Sprintf("%d/%d", filter.Matched(), filter.Len())
-			if x+len(count) <= width && filter.Len() > 0 {
+			list := d.picker.List()
+			count := fmt.Sprintf("%d/%d", list.Shown(), list.Len())
+			if x+len(count) <= width && list.Len() > 0 {
 				frame.Text(width-len(count), 0, count, theme.Subtle)
 			}
 			shown.Stage(frame, bar)
@@ -262,7 +263,7 @@ func (d *shellCatalog) footer(theme kit.Theme, glyphs kit.Glyphs) scene.Element 
 				return event.Result(false)
 			}
 			bar, ok := event.Read(&shown)
-			sh, _ := d.picker.Current()
+			sh, _ := d.picker.List().Current()
 			if ok && sh.ID == bar.id && d.dialog.Foreground() {
 				for _, control := range bar.controls {
 					if mouse.Pos.In(control.area) {

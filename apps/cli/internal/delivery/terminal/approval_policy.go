@@ -64,7 +64,7 @@ type approvalScreens struct {
 func newApprovalScreens(host screenHost, service ApprovalPolicy, busy func() bool) *approvalScreens {
 	p := &approvalScreens{screenHost: host, service: service, busy: busy}
 	p.modes = newPickerDialog(pickerDialogConfig[approvalModeChoice]{
-		stack: host.stack, theme: host.theme, glyphs: host.glyphs, title: "Runtime approval mode", search: "search approval modes",
+		stack: host.stack, theme: host.theme, title: "Runtime approval mode", search: "search approval modes",
 		where: layout.Placement{Width: wideDialogWidth, Height: 11},
 		label: func(choice approvalModeChoice) string {
 			label := approvalModeTitle(choice.mode)
@@ -77,7 +77,7 @@ func newApprovalScreens(host screenHost, service ApprovalPolicy, busy func() boo
 			return label
 		},
 		detail: func(choice approvalModeChoice) string { return choice.detail },
-		same:   func(a, b approvalModeChoice) bool { return a.mode == b.mode },
+		key:    func(choice approvalModeChoice) string { return choice.mode },
 		choose: func(choice approvalModeChoice) {
 			if choice.mode == "plan" {
 				p.confirmPlanMode(!p.current.session.PlanOnly)
@@ -88,7 +88,7 @@ func newApprovalScreens(host screenHost, service ApprovalPolicy, busy func() boo
 	})
 	p.modes.picker.hint = "· enter review · esc close"
 	p.rules = newPickerDialog(pickerDialogConfig[protocol.Rule]{
-		stack: host.stack, theme: host.theme, glyphs: host.glyphs, title: "Remembered rules", search: "search rules",
+		stack: host.stack, theme: host.theme, title: "Remembered rules", search: "search rules",
 		where: layout.Placement{Width: wideDialogWidth, Height: runtimeOptionsDialogHeight},
 		label: func(rule protocol.Rule) string {
 			return ruleTool(rule.Tool) + "  " + ruleTarget(rule.Subject)
@@ -122,8 +122,8 @@ func (p *approvalScreens) refresh() {
 				// Opening the picker also refreshes it. Replacing identical rows
 				// would revoke the visible Enter target until the next frame.
 				if previous.defaults.Version != result.defaults.Version || previous.session.Version != result.session.Version ||
-					!slices.Equal(items, p.modes.picker.Filter().Items()) {
-					p.modes.picker.SetItems(items)
+					!slices.Equal(items, p.modes.picker.List().Items()) {
+					p.modes.picker.List().SetItems(items)
 				}
 				p.presentModes(items, previous.session.Version == "")
 			}
@@ -166,7 +166,7 @@ func (p *approvalScreens) presentModes(items []approvalModeChoice, selectCurrent
 	if selectCurrent {
 		for i, choice := range items {
 			if choice.mode == p.current.selected() {
-				p.modes.picker.Filter().Select(i)
+				p.modes.picker.List().Select(i)
 				break
 			}
 		}

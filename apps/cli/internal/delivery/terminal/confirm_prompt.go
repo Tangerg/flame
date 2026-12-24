@@ -18,7 +18,6 @@ const (
 type confirmPrompt struct {
 	stack    *workspaceScene
 	theme    kit.Theme
-	glyphs   kit.Glyphs
 	session  *sessionState
 	dialog   *base.Dialog
 	admitted func() bool
@@ -44,7 +43,7 @@ func (c *confirmPrompt) chooseWhile(title, question, content string, admitted fu
 	for i, action := range actions {
 		options = append(options, base.Option[int]{Label: action.label, Value: i + 1})
 	}
-	choice := base.NewSelect(base.SelectConfig[int]{Same: base.Equal[int], Label: question, Rows: len(options), Options: options})
+	choice := base.NewSelect(base.SelectConfig[int]{OptionsConfig: base.OptionsConfig[int]{Items: options}})
 	var dialog *base.Dialog
 	dismiss := func() {
 		if c.dialog == dialog {
@@ -53,26 +52,20 @@ func (c *confirmPrompt) chooseWhile(title, question, content string, admitted fu
 	}
 	formBody := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Fields: []base.Field{choice},
-			Keys:   base.DefaultFormKeys(),
+			Fields: []*base.Field{base.NewField(base.FieldConfig{Label: question, Control: choice})},
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
 				if c.dialog != dialog {
 					return scene.Unchanged, scene.ErrStale
 				}
-				selected, ok := choice.Chosen()
-				if !ok {
-					return scene.Unchanged, base.ErrInvalidValue
-				}
 				dismiss()
-				if selected.Value != 0 && c.session.context.current(generation) && (admitted == nil || admitted()) {
-					actions[selected.Value-1].apply()
+				if chosen := choice.Value(); chosen != 0 && c.session.context.current(generation) && (admitted == nil || admitted()) {
+					actions[chosen-1].apply()
 				}
 				return scene.Applied, nil
 			},
 		},
-		Scope:  c.theme.Scope(),
-		Glyphs: c.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
+		Scope: c.theme.Scope(),
+		Hints: []keymap.Action{base.Submit, base.Cancel},
 	})
 	body := formBody.Element()
 	placement := layout.Placement{Width: standardDialogWidth, Height: confirmDialogHeight + len(actions) - 1}
@@ -85,10 +78,9 @@ func (c *confirmPrompt) chooseWhile(title, question, content string, admitted fu
 			Title:   title,
 			Content: body, CloseRequest: dismiss,
 		},
-		Scope:  c.theme.Scope(),
-		Glyphs: c.glyphs,
-		Where:  placement,
-		Fit:    content != "",
+		Scope: c.theme.Scope(),
+		Where: placement,
+		Fit:   content != "",
 	})
 	c.dialog, c.admitted = dialog, admitted
 	dialog.Show()

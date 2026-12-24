@@ -35,10 +35,10 @@ func newConfirmationContent(theme kit.Theme, content grid.Drawable, form *kit.Fo
 	p.group = scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: p.viewport.Element()}, {Element: form.Element()}},
 		Element: scene.ElementConfig{
-			Measure: layout.MeasureRows(p.HeightForWidth), Paint: p.drawPosition, Preview: p.scroll,
+			Measure: layout.MeasureRows(p.HeightForWidth), Paint: p.drawPosition, Shortcut: onKey(p.scroll),
 		},
-		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
-			rows := p.contentRows(space)
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
+			rows := p.contentRows(space.Point)
 			return []image.Rectangle{
 				grid.Area(0, 0, space.X, rows),
 				image.Rect(0, min(rows+contentFooterRows, space.Y), space.X, space.Y),
@@ -71,16 +71,12 @@ func (p *confirmationContentPane) drawPosition(frame scene.Frame) {
 	}.Draw(frame.View.Sub(grid.Area(0, rows, width, 1)))
 }
 
-func (p *confirmationContentPane) scroll(event scene.Event) scene.EventResult {
-	key, ok := event.Input().(input.Key)
-	if !ok || !key.Down() {
-		return scene.EventResult{}
-	}
+func (p *confirmationContentPane) scroll(key input.Key) bool {
 	switch {
 	case key.Is(input.PageUp, 0):
-		return scene.EventResult{Consumed: p.viewport.Do(base.ScrollPageUp)}
+		return p.viewport.Do(base.ScrollPageUp)
 	case key.Is(input.PageDown, 0):
-		return scene.EventResult{Consumed: p.viewport.Do(base.ScrollPageDown)}
+		return p.viewport.Do(base.ScrollPageDown)
 	}
-	return scene.EventResult{}
+	return false
 }

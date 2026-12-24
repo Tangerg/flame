@@ -21,7 +21,6 @@ const minimumTranscriptRetain = 4
 
 type transcriptView struct {
 	theme  kit.Theme
-	glyphs kit.Glyphs
 	look   markdown.Look
 	syntax highlight.Renderer
 
@@ -143,7 +142,7 @@ func (t *transcriptView) ToggleDetails() string {
 
 func newTranscriptView(appearance terminalAppearance, retain int, details bool, media *transcriptMedia) *transcriptView {
 	c := &transcriptView{
-		theme: appearance.theme, glyphs: appearance.glyphs, syntax: appearance.syntax,
+		theme: appearance.theme, syntax: appearance.syntax,
 		look:   markdownLook(appearance.theme, media.runtime.Environment().Locale(), appearance.syntax),
 		media:  media,
 		retain: max(retain, minimumTranscriptRetain), details: details,
@@ -170,7 +169,7 @@ func (t *transcriptView) mount(pane *scene.Group) {
 func scrollFromMargin(event scene.Event, content *base.Transcript) scene.EventResult {
 	mouse, ok := event.Input().(input.Mouse)
 	if ok && (mouse.Action == input.WheelUp || mouse.Action == input.WheelDown) {
-		return event.Result(content.Handle(mouse))
+		return event.Result(content.Scroll().HandleWheel(mouse))
 	}
 	return event.Result(false)
 }
@@ -187,9 +186,8 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 	t.search.shown(frame, t.content, window, height)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
 		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
-			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme, Glyphs: t.glyphs}
-		bar.Glyphs.ScrollTrack = kit.CellGlyph{}
-		bar.Theme.Muted = t.theme.Divider
+			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme}
+		bar.Theme.Glyphs.ScrollTrack, bar.Theme.Muted = kit.CellGlyph{}, t.theme.Divider
 		bar.Draw(frame.View.Sub(grid.Area(width, 0, 1, height)))
 	}
 	t.paintSelectionMarker(window)
@@ -214,7 +212,7 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 	top, _, _ := window.Content.Extent(id)
 	first := max(visible.Min.Y, top+t.entries[id].lead.rows()-window.BodyFrom)
 	for row := first; row < visible.Max.Y; row++ {
-		window.Body.Text(0, row, t.glyphs.Vertical.String(), style)
+		window.Body.Text(0, row, t.theme.Glyphs.Vertical.String(), style)
 	}
 }
 
@@ -492,8 +490,8 @@ func (t *transcriptView) newEntry(content grid.Drawable, origin entryOrigin) *tr
 }
 
 func (t *transcriptView) workHeading(name string) grid.Drawable {
-	heading := append(text.Of(t.glyphs.Taken+" ", t.theme.Muted), text.Of(name, t.theme.Heading)...)
-	return kit.Split{Start: heading, Ellipsis: t.glyphs.Ellipsis}
+	heading := append(text.Of(t.theme.Glyphs.Taken+" ", t.theme.Muted), text.Of(name, t.theme.Heading)...)
+	return kit.Split{Start: heading, Ellipsis: t.theme.Glyphs.Ellipsis}
 }
 
 func (t *transcriptView) publishEntry(id base.BlockID, entry *transcriptEntry) {

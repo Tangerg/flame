@@ -21,12 +21,12 @@ type shortcutDefinition struct {
 }
 
 func (a *app) ShowShortcuts() {
-	guideKeys := base.DefaultListKeys()
+	guideKeys := pickerKeys()
 	for _, binding := range base.DefaultDialogKeys().Keys(base.Close) {
 		guideKeys.Bind(base.Close, binding...)
 	}
 	guide := newPickerDialog(pickerDialogConfig[shortcutRow]{
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
+		stack: a.stack, theme: a.prompt.theme,
 		title: "Shortcuts", search: "search keys or actions",
 		where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
 		label:  func(row shortcutRow) string { return row.key },
@@ -36,9 +36,9 @@ func (a *app) ShowShortcuts() {
 		},
 	})
 	guide.picker.hint = "· enter show hint · esc close"
-	guide.picker.renderer = columnRows{
-		DefaultCompletionRenderer: base.DefaultCompletionRenderer{Marker: a.transcript.glyphs.Marker}, column: shortcutDetailColumn,
-	}
+	guide.picker.paint = columnRows{
+		candidateRows: candidateRows{marker: a.prompt.theme.Glyphs.Marker}, column: shortcutDetailColumn,
+	}.paint
 	a.inputDialog = guide.dialog
 	guide.show(a.shortcutRows(guideKeys))
 }

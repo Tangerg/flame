@@ -12,6 +12,7 @@ import (
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -23,7 +24,7 @@ type questionnaire struct {
 	contract  questioncontract.Contract
 	responses []questionResponse
 	current   int
-	sheet     decisionSheet
+	sheet     *decisionSheet
 	form      *questionForm
 }
 
@@ -123,9 +124,9 @@ func (q *questionnaire) Current() *questionResponse {
 }
 
 func (q *questionnaire) dismissField() {
-	if dialog := q.sheet.Dialog; dialog != nil {
-		q.sheet, q.form = decisionSheet{}, nil
-		dialog.Dismiss()
+	if sheet := q.sheet; sheet != nil {
+		q.sheet, q.form = nil, nil
+		sheet.Dismiss()
 	}
 }
 
@@ -175,8 +176,7 @@ func (q *questionnaire) collect() []questionResponse {
 	responses := slices.Clone(q.responses)
 	response := &responses[q.current]
 	if q.form.single != nil {
-		chosen, _ := q.form.single.Chosen()
-		response.single = chosen.Value
+		response.single = q.form.single.Value()
 	}
 	if q.form.multiple != nil {
 		response.multiple = q.form.multiple.Taken()
@@ -285,7 +285,7 @@ func (q *questionResponse) customValue() (string, error) {
 }
 
 func (p *interruptPrompts) prepareQuestion(question conversation.Question, previous conversation.Answer) {
-	question.Title = p.runs().requestTitle(question, p.glyphs)
+	question.Title = p.runs().requestTitle(question, p.theme.Glyphs)
 	review, err := newQuestionnaire(question, previous)
 	if err != nil {
 		p.run.fail(err)
@@ -305,7 +305,7 @@ func (p *interruptPrompts) prepareQuestionField() {
 	current := func() bool { return p.questionnaire == review && review.form == form }
 	form.Form = kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Keys: p.keys, Fields: form.fields(), Check: review.check,
+			Keys: p.keys, Fields: form.fields, Check: review.check,
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
 				if current() {
 					review.responses = review.collect()
@@ -314,13 +314,13 @@ func (p *interruptPrompts) prepareQuestionField() {
 				return scene.Applied, nil
 			},
 		},
-		Scope: hintTheme(p.theme).Scope(), Glyphs: p.glyphs, Hints: form.hints(),
+		Scope: hintTheme(p.theme).Scope(), Hints: form.hints(),
 	})
 	form.pane = newConfirmationContent(p.theme, p.questionContent(review), form.Form)
 	review.form = form
-	review.sheet = p.newDecisionSheet(base.DialogConfig{
-		Title: review.Title(), Content: form.pane.Element(),
-		CloseRequest: func() {
+	review.sheet = p.newDecisionSheet(decisionSheetConfig{
+		title: review.Title(), content: form.pane.Element(), keys: func(key input.Key) bool { return p.questionKey(form, key) },
+		leave: func() {
 			switch {
 			case !current():
 			case !p.canGoBack():
@@ -334,9 +334,6 @@ func (p *interruptPrompts) prepareQuestionField() {
 				}
 			}
 		},
-		Preview: func(event scene.Event) scene.EventResult {
-			return event.Result(p.reviewInput(form.Controller(), event.Input(), form))
-		},
 	})
 }
 
@@ -346,9 +343,9 @@ func (p *interruptPrompts) questionContent(review *questionnaire) kit.Stack {
 		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger), kit.Gap(1)}
 	}
 	if plan := review.question.Plan; plan != nil {
-		glyphs := p.glyphs
-		glyphs.Free = glyphs.Bullet // The choices below use the open mark.
-		return append(content, planSteps(p.theme, glyphs, plan.Steps)...)
+		theme := p.theme
+		theme.Glyphs.Free = theme.Glyphs.Bullet // The choices below use the open mark.
+		return append(content, planSteps(theme, plan.Steps)...)
 	}
 	return append(content, kit.NewParagraph(review.Current().field.Prompt, p.theme.Strong))
 }
@@ -410,11 +407,4 @@ func fieldOffers(field conversation.QuestionField, value string) bool {
 		}
 	}
 	return false
-}
-
-func requiredText(value string) error {
-	if strings.TrimSpace(value) == "" {
-		return errors.New("an answer is required")
-	}
-	return nil
 }

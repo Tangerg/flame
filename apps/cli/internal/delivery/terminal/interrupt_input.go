@@ -13,13 +13,6 @@ import (
 
 const reviewDetails keymap.Action = "details"
 
-func numberedOptions[T any](options []base.Option[T]) []base.Option[T] {
-	for i := range options {
-		options[i].Label = numberedLabel(i, options[i].Label)
-	}
-	return options
-}
-
 func numberedLabel(index int, label string) string {
 	if index >= 9 {
 		return label
@@ -33,98 +26,49 @@ func reviewListKeys(keys *keymap.Map) *keymap.Map {
 	return keys
 }
 
-func (p *interruptPrompts) reviewInput(form *base.Form, event input.Event, question *questionForm) bool {
-	if question != nil {
-		question.follow()
-	}
-	key, ok := event.(input.Key)
-	if !ok || key.Transition != input.Press {
+// approvalKey reads the keys that act on an approval before its form does.
+func (p *interruptPrompts) approvalKey(key input.Key) bool {
+	pane := &p.approvalPane
+	if key.Transition != input.Press || pane.form == nil {
 		return false
 	}
-	if p.approval != nil && p.approvalPane.form != nil && form == p.approvalPane.form.Controller() {
-		scroll := p.approvalPane.view.Controller().Scroll()
-		switch {
-		case key.Is(input.PageUp, 0):
-			scroll.Pages(-1)
-			return true
-		case key.Is(input.PageDown, 0):
-			scroll.Pages(1)
-			return true
-		case key.Is(input.Home, input.Ctrl):
-			scroll.ToTop()
-			return true
-		case key.Is(input.End, input.Ctrl):
-			scroll.ToBottom()
-			return true
-		case key.IsRune('r', input.Ctrl) && form.Focused() == p.approvalPane.choice && p.approvalOverride != nil:
-			p.reviewArguments(nil)
-			return true
-		}
-	}
-	action, _ := form.Keys().ActionFor(key)
-	if action == reviewDetails {
-		p.showReviewDetails()
-		return true
-	}
-	typed := key.Typed()
-	numbered := len(typed) == 1 && typed[0] >= '1' && typed[0] <= '9'
-	// A number changes the field only. Submission still goes through the form.
-	if question != nil {
-		switch {
-		case !question.choosing():
-			return false
-		case numbered:
-			question.chooseNumber(int(typed[0] - '1'))
-			return true
-		}
-		return p.questionInput(question, action, key)
-	}
-	field, ok := form.Focused().(*approvalChoices)
+	scroll := pane.view.Controller().Scroll()
 	switch {
-	case !ok:
-		return false
-	case numbered:
-		field.chooseNumber(int(typed[0] - '1'))
+	case key.Is(input.PageUp, 0):
+		scroll.Pages(-1)
+		return true
+	case key.Is(input.PageDown, 0):
+		scroll.Pages(1)
+		return true
+	case key.Is(input.Home, input.Ctrl):
+		scroll.ToTop()
+		return true
+	case key.Is(input.End, input.Ctrl):
+		scroll.ToBottom()
 		return true
 	}
-	return p.approvalInput(field, key)
-}
-
-// questionInput moves to the words when the choice needs them or the user
-// starts to write.
-func (p *interruptPrompts) questionInput(question *questionForm, action keymap.Action, key input.Key) bool {
-	var write bool
-	switch typed := key.Typed(); {
-	case action == base.Submit:
-		if !question.lacksWords() {
-			return false
-		}
-	case action == otherAnswer && question.worded == customQuestionChoice():
-		question.choose(question.worded)
-	case question.takesWords() && typed != "" && typed != " " && typed != "j" && typed != "k":
-		write = true
-	default:
-		return false
-	}
-	if err := question.words.Element().RequestFocusFirst(); err != nil {
-		p.run.message("could not focus the answer: " + err.Error())
+	if _, handled := runBound(p.keys, key, p.openReviewDetails); handled {
 		return true
 	}
-	return !write || question.words.Handle(key)
-}
-
-func (p *interruptPrompts) approvalInput(field *approvalChoices, key input.Key) bool {
-	selected, ok := field.Current()
-	if !ok {
+	if !pane.choice.Element().FocusedWithin() {
 		return false
 	}
+	if key.IsRune('r', input.Ctrl) && p.approvalOverride != nil {
+		p.reviewArguments(nil)
+		return true
+	}
+	if index, numbered := optionNumber(key); numbered {
+		chooseNumber(pane.choice, index)
+		return true
+	}
+	verdict := pane.choice.action()
 	if key.Mods == 0 && (key.Code == input.Left || key.Code == input.Right) {
-		if field.switchable(selected) {
+		if pane.choice.switchable(verdict) {
 			step := 1
 			if key.Code == input.Left {
 				step = -1
 			}
-			field.setScope(field.scope + step)
+			pane.choice.setScope(pane.choice.scope + step)
 		}
 		return true
 	}
@@ -135,21 +79,86 @@ func (p *interruptPrompts) approvalInput(field *approvalChoices, key input.Key) 
 	case "", "j", "k":
 		return false
 	}
-	if selected.decision != protocol.DecisionDeny {
-		return false
-	}
-	reason := p.approvalPane.reason
-	if err := reason.Element().RequestFocusFirst(); err != nil {
-		p.run.message("could not focus denial feedback: " + err.Error())
-		return true
-	}
-	return reason.Handle(key)
+	return verdict.decision == protocol.DecisionDeny && p.write(pane.reason, key)
 }
 
-func chooseNumber[T any](field *base.Select[T], index int) {
-	if options := field.Options(); index < len(options) {
-		field.Choose(options[index].Value)
+// questionKey reads the keys that act on a question before its form does.
+func (p *interruptPrompts) questionKey(question *questionForm, key input.Key) bool {
+	if key.Transition != input.Press {
+		return false
 	}
+	choosing := question.choosing()
+	if _, handled := runBound(p.keys, key, func(action keymap.Action) bool {
+		switch {
+		case !choosing:
+		case action == base.Submit && question.lacksWords():
+			return p.focusWords(question.words)
+		case action == otherAnswer && question.worded == customQuestionChoice():
+			question.choose(question.worded)
+			return p.focusWords(question.words)
+		}
+		return p.openReviewDetails(action)
+	}); handled {
+		return true
+	}
+	if !choosing {
+		return false
+	}
+	if index, numbered := optionNumber(key); numbered {
+		question.chooseNumber(index)
+		return true
+	}
+	switch key.Typed() {
+	case "", " ", "j", "k":
+		return false
+	}
+	return question.takesWords() && p.write(question.words, key)
+}
+
+// optionNumber is the option a digit names, counting from zero. Naming one only
+// changes the field. Submission still goes through the form.
+func optionNumber(key input.Key) (int, bool) {
+	typed := key.Typed()
+	if len(typed) != 1 || typed[0] < '1' || typed[0] > '9' {
+		return 0, false
+	}
+	return int(typed[0] - '1'), true
+}
+
+func chooseNumber(options numberedRows, index int) {
+	if index < options.Len() {
+		options.Select(index)
+		// The user may have scrolled the option already chosen out of sight.
+		options.Scroll().Reveal(index, index)
+	}
+}
+
+// numberedRows are options that move the answer with the cursor.
+type numberedRows interface {
+	Len() int
+	Select(row int)
+	Scroll() *base.Scroll
+}
+
+// write starts the words of an answer with a key typed at its choices.
+func (p *interruptPrompts) write(words *base.Editor, key input.Key) bool {
+	return p.focusWords(words) && words.Bindings().Handle(key)
+}
+
+func (p *interruptPrompts) focusWords(words *base.Editor) bool {
+	if err := words.Element().RequestFocusFirst(); err != nil {
+		p.run.message("could not focus the answer: " + err.Error())
+		return false
+	}
+	return true
+}
+
+func (p *interruptPrompts) openReviewDetails(action keymap.Action) bool {
+	if action != reviewDetails {
+		return false
+	}
+	p.showReviewDetails()
+	return true
 }
 
 func (p *interruptPrompts) showReviewDetails() {

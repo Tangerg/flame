@@ -36,7 +36,6 @@ var welcomeActions = [...]struct {
 
 type brandBanner struct {
 	theme   kit.Theme
-	glyphs  kit.Glyphs
 	version string
 	keys    *keymap.Map
 	menu    scene.Snapshot[image.Rectangle]
@@ -99,17 +98,17 @@ func (b *brandBanner) paint(frame scene.Frame) {
 		left := (width - markWidth - welcomeGap - menuWidth) / 2
 		for i, line := range brandMark {
 			brand.FG = b.theme.Accent.FG.Blend(b.theme.Warning.FG, 0.6*float64(i)/float64(len(brandMark)-1))
-			view.Text(left, menuY+i, strings.ReplaceAll(line, "█", b.glyphs.BarFull.String()), brand)
+			view.Text(left, menuY+i, strings.ReplaceAll(line, "█", b.theme.Glyphs.BarFull.String()), brand)
 		}
-		title.Truncate(markWidth, b.glyphs.Ellipsis).Draw(view, left+max((markWidth-title.Width())/2, 0), menuY+len(brandMark)+1)
+		title.Truncate(markWidth, b.theme.Glyphs.Ellipsis).Draw(view, left+max((markWidth-title.Width())/2, 0), menuY+len(brandMark)+1)
 		menuX = left + markWidth + welcomeGap
 		for row := range len(welcomeActions) + 1 {
-			view.Text(menuX-4, menuY+row, b.glyphs.Vertical.String(), b.theme.Divider)
+			view.Text(menuX-4, menuY+row, b.theme.Glyphs.Vertical.String(), b.theme.Divider)
 		}
 		view.Text(menuX+2, menuY, "Quick actions", b.theme.Heading)
 		menuY++
 	} else {
-		title.Truncate(width, b.glyphs.Ellipsis).Draw(view, max((width-title.Width())/2, 0), menuY)
+		title.Truncate(width, b.theme.Glyphs.Ellipsis).Draw(view, max((width-title.Width())/2, 0), menuY)
 		menuY += min(2, max(1, height-len(welcomeActions)))
 	}
 	if menuWidth <= 8 {
@@ -129,12 +128,12 @@ func (b *brandBanner) paint(frame scene.Frame) {
 		if b.hovered == action.key {
 			style, keyStyle = style.Merge(b.theme.Selection), keyStyle.Merge(b.theme.Selection)
 			row.Fill(row.Bounds(), style)
-			row.Text(0, 0, b.glyphs.Marker, keyStyle)
+			row.Text(0, 0, b.theme.Glyphs.Marker, keyStyle)
 		}
 		kit.Split{
 			Start: text.Of(action.label, style),
 			End:   text.Of(keys, keyStyle),
-			Gap:   2, Ellipsis: b.glyphs.Ellipsis,
+			Gap:   2, Ellipsis: b.theme.Glyphs.Ellipsis,
 		}.Draw(row.Sub(grid.Area(2, 0, menuWidth-2, 1)))
 	}
 }

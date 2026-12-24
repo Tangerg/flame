@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"errors"
 	"image"
 
@@ -35,7 +36,6 @@ type queueDrawerActions struct {
 
 type queueDrawer struct {
 	theme   kit.Theme
-	glyphs  kit.Glyphs
 	keys    queueKeys
 	actions queueDrawerActions
 
@@ -47,18 +47,25 @@ type queueDrawer struct {
 	group        *scene.Group
 }
 
-func newQueueDrawer(theme kit.Theme, glyphs kit.Glyphs, keys queueKeys, clipboard base.Clipboard, actions queueDrawerActions) *queueDrawer {
-	drawer := &queueDrawer{theme: theme, glyphs: glyphs, keys: keys, clipboard: clipboard, actions: actions}
-	drawer.list = base.NewList(base.ListConfig[authoring.QueueEntry]{
-		Same:            func(a, b authoring.QueueEntry) bool { return a.SessionID == b.SessionID && a.ID == b.ID },
-		FollowSelection: true, InteractiveRow: drawer.drawEntry,
-		Action: func(_ int, entry authoring.QueueEntry, action keymap.Action) { drawer.perform(entry, action) },
-	})
+func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, actions queueDrawerActions) *queueDrawer {
+	drawer := &queueDrawer{theme: theme, keys: keys, clipboard: clipboard, actions: actions}
+	drawer.list = base.NewList(base.ListConfig[authoring.QueueEntry]{RowsConfig: base.RowsConfig[authoring.QueueEntry]{
+		Key: func(entry authoring.QueueEntry) string { return string(entry.ID) },
+		Row: drawer.drawEntry, Look: theme.Look(), FollowSelection: true,
+		Act: func(_ context.Context, entry authoring.QueueEntry, action keymap.Action) (scene.ActionState, error) {
+			// A click on the row itself only selects it.
+			if action == base.Activate {
+				return scene.Unchanged, scene.ErrUnavailable
+			}
+			drawer.perform(entry, action)
+			return scene.Applied, nil
+		},
+	}})
 	drawer.group = scene.NewGroup(scene.GroupConfig{
 		Element: scene.ElementConfig{Paint: drawer.Draw},
 		Items:   []scene.Item{{Element: drawer.list.Element()}},
-		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
-			return []image.Rectangle{drawer.box().InnerRect(space)}
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
+			return []image.Rectangle{drawer.box().InnerRect(space.Point)}
 		},
 	})
 	return drawer
@@ -166,7 +173,7 @@ func (q *queueDrawer) beginEdit(entry authoring.QueueEntry) {
 			Session: newDraftSession(func(message string) { q.notice = message }), MaxRows: queueEditorMaxRows,
 			Keys: q.keys.text, Clipboard: q.clipboard, Placeholder: "Edit queued prompt",
 		},
-		Scope: q.theme.Scope(), Glyphs: q.glyphs, Prompt: q.glyphs.Marker + " ",
+		Scope: q.theme.Scope(), Prompt: kit.Glyphs.Prompt,
 	})
 	installMessage(q.editor.Controller(), entry.Message)
 	q.showBody(q.editor.Element())

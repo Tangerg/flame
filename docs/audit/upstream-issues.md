@@ -79,7 +79,7 @@ reassignment, and immediately pressing Command+K to open session search.
 
 ## Oolong line breaks in Chinese prose
 
-Oolong UI v0.41.4 prefers spaces when wrapping a line, then falls back to
+Oolong UI v0.43.0 prefers spaces when wrapping a line, then falls back to
 grapheme boundaries. In a narrow transcript this can leave closing punctuation
 alone on a row. For example, `text.Of("甲乙。", grid.Style{}).Wrap(4)` produces
 `甲乙` and `。`. Inserting breaks in the Markdown source would change the text
@@ -105,23 +105,9 @@ Remove this entry when the tab width can be set for displayed text. Open a Go
 file in the reader, check that each level indents by four cells and that a copy
 still contains tabs.
 
-## Oolong selection after a form resize
-
-In Oolong UI v0.41.4, select item five in a three-row `base.Select` showing
-items three through five. Reduce the field to one row. The value is still
-item five, but only the unselected third item is visible. The field does
-not expose a way to reveal the selection again. `List.FollowSelection`
-also lets the mouse wheel change the selection.
-
-Flame uses a `base.List` as the approval field and reveals its selection
-when the available rows change. Return to `base.Select` when it can keep
-the selected row visible on resize while allowing independent wheel
-scrolling. Verify shrinking a pending denial, browsing other options and
-submitting the original feedback.
-
 ## Oolong editor reflow
 
-In Oolong UI v0.41.4, place the caret near the end of a wrapped draft in
+In Oolong UI v0.43.0, place the caret near the end of a wrapped draft in
 a height-limited editor, then narrow the window. The caret can leave the
 viewport as earlier lines wrap. Setting the cursor again splits the undo
 group even if the position is unchanged.

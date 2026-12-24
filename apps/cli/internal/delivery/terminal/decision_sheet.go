@@ -21,42 +21,62 @@ const (
 // what led to the request stays readable while the user decides.
 type decisionSheet struct {
 	*base.Dialog
-	frame *kit.Dialog
+	panel *kit.Panel
+	area  image.Rectangle
 }
 
-func (p *interruptPrompts) newDecisionSheet(behavior base.DialogConfig) decisionSheet {
-	theme := p.theme
-	if p.leaveReview == nil {
-		theme.Scrim = kit.Scrim{}
-		answer := behavior.Preview
-		behavior.Preview = func(event scene.Event) scene.EventResult {
-			if mouse, ok := event.Input().(input.Mouse); ok && mouse.Pos.Y < p.sheetTop {
-				return scrollFromMargin(event, p.shell.transcript.content)
-			}
-			return answer(event)
-		}
-	}
-	frame := p.stack.mount(kit.DialogConfig{
-		Behavior: behavior, Scope: theme.Scope(), Glyphs: p.glyphs,
-		Where: layout.Placement{Anchor: layout.Bottom, Height: decisionSheetMaxRows}, Fit: true,
+type decisionSheetConfig struct {
+	title   string
+	content scene.Element
+	// keys act on the request before the controls of its form do.
+	keys  func(input.Key) bool
+	leave func()
+}
+
+func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisionSheet {
+	s := &decisionSheet{}
+	s.panel = kit.NewPanel(kit.PanelConfig{
+		Scope: p.theme.Scope(), Content: config.content, Frame: kit.Frame{Padding: layout.Symmetric(0, 1)},
+		Title: func() string { return s.Title() },
 	})
-	return decisionSheet{Dialog: frame.Controller(), frame: frame}
+	body := scene.NewGroup(scene.GroupConfig{
+		Items:  []scene.Item{{Element: s.panel.Element()}},
+		Layout: func(scene.Space, []scene.Item) []image.Rectangle { return []image.Rectangle{s.area} },
+		Element: scene.ElementConfig{
+			Shortcut: onKey(config.keys),
+			Handle: func(event scene.Event) scene.EventResult {
+				mouse, ok := event.Input().(input.Mouse)
+				if !ok || p.leaveReview != nil || mouse.Pos.Y >= s.area.Min.Y {
+					return event.Result(false)
+				}
+				return scrollFromMargin(event, p.shell.transcript.content)
+			},
+		},
+	})
+	dialog := base.DialogConfig{
+		Layers: p.stack.Layers, Title: config.title, Content: p.stack.layer(body.Element()), CloseRequest: config.leave,
+	}
+	if p.leaveReview != nil {
+		dialog.Backdrop = func(frame scene.Frame) { p.theme.Scrim.Over(frame.View) }
+	}
+	s.Dialog = base.NewDialog(dialog)
+	return s
 }
 
 // fitDecision sizes the open request for this terminal and returns the rows it
 // covers.
 func (p *interruptPrompts) fitDecision(width, height int) int {
-	limit := min(height, max(decisionSheetMinRows, height*2/3), decisionSheetMaxRows)
+	space, limit := image.Pt(width, height), min(height, max(decisionSheetMinRows, height*2/3), decisionSheetMaxRows)
 	if p.leaveReview == nil {
-		width = p.shell.bounds(image.Pt(width, height)).Dx()
+		width = p.shell.bounds(space).Dx()
 	}
 	columns, rows := width-sheetFrameColumns, limit-sheetFrameRows
-	var sheet decisionSheet
+	var sheet *decisionSheet
 	switch {
 	case p.approval != nil && p.approvalDialog.Open():
 		sheet = p.approvalDialog
 		p.fitApproval(columns, rows)
-	case p.questionnaire != nil && p.questionnaire.sheet.Dialog != nil && p.questionnaire.sheet.Open():
+	case p.questionnaire != nil && p.questionnaire.sheet != nil && p.questionnaire.sheet.Open():
 		sheet = p.questionnaire.sheet
 		p.questionnaire.form.fit(columns, rows)
 	case p.summary != nil && p.summary.sheet.Open():
@@ -65,8 +85,10 @@ func (p *interruptPrompts) fitDecision(width, height int) int {
 	default:
 		return 0
 	}
-	sheet.frame.SetWhere(layout.Placement{Anchor: layout.Bottom, Width: width, Height: limit})
-	covered := min(limit, sheet.frame.Panel().HeightForWidth(width))
-	p.sheetTop = height - covered
-	return covered
+	area := layout.Placement{Anchor: layout.Bottom, Width: width, Height: min(limit, sheet.panel.HeightForWidth(width))}.In(space)
+	if sheet.area != area {
+		sheet.area = area
+		sheet.Element().Invalidate()
+	}
+	return area.Dy()
 }

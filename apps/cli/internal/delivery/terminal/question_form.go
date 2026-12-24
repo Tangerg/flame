@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -31,25 +30,27 @@ type questionForm struct {
 	// words is a free answer, or what the user adds to a choice. Writing them
 	// selects the worded choice, so they are never typed and then left behind.
 	// The remarked choice can carry them too.
-	words            *base.Text
+	words            *base.Editor
 	worded, remarked questionChoice
-	read             uint64
+	fields           []*base.Field
 }
 
 func (p *interruptPrompts) newQuestionForm(review *questionnaire) (*questionForm, error) {
-	form, response := &questionForm{}, review.Current()
-	options := review.options()
+	response, options := review.Current(), review.options()
+	form := &questionForm{}
 	placeholder, words := "", ""
 	switch response.field.Kind {
 	case conversation.QuestionText:
 		placeholder, words = "Leave empty to skip", response.text
 	case conversation.QuestionSingle:
-		form.single = p.singleChoice(options, response.single)
+		form = p.singleChoiceForm(options, response.single)
 	case conversation.QuestionMulti:
 		form.multiple = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{
-			Initial: response.multiple, Options: numberedChoices(options), Same: base.Equal[questionChoice],
-			Keys: reviewListKeys(base.DefaultMultiSelectKeys()), Row: p.questionRow(options, "[ ]", "[x]"),
+			Initial: response.multiple, OptionsConfig: base.OptionsConfig[questionChoice]{
+				Items: numberedChoices(options), Keys: reviewListKeys(base.DefaultMultiSelectKeys()), Row: p.questionRow(options, "[ ]", "[x]"),
+			},
 		})
+		form.fields = []*base.Field{base.NewField(base.FieldConfig{Control: form.multiple})}
 	default:
 		return nil, errors.New("runtime returned an unsupported question field kind")
 	}
@@ -63,17 +64,19 @@ func (p *interruptPrompts) newQuestionForm(review *questionnaire) (*questionForm
 		form.worded = customQuestionChoice()
 	}
 	if placeholder != "" {
-		form.words = base.NewText(base.TextConfig{Placeholder: placeholder, Initial: words, Clipboard: p.clipboard})
-		form.read = form.words.Revision()
+		editor, field := lineField("", base.EditorConfig{Placeholder: placeholder, Initial: words, Clipboard: p.clipboard}, nil)
+		editor.Session().Subscribe(func(base.ChangeMap) { form.adoptWords() })
+		form.words, form.fields = editor, append(form.fields, field)
 	}
 	return form, nil
 }
 
-func (p *interruptPrompts) singleChoice(options []questionOption, initial questionChoice) *base.Select[questionChoice] {
-	return base.NewSelect(base.SelectConfig[questionChoice]{
-		Initial: initial, Options: numberedChoices(options), Same: base.Equal[questionChoice],
-		Keys: reviewListKeys(base.DefaultListKeys()), Row: p.questionRow(options, p.glyphs.Free, p.glyphs.Taken),
-	})
+func (p *interruptPrompts) singleChoiceForm(options []questionOption, initial questionChoice) *questionForm {
+	choice := base.NewSelect(base.SelectConfig[questionChoice]{Initial: initial, OptionsConfig: base.OptionsConfig[questionChoice]{
+		Items: numberedChoices(options), Keys: reviewListKeys(base.DefaultListKeys()),
+		Row: p.questionRow(options, p.theme.Glyphs.Free, p.theme.Glyphs.Taken),
+	}})
+	return &questionForm{single: choice, fields: []*base.Field{base.NewField(base.FieldConfig{Control: choice})}}
 }
 
 func numberedChoices(options []questionOption) []base.Option[questionChoice] {
@@ -82,20 +85,6 @@ func numberedChoices(options []questionOption) []base.Option[questionChoice] {
 		choices[index] = base.Option[questionChoice]{Label: numberedLabel(index, option.label), Value: option.value}
 	}
 	return choices
-}
-
-func (f *questionForm) fields() []base.Field {
-	var fields []base.Field
-	if f.single != nil {
-		fields = append(fields, f.single)
-	}
-	if f.multiple != nil {
-		fields = append(fields, f.multiple)
-	}
-	if f.words != nil {
-		fields = append(fields, f.words)
-	}
-	return fields
 }
 
 func (f *questionForm) hints() []keymap.Action {
@@ -110,32 +99,21 @@ func (f *questionForm) hints() []keymap.Action {
 }
 
 func (f *questionForm) choosing() bool {
-	focused := f.Controller().Focused()
-	return f.single != nil && focused == base.Field(f.single) || f.multiple != nil && focused == base.Field(f.multiple)
+	return f.single != nil && f.single.Element().Focused() || f.multiple != nil && f.multiple.Element().Focused()
 }
 
 func (f *questionForm) chooseNumber(index int) {
 	if f.single != nil {
 		chooseNumber(f.single, index)
-	} else if index < len(f.multiple.Options()) {
-		f.multiple.Do(base.SelectFirst)
-		for range index {
-			f.multiple.Do(base.SelectNext)
-		}
+	} else if index < f.multiple.Len() {
+		f.multiple.Select(index)
 		f.multiple.Toggle()
 	}
 }
 
-// follow applies edits to the words since the last call.
-func (f *questionForm) follow() {
-	if f.words == nil || f.words.Revision() == f.read {
-		return
-	}
-	f.read = f.words.Revision()
-	if f.worded == (questionChoice{}) || strings.TrimSpace(f.words.Text()) == "" {
-		return
-	}
-	if !f.takesWords() {
+// adoptWords selects the worded choice once there are words for it.
+func (f *questionForm) adoptWords() {
+	if f.worded != (questionChoice{}) && strings.TrimSpace(f.words.Text()) != "" && !f.takesWords() {
 		f.choose(f.worded)
 	}
 }
@@ -155,8 +133,8 @@ func (f *questionForm) takesWords() bool {
 	if f.single == nil || f.words == nil {
 		return false
 	}
-	chosen, ok := f.single.Chosen()
-	return ok && (chosen.Value == f.worded || chosen.Value == f.remarked)
+	chosen := f.single.Value()
+	return chosen == f.worded || chosen == f.remarked
 }
 
 // lacksWords reports whether the answer cannot be sent before words are written.
@@ -167,8 +145,7 @@ func (f *questionForm) lacksWords() bool {
 	if f.multiple != nil {
 		return slices.Contains(f.multiple.Taken(), f.worded)
 	}
-	chosen, _ := f.single.Chosen()
-	return chosen.Value == f.worded
+	return f.single.Value() == f.worded
 }
 
 // Blank rows give way before choices do. One row always remains for the
@@ -177,9 +154,9 @@ func (f *questionForm) fit(width, rows int) {
 	total := 0
 	show := func(int) {}
 	if f.single != nil {
-		total, show = len(f.single.Options()), f.single.SetRows
+		total, show = f.single.Len(), f.single.SetMaxRows
 	} else if f.multiple != nil {
-		total, show = len(f.multiple.Options()), f.multiple.SetRows
+		total, show = f.multiple.Len(), f.multiple.SetMaxRows
 	}
 	space := func(gap int) {
 		f.pane.gap = gap
@@ -197,32 +174,31 @@ func (f *questionForm) fit(width, rows int) {
 }
 
 // questionRow aligns the descriptions, so the choices compare down one column.
-func (p *interruptPrompts) questionRow(options []questionOption, free, taken string) base.ChoiceRow[questionChoice] {
-	theme, glyphs := p.theme, p.glyphs
+func (p *interruptPrompts) questionRow(options []questionOption, free, taken string) base.RowPainter[base.Option[questionChoice]] {
+	theme := p.theme
 	descriptions := make(map[questionChoice]string, len(options))
 	labels := 0
 	for index, option := range options {
 		descriptions[option.value] = statusLineText(option.description)
 		labels = max(labels, text.Width(numberedLabel(index, option.label)))
 	}
-	return func(view grid.View, option base.Option[questionChoice], under, chosen bool, _ base.Look) {
-		style, quiet, mark := theme.Text, theme.Muted, free
-		if chosen {
+	return func(view base.RowView, row base.Row[base.Option[questionChoice]]) {
+		style, quiet, mark := view.Band(row.Selected), theme.Muted, free
+		if row.Taken {
 			mark = taken
 		}
-		if under {
-			style, quiet = theme.Selection, theme.Selection
-			view.Fill(view.Bounds(), style)
+		if row.Selected {
+			quiet = style
 		}
 		const gap = 2
 		width, _ := view.Size()
-		label := text.Of(mark+" "+option.Label, style)
-		if description := descriptions[option.Value]; description != "" {
+		label := text.Of(mark+" "+row.Item.Label, style)
+		if description := descriptions[row.Item.Value]; description != "" {
 			column := max(min(text.Width(mark)+1+labels, width/2), label.Width()) + gap
 			if width-column >= questionDescriptionMinColumns {
-				text.Of(description, quiet).Truncate(width-column, glyphs.Ellipsis).Draw(view, column, 0)
+				text.Of(description, quiet).Truncate(width-column, theme.Glyphs.Ellipsis).Draw(view.View, column, 0)
 			}
 		}
-		label.Truncate(width, glyphs.Ellipsis).Draw(view, 0, 0)
+		label.Truncate(width, theme.Glyphs.Ellipsis).Draw(view.View, 0, 0)
 	}
 }

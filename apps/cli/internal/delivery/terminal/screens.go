@@ -16,7 +16,6 @@ type screenHost struct {
 	session      *sessionState
 	stack        *workspaceScene
 	theme        kit.Theme
-	glyphs       kit.Glyphs
 	clipboard    program.Clipboard
 	replayPolicy mutation.ReplayPolicy
 }
@@ -40,7 +39,7 @@ func (a *app) screenHost(replayPolicy mutation.ReplayPolicy) screenHost {
 	return screenHost{
 		tasks: a.tasks, reader: a.reader, status: a.status, message: a.message,
 		confirm: a.confirm.ask, session: &a.lifecycle.state,
-		stack: &a.stack, theme: a.transcript.theme, glyphs: a.transcript.glyphs,
+		stack: a.stack, theme: a.transcript.theme,
 		clipboard: a.loop.Clipboard(), replayPolicy: replayPolicy,
 	}
 }
@@ -51,7 +50,7 @@ func (a *app) buildScreens(cfg appConfig) {
 		screenHost: host, service: a.runtime, options: &a.options, lifecycle: a.lifecycle,
 		observing: a.runs.observing, displayOptions: a.displayOptions, presentOptions: a.presentOptions,
 	}
-	a.screens.options.buildModelPicker(host.theme, host.glyphs)
+	a.screens.options.buildModelPicker(host.theme)
 	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.blocksAdmission)
 	a.prompt.approvals = a.screens.approvals
 	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.runtime}

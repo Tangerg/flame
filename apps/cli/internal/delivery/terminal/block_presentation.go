@@ -10,7 +10,6 @@ import (
 
 type blockPresentation struct {
 	Theme   kit.Theme
-	Glyphs  kit.Glyphs
 	Look    markdown.Look
 	Syntax  highlight.Renderer
 	Speaker string

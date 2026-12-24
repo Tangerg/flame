@@ -40,14 +40,13 @@ const (
 
 type sessionHeader struct {
 	theme   kit.Theme
-	glyphs  kit.Glyphs
 	session conversation.Session
 	goal    *protocol.Goal
 	changes []workspace.Change
 }
 
-func newSessionHeader(theme kit.Theme, glyphs kit.Glyphs, session conversation.Session) *sessionHeader {
-	return &sessionHeader{theme: theme, glyphs: glyphs, session: session}
+func newSessionHeader(theme kit.Theme, session conversation.Session) *sessionHeader {
+	return &sessionHeader{theme: theme, session: session}
 }
 
 func (s *sessionHeader) SetSession(session conversation.Session) { s.session = session }
@@ -112,26 +111,26 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, decidi
 	}
 	if turn.id != 0 {
 		first, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
-		label := append(text.Of(s.glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
-		label.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+		label := append(text.Of(s.theme.Glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
+		label.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 		pinned := image.Pt(contentGutter, 0)
 		shown.pin, shown.changes = grid.Area(0, 0, available, 1).Add(pinned), shown.changes.Add(pinned)
 		shown.origin = turn.origin
 		return
 	}
-	gap := "  " + s.glyphs.Bullet + "  "
+	gap := "  " + s.theme.Glyphs.Bullet + "  "
 	title := text.Of("Flame", s.theme.Accent)
 	if name := statusLineText(s.session.Title); name != "" {
 		// A session title can contain most of the opening prompt. Leave room
 		// for the workspace even before the session has a shorter name.
 		title = append(title, text.Of("  "+name, s.theme.Text)...)
-		title = title.Truncate(min(available, max(headerMinWidth, available/2)), s.glyphs.Ellipsis)
+		title = title.Truncate(min(available, max(headerMinWidth, available/2)), s.theme.Glyphs.Ellipsis)
 	}
-	workspace := fitWorkspace(s.session.Workspace, available-title.Width()-text.Width(gap), s.glyphs.Ellipsis)
+	workspace := fitWorkspace(s.session.Workspace, available-title.Width()-text.Width(gap), s.theme.Glyphs.Ellipsis)
 	used := title.Draw(view, 0, 0)
-	if remaining := available - used - text.Width(gap); remaining > text.Width(s.glyphs.Ellipsis) {
+	if remaining := available - used - text.Width(gap); remaining > text.Width(s.theme.Glyphs.Ellipsis) {
 		used += view.Text(used, 0, gap, s.theme.Subtle)
-		text.Of(workspace, s.theme.Muted).Truncate(remaining, s.glyphs.Ellipsis).Draw(view, used, 0)
+		text.Of(workspace, s.theme.Muted).Truncate(remaining, s.theme.Glyphs.Ellipsis).Draw(view, used, 0)
 	}
 	return shown
 }
@@ -167,10 +166,10 @@ func (s *sessionHeader) drawGoal(view grid.View, deciding bool) {
 	if reason := s.goal.Reason; reason != nil && reason.Code != goalworkflow.GoalReasonStoppedByUser {
 		subject = text.Of(statusLineText(goalReason(*reason)), s.theme.Text)
 	}
-	x := prefix.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+	x := prefix.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 	remaining := available - x
 	if remaining > 2 {
-		subject.Truncate(remaining-2, s.glyphs.Ellipsis).Draw(view, x+2, 0)
+		subject.Truncate(remaining-2, s.theme.Glyphs.Ellipsis).Draw(view, x+2, 0)
 	}
 }
 
@@ -254,14 +253,13 @@ func compactTokens(value string) string {
 
 type activityView struct {
 	theme  kit.Theme
-	glyphs kit.Glyphs
 	items  []protocol.PlanStep
 	reader *readerSurface
 	plan   readerQuery
 }
 
-func newActivityView(theme kit.Theme, glyphs kit.Glyphs) *activityView {
-	return &activityView{theme: theme, glyphs: glyphs}
+func newActivityView(theme kit.Theme) *activityView {
+	return &activityView{theme: theme}
 }
 
 func (a *activityView) Set(items []protocol.PlanStep) {
@@ -289,14 +287,14 @@ func (a *activityView) document() readerDocument {
 	done, _ := activityProgress(a.items)
 	return readerDocument{
 		Title: "Session plan", Detail: fmt.Sprintf("%d/%d completed", done, len(a.items)),
-		body: planSteps(a.theme, a.glyphs, a.items), prose: true,
+		body: planSteps(a.theme, a.items), prose: true,
 	}
 }
 
-func planSteps(theme kit.Theme, glyphs kit.Glyphs, items []protocol.PlanStep) kit.Stack {
+func planSteps(theme kit.Theme, items []protocol.PlanStep) kit.Stack {
 	steps := make(kit.Stack, 0, len(items))
 	for _, item := range items {
-		mark, markStyle := planStepMark(theme, glyphs, item.Status)
+		mark, markStyle := planStepMark(theme, item.Status)
 		style := theme.Text
 		if item.Status == protocol.PlanStatusCompleted {
 			style = theme.Muted
@@ -306,14 +304,14 @@ func planSteps(theme kit.Theme, glyphs kit.Glyphs, items []protocol.PlanStep) ki
 	return steps
 }
 
-func planStepMark(theme kit.Theme, glyphs kit.Glyphs, status protocol.PlanStatus) (string, grid.Style) {
+func planStepMark(theme kit.Theme, status protocol.PlanStatus) (string, grid.Style) {
 	switch status {
 	case protocol.PlanStatusInProgress:
-		return glyphs.Marker, theme.Accent
+		return theme.Glyphs.Marker, theme.Accent
 	case protocol.PlanStatusCompleted:
-		return glyphs.Taken, theme.Success
+		return theme.Glyphs.Taken, theme.Success
 	default:
-		return glyphs.Free, theme.Muted
+		return theme.Glyphs.Free, theme.Muted
 	}
 }
 
@@ -348,13 +346,13 @@ func (a *activityView) Draw(view grid.View) {
 	start, end := centeredWindow(len(a.items), capacity, active)
 	for row, index := 1, start; row < height && index < end; row, index = row+1, index+1 {
 		item := a.items[index]
-		mark, markStyle := planStepMark(a.theme, a.glyphs, item.Status)
+		mark, markStyle := planStepMark(a.theme, item.Status)
 		style := a.theme.Muted
 		if index == active {
 			style = a.theme.Text
 		}
 		x := contentGutter + view.Text(contentGutter, row, mark+" ", markStyle)
-		text.Of(item.Description, style).Truncate(max(width-x, 1), a.glyphs.Ellipsis).Draw(view, x, row)
+		text.Of(item.Description, style).Truncate(max(width-x, 1), a.theme.Glyphs.Ellipsis).Draw(view, x, row)
 	}
 }
 
@@ -387,7 +385,6 @@ func centeredWindow(total, capacity, active int) (start, end int) {
 
 type statusView struct {
 	theme              kit.Theme
-	glyphs             kit.Glyphs
 	doing              string
 	notice             string
 	problem            string
@@ -410,12 +407,12 @@ const (
 
 const idleActivity = "ready"
 
-func newStatusView(theme kit.Theme, glyphs kit.Glyphs) *statusView {
-	return &statusView{theme: theme, glyphs: glyphs, doing: idleActivity}
+func newStatusView(theme kit.Theme) *statusView {
+	return &statusView{theme: theme, doing: idleActivity}
 }
 
 func (s *statusView) Reset() {
-	*s = statusView{theme: s.theme, glyphs: s.glyphs, doing: idleActivity, problem: s.problem}
+	*s = statusView{theme: s.theme, doing: idleActivity, problem: s.problem}
 }
 
 func (a *app) liveOutputLabel() string {
@@ -516,17 +513,17 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 		return image.Rectangle{}
 	}
 	if s.problem != "" {
-		kit.Label{Text: statusLineText(s.problem), Style: s.theme.Danger, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
+		kit.Label{Text: statusLineText(s.problem), Style: s.theme.Danger, Ellipsis: s.theme.Glyphs.Ellipsis}.Draw(view)
 		return image.Rectangle{}
 	}
 	if s.phase == statusActive {
 		// Cost waits for the settled turn; context decides whether to steer now.
 		summary := contextLabel(s.contextTokens)
 		status := s.status
-		status.Theme, status.Glyphs = s.theme, s.glyphs
+		status.Theme = s.theme
 		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
 		space := width - status.Width() - 3
-		descendants := runningDescendantsLabel(s.glyphs, s.runningDescendants)
+		descendants := runningDescendantsLabel(s.theme.Glyphs, s.runningDescendants)
 		right := joinStatusLabels(descendants, summary)
 		if text.Width(right) > space {
 			right, summary = descendants, ""
@@ -556,7 +553,7 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 			summary = ""
 		}
 	}
-	kit.Split{Start: left, End: text.Of(summary, s.theme.Subtle), Gap: 2, Ellipsis: s.glyphs.Ellipsis}.Draw(view)
+	kit.Split{Start: left, End: text.Of(summary, s.theme.Subtle), Gap: 2, Ellipsis: s.theme.Glyphs.Ellipsis}.Draw(view)
 	return usageArea(width, summary)
 }
 
@@ -565,9 +562,9 @@ func (s *statusView) runState() text.Line {
 	var state text.Line
 	switch s.outcome.Kind {
 	case runoutcome.Completed:
-		state = append(text.Of(s.glyphs.Taken+" ", s.theme.Success), text.Of(label, s.theme.Muted)...)
+		state = append(text.Of(s.theme.Glyphs.Taken+" ", s.theme.Success), text.Of(label, s.theme.Muted)...)
 	case runoutcome.Canceled, runoutcome.TimedOut:
-		state = text.Of(s.glyphs.Free+" "+label, s.theme.Warning)
+		state = text.Of(s.theme.Glyphs.Free+" "+label, s.theme.Warning)
 	case runoutcome.Failed, runoutcome.Lost:
 		state = text.Of("! "+label, s.theme.Danger)
 	default:
@@ -592,7 +589,7 @@ func usageArea(width int, summary string) image.Rectangle {
 func (s *statusView) usageSummary() string {
 	tokens, context := s.usage.Tokens, contextLabel(s.contextTokens)
 	if context == "" && tokens.Cost == nil {
-		return compactUsageLabel(s.usage, s.glyphs)
+		return compactUsageLabel(s.usage, s.theme.Glyphs)
 	}
 	var cost, completeness string
 	if tokens.Cost != nil {

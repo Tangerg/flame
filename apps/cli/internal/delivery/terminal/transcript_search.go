@@ -48,8 +48,8 @@ func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view 
 }
 
 // holdMatch lets a later resize keep the match in view. Oolong forgets that
-// intent whenever the text grows. A match out of sight stays there, and a view
-// that follows the end keeps following it.
+// intent when the entry around the match grows. A match out of sight stays
+// there, and a view that follows the end keeps following it.
 func (s *readingSearch) holdMatch(content *base.Transcript) {
 	if s.window.Value().match && !content.Scroll().FollowingEnd() {
 		content.RevealMatch(content.CurrentMatch(content.Layout()))
@@ -167,10 +167,10 @@ type liveSearch struct {
 	tasks      taskRunner
 }
 
-func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, tasks taskRunner, shell *shellView, notify func(string)) *liveSearch {
+func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, shell *shellView, notify func(string)) *liveSearch {
 	transcript := func() *transcriptView { return shell.transcript }
 	p := &liveSearch{transcript: transcript, tasks: tasks}
-	p.findBar = newFindBar(stack, theme, glyphs, findConfig{
+	p.findBar = newFindBar(stack, theme, findConfig{
 		title: "Find in the live transcript", clipboard: transcript().clipboard, notify: notify, bounds: shell.bounds,
 		target: func() (*readingSearch, *base.Transcript) {
 			view := transcript()

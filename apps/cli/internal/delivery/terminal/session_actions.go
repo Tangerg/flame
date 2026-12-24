@@ -107,18 +107,17 @@ func rollbackLabel(preview session.RollbackPreview) string {
 
 func (a *app) newRollbackPicker() *pickerDialog[timelineEntry] {
 	picker := newPickerDialog(pickerDialogConfig[timelineEntry]{
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: "Go back to before", search: "search prompts",
+		stack: a.stack, theme: a.prompt.theme, title: "Go back to before", search: "search prompts",
 		where:  layout.Placement{Width: standardDialogWidth, Height: timelineDialogHeight},
-		label:  func(entry timelineEntry) string { return entry.label(a.transcript.glyphs) },
+		label:  func(entry timelineEntry) string { return entry.label(a.prompt.theme.Glyphs) },
 		detail: timelineEntry.detail,
-		same:   func(a, b timelineEntry) bool { return a.Run.ID == b.Run.ID },
 		choose: func(entry timelineEntry) {
 			target := conversation.RollbackTarget{SessionID: entry.Run.SessionID, ToRunID: entry.Previous}
 			scopes := []protocol.RollbackScope{protocol.RollbackHistory}
 			if a.runtime.SupportsFeature(protocol.FeatureCheckpoints) {
 				scopes = append(scopes, protocol.RollbackHistoryAndFiles, protocol.RollbackFiles)
 			}
-			if err := a.lifecycle.reviewRollback("Go back to before “"+entry.label(a.transcript.glyphs)+"”?", target, scopes...); err != nil {
+			if err := a.lifecycle.reviewRollback("Go back to before “"+entry.label(a.prompt.theme.Glyphs)+"”?", target, scopes...); err != nil {
 				a.message(err.Error())
 			}
 		},

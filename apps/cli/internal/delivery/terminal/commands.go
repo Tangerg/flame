@@ -160,8 +160,8 @@ func (a *app) registerCommands() {
 	}
 	a.extensions.registerCommands(&a.commands)
 	a.screens.plugins.registerViewCommands(a)
-	if token, ok := a.completion.popup.CurrentToken(); ok && token.Trigger.Prefix == commandPrefix {
-		a.completion.popup.Refresh()
+	if token, ok := a.composer.popup.CurrentToken(); ok && token.Trigger.Prefix == commandPrefix {
+		a.composer.popup.Refresh()
 	}
 }
 

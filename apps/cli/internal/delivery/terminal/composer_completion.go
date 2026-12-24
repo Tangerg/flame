@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
@@ -23,27 +22,35 @@ type completionRows struct{ columnRows }
 
 func newCompletionRows(glyphs kit.Glyphs, commands *commandCatalog) completionRows {
 	return completionRows{columnRows{
-		DefaultCompletionRenderer: base.DefaultCompletionRenderer{Marker: glyphs.Marker},
-		column:                    commandDetailColumn,
+		candidateRows: candidateRows{marker: glyphs.Marker},
+		column:        commandDetailColumn,
 		key: func(item base.Candidate) string {
 			return commands.shortcut(strings.TrimPrefix(item.DisplayLabel(), commandPrefix))
 		},
 	}}
 }
 
-func (r completionRows) DrawRow(view grid.View, item base.Candidate, selected bool, look base.Look) {
-	if strings.HasPrefix(item.DisplayLabel(), commandPrefix) {
-		r.columnRows.DrawRow(view, item, selected, look)
+func (r completionRows) paint(view base.RowView, row base.Row[base.Candidate]) {
+	if strings.HasPrefix(row.Item.DisplayLabel(), commandPrefix) {
+		r.columnRows.paint(view, row)
 		return
 	}
-	r.DefaultCompletionRenderer.DrawRow(view, item, selected, look)
+	r.candidateRows.paint(view, row)
 }
 
+// completedEditor is an editor with the suggestions for the text at its cursor.
+type completedEditor struct {
+	*kit.Editor
+	popup *base.Completion
+}
+
+// promptCompletion suggests commands and files to the editors of one composer.
+// Its panel shows the suggestions of the editor on screen.
 type promptCompletion struct {
 	promptCompletionConfig
-	popup  *base.Completion
-	panel  *kit.Panel
-	prompt *promptView
+	choices *keymap.Map
+	panel   *kit.Panel
+	prompt  *promptView
 }
 
 type promptCompletionConfig struct {
@@ -53,7 +60,6 @@ type promptCompletionConfig struct {
 	tasks    taskRunner
 	commands *commandCatalog
 	theme    kit.Theme
-	glyphs   kit.Glyphs
 	notify   func(string)
 	search   func(query string) commandMatches
 }
@@ -67,55 +73,59 @@ type fileCompletion struct {
 }
 
 func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
-	p := &promptCompletion{promptCompletionConfig: cfg}
-	keys := base.DefaultCompletionKeys()
-	keys.Bind(base.Accept, input.Chord{Code: input.Enter})
-	p.popup = base.NewCompletion(base.CompletionConfig{
-		Look: p.theme.Look(p.glyphs), Keys: keys, ClickAccept: true,
-		Renderer:     newCompletionRows(p.glyphs, p.commands),
-		CurrentToken: p.currentToken,
-		Accept: func(candidate base.Candidate, token base.Token) {
-			if token.Trigger.Prefix == fileCompletionPrefix {
-				if err := p.files().accept(candidate.Text, token); err != nil {
-					p.notify(err.Error())
-				}
-				return
-			}
-			editor := p.editor.Controller()
-			value := candidate.Text
-			if p.commands.arguments(value).TakesInput() && token.EndsLine(editor) {
-				value += " "
-			}
-			editor.Replace(token.Line, token.Start, token.End, value)
-		},
-	})
-	p.panel = kit.NewPanel(kit.PanelConfig{
-		Scope: p.theme.Scope(), Content: p.popup.Element(), Box: kit.Box{Glyphs: p.glyphs, Padding: layout.Symmetric(0, 1), FooterAlign: layout.End},
+	c := &promptCompletion{promptCompletionConfig: cfg, choices: base.DefaultCompletionKeys()}
+	c.choices.Bind(base.Accept, input.Chord{Code: input.Enter})
+	c.panel = kit.NewPanel(kit.PanelConfig{
+		Scope: c.theme.Scope(), Frame: kit.Frame{Padding: layout.Symmetric(0, 1), FooterAlign: layout.End},
 		Title: func() string {
-			if token, ok := p.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
-				return p.files().title
+			if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
+				return c.files().title
 			}
 			return "commands"
 		},
-		Footer: p.footer,
+		Footer: c.footer,
 	})
-	return p
+	return c
 }
 
-func (c *promptCompletion) lookup(request base.CompletionRequest, token base.Token) func() {
-	if token.Trigger.Prefix == fileCompletionPrefix {
-		files := c.files()
-		return c.tasks.lookup(func(ctx context.Context) ([]base.Candidate, error) {
-			return files.search(ctx, token)
-		}, func(candidates []base.Candidate, err error) {
-			if err != nil {
-				if c.popup.Resolve(request, nil) {
+func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
+	draft := editor.Controller()
+	return completedEditor{Editor: editor, popup: base.NewCompletion(base.CompletionConfig{
+		Look: c.theme.Look(), Keys: c.choices, ClickAccept: true, Editor: draft, Source: c.lookup,
+		Row:          newCompletionRows(c.theme.Glyphs, c.commands).paint,
+		CurrentToken: func() (base.Token, bool) { return c.currentToken(draft) },
+		Accept: func(candidate base.Candidate, token base.Token) {
+			if token.Trigger.Prefix == fileCompletionPrefix {
+				if err := c.files().accept(candidate.Text, token); err != nil {
 					c.notify(err.Error())
 				}
 				return
 			}
-			c.popup.Resolve(request, candidates)
+			value := candidate.Text
+			if c.commands.arguments(value).TakesInput() && token.EndsLine(draft) {
+				value += " "
+			}
+			draft.Replace(token.Line, token.Start, token.End, value)
+		},
+	})}
+}
+
+// present shows the suggestions of the composer's current editor.
+func (c *promptCompletion) present() { c.panel.SetContent(c.editor.popup.Element()) }
+
+func (c *promptCompletion) lookup(ctx context.Context, token base.Token, deliver func([]base.Candidate)) {
+	if token.Trigger.Prefix == fileCompletionPrefix {
+		files := c.files()
+		c.tasks.lookup(ctx, func(ctx context.Context) ([]base.Candidate, error) {
+			return files.search(ctx, token)
+		}, func(candidates []base.Candidate, err error) {
+			if err != nil {
+				candidates = nil
+				c.notify(err.Error())
+			}
+			deliver(candidates)
 		})
+		return
 	}
 	found := c.search(token.Query)
 	candidates := found.named
@@ -128,15 +138,13 @@ func (c *promptCompletion) lookup(request base.CompletionRequest, token base.Tok
 	for i := range candidates {
 		candidates[i] = candidates[i].WithPrefix(commandPrefix)
 	}
-	c.popup.Resolve(request, candidates)
-	return nil
+	deliver(candidates)
 }
 
-func (c *promptCompletion) currentToken() (base.Token, bool) {
-	if !c.editor.Element().FocusedWithin() || c.prompt != nil && c.prompt.composer.recall != nil {
+func (c *promptCompletion) currentToken(editor *base.Editor) (base.Token, bool) {
+	if !editor.Element().Focused() || c.prompt != nil && c.prompt.composer.recall != nil {
 		return base.Token{}, false
 	}
-	editor := c.editor.Controller()
 	token, ok := editor.TokenAtCursor(
 		base.Trigger{Prefix: commandPrefix},
 		base.Trigger{Prefix: fileCompletionPrefix},
@@ -185,22 +193,22 @@ func (c *composerContent) localFiles(title, hint string, accept func(string, bas
 // that is all it does. A command that needs nothing more is sent right away.
 func (c *promptCompletion) submit() bool {
 	runs, before := c.runsSelection(), c.editor.Controller().Text()
-	if !c.popup.Submit(c.readyToRun()) {
+	if !c.editor.popup.Submit(c.readyToRun()) {
 		return false
 	}
 	return !runs || c.editor.Controller().Text() == before
 }
 
 func (c *promptCompletion) runsSelection() bool {
-	token, open := c.popup.Token()
-	selected, ok := c.popup.Current()
+	token, open := c.editor.popup.Token()
+	selected, ok := c.editor.popup.Current()
 	return open && ok && token.Trigger.Prefix == commandPrefix && token.EndsLine(c.editor.Controller()) &&
 		!c.commands.arguments(selected.Text).Required()
 }
 
 // readyToRun reports a command that is already spelled out, perhaps by an alias.
 func (c *promptCompletion) readyToRun() bool {
-	token, open := c.popup.Token()
+	token, open := c.editor.popup.Token()
 	if !open || token.Trigger.Prefix != commandPrefix || token.Query == "" || token.Start+len(token.Query) != token.End {
 		return false
 	}
@@ -208,14 +216,14 @@ func (c *promptCompletion) readyToRun() bool {
 	if !found {
 		return false
 	}
-	candidate, selected := c.popup.Current()
+	candidate, selected := c.editor.popup.Current()
 	return selected && candidate.Text == command.Name && !c.commands.arguments(command.Name).Required()
 }
 
 func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
 	space := available.Size()
-	frame := c.panel.Box().Overhead()
-	if !c.popup.Open() || space.X <= frame.X || space.Y <= frame.Y {
+	frame := kit.Box{Theme: c.theme, Frame: c.panel.Frame()}.Overhead()
+	if !c.editor.popup.Open() || space.X <= frame.X || space.Y <= frame.Y {
 		return image.Rectangle{}
 	}
 	// Match the composer's edges. A narrower panel leaves half a status line beside it.
@@ -223,28 +231,18 @@ func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
 	return (layout.Placement{Anchor: layout.BottomLeft, Width: space.X, Height: height}).In(space).Add(available.Min)
 }
 
-func (c *promptCompletion) navigationKeys() string {
-	var keys []string
-	for _, action := range []keymap.Action{base.SelectPrev, base.SelectNext} {
-		if key := firstKey(c.popup.Keys(), action, c.keys); key != "" {
-			keys = append(keys, key)
-		}
-	}
-	return strings.Join(keys, "/")
-}
-
 func (c *promptCompletion) acceptKey() string {
 	if key := firstKey(c.keys, agentSwitch); key != "" {
 		return key
 	}
-	if key := firstKey(c.popup.Keys(), base.Accept, c.keys); key != "" {
+	if key := firstKey(c.choices, base.Accept, c.keys); key != "" {
 		return key
 	}
 	return firstKey(c.keys, sendPrompt)
 }
 
 func (c *promptCompletion) footer() string {
-	if token, ok := c.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
+	if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
 		return c.acceptKey() + " " + c.files().hint
 	}
 	send := firstKey(c.keys, sendPrompt)

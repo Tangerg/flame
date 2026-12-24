@@ -38,7 +38,7 @@ type promptView struct {
 	theme      kit.Theme
 	box        kit.Box
 	composer   *promptComposer
-	newEditor  func() *kit.Editor
+	newEditor  func() completedEditor
 	completion *promptCompletion
 	interrupts *interruptPrompts
 	approvals  *approvalScreens
@@ -68,11 +68,11 @@ type promptView struct {
 	paste            *pastePreview
 }
 
-func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, composer *promptComposer, options authoring.RunOptions) *promptView {
+func newPromptView(theme kit.Theme, router *keyRouter, composer *promptComposer, options authoring.RunOptions) *promptView {
 	p := &promptView{
 		viewport: new(scene.Snapshot[draftViewport]),
 		theme:    theme, composer: composer, keys: router.application, reading: router.reading, pending: &router.pending, focus: base.DefaultFocusKeys(),
-		box: kit.Box{Theme: theme, Glyphs: glyphs, Padding: layout.Symmetric(0, 1)},
+		box: kit.Box{Theme: theme, Frame: kit.Frame{Padding: layout.Symmetric(0, 1)}},
 	}
 	p.rows = scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: composer.Editor.Element()}},
@@ -83,8 +83,8 @@ func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, compos
 			Preview:   p.previewEditor,
 			Handle:    p.handleFooter,
 		},
-		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
-			editor, _ := p.editorArea(space, p.interrupts.shortcut())
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
+			editor, _ := p.editorArea(space.Point, p.interrupts.shortcut())
 			return []image.Rectangle{editor}
 		},
 	})
@@ -94,18 +94,13 @@ func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, compos
 
 func (p *promptView) bindEditor() {
 	c := p.composer
-	editor := c.Controller()
-	stopCompletion := p.completion.popup.Bind(editor, p.completion.lookup)
-	stopDraft := editor.Session().Subscribe(func(base.ChangeMap) {
+	p.completion.present()
+	c.stopObserving = c.Controller().Session().Subscribe(func(base.ChangeMap) {
 		p.clearNotice()
 		p.paste = nil
 		c.recall = nil
 		c.scheduleDraftPersistence()
 	})
-	c.stopObserving = func() {
-		stopCompletion()
-		stopDraft()
-	}
 }
 
 func (p *promptView) showEditor(draft promptDraft) {
@@ -115,7 +110,7 @@ func (p *promptView) showEditor(draft promptDraft) {
 	items := p.rows.Items()
 	items[0].Element = draft.editor.Element()
 	if err := p.rows.Replace(func(func()) {
-		c.Editor = draft.editor
+		c.completedEditor = draft.editor
 	}, scene.GroupItems{Group: p.rows, Items: items}); err != nil {
 		panic(err)
 	}
@@ -178,7 +173,7 @@ func (p *promptView) reflowDraft(space image.Point) {
 		return
 	}
 	field, _ := p.editorArea(space, p.interrupts.shortcut())
-	width := field.Dx() - text.Width(p.composer.Prompt()) - gutter
+	width := field.Dx() - text.Width(p.theme.Glyphs.Prompt()) - gutter
 	if width <= 0 {
 		return
 	}
@@ -263,7 +258,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = fmt.Sprintf("History %d/%d", total-offset+1, total)
 	case queued > 0 && p.queueHidden():
 		box.Title = fmt.Sprintf("%d queued", queued)
-	case p.completion.popup.Pending():
+	case p.composer.popup.Pending():
 		box.Title = "Finding files"
 	}
 	if !showSearch && box.Title == "" && p.composer.Controller().Empty() {
@@ -281,7 +276,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 }
 
 func (p *promptView) reviewKey() input.Chord {
-	if !p.completion.popup.Open() && !p.completion.popup.Pending() && len(p.focus.KeysAfter(base.FocusNext, p.keys)) > 0 {
+	if !p.composer.popup.Open() && !p.composer.popup.Pending() && len(p.focus.KeysAfter(base.FocusNext, p.keys)) > 0 {
 		return input.Chord{Code: input.Tab}
 	}
 	// The model picker is unavailable during review. Leave other bindings intact.
@@ -332,13 +327,13 @@ func (p *promptView) escapeClearsSearch() bool {
 		return !p.transcript.selection.Active()
 	}
 	_, _, selected := p.composer.Controller().Selection()
-	return !selected && p.composer.recall == nil && !p.completion.popup.Open() && !p.completion.popup.Pending() && p.suggest().suffix == ""
+	return !selected && p.composer.recall == nil && !p.composer.popup.Open() && !p.composer.popup.Pending() && p.suggest().suffix == ""
 }
 
 func (p *promptView) drawSearchControls(query string, width int, add func(keymap.Action, string, grid.Style)) {
 	t := p.transcript
 	content := t.content.Layout()
-	position := p.box.Glyphs.Ellipsis
+	position := p.theme.Glyphs.Ellipsis
 	matches := 0
 	if !t.search.Pending(content) {
 		matches = t.content.MatchCount(content)
@@ -364,7 +359,7 @@ func (p *promptView) drawSearchControls(query string, width int, add func(keymap
 	suffix := "  " + position
 	if available := room - text.Width(prefix+suffix); available > 0 {
 		line := text.Of(statusLineText(query), p.theme.Text)
-		label = prefix + line.Truncate(min(width/3, available), p.box.Glyphs.Ellipsis).String() + suffix
+		label = prefix + line.Truncate(min(width/3, available), p.theme.Glyphs.Ellipsis).String() + suffix
 	}
 	add(searchTranscript, label, p.theme.Accent)
 	if matches > 1 {
@@ -397,7 +392,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 	row := height - 1
 	add := func(action keymap.Action, label string, style grid.Style) {
 		if action == openReview {
-			label = text.Of(label, style).Truncate(max(0, right-left-2), p.box.Glyphs.Ellipsis).String()
+			label = text.Of(label, style).Truncate(max(0, right-left-2), p.theme.Glyphs.Ellipsis).String()
 		}
 		line := text.Of(" "+label+" ", style)
 		if label == "" || line.Width() > right-left {
@@ -424,7 +419,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 		add(openReview, p.reviewLabel(footer.review), reviewShortcutStyle(p.theme))
 	}
 	if !t.scroll.FollowingEnd() && t.rowsBelow > 0 {
-		label := fmt.Sprintf("%s %d below", p.box.Glyphs.Descending, t.rowsBelow)
+		label := fmt.Sprintf("%s %d below", p.theme.Glyphs.Descending, t.rowsBelow)
 		if key := firstKey(p.keys, scrollBottom); key != "" {
 			label += "  " + key
 		}
@@ -434,7 +429,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 			add(scrollBottom, label, p.theme.Accent)
 			row, left = height-1, inset
 		} else {
-			add(scrollBottom, p.box.Glyphs.Descending+" latest", p.theme.Accent)
+			add(scrollBottom, p.theme.Glyphs.Descending+" latest", p.theme.Accent)
 		}
 	}
 	if parked {
@@ -470,7 +465,7 @@ func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, showMo
 	line := mode
 	if space := room - mode.Width() - separator.Width(); showModel && p.model != "" && space >= min(modelMinWidth, text.Width(p.model)) {
 		line = append(append(text.Line{}, mode...), separator...)
-		line = append(line, text.Of(p.model, p.theme.Muted).Truncate(space, p.box.Glyphs.Ellipsis)...)
+		line = append(line, text.Of(p.model, p.theme.Muted).Truncate(space, p.theme.Glyphs.Ellipsis)...)
 	}
 	line = append(line, text.Of(" ", style)...)
 	x := area.Max.X - line.Width()
@@ -507,7 +502,7 @@ func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
 		return event.Result(true)
 	}
 	if suggestion, ok := event.Read(&p.suggestion); ok && mouse.Pos.Y == shown.editor.Min.Y {
-		x := mouse.Pos.X - shown.editor.Min.X - text.Width(p.composer.Prompt())
+		x := mouse.Pos.X - shown.editor.Min.X - text.Width(p.theme.Glyphs.Prompt())
 		if x >= suggestion.start && x < suggestion.end {
 			p.useSuggestion(suggestion)
 			return event.Result(true)
@@ -712,18 +707,18 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 	}
 	if _, _, selected := p.composer.Controller().Selection(); selected {
 		action(sendPrompt, "replace with newline")
-		hint(firstKey(p.composer.Controller().Keys(), base.Copy, p.keys), "copy")
+		hint(firstKey(p.composer.Controller().Bindings().Map(), base.Copy, p.keys), "copy")
 		action(base.Dismiss, "deselect")
 		if p.composer.recall == nil {
 			action(stashPrompt, "stash")
 		}
 		return false
 	}
-	if p.completion.popup.Open() {
+	if p.composer.popup.Open() {
 		action(base.Dismiss, "dismiss")
 		return false
 	}
-	if p.completion.popup.Pending() {
+	if p.composer.popup.Pending() {
 		action(base.Dismiss, "dismiss")
 		return false
 	}
@@ -743,7 +738,7 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		}
 	}
 	if p.pasteCollapsed() {
-		keys := p.composer.Controller().Keys()
+		keys := p.composer.Controller().Bindings().Map()
 		hint(firstKey(keys, base.MoveRight, p.keys), "expand")
 		hint(firstKey(keys, base.Undo, p.keys), "undo paste")
 		return false

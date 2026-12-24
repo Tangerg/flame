@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
@@ -33,7 +34,7 @@ func (a *app) showCommandPalette() {
 
 func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose func(base.Candidate)) *pickerDialog[base.Candidate] {
 	palette := newPickerDialog(pickerDialogConfig[base.Candidate]{
-		source: func(query string, deliver func(string, []base.Candidate, error)) func() {
+		source: func(_ context.Context, query string, deliver func(base.Matches[base.Candidate])) {
 			query = strings.TrimPrefix(strings.TrimSpace(query), commandPrefix)
 			found := catalog.search(query, a, func(command base.Command, availability extensions.CommandAvailability) string {
 				return commandDetail(command, availability) + format.Separator + catalog.category(command.Name)
@@ -45,17 +46,16 @@ func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose fu
 			for i := range items {
 				items[i] = items[i].WithPrefix(commandPrefix)
 			}
-			deliver("", items, nil)
-			return nil
+			deliver(base.Matches[base.Candidate]{Items: items})
 		},
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: title, search: "search commands",
+		stack: a.stack, theme: a.prompt.theme, title: title, search: "search commands",
 		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label:  base.Candidate.DisplayLabel,
 		detail: func(item base.Candidate) string { return item.Detail },
 		choose: choose,
 	})
 	palette.picker.total = catalog.index.Len
-	palette.picker.renderer = newCompletionRows(a.transcript.glyphs, catalog)
+	palette.picker.paint = newCompletionRows(a.prompt.theme.Glyphs, catalog).paint
 	palette.picker.matched = func(item base.Candidate) ([]int, []int) { return item.LabelMatches, item.DetailMatches }
 	return palette
 }

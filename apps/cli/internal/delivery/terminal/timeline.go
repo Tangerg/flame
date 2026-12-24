@@ -55,24 +55,32 @@ func (e timelineEntry) detail() string {
 }
 
 type timelinePane struct {
-	group  *scene.Group
+	scene.Element
 	picker *picker[timelineEntry]
 	keys   keymap.Map
-	fork   func(timelineEntry)
 	live   bool
 }
 
-func newTimelinePane(theme kit.Theme, glyphs kit.Glyphs, jump func(timelineEntry), fork func(timelineEntry)) *timelinePane {
-	pane := &timelinePane{fork: fork}
+func newTimelinePane(theme kit.Theme, jump func(timelineEntry), fork func(timelineEntry)) *timelinePane {
+	pane := &timelinePane{}
 	pane.keys.Bind(forkRun, input.Alt.Rune('f'))
 	pane.keys.SetPressOnly(forkRun, true)
-	pane.picker = newPicker(theme, glyphs, pickerConfig[timelineEntry]{
+	pane.picker = newPicker(theme, pickerConfig[timelineEntry]{
 		placeholder: "search prompts",
-		label:       func(entry timelineEntry) string { return entry.label(glyphs) },
+		label:       func(entry timelineEntry) string { return entry.label(theme.Glyphs) },
 		detail:      timelineEntry.detail,
-		same:        func(a, b timelineEntry) bool { return a.Run.ID == b.Run.ID },
+		key:         func(entry timelineEntry) string { return entry.Run.ID },
 		choose:      jump,
 	})
+	pane.Element = base.NewShortcuts(base.ShortcutsConfig{
+		Content: pane.picker.Element(), Keys: &pane.keys, First: true,
+		Do: func(keymap.Action) bool {
+			if entry, visible := pane.picker.List().PresentedCurrent(); visible && !pane.live {
+				fork(entry)
+			}
+			return true
+		},
+	}).Element()
 	return pane
 }
 
@@ -114,34 +122,6 @@ func appendTimelineDescendants(entries *[]timelineEntry, children map[string][]c
 	}
 }
 
-func (t *timelinePane) Element() scene.Element {
-	if t.group == nil {
-		t.group = scene.NewGroup(scene.GroupConfig{
-			Items: []scene.Item{{Element: t.picker.Element(), Size: layout.Flex(1)}},
-			Element: scene.ElementConfig{
-				Measure: layout.MeasureRows(t.picker.rows),
-				Preview: func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: t.Handle(event.Input())} },
-			},
-		})
-	}
-	return t.group.Element()
-}
-
-func (t *timelinePane) Handle(event input.Event) bool {
-	key, ok := event.(input.Key)
-	if !ok {
-		return false
-	}
-	var matcher keymap.Matcher
-	_, handled := matcher.Handle(&t.keys, key, nil, func(keymap.Action) bool {
-		if entry, visible := t.picker.Filter().PresentedCurrent(); visible && !t.live {
-			t.fork(entry)
-		}
-		return true
-	})
-	return handled
-}
-
 type timelineDialog struct {
 	pane    *timelinePane
 	dialog  *base.Dialog
@@ -149,7 +129,7 @@ type timelineDialog struct {
 	prompts map[string]string
 }
 
-func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, jump, fork func(timelineEntry)) *timelineDialog {
+func newTimelineDialog(stack *workspaceScene, theme kit.Theme, jump, fork func(timelineEntry)) *timelineDialog {
 	t := &timelineDialog{}
 	chosen := func(act func(timelineEntry)) func(timelineEntry) {
 		return func(entry timelineEntry) {
@@ -158,27 +138,26 @@ func newTimelineDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs
 			}
 		}
 	}
-	t.pane = newTimelinePane(theme, glyphs, chosen(jump), chosen(fork))
+	t.pane = newTimelinePane(theme, chosen(jump), chosen(fork))
 	t.dialog = stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Timeline",
-			Content: t.pane.Element(),
+			Content: t.pane.Element,
 			Dismissed: func() {
 				t.runs, t.prompts = nil, nil
 				t.pane.picker.Reset()
 				t.present()
 			},
 		},
-		Scope:  theme.Scope(),
-		Glyphs: glyphs,
-		Where:  layout.Placement{Width: standardDialogWidth, Height: timelineDialogHeight},
-		Fit:    true,
+		Scope: theme.Scope(),
+		Where: layout.Placement{Width: standardDialogWidth, Height: timelineDialogHeight},
+		Fit:   true,
 	})
 	return t
 }
 
 func (t *timelineDialog) present() {
-	t.pane.picker.SetItems(buildTimelineEntries(t.runs, t.prompts))
+	t.pane.picker.List().SetItems(buildTimelineEntries(t.runs, t.prompts))
 }
 
 func (t *timelineDialog) show(history timelineHistory, live bool) {
@@ -210,8 +189,8 @@ func (t *timelineDialog) refresh(runs []conversation.Run, turns []turnChoice, li
 	t.present()
 }
 
-func (a *app) buildTimeline(theme kit.Theme, glyphs kit.Glyphs) {
-	a.timeline = newTimelineDialog(&a.stack, theme, glyphs,
+func (a *app) buildTimeline(theme kit.Theme) {
+	a.timeline = newTimelineDialog(a.stack, theme,
 		func(entry timelineEntry) {
 			a.timeline.dialog.Dismiss()
 			if entry.Run.Status != protocol.RunStatusFinished && a.transcript.JumpToRun(entry.Run.ID) {

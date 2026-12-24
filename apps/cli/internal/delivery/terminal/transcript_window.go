@@ -60,7 +60,7 @@ func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
 		// observe a later change to a live tool call.
 		return value.view()
 	case *questionBlock:
-		return newQuestionBlock(value.theme, value.glyphs, value.question)
+		return newQuestionBlock(value.theme, value.question)
 	case *userMessageBlock:
 		copied := *value
 		return &copied
@@ -83,7 +83,7 @@ func (t *transcriptView) resetWindow() {
 			Key: "conversation-window", KeepCompleted: t.retain,
 			Retired: t.retire, Gesture: t.handleGesture,
 		},
-		Scope: t.theme.Scope(), Glyphs: t.glyphs,
+		Scope: t.theme.Scope(),
 	})
 	t.surface, t.content = view, view.Controller()
 	t.scroll, t.selection = t.content.Scroll(), t.content.Selection()

@@ -34,14 +34,13 @@ type queueEditorConfig struct {
 	view    *queueView
 	stack   *workspaceScene
 	theme   kit.Theme
-	glyphs  kit.Glyphs
 	keys    queueKeys
 	clip    program.Clipboard
 }
 
 func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, view: cfg.view}
-	q.drawer = newQueueDrawer(cfg.theme, cfg.glyphs, cfg.keys, cfg.clip, queueDrawerActions{
+	q.drawer = newQueueDrawer(cfg.theme, cfg.keys, cfg.clip, queueDrawerActions{
 		BeginEdit:  q.holdQueuedPrompt,
 		SaveEdit:   q.saveQueuedPrompt,
 		CancelEdit: q.releaseQueuedPrompt,
@@ -51,9 +50,8 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		Dismiss:    func() { q.dialog.Dismiss() },
 	})
 	q.dialog = base.NewDialog(base.DialogConfig{
-		Layers: &cfg.stack.Layers, Title: "Queue",
-		Content: q.drawer.Element(),
-		Preview: cfg.stack.preview,
+		Layers: cfg.stack.Layers, Title: "Queue",
+		Content: cfg.stack.layer(q.drawer.Element()),
 		Place:   func(space image.Point) image.Rectangle { return q.drawer.Place(space).In(space) },
 		CloseRequest: func() {
 			if q.drawer.Editing() {

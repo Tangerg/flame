@@ -49,7 +49,7 @@ type mcpFormFlow struct {
 	server       protocol.MCPServer
 	draft        mcpFormDraft
 	step         mcpFormStep
-	secretFields []*base.Text
+	secretFields []*base.Editor
 	state        mcpFormState
 	submission   *mcpFormSubmission
 	dialog       *base.Dialog
@@ -219,7 +219,7 @@ func (m *mcpFormFlow) feedback(message string) {
 func (m *mcpFormFlow) clearSecrets() {
 	m.draft.authorization, m.draft.headers, m.draft.environment, m.draft.arguments = "", "", "", ""
 	for _, field := range m.secretFields {
-		field.Reset("")
+		field.Session().Reset("")
 	}
 	clear(m.secretFields)
 	m.secretFields = nil

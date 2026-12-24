@@ -171,6 +171,12 @@ func (k keyBindings) setResolver(resolve keymap.Resolver) {
 	}
 }
 
+// runBound runs the action one stroke names in a map without key sequences.
+func runBound(keys *keymap.Map, key input.Key, do func(keymap.Action) bool) (matched, handled bool) {
+	var stroke keymap.Matcher
+	return stroke.Handle(keys, key, nil, do)
+}
+
 type keyRouter struct {
 	keyBindings
 	pending keymap.Matcher

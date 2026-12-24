@@ -88,7 +88,7 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalo
 		})
 	}
 	b.worktrees = newPickerDialog(pickerDialogConfig[worktreeChoice]{
-		stack: b.stack, theme: b.theme, glyphs: b.glyphs, title: "Task worktrees", search: "search worktrees",
+		stack: b.stack, theme: b.theme, title: "Task worktrees", search: "search worktrees",
 		where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		label:  func(choice worktreeChoice) string { return choice.label },
 		detail: func(choice worktreeChoice) string { return choice.detail },

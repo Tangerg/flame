@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -31,7 +32,6 @@ type sessionCenterPane struct {
 	dismiss        func()
 	group          *scene.Group
 	theme          kit.Theme
-	glyphs         kit.Glyphs
 	picker         *picker[conversation.Session]
 	catalog        sessionCatalog
 	preview        *sessionPreview
@@ -43,8 +43,8 @@ type sessionCenterPane struct {
 	delete         func(conversation.Session)
 }
 
-func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDashboard, open func(conversation.Session)) *sessionCenterPane {
-	center := &sessionCenterPane{theme: theme, glyphs: glyphs, dashboard: dashboard}
+func newSessionCenterPane(theme kit.Theme, dashboard *agentDashboard, open func(conversation.Session)) *sessionCenterPane {
+	center := &sessionCenterPane{theme: theme, dashboard: dashboard}
 	center.keys.Bind(agentFavorite, input.Alt.Rune('f'))
 	center.keys.Bind(agentRename, input.Alt.Rune('r'))
 	center.keys.Bind(sessionDelete, input.Alt.Rune('d'))
@@ -72,15 +72,14 @@ func newSessionCenterPane(theme kit.Theme, glyphs kit.Glyphs, dashboard *agentDa
 			}
 			return age
 		},
-		same:   func(left, right conversation.Session) bool { return left.ID == right.ID },
+		key:    func(session conversation.Session) string { return session.ID },
 		choose: open,
+		source: func(_ context.Context, query string, deliver func(base.Matches[conversation.Session])) {
+			rows, pattern := center.matches(query)
+			deliver(base.Matches[conversation.Session]{Items: rows, Pattern: pattern})
+		},
 	}
-	config.source = func(query string, deliver func(string, []conversation.Session, error)) func() {
-		rows, pattern := center.matches(query)
-		deliver(pattern, rows, nil)
-		return nil
-	}
-	center.picker = newPicker(theme, glyphs, config)
+	center.picker = newPicker(theme, config)
 	center.picker.total = func() int { return len(center.catalog.items) }
 	center.picker.hint = "loaded sessions"
 	center.picker.align = layout.Start
@@ -114,11 +113,11 @@ func (s *sessionCenterPane) replaceCatalogRows(catalog sessionCatalog) bool {
 	rows, _ := s.matches(s.picker.Query().Text())
 	// A write and its event can deliver the same rows in consecutive reads.
 	// Replacing them would revoke the presented selection until the next frame.
-	if slices.EqualFunc(rows, s.picker.Filter().Items(), conversation.Session.Equal) {
+	if slices.EqualFunc(rows, s.picker.List().Items(), conversation.Session.Equal) {
 		s.Element().Invalidate()
 		return false
 	}
-	s.picker.SetItems(rows)
+	s.picker.List().SetItems(rows)
 	return true
 }
 
@@ -198,7 +197,7 @@ func (s *sessionCenterPane) Element() scene.Element {
 			if s.catalog.traversal.Cursor() != "" {
 				hints = append(hints, firstKey(&s.keys, agentMore)+" load more")
 			}
-			kit.Label{Text: strings.Join(hints, format.Separator), Style: s.theme.Subtle, Ellipsis: s.glyphs.Ellipsis}.Draw(frame.View)
+			kit.Label{Text: strings.Join(hints, format.Separator), Style: s.theme.Subtle, Ellipsis: s.theme.Glyphs.Ellipsis}.Draw(frame.View)
 		}})
 		items := []scene.Item{{Element: header}, {Element: s.picker.Element()}, {Element: preview}, {Element: help}}
 		if s.dashboard != nil {
@@ -207,13 +206,13 @@ func (s *sessionCenterPane) Element() scene.Element {
 		s.group = scene.NewGroup(scene.GroupConfig{
 			Items:   items,
 			Layout:  s.layout,
-			Element: scene.ElementConfig{Preview: func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: s.Handle(event.Input())} }},
+			Element: scene.ElementConfig{Shortcut: s.handleKey},
 		})
 	}
 	return s.group.Element()
 }
 
-func (s *sessionCenterPane) layout(space image.Point, _ []scene.Item) []image.Rectangle {
+func (s *sessionCenterPane) layout(space scene.Space, _ []scene.Item) []image.Rectangle {
 	w, h := space.X, space.Y
 	header, help, panel := 0, min(1, max(0, h-3)), 0
 	preview := min(9, max(0, (h-help-1)/2))
@@ -252,7 +251,7 @@ func (b *sessionBrowser) refreshPreview() {
 		return
 	}
 	pane := b.pane
-	selected, ok := pane.picker.Current()
+	selected, ok := pane.picker.List().Current()
 	if pane.dashboard != nil {
 		pane.selectAgent(selected)
 	} else {
@@ -301,7 +300,7 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 		s.drawDashboardGuide(view)
 		return
 	}
-	session, ok := s.picker.Current()
+	session, ok := s.picker.List().Current()
 	if !ok {
 		view.Text(0, 1, "No loaded sessions", s.theme.Muted)
 		return
@@ -314,7 +313,7 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 		}
 	}
 	line := func(value string, style grid.Style) kit.Split {
-		return kit.Split{Start: text.Of(value, style), Ellipsis: s.glyphs.Ellipsis}
+		return kit.Split{Start: text.Of(value, style), Ellipsis: s.theme.Glyphs.Ellipsis}
 	}
 	// Below the list, its selected row already shows the whole title.
 	gap, heading := kit.Gap(0), grid.Drawable(kit.Gap(1))
@@ -329,7 +328,7 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 	if s.preview != nil {
 		stats = joinStatusLabels(stats, s.preview.stats)
 	}
-	rows = append(rows, line(fitWorkspace(session.Workspace, width, s.glyphs.Ellipsis), s.theme.Subtle), line(stats, s.theme.Subtle))
+	rows = append(rows, line(fitWorkspace(session.Workspace, width, s.theme.Glyphs.Ellipsis), s.theme.Subtle), line(stats, s.theme.Subtle))
 	switch {
 	case s.previewFailure != "":
 		rows = append(rows, gap, line(s.previewFailure, s.theme.Warning))
@@ -340,7 +339,7 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 			rows = append(rows, gap)
 		}
 		for _, notice := range s.preview.attention {
-			rows = append(rows, kit.Split{Start: notice, Ellipsis: s.glyphs.Ellipsis})
+			rows = append(rows, kit.Split{Start: notice, Ellipsis: s.theme.Glyphs.Ellipsis})
 		}
 		if s.preview.prompt != nil {
 			rows = append(rows, gap, s.preview.prompt)
@@ -352,28 +351,28 @@ func (s *sessionCenterPane) drawPreview(view grid.View) {
 	rows.Draw(view)
 }
 
-func (s *sessionCenterPane) Handle(event input.Event) bool {
-	key, ok := event.(input.Key)
+// A key reaches the pane before its search field and list read it.
+func (s *sessionCenterPane) handleKey(event scene.Event) scene.EventResult {
+	key, ok := event.Input().(input.Key)
 	if !ok || !key.Down() {
-		return false
+		return event.Result(false)
 	}
 	if s.dashboard != nil {
 		if s.handleDashboardKey(key) {
-			return true
+			return event.Result(true)
 		}
 		if s.dashboard.editor.Element().FocusedWithin() {
-			return false
+			return event.Result(false)
 		}
 	}
-	var matcher keymap.Matcher
-	_, handled := matcher.Handle(&s.keys, key, nil, func(action keymap.Action) bool {
+	_, handled := runBound(&s.keys, key, func(action keymap.Action) bool {
 		if action == agentMore {
 			if s.loadMore != nil {
 				s.loadMore()
 			}
 			return true
 		}
-		session, visible := s.picker.Filter().PresentedCurrent()
+		session, visible := s.picker.List().PresentedCurrent()
 		if visible {
 			switch action {
 			case agentFavorite:
@@ -386,5 +385,5 @@ func (s *sessionCenterPane) Handle(event input.Event) bool {
 		}
 		return true
 	})
-	return handled
+	return event.Result(handled)
 }

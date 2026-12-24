@@ -61,7 +61,7 @@ type shellReading struct {
 	ref           protocol.ShellKey
 	output        *readerDocument
 	details       readerDocument
-	cancelDetails func()
+	cancelDetails context.CancelFunc
 }
 
 func (a *app) openShell(sh protocol.Shell) {
@@ -91,7 +91,9 @@ func (a *app) openShell(sh protocol.Shell) {
 	r.enableAlternate(readerOutput)
 	key := a.lifecycle.state.current.Key()
 	shell := r.shell
-	shell.cancelDetails = a.tasks.lookup(func(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithCancel(a.operations.ctx)
+	shell.cancelDetails = cancel
+	a.tasks.lookup(ctx, func(ctx context.Context) (string, error) {
 		return a.runtime.ReadShellCommand(ctx, key, sh)
 	}, func(command string, err error) {
 		if r.shell != shell {
@@ -215,14 +217,14 @@ func (a *app) confirmShell(action keymap.Action) {
 	var available func() bool
 	dialog, problem := r.dialog, r.pane.RefreshFailed
 	if d.dialog.Foreground() {
-		sh, ok := d.picker.Filter().PresentedCurrent()
+		sh, ok := d.picker.List().PresentedCurrent()
 		if !ok || shellAction(sh) != action {
 			return
 		}
 		ref = protocol.ShellKey{SessionID: a.lifecycle.state.current.ID, ShellID: sh.ID}
 		dialog, problem = d.dialog, d.dialog.SetDescription
 		available = func() bool {
-			selected, ok := d.picker.Current()
+			selected, ok := d.picker.List().Current()
 			return ok && selected.ID == ref.ShellID && shellAction(selected) == action
 		}
 	} else {

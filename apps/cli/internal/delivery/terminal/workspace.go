@@ -30,9 +30,9 @@ func workspaceName(reference string) string {
 	return statusLineText(path.Base(strings.ReplaceAll(reference, "\\", "/")))
 }
 
-func (a *app) buildWorkspacePicker(theme kit.Theme, glyphs kit.Glyphs) {
+func (a *app) buildWorkspacePicker(theme kit.Theme) {
 	a.workspaceChoices = newPickerDialog(pickerDialogConfig[workspaceChoice]{
-		stack: &a.stack, theme: theme, glyphs: glyphs, title: "Workspaces", search: "search recent workspaces",
+		stack: a.stack, theme: theme, title: "Workspaces", search: "search recent workspaces",
 		where: layout.Placement{Width: wideDialogWidth, Height: workspaceDialogHeight},
 		label: func(choice workspaceChoice) string {
 			return workspaceName(choice.workspace.Path) + " · " + choice.workspace.Path

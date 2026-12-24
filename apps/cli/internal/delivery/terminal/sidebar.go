@@ -48,9 +48,9 @@ func (a *app) drawSidebar(view grid.View) []func() {
 		return nil
 	}
 	t := a.transcript
-	theme, glyphs := t.theme, t.glyphs
+	theme := t.theme
 	for y := range h {
-		view.Text(0, y, glyphs.Vertical.String(), theme.Divider)
+		view.Text(0, y, theme.Glyphs.Vertical.String(), theme.Divider)
 	}
 	w -= 2
 	view = view.Sub(grid.Area(2, 0, w, h))
@@ -101,9 +101,9 @@ func (a *app) drawSidebar(view grid.View) []func() {
 		line, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
 		prefix, style := "  ", theme.Muted
 		if i == current {
-			prefix, style = glyphs.Marker+" ", theme.Accent
+			prefix, style = theme.Glyphs.Marker+" ", theme.Accent
 		}
-		text.Of(prefix+statusLineText(line), style).Truncate(w, glyphs.Ellipsis).Draw(view, 0, y)
+		text.Of(prefix+statusLineText(line), style).Truncate(w, theme.Glyphs.Ellipsis).Draw(view, 0, y)
 		origin := turn.origin
 		rows[y] = func() { a.goToTurn(origin) }
 		y++
@@ -119,7 +119,7 @@ func (a *app) showWorkspaceChanges() {
 
 func (a *app) drawChangedFiles(view grid.View, rows []func()) {
 	w, _ := view.Size()
-	theme, glyphs := a.appearance.theme, a.appearance.glyphs
+	theme := a.appearance.theme
 	changes := a.header.changes
 	root := a.lifecycle.state.current.Workspace.Path
 	title := fmt.Sprintf("Changes  %d", len(changes))
@@ -132,7 +132,7 @@ func (a *app) drawChangedFiles(view grid.View, rows []func()) {
 		}
 		kit.Split{
 			Start: text.Of(statusLineText(change.Path), theme.Text), End: text.Of(stat, theme.Muted),
-			Gap: 1, Ellipsis: glyphs.Ellipsis,
+			Gap: 1, Ellipsis: theme.Glyphs.Ellipsis,
 		}.Draw(view.Sub(grid.Area(0, i+1, w, 1)))
 		rows[i+1] = func() {
 			if !a.prompts.parked() {

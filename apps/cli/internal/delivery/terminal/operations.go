@@ -379,10 +379,10 @@ func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, wo
 	return true
 }
 
-// A suggestion belongs to the requesting control. Its cancellation must
-// revoke delivery even after the worker has returned.
-func (r taskRunner) lookup[T any](read func(context.Context) (T, error), apply func(T, error)) func() {
-	scope, err := r.loop.NewScope(program.ScopeConfig{Context: r.operations.ctx})
+// lookup answers the control that owns ctx. Ending ctx must revoke delivery
+// even after the worker has returned.
+func (r taskRunner) lookup[T any](ctx context.Context, read func(context.Context) (T, error), apply func(T, error)) {
+	scope, err := r.loop.NewScope(program.ScopeConfig{Context: ctx})
 	if err == nil {
 		_, err = scope.Start(program.Work[T]{
 			Run: read,
@@ -393,13 +393,12 @@ func (r taskRunner) lookup[T any](read func(context.Context) (T, error), apply f
 			Discard: discardTaskResult[T],
 		})
 		if err == nil {
-			return scope.Close
+			return
 		}
 		scope.Close()
 	}
 	var zero T
 	apply(zero, err)
-	return nil
 }
 
 // Register disposal so the program joins cancelled work on shutdown. A

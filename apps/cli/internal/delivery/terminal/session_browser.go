@@ -48,7 +48,6 @@ type sessionBrowser struct {
 	tasks        taskRunner
 	stack        *workspaceScene
 	theme        kit.Theme
-	glyphs       kit.Glyphs
 	clipboard    program.Clipboard
 	presentation func() blockPresentation
 
@@ -65,7 +64,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	if dashboard != nil {
 		where = layout.Placement{}
 	}
-	b.pane = newSessionCenterPane(b.theme, b.glyphs, dashboard, func(session conversation.Session) {
+	b.pane = newSessionCenterPane(b.theme, dashboard, func(session conversation.Session) {
 		b.dismissCatalog()
 		b.switchTo(session.ID)
 	})
@@ -73,16 +72,15 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	b.pane.toggleFavorite = b.toggleSessionFavorite
 	b.pane.rename = b.openSessionRename
 	b.pane.delete = b.openSessionDelete
-	b.pane.picker.Filter().Subscribe(b.refreshPreview)
+	b.pane.picker.List().Subscribe(b.refreshPreview)
 	b.dialog = b.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:     b.pane.title(),
 			Content:   b.pane.Element(),
 			Dismissed: b.stopCatalogReads,
 		},
-		Scope:  b.theme.Scope(),
-		Glyphs: b.glyphs,
-		Where:  where,
+		Scope: b.theme.Scope(),
+		Where: where,
 	})
 	b.pane.dismiss = b.dismissCatalog
 	b.loadSessionCatalog(openSessionCatalog)
@@ -139,25 +137,19 @@ func (b *sessionBrowser) renameFromCenter(session conversation.Session, title st
 }
 
 func (b *sessionBrowser) openSessionRename(session conversation.Session) {
-	title := session.Title
-	field := base.NewText(base.TextConfig{Label: "Session title", Initial: title, Check: requiredText})
-	field.SetClipboard(b.clipboard)
+	title, field := lineField("Session title", base.EditorConfig{Initial: session.Title, Clipboard: b.clipboard}, requiredText)
 	form := kit.FormConfig{
-		Behavior: base.FormConfig{
-			Fields: []base.Field{field},
-		},
-		Scope:  b.theme.Scope(),
-		Glyphs: b.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
+		Behavior: base.FormConfig{Fields: []*base.Field{field}},
+		Scope:    b.theme.Scope(),
+		Hints:    []keymap.Action{base.Submit, base.Cancel},
 	}
-	form.Behavior.Keys = base.DefaultFormKeys()
 	var dressed *kit.Form
 	var dialog *base.Dialog
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if b.renameDialog != dialog {
 			return scene.Unchanged, nil
 		}
-		trimmed := strings.TrimSpace(field.Text())
+		trimmed := strings.TrimSpace(title.Text())
 		if trimmed == strings.TrimSpace(session.Title) {
 			dialog.Dismiss()
 			b.renameDialog = nil
@@ -196,9 +188,8 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 			Title:   "Rename session",
 			Content: dressed.Element(), CloseRequest: leave,
 		},
-		Scope:  b.theme.Scope(),
-		Glyphs: b.glyphs,
-		Where:  layout.Placement{Width: compactDialogWidth, Height: renameSessionDialogHeight},
+		Scope: b.theme.Scope(),
+		Where: layout.Placement{Width: compactDialogWidth, Height: renameSessionDialogHeight},
 	})
 	b.renameDialog = dialog
 	dialog.Show()
@@ -213,17 +204,16 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		b.catalogNotice("wait for pending replies before deleting this session")
 		return
 	}
-	confirmed := false
-	choice := base.NewSelect(base.SelectConfig[bool]{Same: base.Equal[bool], Label: "Delete " + displayTitle(session) + "?", Initial: confirmed, Rows: 2, Options: []base.Option[bool]{{Label: cancelLabel, Value: false}, {Label: "Delete permanently", Value: true}}})
+	choice := base.NewSelect(base.SelectConfig[bool]{OptionsConfig: base.OptionsConfig[bool]{
+		Items: []base.Option[bool]{{Label: cancelLabel, Value: false}, {Label: "Delete permanently", Value: true}},
+	}})
 	form := kit.FormConfig{
 		Behavior: base.FormConfig{
-			Fields: []base.Field{choice},
+			Fields: []*base.Field{base.NewField(base.FieldConfig{Label: "Delete " + displayTitle(session) + "?", Control: choice})},
 		},
-		Scope:  b.theme.Scope(),
-		Glyphs: b.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
+		Scope: b.theme.Scope(),
+		Hints: []keymap.Action{base.Submit, base.Cancel},
 	}
-	form.Behavior.Keys = base.DefaultFormKeys()
 	var dialog *base.Dialog
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if b.deleteDialog != dialog {
@@ -231,7 +221,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		}
 		dialog.Dismiss()
 		b.deleteDialog = nil
-		if selected, ok := choice.Chosen(); ok && selected.Value {
+		if choice.Value() {
 			b.deleteSessionFromCenter(session)
 		}
 		return scene.Applied, nil
@@ -248,9 +238,8 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 			Title:   "Delete session",
 			Content: dressed.Element(), CloseRequest: leave,
 		},
-		Scope:  b.theme.Scope(),
-		Glyphs: b.glyphs,
-		Where:  layout.Placement{Width: compactDialogWidth, Height: deleteSessionDialogHeight},
+		Scope: b.theme.Scope(),
+		Where: layout.Placement{Width: compactDialogWidth, Height: deleteSessionDialogHeight},
 	})
 	b.deleteDialog = dialog
 	dialog.Show()

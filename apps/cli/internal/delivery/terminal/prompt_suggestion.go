@@ -27,7 +27,7 @@ func (p *promptView) suggest() promptSuggestion {
 	editor := p.composer.Controller()
 	cursor := editor.Cursor()
 	if !editor.Element().Focused() || cursor.Line != 0 || cursor.Byte == 0 || p.hiddenSuggestion.Current(editor) ||
-		p.composer.recall != nil || p.completion.popup.Open() || p.completion.popup.Pending() {
+		p.composer.recall != nil || p.composer.popup.Open() || p.composer.popup.Pending() {
 		return promptSuggestion{}
 	}
 	if _, _, selected := editor.Selection(); selected || len(editor.Elements()) != 0 {
@@ -63,11 +63,11 @@ func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
 	width, _ := frame.Size()
 	if p.transcript.Focused() && editor.HeightForWidth(width) > 1 {
 		p.draftPreview.Stage(frame, editor.Target())
-		p.excerpt(editor.Text()).Truncate(width, p.box.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
+		p.excerpt(editor.Text()).Truncate(width, p.theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
 		return
 	}
 	p.viewport.Stage(frame, draftViewport{shell: shell, field: frame.Bounds().Size()})
-	editor.DrawWith(frame, p.theme.Look(p.box.Glyphs))
+	editor.Draw(frame)
 	suggestion := p.suggest()
 	if suggestion.suffix == "" {
 		p.drawUsage(frame)
@@ -78,7 +78,7 @@ func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
 	x := text.Width(suggestion.prefix)
 	hint := ""
 	room := frame.Bounds().Dx() - line.Width()
-	keys := []string{firstKey(editor.Keys(), base.MoveRight, p.keys)}
+	keys := []string{firstKey(editor.Bindings().Map(), base.MoveRight, p.keys)}
 	if !p.interrupts.parked() {
 		keys = append(keys, firstKey(p.focus, base.FocusNext, p.keys))
 	}
@@ -103,7 +103,7 @@ func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
 func (p *promptView) drawUsage(frame scene.Frame) {
 	typed := p.composer.Controller().Text()
 	name, argument, ok := parseSlashCommand(typed)
-	if !ok || p.completion.popup.Open() || strings.TrimSpace(argument) != "" || strings.Contains(typed, "\n") {
+	if !ok || p.composer.popup.Open() || strings.TrimSpace(argument) != "" || strings.Contains(typed, "\n") {
 		return
 	}
 	usage := p.completion.commands.arguments(name).Usage()
@@ -111,7 +111,7 @@ func (p *promptView) drawUsage(frame scene.Frame) {
 	if !strings.HasSuffix(typed, " ") {
 		at++
 	}
-	text.Of(usage, p.theme.Subtle).Truncate(max(frame.Bounds().Dx()-at, 0), p.box.Glyphs.Ellipsis).Draw(frame.View, at, 0)
+	text.Of(usage, p.theme.Subtle).Truncate(max(frame.Bounds().Dx()-at, 0), p.theme.Glyphs.Ellipsis).Draw(frame.View, at, 0)
 }
 
 func (p *promptView) acceptSuggestion(key input.Key) bool {

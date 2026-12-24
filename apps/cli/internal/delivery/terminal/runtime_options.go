@@ -31,9 +31,9 @@ type runOptionScreens struct {
 	presentOptions func()
 }
 
-func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) {
+func (o *runOptionScreens) buildModelPicker(theme kit.Theme) {
 	o.models = newPickerDialog(pickerDialogConfig[protocol.ModelInfo]{
-		stack: o.stack, theme: theme, glyphs: glyphs, title: modelsTitle, search: "search models",
+		stack: o.stack, theme: theme, title: modelsTitle, search: "search models",
 		where: layout.Placement{Width: wideDialogWidth, Height: standardDialogHeight},
 		label: func(model protocol.ModelInfo) string {
 			label := model.Name
@@ -46,22 +46,22 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 			return label
 		},
 		detail: func(model protocol.ModelInfo) string { return model.Provider + "/" + model.Model },
-		same:   func(a, b protocol.ModelInfo) bool { return a.Provider == b.Provider && a.Model == b.Model },
+		key:    func(model protocol.ModelInfo) string { return model.Provider + "\x00" + model.Model },
 		preview: func(model protocol.ModelInfo, width int) kit.Stack {
-			return previewLines(factLines(theme, modelFacts(model), width-previewInset(glyphs)), glyphs)
+			return previewLines(factLines(theme, modelFacts(model), width-previewInset(theme.Glyphs)), theme.Glyphs)
 		},
 		choose:    o.selectSessionModel,
 		dismissed: func() { o.tasks.operations.Cancel(pickerCatalogOperation) },
 	})
 	o.models.picker.indicator = func(model protocol.ModelInfo) text.Line {
 		if o.isCurrentModel(model) {
-			return text.Of(glyphs.Taken+" ", theme.Success)
+			return text.Of(theme.Glyphs.Taken+" ", theme.Success)
 		}
 		return text.Of("  ", theme.Subtle)
 	}
 	o.models.picker.empty = func() string {
 		if o.tasks.operations.Active(pickerCatalogOperation) {
-			return "Loading models" + glyphs.Ellipsis
+			return "Loading models" + theme.Glyphs.Ellipsis
 		}
 		return "No models available · esc close"
 	}
@@ -129,18 +129,18 @@ func (o *runOptionScreens) refreshModelPicker() {
 				return
 			}
 			if err != nil && len(models) == 0 {
-				if o.models.picker.Filter().Len() == 0 {
+				if o.models.picker.List().Len() == 0 {
 					o.models.dialog.Dismiss()
 				}
 				o.message("could not load models: " + err.Error())
 				return
 			}
 			picker := o.models.picker
-			initial := picker.Filter().Len() == 0 && picker.Query().Empty()
-			picker.SetItems(models)
+			initial := picker.List().Len() == 0 && picker.Query().Empty()
+			picker.List().SetItems(models)
 			if initial {
 				if index := slices.IndexFunc(models, o.isCurrentModel); index >= 0 {
-					picker.Filter().Select(index)
+					picker.List().Select(index)
 				}
 			}
 			if err != nil {

@@ -32,12 +32,11 @@ var errQueuedPromptDispatching = errors.New("queued prompt is already being sent
 
 type queueView struct {
 	theme    kit.Theme
-	glyphs   kit.Glyphs
 	snapshot authoring.QueueSnapshot
 }
 
-func newQueueView(theme kit.Theme, glyphs kit.Glyphs) *queueView {
-	return &queueView{theme: theme, glyphs: glyphs}
+func newQueueView(theme kit.Theme) *queueView {
+	return &queueView{theme: theme}
 }
 
 func (q *queueView) Set(snapshot authoring.QueueSnapshot) {
@@ -114,11 +113,11 @@ func (q *queueView) draw(view grid.View, shortcut string) []authoring.QueueEntry
 		entry := waiting[index]
 		rows[index] = entry.ID
 		label := fmt.Sprintf("%d. %s", index+1, statusLineText(queueEntryLabel(entry)))
-		text.Of(label, q.theme.Muted).Truncate(max(width-contentGutter, 1), q.glyphs.Ellipsis).Draw(view, contentGutter, index+1)
+		text.Of(label, q.theme.Muted).Truncate(max(width-contentGutter, 1), q.theme.Glyphs.Ellipsis).Draw(view, contentGutter, index+1)
 	}
 	if visible < capacity && visible < len(waiting) {
 		remaining := len(waiting) - visible
-		view.Text(contentGutter, visible+1, fmt.Sprintf("%s %d more", q.glyphs.Ellipsis, remaining), q.theme.Subtle)
+		view.Text(contentGutter, visible+1, fmt.Sprintf("%s %d more", q.theme.Glyphs.Ellipsis, remaining), q.theme.Subtle)
 	}
 	return rows
 }

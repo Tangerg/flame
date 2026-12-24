@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"image"
 	"slices"
 	"strings"
@@ -18,72 +19,57 @@ import (
 
 const switchApprovalScope keymap.Action = "switch-scope"
 
-// An approval must reveal the current decision on resize without making the
-// wheel select a different permission. Select does not expose its scroll,
-// and List's FollowSelection would change the decision on wheel input.
+// approvalChoices keeps the chosen verdict in view at any height. The lasting
+// ones on offer share a scope.
 type approvalChoices struct {
 	*base.List[approvalAction]
 	approval *conversation.Approval
 	scope    int
 	group    *scene.Group
-	label    string
 	rows     int
 	edited   bool
-	revision uint64
-	checked  *byte
 }
 
 func newApprovalChoices(a *approvalPane, approval *conversation.Approval, initial approvalAction, scope protocol.ApprovalRuleScope) *approvalChoices {
-	c := &approvalChoices{approval: approval, label: "Decision", rows: compactApprovalRows, edited: a.edited}
+	c := &approvalChoices{approval: approval, rows: compactApprovalRows, edited: a.edited}
 	c.scope = max(0, slices.IndexFunc(approval.Remember, func(choice protocol.RememberChoice) bool { return choice.Scope == scope }))
 	options := approvalOptions(approval, c.scope)
-	c.List = base.NewList(base.ListConfig[approvalAction]{
-		Items: options, Keys: reviewListKeys(base.DefaultListKeys()),
-		InteractiveRow: func(v grid.View, index int, option approvalAction, state base.RowState) []base.RowTarget {
-			style, mark := a.theme.Text, a.glyphs.Free
-			if state.Selected {
-				style, mark = a.theme.Selection, a.glyphs.Taken
-				v.Fill(v.Bounds(), style)
+	keys := reviewListKeys(base.DefaultListKeys())
+	// Enter answers the request, wherever its verdict has scrolled to.
+	keys.Rebind(base.Activate)
+	c.List = base.NewList(base.ListConfig[approvalAction]{RowsConfig: base.RowsConfig[approvalAction]{
+		Items: options, Keys: keys,
+		Row: func(view base.RowView, row base.Row[approvalAction]) {
+			style, mark := view.Band(row.Selected), a.theme.Glyphs.Free
+			if row.Selected {
+				mark = a.theme.Glyphs.Taken
 			}
-			verdict, scope := option.label(false)
+			verdict, scope := row.Item.label(false)
 			reach := style
-			if state.Selected && option.remember == protocol.ApprovalRuleScopeGlobal {
+			if row.Selected && row.Item.remember == protocol.ApprovalRuleScopeGlobal {
 				reach.FG = a.theme.Warning.FG
 			}
-			row := append(text.Of(mark+" "+numberedLabel(index, verdict), style), text.Of(scope, reach)...)
-			var targets []base.RowTarget
-			if width, _ := v.Size(); state.Selected && c.switchable(option) {
-				hint := style.Merge(a.theme.Muted)
-				if state.HoverAction == switchApprovalScope {
-					hint = style.Merge(a.theme.Accent)
-				}
-				keys := text.Of("←/→ scope", hint)
-				if at := row.Width() + approvalColumnGap; at+keys.Width() <= width {
-					row = slices.Concat(row, text.Of(strings.Repeat(" ", approvalColumnGap), style), keys)
-					targets = []base.RowTarget{{Area: grid.Area(at, 0, keys.Width(), 1), Action: switchApprovalScope}}
-				}
+			line := append(text.Of(mark+" "+numberedLabel(row.At, verdict), style), text.Of(scope, reach)...)
+			if row.Selected && c.switchable(row.Item) {
+				line = append(line, scopeHint(a.theme, view, line.Width(), style)...)
 			}
-			kit.Split{Start: row, Ellipsis: a.glyphs.Ellipsis}.Draw(v)
-			return targets
+			kit.Split{Start: line, Ellipsis: a.theme.Glyphs.Ellipsis}.Draw(view.View)
 		},
-		Action: func(int, approvalAction, keymap.Action) {
+		Act: func(_ context.Context, _ approvalAction, action keymap.Action) (scene.ActionState, error) {
+			if action != switchApprovalScope {
+				return scene.Unchanged, scene.ErrUnavailable
+			}
 			c.setScope((c.scope + 1) % len(approval.Remember))
+			return scene.Applied, nil
 		},
-	})
-	if index := slices.Index(options, initial); index >= 0 {
-		c.Select(index)
-	}
-	c.Subscribe(func() {
-		c.revision++
-		c.checked = nil
-	})
+	}})
+	c.Select(slices.Index(options, initial))
 	c.group = scene.NewGroup(scene.GroupConfig{
 		Element: scene.ElementConfig{
 			Measure: layout.MeasureRows(func(int) int { return c.rows }),
 			Semantics: func() scene.Semantic {
-				selected, _ := c.Current()
-				verdict, scope := selected.label(false)
-				return scene.Semantic{Role: scene.RoleGroup, Name: c.label, Value: verdict + scope}
+				verdict, scope := c.action().label(false)
+				return scene.Semantic{Role: scene.RoleGroup, Name: "Decision", Value: verdict + scope}
 			},
 			Paint: func(frame scene.Frame) {
 				width, height := frame.Size()
@@ -96,11 +82,33 @@ func newApprovalChoices(a *approvalPane, approval *conversation.Approval, initia
 			},
 		},
 		Items: []scene.Item{{Element: c.List.Element()}},
-		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
 			return []image.Rectangle{grid.Area(0, 0, space.X, max(space.Y-c.hintRows(), min(space.Y, 1)))}
 		},
 	})
 	return c
+}
+
+// scopeHint names the keys that switch the scope beside a verdict of the given
+// width, and takes a click for them.
+func scopeHint(theme kit.Theme, view base.RowView, used int, style grid.Style) text.Line {
+	const hint = "←/→ scope"
+	width, _ := view.Size()
+	at := used + approvalColumnGap
+	if at+text.Width(hint) > width {
+		return nil
+	}
+	color := theme.Muted
+	if view.Target(grid.Area(at, 0, text.Width(hint), 1), switchApprovalScope).Hovered() {
+		color = theme.Accent
+	}
+	return append(text.Of(strings.Repeat(" ", approvalColumnGap), style), text.Of(hint, style.Merge(color))...)
+}
+
+// action is the verdict in force. Either decision can always be made once.
+func (c *approvalChoices) action() approvalAction {
+	chosen, _ := c.Current()
+	return chosen
 }
 
 // size counts every option and, for an edited request, the keys below them.
@@ -146,35 +154,4 @@ func (c *approvalChoices) setScope(index int) {
 	}
 }
 
-func (c *approvalChoices) chooseNumber(index int) {
-	if index >= c.Len() {
-		return
-	}
-	if index == c.Selected() {
-		// The user may have scrolled the selected row out of sight.
-		c.Scroll().Reveal(index, index)
-		return
-	}
-	c.Select(index)
-}
-
 func (c *approvalChoices) Element() scene.Element { return c.group.Element() }
-func (c *approvalChoices) Label() string          { return c.label }
-func (c *approvalChoices) Revision() uint64       { return c.revision }
-
-// The list always includes Allow once and Deny once. Every selection is
-// valid, but a later check or change still revokes the form's receipt.
-func (c *approvalChoices) Error() error { return nil }
-
-func (c *approvalChoices) Validate() error {
-	c.checked = new(byte)
-	return nil
-}
-
-func (c *approvalChoices) Validation() func() bool {
-	if c.checked == nil {
-		return nil
-	}
-	checked := c.checked
-	return func() bool { return c.checked == checked }
-}

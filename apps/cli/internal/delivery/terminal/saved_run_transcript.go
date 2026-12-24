@@ -65,7 +65,7 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 // passive presents blocks outside the conversation. Nothing unfolds there, so
 // a row must not look as if it did.
 func (p blockPresentation) passive() blockPresentation {
-	p.Glyphs.Collapsed = p.Glyphs.Bullet
+	p.Theme.Glyphs.Collapsed = p.Theme.Glyphs.Bullet
 	p.Image = func(image conversation.InlineImage) grid.Drawable {
 		return newNoteBlock(p.Theme, "image", inlineImageLabel(image), p.Theme.Text)
 	}

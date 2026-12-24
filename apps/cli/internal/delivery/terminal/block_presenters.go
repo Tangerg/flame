@@ -13,7 +13,7 @@ func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable 
 	if speaker == "" {
 		speaker = selfSpeaker
 	}
-	return []grid.Drawable{newUserMessageBlock(p.Theme, p.Glyphs, speaker, block)}
+	return []grid.Drawable{newUserMessageBlock(p.Theme, speaker, block)}
 }
 
 func presentMarkdown(speaker string) func(blockPresentation, conversation.Block) []grid.Drawable {
@@ -22,7 +22,7 @@ func presentMarkdown(speaker string) func(blockPresentation, conversation.Block)
 		if p.Speaker != "" {
 			label = p.Speaker
 		}
-		message := newMarkdownBlock(p.Theme, p.Glyphs, p.Look, label, block.Kind)
+		message := newMarkdownBlock(p.Theme, p.Look, label, block.Kind)
 		if block.Kind == conversation.BlockReasoning && block.Status == conversation.BlockStatusIncomplete {
 			message.details = disclosureExpanded
 		}
@@ -39,7 +39,7 @@ func presentQuestion(p blockPresentation, block conversation.Block) []grid.Drawa
 	if block.Question == nil {
 		return nil
 	}
-	return []grid.Drawable{newQuestionBlock(p.Theme, p.Glyphs, *block.Question)}
+	return []grid.Drawable{newQuestionBlock(p.Theme, *block.Question)}
 }
 
 func presentNotice(p blockPresentation, block conversation.Block) []grid.Drawable {

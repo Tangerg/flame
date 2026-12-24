@@ -31,10 +31,10 @@ func (q *queueDrawer) Place(space image.Point) layout.Placement {
 }
 
 func (q *queueDrawer) box() kit.Box {
-	return kit.Box{
-		Theme: q.theme, Glyphs: q.glyphs, Padding: layout.Symmetric(0, 1),
-		Title: q.title(), Footer: q.footer(), FooterAlign: layout.End,
-	}
+	return kit.Box{Theme: q.theme, Frame: kit.Frame{
+		Padding: layout.Symmetric(0, 1),
+		Title:   q.title(), Footer: q.footer(), FooterAlign: layout.End,
+	}}
 }
 
 func (q *queueDrawer) Draw(frame scene.Frame) { q.box().Draw(frame.View) }
@@ -87,38 +87,29 @@ func (q *queueDrawer) footer() string {
 	return strings.Join(labels, " · ")
 }
 
-func (q *queueDrawer) drawEntry(view grid.View, index int, entry authoring.QueueEntry, state base.RowState) []base.RowTarget {
+func (q *queueDrawer) drawEntry(view base.RowView, row base.Row[authoring.QueueEntry]) {
 	width, _ := view.Size()
-	style := q.theme.Text
-	if state.Selected || state.Hovered {
-		style = style.Merge(q.theme.Selection)
-		view.Fill(view.Bounds(), q.theme.Selection)
-	}
-	if state.Pressed && state.PressAction == "" {
-		style = style.Merge(grid.Style{Attr: grid.Bold | grid.Reverse})
-	}
-	var hits []base.RowTarget
+	hovered := view.Hovered()
+	style := view.Band(row.Selected || hovered)
 	marker := " "
-	if state.Selected {
-		marker = q.glyphs.Marker
+	if row.Selected {
+		marker = q.theme.Glyphs.Marker
 	}
-	prefix := fmt.Sprintf("%s %d. ", marker, index+1)
+	prefix := fmt.Sprintf("%s %d. ", marker, row.At+1)
 	right := width
 	// The keys are in the footer. A pointer over the row gets its buttons.
-	if width >= 40 && (state.Hovered || state.Pressed) {
-		right, hits = q.drawActions(view, state, right, style)
+	if width >= 40 && (hovered || view.Pressed()) {
+		right = q.drawActions(view, right, style)
 	}
 	view.Text(0, 0, prefix, style.Merge(q.theme.Muted))
 	left := text.Width(prefix)
 	kit.Split{
-		Start: text.Of(cleanQueueText(queueEntryLabel(entry)), style), End: text.Of(queueEntryRest(entry), style.Merge(q.theme.Muted)),
-		Gap: 2, Ellipsis: q.glyphs.Ellipsis,
+		Start: text.Of(cleanQueueText(queueEntryLabel(row.Item)), style), End: text.Of(queueEntryRest(row.Item), style.Merge(q.theme.Muted)),
+		Gap: 2, Ellipsis: q.theme.Glyphs.Ellipsis,
 	}.Draw(view.Sub(grid.Area(left, 0, max(right-left, 1), 1)))
-	return hits
 }
 
-func (q *queueDrawer) drawActions(view grid.View, state base.RowState, right int, rowStyle grid.Style) (int, []base.RowTarget) {
-	var hits []base.RowTarget
+func (q *queueDrawer) drawActions(view base.RowView, right int, rowStyle grid.Style) int {
 	buttons := []struct {
 		label  string
 		target keymap.Action
@@ -135,18 +126,17 @@ func (q *queueDrawer) drawActions(view grid.View, state base.RowState, right int
 			continue
 		}
 		style := rowStyle.Merge(q.theme.Muted)
-		if state.HoverAction == button.target {
+		target := view.Target(grid.Area(x, 0, buttonWidth, 1), button.target)
+		if target.Hovered() {
 			style = style.Merge(button.style)
 		}
-		if state.PressAction == button.target {
+		if target.Pressed() {
 			style = style.Merge(grid.Style{Attr: grid.Bold | grid.Reverse})
 		}
 		view.Text(x, 0, button.label, style)
-		area := grid.Area(x, 0, buttonWidth, 1)
-		hits = append(hits, base.RowTarget{Area: area, Action: button.target})
 		right = x - 2
 	}
-	return right, hits
+	return right
 }
 
 func cleanQueueText(value string) string {

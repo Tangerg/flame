@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/text"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const fileElement base.ElementKind = 1
@@ -22,7 +21,7 @@ const fileElement base.ElementKind = 1
 const draftPersistenceDelay = 150 * time.Millisecond
 
 type composerContent struct {
-	*kit.Editor
+	completedEditor
 	ctx         context.Context
 	attachments *attachment.Resolver
 	validate    func(authoring.Message) error
@@ -246,11 +245,11 @@ func contentMessage(content base.EditContent) (authoring.Message, error) {
 
 // The history entry has its own editor until an edit or submission commits it.
 // The original editor keeps its selection, inline elements and undo sequence.
-func (c *promptComposer) draftEditor() *kit.Editor {
+func (c *promptComposer) draftEditor() completedEditor {
 	if c.recall != nil {
 		return c.recall.Draft().editor
 	}
-	return c.Editor
+	return c.completedEditor
 }
 
 func (c *promptComposer) unsentDraft() (workbench.Draft, error) {

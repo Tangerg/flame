@@ -177,7 +177,9 @@ its files return to the unsent draft. Press `Esc` to see them there.
 
 Search history and stashes by prompt text or any attachment name.
 The preview follows the match in long drafts. In these lists and other
-picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys.
+picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys,
+and `Ctrl+Home` and `Ctrl+End` select the first and last row. `Home` and
+`End` move in the search text.
 
 While a Run is active, click `[stop]` to request cancellation and keep your
 draft. The final status comes from Runtime. Click the queue count to manage

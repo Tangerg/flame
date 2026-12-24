@@ -258,7 +258,7 @@ func (a *app) reviewAgentOpenings() {
 		return strings.Compare(left.Command.QueueKey(), right.Command.QueueKey())
 	})
 	b.openings = newPickerDialog(pickerDialogConfig[workbench.PendingRun]{
-		stack: b.stack, theme: b.theme, glyphs: b.glyphs, title: "Pending new agents", search: "search prompts",
+		stack: b.stack, theme: b.theme, title: "Pending new agents", search: "search prompts",
 		where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		label: func(head workbench.PendingRun) string {
 			return shortIdentity(head.Command.QueueKey()) + " · " + statusLineText(promptSummary(head.Command.Message))

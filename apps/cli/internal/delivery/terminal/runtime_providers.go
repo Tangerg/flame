@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -15,8 +14,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
-
-const providerChangeRows = 3
 
 type modelConfigScreens struct {
 	screenHost
@@ -80,21 +77,14 @@ func (m *modelConfigScreens) ConfigureProvider(providerID string) error {
 }
 
 func (m *modelConfigScreens) openProviderConfig(provider protocol.Provider) {
-	baseChoice, baseField := providerEndpointFields(provider)
-	keyChoice, keyField := providerKeyFields(provider)
-	baseField.SetClipboard(m.clipboard)
-	keyField.SetClipboard(m.clipboard)
+	endpoint, key := m.providerEndpointFields(provider), m.providerKeyFields(provider)
 	form := kit.FormConfig{
-		Behavior: base.FormConfig{
-			Fields: []base.Field{baseChoice, baseField, keyChoice, keyField},
-		},
-		Scope:  m.theme.Scope(),
-		Glyphs: m.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
+		Behavior: base.FormConfig{Fields: append(endpoint.fields, key.fields...)},
+		Scope:    m.theme.Scope(),
+		Hints:    []keymap.Action{base.Submit, base.Cancel},
 	}
-	form.Behavior.Keys = base.DefaultFormKeys()
 	var dialog *base.Dialog
-	clearKey := func() { keyField.Reset("") }
+	clearKey := func() { key.value.Session().Reset("") }
 	dismiss := func() {
 		clearKey()
 		if m.providerDialog == dialog {
@@ -107,12 +97,7 @@ func (m *modelConfigScreens) openProviderConfig(provider protocol.Provider) {
 			clearKey()
 			return scene.Unchanged, nil
 		}
-		baseOption, baseOK := baseChoice.Chosen()
-		keyOption, keyOK := keyChoice.Chosen()
-		if !baseOK || !keyOK {
-			return scene.Unchanged, errors.New("provider configuration choice is required")
-		}
-		update, err := providerUpdate(provider, baseOption.Value, baseField.Text(), keyOption.Value, keyField.Text())
+		update, err := providerUpdate(provider, endpoint.change.Value(), endpoint.value.Text(), key.change.Value(), key.value.Text())
 		if err != nil {
 			return scene.Unchanged, fmt.Errorf("provider form: %w", err)
 		}
@@ -135,16 +120,36 @@ func (m *modelConfigScreens) openProviderConfig(provider protocol.Provider) {
 			Title:   title,
 			Content: dressed.Element(), CloseRequest: dismiss,
 		},
-		Scope:  m.theme.Scope(),
-		Glyphs: m.glyphs,
-		Where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		Fit:    true,
+		Scope: m.theme.Scope(),
+		Where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
+		Fit:   true,
 	})
 	m.providerDialog = dialog
 	dialog.Show()
 }
 
-func providerEndpointFields(provider protocol.Provider) (*base.Select[formChange], *base.Text) {
+// providerFields ask how a setting changes and for the value it may be set to.
+type providerFields struct {
+	change *base.Select[formChange]
+	value  *base.Editor
+	fields []*base.Field
+}
+
+func newProviderFields(label string, options []base.Option[formChange], initial formChange, valueLabel string, value base.EditorConfig, check func(string) error) providerFields {
+	change := base.NewSelect(base.SelectConfig[formChange]{Initial: initial, OptionsConfig: base.OptionsConfig[formChange]{Items: options}})
+	editor, field := lineField(valueLabel, value, func(value string) error {
+		if !change.Value().SetsValue() {
+			return nil
+		}
+		return check(value)
+	})
+	change.Subscribe(field.InvalidateValidation)
+	return providerFields{change: change, value: editor, fields: []*base.Field{
+		base.NewField(base.FieldConfig{Label: label, Control: change}), field,
+	}}
+}
+
+func (m *modelConfigScreens) providerEndpointFields(provider protocol.Provider) providerFields {
 	baseURL := ""
 	if provider.BaseURL != nil {
 		baseURL = *provider.BaseURL
@@ -164,23 +169,16 @@ func providerEndpointFields(provider protocol.Provider) (*base.Select[formChange
 	if provider.BaseURL != nil {
 		options = append(options, base.Option[formChange]{Label: "Clear endpoint", Value: formChangeClear})
 	}
-	baseChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "Endpoint change", Initial: baseMode, Rows: providerChangeRows, Options: options})
-	baseField := base.NewText(base.TextConfig{
-		Label: providerEndpointLabel(policy, baseURL), Placeholder: policy.Example, Initial: baseURL,
-		Check: func(value string) error {
-			if selected, ok := baseChoice.Chosen(); !ok || !selected.Value.SetsValue() {
-				return nil
-			}
-			if err := requiredText(value); err != nil {
-				return err
-			}
-			return policy.ValidateOverride(strings.TrimSpace(value))
-		},
+	value := base.EditorConfig{Placeholder: policy.Example, Initial: baseURL, Clipboard: m.clipboard}
+	return newProviderFields("Endpoint change", options, baseMode, providerEndpointLabel(policy, baseURL), value, func(value string) error {
+		if err := requiredText(value); err != nil {
+			return err
+		}
+		return policy.ValidateOverride(strings.TrimSpace(value))
 	})
-	return baseChoice, baseField
 }
 
-func providerKeyFields(provider protocol.Provider) (*base.Select[formChange], *base.Text) {
+func (m *modelConfigScreens) providerKeyFields(provider protocol.Provider) providerFields {
 	keyOptions := []base.Option[formChange]{
 		{Label: "Keep current key", Value: formChangeKeep},
 	}
@@ -193,22 +191,11 @@ func providerKeyFields(provider protocol.Provider) (*base.Select[formChange], *b
 	case protocol.ProviderKeySourceManaged:
 		keyOptions = append(keyOptions, base.Option[formChange]{Label: "Unlink managed key", Value: formChangeClear})
 	}
-	keyChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "API key change", Initial: formChangeKeep, Rows: providerChangeRows, Options: keyOptions})
-	keyPlaceholder := ""
+	value := base.EditorConfig{Mask: "•", Clipboard: m.clipboard}
 	if provider.Credential.Configured {
-		keyPlaceholder = "configured · " + string(provider.CredentialSource)
+		value.Placeholder = "configured · " + string(provider.CredentialSource)
 	}
-	keyField := base.NewText(base.TextConfig{
-		Label: "New API key", Placeholder: keyPlaceholder,
-		Check: func(value string) error {
-			if selected, ok := keyChoice.Chosen(); ok && selected.Value.SetsValue() {
-				return requiredText(value)
-			}
-			return nil
-		},
-	})
-	keyField.SetMask("•")
-	return keyChoice, keyField
+	return newProviderFields("API key change", keyOptions, formChangeKeep, "New API key", value, requiredText)
 }
 
 func providerEndpointLabel(policy flamemodel.EndpointPolicy, value string) string {

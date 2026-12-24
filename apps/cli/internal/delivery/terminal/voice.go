@@ -82,7 +82,7 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func
 				a.voice = nil
 			},
 		},
-		Scope: a.prompt.theme.Scope(), Glyphs: a.transcript.glyphs,
+		Scope: a.prompt.theme.Scope(),
 		Where: layout.Placement{Width: compactDialogWidth, Height: 7},
 	})
 	a.voice = v

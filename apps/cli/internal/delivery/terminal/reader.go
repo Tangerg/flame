@@ -46,9 +46,9 @@ type readerSection struct {
 }
 
 type readerPane struct {
+	scene.Element
 	sections  map[readerSectionKey]base.BlockID
 	theme     kit.Theme
-	glyphs    kit.Glyphs
 	syntax    highlight.Renderer
 	look      markdown.Look
 	clipboard base.Clipboard
@@ -91,13 +91,13 @@ type readerFooter struct {
 	controls   []footerControl
 }
 
-func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer, look markdown.Look, clipboard base.Clipboard) *readerPane {
+func newReaderPane(theme kit.Theme, syntax highlight.Renderer, look markdown.Look, clipboard base.Clipboard) *readerPane {
 	r := &readerPane{
-		theme: theme, glyphs: glyphs, syntax: syntax, look: look, clipboard: clipboard,
+		theme: theme, syntax: syntax, look: look, clipboard: clipboard,
 		keys: readerKeys(),
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
-		Layout: func(size image.Point, _ []scene.Item) []image.Rectangle {
+		Layout: func(size scene.Space, _ []scene.Item) []image.Rectangle {
 			heading := min(r.heading().HeightForWidth(size.X), size.Y)
 			r.bodyTop = heading
 			if heading > 0 && size.Y-heading-1 > shortShellHeight {
@@ -107,10 +107,11 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 		},
 		Element: scene.ElementConfig{
 			Key:     "reader",
-			Preview: r.preview,
+			Preview: r.clickFooter,
 			Enabled: func() bool { return !r.find.bar.Alive() },
 		},
 	})
+	r.Element = base.NewShortcuts(base.ShortcutsConfig{Content: r.group.Element(), Keys: r.keys, Do: r.do, First: true}).Element()
 	r.resetContent(nil, readerPlacement{})
 	return r
 }
@@ -155,7 +156,7 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: index + 1}, body: entry})
 	}
 	counts := make(map[readerSectionKey]int)
-	presentation := blockPresentation{Theme: r.theme, Glyphs: r.glyphs, Look: r.look, Syntax: r.syntax}
+	presentation := blockPresentation{Theme: r.theme, Look: r.look, Syntax: r.syntax}
 	for _, section := range document.Sections {
 		rendered := renderToolSections(presentation, []toolSection{section}, fullToolDetail)
 		for _, block := range rendered {
@@ -181,7 +182,7 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 			Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys,
 			Gesture: r.handleGesture,
 		},
-		Scope: r.theme.Scope(), Glyphs: r.glyphs,
+		Scope: r.theme.Scope(),
 	})
 	r.surface, r.content = view, view.Controller()
 	r.scroll, r.selection = r.content.Scroll(), r.content.Selection()
@@ -209,15 +210,13 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 	}
 }
 
-func (r *readerPane) Element() scene.Element { return r.group.Element() }
-
 // The border names the document. A document without details starts right below it.
 func (r *readerPane) heading() kit.Stack {
 	if r.detail == "" {
 		return nil
 	}
 	detail := kit.NewParagraph(r.detail, r.theme.Subtle)
-	detail.MaxRows, detail.Ellipsis = 2, r.glyphs.Ellipsis
+	detail.MaxRows, detail.Ellipsis = 2, r.theme.Glyphs.Ellipsis
 	// A growing line count or an exit duration must not push the selected
 	// output down a row.
 	if r.mode == readerOutput {
@@ -279,7 +278,7 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		problem = "search: " + statusLineText(r.search.problem.Error())
 	}
 	if problem != "" {
-		kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.glyphs.Ellipsis}.Draw(view.Sub(grid.Area(0, 0, width, 1)))
+		kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.theme.Glyphs.Ellipsis}.Draw(view.Sub(grid.Area(0, 0, width, 1)))
 		return
 	}
 	total := content.Height()
@@ -337,7 +336,7 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 			} else if index := r.content.CurrentMatch(content); index >= 0 && count > 1 {
 				label = fmt.Sprintf("match %d/%d", index+1, count)
 			}
-			query := text.Of(statusLineText(footer.query), grid.Style{}).Truncate(max((width-x)/3, 1), r.glyphs.Ellipsis)
+			query := text.Of(statusLineText(footer.query), grid.Style{}).Truncate(max((width-x)/3, 1), r.theme.Glyphs.Ellipsis)
 			add(searchTranscript, query.String()+"  "+label)
 			add(clearSearch, "clear")
 			if !pending && count > 1 {
@@ -373,7 +372,7 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	} else if full := fmt.Sprintf("rows %d-%d/%d · %s", min(offset+1, total), last, total, progress); !r.selection.Active() && text.Width(full) <= width-x {
 		progress = full
 	}
-	text.Of(progress, r.theme.Subtle).Truncate(max(width-x, 0), r.glyphs.Ellipsis).Draw(view, max(x, width-text.Width(progress)), 0)
+	text.Of(progress, r.theme.Subtle).Truncate(max(width-x, 0), r.theme.Glyphs.Ellipsis).Draw(view, max(x, width-text.Width(progress)), 0)
 }
 
 func (r *readerPane) RefreshFailed(message string) {

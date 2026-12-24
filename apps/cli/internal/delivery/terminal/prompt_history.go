@@ -19,7 +19,7 @@ const historyPanelRows = 5
 type promptHistoryCursor = base.HistoryCursor[authoring.Message, promptDraft]
 
 type promptDraft struct {
-	editor           *kit.Editor
+	editor           completedEditor
 	viewport         *scene.Snapshot[draftViewport]
 	revision         uint64
 	foldedPaste      string
@@ -31,7 +31,7 @@ func (p *promptView) currentDraft() promptDraft {
 		return p.composer.recall.Draft()
 	}
 	draft := promptDraft{
-		editor:           p.composer.Editor,
+		editor:           p.composer.completedEditor,
 		viewport:         p.viewport,
 		revision:         p.composer.Controller().Revision(),
 		suggestionHidden: p.hiddenSuggestion.Current(p.composer.Controller()),
@@ -140,7 +140,7 @@ func (p *promptView) previewPrompt(message authoring.Message, query string, widt
 	}
 	number := strings.Count(source[:start], "\n") + 1
 	multiline := strings.Contains(message.Text, "\n")
-	ellipsis := p.box.Glyphs.Ellipsis
+	ellipsis := p.theme.Glyphs.Ellipsis
 	var rows []text.Line
 	for line := range strings.SplitSeq(source[start:], "\n") {
 		var offsets []int
@@ -155,7 +155,7 @@ func (p *promptView) previewPrompt(message authoring.Message, query string, widt
 		if start < len(message.Text) && multiline {
 			prefix = text.Of(fmt.Sprintf("%d  ", number), p.theme.Subtle)
 		}
-		room := max(width-previewInset(p.box.Glyphs)-prefix.Width(), 1)
+		room := max(width-previewInset(p.theme.Glyphs)-prefix.Width(), 1)
 		if len(offsets) > 0 {
 			if column := body.ColumnOf(offsets[len(offsets)-1]); column >= room {
 				from := body.OffsetAt(column - room/3)
@@ -174,7 +174,7 @@ func (p *promptView) previewPrompt(message authoring.Message, query string, widt
 		number++
 		start += len(line) + 1
 	}
-	return previewLines(rows, p.box.Glyphs)
+	return previewLines(rows, p.theme.Glyphs)
 }
 
 func (p *promptView) historyPanel() scene.Element {
@@ -189,7 +189,7 @@ func (p *promptView) historyPanel() scene.Element {
 				return
 			}
 			frame.Fill(frame.Bounds(), p.theme.Surface)
-			box := kit.Box{Theme: p.theme, Glyphs: p.box.Glyphs, Title: "Prompt history"}
+			box := kit.Box{Theme: p.theme, Frame: kit.Frame{Title: "Prompt history"}}
 			inner := box.Draw(frame.View)
 			w, h := inner.Size()
 			if w <= 0 || h <= 0 {
@@ -209,9 +209,9 @@ func (p *promptView) historyPanel() scene.Element {
 				rows[i] = historyEntry{cursor, message}
 				marker, style := "  ", p.theme.Muted
 				if start+i == total-offset {
-					marker, style = p.box.Glyphs.Marker+" ", p.theme.Accent
+					marker, style = p.theme.Glyphs.Marker+" ", p.theme.Accent
 				}
-				text.Of(marker+statusLineText(promptSummary(message)), style).Truncate(w, box.Glyphs.Ellipsis).Draw(inner, 0, i)
+				text.Of(marker+statusLineText(promptSummary(message)), style).Truncate(w, p.theme.Glyphs.Ellipsis).Draw(inner, 0, i)
 				message, _ = cursor.Forward()
 			}
 			shown.Stage(frame, panel{p.composer.recall, rows})

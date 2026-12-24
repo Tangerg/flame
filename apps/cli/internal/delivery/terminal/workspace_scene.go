@@ -2,13 +2,22 @@ package terminal
 
 import (
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
+// workspaceScene stacks dialogs above the shell. Each layer asks the
+// application's keys first from inside its own modal, so a key typed before
+// a layer has reached the screen cannot act on it.
 type workspaceScene struct {
-	base.Layers
-	preview func(scene.Event) scene.EventResult
+	*base.Layers
+	shortcut func(input.Key) bool
+	observe  func(input.Event)
+}
+
+func newWorkspaceScene(shortcut func(input.Key) bool, observe func(input.Event)) *workspaceScene {
+	return &workspaceScene{Layers: base.NewLayers(base.LayersConfig{}), shortcut: shortcut, observe: observe}
 }
 
 func (w *workspaceScene) hasModal() bool {
@@ -16,21 +25,30 @@ func (w *workspaceScene) hasModal() bool {
 	return open
 }
 
-func (w *workspaceScene) dialog(config kit.DialogConfig) *base.Dialog {
-	return w.mount(config).Controller()
+func (w *workspaceScene) layer(content scene.Element) scene.Element {
+	return scene.NewGroup(scene.GroupConfig{
+		Overlay: true,
+		Items:   []scene.Item{{Element: content}},
+		Element: scene.ElementConfig{
+			Shortcut: onKey(w.shortcut),
+			Preview: func(event scene.Event) scene.EventResult {
+				w.observe(event.Input())
+				return event.Result(false)
+			},
+		},
+	}).Element()
 }
 
-func (w *workspaceScene) mount(config kit.DialogConfig) *kit.Dialog {
-	if preview := config.Behavior.Preview; preview != nil {
-		config.Behavior.Preview = func(event scene.Event) scene.EventResult {
-			if result := w.preview(event); result.Consumed {
-				return result
-			}
-			return preview(event)
-		}
-	} else {
-		config.Behavior.Preview = w.preview
+func (w *workspaceScene) dialog(config kit.DialogConfig) *base.Dialog {
+	config.Behavior.Layers = w.Layers
+	config.Behavior.Content = w.layer(config.Behavior.Content)
+	return kit.NewDialog(config).Controller()
+}
+
+// onKey adapts a handler of typed keys to a scene slot.
+func onKey(handle func(input.Key) bool) func(scene.Event) scene.EventResult {
+	return func(event scene.Event) scene.EventResult {
+		key, ok := event.Input().(input.Key)
+		return event.Result(ok && key.Down() && handle(key))
 	}
-	config.Behavior.Layers = &w.Layers
-	return kit.NewDialog(config)
 }

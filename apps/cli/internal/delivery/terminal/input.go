@@ -6,28 +6,39 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/scene"
 )
 
-func (a *app) Handle(event input.Event) bool {
-	a.observeAttention(event)
-	if key, ok := event.(input.Key); ok && key.Down() {
-		a.status.notify("")
+// observeInput follows what the user does besides typing keys.
+func (a *app) observeInput(event input.Event) {
+	if _, key := event.(input.Key); key {
+		return
 	}
-	matched, handled := a.matchConfiguredAction(event)
+	a.observeAttention(event)
+	a.disarmConfirmation(event, "")
+}
+
+func (a *app) handleKey(key input.Key) bool {
+	a.observeAttention(key)
+	a.status.notify("")
+	matched, handled := a.matchConfiguredAction(key)
 	if handled {
 		return true
 	}
 	if !matched {
-		a.disarmConfirmation(event, "")
+		a.disarmConfirmation(key, "")
 	}
-	return a.handleUnboundEvent(event)
+	switch {
+	case a.stack.hasModal():
+		return false
+	case a.shell.TranscriptFocused():
+		return a.handleTranscriptKey(key)
+	default:
+		return a.shell.PromptFocused() && a.handlePromptKey(key)
+	}
 }
 
-func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
-	key, ok := event.(input.Key)
-	if !ok || !key.Down() {
-		return false, false
-	}
+func (a *app) matchConfiguredAction(key input.Key) (matched, handled bool) {
 	keys := a.keys.application
 	if a.shell.TranscriptFocused() {
 		keys = a.keys.reading
@@ -54,7 +65,7 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 		}
 	}
 	return a.keys.pending.Handle(keys, key, route.KeyboardLease().Valid, func(action keymap.Action) bool {
-		a.disarmConfirmation(event, action)
+		a.disarmConfirmation(key, action)
 		return a.handleConfiguredAction(action)
 	})
 }
@@ -62,7 +73,7 @@ func (a *app) matchConfiguredAction(event input.Event) (matched, handled bool) {
 func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	switch action {
 	case base.Dismiss:
-		if a.shell.PromptFocused() && a.completion.popup.Do(base.Dismiss) {
+		if a.shell.PromptFocused() && a.composer.popup.Do(base.Dismiss) {
 			return true
 		}
 		return a.handleEscape()
@@ -184,30 +195,14 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 }
 
-func (a *app) handleUnboundEvent(event input.Event) bool {
-	if a.stack.hasModal() {
-		return false
-	}
-	if a.shell.TranscriptFocused() {
-		return a.handleTranscriptInput(event)
-	}
-	if !a.shell.PromptFocused() {
-		return false
-	}
-	key, ok := event.(input.Key)
-	if !ok {
-		return a.prompt.handlePaste(event)
-	}
-	if !key.Down() {
-		return false
-	}
+func (a *app) handlePromptKey(key input.Key) bool {
 	if key.Code == input.Tab && a.prompts.parked() && key.Chord() == a.prompt.reviewKey() {
 		if key.Transition == input.Press {
 			a.prompt.resumeReview()
 		}
 		return true
 	}
-	if a.prompt.handlePaste(key) || a.prompt.handleSelection(key) || a.completion.popup.Handle(key) || a.prompt.acceptSuggestion(key) {
+	if a.prompt.handleEdit(key) || a.composer.popup.Bindings().Handle(key) || a.prompt.acceptSuggestion(key) {
 		return true
 	}
 	if key.Mods != 0 {
@@ -227,27 +222,6 @@ func (a *app) handleUnboundEvent(event input.Event) bool {
 	return false
 }
 
-func (p *promptView) handleSelection(key input.Key) bool {
-	editor := p.composer.Controller()
-	start, end, selected := editor.Selection()
-	if !selected {
-		return false
-	}
-	action, _ := editor.Keys().ActionFor(key)
-	switch action {
-	case base.MoveLeft:
-		editor.SetCursor(start)
-	case base.MoveRight:
-		editor.SetCursor(end)
-	case base.KillToStart, base.KillToEnd, base.DeleteWordBack:
-		return editor.DeleteSelection()
-	default:
-		return false
-	}
-	editor.SelectNone()
-	return true
-}
-
 func (a *app) focusPrompt() bool {
 	if err := a.shell.FocusPrompt(); err != nil {
 		a.message("could not focus the prompt: " + err.Error())
@@ -256,32 +230,39 @@ func (a *app) focusPrompt() bool {
 	return true
 }
 
-func (a *app) handleTranscriptInput(event input.Event) bool {
-	if key, ok := event.(input.Key); ok && key.Down() {
-		a.transcript.selection.Done()
-		if action, found := a.transcript.keys.ActionFor(key); found {
-			return a.handleTranscriptAction(action)
+func (a *app) handleTranscriptKey(key input.Key) bool {
+	a.transcript.selection.Done()
+	if matched, handled := runBound(a.transcript.keys, key, a.handleTranscriptAction); matched {
+		return handled
+	}
+	if a.prompts.parked() && key.Is(input.Tab, input.Shift) {
+		if key.Transition == input.Press {
+			a.prompt.resumeReview()
 		}
+		return true
 	}
-	if a.prompts.parked() {
-		if key, ok := event.(input.Key); ok && key.Down() && key.Is(input.Tab, input.Shift) {
-			if key.Transition == input.Press {
-				a.prompt.resumeReview()
-			}
-			return true
-		}
-		return isPromptTextEvent(event)
+	if key.Typed() == "" {
+		return false
 	}
-	if a.settings.UI.VimMode {
-		return isPromptTextEvent(event)
+	// Text typed at the conversation starts or continues the draft.
+	if a.readsOnly() || !a.focusPrompt() {
+		return true
 	}
-	if isPromptTextEvent(event) {
-		if !a.focusPrompt() {
-			return true
-		}
-		return a.prompt.handlePaste(event) || a.composer.Controller().Handle(event)
+	return a.prompt.handleEdit(key) || a.composer.Controller().Bindings().Handle(key)
+}
+
+// readsOnly reports whether typing at the conversation leaves the draft alone.
+func (a *app) readsOnly() bool { return a.prompts.parked() || a.settings.UI.VimMode }
+
+func (a *app) handlePaste(event scene.Event) scene.EventResult {
+	paste, ok := event.Input().(input.Paste)
+	if !ok || !a.shell.PromptFocused() && (!a.shell.TranscriptFocused() || paste.Text == "") {
+		return event.Result(false)
 	}
-	return false
+	if a.shell.PromptFocused() || !a.readsOnly() && a.focusPrompt() {
+		a.prompt.insertPaste(paste.Text)
+	}
+	return event.Result(true)
 }
 
 func (a *app) handleTranscriptAction(action keymap.Action) bool {
@@ -432,14 +413,6 @@ func (a *app) handleQuit() {
 	a.loop.Quit()
 }
 
-func isPromptTextEvent(event input.Event) bool {
-	if paste, ok := event.(input.Paste); ok {
-		return paste.Text != ""
-	}
-	key, ok := event.(input.Key)
-	return ok && key.Typed() != ""
-}
-
 func (a *app) handleCancelGesture() {
 	if a.prompts.answering() || a.operations.Active(inputPreparationOperation) {
 		a.runs.cancel()
@@ -547,7 +520,7 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		a.search.step(-1)
 		return true
 	case scrollPageUp, scrollPageDown, scrollTop, scrollBottom:
-		if a.completion.popup.Open() {
+		if a.composer.popup.Open() {
 			return false
 		}
 		if a.shell.PromptFocused() && a.composer.recall != nil {

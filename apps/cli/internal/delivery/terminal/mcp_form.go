@@ -60,11 +60,9 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 		Behavior: base.FormConfig{
 			Fields: fields,
 		},
-		Scope:  m.theme.Scope(),
-		Glyphs: m.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
+		Scope: m.theme.Scope(),
+		Hints: []keymap.Action{base.Submit, base.Cancel},
 	}
-	form.Behavior.Keys = base.DefaultFormKeys()
 	var dialog *base.Dialog
 	// A step's callbacks act only while this step is the one presented.
 	superseded := func() bool {
@@ -100,10 +98,9 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 			Title:   flow.title(),
 			Content: body.Element(), CloseRequest: leave,
 		},
-		Scope:  m.theme.Scope(),
-		Glyphs: m.glyphs,
-		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
-		Fit:    true,
+		Scope: m.theme.Scope(),
+		Where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
+		Fit:   true,
 	})
 	dialog.SetDescription(label)
 	flow.dialog = dialog
@@ -181,8 +178,7 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 
 func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 	flow.dialog.Dismiss()
-	form := kit.FormConfig{Scope: m.theme.Scope(), Glyphs: m.glyphs}
-	form.Behavior.Keys = base.DefaultFormKeys()
+	form := kit.FormConfig{Scope: m.theme.Scope()}
 	var dialog *base.Dialog
 	form.Behavior.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if m.form == flow && flow.dialog == dialog {
@@ -213,10 +209,9 @@ func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 			Description: message,
 			Content:     body.Element(), CloseRequest: leave,
 		},
-		Scope:  m.theme.Scope(),
-		Glyphs: m.glyphs,
-		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
-		Fit:    true,
+		Scope: m.theme.Scope(),
+		Where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
+		Fit:   true,
 	})
 	flow.dialog = dialog
 	flow.view = body
@@ -230,7 +225,7 @@ func (m *mcpScreens) closeMCPForm(flow *mcpFormFlow) {
 	}
 }
 
-func (m *mcpScreens) mcpFormFields(flow *mcpFormFlow) ([]base.Field, []*base.Text, func()) {
+func (m *mcpScreens) mcpFormFields(flow *mcpFormFlow) ([]*base.Field, []*base.Editor, func()) {
 	set := &mcpFieldSet{clipboard: m.clipboard}
 	switch flow.step {
 	case mcpFormGeneral:
@@ -250,8 +245,8 @@ func (m *mcpScreens) mcpFormFields(flow *mcpFormFlow) ([]base.Field, []*base.Tex
 
 type mcpFieldSet struct {
 	clipboard base.Clipboard
-	fields    []base.Field
-	secrets   []*base.Text
+	fields    []*base.Field
+	secrets   []*base.Editor
 	capture   []func()
 }
 
@@ -261,34 +256,30 @@ func (s *mcpFieldSet) collect() {
 	}
 }
 
-func (s *mcpFieldSet) text(label, placeholder string, value *string, check func(string) error) *base.Text {
-	field := base.NewText(base.TextConfig{Label: label, Placeholder: placeholder, Initial: *value, Check: check})
-	field.SetClipboard(s.clipboard)
-	s.capture = append(s.capture, func() { *value = field.Text() })
-	s.fields = append(s.fields, field)
-	return field
+func (s *mcpFieldSet) text(label, placeholder string, value *string, check func(string) error) {
+	s.line(label, base.EditorConfig{Placeholder: placeholder}, value, check)
 }
 
-func (s *mcpFieldSet) secret(label, placeholder string, value *string, check func(string) error) {
-	field := s.text(label, placeholder, value, check)
-	field.SetMask("•")
-	s.secrets = append(s.secrets, field)
+// secret asks for a value whose check depends on the answer to another field.
+func secret[T comparable](s *mcpFieldSet, label, placeholder string, value *string, mode *base.Select[T], check func(string) error) {
+	editor, field := s.line(label, base.EditorConfig{Placeholder: placeholder, Mask: "•"}, value, check)
+	mode.Subscribe(field.InvalidateValidation)
+	s.secrets = append(s.secrets, editor)
+}
+
+func (s *mcpFieldSet) line(label string, config base.EditorConfig, value *string, check func(string) error) (*base.Editor, *base.Field) {
+	config.Initial, config.Clipboard = *value, s.clipboard
+	editor, field := lineField(label, config, check)
+	s.capture = append(s.capture, func() { *value = editor.Text() })
+	s.fields = append(s.fields, field)
+	return editor, field
 }
 
 func choiceField[T comparable](s *mcpFieldSet, label string, options []base.Option[T], value *T) *base.Select[T] {
-	choice := base.NewSelect(base.SelectConfig[T]{Same: base.Equal[T], Label: label, Initial: *value, Rows: len(options), Options: options})
-	s.capture = append(s.capture, func() {
-		if selected, ok := choice.Chosen(); ok {
-			*value = selected.Value
-		}
-	})
-	s.fields = append(s.fields, choice)
+	choice := base.NewSelect(base.SelectConfig[T]{Initial: *value, OptionsConfig: base.OptionsConfig[T]{Items: options}})
+	s.capture = append(s.capture, func() { *value = choice.Value() })
+	s.fields = append(s.fields, base.NewField(base.FieldConfig{Label: label, Control: choice}))
 	return choice
-}
-
-func chosenChange(choice *base.Select[formChange]) formChange {
-	selected, _ := choice.Chosen()
-	return selected.Value
 }
 
 func (s *mcpFieldSet) generalFields(flow *mcpFormFlow) {
@@ -312,15 +303,15 @@ func (s *mcpFieldSet) httpFields(flow *mcpFormFlow) {
 	s.text("HTTP URL", "https://mcp.example/tools", &draft.url, requiredText)
 	secretOptions := mcpSecretOptions(flow.mode)
 	authorizationMode := choiceField(s, "Authorization change", secretOptions, &draft.authorizationMode)
-	s.secret("Authorization value", "Bearer …", &draft.authorization, func(value string) error {
-		if chosenChange(authorizationMode).SetsValue() {
+	secret(s, "Authorization value", "Bearer …", &draft.authorization, authorizationMode, func(value string) error {
+		if authorizationMode.Value().SetsValue() {
 			return requiredText(value)
 		}
 		return nil
 	})
 	headersMode := choiceField(s, "Headers change", secretOptions, &draft.headersMode)
-	s.secret("Headers JSON", `{"X-Key":"secret"}`, &draft.headers, func(value string) error {
-		_, err := mcpSlots(chosenChange(headersMode), value, draft.currentHeaders, true)
+	secret(s, "Headers JSON", `{"X-Key":"secret"}`, &draft.headers, headersMode, func(value string) error {
+		_, err := mcpSlots(headersMode.Value(), value, draft.currentHeaders, true)
 		return err
 	})
 }
@@ -341,17 +332,16 @@ func (s *mcpFieldSet) stdioFields(flow *mcpFormFlow) {
 		draft.executable = protocol.WriteRef{}
 	}
 	program := choiceField(s, "Executable", programs, &draft.executable)
-	s.secret("Complete argv JSON", `["--stdio"]`, &draft.arguments, func(value string) error {
-		selected, ok := program.Chosen()
-		if !ok || selected.Value.ID == "" {
+	secret(s, "Complete argv JSON", `["--stdio"]`, &draft.arguments, program, func(value string) error {
+		if program.Value().ID == "" {
 			return errors.New("select a program allowed by the host")
 		}
 		_, err := parseMCPArguments(value)
 		return err
 	})
 	environmentMode := choiceField(s, "Environment change", mcpSecretOptions(flow.mode), &draft.environmentMode)
-	s.secret("Environment JSON", `{"TOKEN":"secret"}`, &draft.environment, func(value string) error {
-		_, err := mcpSlots(chosenChange(environmentMode), value, draft.currentEnvironment, false)
+	secret(s, "Environment JSON", `{"TOKEN":"secret"}`, &draft.environment, environmentMode, func(value string) error {
+		_, err := mcpSlots(environmentMode.Value(), value, draft.currentEnvironment, false)
 		return err
 	})
 	directories := []base.Option[string]{{Label: "No workspace"}}

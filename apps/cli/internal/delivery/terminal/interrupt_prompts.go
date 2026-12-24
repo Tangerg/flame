@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/program"
-	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -32,7 +31,6 @@ type interruptPrompts struct {
 
 	stack     *workspaceScene
 	theme     kit.Theme
-	glyphs    kit.Glyphs
 	syntax    highlight.Renderer
 	clipboard program.Clipboard
 
@@ -48,11 +46,10 @@ type interruptPrompts struct {
 	approvalOverride *conversation.ToolArgumentOverride
 	approvalEditor   *contextEditorSession
 	approvalPane     approvalPane
-	approvalDialog   decisionSheet
+	approvalDialog   *decisionSheet
 
 	questionnaire *questionnaire
 	summary       *reviewSummary
-	sheetTop      int
 }
 
 type interruptPromptsConfig struct {
@@ -63,7 +60,6 @@ type interruptPromptsConfig struct {
 	runs        func() *transcriptHistory
 	stack       *workspaceScene
 	theme       kit.Theme
-	glyphs      kit.Glyphs
 	syntax      highlight.Renderer
 	clipboard   program.Clipboard
 	shell       *shellView
@@ -75,24 +71,20 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
 		run: cfg.run, preview: cfg.preview, runs: cfg.runs, editContext: cfg.editContext, remember: cfg.remember,
 		shell: cfg.shell, reader: cfg.reader, leaveReview: cfg.leaveReview, keys: base.DefaultFormKeys(),
-		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
+		stack: cfg.stack, theme: cfg.theme, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
 	p.keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
 	p.keys.SetPressOnly(reviewDetails, true)
 	p.keys.Bind(otherAnswer, input.Chord{Rune: 'z'})
 	p.keys.Bind(toggleAnswer, input.Chord{Code: input.Character, Rune: ' '})
 	p.approvalPane = approvalPane{
-		theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text),
+		theme: cfg.theme, detail: kit.NewParagraph("", cfg.theme.Text),
 		inspect: p.showReviewDetails, notify: p.run.message,
 	}
 	p.approvalPane.initialize()
-	p.approvalDialog = p.newDecisionSheet(base.DialogConfig{
-		Title:   "Approval",
-		Content: p.approvalPane.Element(),
-		Preview: func(event scene.Event) scene.EventResult {
-			return event.Result(p.reviewInput(p.approvalPane.form.Controller(), event.Input(), nil))
-		},
-		CloseRequest: func() {
+	p.approvalDialog = p.newDecisionSheet(decisionSheetConfig{
+		title: "Approval", content: p.approvalPane.Element(), keys: p.approvalKey,
+		leave: func() {
 			if leave := p.approvalPane.leave; leave != nil {
 				leave()
 			}
@@ -155,7 +147,7 @@ func (p *interruptPrompts) shortcut() reviewShortcut {
 	case p.approval != nil && !p.approvalDialog.Open():
 		// One approval dialog serves multiple items in a review.
 		return reviewShortcut{p.approvalDialog.Dialog, p.approval.ItemID, "approval"}
-	case p.questionnaire != nil && p.questionnaire.sheet.Dialog != nil && !p.questionnaire.sheet.Open():
+	case p.questionnaire != nil && p.questionnaire.sheet != nil && !p.questionnaire.sheet.Open():
 		return reviewShortcut{p.questionnaire.sheet.Dialog, p.questionnaire.question.ItemID, "question"}
 	default:
 		return reviewShortcut{}

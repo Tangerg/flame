@@ -11,7 +11,6 @@ import (
 
 type questionBlock struct {
 	theme    kit.Theme
-	glyphs   kit.Glyphs
 	question conversation.Question
 	message  *noteBlock
 }
@@ -21,8 +20,8 @@ var (
 	_ text.Projector = (*questionBlock)(nil)
 )
 
-func newQuestionBlock(theme kit.Theme, glyphs kit.Glyphs, question conversation.Question) *questionBlock {
-	block := &questionBlock{theme: theme, glyphs: glyphs}
+func newQuestionBlock(theme kit.Theme, question conversation.Question) *questionBlock {
+	block := &questionBlock{theme: theme}
 	block.setQuestion(question)
 	return block
 }
@@ -51,7 +50,7 @@ func (q *questionBlock) Rows(width int) []text.Row {
 
 func (q *questionBlock) setQuestion(question conversation.Question) {
 	q.question = question.Clone()
-	q.message = newNoteBlock(q.theme, question.Title, presentQuestionBody(q.glyphs, question), q.theme.Text)
+	q.message = newNoteBlock(q.theme, question.Title, presentQuestionBody(q.theme.Glyphs, question), q.theme.Text)
 }
 
 func presentQuestionBody(glyphs kit.Glyphs, question conversation.Question) string {

@@ -121,7 +121,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		if !b.dashboardOpen() || b.pane.dashboard != d || d.target.sessionID == "" {
 			return conversation.Session{}, false
 		}
-		session, ok := b.pane.picker.Filter().PresentedCurrent()
+		session, ok := b.pane.picker.List().PresentedCurrent()
 		return session, ok && session.ID == d.target.sessionID
 	}
 	actions := []struct {
@@ -129,7 +129,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		run        func(conversation.Session, string) error
 	}{
 		{extensions.CommandDescriptor{Name: "open", Title: "open the selected agent"}, func(session conversation.Session, _ string) error {
-			b.pane.picker.Filter().Do(base.Activate)
+			b.pane.picker.List().Do(base.Activate)
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "pin", Aliases: []string{"favorite"}, Title: "toggle the selected agent's favorite status"}, func(session conversation.Session, _ string) error {

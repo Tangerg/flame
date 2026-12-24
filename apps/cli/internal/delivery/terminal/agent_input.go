@@ -32,6 +32,14 @@ func (d *agentDashboard) saveDraft() {
 	}
 }
 
+// setAside keeps the draft for the next dashboard. Its target goes with it, so
+// closing twice cannot replace the kept draft with an empty one.
+func (d *agentDashboard) setAside() {
+	d.saveDraft()
+	d.target = agentTarget{}
+	d.editor.Controller().Session().Reset("")
+}
+
 func (d *agentDashboard) replaceDraft(message authoring.Message) {
 	installMessage(d.editor.Controller(), message)
 }
@@ -106,14 +114,14 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	target := d.target
 	name, argument, command := parseSlashCommand(message.Text)
 	if target.workspace == "" {
-		session, ok := s.picker.Current()
+		session, ok := s.picker.List().Current()
 		if !ok || session.ID != target.sessionID {
 			d.notice("select an agent to reply")
 			return
 		}
 		if message.IsEmpty() {
-			if _, visible := s.picker.Filter().PresentedCurrent(); visible {
-				s.picker.Filter().Do(base.Activate)
+			if _, visible := s.picker.List().PresentedCurrent(); visible {
+				s.picker.List().Do(base.Activate)
 			}
 			return
 		}
@@ -161,14 +169,14 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 			s.submitAgentInput(action == agentOpenAfterSend)
 		}
 	case action == agentSwitch:
-		if editing && d.completion.popup.Submit(false) {
+		if editing && d.editor.popup.Submit(false) {
 			return true
 		}
-		selected, ok := s.picker.Filter().PresentedCurrent()
+		selected, ok := s.picker.List().PresentedCurrent()
 		switch {
 		case editing:
 			s.focusOverview()
-		case !ok && s.picker.Filter().Matched() != 0:
+		case !ok && s.picker.List().Shown() != 0:
 			return true
 		case !ok:
 			d.dispatchIn(d.workspace)
@@ -180,7 +188,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 			d.focusEditor()
 		}
 	case action == agentBack:
-		if editing && d.completion.popup.Do(base.Dismiss) {
+		if editing && d.editor.popup.Do(base.Dismiss) {
 			return true
 		}
 		switch {
@@ -214,7 +222,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 
 func (s *sessionCenterPane) agentListAction(action keymap.Action) bool {
 	d := s.dashboard
-	session, selected := s.picker.Filter().PresentedCurrent()
+	session, selected := s.picker.List().PresentedCurrent()
 	switch action {
 	case agentGroup:
 		s.toggleGrouping()
@@ -243,13 +251,13 @@ func (s *sessionCenterPane) agentListAction(action keymap.Action) bool {
 func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	d := s.dashboard
 	editing := d.editor.Element().FocusedWithin()
-	if editing && d.completion.popup.Handle(key) {
+	if editing && d.editor.popup.Bindings().Handle(key) {
 		return true
 	}
 	if editing {
 		if d.editor.Controller().Empty() && (key.Is(input.Up, 0) || key.Is(input.Down, 0)) {
 			d.selectTarget(agentTarget{sessionID: d.previewID})
-			return s.picker.HandleKey(key)
+			return s.picker.List().Bindings().Handle(key)
 		}
 		return false
 	}
@@ -292,12 +300,12 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 	}
 	switch key.Rune {
 	case 'j':
-		return s.picker.Filter().Do(base.SelectNext)
+		return s.picker.List().Do(base.SelectNext)
 	case 'k':
-		return s.picker.Filter().Do(base.SelectPrev)
+		return s.picker.List().Do(base.SelectPrev)
 	case 'i':
 		if key.Transition == input.Press {
-			if _, visible := s.picker.Filter().PresentedCurrent(); !visible {
+			if _, visible := s.picker.List().PresentedCurrent(); !visible {
 				return true
 			}
 			if len(d.waiting) != 0 {
@@ -317,7 +325,7 @@ func (s *sessionCenterPane) toggleGrouping() {
 }
 
 func (s *sessionCenterPane) inputBox() kit.Box {
-	return kit.Box{Theme: s.theme, Glyphs: s.glyphs, Padding: layout.Symmetric(0, 1), FooterAlign: layout.End}
+	return kit.Box{Theme: s.theme, Frame: kit.Frame{Padding: layout.Symmetric(0, 1), FooterAlign: layout.End}}
 }
 
 func (s *sessionCenterPane) agentInput() scene.Element {
@@ -325,11 +333,11 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 	box := s.inputBox()
 	group := scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: d.editor.Element()}},
-		Layout: func(size image.Point, _ []scene.Item) []image.Rectangle {
-			if size.Y <= box.Overhead().Y {
-				return []image.Rectangle{{Max: size}}
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
+			if space.Y <= box.Overhead().Y {
+				return []image.Rectangle{{Max: space.Point}}
 			}
-			return []image.Rectangle{box.InnerRect(size)}
+			return []image.Rectangle{box.InnerRect(space.Point)}
 		},
 		Element: scene.ElementConfig{Paint: func(frame scene.Frame) {
 			if _, h := frame.Size(); h <= box.Overhead().Y {
@@ -342,7 +350,7 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 			if d.target.workspace != "" {
 				panel.Title = "+ New Agent · " + statusLineText(d.target.workspace)
 				panel.Footer = d.model
-			} else if session, ok := s.picker.Current(); ok {
+			} else if session, ok := s.picker.List().Current(); ok {
 				label := "Reply"
 				if session.Status == protocol.SessionStatusRunning {
 					label = "Queue reply"
@@ -375,7 +383,7 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 		hints = append(hints, keyHint{key: firstKey(d.keys, action), label: label})
 	}
 	if d.editor.Element().FocusedWithin() {
-		token, open := d.completion.popup.Token()
+		token, open := d.editor.popup.Token()
 		switch {
 		case !open:
 			if !d.editor.Controller().Empty() {
@@ -408,10 +416,10 @@ func (s *sessionCenterPane) drawDashboardHelp(view grid.View) {
 		drawKeyHints(view, s.theme, hints, keyHint{key: "?", label: "hide help"})
 		return
 	}
-	if key := s.picker.Filter().KeysFor(base.Activate); len(key) > 0 {
+	if key := s.picker.List().Bindings().Keys(base.Activate); len(key) > 0 {
 		hints = append(hints, keyHint{key: key[0].String(), label: "open"})
 	}
-	if selected, ok := s.picker.Current(); ok && selected.Status == protocol.SessionStatusWaiting {
+	if selected, ok := s.picker.List().Current(); ok && selected.Status == protocol.SessionStatusWaiting {
 		hint(agentSwitch, "review")
 	} else {
 		hint(agentSwitch, "reply")
@@ -473,7 +481,7 @@ func (s *sessionCenterPane) drawDashboardGuide(view grid.View) {
 		if y := i % lines; y < h {
 			x := i / lines * w
 			view.Text(x, y, row.key, s.theme.Muted)
-			text.Of(row.label, s.theme.Text).Truncate(w-column-columnGap, s.glyphs.Ellipsis).Draw(view, x+column, y)
+			text.Of(row.label, s.theme.Text).Truncate(w-column-columnGap, s.theme.Glyphs.Ellipsis).Draw(view, x+column, y)
 		}
 	}
 }

@@ -203,7 +203,9 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 11}); err != nil {
 		t.Fatal(err)
 	}
-	writeTerminalInput(t, session, "43")
+	writeTerminalInput(t, session, "4")
+	waitForVisibleTerminalText(t, session, "Always deny original in this session")
+	writeTerminalInput(t, session, "3")
 	waitForVisibleTerminalText(t, session, "Deny original once", "High risk", "Original · $ printf original")
 	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 14}); err != nil {
 		t.Fatal(err)

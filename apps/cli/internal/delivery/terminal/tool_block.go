@@ -40,7 +40,6 @@ func (r *toolRow) expandable() bool {
 
 type toolBlock struct {
 	theme    kit.Theme
-	glyphs   kit.Glyphs
 	syntax   highlight.Renderer
 	look     markdown.Look
 	rows     []toolRow
@@ -55,7 +54,7 @@ var (
 )
 
 func newToolBlock(p blockPresentation, call conversation.ToolCall) *toolBlock {
-	t := &toolBlock{theme: p.Theme, glyphs: p.Glyphs, syntax: p.Syntax, look: p.Look}
+	t := &toolBlock{theme: p.Theme, syntax: p.Syntax, look: p.Look}
 	t.add(call)
 	return t
 }
@@ -195,10 +194,10 @@ func (t *toolBlock) compact() bool {
 
 func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 	if open && row.expandable() && row.body == nil {
-		row.body = renderToolSections(blockPresentation{Theme: t.theme, Glyphs: t.glyphs, Look: t.look, Syntax: t.syntax}, row.sections, inlineToolDetail)
+		row.body = renderToolSections(blockPresentation{Theme: t.theme, Look: t.look, Syntax: t.syntax}, row.sections, inlineToolDetail)
 		if lines := row.log.snapshot(); len(lines) > 0 {
 			lines = truncateLines(lines, func(label string) text.Line { return text.Of(label, t.theme.Subtle) })
-			row.body = append(row.body, kit.Label{Text: outputSectionTitle, Style: t.theme.Muted, Ellipsis: t.glyphs.Ellipsis}, kit.NewCode(lines))
+			row.body = append(row.body, kit.Label{Text: outputSectionTitle, Style: t.theme.Muted, Ellipsis: t.theme.Glyphs.Ellipsis}, kit.NewCode(lines))
 		} else if row.log != nil && row.call.Status == conversation.ToolOK {
 			row.body = append(row.body, kit.Label{Text: "No output", Style: t.theme.Subtle})
 		}
@@ -223,10 +222,10 @@ func (t *toolBlock) preview(row *toolRow) kit.Stack {
 		if strings.TrimSpace(reason.Text) == "" {
 			return nil
 		}
-		return kit.Stack{kit.Label{Text: reason.Title + format.Separator + statusLineText(reason.Text), Style: t.theme.Warning, Ellipsis: t.glyphs.Ellipsis}}
+		return kit.Stack{kit.Label{Text: reason.Title + format.Separator + statusLineText(reason.Text), Style: t.theme.Warning, Ellipsis: t.theme.Glyphs.Ellipsis}}
 	}
 	if call.Problem != nil {
-		return kit.Stack{kit.Label{Text: statusLineText(toolProblem(call)), Style: t.theme.Danger, Ellipsis: t.glyphs.Ellipsis}}
+		return kit.Stack{kit.Label{Text: statusLineText(toolProblem(call)), Style: t.theme.Danger, Ellipsis: t.theme.Glyphs.Ellipsis}}
 	}
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
 		return nil
@@ -247,12 +246,12 @@ func (t *toolBlock) preview(row *toolRow) kit.Stack {
 	var preview kit.Stack
 	// Hiding a single line would spend the same row on saying so.
 	if hidden := len(lines) - previewRows; hidden > 1 {
-		label := t.glyphs.Ellipsis + " " + countedNoun(hidden, "earlier line")
-		preview = append(preview, kit.Label{Text: label, Style: t.theme.Subtle, Ellipsis: t.glyphs.Ellipsis})
+		label := t.theme.Glyphs.Ellipsis + " " + countedNoun(hidden, "earlier line")
+		preview = append(preview, kit.Label{Text: label, Style: t.theme.Subtle, Ellipsis: t.theme.Glyphs.Ellipsis})
 		lines = lines[hidden:]
 	}
 	for _, line := range lines {
-		preview = append(preview, kit.Split{Start: t.recede(line), Ellipsis: t.glyphs.Ellipsis})
+		preview = append(preview, kit.Split{Start: t.recede(line), Ellipsis: t.theme.Glyphs.Ellipsis})
 	}
 	return preview
 }
@@ -273,7 +272,7 @@ func (t *toolBlock) summary(header toolHeader, open bool) toolSummary {
 	if header.settled && !open {
 		style = t.theme.Muted
 	}
-	summary := toolSummary{label: text.Of(header.label, style), ellipsis: t.glyphs.Ellipsis}
+	summary := toolSummary{label: text.Of(header.label, style), ellipsis: t.theme.Glyphs.Ellipsis}
 	// Success is the ordinary outcome, so only the others need a word.
 	if !header.settled && header.status != "" {
 		summary.status = text.Of(header.status, header.style)
@@ -310,7 +309,7 @@ func (s toolSummary) Rows(int) []text.Row {
 }
 
 func (t *toolBlock) section(header toolHeader, details kit.Stack, open bool) kit.Stack {
-	disclosure := kit.Disclosure{Theme: t.theme, Glyphs: t.glyphs, Summary: t.summary(header, open), Open: open}
+	disclosure := kit.Disclosure{Theme: t.theme, Summary: t.summary(header, open), Open: open}
 	if header.expandable {
 		if details == nil {
 			details = kit.Stack{}
@@ -539,7 +538,7 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 			blocks = append(blocks, renderDiffRows(p.Theme, section.Rows))
 			continue
 		case toolSectionSteps:
-			blocks = append(blocks, planSteps(p.Theme, p.Glyphs, section.Steps)...)
+			blocks = append(blocks, planSteps(p.Theme, section.Steps)...)
 			continue
 		case toolSectionTable:
 			blocks = append(blocks, &fittedLines{lay: func(room int) []text.Line { return section.Table.lines(p.Theme, room) }})
@@ -565,7 +564,7 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 			untitled = len(sections) == 1
 		}
 		if detail == inlineToolDetail && !untitled {
-			blocks = append(blocks, kit.Label{Text: section.Title, Style: p.Theme.Muted, Ellipsis: p.Glyphs.Ellipsis})
+			blocks = append(blocks, kit.Label{Text: section.Title, Style: p.Theme.Muted, Ellipsis: p.Theme.Glyphs.Ellipsis})
 		}
 		switch section.Style {
 		case toolSectionParagraph:
@@ -573,13 +572,13 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 			paragraph.SetLinks(kit.LinkConfig{Enabled: section.Links})
 			blocks = append(blocks, paragraph)
 		case toolSectionMarkdown:
-			message := newMarkdownBlock(p.Theme, p.Glyphs, p.Look, assistantSpeaker, conversation.BlockAssistant)
+			message := newMarkdownBlock(p.Theme, p.Look, assistantSpeaker, conversation.BlockAssistant)
 			message.setSource(context.Background(), value)
 			blocks = append(blocks, message.body())
 		case toolSectionCode:
 			code := kit.NewCode(sectionLines(p, section, detail, value))
 			if section.FirstLine > 0 && !truncated {
-				code.Gutter = kit.LineNumbers{First: section.FirstLine, Style: p.Theme.Subtle, Separator: p.Glyphs.Vertical.String()}
+				code.Gutter = kit.LineNumbers{First: section.FirstLine, Style: p.Theme.Subtle, Separator: p.Theme.Glyphs.Vertical.String()}
 			}
 			blocks = append(blocks, code)
 		}

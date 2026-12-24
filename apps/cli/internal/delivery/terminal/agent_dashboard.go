@@ -34,7 +34,6 @@ type agentDashboard struct {
 	completion      *promptCompletion
 	target          agentTarget
 	drafts          map[agentTarget]base.EditorSnapshot
-	stopEditing     func()
 	openingLabels   map[string]string
 	queue           *workbench.Queue
 	send            func(agentTarget, authoring.Message, bool) error
@@ -63,11 +62,14 @@ func (a *app) showDashboard() {
 		openingLabels: make(map[string]string), waitingRuns: newTranscriptHistory(),
 		queue: a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
-		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities, Editor: kit.NewEditor(kit.EditorConfig{
-			Behavior: base.EditorConfig{Session: b.agentEdits, MaxRows: 5, Clipboard: b.clipboard, Keys: a.keys.editor},
-			Scope:    b.theme.Scope(), Glyphs: b.glyphs, Prompt: b.glyphs.Marker + " ",
-		})},
+		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities},
 	}
+	d.configureCompletion(a)
+	d.editor.completedEditor = d.completion.equip(kit.NewEditor(kit.EditorConfig{
+		Behavior: base.EditorConfig{Session: b.agentEdits, MaxRows: 5, Clipboard: b.clipboard, Keys: a.keys.editor},
+		Scope:    b.theme.Scope(), Prompt: kit.Glyphs.Prompt,
+	}))
+	d.completion.present()
 	d.review = func() { a.reviewAgentInterrupts(d) }
 	if a.runtime.SupportsFeature(protocol.FeatureGit) {
 		d.chooseWorktree = func() { a.chooseAgentWorktree(d) }
@@ -96,7 +98,6 @@ func (a *app) showDashboard() {
 		a.message(err.Error())
 		return
 	}
-	d.configureCompletion(a)
 	b.showCatalog(d)
 }
 
@@ -109,7 +110,7 @@ func (s *sessionCenterPane) selectAgent(selected conversation.Session) {
 	if d.previewWorkspace != selected.Workspace.Path {
 		d.previewWorkspace = selected.Workspace.Path
 		if d.target.sessionID != "" && d.previewID == selected.ID {
-			d.completion.popup.Refresh()
+			d.editor.popup.Refresh()
 		}
 	}
 	if d.previewID != selected.ID {
@@ -187,7 +188,7 @@ func (s *sessionCenterPane) showOpening(id string, message authoring.Message) {
 
 func (s *sessionCenterPane) reindexAgents() {
 	rows, _ := s.matches(s.picker.Query().Text())
-	s.picker.SetItems(rows)
+	s.picker.List().SetItems(rows)
 }
 
 func (d *agentDashboard) title(session conversation.Session) string {
@@ -212,7 +213,7 @@ func (d *agentDashboard) label(session conversation.Session) string {
 }
 
 func (s *sessionCenterPane) agentIndicator(session conversation.Session) text.Line {
-	dot, style := s.glyphs.Taken, s.theme.Accent
+	dot, style := s.theme.Glyphs.Taken, s.theme.Accent
 	switch session.Status {
 	case protocol.SessionStatusWaiting:
 		style = s.theme.Warning
@@ -222,7 +223,7 @@ func (s *sessionCenterPane) agentIndicator(session conversation.Session) text.Li
 		case runoutcome.Failed, runoutcome.Lost:
 			dot = "!"
 		case runoutcome.Canceled, runoutcome.TimedOut, "":
-			dot = s.glyphs.Free
+			dot = s.theme.Glyphs.Free
 		}
 	}
 	if s.dashboard != nil {
@@ -286,7 +287,7 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 	history := newTranscriptHistory()
 	history.ReplaceRuns(snapshot.Runs)
 	for _, interrupt := range snapshot.Interrupts {
-		add(history.requestTitle(interrupt, presentation.Glyphs), theme.Warning)
+		add(history.requestTitle(interrupt, presentation.Theme.Glyphs), theme.Warning)
 	}
 	if goal := snapshot.Goal; goal != nil {
 		add("Goal · "+string(goal.Status)+" · "+goal.Objective, theme.Accent)
@@ -308,7 +309,7 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 			}
 		}
 	}
-	preview.stats = joinStatusLabels(countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage, presentation.Glyphs))
+	preview.stats = joinStatusLabels(countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage, presentation.Theme.Glyphs))
 	if children > 0 {
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
 	}
@@ -320,7 +321,7 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 			continue
 		}
 		if block.Kind == conversation.BlockUser {
-			preview.prompt = newPromptExcerpt(theme, presentation.Glyphs, promptSource(block))
+			preview.prompt = newPromptExcerpt(theme, promptSource(block))
 			break
 		}
 		if preview.activity != nil {

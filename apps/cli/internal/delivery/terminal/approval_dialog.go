@@ -25,7 +25,6 @@ const (
 
 type approvalPane struct {
 	theme    kit.Theme
-	glyphs   kit.Glyphs
 	title    string
 	risk     text.Line
 	summary  text.Line
@@ -38,7 +37,7 @@ type approvalPane struct {
 	shortcut scene.Snapshot[approvalShortcut]
 	form     *kit.Form
 	choice   *approvalChoices
-	reason   *base.Text
+	reason   *base.Editor
 	edited   bool
 	merged   bool
 	gap      int
@@ -73,7 +72,7 @@ func (a *approvalPane) initialize() {
 			}
 			return a.headingRows(width) + a.body.HeightForWidth(width) + 1 + a.form.HeightForWidth(width) + 2*a.gap
 		}),
-	}, Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
+	}, Layout: func(space scene.Space, items []scene.Item) []image.Rectangle {
 		formRows := 0
 		if a.form != nil {
 			// The form keeps its key hints on its last row, below this gap.
@@ -90,7 +89,7 @@ func (a *approvalPane) initialize() {
 		if a.form != nil {
 			slots = append(slots, layout.Slot{Size: layout.Fixed(formRows)})
 		}
-		areas := (layout.Flow{Axis: layout.Down}).Rects(space, slots)
+		areas := (layout.Flow{Axis: layout.Down}).Rects(space.Point, slots)
 		areas[1].Min.Y += min(a.gap, areas[1].Dy())
 		return areas
 	}})
@@ -99,7 +98,7 @@ func (a *approvalPane) initialize() {
 
 func (a *approvalPane) Element() scene.Element { return a.group.Element() }
 
-func (a *approvalPane) setForm(form *kit.Form, choice *approvalChoices, reason *base.Text, leave func()) {
+func (a *approvalPane) setForm(form *kit.Form, choice *approvalChoices, reason *base.Editor, leave func()) {
 	a.form, a.choice, a.reason, a.leave = form, choice, reason, leave
 	a.compose()
 }
@@ -128,7 +127,7 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 				}
 			},
 		},
-		Scope: a.theme.Scope(), Glyphs: a.glyphs,
+		Scope: a.theme.Scope(),
 	})
 	a.view.Element().SetFocusable(func() bool { return false })
 	a.view.Controller().Scroll().ToTop()
@@ -151,7 +150,7 @@ func (a *approvalPane) verdict(width int) (decision, link text.Line, index int) 
 	}
 	index, link = a.oppositeOnce()
 	room := max(width-a.risk.Width()-approvalColumnGap, 0)
-	decision = decision.Truncate(room, a.glyphs.Ellipsis)
+	decision = decision.Truncate(room, a.theme.Glyphs.Ellipsis)
 	if len(decision) != 0 && len(link) != 0 {
 		room -= approvalColumnGap
 	}
@@ -200,15 +199,15 @@ func (a *approvalPane) drawHeading(frame scene.Frame) {
 	if a.merged && a.previewCommand() != "" {
 		summary = text.Of(a.previewCommand(), a.theme.Strong)
 	}
-	append(a.risk.Clone(), summary...).Truncate(left, a.glyphs.Ellipsis).Draw(column, 0, 0)
+	append(a.risk.Clone(), summary...).Truncate(left, a.theme.Glyphs.Ellipsis).Draw(column, 0, 0)
 }
 
 func (a *approvalPane) oppositeOnce() (int, text.Line) {
 	if a.choice == nil {
 		return 0, nil
 	}
-	chosen, ok := a.choice.Current()
-	if !ok || chosen.decision == "" {
+	chosen := a.choice.action()
+	if chosen.decision == "" {
 		return 0, nil
 	}
 	for i := range a.choice.Len() {
@@ -245,12 +244,10 @@ func (a *approvalPane) clickDecision(event scene.Event) scene.EventResult {
 }
 
 func (a *approvalPane) decision() text.Line {
-	if a.choice != nil {
-		if chosen, ok := a.choice.Current(); ok {
-			return chosen.heading(a.theme, a.edited)
-		}
+	if a.choice == nil {
+		return nil
 	}
-	return nil
+	return a.choice.action().heading(a.theme, a.edited)
 }
 
 func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
@@ -267,10 +264,8 @@ func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
 }
 
 func (a *approvalPane) previewCommand() string {
-	if a.edited && a.choice != nil {
-		if chosen, ok := a.choice.Current(); ok && chosen.decision == protocol.DecisionAllow {
-			return a.preview.replacement
-		}
+	if a.edited && a.choice != nil && a.choice.action().decision == protocol.DecisionAllow {
+		return a.preview.replacement
 	}
 	return a.preview.command
 }
@@ -287,7 +282,7 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 	if command := a.previewCommand(); rows == 1 && command != "" && window.BodyFrom == window.Content.StartRow() {
 		row := frame.View.Sub(grid.Area(0, 0, width, 1))
 		row.Fill(row.Bounds(), a.theme.Surface)
-		kit.Label{Text: command, Style: a.theme.Strong, Ellipsis: a.glyphs.Ellipsis}.Draw(row)
+		kit.Label{Text: command, Style: a.theme.Strong, Ellipsis: a.theme.Glyphs.Ellipsis}.Draw(row)
 	}
 	if height <= 1 {
 		return
@@ -295,17 +290,16 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 	footer := frame.View.Sub(grid.Area(0, rows, width, 1))
 	total := window.Content.Height()
 	if total > rows {
-		text.Of(a.glyphs.Rule, a.theme.Divider).Tile(footer, 0)
+		text.Of(a.theme.Glyphs.Rule, a.theme.Divider).Tile(footer, 0)
 	}
 	var hint, position text.Line
 	if a.choice != nil {
-		chosen, ok := a.choice.Current()
 		scrollableComparison := a.edited && a.preview.command != "" && rows > 1 && total > rows
-		switch {
-		case ok && chosen.decision == protocol.DecisionDeny && scrollableComparison:
+		switch decision := a.choice.action().decision; {
+		case decision == protocol.DecisionDeny && scrollableComparison:
 			// The comparison starts with the replacement, but a denial applies to the original.
 			hint = text.Of(a.preview.command+" ", a.theme.Strong)
-		case ok && chosen.decision == protocol.DecisionAllow && strings.TrimSpace(a.reason.Text()) != "":
+		case decision == protocol.DecisionAllow && strings.TrimSpace(a.reason.Text()) != "":
 			hint = text.Of("Only denials send feedback ", a.theme.Muted)
 		}
 	}
@@ -317,7 +311,7 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 		}
 		hint = append(hint, text.Of("pgup/pgdn scroll ", a.theme.Muted)...)
 	}
-	kit.Split{Start: hint, End: position, Ellipsis: a.glyphs.Ellipsis}.Draw(footer)
+	kit.Split{Start: hint, End: position, Ellipsis: a.theme.Glyphs.Ellipsis}.Draw(footer)
 }
 
 // The form lays out fields in order, so the choices decide what is left for the
@@ -354,22 +348,20 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 		scope = protocol.ApprovalRuleScope(p.remember())
 	}
 	choice := newApprovalChoices(&p.approvalPane, approval, initial, scope)
-	reason := base.NewText(base.TextConfig{Initial: feedback, Placeholder: "Denial feedback (optional)", Clipboard: p.clipboard})
+	reason, remark := lineField("", base.EditorConfig{Initial: feedback, Placeholder: "Denial feedback (optional)", Clipboard: p.clipboard}, nil)
 	dressed := kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Fields: []base.Field{choice, reason},
+			Fields: []*base.Field{base.NewField(base.FieldConfig{Control: choice}), remark},
 			Keys:   p.keys,
 			Submit: func(id base.SubmissionID) (scene.ActionState, error) {
-				selected, ok := choice.Current()
-				if !ok || p.review != review || p.approval != approval || p.approvalPane.reason != reason {
+				if p.review != review || p.approval != approval || p.approvalPane.reason != reason {
 					return scene.Unchanged, scene.ErrStale
 				}
-				return p.answerApproval(selected, id)
+				return p.answerApproval(choice.action(), id)
 			},
 		},
-		Scope:  hintTheme(p.approvalPane.theme).Scope(),
-		Glyphs: p.approvalPane.glyphs,
-		Hints:  reviewHints(),
+		Scope: hintTheme(p.approvalPane.theme).Scope(),
+		Hints: reviewHints(),
 	})
 	p.approvalPane.setForm(dressed, choice, reason, func() {
 		if !p.backInterrupt() {
@@ -422,7 +414,7 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 		p.approvalOverride = answer.ArgumentOverride
 	}
 	p.setApprovalForm(initial, feedback)
-	p.approvalPane.title = p.runs().requestTitle(approval, p.glyphs)
+	p.approvalPane.title = p.runs().requestTitle(approval, p.theme.Glyphs)
 	if index, total := p.review.Position(); total > 1 {
 		p.approvalPane.title += fmt.Sprintf(" · %d/%d", index, total)
 	}
@@ -461,7 +453,7 @@ func (p *interruptPrompts) approvalSummary() string {
 func (p *interruptPrompts) setApprovalPreview() {
 	pane := &p.approvalPane
 	pane.preview = p.approvalPreview()
-	presentation := blockPresentation{Theme: pane.theme, Glyphs: pane.glyphs, Syntax: p.syntax}
+	presentation := blockPresentation{Theme: pane.theme, Syntax: p.syntax}
 	var blocks kit.Stack
 	for _, section := range pane.preview.shown {
 		if section.Language == codeLanguageBash {
@@ -479,7 +471,7 @@ func (p *interruptPrompts) setApprovalPreview() {
 		if len(blocks) > 0 {
 			blocks = append(blocks, kit.Gap(1))
 		}
-		blocks = append(blocks, kit.Label{Text: section.Title, Style: pane.theme.Muted, Ellipsis: pane.glyphs.Ellipsis})
+		blocks = append(blocks, kit.Label{Text: section.Title, Style: pane.theme.Muted, Ellipsis: pane.theme.Glyphs.Ellipsis})
 		blocks = append(blocks, content...)
 	}
 	if len(blocks) == 0 {

@@ -35,25 +35,15 @@ func (a *app) attachFile(path string) error {
 }
 
 func (a *app) attachmentDialog(resolver *attachment.Resolver, choose func(string)) *base.Dialog {
-	const title = "Attach local file"
-	var chooser *pickerDialog[attachment.PathMatch]
-	chooser = newPickerDialog(pickerDialogConfig[attachment.PathMatch]{
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
-		title: title, search: "search local files",
-		source: func(query string, deliver func(string, []attachment.PathMatch, error)) func() {
-			return a.tasks.lookup(func(ctx context.Context) ([]attachment.PathMatch, error) {
+	chooser := newPickerDialog(pickerDialogConfig[attachment.PathMatch]{
+		stack: a.stack, theme: a.prompt.theme,
+		title: "Attach local file", search: "search local files",
+		source: func(ctx context.Context, query string, deliver func(base.Matches[attachment.PathMatch])) {
+			a.tasks.lookup(ctx, func(ctx context.Context) ([]attachment.PathMatch, error) {
 				return resolver.Complete(ctx, query)
-			}, func(matches []attachment.PathMatch, err error) { deliver("", matches, err) })
-		},
-		status: func(pending bool, err error) {
-			switch {
-			case pending:
-				chooser.dialog.SetTitle(title + " · searching")
-			case err != nil:
-				chooser.dialog.SetTitle(title + " · " + statusLineText(err.Error()))
-			default:
-				chooser.dialog.SetTitle(title)
-			}
+			}, func(matches []attachment.PathMatch, err error) {
+				deliver(base.Matches[attachment.PathMatch]{Items: matches, Err: err})
+			})
 		},
 		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label:  func(match attachment.PathMatch) string { return match.Path },
@@ -72,7 +62,7 @@ func (a *app) showAttachments() error {
 		return errors.New("the composer has no attachments")
 	}
 	picker := newPickerDialog(pickerDialogConfig[composerAttachment]{
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
+		stack: a.stack, theme: a.prompt.theme,
 		title: "Attachments", search: "filter attached files",
 		where: layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
 		label: func(file composerAttachment) string { return file.item.Name },

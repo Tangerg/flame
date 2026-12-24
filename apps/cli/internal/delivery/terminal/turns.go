@@ -65,7 +65,7 @@ func (t *transcriptView) turns() []turnChoice {
 
 func (a *app) newTurnPicker() *pickerDialog[turnChoice] {
 	return newPickerDialog(pickerDialogConfig[turnChoice]{
-		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
+		stack: a.stack, theme: a.prompt.theme,
 		title: "Jump to turn", search: "search recent prompts",
 		where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		label:  func(turn turnChoice) string { return statusLineText(turn.source) },
@@ -103,11 +103,11 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 		}
 	}
 	if !found {
-		return previewLines([]text.Line{text.Of("Turn no longer in the live transcript", t.theme.Warning)}, t.glyphs)
+		return previewLines([]text.Line{text.Of("Turn no longer in the live transcript", t.theme.Warning)}, t.theme.Glyphs)
 	}
 	var preview kit.Stack
 	if text.Width(statusLineText(turn.source)) > width-turnDetailWidth {
-		preview = append(preview, newPromptExcerpt(t.theme, t.glyphs, turn.source))
+		preview = append(preview, newPromptExcerpt(t.theme, turn.source))
 	}
 	if last != nil {
 		preview = append(preview, last)
@@ -156,5 +156,5 @@ func (a *app) toggleSidebar() {
 		a.shell.sidebar = sidebarShown
 		a.flashPrompt(fmt.Sprintf("turn sidebar enabled from %d columns", sidebarMinWidth))
 	}
-	a.shell.Element().Invalidate()
+	a.shell.Invalidate()
 }

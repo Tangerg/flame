@@ -491,7 +491,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 	}
 	generation := p.session.context
 	values := make(map[string]func() string, len(fields))
-	controls := make([]base.Field, 0, len(fields))
+	controls := make([]*base.Field, 0, len(fields))
 	for _, field := range fields {
 		switch field.Kind {
 		case extension.TerminalFormChoice, extension.TerminalFormBoolean:
@@ -499,35 +499,24 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 			if field.Kind == extension.TerminalFormBoolean {
 				options = []string{"true", "false"}
 			}
-			entries := make([]base.Option[string], 0, len(options))
-			for _, option := range options {
-				entries = append(entries, base.Option[string]{Label: option, Value: option})
-			}
-			choice := base.NewSelect(base.SelectConfig[string]{Same: base.Equal[string], Label: field.Title, Initial: field.Initial, Rows: min(len(options), pluginChoiceRows), Options: entries})
-			values[field.Path] = func() string {
-				option, ok := choice.Chosen()
-				if !ok {
-					return ""
-				}
-				return option.Value
-			}
-			controls = append(controls, choice)
+			choice := base.NewSelect(base.SelectConfig[string]{Initial: field.Initial, OptionsConfig: base.OptionsConfig[string]{
+				Items: base.Options(options...), MaxRows: pluginChoiceRows,
+			}})
+			values[field.Path] = choice.Value
+			controls = append(controls, base.NewField(base.FieldConfig{Label: field.Title, Control: choice}))
 		default:
-			text := base.NewText(base.TextConfig{Label: field.Title, Initial: field.Initial})
-			text.SetClipboard(p.clipboard)
-			values[field.Path] = text.Text
-			controls = append(controls, text)
+			editor, control := lineField(field.Title, base.EditorConfig{Initial: field.Initial, Clipboard: p.clipboard}, nil)
+			values[field.Path] = editor.Text
+			controls = append(controls, control)
 		}
 	}
 	form := kit.FormConfig{
 		Behavior: base.FormConfig{
 			Fields: controls,
 		},
-		Scope:  p.theme.Scope(),
-		Glyphs: p.glyphs,
-		Hints:  []keymap.Action{base.Submit, base.Cancel},
+		Scope: p.theme.Scope(),
+		Hints: []keymap.Action{base.Submit, base.Cancel},
 	}
-	form.Behavior.Keys = base.DefaultFormKeys()
 	var dialog *base.Dialog
 	dismiss := func() {
 		if p.dialog == dialog {
@@ -561,10 +550,9 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 			Title:   title,
 			Content: body.Element(), CloseRequest: dismiss,
 		},
-		Scope:  p.theme.Scope(),
-		Glyphs: p.glyphs,
-		Where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
-		Fit:    true,
+		Scope: p.theme.Scope(),
+		Where: layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
+		Fit:   true,
 	})
 	p.dialog = dialog
 	dialog.Show()

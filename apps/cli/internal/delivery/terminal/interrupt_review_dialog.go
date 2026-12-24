@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -25,7 +26,7 @@ var (
 // reviewSummary asks for the last confirmation before a group of decisions is
 // sent together.
 type reviewSummary struct {
-	sheet decisionSheet
+	sheet *decisionSheet
 	form  *questionForm
 }
 
@@ -34,37 +35,32 @@ func (p *interruptPrompts) openInterruptSummary() {
 	if review == nil || !review.Reviewing() {
 		return
 	}
-	summary := &reviewSummary{form: &questionForm{}}
-	current := func() bool { return p.review == review && p.summary == summary }
-	form := summary.form
-	form.single = p.singleChoice([]questionOption{
+	form := p.singleChoiceForm([]questionOption{
 		{label: "Submit all decisions", value: submitReview},
 		{label: "Go back and edit", value: editReview},
 		{label: "Cancel the run", value: cancelReview},
 	}, submitReview)
+	summary := &reviewSummary{form: form}
+	current := func() bool { return p.review == review && p.summary == summary }
 	form.Form = kit.NewForm(kit.FormConfig{
 		Behavior: base.FormConfig{
-			Keys: p.keys, Fields: form.fields(),
+			Keys: p.keys, Fields: form.fields,
 			Submit: func(base.SubmissionID) (scene.ActionState, error) {
 				if !current() {
 					return scene.Unchanged, nil
 				}
-				chosen, _ := form.single.Chosen()
-				return scene.Applied, p.settleReview(chosen.Value)
+				return scene.Applied, p.settleReview(form.single.Value())
 			},
 		},
-		Scope: hintTheme(p.theme).Scope(), Glyphs: p.glyphs, Hints: []keymap.Action{base.Submit, "back"},
+		Scope: hintTheme(p.theme).Scope(), Hints: []keymap.Action{base.Submit, "back"},
 	})
 	form.pane = newConfirmationContent(p.theme, p.reviewContent(review), form.Form)
-	summary.sheet = p.newDecisionSheet(base.DialogConfig{
-		Title: "Review decisions", Content: form.pane.Element(),
-		CloseRequest: func() {
+	summary.sheet = p.newDecisionSheet(decisionSheetConfig{
+		title: "Review decisions", content: form.pane.Element(), keys: func(key input.Key) bool { return p.questionKey(form, key) },
+		leave: func() {
 			if current() {
 				p.backInterrupt()
 			}
-		},
-		Preview: func(event scene.Event) scene.EventResult {
-			return event.Result(p.reviewInput(form.Controller(), event.Input(), form))
 		},
 	})
 	p.summary = summary
@@ -153,7 +149,7 @@ func (p *interruptPrompts) reviewedQuestion(request conversation.Question, answe
 }
 
 func (p *interruptPrompts) reviewedRequest(label string) grid.Drawable {
-	return kit.Label{Text: statusLineText(label), Style: p.theme.Muted, Ellipsis: p.glyphs.Ellipsis}
+	return kit.Label{Text: statusLineText(label), Style: p.theme.Muted, Ellipsis: p.theme.Glyphs.Ellipsis}
 }
 
 func reviewedAnswer(body grid.Drawable) grid.Drawable {

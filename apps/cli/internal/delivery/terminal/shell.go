@@ -59,6 +59,7 @@ func (d shellDensity) hidesOptionalPanes() bool {
 func (d shellDensity) usesMinimalPrompt() bool { return d == shellDensityMinimal }
 
 type shellView struct {
+	scene.Element
 	rows       *scene.Group
 	pane       *scene.Group
 	transcript *transcriptView
@@ -84,7 +85,7 @@ func (m sidebarMode) visible(space image.Point) bool {
 
 func (a *app) newShellView(version string) *shellView {
 	s := &shellView{transcript: a.transcript, prompt: a.prompt}
-	banner := &brandBanner{theme: a.appearance.theme, glyphs: a.appearance.glyphs, version: version, keys: a.keys.application}
+	banner := &brandBanner{theme: a.appearance.theme, version: version, keys: a.keys.application}
 	// Modal focus belongs to this pane for the life of the shell. A Runtime
 	// refresh can replace its contents while a dialog still has the keyboard.
 	s.pane = scene.NewGroup(scene.GroupConfig{Overlay: true, Element: scene.ElementConfig{
@@ -117,24 +118,14 @@ func (a *app) newShellView(version string) *shellView {
 		},
 		Element: scene.ElementConfig{
 			Enabled: func() bool { return !a.search.bar.Alive() },
-			Preview: a.stack.preview, Handle: func(event scene.Event) scene.EventResult {
-				key, ok := event.Input().(input.Key)
-				if ok {
-					action, _ := s.prompt.focus.ActionFor(key)
-					switch action {
-					case base.FocusPrev:
-						return event.Result(event.FocusPrev())
-					case base.FocusNext:
-						return event.Result(event.FocusNext())
-					}
-				}
-				return scrollFromMargin(event, s.transcript.content)
-			},
+			Preview: a.handlePaste,
+			Handle:  func(event scene.Event) scene.EventResult { return scrollFromMargin(event, s.transcript.content) },
 		},
-		Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
-			return s.layout(space, items, a.search.bar.Alive())
+		Layout: func(space scene.Space, items []scene.Item) []image.Rectangle {
+			return s.layout(space.Point, items, a.search.bar.Alive())
 		},
 	})
+	s.Element = base.NewShortcuts(base.ShortcutsConfig{Content: s.rows.Element(), Keys: a.prompt.focus}).Element()
 	return s
 }
 
@@ -243,7 +234,7 @@ func (s *shellView) reflowDraft(width, height int) {
 func (s *shellView) cover(rows int) {
 	if s.covered != rows {
 		s.covered = rows
-		s.rows.Element().Invalidate()
+		s.Invalidate()
 	}
 }
 
@@ -367,7 +358,6 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	return areas
 }
 
-func (s *shellView) Element() scene.Element  { return s.rows.Element() }
 func (s *shellView) PromptFocused() bool     { return s.prompt.Element().FocusedWithin() }
 func (s *shellView) TranscriptFocused() bool { return s.transcript.Focused() }
 func (s *shellView) FocusPrompt() error      { return s.prompt.Element().RequestFocusFirst() }

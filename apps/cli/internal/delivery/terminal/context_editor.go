@@ -12,18 +12,14 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const (
-	saveContextDocument   keymap.Action = "save document"
-	cancelContextDocument keymap.Action = "cancel editing"
-)
+const saveContextDocument keymap.Action = "save document"
 
 type contextEditor struct {
-	group    *scene.Group
+	scene.Element
 	composer *kit.Editor
 	theme    kit.Theme
-	keys     *keymap.Map
+	keys     keymap.Map
 	save     func(string)
-	cancel   func()
 	phase    contextSavePhase
 	failure  string
 }
@@ -81,12 +77,8 @@ func (c *contextEditorSession) Dismiss() {
 func newContextEditor(theme kit.Theme, clipboard base.Clipboard, content, placeholder string) *contextEditor {
 	keys := base.DefaultEditorKeys()
 	keys.Bind(base.InsertNewline, input.Chord{Code: input.Enter})
-	keys.Bind(saveContextDocument, input.Ctrl.Rune('s'))
-	keys.Bind(cancelContextDocument, input.Chord{Code: input.Esc})
-	keys.SetPressOnly(saveContextDocument, true)
-	keys.SetPressOnly(cancelContextDocument, true)
-	editor := &contextEditor{
-		theme: theme, keys: keys,
+	c := &contextEditor{
+		theme: theme,
 		composer: kit.NewEditor(kit.EditorConfig{
 			Behavior: base.EditorConfig{
 				Initial: content, Placeholder: placeholder, MaxRows: 1_000,
@@ -95,22 +87,21 @@ func newContextEditor(theme kit.Theme, clipboard base.Clipboard, content, placeh
 			Scope: theme.Scope(),
 		}),
 	}
-	return editor
-}
-
-func (c *contextEditor) Element() scene.Element {
-	if c.group != nil {
-		return c.group.Element()
-	}
-	c.group = scene.NewGroup(scene.GroupConfig{
-		Items: []scene.Item{{Element: c.composer.Element(), Size: layout.Flex(1)}},
-		Element: scene.ElementConfig{
-			Preview: func(event scene.Event) scene.EventResult { return scene.EventResult{Consumed: c.Handle(event.Input())} },
-			Paint:   c.paintStatus,
-		},
-		Layout: layoutContextEditor,
+	c.keys.Bind(saveContextDocument, input.Ctrl.Rune('s'))
+	c.keys.SetPressOnly(saveContextDocument, true)
+	group := scene.NewGroup(scene.GroupConfig{
+		Items:   []scene.Item{{Element: c.composer.Element()}},
+		Element: scene.ElementConfig{Paint: c.paintStatus},
+		Layout:  layoutContextEditor,
 	})
-	return c.group.Element()
+	c.Element = base.NewShortcuts(base.ShortcutsConfig{
+		Content: group.Element(), Keys: &c.keys, First: true,
+		Do: func(keymap.Action) bool {
+			c.save(c.composer.Controller().Text())
+			return true
+		},
+	}).Element()
+	return c
 }
 
 const contextStatusRows = 1
@@ -122,7 +113,7 @@ func (c *contextEditor) paintStatus(frame scene.Frame) {
 	}
 	notice := c.notice()
 	if notice == "" {
-		notice = formatKeyBindings(c.keys, saveContextDocument, "/") + " save · " + formatKeyBindings(c.keys, cancelContextDocument, "/") + " close"
+		notice = formatKeyBindings(&c.keys, saveContextDocument, "/") + " save · esc close"
 	}
 	style := c.theme.Subtle
 	if c.phase == contextSaveFailed {
@@ -131,7 +122,7 @@ func (c *contextEditor) paintStatus(frame scene.Frame) {
 	frame.Sub(grid.Area(0, height-contextStatusRows, width, contextStatusRows)).Text(0, 0, notice, style)
 }
 
-func layoutContextEditor(space image.Point, _ []scene.Item) []image.Rectangle {
+func layoutContextEditor(space scene.Space, _ []scene.Item) []image.Rectangle {
 	height := space.Y
 	if height > contextStatusRows {
 		height -= contextStatusRows
@@ -139,29 +130,9 @@ func layoutContextEditor(space image.Point, _ []scene.Item) []image.Rectangle {
 	return []image.Rectangle{grid.Area(0, 0, space.X, height)}
 }
 
-func (c *contextEditor) Handle(event input.Event) bool {
-	if key, ok := event.(input.Key); ok && key.Down() {
-		action, _ := c.keys.ActionFor(key)
-		switch action {
-		case saveContextDocument:
-			if c.save != nil {
-				c.save(c.composer.Controller().Text())
-			}
-			return true
-		case cancelContextDocument:
-			if c.cancel != nil {
-				c.cancel()
-			}
-			return true
-		}
-	}
-	return false
-}
-
 type contextEditing struct {
 	stack     *workspaceScene
 	theme     kit.Theme
-	glyphs    kit.Glyphs
 	clipboard base.Clipboard
 	notify    func(string)
 	active    *contextEditorSession
@@ -180,7 +151,6 @@ func (e *contextEditing) open(request contextEditorRequest) *contextEditorSessio
 		}
 		request.Dismissed()
 	}
-	editor.cancel = session.Dismiss
 	editor.save = func(value string) {
 		if editor.phase == contextSaving || session.closed || e.active != session {
 			return
@@ -214,14 +184,13 @@ func (e *contextEditing) open(request contextEditorRequest) *contextEditorSessio
 	}
 	dialog = e.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:       request.Title,
-			Description: request.Description,
-			Content:     editor.Element(),
-			Keys:        editor.keys,
+			Title:        request.Title,
+			Description:  request.Description,
+			Content:      editor.Element,
+			CloseRequest: session.Dismiss,
 		},
-		Scope:  e.theme.Scope(),
-		Glyphs: e.glyphs,
-		Where:  layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
+		Scope: e.theme.Scope(),
+		Where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 	})
 	session.dialog = dialog
 	e.active = session

@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 )
@@ -16,41 +17,62 @@ type pastePreview struct {
 	label  string
 }
 
-func (p *promptView) handlePaste(event input.Event) bool {
+// handleEdit reads the editing keys that mean more in the prompt than in its
+// editor, which reads every key declined here.
+func (p *promptView) handleEdit(key input.Key) bool {
+	if p.paste != nil {
+		expand := key.Is(input.Right, 0) && p.pasteCollapsed()
+		p.expandPaste()
+		if expand {
+			return true
+		}
+	}
+	editor := p.composer.Controller()
+	_, handled := runBound(editor.Bindings().Map(), key, func(action keymap.Action) bool {
+		if action == base.Paste {
+			p.pasteClipboard()
+			return true
+		}
+		start, end, selected := editor.Selection()
+		if !selected {
+			return false
+		}
+		switch action {
+		case base.MoveLeft:
+			editor.SetCursor(start)
+		case base.MoveRight:
+			editor.SetCursor(end)
+		case base.KillToStart, base.KillToEnd, base.DeleteWordBack:
+			return editor.DeleteSelection()
+		default:
+			return false
+		}
+		editor.SelectNone()
+		return true
+	})
+	return handled
+}
+
+func (p *promptView) insertPaste(value string) {
 	editor := p.composer.Controller()
 	before := editor.Revision()
-	switch ev := event.(type) {
-	case input.Paste:
-		editor.Insert(ev.Text)
-		p.foldPaste(before)
-		return true
-	case input.Key:
-		if !ev.Down() {
-			return false
+	editor.Insert(value)
+	p.foldPaste(before)
+}
+
+func (p *promptView) pasteClipboard() {
+	editor := p.composer.Controller()
+	before := editor.Revision()
+	complete := func(err error) {
+		if err == nil {
+			p.foldPaste(before)
+		} else if err != base.ErrPasteStale {
+			p.composer.notify("paste: " + err.Error())
 		}
-		if p.paste != nil {
-			expand := ev.Is(input.Right, 0) && p.pasteCollapsed()
-			p.expandPaste()
-			if expand {
-				return true
-			}
-		}
-		if action, _ := editor.Keys().ActionFor(ev); action != base.Paste {
-			return false
-		}
-		complete := func(err error) {
-			if err == nil {
-				p.foldPaste(before)
-			} else if err != base.ErrPasteStale {
-				p.composer.notify("paste: " + err.Error())
-			}
-		}
-		if err := editor.Paste(p.composer.ctx, complete); err != nil {
-			complete(err)
-		}
-		return true
 	}
-	return false
+	if err := editor.Paste(p.composer.ctx, complete); err != nil {
+		complete(err)
+	}
 }
 
 func (p *promptView) foldPaste(before uint64) {
@@ -64,7 +86,7 @@ func (p *promptView) foldPaste(before uint64) {
 	lines := strings.Count(inserted, "\n") + 1
 	label := countedNoun(lines, "line")
 	if lines <= composerMaxRows {
-		width := p.footer.Value().editor.Dx() - text.Width(p.composer.Prompt())
+		width := p.footer.Value().editor.Dx() - text.Width(p.theme.Glyphs.Prompt())
 		if width <= 0 || text.Width(inserted) <= width*composerMaxRows {
 			return
 		}
@@ -83,7 +105,7 @@ func (p *promptView) foldPaste(before uint64) {
 
 func (p *promptView) pasteCollapsed() bool {
 	return p.paste != nil && p.paste.target.Current(p.composer.Controller()) &&
-		!p.completion.popup.Open() && !p.completion.popup.Pending()
+		!p.composer.popup.Open() && !p.composer.popup.Pending()
 }
 
 func (p *promptView) drawPaste(frame scene.Frame) {
@@ -91,8 +113,8 @@ func (p *promptView) drawPaste(frame scene.Frame) {
 	start, _, end := editor.Session().LastChange().Bounds()
 	source := editor.Text()
 	width, _ := frame.Size()
-	ellipsis := p.box.Glyphs.Ellipsis
-	badge := text.Of(p.box.Glyphs.Collapsed+" "+p.paste.label, p.theme.Accent)
+	ellipsis := p.theme.Glyphs.Ellipsis
+	badge := text.Of(p.theme.Glyphs.Collapsed+" "+p.paste.label, p.theme.Accent)
 	left := text.Of(statusLineText(source[:start]), p.theme.Text)
 	right := text.Of(statusLineText(source[end:]), p.theme.Text)
 	room := max(width-badge.Width()-3, 0)
@@ -114,9 +136,9 @@ func (p *promptView) drawPaste(frame scene.Frame) {
 func (p *promptView) excerpt(source string) text.Line {
 	first, rest, multi := strings.Cut(strings.TrimSpace(source), "\n")
 	if multi {
-		separator := p.box.Glyphs.Bullet
+		separator := p.theme.Glyphs.Bullet
 		if last := strings.LastIndexByte(rest, '\n'); last >= 0 {
-			separator, rest = p.box.Glyphs.Ellipsis, rest[last+1:]
+			separator, rest = p.theme.Glyphs.Ellipsis, rest[last+1:]
 		}
 		first += "  " + separator + "  " + rest
 	}

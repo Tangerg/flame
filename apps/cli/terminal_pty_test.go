@@ -1530,7 +1530,7 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
 	writeTerminalInput(t, session, "\x0eexercise interrupt review\r")
 	waitForVisibleTerminalText(t, session, "1 waiting")
-	writeTerminalInput(t, session, "\t\x1b[H")
+	writeTerminalInput(t, session, "\t\x1b[1;5H")
 	waitForVisibleTerminalText(t, session, "tab review", "Approve shell for Review command", "Question from Review questions")
 	writeTerminalInput(t, session, "\t")
 	form := waitForVisibleTerminalText(t, session, "enter submit", "esc dashboard")
