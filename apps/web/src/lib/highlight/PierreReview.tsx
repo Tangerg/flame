@@ -10,6 +10,7 @@ import {
 } from "@pierre/diffs";
 import { CodeView, type CodeViewHandle, type CodeViewReactOptions } from "@pierre/diffs/react";
 import {
+  scrollReaderWithForeignSelection,
   scrollWithHorizontalArrow,
   selectAllInReader,
   useContentVisible,
@@ -18,10 +19,16 @@ import {
   type ReviewSourceFile,
   type ReviewSourceProps,
 } from "@flame/ui";
-import { radius } from "@flame/ui/tokens.stylex";
 import { useCodeFontSize, useScheme } from "@/lib/appearance";
+import { renderCodeFind } from "./CodeFind";
+import { focusReader, readerStyles, useReaderRegion } from "./codeReader";
 import { copyDiffSelection } from "./diffSelection";
-import { CODE_RENDERING, codeRowHeight, DIFF_APPEARANCE } from "./pierreAppearance";
+import {
+  CODE_RENDERING,
+  codeRowHeight,
+  DIFF_APPEARANCE,
+  FIND_APPEARANCE,
+} from "./pierreAppearance";
 import {
   diffColumns,
   indexedCells,
@@ -32,51 +39,11 @@ import {
 
 const SEPARATOR_HEIGHT = 28;
 
-const ISLAND_CORNER = {
-  default: null,
-  ":is([data-layout='islands'] *)": "var(--app-island-radius)",
-};
-
-const styles = stylex.create({
-  frame: {
-    position: "relative",
-    display: "flex",
-    flex: 1,
-    minWidth: 0,
-    minHeight: 0,
-    // The headers stay above the lines and would cover the reader's own outline.
-    ":has(> :focus-visible)": {
-      "::after": {
-        content: '""',
-        position: "absolute",
-        inset: 0,
-        zIndex: 2,
-        borderRadius: radius.xs,
-        borderEndStartRadius: ISLAND_CORNER,
-        borderEndEndRadius: ISLAND_CORNER,
-        outline: "var(--focus-ring)",
-        outlineOffset: "var(--focus-inset-offset)",
-        pointerEvents: "none",
-      },
-    },
-  },
-  reader: {
-    flex: 1,
-    minWidth: 0,
-    overflowX: "clip",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    outline: "none",
-    // Clipped by the island alone, its corners flash black in Chromium.
-    borderEndStartRadius: ISLAND_CORNER,
-    borderEndEndRadius: ISLAND_CORNER,
-  },
-});
-
 const appearance = `${DIFF_APPEARANCE}
+${FIND_APPEARANCE}
 :host {
   --diffs-bg: var(--color-canvas);
-  --diffs-line-height: var(--review-row);
+  --diffs-line-height: var(--code-row);
   --diffs-annotation-bg: var(--diffs-bg);
   --diffs-bg-context-gutter-override: var(--diffs-bg);
   --diffs-bg-separator-override: var(--surface-secondary);
@@ -324,20 +291,14 @@ export function PierreReview({
         if (start < 0 || start >= view.getHeight())
           view.scrollTo({ type: "item", id: path, align: "start", behavior: "instant" });
       },
-      // Focus that comes back by itself needs no outline around the whole page.
-      focus: () => reader.current?.focus({ preventScroll: true, focusVisible: false }),
+      focus: () => focusReader(reader.current),
+      find: () => viewer.current?.openSearch({ mode: "find" }),
       position: () => ({ anchor: viewer.current?.captureScrollAnchor() }),
     }),
     [],
   );
 
-  useLayoutEffect(() => {
-    const node = reader.current;
-    if (!node) return;
-    node.tabIndex = 0;
-    node.setAttribute("role", "region");
-    node.setAttribute("aria-label", label);
-  }, [label]);
+  useReaderRegion(reader, label);
 
   // A pane that is hidden drops its view. The reader returns to the same line.
   useLayoutEffect(() => {
@@ -379,7 +340,6 @@ export function PierreReview({
         diffHeaderHeight: headerHeight,
         hunkSeparatorHeight: SEPARATOR_HEIGHT,
       },
-      searchOptions: { disableShortcuts: true },
       unsafeCSS: appearance,
       enableGutterUtility: commentable,
       onGutterUtilityClick: commentable
@@ -408,8 +368,8 @@ export function PierreReview({
 
   return (
     <div
-      style={{ "--review-row": `${rowHeight}px` } as React.CSSProperties}
-      {...stylex.props(styles.frame)}
+      style={{ "--code-row": `${rowHeight}px` } as React.CSSProperties}
+      {...stylex.props(readerStyles.frame)}
       onPointerDownCapture={({ target }) => {
         pressed.current = viewer.current
           ?.getInstance()
@@ -431,6 +391,7 @@ export function PierreReview({
             },
             region,
           );
+        scrollReaderWithForeignSelection(event, "vertical", "local", region);
       }}
       onCopy={(event) => {
         for (const rendered of viewer.current?.getInstance()?.getRenderedItems() ?? []) {
@@ -443,9 +404,10 @@ export function PierreReview({
       <CodeView<string>
         ref={viewer}
         containerRef={reader}
-        className={stylex.props(styles.reader).className}
+        className={stylex.props(readerStyles.reader).className}
         items={items}
         options={options}
+        renderSearchPanel={renderCodeFind}
         renderCustomHeader={({ id }) => renderHeader(id)}
         renderAnnotation={(...[{ metadata }]) => renderNote?.(metadata)}
       />

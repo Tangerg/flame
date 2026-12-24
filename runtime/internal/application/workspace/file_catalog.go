@@ -7,7 +7,6 @@ import (
 	"path"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
@@ -19,13 +18,14 @@ const (
 
 type FileCatalogPlan struct {
 	FileCatalogSelection
-	limit, offset       int
-	filters             []string
-	nameQuery, revision string
+	limit, offset int
+	filters       []string
+	nameQuery     NameQuery
+	revision      string
 }
 
 func newFileCatalogPlan(workspaceID string, input FileListInput) (FileCatalogPlan, error) {
-	plan := FileCatalogPlan{FileCatalogSelection: input.FileCatalogSelection, limit: input.Limit, revision: input.Revision, nameQuery: input.NameQuery, filters: []string{workspaceID, input.Path, input.Glob, input.NameQuery, strconv.FormatBool(input.IncludeIgnored)}}
+	plan := FileCatalogPlan{FileCatalogSelection: input.FileCatalogSelection, limit: input.Limit, revision: input.Revision, nameQuery: NewNameQuery(input.NameQuery), filters: []string{workspaceID, input.Path, input.Glob, input.NameQuery, strconv.FormatBool(input.IncludeIgnored)}}
 	anchor, err := pagination.Decode(input.Cursor, fileCatalogNamespace, plan.filters)
 	if err != nil {
 		return FileCatalogPlan{}, ErrPageCursor
@@ -46,39 +46,49 @@ func newFileCatalogPlan(workspaceID string, input FileListInput) (FileCatalogPla
 	return plan, nil
 }
 
-func MatchFileName(name, query string) bool {
-	return query == "" || strings.Contains(strings.ToLower(path.Base(name)), strings.ToLower(query))
-}
-
 func (p FileCatalogPlan) ReadPage(ctx context.Context, entries []FileEntry, revision string) (FilePage, error) {
 	if p.revision != "" && p.revision != revision {
 		return FilePage{}, ErrWorkspaceChanged
 	}
-	included := entries[:0]
+	type candidate struct {
+		entry FileEntry
+		match nameMatch
+	}
+	included := make([]candidate, 0, len(entries))
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
 			return FilePage{}, err
 		}
-		if MatchFileName(entry.Path, p.nameQuery) {
-			included = append(included, entry)
+		if match := p.nameQuery.match(entry.Path); match != noMatch {
+			included = append(included, candidate{entry, match})
 		}
 	}
-	slices.SortFunc(included, func(a, b FileEntry) int {
-		if a.Kind != b.Kind {
-			if a.Kind == FileEntryDir {
+	slices.SortFunc(included, func(a, b candidate) int {
+		if len(p.nameQuery) > 0 {
+			return cmp.Or(
+				cmp.Compare(a.match, b.match),
+				cmp.Compare(len(path.Base(a.entry.Path)), len(path.Base(b.entry.Path))),
+				cmp.Compare(a.entry.Path, b.entry.Path),
+			)
+		}
+		if a.entry.Kind != b.entry.Kind {
+			if a.entry.Kind == FileEntryDir {
 				return -1
 			}
-			if b.Kind == FileEntryDir {
+			if b.entry.Kind == FileEntryDir {
 				return 1
 			}
 		}
-		return cmp.Compare(a.Path, b.Path)
+		return cmp.Compare(a.entry.Path, b.entry.Path)
 	})
 	if p.offset > 0 && p.offset >= len(included) {
 		return FilePage{}, ErrPageCursor
 	}
 	end := min(p.offset+p.limit, len(included))
-	page := FilePage{Entries: included[p.offset:end], Revision: revision}
+	page := FilePage{Entries: make([]FileEntry, 0, end-p.offset), Revision: revision}
+	for _, candidate := range included[p.offset:end] {
+		page.Entries = append(page.Entries, candidate.entry)
+	}
 	page.ScannedEntries = len(entries)
 	page.ExcludedEntries = len(entries) - len(included)
 	if end < len(included) {

@@ -653,11 +653,11 @@ export function createWorkspaceNavigation(
     openFile: (
       path,
       line,
-      { origin, restoreOrigin, expectedSha256, folderVisitId: folderId } = {},
+      { origin, restoreOrigin, endLine, expectedSha256, folderVisitId: folderId } = {},
     ) => {
       const location = navigation.get();
       const state = useContextDockStore.getState();
-      const intent = { path, line: line ?? 0, expectedSha256 };
+      const intent = { path, line: line ?? 0, endLine, expectedSha256 };
       if (folderId !== undefined) {
         const folder = shownFolderVisit(location.view, location.target, state.folderReading?.visit);
         if (!folder || folder === "expired" || folder.id !== folderId) return intent;
@@ -681,7 +681,7 @@ export function createWorkspaceNavigation(
       const viewer =
         line === undefined && expectedSha256 === undefined && retained?.intent.path === path
           ? retained
-          : { intent, scroll: { current: null } };
+          : { intent, place: {} };
       if (!readingBesideTree) inspectFrom(viewId, origin, { restoreOrigin });
       if (expectedSha256) void refreshWorkspaceFileRead(path);
       state.setFileViewer(viewId, viewer, folderId);

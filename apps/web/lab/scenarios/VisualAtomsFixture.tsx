@@ -8,7 +8,6 @@ import { Chip as ReferenceChip } from "@/ui/index";
 import { TranscriptMark } from "@/ui/index";
 import { FilePath } from "@/ui/index";
 import { Gauge } from "@/ui/index";
-import { Kbd } from "@/ui/index";
 import { Loader } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
 import {
@@ -40,6 +39,7 @@ import {
   Checkbox,
   Dropdown,
   EmptyState,
+  Kbd,
   SearchField,
   TextArea,
   Toolbar,

@@ -7,13 +7,17 @@ import {
   isValidElement,
   use,
   useMemo,
+  useRef,
   useState,
   type ComponentPropsWithRef,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
+import { Kbd } from "./kbd";
+import { useKeptSelection } from "./kept-selection";
 import { HeaderContext } from "./menu-text";
 import { usePressFeedback } from "./press-feedback";
 import { positionerPlacement, type Placement } from "./overlay-placement";
@@ -51,6 +55,35 @@ const PositionerContext = createContext<
 
 const SubmenuContext = createContext(false);
 
+/** The chosen item's `onAfterClose`, which leaves the focus to that item. */
+type Handoff = { run?: () => void };
+
+const HandoffContext = createContext<RefObject<Handoff | null>>({
+  current: null,
+});
+
+function useHandoff<Details>(menu: {
+  onOpenChange?: ((open: boolean, details: Details) => void) | undefined;
+  onOpenChangeComplete?: ((open: boolean) => void) | undefined;
+}) {
+  const handoff = useRef<Handoff | null>(null);
+  return {
+    handoff,
+    onOpenChange(open: boolean, details: Details) {
+      if (open) handoff.current = null;
+      menu.onOpenChange?.(open, details);
+    },
+    onOpenChangeComplete(open: boolean) {
+      menu.onOpenChangeComplete?.(open);
+      const run = open ? undefined : handoff.current?.run;
+      if (!run) return;
+      // The menu can still ask where the focus goes after this.
+      handoff.current = {};
+      run();
+    },
+  };
+}
+
 interface ItemState {
   slots: ReturnType<typeof menuItemVariants>;
   selected: boolean;
@@ -63,26 +96,30 @@ export type DropdownProps<Payload = unknown> = BaseMenu.Root.Props<Payload>;
 
 function DropdownRoot<Payload = unknown>({
   children,
-  ...props
+  ...ownProps
 }: DropdownProps<Payload>) {
+  const { handoff, ...events } = useHandoff(ownProps);
+  const props = { ...ownProps, ...events };
   const retirement = useHiddenRootRetirement(props);
   return (
     <PositionerContext value={BaseMenu.Positioner}>
-      <BaseMenu.Root {...props} {...retirement}>
-        {typeof children === "function"
-          ? children
-          : Children.map(children, (child) =>
-              isValidElement(child) &&
-              child.type !== DropdownPopover &&
-              child.type !== DropdownTrigger ? (
-                <BaseMenu.Trigger
-                  render={child as ReactElement<Record<string, unknown>>}
-                />
-              ) : (
-                child
-              ),
-            )}
-      </BaseMenu.Root>
+      <HandoffContext value={handoff}>
+        <BaseMenu.Root {...props} {...retirement}>
+          {typeof children === "function"
+            ? children
+            : Children.map(children, (child) =>
+                isValidElement(child) &&
+                child.type !== DropdownPopover &&
+                child.type !== DropdownTrigger ? (
+                  <BaseMenu.Trigger
+                    render={child as ReactElement<Record<string, unknown>>}
+                  />
+                ) : (
+                  child
+                ),
+              )}
+        </BaseMenu.Root>
+      </HandoffContext>
     </PositionerContext>
   );
 }
@@ -120,6 +157,12 @@ export interface DropdownPopoverProps extends Omit<
   anchor?: PositionerProps["anchor"];
 }
 
+// Lives as long as the popup, which the popover's root outlives.
+function SelectionKeeper() {
+  useKeptSelection();
+  return null;
+}
+
 function DropdownPopover({
   children,
   className,
@@ -132,6 +175,7 @@ function DropdownPopover({
   ...props
 }: DropdownPopoverProps) {
   const Positioner = use(PositionerContext);
+  const handoff = use(HandoffContext);
   const { visible, portalRef } = useHiddenPopupRelease();
   const position = placement ? positionerPlacement(placement) : undefined;
   return (
@@ -147,10 +191,17 @@ function DropdownPopover({
         <BaseMenu.Popup
           data-slot="dropdown-popover"
           {...props}
-          finalFocus={visible ? finalFocus : false}
+          finalFocus={(closeType) => {
+            if (!visible || handoff.current) return false;
+            if (typeof finalFocus === "function") return finalFocus(closeType);
+            return typeof finalFocus === "object"
+              ? finalFocus.current
+              : (finalFocus ?? true);
+          }}
           style={{ maxHeight: "var(--available-height)", ...style }}
           className={composeClassName(slots.popover, className)}
         >
+          <SelectionKeeper />
           <PositionerContext value={BaseMenu.Positioner}>
             {children}
           </PositionerContext>
@@ -295,17 +346,25 @@ export interface DropdownItemProps
   id?: string;
   /** The text typeahead matches when the item's content is not plain text. */
   textValue?: string;
+  /** The keys that do the same without the menu. */
+  shortcut?: string;
+  /** What takes the focus itself, so it runs once the menu has let it go. */
+  onAfterClose?(): void;
 }
 
 function DropdownItem({
   children,
   className,
   id,
+  onAfterClose,
+  onClick,
+  shortcut,
   textValue,
   variant,
   ...props
 }: DropdownItemProps) {
   const selection = use(SelectionContext);
+  const handoff = use(HandoffContext);
   const submenu = use(SubmenuContext);
   const itemSlots = menuItemVariants({ variant });
   const press = usePressFeedback(props);
@@ -322,11 +381,28 @@ function DropdownItem({
     label: textValue,
     ...props,
     ...press.events,
+    onClick(event: Parameters<NonNullable<typeof onClick>>[0]) {
+      onClick?.(event);
+      if (onAfterClose) handoff.current = { run: onAfterClose };
+    },
     className: composeClassName(
       (state) => itemSlots.item(state, press.pressed),
       className,
     ),
-    children: <ItemContext value={state}>{children}</ItemContext>,
+    children: (
+      <ItemContext value={state}>
+        {children}
+        {shortcut && (
+          <Kbd
+            variant="light"
+            aria-hidden="true"
+            className={itemSlots.shortcut()}
+          >
+            {shortcut}
+          </Kbd>
+        )}
+      </ItemContext>
+    ),
   };
   if (submenu) return <BaseMenu.SubmenuTrigger {...shared} />;
   if (selection.mode === "single" && id !== undefined)
@@ -452,11 +528,15 @@ export const Dropdown = Object.assign(DropdownRoot, {
 
 export type ContextMenuProps = BaseContextMenu.Root.Props;
 
-function ContextMenuRoot(props: ContextMenuProps) {
+function ContextMenuRoot(ownProps: ContextMenuProps) {
+  const { handoff, ...events } = useHandoff(ownProps);
+  const props = { ...ownProps, ...events };
   const retirement = useHiddenRootRetirement(props);
   return (
     <PositionerContext value={BaseContextMenu.Positioner}>
-      <BaseContextMenu.Root {...props} {...retirement} />
+      <HandoffContext value={handoff}>
+        <BaseContextMenu.Root {...props} {...retirement} />
+      </HandoffContext>
     </PositionerContext>
   );
 }

@@ -6,9 +6,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
 } from "react";
 import * as token from "@flame/ui/tokens.stylex";
 import {
@@ -23,8 +20,10 @@ import {
   Button,
   CodeActions,
   CodeFrame,
+  FindBar,
   Metadata,
   copyReaderSelection,
+  isFindKey,
   isImeKey,
   markReaderSource,
   quoteSourceProps,
@@ -43,14 +42,8 @@ import {
   type CapturedToolResult,
   type Translate,
 } from "@flame/component-sdk";
-import { ansiLineStyles, ansiText, renderAnsi } from "./ansi";
-import {
-  containsQuery,
-  enterFind,
-  findBar,
-  FindField,
-  isFindShortcut,
-} from "./find";
+import { ansiLineStyles, ansiText, renderAnsi, type TextMatch } from "./ansi";
+import { enterFind } from "./find";
 import { frameInset } from "./frame";
 
 const TOOL_OUTPUT_QUOTE_SOURCE = quoteSourceProps({ kind: "tool-output" });
@@ -62,6 +55,14 @@ const sourceText: CSSProperties = {
   fontFamily: token.font.mono,
   fontSize: token.fontSize.code,
   lineHeight: token.leading.relaxed,
+};
+const findPlace: CSSProperties = {
+  position: "absolute",
+  zIndex: 1,
+  insetBlockStart: 0,
+  insetInlineEnd: token.space.s2,
+  width: `min(20rem, calc(100% - 2 * ${token.space.s2}))`,
+  fontFamily: token.font.sans,
 };
 const quiet: CSSProperties = {
   fontFamily: token.font.sans,
@@ -111,68 +112,22 @@ function openFind(view: OutputView): OutputView {
   return view.mode === "finding" ? view : FINDING;
 }
 
-function matchingLines(lines: string[], query: string): number[] {
-  if (!query) return [];
-  return lines.flatMap((line, index) =>
-    containsQuery(ansiText(line), query) ? [index] : [],
-  );
+interface OutputMatch extends TextMatch {
+  readonly line: number;
 }
 
-type FindingView = Extract<OutputView, { mode: "finding" }>;
-
-// Enter moves to the next match and Shift+Enter to the previous, wrapping.
-function OutputFindBar({
-  t,
-  view,
-  matchCount,
-  fieldRef,
-  onView,
-  onClose,
-}: {
-  t: Translate;
-  view: FindingView;
-  matchCount: number;
-  fieldRef: RefObject<HTMLInputElement | null>;
-  onView: Dispatch<SetStateAction<OutputView>>;
-  onClose(): void;
-}) {
-  return (
-    <div data-slot="output-controls" style={findBar}>
-      <FindField
-        t={t}
-        label={t("output.search")}
-        fieldLabel={t("output.field")}
-        value={view.query}
-        fieldRef={fieldRef}
-        status={
-          view.query && (
-            <span role="status">
-              {matchCount
-                ? t("output.matchCount", {
-                    current: (view.match % matchCount) + 1,
-                    total: matchCount,
-                  })
-                : t("output.noMatches")}
-            </span>
-          )
-        }
-        onChange={(query) => onView({ mode: "finding", query, match: 0 })}
-        onClose={onClose}
-        onEnter={(backward) => {
-          if (matchCount)
-            onView((current) =>
-              current.mode === "finding"
-                ? {
-                    ...current,
-                    match:
-                      (current.match + (backward ? matchCount - 1 : 1)) %
-                      matchCount,
-                  }
-                : current,
-            );
-        }}
-      />
-    </div>
+function findMatches(lines: readonly string[], query: string): OutputMatch[] {
+  if (!query) return [];
+  const pattern = new RegExp(
+    query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    "gi",
+  );
+  return lines.flatMap((text, line) =>
+    Array.from(ansiText(text).matchAll(pattern), ({ index, 0: found }) => ({
+      line,
+      start: index,
+      end: index + found.length,
+    })),
   );
 }
 
@@ -319,19 +274,31 @@ function OutputReader({
   const expansion = useRef<{ origin: HTMLElement; source: string } | null>(
     null,
   );
-  const matches = useMemo(() => matchingLines(lines, query), [lines, query]);
-  const selected =
+  const matches = useMemo(() => findMatches(lines, query), [lines, query]);
+  const matchesByLine = useMemo(
+    () => Map.groupBy(matches, ({ line }) => line),
+    [matches],
+  );
+  const current =
     finding && matches.length
       ? matches[view.match % matches.length]
       : undefined;
   useLayoutEffect(() => {
-    if (selected !== undefined)
-      void reader.current?.scrollToKey({
-        key: String(selected),
+    const list = reader.current;
+    if (!current || !list) return;
+    void list
+      .scrollToKey({
+        key: String(current.line),
         animated: false,
         viewPosition: 0.5,
-      });
-  }, [view, selected]);
+      })
+      .then(() =>
+        list
+          .getScrollableNode()
+          ?.querySelector("mark[data-current]")
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+      );
+  }, [view, current]);
   useLayoutEffect(() => {
     const intent = expansion.current;
     if (
@@ -367,9 +334,7 @@ function OutputReader({
   const row = useCallback(
     (index: number) => (
       <div
-        data-slot="search-line"
         {...readerLineProps(expanded ? index : index - previewStart)}
-        data-current-match={selected === index ? "" : undefined}
         style={{
           minHeight: "1lh",
           whiteSpace: wrapped ? "pre-wrap" : "pre",
@@ -379,16 +344,27 @@ function OutputReader({
           paddingInline: expanded
             ? `calc(${frameInset} - ${token.edge.focusInset})`
             : frameInset,
-          backgroundColor:
-            selected === index ? token.surface.selected : undefined,
         }}
       >
         <span data-output-line={index}>
-          {renderAnsi(lines[index]!, lineStyles[index]!)}
+          {renderAnsi(
+            lines[index]!,
+            lineStyles[index]!,
+            matchesByLine.get(index),
+            current,
+          )}
         </span>
       </div>
     ),
-    [expanded, selected, previewStart, lines, lineStyles, wrapped],
+    [
+      expanded,
+      current,
+      matchesByLine,
+      previewStart,
+      lines,
+      lineStyles,
+      wrapped,
+    ],
   );
   return (
     <CodeFrame>
@@ -410,16 +386,6 @@ function OutputReader({
           onFind={() => setView(openFind)}
         />
       </div>
-      {view.mode === "finding" && (
-        <OutputFindBar
-          t={t}
-          view={view}
-          matchCount={matches.length}
-          fieldRef={search}
-          onView={setView}
-          onClose={closeFind}
-        />
-      )}
       {previewStart > 0 && (
         <Button
           aria-expanded={expanded}
@@ -466,7 +432,11 @@ function OutputReader({
               scrollWithHorizontalArrow(event);
             scrollReaderWithForeignSelection(event, "both", "nearest");
           }
-          if (expanded && isFindShortcut(event)) {
+          if (
+            expanded &&
+            !event.defaultPrevented &&
+            isFindKey(event.nativeEvent)
+          ) {
             event.preventDefault();
             event.stopPropagation();
             setView(openFind);
@@ -483,6 +453,7 @@ function OutputReader({
         }
         style={{
           ...sourceText,
+          position: "relative",
           minHeight: 0,
           display: "flex",
           flexDirection: "column",
@@ -496,6 +467,33 @@ function OutputReader({
           paddingBlockEnd: expanded ? undefined : frameInset,
         }}
       >
+        {finding && (
+          <div style={findPlace}>
+            <FindBar
+              inputRef={search}
+              labels={{
+                find: t("output.field"),
+                previous: t("find.previous"),
+                next: t("find.next"),
+                close: t("find.close"),
+              }}
+              query={query}
+              current={matches.length ? (view.match % matches.length) + 1 : 0}
+              total={matches.length}
+              onQueryChange={(query) =>
+                setView({ mode: "finding", query, match: 0 })
+              }
+              onMove={(direction) => {
+                const step = direction === "next" ? 1 : matches.length - 1;
+                setView({
+                  ...view,
+                  match: (view.match + step) % matches.length,
+                });
+              }}
+              onClose={closeFind}
+            />
+          </div>
+        )}
         {expanded ? (
           <ReadingList
             ref={reader}

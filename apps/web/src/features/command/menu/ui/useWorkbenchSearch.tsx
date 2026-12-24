@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useId, useMemo, useSyncExternalStore } from "react";
-import { formatClock, formatDay, formatRelative, vocab } from "@flame/ui";
+import { FileIcon, FileName, formatClock, formatDay, formatRelative, vocab } from "@flame/ui";
 import { color, leading, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
@@ -23,13 +22,14 @@ import {
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useProjects } from "@/features/projects/public/projects";
 import { openWorkspaceFile } from "@/features/workspace/public/navigation";
-import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
+import { useWorkspaceFileSearch } from "@/features/workspace/public/queries";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { failureMessage } from "@/lib/diagnostics";
-import { splitFilePath } from "@/lib/path";
 
-const FILE_LIMIT = 12;
+// More are asked for than are shown, so a longer query narrows them before it is answered.
+const FILE_MATCHES = 60;
+const FILE_ROWS = 12;
 const RECENT_SESSIONS = 5;
 const styles = stylex.create({
   notice: {
@@ -91,17 +91,12 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     );
     return workbenchSessionCatalog(matches, projects.data ?? [], t);
   }, [searchSessions, sessions.data, projects.data, hiddenSessions, showRecents, t]);
-  const [settledQuery] = useDebouncedValue(term, { wait: 160 });
-  const fileScope = open && available && workspaceId && term;
-  const fileQuery =
-    fileScope && term === settledQuery
-      ? { workspaceId, recursive: true, nameQuery: term, limit: FILE_LIMIT }
-      : undefined;
-  const files = useWorkspaceListFiles(fileQuery);
-  const filePage = fileQuery ? files.data : undefined;
-  const searchingFiles = Boolean(fileScope && (!fileQuery || files.isPending));
-  const searchingSessions = open && available && sessions.isPending;
-  const pending = searchingSessions || searchingFiles;
+  const files = useWorkspaceFileSearch(
+    workspaceId,
+    open && available && workspaceId && term ? term : undefined,
+    FILE_MATCHES,
+  );
+  const pending = (open && available && sessions.isPending) || files.isPending;
 
   const currentRuntime = () =>
     generation !== null &&
@@ -177,27 +172,24 @@ export function useWorkbenchSearch(open: boolean, query: string) {
         };
       })
     : [];
-  const fileItems = (filePage?.items ?? []).map(({ name, path }) => ({
+  const found = files.entries?.filter(({ kind }) => kind !== "directory").slice(0, FILE_ROWS);
+  const fileItems = (found ?? []).map(({ path }) => ({
     key: `file:${path}`,
     onSelect: (origin?: HTMLElement) => void openFile(path, origin),
     children: (
-      <span {...stylex.props(styles.row)}>
-        <bdi {...stylex.props(styles.title)}>{name}</bdi>
-        <bdi title={path} {...stylex.props(styles.detail, type.uiXs, vocab.truncate)}>
-          {splitFilePath(path).directory || t("composer.mention.root")}
-        </bdi>
-      </span>
+      <>
+        <FileIcon path={path} />
+        <FileName path={path} />
+      </>
     ),
   }));
   const outcomes = !available
     ? t("runtime.connection.unavailable")
     : sessions.isError
       ? t("workbenchSearch.sessionsFailed")
-      : fileQuery && files.isError
+      : files.error
         ? t("workbenchSearch.filesFailed")
-        : filePage?.next || filePage?.budgetExhausted
-          ? t("workbenchSearch.partialFiles")
-          : undefined;
+        : undefined;
 
   return {
     descriptionId,

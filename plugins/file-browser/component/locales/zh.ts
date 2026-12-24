@@ -1,5 +1,9 @@
 export const zh = {
   title: "文件",
+  filter: "筛选文件",
+  results: "匹配的文件",
+  noMatch: "没有匹配的文件",
+  searchFailed: "无法查找文件",
   more: "加载更多文件",
   empty: "没有文件",
   refreshFailed: "文件刷新失败",

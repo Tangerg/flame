@@ -5,7 +5,6 @@ import { use, useEffect, useId, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
-import { Kbd } from "@/ui/index";
 import { vocab, Dropdown, Spinner, Tooltip } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
 import { color, motion, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
@@ -36,14 +35,6 @@ const addMenu = stylex.create({
   // The menu returns focus to the editor on unmount. An animated exit can swallow the next keys.
   popup: {
     animationName: { default: null, ":is([data-ending-style])": "none" },
-  },
-  line: {
-    display: "flex",
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.s4,
-    minWidth: 0,
   },
   notes: {
     display: "grid",
@@ -143,30 +134,22 @@ function AddToMessageMenu() {
               <span {...stylex.props(vocab.truncate)}>{t("composer.attachImage")}</span>
             </Dropdown.Item>
             <Dropdown.Item
+              shortcut="@"
               onClick={() => {
                 finishInsertion.current = composerAccess.captureInsertion({ kind: "file" });
               }}
             >
               <Icon name="file-search" size="md" />
-              <span {...stylex.props(addMenu.line)}>
-                <span {...stylex.props(vocab.truncate)}>{t("composer.add.file")}</span>
-                <Kbd variant="inline" aria-hidden="true">
-                  @
-                </Kbd>
-              </span>
+              <span {...stylex.props(vocab.truncate)}>{t("composer.add.file")}</span>
             </Dropdown.Item>
             <Dropdown.Item
+              shortcut="/"
               disabled={!canStartCommand}
               aria-describedby={canStartCommand ? undefined : commandNoteId}
               onClick={() => startCommand()}
             >
               <Icon name="command" size="md" />
-              <span {...stylex.props(addMenu.line)}>
-                <span {...stylex.props(vocab.truncate)}>{t("composer.add.command")}</span>
-                <Kbd variant="inline" aria-hidden="true">
-                  /
-                </Kbd>
-              </span>
+              <span {...stylex.props(vocab.truncate)}>{t("composer.add.command")}</span>
             </Dropdown.Item>
             {(!canAttach || !canStartCommand) && (
               <div {...stylex.props(addMenu.notes, typeStep.uiSm)}>

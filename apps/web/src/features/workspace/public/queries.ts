@@ -8,6 +8,7 @@ export {
   useWorkspaceCheckout,
   useWorkspaceDirectory,
   useWorkspaceFileChanges,
+  useWorkspaceFileSearch,
   useWorkspaceListFiles,
   useWorkspaceFolders,
 } from "@/features/workspace/application/workspaceQueries";

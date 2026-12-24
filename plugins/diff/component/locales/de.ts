@@ -1,6 +1,7 @@
 export const de: Record<string, string> = {
   "panel.title": "Änderungen",
   more: "Mehr",
+  find: "Suchen",
   wrap: "Zeilen umbrechen",
   empty: "Keine Änderungen",
   "mode.label": "Vergleichen",

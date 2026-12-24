@@ -1,5 +1,9 @@
 export const ko = {
   title: "파일",
+  filter: "파일 필터링",
+  results: "일치하는 파일",
+  noMatch: "일치하는 파일이 없습니다",
+  searchFailed: "파일을 검색할 수 없습니다",
   more: "파일 더 불러오기",
   empty: "파일 없음",
   refreshFailed: "파일을 새로 고칠 수 없습니다",

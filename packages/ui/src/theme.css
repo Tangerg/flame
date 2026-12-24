@@ -189,6 +189,7 @@
     var(--foreground) 30%
   );
   --accent-soft-hover: color-mix(in oklab, var(--accent) 20%, transparent);
+  --accent-match: color-mix(in oklab, var(--accent) 28%, transparent);
 
   --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
   --danger-soft-foreground: color-mix(
@@ -389,6 +390,7 @@
     var(--foreground) 30%
   );
   --accent-soft-hover: color-mix(in oklab, var(--accent) 16%, transparent);
+  --accent-match: color-mix(in oklab, var(--accent) 36%, transparent);
 
   --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
   --danger-soft-foreground: color-mix(

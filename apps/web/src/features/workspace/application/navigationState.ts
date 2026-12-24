@@ -1,5 +1,3 @@
-import { type FileQuote } from "@/features/workspace/public/fileReference";
-
 export interface DockTabPosition {
   position: number;
   total: number;
@@ -7,13 +5,17 @@ export interface DockTabPosition {
 
 export interface WorkspaceFileIntent {
   readonly path: string;
+  /** The line to go to, counted from 1, or 0 for the start of the file. */
   readonly line: number;
+  /** The last of the lines the file is opened for. */
+  readonly endLine?: number;
   readonly expectedSha256?: string;
 }
 
 interface WorkspaceFileOpen {
   origin?: HTMLElement;
   restoreOrigin?: () => boolean;
+  endLine?: number;
   expectedSha256?: string;
   folderVisitId?: string;
 }
@@ -28,26 +30,19 @@ export interface WorkspaceFolderVisit {
 
 export type WorkspaceFileMode = "source" | "rendered";
 
-export interface WorkspaceFileLineWindow {
-  readonly startLine: number;
-  readonly endLine: number;
-  readonly fromEnd?: boolean;
-}
-
-interface WorkspaceFileScrollPosition {
-  readonly version: FileQuote;
-  readonly startLine: number;
-  readonly endLine: number;
-  readonly mode: WorkspaceFileMode;
-  readonly top: number;
+/** Where reading stopped. The reader records it without publishing every scroll. */
+export interface WorkspaceFilePlace {
+  /** Only the reader that recorded the anchor can return to it. */
+  source?: { readonly firstLine: number; readonly anchor: unknown };
+  rendered?: number;
 }
 
 export interface WorkspaceFileViewer {
   readonly intent: WorkspaceFileIntent;
   readonly mode?: WorkspaceFileMode;
-  readonly page?: WorkspaceFileLineWindow;
-  // The active reader records scroll without publishing or persisting each event.
-  readonly scroll: { current: WorkspaceFileScrollPosition | null };
+  /** The line the text starts at when one read cannot hold the whole file. */
+  readonly from?: number;
+  readonly place: WorkspaceFilePlace;
 }
 
 export interface WorkspaceFileReader {

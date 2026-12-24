@@ -78,11 +78,11 @@ type FileListCoverage struct {
 }
 
 type DirectoryListPlan struct {
-	NameQuery, Glob, Revision string
-	Path                      string
-	IncludeIgnored            bool
-	Limit                     int
-	After                     *DirectoryPosition
+	NameQuery            NameQuery
+	Path, Glob, Revision string
+	IncludeIgnored       bool
+	Limit                int
+	After                *DirectoryPosition
 }
 
 type DirectoryPosition struct {
@@ -203,7 +203,7 @@ func (f *Files) listDirectory(ctx context.Context, root session.Workspace, path 
 	if err != nil {
 		return FilePage{}, fmt.Errorf("%w: %w", ErrPageCursor, err)
 	}
-	plan := DirectoryListPlan{Path: path, NameQuery: input.NameQuery, Glob: input.Glob, Revision: input.Revision, IncludeIgnored: input.IncludeIgnored, Limit: input.Limit}
+	plan := DirectoryListPlan{Path: path, NameQuery: NewNameQuery(input.NameQuery), Glob: input.Glob, Revision: input.Revision, IncludeIgnored: input.IncludeIgnored, Limit: input.Limit}
 	if len(anchor) > 0 {
 		if len(anchor) != 3 || anchor[2] == "" {
 			return FilePage{}, ErrPageCursor

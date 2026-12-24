@@ -64,6 +64,8 @@ export interface ReviewReader {
   /** Goes to where a file starts at once, unless that is in view. */
   showStart(path: string): void;
   focus(): void;
+  /** Opens a search of the text in the review. */
+  find?(): void;
   position(): ReviewPosition | undefined;
 }
 

@@ -4,7 +4,6 @@ import { type Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { type FlameClient } from "@flame/runtime-client";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
-import { type RuntimeStream } from "@/features/connection/public/services";
 import {
   WORKSPACE_CHECKOUT_KEY,
   WORKSPACE_FOLDERS_KEY,
@@ -12,6 +11,7 @@ import {
   WORKSPACE_LIST_FILES_KEY,
   WORKSPACE_READ_FILE_KEY,
   type WorkspaceCheckoutQuery,
+  type WorkspaceFileContent,
   type WorkspaceFileChangesQuery,
   type WorkspaceListFilesQuery,
   type WorkspaceReadFileQuery,
@@ -20,7 +20,6 @@ import {
 export function registerWorkspaceDataProviders(
   ctx: Contributor,
   runtimeClient: () => FlameClient,
-  connectionGeneration: RuntimeStream["connectionGeneration"],
 ): void {
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FOLDERS_KEY,
@@ -82,23 +81,17 @@ export function registerWorkspaceDataProviders(
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_READ_FILE_KEY,
-    fetcher: async (params, signal) => {
-      const { workspaceId, cwd, ...query } = requiredParams<WorkspaceReadFileQuery>(
+    fetcher: async (params, signal): Promise<WorkspaceFileContent> => {
+      const { workspaceId, cwd, path, startLine } = requiredParams<WorkspaceReadFileQuery>(
         WORKSPACE_READ_FILE_KEY,
         params,
       );
-      const connection = connectionGeneration();
-      const client = runtimeClient();
-      const { startLine: firstLine, endLine } = query;
-      const lineCount = endLine === undefined ? undefined : endLine - (firstLine ?? 1) + 1;
-      const read = await client.files.read(
+      const read = await runtimeClient().files.read(
         {
           workspaceId,
-          path: workspaceFilePath(cwd, query.path),
+          path: workspaceFilePath(cwd, path),
           mode: "text",
-          firstLine,
-          lineCount,
-          // Ask for the advertised maximum so a single legal line fits.
+          firstLine: startLine,
           byteLimit: Number.MAX_SAFE_INTEGER,
         },
         signal,
@@ -106,18 +99,16 @@ export function registerWorkspaceDataProviders(
       if (read.text === undefined || read.firstLine === undefined || read.lastLine === undefined) {
         throw new Error("workspace file read omitted its served line window");
       }
-      const path = cwd ? absoluteWorkspacePath(cwd, read.path) : read.path;
       return {
-        file: {
-          source: { workspaceId, path: read.path, version: read.version },
-          version: { path, sha256: read.sha256 },
-          content: read.text,
-          startLine: read.firstLine,
-          endLine: read.lastLine,
-          truncated: read.truncated,
-          moreAfter: BigInt(read.range.end) < BigInt(read.bytes),
+        source: { workspaceId, path: read.path, version: read.version },
+        version: {
+          path: cwd ? absoluteWorkspacePath(cwd, read.path) : read.path,
+          sha256: read.sha256,
         },
-        connection,
+        content: read.text,
+        startLine: read.firstLine,
+        endLine: read.lastLine,
+        moreAfter: BigInt(read.range.end) < BigInt(read.bytes),
       };
     },
   });

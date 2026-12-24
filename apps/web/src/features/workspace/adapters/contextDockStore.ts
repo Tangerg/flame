@@ -22,6 +22,7 @@ const persistedReaderSchema = z.object({
   pinned: z.boolean(),
   path: z.string(),
   line: z.number().int().nonnegative(),
+  endLine: z.number().int().positive().optional(),
   mode: z.enum(["source", "rendered"]).optional(),
 });
 
@@ -227,10 +228,10 @@ export function createContextDockStore() {
         lastViewId: scope.lastViewId,
         dockOpen: scope.dockOpen,
         fileFocus: { path: scope.fileFocus.path, revision: scope.fileFocus.revision.toString() },
-        fileReaders: [...scope.fileReaders].map(([id, { pinned, viewer }]) => [
-          id,
-          { path: viewer.intent.path, line: viewer.intent.line, mode: viewer.mode, pinned },
-        ]),
+        fileReaders: [...scope.fileReaders].map(([id, { pinned, viewer }]) => {
+          const { path, line, endLine } = viewer.intent;
+          return [id, { path, line, endLine, mode: viewer.mode, pinned }];
+        }),
         memory: {
           ...scope.memory,
           expandedDirs: [...scope.memory.expandedDirs],
@@ -248,9 +249,9 @@ export function createContextDockStore() {
       lastViewId: scope.lastViewId,
       dockOpen: scope.dockOpen,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
-      fileReaders: new Map(scope.fileReaders.map(([id, { path, line, mode, pinned }]) => [
+      fileReaders: new Map(scope.fileReaders.map(([id, { mode, pinned, ...intent }]) => [
         id,
-        { pinned, viewer: { intent: { path, line }, mode, scroll: { current: null } } },
+        { pinned, viewer: { intent, mode, place: {} } },
       ])),
       memory: scope.memory,
     };

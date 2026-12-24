@@ -61,6 +61,12 @@ function returnSourcePresented(
   );
 }
 
+function staysBesideFile(active: Element | null): boolean {
+  return Boolean(
+    active?.closest(`[${fileBrowserCompanionAttribute}]`) && !isConcealed(active),
+  );
+}
+
 export function useInspectionFocus({
   conversationKey,
   inspection,
@@ -196,6 +202,7 @@ export function useInspectionFocus({
     const target = openingLauncher ? (launcherRef.current ?? material) : material;
     const doc = target.ownerDocument;
     const active = doc.activeElement;
+    if (staysBesideFile(active)) return;
     if (active === inspection.activeElement || active === doc.body) {
       target.focus({ preventScroll: true });
     }
@@ -281,7 +288,7 @@ export function useInspectionFocus({
       settingsReturning.restore()
     )
       return;
-    if (active?.closest(`[${fileBrowserCompanionAttribute}]`) && !isConcealed(active)) return;
+    if (staysBesideFile(active)) return;
     // A presentation change hides owned content before WebKit settles focus:
     // Settings covers the workspace, including the header outside the two panes.
     // Other full-pane routes hide the conversation and the Dock's chrome, which a

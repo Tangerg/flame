@@ -1,6 +1,7 @@
 export const es: Record<string, string> = {
   "panel.title": "Cambios",
   more: "Más",
+  find: "Buscar",
   wrap: "Ajustar líneas",
   empty: "No hay cambios",
   "mode.label": "Comparar",

@@ -1,5 +1,9 @@
 export const ja = {
   title: "ファイル",
+  filter: "ファイルを絞り込む",
+  results: "一致するファイル",
+  noMatch: "一致するファイルはありません",
+  searchFailed: "ファイルを検索できませんでした",
   more: "ファイルをさらに読み込む",
   empty: "ファイルはありません",
   refreshFailed: "ファイルを更新できませんでした",

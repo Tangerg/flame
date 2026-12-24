@@ -99,6 +99,8 @@ const styles = stylex.create({
 
 export const FLOATING_LAYER = [styles.layer];
 
+export const FLOATING_FACE = styles.face;
+
 export const FLOATING_PANEL = [
   styles.face,
   styles.motion,

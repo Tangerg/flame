@@ -1,4 +1,3 @@
-import { ChevronDown, ChevronUp, X } from "@flame/icons/react";
 import {
   useTranslator,
   type ClientCommandInput,
@@ -6,15 +5,7 @@ import {
   type SessionComponentProps,
   type TranscriptSearchInput,
 } from "@flame/component-sdk";
-import {
-  isConcealed,
-  isImeKey,
-  Button,
-  Tooltip,
-  Icon,
-  SearchField,
-} from "@flame/ui";
-import { color, font, fontSize, space } from "@flame/ui/tokens.stylex";
+import { FindBar, isConcealed } from "@flame/ui";
 import {
   useEffect,
   useEffectEvent,
@@ -23,8 +14,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
-  type KeyboardEvent,
 } from "react";
 import { catalogs } from "./catalogs";
 import {
@@ -33,36 +22,6 @@ import {
   type MessageMatch,
 } from "./messageRanges";
 import { SearchHighlights } from "./searchHighlights";
-
-const styles = {
-  bar: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: space.s1,
-    minWidth: 0,
-    flexShrink: 0,
-    paddingBlock: space.s1_5,
-  },
-  field: { flex: "1 1 10rem", minWidth: 0 },
-  actions: {
-    display: "flex",
-    alignItems: "center",
-    gap: space.s1,
-    marginInlineStart: "auto",
-  },
-  count: {
-    // Reserve the digits independently of padding so stepping through 1…999 keeps the field still.
-    boxSizing: "content-box",
-    minInlineSize: "9ch",
-    textAlign: "end",
-    paddingInline: space.s1_5,
-    whiteSpace: "nowrap",
-    color: color.foregroundFaint,
-    fontSize: fontSize.uiSm,
-    fontFamily: font.mono,
-  },
-} satisfies Record<string, CSSProperties>;
 
 export function ConversationSearch(
   props: SessionComponentProps<TranscriptSearchInput>,
@@ -140,7 +99,7 @@ function Search({
     () =>
       registerCommand({
         id: "find",
-        label: t("command"),
+        label: t("find"),
         combo: "Mod+F",
         run(invocation) {
           if (invocation.sessionId === sessionId)
@@ -339,87 +298,31 @@ function Search({
     present(matches[nextIndex]?.range);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    } else if (event.key === "Enter" && event.target === inputRef.current) {
-      event.preventDefault();
-      move(event.shiftKey ? -1 : 1);
-    }
-  };
-
   if (!open) return null;
 
   const { query, matches, activeIndex } = search;
   const total = matches.length;
 
   return (
-    <div
-      ref={barRef}
-      role="search"
-      aria-label={t("label")}
-      onKeyDownCapture={onKeyDown}
-      style={styles.bar}
-    >
+    <>
       <style>{highlights.stylesheet()}</style>
-      <SearchField
-        ref={inputRef}
-        aria-label={t("label")}
-        placeholder={t("placeholder")}
-        variant="secondary"
-        value={query}
-        onValueChange={changeQuery}
-        style={styles.field}
+      <FindBar
+        ref={barRef}
+        inputRef={inputRef}
+        labels={{
+          find: t("find"),
+          previous: t("previous"),
+          next: t("next"),
+          close: reader.closeLabel,
+        }}
+        query={query}
+        onQueryChange={changeQuery}
+        current={total > 0 ? activeIndex + 1 : 0}
+        total={total}
+        onMove={(direction) => move(direction === "next" ? 1 : -1)}
+        onClose={close}
       />
-      <div style={styles.actions}>
-        <span role="status" style={styles.count}>
-          {total > 0 ? `${activeIndex + 1} / ${total}` : query ? "0 / 0" : ""}
-        </span>
-        <Tooltip>
-          <Button
-            aria-label={t("prev")}
-            disabled={total === 0}
-            focusableWhenDisabled
-            onClick={() => move(-1)}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon glyph={ChevronUp} />
-          </Button>
-          <Tooltip.Content>{`${t("prev")} (⇧⏎)`}</Tooltip.Content>
-        </Tooltip>
-        <Tooltip>
-          <Button
-            aria-label={t("next")}
-            disabled={total === 0}
-            focusableWhenDisabled
-            onClick={() => move(1)}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon glyph={ChevronDown} />
-          </Button>
-          <Tooltip.Content>{`${t("next")} (⏎)`}</Tooltip.Content>
-        </Tooltip>
-        <Tooltip>
-          <Button
-            aria-label={reader.closeLabel}
-            onClick={close}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon glyph={X} />
-          </Button>
-          <Tooltip.Content>{`${reader.closeLabel} (Esc)`}</Tooltip.Content>
-        </Tooltip>
-      </div>
-    </div>
+    </>
   );
 }
 

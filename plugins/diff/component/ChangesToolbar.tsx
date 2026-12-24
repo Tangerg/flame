@@ -8,6 +8,7 @@ import {
   Fold,
   Refresh,
   Terminal,
+  TextSearch,
   UnfoldVertical,
   WrapText,
 } from "@flame/icons/react";
@@ -16,6 +17,7 @@ import {
   Button,
   DiffStat,
   Dropdown,
+  findKeyLabel,
   Icon,
   Label,
   ReviewJump,
@@ -54,6 +56,7 @@ export function ChangesToolbar({
   accepted,
   files,
   onJump,
+  onFind,
   split,
   onSplit,
   refreshing,
@@ -69,6 +72,7 @@ export function ChangesToolbar({
   /** The files on the page, which stay there while another comparison is read. */
   files: readonly ReviewFile[];
   onJump(path: string): void;
+  onFind(): void;
   split: boolean;
   onSplit(split: boolean): void;
   refreshing: boolean;
@@ -132,9 +136,14 @@ export function ChangesToolbar({
             </Tooltip.Button>
             <Dropdown.Popover placement="bottom end" offset={6}>
               <Dropdown.Menu aria-label={t("more")}>
-                <Dropdown.Item onClick={onRefresh}>
-                  {command(Refresh, t("common.refresh"))}
-                </Dropdown.Item>
+                {reading && (
+                  <Dropdown.Item
+                    shortcut={findKeyLabel()}
+                    onAfterClose={onFind}
+                  >
+                    {command(TextSearch, t("find"))}
+                  </Dropdown.Item>
+                )}
                 <Dropdown.Section
                   selectionMode="multiple"
                   selectedKeys={wrapped ? ["wrap"] : []}
@@ -161,27 +170,28 @@ export function ChangesToolbar({
                     </Dropdown.Item>
                   </Dropdown.Section>
                 )}
-                {(accepted?.patch || openTerminal) && (
-                  <Dropdown.Section>
-                    {accepted?.patch && (
-                      <Dropdown.Item onClick={() => void copyPatch()}>
-                        {command(
-                          Copy,
-                          t(
-                            accepted.patches.size < accepted.files.length
-                              ? "patch.copyText"
-                              : "patch.copy",
-                          ),
-                        )}
-                      </Dropdown.Item>
-                    )}
-                    {openTerminal && (
-                      <Dropdown.Item onClick={openTerminal}>
-                        {command(Terminal, t("terminal.open"))}
-                      </Dropdown.Item>
-                    )}
-                  </Dropdown.Section>
-                )}
+                <Dropdown.Section>
+                  {accepted?.patch && (
+                    <Dropdown.Item onClick={() => void copyPatch()}>
+                      {command(
+                        Copy,
+                        t(
+                          accepted.patches.size < accepted.files.length
+                            ? "patch.copyText"
+                            : "patch.copy",
+                        ),
+                      )}
+                    </Dropdown.Item>
+                  )}
+                  {openTerminal && (
+                    <Dropdown.Item onClick={openTerminal}>
+                      {command(Terminal, t("terminal.open"))}
+                    </Dropdown.Item>
+                  )}
+                  <Dropdown.Item onClick={onRefresh}>
+                    {command(Refresh, t("common.refresh"))}
+                  </Dropdown.Item>
+                </Dropdown.Section>
               </Dropdown.Menu>
             </Dropdown.Popover>
           </Dropdown>

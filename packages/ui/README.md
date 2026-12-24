@@ -78,6 +78,8 @@ promise settles.
 | Choose a value | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more | Options, selection and validation |
 | Turn independent options on or off | `Switch`, or `ToggleButtonGroup` for a compact set | Each option's state |
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
+| Find a file by its name | `FileFilter` around the files it looks through | Query, results and what stands in for them |
+| Find text on a page | `FindBar`, floating over the page's top corner | Matches, the one that is shown and where focus returns |
 | Adjust a quantity | `NumberField`, or `Slider` when the position says more than the figure | Bounds, precision and names for the step buttons |
 | Write what is often the same | `SuggestField`, or `TimeField` for a time of day | The texts to offer |
 | Take a file from the disk | `FileField` | Accepted types, checks on the file and wording |
@@ -273,6 +275,8 @@ trigger disappears on activation.
 - Let the innermost overlay handle Escape. A tooltip explains a control.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.
+- Give a `Dropdown.Item` its key in `shortcut`. A command that moves focus runs
+  in `onAfterClose`, once the menu has let go of it.
 - Use `Tooltip.Button` for a short action hint. It shares the button's
   accessible name by default. Pass the current shortcut when available.
   Scope `Tooltip.Provider` to neighboring controls so moving between them

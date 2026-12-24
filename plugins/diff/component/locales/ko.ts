@@ -1,6 +1,7 @@
 export const ko: Record<string, string> = {
   "panel.title": "변경 사항",
   more: "더 보기",
+  find: "찾기",
   wrap: "줄 바꿈",
   empty: "변경 사항이 없습니다",
   "mode.label": "비교 대상",

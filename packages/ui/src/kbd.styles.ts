@@ -14,15 +14,16 @@ const styles = stylex.create({
   base: {
     "@layer components": {
       display: "inline-flex",
-      height: "1.5rem",
+      minWidth: "1.25rem",
+      height: "1.25rem",
       alignItems: "center",
-      borderRadius: "calc(var(--radius) * 1)",
+      justifyContent: "center",
+      borderRadius: "var(--shape-2xs)",
       backgroundColor: "var(--default)",
-      paddingInline: "0.5rem",
-      textAlign: "center",
+      paddingInline: "0.25rem",
       fontFamily: "var(--font-sans)",
-      fontSize: ".875rem",
-      lineHeight: "var(--control-line-height-sm)",
+      fontSize: "var(--fs-ui-sm)",
+      lineHeight: 1,
       fontWeight: 500,
       whiteSpace: "nowrap",
       color: "var(--muted)",
@@ -36,9 +37,14 @@ const styles = stylex.create({
       alignItems: "center",
     },
   },
+  // The keys alone, beside the words that say what they do.
   light: {
     "@layer components": {
+      minWidth: 0,
+      height: "auto",
+      paddingInline: 0,
       backgroundColor: "transparent",
+      fontSize: "var(--fs-ui-xs)",
     },
   },
 });

@@ -176,9 +176,9 @@ export function SessionActionsMenu({
       <ActionItems Menu={Menu} actions={actions} disabled={!available} />
       <Separator />
       <Menu.SubmenuTrigger>
-        <Menu.Item textValue={t("session.identity.copyDetails")}>
+        <Menu.Item textValue={t("common.copy")}>
           <Icon name="copy" />
-          <Label>{t("session.identity.copyDetails")}</Label>
+          <Label>{t("common.copy")}</Label>
           <Menu.SubmenuIndicator />
         </Menu.Item>
         <Menu.Popover placement="right top">

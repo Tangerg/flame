@@ -1,6 +1,7 @@
 export const zhTW: Record<string, string> = {
   "panel.title": "變更",
   more: "更多",
+  find: "尋找",
   wrap: "自動換行",
   empty: "沒有變更",
   "mode.label": "比較範圍",

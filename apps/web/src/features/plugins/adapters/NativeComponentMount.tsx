@@ -144,6 +144,7 @@ function ownedInput(
               open: workspaceFiles.open,
               ...(runtime.files && {
                 useDirectory: workspaceFiles.useDirectory,
+                useSearch: workspaceFiles.useSearch,
                 useNavigation: workspaceFiles.useNavigation,
                 setExpandedDirs: workspaceFiles.setExpandedDirs,
                 reveal: workspaceFiles.reveal,

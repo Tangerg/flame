@@ -1,5 +1,9 @@
 export const es = {
   title: "Archivos",
+  filter: "Filtrar archivos",
+  results: "Archivos encontrados",
+  noMatch: "Ningún archivo coincide",
+  searchFailed: "No se pudieron buscar los archivos",
   more: "Cargar más archivos",
   empty: "No hay archivos",
   refreshFailed: "No se pudieron actualizar los archivos",

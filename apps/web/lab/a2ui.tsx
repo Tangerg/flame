@@ -39,7 +39,7 @@ import {
 import { recordedImageTransport } from "./scenarios/genuiImages";
 import { createLabEnvironment } from "./environment";
 import { failureSelection } from "./selection";
-import { PierreFile } from "@/lib/highlight/PierreFile";
+import { PierreCode } from "@/lib/highlight/PierreCode";
 import { disposeOnHmr } from "@/lib/hmr";
 import "@flame/ui/styles.css";
 import "@/styles/globals.css";
@@ -316,7 +316,7 @@ function Fixture() {
         {probes.join("\n")}
       </output>
       <output data-submission aria-label="Captured submission" />
-      {code && <PierreFile source={'const exact = "9007199254740993";'} language="typescript" />}
+      {code && <PierreCode source={'const exact = "9007199254740993";'} language="typescript" />}
       <ContentVisibility visible={visible}>
         <Activity mode={visible ? "visible" : "hidden"}>
           <ReadingList

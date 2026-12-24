@@ -24,6 +24,13 @@ export const PIERRE_APPEARANCE = `:host {
   user-select: text;
 }`;
 
+export const FIND_APPEARANCE = `:host {
+  --diffs-bg-search-match-override: var(--accent-match);
+  --diffs-fg-search-match-override: var(--foreground);
+  --diffs-bg-search-match-current-override: var(--accent);
+  --diffs-fg-search-match-current-override: var(--accent-foreground);
+}`;
+
 // Rows end on whole pixels, so no seam shows between the fills of two of them.
 export const DIFF_APPEARANCE = `${PIERRE_APPEARANCE}
 :host {

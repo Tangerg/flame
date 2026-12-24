@@ -57,6 +57,7 @@ import {
 import type { FileKind } from "@flame/runtime-client/wire";
 import {
   FileIcon,
+  FileName,
   isImeKey,
   useContentVisible,
   Button,
@@ -64,10 +65,9 @@ import {
   MENU_SURFACE,
 } from "@flame/ui";
 import { FLOATING_PANEL } from "@flame/ui/floating-surface";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useComposer } from "@/features/composer/public/composer";
 import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent/public/session";
-import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
+import { useWorkspaceFileSearch } from "@/features/workspace/public/queries";
 import { workspaceViewOwnsInitialFocus } from "@/features/workspace/public/viewReloadFocus";
 import {
   useSlashCommandSuggestions,
@@ -84,7 +84,6 @@ import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { labelText, useT, type Label } from "@/lib/i18n/index";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import * as stylex from "@stylexjs/stylex";
-import { splitFilePath } from "@/lib/path";
 import { color, motion, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 
 import {
@@ -160,21 +159,15 @@ const styles = stylex.create({
     gap: space.s2,
     width: "100%",
     textAlign: "start",
-    padding: space.s2,
+    paddingBlock: space.s1_5,
+    paddingInline: space.s2,
     borderRadius: radius.menu,
     color: color.foreground,
     backgroundColor: "transparent",
     borderWidth: 0,
   },
-  fileOption: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
-    alignItems: "center",
-    rowGap: space.s0_5,
-  },
-  fileIcon: { gridRow: "span 2", color: color.muted },
+  fileOption: { alignItems: "center" },
   selected: { backgroundColor: surface.hover },
-  fileName: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   optionDescription: {
     minWidth: 0,
     overflow: "hidden",
@@ -193,6 +186,9 @@ const styles = stylex.create({
   },
 });
 const MENU_GAP = 4;
+// More are asked for than are shown, so a longer query narrows them before it is answered.
+const MENTION_MATCHES = 50;
+const MENTION_ROWS = 8;
 
 // Lexical uses this ID format for keyboard-driven aria-activedescendant.
 const optionId = (index: number) => `typeahead-item-${index}`;
@@ -378,34 +374,25 @@ function Suggestions() {
     };
   }, []);
   const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
-  const listing = useWorkspaceListFiles(
-    query !== null && kind === "file" && workspaceId !== undefined
-      ? { workspaceId, recursive: true, nameQuery: query, limit: 8 }
-      : undefined,
+  const files = useWorkspaceFileSearch(
+    workspaceId,
+    kind === "file" && query !== null ? query : undefined,
+    MENTION_MATCHES,
   );
-  // Prefix slash-separated paths so backslashes inside relative names stay literal.
-  const fileLocations = useMemo(
-    () =>
-      workspaceLabels(
-        (listing.data?.items ?? []).map(({ path }) => `/${splitFilePath(path).directory}`),
-      ),
-    [listing.data],
-  );
+  const mentions = useMemo(() => files.entries?.slice(0, MENTION_ROWS) ?? [], [files.entries]);
   const options = useMemo(
     () =>
       query === null
         ? []
         : kind === "file"
-          ? (listing.data?.items ?? []).map(
-              (entry) => new Candidate(entry.path, { kind: "file", type: entry.kind }),
-            )
+          ? mentions.map((entry) => new Candidate(entry.path, { kind: "file", type: entry.kind }))
           : commands
               .filter(({ command }) => command.toLowerCase().startsWith("/" + query.toLowerCase()))
               .map(
                 ({ command, description }) =>
                   new Candidate(command, { kind: "slash", description }),
               ),
-    [query, kind, listing.data, commands],
+    [query, kind, mentions, commands],
   );
   const renderMenu: MenuRenderFn<Candidate> = (
     anchor,
@@ -443,12 +430,10 @@ function Suggestions() {
                   )}
                 >
                   {option.source.kind === "file" ? (
-                    <FileOption
-                      path={option.label}
-                      type={option.source.type}
-                      locations={fileLocations}
-                      rootLabel={t("composer.mention.root")}
-                    />
+                    <>
+                      <FileIcon path={option.label} type={option.source.type} />
+                      <FileName path={option.label} />
+                    </>
                   ) : (
                     <>
                       <span>{option.label}</span>
@@ -466,16 +451,16 @@ function Suggestions() {
               <div role="status" {...stylex.props(styles.feedback)}>
                 {workspaceId === undefined ? (
                   t("composer.mention.status.no-workspace")
-                ) : listing.isPending ? (
+                ) : files.isPending ? (
                   t("common.loading")
-                ) : listing.isError ? (
+                ) : files.error ? (
                   <>
-                    <span>{listing.error.message}</span>
+                    <span>{files.error.message}</span>
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => {
-                        void listing.refetch();
+                        void files.refetch();
                         editor.focus();
                       }}
                     >
@@ -528,37 +513,6 @@ function Suggestions() {
     />
   );
 }
-function FileOption({
-  path,
-  type,
-  locations,
-  rootLabel,
-}: {
-  path: string;
-  type: FileKind;
-  locations: ReadonlyMap<string, string>;
-  rootLabel: string;
-}) {
-  const { directory, name } = splitFilePath(path);
-  const location = directory
-    ? (locations.get(`/${directory}`) ?? directory).replace(/^\//, "")
-    : rootLabel;
-  return (
-    <>
-      <FileIcon path={path} type={type} size="lg" {...stylex.props(styles.fileIcon)} />
-      <span dir="auto" {...stylex.props(styles.fileName)}>
-        {name}
-      </span>
-      <span
-        dir={directory ? "ltr" : undefined}
-        {...stylex.props(styles.optionDescription, typeStep.uiXs)}
-      >
-        {location}
-      </span>
-    </>
-  );
-}
-
 function $pointStillExists(point: PointType): boolean {
   const node = $getNodeByKey(point.key);
   if (!node?.isAttached()) return false;

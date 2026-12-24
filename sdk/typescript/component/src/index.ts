@@ -126,8 +126,18 @@ export interface BrowserPreview {
   perform(action: "navigate" | "find", value: string): Promise<void>;
 }
 
+export interface WorkspaceFileSearch {
+  /** The best match first. The last answer stays until the next one is here. */
+  readonly paths?: readonly string[];
+  readonly isPending: boolean;
+  readonly error: unknown;
+  refetch(): Promise<unknown>;
+}
+
 export interface CapturedWorkspaceFiles {
   useDirectory(path: string, visible: boolean): WorkspaceDirectory;
+  // Finds the files whose path has every word of the query.
+  useSearch(query: string): WorkspaceFileSearch;
   useChanges(): readonly Readonly<FileChange>[] | undefined;
   refreshChanges(): void;
   useNavigation(): {

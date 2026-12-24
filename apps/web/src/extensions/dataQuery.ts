@@ -1,7 +1,10 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo, useSyncExternalStore } from "react";
-import { type Query, type QueryCache, type UseQueryResult } from "@tanstack/react-query";
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useInfiniteQuery,
+  useQuery,
+  type Query,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { contributionsTo } from "@/extensions/kernel";
@@ -29,7 +32,7 @@ function trackProviders(): void {
       const key = query.queryKey[0];
       return typeof key === "string" && previous.get(key) !== current.get(key);
     };
-    // Reset cancels in-flight reads and clears data held by continuous placeholders.
+    // Reset cancels in-flight reads.
     void queryClient.resetQueries({ predicate: changed });
     queryClient.removeQueries({
       predicate: (query) => {
@@ -67,14 +70,6 @@ export function useDataQuery<T>(key: string, enabled: boolean): UseQueryResult<T
   });
 }
 
-interface ParameterizedQueryOptions<P> {
-  staleTime?: number;
-  // Keep the prior value across a key change the predicate deems continuous (a
-  // widened window of the same file), so the view holds its content and scroll
-  // instead of flashing a loading state.
-  keepWhenContinuous?: (previous: P, next: P) => boolean;
-}
-
 function parameterizedQuery<P, T>(key: string, params: P | undefined) {
   return queryOptions({
     queryKey: [key, params],
@@ -88,77 +83,27 @@ export function fetchParameterizedData<P, T>(key: string, params: P): Promise<T>
   return queryClient.fetchQuery(parameterizedQuery<P, T>(key, params));
 }
 
-function useQueryCacheState<T>(cache: QueryCache, queryHash: string | undefined) {
-  const readState = useMemo(
-    () => ({
-      subscribe: (onChange: () => void) => {
-        if (queryHash === undefined) return () => undefined;
-        return cache.subscribe((event) => {
-          if (event.query.queryHash === queryHash) onChange();
-        });
-      },
-      getSnapshot: () => (queryHash === undefined ? undefined : cache.get<T>(queryHash)?.state),
-    }),
-    [cache, queryHash],
-  );
-  return useSyncExternalStore(readState.subscribe, readState.getSnapshot);
-}
-
-export function useCachedParameterizedData<P, T>(
-  key: string,
-  params: P | undefined,
-): T | undefined {
-  const client = useQueryClient();
-  const query = parameterizedQuery<P, T>(key, params);
-  // Keep the entry from being collected without fetching it. The live cache still owns
-  // the data when a reset or removal retires the read.
-  useQuery({
-    ...query,
-    enabled: false,
-    subscribed: params !== undefined,
-    notifyOnChangeProps: [],
-  });
-  const queryHash = params === undefined ? undefined : client.defaultQueryOptions(query).queryHash;
-  return useQueryCacheState<T>(client.getQueryCache(), queryHash)?.data;
-}
-
 export function createParameterizedDataQuery<P, T>(
   key: string,
-  options?: ParameterizedQueryOptions<P>,
+  {
+    staleTime = STATIC_QUERY_OPTIONS.staleTime,
+    keepsLast,
+  }: {
+    staleTime?: number;
+    /** Whether the last answer may stand in until the next one is here. */
+    keepsLast?: (last: P, next: P) => boolean;
+  } = {},
 ): (params: P | undefined, subscribed?: boolean) => UseQueryResult<T> {
-  const keep = options?.keepWhenContinuous;
-  const useData = (query: ReturnType<typeof parameterizedQuery<P, T>>, subscribed: boolean) =>
+  return (params, subscribed = true) =>
     useQuery({
-      ...query,
+      ...parameterizedQuery<P, T>(key, params),
       subscribed,
-      staleTime: options?.staleTime ?? query.staleTime,
+      staleTime,
+      placeholderData: (data, query) => {
+        const last = query?.queryKey[1] as P | undefined;
+        return last && params && keepsLast?.(last, params) ? data : undefined;
+      },
     });
-  if (!keep)
-    return (params, subscribed = true) =>
-      useData(parameterizedQuery<P, T>(key, params), subscribed);
-  return (params, subscribed = true) => {
-    const client = useQueryClient();
-    const query = parameterizedQuery<P, T>(key, params);
-    const queryHash = client.defaultQueryOptions(query).queryHash;
-    const cache = client.getQueryCache();
-    // Observer placeholders can outlive a reset while effects are disconnected.
-    // Native cache state makes reconnection recompute continuity after reset or eviction.
-    useQueryCacheState<T>(cache, queryHash);
-    return useData(
-      queryOptions({
-        ...query,
-        placeholderData: (_previous, previousQuery) => {
-          if (!previousQuery) return undefined;
-          const prior = previousQuery.queryKey[1] as P | undefined;
-          // Observers can retain evicted Queries; continuity belongs to the current cache entry.
-          return prior !== undefined && params !== undefined && keep(prior, params)
-            ? cache.get<typeof _previous>(previousQuery.queryHash)?.state.data
-            : undefined;
-        },
-      }),
-      subscribed,
-    );
-  };
 }
 
 export function createPagedDataQuery<P extends { cursor?: string }, T extends { next?: string }>(

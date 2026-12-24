@@ -6,7 +6,7 @@ const styles = stylex.create({
       display: "flex",
       flexDirection: "column",
       alignItems: "flex-start",
-      gap: 0,
+      gap: "0.125rem",
     },
   },
 });

@@ -1,11 +1,16 @@
+import { useMemo } from "react";
 import type { CapturedWorkspaceFiles, ComponentContext } from "@flame/component-sdk";
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import {
   refreshWorkspaceFileChanges,
   useWorkspaceDirectory,
   useWorkspaceFileChanges,
+  useWorkspaceFileSearch,
 } from "@/features/workspace/public/queries";
 import { revealLocalPath, type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import { workspaceFilePath } from "@/lib/path";
+
+const SEARCH_LIMIT = 100;
 
 export function captureWorkspaceFiles(
   workspace: WorkspaceAccess,
@@ -37,6 +42,18 @@ export function captureWorkspaceFiles(
         refetch: () => query.refetch(),
       };
     },
+    useSearch(query: string) {
+      const { entries, ...search } = useWorkspaceFileSearch(
+        signal.aborted ? undefined : workspaceId,
+        query.trim() || undefined,
+        SEARCH_LIMIT,
+      );
+      const paths = useMemo(
+        () => entries?.filter(({ kind }) => kind !== "directory").map(({ path }) => path),
+        [entries],
+      );
+      return { paths, ...search };
+    },
     useChanges() {
       return useWorkspaceFileChanges(signal.aborted ? undefined : workspaceId);
     },
@@ -44,7 +61,13 @@ export function captureWorkspaceFiles(
       signal.throwIfAborted();
       void refreshWorkspaceFileChanges(workspaceId);
     },
-    useNavigation: () => workspace.navigation.useViewMemory(folderVisitId),
+    useNavigation() {
+      const { expandedDirs, lastFilePath } = workspace.navigation.useViewMemory(folderVisitId);
+      return {
+        expandedDirs,
+        lastFilePath: lastFilePath && workspaceFilePath(cwd, lastFilePath),
+      };
+    },
     setExpandedDirs(expandedDirs: readonly string[]) {
       signal.throwIfAborted();
       workspace.navigation.remember({ expandedDirs }, folderVisitId);

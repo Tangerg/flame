@@ -5,8 +5,8 @@ import { bundledLanguages } from "shiki/langs";
 import workerSource from "@pierre/diffs/worker/worker-portable.js?raw";
 import { CodeHighlightProvider, type CodeSourceProps } from "@flame/ui";
 import { localeToBcp47, useLocale, useT } from "@/lib/i18n";
-import { PierreFile } from "./PierreFile";
 import { CODE_RENDERING } from "./pierreAppearance";
+import { PierreCode } from "./PierreCode";
 import { PierreDiff } from "./PierreDiff";
 import { PierreReview } from "./PierreReview";
 
@@ -25,7 +25,7 @@ const poolOptions = {
 function HighlightedCodeSource({ language, ...props }: CodeSourceProps) {
   // A fence label can be arbitrary. Pierre expects a registered grammar ID.
   const grammar = Object.hasOwn(bundledLanguages, language) ? language : "text";
-  return <PierreFile presentation="code-block" language={grammar} {...props} />;
+  return <PierreCode {...props} language={grammar} />;
 }
 
 export function CodeHighlighting({ children }: { children: ReactNode }) {

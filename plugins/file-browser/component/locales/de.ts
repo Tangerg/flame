@@ -1,5 +1,9 @@
 export const de = {
   title: "Dateien",
+  filter: "Dateien filtern",
+  results: "Passende Dateien",
+  noMatch: "Keine passenden Dateien",
+  searchFailed: "Dateien konnten nicht durchsucht werden",
   more: "Weitere Dateien laden",
   empty: "Keine Dateien",
   refreshFailed: "Dateien konnten nicht aktualisiert werden",

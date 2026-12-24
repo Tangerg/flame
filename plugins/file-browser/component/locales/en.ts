@@ -1,5 +1,9 @@
 export const en = {
   title: "Files",
+  filter: "Filter files",
+  results: "Matching files",
+  noMatch: "No matching files",
+  searchFailed: "Couldn’t search files",
   more: "Load more files",
   empty: "No files",
   refreshFailed: "Couldn’t refresh files",

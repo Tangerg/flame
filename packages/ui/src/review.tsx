@@ -6,6 +6,7 @@ import { useCodeWrap } from "./code-block";
 import { DiffStat } from "./diff-stat";
 import { disclosureVariants } from "./disclosure.styles";
 import { FileIcon } from "./file-icon";
+import { splitPath } from "./file-name";
 import { useHeadingTag } from "./heading-level";
 import { Skeleton } from "./skeleton";
 import {
@@ -134,8 +135,8 @@ const styles = stylex.create({
   },
   file: { flexShrink: 0, maxWidth: "100%", fontWeight: weight.medium },
   doneFile: { fontWeight: weight.regular, color: color.muted },
-  // The directory gives way first and keeps its end, the part nearest the file.
-  directory: {
+  // The folder gives way first and keeps its end, the part nearest the file.
+  folder: {
     flexShrink: 1000,
     minWidth: 0,
     color: color.muted,
@@ -157,7 +158,7 @@ const styles = stylex.create({
   },
   held: { maxWidth: "none", marginInlineStart: 0, opacity: 1 },
   status: { flexShrink: 0, color: color.muted },
-  // Joined to the directory by a dot of its own.
+  // Joined to the folder by a dot of its own.
   joined: { marginInlineStart: `calc(-1 * ${space.s1})` },
   chevron: { "--disclosure-indicator": color.muted },
   loading: {
@@ -172,17 +173,9 @@ const styles = stylex.create({
 
 const LOADING_NAMES = ["38%", "52%", "30%"];
 
-const splitPath = (path: string) => {
-  const cut = path.lastIndexOf("/");
-  return {
-    name: path.slice(cut + 1),
-    directory: path.slice(0, Math.max(cut, 0)),
-  };
-};
-
 /** Names a file, with whatever else there is to know about it. */
 export function ReviewPath({ path, previous, status, done }: ReviewFile) {
-  const { name, directory } = splitPath(path);
+  const { name, folder } = splitPath(path);
   const source = previous && splitPath(previous.path);
   return (
     <>
@@ -203,7 +196,7 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
               dir="ltr"
               {...stylex.props(styles.previous, type.uiSm, vocab.truncate)}
             >
-              {source.directory === directory ? source.name : previous.path}
+              {source.folder === folder ? source.name : previous.path}
             </bdi>
             <span {...stylex.props(styles.status, type.uiSm)}>→</span>
           </>
@@ -219,23 +212,23 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
         >
           {name}
         </bdi>
-        {directory && (
+        {folder && (
           <span
             dir="rtl"
-            {...stylex.props(styles.directory, type.uiSm, vocab.truncate)}
+            {...stylex.props(styles.folder, type.uiSm, vocab.truncate)}
           >
-            <bdi dir="ltr">{directory}</bdi>
+            <bdi dir="ltr">{folder}</bdi>
           </span>
         )}
         {status && (
           <span
             {...stylex.props(
               styles.status,
-              directory !== "" && styles.joined,
+              folder !== "" && styles.joined,
               type.uiSm,
             )}
           >
-            {directory && "· "}
+            {folder && "· "}
             {status}
           </span>
         )}

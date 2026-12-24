@@ -1319,6 +1319,15 @@ export const families = [
     source: "mark-minus",
   },
   {
+    name: "square-dot",
+    component: "SquareDot",
+    label: "square dot",
+    group: "Layout",
+    tags: ["dot", "modified", "state"],
+    base: "square",
+    source: "circle-dot",
+  },
+  {
     name: "square-x",
     component: "SquareX",
     label: "square x",

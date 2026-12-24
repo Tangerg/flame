@@ -65,23 +65,8 @@ it("keeps a pinned file in its tab while plain opens reuse the preview", () => {
   const intent = workspace.openFile(path);
   const [tab] = workspace.dock().tabs;
   if (!tab) throw new Error("opening from the workspace did not create a Dock tab");
-  const page = { startLine: 201, endLine: 400 };
-  const position = {
-    ...page,
-    mode: "source" as const,
-    version: { path, sha256: "a".repeat(64) },
-    top: 972,
-  };
-  workspace.updateFileViewer(
-    intent,
-    (viewer) => ({
-      ...viewer,
-      mode: "source",
-      page,
-      scroll: { current: position },
-    }),
-    undefined,
-  );
+  const left = { mode: "source" as const, from: 201, place: { rendered: 972 } };
+  workspace.updateFileViewer(intent, (viewer) => ({ ...viewer, ...left }), undefined);
 
   expect(workspace.openFile(path)).toBe(intent);
   workspace.pinFileView(tab.viewId);
@@ -95,16 +80,12 @@ it("keeps a pinned file in its tab while plain opens reuse the preview", () => {
   workspace.openFile(path);
   expect(workspace.dock().tabs[0]).toBe(tab);
   expect(workspace.dock().activeViewId).toBe(tab.viewId);
-  expect(workspace.dock().fileReaders.get(tab.viewId)?.viewer).toMatchObject({
-    mode: "source",
-    page,
-    scroll: { current: position },
-  });
+  expect(workspace.dock().fileReaders.get(tab.viewId)?.viewer).toMatchObject(left);
 
   workspace.openFile(path, 35);
   expect(workspace.dock().fileReaders.get(tab.viewId)?.viewer).toEqual({
-    intent: { path, line: 35, expectedSha256: undefined },
-    scroll: { current: null },
+    intent: { path, line: 35 },
+    place: {},
   });
   workspace.closeDockView(tab.viewId);
   navigator.back();
@@ -123,8 +104,8 @@ it("isolates readers and material links across Sessions, reload and Runtime chan
   const [tab] = workspace.dock().tabs;
   if (!tab) throw new Error("missing file tab");
   workspace.pinFileView(tab.viewId);
-  const page = { startLine: 201, endLine: 400 };
-  workspace.updateFileViewer(intent, (viewer) => ({ ...viewer, mode: "source", page }));
+  const left = { mode: "source" as const, from: 201 };
+  workspace.updateFileViewer(intent, (viewer) => ({ ...viewer, ...left }));
   const id = "package:delivery:deliverables";
   const original = { target: "document-one@revision-one", source: "flame://task/one" };
   const other = { target: "document-two@revision-two", source: "flame://task/two" };
@@ -140,23 +121,20 @@ it("isolates readers and material links across Sessions, reload and Runtime chan
   workspace.updateFileViewer(intent, () => {
     throw new Error("retired reader updated the page");
   });
-  expect(workspace.dock().fileReaders.get(tab.viewId)?.viewer).toMatchObject({
-    mode: "source",
-    page,
-  });
+  expect(workspace.dock().fileReaders.get(tab.viewId)?.viewer).toMatchObject(left);
 
   const restored = fileWorkspace();
   const current = restored.dock.store.getState;
   expect(restored.workspace.dock().fileReaders.get(tab.viewId)).toEqual({
     pinned: true,
-    viewer: { intent: { path, line: 0 }, mode: "source", scroll: { current: null } },
+    viewer: { intent: { path, line: 0 }, mode: "source", place: {} },
   });
   expect(current().dockAddresses.get(id)).toEqual(original);
   current().activateSessionScope("second");
   expect([...restored.workspace.dock().fileReaders.values()]).toEqual([
     {
       pinned: false,
-      viewer: { intent: { path, line: 12 }, mode: "rendered", scroll: { current: null } },
+      viewer: { intent: { path, line: 12 }, mode: "rendered", place: {} },
     },
   ]);
   expect(current().dockAddresses.get(id)).toEqual(other);

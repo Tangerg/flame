@@ -134,7 +134,7 @@ export class SearchHighlights {
     this.#active = this.#all + "-active";
     this.#rules = {
       [this.#all]:
-        `background-color: ${surface.selected}; color: ${color.foreground};`,
+        `background-color: ${surface.match}; color: ${color.foreground};`,
       [this.#active]:
         `background-color: ${color.accent}; color: ${color.accentForeground}; text-decoration-line: underline; text-decoration-style: double;`,
     };

@@ -83,15 +83,6 @@ const styles = stylex.create({
       gap: "0.75rem",
     },
   },
-  shortcut: {
-    "@layer components": {
-      fontSize: "inherit",
-      height: "auto",
-      paddingInline: 0,
-      lineHeight: "inherit",
-      color: "var(--muted)",
-    },
-  },
   trigger: {
     "@layer components": {
       display: "inline-block",
@@ -133,7 +124,6 @@ export function tooltipVariants() {
         state?.instant === "focus" && controlStyles.inert,
       ).className,
     command: () => stylex.props(styles.command).className,
-    shortcut: () => stylex.props(styles.shortcut).className,
     trigger: () => stylex.props(styles.trigger).className,
   };
 }

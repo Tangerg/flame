@@ -1,6 +1,7 @@
 export const ja: Record<string, string> = {
   "panel.title": "変更",
   more: "その他",
+  find: "検索",
   wrap: "行を折り返す",
   empty: "変更はありません",
   "mode.label": "比較対象",

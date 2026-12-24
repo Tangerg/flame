@@ -6,7 +6,7 @@ import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { formatFileRef } from "@/features/agent/public/fileRefs";
 import type { ComposerAccess } from "./composer";
-import { fileContentRows } from "@/lib/highlight/pierreMarkup";
+import { selectedSource } from "@/lib/highlight/sourceSelection";
 import { transcriptSourceAt, transcriptSourceHref } from "@/ui/agent/transcript-source";
 import { capturedFileReference, fileReferenceHref } from "@/features/workspace/public/fileReference";
 
@@ -57,12 +57,15 @@ export function captureTextSelection(
     }
     return { source: reader.source, text, composer };
   }
+  // A reader that draws only a part of its source knows the whole selection.
+  const selected = selectedSource(reader.host);
   const first = quotedLineRangeOf(range.startContainer);
   const last = quotedLineRangeOf(range.endContainer);
-  const lines: [number, number] | null =
-    first !== null && last !== null
+  const lines: [number, number] | undefined = selected
+    ? [selected.startLine, selected.endLine]
+    : first && last
       ? [Math.min(first[0], last[0]), Math.max(first[1], last[1])]
-      : wholeSourceLineRange(range);
+      : undefined;
   const path = reader.source.path;
   const reference = lines ? formatFileRef({ path, line: lines[0], column: 0 }, lines[1]) : path;
   const fileSource = lines && capturedFileReference(reader.host, lines);
@@ -71,30 +74,5 @@ export function captureTextSelection(
     composer.addReference = (quote) =>
       addReference({ ...quote, text: withReferenceSource(quote.text, href) });
   }
-  return { source: { kind: "file", reference }, text, composer };
-}
-
-function wholeSourceLineRange(range: StaticRange): [number, number] | null {
-  const { startContainer: content, endContainer, startOffset, endOffset } = range;
-  if (
-    content !== endContainer ||
-    startOffset !== 0 ||
-    endOffset !== content.childNodes.length ||
-    !(content instanceof HTMLElement)
-  )
-    return null;
-  const rows = fileContentRows(content);
-  const root = content.getRootNode();
-  if (!rows || !(root instanceof ShadowRoot) || root.host.localName !== DIFFS_TAG_NAME) return null;
-
-  // Select All addresses the source column; its marked rows carry the served bounds.
-  let first: number | null = null;
-  let last: number | null = null;
-  for (const row of rows) {
-    const line = quotedLineRangeOf(row);
-    if (line === null) continue;
-    first ??= line[0];
-    last = line[1];
-  }
-  return first !== null && last !== null ? [first, last] : null;
+  return { source: { kind: "file", reference }, text: selected?.text ?? text, composer };
 }

@@ -19,19 +19,14 @@ import {
   RecordBody,
   RecordMeta,
   copyReaderSelection,
+  isFindKey,
   RecordSummary,
   selectAllInReader,
   Tooltip,
   Icon,
 } from "@flame/ui";
 import { renderAnsi } from "./ansi";
-import {
-  containsQuery,
-  enterFind,
-  findBar,
-  FindField,
-  isFindShortcut,
-} from "./find";
+import { containsQuery, enterFind, findBar, FindField } from "./find";
 import { frameInset } from "./frame";
 import { rowText, type Row } from "./rows";
 
@@ -224,7 +219,7 @@ export function RecordedRows({
             paddingBlockEnd: frameInset,
           }}
           onKeyDown={(event) => {
-            if (isFindShortcut(event)) {
+            if (!event.defaultPrevented && isFindKey(event.nativeEvent)) {
               event.preventDefault();
               event.stopPropagation();
               openFind();

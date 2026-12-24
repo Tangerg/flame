@@ -235,9 +235,7 @@ function TooltipButton({
         {shortcut ? (
           <span className={styles.command()}>
             {label}
-            <Kbd variant="light" className={styles.shortcut()}>
-              {shortcut}
-            </Kbd>
+            <Kbd variant="light">{shortcut}</Kbd>
           </span>
         ) : (
           label

@@ -4,18 +4,25 @@ import {
   type DirectoryEntry,
   type Translate,
 } from "@flame/component-sdk";
-import type { FileChange } from "@flame/runtime-client/wire";
+import type { ChangeKind, FileChange } from "@flame/runtime-client/wire";
 import {
   ChevronDown,
   ChevronRight,
   Copy,
   FolderOpen,
+  SquareAlert,
+  SquareArrowRight,
+  SquareDot,
+  SquareMinus,
+  SquarePlus,
 } from "@flame/icons/react";
 import {
   Button,
   ContextMenu,
+  FileFilter,
   FileIcon,
   Icon,
+  type IconGlyph,
   Tooltip,
   handoffFocus,
   isImeKey,
@@ -65,7 +72,7 @@ const styles = {
     flex: "1 1 0",
     minHeight: 0,
     overflow: "auto",
-    paddingBlock: layout.compactGutter,
+    paddingBlock: layout.controlGap,
   },
   row: {
     marginInline: layout.controlGap,
@@ -73,27 +80,23 @@ const styles = {
   },
   rowContent: {
     display: "grid",
-    gridTemplateColumns: "var(--icon-xs) var(--icon-sm) minmax(0, 1fr)",
+    gridTemplateColumns: "var(--icon-sm) minmax(0, 1fr) auto",
     alignContent: "center",
     alignItems: "center",
     gap: space.s1_5,
-    minHeight: "2rem",
-    paddingBlock: space.s1,
+    minHeight: "1.75rem",
     fontSize: fontSize.uiSm,
     color: color.foreground,
   },
-  firstLine: { display: "flex", alignItems: "center", height: "1lh" },
-  copy: {
-    display: "flex",
-    alignItems: "center",
-    gap: space.s3,
-    minWidth: 0,
+  icon: { display: "flex", justifyContent: "center" },
+  mark: { display: "grid", placeItems: "center", width: "var(--icon-sm)" },
+  dot: {
+    width: space.s1_5,
+    height: space.s1_5,
+    borderRadius: "50%",
+    backgroundColor: "currentColor",
   },
-  identity: {
-    display: "flex",
-    flex: 1,
-    minWidth: 0,
-  },
+  identity: { display: "flex", minWidth: 0 },
   ellipsis: {
     minWidth: 0,
     overflow: "hidden",
@@ -101,15 +104,13 @@ const styles = {
     whiteSpace: "nowrap",
   },
   extension: { flexShrink: 0, maxInlineSize: "40%" },
-  state: {
-    maxInlineSize: "40%",
-    color: color.muted,
-    fontSize: fontSize.uiXs,
-    textAlign: "end",
-  },
   tooltip: { display: "grid", gap: space.s1 },
   tooltipPath: { fontFamily: font.mono },
-  feedback: { gridColumn: "3 / -1", overflowWrap: "anywhere" },
+  feedback: {
+    gridColumn: "2 / -1",
+    paddingBlock: space.s1,
+    overflowWrap: "anywhere",
+  },
   statuses: {
     flexShrink: 0,
     maxHeight: "40vh",
@@ -117,6 +118,17 @@ const styles = {
     paddingInline: layout.compactGutter,
   },
 } satisfies Record<string, CSSProperties>;
+
+const MARKS: Record<ChangeKind, { glyph: IconGlyph; ink: string }> = {
+  added: { glyph: SquarePlus, ink: color.successSoftForeground },
+  untracked: { glyph: SquarePlus, ink: color.successSoftForeground },
+  modified: { glyph: SquareDot, ink: color.muted },
+  renamed: { glyph: SquareArrowRight, ink: color.muted },
+  deleted: { glyph: SquareMinus, ink: color.dangerSoftForeground },
+  conflict: { glyph: SquareAlert, ink: color.dangerSoftForeground },
+};
+
+const ROWS = { estimatedRowHeight: 28 };
 
 class FileTreeLayout extends ListLayout<unknown> {
   protected override shouldInvalidateEverything(
@@ -162,7 +174,7 @@ type Directory = ReturnType<typeof useDirectory>;
 function treeRowInsets(level: number): CSSProperties {
   const inset = `calc(${layout.compactGutter} - ${layout.controlGap})`;
   return {
-    paddingInlineStart: `calc(${inset} + ${level - 1} * (var(--icon-xs) + ${space.s1_5}))`,
+    paddingInlineStart: `calc(${inset} + ${level - 1} * ${space.s3})`,
     paddingInlineEnd: inset,
   };
 }
@@ -322,6 +334,7 @@ function Item({
     : changedBelow
       ? t("below")
       : undefined;
+  const mark = change && MARKS[change.kind];
   const previous = change?.oldPath;
   const previousPath = previous && (
     <>
@@ -352,16 +365,16 @@ function Item({
         ...styles.row,
         backgroundColor: current
           ? isHovered
-            ? surface.selectedHover
-            : surface.selected
+            ? surface.navCurrentHover
+            : surface.navCurrent
           : isHovered
-            ? surface.hover
+            ? surface.navHover
             : undefined,
       })}
       render={(props) => (
         <Tooltip
           canOpen={(row) =>
-            Boolean(previous) ||
+            Boolean(status) ||
             [...row.querySelectorAll<HTMLElement>("[data-file-text]")].some(
               (part) => part.scrollWidth > part.clientWidth,
             )
@@ -402,51 +415,50 @@ function Item({
             style={{ ...styles.rowContent, ...treeRowInsets(level) }}
           >
             {folder ? (
-              <TreeButton slot="chevron" style={styles.firstLine}>
+              <TreeButton slot="chevron" style={styles.icon}>
                 <Icon
                   glyph={isExpanded ? ChevronDown : ChevronRight}
                   size="xs"
                 />
               </TreeButton>
             ) : (
-              <span aria-hidden="true" />
+              <FileIcon path={entry.path} type={entry.kind} />
             )}
-            <span style={styles.firstLine}>
-              <FileIcon
-                path={entry.path}
-                type={entry.kind}
-                expanded={isExpanded}
-              />
-            </span>
-            <div style={styles.copy}>
-              <bdi style={styles.identity}>
-                <span data-file-text="" style={styles.ellipsis}>
-                  {name}
-                </span>
-                {extension && (
-                  <span
-                    data-file-text=""
-                    style={{ ...styles.ellipsis, ...styles.extension }}
-                  >
-                    {extension}
-                  </span>
-                )}
-              </bdi>
-              {previousPath && (
-                <span id={previousId} className="sr-only">
-                  {previousPath}
+            <bdi style={styles.identity}>
+              <span data-file-text="" style={styles.ellipsis}>
+                {name}
+              </span>
+              {extension && (
+                <span
+                  data-file-text=""
+                  style={{ ...styles.ellipsis, ...styles.extension }}
+                >
+                  {extension}
                 </span>
               )}
-              {status && (
-                <span
-                  id={changeId}
-                  data-file-text=""
-                  style={{ ...styles.ellipsis, ...styles.state }}
-                >
+            </bdi>
+            {status && (
+              <span
+                style={{
+                  ...styles.mark,
+                  color: mark?.ink ?? color.foregroundFaint,
+                }}
+              >
+                {mark ? (
+                  <Icon glyph={mark.glyph} size="sm" />
+                ) : (
+                  <span style={styles.dot} />
+                )}
+                <span id={changeId} className="sr-only">
                   {status}
                 </span>
-              )}
-            </div>
+                {previousPath && (
+                  <span id={previousId} className="sr-only">
+                    {previousPath}
+                  </span>
+                )}
+              </span>
+            )}
           </div>
         )}
       </TreeItemContent>
@@ -511,10 +523,86 @@ export function FileTree({
   return (
     <I18nProvider locale={locale}>
       <Source value={source}>
-        <TreeViewport />
+        <FilteredTree />
       </Source>
     </I18nProvider>
   );
+}
+
+function FilteredTree() {
+  const { files, t } = useTree();
+  const [query, setQuery] = useState("");
+  const { paths, isPending, error, refetch } = files.useSearch(query);
+  const { lastFilePath } = files.useNavigation();
+  return (
+    <FileFilter
+      labels={{
+        filter: t("filter"),
+        clear: t("common.clearSearch"),
+        results: t("results"),
+      }}
+      query={query}
+      onQueryChange={setQuery}
+      paths={error ? [] : paths}
+      currentPath={lastFilePath}
+      status={
+        error ? (
+          <>
+            <p role="alert">{failureText(error, t("searchFailed"))}</p>
+            <Button onClick={() => void refetch()} variant="ghost" size="sm">
+              {t("common.retry")}
+            </Button>
+          </>
+        ) : (
+          !isPending && <p role="status">{t("noMatch")}</p>
+        )
+      }
+      onOpen={(path, field) => files.open(path, field)}
+    >
+      <TreeViewport />
+    </FileFilter>
+  );
+}
+
+/** Opens the folders around a file that was opened from somewhere else, and shows its row. */
+function useReveal(
+  tree: RefObject<HTMLDivElement | null>,
+  rows: FileTreeLayout,
+) {
+  const { files } = useTree();
+  const visible = useContentVisible();
+  const { lastFilePath, expandedDirs } = files.useNavigation();
+  const revealed = useRef<string | null>(null);
+  const pending = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!visible || lastFilePath === null || revealed.current === lastFilePath)
+      return;
+    revealed.current = lastFilePath;
+    // An absolute path lies outside the folder.
+    if (lastFilePath.startsWith("/")) return;
+    pending.current = lastFilePath;
+    const parts = lastFilePath.split("/").slice(0, -1);
+    const closed = parts
+      .map((_, depth) => parts.slice(0, depth + 1).join("/"))
+      .filter((folder) => !expandedDirs.includes(folder));
+    if (closed.length > 0) files.setExpandedDirs([...expandedDirs, ...closed]);
+  }, [files, visible, lastFilePath, expandedDirs]);
+  return {
+    arrange(state: FileTreeState) {
+      const viewport = tree.current;
+      const path = pending.current;
+      if (!viewport || path === null || !hasFocusableFile(state, path)) return;
+      const row = rows.getLayoutInfo(path)?.rect;
+      if (!row) return;
+      pending.current = null;
+      const { scrollTop, clientHeight } = viewport;
+      if (row.y < scrollTop || row.maxY > scrollTop + clientHeight)
+        viewport.scrollTop = row.y - (clientHeight - row.height) / 2;
+    },
+    cancel() {
+      pending.current = null;
+    },
+  };
 }
 
 type FileTreeState = Parameters<
@@ -534,12 +622,15 @@ function hasFocusableFile(state: FileTreeState, path: string): boolean {
 function TreeScrollPort({
   state,
   tree,
+  onArranged,
   ...props
 }: ComponentPropsWithRef<"div"> & {
   state: FileTreeState;
   tree: RefObject<HTMLDivElement | null>;
+  onArranged(state: FileTreeState): void;
 }) {
   const { restoreFileFocus } = useTree();
+  useLayoutEffect(() => onArranged(state));
   const visible = useContentVisible();
   const [returningPath, setReturningPath] = useState<string | null>(null);
   const parkingFocus = useRef(false);
@@ -624,6 +715,8 @@ function TreeViewport() {
   const copy = useCopy(menuPath, t("copy"));
   const { lastFilePath, expandedDirs } = files.useNavigation();
   const expanded = useMemo(() => new Set<Key>(expandedDirs), [expandedDirs]);
+  const rows = useMemo(() => new FileTreeLayout(), []);
+  const reveal = useReveal(tree, rows);
   const onTreeKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
       event.defaultPrevented ||
@@ -677,17 +770,23 @@ function TreeViewport() {
           return true;
         }}
       >
-        <Virtualizer layout={FileTreeLayout} shouldObserveItemSize>
+        <Virtualizer layout={rows} layoutOptions={ROWS} shouldObserveItemSize>
           <Tree
             ref={tree}
             render={(props, { state }) => (
-              <TreeScrollPort {...props} state={state} tree={tree} />
+              <TreeScrollPort
+                {...props}
+                state={state}
+                tree={tree}
+                onArranged={reveal.arrange}
+              />
             )}
             aria-label={t("title")}
             expandedKeys={expanded}
-            onExpandedChange={(keys) =>
-              files.setExpandedDirs([...keys].map(String))
-            }
+            onExpandedChange={(keys) => {
+              reveal.cancel();
+              files.setExpandedDirs([...keys].map(String));
+            }}
             selectionMode="none"
             renderEmptyState={() =>
               directory.isError || directory.last?.budgetExhausted ? null : (

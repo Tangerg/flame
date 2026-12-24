@@ -93,7 +93,7 @@ func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, 
 			break
 		}
 		result.ScannedEntries++
-		if child.name == git.MetadataDirectory || !plan.IncludeIgnored && ignored[child.name] || len(glob) > 0 && !glob.matches(child.name) || !workspaceapp.MatchFileName(child.name, plan.NameQuery) {
+		if child.name == git.MetadataDirectory || !plan.IncludeIgnored && ignored[child.name] || len(glob) > 0 && !glob.matches(child.name) || !plan.NameQuery.Matches(child.name) {
 			result.ExcludedEntries++
 			continue
 		}

@@ -1,5 +1,9 @@
 export const zhTW = {
   title: "檔案",
+  filter: "篩選檔案",
+  results: "符合的檔案",
+  noMatch: "沒有符合的檔案",
+  searchFailed: "無法搜尋檔案",
   more: "載入更多檔案",
   empty: "沒有檔案",
   refreshFailed: "檔案重新整理失敗",

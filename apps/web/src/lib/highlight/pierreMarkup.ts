@@ -15,14 +15,20 @@ export function columnContent(column: Element): Element | null {
   return column.querySelector(":scope > [data-content]");
 }
 
-// The rows of a file's selectable content, or null for any other element.
-export function fileContentRows(element: Element): Element[] | null {
-  if (!element.matches("[data-file] > [data-code] > [data-content]")) return null;
-  return [...element.querySelectorAll(":scope > [data-line]")];
-}
-
-export function gutterNumberLabels(column: Element): NodeListOf<Element> {
-  return column.querySelectorAll("[data-gutter] [data-column-number] > [data-line-number-content]");
+// Shows the numbers that lines have in the file they were cut from. Pierre's
+// attributes still address the rows of the text it was given.
+export function numberLines(
+  column: HTMLElement,
+  { start, end }: { start: number; end: number },
+): void {
+  column.style.setProperty("--diffs-min-number-column-width", `${String(end).length}ch`);
+  for (const label of column.querySelectorAll(
+    "[data-gutter] [data-column-number] > [data-line-number-content]",
+  )) {
+    const number = Number(label.parentElement?.getAttribute("data-column-number")) + start - 1;
+    const text = number <= end ? String(number) : "";
+    if (label.textContent !== text) label.textContent = text;
+  }
 }
 
 export function diffColumns(root: ParentNode): NodeListOf<Element> {
@@ -64,8 +70,4 @@ export function isDeletionRow(line: Element): boolean {
     line.closest("code[data-deletions]") !== null ||
     line.getAttribute("data-line-type")?.endsWith("deletion") === true
   );
-}
-
-export function gutterRowNumber(label: Element): number {
-  return Number(label.parentElement?.getAttribute("data-column-number"));
 }

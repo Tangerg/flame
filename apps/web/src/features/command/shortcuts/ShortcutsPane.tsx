@@ -9,11 +9,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { Kbd, TextButton } from "@/ui/index";
+import { TextButton } from "@/ui/index";
 import {
   Button,
   EmptyState,
   FilterBar,
+  Kbd,
   PanelSection,
   PinnedList,
   SearchField,

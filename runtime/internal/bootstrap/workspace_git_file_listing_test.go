@@ -327,15 +327,15 @@ func TestWorkspaceFileCatalogPinsNamesAndVersionsAcrossPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.NextCursor == "" || len(first.Data) != 2 || first.Data[0].Path != "where-needle" || first.Data[0].Kind != protocol.FileEntryDirectory || first.Data[1].Path != "needle" || first.Data[1].Bytes != "6" || first.Data[1].Version == "" || first.Revision == "" {
+	if first.NextCursor == "" || len(first.Data) != 2 || first.Data[0].Path != "needle" || first.Data[0].Bytes != "6" || first.Data[0].Version == "" || first.Data[1].Path != "needle-a" || first.Revision == "" {
 		t.Fatalf("first catalog page = %+v", first)
 	}
-	if first.Scanned != 7 || first.Excluded != 2 {
+	if first.Scanned != 7 || first.Excluded != 1 {
 		t.Fatalf("first page coverage = %+v", first)
 	}
 	request.Cursor = first.NextCursor
 	second, err := r.api.query[*protocol.Files](ctx, "files.list", request)
-	if err != nil || second.Revision != first.Revision || len(second.Data) != 2 || second.Data[0].Path != "needle-a" || second.Data[1].Path != "needle-c" {
+	if err != nil || second.Revision != first.Revision || len(second.Data) != 2 || second.Data[0].Path != "needle-c" || second.Data[1].Path != "needle-d" {
 		t.Fatalf("second page = %+v, %v", second, err)
 	}
 	request.NameQuery = "unrelated"
@@ -361,5 +361,10 @@ func TestWorkspaceFileCatalogPinsNamesAndVersionsAcrossPages(t *testing.T) {
 	fresh, err := r.api.query[*protocol.Files](ctx, "files.list", request)
 	if err != nil || len(fresh.Data) != 1 || fresh.Data[0].Path != "needle-c" || fresh.NextCursor != "" || fresh.Revision == first.Revision {
 		t.Fatalf("filtered catalog: %+v, %v", fresh, err)
+	}
+	request.Glob, request.NameQuery = "", "Where data"
+	inFolder, err := r.api.query[*protocol.Files](ctx, "files.list", request)
+	if err != nil || len(inFolder.Data) != 1 || inFolder.Data[0].Path != "where-needle/data.txt" {
+		t.Fatalf("words of a path: %+v, %v", inFolder, err)
 	}
 }

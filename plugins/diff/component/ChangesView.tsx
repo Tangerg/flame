@@ -28,6 +28,7 @@ import {
   ReviewNote,
   ReviewNoteEditor,
   Tooltip,
+  isFindKey,
   useContentVisible,
   type DiffLineRange,
   type ReviewFile,
@@ -464,6 +465,8 @@ export function ChangesView({
     setRefreshing(false);
   }
 
+  const find = () => reader.current?.find?.();
+
   function openTerminal() {
     setProblem(undefined);
     workspaceFiles?.openTerminal?.().catch(() => setProblem("terminal"));
@@ -550,6 +553,11 @@ export function ChangesView({
     <Panel
       edgeToEdge
       label={t("panel.title")}
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || !isFindKey(event.nativeEvent)) return;
+        event.preventDefault();
+        find();
+      }}
       header={<PanelHeader size="md" title={t("panel.title")} />}
       controls={
         <>
@@ -566,6 +574,7 @@ export function ChangesView({
               reader.current?.focus();
               reader.current?.reveal(path);
             }}
+            onFind={find}
             split={split}
             onSplit={setSplit}
             refreshing={refreshing}

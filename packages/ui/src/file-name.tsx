@@ -1,0 +1,48 @@
+import * as stylex from "@stylexjs/stylex";
+import { color, space } from "./tokens.stylex";
+import { vocab } from "./vocabulary";
+
+const NARROW = "@container files (width < 17rem)";
+
+const styles = stylex.create({
+  root: {
+    display: "flex",
+    flex: 1,
+    flexDirection: { default: "row", [NARROW]: "column" },
+    alignItems: { default: "baseline", [NARROW]: "stretch" },
+    columnGap: space.s2,
+    minWidth: 0,
+  },
+  name: { flexShrink: 0, maxWidth: "100%" },
+  folder: {
+    minWidth: 0,
+    color: color.muted,
+    fontSize: "0.925em",
+    textAlign: "left",
+  },
+});
+
+export function splitPath(path: string) {
+  const cut = path.lastIndexOf("/");
+  return { name: path.slice(cut + 1), folder: path.slice(0, Math.max(0, cut)) };
+}
+
+/**
+ * Names a file, then says where it is. The folder gives way first and keeps its
+ * end, the part nearest the file. A narrow `files` container puts it below.
+ */
+export function FileName({ path }: { path: string }) {
+  const { name, folder } = splitPath(path);
+  return (
+    <span {...stylex.props(styles.root)}>
+      <bdi dir="ltr" {...stylex.props(styles.name, vocab.truncate)}>
+        {name}
+      </bdi>
+      {folder && (
+        <span dir="rtl" {...stylex.props(styles.folder, vocab.truncate)}>
+          <bdi dir="ltr">{folder}</bdi>
+        </span>
+      )}
+    </span>
+  );
+}

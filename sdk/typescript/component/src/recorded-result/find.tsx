@@ -1,7 +1,14 @@
 import * as token from "@flame/ui/tokens.stylex";
-import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { X } from "@flame/icons/react";
-import { isImeKey, SearchField, Button, Tooltip, Icon } from "@flame/ui";
+import {
+  isFindKey,
+  isImeKey,
+  SearchField,
+  Button,
+  Tooltip,
+  Icon,
+} from "@flame/ui";
 import type { Translate } from "@flame/component-sdk";
 import { frameInset } from "./frame";
 
@@ -14,15 +21,6 @@ export const findBar: CSSProperties = {
   fontSize: token.fontSize.uiSm,
   lineHeight: token.leading.body,
 };
-
-export function isFindShortcut(event: KeyboardEvent) {
-  return (
-    !event.defaultPrevented &&
-    !isImeKey(event.nativeEvent) &&
-    (event.metaKey || event.ctrlKey) &&
-    event.key.toLowerCase() === "f"
-  );
-}
 
 export function containsQuery(text: string, query: string) {
   return text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
@@ -46,20 +44,16 @@ export function FindField({
   fieldLabel,
   value,
   fieldRef,
-  status,
   onChange,
   onClose,
-  onEnter,
 }: {
   t: Translate;
   label: string;
   fieldLabel: string;
   value: string;
   fieldRef: RefObject<HTMLInputElement | null>;
-  status?: ReactNode;
   onChange: (value: string) => void;
   onClose: () => void;
-  onEnter?: (backward: boolean) => void;
 }) {
   return (
     // Find is a bounded task: Escape closes it even over a query, so the
@@ -78,7 +72,7 @@ export function FindField({
         onClose();
       }}
       onKeyDown={(event) => {
-        if (!isFindShortcut(event)) return;
+        if (event.defaultPrevented || !isFindKey(event.nativeEvent)) return;
         event.preventDefault();
         event.stopPropagation();
         enterFind(fieldRef.current);
@@ -97,19 +91,8 @@ export function FindField({
         clearLabel={t("common.clearSearch")}
         value={value}
         onValueChange={onChange}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            onEnter &&
-            !isImeKey(event.nativeEvent)
-          ) {
-            event.preventDefault();
-            onEnter(event.shiftKey);
-          }
-        }}
         style={{ flex: 1, minWidth: 0 }}
       />
-      {status}
       <Tooltip>
         <Button
           aria-label={t("find.close")}

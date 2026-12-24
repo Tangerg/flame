@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { matchesKeyboardEvent, normalizeHotkey } from "@tanstack/hotkeys";
-import { isConcealed, isImeKey, SearchField, Spinner, useContentVisible } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { normalizeHotkey } from "@tanstack/hotkeys";
+import { FindBar, isConcealed, isFindKey, useContentVisible } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useOptionalComposer } from "@/features/composer/public/composer";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
@@ -54,13 +53,7 @@ function FindOnRegistration({ sessionId }: { sessionId: string }) {
   useLayoutEffect(() => {
     if (!waiting || opening) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.repeat ||
-        isImeKey(event) ||
-        !matchesKeyboardEvent(event, FIND)
-      )
-        return;
+      if (event.defaultPrevented || event.repeat || !isFindKey(event)) return;
       event.preventDefault();
       const origin = document.activeElement;
       const restore =
@@ -99,40 +92,46 @@ function FindOnRegistration({ sessionId }: { sessionId: string }) {
     });
   }, [waiting, composing, opening, owner, candidates, empty]);
 
+  useLayoutEffect(() => {
+    if (opening) input.current?.focus();
+  }, [opening]);
+
   if (!opening) return null;
-  const loading = t("common.loading");
   return (
-    <div style={{ paddingBlock: space.s1_5 }}>
-      <SearchField
-        ref={input}
-        aria-label={t("tools.family.search")}
-        placeholder={loading}
-        variant="secondary"
-        value={query}
-        onValueChange={setQuery}
-        autoFocus
-        onBlur={() => {
+    <div
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        setOpening(null);
+        setComposing(false);
+      }}
+      onCompositionStart={() => setComposing(true)}
+      onCompositionEnd={() => setComposing(false)}
+      onKeyDown={(event) => {
+        if (!isFindKey(event.nativeEvent)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        input.current?.select();
+      }}
+    >
+      <FindBar
+        inputRef={input}
+        labels={{
+          find: t("find.label"),
+          previous: t("find.previous"),
+          next: t("find.next"),
+          close: t("common.close"),
+        }}
+        query={query}
+        onQueryChange={setQuery}
+        current={0}
+        total={0}
+        pending={t("common.loading")}
+        onMove={() => {}}
+        onClose={() => {
           setOpening(null);
-          setComposing(false);
+          opening.restoreFocus();
         }}
-        onCompositionStart={() => setComposing(true)}
-        onCompositionEnd={() => setComposing(false)}
-        onKeyDown={(event) => {
-          if (isImeKey(event.nativeEvent)) return;
-          if (matchesKeyboardEvent(event.nativeEvent, FIND)) {
-            event.preventDefault();
-            event.stopPropagation();
-            event.currentTarget.select();
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            setOpening(null);
-            opening.restoreFocus();
-          }
-        }}
-      >
-        <Spinner size="sm" aria-label={loading} style={{ marginInlineEnd: space.s2 }} />
-      </SearchField>
+      />
     </div>
   );
 }

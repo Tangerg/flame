@@ -1,576 +1,335 @@
-import { useWorkspace } from "@/features/workspace/public/workspace";
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { useRef, type ComponentProps, type Ref, type ReactNode, type RefObject } from "react";
-import { fileExtension, splitFilePath } from "@/lib/path";
-import { fileKind } from "@/lib/fileKind";
-import { fileRangeText } from "@/lib/format";
-import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";
-import { DataError, DataView, SkeletonList } from "@/ui/index";
-import { compactFilePathOverflows, FilePath } from "@/ui/atoms/file-path";
-import { Alert, ToggleButtonGroup, ToggleButton } from "@flame/ui";
-import { Icon, fileIconName } from "@/ui/index";
 import {
+  use,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+import {
+  Alert,
   Button,
   EmptyState,
-  handoffFocus,
-  Tooltip,
-  useClampedText,
+  isFindKey,
+  Panel,
+  quoteLineRangeProps,
+  scrollReaderWithForeignSelection,
+  selectAllInReader,
   useContentVisible,
-  useCopy,
-  vocab,
 } from "@flame/ui";
-import { face } from "@flame/ui/tokens.stylex";
-import { useT } from "@/lib/i18n/index";
-import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout";
-import { type ActiveSessionWorkspaceSelection } from "@/features/agent/public/session";
+import { color, layout, space, surface, type } from "@flame/ui/tokens.stylex";
+import { PluginBoundary } from "@/extensions/host/PluginBoundary";
+import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import {
-  type WorkspaceFileMode,
+  useActiveSessionId,
+  type ActiveSessionWorkspaceSelection,
+} from "@/features/agent/public/session";
+import { useRendererChoice, useRendererTitle } from "@/features/plugins/public/renderers";
+import { fileRendererCandidates } from "@/features/workspace/application/fileRenderer";
+import {
+  type WorkspaceFilePlace,
   type WorkspaceFileViewer,
 } from "@/features/workspace/application/navigationState";
-import { useRendererChoice } from "@/features/plugins/public/renderers";
-import { fileRendererCandidates } from "@/features/workspace/application/fileRenderer";
-import { isUnsupportedMethod } from "@/lib/rpcErrors";
 import {
-  type LocalFileActions,
-  LocalFileFeedback,
-} from "@/features/workspace/ui/files/LocalFileFeedback";
+  fileBrowserCompanionAttribute,
+  WorkspaceFolderContext,
+} from "@/features/workspace/public/fileBrowser";
+import { fileQuoteSourceProps } from "@/features/workspace/public/fileReference";
 import {
-  FilePageAction,
-  FileReadingBody,
-  GoToLine,
-  useFileReaderInput,
-  useRetiringControlFocus,
-} from "@/features/workspace/ui/files/FileReader";
-import { describeFileRead, useFileReadWindow } from "@/features/workspace/ui/files/fileReadWindow";
+  WORKSPACE_FILE_RENDERER,
+  type WorkspaceFileRendererProps,
+} from "@/features/workspace/public/views";
+import { FileToolbar } from "@/features/workspace/ui/files/FileToolbar";
+import { useFileRead } from "@/features/workspace/ui/files/useFileRead";
+import { fileKind } from "@/lib/fileKind";
+import { fileRangeText } from "@/lib/format";
+import { useReaderArrival } from "@/lib/highlight/codeReader";
+import { PierreReader, type SourceReader } from "@/lib/highlight/PierreReader";
+import { useT } from "@/lib/i18n/index";
+import { fileExtension, workspaceFilePath } from "@/lib/path";
+import { iconGlyph } from "@/ui/icons/index";
+import { DataError, fileIconName, ScrollArea, SkeletonList, TextButton } from "@/ui/index";
 
 const styles = stylex.create({
-  textBox: { display: "block" },
-  readStatus: { display: "inline-block", maxWidth: "100%" },
+  notices: {
+    display: "grid",
+    gap: layout.controlGap,
+    paddingInline: layout.compactGutter,
+    paddingBlockEnd: { default: layout.controlGap, ":empty": 0 },
+  },
+  reading: { position: "relative", display: "flex", flex: 1, minHeight: 0, minWidth: 0 },
+  document: { flex: 1, minWidth: 0 },
+  // A renderer can put the source anywhere in its page, and the source needs all of the room.
+  instead: { position: "absolute", inset: 0, display: "flex", backgroundColor: surface.canvas },
+  part: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s4,
+    flexShrink: 0,
+    paddingInline: layout.edgeGutter,
+    paddingBlock: space.s2,
+    color: color.muted,
+  },
 });
 
-function filenameClips(node: HTMLElement): boolean {
-  return node.scrollWidth > node.clientWidth;
-}
-
-function FilePreviewMode({
-  mode,
-  onChange,
-  ref,
-}: {
-  mode: WorkspaceFileMode;
-  onChange: (mode: WorkspaceFileMode) => void;
-  ref: Ref<HTMLDivElement>;
-}) {
-  const t = useT();
-  return (
-    <ToggleButtonGroup
-      ref={ref}
-      aria-label={t("file.mode")}
-      disallowEmptySelection
-      value={[mode]}
-      onValueChange={([next]) => next !== undefined && onChange(next)}
-    >
-      <ToggleButton value="rendered">{t("file.mode.rendered")}</ToggleButton>
-      <ToggleButton value="source">{t("file.mode.source")}</ToggleButton>
-    </ToggleButtonGroup>
+/** The page takes the keys as it appears, unless they are in use somewhere else. */
+function takesFocus(page: HTMLElement): boolean {
+  const active = page.ownerDocument.activeElement;
+  if (!active || active.contains(page)) return true;
+  // A row that was clicked has done its part. One opened by key is where the reader goes on from.
+  return Boolean(
+    active.closest(`[${fileBrowserCompanionAttribute}]`) && !active.matches(":focus-visible"),
   );
 }
 
-function FileDirectory({ directory, path }: { directory: string; path: string }) {
-  const label = useRef<HTMLSpanElement>(null);
-  const clipped = useClampedText(label, directory, undefined, compactFilePathOverflows);
-  return (
-    <Tooltip disabled={!clipped}>
-      <span
-        dir="ltr"
-        role={clipped ? "group" : undefined}
-        aria-label={clipped ? directory : undefined}
-        tabIndex={clipped ? 0 : undefined}
-        {...stylex.props(styles.textBox, face.mono)}
-      >
-        <FilePath ref={label} path={directory} />
-      </span>
-      <Tooltip.Content placement="bottom start">
-        <bdi dir="ltr">{path}</bdi>
-      </Tooltip.Content>
-    </Tooltip>
-  );
-}
-
-function FileReadFeedback({
-  error,
-  fetching,
-  pageErrorTitle,
-  jumpFailureTitle,
-  icon,
-  retryRef,
-  focusTarget,
-  onRetry,
-}: {
-  error: unknown;
-  fetching: boolean;
-  pageErrorTitle: string | undefined;
-  jumpFailureTitle: string | undefined;
-  icon: ReturnType<typeof fileIconName>;
-  retryRef: Ref<HTMLDivElement>;
-  focusTarget: RefObject<HTMLDivElement | null>;
-  onRetry: () => unknown;
-}) {
-  const t = useT();
-  if (fetching) return <SkeletonList count={1} variant="compact" label={t("common.loading")} />;
-  if (pageErrorTitle !== undefined && !isUnsupportedMethod(error))
-    return (
-      <Alert ref={retryRef} role="group" status="danger">
-        <Alert.Content>
-          <Alert.Description>{pageErrorTitle}</Alert.Description>
-        </Alert.Content>
-        <Button size="sm" variant="tertiary" onClick={() => void onRetry()}>
-          {t("common.retry")}
-        </Button>
-      </Alert>
-    );
-  return (
-    <DataError
-      failure={error}
-      focusTarget={focusTarget}
-      unsupported={{ icon, sub: t("file.readRefreshError.sub"), size: "compact" }}
-      onRetry={onRetry}
-      title={jumpFailureTitle ?? t("file.readRefreshError.title")}
-      sub={t("file.readRefreshError.sub")}
-      size="compact"
-    />
-  );
-}
-
-function UnsupportedFile({
-  path,
-  title,
-  cwd,
-  fileActions,
-}: {
-  path: string;
-  title: string;
-  cwd: string | undefined;
-  fileActions: LocalFileActions;
-}) {
-  const t = useT();
-  const workspaceAccess = useWorkspace();
-  return (
-    <EmptyState
-      icon={iconGlyph(fileIconName(path))}
-      title={title}
-      action={
-        cwd &&
-        workspaceAccess.local.available() && (
-          <Button onClick={() => fileActions.open(cwd, path)} variant="ghost" size="sm">
-            {t("file.open")}
-          </Button>
-        )
-      }
-    />
-  );
-}
-
-function FilePreviewActions({
-  path,
-  cwd,
-  rendererControl,
-  onGoToLine,
-  fileActions,
-}: {
-  path: string;
-  cwd: string | undefined;
-  rendererControl: ReactNode;
-  onGoToLine: ((line: number) => void) | undefined;
-  fileActions: LocalFileActions;
-}) {
-  const t = useT();
-  const workspaceAccess = useWorkspace();
-  const copy = useCopy(path, t("file.copyPath"));
-  return (
-    <>
-      {rendererControl}
-      {onGoToLine && <GoToLine key={path} onGo={onGoToLine} />}
-      <Tooltip>
-        <Button
-          aria-label={t("file.copyPath")}
-          onClick={() => void copy()}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon name="copy" />
-        </Button>
-        <Tooltip.Content>{t("file.copyPath")}</Tooltip.Content>
-      </Tooltip>
-      {cwd && workspaceAccess.local.available() && (
-        <Tooltip>
-          <Button
-            aria-label={t("file.reveal")}
-            onClick={() => fileActions.reveal(cwd, path)}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon name="folder-open" />
-          </Button>
-          <Tooltip.Content>{t("file.reveal")}</Tooltip.Content>
-        </Tooltip>
-      )}
-    </>
-  );
-}
-
-function fileSubline({
-  directory,
-  range,
-  statusLabel,
-  statusTone,
-}: {
-  directory: ReactNode;
-  range: string | undefined;
-  statusLabel: string | undefined;
-  statusTone: "accent" | "danger" | "muted";
-}): ReactNode {
-  if (!directory && !range && !statusLabel) return undefined;
-  return (
-    <>
-      {directory}
-      {range}
-      {range && statusLabel && " "}
-      {statusLabel && (
-        <span aria-hidden="true" {...stylex.props(styles.readStatus, vocab[statusTone])}>
-          {statusLabel}
-        </span>
-      )}
-    </>
-  );
-}
-
-// A rejected opening line retries from the start; a failed read or page keeps
-// focus in the reader while it recovers.
-function readRecovery({
-  rejectedInitialLine,
-  pageFailed,
-  scrollPort,
-  onOpenFromStart,
-  refetch,
-}: {
-  rejectedInitialLine: boolean;
-  pageFailed: boolean;
-  scrollPort: RefObject<HTMLDivElement | null>;
-  onOpenFromStart: () => void;
-  refetch: () => unknown;
-}) {
-  return {
-    onRetry: rejectedInitialLine ? onOpenFromStart : refetch,
-    focusTarget: pageFailed || rejectedInitialLine ? scrollPort : undefined,
+/** A document grows while it is drawn, so its place is taken once it is long enough. */
+function useDocumentPlace(place: WorkspaceFilePlace) {
+  const visible = useContentVisible();
+  const port = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const host = port.current;
+    const top = place.rendered;
+    if (!visible || !host || !top) return;
+    const observer = new ResizeObserver(() => {
+      if (host.scrollHeight - host.clientHeight < top) return;
+      observer.disconnect();
+      host.scrollTop = top;
+    });
+    observer.observe(host.firstElementChild!);
+    return () => observer.disconnect();
+  }, [visible, place]);
+  const onScroll = () => {
+    if (visible && port.current) place.rendered = port.current.scrollTop;
   };
+  return { port, onScroll };
 }
 
-// Read navigation needs a mounted live region even when the heading has no visible metadata.
-function FileReadNotice({
-  announcement,
-  feedback,
-  fileActions,
-  focusTarget,
+function RenderedDocument({
+  file,
+  component: Renderer,
+  boundary,
+  place,
+  quote,
 }: {
-  announcement: string | undefined;
-  feedback: ComponentProps<typeof FileReadFeedback> | undefined;
-  fileActions: LocalFileActions;
-  focusTarget: RefObject<HTMLDivElement | null>;
+  file: WorkspaceFileRendererProps;
+  component: ComponentType<WorkspaceFileRendererProps>;
+  boundary: { plugin: string; label: string };
+  place: WorkspaceFilePlace;
+  quote: Record<string, string | number>;
 }) {
+  const { port, onScroll } = useDocumentPlace(place);
+  useReaderArrival(port, takesFocus);
   return (
-    <>
-      <span role="status" aria-atomic="true" className="sr-only">
-        {announcement}
-      </span>
-      <div role="status">{feedback && <FileReadFeedback {...feedback} />}</div>
-      <LocalFileFeedback actions={fileActions} focusTarget={focusTarget} />
-    </>
+    <ScrollArea
+      ref={port}
+      tabIndex={0}
+      role="region"
+      aria-label={file.path}
+      onScroll={onScroll}
+      onKeyDown={(event) => {
+        selectAllInReader(event);
+        scrollReaderWithForeignSelection(event, "vertical");
+      }}
+      className={stylex.props(styles.document).className}
+    >
+      <div {...quote}>
+        <PluginBoundary {...boundary} fallback={file.fallback}>
+          <Renderer {...file} />
+        </PluginBoundary>
+      </div>
+    </ScrollArea>
   );
 }
 
 export function FilePreview({
   workspace,
   viewer,
-  headerTitle,
-  folderVisitId,
   navigation,
-  fileActions,
+  onOpen,
+  onReveal,
 }: {
   workspace: ActiveSessionWorkspaceSelection;
   viewer: WorkspaceFileViewer;
-  headerTitle?: string;
-  folderVisitId?: string;
-  navigation?: ReactNode;
-  fileActions: LocalFileActions;
+  navigation: ReactNode;
+  onOpen?: () => void;
+  onReveal?: () => void;
 }) {
-  const workspaceAccess = useWorkspace();
-  const visible = useContentVisible();
-
   const t = useT();
-  const { path } = viewer.intent;
-  const scrollPort = useRef<HTMLDivElement>(null);
-  const readingBody = useRef<HTMLDivElement>(null);
-  const sourceBody = useRef<HTMLDivElement>(null);
-  const renderers = useExtensionPoint(WORKSPACE_FILE_RENDERER);
+  const folder = use(WorkspaceFolderContext);
+  const sessionId = useActiveSessionId();
+  const titleFor = useRendererTitle();
+  const { path, expectedSha256 } = viewer.intent;
+  const read = useFileRead(workspace, viewer, folder?.id);
+  const { cwd, file, error } = read;
+
   const extension = fileExtension(path);
+  const renderers = useExtensionPoint(WORKSPACE_FILE_RENDERER);
   const { renderer, control } = useRendererChoice(
     "file",
     extension,
     fileRendererCandidates(renderers, extension),
   );
-  const {
-    cwd,
-    read: { isFetching, error, refetch },
-    page,
-    targetLine,
-    data,
-    cached,
-    positionReset,
-    loading,
-    shown,
-    unsupported,
-    wholeFile,
-    mode,
-    canRender,
-    modeSwitch,
-    showRendered,
-    shouldCenterTarget,
-    onScroll,
-    retainedPrevious,
-    awaitingPrevious,
-    displayedViewer,
-    setDisplayedMode,
-    requestPending,
-    retainedPending,
-    pagePending,
-    moreBefore,
-    moreAfter,
-    paging,
-    goToLine,
-    openFromStart,
-  } = useFileReadWindow(workspace, viewer, scrollPort, {
-    visible,
-    folderVisitId,
-    rendererAvailable: renderer !== undefined,
-    readingBody,
-    sourceBody,
-  });
+  const whole = file?.startLine === 1 && !file.moreAfter && file.content !== "";
+  const mode = viewer.mode ?? (viewer.intent.line > 0 ? "source" : "rendered");
+  const rendered = whole && renderer !== undefined && mode === "rendered";
 
-  const { onKeyDown, onCopy, ...reader } = useFileReaderInput(
-    data?.content,
-    readingBody,
-    sourceBody,
+  const reader = useRef<SourceReader>(null);
+  const finding = useRef(false);
+  // Finding shows the source first, which has to be drawn before it can be searched.
+  const attachReader = useCallback((next: SourceReader | null) => {
+    reader.current = next;
+    if (!next || !finding.current) return;
+    finding.current = false;
+    next.find();
+  }, []);
+  const find = () => {
+    if (!rendered) return reader.current?.find();
+    finding.current = true;
+    read.showAs("source");
+  };
+
+  const lines = useMemo(
+    () => file && { start: file.startLine, end: file.endLine },
+    [file?.startLine, file?.endLine],
+  );
+  const quote = file && fileQuoteSourceProps(path, file.version, folder ? undefined : sessionId);
+  const source = file && lines && quote && file.content !== "" && (
+    <PierreReader
+      key={path}
+      ref={attachReader}
+      path={path}
+      source={file.content}
+      sourceKey={file.version.sha256}
+      lines={lines}
+      target={read.target}
+      place={viewer.place}
+      quote={quote}
+      takesFocus={takesFocus}
+    />
   );
 
-  const retained = shown && !unsupported;
-  const readingControlRef = useRetiringControlFocus(scrollPort, visible && retained);
-
-  const icon = fileIconName(path);
-  const { name, directory } = splitFilePath(path);
-  const {
-    refreshFailed,
-    rejectedJump,
-    rejectedInitialLine,
-    jumpFailureTitle,
-    jumpLabel,
-    pageError,
-    readError,
-  } = describeFileRead(t, {
-    page,
-    targetLine,
-    error,
-    invalidRequest: workspaceAccess.errors.isInvalidReadRequest(error),
-    retained,
-    retainedPrevious,
-    awaitingPrevious,
-    retainedPending,
-    requestPending,
-  });
-
-  const readable = data !== undefined && !unsupported;
-  const canOpenFromStart = readable && targetLine > 0 && !wholeFile;
-  const navigationStatus =
-    !page && targetLine === 0 && retainedPending ? t("common.loading") : jumpLabel;
-  const cachedStatus =
-    readable && cached && (!refreshFailed || pageError !== undefined)
-      ? t("file.readRefreshError.sub")
-      : undefined;
-  const statusLabel =
-    navigationStatus ??
-    cachedStatus ??
-    (positionReset ? t("file.readPosition.updated") : undefined);
-  const sub = fileSubline({
-    directory: directory ? <FileDirectory directory={directory} path={path} /> : undefined,
-    range: readable && (moreBefore || moreAfter) ? fileRangeText(t, data) : undefined,
-    statusLabel,
-    statusTone: rejectedJump ? "danger" : navigationStatus ? "accent" : "muted",
-  });
-  const showIdentity = headerTitle !== name || sub !== undefined;
-  const nameRef = useRef<HTMLSpanElement>(null);
-  const nameClamped = useClampedText(
-    nameRef,
-    showIdentity ? name : undefined,
-    undefined,
-    filenameClips,
-  );
-  const unsupportedTitle = unsupported
-    ? t(fileKind(path) === "image" ? "file.unsupported.image" : "file.unsupported.binary")
-    : undefined;
-  const failure = retained ? undefined : error;
-  const failureTitle =
-    !unsupported && !loading && failure != null
-      ? isUnsupportedMethod(failure)
-        ? t("runtime.unsupported.title")
-        : readError.title
-      : undefined;
-  const sourcePaging =
-    readable && !loading && failure == null && !showRendered
-      ? { ...paging, failed: pageError !== undefined }
-      : undefined;
-  const quotedVersion = displayedViewer.intent.expectedSha256;
-  const versionNotice =
-    quotedVersion &&
-    shown &&
-    data &&
-    !cached &&
-    !isFetching &&
-    error == null &&
-    (data.version.sha256 !== quotedVersion || data.version.path !== displayedViewer.intent.path)
-      ? t("file.quote.versionChanged")
-      : undefined;
-
-  return (
-    <WorkspaceViewLayout
-      scrollRef={scrollPort}
-      scrollInset="flush"
-      scrollLabel={path}
-      onScrollKeyDown={onKeyDown}
-      onScrollCopy={onCopy}
-      onScroll={onScroll}
-      beforeScroll={
-        <>
-          <FileReadNotice
-            announcement={
-              unsupportedTitle ??
-              failureTitle ??
-              versionNotice ??
-              statusLabel ??
-              (loading || pagePending ? t("common.loading") : undefined)
-            }
-            feedback={
-              refreshFailed
-                ? {
-                    error,
-                    fetching: isFetching,
-                    pageErrorTitle: pageError?.title,
-                    jumpFailureTitle,
-                    icon,
-                    retryRef: readingControlRef,
-                    focusTarget: scrollPort,
-                    onRetry: refetch,
-                  }
-                : undefined
-            }
-            fileActions={fileActions}
-            focusTarget={scrollPort}
-          />
-          {versionNotice && (
-            <Alert role="group" status="warning">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Description>{versionNotice}</Alert.Description>
-              </Alert.Content>
-            </Alert>
+  const body = () => {
+    if (read.unsupported)
+      return (
+        <EmptyState
+          icon={iconGlyph(fileIconName(path))}
+          title={t(
+            fileKind(path) === "image" ? "file.unsupported.image" : "file.unsupported.binary",
           )}
-          <FilePageAction edge="earlier" paging={sourcePaging} />
-        </>
-      }
-      navigation={navigation}
-      icon={showIdentity ? <Icon name={icon} size="sm" /> : undefined}
-      identity={
-        showIdentity ? (
-          <Tooltip disabled={!nameClamped}>
-            <span
-              ref={nameRef}
-              role={nameClamped ? "group" : undefined}
-              aria-label={nameClamped ? name : undefined}
-              tabIndex={nameClamped ? 0 : undefined}
-              {...stylex.props(styles.textBox, vocab.truncate)}
-            >
-              {name}
-            </span>
-            <Tooltip.Content>
-              <span dir="ltr">{path}</span>
-            </Tooltip.Content>
-          </Tooltip>
-        ) : undefined
-      }
-      sub={sub}
-      controls={
-        modeSwitch ? (
-          <FilePreviewMode ref={readingControlRef} mode={mode} onChange={setDisplayedMode} />
-        ) : canOpenFromStart ? (
-          <Button
-            onClick={(event) => {
-              handoffFocus(event.currentTarget, scrollPort.current);
-              openFromStart();
+          action={
+            onOpen && (
+              <Button onClick={onOpen} variant="tertiary" size="sm">
+                {t("file.open")}
+              </Button>
+            )
+          }
+        />
+      );
+    if (read.loading)
+      return <SkeletonList count={12} variant="label" label={t("common.loading")} />;
+    if (!file)
+      return (
+        error != null && (
+          <DataError
+            failure={error}
+            onRetry={read.retry}
+            title={t("file.error.title")}
+            sub={t("file.error.sub")}
+          />
+        )
+      );
+    if (!source) return <EmptyState icon={iconGlyph(fileIconName(path))} title={t("file.empty")} />;
+    return (
+      <div {...stylex.props(styles.reading)}>
+        {rendered ? (
+          <RenderedDocument
+            key={`${renderer.id}:${path}`}
+            component={renderer.component}
+            boundary={{ plugin: renderer.id, label: titleFor(renderer) }}
+            place={viewer.place}
+            quote={{ ...quote, ...quoteLineRangeProps(file.startLine, file.endLine) }}
+            file={{
+              source: file.source,
+              cwd,
+              path,
+              content: file.content,
+              startLine: file.startLine,
+              totalLines: file.endLine,
+              fallback: <div {...stylex.props(styles.instead)}>{source}</div>,
             }}
-            variant="ghost"
-            size="sm"
-          >
-            {t("file.openFromStart")}
-          </Button>
-        ) : undefined
-      }
-      actions={
-        <FilePreviewActions
-          path={path}
-          cwd={cwd}
-          rendererControl={canRender ? control : undefined}
-          onGoToLine={readable ? goToLine : undefined}
-          fileActions={fileActions}
+          />
+        ) : (
+          source
+        )}
+      </div>
+    );
+  };
+
+  const settled = file && !read.refreshing && error == null;
+  return (
+    <Panel
+      label={path}
+      edgeToEdge
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || !source || !isFindKey(event.nativeEvent)) return;
+        event.preventDefault();
+        find();
+      }}
+      controls={
+        <FileToolbar
+          key={path}
+          path={workspaceFilePath(cwd, path)}
+          copiedPath={path}
+          navigation={navigation}
+          mode={
+            whole && renderer ? { value: mode, onChange: (next) => read.showAs(next) } : undefined
+          }
+          renderer={whole && control}
+          text={lines && source ? { lines, onFind: find, onGoToLine: read.goToLine } : undefined}
+          onOpen={onOpen}
+          onReveal={onReveal}
+          onReturnFocus={() => reader.current?.focus()}
         />
       }
     >
-      {unsupportedTitle !== undefined ? (
-        <UnsupportedFile path={path} title={unsupportedTitle} cwd={cwd} fileActions={fileActions} />
-      ) : (
-        <DataView
-          items={data ? [data] : []}
-          isLoading={loading}
-          failure={failure}
-          {...readRecovery({
-            rejectedInitialLine,
-            pageFailed: pageError !== undefined,
-            scrollPort,
-            onOpenFromStart: openFromStart,
-            refetch,
-          })}
-          skeletonCount={12}
-          loadingLabel={null}
-          error={readError}
-        >
-          {(items) => (
-            <FileReadingBody
-              file={items[0]!}
-              path={path}
-              cwd={cwd}
-              targetLine={displayedViewer.page ? 0 : displayedViewer.intent.line}
-              intent={shown ? displayedViewer.intent : null}
-              shouldCenterTarget={shouldCenterTarget}
-              reader={reader}
-              renderer={showRendered ? renderer : undefined}
-              previewRef={readingControlRef}
-              paging={sourcePaging}
-            />
+      <div {...stylex.props(styles.notices)}>
+        {file && error != null && !read.unsupported && !read.refreshing && (
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{t("file.readRefreshError.title")}</Alert.Title>
+              <Alert.Description>{t("file.readRefreshError.sub")}</Alert.Description>
+            </Alert.Content>
+            <Button size="sm" variant="tertiary" onClick={read.retry}>
+              {t("common.retry")}
+            </Button>
+          </Alert>
+        )}
+        {settled && expectedSha256 !== undefined && file.version.sha256 !== expectedSha256 && (
+          <Alert status="warning">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>{t("file.quote.versionChanged")}</Alert.Description>
+            </Alert.Content>
+          </Alert>
+        )}
+      </div>
+      {body()}
+      {file && !read.unsupported && (file.startLine > 1 || file.moreAfter) && (
+        <div {...stylex.props(styles.part, type.uiSm)}>
+          <span>{fileRangeText(t, file)}</span>
+          {file.startLine > 1 && (
+            <TextButton onClick={() => read.openPart()}>{t("file.part.start")}</TextButton>
           )}
-        </DataView>
+          {file.moreAfter && (
+            <TextButton onClick={() => read.openPart(file.endLine + 1)}>
+              {t("file.part.next")}
+            </TextButton>
+          )}
+        </div>
       )}
-    </WorkspaceViewLayout>
+    </Panel>
   );
 }

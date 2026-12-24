@@ -105,8 +105,9 @@ function nearestVerticalScrollport(viewport: HTMLElement): HTMLElement | null {
 
 function readerArrowAxis(
   event: KeyboardEvent<HTMLElement>,
+  viewport: HTMLElement,
 ): "top" | "left" | null {
-  const { currentTarget: viewport, key } = event;
+  const { key } = event;
   const vertical = key === "ArrowUp" || key === "ArrowDown";
   if (
     (!vertical && key !== "ArrowLeft" && key !== "ArrowRight") ||
@@ -142,9 +143,9 @@ export function scrollReaderWithLocalArrow(
   event: KeyboardEvent<HTMLElement>,
   verticalScroll: "local" | "nearest" = "local",
 ): void {
-  const axis = readerArrowAxis(event);
-  if (!axis) return;
   const viewport = event.currentTarget;
+  const axis = readerArrowAxis(event, viewport);
+  if (!axis) return;
   if (viewport.ownerDocument.getSelection()?.isCollapsed === false) return;
 
   if (axis === "top" && verticalScroll === "nearest") {
@@ -162,14 +163,15 @@ export function scrollReaderWithLocalArrow(
   }
 }
 
+// A handler on the reader's frame names the reader itself as the `viewport`.
 export function scrollReaderWithForeignSelection(
   event: KeyboardEvent<HTMLElement>,
   axes: "vertical" | "both",
   verticalScroll: "local" | "nearest" = "local",
+  viewport: HTMLElement = event.currentTarget,
 ): void {
-  const axis = readerArrowAxis(event);
+  const axis = readerArrowAxis(event, viewport);
   if (!axis || (axis === "left" && axes === "vertical")) return;
-  const viewport = event.currentTarget;
   const selection = viewport.ownerDocument.getSelection();
   if (selection?.rangeCount !== 1) return;
   const { startContainer, endContainer } = selection.getRangeAt(0);

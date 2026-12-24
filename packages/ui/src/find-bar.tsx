@@ -1,0 +1,184 @@
+import { ChevronDown, ChevronUp, Search, X } from "@flame/icons/react";
+import * as stylex from "@stylexjs/stylex";
+import type { ComponentPropsWithRef, Ref } from "react";
+import { FLOATING_FACE } from "./floating-surface";
+import { Icon, type IconGlyph } from "./font-scale";
+import { isImeKey } from "./keyboard";
+import { Spinner } from "./spinner";
+import { color, motion, radius, space, type } from "./tokens.stylex";
+import { Tooltip } from "./tooltip";
+
+const appear = stylex.keyframes({
+  from: { opacity: 0, translate: `0 calc(-1 * ${space.s1})` },
+});
+
+const styles = stylex.create({
+  bar: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s0_5,
+    boxSizing: "border-box",
+    width: "20rem",
+    maxWidth: "100%",
+    paddingBlock: space.s1,
+    paddingInlineStart: space.s3,
+    paddingInlineEnd: space.s1,
+    borderRadius: radius.floatingPanel,
+    animationName: appear,
+    animationDuration: motion.fast,
+    animationTimingFunction: motion.easeOut,
+  },
+  icon: { flexShrink: 0, color: color.muted },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    height: "var(--control-height-sm)",
+    paddingBlock: 0,
+    paddingInline: space.s1_5,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    color: {
+      default: color.foreground,
+      "::placeholder": color.muted,
+      ":is([aria-invalid=true])": color.dangerSoftForeground,
+    },
+    fontFamily: "inherit",
+    // The caret shows where typing goes, and nothing else in the bar takes text.
+    outline: "none",
+  },
+  count: {
+    display: "flex",
+    flexShrink: 0,
+    paddingInline: space.s1,
+    color: color.muted,
+    fontVariantNumeric: "tabular-nums",
+    whiteSpace: "nowrap",
+  },
+});
+
+/** The text field of a floating bar, which has no box besides the bar itself. */
+export function BarField({
+  glyph,
+  ...input
+}: Omit<ComponentPropsWithRef<"input">, "className" | "style"> & {
+  glyph: IconGlyph;
+}) {
+  return (
+    <>
+      <Icon glyph={glyph} {...stylex.props(styles.icon)} />
+      <input
+        type="text"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder={input["aria-label"]}
+        {...input}
+        {...stylex.props(styles.input, type.uiMd)}
+      />
+    </>
+  );
+}
+
+export interface FindBarProps {
+  ref?: Ref<HTMLDivElement>;
+  inputRef?: Ref<HTMLInputElement>;
+  labels: { find: string; previous: string; next: string; close: string };
+  query: string;
+  onQueryChange(query: string): void;
+  /** The match that is shown, counted from 1, or 0 while none is. */
+  current: number;
+  total: number;
+  /** Says that there is nothing to search yet. */
+  pending?: string;
+  onMove(direction: "previous" | "next"): void;
+  onClose(): void;
+}
+
+/** Finds text on a page. The page places the bar over its top corner. */
+export function FindBar({
+  ref,
+  inputRef,
+  labels,
+  query,
+  onQueryChange,
+  current,
+  total,
+  pending,
+  onMove,
+  onClose,
+}: FindBarProps) {
+  return (
+    <div
+      ref={ref}
+      role="search"
+      aria-label={labels.find}
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.key !== "Escape" ||
+          isImeKey(event.nativeEvent)
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+      {...stylex.props(FLOATING_FACE, styles.bar)}
+    >
+      <BarField
+        ref={inputRef}
+        glyph={Search}
+        enterKeyHint="search"
+        aria-label={labels.find}
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || isImeKey(event.nativeEvent)) return;
+          event.preventDefault();
+          onMove(event.shiftKey ? "previous" : "next");
+        }}
+      />
+      <span role="status" {...stylex.props(styles.count, type.uiSm)}>
+        {pending ? (
+          <Spinner size="sm" aria-label={pending} />
+        ) : (
+          query && `${current}/${total}`
+        )}
+      </span>
+      <Tooltip.Button
+        aria-label={labels.previous}
+        shortcut="⇧⏎"
+        variant="ghost"
+        size="sm"
+        isIconOnly
+        disabled={total === 0}
+        focusableWhenDisabled
+        onClick={() => onMove("previous")}
+      >
+        <Icon glyph={ChevronUp} />
+      </Tooltip.Button>
+      <Tooltip.Button
+        aria-label={labels.next}
+        shortcut="⏎"
+        variant="ghost"
+        size="sm"
+        isIconOnly
+        disabled={total === 0}
+        focusableWhenDisabled
+        onClick={() => onMove("next")}
+      >
+        <Icon glyph={ChevronDown} />
+      </Tooltip.Button>
+      <Tooltip.Button
+        aria-label={labels.close}
+        shortcut="Esc"
+        variant="ghost"
+        size="sm"
+        isIconOnly
+        onClick={onClose}
+      >
+        <Icon glyph={X} />
+      </Tooltip.Button>
+    </div>
+  );
+}

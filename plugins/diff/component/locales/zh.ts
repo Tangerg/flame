@@ -1,6 +1,7 @@
 export const zh: Record<string, string> = {
   "panel.title": "改动",
   more: "更多",
+  find: "查找",
   wrap: "自动换行",
   empty: "没有改动",
   "mode.label": "比较范围",

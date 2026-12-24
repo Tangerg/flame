@@ -47,6 +47,7 @@ export const surface = stylex.defineVars({
   accent: "var(--accent)",
   accentHover: "var(--accent-hover)",
   accentSoft: "var(--accent-soft)",
+  match: "var(--accent-match)",
   dangerSoft: "var(--danger-soft)",
   warningSoft: "var(--warning-soft)",
   successSoft: "var(--success-soft)",

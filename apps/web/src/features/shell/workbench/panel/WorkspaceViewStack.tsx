@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { PanelHost } from "@flame/ui/panel";
 import { EmptyState, handoffFocus } from "@flame/ui";
-import { layout } from "@flame/ui/tokens.stylex";
+import { layout, motion } from "@flame/ui/tokens.stylex";
 import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
@@ -29,21 +29,37 @@ import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { type InspectionFocus } from "@/features/shell/workbench/panel/workspacePresentation";
 import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
 
-// Reserve the reader's usable width after the tree and gutter are allocated.
-const FILE_SPLIT_MIN_WIDTH = 656;
+// Below this the lines beside the tree get too short to read.
+const FILE_SPLIT_MIN_WIDTH = 560;
 const styles = stylex.create({
+  // The columns move and the tree stays, so a file slides over it and off it again.
   stack: {
+    "--tree-width": "13rem",
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
+    gridTemplateColumns: "0px minmax(0, 1fr)",
     gridTemplateRows: "minmax(0, 1fr)",
+    containerType: "inline-size",
+    overflowX: "clip",
+    transitionProperty: "grid-template-columns",
+    transitionDuration: motion.med,
+    transitionTimingFunction: motion.easeOut,
   },
-  split: {
-    gridTemplateColumns: "clamp(11rem, 23%, 15rem) minmax(0, 1fr)",
-    columnGap: layout.compactGutter,
-  },
+  mainStack: { "--tree-width": "15rem" },
+  browserOpen: { gridTemplateColumns: "var(--tree-width) minmax(0, 1fr)" },
+  browsing: { gridTemplateColumns: "100% minmax(0, 1fr)", transitionProperty: "none" },
   // WebKit resets the reader's scroll offset if the overlay switches to in-flow layout.
-  treeColumn: { gridColumn: "1 / 2", gridRow: "1 / 2" },
-  readerColumn: { gridColumn: "2 / 3", gridRow: "1 / 2" },
+  treeColumn: {
+    gridColumn: "1 / 2",
+    gridRow: "1 / 2",
+    minWidth: "var(--tree-width)",
+    transitionProperty: "visibility",
+    transitionDuration: motion.med,
+  },
+  readerColumn: {
+    gridColumn: "2 / 3",
+    gridRow: "1 / 2",
+    minWidth: "calc(100cqi - var(--tree-width))",
+  },
   empty: { padding: layout.compactGutter },
 });
 
@@ -108,31 +124,42 @@ export function WorkspaceViewStack({
   const trigger = useRef<HTMLButtonElement>(null);
   const browserRegion = useId();
   const [splitFit, setSplitFit] = useState<{ presentation: typeof presentation; fits: boolean }>();
-  const [browserCollapsed, setBrowserCollapsed] = useState(false);
+  // The tree stays beside a file that was opened from it. Otherwise it is as the reader left it.
+  const [browserOpen, setBrowserOpen] = useState(false);
+  const [lastViewId, setLastViewId] = useState(presentedViewId);
+  if (lastViewId !== presentedViewId) {
+    setLastViewId(presentedViewId);
+    if (readingFile && lastViewId === browserViewId) setBrowserOpen(true);
+  }
   // A full-pane measurement must not squeeze the reader into two columns during a Dock handoff.
   const fitsFileSplit = splitFit?.presentation === presentation && splitFit.fits;
-  const split = readingFile && fitsFileSplit && !browserCollapsed;
+  const inColumns = readingFile && fitsFileSplit;
+  const split = inColumns && browserOpen;
+  const browsing = shown && presentedViewId !== null && presentedViewId === browserViewId;
 
+  const measured = useEffectEvent((element: HTMLElement) => {
+    const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
+    const focused = element.ownerDocument.activeElement;
+    if (
+      readingFile &&
+      !fits &&
+      (browser.current?.contains(focused) || focused === trigger.current)
+    )
+      presentationRef.current?.focus({ preventScroll: true });
+    setSplitFit((previous) =>
+      previous?.presentation === presentation && previous.fits === fits
+        ? previous
+        : { presentation, fits },
+    );
+  });
   useLayoutEffect(() => {
     const element = stack.current;
-    if (!element || !readingFile) return;
-    const measure = () => {
-      const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
-      const focused = element.ownerDocument.activeElement;
-      if (!fits && (browser.current?.contains(focused) || focused === trigger.current)) {
-        presentationRef.current?.focus({ preventScroll: true });
-      }
-      setSplitFit((previous) =>
-        previous?.presentation === presentation && previous.fits === fits
-          ? previous
-          : { presentation, fits },
-      );
-    };
+    if (!element || !shown) return;
     // A layout effect can still see the outgoing pane's width during the handoff.
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => measured(element));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [presentation, presentationRef, readingFile]);
+  }, [presentation, shown]);
 
   const fileBrowser: FileBrowserControls | null =
     readingFile && browserViewId
@@ -144,7 +171,7 @@ export function WorkspaceViewStack({
             if (fitsFileSplit) {
               if (browser.current?.contains(origin.ownerDocument.activeElement))
                 origin.focus({ preventScroll: true });
-              setBrowserCollapsed((collapsed) => !collapsed);
+              setBrowserOpen((open) => !open);
             } else {
               workspace.navigation.openView(browserViewId, {
                 origin,
@@ -168,7 +195,13 @@ export function WorkspaceViewStack({
       data-file-split={split ? "" : undefined}
       className={clsx(
         "agent-workspace-surface",
-        stylex.props(sh.anchor, styles.stack, split && styles.split).className,
+        stylex.props(
+          sh.anchor,
+          styles.stack,
+          main && styles.mainStack,
+          fitsFileSplit && browserOpen && styles.browserOpen,
+          browsing && styles.browsing,
+        ).className,
       )}
     >
       {presentedViewId === WORKSPACE_DOCK_LAUNCHER && (
@@ -203,8 +236,6 @@ export function WorkspaceViewStack({
         const visible = companion || (viewId === presentedViewId && shown);
         const file = fileViewIds.has(viewId);
         const title = viewTitle(viewId);
-        const headerTitle =
-          file && !folderAtView && (!tabbed || mountedViewIds.size === 1) ? title : undefined;
         const column = split && visible && (isBrowser || file);
         return (
           <div
@@ -218,7 +249,8 @@ export function WorkspaceViewStack({
             {...(companion ? { [fileBrowserCompanionAttribute]: "" } : {})}
             {...stylex.props(
               sh.overlay,
-              column && (companion ? styles.treeColumn : styles.readerColumn),
+              inColumns && isBrowser && styles.treeColumn,
+              inColumns && file && visible && styles.readerColumn,
               !visible && paneStyles.inactiveView,
             )}
           >
@@ -226,7 +258,7 @@ export function WorkspaceViewStack({
               <PanelHost density={main && !companion ? "page" : "compact"}>
                 <FileBrowserContext value={file && visible ? fileBrowser : null}>
                   <WorkspaceFolderContext value={folderAtView}>
-                    <FileReaderViewContext value={{ viewId, headerTitle }}>
+                    <FileReaderViewContext value={viewId}>
                       <WorkspaceViewBody
                         ref={viewId === mainViewId ? mainViewRef : undefined}
                         viewId={viewId}

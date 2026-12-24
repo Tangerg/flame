@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import type { TextSelectionInvocation } from "@flame/component-sdk";
-import { useComposer } from "@/features/composer/public/composer";
 import { Dropdown } from "@flame/ui";
-import {
-  captureTextSelection,
-  useTextSelectionActions,
-} from "@/features/composer/public/textSelection";
+import { useComposer } from "@/features/composer/public/composer";
+import { SelectionItems } from "@/features/composer/public/SelectionItems";
+import { captureTextSelection } from "@/features/composer/public/textSelection";
 
 interface SelectionMenu {
   readonly x: number;
@@ -15,15 +13,10 @@ interface SelectionMenu {
 
 export function SelectionActionMenu() {
   const { captureAddReference } = useComposer();
-  const actions = useTextSelectionActions();
-  const hasActions = actions.length > 0;
   const [menu, setMenu] = useState<SelectionMenu | null>(null);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (!hasActions) {
-      setMenu(null);
-      return;
-    }
-    const open = (event: MouseEvent) => {
+    const show = (event: MouseEvent) => {
       if (
         event.defaultPrevented ||
         (event.target instanceof Element &&
@@ -36,34 +29,23 @@ export function SelectionActionMenu() {
       if (!selection) return;
       event.preventDefault();
       setMenu({ x: event.clientX, y: event.clientY, selection });
+      setOpen(true);
     };
-    document.addEventListener("contextmenu", open);
-    return () => document.removeEventListener("contextmenu", open);
-  }, [captureAddReference, hasActions]);
-  if (!hasActions || !menu) return null;
+    document.addEventListener("contextmenu", show);
+    return () => document.removeEventListener("contextmenu", show);
+  }, [captureAddReference]);
+  if (!menu) return null;
   return (
     <Dropdown
-      open
-      onOpenChange={(open) => {
-        if (!open) setMenu(null);
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(opened) => {
+        if (!opened) setMenu(null);
       }}
     >
-      <Dropdown.Popover
-        anchor={{ getBoundingClientRect: () => new DOMRect(menu.x, menu.y, 0, 0) }}
-        finalFocus={false}
-      >
+      <Dropdown.Popover anchor={{ getBoundingClientRect: () => new DOMRect(menu.x, menu.y, 0, 0) }}>
         <Dropdown.Menu>
-          {actions.map((action) => (
-            <Dropdown.Item
-              key={action.id}
-              onClick={() => {
-                action.run(menu.selection);
-                setMenu(null);
-              }}
-            >
-              {action.label}
-            </Dropdown.Item>
-          ))}
+          <SelectionItems selection={menu.selection} />
         </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>

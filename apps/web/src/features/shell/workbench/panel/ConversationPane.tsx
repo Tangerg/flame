@@ -48,7 +48,7 @@ function ConversationContent({ ready, sessionId, fullWidth }: ConversationConten
       <div className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}>
         {ready ? (
           <>
-            <Slot name="chat.search" className={stylex.props(rc.box, rc.gutter).className} />
+            <Slot name="chat.search" className={stylex.props(paneStyles.find).className} />
             <ChatStream fullWidth={fullWidth} />
             <RunAnnouncer />
           </>
@@ -162,6 +162,14 @@ export const paneStyles = stylex.create({
     height: "calc(100% + var(--window-header-height))",
   },
   pendingConnection: { paddingBlock: space.s4 },
+  // Over the text, so opening it moves nothing.
+  find: {
+    position: "absolute",
+    insetBlockStart: space.s2,
+    insetInlineEnd: space.s4,
+    zIndex: 2,
+    width: `min(20rem, calc(100% - 2 * ${space.s4}))`,
+  },
   // Removing layout makes WebKit reset the retained scrollport's reading position.
   inactiveView: { visibility: "hidden" },
 });

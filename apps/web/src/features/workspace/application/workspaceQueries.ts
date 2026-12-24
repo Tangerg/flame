@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import type { DirectoryEntry } from "@flame/component-sdk";
 import type { FileQuote } from "@/features/workspace/public/fileReference";
@@ -9,7 +10,6 @@ import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQ
 import {
   createPagedDataQuery,
   createParameterizedDataQuery,
-  useCachedParameterizedData,
 } from "@/extensions/dataQuery";
 export interface WorkspaceFolderSummary {
   id: string;
@@ -47,23 +47,17 @@ export interface WorkspaceReadFileQuery {
   path: string;
   workspaceId: string;
   cwd?: string;
+  /** Reads from this line on, as far as one read goes. */
   startLine?: number;
-  endLine?: number;
 }
 
 export interface WorkspaceFileContent {
   source: import("@flame/component-sdk").CapturedFile["source"];
   version: FileQuote;
   content: string;
-  truncated: boolean;
-  moreAfter: boolean;
   startLine: number;
   endLine: number;
-}
-
-export interface WorkspaceFileRead {
-  file: WorkspaceFileContent;
-  connection: RuntimeConnectionGeneration | null;
+  moreAfter: boolean;
 }
 
 export const WORKSPACE_FOLDERS_KEY = "folders";
@@ -113,21 +107,47 @@ export const useWorkspaceListFiles = createParameterizedDataQuery<
   WorkspaceFilePage
 >(WORKSPACE_LIST_FILES_KEY);
 
+const useFileMatches = createParameterizedDataQuery<WorkspaceListFilesQuery, WorkspaceFilePage>(
+  WORKSPACE_LIST_FILES_KEY,
+  { keepsLast: (last, next) => last.workspaceId === next.workspaceId },
+);
+
+/**
+ * Finds files by the words of their path, the best match first. Without a query there is
+ * nothing to find. The last answer stays, as far as it fits, until the next one is here.
+ */
+export function useWorkspaceFileSearch(
+  workspaceId: string | undefined,
+  query: string | undefined,
+  limit: number,
+) {
+  const [settled] = useDebouncedValue(query, { wait: 120, leading: true });
+  const { data, error, isPlaceholderData, refetch } = useFileMatches(
+    workspaceId && query !== undefined && settled !== undefined
+      ? { workspaceId, recursive: true, nameQuery: settled, limit }
+      : undefined,
+  );
+  const answered = settled === query && !isPlaceholderData;
+  const entries = useMemo(() => {
+    if (answered || query === undefined) return data?.items;
+    const words = query.toLowerCase().split(/\s+/);
+    return data?.items.filter(({ path }) => {
+      const text = path.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  }, [data, answered, query]);
+  return {
+    entries,
+    error: answered ? error : null,
+    isPending: query !== undefined && !(answered && (data || error)),
+    refetch,
+  };
+}
+
 export const useWorkspaceReadFile = createParameterizedDataQuery<
   WorkspaceReadFileQuery,
-  WorkspaceFileRead
->(WORKSPACE_READ_FILE_KEY, {
-  staleTime: 0,
-  keepWhenContinuous: (previous, next) =>
-    previous.workspaceId === next.workspaceId && previous.path === next.path,
-});
-
-export function useCachedWorkspaceReadFile(params: WorkspaceReadFileQuery | undefined) {
-  return useCachedParameterizedData<WorkspaceReadFileQuery, WorkspaceFileRead>(
-    WORKSPACE_READ_FILE_KEY,
-    params,
-  );
-}
+  WorkspaceFileContent
+>(WORKSPACE_READ_FILE_KEY, { staleTime: 0 });
 
 export const useWorkspaceDirectory = createPagedDataQuery<
   WorkspaceListFilesQuery,

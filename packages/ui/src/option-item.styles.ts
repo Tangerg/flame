@@ -88,6 +88,7 @@ const styles = stylex.create({
   },
   startIndicator: { "@layer components": { insetInlineStart: "0.5rem" } },
   endIndicator: { "@layer components": { insetInlineEnd: "0.5rem" } },
+  shortcut: { "@layer components": { marginInlineStart: "auto" } },
   dot: {
     "@layer components": {
       width: "0.4375rem",
@@ -140,6 +141,7 @@ export function menuItemVariants({ variant }: OptionItemVariants = {}) {
         styles.endIndicator,
         controlStyles.reduceTransition,
       ).className,
+    shortcut: () => stylex.props(styles.shortcut).className,
     checkmark: checkmarkClass,
     dot: (selected: boolean, multiple: boolean) =>
       stylex.props(

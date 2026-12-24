@@ -46,6 +46,7 @@ export {
 } from "./text-field";
 export { SearchField, type SearchFieldProps } from "./search-field";
 export { FilterMenu, type FilterMenuProps } from "./filter-menu";
+export { BarField, FindBar, type FindBarProps } from "./find-bar";
 export { NumberField, type NumberFieldProps } from "./number-field";
 export {
   SuggestField,
@@ -104,7 +105,9 @@ export {
 } from "./typography";
 export { type IconSize, iconSizePx, iconScaleCssVariables } from "./icon-scale";
 export { type IconGlyph, FontScaleProvider, Icon } from "./font-scale";
+export { FileFilter } from "./file-filter";
 export { FileIcon, FileIconContext } from "./file-icon";
+export { FileName } from "./file-name";
 export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";
 export {
@@ -262,7 +265,7 @@ export {
   type CopyReceipt,
 } from "./clipboard";
 export { CopyButton } from "./copy-button";
-export { isImeKey } from "./keyboard";
+export { findKeyLabel, isFindKey, isImeKey } from "./keyboard";
 export { presentedCodeIn, readingTextPresentation } from "./reading-text";
 export {
   copyReaderSelection,

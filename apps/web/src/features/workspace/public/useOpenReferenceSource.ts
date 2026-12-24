@@ -39,7 +39,11 @@ export function useOpenReferenceSource() {
         if (opened !== "opened") return;
       }
       if (source.kind === "file") {
-        workspace.navigation.openFile(source.path, source.startLine, { origin, expectedSha256: source.sha256 });
+        workspace.navigation.openFile(source.path, source.startLine, {
+          origin,
+          endLine: source.endLine,
+          expectedSha256: source.sha256,
+        });
         return;
       }
       if (!reveal) {

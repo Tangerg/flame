@@ -64,7 +64,6 @@ import {
   WORKSPACE_LIST_FILES_KEY,
   WORKSPACE_READ_FILE_KEY,
   type WorkspaceFileContent,
-  type WorkspaceFileRead,
   type WorkspaceFileEntry,
   type WorkspaceListFilesQuery,
   type WorkspaceReadFileQuery,
@@ -207,8 +206,8 @@ const README_CONTENT = [
   "| Schedules | Create and inspect |",
 ].join("\n");
 
-const LINE_WINDOW_PATH = "line-window.txt";
-const LINE_WINDOW_CONTENT = Array.from(
+const LONG_FILE_PATH = "long.txt";
+const LONG_FILE_CONTENT = Array.from(
   { length: 360 },
   (_, index) => `Source line ${String(index + 1).padStart(3, "0")} in the workspace file.`,
 ).join("\n");
@@ -221,7 +220,7 @@ const visualFileContents = new Map([
   ["reading-guide.md", LONG_RESPONSE_MARKDOWN],
   ["reading-blocks.md", READING_BLOCKS_MARKDOWN],
   ["reading-callouts.md", CALLOUT_MARKDOWN],
-  [LINE_WINDOW_PATH, LINE_WINDOW_CONTENT],
+  [LONG_FILE_PATH, LONG_FILE_CONTENT],
 ]);
 
 function visualFileText(path: string): string {
@@ -242,22 +241,8 @@ function visualFileEntry(path: string): WorkspaceFileEntry {
   };
 }
 
-async function visualFileRange(
-  request: WorkspaceReadFileQuery,
-  path: string,
-  relativePath: string,
-  content: string,
-): Promise<WorkspaceFileContent> {
-  const lines = content.split("\n");
-  const startLine = request.startLine ?? 1;
-  const endLine = Math.min(request.endLine ?? lines.length, lines.length);
-  if (startLine < 1 || startLine > endLine) {
-    throw new RpcError({
-      code: "invalid_params",
-      recovery: PROBLEM_RECOVERY.invalid_params,
-      message: "requested line range is outside the file",
-    });
-  }
+async function visualFile(path: string, relativePath: string): Promise<WorkspaceFileContent> {
+  const content = visualFileText(relativePath);
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
   const sha256 = Array.from(new Uint8Array(hash), (byte) =>
     byte.toString(16).padStart(2, "0"),
@@ -265,11 +250,10 @@ async function visualFileRange(
   return {
     source: { workspaceId: VISUAL_WORKSPACE_ID, path: relativePath, version: sha256 },
     version: { path, sha256 },
-    content: lines.slice(startLine - 1, endLine).join("\n"),
-    startLine,
-    endLine,
-    truncated: startLine > 1 || endLine < lines.length,
-    moreAfter: endLine < lines.length,
+    content,
+    startLine: 1,
+    endLine: content.split("\n").length,
+    moreAfter: false,
   };
 }
 
@@ -406,7 +390,6 @@ function visualEntry<Context>(
 function workspaceDataPlugin(
   readDiff: (signal?: AbortSignal) => Promise<Diff>,
   runtimeClient: () => FlameClient,
-  connectionGeneration: VisualClient["stream"]["connectionGeneration"],
   state: VisualWorkspaceState,
   directoryState?: VisualDirectoryState,
 ): AnyPlugin {
@@ -652,7 +635,7 @@ function workspaceDataPlugin(
             { path: VISUAL_DIRECTORY_PATH, name: VISUAL_DIRECTORY_PATH, kind: "directory" },
             visualFileEntry("go.mod"),
             visualFileEntry("README.md"),
-            ...(state === "dock-files" ? [visualFileEntry(LINE_WINDOW_PATH)] : []),
+            ...(state === "dock-files" ? [visualFileEntry(LONG_FILE_PATH)] : []),
             visualFileEntry("reading-guide.md"),
             visualFileEntry("reading-blocks.md"),
             visualFileEntry("reading-callouts.md"),
@@ -663,7 +646,7 @@ function workspaceDataPlugin(
 
       ctx.contributions.add(DATA_PROVIDER, {
         key: WORKSPACE_READ_FILE_KEY,
-        fetcher: async (params): Promise<WorkspaceFileRead> => {
+        fetcher: async (params): Promise<WorkspaceFileContent> => {
           const request = params as WorkspaceReadFileQuery;
           const prefix = (request.cwd ?? VISUAL_WORKSPACE_PATH) + "/";
           const fullPath = request.path.startsWith("/") ? request.path : prefix + request.path;
@@ -678,9 +661,7 @@ function workspaceDataPlugin(
               message: "visual fixture cannot preview this image",
             });
           }
-          const connection = connectionGeneration();
-          const file = await visualFileRange(request, fullPath, path, visualFileText(path));
-          return { file, connection };
+          return visualFile(fullPath, path);
         },
       });
     },
@@ -855,7 +836,7 @@ export async function installVisualWorkspaceFixture(
   // The viewer owner also records the path and parent folders used when returning to the tree.
   visual.workspace.dock.store
     .getState()
-    .setFileViewer("file", fileViewer && { intent: fileViewer, scroll: { current: null } });
+    .setFileViewer("file", fileViewer && { intent: fileViewer, place: {} });
   visual.navigation.go({
     session: VISUAL_SESSION_ID,
     dock: dockViewId,
@@ -878,13 +859,7 @@ export async function installVisualWorkspaceFixture(
     pluginManagementPane,
     createVisualNotifier(visual.messages),
     visualShortcuts,
-    workspaceDataPlugin(
-      readDiff,
-      runtimeClient,
-      visual.stream.connectionGeneration,
-      state,
-      directoryState,
-    ),
+    workspaceDataPlugin(readDiff, runtimeClient, state, directoryState),
     createWorkspaceEventsPlugin(visual.agent.access, visual.runtime.capabilities, runtimeClient),
     visualFileRenderers(runtimeClient),
   ]);

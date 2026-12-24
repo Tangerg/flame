@@ -1,5 +1,5 @@
 import * as token from "@flame/ui/tokens.stylex";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 const INK = {
   muted: token.color.muted,
@@ -96,11 +96,59 @@ export function ansiLineStyles(input: string) {
   return styles;
 }
 
+export interface TextMatch {
+  readonly start: number;
+  readonly end: number;
+}
+
+function markMatches(
+  text: string,
+  offset: number,
+  matches: readonly TextMatch[],
+  current: TextMatch | undefined,
+) {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of matches) {
+    const start = Math.max(match.start - offset, 0);
+    const end = Math.min(match.end - offset, text.length);
+    if (start >= end) continue;
+    parts.push(
+      text.slice(cursor, start),
+      <mark
+        key={start}
+        data-current={match === current || undefined}
+        style={
+          match === current
+            ? {
+                backgroundColor: token.surface.accent,
+                color: token.color.accentForeground,
+              }
+            : undefined
+        }
+      >
+        {text.slice(start, end)}
+      </mark>,
+    );
+    cursor = end;
+  }
+  parts.push(text.slice(cursor));
+  return parts;
+}
+
 // ANSI determines local text style only; result bytes never become markup or URLs.
-export function renderAnsi(input: string, initialStyle: AnsiStyle = {}) {
+export function renderAnsi(
+  input: string,
+  initialStyle: AnsiStyle = {},
+  matches: readonly TextMatch[] = [],
+  current?: TextMatch,
+) {
+  let offset = 0;
   return Array.from(
     ansiSpans(input, initialStyle),
     ({ text, style: value }, index) => {
+      const start = offset;
+      offset += text.length;
       const style: CSSProperties = {
         color: value.tone && INK[value.tone],
         fontWeight: value.bold ? "bold" : undefined,
@@ -109,7 +157,7 @@ export function renderAnsi(input: string, initialStyle: AnsiStyle = {}) {
       };
       return (
         <span key={index} style={style}>
-          {text}
+          {matches.length ? markMatches(text, start, matches, current) : text}
         </span>
       );
     },

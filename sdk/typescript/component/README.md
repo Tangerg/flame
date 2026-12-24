@@ -223,6 +223,7 @@ and render the public explanation with `failureText`.
   newly selected directory once. Its `hostPath` is a display or local Host
   path and cannot establish the identity of the captured directory.
 - `workspaceFiles` exposes Host file actions for the captured workspace.
+  Its `useSearch` finds files by name anywhere in the directory.
   A file renderer receives the immutable `file.source` with its workspace
   ID, relative path, and version.
   `saveFile({ filename, mime, bytes })` reports `requested` for a browser
