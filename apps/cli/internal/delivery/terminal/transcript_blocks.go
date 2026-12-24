@@ -189,7 +189,7 @@ func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, err
 
 func (t *transcriptView) blockPresentation() blockPresentation {
 	return blockPresentation{
-		Theme: t.theme, Look: t.look, Syntax: t.syntax,
+		Theme: t.theme, Look: t.look, Syntax: t.syntax, PromptMargin: t.promptMargin,
 	}
 }
 

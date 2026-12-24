@@ -13,5 +13,7 @@ type blockPresentation struct {
 	Look    markdown.Look
 	Syntax  highlight.Renderer
 	Speaker string
-	Image   func(conversation.InlineImage) grid.Drawable
+	// PromptMargin is the room around a prompt on its surface.
+	PromptMargin int
+	Image        func(conversation.InlineImage) grid.Drawable
 }

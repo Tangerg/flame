@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/latex"
 	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -27,7 +26,9 @@ type userMessageBlock struct {
 	full, preview           kit.Stack
 	details                 entryDisclosure
 	surface                 grid.Style
-	at                      time.Time
+	// margin is the empty part of the surface above and below the prompt.
+	margin int
+	at     time.Time
 }
 
 var (
@@ -110,10 +111,11 @@ func newPromptExcerpt(theme kit.Theme, source string) *userMessageBlock {
 }
 
 func (m *userMessageBlock) view() kit.Stack {
+	body := m.full
 	if m.details == disclosureCollapsed {
-		return m.preview
+		body = m.preview
 	}
-	return m.full
+	return kit.Stack{kit.Gap(m.margin), body, kit.Gap(m.margin)}
 }
 
 func (m *userMessageBlock) HeightForWidth(width int) int { return m.view().HeightForWidth(width) }
@@ -122,7 +124,7 @@ func (m *userMessageBlock) Rows(width int) []text.Row    { return m.view().Rows(
 func (m *userMessageBlock) Draw(view grid.View) {
 	if m.speaker == selfSpeaker {
 		view.Fill(view.Bounds(), m.surface)
-		m.marker.Draw(view, 0, 0)
+		m.marker.Draw(view, 0, m.margin)
 	}
 	m.view().Draw(view)
 }
@@ -143,7 +145,7 @@ func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind 
 	details := disclosureExpanded
 	if kind == conversation.BlockReasoning {
 		details = disclosureCollapsed
-		look.Text, look.Strong = theme.Muted, theme.Subtle
+		look.Text, look.Strong, look.Quote = theme.Muted, theme.Subtle, theme.Muted
 	}
 	return &markdownBlock{assistant: kind == conversation.BlockAssistant, theme: theme, speaker: speaker, render: look.Incremental(), details: details}
 }
@@ -329,16 +331,17 @@ func (m *markdownBlock) Draw(view grid.View) {
 }
 func (m *markdownBlock) Rows(width int) []text.Row { return m.view(width).Rows(width) }
 
-func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) markdown.Look {
+func markdownLook(appearance terminalAppearance, locale string) markdown.Look {
+	theme := appearance.theme
 	look := markdown.Look{
 		Text: theme.Text, Headings: []grid.Style{theme.Heading.Merge(grid.Style{Attr: grid.Underline}), theme.Heading},
 		Strong: theme.Strong, Emphasis: grid.Style{Attr: grid.Italic},
-		Struck: theme.Muted, Code: theme.Info, Block: theme.Sunken,
-		Link: theme.Accent, Quote: theme.Muted, Rail: theme.Subtle,
+		Struck: theme.Muted, Code: theme.Info,
+		Link: theme.Accent, Quote: theme.Text, Rail: theme.Divider,
 		Marker: theme.Muted, Rule: theme.Divider,
 		Glyphs: markdown.GlyphsFor(locale),
 	}
-	look.RenderCode = markdownFences(syntax, kit.GlyphsFor(locale), theme.Divider)
+	look.RenderCode = markdownFences(appearance)
 	look.RenderMath = func(_ context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		formula := latex.Render(source, latex.Look{Text: theme.Text, Rule: theme.Subtle, Error: theme.Danger, Glyphs: latex.GlyphsFor(locale)})
 		return formula, formula.Err()

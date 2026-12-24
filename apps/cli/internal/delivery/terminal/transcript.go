@@ -36,6 +36,7 @@ type transcriptView struct {
 	search           readingSearch
 	retain           int
 	details          bool
+	promptMargin     int
 	clipboard        base.Clipboard
 	entries          map[base.BlockID]*transcriptEntry
 	onCopy           func(error)
@@ -144,7 +145,7 @@ func (t *transcriptView) ToggleDetails() string {
 func newTranscriptView(appearance terminalAppearance, retain int, details bool, media *transcriptMedia) *transcriptView {
 	c := &transcriptView{
 		theme: appearance.theme, syntax: appearance.syntax,
-		look:   markdownLook(appearance.theme, media.runtime.Environment().Locale(), appearance.syntax),
+		look:   markdownLook(appearance, media.runtime.Environment().Locale()),
 		media:  media,
 		retain: max(retain, minimumTranscriptRetain), details: details,
 		clipboard: media.runtime.Clipboard(), entries: make(map[base.BlockID]*transcriptEntry),
@@ -156,6 +157,22 @@ func newTranscriptView(appearance terminalAppearance, retain int, details bool, 
 	c.resetWindow()
 
 	return c
+}
+
+// setPage sets a new turn apart by the room around its prompt once the page has
+// rows to spare.
+func (t *transcriptView) setPage(rows int) {
+	margin := pageMargin(rows)
+	if t.promptMargin == margin {
+		return
+	}
+	t.promptMargin = margin
+	for _, id := range t.content.BlockIDs() {
+		if prompt, ok := t.entries[id].content.(*userMessageBlock); ok && prompt.speaker == selfSpeaker {
+			prompt.margin = margin
+			t.projectEntry(id)
+		}
+	}
 }
 
 func (t *transcriptView) mount(pane *scene.Group) {

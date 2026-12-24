@@ -93,7 +93,9 @@ func (l *sessionLifecycle) projectSession(snapshot conversation.SessionSnapshot)
 }
 
 func (a *app) newTranscript() *transcriptView {
-	return newTranscriptView(a.appearance, a.settings.UI.TranscriptRetain, a.transcript.details, &a.media)
+	transcript := newTranscriptView(a.appearance, a.settings.UI.TranscriptRetain, a.transcript.details, &a.media)
+	transcript.promptMargin = a.transcript.promptMargin
+	return transcript
 }
 
 // The current stream operation stays alive: recovery attached the replacement

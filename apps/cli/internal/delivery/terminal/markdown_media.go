@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/mermaid"
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -52,13 +52,29 @@ type diagramSource struct {
 	source string
 }
 
-func markdownFences(syntax highlight.Renderer, glyphs kit.Glyphs, rail grid.Style) func(context.Context, string, string) (grid.Drawable, error) {
+// codeInset keeps source off the edges of its ground.
+const codeInset = 2
+
+func markdownFences(appearance terminalAppearance) func(context.Context, string, string) (grid.Drawable, error) {
+	theme, ground := appearance.theme, appearance.code
+	frame := kit.Box{Theme: kit.Theme{Surface: ground}, Frame: kit.Frame{
+		Border: kit.NoBorder, Padding: layout.Inset{Left: codeInset, Right: codeInset},
+	}}
 	return func(_ context.Context, info, source string) (grid.Drawable, error) {
-		block := text.NewBlock(text.BlockConfig{Lines: syntax.Lines(info, source), Wrap: true})
+		lines := appearance.syntax.Lines(info, source)
 		if info == "mermaid" {
-			return &diagramSource{Block: block, source: source}, nil
+			return &diagramSource{Block: text.NewBlock(text.BlockConfig{Lines: lines, Wrap: true}), source: source}, nil
 		}
-		return kit.Indent{Body: block, Left: 2, Rule: glyphs.Vertical, RuleStyle: rail}, nil
+		for _, line := range lines {
+			for i := range line {
+				line[i].Style = ground.Merge(line[i].Style)
+			}
+		}
+		block := text.NewBlock(text.BlockConfig{Lines: lines, Wrap: true})
+		if ground.BG.Default() {
+			return kit.Indent{Body: block, Left: codeInset, Rule: theme.Glyphs.Vertical, RuleStyle: theme.Divider}, nil
+		}
+		return kit.Framed{Box: frame, Body: block}, nil
 	}
 }
 

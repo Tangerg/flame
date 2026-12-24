@@ -13,7 +13,11 @@ func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable 
 	if speaker == "" {
 		speaker = selfSpeaker
 	}
-	return []grid.Drawable{newUserMessageBlock(p.Theme, speaker, block)}
+	prompt := newUserMessageBlock(p.Theme, speaker, block)
+	if speaker == selfSpeaker {
+		prompt.margin = p.PromptMargin
+	}
+	return []grid.Drawable{prompt}
 }
 
 func presentMarkdown(speaker string) func(blockPresentation, conversation.Block) []grid.Drawable {

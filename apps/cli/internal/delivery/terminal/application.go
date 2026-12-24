@@ -17,9 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -155,44 +153,6 @@ type appConfig struct {
 	localDirectory string
 }
 
-type terminalAppearance struct {
-	theme  kit.Theme
-	syntax highlight.Renderer
-}
-
-func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
-	ground := loop.Environment().Ground()
-	scheme := highlight.Scheme("github-dark")
-	if ground.Light() {
-		scheme = "github"
-	}
-	syntax, err := highlight.New(scheme)
-	if err != nil {
-		return terminalAppearance{}, fmt.Errorf("terminal appearance: %w", err)
-	}
-	theme := kit.Suited(ground, loop.Environment().Locale())
-	if loop.Environment().Color() == grid.NoColor {
-		theme.Selection = grid.Style{Attr: grid.Reverse}
-	}
-	theme.Accent.FG = flameOrange
-	if ground.Light() {
-		theme.Accent.FG = grid.RGBColor(175, 62, 12)
-	}
-	foreground := theme.Text.FG
-	if !ground.FG.Default() {
-		foreground = ground.FG
-	}
-	theme.Subtle.FG = theme.Subtle.FG.Blend(foreground, 0.25)
-	theme.Muted.FG = theme.Muted.FG.Blend(foreground, 0.35)
-	theme.Context.FG = theme.Muted.FG
-	// Text is written on the terminal's own background. A raised surface would
-	// show only between the words of a dialog, so clear what it covers instead.
-	theme.Surface = grid.Style{FG: theme.Muted.FG}
-	return terminalAppearance{
-		theme: theme, syntax: syntax,
-	}, nil
-}
-
 func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	appearance, err := newTerminalAppearance(loop)
 	if err != nil {
@@ -301,6 +261,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 }
 
 func (a *app) prepareFrame(width, height int) (bool, error) {
+	a.transcript.setPage(height)
 	a.shell.reflowDraft(width, height)
 	a.shell.cover(a.prompts.fitDecision(width, height), a.queueEditor.rows())
 	if review := a.sessions.review; review != nil {
