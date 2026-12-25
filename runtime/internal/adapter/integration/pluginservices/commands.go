@@ -152,7 +152,7 @@ func (c *CommandCalls) acceptCommand(ctx context.Context, id string, route comma
 	opened := &openedCommand{calls: c, method: method, lease: lease}
 	var accepted bool
 	opened.record, accepted, err = c.routing.Accept(ctx, id, route.method, route.input, func(ctx context.Context) (*plugin.Command, error) {
-		if err := c.admitSource(ctx, route, candidate, lease.Activation()); err != nil {
+		if err := c.admitSource(ctx, route, candidate); err != nil {
 			return nil, err
 		}
 		invocation, err := operation.Capture(ctx, route.target(candidate.InstallationID()))
@@ -176,15 +176,15 @@ func (c *CommandCalls) acceptCommand(ctx context.Context, id string, route comma
 	return opened, nil
 }
 
-func (c *CommandCalls) admitSource(ctx context.Context, route commandRoute, candidate plugins.ContributionBinding, activation plugin.Activation) error {
+func (c *CommandCalls) admitSource(ctx context.Context, route commandRoute, candidate plugins.ContributionBinding) error {
 	current, err := route.resolve(ctx)
 	if err != nil {
 		return err
 	}
-	if !current.SameContribution(candidate) || !activation.DependsOn(candidate.Dependency()) {
+	if current != candidate {
 		return plugin.ErrUnavailable
 	}
-	return plugins.FrameworkError(c.framework.ValidateBindingUnder(ctx, activation.Binding()))
+	return plugins.RequireReleasesUnder(ctx, c.framework, []plugin.Dependency{candidate.Dependency()})
 }
 
 func (o *openedCommand) release(ctx context.Context) {

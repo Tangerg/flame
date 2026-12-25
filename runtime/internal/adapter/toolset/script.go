@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -54,13 +54,15 @@ func readAuthorityWithheld(ctx context.Context) bool {
 	return withheld
 }
 
+// ScriptTool is run_script under the engine that runs its scripts. It is empty
+// while there is none.
 type ScriptTool struct {
-	Tool       toolcontract.Tool
-	Source     extension.ContributionSource
-	Activation plugin.Activation
+	Tool   toolcontract.Tool
+	Engine plugins.ContributionBinding
 }
 
-type ScriptResolver func(context.Context, extension.ContributionSource, []plugin.Activation) (ScriptTool, error)
+// ScriptResolver finds the engine that a person chose, or the captured one.
+type ScriptResolver func(context.Context, extension.ContributionSource) (ScriptTool, error)
 
 type ScriptRunner func(context.Context, codemode.Request, func(context.Context, codemode.ToolRequest) (codemode.Settlement, error)) (codemode.Outcome, error)
 

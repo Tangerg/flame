@@ -374,7 +374,7 @@ func (e *Effects) resumeTree(ctx context.Context, resume run.TreeResumeDraft) er
 }
 
 func (e *Effects) runCheckpointTx(ctx context.Context, identity string, checkpoint *runs.ExecutorCheckpoint, fn func(context.Context) error) error {
-	if checkpoint == nil || len(checkpoint.Bindings) == 0 && len(checkpoint.Resources) == 0 {
+	if checkpoint == nil || len(checkpoint.Plugins) == 0 {
 		return e.tx(ctx, fn)
 	}
 	return e.pluginBindings(ctx, identity, checkpoint.Clone(), fn)

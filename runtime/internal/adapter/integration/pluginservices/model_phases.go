@@ -13,7 +13,7 @@ type contributionPhaseKey struct{}
 
 func enterContributionPhase(ctx context.Context, binding plugins.ContributionBinding) (context.Context, error) {
 	active, _ := ctx.Value(contributionPhaseKey{}).([]plugins.ContributionBinding)
-	if slices.ContainsFunc(active, binding.SameContribution) {
+	if slices.Contains(active, binding) {
 		return nil, fmt.Errorf("%w: recursive contribution %s", plugin.ErrInvalid, binding.ContributionID)
 	}
 	return context.WithValue(ctx, contributionPhaseKey{}, append(slices.Clone(active), binding)), nil

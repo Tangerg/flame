@@ -35,7 +35,6 @@ var (
 	ErrRunStopping              = errors.New("runs: run is stopping")
 	ErrStaleSegment             = errors.New("runs: run is executing a different segment")
 	ErrSegmentRecovering        = errors.New("runs: running segment has no live owner yet")
-	ErrInstallationChanged      = errors.New("runs: installation changed during run assembly")
 	ErrProposalChanged          = errors.New("runs: proposal changed")
 	ErrOpeningChanged           = errors.New("runs: start condition changed")
 	ErrAnswerSetChanged         = errors.New("runs: answer set changed")

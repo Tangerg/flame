@@ -31,9 +31,11 @@ type RecoveryStore interface {
 	CommitRecovery(ctx context.Context, commit RecoveryCommit) error
 }
 
-// An error means the probe was inconclusive and startup must stop without writes.
-type WaitingExecutionResumability interface {
-	CanResumeWaitingExecution(ctx context.Context, continuation ExecutionContinuation) (WaitingResumption, error)
+// WaitingExecutions tells which waiting executions can never go on. One whose
+// plugin cannot run right now is not lost. An error leaves that undecided, so
+// startup must stop without writes.
+type WaitingExecutions interface {
+	WaitingLoss(ctx context.Context, continuation ExecutionContinuation) (loss rundomain.LossReason, lost bool, err error)
 }
 
 type recoveryAdmissions interface {
@@ -43,7 +45,7 @@ type recoveryAdmissions interface {
 type Recovery struct {
 	store         RecoveryStore
 	cancellations *Cancellations
-	resumability  WaitingExecutionResumability
+	waiting       WaitingExecutions
 	admissions    recoveryAdmissions
 	invalidations invalidation.Publish
 	now           func() time.Time
@@ -52,7 +54,7 @@ type Recovery struct {
 func NewRecovery(
 	store RecoveryStore,
 	cancellations *Cancellations,
-	resumability WaitingExecutionResumability,
+	waiting WaitingExecutions,
 	admissions recoveryAdmissions,
 	invalidations invalidation.Publish,
 ) (*Recovery, error) {
@@ -62,8 +64,8 @@ func NewRecovery(
 	if cancellations == nil {
 		return nil, errors.New("runs: cancellations are required")
 	}
-	if lo.IsNil(resumability) {
-		return nil, errors.New("runs: waiting execution resumability is required")
+	if lo.IsNil(waiting) {
+		return nil, errors.New("runs: waiting executions are required")
 	}
 	if lo.IsNil(admissions) {
 		return nil, errors.New("runs: recovery admissions are required")
@@ -74,7 +76,7 @@ func NewRecovery(
 	return &Recovery{
 		store:         store,
 		cancellations: cancellations,
-		resumability:  resumability,
+		waiting:       waiting,
 		admissions:    admissions,
 		invalidations: invalidations,
 		now:           time.Now,

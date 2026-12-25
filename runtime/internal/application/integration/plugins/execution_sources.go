@@ -14,30 +14,15 @@ func ReleaseEnabled(host framehost.Host, source plugin.Dependency) bool {
 	return found && record.Enabled && record.Release == source.Digest
 }
 
-func ValidateExecutionSourcesUnder(
-	ctx context.Context,
-	host framehost.Host,
-	validateBinding func(context.Context, plugin.Activation) error,
-	bindings []plugin.Activation,
-	resources []plugin.Dependency,
-) error {
-	if !host.Valid() || validateBinding == nil {
-		return plugin.ErrInvalid
-	}
+// RequireReleasesUnder admits work that was given these releases, while its
+// caller holds the Frame admission.
+func RequireReleasesUnder(ctx context.Context, host framehost.Host, releases []plugin.Dependency) error {
 	if err := host.Admission().CheckAdmitted(ctx); err != nil {
 		return err
 	}
-	for _, binding := range bindings {
-		if err := validateBinding(ctx, binding); err != nil {
-			return err
-		}
-	}
-	for _, dependency := range plugin.CompactDependencies(resources) {
-		if err := dependency.Validate(); err != nil {
-			return err
-		}
-		if !ReleaseEnabled(host, dependency) {
-			return fmt.Errorf("%w: captured package resource is no longer available", framehost.ErrStaleBinding)
+	for _, release := range releases {
+		if !ReleaseEnabled(host, release) {
+			return fmt.Errorf("%w: installation %s no longer runs release %s", plugin.ErrStale, release.InstallationID, release.Digest)
 		}
 	}
 	return nil

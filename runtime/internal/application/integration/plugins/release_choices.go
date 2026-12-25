@@ -108,7 +108,7 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before, next plug
 	if err != nil {
 		return err
 	}
-	reconcile, err := changedServerIDs(installation, before, selected)
+	changed, err := changedServerIDs(installation, before, selected)
 	if err != nil {
 		return err
 	}
@@ -123,7 +123,7 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before, next plug
 				return err
 			}
 		}
-		affected, err := c.bindings.installationChanges(tx, before, next, reconcile)
+		affected, err := c.bindings.installationChanges(tx, before, next, changed)
 		if err != nil {
 			return err
 		}
@@ -134,7 +134,7 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before, next plug
 	if framehost.InstallationConclusion(err) != framehost.Committed {
 		return err
 	}
-	c.reconcileCommittedInstallation(ctx, id, reconcile, changes, err, released...)
+	c.realizeInstallationChange(ctx, id, changes, err, released...)
 	return nil
 }
 

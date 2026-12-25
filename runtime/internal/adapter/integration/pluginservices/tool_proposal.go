@@ -19,14 +19,6 @@ func (o *CallComposition) ResolveToolProposals(ctx context.Context) ([]plugins.C
 	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
 }
 
-func (o *CallComposition) ValidateToolProposals(ctx context.Context, bindings []plugins.ContributionBinding) error {
-	contract, err := pluginsdk.ToolProposalContract()
-	if err != nil {
-		return err
-	}
-	return o.admitCaptured(ctx, contract, bindings...)
-}
-
 func (o *CallComposition) PrepareToolProposal(ctx context.Context, bindings []plugins.ContributionBinding, proposal chat.ToolCall) (chat.ToolCall, error) {
 	if err := proposal.Validate(); err != nil {
 		return chat.ToolCall{}, err
@@ -37,9 +29,6 @@ func (o *CallComposition) PrepareToolProposal(ctx context.Context, bindings []pl
 	}
 	if invocation.ID != proposal.ID || invocation.Target.Scope != extension.ScopeCall || invocation.Target.Reference != proposal.ID {
 		return chat.ToolCall{}, errors.New("tool proposal: calling owner differs from the captured proposal")
-	}
-	if err := o.ValidateToolProposals(ctx, bindings); err != nil {
-		return chat.ToolCall{}, err
 	}
 	method, err := pluginsdk.ToolProposalMethod()
 	if err != nil {

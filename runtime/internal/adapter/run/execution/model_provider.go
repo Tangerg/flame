@@ -48,5 +48,6 @@ func decodeModelProvider(value jsontext.Value) (*modeladapter.ProviderCapture, e
 	if err != nil {
 		return nil, err
 	}
-	return &modeladapter.ProviderCapture{Binding: binding, Profile: wire.Profile, Chat: wire.Chat}, nil
+	capture := &modeladapter.ProviderCapture{Binding: binding, Profile: wire.Profile, Chat: wire.Chat}
+	return capture, capture.Validate()
 }

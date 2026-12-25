@@ -131,9 +131,9 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 	return bridge, browser, nil
 }
 
-func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime, permission *backend.CatalogPermission) (*frameworkComposition, error) {
+func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime) (*frameworkComposition, error) {
 	lifetime.frameworkCauses = owner.ObserveCloseCauses()
-	host, err := framehost.New(ctx, framehost.Config{ReadAcceptedBinding: permission.Read, Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: plugin.MaxInstallations}, Log: slog.Default()})
+	host, err := framehost.New(ctx, framehost.Config{Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: plugin.MaxInstallations}, Log: slog.Default()})
 	if err != nil {
 		return nil, err
 	}
@@ -162,11 +162,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		runnerPrograms = &runnerProgramSource{source: source, owner: owner}
 		programs = runnerPrograms
 	}
-	permission, err := backend.NewCatalogPermission(cfg.stores.Admission, cfg.stores)
-	if err != nil {
-		return nil, err
-	}
-	framework, err := startFrameworkHost(ctx, cfg.stores, lifetime, owner, permission)
+	framework, err := startFrameworkHost(ctx, cfg.stores, lifetime, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -211,8 +207,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	}
 	framework.catalogs = packages.Catalogs(cfg.releaseCatalog, cfg.pluginCatalogs, bundled)
 	framework.backends, err = backend.NewBackends(backend.Config{
-		Host: host, Plans: registry, Servers: registry, Installations: cfg.stores.Installations, Packages: packages,
-		Permission: permission, Grants: grants, Lifetime: owner, Ready: recovery.ready,
+		Host: host, Catalog: registry, Packages: packages, Grants: grants, Lifetime: owner, Ready: recovery.ready,
 		SelectionResources: pluginservices.SelectionResources, Publish: publish,
 	})
 	if err != nil {
@@ -230,11 +225,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 				return err
 			}
 		}
-		servers, err := registry.Definitions(ctx)
-		if err != nil {
-			return fmt.Errorf("runtime: load installed MCP definitions: %w", err)
-		}
-		if err := framework.backends.Start(servers); err != nil {
+		if err := framework.backends.Follow(ctx); err != nil {
 			return fmt.Errorf("runtime: start installed backends: %w", err)
 		}
 		return nil

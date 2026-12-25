@@ -20,7 +20,7 @@ type recoveryPlanner struct {
 	independent   []modelref.EndpointObservation
 	ctx           context.Context
 	store         RecoveryStore
-	resumability  WaitingExecutionResumability
+	waiting       WaitingExecutions
 	pendingByRoot map[identity.RunID]Pending
 	trees         map[identity.RunID]recoveryRunTree
 	transcripts   map[identity.SessionID][]transcript.Item
@@ -89,7 +89,7 @@ func newRecoveryPlanner(ctx context.Context, recovery *Recovery, claims *recover
 	planner := &recoveryPlanner{
 		ctx:           ctx,
 		store:         recovery.store,
-		resumability:  recovery.resumability,
+		waiting:       recovery.waiting,
 		independent:   snapshot.independent,
 		pendingByRoot: pendingByRun,
 		trees:         trees,
@@ -200,22 +200,14 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 		if sessionErr != nil {
 			return nil, sessionErr
 		}
-		resumption, sessionErr := validateRecoveryParkedTree(
-			r.ctx,
-			tree,
-			open,
-			sess,
-			items,
-			r.store,
-			r.resumability,
-		)
-		if sessionErr != nil {
-			return nil, sessionErr
+		waitingLoss, lost, lossErr := parkedTreeLoss(r.ctx, tree, open, sess, items, r.store, r.waiting)
+		if lossErr != nil {
+			return nil, lossErr
 		}
-		if resumption.Resumable() || resumption.Deferred() {
+		if !lost {
 			return preservedRecoveryTree{session: root.SessionID()}, nil
 		}
-		loss = resumption.Loss()
+		loss = waitingLoss
 	}
 	history, err := r.store.ReadMessages(r.ctx, root.SessionID())
 	if err != nil {

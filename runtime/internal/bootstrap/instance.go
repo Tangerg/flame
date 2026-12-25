@@ -139,7 +139,7 @@ func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, va
 	}
 	// Backend host units serve the delivery endpoint only from here on, so only
 	// now may uncertain-execution revival query their backends.
-	if err := h.application.recoverUncertainExecutions(ctx); err != nil && !startupRecoveryDeferred(err) {
+	if err := h.recoverExecutions(ctx); err != nil {
 		return err
 	}
 	h.startWorkers()
@@ -220,6 +220,12 @@ func (i *Instance) ServerInfo() protocol.ServerInfo { return i.serverInfo }
 
 func (i *Instance) PluginControl() http.Handler { return i.application.pluginControl }
 
-func startupRecoveryDeferred(err error) bool {
-	return errors.Is(err, framehost.ErrRecoveryRequired) || errors.Is(err, ownership.ErrRecoveryPending)
+// recoverExecutions leaves an execution whose source is not available yet to
+// the recovery worker.
+func (i *Instance) recoverExecutions(ctx context.Context) error {
+	err := i.application.recoverUncertainExecutions(ctx)
+	if errors.Is(err, framehost.ErrRecoveryRequired) || errors.Is(err, ownership.ErrRecoveryPending) {
+		return nil
+	}
+	return err
 }

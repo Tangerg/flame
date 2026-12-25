@@ -17,15 +17,15 @@ import (
 	"github.com/samber/lo"
 )
 
+// Source finds the hook provider that a person chose.
 type Source interface {
-	AcquireHooks(context.Context) (Use, error)
+	HookProvider(context.Context) (Provider, bool, error)
 }
 
-type Use interface {
-	Provider() plugin.BindingChoice
+type Provider interface {
+	Choice() plugin.BindingChoice
 	Discover(context.Context, hookprovider.Discovery) ([]hook.Hook, error)
 	Evaluate(context.Context, hookprovider.Evaluation) (hookprovider.Advice, error)
-	Close() error
 }
 
 type Resolver struct {
@@ -46,18 +46,18 @@ func (r *Resolver) For(ctx context.Context, cwd string) (*apphooks.Bound, error)
 	if cwd == "" {
 		return apphooks.Unbound(), nil
 	}
-	use, err := r.source.AcquireHooks(ctx)
+	provider, found, err := r.source.HookProvider(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if lo.IsNil(use) {
+	if !found {
 		return apphooks.Unbound(), nil
 	}
-	inspection, err := r.inspect(ctx, cwd, use, false)
+	inspection, err := r.discover(ctx, cwd, provider, false)
 	if err != nil {
-		return nil, errors.Join(err, use.Close())
+		return nil, err
 	}
-	evaluate := use.Evaluate
+	evaluate := provider.Evaluate
 	repositoryRule := func(rule hook.Hook) bool { return rule.Scope == hook.ScopeRepository }
 	if !inspection.Trusted() {
 		inspection.Hooks = slices.DeleteFunc(slices.Clone(inspection.Hooks), repositoryRule)
@@ -65,7 +65,7 @@ func (r *Resolver) For(ctx context.Context, cwd string) (*apphooks.Bound, error)
 		// A running turn may keep its original global rules, but cannot acquire
 		// replacement repository commands or outlive their reviewed grant.
 		evaluate = func(ctx context.Context, event hookprovider.Evaluation) (hookprovider.Advice, error) {
-			current, err := r.inspect(ctx, cwd, use, false)
+			current, err := r.discover(ctx, cwd, provider, false)
 			if err != nil {
 				return hookprovider.Advice{}, err
 			}
@@ -75,31 +75,28 @@ func (r *Resolver) For(ctx context.Context, cwd string) (*apphooks.Bound, error)
 			if len(event.Rules) == 0 {
 				return hookprovider.Advice{Decision: hook.CommandDecision{Verdict: hook.CommandAllow}}, nil
 			}
-			return use.Evaluate(ctx, event)
+			return provider.Evaluate(ctx, event)
 		}
 	}
-	bound, err := apphooks.NewBound(inspection.Hooks, evaluate, r.onError, use.Close)
-	if err != nil {
-		return nil, errors.Join(err, use.Close())
-	}
-	return bound, nil
+	return apphooks.NewBound(inspection.Hooks, evaluate, r.onError)
 }
 
-func (r *Resolver) Inspect(ctx context.Context, cwd string) (_ apphooks.Inspection, returned error) {
+func (r *Resolver) Inspect(ctx context.Context, cwd string) (apphooks.Inspection, error) {
 	if cwd == "" {
 		return apphooks.Inspection{}, nil
 	}
-	use, err := r.source.AcquireHooks(ctx)
+	provider, found, err := r.source.HookProvider(ctx)
 	if err != nil {
 		return apphooks.Inspection{}, err
 	}
-	if !lo.IsNil(use) {
-		defer func() { returned = errors.Join(returned, use.Close()) }()
+	if !found {
+		return r.repository(ctx, cwd)
 	}
-	return r.inspect(ctx, cwd, use, true)
+	return r.discover(ctx, cwd, provider, true)
 }
 
-func (r *Resolver) inspect(ctx context.Context, cwd string, use Use, review bool) (apphooks.Inspection, error) {
+// repository is what an inspection knows before a provider finds any rules.
+func (r *Resolver) repository(ctx context.Context, cwd string) (apphooks.Inspection, error) {
 	var empty apphooks.Inspection
 	root, err := repository.Root(cwd)
 	if err != nil {
@@ -117,13 +114,19 @@ func (r *Resolver) inspect(ctx context.Context, cwd string, use Use, review bool
 	if err != nil {
 		return empty, err
 	}
-	inspection := apphooks.Inspection{RepositoryRoot: root, RepositoryID: rootID, WorkspaceID: id, Grant: grant}
-	if lo.IsNil(use) {
-		return inspection, nil
+	return apphooks.Inspection{RepositoryRoot: root, RepositoryID: rootID, WorkspaceID: id, Grant: grant}, nil
+}
+
+func (r *Resolver) discover(ctx context.Context, cwd string, provider Provider, review bool) (apphooks.Inspection, error) {
+	var empty apphooks.Inspection
+	inspection, err := r.repository(ctx, cwd)
+	if err != nil {
+		return empty, err
 	}
+	root := inspection.RepositoryRoot
 	// Never load an untrusted project's configuration during normal execution.
-	query := hookprovider.Discovery{CWD: cwd, RepositoryRoot: root, Home: r.home, IncludeRepository: review || grant.Configuration != ""}
-	inspection.Hooks, err = use.Discover(ctx, query)
+	query := hookprovider.Discovery{CWD: cwd, RepositoryRoot: root, Home: r.home, IncludeRepository: review || inspection.Grant.Configuration != ""}
+	inspection.Hooks, err = provider.Discover(ctx, query)
 	if err != nil {
 		return empty, fmt.Errorf("hooks: discover installed rules: %w", err)
 	}
@@ -149,7 +152,7 @@ func (r *Resolver) inspect(ctx context.Context, cwd string, use Use, review bool
 		}
 		files = append(files, version)
 	}
-	if err := inspection.Capture(use.Provider(), files); err != nil {
+	if err := inspection.Capture(provider.Choice(), files); err != nil {
 		return empty, err
 	}
 	return inspection, nil

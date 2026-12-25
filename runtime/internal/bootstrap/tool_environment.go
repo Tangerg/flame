@@ -26,19 +26,19 @@ import (
 )
 
 type toolEnvironment struct {
-	models                modelEnvironment
-	tools                 toolset.Built
-	shellChanges          notificationRelay[string]
-	mcp                   *mcp.Pool
-	skills                *workspace.Skills
-	plans                 *sessions.PlanCoordinator
-	toolResults           *pluginservices.ToolResults
-	pluginCalls           *pluginservices.CommandCalls
-	callComposition       *pluginservices.CallComposition
-	publishedServices     []frame.Implementation
-	admission             framehost.Admission
-	validatePluginSources func(context.Context, []plugin.Activation, []plugin.Dependency) error
-	restoreUserTools      func(context.Context, []mcp.UserToolBinding) (map[tool.Ref]toolcontract.Tool, error)
+	models            modelEnvironment
+	tools             toolset.Built
+	shellChanges      notificationRelay[string]
+	mcp               *mcp.Pool
+	skills            *workspace.Skills
+	plans             *sessions.PlanCoordinator
+	toolResults       *pluginservices.ToolResults
+	pluginCalls       *pluginservices.CommandCalls
+	callComposition   *pluginservices.CallComposition
+	publishedServices []frame.Implementation
+	admission         framehost.Admission
+	requirePlugins    func(context.Context, []plugin.Dependency) error
+	restoreUserTools  func(context.Context, []mcp.UserToolBinding) (map[tool.Ref]toolcontract.Tool, error)
 }
 
 type toolEnvironmentDependencies struct {
@@ -129,8 +129,8 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	deps.framework.pool = mcpPool
 	environment := toolEnvironment{mcp: mcpPool, shellChanges: newNotificationRelay[string]()}
 	environment.admission = admission
-	environment.validatePluginSources = func(ctx context.Context, bindings []plugin.Activation, resources []plugin.Dependency) error {
-		return plugins.ValidateExecutionSourcesUnder(ctx, deps.framework.host, deps.framework.backends.ValidateCapturedBindingUnder, bindings, resources)
+	environment.requirePlugins = func(ctx context.Context, releases []plugin.Dependency) error {
+		return plugins.RequireReleasesUnder(ctx, deps.framework.host, releases)
 	}
 	reserved, err := hostOperations()
 	if err != nil {
@@ -163,7 +163,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return environment, err
 	}
-	environment.toolResults, err = pluginservices.NewToolResults(cfg.stores.Installations, deps.framework.backends)
+	environment.toolResults, err = pluginservices.NewToolResults(deps.framework.backends)
 	if err != nil {
 		return environment, err
 	}
@@ -178,16 +178,14 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		Lifetime:      deps.lifetime.context,
 		UserHome:      cfg.userHome,
 		SkillsUserDir: cfg.skillsUserDir, SkillSources: skillSources,
-		CodeIntelligence:  commandCalls,
-		GoalAvailable:     commandCalls.GoalAvailable,
-		PlanAvailable:     commandCalls.PlanAvailable,
-		ProposalAvailable: reviews.ProposalAvailable,
-		ResolveScript:     commandCalls.ResolveScriptTool,
-		Plan:              environment.plans,
-		ListMCPExposure:   cfg.stores.MCPServers.ListExposure,
-		RestoreInstalledMCP: func(ctx context.Context, refs []tool.Ref, activations []plugin.Activation) ([]toolcontract.Tool, func() error, error) {
-			return deps.framework.backends.RestoreInstalledTools(ctx, refs, activations)
-		},
+		CodeIntelligence:     commandCalls,
+		GoalAvailable:        commandCalls.GoalAvailable,
+		PlanAvailable:        commandCalls.PlanAvailable,
+		ProposalAvailable:    reviews.ProposalAvailable,
+		ResolveScript:        commandCalls.ResolveScriptTool,
+		Plan:                 environment.plans,
+		ListMCPExposure:      cfg.stores.MCPServers.ListExposure,
+		RestoreInstalledMCP:  deps.framework.backends.RestoreInstalledTools,
 		SkillProposals:       environment.skills,
 		SandboxShell:         cfg.sandboxShell,
 		SandboxReadOnlyPaths: cfg.sandboxReadOnlyPaths,

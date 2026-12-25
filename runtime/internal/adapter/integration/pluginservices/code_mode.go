@@ -15,7 +15,9 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.ContributionSource, activations []plugin.Activation) (toolset.ScriptTool, error) {
+// ResolveScriptTool offers the engine that a person chose, unless it cannot
+// run. A source names the one that a waiting Run was given instead.
+func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.ContributionSource) (toolset.ScriptTool, error) {
 	contract, err := codemode.Contract()
 	if err != nil {
 		return toolset.ScriptTool{}, err
@@ -25,11 +27,7 @@ func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.C
 	if source == (extension.ContributionSource{}) {
 		binding, found, err = plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
 		if err == nil && found {
-			var activation plugin.Activation
-			activation, err = c.backends.Activation(ctx, binding.ServerID())
-			if err == nil {
-				binding.Activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
-			}
+			err = reach(ctx, c.backends, binding)
 		}
 		if errors.Is(err, plugin.ErrUnavailable) {
 			return toolset.ScriptTool{}, nil
@@ -39,9 +37,6 @@ func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.C
 		if errors.Is(err, plugin.ErrUnavailable) || err == nil && !found {
 			return toolset.ScriptTool{}, errors.Join(plugin.ErrStale, err)
 		}
-		if err == nil {
-			binding.Activation, err = plugins.OriginalActivation(activations, binding.ServerID(), binding.Digest)
-		}
 	}
 	if err != nil || !found {
 		return toolset.ScriptTool{}, err
@@ -50,7 +45,7 @@ func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.C
 	if err != nil {
 		return toolset.ScriptTool{}, err
 	}
-	return toolset.ScriptTool{Tool: tool, Source: binding.ContributionSource(), Activation: binding.Activation}, nil
+	return toolset.ScriptTool{Tool: tool, Engine: binding}, nil
 }
 
 func (c *CommandCalls) useScriptEngine(binding plugins.ContributionBinding) toolset.ScriptRunner {

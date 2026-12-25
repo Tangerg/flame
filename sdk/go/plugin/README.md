@@ -269,9 +269,11 @@ keeps both the response and the error.
   the command acknowledgement.
 - `CompactionContract` supplies the summary format and retention instructions.
 
-Each Run freezes the order and bindings of these roles; recovery uses the
-captured bindings rather than running a role again. A call outside a conversation
-captures them for itself.
+Each Run freezes the order of these roles and the release that serves each. A
+plugin's process can end and start again during the Run. Recovery asks the same
+releases again. It waits for one that cannot run now, and gives the Run up when
+one was disabled or replaced. A call outside a conversation freezes them for
+itself.
 
 ## Lifecycle hook sources
 

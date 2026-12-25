@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -17,25 +16,23 @@ import (
 )
 
 type Manifest struct {
-	Installations []plugin.Dependency
-	Bindings      []plugin.Activation
-	Resources     []plugin.Dependency
-	Visible       []toolcontract.Tool
-	Deferred      []toolcontract.Tool
-	skills        []skillprovider.Choice
-	scriptEngine  extension.ContributionSource
-	workflows     workflowOffers
-	discovery     *Discovery
-	close         func() error
+	// Plugins are the releases that the Tools, the script engine and the Skills
+	// come from.
+	Plugins      []plugin.Dependency
+	Visible      []toolcontract.Tool
+	Deferred     []toolcontract.Tool
+	skills       promptsource.SkillSelection
+	scriptEngine extension.ContributionSource
+	workflows    workflowOffers
+	discovery    *Discovery
+	close        func() error
 
 	codingWorkspaceTools bool
 	shellBackend         string
 }
 
 func (m Manifest) Clone() Manifest {
-	m.Installations = slices.Clone(m.Installations)
-	m.Bindings = slices.Clone(m.Bindings)
-	m.Resources = slices.Clone(m.Resources)
+	m.Plugins = slices.Clone(m.Plugins)
 	m.Visible = slices.Clone(m.Visible)
 	m.Deferred = slices.Clone(m.Deferred)
 	return m
@@ -119,50 +116,35 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 	if m.err != nil {
 		return Manifest{}, m.err
 	}
-	installations := slices.Clone(m.skills.Packages)
-	var bindings []plugin.Activation
-	if m.script.Activation.Valid() {
-		bindings = append(bindings, m.script.Activation)
-		installations = append(installations, m.script.Activation.Dependencies()...)
+	releases, err := m.skills.Packages()
+	if err != nil {
+		return Manifest{}, err
 	}
-	freeze := func(tools []toolcontract.Tool) ([]toolcontract.Tool, error) {
-		frozen := make([]toolcontract.Tool, len(tools))
+	var engine extension.ContributionSource
+	if m.script.Tool != nil {
+		engine = m.script.Engine.ContributionSource()
+		releases = append(releases, m.script.Engine.Dependency())
+	}
+	instrument := func(tools []toolcontract.Tool) []toolcontract.Tool {
+		instrumented := make([]toolcontract.Tool, len(tools))
 		for index, executable := range tools {
-			activation, err := InstallationActivation(executable)
-			if err != nil {
-				return nil, err
+			if release, installed := InstallationDependency(executable); installed {
+				releases = append(releases, release)
 			}
-			if activation.Valid() {
-				installations = append(installations, activation.Dependencies()...)
-				if !slices.ContainsFunc(bindings, activation.Equal) {
-					bindings = append(bindings, activation)
-				}
-				executable = frozenInstallationTool{Tool: executable, activation: activation}
-			}
-			frozen[index] = toolcontract.Wrap(executable, telemetry.Call)
+			instrumented[index] = toolcontract.Wrap(executable, telemetry.Call)
 		}
-		return frozen, nil
+		return instrumented
 	}
-	visible, err := freeze(m.visible)
-	if err != nil {
-		return Manifest{}, err
-	}
-	deferred, err := freeze(m.deferred)
-	if err != nil {
-		return Manifest{}, err
-	}
-
+	visible, deferred := instrument(m.visible), instrument(m.deferred)
 	return Manifest{
-		Installations: plugin.CompactDependencies(installations),
-		Bindings:      bindings,
-		Resources:     m.skills.Packages,
-		Visible:       visible,
-		Deferred:      deferred,
-		skills:        m.skills.Choices,
-		scriptEngine:  m.script.Source,
-		workflows:     m.workflows,
-		discovery:     m.discovery,
-		close:         m.close,
+		Plugins:      plugin.CompactDependencies(releases),
+		Visible:      visible,
+		Deferred:     deferred,
+		skills:       m.skills,
+		scriptEngine: engine,
+		workflows:    m.workflows,
+		discovery:    m.discovery,
+		close:        m.close,
 
 		codingWorkspaceTools: m.codingWorkspaceTools,
 		shellBackend:         m.shellBackend,

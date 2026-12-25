@@ -2,8 +2,8 @@ package pluginservices
 
 import (
 	"context"
+	"errors"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -12,58 +12,52 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
+
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
 )
 
-func (c *CommandCalls) AcquireHooks(ctx context.Context) (adapterhooks.Use, error) {
+func (c *CommandCalls) HookProvider(ctx context.Context) (adapterhooks.Provider, bool, error) {
 	contract, err := hookprovider.Contract()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
 	if err != nil || !found {
-		return nil, err
+		return nil, false, err
 	}
-	activation, err := c.backends.Activation(ctx, binding.ServerID())
-	if err != nil {
-		return nil, err
-	}
-	activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
-	if err != nil {
-		return nil, err
-	}
-	binding.Activation = activation
-	borrowed, err := borrowContribution(ctx, c.backends, binding)
-	if err != nil {
-		return nil, err
-	}
-	return &hookUse{calls: c, binding: binding, session: borrowed, captureID: uuid.NewString()}, nil
+	return &chosenHooks{calls: c, binding: binding, captureID: uuid.NewString()}, true, nil
 }
 
-type hookUse struct {
+// chosenHooks keeps the release that a person chose when the event began, so the
+// provider that finds the rules also evaluates them.
+type chosenHooks struct {
 	calls     *CommandCalls
 	binding   plugins.ContributionBinding
-	session   *backend.Lease
 	captureID string
 }
 
-func (u *hookUse) Provider() plugin.BindingChoice { return u.binding.Choice() }
+func (h *chosenHooks) Choice() plugin.BindingChoice { return h.binding.Choice() }
 
-func (u *hookUse) Discover(ctx context.Context, input hookprovider.Discovery) ([]hook.Hook, error) {
+func (h *chosenHooks) Discover(ctx context.Context, input hookprovider.Discovery) (_ []hook.Hook, returned error) {
 	method, err := hookprovider.DiscoverMethod()
 	if err != nil {
 		return nil, err
 	}
-	rules, err := query(ctx, u.binding, u.session, method, input)
+	lease, err := borrowContribution(ctx, h.calls.backends, h.binding)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { returned = errors.Join(returned, lease.Close()) }()
+	rules, err := query(ctx, h.binding, lease, method, input)
 	if refusal, ok := frame.RefusalOf(err); ok && refusal.Code == hookprovider.InvalidConfigurationCode {
 		return nil, &hooks.ConfigurationError{Reason: refusal.Message}
 	}
 	return rules, err
 }
 
-func (u *hookUse) Evaluate(ctx context.Context, request hookprovider.Evaluation) (hookprovider.Advice, error) {
+func (h *chosenHooks) Evaluate(ctx context.Context, request hookprovider.Evaluation) (hookprovider.Advice, error) {
 	method, err := hookprovider.EvaluateMethod()
 	if err != nil {
 		return hookprovider.Advice{}, err
@@ -73,15 +67,13 @@ func (u *hookUse) Evaluate(ctx context.Context, request hookprovider.Evaluation)
 		if caller, found := framecall.InvocationFrom(calling); found {
 			calling = operation.Adopt(calling, caller.ID, caller.Origin, caller.Parent)
 		} else {
-			calling = operation.Start(calling, extension.Automatic, "hooks.capture", u.captureID)
+			calling = operation.Start(calling, extension.Automatic, "hooks.capture", h.captureID)
 		}
 	}
 	calling = operation.Bind(calling, "hooks.evaluate", operation.Identity(calling)+":"+string(request.Input.Event))
-	advice, err := invokeResolvedCommand(calling, u.calls, method, request, boundTo(u.binding))
+	advice, err := invokeResolvedCommand(calling, h.calls, method, request, boundTo(h.binding))
 	if err != nil {
 		return hookprovider.Advice{}, err
 	}
 	return advice, advice.Validate()
 }
-
-func (u *hookUse) Close() error { return u.session.Close() }

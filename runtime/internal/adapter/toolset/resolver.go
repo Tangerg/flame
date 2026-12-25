@@ -53,7 +53,7 @@ type Resolver struct {
 	externalTools atomic.Pointer[[]mcp.Tool]
 
 	listMCPExposure     func(context.Context) (domaintool.ExposurePolicy, error)
-	restoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+	restoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
 }
 
 type audience uint8
@@ -133,7 +133,7 @@ type resolverDeps struct {
 	CodeIntel           CodeIntelligence
 	ReadTracker         *readTracker
 	ListMCPExposure     func(context.Context) (domaintool.ExposurePolicy, error)
-	RestoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+	RestoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
 
 	CodingWorkspaceTools bool
 }
@@ -312,10 +312,9 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	if err != nil {
 		return manifestBuilder{}, err
 	}
-	release := localTools.close
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, release())
+			err = errors.Join(err, localTools.close())
 		}
 	}()
 	codingWorkspaceTools := r.codingWorkspaceTools
@@ -352,13 +351,9 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	if codingWorkspaceTools {
 		tools.direct(localTools.edit, localTools.applyPatch)
 	}
-	mcpTools, closeMCP, err := r.resolveMCPTools(ctx, retained)
+	mcpTools, err := r.resolveMCPTools(ctx, retained)
 	if err != nil {
 		return manifestBuilder{}, err
-	}
-	if closeMCP != nil {
-		release = sync.OnceValue(func() error { return errors.Join(closeMCP(), localTools.close()) })
-		tools.close = release
 	}
 	tools.deferred = append(tools.deferred, mcpTools...)
 	if retained != nil && retained.ShellBackend != "" && retained.ShellBackend != r.shellBackend {
@@ -368,18 +363,15 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 		tools.shellBackend = r.shellBackend
 		tools.direct(r.shell...)
 	}
-	var scriptSource extension.ContributionSource
-	var activations []plugin.Activation
+	var engine extension.ContributionSource
 	if retained != nil {
-		scriptSource = retained.ScriptEngine
-		activations = retained.Bindings
+		engine = retained.ScriptEngine
 	}
-	if retained == nil || scriptSource != (extension.ContributionSource{}) {
-		engine, err := r.resolveScript(ctx, scriptSource, activations)
+	if retained == nil || engine != (extension.ContributionSource{}) {
+		tools.script, err = r.resolveScript(ctx, engine)
 		if err != nil {
 			return manifestBuilder{}, err
 		}
-		tools.script = engine
 	}
 	r.appendStatic(ctx, &tools, afterSkill, group)
 	tools.direct(tools.script.Tool)
@@ -415,7 +407,7 @@ func (m *manifestBuilder) bindDiscovery() error {
 func (r *Resolver) resolveSkillTools(ctx context.Context, cwd string, retained *Retained, tools *manifestBuilder) error {
 	var kept *promptsource.SkillSelection
 	if retained != nil {
-		kept = &promptsource.SkillSelection{Choices: retained.Skills, Packages: retained.Resources}
+		kept = &retained.Skills
 	}
 	readers, err := builtin.BuildReaders(ctx, cwd, r.skillsUserDir, r.skillUsage, r.skillSources, kept)
 	if err != nil {

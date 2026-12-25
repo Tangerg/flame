@@ -13,23 +13,19 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func (r *Resolver) resolveMCPTools(ctx context.Context, retained *Retained) ([]toolcontract.Tool, func() error, error) {
+func (r *Resolver) resolveMCPTools(ctx context.Context, retained *Retained) ([]toolcontract.Tool, error) {
 	if retained == nil {
-		tools, err := r.exposedMCPTools(ctx)
-		return tools, nil, err
+		return r.exposedMCPTools(ctx)
 	}
 	current := make([]toolcontract.Tool, 0, len(retained.UserMCP)+len(retained.InstalledMCP))
 	for _, binding := range retained.UserMCP {
 		current = append(current, retained.UserTools[binding.Reference])
 	}
-	if len(retained.InstalledMCP) == 0 {
-		return current, nil, nil
-	}
-	original, release, err := r.restoreInstalledMCP(ctx, retained.InstalledMCP, retained.Bindings)
+	original, err := r.restoreInstalledMCP(ctx, retained.InstalledMCP, retained.Plugins)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return append(current, original...), release, nil
+	return append(current, original...), nil
 }
 
 func (r *Resolver) mcpSnapshot() []mcp.Tool {

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -25,6 +27,7 @@ type CompositionStore interface {
 
 type BindingsConfig struct {
 	Connector          connectorSelection
+	Backends           backends
 	SelectionResources func(string) []invalidation.Resource
 	Host               framehost.Host
 	Selections         SelectionStore
@@ -35,6 +38,7 @@ type BindingsConfig struct {
 
 type Bindings struct {
 	connector          connectorSelection
+	backends           backends
 	selectionResources func(string) []invalidation.Resource
 	host               framehost.Host
 	selections         SelectionStore
@@ -44,10 +48,10 @@ type Bindings struct {
 }
 
 func NewBindings(cfg BindingsConfig) (*Bindings, error) {
-	if lo.IsNil(cfg.Connector) || !cfg.Host.Valid() || lo.IsNil(cfg.Selections) || lo.IsNil(cfg.Store) || lo.IsNil(cfg.Installations) || cfg.Publish == nil || cfg.SelectionResources == nil {
-		return nil, errors.New("plugins: host, selections, compositions, installations, transactions and invalidation are required")
+	if lo.IsNil(cfg.Connector) || lo.IsNil(cfg.Backends) || !cfg.Host.Valid() || lo.IsNil(cfg.Selections) || lo.IsNil(cfg.Store) || lo.IsNil(cfg.Installations) || cfg.Publish == nil || cfg.SelectionResources == nil {
+		return nil, errors.New("plugins: connector, backends, host, selections, compositions, installations and invalidation are required")
 	}
-	return &Bindings{connector: cfg.Connector, host: cfg.Host, selections: cfg.Selections,
+	return &Bindings{connector: cfg.Connector, backends: cfg.Backends, host: cfg.Host, selections: cfg.Selections,
 		store: cfg.Store, installations: cfg.Installations,
 		publish: cfg.Publish, selectionResources: cfg.SelectionResources,
 	}, nil
@@ -171,9 +175,19 @@ func (b *Bindings) Compose(ctx context.Context, ref, version string, members []p
 		return current, nil
 	})
 	if err == nil && changed {
+		b.realizeChoice(ctx)
 		b.publish(invalidation.Notice{Resource: invalidation.Bindings})
 	}
 	return err
+}
+
+// realizeChoice gives the backends the collaborators of a committed choice,
+// whatever its caller does now.
+func (b *Bindings) realizeChoice(ctx context.Context) {
+	ctx = context.WithoutCancel(ctx)
+	if err := b.backends.Follow(ctx); err != nil {
+		slog.WarnContext(ctx, "the backends could not follow a committed choice", telemetry.Error(err))
+	}
 }
 
 func ResolveComposition(ctx context.Context, installations Store, compositions CompositionStore, required *plugincontract.Capability) ([]ContributionBinding, error) {

@@ -6,14 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -68,16 +63,8 @@ func (i *interactionSession) investigateToolReceipt(ctx context.Context, request
 		return err
 	}
 	proof := *metadata.Receipt
-	activation, err := toolset.InstallationActivation(owner.inner)
-	if err != nil {
-		return err
-	}
-	original, err := originalToolActivation(metadata.Start.Source, proof.Release, []plugin.Activation{activation})
-	if err != nil {
-		return err
-	}
 	queryCtx, stop := context.WithTimeout(ctx, auxiliaryOperationTimeout)
-	result, queryErr := i.toolResults.OriginalToolResult(queryCtx, metadata.Start.Source, proof.Release, proof.Authority, original, metadata.Start.CallID, metadata.Start.Input.Arguments())
+	result, queryErr := i.toolResults.OriginalToolResult(queryCtx, metadata.Start.Source, proof.Release, proof.Authority, metadata.Start.CallID, metadata.Start.Input.Arguments())
 	stop()
 	if err := ctx.Err(); err != nil {
 		return err
@@ -117,12 +104,4 @@ func (i *interactionSession) publishToolReceipt(ctx context.Context, request sco
 		return fmt.Errorf("execution: publish original Tool result: %w", err)
 	}
 	return nil
-}
-
-func originalToolActivation(ref tool.Ref, release framevalue.Digest, bindings []plugin.Activation) (plugin.Activation, error) {
-	server, _, found := ref.MCP()
-	if !found {
-		return plugin.Activation{}, plugin.ErrInvalid
-	}
-	return plugins.OriginalActivation(bindings, server, release)
 }

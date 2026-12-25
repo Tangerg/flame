@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 )
 
 func decodeExecutorCheckpoint(checkpoint runs.ExecutorCheckpoint) (interactionCheckpointState, error) {
@@ -18,23 +17,7 @@ func decodeExecutorCheckpoint(checkpoint runs.ExecutorCheckpoint) (interactionCh
 	if state.handoff.rootID.String() != checkpoint.RootMemberID {
 		return interactionCheckpointState{}, errors.New("execution: checkpoint payload names a different root")
 	}
-	state.resources = slices.Clone(checkpoint.Resources)
-	for _, activation := range checkpoint.Bindings {
-		if err := activation.Validate(); err != nil {
-			return interactionCheckpointState{}, err
-		}
-	}
-	state.bindings = slices.Clone(checkpoint.Bindings)
-	if state.modelProvider != nil {
-		values, err := plugins.BindActivations([]plugins.ContributionBinding{state.modelProvider.Binding}, state.bindings)
-		if err != nil {
-			return interactionCheckpointState{}, err
-		}
-		state.modelProvider.Binding = values[0]
-		if err := state.modelProvider.Validate(); err != nil {
-			return interactionCheckpointState{}, err
-		}
-	}
+	state.plugins = slices.Clone(checkpoint.Plugins)
 	return state, nil
 }
 

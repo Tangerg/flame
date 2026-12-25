@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
@@ -27,12 +26,7 @@ func (a *RunActorAdmission) Admit(ctx context.Context, actor operation.Actor) er
 		return err
 	}
 	if !found {
-		return fmt.Errorf("%w: installed Run actor was withdrawn", runs.ErrInstallationChanged)
+		return fmt.Errorf("%w: installed Run actor was withdrawn", plugin.ErrStale)
 	}
-	if err := actor.CheckInstallation(snapshot); errors.Is(err, plugin.ErrStale) {
-		return fmt.Errorf("%w: installed Run actor was withdrawn", runs.ErrInstallationChanged)
-	} else if err != nil {
-		return err
-	}
-	return nil
+	return actor.CheckInstallation(snapshot)
 }

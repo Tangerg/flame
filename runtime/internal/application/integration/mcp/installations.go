@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -11,39 +10,24 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-func (c *Coordinator) WithdrawInstallation(ctx context.Context, servers []mcpserver.ID) error {
-	if ctx == nil {
-		return errors.New("mcp: withdrawal context is required")
+// WithdrawInstallation disconnects the external servers when the Connector that
+// owns their directory is one of the changed servers of an installation.
+func (c *Coordinator) WithdrawInstallation(ctx context.Context, changed []mcpserver.ID) error {
+	affected, err := c.external.Affected(ctx, changed)
+	if err == nil && !affected {
+		return nil
 	}
-	if err := validateInstallationSources(servers); err != nil {
-		return err
-	}
-	affected, result := c.external.Affected(ctx, servers)
-	if result != nil || affected {
-		result = errors.Join(result, c.withdrawExternal())
-	}
-	for _, id := range servers {
-		result = errors.Join(result, c.backends.Detach(id))
-	}
-	return result
+	return errors.Join(err, c.withdrawExternal())
 }
 
-func (c *Coordinator) ReconcileInstallation(ctx context.Context, servers []mcpserver.ID) error {
-	if ctx == nil {
-		return errors.New("mcp: realization context is required")
-	}
-	if err := validateInstallationSources(servers); err != nil {
+// ReconcileInstallation connects them again from the directory of the changed
+// Connector.
+func (c *Coordinator) ReconcileInstallation(ctx context.Context, changed []mcpserver.ID) error {
+	affected, err := c.external.Affected(ctx, changed)
+	if err != nil || !affected {
 		return err
 	}
-	affected, selectionErr := c.external.Affected(ctx, servers)
-	result := c.reconcileSources(ctx, mcpserver.OriginInstallation, servers)
-	if selectionErr != nil {
-		return errors.Join(result, selectionErr)
-	}
-	if affected {
-		result = errors.Join(result, c.reconcileExternal(ctx))
-	}
-	return result
+	return c.reconcileExternal(ctx)
 }
 
 func (c *Coordinator) RestoreExternal(ctx context.Context, ready <-chan struct{}) {
@@ -110,14 +94,6 @@ func (c *Coordinator) reconcileExternal(ctx context.Context) error {
 		c.invalidations.Notify(invalidation.ForMCP())
 		return err
 	}
-	ids := make([]mcpserver.ID, 0, len(definitions))
-	for _, s := range definitions {
-		ids = append(ids, s.ID())
-	}
-	return c.reconcileSources(ctx, mcpserver.OriginUser, ids)
-}
-
-func (c *Coordinator) reconcileSources(ctx context.Context, origin mcpserver.OriginKind, servers []mcpserver.ID) error {
 	write, err := c.beginMutation(ctx)
 	if err != nil {
 		return err
@@ -126,39 +102,25 @@ func (c *Coordinator) reconcileSources(ctx context.Context, origin mcpserver.Ori
 	var result error
 	start := make(chan struct{})
 	defer close(start)
-	for _, id := range servers {
+	listed := make([]mcpserver.ID, 0, len(definitions))
+	for _, definition := range definitions {
+		id := definition.ID()
+		listed = append(listed, id)
 		// A newer directory command may have replaced the configuration before this reconcile.
 		server, found, err := c.registry.Definition(write.ownerCtx, id)
-		if err != nil {
-			result = errors.Join(result, err, c.realizer(id).Refuse(write.ownerCtx, id, mcpserver.FailureConfiguration))
-			continue
-		}
-		if found {
+		switch {
+		case err != nil:
+			result = errors.Join(result, err, c.connections.Refuse(write.ownerCtx, id, mcpserver.FailureConfiguration))
+		case found:
 			result = errors.Join(result, c.realizeServer(write.ownerCtx, server, start))
-		} else {
-			result = errors.Join(result, c.realizer(id).Detach(id))
+		default:
+			result = errors.Join(result, c.connections.Detach(id))
 		}
 	}
-	if origin == mcpserver.OriginUser {
-		c.connections.ConfirmExternalDirectory()
-	}
+	c.connections.ConfirmExternalDirectory()
 	write.unlock()
 	// An empty restored directory resolves pending bindings too. The earlier
 	// connector notification can arrive before recovery may inspect the directory.
-	if origin == mcpserver.OriginUser || len(servers) != 0 {
-		c.invalidations.Notify(invalidation.ForMCP(servers...))
-	}
+	c.invalidations.Notify(invalidation.ForMCP(listed...))
 	return result
-}
-
-func validateInstallationSources(servers []mcpserver.ID) error {
-	for _, id := range servers {
-		if err := id.Validate(); err != nil {
-			return fmt.Errorf("%w: installation source: %w", ErrInvalidServerConfiguration, err)
-		}
-		if id.Origin().Kind() != mcpserver.OriginInstallation {
-			return fmt.Errorf("%w: installation source is required", ErrInvalidServerConfiguration)
-		}
-	}
-	return nil
 }

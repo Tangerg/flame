@@ -35,13 +35,6 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if !chosen {
 		return proposal.Proposed, nil
 	}
-	live, err := o.calls.resolveContribution(ctx, plugins.CallRequest{Installation: binding.InstallationID(), Digest: binding.Digest, Contribution: binding.ContributionID, Contract: contract})
-	if err != nil {
-		return flamemodel.Selection{}, err
-	}
-	if !live.SameContribution(binding) {
-		return flamemodel.Selection{}, plugin.ErrStale
-	}
 	ctx, err = framecall.WithInvocation(ctx, derivedInvocation(ctx))
 	if err != nil {
 		return flamemodel.Selection{}, err

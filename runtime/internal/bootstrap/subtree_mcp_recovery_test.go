@@ -77,10 +77,11 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	}
 	cfg := protocolRuntimeConfigWithRunner(t, stores, singleWaitingChildModel(nil, nil), runner)
 	host, api := buildProtocolRuntime(t, cfg, home)
+	host.startWorkers()
 	ctx := t.Context()
-	parent, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, marker.RootID))
-	if err != nil || parent.Run.Outcome == nil || parent.Run.Outcome.Kind != runoutcome.Lost {
-		t.Fatalf("parent without its original deployment: %+v, %v", parent, err)
+	parent := waitForProtocolRunTerminal(t, ctx, api, marker.RootID)
+	if parent.Run.Outcome.Kind != runoutcome.Lost {
+		t.Fatalf("parent without its original deployment: %+v", parent)
 	}
 	canceled, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, marker.ChildID))
 	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Kind != runoutcome.Canceled || canceled.Run.Outcome.Detail != waitingChildRecoveryReason {

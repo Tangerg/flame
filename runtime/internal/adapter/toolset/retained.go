@@ -7,10 +7,10 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -24,7 +24,7 @@ type workflowOffers struct {
 
 type Capture struct {
 	ScriptEngine extension.ContributionSource `json:"scriptEngine,omitzero"`
-	Skills       []skillprovider.Choice       `json:"skills,omitempty"`
+	Skills       promptsource.SkillSelection  `json:"skills,omitempty"`
 	InstalledMCP []domaintool.Ref             `json:"installedMcp,omitempty"`
 	UserMCP      []mcp.UserToolBinding        `json:"userMcp,omitempty"`
 	Workflows    workflowOffers               `json:"workflows,omitzero"`
@@ -81,10 +81,8 @@ func (c Capture) Validate() error {
 			return fmt.Errorf("toolset: captured script engine: %w", err)
 		}
 	}
-	for index, choice := range c.Skills {
-		if choice.Name == "" || slices.ContainsFunc(c.Skills[:index], func(earlier skillprovider.Choice) bool { return earlier.Name == choice.Name }) {
-			return errors.New("toolset: captured Skills require distinct names")
-		}
+	if err := c.Skills.Validate(); err != nil {
+		return fmt.Errorf("toolset: captured Skills: %w", err)
 	}
 	for index, ref := range c.InstalledMCP {
 		source, _, remote := ref.MCP()
@@ -105,10 +103,11 @@ func (c Capture) Validate() error {
 	return nil
 }
 
+// Retained is what a waiting execution was given, under the plugin releases that
+// it keeps.
 type Retained struct {
 	Capture
-	Bindings  []plugin.Activation
-	Resources []plugin.Dependency
+	Plugins   []plugin.Dependency
 	UserTools map[domaintool.Ref]toolcontract.Tool
 }
 
@@ -116,26 +115,16 @@ func (r *Retained) validate() error {
 	if r == nil {
 		return nil
 	}
-	for _, binding := range r.Bindings {
-		if err := binding.Validate(); err != nil {
-			return err
-		}
-	}
-	return plugin.ValidateDependencies(r.Resources)
+	return plugin.ValidateDependencies(r.Plugins)
 }
 
 func (r *Retained) validateManifest(manifest Manifest) error {
 	if r == nil {
 		return nil
 	}
-	for _, resource := range manifest.Resources {
-		if !slices.Contains(r.Resources, resource) {
-			return fmt.Errorf("%w: captured content source changed", plugin.ErrStale)
-		}
-	}
-	for _, binding := range manifest.Bindings {
-		if !slices.ContainsFunc(r.Bindings, binding.Equal) {
-			return fmt.Errorf("%w: restored executable has a different setup binding", plugin.ErrStale)
+	for _, release := range manifest.Plugins {
+		if !slices.Contains(r.Plugins, release) {
+			return fmt.Errorf("%w: the execution was not given release %s", plugin.ErrStale, release)
 		}
 	}
 	return nil

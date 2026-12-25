@@ -85,7 +85,7 @@ func (c requirementCatalog) checkBindings(ref string) error {
 		if state != plugin.Available {
 			return plugin.ErrUnavailable
 		}
-		if _, err := c.dependencies(snapshot, provider.Server); err != nil {
+		if _, err := c.graph(snapshot, provider.Server); err != nil {
 			return err
 		}
 	}
@@ -100,7 +100,7 @@ func (c requirementCatalog) checkBindings(ref string) error {
 					return err
 				}
 				if required.Config().Reference == ref {
-					if _, err := c.dependencies(snapshot, declaration.Server); err != nil {
+					if _, err := c.graph(snapshot, declaration.Server); err != nil {
 						return err
 					}
 					break
@@ -130,7 +130,7 @@ func (catalog requirementCatalog) checkActivation(id identity.InstallationID) er
 		if !snapshot.Installation.ServerEnabled(server.Name) {
 			continue
 		}
-		if _, err := catalog.dependencies(snapshot, server.Name); err != nil {
+		if _, err := catalog.graph(snapshot, server.Name); err != nil {
 			if errors.Is(err, plugin.ErrUnavailable) {
 				return errors.Join(ErrDependencyMissing, err)
 			}

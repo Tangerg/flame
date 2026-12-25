@@ -26,8 +26,8 @@ go run ./runtime/cmd/pluginpack --source "$PWD/out/plugins/review-analyzer" --os
 
 Set `release="$PWD/out/plugins/review-analyzer"` and
 [upload and enable the release](../../../../apps/cli/README.md#upload-and-enable-a-release)
-before activating Reviews. Reviews captures its optional named analyzer
-collection at setup. To change it, reload that consumer entry.
+before or after Reviews. Runtime starts Reviews with the enabled analyzers, and
+starts it again when that collection changes.
 
 `pluginpack` writes Frame's neutral manifest and lock through the same Flame
 declaration projection used during installation. These files and the listed
@@ -43,8 +43,8 @@ generator. The neutral manifest supplies the sole immutable release identity.
 Do not edit a generated schema
 or add an analyzer branch to the generic package loader.
 
-`TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetime` in
-Runtime bootstrap builds both installed executables and exercises their actual
-Core callback route. It verifies original review identity/revision, optional absence
-on disable, reenable, frozen setup authority and explicit collection refresh.
+`TestInstalledReviewsFollowTheirEnabledAnalyzers` in Runtime bootstrap builds
+both installed executables and exercises their actual Core callback route. It
+verifies the original review identity and revision, and that the next call uses
+the analyzers that are enabled then.
 See [Reviews verification](../README.md#verification) for the installed checks.

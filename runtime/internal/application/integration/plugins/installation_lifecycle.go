@@ -4,13 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -82,7 +79,7 @@ func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, 
 	if retained {
 		return plugin.ErrInUse
 	}
-	var servers []mcpserver.ID
+	changes := presenceChanges(before.Selected)
 	var released []framevalue.Digest
 	intent := InstallationIntent{ExpectedVersion: target.Version, settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.Before == nil || change.After != nil || change.Before.ID != id.Host() {
@@ -96,7 +93,7 @@ func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, 
 			if err != nil {
 				return struct{}{}, err
 			}
-			servers, err = release.InstallationServerIDs(id)
+			changes.servers, err = release.InstallationServerIDs(id)
 			released = removed
 			return struct{}{}, err
 		})
@@ -108,18 +105,9 @@ func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, 
 		}
 		return FrameworkError(commitErr)
 	}
-
-	ownerCtx, finish := c.realizationContext(ctx)
-	defer finish()
-	withdrawErr := c.connections.WithdrawInstallation(ownerCtx, servers)
-	changes := presenceChanges(before.Selected)
-	if len(servers) != 0 {
+	if len(changes.servers) != 0 {
 		changes.add(invalidation.Approvals)
 	}
-	changes.publish(c.publish)
-	reconcileErr := c.connections.ReconcileInstallation(ownerCtx, servers)
-	if err := errors.Join(commitErr, withdrawErr, reconcileErr, c.packages.Reclaim(ownerCtx, released...)); err != nil {
-		slog.WarnContext(ownerCtx, "committed plugin removal could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
-	}
+	c.realizeInstallationChange(ctx, id, changes, commitErr, released...)
 	return nil
 }

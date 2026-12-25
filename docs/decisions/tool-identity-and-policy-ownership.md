@@ -30,7 +30,7 @@ and execution use the same [decision](../../runtime/internal/domain/run/approval
 against that captured call. Recovery delivers committed answers without
 creating rules again.
 
-Callbacks and retries retain the admitted source, activation, contract and
-command identity. Selecting a new release cannot redirect pending work.
+Callbacks and retries retain the admitted source, contract and command
+identity. Selecting a new release cannot redirect pending work.
 [Run history](../../runtime/docs/ARCHITECTURE.md#execution-and-recovery)
 preserves the original evidence. Fresh calls require current admission.

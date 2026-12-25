@@ -64,7 +64,7 @@ func wireCancellationError(err error) error {
 }
 
 func wireOriginalSourcePending(err error) protocol.Failure {
-	return protocol.NewFailure(protocol.ErrUnavailable, "the original tool source is temporarily unavailable", err)
+	return protocol.NewFailure(protocol.ErrUnavailable, "a plugin or tool source of this task is temporarily unavailable", err)
 }
 
 func (s *Handler) SteerRun(ctx context.Context, in protocol.SteerRunRequest) (*protocol.Delivery, error) {

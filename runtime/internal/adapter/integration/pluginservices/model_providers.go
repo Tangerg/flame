@@ -69,10 +69,8 @@ func (p *ModelProviders) heldReleases(_ context.Context, installation frame.Inst
 	defer p.mu.Unlock()
 	var releases []framevalue.Digest
 	for use := range p.uses {
-		for _, dependency := range use.binding.Activation.Dependencies() {
-			if dependency.InstallationID.Host() == installation {
-				releases = append(releases, dependency.Digest)
-			}
+		if use.binding.InstallationID().Host() == installation {
+			releases = append(releases, use.binding.Digest)
 		}
 	}
 	return releases, nil
@@ -88,58 +86,46 @@ func implementationOf(resolved plugins.RoleResolution) provider.Implementation {
 
 func (p *ModelProviders) acquireSelected(ctx context.Context, id string) (*providerUse, provider.Implementation, error) {
 	var resolved plugins.RoleResolution
-	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
+	use, err := p.acquire(ctx, func(ctx context.Context) (plugins.ContributionBinding, error) {
 		var err error
-		resolved, err = p.resolveRole(ctx, extension.ModelProviderRole(id))
-		if err != nil {
-			return err
+		if resolved, err = p.resolveRole(ctx, extension.ModelProviderRole(id)); err != nil {
+			return plugins.ContributionBinding{}, err
 		}
 		switch resolved.Availability {
 		case plugin.Unselected:
-			return errors.Join(plugin.ErrUnavailable, modelapp.ErrProviderUnsupported)
+			return plugins.ContributionBinding{}, errors.Join(plugin.ErrUnavailable, modelapp.ErrProviderUnsupported)
 		case plugin.Available:
-			return nil
+			return resolved.Binding, nil
 		default:
-			return plugin.ErrUnavailable
+			return plugins.ContributionBinding{}, plugin.ErrUnavailable
 		}
 	})
-	if err != nil {
-		return nil, provider.Implementation{}, err
-	}
-	use, err := p.acquire(ctx, resolved.Binding)
 	return use, implementationOf(resolved), err
 }
 
-func (p *ModelProviders) acquire(ctx context.Context, binding plugins.ContributionBinding) (*providerUse, error) {
-	if !binding.Activation.Valid() {
-		activation, err := p.config.Backends.Activation(ctx, binding.ServerID())
-		if err != nil {
-			return nil, err
-		}
-		activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
-		if err != nil {
-			return nil, err
-		}
-		binding.Activation = activation
-	}
+// acquire keeps the release of the provider that resolve picks installed until
+// the use has closed.
+func (p *ModelProviders) acquire(ctx context.Context, resolve func(context.Context) (plugins.ContributionBinding, error)) (*providerUse, error) {
 	var use *providerUse
 	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
+		binding, err := resolve(ctx)
+		if err != nil {
+			return err
+		}
 		if binding.Contract != p.contract.Identity() {
 			return plugin.ErrInvalid
 		}
-		if err := p.config.Framework.ValidateBindingUnder(ctx, binding.Activation.Binding()); err != nil {
-			return plugins.FrameworkError(err)
+		if err := plugins.RequireReleasesUnder(ctx, p.config.Framework, []plugin.Dependency{binding.Dependency()}); err != nil {
+			return err
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.closed || p.config.Lifetime.Err() != nil {
+			return errUseClosed
 		}
 		lifetime, cancel := context.WithCancelCause(p.config.Lifetime)
 		use = &providerUse{owner: p, binding: binding, lifetime: lifetime, cancel: cancel}
-		p.mu.Lock()
-		if p.closed || p.config.Lifetime.Err() != nil {
-			p.mu.Unlock()
-			cancel(errUseClosed)
-			return errUseClosed
-		}
 		p.uses[use] = struct{}{}
-		p.mu.Unlock()
 		return nil
 	})
 	return use, err
@@ -227,7 +213,7 @@ func (p *ModelProviders) CheckSource(ctx context.Context, id string, source exte
 }
 
 func (p *ModelProviders) selectedProfiles(ctx context.Context, source plugins.ContributionBinding, ids []string) (_ []modelprovider.Profile, returned error) {
-	use, err := p.acquire(ctx, source)
+	use, err := p.acquire(ctx, boundTo(source))
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +339,7 @@ func (p *ModelProviders) RestoreChat(ctx context.Context, selection flamemodel.S
 	if err := capture.ValidateSelection(selection); err != nil {
 		return modeladapter.ResolvedChat{}, err
 	}
-	use, err := p.acquire(ctx, capture.Binding)
+	use, err := p.acquire(ctx, boundTo(capture.Binding))
 	if err != nil {
 		return modeladapter.ResolvedChat{}, err
 	}

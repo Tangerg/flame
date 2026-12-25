@@ -20,8 +20,7 @@ type Server struct {
 
 	DirectoryRevision string
 
-	Enabled  bool
-	OnDemand bool
+	Enabled bool
 
 	Description string
 

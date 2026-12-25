@@ -26,8 +26,9 @@ Clients show these words before any code loads, and fall back to the package
 name and the input's ID. New wording does not make an input a different one.
 
 Declare dependencies by local contract path, name, and optionality. Setup
-receives the frozen installed bindings. An absent optional collaborator is
-an empty binding list. A new selection affects future captures. Go authors
+receives the installed bindings. An absent optional collaborator is an empty
+binding list. When a collaborator is enabled, disabled, updated or chosen anew,
+Runtime starts the backend again with its new bindings. Go authors
 read them from `backend.Setup.Requirements` and register cleanup with the setup
 Lifetime; see the [Go plugin SDK](../sdk/go/plugin/README.md). TypeScript authors use the corresponding
 [backend SDK](../sdk/typescript/backend/README.md). Irreversible effects

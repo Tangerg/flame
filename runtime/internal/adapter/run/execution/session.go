@@ -11,9 +11,7 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -35,25 +33,22 @@ type interactionSession struct {
 	deltaFlush     chan chan struct{}
 	latestChange   atomic.Pointer[treeChange]
 
-	lifetime               interactionLifetime
-	state                  interactionState
-	steerAdmissions        *keylock.Set
-	delegateSettlement     sync.Mutex
-	calibrations           contextCalibrations
-	compactionHook         compactionHook
-	buildID                runs.BuildID
-	start                  runs.RootExecutionStart
-	modelFailures          interactionModelFailures
-	modelObservers         []plugins.ContributionBinding
-	compositionActivations []plugin.Activation
-	modelInputs            []plugins.ContributionBinding
-	toolProposals          []plugins.ContributionBinding
-	selectedChat           modeladapter.SelectedChat
-	modelEvidence          interactionModelEvidence
-	callComposition        interactionCallComposition
-	segmentClock           interactionSegmentClock
-	telemetry              *otelagent.Observer
-	observations           *taskgroup.Group
+	lifetime           interactionLifetime
+	state              interactionState
+	steerAdmissions    *keylock.Set
+	delegateSettlement sync.Mutex
+	calibrations       contextCalibrations
+	compactionHook     compactionHook
+	buildID            runs.BuildID
+	start              runs.RootExecutionStart
+	modelFailures      interactionModelFailures
+	composition        interactionComposition
+	selectedChat       modeladapter.SelectedChat
+	modelEvidence      interactionModelEvidence
+	callComposition    interactionCallComposition
+	segmentClock       interactionSegmentClock
+	telemetry          *otelagent.Observer
+	observations       *taskgroup.Group
 }
 
 type interactionState struct {

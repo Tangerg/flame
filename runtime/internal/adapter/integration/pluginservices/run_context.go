@@ -57,7 +57,7 @@ func (c *CommandCalls) ContributeRunContext(ctx context.Context, started session
 }
 
 func (c *CommandCalls) askContributor(ctx context.Context, contributor plugins.ContributionBinding, method frame.TypedMethod[pluginsdk.RunContextRequest, pluginsdk.RunContext], request pluginsdk.RunContextRequest) (_ pluginsdk.RunContext, returned error) {
-	contributor, lease, err := awaitContributionSession(ctx, c.backends, contributor)
+	contributor, lease, err := c.backends.BorrowContribution(ctx, contributor)
 	if err != nil {
 		return pluginsdk.RunContext{}, err
 	}

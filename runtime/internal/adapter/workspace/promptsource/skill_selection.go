@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
+	"github.com/Tangerg/flame/sdk/go/skill"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -15,6 +16,39 @@ import (
 )
 
 var errPackageSkillConflict = errors.New("promptsource: package Skill name conflict")
+
+// SkillSelection is what a Run chose to read when it started. The Run keeps
+// it, so no later provider, release or directory replaces a choice.
+type SkillSelection []skillprovider.Choice
+
+func (s SkillSelection) Validate() error {
+	names := make(map[string]bool, len(s))
+	for _, choice := range s {
+		if choice.Name == "" || names[choice.Name] {
+			return errors.New("promptsource: a Skill selection requires distinct names")
+		}
+		names[choice.Name] = true
+	}
+	_, err := s.Packages()
+	return err
+}
+
+// Packages are the plugin releases that supply the chosen Skills.
+func (s SkillSelection) Packages() ([]plugin.Dependency, error) {
+	var releases []plugin.Dependency
+	for _, choice := range s {
+		switch choice.Source {
+		case "", string(skill.User), string(skill.Repository):
+			continue
+		}
+		release, err := plugin.ParseDependency(choice.Source)
+		if err != nil {
+			return nil, err
+		}
+		releases = append(releases, release)
+	}
+	return plugin.CompactDependencies(releases), nil
+}
 
 type skillDocumentSource interface {
 	skillspec.ResourceSource
@@ -29,7 +63,7 @@ type selectedSkill struct {
 }
 
 type resolvedSkills struct {
-	choices []skillprovider.Choice
+	choices SkillSelection
 	byName  map[string]selectedSkill
 }
 
@@ -42,12 +76,7 @@ func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources S
 	if err != nil {
 		return nil, err
 	}
-	var bundles []PackageSkillBundle
-	if kept == nil {
-		bundles, err = sources.Packages.SkillBundles(ctx)
-	} else {
-		bundles, err = sources.Packages.KeptSkillBundles(ctx, kept.Packages)
-	}
+	bundles, err := sources.bundles(ctx, kept)
 	if err != nil {
 		return nil, err
 	}
@@ -58,13 +87,25 @@ func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources S
 	if err := set.directories(ctx, user, repository); err != nil {
 		return nil, err
 	}
-	var choices []skillprovider.Choice
 	if kept != nil {
-		choices = kept.Choices
-	} else if choices, err = set.choose(ctx, sources.Discover); err != nil {
+		return &resolvedSkills{choices: *kept, byName: set.read(*kept)}, nil
+	}
+	choices, err := set.choose(ctx, sources.Discover)
+	if err != nil {
 		return nil, err
 	}
 	return &resolvedSkills{choices: choices, byName: set.read(choices)}, nil
+}
+
+func (s SkillSources) bundles(ctx context.Context, kept *SkillSelection) ([]PackageSkillBundle, error) {
+	if kept == nil {
+		return s.Packages.SkillBundles(ctx)
+	}
+	releases, err := kept.Packages()
+	if err != nil {
+		return nil, err
+	}
+	return s.Packages.KeptSkillBundles(ctx, releases)
 }
 
 func (s *resolvedSkills) names() []string {
@@ -83,16 +124,6 @@ func (s *resolvedSkills) find(ctx context.Context, name string) (selectedSkill, 
 		return selectedSkill{}, errors.Join(workspaceapp.ErrSkillUnavailable, errPackageSkillConflict)
 	}
 	return selected, nil
-}
-
-func (s *resolvedSkills) selection() SkillSelection {
-	var packages []plugin.Dependency
-	for _, selected := range s.byName {
-		if dependency, installed := selected.origin.Installation(); installed && selected.source != nil {
-			packages = append(packages, dependency)
-		}
-	}
-	return SkillSelection{Choices: s.choices, Packages: plugin.CompactDependencies(packages)}
 }
 
 func (s *runtimeSkillOverlay) modelSource(ctx context.Context, name string) (skillspec.ResourceSource, error) {

@@ -34,7 +34,7 @@ func contributionSession(ctx context.Context, host framehost.Host, store plugins
 	if !found {
 		return binding, nil, fmt.Errorf("%w: %w: %s", plugin.ErrUnavailable, errInactive, required.Config().Reference)
 	}
-	return awaitContributionSession(ctx, backends, binding)
+	return backends.BorrowContribution(ctx, binding)
 }
 
 func (c *CommandCalls) selectedAuthor(ctx context.Context, contract *plugincontract.Capability) (plugin.BindingChoice, bool, error) {
@@ -55,24 +55,17 @@ func (c *CommandCalls) authorSession(ctx context.Context, contract *plugincontra
 	if resolved.Availability != plugin.Available {
 		return plugins.ContributionBinding{}, nil, fmt.Errorf("%w: %s contribution %s of installation %s is %s", plugin.ErrUnavailable, contract.Config().Reference, author.Contribution, author.Installation, resolved.Availability)
 	}
-	return awaitContributionSession(ctx, c.backends, resolved.Binding)
+	return c.backends.BorrowContribution(ctx, resolved.Binding)
 }
 
-func awaitContributionSession(ctx context.Context, backends *backend.Backends, binding plugins.ContributionBinding) (plugins.ContributionBinding, *backend.Lease, error) {
-	activation, err := backends.Activation(ctx, binding.ServerID())
-	if err != nil {
-		return binding, nil, err
-	}
-	original, err := plugins.OriginalActivation([]plugin.Activation{activation}, binding.ServerID(), binding.Digest)
-	if err != nil {
-		return binding, nil, errors.Join(plugin.ErrUnavailable, err)
-	}
-	binding.Activation = original
+// reach fails while the backend of a contribution cannot run, and starts it
+// when it is idle.
+func reach(ctx context.Context, backends *backend.Backends, binding plugins.ContributionBinding) error {
 	lease, err := borrowContribution(ctx, backends, binding)
 	if err != nil {
-		return binding, nil, err
+		return err
 	}
-	return binding, lease, nil
+	return lease.Close()
 }
 
 // query calls a contribution's query under an invocation targeting its
@@ -116,9 +109,8 @@ func callContribution[P, R any](ctx context.Context, backends *backend.Backends,
 	return backend.Invoke(calling, lease, binding.ContributionID, method, input)
 }
 
+// borrowContribution leases a backend for work that keeps the release it was
+// given.
 func borrowContribution(ctx context.Context, backends *backend.Backends, binding plugins.ContributionBinding) (*backend.Lease, error) {
-	if binding.Activation.Valid() {
-		return backends.BorrowActivation(ctx, binding.ServerID(), binding.Activation)
-	}
-	return backends.Borrow(ctx, binding.ServerID())
+	return backends.BorrowRelease(ctx, binding.ServerID(), binding.Digest)
 }

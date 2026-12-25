@@ -2,7 +2,6 @@ package pluginservices
 
 import (
 	"errors"
-	"iter"
 
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -15,22 +14,6 @@ type modelStreamSender struct {
 	yield   func(*chat.ResponseDelta, error) bool
 	stopped bool
 	failure error
-}
-
-func (s *modelStreamSender) relay(source iter.Seq2[*chat.ResponseDelta, error]) {
-	if source == nil {
-		s.fail(chat.ErrNilStream)
-		return
-	}
-	for delta, err := range source {
-		if err != nil {
-			s.fail(err)
-			return
-		}
-		if !s.send(delta) {
-			return
-		}
-	}
 }
 
 func (s *modelStreamSender) send(delta *chat.ResponseDelta) bool {

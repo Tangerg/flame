@@ -17,9 +17,9 @@ import (
 // heldExchange is what one independent exchange runs with. Its releases stay
 // installed until the exchange ends.
 type heldExchange struct {
-	observers   []plugins.ContributionBinding
-	inputs      []plugins.ContributionBinding
-	activations []plugin.Activation
+	observers []plugins.ContributionBinding
+	inputs    []plugins.ContributionBinding
+	releases  []plugin.Dependency
 }
 
 // exchange performs one model call that belongs to no conversation, with the
@@ -40,7 +40,7 @@ func (o *CallComposition) exchange(ctx context.Context, selected modeladapter.Se
 }
 
 func (o *CallComposition) perform(ctx context.Context, selected modeladapter.SelectedChat, request *chat.Request) (*chat.Response, error) {
-	held, err := o.hold(ctx, selected)
+	held, err := o.hold(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func (o *CallComposition) perform(ctx context.Context, selected modeladapter.Sel
 	return model.Call(ctx, sent)
 }
 
-func (o *CallComposition) hold(ctx context.Context, selected modeladapter.SelectedChat) (*heldExchange, error) {
+func (o *CallComposition) hold(ctx context.Context) (*heldExchange, error) {
 	observers, err := o.Resolve(ctx)
 	if err != nil {
 		return nil, err
@@ -69,32 +69,20 @@ func (o *CallComposition) hold(ctx context.Context, selected modeladapter.Select
 	if err != nil {
 		return nil, err
 	}
-	bindings := slices.Concat(observers, inputs)
-	if capture, found := selected.Capture(); found {
-		bindings = append(bindings, capture.Binding)
+	held := &heldExchange{observers: observers, inputs: inputs}
+	for _, binding := range slices.Concat(observers, inputs) {
+		held.releases = append(held.releases, binding.Dependency())
 	}
-	activations, err := o.resolveActivations(ctx, bindings)
-	if err != nil {
-		return nil, err
-	}
-	held := &heldExchange{activations: activations}
-	if err := o.admission.Admit(ctx, func(ctx context.Context) error {
-		if err := o.validateActivationsUnder(ctx, activations); err != nil {
-			return err
-		}
-		held.observers, err = plugins.BindActivations(observers, activations)
-		if err != nil {
-			return err
-		}
-		held.inputs, err = plugins.BindActivations(inputs, activations)
-		if err != nil {
+	err = o.admission.Admit(ctx, func(ctx context.Context) error {
+		if err := plugins.RequireReleasesUnder(ctx, o.calls.framework, held.releases); err != nil {
 			return err
 		}
 		o.mu.Lock()
+		defer o.mu.Unlock()
 		o.held[held] = struct{}{}
-		o.mu.Unlock()
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 	return held, nil
@@ -112,9 +100,7 @@ func (o *CallComposition) HeldDependencies() []plugin.Dependency {
 	defer o.mu.Unlock()
 	var values []plugin.Dependency
 	for held := range o.held {
-		for _, activation := range held.activations {
-			values = append(values, activation.Dependencies()...)
-		}
+		values = append(values, held.releases...)
 	}
 	return plugin.CompactDependencies(values)
 }

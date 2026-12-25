@@ -3,6 +3,7 @@ package execution
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -11,35 +12,101 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
 
 type interactionCallComposition interface {
-	Pending([]plugins.ContributionBinding) bool
-	RestorationFailure([]plugins.ContributionBinding) (bool, error)
-	ResolveToolProposals(context.Context) ([]plugins.ContributionBinding, error)
-	ValidateToolProposals(context.Context, []plugins.ContributionBinding) error
-	PrepareToolProposal(context.Context, []plugins.ContributionBinding, chat.ToolCall) (chat.ToolCall, error)
-	Activations(context.Context, []plugins.ContributionBinding) ([]plugin.Activation, error)
-	ResolveInput(context.Context) ([]plugins.ContributionBinding, error)
-	ValidateInput(context.Context, []plugins.ContributionBinding) error
-	PrepareInput(context.Context, []plugins.ContributionBinding, flamemodel.Selection, *chat.Request) (*chat.Request, error)
 	Resolve(context.Context) ([]plugins.ContributionBinding, error)
-	Validate(context.Context, []plugins.ContributionBinding) error
-	HeldDependencies() []plugin.Dependency
+	ResolveInput(context.Context) ([]plugins.ContributionBinding, error)
+	ResolveToolProposals(context.Context) ([]plugins.ContributionBinding, error)
+	Reach(context.Context, []plugins.ContributionBinding) error
+	Pending([]plugin.Dependency) bool
 	Bind(chat.Model, chat.Streamer, []plugins.ContributionBinding) (chat.Model, chat.Streamer)
+	PrepareInput(context.Context, []plugins.ContributionBinding, flamemodel.Selection, *chat.Request) (*chat.Request, error)
+	PrepareToolProposal(context.Context, []plugins.ContributionBinding, chat.ToolCall) (chat.ToolCall, error)
+	HeldDependencies() []plugin.Dependency
 }
 
-func (i *interactionSession) compositionBindings() []plugins.ContributionBinding {
-	bindings := append([]plugins.ContributionBinding{}, i.modelObservers...)
-	bindings = append(bindings, i.modelInputs...)
-	bindings = append(bindings, i.toolProposals...)
-	if capture, found := i.selectedChat.Capture(); found {
-		bindings = append(bindings, capture.Binding)
+// interactionComposition is what the model calls and the proposed Tool calls of
+// one execution pass through.
+type interactionComposition struct {
+	observers []plugins.ContributionBinding
+	inputs    []plugins.ContributionBinding
+	proposals []plugins.ContributionBinding
+}
+
+func (c interactionComposition) bindings() []plugins.ContributionBinding {
+	return slices.Concat(c.observers, c.inputs, c.proposals)
+}
+
+// reachComposition returns the composition of a new execution, or the one that
+// a checkpoint kept, while every plugin in it runs.
+func (i *InteractionExecutor) reachComposition(ctx context.Context, checkpoint *interactionCheckpointState) (interactionComposition, error) {
+	composition, err := i.selectedComposition(ctx, checkpoint)
+	if err != nil {
+		return interactionComposition{}, err
 	}
-	return bindings
+	return composition, i.config.CallComposition.Reach(ctx, composition.bindings())
+}
+
+func (i *InteractionExecutor) selectedComposition(ctx context.Context, checkpoint *interactionCheckpointState) (interactionComposition, error) {
+	if checkpoint != nil {
+		return checkpoint.composition, nil
+	}
+	observers, err := i.config.CallComposition.Resolve(ctx)
+	if err != nil {
+		return interactionComposition{}, err
+	}
+	inputs, err := i.config.CallComposition.ResolveInput(ctx)
+	if err != nil {
+		return interactionComposition{}, err
+	}
+	proposals, err := i.config.CallComposition.ResolveToolProposals(ctx)
+	return interactionComposition{observers: observers, inputs: inputs, proposals: proposals}, err
+}
+
+// An absent list is not an empty one: the checkpoint cannot prove which
+// contributions it observed.
+type interactionCompositionWire struct {
+	ModelObservers *[]contributionBindingWire `json:"modelObservers"`
+	ModelInputs    *[]contributionBindingWire `json:"modelInputs"`
+	ToolProposals  *[]contributionBindingWire `json:"toolProposals"`
+}
+
+func (c interactionComposition) wire() interactionCompositionWire {
+	return interactionCompositionWire{
+		ModelObservers: new(contributionBindingsWire(c.observers)),
+		ModelInputs:    new(contributionBindingsWire(c.inputs)),
+		ToolProposals:  new(contributionBindingsWire(c.proposals)),
+	}
+}
+
+func (w interactionCompositionWire) restore() (interactionComposition, error) {
+	observers, err := decodeFrozenBindings("model observer", w.ModelObservers, pluginsdk.ModelObserverContract)
+	if err != nil {
+		return interactionComposition{}, err
+	}
+	inputs, err := decodeFrozenBindings("model input", w.ModelInputs, pluginsdk.ModelInputContract)
+	if err != nil {
+		return interactionComposition{}, err
+	}
+	proposals, err := decodeFrozenBindings("Tool proposal", w.ToolProposals, pluginsdk.ToolProposalContract)
+	return interactionComposition{observers: observers, inputs: inputs, proposals: proposals}, err
+}
+
+func decodeFrozenBindings(name string, frozen *[]contributionBindingWire, contract func() (*plugincontract.Capability, error)) ([]plugins.ContributionBinding, error) {
+	if frozen == nil {
+		return nil, fmt.Errorf("execution: checkpoint %s bindings are required", name)
+	}
+	capability, err := contract()
+	if err != nil {
+		return nil, err
+	}
+	return decodeContributionBindings(*frozen, capability.Identity())
 }
 
 type contributionBindingWire struct {
@@ -112,38 +179,4 @@ func decodeContributionBindings(values []contributionBindingWire, contract frame
 		bindings[index] = binding
 	}
 	return bindings, nil
-}
-
-func activationIdentities(activations []plugin.Activation) []string {
-	identities := make([]string, len(activations))
-	for i, activation := range activations {
-		identities[i] = activation.Identity().String()
-	}
-	return identities
-}
-
-func (i *interactionSession) bindCompositionActivations(activations []plugin.Activation) error {
-	var err error
-	i.modelObservers, err = plugins.BindActivations(i.modelObservers, activations)
-	if err != nil {
-		return err
-	}
-	i.modelInputs, err = plugins.BindActivations(i.modelInputs, activations)
-	if err != nil {
-		return err
-	}
-	i.toolProposals, err = plugins.BindActivations(i.toolProposals, activations)
-	if err != nil {
-		return err
-	}
-	var selected []plugin.Activation
-	for _, binding := range i.compositionBindings() {
-		if !slices.ContainsFunc(selected, binding.Activation.Equal) {
-			selected = append(selected, binding.Activation)
-		}
-	}
-	i.state.mu.Lock()
-	i.compositionActivations = selected
-	i.state.mu.Unlock()
-	return nil
 }

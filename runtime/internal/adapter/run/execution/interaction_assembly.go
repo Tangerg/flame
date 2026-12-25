@@ -18,6 +18,7 @@ import (
 	corechat "github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	otelagent "github.com/Tangerg/scope/otel/agent"
+	"github.com/samber/lo"
 )
 
 func (i *InteractionExecutor) StageRoot(
@@ -73,25 +74,6 @@ func (i *InteractionExecutor) StageRoot(
 	return ref, nil
 }
 
-func (i *InteractionExecutor) captureComposition(ctx context.Context, session *interactionSession, checkpoint *interactionCheckpointState) error {
-	if checkpoint != nil {
-		session.modelObservers = slices.Clone(checkpoint.modelObservers)
-		session.modelInputs = slices.Clone(checkpoint.modelInputs)
-		session.toolProposals = slices.Clone(checkpoint.toolProposals)
-		return nil
-	}
-	composition := i.config.CallComposition
-	var err error
-	if session.modelObservers, err = composition.Resolve(ctx); err != nil {
-		return err
-	}
-	if session.modelInputs, err = composition.ResolveInput(ctx); err != nil {
-		return err
-	}
-	session.toolProposals, err = composition.ResolveToolProposals(ctx)
-	return err
-}
-
 func (i *InteractionExecutor) assembleInteraction(
 	ctx context.Context,
 	ref runs.ExecutorRef,
@@ -131,8 +113,12 @@ func (i *InteractionExecutor) assembleInteraction(
 	if err := validateModelOutputReservation(selected.TokenLimits(), start.Options); err != nil {
 		return nil, err
 	}
+	composition, err := i.reachComposition(ctx, checkpoint)
+	if err != nil {
+		return nil, err
+	}
 	session := i.newSession(ref, start, telemetry)
-	session.selectedChat = selected
+	session.selectedChat, session.composition = selected, composition
 	transferred = true
 	i.sessions.own(session)
 	defer func() {
@@ -140,12 +126,7 @@ func (i *InteractionExecutor) assembleInteraction(
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	if err := i.bindComposition(ctx, session, checkpoint); err != nil {
-		return nil, err
-	}
-	if len(session.modelObservers) > 0 {
-		model, streamer = i.config.CallComposition.Bind(model, streamer, session.modelObservers)
-	}
+	model, streamer = i.config.CallComposition.Bind(model, streamer, composition.observers)
 	observed, err := newObservedInteractionModel(model, streamer, session)
 	if err != nil {
 		return nil, fmt.Errorf("execution: observe Interaction model: %w", err)
@@ -175,39 +156,23 @@ func (i *InteractionExecutor) assembleInteraction(
 	return session, nil
 }
 
-func (i *InteractionExecutor) bindComposition(ctx context.Context, session *interactionSession, checkpoint *interactionCheckpointState) error {
-	if err := i.captureComposition(ctx, session, checkpoint); err != nil {
-		return err
-	}
-	composition := i.config.CallComposition
-	if len(session.toolProposals) > 0 {
-		if err := composition.ValidateToolProposals(ctx, session.toolProposals); err != nil {
-			return err
-		}
-	}
-	activations, err := i.compositionActivations(ctx, session, checkpoint)
-	if err != nil {
-		return err
-	}
-	if err := session.bindCompositionActivations(activations); err != nil {
-		return err
-	}
-	if len(session.modelInputs) > 0 {
-		if err := composition.ValidateInput(ctx, session.modelInputs); err != nil {
-			return err
-		}
-	}
-	if len(session.modelObservers) > 0 {
-		return composition.Validate(ctx, session.modelObservers)
-	}
-	return nil
+// restoreInteraction assembles the execution that a checkpoint describes.
+func (i *InteractionExecutor) restoreInteraction(ctx context.Context, ref runs.ExecutorRef, continuation runs.ExecutionContinuation, checkpoint *interactionCheckpointState) (*interactionSession, error) {
+	session, err := i.assembleInteraction(ctx, ref, checkpoint.restoredStart(continuation), checkpoint)
+	return session, restorationError(err)
 }
 
-func (i *InteractionExecutor) compositionActivations(ctx context.Context, session *interactionSession, checkpoint *interactionCheckpointState) ([]plugin.Activation, error) {
-	if checkpoint != nil {
-		return checkpoint.bindings, nil
+// restorationError tells an execution that can never go on, because a plugin
+// changed, from one whose plugin cannot run right now.
+func restorationError(err error) error {
+	switch {
+	case errors.Is(err, plugin.ErrStale):
+		return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
+	case errors.Is(err, plugin.ErrUnavailable):
+		return fmt.Errorf("%w: %w", runs.ErrOriginalSourcePending, err)
+	default:
+		return err
 	}
-	return i.config.CallComposition.Activations(ctx, session.compositionBindings())
 }
 
 func (i *InteractionExecutor) interactionConfiguration(
@@ -217,27 +182,21 @@ func (i *InteractionExecutor) interactionConfiguration(
 	depth uint32,
 ) ([]byte, error) {
 	configuration, err := scoperun.EncodePayload(struct {
-		Provider               string                    `json:"provider"`
-		Model                  string                    `json:"model"`
-		Streaming              bool                      `json:"streaming"`
-		Group                  domaintool.Group          `json:"group"`
-		ToolAuthority          string                    `json:"toolAuthority,omitempty"`
-		Depth                  uint32                    `json:"depth"`
-		DelegateOptions        corechat.Options          `json:"delegateOptions"`
-		Instructions           string                    `json:"instructions"`
-		ModelObservers         []contributionBindingWire `json:"modelObservers"`
-		CompositionActivations []string                  `json:"compositionActivations"`
-		ModelInputs            []contributionBindingWire `json:"modelInputs"`
-		ToolProposals          []contributionBindingWire `json:"toolProposals"`
+		Provider        string                     `json:"provider"`
+		Model           string                     `json:"model"`
+		Streaming       bool                       `json:"streaming"`
+		Group           domaintool.Group           `json:"group"`
+		ToolAuthority   string                     `json:"toolAuthority,omitempty"`
+		Depth           uint32                     `json:"depth"`
+		DelegateOptions corechat.Options           `json:"delegateOptions"`
+		Instructions    string                     `json:"instructions"`
+		Composition     interactionCompositionWire `json:"composition"`
 	}{
 		Provider: session.start.ModelSelection.Provider(), Model: session.start.ModelSelection.Model(),
 		Streaming: i.config.StreamModelResponses,
 		Group:     group, ToolAuthority: toolAuthority, Depth: depth,
 		Instructions: session.start.Instructions, DelegateOptions: delegatedExecutionOptions(session.start),
-		ModelObservers:         contributionBindingsWire(session.modelObservers),
-		CompositionActivations: activationIdentities(session.compositionActivations),
-		ModelInputs:            contributionBindingsWire(session.modelInputs),
-		ToolProposals:          contributionBindingsWire(session.toolProposals),
+		Composition: session.composition.wire(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction configuration identity: %w", err)
@@ -259,12 +218,13 @@ func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Mani
 	slices.SortFunc(deferred, func(a, b toolConfigurationIdentity) int {
 		return strings.Compare(a.Reference, b.Reference)
 	})
+	releases := lo.Map(manifest.Plugins, func(release plugin.Dependency, _ int) string { return release.String() })
 	configuration, err := scoperun.EncodePayload(struct {
-		Installations     []installationDependencyWire `json:"installations"`
-		ToolResultOffload *toolResultOffloadIdentity   `json:"toolResultOffload,omitzero"`
-		VisibleTools      []toolConfigurationIdentity  `json:"visibleTools,omitempty"`
-		DeferredTools     []toolConfigurationIdentity  `json:"deferredTools,omitempty"`
-	}{installationDependencies(manifest.Installations), i.policy.toolResultOffload.identity(), visible, deferred})
+		Plugins           []string                    `json:"plugins"`
+		ToolResultOffload *toolResultOffloadIdentity  `json:"toolResultOffload,omitzero"`
+		VisibleTools      []toolConfigurationIdentity `json:"visibleTools,omitempty"`
+		DeferredTools     []toolConfigurationIdentity `json:"deferredTools,omitempty"`
+	}{releases, i.policy.toolResultOffload.identity(), visible, deferred})
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction Tool configuration identity: %w", err)
 	}
@@ -275,7 +235,6 @@ type toolConfigurationIdentity struct {
 	Definition        toolcontract.Definition `json:"definition"`
 	Reference         string                  `json:"reference"`
 	SourceFingerprint string                  `json:"sourceFingerprint,omitempty"`
-	Activation        string                  `json:"activation,omitempty"`
 }
 
 func toolIdentities(tools []toolcontract.Tool, observed map[domaintool.Ref]*observedInteractionTool) ([]toolConfigurationIdentity, error) {
@@ -289,11 +248,7 @@ func toolIdentities(tools []toolcontract.Tool, observed map[domaintool.Ref]*obse
 		if owner == nil {
 			return nil, fmt.Errorf("execution: Tool %s has no admitted contract", ref)
 		}
-		activation, err := toolset.InstallationActivation(owner.inner)
-		if err != nil {
-			return nil, err
-		}
-		identities = append(identities, toolConfigurationIdentity{Definition: owner.Definition(), Reference: ref.String(), SourceFingerprint: owner.sourceFingerprint.String(), Activation: activation.Identity().String()})
+		identities = append(identities, toolConfigurationIdentity{Definition: owner.Definition(), Reference: ref.String(), SourceFingerprint: owner.sourceFingerprint.String()})
 	}
 	return identities, nil
 }

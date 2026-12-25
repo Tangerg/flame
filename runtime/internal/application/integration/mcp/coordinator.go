@@ -27,17 +27,17 @@ type Attempt interface {
 // Realizer owns the live connections of the servers of one origin.
 type Realizer interface {
 	Statuses() []mcpserver.ConnectionStatus
-	// A matching attempt keeps its ownership, so there is no new attempt to run.
-	EnsureConnection(ctx context.Context, target mcpserver.Server) (Attempt, error)
 	BeginReconnect(ctx context.Context, target mcpserver.Server) (Attempt, error)
-	Refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error
-	Detach(name mcpserver.ID) error
 }
 
 // Connections realizes external servers, which alone need authorization,
 // probing and a directory.
 type Connections interface {
 	Realizer
+	// A matching attempt keeps its ownership, so there is no new attempt to run.
+	EnsureConnection(ctx context.Context, target mcpserver.Server) (Attempt, error)
+	Refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error
+	Detach(name mcpserver.ID) error
 	ConfirmExternalDirectory()
 	ReserveDeletion(mcpserver.ID) (func(), error)
 	Programs(context.Context) ([]Program, error)
@@ -108,7 +108,7 @@ type Config struct {
 	ExposureStore exposureStore
 	ToolCatalog   toolCatalog
 	Connections   Connections
-	// Backends realizes installed backends.
+	// Backends realizes installed backends, which follow the installed plugins.
 	Backends      Realizer
 	Invalidations invalidation.Publish
 }

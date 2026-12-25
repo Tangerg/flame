@@ -44,8 +44,7 @@ func (i *InteractionExecutor) restoreContinuationTree(
 			return nil, err
 		}
 	}
-	start := checkpoint.restoredStart(continuation)
-	session, err := i.assembleInteraction(ctx, ref, start, &checkpoint)
+	session, err := i.restoreInteraction(ctx, ref, continuation, &checkpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +58,7 @@ func (i *InteractionExecutor) restoreContinuationTree(
 	}
 	session.stageRecovery(checkpoint, boundary)
 	if err := i.publishRestored(ctx, session, checkpoint, boundary, subtree); err != nil {
-		return nil, err
+		return nil, restorationError(err)
 	}
 	return session, nil
 }

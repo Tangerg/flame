@@ -24,7 +24,6 @@ type ContributionBinding struct {
 	ContributionID plugin.ContributionID
 	Digest         framevalue.Digest
 	Contract       framevalue.JSON
-	Activation     plugin.Activation
 }
 
 func BindContribution(snapshot plugin.Snapshot, declaration plugin.Contribution) (ContributionBinding, error) {
@@ -62,12 +61,6 @@ func (b ContributionBinding) Source(contract *plugincontract.Capability) plugin.
 		Installation: b.InstallationID(), Release: b.Digest, Contribution: b.ContributionID,
 		Contract: contract.Config().Reference, ContractDigest: b.Contract.Digest(),
 	}
-}
-
-func (b ContributionBinding) SameContribution(other ContributionBinding) bool {
-	b.Activation = plugin.Activation{}
-	other.Activation = plugin.Activation{}
-	return b == other
 }
 
 // EnabledContributions lists every contribution of a contract whose backend is

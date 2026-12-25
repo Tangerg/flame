@@ -9,14 +9,13 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	framehost "github.com/Tangerg/frame/runtime/host"
 )
 
 func (s *Handler) RespondRun(ctx context.Context, in protocol.RespondRunRequest) (*protocol.Responded, error) {
@@ -116,7 +115,7 @@ func responseError(err error) error {
 		return protocol.ErrNotFound
 	case errors.Is(err, runs.ErrOriginalSourcePending):
 		return wireOriginalSourcePending(err)
-	case errors.Is(err, runs.ErrInstallationChanged), errors.Is(err, framehost.ErrStaleBinding):
+	case errors.Is(err, plugin.ErrStale):
 		return pluginChanged(err)
 	default:
 		return err

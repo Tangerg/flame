@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -127,35 +126,19 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if staged.ID != installed.ID || current.Selected.Digest != release.Release || current.Staged == nil || current.Staged.Digest != staged.Staged.Digest {
 		t.Fatal("staging changed executable selection")
 	}
-	t.Run("installation changes require only retained release identities", func(t *testing.T) {
-		added := fixture.invoke(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: fixture.packageSource(filepath.Join(firstPartyPackages, "brand"))}, "install-unrelated-after-park")
-		if added.Failure != nil {
-			t.Fatal(added.Failure)
-		}
-		unrelated := added.Value.(*protocol.PluginInstallation)
-		makeCheckpointBindingUnreadable(t, cfg.stores.DataDirectory)
-		if result := fixture.invoke(delivery.PluginsUninstall, fixture.retiredInstallation(unrelated.ID), "remove-unrelated-with-unreadable-checkpoint"); result.Failure != nil {
-			t.Errorf("unrelated release removal depended on checkpoint decoding: %v", result.Failure)
-		}
-		if result := fixture.invoke(delivery.PluginsSelect, selectStaged(staged), "select-retained-with-unreadable-checkpoint"); !errors.Is(result.Failure, protocol.ErrReleaseUnavailable) {
-			t.Errorf("unreadable checkpoint lost its retained release protection: %v", result.Failure)
-		}
-	})
-	t.Run("an independent catalog connects with an unreadable checkpoint", func(t *testing.T) {
+	t.Run("another plugin changes freely", func(t *testing.T) {
 		const serverName = "independent"
 		independent := &poMCPRuntime{t: t, Instance: fixture.Instance, api: fixture.api, framework: fixture.framework}
-		source := poMCPPackage(t, testPackage(t, "independent-catalog", map[string]any{"managedBackends": []any{echoBackend(t, serverName, "record")}}))
+		source := poMCPPackage(t, testPackage(t, serverName, map[string]any{"managedBackends": []any{echoBackend(t, serverName, "record")}}))
 		authorPluginPackage(t, source)
-		added := independent.installAndInspect(source, "install-independent-catalog")
-		makeCheckpointBindingUnreadable(t, cfg.stores.DataDirectory)
-		independent.must(delivery.PluginsSetEnablement, independent.enablement(added.ID, true), "enable-independent-catalog")
+		added := independent.activate(source, serverName)
 		waitCallContributorState(t, independent, added.ID, protocol.MCPServerReady)
 		id := installedServerKey(added.ID, serverName)
 		if tools := independent.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: id}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) == 0 {
-			t.Fatal("independent catalog did not publish its tool")
+			t.Fatal("the independent plugin did not publish its Tool")
 		}
-		independent.must(delivery.PluginsSetEnablement, independent.enablement(added.ID, false), fixtureCommandKey("disable-independent"))
-		independent.must(delivery.PluginsUninstall, independent.retiredInstallation(added.ID), "remove-independent-catalog")
+		independent.switchPlugin(added, false, "disable-independent")
+		independent.must(delivery.PluginsUninstall, independent.retiredInstallation(added.ID), fixtureCommandKey("remove-independent"))
 	})
 	blocked := fixture.invoke(delivery.PluginsSelect, selectStaged(staged), fixtureCommandKey("select-while-waiting"))
 	if !errors.Is(blocked.Failure, protocol.ErrReleaseUnavailable) {
@@ -181,34 +164,6 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if len(discovered.Data) != 0 {
 		t.Fatal("disabled skill remained available")
 	}
-}
-
-func makeCheckpointBindingUnreadable(t *testing.T, directory string) {
-	t.Helper()
-	db, err := persistencefixture.OpenRawSQL(directory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	var digest, original string
-	if err := db.QueryRowContext(t.Context(), `SELECT record.digest,record.canonical
-		FROM executor_checkpoint_bindings binding JOIN plugin_binding_records record ON record.digest=binding.binding_digest
-		ORDER BY binding.root_member_id,binding.binding_digest LIMIT 1`).Scan(&digest, &original); err != nil {
-		t.Fatal(err)
-	}
-	const updateBinding = `UPDATE plugin_binding_records SET canonical=? WHERE digest=?`
-	if _, err := db.ExecContext(t.Context(), updateBinding, `{"unreadable":true}`, digest); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if _, err := db.ExecContext(context.Background(), updateBinding, original, digest); err != nil {
-			t.Error(err)
-		}
-	})
 }
 
 func writeInvalidPluginManifest(t *testing.T, manifest string) string {

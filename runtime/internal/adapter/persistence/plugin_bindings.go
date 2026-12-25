@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"fmt"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -52,7 +51,8 @@ func (b *Bundle) commitPluginReferences(ctx context.Context, host framehost.Host
 			if err != nil && !errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
 				return err
 			}
-			if err := validateAddedReferences(txCtx, host, previous, checkpoint); err != nil {
+			added := slices.DeleteFunc(slices.Clone(checkpoint.Plugins), func(release plugin.Dependency) bool { return slices.Contains(previous.Plugins, release) })
+			if err := plugins.RequireReleasesUnder(txCtx, host, added); err != nil {
 				return err
 			}
 			return fn(context.WithValue(txCtx, referenceWriteKey{}, referenceWrite{checkpoint: checkpoint}))
@@ -68,47 +68,22 @@ func validateReferenceWrite(ctx context.Context, checkpoint runs.ExecutorCheckpo
 	return nil
 }
 
-func validateAddedReferences(ctx context.Context, host framehost.Host, previous, checkpoint runs.ExecutorCheckpoint) error {
-	for _, activation := range checkpoint.Bindings {
-		if slices.ContainsFunc(previous.Bindings, activation.Equal) {
-			continue
-		}
-		if err := host.ValidateBindingUnder(ctx, activation.Binding()); err != nil {
-			return err
-		}
-	}
-	for _, resource := range checkpoint.Resources {
-		if slices.Contains(previous.Resources, resource) {
-			continue
-		}
-		if !plugins.ReleaseEnabled(host, resource) {
-			return fmt.Errorf("%w: retained content source changed", framehost.ErrStaleBinding)
-		}
-	}
-	return nil
-}
-
 func encodeCheckpointIdentity(checkpoint runs.ExecutorCheckpoint) ([]byte, error) {
-	type contentSource struct {
+	type pluginRelease struct {
 		Installation string `json:"installation"`
 		Release      string `json:"release"`
 	}
-	bindings := make([]string, len(checkpoint.Bindings))
-	for index, activation := range checkpoint.Bindings {
-		bindings[index] = activation.Identity().String()
-	}
-	resources := make([]contentSource, len(checkpoint.Resources))
-	for index, dependency := range checkpoint.Resources {
-		resources[index] = contentSource{dependency.InstallationID.String(), dependency.Digest.String()}
+	releases := make([]pluginRelease, len(checkpoint.Plugins))
+	for index, release := range checkpoint.Plugins {
+		releases[index] = pluginRelease{release.InstallationID.String(), release.Digest.String()}
 	}
 	return json.Marshal(struct {
-		Root      string          `json:"root"`
-		Session   string          `json:"session"`
-		Build     string          `json:"build"`
-		Payload   []byte          `json:"payload"`
-		Bindings  []string        `json:"bindings"`
-		Resources []contentSource `json:"resources"`
-	}{checkpoint.RootMemberID, checkpoint.SessionID.String(), checkpoint.BuildID, checkpoint.Payload, bindings, resources})
+		Root    string          `json:"root"`
+		Session string          `json:"session"`
+		Build   string          `json:"build"`
+		Payload []byte          `json:"payload"`
+		Plugins []pluginRelease `json:"plugins"`
+	}{checkpoint.RootMemberID, checkpoint.SessionID.String(), checkpoint.BuildID, checkpoint.Payload, releases})
 }
 
 func (b *Bundle) commitPluginWrite(ctx context.Context, request []byte, fn func(context.Context) error) error {

@@ -7,35 +7,24 @@ import (
 	"fmt"
 	"slices"
 
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
-type installationDependencyWire struct {
-	InstallationID string `json:"installationId"`
-	Digest         string `json:"digest"`
-}
-
 type interactionCheckpointPayloadWire struct {
 	RestrictedTools *[]builtin.Name                                    `json:"restrictedTools,omitzero"`
 	ModelProvider   jsontext.Value                                     `json:"modelProvider"`
-	ToolProposals   *[]contributionBindingWire                         `json:"toolProposals"`
-	ModelInputs     *[]contributionBindingWire                         `json:"modelInputs"`
-	ModelObservers  *[]contributionBindingWire                         `json:"modelObservers"`
+	Composition     interactionCompositionWire                         `json:"composition"`
 	ToolGroups      map[domaintool.Group]toolset.Capture               `json:"toolGroups"`
 	Options         *corechat.Options                                  `json:"options"`
 	ToolCalls       []toolCallCaptureWire                              `json:"toolCalls,omitempty"`
@@ -70,11 +59,8 @@ type interactionSteerCommandWire struct {
 type interactionCheckpointState struct {
 	restrictedTools  *domaintool.Restrictions
 	modelProvider    *modeladapter.ProviderCapture
-	bindings         []plugin.Activation
-	resources        []plugin.Dependency
-	toolProposals    []plugins.ContributionBinding
-	modelInputs      []plugins.ContributionBinding
-	modelObservers   []plugins.ContributionBinding
+	plugins          []plugin.Dependency
+	composition      interactionComposition
 	toolGroups       map[domaintool.Group]toolset.Capture
 	options          corechat.Options
 	recoverableCalls map[string]toolCallCapture
@@ -171,7 +157,11 @@ func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointSt
 }
 
 func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointState, error) {
-	state, err := decodeCheckpointContributions(wire)
+	provider, err := decodeModelProvider(wire.ModelProvider)
+	if err != nil {
+		return interactionCheckpointState{}, err
+	}
+	composition, err := wire.Composition.restore()
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
@@ -200,7 +190,11 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
-	state.toolGroups, state.handoff = wire.ToolGroups, handoff
+	state := interactionCheckpointState{
+		modelProvider: provider, composition: composition, toolGroups: wire.ToolGroups, handoff: handoff,
+		contextByProcess: contextByProcess, instructions: wire.Instructions, options: wire.Options.Clone(),
+		pendingInputs: pendingInputs, recoverableCalls: recoverableCalls,
+	}
 	if wire.RestrictedTools != nil {
 		restrictions, err := domaintool.NewRestrictions(*wire.RestrictedTools, false)
 		if err != nil {
@@ -208,42 +202,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 		}
 		state.restrictedTools = &restrictions
 	}
-	state.contextByProcess, state.instructions, state.options = contextByProcess, wire.Instructions, wire.Options.Clone()
-	state.pendingInputs, state.recoverableCalls = pendingInputs, recoverableCalls
 	return state, nil
-}
-
-func decodeCheckpointContributions(wire interactionCheckpointPayloadWire) (interactionCheckpointState, error) {
-	provider, err := decodeModelProvider(wire.ModelProvider)
-	if err != nil {
-		return interactionCheckpointState{}, err
-	}
-	proposals, err := decodeFrozenBindings("Tool proposal", wire.ToolProposals, pluginsdk.ToolProposalContract)
-	if err != nil {
-		return interactionCheckpointState{}, err
-	}
-	observers, err := decodeFrozenBindings("model observer", wire.ModelObservers, pluginsdk.ModelObserverContract)
-	if err != nil {
-		return interactionCheckpointState{}, err
-	}
-	inputs, err := decodeFrozenBindings("model input", wire.ModelInputs, pluginsdk.ModelInputContract)
-	if err != nil {
-		return interactionCheckpointState{}, err
-	}
-	return interactionCheckpointState{modelProvider: provider, toolProposals: proposals, modelObservers: observers, modelInputs: inputs}, nil
-}
-
-// An absent set is not an empty one: the checkpoint cannot prove which
-// contributions it observed.
-func decodeFrozenBindings(name string, frozen *[]contributionBindingWire, contract func() (*plugincontract.Capability, error)) ([]plugins.ContributionBinding, error) {
-	if frozen == nil {
-		return nil, fmt.Errorf("execution: checkpoint %s bindings are required", name)
-	}
-	capability, err := contract()
-	if err != nil {
-		return nil, err
-	}
-	return decodeContributionBindings(*frozen, capability.Identity())
 }
 
 func decodeInteractionModelContexts(

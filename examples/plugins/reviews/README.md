@@ -58,10 +58,9 @@ when `bindings.point` returns a match for the board's installation, the
 an installation target and `{}` input.
 
 A resolved review or empty optional collection yields no findings. Invalid
-evidence or a missing captured provider fails the call. Reviews captures
-optional dependencies at setup. Disabling an analyzer retires the dependent
-instance. After changing the collection, reload Reviews and discover the
-new instance before calling it.
+evidence or an analyzer that fails also fails the call. Setup receives the
+enabled analyzers. Runtime starts Reviews again when one is enabled, disabled or
+updated, and the next call uses the new collection.
 
 ## Mutation and recovery
 
@@ -94,7 +93,7 @@ replacement. For an independent export see [public consumers](../../../docs/refe
 ```sh
 (cd examples/plugins/reviews/backend && GOWORK=off go test -mod=readonly ./...)
 npm run check --workspace @flame/reviews-example
-(cd runtime && GOWORK=off go test -mod=readonly -count=1 ./internal/bootstrap -run '^Test(Review|InstalledReviewsPoint|InstalledToolEntryReachesDeclaredAnalyzerDependency)')
+(cd runtime && GOWORK=off go test -mod=readonly -count=1 ./internal/bootstrap -run '^Test(Review|InstalledReviewsFollow|InstalledToolEntryReachesDeclaredAnalyzerDependency)')
 ```
 
 The installed tests exercise approval, identity conflicts, historical receipts,

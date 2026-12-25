@@ -150,7 +150,7 @@ func (s *SkillGovernance) list(ctx context.Context, root string, source plugins.
 	if err != nil {
 		return nil, err
 	}
-	lease, err := borrowContribution(ctx, s.calls.backends, source)
+	source, lease, err := s.calls.backends.BorrowContribution(ctx, source)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +179,7 @@ func (s *SkillGovernance) Review(ctx context.Context, root string, author plugin
 	if err != nil {
 		return workspace.SkillReview{}, err
 	}
-	lease, err := borrowContribution(ctx, s.calls.backends, source)
+	source, lease, err := s.calls.backends.BorrowContribution(ctx, source)
 	if err != nil {
 		return workspace.SkillReview{}, err
 	}

@@ -169,7 +169,7 @@ func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession
 	target := attempt.target
 	previous := target.session
 	target.markConnected(session, tools, catalogVersion)
-	if !cfg.OnDemand && owned != nil && owned.toolChanges != nil {
+	if owned != nil && owned.toolChanges != nil {
 		c.watchToolChangesLocked(session, owned, cfg)
 	}
 	target.config = cfg.Clone()

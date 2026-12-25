@@ -22,14 +22,6 @@ func (o *CallComposition) ResolveInput(ctx context.Context) ([]plugins.Contribut
 	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
 }
 
-func (o *CallComposition) ValidateInput(ctx context.Context, bindings []plugins.ContributionBinding) error {
-	contract, err := pluginsdk.ModelInputContract()
-	if err != nil {
-		return err
-	}
-	return o.admitCaptured(ctx, contract, bindings...)
-}
-
 func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.ContributionBinding, selection flamemodel.Selection, request *chat.Request) (*chat.Request, error) {
 	if err := selection.ValidateExact(); err != nil {
 		return nil, err
@@ -42,9 +34,6 @@ func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.C
 	}
 	if _, found := framecall.InvocationFrom(ctx); !found {
 		return nil, errInvocationRequired
-	}
-	if err := o.ValidateInput(ctx, bindings); err != nil {
-		return nil, err
 	}
 	method, err := pluginsdk.ModelInputMethod()
 	if err != nil {

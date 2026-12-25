@@ -25,8 +25,8 @@ type ExecutionScope struct {
 }
 
 type ExecutorCheckpoint struct {
-	Bindings     []plugin.Activation
-	Resources    []plugin.Dependency
+	// Plugins are the releases that the execution was given.
+	Plugins      []plugin.Dependency
 	RootMemberID string
 	SessionID    identity.SessionID
 	Payload      []byte
@@ -34,26 +34,14 @@ type ExecutorCheckpoint struct {
 }
 
 func (e ExecutorCheckpoint) Clone() ExecutorCheckpoint {
-	e.Bindings = slices.Clone(e.Bindings)
-	e.Resources = slices.Clone(e.Resources)
+	e.Plugins = slices.Clone(e.Plugins)
 	e.Payload = append([]byte(nil), e.Payload...)
 	return e
 }
 
 func (e ExecutorCheckpoint) Validate() error {
-	if err := plugin.ValidateDependencies(e.Resources); err != nil {
+	if err := plugin.ValidateDependencies(e.Plugins); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)
-	}
-	var previousBinding string
-	for _, binding := range e.Bindings {
-		if err := binding.Validate(); err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)
-		}
-		digest := binding.Identity().String()
-		if digest <= previousBinding {
-			return fmt.Errorf("%w: bindings are not canonical", ErrInvalidExecutorCheckpoint)
-		}
-		previousBinding = digest
 	}
 	if err := ValidateMember(e.RootMemberID); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)
@@ -68,14 +56,6 @@ func (e ExecutorCheckpoint) Validate() error {
 		return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)
 	}
 	return nil
-}
-
-func (e ExecutorCheckpoint) Dependencies() []plugin.Dependency {
-	result := slices.Clone(e.Resources)
-	for _, binding := range e.Bindings {
-		result = append(result, binding.Dependencies()...)
-	}
-	return plugin.CompactDependencies(result)
 }
 
 func (e ExecutorCheckpoint) ValidateOwnership(rootMemberID string, sessionID identity.SessionID) error {
@@ -110,6 +90,5 @@ func (e ExecutorCheckpoint) ValidateOwnership(rootMemberID string, sessionID ide
 func (e ExecutorCheckpoint) Equal(other ExecutorCheckpoint) bool {
 	return e.RootMemberID == other.RootMemberID && e.SessionID == other.SessionID &&
 		e.BuildID == other.BuildID && bytes.Equal(e.Payload, other.Payload) &&
-		slices.Equal(e.Resources, other.Resources) &&
-		slices.EqualFunc(e.Bindings, other.Bindings, plugin.Activation.Equal)
+		slices.Equal(e.Plugins, other.Plugins)
 }

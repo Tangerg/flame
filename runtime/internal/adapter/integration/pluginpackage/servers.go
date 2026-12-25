@@ -135,7 +135,7 @@ func declaredServer(installation plugin.Installation, release plugin.Release, de
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	return mcpserver.Server{Source: source, Name: declared.Name, Connection: mcpserver.StdioConnection{}, Enabled: installation.ServerEnabled(declared.Name), OnDemand: declared.OnDemand || release.Isolated(), Description: release.Label().Description}, nil
+	return mcpserver.Server{Source: source, Name: declared.Name, Connection: mcpserver.StdioConnection{}, Enabled: installation.ServerEnabled(declared.Name), Description: release.Label().Description}, nil
 }
 
 func (r *Releases) dataRoot(id identity.InstallationID) string {

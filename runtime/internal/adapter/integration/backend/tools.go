@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -26,18 +24,14 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-// Tool is one model Tool a backend instance listed. It keeps the source
-// reference admitted at listing, including across model aliases.
+// Tool is one model Tool a backend listed. It keeps the source reference
+// admitted at listing, including across model aliases.
 type Tool struct {
 	definition toolcontract.Definition
 	reference  domaintool.Ref
 	server     mcpserver.Server
 	summary    string
 	backends   *Backends
-	// instance is the live instance that listed the Tool; held is the original
-	// binding a restored Tool calls instead.
-	instance *instance
-	held     *Lease
 }
 
 func (t Tool) Definition() toolcontract.Definition  { return t.definition }
@@ -46,83 +40,31 @@ func (t Tool) MCPSource() mcpserver.Source          { return t.server.Source }
 func (t Tool) SourceFingerprint() framevalue.Digest { return t.server.AuthorityFingerprint() }
 func (t Tool) ServerSummary() string                { return t.summary }
 
-func (t Tool) InstallationActivation() (plugin.Activation, error) {
-	if t.held != nil {
-		return t.held.activation, nil
-	}
-	return t.instance.activation, nil
-}
-
+// Call refuses a call whose source changed after the model saw the Tool.
 func (t Tool) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-	if err := t.admit(ctx); err != nil {
-		return toolcontract.Result{}, err
+	lease, err := t.backends.Borrow(ctx, t.server.ID())
+	if errors.Is(err, errNotEnabled) {
+		return toolcontract.Result{}, rejected("source authority is no longer admitted")
 	}
-	if t.held != nil {
-		return t.held.callTool(ctx, t, invocation)
-	}
-	lease, err := t.backends.borrowInstance(ctx, t.server.ID(), t.instance)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	defer lease.Release(ctx)
+	if !lease.server.SameConnection(t.server) {
+		return toolcontract.Result{}, rejected("source configuration is no longer current")
+	}
+	if !slices.ContainsFunc(lease.tools, t.same) {
+		return toolcontract.Result{}, rejected("the source no longer offers this tool")
+	}
 	return lease.callTool(ctx, t, invocation)
 }
 
-// CallActivation calls the Tool through the original binding a waiting
-// execution captured, provided that binding still lists the same contract.
-func (t Tool) CallActivation(ctx context.Context, activation plugin.Activation, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-	lease, err := t.backends.BorrowActivation(ctx, t.server.ID(), activation)
-	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	defer lease.Release(ctx)
-	if lease.fingerprint != t.server.AuthorityFingerprint() {
-		return toolcontract.Result{}, plugin.ErrStale
-	}
-	tools, err := lease.tools(ctx, t.server)
-	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	index := slices.IndexFunc(tools, func(candidate Tool) bool { return candidate.reference == t.reference })
-	if index < 0 {
-		return toolcontract.Result{}, ErrUnavailable
-	}
-	if !domaintool.SameDefinition(t.definition, tools[index].definition) {
-		return toolcontract.Result{}, plugin.ErrStale
-	}
-	original := tools[index]
-	original.held = lease
-	return original.Call(ctx, invocation)
-}
-
-// admit refuses a call whose source authority or connection changed after
-// the model saw the Tool.
-func (t Tool) admit(ctx context.Context) error {
-	current, found, err := t.backends.config.Servers.Definition(ctx, t.server.ID())
-	if err != nil {
-		return fmt.Errorf("current source authority could not be verified: %w", err)
-	}
-	if !found || !current.Enabled {
-		return rejected("source authority is no longer admitted")
-	}
-	if !t.server.SameConnection(current) {
-		return rejected("source configuration is no longer current")
-	}
-	if t.held != nil {
-		return nil
-	}
-	t.backends.mu.Lock()
-	live := t.backends.entries[t.server.ID()]
-	listed := live != nil && live.live == t.instance
-	t.backends.mu.Unlock()
-	if !listed {
-		return rejected("source connection is no longer current")
-	}
-	return nil
+func (t Tool) same(other Tool) bool {
+	return t.reference == other.reference && domaintool.SameDefinition(t.definition, other.definition)
 }
 
 func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-	installation, _ := l.id.Origin().Installation()
+	installation, _ := l.Server().Origin().Installation()
 	captured, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()})
 	if err != nil {
 		return toolcontract.Result{}, err
@@ -131,15 +73,11 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	snapshot, _, err := enabledUnit(ctx, l.backends.config.Installations, l.root, plugins.BackendServer)
-	if err != nil {
-		return toolcontract.Result{}, plugins.FrameworkError(err)
-	}
 	execution, err := toolContext(ctx)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{InstallationID: installation.String(), Release: snapshot.Selected.Digest().String()}})
+	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{InstallationID: installation.String(), Release: l.release.Digest().String()}})
 	result, err := l.sendToolCall(ctx, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: execution})
 	if err != nil {
 		return toolcontract.Result{}, err
@@ -206,13 +144,15 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 	}
 }
 
-// tools lists the instance's Tools under the source descriptor that admitted it.
-func (l *Lease) tools(ctx context.Context, server mcpserver.Server) ([]Tool, error) {
+// listTools lists the instance's Tools under the source descriptor that admitted
+// it.
+func (l *Lease) listTools(ctx context.Context) ([]Tool, error) {
 	methods, err := pluginsdk.NewToolMethods()
 	if err != nil {
 		return nil, err
 	}
-	installation, _ := l.id.Origin().Installation()
+	id := l.Server()
+	installation, _ := id.Origin().Installation()
 	ctx = operation.Bind(ctx, "plugins.tools", "")
 	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()})
 	if err != nil {
@@ -231,26 +171,26 @@ func (l *Lease) tools(ctx context.Context, server mcpserver.Server) ([]Tool, err
 		return nil, err
 	}
 	if err := mcpserver.ValidateRemoteToolCount(len(catalog.Tools)); err != nil {
-		return nil, fmt.Errorf("backend: validate tools from %q: %w", l.id, err)
+		return nil, fmt.Errorf("backend: validate tools from %q: %w", id, err)
 	}
 	summary := summaryLine(catalog.Summary)
 	result := make([]Tool, 0, len(catalog.Tools))
 	for _, definition := range catalog.Tools {
 		if err := definition.Validate(); err != nil {
-			return nil, fmt.Errorf("backend: validate tool from %q: %w", l.id, err)
+			return nil, fmt.Errorf("backend: validate tool from %q: %w", id, err)
 		}
 		remote, err := mcpserver.ParseRemoteToolName(definition.Name)
 		if err != nil {
-			return nil, fmt.Errorf("backend: validate tool from %q: %w", l.id, err)
+			return nil, fmt.Errorf("backend: validate tool from %q: %w", id, err)
 		}
 		if err := mcpserver.ValidateRemoteToolDescription(definition.Description); err != nil {
-			return nil, fmt.Errorf("backend: validate tool %q from %q: %w", remote, l.id, err)
+			return nil, fmt.Errorf("backend: validate tool %q from %q: %w", remote, id, err)
 		}
-		reference, err := domaintool.MCP(l.id, remote)
+		reference, err := domaintool.MCP(id, remote)
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, Tool{definition: definition, reference: reference, server: server.Clone(), summary: summary, backends: l.backends})
+		result = append(result, Tool{definition: definition, reference: reference, server: l.server.Clone(), summary: summary, backends: l.backends})
 	}
 	return result, nil
 }
@@ -272,87 +212,41 @@ func summaryLine(summary string) string {
 	return line[:cut] + "…"
 }
 
-// RestoreInstalledTools rebuilds the Tools a waiting execution captured on
-// their original bindings. Release closes those bindings.
-func (b *Backends) RestoreInstalledTools(ctx context.Context, refs []domaintool.Ref, activations []plugin.Activation) (_ []toolcontract.Tool, _ func() error, err error) {
-	sources, requested, err := restoredSources(refs)
-	if err != nil {
-		return nil, nil, err
-	}
-	var leases []*Lease
-	release := sync.OnceValue(func() error {
-		var closeErr error
-		for index := len(leases) - 1; index >= 0; index-- {
-			closeErr = errors.Join(closeErr, leases[index].Close())
-		}
-		return closeErr
-	})
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, release())
-		}
-	}()
-	restored := make(map[domaintool.Ref]toolcontract.Tool, len(refs))
-	for _, source := range sources {
-		server, found, err := b.config.Servers.Definition(ctx, source)
-		if err != nil {
-			return nil, nil, err
-		}
-		if !found || !server.Enabled {
-			return nil, nil, fmt.Errorf("%w: original backend %s was withdrawn", plugin.ErrStale, source)
-		}
-		release, _, _ := server.Source.Release()
-		activation, err := plugins.OriginalActivation(activations, source, release)
-		if err != nil {
-			return nil, nil, err
-		}
-		lease, err := b.BorrowActivation(ctx, source, activation)
-		if err != nil {
-			return nil, nil, err
-		}
-		leases = append(leases, lease)
-		if lease.fingerprint != server.AuthorityFingerprint() {
-			return nil, nil, plugin.ErrStale
-		}
-		tools, err := lease.tools(ctx, server)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, candidate := range tools {
-			if _, wanted := requested[candidate.reference]; wanted {
-				candidate.held = lease
-				restored[candidate.reference] = candidate
-			}
-		}
-	}
+// RestoreInstalledTools finds the Tools that a waiting execution was given,
+// under the plugin releases that it keeps.
+func (b *Backends) RestoreInstalledTools(ctx context.Context, refs []domaintool.Ref, releases []plugin.Dependency) ([]toolcontract.Tool, error) {
+	offered := map[domaintool.Ref]Tool{}
+	seen := map[mcpserver.ID]bool{}
 	result := make([]toolcontract.Tool, 0, len(refs))
 	for _, ref := range refs {
-		value, found := restored[ref]
-		if !found {
-			return nil, nil, fmt.Errorf("%w: original tool %q is absent", plugin.ErrStale, ref)
-		}
-		result = append(result, value)
-	}
-	return result, release, nil
-}
-
-func restoredSources(refs []domaintool.Ref) ([]mcpserver.ID, map[domaintool.Ref]struct{}, error) {
-	var sources []mcpserver.ID
-	requested := make(map[domaintool.Ref]struct{}, len(refs))
-	for _, ref := range refs {
 		source, _, valid := ref.MCP()
-		if _, managed := source.Origin().Installation(); !valid || !managed {
-			return nil, nil, plugin.ErrInvalid
+		installation, managed := source.Origin().Installation()
+		if !valid || !managed {
+			return nil, plugin.ErrInvalid
 		}
-		if _, duplicate := requested[ref]; duplicate {
-			return nil, nil, plugin.ErrInvalid
+		if !seen[source] {
+			seen[source] = true
+			live, err := b.await(ctx, source)
+			if errors.Is(err, errNotEnabled) {
+				return nil, fmt.Errorf("%w: the backend %s was withdrawn", plugin.ErrStale, source)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !slices.Contains(releases, plugin.Dependency{InstallationID: installation, Digest: live.release.Digest()}) {
+				return nil, errOtherRelease
+			}
+			for _, tool := range live.tools {
+				offered[tool.reference] = tool
+			}
 		}
-		requested[ref] = struct{}{}
-		if !slices.Contains(sources, source) {
-			sources = append(sources, source)
+		tool, found := offered[ref]
+		if !found {
+			return nil, fmt.Errorf("%w: the source no longer offers the tool %q", plugin.ErrStale, ref)
 		}
+		result = append(result, tool)
 	}
-	return sources, requested, nil
+	return result, nil
 }
 
 func rejected(reason string) error {

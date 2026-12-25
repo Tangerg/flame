@@ -27,7 +27,7 @@ func (s *ExecutorCheckpointStore) SaveCheckpoint(ctx context.Context, checkpoint
 		return fmt.Errorf("sqlite: save executor checkpoint: %w", err)
 	}
 	_, admittedWrite := ctx.Value(referenceWriteKey{}).(referenceWrite)
-	if s.admission.Valid() && (admittedWrite || len(checkpoint.Bindings) != 0 || len(checkpoint.Resources) != 0) {
+	if s.admission.Valid() && (admittedWrite || len(checkpoint.Plugins) != 0) {
 		if err := s.admission.CheckAdmitted(ctx); err != nil {
 			return err
 		}
@@ -52,7 +52,7 @@ func (s *ExecutorCheckpointStore) SaveCheckpoint(ctx context.Context, checkpoint
 		if err != nil {
 			return err
 		}
-		return s.replaceReferences(ctx, checkpoint)
+		return s.replacePlugins(ctx, checkpoint)
 	})
 }
 
@@ -107,7 +107,7 @@ func (s *ExecutorCheckpointStore) LoadCheckpoint(ctx context.Context, rootMember
 			return runs.ExecutorCheckpoint{}, fmt.Errorf("sqlite: load executor checkpoint %q: %w", rootMemberID, err)
 		}
 		checkpoint := runs.ExecutorCheckpoint{RootMemberID: rootMemberID, SessionID: sessionID, Payload: append([]byte(nil), payload...), BuildID: buildID}
-		checkpoint.Bindings, checkpoint.Resources, err = checkpointReferences(ctx, s.db, rootMemberID)
+		checkpoint.Plugins, err = checkpointPlugins(ctx, s.db, rootMemberID)
 		if err != nil {
 			return runs.ExecutorCheckpoint{}, err
 		}

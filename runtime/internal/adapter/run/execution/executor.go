@@ -51,14 +51,13 @@ type executionJournal interface {
 }
 
 type originalToolResults interface {
-	OwnsToolSource(context.Context, domaintool.Ref, framevalue.Digest, plugin.Activation) (bool, error)
-	AwaitOriginalToolSource(context.Context, domaintool.Ref, framevalue.Digest, framevalue.Digest, plugin.Activation) (bool, error)
-	OriginalToolResult(context.Context, domaintool.Ref, framevalue.Digest, framevalue.Digest, plugin.Activation, string, domaintool.Arguments) (*pluginsdk.ToolResult, error)
+	ReachOriginalToolSource(ctx context.Context, ref domaintool.Ref, release, authority framevalue.Digest) error
+	OriginalToolResult(ctx context.Context, ref domaintool.Ref, release, authority framevalue.Digest, callID string, arguments domaintool.Arguments) (*pluginsdk.ToolResult, error)
 }
 
 type InteractionExecutorConfig struct {
 	Admission              framehost.Admission
-	ValidatePluginSources  func(context.Context, []plugin.Activation, []plugin.Dependency) error
+	RequirePlugins         func(context.Context, []plugin.Dependency) error
 	Lifetime               context.Context
 	ExecutionTrees         executionJournal
 	OriginalToolResults    originalToolResults
@@ -97,7 +96,7 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		value any
 	}{
 		{name: "lifetime", value: config.Lifetime},
-		{name: "plugin source validation", value: config.ValidatePluginSources},
+		{name: "plugin release requirement", value: config.RequirePlugins},
 		{name: "execution tree store", value: config.ExecutionTrees},
 		{name: "model evidence", value: config.ModelEvidence},
 		{name: "chat resolver", value: config.ChatResolver},

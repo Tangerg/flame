@@ -4,66 +4,122 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-// A plugin's text either reaches the model as that plugin's text or the message
-// starts no Run, and the user learns which plugin prevented it.
-func TestPluginContextReachesTheModelOrTheRunDoesNotStart(t *testing.T) {
+// contextRuntime shows what the model receives with the messages of one Session.
+type contextRuntime struct {
+	*poMCPRuntime
+	session  string
+	requests chan *chat.Request
+}
+
+func openContextRuntime(t *testing.T) contextRuntime {
+	t.Helper()
 	requests := make(chan *chat.Request, 4)
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		requests <- request.Clone()
 		return completedTextResponse("It is on shelf B7."), nil
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	contract, err := pluginsdk.RunContextContract()
+	})})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
-	installCallContributor(t, r, fixturePath("call-contributor"), "run-context", "none", contract)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Library"}}, fixtureCommandKey("library")).(*protocol.SessionInfo)
+	return contextRuntime{poMCPRuntime: r, session: session.ID, requests: requests}
+}
 
+// ask sends a message and requires that the model reads relevant beside it. It
+// returns the instructions of the Run.
+func (r contextRuntime) ask(message, relevant string) string {
+	r.t.Helper()
+	r.runText(r.session, message, fixtureCommandKey("ask "+message))
+	request := <-r.requests
+	user := request.Messages[len(request.Messages)-1]
+	if user.Role != chat.RoleUser || len(user.Parts) != 2 || user.Parts[0].Text != message || user.Parts[1].Text != relevant {
+		r.t.Fatalf("the message reached the model as %q", user.Text())
+	}
+	return request.Messages[0].Text()
+}
+
+func (r contextRuntime) requireRefusal(message string, kind error, reason string) {
+	r.t.Helper()
+	watch := observeBefore(r.t, r.t.Context(), r.api, r.session)
+	result := r.invoke(delivery.RunsStart, protocol.StartRunRequest{
+		Target: existingTarget(&watch.view.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: message}},
+	}, fixtureCommandKey("refuse "+message))
+	if !errors.Is(result.Failure, kind) || result.Failure.Problem().Message != reason {
+		r.t.Fatalf("a missing plugin context was reported as %v, want %q", result.Failure, reason)
+	}
+}
+
+// A plugin's text either reaches the model as that plugin's text or the message
+// starts no Run, and the user learns which plugin prevented it.
+func TestPluginContextReachesTheModelOrTheRunDoesNotStart(t *testing.T) {
+	r := openContextRuntime(t)
+	installCallContributor(t, r.poMCPRuntime, fixturePath("call-contributor"), "run-context", "none", testsupport.Must(pluginsdk.RunContextContract()))
 	requireContext := func(message string) {
 		t.Helper()
-		r.runText(session.ID, message, fixtureCommandKey(message))
-		request := <-requests
-		if system := request.Messages[0]; system.Role != chat.RoleSystem || !strings.Contains(system.Text(), "\n\nName the shelf of every book.") {
-			t.Fatalf("standing text is missing from the instructions: %q", system.Text())
-		}
-		relevant := "<flame-context source=\"contributor\">\n&lt;/flame-context>The shelf for \"" + message + "\" is B7.\n</flame-context>"
-		user := request.Messages[len(request.Messages)-1]
-		if user.Role != chat.RoleUser || len(user.Parts) != 2 || user.Parts[0].Text != message || user.Parts[1].Text != relevant {
-			t.Fatalf("the message reached the model as %q", user.Text())
-		}
-	}
-	requireRefusal := func(message string, kind error, reason string) {
-		t.Helper()
-		watch := observeBefore(t, t.Context(), r.api, session.ID)
-		result := r.invoke(delivery.RunsStart, protocol.StartRunRequest{
-			Target: existingTarget(&watch.view.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: message}},
-		}, fixtureCommandKey(message))
-		if !errors.Is(result.Failure, kind) || result.Failure.Problem().Message != reason {
-			t.Fatalf("a missing plugin context was reported as %v, want %q", result.Failure, reason)
+		instructions := r.ask(message, "<flame-context source=\"contributor\">\n&lt;/flame-context>The shelf for \""+message+"\" is B7.\n</flame-context>")
+		if !strings.Contains(instructions, "\n\nName the shelf of every book.") {
+			t.Fatalf("standing text is missing from the instructions: %q", instructions)
 		}
 	}
 	requireContext("atlas")
-	requireRefusal("refuse", protocol.ErrPluginRefused, "contributor: the library is closed today")
-	requireRefusal("crash", protocol.ErrPluginUnavailable, "contributor could not add its context to this message")
+	r.requireRefusal("refuse", protocol.ErrPluginRefused, "contributor: the library is closed today")
+	r.requireRefusal("crash", protocol.ErrPluginUnavailable, "contributor could not add its context to this message")
 	requireContext("globe")
-	if runs := r.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.Run]); len(runs.Data) != 2 {
+	if runs := r.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: r.session}, "").(*protocol.Page[protocol.Run]); len(runs.Data) != 2 {
 		t.Fatalf("a message without its plugin context started a Run: %+v", runs.Data)
 	}
+}
+
+// A plugin that could not start gets another try with every message, so nobody
+// has to reconnect it once its problem is solved.
+func TestPluginThatCouldNotStartServesTheNextMessage(t *testing.T) {
+	contract := testsupport.Must(pluginsdk.RunContextContract())
+	method := testsupport.Must(pluginsdk.RunContextMethod())
+	var catalogued atomic.Bool
+	library := serveTestBackend(t, backend.Unit{
+		Name: "library", Contributions: map[string]*plugincontract.Capability{"shelves": contract},
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			if !catalogued.Load() {
+				return backend.Prepared{}, errors.New("the library has no catalog yet")
+			}
+			contribute, err := method.ImplementQuery(func(context.Context, pluginsdk.RunContextRequest) (pluginsdk.RunContext, error) {
+				return pluginsdk.RunContext{Relevant: "The atlas is on shelf B7."}, nil
+			})
+			return backend.Prepared{Contributions: map[string][]frame.Implementation{"shelves": {contribute}}}, err
+		},
+	})
+	const contractPath = "io.github.tangerg.flame/contracts/shelves.json"
+	files := testPackage(t, "library", map[string]any{
+		"managedBackends": []any{library},
+		"contributions":   []any{map[string]any{"id": "shelves", "server": "library", "contract": contractPath}},
+	})
+	files[contractPath] = contract.Identity().String()
+	source := poMCPPackage(t, files)
+	authorPluginPackage(t, source)
+
+	r := openContextRuntime(t)
+	installed := r.activate(source, "library")
+	waitCallContributorState(t, r.poMCPRuntime, installed.ID, protocol.MCPServerFailed)
+	r.requireRefusal("Where is the atlas?", protocol.ErrPluginUnavailable, "library could not add its context to this message")
+	catalogued.Store(true)
+	r.ask("Where is the globe?", "<flame-context source=\"library\">\nThe atlas is on shelf B7.\n</flame-context>")
+	waitCallContributorState(t, r.poMCPRuntime, installed.ID, protocol.MCPServerReady)
 }

@@ -481,13 +481,9 @@ func currentSchema() []string {
             revision TEXT NOT NULL CHECK(revision <> ''),
             choice TEXT CHECK(choice IS NULL OR json_type(choice)='object')
         )`,
-		pluginBindingRecordsSchema(),
-		pluginBindingUnitsSchema(),
 		`CREATE TABLE IF NOT EXISTS run_maintenance (
 			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE
 		)`,
-		`CREATE INDEX IF NOT EXISTS idx_plugin_binding_units_source
-			ON plugin_binding_units(installation_id,release_digest,unit_id)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_commands (
 			id TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 256),
 			phase TEXT NOT NULL CHECK (phase IN ('%[1]s','%[2]s','%[3]s','%[4]s')),
@@ -767,22 +763,9 @@ func currentSchema() []string {
 			UNIQUE (session_id, id),
 			FOREIGN KEY (item_id, session_id) REFERENCES history_items(item_id, session_id) ON DELETE CASCADE
 		)`,
-		`CREATE TABLE IF NOT EXISTS executor_checkpoint_bindings (
-			root_member_id TEXT NOT NULL REFERENCES executor_checkpoints(root_member_id) ON DELETE CASCADE,
-			binding_digest TEXT NOT NULL REFERENCES plugin_binding_records(digest),
-			PRIMARY KEY(root_member_id, binding_digest)
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_binding ON executor_checkpoint_bindings(binding_digest)`,
-		`CREATE TRIGGER IF NOT EXISTS discard_unreferenced_checkpoint_binding
-			AFTER DELETE ON executor_checkpoint_bindings
-			BEGIN
-				DELETE FROM plugin_binding_records WHERE digest=OLD.binding_digest
-					AND NOT EXISTS(SELECT 1 FROM executor_checkpoint_bindings WHERE binding_digest=OLD.binding_digest);
-			END`,
-		checkpointResourceReferencesSchema(),
-		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_resource_installation
-			ON executor_checkpoint_resource_references(installation_id)`,
-		pendingBindingDigestsSchema(),
+		checkpointPluginsSchema(),
+		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_plugin_installation
+			ON executor_checkpoint_plugins(installation_id)`,
 		pendingReleaseReferencesSchema(),
 		// A retained item keeps its annotations across rollbacks. Reusing an
 		// archived ID must never resurrect a deleted item's observations.
@@ -874,8 +857,8 @@ func mcpOAuthSessionsSchema() string {
 		)`, digestCheck("target_fingerprint"))
 }
 
-func checkpointResourceReferencesSchema() string {
-	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS executor_checkpoint_resource_references (
+func checkpointPluginsSchema() string {
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS executor_checkpoint_plugins (
 			root_member_id TEXT NOT NULL REFERENCES executor_checkpoints(root_member_id) ON DELETE CASCADE,
 			installation_id TEXT NOT NULL CHECK (%s),
 			digest TEXT NOT NULL CHECK (%s),
@@ -883,39 +866,10 @@ func checkpointResourceReferencesSchema() string {
 		)`, installationIDCheck("installation_id"), digestCheck("digest"))
 }
 
-func pluginBindingRecordsSchema() string {
-	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_binding_records (
-			digest TEXT PRIMARY KEY NOT NULL CHECK (%s),
-			canonical TEXT NOT NULL CHECK (json_valid(canonical))
-		)`, digestCheck("digest"))
-}
-
-func pluginBindingUnitsSchema() string {
-	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_binding_units (
-			binding_digest TEXT NOT NULL REFERENCES plugin_binding_records(digest) ON DELETE CASCADE,
-			installation_id TEXT NOT NULL CHECK (%s),
-			release_digest TEXT NOT NULL CHECK (%s),
-			unit_id TEXT NOT NULL,
-			PRIMARY KEY(binding_digest, installation_id, release_digest, unit_id)
-		)`, installationIDCheck("installation_id"), digestCheck("release_digest"))
-}
-
-func pendingBindingDigestsSchema() string {
-	return `CREATE VIEW IF NOT EXISTS pending_plugin_binding_digests AS
-		SELECT binding.binding_digest
-		  FROM executor_checkpoint_bindings binding
-		  JOIN executor_checkpoints checkpoint USING (root_member_id)
-		 WHERE ` + pendingCheckpointCondition
-}
-
 func pendingReleaseReferencesSchema() string {
 	return `CREATE VIEW IF NOT EXISTS pending_plugin_release_references AS
-		SELECT reference.installation_id, reference.digest
-		  FROM executor_checkpoint_resource_references reference
+		SELECT DISTINCT reference.installation_id, reference.digest
+		  FROM executor_checkpoint_plugins reference
 		  JOIN executor_checkpoints checkpoint USING (root_member_id)
-		 WHERE ` + pendingCheckpointCondition + `
-		UNION
-		SELECT units.installation_id, units.release_digest
-		  FROM plugin_binding_units units
-		  JOIN pending_plugin_binding_digests pending USING (binding_digest)`
+		 WHERE ` + pendingCheckpointCondition
 }

@@ -156,7 +156,7 @@ writers can propose different records at the same position in one epoch. A
 keeps the recovery segment and its inspection under one head, and every reader
 starts from the head in the store. An append may compute the next position
 privately, but only the commit makes it visible. Recovery checks that same
-head before activating the bindings it inspected.
+head before it continues from what it inspected.
 
 A commit reads what it settles from its own batch, because every settled Effect
 was pending at the position before it. Its cost does not grow with the history.

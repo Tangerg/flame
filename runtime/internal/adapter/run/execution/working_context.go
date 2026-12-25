@@ -109,12 +109,11 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 
 // promptHookText is what lifecycle hooks add to the message. A hook can also
 // refuse it.
-func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.WorkingContextInput) (_ string, returned error) {
+func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.WorkingContextInput) (string, error) {
 	bound, err := w.config.Hooks.For(ctx, input.Session.Workspace().Path())
 	if err != nil {
 		return "", fmt.Errorf("execution: resolve prompt lifecycle hooks: %w", err)
 	}
-	defer func() { returned = errors.Join(returned, bound.Close()) }()
 
 	var events []hookdata.Input
 	if input.FirstRun {
@@ -149,12 +148,11 @@ func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.
 func (w *WorkingContextComposer) BeforeToolUse(
 	ctx context.Context,
 	input InteractionToolHookInput,
-) (_ InteractionToolHookDecision, returned error) {
+) (InteractionToolHookDecision, error) {
 	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
 	if err != nil {
 		return InteractionToolHookDecision{}, fmt.Errorf("execution: resolve pre-Tool hooks: %w", err)
 	}
-	defer func() { returned = errors.Join(returned, bound.Close()) }()
 	decision, err := bound.Run(ctx, hookdata.Input{
 		Event:     hookdata.PreToolUse,
 		SessionID: input.SessionID.String(),
@@ -184,12 +182,11 @@ func (w *WorkingContextComposer) BeforeToolUse(
 func (w *WorkingContextComposer) AfterToolUse(
 	ctx context.Context,
 	input InteractionToolHookInput,
-) (returned error) {
+) error {
 	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
 	if err != nil {
 		return fmt.Errorf("execution: resolve post-Tool hooks: %w", err)
 	}
-	defer func() { returned = errors.Join(returned, bound.Close()) }()
 	_, err = bound.Run(ctx, hookdata.Input{
 		Event:     hookdata.PostToolUse,
 		SessionID: input.SessionID.String(),
@@ -207,12 +204,11 @@ func (w *WorkingContextComposer) AfterToolUse(
 func (w *WorkingContextComposer) BeforeCompaction(
 	ctx context.Context,
 	sessionID identity.SessionID, cwd string,
-) (_ bool, returned error) {
+) (bool, error) {
 	bound, err := w.config.Hooks.For(ctx, cwd)
 	if err != nil {
 		return false, fmt.Errorf("execution: resolve pre-compaction hooks: %w", err)
 	}
-	defer func() { returned = errors.Join(returned, bound.Close()) }()
 	decision, err := bound.Run(ctx, hookdata.Input{
 		Event: hookdata.PreCompact, SessionID: sessionID.String(), CWD: cwd,
 	})
@@ -240,12 +236,11 @@ func (w *WorkingContextComposer) runObserveOnlyHook(
 	ctx context.Context,
 	event hookdata.Event,
 	sessionID identity.SessionID, cwd, reason string,
-) (returned error) {
+) error {
 	bound, err := w.config.Hooks.For(ctx, cwd)
 	if err != nil {
 		return fmt.Errorf("execution: resolve lifecycle notification hooks: %w", err)
 	}
-	defer func() { returned = errors.Join(returned, bound.Close()) }()
 	_, err = bound.Run(ctx, hookdata.Input{
 		Event: event, SessionID: sessionID.String(), CWD: cwd, Reason: reason,
 	})

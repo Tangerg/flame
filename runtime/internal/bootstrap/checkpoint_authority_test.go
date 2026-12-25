@@ -57,14 +57,9 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 		}
 	})
 	var member string
-	if err := db.QueryRowContext(ctx, `SELECT checkpoint.root_member_id FROM executor_checkpoints checkpoint
-		JOIN executor_checkpoint_bindings binding USING (root_member_id)
-		WHERE checkpoint.session_id=?`, session.ID).Scan(&member); err != nil {
-		t.Fatal(err)
-	}
-	release := installed.Selected.Digest
-	if _, err := db.ExecContext(ctx, `INSERT INTO executor_checkpoint_resource_references(root_member_id,installation_id,digest)
-		VALUES(?,?,?)`, member, installed.ID, release); err != nil {
+	if err := db.QueryRowContext(ctx, `DELETE FROM executor_checkpoint_plugins WHERE installation_id=? AND digest=? AND root_member_id IN (
+		SELECT root_member_id FROM executor_checkpoints WHERE session_id=?) RETURNING root_member_id`,
+		installed.ID, installed.Selected.Digest, session.ID).Scan(&member); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,8 +83,8 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 		t.Fatalf("different checkpoint consumed the approval: %+v, %v", pending, err)
 	}
 
-	if _, err := db.ExecContext(ctx, `DELETE FROM executor_checkpoint_resource_references
-		WHERE root_member_id=? AND installation_id=? AND digest=?`, member, installed.ID, release); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO executor_checkpoint_plugins(root_member_id,installation_id,digest)
+		VALUES(?,?,?)`, member, installed.ID, installed.Selected.Digest); err != nil {
 		t.Fatal(err)
 	}
 	resumed := r.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)

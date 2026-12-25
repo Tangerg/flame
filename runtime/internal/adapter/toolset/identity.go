@@ -1,7 +1,6 @@
 package toolset
 
 import (
-	"context"
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
@@ -68,53 +67,4 @@ func InstallationDependency(executable toolcontract.Tool) (plugin.Dependency, bo
 	}
 	installation, _ := source.Origin().Installation()
 	return plugin.Dependency{InstallationID: installation, Digest: release}, true
-}
-
-type installationActivation interface {
-	InstallationActivation() (plugin.Activation, error)
-}
-
-func InstallationActivation(executable toolcontract.Tool) (plugin.Activation, error) {
-	root, installed := InstallationDependency(executable)
-	if !installed {
-		return plugin.Activation{}, nil
-	}
-	source, found := toolcontract.As[installationActivation](executable)
-	if !found {
-		return plugin.Activation{}, errors.New("toolset: installation tool has no activation proof")
-	}
-	activation, err := source.InstallationActivation()
-	if err != nil {
-		return plugin.Activation{}, err
-	}
-	if err := activation.Validate(); err != nil {
-		return plugin.Activation{}, err
-	}
-	if !activation.DependsOn(root) {
-		return plugin.Activation{}, errors.New("toolset: activation omits its source release")
-	}
-	return activation, nil
-}
-
-type frozenInstallationTool struct {
-	toolcontract.Tool
-	activation plugin.Activation
-}
-
-func (t frozenInstallationTool) InstallationActivation() (plugin.Activation, error) {
-	return t.activation, nil
-}
-
-func (t frozenInstallationTool) Unwrap() toolcontract.Tool { return t.Tool }
-
-func (t frozenInstallationTool) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-	original, found := toolcontract.As[activationCaller](t.Tool)
-	if !found {
-		return toolcontract.Result{}, errors.New("toolset: installed Tool does not support its retained binding")
-	}
-	return original.CallActivation(ctx, t.activation, invocation)
-}
-
-type activationCaller interface {
-	CallActivation(context.Context, plugin.Activation, toolcontract.Invocation) (toolcontract.Result, error)
 }

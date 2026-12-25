@@ -18,10 +18,8 @@ func (i *interactionSession) executorCheckpoint(
 	if err != nil {
 		return runs.ExecutorCheckpoint{}, err
 	}
-	bindings, resources := i.checkpointPluginReferences()
 	checkpoint := runs.ExecutorCheckpoint{
-		Bindings:     bindings,
-		Resources:    resources,
+		Plugins:      i.pluginReleases(),
 		RootMemberID: inspection.Root.String(), SessionID: i.scope.SessionID,
 		Payload: payload, BuildID: i.buildID.String(),
 	}
@@ -60,14 +58,12 @@ func (i *interactionSession) captureCheckpointPayload(
 		provider = &capture
 	}
 	wire := interactionCheckpointPayloadWire{
-		ToolProposals:  new(contributionBindingsWire(i.toolProposals)),
-		ModelObservers: new(contributionBindingsWire(i.modelObservers)),
-		ModelInputs:    new(contributionBindingsWire(i.modelInputs)),
-		ToolGroups:     toolGroups,
-		ToolCalls:      recoverable,
-		Options:        new(executionOptions(i.start.ModelSelection, i.start.Options)),
-		Handoff:        handoff,
-		Instructions:   i.start.Instructions,
+		Composition:  i.composition.wire(),
+		ToolGroups:   toolGroups,
+		ToolCalls:    recoverable,
+		Options:      new(executionOptions(i.start.ModelSelection, i.start.Options)),
+		Handoff:      handoff,
+		Instructions: i.start.Instructions,
 	}
 	if i.start.RestrictedTools != nil {
 		wire.RestrictedTools = new(i.start.RestrictedTools.Allowed())

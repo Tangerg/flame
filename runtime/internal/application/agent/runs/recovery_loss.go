@@ -9,32 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
-type WaitingResumption struct {
-	state waitingResumptionState
-	loss  rundomain.LossReason
-}
-
-type waitingResumptionState uint8
-
-const (
-	waitingUnresumable waitingResumptionState = iota
-	waitingResumable
-	waitingDeferred
-)
-
-func ResumableWaiting() WaitingResumption { return WaitingResumption{state: waitingResumable} }
-
-func DeferredWaiting() WaitingResumption { return WaitingResumption{state: waitingDeferred} }
-
-func UnresumableWaiting(loss rundomain.LossReason) WaitingResumption {
-	return WaitingResumption{loss: loss}
-}
-
-func (w WaitingResumption) Resumable() bool { return w.state == waitingResumable }
-func (w WaitingResumption) Deferred() bool  { return w.state == waitingDeferred }
-
-func (w WaitingResumption) Loss() rundomain.LossReason { return w.loss }
-
 func recoverLostTree(
 	tree recoveryRunTree,
 	items []transcript.Item,

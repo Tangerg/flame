@@ -12,25 +12,23 @@ import (
 
 // Evaluate returns advice admitted by the provider boundary.
 type Evaluate func(context.Context, hookprovider.Evaluation) (hookprovider.Advice, error)
+
 type Bound struct {
 	rules    []hookdata.Hook
 	evaluate Evaluate
 	report   func(context.Context, string, error)
-	close    func() error
 }
 
-func NewBound(rules []hookdata.Hook, evaluate Evaluate, report func(context.Context, string, error), release func() error) (*Bound, error) {
-	if evaluate == nil || report == nil || release == nil {
-		return nil, errors.New("hooks: bound rules require an evaluator, a diagnostic sink and a release")
+func NewBound(rules []hookdata.Hook, evaluate Evaluate, report func(context.Context, string, error)) (*Bound, error) {
+	if evaluate == nil || report == nil {
+		return nil, errors.New("hooks: bound rules require an evaluator and a diagnostic sink")
 	}
-	return &Bound{rules: slices.Clone(rules), evaluate: evaluate, report: report, close: release}, nil
+	return &Bound{rules: slices.Clone(rules), evaluate: evaluate, report: report}, nil
 }
 
 // A workspace without lifecycle rules still gets a binding, so callers
 // never branch on its absence.
-func Unbound() *Bound {
-	return &Bound{close: func() error { return nil }}
-}
+func Unbound() *Bound { return &Bound{} }
 
 func (b *Bound) Run(ctx context.Context, in hookdata.Input) (hookdata.CommandDecision, error) {
 	if len(b.rules) == 0 {
@@ -55,5 +53,3 @@ func (b *Bound) Run(ctx context.Context, in hookdata.Input) (hookdata.CommandDec
 	}
 	return advice.Decision, nil
 }
-
-func (b *Bound) Close() error { return b.close() }

@@ -47,7 +47,9 @@ first run of a copy takes 0.96 s for Node (147 MB), 0.51 s for a 65 MB program a
 0.22 s for one of 16 MB. A second run of the same copy takes 10 to 20 ms.
 
 Every start of an installed backend pays for this. The first call of a Node
-backend takes 1.2 s.
+backend takes 1.2 s. The runner also launches one process at a time. The first
+message after a start of Runtime needs the model providers and the hooks, and
+reaches the model after 1.2 to 1.4 s. Later messages take 55 to 80 ms.
 
 Remove this entry when the runner reuses one verified copy per digest.
 

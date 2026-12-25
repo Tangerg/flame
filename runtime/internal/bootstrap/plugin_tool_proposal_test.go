@@ -69,12 +69,12 @@ func waitCallContributorState(t *testing.T, r *poMCPRuntime, installation string
 	})
 }
 
-// contributorLoss is what happens to the captured proposal contributor while
+// contributorChange is what happens to the captured proposal contributor while
 // its approval waits across a restart.
-type contributorLoss int
+type contributorChange int
 
 const (
-	keptContributor contributorLoss = iota
+	keptContributor contributorChange = iota
 	withdrawnContributor
 	failedContributor
 	mismatchedContributor
@@ -86,20 +86,20 @@ type proposalCase struct {
 	contributor string
 	// approvable proposals are admitted and reach approval; others never do.
 	approvable bool
-	loss       contributorLoss
+	change     contributorChange
 }
 
 var proposalCases = []proposalCase{
 	{name: "proposal", contributor: "proposal", approvable: true},
 	{name: "invalid-proposal", contributor: "invalid-proposal"},
-	{name: "withdrawn-proposal", contributor: "proposal", approvable: true, loss: withdrawnContributor},
-	{name: "failed-proposal", contributor: "gated-proposal", approvable: true, loss: failedContributor},
-	{name: "mismatched-proposal", contributor: "gated-proposal", approvable: true, loss: mismatchedContributor},
+	{name: "withdrawn-proposal", contributor: "proposal", approvable: true, change: withdrawnContributor},
+	{name: "failed-proposal", contributor: "gated-proposal", approvable: true, change: failedContributor},
+	{name: "mismatched-proposal", contributor: "gated-proposal", approvable: true, change: mismatchedContributor},
 }
 
 // executes reports whether the approved proposal runs against the owner.
 func (c proposalCase) executes() bool {
-	return c.approvable && c.loss == keptContributor
+	return c.approvable && c.change != withdrawnContributor
 }
 
 func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformReplay(t *testing.T) {
@@ -142,7 +142,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				if proposal == nil || proposal.Tool.Name != "update_review" || json.Unmarshal(proposal.Arguments, &approvedArguments) != nil || approvedArguments["status"] != "resolved" || approvedArguments["id"] != "example-review" {
 					t.Fatalf("approval retained original or unrelated arguments: %s", encoded)
 				}
-				switch test.loss {
+				switch test.change {
 				case withdrawnContributor:
 					r.must(delivery.PluginsSetEnablement, r.enablement(contributor.ID, false), "withdraw-captured-contributor")
 				case failedContributor:
@@ -153,19 +153,22 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				}
 				r = reopenPluginRuntime(t, r, &cfg)
 				r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-				if test.loss != keptContributor {
-					lost := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
-					if lost.Status != protocol.RunStatusFinished {
-						// A contributor still connecting at startup fails later; recovery learns it from the source change.
-						waitForRunOutcomeAfter(t, t.Context(), r.api, runID, runoutcome.Lost, r.startWorkers)
-						lost = r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
-					}
-					if lost.Outcome == nil || lost.Outcome.Kind != runoutcome.Lost {
-						t.Fatalf("unavailable captured contributor blocked or silently changed waiting recovery: %+v", lost)
-					}
-				} else {
+				allow := decision(pending.Data[0], protocol.DecisionAllow)
+				switch test.change {
+				case keptContributor:
 					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerReady)
-					r.respond(decision(pending.Data[0], protocol.DecisionAllow), fixtureCommandKey("approve"))
+					r.respond(allow, fixtureCommandKey("approve"))
+				case withdrawnContributor:
+					lost := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+					if lost.Outcome == nil || lost.Outcome.Kind != runoutcome.Lost {
+						t.Fatalf("withdrawn captured contributor blocked or silently changed waiting recovery: %+v", lost)
+					}
+				case failedContributor, mismatchedContributor:
+					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerFailed)
+					r.startWorkers()
+					r.mustFail(delivery.RunsRespond, allow, fixtureCommandKey("approve-too-early"), protocol.ErrUnavailable)
+					source.startupStatus.Store(http.StatusOK)
+					r.respond(allow, fixtureCommandKey("approve"))
 				}
 			} else if len(pending.Data) != 0 {
 				t.Fatalf("invalid transformed arguments reached approval: %+v", pending.Data)

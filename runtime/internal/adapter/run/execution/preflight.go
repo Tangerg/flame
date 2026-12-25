@@ -24,8 +24,14 @@ func (i *InteractionExecutor) PrepareContinuation(ctx context.Context, continuat
 }
 
 func (i *InteractionExecutor) ValidateAcceptedContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) error {
-	_, err := i.checkContinuation(ctx, continuation, answers)
-	return err
+	if _, err := i.checkContinuation(ctx, continuation, answers); err != nil {
+		return err
+	}
+	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
+	if _, err := i.session(ref); !errors.Is(err, runs.ErrExecutorNotLive) {
+		return err
+	}
+	return i.admitRecovery(ctx, continuation.Checkpoint.Plugins)
 }
 
 func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) ([]continuationAnswer, error) {

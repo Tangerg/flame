@@ -32,13 +32,13 @@ func RepositorySkillDir(workspaceRoot string) string {
 // Run passes the selection it kept.
 func OverlaySkillSource(ctx context.Context, workspaceRoot, userDir string, sources SkillSources, decorateUser func(skillspec.ResourceSource) skillspec.ResourceSource, kept *SkillSelection) (skillspec.ResourceSource, SkillSelection, error) {
 	if decorateUser == nil {
-		return nil, SkillSelection{}, errors.New("skills: user source decorator is required")
+		return nil, nil, errors.New("skills: user source decorator is required")
 	}
 	selected, err := resolveSkills(ctx, workspaceRoot, userDir, sources, kept)
 	if err != nil || len(selected.choices) == 0 {
-		return nil, SkillSelection{}, err
+		return nil, nil, err
 	}
-	return &runtimeSkillOverlay{selected: selected, decorateUser: decorateUser}, selected.selection(), nil
+	return &runtimeSkillOverlay{selected: selected, decorateUser: decorateUser}, selected.choices, nil
 }
 
 func listSkills(ctx context.Context, workspaceRoot, userDir string, sources SkillSources) (workspaceapp.SkillDiscovery, error) {

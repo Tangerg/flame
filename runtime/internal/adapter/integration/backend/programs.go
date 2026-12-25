@@ -63,18 +63,6 @@ func (p *Programs) Program(ctx context.Context, binding framehost.UnitBinding) (
 // currentSnapshot admits a unit of the installation's selected release under
 // its current configuration.
 func currentSnapshot(ctx context.Context, installations plugins.Store, source frame.UnitRef, configuration framevalue.Digest, server func(frame.UnitID) (mcpserver.ServerName, error)) (plugin.Snapshot, mcpserver.ServerName, error) {
-	snapshot, name, err := enabledUnit(ctx, installations, source, server)
-	if err != nil {
-		return plugin.Snapshot{}, name, err
-	}
-	encoded, err := plugins.EncodeFrameworkConfiguration(snapshot.Installation.Snapshot())
-	if err != nil || framevalue.Hash(encoded) != configuration {
-		return plugin.Snapshot{}, name, errors.Join(framehost.ErrStaleBinding, err)
-	}
-	return snapshot, name, nil
-}
-
-func enabledUnit(ctx context.Context, installations plugins.Store, source frame.UnitRef, server func(frame.UnitID) (mcpserver.ServerName, error)) (plugin.Snapshot, mcpserver.ServerName, error) {
 	id, err := identity.ParseHostInstallation(source.InstallationID)
 	if err != nil {
 		return plugin.Snapshot{}, mcpserver.ServerName{}, err
@@ -89,6 +77,10 @@ func enabledUnit(ctx context.Context, installations plugins.Store, source frame.
 	}
 	if !found || !snapshot.Installation.ServerEnabled(name) || snapshot.Selected.Digest() != source.Release {
 		return plugin.Snapshot{}, name, framehost.ErrStaleBinding
+	}
+	encoded, err := plugins.EncodeFrameworkConfiguration(snapshot.Installation.Snapshot())
+	if err != nil || framevalue.Hash(encoded) != configuration {
+		return plugin.Snapshot{}, name, errors.Join(framehost.ErrStaleBinding, err)
 	}
 	return snapshot, name, nil
 }

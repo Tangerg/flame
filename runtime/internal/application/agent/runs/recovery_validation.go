@@ -12,65 +12,61 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-func validateRecoveryParkedTree(
+func parkedTreeLoss(
 	ctx context.Context,
 	tree recoveryRunTree,
 	pending Pending,
 	sess session.Session,
 	items []transcript.Item,
 	store RecoveryStore,
-	resumability WaitingExecutionResumability,
-) (WaitingResumption, error) {
+	waiting WaitingExecutions,
+) (loss run.LossReason, lost bool, err error) {
 	values := make([]run.Run, 0, len(tree.postorder))
 	for _, runID := range tree.postorder {
 		values = append(values, tree.runsByID[runID])
 	}
 	if err := pending.ValidateProjection(values, items); err != nil {
-		return WaitingResumption{}, fmt.Errorf("runs: validate recovery Run tree %q: %w", tree.root.ID(), err)
+		return "", false, fmt.Errorf("runs: validate recovery Run tree %q: %w", tree.root.ID(), err)
 	}
 
 	rootContinuation := pending.Root()
 	// Isolated workspaces are never snapshotted, so a restart destroys the world the
 	// tree was parked in.
 	if sess.Isolated() {
-		return UnresumableWaiting(run.LossIsolatedWorkspace), nil
+		return run.LossIsolatedWorkspace, true, nil
 	}
 	checkpoint, err := store.LoadExecutorCheckpoint(ctx, rootContinuation.MemberID)
 	if errors.Is(err, ErrExecutorCheckpointNotFound) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
-		return unresumableRecoveredTree(ctx, tree, rootContinuation.MemberID, err), nil
+		return lostWaitingState(ctx, tree, rootContinuation.MemberID, err), true, nil
 	}
 	if err != nil {
-		return WaitingResumption{}, fmt.Errorf(
+		return "", false, fmt.Errorf(
 			"runs: load executor checkpoint %q for recovery: %w",
 			rootContinuation.MemberID,
 			err,
 		)
 	}
 	if err := checkpoint.ValidateOwnership(rootContinuation.MemberID, tree.root.SessionID()); err != nil {
-		return unresumableRecoveredTree(ctx, tree, rootContinuation.MemberID, err), nil
+		return lostWaitingState(ctx, tree, rootContinuation.MemberID, err), true, nil
 	}
 	continuation, err := waitingContinuationFromPending(pending, checkpoint, values, sess)
 	if err != nil {
-		return WaitingResumption{}, fmt.Errorf(
+		return "", false, fmt.Errorf(
 			"runs: build waiting continuation %q for recovery: %w",
 			rootContinuation.MemberID,
 			err,
 		)
 	}
-	resumption, err := resumability.CanResumeWaitingExecution(ctx, continuation)
+	loss, lost, err = waiting.WaitingLoss(ctx, continuation)
 	if err != nil {
-		return WaitingResumption{}, fmt.Errorf(
-			"runs: probe waiting execution %q resumability: %w",
-			rootContinuation.MemberID,
-			err,
-		)
+		return "", false, fmt.Errorf("runs: probe waiting execution %q: %w", rootContinuation.MemberID, err)
 	}
-	return resumption, nil
+	return loss, lost, nil
 }
 
 // The cause can name paths or payload details, so it goes to the operator log
 // rather than the Loss.
-func unresumableRecoveredTree(ctx context.Context, tree recoveryRunTree, memberID string, cause error) WaitingResumption {
+func lostWaitingState(ctx context.Context, tree recoveryRunTree, memberID string, cause error) run.LossReason {
 	slog.WarnContext(ctx, "runs: waiting Run tree is not resumable",
 		telemetry.SessionID(tree.root.SessionID()),
 		telemetry.RunID(tree.root.ID()),
@@ -78,5 +74,5 @@ func unresumableRecoveredTree(ctx context.Context, tree recoveryRunTree, memberI
 		telemetry.RunLoss(string(run.LossWaitingStateUnavailable)),
 		telemetry.Error(cause),
 	)
-	return UnresumableWaiting(run.LossWaitingStateUnavailable)
+	return run.LossWaitingStateUnavailable
 }

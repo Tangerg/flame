@@ -1,8 +1,6 @@
 package execution
 
 import (
-	"context"
-
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -19,8 +17,8 @@ type interactionToolGroup struct {
 	observed  map[domaintool.Ref]*observedInteractionTool
 }
 
-func (i *InteractionExecutor) bindInteractionToolGroup(ctx context.Context, manifest toolset.Manifest, session *interactionSession, start runs.RootExecutionStart) (interactionToolGroup, error) {
-	visible, deferred, observed, err := wrapInteractionTools(ctx, manifest, session, i.config, i.policy.toolResultOffload, start)
+func (i *InteractionExecutor) bindInteractionToolGroup(manifest toolset.Manifest, session *interactionSession, start runs.RootExecutionStart) (interactionToolGroup, error) {
+	visible, deferred, observed, err := wrapInteractionTools(manifest, session, i.config, i.policy.toolResultOffload, start)
 	if err != nil {
 		return interactionToolGroup{}, err
 	}

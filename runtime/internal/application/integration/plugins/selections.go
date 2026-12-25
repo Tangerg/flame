@@ -75,6 +75,7 @@ func (c requirementCatalog) roles() (map[string]Role, error) {
 
 func (b *Bindings) Choose(ctx context.Context, role, version string, selected plugin.ContributionSource, reply operation.Reply[Role]) error {
 	var changes catalogChanges
+	saved := false
 	commit := func(ctx context.Context) (bool, error) {
 		changed := false
 		err := reply(ctx, func(tx context.Context) (Role, error) {
@@ -111,6 +112,7 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 			if err := b.selections.Save(tx, choice); err != nil {
 				return Role{}, err
 			}
+			saved = true
 			changes.add(invalidation.Bindings)
 			changed = current.Binding.Resolved != selected
 			if changed {
@@ -128,7 +130,8 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 	} else {
 		_, err = commit(ctx)
 	}
-	if err == nil {
+	if err == nil && saved {
+		b.realizeChoice(ctx)
 		changes.publish(b.publish)
 	}
 	return err

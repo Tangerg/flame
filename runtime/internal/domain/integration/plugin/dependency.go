@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -14,6 +15,22 @@ type Dependency struct {
 	InstallationID identity.InstallationID
 	Digest         framevalue.Digest
 }
+
+// ParseDependency reads what String wrote.
+func ParseDependency(text string) (Dependency, error) {
+	installation, digest, _ := strings.Cut(text, "/")
+	id, err := identity.ParseInstallation(installation)
+	if err != nil {
+		return Dependency{}, fmt.Errorf("%w: dependency installation: %w", ErrInvalid, err)
+	}
+	release, err := framevalue.ParseDigest(digest)
+	if err != nil {
+		return Dependency{}, fmt.Errorf("%w: dependency digest: %w", ErrInvalid, err)
+	}
+	return Dependency{InstallationID: id, Digest: release}, nil
+}
+
+func (d Dependency) String() string { return d.InstallationID.String() + "/" + d.Digest.String() }
 
 func (d Dependency) Validate() error {
 	if err := d.InstallationID.Validate(); err != nil {

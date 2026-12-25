@@ -64,7 +64,6 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = bound.Close() })
 	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"PreToolUse","matcher":"shell","inject":"replacement"}]}`)
 	input := hook.Input{Event: hook.PreToolUse, SessionID: "session:hooks", CWD: cfg.defaultWorkspacePath, Tool: &hook.ToolInput{Name: "shell", Arguments: `{"command":"echo original"}`}}
 	for range 2 {
@@ -76,22 +75,12 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	if content, err := os.ReadFile(filepath.Join(cfg.defaultWorkspacePath, "hook-effects")); err != nil || string(content) != "once\n" {
 		t.Fatalf("original command was redispatched: %q %v", content, err)
 	}
-	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, r.uninstall(id), protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("remove-held-hooks")})
-	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
-		t.Fatalf("captured source was not retained: %v", blocked.Failure)
-	}
-	if err := bound.Close(); err != nil {
-		t.Fatal(err)
-	}
 	current, err := resolver.For(t.Context(), cfg.defaultWorkspacePath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if decision, err := current.Run(t.Context(), input); err != nil || decision.InjectContext != "replacement" {
 		t.Fatalf("new discovery did not see the edited source: %+v, %v", decision, err)
-	}
-	if err := current.Close(); err != nil {
-		t.Fatal(err)
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(id, false), "disable-released-hooks")
 	r.must(delivery.PluginsUninstall, r.retiredInstallation(id), fixtureCommandKey("remove-released-hooks"))

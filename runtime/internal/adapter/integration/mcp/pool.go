@@ -54,9 +54,6 @@ func (p *Pool) Statuses() []mcpserver.ConnectionStatus {
 }
 
 func (p *Pool) EnsureConnection(ctx context.Context, target mcpserver.Server) (mcpapp.Attempt, error) {
-	if target.OnDemand {
-		return nil, nil
-	}
 	attempt, err := p.inner.beginConnect(ctx, target, p.connectionLaunch, keepMatchingConnection)
 	if err != nil || attempt == nil {
 		return nil, err

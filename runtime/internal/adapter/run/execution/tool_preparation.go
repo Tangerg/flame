@@ -9,7 +9,6 @@ import (
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -42,7 +41,7 @@ func (o *observedInteractionTool) prepare(ctx context.Context, bound toolcontrac
 	if continued, ok := bound.Continuation(); ok {
 		return o.resumePreparedTool(callID, continued, admission)
 	}
-	if len(o.session.toolProposals) > 0 {
+	if len(o.session.composition.proposals) > 0 {
 		proposed, err := o.proposedArguments(ctx, callID, arguments)
 		if err != nil {
 			return preparedCall{}, fmt.Errorf("prepare its arguments: %w", err)
@@ -61,13 +60,6 @@ func (o *observedInteractionTool) prepare(ctx context.Context, bound toolcontrac
 }
 
 func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID string, arguments tool.Arguments) (tool.Arguments, error) {
-	activations, err := o.session.callComposition.Activations(ctx, o.session.compositionBindings())
-	if err != nil {
-		return tool.Arguments{}, err
-	}
-	if !slices.EqualFunc(activations, o.session.compositionActivations, plugin.Activation.Equal) {
-		return tool.Arguments{}, plugin.ErrStale
-	}
 	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeCall, Reference: callID})
 	if err != nil {
 		return tool.Arguments{}, err
@@ -76,7 +68,7 @@ func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID 
 	if err != nil {
 		return tool.Arguments{}, err
 	}
-	proposal, err := o.session.callComposition.PrepareToolProposal(calling, o.session.toolProposals, corechat.ToolCall{ID: callID, Name: o.contract.Name(), Arguments: arguments.Canonical()})
+	proposal, err := o.session.callComposition.PrepareToolProposal(calling, o.session.composition.proposals, corechat.ToolCall{ID: callID, Name: o.contract.Name(), Arguments: arguments.Canonical()})
 	if err != nil {
 		return tool.Arguments{}, err
 	}

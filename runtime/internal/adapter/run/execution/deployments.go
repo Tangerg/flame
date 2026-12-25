@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 
@@ -153,7 +152,7 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 		if err != nil {
 			return nil, err
 		}
-		bound, err := i.bindInteractionToolGroup(ctx, manifest, session, start)
+		bound, err := i.bindInteractionToolGroup(manifest, session, start)
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("execution: bind Interaction tool group %s: %w", group, err), manifest.Close())
 		}
@@ -302,13 +301,10 @@ func (i *InteractionExecutor) resolveInteractionManifest(
 			return toolset.Manifest{}, errors.New("execution: captured Tool group is missing")
 		}
 		retained = &toolset.Retained{
-			Capture: captured, Bindings: checkpoint.bindings, Resources: checkpoint.resources, UserTools: restoration.userTools,
+			Capture: captured, Plugins: checkpoint.plugins, UserTools: restoration.userTools,
 		}
 	}
 	manifest, err := i.config.ToolResolver.Manifest(ctx, group, retained, restrictions)
-	if restoration != nil && errors.Is(err, plugin.ErrStale) {
-		err = fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
-	}
 	if err != nil {
 		return toolset.Manifest{}, fmt.Errorf("execution: resolve Interaction %s Tools: %w", group, err)
 	}

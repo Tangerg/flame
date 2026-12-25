@@ -24,6 +24,19 @@ Backends relay the original invocation for work on a caller's behalf.
 Runtime checks it against the admitted Tool, command or declared background
 grant. Frame transports that evidence. Only Runtime can validate its authority.
 
+## Which process serves a backend
+
+The installed plugins and the user's choices between them decide which backends
+run and with which collaborators. Runtime [derives that](../../runtime/internal/application/integration/plugins/graph.go)
+from the plugin directory and ends every process that would run with something
+else. The next use waits for its successor.
+
+A Run names the releases it was given and never a process. So a collaborator can
+change while the Run works or waits, and a process that ended starts again.
+Recovery waits for a release that cannot run now, and ends the Run when one was
+disabled or replaced. It never starts a backend that failed. Each attempt would
+wake recovery and so repeat forever. The backend's next use starts it.
+
 ## Lost replies
 
 The Frame command ID carries the idempotency key. Runtime's record proves only

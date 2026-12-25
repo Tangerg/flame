@@ -4,33 +4,17 @@ import (
 	"context"
 	"errors"
 	"iter"
-	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
-	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
-
-type CallComposition struct {
-	calls     *CommandCalls
-	admission framehost.Admission
-	mu        sync.Mutex
-	held      map[*heldExchange]struct{}
-}
-
-func NewCallComposition(calls *CommandCalls, admission framehost.Admission) (*CallComposition, error) {
-	if calls == nil || !admission.Valid() {
-		return nil, errors.New("model composition: installed calls and admission are required")
-	}
-	return &CallComposition{calls: calls, admission: admission, held: make(map[*heldExchange]struct{})}, nil
-}
 
 func (o *CallComposition) Resolve(ctx context.Context) ([]plugins.ContributionBinding, error) {
 	contract, err := pluginsdk.ModelObserverContract()
@@ -38,14 +22,6 @@ func (o *CallComposition) Resolve(ctx context.Context) ([]plugins.ContributionBi
 		return nil, err
 	}
 	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
-}
-
-func (o *CallComposition) Validate(ctx context.Context, bindings []plugins.ContributionBinding) error {
-	contract, err := pluginsdk.ModelObserverContract()
-	if err != nil {
-		return err
-	}
-	return o.admitCaptured(ctx, contract, bindings...)
 }
 
 func (o *CallComposition) Bind(model chat.Model, streamer chat.Streamer, bindings []plugins.ContributionBinding) (chat.Model, chat.Streamer) {
@@ -76,9 +52,6 @@ func (o *observedModel) prepare(ctx context.Context, request *chat.Request) (*ba
 	invocation, found := framecall.InvocationFrom(ctx)
 	if !found {
 		return nil, framecall.Invocation{}, errInvocationRequired
-	}
-	if err := o.owner.Validate(ctx, []plugins.ContributionBinding{o.binding}); err != nil {
-		return nil, framecall.Invocation{}, err
 	}
 	borrowed, err := borrowContribution(ctx, o.owner.calls.backends, o.binding)
 	if err != nil {

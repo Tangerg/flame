@@ -248,7 +248,7 @@ func buildExecutionComposition(
 		ExecutionTrees:         cfg.stores.ExecutorCheckpoints,
 		OriginalToolResults:    toolRuntime.toolResults,
 		Admission:              toolRuntime.admission,
-		ValidatePluginSources:  toolRuntime.validatePluginSources,
+		RequirePlugins:         toolRuntime.requirePlugins,
 		BuildID:                cfg.buildID,
 		ChatResolver:           modelServices.chatResolver,
 		ModelEvidence:          cfg.stores.ModelInvocations,

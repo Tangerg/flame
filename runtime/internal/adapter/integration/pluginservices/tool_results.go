@@ -5,9 +5,7 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -17,47 +15,20 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/samber/lo"
 )
 
-type ToolResults struct {
-	installations plugins.Store
-	backends      *backend.Backends
+// ToolResults asks the source of an installed Tool how a call to it ended.
+type ToolResults struct{ backends *backend.Backends }
+
+func NewToolResults(backends *backend.Backends) (*ToolResults, error) {
+	if backends == nil {
+		return nil, errors.New("tool results: backends are required")
+	}
+	return &ToolResults{backends: backends}, nil
 }
 
-func (s *ToolResults) OwnsToolSource(ctx context.Context, ref tool.Ref, release framevalue.Digest, activation plugin.Activation) (bool, error) {
-	_, found, err := s.toolSource(ctx, ref, release, activation)
-	return found, err
-}
-
-func (s *ToolResults) toolSource(ctx context.Context, ref tool.Ref, release framevalue.Digest, activation plugin.Activation) (mcpserver.ID, bool, error) {
-	var zero mcpserver.ID
-	server, _, found := ref.MCP()
-	if !found {
-		return zero, false, nil
-	}
-	installation, managed := server.Origin().Installation()
-	if !managed {
-		return zero, false, nil
-	}
-	if _, err := plugins.OriginalActivation([]plugin.Activation{activation}, server, release); err != nil {
-		return zero, false, err
-	}
-	snapshot, found, err := s.installations.Get(ctx, installation)
-	if err != nil || !found {
-		return zero, false, err
-	}
-	if snapshot.Selected.Digest() != release {
-		return zero, false, nil
-	}
-	if _, declared := snapshot.Selected.Server(server.Name()); !declared || !snapshot.Installation.ServerEnabled(server.Name()) {
-		return zero, false, nil
-	}
-	return server, true, nil
-}
-
-func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation, callID string, arguments tool.Arguments) (_ *pluginsdk.ToolResult, err error) {
-	lease, err := s.originalToolSession(ctx, ref, release, authority, activation)
+func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, callID string, arguments tool.Arguments) (_ *pluginsdk.ToolResult, err error) {
+	lease, err := s.originalToolSession(ctx, ref, release, authority)
 	if err != nil {
 		return nil, err
 	}
@@ -85,29 +56,22 @@ func (s *ToolResults) OriginalToolResult(ctx context.Context, ref tool.Ref, rele
 	return result, err
 }
 
-func (s *ToolResults) AwaitOriginalToolSource(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation) (bool, error) {
-	if err := frame.ContextError(ctx); err != nil {
-		return false, err
+// ReachOriginalToolSource fails while the source that took a call cannot answer
+// for it.
+func (s *ToolResults) ReachOriginalToolSource(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest) error {
+	lease, err := s.originalToolSession(ctx, ref, release, authority)
+	if err != nil {
+		return err
 	}
-	borrowed, err := s.originalToolSession(ctx, ref, release, authority, activation)
-	if borrowed != nil {
-		err = errors.Join(err, borrowed.Close())
-	}
-	if ctx.Err() == nil && (errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, backend.ErrUnavailable)) {
-		return false, nil
-	}
-	return err == nil, err
+	return lease.Close()
 }
 
-func (s *ToolResults) originalToolSession(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest, activation plugin.Activation) (*backend.Lease, error) {
-	source, found, err := s.toolSource(ctx, ref, release, activation)
-	if err != nil {
-		return nil, err
-	}
+func (s *ToolResults) originalToolSession(ctx context.Context, ref tool.Ref, release, authority framevalue.Digest) (*backend.Lease, error) {
+	source, _, found := ref.MCP()
 	if !found {
-		return nil, plugin.ErrUnavailable
+		return nil, plugin.ErrInvalid
 	}
-	lease, err := s.backends.BorrowActivation(ctx, source, activation)
+	lease, err := s.backends.BorrowRelease(ctx, source, release)
 	if err != nil {
 		return nil, err
 	}
@@ -115,11 +79,4 @@ func (s *ToolResults) originalToolSession(ctx context.Context, ref tool.Ref, rel
 		return nil, errors.Join(plugin.ErrStale, lease.Close())
 	}
 	return lease, nil
-}
-
-func NewToolResults(store plugins.Store, backends *backend.Backends) (*ToolResults, error) {
-	if lo.IsNil(store) || backends == nil {
-		return nil, errors.New("tool results: installation store and backends are required")
-	}
-	return &ToolResults{installations: store, backends: backends}, nil
 }

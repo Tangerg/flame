@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -129,23 +128,4 @@ func (r *Registry) Definition(ctx context.Context, id mcpserver.ID) (mcpserver.S
 		return mcpserver.Server{}, false, nil
 	}
 	return r.packages.Server(snapshot.Installation, snapshot.Selected, id.Name())
-}
-
-func (r *Registry) BackendPlan(ctx context.Context, id mcpserver.ID) (framehost.BindingPlan, error) {
-	installationID, installed := id.Origin().Installation()
-	if !installed {
-		return framehost.BindingPlan{}, plugin.ErrInvalid
-	}
-	catalog, err := readRequirementCatalog(ctx, r.installations, r.selections, r.compositions)
-	if err != nil {
-		return framehost.BindingPlan{}, err
-	}
-	root, found := catalog.installations[installationID]
-	if _, declared := root.Selected.Server(id.Name()); !found || !declared {
-		return framehost.BindingPlan{}, mcpapp.ErrUnknownServer
-	}
-	if !root.Installation.ServerEnabled(id.Name()) {
-		return framehost.BindingPlan{}, mcpapp.ErrServerDisabled
-	}
-	return catalog.plan(ctx, r.framework, root, id.Name())
 }

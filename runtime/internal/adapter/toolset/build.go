@@ -36,7 +36,7 @@ type BuildConfig struct {
 	GoalReporter      builtin.GoalOutcomeReporter
 
 	ListMCPExposure     func(context.Context) (tool.ExposurePolicy, error)
-	RestoreInstalledMCP func(context.Context, []tool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
+	RestoreInstalledMCP func(context.Context, []tool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
 
 	SandboxShell         bool
 	SandboxReadOnlyPaths []string

@@ -42,9 +42,17 @@ type Candidate interface {
 	Discard(context.Context) error
 }
 
+// connections are the external servers, whose directory an installed Connector
+// can own.
 type connections interface {
 	WithdrawInstallation(context.Context, []mcpserver.ID) error
 	ReconcileInstallation(context.Context, []mcpserver.ID) error
+}
+
+// backends are the processes of the installed plugins. Follow brings them into
+// line with a committed change of the plugins or of the choices between them.
+type backends interface {
+	Follow(context.Context) error
 }
 
 type installationStore interface {
@@ -62,13 +70,14 @@ type Coordinator struct {
 	packages    packages
 	sources     Catalogs
 	connections connections
+	backends    backends
 	bindings    *Bindings
 	publish     invalidation.Publish
 	transact    func(context.Context, func(context.Context) error) error
 	followWake  chan struct{}
 }
 
-func New(lifetime context.Context, framework *FrameworkDefinitions, store installationStore, catalog catalog, packages packages, sources Catalogs, connections connections, bindings *Bindings, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish) (*Coordinator, error) {
+func New(lifetime context.Context, framework *FrameworkDefinitions, store installationStore, catalog catalog, packages packages, sources Catalogs, connections connections, backends backends, bindings *Bindings, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish) (*Coordinator, error) {
 	if framework == nil {
 		return nil, errors.New("plugins: framework definitions are required")
 	}
@@ -80,13 +89,13 @@ func New(lifetime context.Context, framework *FrameworkDefinitions, store instal
 		value any
 	}{
 		{"installation store", store}, {"release catalog", catalog}, {"packages", packages},
-		{"package catalogs", sources}, {"connections", connections}, {"bindings", bindings}, {"transaction", transact}, {"invalidations", publish},
+		{"package catalogs", sources}, {"connections", connections}, {"backends", backends}, {"bindings", bindings}, {"transaction", transact}, {"invalidations", publish},
 	} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("plugins: %s is required", required.name)
 		}
 	}
-	return &Coordinator{lifetime: lifetime, framework: framework, store: store, catalog: catalog, packages: packages, sources: sources, connections: connections, bindings: bindings, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
+	return &Coordinator{lifetime: lifetime, framework: framework, store: store, catalog: catalog, packages: packages, sources: sources, connections: connections, backends: backends, bindings: bindings, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
 }
 
 type Inspection struct {
@@ -223,10 +232,9 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
 		return FrameworkError(commitErr)
 	}
-	presenceChanges(release).publish(c.publish)
-	if len(servers) != 0 {
-		c.publish(invalidation.ForMCP(servers...))
-	}
+	changes := presenceChanges(release)
+	changes.servers = servers
+	changes.publish(c.publish)
 	if commitErr != nil {
 		slog.WarnContext(ctx, "committed plugin installation could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(commitErr))
 	}
@@ -282,25 +290,18 @@ func (d *FrameworkDefinitions) update(ctx context.Context, before plugin.Snapsho
 	return FrameworkError(err)
 }
 
-func (c *Coordinator) reconcileCommittedInstallation(ctx context.Context, id identity.InstallationID, servers []mcpserver.ID, changes catalogChanges, commitErr error, released ...framevalue.Digest) {
-	ownerCtx, finish := c.realizationContext(ctx)
+// realizeInstallationChange brings what runs into line with a committed change
+// before clients read again.
+func (c *Coordinator) realizeInstallationChange(ctx context.Context, id identity.InstallationID, changes catalogChanges, commitErr error, released ...framevalue.Digest) {
+	ctx, finish := c.realizationContext(ctx)
 	defer finish()
-	realizationErr := c.realizeInstallationChange(ownerCtx, servers, changes)
-	if err := errors.Join(commitErr, realizationErr, c.packages.Reclaim(ownerCtx, released...)); err != nil {
-		slog.WarnContext(ownerCtx, "committed plugin update could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
-	}
-}
-
-func (c *Coordinator) realizeInstallationChange(ctx context.Context, servers []mcpserver.ID, changes catalogChanges) error {
-	var withdrawErr error
-	if len(servers) > 0 {
-		withdrawErr = c.connections.WithdrawInstallation(ctx, servers)
-	}
+	withdrawErr := c.connections.WithdrawInstallation(ctx, changes.servers)
+	followErr := c.backends.Follow(ctx)
 	changes.publish(c.publish)
-	if len(servers) == 0 {
-		return nil
+	reconcileErr := c.connections.ReconcileInstallation(ctx, changes.servers)
+	if err := errors.Join(commitErr, withdrawErr, followErr, reconcileErr, c.packages.Reclaim(ctx, released...)); err != nil {
+		slog.WarnContext(ctx, "committed plugin change could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
 	}
-	return errors.Join(withdrawErr, c.connections.ReconcileInstallation(ctx, servers))
 }
 
 // A committed change must survive request cancellation; shutdown retires its I/O

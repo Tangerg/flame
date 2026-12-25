@@ -47,10 +47,10 @@ func (c *Coordinator) ReconnectServer(ctx context.Context, input DirectoryTarget
 
 func (c *Coordinator) realizeServer(ctx context.Context, server mcpserver.Server, start <-chan struct{}) error {
 	if !server.Enabled {
-		return c.realizer(server.ID()).Detach(server.ID())
+		return c.connections.Detach(server.ID())
 	}
 	begin := func(ctx context.Context) (Attempt, error) {
-		return c.realizer(server.ID()).EnsureConnection(ctx, server)
+		return c.connections.EnsureConnection(ctx, server)
 	}
 	return c.dispatchConnection(ctx, server.ID(), begin, start, nil)
 }

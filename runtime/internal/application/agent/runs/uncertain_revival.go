@@ -53,7 +53,7 @@ type RecoveredTool struct {
 	Invocation OpenToolInvocation
 }
 
-var ErrOriginalSourcePending = errors.New("runs: original tool source is temporarily unavailable")
+var ErrOriginalSourcePending = errors.New("runs: a plugin or tool source of the execution is temporarily unavailable")
 
 type UncertainRevival struct {
 	deferred map[identity.RunID]ownership.RunAdmission

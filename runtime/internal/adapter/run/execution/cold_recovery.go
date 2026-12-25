@@ -21,6 +21,18 @@ func (i *InteractionExecutor) StageUncertainExecution(ctx context.Context, activ
 	if active.Run.State() != run.Running || !active.Run.Lineage().IsRoot() {
 		return runs.RecoveryUnavailable{}, nil
 	}
+	recovery, err := i.recoverUncertain(ctx, active)
+	switch {
+	case errors.Is(err, runs.ErrOriginalSourcePending):
+		return runs.RecoveryDeferred{}, nil
+	case errors.Is(err, runs.ErrExecutorStateLost):
+		return runs.RecoveryUnavailable{}, nil
+	default:
+		return recovery, err
+	}
+}
+
+func (i *InteractionExecutor) recoverUncertain(ctx context.Context, active runs.ActiveExecution) (runs.UncertainRecovery, error) {
 	plan, available, err := i.planUncertainRecovery(ctx, active)
 	if err != nil {
 		return nil, err
@@ -63,13 +75,12 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 		return uncertainRecoveryPlan{}, false, err
 	}
 	if err := validateRestoreWorkspace(continuation); err != nil {
-		if errors.Is(err, runs.ErrExecutorStateLost) {
-			return uncertainRecoveryPlan{}, false, nil
-		}
 		return uncertainRecoveryPlan{}, false, err
 	}
-	available, err = i.originalSourcesAvailable(ctx, checkpoint, proofs)
-	if err != nil || !available {
+	if err := i.admitRecovery(ctx, checkpoint.plugins); err != nil {
+		return uncertainRecoveryPlan{}, false, err
+	}
+	if err := i.reachOriginalSources(ctx, checkpoint, proofs); err != nil {
 		return uncertainRecoveryPlan{}, false, err
 	}
 	return uncertainRecoveryPlan{
@@ -116,13 +127,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	}
 	defer finish()
 	checkpoint := plan.checkpoint
-	session, err := i.assembleInteraction(ctx, plan.ref, checkpoint.restoredStart(plan.continuation), &checkpoint)
-	if errors.Is(err, runs.ErrOriginalSourcePending) {
-		return runs.RecoveryDeferred{}, nil
-	}
-	if errors.Is(err, runs.ErrExecutorStateLost) {
-		return runs.RecoveryUnavailable{}, nil
-	}
+	session, err := i.restoreInteraction(ctx, plan.ref, plan.continuation, &checkpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -132,9 +137,6 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 		}
 	}()
 	if err := session.restorable(ctx, checkpoint.tree.segment); err != nil {
-		if errors.Is(err, runs.ErrExecutorStateLost) {
-			return runs.RecoveryUnavailable{}, nil
-		}
 		return nil, err
 	}
 	if err := session.verifySettledTools(ctx, plan.proofs, plan.tools); err != nil {
@@ -145,7 +147,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	}
 	session.stageRecovery(checkpoint, interactionBoundaryRecovery)
 	if err := i.publishInteraction(ctx, session); err != nil {
-		return nil, err
+		return nil, restorationError(err)
 	}
 	session = nil
 	return runs.StagedRecovery{Ref: plan.ref, MemberID: checkpoint.tree.head.RootID, Tools: plan.tools}, nil
@@ -258,25 +260,17 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, proofs map[
 	return nil
 }
 
-func (i *InteractionExecutor) originalSourcesAvailable(ctx context.Context, checkpoint interactionCheckpointState, proofs map[scoperun.EffectID]toolCallCapture) (bool, error) {
+func (i *InteractionExecutor) reachOriginalSources(ctx context.Context, checkpoint interactionCheckpointState, proofs map[scoperun.EffectID]toolCallCapture) error {
 	for id, metadata := range proofs {
 		proof := metadata.Receipt
 		if _, found := checkpoint.tree.inspection.Process(id.Process); !found {
-			return false, errors.New("execution: retained Tool process is missing")
+			return errors.New("execution: retained Tool process is missing")
 		}
-		activation, err := originalToolActivation(metadata.Start.Source, proof.Release, checkpoint.bindings)
-		if err != nil {
-			return false, err
-		}
-		available, err := i.config.OriginalToolResults.AwaitOriginalToolSource(ctx, metadata.Start.Source, proof.Release, proof.Authority, activation)
-		if err != nil {
-			return false, err
-		}
-		if !available {
-			return false, nil
+		if err := i.config.OriginalToolResults.ReachOriginalToolSource(ctx, metadata.Start.Source, proof.Release, proof.Authority); err != nil {
+			return restorationError(err)
 		}
 	}
-	return true, nil
+	return nil
 }
 
 // validateCapturedTools checks each retained Tool against the compiled Program:

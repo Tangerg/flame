@@ -9,11 +9,9 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type memoryBackend struct {
@@ -63,21 +61,4 @@ func callMemory[P, R any](ctx context.Context, b memoryBackend, method frame.Typ
 		return method.Query(ctx, b.exports[operationsContribution], input)
 	}
 	return method.Command(ctx, b.exports[operationsContribution], id, input)
-}
-
-func memoryReceipt[P, R any](ctx context.Context, b memoryBackend, method frame.TypedMethod[P, R], id string, input P) (R, error) {
-	var zero R
-	admitted, err := framevalue.EncodeJSON(input)
-	if err != nil {
-		return zero, err
-	}
-	read, err := pluginsdk.ReceiptMethod()
-	if err != nil {
-		return zero, err
-	}
-	receipt, err := read.Query(ctx, b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
-	if err != nil {
-		return zero, err
-	}
-	return pluginsdk.DecodeReply[R](receipt.Reply)
 }

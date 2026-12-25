@@ -25,9 +25,6 @@ type Tool interface {
 }
 
 func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.Server, session *sdk.ClientSession) ([]Executable, error) {
-	if descriptor.OnDemand {
-		return nil, nil
-	}
 	server := descriptor.ID()
 	source := scopemcp.ToolSource{Name: descriptor.Name.String(), Session: session}
 	tools := scopemcp.DiscoverTools(ctx, []scopemcp.ToolSource{source}, scopemcp.ToolDiscoveryConfig{

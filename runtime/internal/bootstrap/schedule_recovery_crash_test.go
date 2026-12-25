@@ -82,6 +82,7 @@ func TestScheduleRecoveryCrashHelper(t *testing.T) {
 		startOriginalScheduleCreate(t, host, api, home, phase)
 		t.Fatal("original result was not withheld")
 	}
+	host.startWorkers()
 	receipt, err := stores.CommandAcceptances.Lookup(t.Context(), scheduleCrashKey)
 	acceptance, recorded := receipt.Accepted()
 	if err != nil || !recorded {
@@ -134,11 +135,10 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 	if err != nil {
 		t.Fatalf("original retained execution: %v", err)
 	}
-	dependencies := checkpoint.Dependencies()
-	if len(dependencies) == 0 {
+	if len(checkpoint.Plugins) == 0 {
 		t.Fatal("original execution has no retained installation")
 	}
-	for _, dependency := range dependencies {
+	for _, dependency := range checkpoint.Plugins {
 		snapshot, found, err := cfg.stores.Installations.Get(t.Context(), dependency.InstallationID)
 		if err != nil || !found {
 			t.Fatalf("recover retained installation %v: %t, %v", dependency.InstallationID, found, err)

@@ -126,14 +126,11 @@ func (c *ExternalConnector) acquireOriginal(ctx context.Context, connector plugi
 }
 
 func (c *ExternalConnector) acquireBinding(ctx context.Context, b plugins.ContributionBinding) (*connectorUse, error) {
-	lease, err := c.backends.Borrow(ctx, b.ServerID())
+	source, lease, err := c.backends.BorrowContribution(ctx, b)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := plugins.OriginalActivation([]plugin.Activation{lease.Activation()}, b.ServerID(), b.Digest); err != nil {
-		return nil, errors.Join(err, lease.Close())
-	}
-	return &connectorUse{epoch: *c.epoch.Load(), source: b, lease: lease}, nil
+	return &connectorUse{epoch: *c.epoch.Load(), source: source, lease: lease}, nil
 }
 
 func (u *connectorUse) invocation(ctx context.Context) (framecall.Invocation, error) {

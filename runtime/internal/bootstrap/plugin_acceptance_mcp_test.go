@@ -464,11 +464,23 @@ func updateExternalConnector(r *poMCPRuntime, installed *installedFixture) {
 	r.must(delivery.PluginsSelect, selectStaged(staged.PluginInstallation), fixtureCommandKey("update-external-connector"))
 }
 
+// activate installs and enables a package. The label tells its commands from
+// those of the test's other installations.
+func (r *poMCPRuntime) activate(source, label string) *installedFixture {
+	r.t.Helper()
+	installed := r.installAndInspect(source, fixtureCommandKey("install-"+label))
+	r.switchPlugin(installed, true, "activate-"+label)
+	return r.pluginInstallation(installed.ID)
+}
+
+func (r *poMCPRuntime) switchPlugin(installed *installedFixture, enabled bool, label string) {
+	r.t.Helper()
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, enabled), fixtureCommandKey(label))
+}
+
 func poMCPActivate(r *poMCPRuntime, source string) *installedFixture {
 	r.t.Helper()
-	installed := r.installAndInspect(source, fixtureCommandKey("install"))
-	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable"))
-	installed = r.pluginInstallation(installed.ID)
+	installed := r.activate(source, "package")
 	for _, contribution := range installed.Details.Contributions {
 		if contribution.Composition != string(plugincontract.Selection) {
 			continue

@@ -354,7 +354,6 @@ func hookToolOutput(output toolcontract.Output) (string, error) {
 }
 
 func wrapInteractionTools(
-	ctx context.Context,
 	manifest toolset.Manifest,
 	session *interactionSession,
 	config InteractionExecutorConfig,
@@ -365,11 +364,11 @@ func wrapInteractionTools(
 		session: session, config: config, offloadPolicy: offloadPolicy, start: start,
 		owners: make(map[tool.Ref]*observedInteractionTool),
 	}
-	visible, err = wrapping.wrapAll(ctx, manifest.Visible)
+	visible, err = wrapping.wrapAll(manifest.Visible)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	deferred, err = wrapping.wrapAll(ctx, manifest.Deferred)
+	deferred, err = wrapping.wrapAll(manifest.Deferred)
 	return visible, deferred, wrapping.owners, err
 }
 
@@ -381,10 +380,10 @@ type toolWrapping struct {
 	owners        map[tool.Ref]*observedInteractionTool
 }
 
-func (w toolWrapping) wrapAll(ctx context.Context, values []toolcontract.Tool) ([]toolcontract.Tool, error) {
+func (w toolWrapping) wrapAll(values []toolcontract.Tool) ([]toolcontract.Tool, error) {
 	wrapped := make([]toolcontract.Tool, len(values))
 	for index, executable := range values {
-		observed, err := w.observe(ctx, executable)
+		observed, err := w.observe(executable)
 		if err != nil {
 			return nil, fmt.Errorf("execution: Interaction Tool[%d]: %w", index, err)
 		}
@@ -394,7 +393,7 @@ func (w toolWrapping) wrapAll(ctx context.Context, values []toolcontract.Tool) (
 	return wrapped, nil
 }
 
-func (w toolWrapping) observe(ctx context.Context, executable toolcontract.Tool) (*observedInteractionTool, error) {
+func (w toolWrapping) observe(executable toolcontract.Tool) (*observedInteractionTool, error) {
 	binding, err := toolcontract.Bind(executable)
 	if err != nil {
 		return nil, err
@@ -413,37 +412,11 @@ func (w toolWrapping) observe(ctx context.Context, executable toolcontract.Tool)
 		hooks:      w.config.ToolHooks, offloadPolicy: w.offloadPolicy,
 		start: w.start,
 	}
-	if err := observed.captureReceiptSource(ctx, w.config.OriginalToolResults); err != nil {
-		return nil, err
+	if release, installed := toolset.InstallationDependency(executable); installed {
+		observed.receiptRelease = new(release.Digest)
 	}
 	if ref.IsBuiltIn(builtincontract.RunScript) {
 		observed.scriptCatalog = w.owners
 	}
 	return observed, nil
-}
-
-func (o *observedInteractionTool) captureReceiptSource(ctx context.Context, results originalToolResults) error {
-	server, _, mcp := o.ref.MCP()
-	if !mcp || results == nil {
-		return nil
-	}
-	if _, installed := server.Origin().Installation(); !installed {
-		return nil
-	}
-	dependency, found := toolset.InstallationDependency(o.inner)
-	if !found {
-		return fmt.Errorf("tool: installed tool %s has no captured release", o.ref)
-	}
-	activation, err := toolset.InstallationActivation(o.inner)
-	if err != nil {
-		return err
-	}
-	owned, err := results.OwnsToolSource(ctx, o.ref, dependency.Digest, activation)
-	if err != nil {
-		return err
-	}
-	if owned {
-		o.receiptRelease = new(dependency.Digest)
-	}
-	return nil
 }

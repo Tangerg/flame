@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
@@ -32,8 +31,7 @@ func (c ProviderCapture) Validate() error {
 	if c.Binding.Contract != contract.Identity() {
 		return errors.New("model: exact installed provider binding is required")
 	}
-	_, err = plugins.OriginalActivation([]plugin.Activation{c.Binding.Activation}, c.Binding.ServerID(), c.Binding.Digest)
-	return err
+	return nil
 }
 
 func (c ProviderCapture) ValidateSelection(selection flamemodel.Selection) error {

@@ -11,16 +11,8 @@ import (
 	"github.com/samber/lo"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 )
-
-// SkillSelection is what a Run chose to read when it started. The Run keeps
-// it, so no later provider, release or directory replaces a choice.
-type SkillSelection struct {
-	Choices  []skillprovider.Choice
-	Packages []plugin.Dependency
-}
 
 type DiscoverSkills func(context.Context, skillprovider.Candidates) (skillprovider.Catalog, error)
 
@@ -87,9 +79,8 @@ func (c *candidates) bundles(bundles []PackageSkillBundle, packages PackageSkill
 			return err
 		}
 		source := &packageSkillSource{bundle: bundle, authority: packages}
-		id := bundle.Dependency.InstallationID.String() + "/" + bundle.Dependency.Digest.String()
 		for _, bundled := range bundle.Skills {
-			if err := c.add(bundled.Name, id, skill.Installation, selectedSkill{source: source, origin: origin}); err != nil {
+			if err := c.add(bundled.Name, bundle.Dependency.String(), skill.Installation, selectedSkill{source: source, origin: origin}); err != nil {
 				return err
 			}
 		}
@@ -97,7 +88,7 @@ func (c *candidates) bundles(bundles []PackageSkillBundle, packages PackageSkill
 	return nil
 }
 
-func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) ([]skillprovider.Choice, error) {
+func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) (SkillSelection, error) {
 	if len(c.items) == 0 {
 		return nil, nil
 	}
@@ -122,7 +113,7 @@ func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) ([]ski
 
 // read leaves out a chosen Skill whose directory is gone, so that a waiting
 // Run resumes and is told that the Skill no longer exists.
-func (c *candidates) read(choices []skillprovider.Choice) map[string]selectedSkill {
+func (c *candidates) read(choices SkillSelection) map[string]selectedSkill {
 	byName := make(map[string]selectedSkill, len(choices))
 	for _, choice := range choices {
 		reader, found := c.readers[choice]

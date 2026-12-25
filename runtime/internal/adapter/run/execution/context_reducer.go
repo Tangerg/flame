@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/model"
 
@@ -80,7 +79,7 @@ func (i *interactionModelContextReducer) prepare(ctx context.Context, preparatio
 	if err := i.session.commitRejectedToolFeedback(ctx, invocation, request); err != nil {
 		return interaction.PreparedContext{}, err
 	}
-	if err := i.validateContextSources(ctx, request); err != nil {
+	if err := i.requireInstructions(request); err != nil {
 		return interaction.PreparedContext{}, err
 	}
 	calling, contextView, candidate, err := i.prepareContextView(ctx, invocation, request)
@@ -90,14 +89,7 @@ func (i *interactionModelContextReducer) prepare(ctx context.Context, preparatio
 	return i.compactContext(calling, preparation, invocation, contextView, candidate)
 }
 
-func (i *interactionModelContextReducer) validateContextSources(ctx context.Context, request *corechat.Request) error {
-	activations, err := i.session.callComposition.Activations(ctx, i.session.compositionBindings())
-	if err != nil {
-		return err
-	}
-	if !slices.EqualFunc(activations, i.session.compositionActivations, plugin.Activation.Equal) {
-		return plugin.ErrStale
-	}
+func (i *interactionModelContextReducer) requireInstructions(request *corechat.Request) error {
 	instructed, err := sameInteractionMessages(request.Messages[:min(len(request.Messages), 1)], []corechat.Message{i.instructions})
 	if err != nil {
 		return err
@@ -148,7 +140,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 		Counter:     i.counter,
 		PreCompact:  preCompact,
 	}
-	if len(i.session.modelInputs) > 0 {
+	if len(i.session.composition.inputs) > 0 {
 		input.Counter = nil
 	} else {
 		countable := contextView.compose(candidate)
@@ -185,11 +177,11 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 	if err != nil {
 		return interaction.PreparedContext{}, err
 	}
-	if len(contextView.tail) > 0 || len(i.session.modelInputs) > 0 {
+	if len(contextView.tail) > 0 || len(i.session.composition.inputs) > 0 {
 		prepared.Request = &interaction.Input{Messages: validation.Messages, Options: validation.Options}
 	}
 	estimate := result.EstimatedTokens()
-	if len(i.session.modelInputs) > 0 {
+	if len(i.session.composition.inputs) > 0 {
 		estimate, err = model.EstimateRequestTokens(validation)
 		if err != nil {
 			return interaction.PreparedContext{}, err
@@ -300,10 +292,10 @@ func sameInteractionMessages(left, right []corechat.Message) (bool, error) {
 var _ interaction.ContextPreparer = (*interactionModelContextReducer)(nil)
 
 func (i *interactionModelContextReducer) prepareInput(calling context.Context, request *corechat.Request) (*corechat.Request, error) {
-	if len(i.session.modelInputs) == 0 {
+	if len(i.session.composition.inputs) == 0 {
 		return request, i.session.selectedChat.AdmitInput(request)
 	}
-	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.modelInputs, i.start.ModelSelection, request)
+	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.composition.inputs, i.start.ModelSelection, request)
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,7 @@ import (
 type catalogChanges struct {
 	resources []invalidation.Resource
 	sources   []extension.ContributionSource
+	servers   []mcpserver.ID
 }
 
 func (c *catalogChanges) add(resources ...invalidation.Resource) {
@@ -31,6 +32,9 @@ func (c catalogChanges) publish(notify invalidation.Publish) {
 			notice.ChangedSources = c.sources
 		}
 		notify(notice)
+	}
+	if len(c.servers) != 0 {
+		notify(invalidation.ForMCP(c.servers...))
 	}
 }
 
@@ -72,6 +76,7 @@ func (b *Bindings) installationChanges(ctx context.Context, before, after plugin
 		return changes, nil
 	}
 
+	changes.servers = servers
 	if replaced {
 		changes.add(invalidation.Approvals)
 	}

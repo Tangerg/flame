@@ -131,7 +131,7 @@ func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *protocol
 	if err := host.publishHostServices(); err != nil {
 		t.Fatalf("publish host services: %v; close: %v", err, host.Close())
 	}
-	return host.application.recoverUncertainExecutions(t.Context())
+	return host.recoverExecutions(t.Context())
 }
 
 func assembleTestRuntime(t *testing.T, cfg assemblyConfig) *Instance {

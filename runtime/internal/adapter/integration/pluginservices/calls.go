@@ -193,7 +193,7 @@ func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQ
 	if ctx, err = framecall.WithInvocation(ctx, invocation); err != nil {
 		return ctx, openedQuery{}, err
 	}
-	lease, err := c.calls.backends.Borrow(ctx, location.ServerID())
+	lease, err := borrowContribution(ctx, c.calls.backends, location)
 	if err != nil {
 		return ctx, openedQuery{}, err
 	}
