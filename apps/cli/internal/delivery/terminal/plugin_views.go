@@ -525,7 +525,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 		}
 	}
 	dialog = p.stack.form(formDialogConfig{
-		title: title, submit: "submit", leave: "cancel", closeRequest: dismiss,
+		title: title, submit: func() string { return "submit" }, leave: "cancel", closeRequest: dismiss,
 		FormConfig: base.FormConfig{Fields: controls, Gap: formGap, Submit: func(base.SubmissionID) (scene.ActionState, error) {
 			if p.dialog != dialog || !p.session.context.current(generation) {
 				return scene.Unchanged, nil

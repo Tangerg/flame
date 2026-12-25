@@ -18,17 +18,17 @@ func TestModelPickerListsConfiguredProvidersAndKeepsHealthyCatalogs(t *testing.T
 	t.Setenv("FLAME_BASEURL", unavailable.URL)
 	connection := openIntegrationRuntime(t, t.TempDir())
 	available, err := connection.ListModels(t.Context())
-	if err != nil || len(available) == 0 {
-		t.Fatalf("configured model catalog = %d models, %v", len(available), err)
+	if err != nil || len(available.Models) == 0 {
+		t.Fatalf("configured model catalog = %d models, %v", len(available.Models), err)
 	}
-	for _, model := range available {
+	for _, model := range available.Models {
 		if model.Provider != "anthropic" {
 			t.Fatalf("picker advertised unconfigured provider %q", model.Provider)
 		}
 	}
-	provider, err := connection.Provider(t.Context(), "openai-compatible")
-	if err != nil {
-		t.Fatal(err)
+	provider, known := available.Provider("openai-compatible")
+	if !known {
+		t.Fatal("the catalog leaves out a provider that could be connected")
 	}
 	_, err = connection.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
 		Provider: provider.ID, Version: provider.Version, BaseURL: protocol.Set(unavailable.URL + "/v1"),
@@ -38,7 +38,7 @@ func TestModelPickerListsConfiguredProvidersAndKeepsHealthyCatalogs(t *testing.T
 		t.Fatal(err)
 	}
 	partial, err := connection.ListModels(t.Context())
-	if !errors.Is(err, protocol.ErrCatalogUnavailable) || len(partial) != len(available) {
-		t.Fatalf("provider failure hid the working catalog: %d models, %v", len(partial), err)
+	if !errors.Is(err, protocol.ErrCatalogUnavailable) || len(partial.Models) != len(available.Models) {
+		t.Fatalf("provider failure hid the working catalog: %d models, %v", len(partial.Models), err)
 	}
 }

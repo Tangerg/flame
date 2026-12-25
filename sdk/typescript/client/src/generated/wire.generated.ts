@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.3f943294216105770bf094df55ecc3df212ddc6e0b822e1d75deda7c8a628786";
+export const PROTOCOL_VERSION = "flame.rpc.5f60c231e59ae418b4568795c1fda8d859f100264e3063b9d0f5a8d7bae693f1";
 
 export const ARCHIVE_REVISION = "flame.archive.4";
 export const TRAJECTORY_REVISION = "flame.trajectory.4";
@@ -1051,6 +1051,7 @@ export type DiffRowKind = "hunk" | "context" | "added" | "deleted";
 export interface DiscoverResponse {
   actor: Actor;
   build: string;
+  defaultModel: SessionModel;
   features: string[];
   instanceId: string;
   limits: RuntimeLimits;
@@ -3633,6 +3634,8 @@ export interface TestMCPServerRequest {
 }
 
 export interface TestProviderRequest {
+  baseUrl?: string | null;
+  credential?: SecretEdit;
   model?: string;
   provider: string;
   version: string;

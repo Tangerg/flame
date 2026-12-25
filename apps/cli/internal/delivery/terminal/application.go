@@ -8,13 +8,13 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
+	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/program"
@@ -108,7 +108,7 @@ type app struct {
 	settings   settings.Config
 
 	options        authoring.RunOptions
-	models         []protocol.ModelInfo
+	catalog        models.Catalog
 	composer       *promptComposer
 	prompt         *promptView
 	commands       commandCatalog
@@ -501,6 +501,11 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		a.continueWith(message)
 		return
 	}
+	if a.missingProvider() != "" {
+		a.screens.modelConfig.ShowProviders()
+		a.screens.modelConfig.page.dialog.tell("connect a provider first, your message stays in the draft")
+		return
+	}
 	commandID := mutation.NewCommandID()
 	sessionID, options := a.lifecycle.state.current.ID, a.options
 	place := a.runs.nextPlace()
@@ -518,7 +523,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		return
 	}
 	a.sessions.dismissCatalog()
-	a.screens.options.models.dialog.Dismiss()
+	a.screens.options.picker.dialog.Dismiss()
 	a.composer.replaceDraft(authoring.Message{})
 	if !a.runs.drainQueue() {
 		a.runs.syncQueue()
@@ -580,5 +585,5 @@ func (a *app) enterSessionHealth() {
 }
 
 func (a *app) presentOptions() {
-	a.prompt.SetOptions(a.displayOptions())
+	a.prompt.SetOptions(a.displayOptions(), a.missingProvider())
 }

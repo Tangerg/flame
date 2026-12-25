@@ -74,7 +74,7 @@ func failureSummary(outcome conversation.Outcome) string {
 
 var remedies = map[string]string{
 	protocol.ProblemRateLimited:         "Wait before you try again.",
-	protocol.ProblemInvalidCredentials:  "Set a new one with /provider-config.",
+	protocol.ProblemInvalidCredentials:  "Set a new one with /providers.",
 	protocol.ProblemInsufficientBalance: "Add credit, then send this again.",
 	protocol.ProblemTimeout:             "Check your connection and try again.",
 	protocol.ProblemProviderUnavailable: "Try again in a moment.",

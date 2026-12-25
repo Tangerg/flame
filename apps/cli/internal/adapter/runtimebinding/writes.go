@@ -67,9 +67,6 @@ func writeIntent(request any) any {
 	case protocol.SetHookTrustRequest:
 		value.Version = ""
 		return value
-	case protocol.TestProviderRequest:
-		value.Version = ""
-		return value
 	}
 	return nil
 }

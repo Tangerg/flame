@@ -42,43 +42,55 @@ func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdatePr
 		}
 		return encodeAtomicResult(outcome.method, &out)
 	})
-	patch := provider.Patch{Enabled: in.Enabled}
-	if change := in.Credential; change != nil {
-		switch change.Op {
+	patch, err := s.connectionPatch(in.BaseURL, in.Credential)
+	if err != nil {
+		return err
+	}
+	patch.Enabled = in.Enabled
+	return providerProblem(s.models.UpdateProvider(ctx, in.Provider, in.Version, patch, reply))
+}
+
+func (s *Handler) connectionPatch(address protocol.PatchValue[string], credential *protocol.SecretEdit) (provider.Patch, error) {
+	var patch provider.Patch
+	if credential != nil {
+		switch credential.Op {
 		case protocol.SecretSet:
-			if change.Value == nil {
-				return protocol.ErrSecretInvalid
+			if credential.Value == nil {
+				return provider.Patch{}, protocol.ErrSecretInvalid
 			}
-			key, err := provider.NewAPIKey(*change.Value)
+			key, err := provider.NewAPIKey(*credential.Value)
 			if err != nil {
-				return protocol.ErrSecretInvalid
+				return provider.Patch{}, protocol.ErrSecretInvalid
 			}
 			patch.APIKey = provider.Set(key)
 		case protocol.SecretReference:
-			if change.SecretID == "" {
-				return protocol.ErrSecretInvalid
+			if credential.SecretID == "" {
+				return provider.Patch{}, protocol.ErrSecretInvalid
 			}
-			patch.APIKey = provider.Set(provider.ManagedKey(s.managedSecrets, change.SecretID))
+			patch.APIKey = provider.Set(provider.ManagedKey(s.managedSecrets, credential.SecretID))
 		case protocol.SecretClear:
-			if change.Value != nil {
-				return protocol.ErrSecretInvalid
+			if credential.Value != nil {
+				return provider.Patch{}, protocol.ErrSecretInvalid
 			}
 			patch.APIKey = provider.Clear[provider.APIKey]()
 		default:
-			return protocol.ErrSecretInvalid
+			return provider.Patch{}, protocol.ErrSecretInvalid
 		}
 	}
-	if value, present := in.BaseURL.Get(); present {
+	if value, present := address.Get(); present {
 		patch.BaseURL = provider.Clear[provider.BaseURL]()
 		if value != nil {
 			endpoint, err := provider.NewBaseURL(*value)
 			if err != nil {
-				return protocol.ErrEndpointForbidden
+				return provider.Patch{}, protocol.ErrEndpointForbidden
 			}
 			patch.BaseURL = provider.Set(endpoint)
 		}
 	}
-	err := s.models.UpdateProvider(ctx, in.Provider, in.Version, patch, reply)
+	return patch, nil
+}
+
+func providerProblem(err error) error {
 	if errors.Is(err, provider.ErrCredentialDestination) {
 		return protocol.ErrSecretInvalid
 	}
@@ -94,11 +106,14 @@ var providerStates = wireVocabulary[modelapp.ProviderTestOutcome, protocol.Probe
 }
 
 func (s *Handler) testProvider(ctx context.Context, in protocol.TestProviderRequest) (*protocol.Probe, error) {
-
-	start := time.Now()
-	result, err := s.models.TestProvider(ctx, in.Provider, in.Version, in.Model)
+	patch, err := s.connectionPatch(in.BaseURL, in.Credential)
 	if err != nil {
-		return nil, mapModelError(err)
+		return nil, err
+	}
+	start := time.Now()
+	result, err := s.models.TestProvider(ctx, in.Provider, in.Version, in.Model, patch)
+	if err != nil {
+		return nil, providerProblem(err)
 	}
 	state, ok := providerStates.wire(result)
 	if !ok {

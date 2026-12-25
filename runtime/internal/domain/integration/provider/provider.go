@@ -311,7 +311,11 @@ func (p Provider) Apply(patch Patch) (Provider, error) {
 		return Provider{}, err
 	}
 	if baseURL != p.baseURL && patch.APIKey.Empty() && p.credential.Configured() {
-		return Provider{}, ErrCredentialDestination
+		// The key of the environment belongs to the address that came with it.
+		if p.credential.source != KeyEnvironment {
+			return Provider{}, ErrCredentialDestination
+		}
+		p.credential = Credential{}
 	}
 	if patch.Enabled != nil {
 		p.disabled = !*patch.Enabled

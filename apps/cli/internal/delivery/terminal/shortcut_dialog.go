@@ -59,6 +59,7 @@ func (a *app) shortcutRows() []shortcutRow {
 	const anywhere = "Anywhere"
 	keys := a.keys.keyBindings
 	transcriptKeys, readerKeys, shellKeys := a.transcript.keys, a.reader.pane.keys, &a.shellPicker.keys
+	modelKeys, providerKeys := &a.screens.options.keys, &a.screens.modelConfig.keys
 	applicationKeys := keys.application
 	definitions := []shortcutDefinition{
 		{area: commandCategoryComposer, action: sendPrompt, description: "Send, or queue a follow-up during a run", keys: applicationKeys},
@@ -133,6 +134,9 @@ func (a *app) shortcutRows() []shortcutRow {
 		{area: commandCategoryConversation, action: previousMatch, keys: transcriptKeys},
 		{area: commandCategoryConversation, action: commandPalette, keys: transcriptKeys},
 		{area: "Approvals", action: alwaysApprove, keys: keys.decision},
+		{area: modelsTitle, action: manageProviders, description: "Connect or change a model provider", keys: modelKeys},
+		{area: providersTitle, action: testProvider, description: "Test the selected connection", keys: providerKeys},
+		{area: providersTitle, action: disconnectProvider, description: "Remove the selected connection", keys: providerKeys},
 		{area: shellPickerTitle, action: toggleRunningShells, description: "Show only running shells, or all", keys: shellKeys},
 		{area: shellPickerTitle, action: stopShell, description: "Stop the selected shell", keys: shellKeys},
 		{area: shellPickerTitle, action: releaseShell, description: "Discard the selected log", keys: shellKeys},

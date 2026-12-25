@@ -24,7 +24,7 @@ func registerGoals(registry *Registry) {
 	registry.query(MethodMeta{Name: goalsGet, GoName: "GetGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged},
 		CapabilityRules: requires(protocol.FeatureGoals)}, (*Handler).GetGoal)
 
-	registry.command(MethodMeta{Name: goalsStart, GoName: "StartGoal", Errors: append(activationErrors, protocol.ErrGoalExists, protocol.ErrGoalLocked, protocol.ErrBudgetExceeded),
+	registry.command(MethodMeta{Name: goalsStart, GoName: "StartGoal", Errors: append(activationErrors, protocol.ErrGoalExists, protocol.ErrGoalLocked, protocol.ErrBudgetExceeded, protocol.ErrModelUnavailable),
 		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
 	}, atomicReplay((*Handler).commitStartGoal))
 

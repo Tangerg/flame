@@ -50,8 +50,13 @@ type agentDashboard struct {
 
 func (a *app) showDashboard() {
 	b := a.sessions
+	starting := a.startingOptions()
+	model := modelLabel(starting)
+	if provider := a.unconnected(starting); provider != "" {
+		model = notConnected(provider)
+	}
 	d := &agentDashboard{
-		theme: b.theme, currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: modelLabel(a.options),
+		theme: b.theme, currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: model,
 		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
 		openingLabels: make(map[string]string), unsent: b.unsent, waitingRuns: newTranscriptHistory(),
 		send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,

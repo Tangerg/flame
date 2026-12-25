@@ -141,12 +141,7 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 			if profile == nil {
 				return nil
 			}
-			if !patch.APIKey.Empty() {
-				if _, err := entry.KeyFor(profile.Implementation); err != nil {
-					return err
-				}
-			}
-			return profile.validateEndpoint(entry, patch)
+			return profile.validate(entry, patch)
 		})
 		if err != nil {
 			return ProviderSummary{}, err
@@ -159,7 +154,13 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 	return nil
 }
 
-func (p ProviderProfile) validateEndpoint(entry provider.Provider, patch provider.Patch) error {
+// validate checks what patch has made of entry.
+func (p ProviderProfile) validate(entry provider.Provider, patch provider.Patch) error {
+	if !patch.APIKey.Empty() {
+		if _, err := entry.KeyFor(p.Implementation); err != nil {
+			return err
+		}
+	}
 	endpoint, configured := entry.BaseURL()
 	if configured && p.Endpoint.Example == "" && !p.Metadata.RequiresConfiguredEndpoint() {
 		return flamemodel.ErrEndpointOverride
@@ -170,7 +171,8 @@ func (p ProviderProfile) validateEndpoint(entry provider.Provider, patch provide
 	return p.Endpoint.ValidateOverride(endpoint.String())
 }
 
-func (c *Coordinator) TestProvider(ctx context.Context, id, version, model string) (ProviderTestOutcome, error) {
+// TestProvider tests the connection as patch would change it, and saves nothing.
+func (c *Coordinator) TestProvider(ctx context.Context, id, version, model string, patch provider.Patch) (ProviderTestOutcome, error) {
 	entry, profile, err := c.activeProvider(ctx, id)
 	if err != nil {
 		return "", err
@@ -178,7 +180,20 @@ func (c *Coordinator) TestProvider(ctx context.Context, id, version, model strin
 	if providerSummary(id, &profile, entry).Version != version {
 		return "", ErrProviderChanged
 	}
-	if !entry.Enabled() || !profile.configurationSatisfied(entry) {
+	switch {
+	case !patch.Empty():
+		// Answers can be tested before they are saved and the provider is turned on.
+		patch.Enabled = new(true)
+		if entry, err = entry.Apply(patch); err != nil {
+			return "", err
+		}
+		if err := profile.validate(entry, patch); err != nil {
+			return "", err
+		}
+	case !entry.Enabled():
+		return ProviderTestNotConfigured, nil
+	}
+	if !profile.configurationSatisfied(entry) {
 		return ProviderTestNotConfigured, nil
 	}
 	probeContext, cancelProbe := context.WithTimeout(ctx, c.probeTimeout)
@@ -268,8 +283,8 @@ func (c *Coordinator) configuredProvider(ctx context.Context, id string) (Provid
 	if !entry.Enabled() {
 		return ProviderMetadata{}, provider.Provider{}, ErrProviderDisabled
 	}
-	if !profile.configurationSatisfied(entry) {
-		return ProviderMetadata{}, provider.Provider{}, fmt.Errorf("%w: provider %q", ErrProviderUnconfigured, id)
+	if err := profile.missingConfiguration(entry); err != nil {
+		return ProviderMetadata{}, provider.Provider{}, fmt.Errorf("%w: provider %q", err, id)
 	}
 	return profile.Metadata, entry, nil
 }

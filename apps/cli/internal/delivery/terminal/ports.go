@@ -69,7 +69,7 @@ type Runtime interface {
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
 	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
 	CancelOpeningRun(context.Context, conversation.CancelRun, authoring.CommandID, mutation.Delivery) (protocol.Cancellation, error)
-	ListModels(context.Context) ([]protocol.ModelInfo, error)
+	ListModels(context.Context) (models.Catalog, error)
 	ApprovalPolicy
 }
 
@@ -102,9 +102,8 @@ type Usage interface {
 type ModelConfiguration interface {
 	Roles(context.Context) (models.Roles, error)
 	SetRole(context.Context, models.Role) (models.Role, error)
-	Provider(context.Context, string) (protocol.Provider, error)
 	UpdateProvider(context.Context, protocol.UpdateProviderRequest) (protocol.Provider, error)
-	TestProvider(context.Context, string) (protocol.ProbeState, error)
+	TestProvider(context.Context, protocol.TestProviderRequest) (protocol.ProbeState, error)
 }
 
 // MCPManagement borrows synchronous inputs and transfers owned Runtime

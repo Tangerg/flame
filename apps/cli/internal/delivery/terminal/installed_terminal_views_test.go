@@ -16,7 +16,7 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for pkg, command := range map[string]string{"flame.providers": "providers", "flame.mcp": "mcp", "flame.skills": "skill-library", "flame.hooks": "hooks"} {
+	for pkg, command := range map[string]string{"flame.mcp": "mcp", "flame.skills": "skill-library", "flame.hooks": "hooks"} {
 		index := slices.IndexFunc(installed, func(installation pluginview.Package) bool { return installation.Selected.Name == pkg })
 		if index < 0 {
 			t.Fatalf("distribution has no %s package", pkg)
@@ -48,8 +48,8 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 		press(input.Enter)
 	}
 
-	command("/providers")
-	host.Shows(t, "Model providers")
+	command("/mcp")
+	host.Shows(t, "MCP servers")
 	press(input.Esc)
 	command("/skill-library")
 	host.Shows(t, "Managed Skill library")
@@ -66,6 +66,6 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 	host.Shows(t, "unknown command: /hooks")
 	press(input.Esc)
 	press(input.Esc)
-	command("/providers")
-	host.Shows(t, "Model providers")
+	command("/mcp")
+	host.Shows(t, "MCP servers")
 }

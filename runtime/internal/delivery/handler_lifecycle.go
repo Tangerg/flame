@@ -55,6 +55,7 @@ func (registry *Registry) discover(s *Handler, ctx context.Context, _ struct{}) 
 	return &protocol.DiscoverResponse{
 		Actor:           actor,
 		WorkspaceAccess: access,
+		DefaultModel:    presentSessionModel(s.sessions.DefaultModelSelection()),
 		ServerTime:      time.Now().UTC(), Revision: protocol.Version, ServerInfo: s.serverInfo,
 		ServerCapabilities: protocol.ServerCapabilities{Store: protocol.Store{ID: s.storeIdentity.ID, Generation: s.storeIdentity.Generation},
 			Scope: s.storeIdentity.Scope(ctx), Features: features, Methods: methods, Limits: RuntimeLimits(),

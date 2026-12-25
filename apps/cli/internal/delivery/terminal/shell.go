@@ -88,7 +88,11 @@ func (m sidebarMode) visible(space image.Point) bool {
 
 func (a *app) newShellView(version string) *shellView {
 	s := &shellView{transcript: a.transcript, prompt: a.prompt}
-	banner := &brandBanner{theme: a.appearance.theme, version: version, keys: a.keys.application}
+	banner := &brandBanner{
+		theme: a.appearance.theme, version: version, keys: a.keys.application,
+		noModel:    func() bool { return a.missingProvider() != "" },
+		noProvider: func() bool { return !a.catalog.Connected() },
+	}
 	// Modal focus belongs to this pane for the life of the shell. A Runtime
 	// refresh can replace its contents while a dialog still has the keyboard.
 	s.pane = scene.NewGroup(scene.GroupConfig{Overlay: true, Element: scene.ElementConfig{

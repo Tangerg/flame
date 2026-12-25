@@ -132,6 +132,9 @@ func mapGoalErr(err error) error {
 	if uncovered, ok := errors.AsType[*run.InsufficientCapabilitiesError](err); ok {
 		return capabilityGap(uncovered.Missing)
 	}
+	if unavailable := modelSelectionProblem(err); unavailable != nil {
+		return unavailable
+	}
 	switch {
 	case errors.Is(err, sessions.ErrUnresolvedHistory), errors.Is(err, sessions.ErrMaintenancePending), errors.Is(err, project.ErrArchived):
 		return wireRunStartErr(err)
@@ -153,7 +156,7 @@ func mapGoalErr(err error) error {
 		return protocol.ErrBudgetExceeded
 	case errors.Is(err, goals.ErrWorkflowRefused), errors.Is(err, goal.ErrInvalid):
 		return protocol.ErrWorkflowRefused
-	case errors.Is(err, goal.ErrObjectiveRequired), flamemodel.IsInvalid(err), errors.Is(err, flamemodel.ErrUnsupported):
+	case errors.Is(err, goal.ErrObjectiveRequired), flamemodel.IsInvalid(err):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	default:
 		return mapModelError(err)

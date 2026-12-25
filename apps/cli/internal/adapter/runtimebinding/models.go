@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -75,20 +75,6 @@ func projectModelRole(value *protocol.RoleModel) (models.Role, error) {
 	return role, nil
 }
 
-func (r *Connection) Provider(ctx context.Context, id string) (protocol.Provider, error) {
-	page, err := r.client.ListProviders(ctx, protocol.ListProvidersRequest{Provider: id})
-	if err != nil {
-		return protocol.Provider{}, classifyError(err)
-	}
-	if len(page.Data) == 0 {
-		return protocol.Provider{}, conversation.ErrNotFound
-	}
-	if len(page.Data) != 1 || page.Data[0].ID != id || page.NextCursor != "" {
-		return protocol.Provider{}, runtimeContractViolation("provider lookup for %q returned a different selection", id)
-	}
-	return page.Data[0], nil
-}
-
 func (r *Connection) UpdateProvider(ctx context.Context, request protocol.UpdateProviderRequest) (protocol.Provider, error) {
 	saved, err := r.submit(ctx, "providers.update", request, r.client.UpdateProvider)
 	if err != nil {
@@ -100,17 +86,24 @@ func (r *Connection) UpdateProvider(ctx context.Context, request protocol.Update
 	return *saved, nil
 }
 
-func (r *Connection) TestProvider(ctx context.Context, id string) (protocol.ProbeState, error) {
-	provider, err := r.Provider(ctx, id)
+// TestProvider asks anew each time. A test changes nothing, so the next one does
+// not wait until the outcome of one that was left is known.
+func (r *Connection) TestProvider(ctx context.Context, request protocol.TestProviderRequest) (protocol.ProbeState, error) {
+	if err := protocol.ValidateWireTree(request); err != nil {
+		return "", err
+	}
+	options, err := r.originalCommandOptions(mutation.NewCommandID())
 	if err != nil {
 		return "", err
 	}
-	result, err := r.submit(ctx, "providers.test", protocol.TestProviderRequest{Provider: id, Version: provider.Version}, r.client.TestProvider)
+	result, err := r.deliver(ctx, mutation.Initial, "providers.test", options, func() (*protocol.Probe, error) {
+		return r.client.TestProvider(ctx, request, options)
+	})
 	if err != nil {
-		return "", classifyError(err)
+		return "", err
 	}
-	if result == nil || result.Target.Type != "provider" || result.Target.ID != id {
-		return "", runtimeContractViolation("probe does not identify provider %q", id)
+	if result == nil || result.Target.Type != "provider" || result.Target.ID != request.Provider {
+		return "", runtimeContractViolation("probe does not identify provider %q", request.Provider)
 	}
 	return result.State, nil
 }

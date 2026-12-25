@@ -9,7 +9,7 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
-func (s configShape) configureModels(settings *Settings) error {
+func (s configShape) configureModels(settings *Settings, path string) error {
 	providerID, modelID := s.Provider, s.Model
 	if selected := os.Getenv("FLAME_PROVIDER"); selected != "" && selected != providerID {
 		providerID, modelID = selected, ""
@@ -18,7 +18,7 @@ func (s configShape) configureModels(settings *Settings) error {
 		modelID = selected
 	}
 	if providerID == "" || modelID == "" {
-		return errors.New("config: set provider and model in config.yaml or supply both FLAME_PROVIDER and FLAME_MODEL")
+		return fmt.Errorf("config: no default model, set provider and model in %s or both FLAME_PROVIDER and FLAME_MODEL", path)
 	}
 	selection, err := flamemodel.New(providerID, modelID)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
@@ -219,26 +220,43 @@ func (a *app) presentSession(session conversation.Session, changed bool) {
 		if changed {
 			a.prompt.clearNotice()
 		}
-		a.prompt.SetOptions(a.displayOptions())
+		a.presentOptions()
 	}
 	a.setWindowTitle()
 }
 
+// displayOptions resolves the defaults only to show them. A submission keeps the
+// empty override, so the Runtime selects the model when it admits the Run.
 func (a *app) displayOptions() authoring.RunOptions {
-	// Only the displayed choice resolves defaults. Submission preserves the empty
-	// override so Runtime selects the effective model at admission.
+	session := a.lifecycle.state.current
+	if a.options.Model != "" || session.Model == "" {
+		return a.startingOptions()
+	}
 	options := a.options
-	if options.Provider == "" && options.Model == "" {
-		session := a.lifecycle.state.current
-		options.Provider, options.Model = session.Provider, session.Model
-		options.ReasoningEffort = session.ReasoningEffort
-		if options.Provider == "" && options.Model == "" {
-			for _, model := range a.models {
-				if model.Default {
-					options.Provider, options.Model = model.Provider, model.Model
-				}
-			}
-		}
+	options.Provider, options.Model, options.ReasoningEffort = session.Provider, session.Model, session.ReasoningEffort
+	return options
+}
+
+// startingOptions are those of a new session.
+func (a *app) startingOptions() authoring.RunOptions {
+	options := a.options
+	if options.Model == "" {
+		chosen := a.runtime.Discovery().DefaultModel
+		options.Provider, options.Model, options.ReasoningEffort = chosen.Provider, chosen.Model, chosen.ReasoningEffort
 	}
 	return options
 }
+
+// missingProvider names the provider that the current model needs, if it is
+// known not to be connected.
+func (a *app) missingProvider() string { return a.unconnected(a.displayOptions()) }
+
+func (a *app) unconnected(options authoring.RunOptions) string {
+	provider, known := a.catalog.Provider(options.Provider)
+	if !known || models.Connected(provider) {
+		return ""
+	}
+	return provider.ID
+}
+
+func notConnected(provider string) string { return provider + " is not connected" }

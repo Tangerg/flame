@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -49,7 +48,8 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.options = &runOptionScreens{
 		screenHost: host, service: a.runtime, options: &a.options, lifecycle: a.lifecycle,
 		observing: a.runs.observing, displayOptions: a.displayOptions, presentOptions: a.presentOptions,
-		offered: func() []protocol.ModelInfo { return a.models }, refreshModels: a.refreshModels,
+		catalog: &a.catalog, refreshModels: a.refreshModels,
+		showProviders: func() { a.screens.modelConfig.ShowProviders() },
 	}
 	a.screens.options.buildModelPicker()
 	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.blocksAdmission)
@@ -59,7 +59,16 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.inspection.buildFileList()
 	a.screens.inspection.buildMatchList()
 	a.screens.goals = &goalScreens{screenHost: host, service: a.runtime, options: &a.options, header: a.header}
-	a.screens.modelConfig = &modelConfigScreens{screenHost: host, service: a.runtime}
+	a.screens.modelConfig = &modelConfigScreens{
+		screenHost: host, service: a.runtime, catalog: &a.catalog,
+		current: func() string { return a.displayOptions().Provider }, missing: a.missingProvider,
+		changed: a.presentCatalog, refresh: a.refreshModels,
+		offerModels: func(reason string) {
+			a.screens.options.ChooseModel()
+			a.screens.options.picker.dialog.tell(reason)
+		},
+	}
+	a.screens.modelConfig.buildProviderPage()
 	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}
 	a.screens.mcp = &mcpScreens{
 		screenHost: host, service: a.runtime, setApprovalRule: a.screens.approvals.setApprovalRule,

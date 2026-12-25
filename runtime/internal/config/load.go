@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -19,7 +20,10 @@ import (
 	"github.com/spf13/viper"
 )
 
-const maximumRuntimeConfigBytes int64 = 256 << 10
+const (
+	configFile                      = "config.yaml"
+	maximumRuntimeConfigBytes int64 = 256 << 10
+)
 
 func Load(configDirectories []string, trustedDirectory string) (Settings, error) {
 	v := viper.New()
@@ -103,7 +107,7 @@ func Load(configDirectories []string, trustedDirectory string) (Settings, error)
 		SandboxReadOnlyPaths: source.Sandbox.ReadOnlyPaths,
 		Server:               source.Server,
 	}
-	if err := source.configureModels(&settings); err != nil {
+	if err := source.configureModels(&settings, cmp.Or(configPath, filepath.Join(trustedDirectory, configFile))); err != nil {
 		return Settings{}, err
 	}
 
@@ -122,7 +126,7 @@ func readConfigFile(configDirectories []string) (string, []byte, error) {
 		if !filepath.IsAbs(directory) {
 			return "", nil, fmt.Errorf("config: search directory %q must be absolute", directory)
 		}
-		paths[index] = filepath.Join(filepath.Clean(directory), "config.yaml")
+		paths[index] = filepath.Join(filepath.Clean(directory), configFile)
 	}
 	for _, path := range paths {
 		expected, err := os.Stat(path)

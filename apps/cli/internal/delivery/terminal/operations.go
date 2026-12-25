@@ -92,6 +92,7 @@ var (
 	gitReadOperation              = latestSlot()
 	sessionInvalidationOperation  = exclusiveSlot("")
 	modelConfigOperation          = exclusiveSlot("model configuration request")
+	providerTestOperation         = latestSlot()
 	goalOperation                 = exclusiveSlot("goal change")
 	skillOperation                = exclusiveSlot("skill request")
 	mcpOperation                  = exclusiveSlot("MCP request")

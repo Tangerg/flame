@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -80,11 +79,15 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 	if err := selection.ValidateExact(); err != nil {
 		return err
 	}
+	if err := c.admit(ctx, selection); err != nil {
+		return &modelapp.SelectionError{Selection: selection, Cause: err}
+	}
+	return nil
+}
+
+func (c *Capabilities) admit(ctx context.Context, selection flamemodel.Selection) error {
 	profile, err := c.adapters.Profile(ctx, selection.Provider())
 	if err != nil {
-		if errors.Is(err, modelapp.ErrProviderUnsupported) || errors.Is(err, plugin.ErrUnavailable) {
-			return fmt.Errorf("%w: %w", flamemodel.ErrUnsupported, err)
-		}
 		return err
 	}
 	entry, ok, err := c.providers.Get(ctx, selection.Provider())
@@ -92,7 +95,7 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 		return err
 	}
 	if ok && !entry.Enabled() {
-		return fmt.Errorf("%w: %w", flamemodel.ErrUnsupported, modelapp.ErrProviderDisabled)
+		return modelapp.ErrProviderDisabled
 	}
 	var metadata *catalog.Model
 	for i := range profile.Models {

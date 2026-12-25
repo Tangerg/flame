@@ -208,7 +208,7 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 		return scene.Applied, nil
 	}
 	dialog = b.stack.form(formDialogConfig{
-		title: "Rename session", submit: "rename", leave: "cancel", closeRequest: leave,
+		title: "Rename session", submit: func() string { return "rename" }, leave: "cancel", closeRequest: leave,
 		FormConfig: base.FormConfig{Fields: []*base.Field{field}, Submit: submit},
 	})
 	b.renameDialog = dialog

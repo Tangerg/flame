@@ -196,3 +196,15 @@ without effect. The text typed next continues the query, so `@arch`, `Tab`,
 Remove this entry when the key waits for the frame with the candidates. Write
 `@arch` and a tab to the terminal in one piece and check that the file is
 attached.
+
+## Oolong form feedback
+
+When a field of a `Form` of Oolong UI v0.47.0 fails its check, the field shows
+the problem below its control and the form repeats it in the row at its end. In a
+form of two fields the second copy stands below the other field and seems to
+belong to it.
+
+The [connection form](../../apps/cli/internal/delivery/terminal/runtime_providers.go)
+checks its answers when it is submitted and gives the first problem in the notice
+of the dialog. Give the checks back to the fields when the form no longer repeats
+them, then submit the empty form.

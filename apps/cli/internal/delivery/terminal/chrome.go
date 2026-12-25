@@ -781,14 +781,11 @@ func contextLabel(contextTokens string) string {
 }
 
 func modelLabel(options authoring.RunOptions) string {
-	if options.Provider != "" && options.Model != "" {
-		label := options.Provider + "/" + options.Model
-		if options.ReasoningEffort != "" {
-			label += " · reasoning " + options.ReasoningEffort
-		}
-		return label
+	label := options.Provider + "/" + options.Model
+	if options.ReasoningEffort != "" {
+		label += " · reasoning " + options.ReasoningEffort
 	}
-	return "runtime default"
+	return label
 }
 
 func (s *statusView) tick(elapsed time.Duration) {

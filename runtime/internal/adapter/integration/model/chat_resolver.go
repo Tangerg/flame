@@ -105,9 +105,13 @@ func NewChatResolver(providers credentialLookup, clients chatFactory) (*ChatReso
 func (c *ChatResolver) ResolveChat(ctx context.Context, selection flamemodel.Selection) (ResolvedChat, error) {
 	connection, err := resolveConnection(ctx, c.providers, selection)
 	if err != nil {
-		return ResolvedChat{}, err
+		return ResolvedChat{}, &modelapp.SelectionError{Selection: selection, Cause: err}
 	}
-	return c.clients.OpenChat(ctx, selection, connection)
+	resolved, err := c.clients.OpenChat(ctx, selection, connection)
+	if err != nil {
+		return ResolvedChat{}, &modelapp.SelectionError{Selection: selection, Cause: err}
+	}
+	return resolved, nil
 }
 
 func (c *ChatResolver) RestoreChat(ctx context.Context, selection flamemodel.Selection, capture *ProviderCapture) (ResolvedChat, error) {

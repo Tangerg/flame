@@ -20,11 +20,11 @@ func (o *runOptionScreens) modelsReaderQuery() *readerQuery {
 	return &readerQuery{
 		subject: "the models", follows: followsTopic(protocol.TopicModels),
 		read: func(ctx context.Context) (readerDocument, error) {
-			models, err := o.service.ListModels(ctx)
-			if err != nil && len(models) == 0 {
+			catalog, err := o.service.ListModels(ctx)
+			if err != nil && len(catalog.Models) == 0 {
 				return readerDocument{}, err
 			}
-			document := modelCatalogDocument(models)
+			document := modelCatalogDocument(catalog.Models)
 			if err != nil {
 				document.Detail += " · incomplete catalog"
 				document.Sections = append([]toolSection{{

@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.3f943294216105770bf094df55ecc3df212ddc6e0b822e1d75deda7c8a628786` · 136 methods
+Protocol `flame.rpc.5f60c231e59ae418b4568795c1fda8d859f100264e3063b9d0f5a8d7bae693f1` · 136 methods
 
 ## Methods
 
@@ -133,14 +133,14 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `rules.list` | query | unary | none | cursor | — | — | `not_found`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `rules.remove` | command | unary | ownerRuntime | none | — | — | `version_conflict` |
 | `goals.get` | query | unary | none | none | — | `goals` | `not_found`, `history_changed`, `capability_unavailable` |
-| `goals.start` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_exists`, `goal_locked`, `budget_exceeded`, `capability_unavailable` |
+| `goals.start` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_exists`, `goal_locked`, `budget_exceeded`, `model_unavailable`, `capability_unavailable` |
 | `goals.revise` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_locked`, `capability_unavailable`, `version_conflict` |
 | `goals.clear` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `capability_unavailable`, `version_conflict` |
 | `goals.stop` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `workflow_unavailable`, `workflow_refused`, `capability_unavailable`, `version_conflict` |
 | `goals.resume` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `not_resumable`, `budget_exceeded`, `capability_unavailable`, `version_conflict` |
 | `providers.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `providers.update` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
-| `providers.test` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `test_forbidden`, `source_changed`, `version_conflict` |
+| `providers.test` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `endpoint_forbidden`, `secret_invalid`, `test_forbidden`, `source_changed`, `version_conflict` |
 | `models.list` | query | unary | none | cursor | — | — | `catalog_unavailable`, `source_changed`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `models.role` | query | unary | none | none | — | — | — |
 | `models.setRole` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `model_unavailable`, `embedding_incompatible`, `version_conflict` |

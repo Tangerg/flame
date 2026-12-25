@@ -9,6 +9,7 @@ type DiscoverResponse struct {
 	Actor           Actor           `json:"actor"`
 	WorkspaceAccess WorkspaceAccess `json:"workspaceAccess"`
 	ServerTime      time.Time       `json:"serverTime"`
+	DefaultModel    SessionModel    `json:"defaultModel"`
 }
 
 // InstanceID changes on restart. Store identity and command scope do not.

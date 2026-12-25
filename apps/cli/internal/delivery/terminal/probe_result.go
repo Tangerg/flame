@@ -7,14 +7,13 @@ import (
 )
 
 func tellProviderProbe(to notices, providerID string, outcome protocol.ProbeState) {
-	provider := "the provider " + providerID
 	switch outcome {
 	case protocol.ProbeNotConfigured:
-		to.warn(provider + " is not set up, enter its key and endpoint with /provider-config " + providerID)
+		to.warn(providerID + " is not set up yet")
 	case protocol.ProbeInvalidCredentials:
-		to.warn(provider + " refuses the key, replace it with /provider-config " + providerID)
+		to.warn(providerID + " rejected the API key")
 	default:
-		tellProbe(to, provider, outcome)
+		tellProbe(to, providerID, outcome)
 	}
 }
 

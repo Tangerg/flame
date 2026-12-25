@@ -7,11 +7,14 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 	"github.com/dustin/go-humanize"
@@ -22,18 +25,24 @@ type runOptionScreens struct {
 	service   Runtime
 	options   *authoring.RunOptions
 	lifecycle *sessionLifecycle
-	models    *pickerDialog[protocol.ModelInfo]
+	picker    *pickerDialog[protocol.ModelInfo]
 
 	observing      func() bool
 	displayOptions func() authoring.RunOptions
 	presentOptions func()
-	offered        func() []protocol.ModelInfo
+	catalog        *models.Catalog
 	refreshModels  func()
+	showProviders  func()
+	keys           keymap.Map
 }
+
+const manageProviders keymap.Action = "manage providers"
 
 func (o *runOptionScreens) buildModelPicker() {
 	theme := o.theme
-	o.models = newPickerDialog(pickerDialogConfig[protocol.ModelInfo]{
+	o.keys.Bind(manageProviders, input.Alt.Rune('p'))
+	o.keys.SetPressOnly(manageProviders, true)
+	o.picker = newPickerDialog(pickerDialogConfig[protocol.ModelInfo]{
 		stack: o.stack, title: modelsTitle, verb: always[protocol.ModelInfo]("choose"),
 		pickerConfig: pickerConfig[protocol.ModelInfo]{
 			placeholder: "search models",
@@ -53,7 +62,9 @@ func (o *runOptionScreens) buildModelPicker() {
 				switch {
 				case o.tasks.operations.Active(modelCatalogOperation):
 					return "Loading models" + theme.Glyphs.Ellipsis
-				case o.models.picker.List().Len() == 0:
+				case !o.catalog.Connected():
+					return "No model provider is connected"
+				case len(o.catalog.Models) == 0:
 					return "No models available"
 				}
 				return ""
@@ -62,6 +73,15 @@ func (o *runOptionScreens) buildModelPicker() {
 				return previewLines(factLines(theme, modelFacts(model), width-previewInset(theme.Glyphs)), theme.Glyphs)
 			},
 			choose: o.selectSessionModel,
+		},
+		hints: func() []keyHint {
+			return []keyHint{{key: firstKey(&o.keys, manageProviders), label: "providers", action: manageProviders}}
+		},
+		keys: &o.keys,
+		do: func(keymap.Action) bool {
+			o.picker.dialog.Dismiss()
+			o.showProviders()
+			return true
 		},
 	})
 }
@@ -76,16 +96,31 @@ func chosenMark(theme kit.Theme, chosen bool) text.Line {
 }
 
 func (a *app) refreshModels() {
-	a.tasks.application(modelCatalogOperation, retry.UntilReached(a.runtime.ListModels), func(models []protocol.ModelInfo, err error) {
-		if err == nil || len(models) > 0 {
-			a.models = models
+	a.tasks.application(modelCatalogOperation, retry.UntilReached(a.runtime.ListModels), func(catalog models.Catalog, err error) {
+		if err == nil || len(catalog.Providers) > 0 {
+			a.catalog = catalog
 		}
-		a.presentOptions()
-		a.screens.options.presentModels()
+		a.presentCatalog()
 		if err != nil {
-			a.screens.options.warnModels(err)
+			warnFailed(a.catalogNotices(), "load the models", err)
 		}
 	})
+}
+
+// catalogNotices is the open list of the catalog, or else the page.
+func (a *app) catalogNotices() notices {
+	for _, dialog := range []*dialogFrame{a.screens.options.picker.dialog, a.screens.modelConfig.page.dialog} {
+		if dialog.Open() {
+			return dialog
+		}
+	}
+	return a.sessions
+}
+
+func (a *app) presentCatalog() {
+	a.presentOptions()
+	a.screens.options.presentModels()
+	a.screens.modelConfig.presentProviders()
 }
 
 func (o *runOptionScreens) isCurrentModel(model protocol.ModelInfo) bool {
@@ -119,35 +154,31 @@ func (o *runOptionScreens) ChooseModel() {
 		o.warn(errRunFirst.Error())
 		return
 	}
-	o.models.show(o.offered())
+	if len(o.catalog.Providers) > 0 && !o.catalog.Connected() {
+		o.showProviders()
+		return
+	}
+	o.picker.show(o.catalog.Models)
 	o.selectCurrentModel()
 	o.refreshModels()
 }
 
 func (o *runOptionScreens) selectCurrentModel() {
-	if index := slices.IndexFunc(o.offered(), o.isCurrentModel); index >= 0 {
-		o.models.picker.List().Select(index)
+	if index := slices.IndexFunc(o.catalog.Models, o.isCurrentModel); index >= 0 {
+		o.picker.picker.List().Select(index)
 	}
 }
 
 func (o *runOptionScreens) presentModels() {
-	if !o.models.dialog.Open() {
+	if !o.picker.dialog.Open() {
 		return
 	}
-	picker := o.models.picker
+	picker := o.picker.picker
 	first := picker.List().Len() == 0 && picker.Query().Empty()
-	picker.List().SetItems(o.offered())
+	picker.List().SetItems(o.catalog.Models)
 	if first {
 		o.selectCurrentModel()
 	}
-}
-
-func (o *runOptionScreens) warnModels(err error) {
-	var place notices = o
-	if o.models.dialog.Open() {
-		place = o.models.dialog
-	}
-	warnFailed(place, "load the models", err)
 }
 
 func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {

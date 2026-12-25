@@ -49,13 +49,15 @@ type promptView struct {
 	pending    *keymap.Matcher
 	focus      *keymap.Map
 	model      string
-	footer     scene.Snapshot[promptFooter]
-	activate   func(keymap.Action)
-	read       func(keymap.Action) bool
-	multiline  bool
-	mouse      bool
-	actions    func() promptActions
-	queue      *queueView
+	// missing is the provider that the model needs and that is not connected.
+	missing   string
+	footer    scene.Snapshot[promptFooter]
+	activate  func(keymap.Action)
+	read      func(keymap.Action) bool
+	multiline bool
+	mouse     bool
+	actions   func() promptActions
+	queue     *queueView
 	// The panel above the composer carries the queue whenever it has room.
 	queueHidden func() bool
 	// waitingBehind counts the sessions behind this one that wait for the user.
@@ -90,7 +92,7 @@ func newPromptView(theme kit.Theme, router *keyRouter, composer *promptComposer,
 			return []image.Rectangle{editor}
 		},
 	})
-	p.SetOptions(options)
+	p.SetOptions(options, "")
 	return p
 }
 
@@ -198,7 +200,9 @@ func (p *promptView) HeightForWidth(width int) int {
 	return layout.Sum(p.composer.Editor.HeightForWidth(max(width-overhead.X, 0)), overhead.Y)
 }
 
-func (p *promptView) SetOptions(options authoring.RunOptions) { p.model = modelLabel(options) }
+func (p *promptView) SetOptions(options authoring.RunOptions, missingProvider string) {
+	p.model, p.missing = modelLabel(options), missingProvider
+}
 
 func (p *promptView) flash(label string, duration time.Duration) {
 	p.clearNotice()
@@ -501,10 +505,13 @@ func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, showMo
 	if mode.Width() > room {
 		return nil
 	}
-	line := mode
-	if space := room - mode.Width() - separator.Width(); showModel && p.model != "" && space >= min(modelMinWidth, text.Width(p.model)) {
+	line, model := mode, text.Of(p.model, p.theme.Muted)
+	if p.missing != "" {
+		model = text.Of(notConnected(p.missing), p.theme.Warning)
+	}
+	if space := room - mode.Width() - separator.Width(); showModel && space >= min(modelMinWidth, model.Width()) {
 		line = append(append(text.Line{}, mode...), separator...)
-		line = append(line, text.Of(p.model, p.theme.Muted).Truncate(space, p.theme.Glyphs.Ellipsis)...)
+		line = append(line, model.Truncate(space, p.theme.Glyphs.Ellipsis)...)
 	}
 	line = append(line, text.Of(" ", style)...)
 	x := area.Max.X - line.Width()
@@ -817,6 +824,8 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		action(sendPrompt, "run")
 	case actions.held:
 		action(sendPrompt, "continue")
+	case !empty && p.missing != "":
+		action(sendPrompt, "connect "+p.missing)
 	case !empty && actions.deferred:
 		action(sendPrompt, "queue")
 	case !empty:

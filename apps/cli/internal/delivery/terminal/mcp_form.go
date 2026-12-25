@@ -59,7 +59,7 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 	superseded := func() bool {
 		return m.form != flow || flow.dialog != dialog || flow.state != mcpFormEditing
 	}
-	config := formDialogConfig{title: flow.title(), submit: flow.submitLabel(), leave: "back"}
+	config := formDialogConfig{title: flow.title(), submit: flow.submitLabel, leave: "back"}
 	config.FormConfig = base.FormConfig{Fields: fields, Gap: formGap, Submit: func(base.SubmissionID) (scene.ActionState, error) {
 		if superseded() {
 			return scene.Unchanged, nil
@@ -182,7 +182,7 @@ func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow) {
 	}}
 	switch flow.state {
 	case mcpFormUncertain:
-		config.title, config.submit = "MCP outcome unknown", "retry the original request"
+		config.title, config.submit = "MCP outcome unknown", func() string { return "retry the original request" }
 	case mcpFormBlocked:
 		config.title = "MCP outcome unknown · replay is unavailable"
 	case mcpFormEditing, mcpFormPending, mcpFormClosed:

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -39,17 +40,18 @@ func catalogItems[T any](load func(protocol.PageQuery) (*protocol.Page[T], error
 	}
 }
 
-func (r *Connection) ListModels(ctx context.Context) ([]protocol.ModelInfo, error) {
+// ListModels returns what it could read, even if it could not ask every provider.
+func (r *Connection) ListModels(ctx context.Context) (models.Catalog, error) {
 	providers, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Provider], error) {
-		return r.client.ListProviders(ctx, protocol.ListProvidersRequest{PageQuery: q, Enabled: new(true)})
+		return r.client.ListProviders(ctx, protocol.ListProvidersRequest{PageQuery: q})
 	}, func(p protocol.Provider) string { return p.ID })
 	if err != nil {
-		return nil, err
+		return models.Catalog{}, err
 	}
-	var models []protocol.ModelInfo
+	catalog := models.Catalog{Providers: providers}
 	var discoveryErrors []error
 	for _, provider := range providers {
-		if !provider.Configured || !provider.Enabled {
+		if !models.Connected(provider) {
 			continue
 		}
 		id := provider.ID
@@ -58,25 +60,25 @@ func (r *Connection) ListModels(ctx context.Context) ([]protocol.ModelInfo, erro
 		}, func(m protocol.ModelInfo) string { return m.Model })
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, ctx.Err()
+				return models.Catalog{}, ctx.Err()
 			}
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
 				errors.Is(err, conversation.ErrDisconnected) || errors.Is(err, conversation.ErrIncompatibleRuntime) {
-				return nil, err
+				return models.Catalog{}, err
 			}
 			discoveryErrors = append(discoveryErrors, fmt.Errorf("%s: %w", id, err))
 			continue
 		}
 		for _, value := range values {
 			if value.Provider != id {
-				return nil, runtimeContractViolation("models for provider %q returned model %q from %q", id, value.Model, value.Provider)
+				return models.Catalog{}, runtimeContractViolation("models for provider %q returned model %q from %q", id, value.Model, value.Provider)
 			}
 			if value.Enabled {
-				models = append(models, value)
+				catalog.Models = append(catalog.Models, value)
 			}
 		}
 	}
-	return models, errors.Join(discoveryErrors...)
+	return catalog, errors.Join(discoveryErrors...)
 }
 
 func (r *Connection) GetApprovalMode(ctx context.Context) (protocol.Policy, error) {

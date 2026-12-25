@@ -49,7 +49,7 @@ func (c *Coordinator) SetRole(ctx context.Context, kind RoleKind, next modelref.
 	}
 	if next.Selection.Configured() {
 		if err := validate(ctx, next.Selection); err != nil {
-			return err
+			return &SelectionError{Selection: next.Selection, Cause: err}
 		}
 	}
 	if err := complete(ctx, func(tx context.Context) (modelref.RoleSetting, error) {

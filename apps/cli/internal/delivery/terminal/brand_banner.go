@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"image"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -22,24 +23,50 @@ var brandMark = [...]string{
 	"█     █████ █   █ █   █ █████",
 }
 
-var welcomeActions = [...]struct {
+type welcomeAction struct {
 	key   keymap.Action
 	label string
-}{
-	{showSessions, "Resume a session"},
-	{showDashboard, "Agent dashboard"},
-	{commandPalette, "Find a command"},
-	{chooseModel, "Choose a model"},
-	{promptHistory, "Search prompts"},
-	{showShortcuts, "Keyboard shortcuts"},
+	// first is the one that the others are of no use without.
+	first bool
+}
+
+var welcomeActions = [...]welcomeAction{
+	{key: showSessions, label: "Resume a session"},
+	{key: showDashboard, label: "Agent dashboard"},
+	{key: commandPalette, label: "Find a command"},
+	{key: chooseModel, label: "Choose a model"},
+	{key: promptHistory, label: "Search prompts"},
+	{key: showShortcuts, label: "Keyboard shortcuts"},
+}
+
+type welcomeMenu struct {
+	area    image.Rectangle
+	actions []welcomeAction
 }
 
 type brandBanner struct {
 	theme   kit.Theme
 	version string
 	keys    *keymap.Map
-	menu    scene.Snapshot[image.Rectangle]
-	hovered keymap.Action
+	// noModel reports that the current model cannot answer yet, and
+	// noProvider that no other one can either.
+	noModel, noProvider func() bool
+	menu                scene.Snapshot[welcomeMenu]
+	hovered             keymap.Action
+}
+
+func (b *brandBanner) actions() []welcomeAction {
+	actions := slices.Clone(welcomeActions[:])
+	if !b.noModel() {
+		return actions
+	}
+	at := slices.IndexFunc(actions, func(action welcomeAction) bool { return action.key == chooseModel })
+	choice := actions[at]
+	choice.first = true
+	if b.noProvider() {
+		choice.label = "Connect a provider"
+	}
+	return slices.Insert(slices.Delete(actions, at, at+1), 0, choice)
 }
 
 const (
@@ -63,11 +90,11 @@ func (b *brandBanner) element(a *app) scene.Element {
 			if !ok {
 				return event.Result(false)
 			}
-			action, _ := event.Read(&b.menu, func(area image.Rectangle) keymap.Action {
-				if mouse.Action == input.MouseLeave || !mouse.Pos.In(area) {
+			action, _ := event.Read(&b.menu, func(menu welcomeMenu) keymap.Action {
+				if mouse.Action == input.MouseLeave || !mouse.Pos.In(menu.area) {
 					return ""
 				}
-				return welcomeActions[mouse.Pos.Y-area.Min.Y].key
+				return menu.actions[mouse.Pos.Y-menu.area.Min.Y].key
 			})
 			if b.hovered != action {
 				b.hovered = action
@@ -115,8 +142,9 @@ func (b *brandBanner) paint(frame scene.Frame) {
 	if menuWidth <= 8 {
 		return
 	}
-	b.menu.Stage(frame, grid.Area(menuX, menuY, menuWidth, len(welcomeActions)).Intersect(view.Bounds()))
-	for i, action := range welcomeActions {
+	actions := b.actions()
+	b.menu.Stage(frame, welcomeMenu{grid.Area(menuX, menuY, menuWidth, len(actions)).Intersect(view.Bounds()), actions})
+	for i, action := range actions {
 		if menuY+i >= height {
 			break
 		}
@@ -126,6 +154,9 @@ func (b *brandBanner) paint(frame scene.Frame) {
 		}
 		row := view.Sub(grid.Area(menuX, menuY+i, menuWidth, 1))
 		style, keyStyle := b.theme.Text, b.theme.Muted
+		if action.first {
+			style = b.theme.Warning
+		}
 		if b.hovered == action.key {
 			style, keyStyle = style.Merge(b.theme.Selection), keyStyle.Merge(b.theme.Selection)
 			row.Fill(row.Bounds(), style)

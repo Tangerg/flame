@@ -90,6 +90,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 		),
 		workspaceCommands(root),
 		commandGroup(commandCategoryModels,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "providers", Title: "Connect, test or remove a model provider"}, Run: func(a *app, _ string) error { a.screens.modelConfig.ShowProviders(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "models", Title: "See what each model can do and costs"}, Run: func(a *app, _ string) error { a.screens.options.ShowModels(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "roles", Title: "See the utility and embedding models"}, Run: func(a *app, _ string) error { a.screens.modelConfig.ShowModelRoles(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "utility", Title: "Choose the utility model", Arguments: extensions.Required("<provider/model|default>")}, Run: func(a *app, target string) error {
@@ -98,8 +99,6 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "embedding", Title: "Choose the embedding model", Arguments: extensions.Required("<provider/model|off>")}, Run: func(a *app, target string) error {
 				return a.screens.modelConfig.SetModelRole(models.EmbeddingRole, target)
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-test", Title: "Check the connection to a provider", Arguments: extensions.Required("<provider>")}, Run: func(a *app, provider string) error { return a.screens.modelConfig.TestConfiguredProvider(provider) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-config", Title: "Set the address and key of a provider", Arguments: extensions.Required("<provider>")}, Run: func(a *app, provider string) error { return a.screens.modelConfig.ConfigureProvider(provider) }},
 		),
 		commandGroup(commandCategorySkills,
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skills", Title: "See the available skills", Arguments: extensions.Optional("[name]")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, name string) error { a.screens.skills.ShowDiscoveredSkills(name); return nil }},

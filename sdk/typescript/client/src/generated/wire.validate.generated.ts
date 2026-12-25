@@ -1509,6 +1509,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   DiscoverResponse: object({
     actor: ref(() => CHECKS.Actor),
     build: allOf([text(), pattern("\\S")]),
+    defaultModel: ref(() => CHECKS.SessionModel),
     features: array(text()),
     instanceId: text(),
     limits: ref(() => CHECKS.RuntimeLimits),
@@ -1518,7 +1519,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     serverTime: text(),
     store: ref(() => CHECKS.Store),
     workspaceAccess: ref(() => CHECKS.WorkspaceAccess),
-  }, ["actor", "build", "features", "instanceId", "limits", "methods", "revision", "scope", "serverTime", "store", "workspaceAccess"]),
+  }, ["actor", "build", "defaultModel", "features", "instanceId", "limits", "methods", "revision", "scope", "serverTime", "store", "workspaceAccess"]),
   DiscoverSkillsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
@@ -5194,6 +5195,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ),
   ]),
   TestProviderRequest: object({
+    baseUrl: anyOf([text(), literal(null)]),
+    credential: ref(() => CHECKS.SecretEdit),
     model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
     version: allOf([text(), minLength(1)]),

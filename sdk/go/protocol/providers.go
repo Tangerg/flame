@@ -11,10 +11,15 @@ type ListProvidersRequest struct {
 	Provider string `json:"provider,omitempty"`
 	Enabled  *bool  `json:"enabled,omitzero"`
 }
+
+// TestProviderRequest tests the saved connection. A given base URL or credential
+// takes the place of the saved one for this test and is not saved.
 type TestProviderRequest struct {
-	Provider string `json:"provider"`
-	Version  string `json:"version"`
-	Model    string `json:"model,omitempty"`
+	Provider   string             `json:"provider"`
+	Version    string             `json:"version"`
+	Model      string             `json:"model,omitempty"`
+	BaseURL    PatchValue[string] `json:"baseUrl,omitzero"`
+	Credential *SecretEdit        `json:"credential,omitzero"`
 }
 
 //flame:enum

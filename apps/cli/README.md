@@ -166,6 +166,14 @@ and end of the line. Add `Shift` to extend a selection.
 The model chooser marks the current provider and model and previews the
 selected catalog entry when there is room.
 
+`/providers` connects a model provider. It asks for the API key and, for a
+gateway or proxy, the base URL. The Runtime tests both before it saves them, so
+a key that the provider rejects never replaces one that works. If nothing
+answers at the address, a second `Enter` saves them anyway. `Alt+T` tests a
+saved connection and `Alt+D` removes it. While the provider of the current
+model is not connected, the lower edge of the composer says so, and a prompt
+opens this page and stays in the draft.
+
 Inline suggestions come from single-line prompts in the current transcript.
 They exclude attachments and commands. Only the text you accept enters the
 draft, autosave and outgoing request. Suggestions make no model calls.

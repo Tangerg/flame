@@ -12,6 +12,7 @@ import (
 	"time"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -123,11 +124,34 @@ func presentModelRole(kind protocol.ModelRole, setting modelref.RoleSetting) *pr
 	return result
 }
 
+// modelSelectionProblem says why the selected model cannot be used, if another
+// choice or a change to its provider helps.
 func modelSelectionProblem(err error) error {
-	if errors.Is(err, modelapp.ErrProviderDisabled) || errors.Is(err, modelapp.ErrProviderContract) || errors.Is(err, flamemodel.ErrUnsupported) || errors.Is(err, modelapp.ErrProviderUnsupported) || errors.Is(err, modelapp.ErrEmbeddingUnsupported) || errors.Is(err, modelapp.ErrProviderUnconfigured) {
-		return protocol.NewFailure(protocol.ErrModelUnavailable, "the selected model, provider or options are unavailable", err)
+	refused, ok := errors.AsType[*modelapp.SelectionError](err)
+	if !ok {
+		return nil
 	}
-	return nil
+	provider := refused.Selection.Provider()
+	var reason string
+	switch {
+	case errors.Is(refused, modelapp.ErrProviderDisabled):
+		reason = provider + " is turned off"
+	case errors.Is(refused, modelapp.ErrProviderUnconfigured):
+		reason = provider + " has no API key"
+	case errors.Is(refused, modelapp.ErrProviderBaseURLRequired):
+		reason = provider + " has no base URL"
+	case errors.Is(refused, modelapp.ErrProviderUnsupported), errors.Is(refused, plugin.ErrUnavailable):
+		reason = "no enabled plugin offers " + provider
+	case errors.Is(refused, modelapp.ErrProviderContract):
+		reason = "the plugin that offers " + provider + " did not open the model"
+	case errors.Is(refused, modelapp.ErrEmbeddingUnsupported):
+		reason = provider + " has no embedding models"
+	case errors.Is(refused, flamemodel.ErrUnsupported):
+		reason = refused.Selection.Model() + " does not offer the reasoning effort " + refused.Selection.ReasoningEffort()
+	default:
+		return nil
+	}
+	return protocol.NewFailure(protocol.ErrModelUnavailable, reason, err)
 }
 
 func mapModelError(err error) error {

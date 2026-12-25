@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -115,6 +116,8 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	switch {
 	case errors.Is(err, conversation.ErrSessionHeld):
 		return fmt.Errorf("%w with: flame sessions acknowledge %s", err, r.sessionID)
+	case errors.Is(err, protocol.ErrModelUnavailable):
+		return fmt.Errorf("%w: open flame and use /providers, or choose another model with --provider and --model", err)
 	case r.sessionID != "" && errors.Is(err, conversation.ErrNotFound):
 		return about("session", r.sessionID, err)
 	default:

@@ -137,19 +137,18 @@ func (p ProviderMetadata) DiscoversModelsAtEndpoint() bool {
 func (p ProviderMetadata) Embedding() EmbeddingCapability { return p.embedding }
 
 func (profile ProviderProfile) configurationSatisfied(entry provider.Provider) bool {
+	return profile.missingConfiguration(entry) == nil
+}
+
+func (profile ProviderProfile) missingConfiguration(entry provider.Provider) error {
+	if _, configured := entry.BaseURL(); !configured && profile.Metadata.RequiresConfiguredEndpoint() {
+		return ErrProviderBaseURLRequired
+	}
 	if _, err := entry.KeyFor(profile.Implementation); err != nil {
-		return false
+		return ErrProviderUnconfigured
 	}
-	p := profile.Metadata
-	if p.RequiresAPIKey() {
-		if _, configured := entry.Credential(); !configured {
-			return false
-		}
+	if _, configured := entry.Credential(); !configured && profile.Metadata.RequiresAPIKey() {
+		return ErrProviderUnconfigured
 	}
-	if p.RequiresConfiguredEndpoint() {
-		if _, configured := entry.BaseURL(); !configured {
-			return false
-		}
-	}
-	return true
+	return nil
 }

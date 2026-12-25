@@ -83,47 +83,5 @@
       "modelProviders": "io.github.tangerg.flame/model-providers.generated.json",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
-  ],
-  "terminalViews": [
-    {
-      "id": "providers",
-      "title": "Model providers",
-      "list": {
-        "method": "providers.list",
-        "refresh": "models",
-        "rows": "/items",
-        "paging": {
-          "input": "/cursor",
-          "output": "/next"
-        },
-        "key": "/id",
-        "columns": [
-          {
-            "title": "Configured",
-            "field": "/configured"
-          },
-          {
-            "title": "Enabled",
-            "field": "/enabled"
-          },
-          {
-            "title": "Credential source",
-            "field": "/credentialSource"
-          },
-          {
-            "title": "Endpoint",
-            "field": "/baseUrl"
-          },
-          {
-            "title": "Endpoint policy",
-            "field": "/endpoint"
-          },
-          {
-            "title": "Embeddings",
-            "field": "/embeddingCapable"
-          }
-        ]
-      }
-    }
   ]
 }
