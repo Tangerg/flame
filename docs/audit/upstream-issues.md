@@ -184,3 +184,15 @@ belongs to the highlighted session.
 Remove `refreshRows` and its flag when `Refresh` keeps the cursor on its item. To
 check, write a reply to the second agent in the dashboard and rename the first
 one from another client.
+
+## Oolong accept key
+
+A `Completion` of Oolong UI v0.47.0 accepts only a candidate that the last
+written frame showed. A `Tab` read together with the last letter of the query,
+as happens when a slow SSH connection delivers several keys at once, is used up
+without effect. The text typed next continues the query, so `@arch`, `Tab`,
+`@app` ends as the word `@arch@app` with no file attached.
+
+Remove this entry when the key waits for the frame with the candidates. Write
+`@arch` and a tab to the terminal in one piece and check that the file is
+attached.
