@@ -5,7 +5,7 @@ import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/p
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
-import { useSessionEmpty } from "@/features/agent/public/sessionMaterial";
+import { useSessionContent } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
 import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
@@ -25,6 +25,7 @@ import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurfac
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionWelcome } from "@/features/shell/workbench/panel/SessionWelcome";
+import { TranscriptSkeleton } from "@/features/shell/workbench/panel/TranscriptSkeleton";
 import {
   TranscriptReadingSurface,
   pendingQuestionRequest,
@@ -84,11 +85,11 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const history = useHistoryLoading();
   const root = useCurrentRootMaterial();
   const goal = useActiveGoalMaterial().value?.current;
-  const emptySession = useSessionEmpty(sessionId);
+  const content = useSessionContent(sessionId);
   // A goal starts working without a message.
   const hasTranscript = rows.length > 0 || hasEarlier || root.status === "running";
-  // The first snapshot can still be in flight when a saved Session is selected.
-  const welcome = !hasTranscript && !goal && (!sessionId || emptySession);
+  const blank = !hasTranscript && !goal;
+  const welcome = blank && (!sessionId || content === "empty");
 
   const paneRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -335,6 +336,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
               />
             </ChatErrorBoundary>
           )}
+          {blank && sessionId && content === "loading" && <TranscriptSkeleton />}
           <SessionWelcome shown={welcome} />
         </TranscriptReadingSurface>
         <FloatingComposer

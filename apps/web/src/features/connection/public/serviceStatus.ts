@@ -40,6 +40,13 @@ export function useRuntimePresence(): RuntimePresence {
 export function useRuntimeCommandsAvailable(): boolean {
   return runtimeServiceAcceptsCommands(useRuntimeServiceStatus());
 }
+// Most gaps close by themselves before anyone has to hear of them.
+const WORTH_SAYING_MS = 800;
+
+/** The connection has been gone for long enough to say so. */
+export function useRuntimeAway(): boolean {
+  return useHeld(!useRuntimeCommandsAvailable(), WORTH_SAYING_MS);
+}
 export function runtimeCommandsAvailable(runtime: RuntimeAccess): boolean {
   return runtimeServiceAcceptsCommands(runtime.status.snapshot());
 }

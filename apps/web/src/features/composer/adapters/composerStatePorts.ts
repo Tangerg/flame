@@ -181,6 +181,8 @@ export function createComposer(
     getRecoveryDrafts: owner.getRecoveryDrafts,
     useInputDeliveryPending: () =>
       useComposerStore((state) => state.pendingInputDeliveries.has(state.composer.activeSessionId)),
+    takeBackSend: () => !disposed && useComposerStore.getState().takeBackSend(),
+    useSendHeld: () => useComposerStore((state) => state.heldDraft === state.composer.draft),
     moveDraft: (from, to) => {
       if (!disposed) useComposerStore.getState().moveDraft(from, to);
     },

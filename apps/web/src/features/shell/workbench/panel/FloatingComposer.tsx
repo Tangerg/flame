@@ -15,7 +15,7 @@ import { ComposerEnvironment } from "@/features/shell/workbench/panel/ComposerEn
 import { ConnectionRow } from "@/features/shell/workbench/panel/ConnectionRow";
 import { SessionProblemRow } from "@/features/shell/workbench/panel/SessionProblemRow";
 import { UnknownOutcomesRow } from "@/features/shell/workbench/panel/UnknownOutcomesRow";
-import { UnfinishedHistoryRows } from "@/features/composer/public/ui";
+import { UnansweredInputRows, UnfinishedHistoryRows } from "@/features/composer/public/ui";
 import { AgentComposerTray } from "@/ui/agent/index";
 import { space } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
@@ -131,6 +131,7 @@ function ComposerNotices({
         <UnknownOutcomesRow />
         <SessionProblemRow />
         <UnfinishedHistoryRows />
+        <UnansweredInputRows />
         <Slot name="composer.overlay.top" />
         {!waitingForInput && (
           <div ref={retainStatusFocus}>

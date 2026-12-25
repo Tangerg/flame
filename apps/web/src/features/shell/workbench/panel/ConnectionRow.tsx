@@ -1,9 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { Button, Spinner, vocab } from "@flame/ui";
+import { useMessageUnderWay } from "@/features/agent/public/input";
+import { useStopHeld } from "@/features/agent/public/run";
+import { useComposer } from "@/features/composer/public/composer";
 import { useRuntime } from "@/features/connection/public/runtime";
 import {
   runtimeRefusal,
-  useRuntimeCommandsAvailable,
+  useRuntimeAway,
   useRuntimeServiceStatus,
 } from "@/features/connection/public/serviceStatus";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
@@ -14,8 +17,6 @@ import { useHeld } from "@/lib/useHeld";
 import { AgentTrayNotice } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 
-// Most gaps close by themselves before anyone has to hear of them.
-const WORTH_SAYING_MS = 800;
 const WORTH_CHECKING_MS = 10_000;
 
 /** Says that the conversation waits for its Runtime. What it shows stays where it is. */
@@ -23,16 +24,23 @@ export function ConnectionRow() {
   const t = useT();
   const workspace = useWorkspace();
   const { endpoint } = useRuntime();
+  const sendHeld = useComposer().useSendHeld();
+  const underWay = useMessageUnderWay();
+  const stopHeld = useStopHeld();
+  const held = stopHeld
+    ? "runtime.connection.stopsLater"
+    : sendHeld || underWay
+      ? "runtime.connection.sendsLater"
+      : null;
   const refusal = runtimeRefusal(useRuntimeServiceStatus(), endpoint.hasRuntimeAccessToken());
-  const away = !useRuntimeCommandsAvailable();
-  const shown = useHeld(away, WORTH_SAYING_MS);
+  const away = useRuntimeAway();
   const lasting = useHeld(away, WORTH_CHECKING_MS);
   const outdated =
     refusal === "runtime.connection.incompatible" &&
     new URL(endpoint.currentRuntimeEndpoint()).origin === window.location.origin;
   return (
     <AgentTrayNotice
-      shown={shown}
+      shown={away}
       mark={
         refusal ? (
           <Icon name="alert" size="sm" className={stylex.props(vocab.hold).className} />
@@ -62,7 +70,9 @@ export function ConnectionRow() {
       }
     >
       {t(
-        refusal ?? (lasting ? "runtime.connection.unavailable" : "runtime.connection.reconnecting"),
+        refusal ??
+          held ??
+          (lasting ? "runtime.connection.unavailable" : "runtime.connection.reconnecting"),
       )}
     </AgentTrayNotice>
   );

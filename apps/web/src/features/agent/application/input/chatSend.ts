@@ -23,6 +23,16 @@ export function useSubmitChatInput(): SubmitChatInput {
   );
 }
 
+export function useMessageUnderWay(): boolean {
+  const { commands, view } = useAgentDependencies();
+  const sessionId = useActiveSessionId();
+  const resending = useSyncExternalStore(
+    commands.subscribe,
+    () => commands.resendingRunId(sessionId) !== null,
+  );
+  return view.useMessageUnderWay() || resending;
+}
+
 export function useAgentInputAvailability() {
   const { commands, view } = useAgentDependencies();
   const sessionId = useActiveSessionId();
@@ -32,5 +42,7 @@ export function useAgentInputAvailability() {
   return {
     allowed: sessionId ? !editing && target.kind !== "blocked" : !opening,
     reason: target.kind === "blocked" ? target.reason : undefined,
+    // The Session is still being read, or an earlier message is on its way out.
+    pending: Boolean(sessionId) && !editing && target.kind === "blocked" && !target.reason,
   };
 }

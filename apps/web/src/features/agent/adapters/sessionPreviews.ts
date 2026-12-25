@@ -78,8 +78,8 @@ function superseded(view: AgentSessionView, draft: SessionPreview): boolean {
   );
 }
 
-// Preview bytes belong to this watch only. Never persist them as transcript
-// items or send a tool's stdout through the assistant message renderer.
+// Never persist preview bytes as transcript items or send a tool's stdout
+// through the assistant message renderer.
 export function withSessionPreviews(view: AgentSessionView, previews: readonly SessionPreview[]) {
   if (!previews.length) return view;
   let tools: AgentSessionView["toolCalls"] | undefined;

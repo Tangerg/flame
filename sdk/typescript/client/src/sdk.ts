@@ -1,4 +1,5 @@
 import { componentCommands, componentStorage } from "./componentJournal";
+import { componentTransport } from "./componentTransport";
 import { contentClient } from "./content";
 import { createRpcClient } from "./client";
 import { createMethods, type Methods } from "./methods";
@@ -81,7 +82,7 @@ export async function connectComponentClient(
 ): Promise<ComponentClient> {
   let capabilities: ServerCapabilities | undefined;
   let contextDigest: string | undefined;
-  const client = createFlameClient(transport, {
+  const client = createFlameClient(componentTransport(transport), {
     capabilities: () => capabilities,
     mutationStorage:
       options.mutationStorage &&

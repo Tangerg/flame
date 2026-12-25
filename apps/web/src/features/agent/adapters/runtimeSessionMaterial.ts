@@ -8,6 +8,8 @@ import {
   type Item,
   type Run,
   type RunDetail,
+  type Started,
+  type Responded,
   type AnswerSet,
   type InputRecord,
   isErrorType,
@@ -21,8 +23,19 @@ import type {
 import type { AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { runtimeRun } from "./runtimeAgentFacts";
 import { loadMedia, pendingInput, resolveBody } from "./runtimeContent";
+import { acceptedOpening, type RuntimeRunOpenings } from "./runtimeRunOpenings";
 
 class ChangedView extends Error {}
+
+// The Session has moved on from the view whose details are being read.
+const OUTDATED = [
+  "request_closed",
+  "run_finished",
+  "cursor_expired",
+  "version_conflict",
+  "history_changed",
+  "not_found",
+] as const;
 
 function keyOf(view: SessionView): SessionKey {
   const { id: sessionId, historyId } = view.info.card.session;
@@ -289,13 +302,7 @@ export async function runtimeSessionMaterial(
     try {
       return await materialize(client, shared, view, pages, signal);
     } catch (error) {
-      if (
-        !(error instanceof ChangedView) &&
-        !isErrorType(error, "request_closed") &&
-        !isErrorType(error, "run_finished") &&
-        !isErrorType(error, "cursor_expired") &&
-        !isErrorType(error, "version_conflict")
-      )
+      if (!(error instanceof ChangedView) && !OUTDATED.some((type) => isErrorType(error, type)))
         throw error;
       const refreshed = await client.sessions.snapshot(
         { sessionId: keyOf(view).sessionId },
@@ -323,32 +330,33 @@ export function unresolvedOpening(
   command: RecoveredOpening,
   receipt: "notRecorded" | "unknown",
   sessionId: string,
+  openings: RuntimeRunOpenings,
   assertCurrent: () => void,
 ): AgentOpeningCommand {
+  const sent = openings.sent(command.idempotencyKey)?.input;
+  const input = command.operation === "start" ? pendingInput(command.params.input) : [];
   return {
     ...(command.operation === "start"
       ? {
           operation: "start" as const,
           options: command.params.options,
-          input: command.params.input,
+          input: sent ?? input,
         }
       : {
           operation: "respond" as const,
           runId: command.params.rootRunId,
-          input: command.params.input,
           answers: command.params.answers,
         }),
     idempotencyKey: command.idempotencyKey,
     receipt,
+    returnable: sent ?? input.filter(({ kind }) => kind === "text"),
     async retry() {
       assertCurrent();
-      const result = await command.retry();
-      return {
-        status: "accepted",
-        sessionId,
-        runId: "runId" in result ? result.runId : result.rootRunId,
-        userItemId: result.delivery?.userItemId,
-      };
+      const opening: Promise<Started | Responded> = command.retry();
+      return openings.follow(
+        command.idempotencyKey,
+        opening.then((result) => acceptedOpening(sessionId, result)),
+      );
     },
   };
 }

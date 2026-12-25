@@ -15,6 +15,7 @@ import {
   type SetStateAction,
 } from "react";
 import {
+  reconnectPause,
   RpcConnectionError,
   RpcStreamError,
   type FlameClient,
@@ -820,21 +821,6 @@ async function watchOnce(
   }
 }
 
-function pause(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done, { once: true });
-  });
-}
-
-const RETRY_BASE_MS = 250;
-const RETRY_CAP_MS = 2_000;
-
 // Follows something that never ends of itself until the signal aborts. A lost
 // connection is reported and made again; any other failure rejects. Say that the
 // connection is live whenever it delivers, so that the next loss is met at once.
@@ -858,10 +844,7 @@ export async function keepConnected(
     }
     if (signal.aborted) return;
     lost?.();
-    await pause(
-      Math.min(RETRY_BASE_MS * 2 ** failures++, RETRY_CAP_MS),
-      signal,
-    );
+    await reconnectPause(failures++, signal);
   }
 }
 

@@ -1,4 +1,8 @@
-import { selectInputTarget } from "../application/input/inputTarget";
+import {
+  selectInputTarget,
+  selectMessageUnderWay,
+  selectRunOpening,
+} from "../application/input/inputTarget";
 import { withSessionPreviews } from "./sessionPreviews";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -24,7 +28,8 @@ import {
 } from "@/features/agent/application/conversation/transcriptRows";
 import {
   type AgentProjectionMaterial,
-  type StopCurrentRootRunAction,
+  type AgentSessionActions,
+  type AgentSessionViewEntry,
 } from "@/features/agent/application/session/sessionAccess";
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
 import { type AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
@@ -93,15 +98,20 @@ export function createAgentViewSelectors(
     return useActiveAgentView(currentRootRunning);
   }
 
-  // A sent message belongs to no Run until the Runtime publishes the one it opens.
-  function runOpening(view: AgentSessionView): boolean {
-    return view.messages.some(
-      ({ role, runId, steer }) => role === "user" && runId === null && !steer,
-    );
+  function useActiveEntry(select: (entry: AgentSessionViewEntry) => boolean): boolean {
+    const sessionId = navigation.use((location) => location.session);
+    return useAgentStore((state) => {
+      const entry = state.sessions[sessionId];
+      return entry !== undefined && select(entry);
+    });
   }
 
   function useRunOpening(): boolean {
-    return useActiveAgentView(runOpening);
+    return useActiveEntry(selectRunOpening);
+  }
+
+  function useMessageUnderWay(): boolean {
+    return useActiveEntry(selectMessageUnderWay);
   }
 
   function subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void {
@@ -123,9 +133,9 @@ export function createAgentViewSelectors(
     );
   }
 
-  function useStopAction(): StopCurrentRootRunAction | null {
+  function useSessionActions(): AgentSessionActions | null {
     const sessionId = navigation.use((location) => location.session);
-    return useAgentStore((state) => state.sessions[sessionId]?.actions?.stop ?? null);
+    return useAgentStore((state) => state.sessions[sessionId]?.actions ?? null);
   }
 
   function useInputTarget() {
@@ -212,9 +222,10 @@ export function createAgentViewSelectors(
     useOpenSet: () => useActiveAgentView((view) => view.openSet),
     useCurrentRootRunning,
     useRunOpening,
+    useMessageUnderWay,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
-    useStopAction,
+    useSessionActions,
     useInputTarget,
     useRootNarrativeMessages,
     useUnknownOutcomes,

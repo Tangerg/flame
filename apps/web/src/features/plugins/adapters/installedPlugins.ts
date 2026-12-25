@@ -5,7 +5,7 @@ import { type FlameClient } from "@flame/runtime-client";
 import { type WorkbenchContext } from "@flame/component-sdk";
 import { type PluginContext } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
-import { type RuntimeStream, followRuntime } from "@/features/connection/public/services";
+import { type RuntimeStream } from "@/features/connection/public/services";
 import { registerPackageContributions } from "@/features/plugins/contributions";
 import {
   ComponentModules,
@@ -45,10 +45,7 @@ export function createInstalledPlugins(
     start(ctx: Pick<PluginContext<{}>, "contributions" | "lifetime">, runtime: RuntimeStream) {
       if (disposal) throw new Error("Installed plugins are disposed");
       if (withdraw) throw new Error("Installed plugins are already started");
-      modules.observeHost(runtime.connectionGeneration());
-      ctx.lifetime.defer(
-        followRuntime(runtime, runtime.connectionGeneration, (host) => modules.observeHost(host)),
-      );
+      ctx.lifetime.defer(modules.follow(runtime));
       withdraw = observe(
         ctx.lifetime,
         { get: runtime.process, subscribe: runtime.subscribeConnection },

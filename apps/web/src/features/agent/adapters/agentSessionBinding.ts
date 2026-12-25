@@ -1,15 +1,14 @@
 import { recordSessionEvent } from "@/lib/metrics";
-import { settleBeforeAbort } from "@/lib/asyncOwnership";
 
 import { SessionPreviews } from "./sessionPreviews";
-import type { SessionView, Started, RespondRunRequest } from "@flame/runtime-client";
+import type { SessionView, RespondRunRequest } from "@flame/runtime-client";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import type { AgentSessionActions } from "@/features/agent/application/session/sessionAccess";
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
 import { type FlameClient } from "@flame/runtime-client";
 import { t } from "@/lib/i18n/index";
-import { type RuntimeRunOpenings, type RunStartRecovery } from "./runtimeRunOpenings";
+import { type RuntimeRunOpenings, type SentOpening } from "./runtimeRunOpenings";
 import {
   applySessionChange,
   isErrorType,
@@ -20,17 +19,16 @@ import {
 import {
   settleAgentInput,
   type AgentInputSettlement,
-  type AgentOpeningAcceptance,
 } from "@/features/agent/application/input/inputSubmission";
 import { replaceCachedRead } from "@/lib/queryClient";
-import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
 import { createOptimisticUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
+import { openingMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import { createRunOpeningController } from "@/features/agent/adapters/runOpeningController";
 import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem";
+import { type AgentProblem } from "@/features/agent/public/sessionView";
 import { createSessionProjectionSynchronization } from "@/features/agent/application/session/sessionProjectionSynchronization";
-import { createRunCancellationController } from "@/features/agent/adapters/runCancellationController";
 import { isRuntimeAuthenticationFailure } from "@/features/connection/public/serviceStatus";
 
 export interface AgentSessionDependencies {
@@ -156,10 +154,9 @@ export function bindAgentSession(
       due = performance.now() + previewInterval;
       store().setPreviews(sessionId, previews.snapshot());
     };
+    // A watch first repeats what is already written. It replaces the last one's text as a whole.
     const schedulePreview = () => {
-      const delay = due - performance.now();
-      if (delay <= 0) publishPreviews();
-      else pending ??= setTimeout(publishPreviews, delay);
+      pending ??= setTimeout(publishPreviews, Math.max(0, due - performance.now()));
     };
     signal.addEventListener("abort", () => clearTimeout(pending), { once: true });
     try {
@@ -168,6 +165,7 @@ export function bindAgentSession(
       if (watch.result.kind !== "snapshot") throw new Error("missing initial session snapshot");
       observed = watch.result.view;
       const initial = project();
+      void initial.then((committed) => committed && schedulePreview());
       let projecting = initial;
       void (async () => {
         for await (const event of watch.events) {
@@ -226,39 +224,43 @@ export function bindAgentSession(
   // Each watch publishes one set of actions after its first committed view.
   // A callback retained by a previous window or connection cannot act on the next one.
   function createActions(signal: AbortSignal): AgentSessionActions {
+    const showStartError = (error: AgentProblem) => {
+      store().setCommandError(sessionId, error);
+      // Nothing announces a folder that is gone, so every list still offers it.
+      if (error.code === "workspace_unavailable") void replaceCachedRead();
+    };
     const runOpening = createRunOpeningController({
       sessionId,
       isCanceled: () => signal.aborted,
       onBegin: () => store().setCommandError(sessionId, null),
-      setStartError: (error) => {
-        store().setCommandError(sessionId, error);
-        // Nothing announces a folder that is gone, so every list still offers it.
-        if (error.code === "workspace_unavailable") void replaceCachedRead();
-      },
+      setStartError: showStartError,
       onRejected: () => {
         void refresh();
       },
     });
-    const acceptance = ({
-      runId,
-      userItemId,
-      sessionId: target,
-    }: Started): AgentOpeningAcceptance => {
-      if (target !== sessionId) throw new Error("run accepted for another session");
-      return { status: "accepted", sessionId, runId, userItemId };
-    };
-    // A fresh receipt does not supersede the ordered watch. Reconcile only if
-    // its change raced the local message identity update, or the receipt was
-    // recovered from an earlier connection which need not emit a new change.
-    const afterAdmission = async ({ runId }: { runId: string }) => {
-      if (
-        observed?.info.current.active?.id === runId ||
-        observed?.info.current.latest?.id === runId
-      )
-        await project();
-    };
+    // The watch publishes what a new receipt opened. One recovered from an earlier connection need
+    // not emit a change.
     const afterRecovery = async () => {
       await refresh();
+    };
+    const openingAccepted = (idempotencyKey: string, userItemId?: string) => {
+      store().withdrawOpeningCommand(sessionId, idempotencyKey);
+      if (userItemId)
+        store().reconcileMessageIdentity(sessionId, openingMessageId(idempotencyKey), userItemId);
+    };
+
+    // The row of a sent message follows its answer, which may come over a later connection.
+    const followSentMessage = (rowId: string, { idempotencyKey, answered }: SentOpening) => {
+      const sentId = openingMessageId(idempotencyKey);
+      store().reconcileMessageIdentity(sessionId, rowId, sentId);
+      void answered.then(
+        ({ userItemId }) => openingAccepted(idempotencyKey, userItemId),
+        (error: unknown) => {
+          store().dropMessage(sessionId, sentId);
+          const problem = signal.aborted ? agentProblemFromRpcFailure(error) : undefined;
+          if (problem) showStartError(problem);
+        },
+      );
     };
 
     const send: AgentSessionActions["send"] = (input, rowKey) => {
@@ -271,40 +273,37 @@ export function bindAgentSession(
         historyId: selected.historyId,
         condition: selected.condition,
       };
-      const optimistic = createOptimisticUserMessage(input, rowKey);
-      store().appendLocalMessage(sessionId, optimistic);
-      let original: RunStartRecovery | undefined;
-      const opening = runOpening.begin(
-        () =>
-          runOpenings.start(target, input, (command) => {
-            original = command;
-          }),
-        {
-          onResult: (opening) =>
-            store().reconcileMessageIdentity(sessionId, optimistic.id, opening.userItemId),
-          releaseProvisional: () => store().dropMessage(sessionId, optimistic.id),
-          observe: afterAdmission,
-        },
+      const row = createOptimisticUserMessage(input, rowKey);
+      store().appendLocalMessage(sessionId, row);
+      let sent: SentOpening | undefined;
+      const opening = runOpening.begin(() =>
+        runOpenings.start(target, input, (command) => {
+          sent = command;
+          followSentMessage(row.id, command);
+        }),
       );
-      return settleAgentInput(opening.then(acceptance), {
-        key: () => original?.idempotencyKey,
+      const settlement = settleAgentInput(opening, {
+        sent: () => sent,
         isUnknown: (error) => agentAccess.runtime.isInputReceiptUnknown(error),
         recover: () => {
-          if (!original) throw new Error("input command omitted its original handle");
-          return recoverStart(original);
+          if (!sent) throw new Error("input command omitted its original handle");
+          return recoverStart(sent);
         },
       });
+      // What never left this window has no answer to wait for.
+      void settlement.catch(() => store().dropMessage(sessionId, row.id));
+      return settlement;
     };
 
-    function recoverStart(original: RunStartRecovery): Promise<AgentInputSettlement> {
-      if (signal.aborted || runOpening.isStarting())
+    function recoverStart(original: SentOpening): Promise<AgentInputSettlement> {
+      if (runOpening.isStarting())
         throw new Error("session is not ready to recover the original input");
-      const opening = runOpening.begin(original.retry, {
-        onResult: () => store().projectOpeningAccepted(sessionId, original.idempotencyKey),
-        observe: afterRecovery,
-      });
-      return settleAgentInput(opening.then(acceptance), {
-        key: () => original.idempotencyKey,
+      // Once this window is gone, what the answer changes is for the next one to show.
+      const opening = signal.aborted
+        ? original.retry()
+        : runOpening.begin(original.retry, { observe: afterRecovery });
+      return settleAgentInput(opening, {
+        sent: () => original,
         isUnknown: (error) => agentAccess.runtime.isInputReceiptUnknown(error),
         recover: () => recoverStart(original),
       });
@@ -329,98 +328,26 @@ export function bindAgentSession(
       runOpening.begin(() => runOpenings.respond(request), {
         onResult: onSettled,
         releaseProvisional: onStartError,
-        observe: afterAdmission,
       });
       return true;
-    };
-
-    let generationClient: ReturnType<typeof client> | null = null;
-    const admittedClient = () => (generationClient ??= client());
-    const boundRun = (runId: string, historyId: string) => {
-      const view = store().sessions[sessionId]?.view;
-      return view?.historyId === historyId ? view.runsById.get(runId) : undefined;
-    };
-    const cancellation = createRunCancellationController({
-      capture: (runId) => {
-        if (signal.aborted) return null;
-        const view = store().sessions[sessionId]?.view;
-        const run = view?.runsById.get(runId);
-        const action = run?.actions.cancel;
-        if (
-          !view?.historyId ||
-          !run ||
-          run.stopping ||
-          run.status === "finished" ||
-          !action?.allowed ||
-          !action.condition
-        )
-          return null;
-        return { runId, historyId: view.historyId, condition: action.condition.token };
-      },
-      execute: async ({ runId, historyId, condition }) => {
-        const receipt = await admittedClient().runs.cancel({
-          sessionId,
-          historyId,
-          runId,
-          condition,
-        });
-        if (receipt.runId !== runId) throw new Error("runtime canceled a different run");
-
-        // The receipt can lead or trail the watch. Keep the button pending
-        // until the bound view takes over, without superseding its detail read.
-        const awaitingStop = () => {
-          const run = boundRun(runId, historyId);
-          return run !== undefined && !run.stopping && run.status !== "finished";
-        };
-        if (signal.aborted || !awaitingStop()) return;
-        const observedStop = Promise.withResolvers<void>();
-        const unsubscribe = projection.store.subscribe(() => {
-          if (!awaitingStop()) observedStop.resolve();
-        });
-        try {
-          await settleBeforeAbort(observedStop.promise, signal);
-        } finally {
-          unsubscribe();
-        }
-      },
-      revalidateTerminal: async ({ runId, historyId }) => {
-        const finished = () => boundRun(runId, historyId)?.status === "finished";
-        return finished() || ((await refresh()) && finished());
-      },
-      onSynchronizationFailed: reportSynchronizationFailure,
-      onFailure: (runId, error) => {
-        console.error("[agent] run cancellation failed:", sessionId, runId, error);
-        const problem = agentProblemFromRpcFailure(error);
-        if (problem) store().setCommandError(sessionId, problem);
-      },
-    });
-
-    const stop = (): boolean => {
-      if (signal.aborted) return false;
-      const view = store().sessions[sessionId]?.view;
-      const root = view ? selectCurrentRootRun(view) : null;
-      return root !== null && root.status !== "finished" && cancellation.cancel(root.id);
     };
 
     const retryOpening: AgentSessionActions["retryOpening"] = (command) => {
       if (signal.aborted || runOpening.isStarting()) return null;
       if (!store().sessions[sessionId]?.openingCommands.includes(command)) return null;
+      store().withdrawOpeningCommand(sessionId, command.idempotencyKey);
       const opening = runOpening.begin(command.retry, {
-        onResult: () => store().projectOpeningAccepted(sessionId, command.idempotencyKey),
+        onResult: (accepted) => openingAccepted(command.idempotencyKey, accepted.userItemId),
         observe: afterRecovery,
       });
-      void opening.catch(() => {});
+      void opening.catch((error: unknown) => {
+        if (!agentAccess.runtime.isInputReceiptUnknown(error))
+          store().dropMessage(sessionId, openingMessageId(command.idempotencyKey));
+      });
       return opening;
     };
-    signal.addEventListener(
-      "abort",
-      () => {
-        runOpening.retire();
-        cancellation.retire();
-      },
-      { once: true },
-    );
-    return { send, stop, respond, retryOpening, cancellation };
+    signal.addEventListener("abort", () => runOpening.retire(), { once: true });
+    return { send, respond, retryOpening };
   }
 
   store().setSynchronize(sessionId, (ownership) => {

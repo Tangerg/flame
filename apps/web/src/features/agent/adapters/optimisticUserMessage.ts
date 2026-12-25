@@ -1,6 +1,10 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { type Message } from "@/features/agent/public/sessionView";
-import { OPTIMISTIC_USER_MESSAGE_PREFIX } from "@/features/agent/application/view/optimisticMessageIdentity";
+import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
+import {
+  OPTIMISTIC_USER_MESSAGE_PREFIX,
+  openingMessageId,
+} from "@/features/agent/application/view/optimisticMessageIdentity";
+import { type AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
 import { ExactSequence } from "@/foundation/exactSequence";
 const optimisticMessageIds = new ExactSequence();
 
@@ -20,4 +24,18 @@ export function localUserMessage(messageId: string, input: DraftPart[]): Message
     createdAt: new Date().toISOString(),
     blocks: input.map((part) => (part.kind === "text" ? { ...part, status: "complete" } : part)),
   };
+}
+
+/** A message no one has answered for belongs to the conversation, whichever window it left. */
+export function withUnansweredMessages(
+  view: AgentSessionView,
+  commands: readonly AgentOpeningCommand[],
+): AgentSessionView {
+  const missing = commands.flatMap((command) => {
+    const id = openingMessageId(command.idempotencyKey);
+    return command.operation !== "start" || view.messages.some((message) => message.id === id)
+      ? []
+      : [{ ...localUserMessage(id, command.input), createdAt: undefined }];
+  });
+  return missing.length ? { ...view, messages: [...view.messages, ...missing] } : view;
 }

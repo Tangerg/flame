@@ -4,6 +4,7 @@ import {
   isErrorType,
   mutationSettlementIsUnknown,
   RpcError,
+  RpcTransportError,
   type FlameClient,
   type SessionView,
   readTaskCatalog,
@@ -182,20 +183,34 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       );
       const unresolvedOpenings: AgentOpeningCommand[] = [];
       const retiredSteers: AgentSteerInput[] = [];
+      const recordedSteers: NonNullable<typeof material.recordedSteers> = [];
       const unresolvedSteers: AgentUnresolvedSteer[] = [];
       const acknowledge: Array<() => void> = [];
       for (const command of commands) {
         const { observation } = command;
         if (observation.type === "recorded") {
           acknowledge.push(observation.acknowledge);
-          if (command.operation === "steer" && observation.expired) {
-            const id = observation.receipt.refs.find((ref) => ref.type === "Item")?.id;
-            if (!id) throw new Error("steer receipt omitted the input item");
-            retiredSteers.push({
-              runId: command.params.rootRunId,
-              userItemId: id,
-              input: pendingInput(command.params.input),
-            });
+          const recorded = (type: string) =>
+            observation.receipt.refs.find((ref) => ref.type === type)?.id;
+          const { idempotencyKey } = command;
+          const userItemId = recorded("Item");
+          if (command.operation === "steer") {
+            if (!userItemId) throw new Error("steer receipt omitted the input item");
+            const { rootRunId: runId, input } = command.params;
+            if (observation.expired)
+              retiredSteers.push({ runId, userItemId, input: pendingInput(input) });
+            else recordedSteers.push({ idempotencyKey, userItemId });
+          } else {
+            const runId = recorded("Run");
+            if (!runId) throw new Error("opening receipt omitted its Run");
+            acknowledge.push(() =>
+              this.runOpenings.accepted(idempotencyKey, {
+                status: "accepted",
+                sessionId,
+                runId,
+                userItemId,
+              }),
+            );
           }
         } else if (command.operation === "steer") {
           if (observation.type === "unknown")
@@ -203,13 +218,14 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
           unresolvedSteers.push(unresolvedSteer(command));
         } else {
           unresolvedOpenings.push(
-            unresolvedOpening(command, observation.type, sessionId, () =>
+            unresolvedOpening(command, observation.type, sessionId, this.runOpenings, () =>
               commandOwner.assertCurrent(),
             ),
           );
         }
       }
       material.retiredSteers = retiredSteers;
+      material.recordedSteers = recordedSteers;
       material.unresolvedSteers = unresolvedSteers;
       material.unresolvedOpenings = unresolvedOpenings;
       if (acknowledge.length)
@@ -373,6 +389,10 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     };
   }
 
+  resumeOpenings() {
+    return this.runOpenings.resume();
+  }
+
   async prepareSteer(
     sessionId: string,
     historyId: string,
@@ -387,7 +407,9 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   }
 
   isInputReceiptUnknown(error: unknown): boolean {
-    return !(error instanceof RpcError) || mutationSettlementIsUnknown(error);
+    // The Runtime can turn a command away before it reads it, in the reply to the request itself.
+    const replied = error instanceof RpcError || error instanceof RpcTransportError;
+    return !replied || mutationSettlementIsUnknown(error);
   }
 
   previewAnswer(
@@ -409,6 +431,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     const predecessor = this.#sessionMutations;
     this.#sessionMutations = createMutationSettler();
     predecessor.dispose();
+    this.runOpenings.forget();
   }
 
   dispose(): void {

@@ -42,6 +42,7 @@ export type { StreamingResult } from "./stream";
 export { applySessionChange } from "./stream";
 export type { RunCommandRecovery } from "./runCommands";
 export { createFlameClient, connectComponentClient } from "./sdk";
+export { reconnectPause } from "./componentTransport";
 export type { FlameClient, FlameClientOptions, ComponentClient } from "./sdk";
 export { componentRuntime, fileComponentRuntime } from "./componentRuntime";
 export type {

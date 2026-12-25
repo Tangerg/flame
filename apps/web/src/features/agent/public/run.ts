@@ -6,6 +6,7 @@ export {
   useIsRunOpening,
   useRunCancellationPending,
   useStopCurrentRootRun,
+  useStopHeld,
 } from "@/features/agent/application/run/runReadModel";
 export { CurrentRootMaterial } from "@/features/agent/application/run/runReadModel";
 export {

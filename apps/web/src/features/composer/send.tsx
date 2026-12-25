@@ -21,7 +21,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { captureComposerFocus, focusComposer } from "@/features/composer/public/focus";
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
-import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import {
   useActiveSessionId,
   useDraftOpening,
@@ -33,24 +33,23 @@ function SendButton() {
 
   const t = useT();
   const hasInput = composerAccess.useHasInput();
-  const attachmentsReady = composerAccess.useAttachmentsReady();
-  const readingImages = composerAccess.useReadingImages();
+  const held = composerAccess.useSendHeld();
   const submit = useSubmitComposer();
   const deliveryPending = composerAccess.useInputDeliveryPending();
   const stop = useStopCurrentRootRun();
   const root = useCurrentRootMaterial();
-  const opening = useIsRunOpening();
+  const away = useRuntimeAway();
+  // Out of reach there is nothing to stop, and the next message can already be sent off.
+  const opening = useIsRunOpening() && !away;
   const stopping = useRunCancellationPending(root.runId);
-  const runtimeAvailable = useRuntimeCommandsAvailable();
   const activeSessionId = useActiveSessionId();
   const place = useDraftPlace();
   const openingDraft = useDraftOpening() && !activeSessionId;
-  const { agentCanSend, warningId } = use(ComposerCapabilities);
+  const { readiness, warningId } = use(ComposerCapabilities);
   const bindings = useExtensionPoint(COMPOSER_KEY_BINDING);
-  const canSend =
-    runtimeAvailable && attachmentsReady && !deliveryPending && !warningId && agentCanSend;
+  const canSend = readiness !== "refused";
   const needsFolder = !activeSessionId && hasInput && place !== null && !place.folder;
-  const sending = deliveryPending || readingImages || openingDraft;
+  const sending = deliveryPending || held || openingDraft;
 
   const { glyphSwapTransition } = useMotion();
   const releaseAction = useCallback(
@@ -66,7 +65,7 @@ function SendButton() {
   const showStop = opening || root.running || root.status === "waiting" || stopping;
   const steering = root.running && hasInput;
   const sendEnabled = canSend && hasInput;
-  const disabled = showStop ? !opening && (!stop || !runtimeAvailable || stopping) : !sendEnabled;
+  const disabled = showStop ? !opening && (!stop || stopping) : !sendEnabled;
   const shortcut = bindings.find(
     (binding) =>
       binding.handler &&

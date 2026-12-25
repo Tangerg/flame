@@ -47,16 +47,19 @@ export interface AgentSessionMaterialRead {
   projectAssociatedSharedMaterial(shared: Record<string, unknown>): Record<string, unknown>;
   acknowledgeRecoveredCommands?: () => void;
   retiredSteers?: AgentSteerInput[];
+  recordedSteers?: Array<{ idempotencyKey: string; userItemId: string }>;
   unresolvedSteers?: AgentUnresolvedSteer[];
   unresolvedOpenings?: AgentOpeningCommand[];
 }
 
 export type AgentOpeningCommand = (
-  | { operation: "start"; input: InputBlock[]; options?: RunOptions }
-  | { operation: "respond"; runId: string; input?: InputBlock[]; answers: Answer[] }
+  | { operation: "start"; input: DraftPart[]; options?: RunOptions }
+  | { operation: "respond"; runId: string; answers: Answer[] }
 ) & {
   idempotencyKey: string;
   receipt: "notRecorded" | "unknown";
+  /** What can go back into the Composer. An earlier window left no more than its text. */
+  returnable: DraftPart[];
   retry(): Promise<AgentOpeningAcceptance>;
 };
 
@@ -144,6 +147,8 @@ export interface AgentRuntimeGateway {
     scope: RollbackScope;
     handoff: boolean;
   }): Promise<RecoveredOpening | null>;
+  /** Asks a new connection about every opening the last one left without an answer. */
+  resumeOpenings(): Array<{ sessionId: string; opening: Promise<unknown> }>;
   prepareSteer(
     sessionId: string,
     historyId: string,

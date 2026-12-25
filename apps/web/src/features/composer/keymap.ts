@@ -20,7 +20,6 @@ export const composerKeymap = (
     setup(ctx) {
       for (const binding of composerKeyBindings({
         send: ({ submit }) => {
-          if (!runtimeCommandsAvailable(runtimeAccess)) return true;
           submit();
           return true;
         },
@@ -28,7 +27,7 @@ export const composerKeymap = (
           runtimeCommandsAvailable(runtimeAccess)
             ? agentAccess.submitPendingApproval("deny")
             : true,
-        stopRun: () => runtimeCommandsAvailable(runtimeAccess) && agentAccess.stopCurrentRootRun(),
+        stopRun: () => composerAccess.takeBackSend() || agentAccess.stopCurrentRootRun(),
         historyPrevious: () => recallPreviousComposerHistory(composerAccess),
         historyNext: () => recallNextComposerHistory(composerAccess),
       })) {

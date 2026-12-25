@@ -3,10 +3,10 @@ import { selectCurrentRootRun } from "@/features/agent/application/view/runTree"
 
 export function stopCurrentRootRun(agentAccess: AgentDependencies): boolean {
   const sessionId = agentAccess.state.getActiveSessionId();
-  const entry = agentAccess.view.getSession(sessionId);
+  const view = agentAccess.view.getSession(sessionId)?.view;
+  const root = view && selectCurrentRootRun(view);
   // Escape retains its existing scope even when a waiting turn can be stopped explicitly.
-  if (!entry?.actions || selectCurrentRootRun(entry.view)?.status !== "running") return false;
-  return entry.actions.stop();
+  return root?.status === "running" && cancelSessionRun(agentAccess, { sessionId, runId: root.id });
 }
 
 interface RunCommandTarget {
@@ -15,13 +15,12 @@ interface RunCommandTarget {
 }
 
 export function cancelSessionRun(
-  agentAccess: AgentDependencies,
+  { stops, view }: AgentDependencies,
   { sessionId, runId }: RunCommandTarget,
 ): boolean {
-  const entry = agentAccess.view.getSession(sessionId);
-  const run = entry?.view.runsById.get(runId);
-  if (!entry?.actions || !run || run.sessionId !== sessionId || run.status === "finished") {
+  const session = view.getSession(sessionId)?.view;
+  const run = session?.runsById.get(runId);
+  if (!session?.historyId || run?.sessionId !== sessionId || !run.actions.cancel.allowed)
     return false;
-  }
-  return entry.actions.cancellation.cancel(run.id);
+  return stops.request({ sessionId, historyId: session.historyId, runId });
 }

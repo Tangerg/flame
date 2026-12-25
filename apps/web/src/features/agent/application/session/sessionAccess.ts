@@ -79,20 +79,12 @@ export interface AgentSessionStatePort {
   ): void;
 }
 
-export type StopCurrentRootRunAction = () => boolean;
-
 export type SessionProjectionSynchronizationOwnership =
   "after-live" | "replace-live" | "retire-live" | "replace-server";
 
 export type SynchronizeSessionAction = (
   ownership: SessionProjectionSynchronizationOwnership,
 ) => Promise<boolean>;
-
-export interface RunCancellationAccess {
-  cancel(runId: string): boolean;
-  isPending(runId: string): boolean;
-  subscribe(listener: () => void): () => void;
-}
 
 /** A message sent again names the row it was drawn in, and stays there. */
 export type SendAgentInputAction = (
@@ -112,10 +104,8 @@ export type RespondAction = (
 
 export interface AgentSessionActions {
   readonly send: SendAgentInputAction;
-  readonly stop: StopCurrentRootRunAction;
   readonly respond: RespondAction;
   readonly retryOpening: RetryOpeningAction;
-  readonly cancellation: RunCancellationAccess;
 }
 
 export interface AgentSessionViewEntry {
@@ -128,13 +118,15 @@ export interface AgentSessionViewEntry {
   openingCommands: readonly AgentOpeningCommand[];
 }
 
-export function isEmptySession(entry: AgentSessionViewEntry | undefined): boolean {
-  return (
-    entry?.hasAuthoritativeSnapshot === true &&
+export type SessionContent = "loading" | "empty" | "present";
+
+export function sessionContent(entry: AgentSessionViewEntry | undefined): SessionContent {
+  if (!entry?.hasAuthoritativeSnapshot) return "loading";
+  const empty =
     entry.openingCommands.length === 0 &&
     entry.view.messages.length === 0 &&
-    entry.view.runsById.size === 0
-  );
+    entry.view.runsById.size === 0;
+  return empty ? "empty" : "present";
 }
 
 export interface AgentViewRefreshToken {
@@ -142,6 +134,9 @@ export interface AgentViewRefreshToken {
   readonly requestSequence: bigint;
   readonly viewRevision: bigint;
 }
+
+/** A read is outdated when the window has changed the view since it began, by a sent message say. */
+export type AgentViewCommit = "committed" | "outdated" | "superseded";
 
 export interface AgentHistoryAnchor {
   beforeItems: string;
@@ -158,24 +153,24 @@ export interface AgentSessionViewPort {
   useCurrentRootRun(): AgentRunView | null;
   useToolCalls(): AgentSessionView["toolCalls"];
   useActiveRun(runId: string | null): AgentRunView | null;
-  useRunCancellationPending(runId: string | null): boolean;
   usePlan(): AgentSessionView["plan"];
   useOpenSet(): AgentSessionView["openSet"];
   useCurrentRootRunning(): boolean;
   useRunOpening(): boolean;
+  useMessageUnderWay(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;
   useHasPrecedingRootRun(runId: string | null): boolean;
   useRootNarrativeMessages(): Message[];
   useUnknownOutcomes(): readonly UnknownOutcome[];
   useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];
-  useSessionEmpty(sessionId: string): boolean;
+  useSessionContent(sessionId: string): SessionContent;
   useHistoryId(): string | null;
   useEarlierHistoryCursor(): string | null;
   useProblem(): DisplayedSessionProblem | null;
   useOpeningCommands(): readonly AgentOpeningCommand[];
   useSharedMaterial<T = unknown>(path?: string): AgentProjectionMaterial<T>;
-  useStopAction(): StopCurrentRootRunAction | null;
+  useSessionActions(): AgentSessionActions | null;
   useInputTarget(): InputTarget;
   getCurrentView(): AgentSessionView;
   getSessions(): Record<string, AgentSessionViewEntry>;
@@ -206,7 +201,7 @@ export interface AgentSessionViewPort {
     token: AgentViewRefreshToken,
     view: AgentSessionView,
     openingCommands?: readonly AgentOpeningCommand[],
-  ): boolean;
+  ): AgentViewCommit;
   retireProjectionGeneration(sessionIds: readonly string[]): void;
   replaceServerScope(sessionIds: readonly string[]): void;
   dismissProblem(target: DisplayedSessionProblem): void;

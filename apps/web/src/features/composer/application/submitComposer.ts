@@ -9,13 +9,19 @@ import { reportPluginError } from "@/extensions/errors";
 import { type WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
 import { t } from "@/lib/i18n/index";
 
+export type SendReadiness = "ready" | "waiting" | "refused";
+
 interface SubmitDeps {
   agent: Pick<AgentAccess, "getDraftPlace" | "startDraft" | "openDraft">;
-  composer: Pick<ComposerAccess, "captureSubmission" | "captureFocus" | "moveDraft">;
+  composer: Pick<
+    ComposerAccess,
+    "captureSubmission" | "captureFocus" | "captureDraftRecovery" | "takeBackSend" | "moveDraft"
+  >;
   directory: Pick<WorkingDirectoryAccess, "choose">;
   sendInput: SubmitChatInput;
   rejectsImages: boolean;
-  canSend: () => boolean;
+  /** Whether the message can go out, only has to wait for something still on its way, or cannot. */
+  readiness: () => SendReadiness;
 }
 
 interface CapturedCommand {
@@ -57,8 +63,8 @@ function runCommand(
 }
 
 async function deliver(
+  { composer, sendInput }: Pick<SubmitDeps, "composer" | "sendInput">,
   submission: ComposerSubmission,
-  sendInput: SubmitChatInput,
   restoreFocus: () => void,
 ): Promise<void> {
   const delivery = submission.draft.attachmentsReady && submission.claimInputDelivery();
@@ -70,8 +76,12 @@ async function deliver(
       return;
     }
     delivery.detachDraft();
-    await pending;
+    const settlement = await pending;
     delivery.settle("consume");
+    if (settlement.status === "unknown") {
+      const restore = composer.captureDraftRecovery(submission.sessionId);
+      void settlement.answered.catch(() => restore(submission.draft.toInput()));
+    }
   } catch {
     // The transcript shows the failure.
     delivery.settle("restore");
@@ -80,18 +90,21 @@ async function deliver(
 }
 
 export function submitComposer(deps: SubmitDeps): void {
-  const { agent, composer, directory, sendInput, rejectsImages, canSend } = deps;
+  const { agent, composer, directory, rejectsImages, readiness } = deps;
   const submission = composer.captureSubmission();
   const { draft, sessionId, model } = submission;
-  if (!draft.attachmentsReady || !draft.hasInput || (rejectsImages && draft.hasImages)) return;
+  if (!draft.hasInput || (rejectsImages && draft.hasImages)) return;
   const command = capturedCommand(submission);
-  if (command && (sessionId || !command.startsWork)) {
+  if (command && draft.attachmentsReady && (sessionId || !command.startsWork)) {
     runCommand(command, submission, composer.captureFocus());
     return;
   }
-  if (!canSend()) return;
+  const ready = readiness();
+  if (ready === "waiting") submission.hold();
+  else composer.takeBackSend();
+  if (ready !== "ready") return;
   if (sessionId) {
-    void deliver(submission, sendInput, composer.captureFocus());
+    void deliver(deps, submission, composer.captureFocus());
     return;
   }
   const { folder, projectId } = agent.getDraftPlace() ?? {};
@@ -105,16 +118,20 @@ export function submitComposer(deps: SubmitDeps): void {
     });
     return;
   }
-  void agent.openDraft({ workspaceId: folder.workspaceId, projectId, model }, (opened) => {
-    composer.moveDraft(sessionId, opened.sessionId);
-    const moved = composer.captureSubmission(opened.sessionId);
-    if (!moved.draft.hasInput) return false;
-    const shown = opened.show();
-    const restoreFocus = shown ? composer.captureFocus() : () => undefined;
-    const start = capturedCommand(moved);
-    // A command acts on the conversation on the page. Out of sight, its text waits in the Session.
-    if (!start) void deliver(moved, sendInput, restoreFocus);
-    else if (shown) runCommand(start, moved, restoreFocus);
-    return true;
-  });
+  void agent
+    .openDraft({ workspaceId: folder.workspaceId, projectId, model }, (opened) => {
+      composer.moveDraft(sessionId, opened.sessionId);
+      const moved = composer.captureSubmission(opened.sessionId);
+      if (!moved.draft.hasInput) return false;
+      const shown = opened.show();
+      const restoreFocus = shown ? composer.captureFocus() : () => undefined;
+      const start = capturedCommand(moved);
+      // A command acts on the conversation on the page. Out of sight, its text waits in the Session.
+      if (!start) void deliver(deps, moved, restoreFocus);
+      else if (shown) runCommand(start, moved, restoreFocus);
+      return true;
+    })
+    .then((outcome) => {
+      if (outcome === "interrupted") submission.hold();
+    });
 }

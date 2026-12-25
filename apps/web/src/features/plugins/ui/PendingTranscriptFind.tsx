@@ -9,7 +9,7 @@ import { useEffectiveCommands } from "@/features/command/public/shortcutOverride
 import { clientCommandId } from "@/features/plugins/adapters/clientCommands";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useActiveSessionId } from "@/features/agent/public/session";
-import { useSessionEmpty } from "@/features/agent/public/sessionMaterial";
+import { useSessionContent } from "@/features/agent/public/sessionMaterial";
 
 const FIND = "Mod+F";
 
@@ -20,7 +20,7 @@ export function PendingTranscriptFind() {
 }
 
 function FindOnRegistration({ sessionId }: { sessionId: string }) {
-  const empty = useSessionEmpty(sessionId);
+  const empty = useSessionContent(sessionId) === "empty";
   const settlement = useInstalledPlugins().useSettlement();
   const commands = useEffectiveCommands();
   const fixed = useExtensionPoint(SHORTCUT);

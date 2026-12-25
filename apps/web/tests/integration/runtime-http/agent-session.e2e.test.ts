@@ -18,6 +18,7 @@ import {
   EMPTY_TRANSCRIPT_ROW_CACHE,
 } from "@/features/agent/application/conversation/transcriptRows";
 import { ProblemPresentation } from "@/features/agent/application/view/problemPresentation";
+import { DraftContent } from "@/features/composer/domain/draft";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
 import { createProviderGate } from "./fakeProvider";
@@ -35,7 +36,7 @@ import {
   answerText,
 } from "./observation";
 import { transformSSE } from "./transportFaults";
-import { openWebSession } from "./webSessionFixture";
+import { openWebConversation, openWebSession, sendWebInput } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {
@@ -173,23 +174,19 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const gate = createProviderGate("E2E_LIVE_CANCEL", { textChunks, finishAfter: finish.promise });
     fixture.providerGate = gate;
     const releaseReceipt = Promise.withResolvers<void>();
-    let snapshots = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (method === "sessions.snapshot") snapshots++;
       const response = await fetch(url, init);
       if (method === "runs.cancel") await releaseReceipt.promise;
       return response;
     });
-    const web = openWebSession(client, sessionId);
+    const web = await openWebConversation(fixture.baseUrl, client, sessionId);
     const { store } = web.agent.projection;
     const live = Promise.withResolvers<void>();
     const retired = Promise.withResolvers<void>();
-    const ready = Promise.withResolvers<void>();
     const unsubscribe = store.subscribe(({ sessions }) => {
       const entry = sessions[sessionId];
       if (!entry) return;
-      if (entry.actions) ready.resolve();
       const preview = entry.previews.find(({ text }) => text === textChunks.join(""));
       if (preview && entry.view.runsById.get(preview.runId)?.status === "running") live.resolve();
       if (
@@ -198,19 +195,12 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       )
         retired.resolve();
     });
-    const unbind = bindAgentSession(
-      web.agent.sessionDependencies(),
-      () => client,
-      sessionId,
-      () => {},
-    );
     try {
-      await within(ready.promise, "the Web Session observer");
-      const original = store.getState().sessions[sessionId]!;
-      if (!original.actions || !original.synchronize) throw new Error("Session is not bound");
-      await expect(
-        within(original.synchronize("replace-live"), "the next connection"),
-      ).resolves.toBe(true);
+      await expect.poll(() => store.getState().sessions[sessionId]?.actions).toBeTruthy();
+      const { synchronize } = store.getState().sessions[sessionId]!;
+      await expect(within(synchronize!("replace-live"), "the next observation")).resolves.toBe(
+        true,
+      );
       const opening = await fixture.client.runs.start({
         target: await fixture.startTarget(sessionId),
         input: [{ kind: "text", text: gate.marker }],
@@ -220,15 +210,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await within(live.promise, "the streamed UTF-8 prefix before provider completion");
       const entry = store.getState().sessions[sessionId]!;
       expect(entry.view.messages.some((message) => message.role === "assistant")).toBe(false);
-      expect(original.actions.stop()).toBe(false);
-      expect(entry.actions?.stop()).toBe(true);
-      expect(entry.actions?.stop()).toBe(false);
+      expect(web.agent.access.stopCurrentRootRun()).toBe(true);
+      expect(web.agent.access.stopCurrentRootRun()).toBe(false);
       await within(gate.closed.promise, "cancellation reaching the provider");
       await within(retired.promise, "the committed terminal state replacing the preview");
-      const beforeReceipt = snapshots;
       releaseReceipt.resolve();
-      await expect.poll(() => entry.actions?.cancellation.isPending(opening.runId)).toBe(false);
-      expect(snapshots).toBe(beforeReceipt);
       expect((await awaitRun(fixture.client, opening)).outcome?.kind).toBe("canceled");
       const messages = store.getState().sessions[sessionId]!.view.messages;
       const answers = messages.filter((message) => message.role === "assistant");
@@ -261,7 +247,99 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       finish.resolve();
       fixture.providerGate = undefined;
       unsubscribe();
-      unbind();
+      web.dispose();
+      await client.close();
+    }
+  }, 30_000);
+
+  it("stops a Run after a reconnect when Stop was pressed without a connection", async () => {
+    const gate = createProviderGate("E2E_HELD_STOP");
+    fixture.providerGate = gate;
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    let offline = false;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      if (offline) throw new TypeError("no connection");
+      return fetch(url, init);
+    });
+    const web = await openWebConversation(fixture.baseUrl, client, sessionId);
+    try {
+      const started = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: gate.marker }],
+      });
+      await within(gate.arrived.promise, "the model request to stop");
+      const { view } = web.agent.dependencies;
+      await expect
+        .poll(() => view.getSession(sessionId)?.view.runsById.get(started.runId)?.status)
+        .toBe("running");
+
+      offline = true;
+      expect(web.agent.access.stopCurrentRootRun()).toBe(true);
+      await expect.poll(() => web.connection.stream.connectionGeneration()).toBeNull();
+      expect((await fixture.client.runs.get(runKey(started))).run.stopping).toBe(false);
+
+      offline = false;
+      expect((await awaitRun(fixture.client, started)).outcome?.kind).toBe("canceled");
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+      web.dispose();
+      await client.close();
+    }
+  }, 30_000);
+
+  it("shows the Run of a message that is answered while the reconnected Session is read", async () => {
+    const gate = createProviderGate("E2E_ANSWER_DURING_READ");
+    fixture.providerGate = gate;
+    const session = await fixture.client.sessions.create({
+      workspaceId: fixture.workspaceId,
+      // A generated title would be one more change, and that alone would show the Run.
+      title: "Titled",
+    });
+    const sessionId = asSessionId(session.card.session.id);
+    const reading = Promise.withResolvers<void>();
+    const answered = Promise.withResolvers<void>();
+    const shown = Promise.withResolvers<void>();
+    let line: "open" | "down" | "back" = "open";
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      if (line === "down") throw new TypeError("no connection");
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "commands.get") await reading.promise;
+      const response = await fetch(url, init);
+      if (method === "inputs.list" && line === "back") {
+        reading.resolve();
+        await answered.promise;
+      }
+      if (method !== "runs.start") return response;
+      line = "down";
+      await response.arrayBuffer();
+      throw new TypeError("the connection went before the answer");
+    });
+    const web = await openWebConversation(fixture.baseUrl, client, sessionId);
+    const { view } = web.agent.dependencies;
+    const unsubscribe = view.subscribeSessions(() => {
+      const { messages = [], runsById } = view.getSession(sessionId)?.view ?? {};
+      if (messages.some(({ id }) => id.startsWith("item_"))) answered.resolve();
+      if ([...(runsById?.values() ?? [])].some(({ status }) => status === "running"))
+        shown.resolve();
+    });
+    try {
+      await expect.poll(() => Boolean(view.getSession(sessionId)?.actions)).toBe(true);
+      web.composer.access.checkpoint(DraftContent.fromText(gate.marker));
+      sendWebInput(web, web.composer);
+      await within(gate.arrived.promise, "the model request of the sent message");
+      await expect.poll(() => web.connection.stream.connectionGeneration()).toBeNull();
+
+      line = "back";
+      await within(answered.promise, "the answer to the sent message");
+      await within(shown.promise, "the Run of the sent message on the page");
+    } finally {
+      reading.resolve();
+      answered.resolve();
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+      unsubscribe();
       web.dispose();
       await client.close();
     }
@@ -560,6 +638,66 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     }
   }, 30000);
 
+  it.each(["answered", "unanswered"] as const)(
+    "sends a message again when the connection goes after an %s rollback",
+    async (rollback) => {
+      const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+      const sessionId = asSessionId(session.card.session.id);
+      const original = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: "Answer this once more" }],
+      });
+      await awaitRun(fixture.client, original);
+      let offline = false;
+      let sends = 0;
+      const client = fixture.createRuntimeClient(async (url, init) => {
+        if (offline) throw new TypeError("no connection");
+        const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+        if (method === "runs.start") sends++;
+        const response = await fetch(url, init);
+        if (method !== "history.rollback") return response;
+        offline = true;
+        if (rollback === "answered") return response;
+        await response.arrayBuffer();
+        throw new TypeError("the connection went before the answer");
+      });
+      const reported: string[] = [];
+      const web = await openWebConversation(fixture.baseUrl, client, sessionId, ({ message }) =>
+        reported.push(message),
+      );
+      try {
+        await expect
+          .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
+          .toBe(true);
+        const regenerated = web.agent.access.regenerateSessionRun(sessionId, original.runId);
+        await expect.poll(() => web.connection.stream.connectionGeneration()).toBeNull();
+        expect(sends).toBe(0);
+
+        offline = false;
+        await expect(within(regenerated, "the message sent again")).resolves.toEqual({
+          status: "submitted",
+        });
+        const [replacement, ...others] = (await fixture.client.runs.list({ sessionId })).items;
+        if (!replacement || replacement.id === original.runId)
+          throw new Error("missing regenerated Run");
+        expect(others).toEqual([]);
+        await awaitRun(fixture.client, {
+          sessionId,
+          historyId: replacement.historyId,
+          runId: replacement.id,
+        });
+        expect(sends).toBe(1);
+        expect(reported).toEqual([]);
+        expect(client.history.pendingRollbacks(sessionId)).toEqual([]);
+      } finally {
+        web.dispose();
+        await client.close();
+        await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+      }
+    },
+    30_000,
+  );
+
   it("keeps the prompt unsent if another client rewrites the restored history", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
@@ -627,15 +765,19 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     });
     await awaitRun(fixture.client, started);
     const replaced = Promise.withResolvers<void>();
+    const lost = Promise.withResolvers<void>();
     let sends = 0;
+    let offline = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (method === "commands.get" && sends) throw new TypeError("lookup interrupted");
+      if (method === "commands.get" && offline) throw new TypeError("lookup interrupted");
       const response = await fetch(url, init);
       if (method === "history.rollback") await within(replaced.promise, "watching the new history");
       if (method === "runs.start") {
         sends++;
+        offline = true;
         await response.arrayBuffer();
+        lost.resolve();
         throw new TypeError("lost the regenerated opening");
       }
       return response;
@@ -659,16 +801,21 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await expect
         .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
         .toBe(true);
-      await expect(
-        web.agent.access.regenerateSessionRun(sessionId, started.runId),
-      ).resolves.toMatchObject({ status: "unknown" });
-      expect(sends).toBe(1);
-      const [pending] = client.history.pendingRollbacks(sessionId);
-      expect(pending?.intent).toMatchObject({
-        kind: "rollback",
-        historyId: started.historyId,
-        handoff: true,
+      const { runtime } = web.agent.dependencies;
+      const regenerated = web.agent.access.regenerateSessionRun(sessionId, started.runId);
+      await within(lost.promise, "losing the regenerated opening");
+      const [unanswered] = runtime.resumeOpenings();
+      await expect(unanswered?.opening).rejects.toThrow();
+      expect(client.history.pendingRollbacks(sessionId)).toMatchObject([
+        { intent: { kind: "rollback", historyId: started.historyId, handoff: true } },
+      ]);
+
+      offline = false;
+      runtime.resumeOpenings();
+      await expect(within(regenerated, "the regenerated opening")).resolves.toEqual({
+        status: "submitted",
       });
+      expect(client.history.pendingRollbacks(sessionId)).toEqual([]);
       const [replacement] = (await fixture.client.runs.list({ sessionId })).items;
       if (!replacement || replacement.id === started.runId)
         throw new Error("missing regenerated Run");

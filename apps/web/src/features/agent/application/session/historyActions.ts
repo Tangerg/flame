@@ -1,4 +1,5 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
+import { acrossConnections, lostConnection } from "@/features/agent/application/acrossConnections";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import {
   messageRowKey,
@@ -16,6 +17,8 @@ import {
   selectRootNarrativeMessages,
 } from "@/features/agent/application/view/runTree";
 import { synchronizeRewrittenSessionView } from "@/features/agent/application/session/synchronizeRewrittenSessionView";
+import { type AgentSessionViewEntry } from "@/features/agent/application/session/sessionAccess";
+import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 
 type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };
@@ -23,7 +26,7 @@ type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };
 type SessionRollbackResult = ({ status: "committed" } & RecoveredOpening) | RollbackRefusal;
 
 type SessionRegenerationResult =
-  | { status: "submitted" | "noInput" | "unknown" }
+  | { status: "submitted" | "noInput" }
   | {
       status: "notReady";
       draftId?: string;
@@ -83,18 +86,14 @@ export function regenerateSessionRun(
     owner: AgentCommandOwner,
     resent: () => void,
   ): Promise<SessionRegenerationResult> => {
-    const { messages = [] } = agentAccess.view.getSession(sessionId)?.view ?? {};
+    const { messages = [], historyId: replaced = null } =
+      agentAccess.view.getSession(sessionId)?.view ?? {};
     const message = selectOpeningUserMessage(messages, runId);
     const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType);
     if (rollback.status !== "committed") return rollback;
-    const refreshed = await refreshAfterRollback(
-      agentAccess,
-      owner,
-      sessionId,
-      rollback.restoredHistoryId,
-    );
+    const { restoredHistoryId, userInput } = rollback;
+    const refreshed = await refreshAfterRollback(agentAccess, owner, sessionId, restoredHistoryId);
     owner.assertCurrent();
-    const { userInput } = rollback;
     if (!userInput) return { status: "noInput" };
     const unsent = {
       status: "notReady",
@@ -102,18 +101,21 @@ export function regenerateSessionRun(
       draftId: rollback.draftId,
       acknowledge: rollback.acknowledge,
     } as const;
-    const session = agentAccess.view.getSession(sessionId);
-    if (!refreshed || !session?.actions || session.view.historyId !== rollback.restoredHistoryId)
-      return unsent;
+    const session =
+      refreshed &&
+      (await owner.run((signal) =>
+        sessionOnPage(agentAccess, sessionId, { restored: restoredHistoryId, replaced }, signal),
+      ));
+    if (!session) return unsent;
     const root = selectCurrentRootRun(session.view);
     if (root && root.status !== "finished") return unsent;
-    const send = session.actions.send;
+    const { send } = session.actions;
     try {
       const sent = owner.run(() => send(userInput, message && messageRowKey(message)));
       resent();
       const opening = await sent;
-      if (opening?.status === "unknown") return { status: "unknown" };
-      if (opening?.status !== "accepted") return unsent;
+      if (opening?.status === "unknown") await opening.answered;
+      else if (opening?.status !== "accepted") return unsent;
     } catch (error) {
       owner.assertCurrent();
       return { ...unsent, refusal: { error } };
@@ -122,6 +124,38 @@ export function regenerateSessionRun(
     return { status: "submitted" };
   };
   return withSessionRollback<SessionRegenerationResult>(agentAccess, sessionId, resend, runId);
+}
+
+type SessionOnPage = AgentSessionViewEntry & {
+  readonly actions: NonNullable<AgentSessionViewEntry["actions"]>;
+};
+
+/**
+ * The Session once it shows its restored history and takes messages. Null when that history is not
+ * coming any more: the reader has left the page, or another client has rewritten it as well.
+ */
+async function sessionOnPage(
+  { state, view }: AgentDependencies,
+  sessionId: string,
+  history: { restored: string | undefined; replaced: string | null },
+  signal: AbortSignal,
+): Promise<SessionOnPage | null> {
+  const { promise, resolve } = Promise.withResolvers<SessionOnPage | null>();
+  const check = () => {
+    const session = view.getSession(sessionId);
+    if (!session || state.getActiveSessionId() !== sessionId) return resolve(null);
+    const { actions, view: shown } = session;
+    if (!actions || !shown.historyId || shown.historyId === history.replaced) return;
+    resolve(shown.historyId === history.restored ? { ...session, actions } : null);
+  };
+  const leave = [view.subscribeSessions(check), state.subscribeActiveSessionId(check)];
+  try {
+    check();
+    const session = await settleBeforeAbort(promise, signal);
+    return session === ASYNC_OWNERSHIP_RETIRED ? null : session;
+  } finally {
+    for (const stop of leave) stop();
+  }
 }
 
 async function withSessionRollback<T>(
@@ -154,17 +188,22 @@ async function rollbackBeforeRun(
   openingItemId?: string,
   handoff = true,
 ): Promise<SessionRollbackResult> {
-  const historyId = agentAccess.view.getSession(sessionId)?.view.historyId ?? undefined;
-  const result = await owner.run(() =>
-    agentAccess.runtime.rollbackSession({
+  const { connection, runtime, view } = agentAccess;
+  const historyId = view.getSession(sessionId)?.view.historyId ?? undefined;
+  const result = await acrossConnections(connection, owner, async () => {
+    const sent = runtime
+      .pendingHistory(sessionId)
+      .find((action) => action.kind === "rollback" && action.runId === runId);
+    if (sent?.kind === "rollback" && sent.scope === restoreType) return sent.recover();
+    return runtime.rollbackSession({
       sessionId,
       historyId,
       runId,
       scope: restoreType,
       openingItemId,
       handoff: handoff && restoreType !== "files",
-    }),
-  );
+    });
+  });
   owner.assertCurrent();
   if (!result) return { status: "unavailable" };
   return { status: "committed", ...result };
@@ -176,12 +215,16 @@ export async function refreshAfterRollback(
   sessionId: string,
   restoredHistoryId: string | undefined,
 ): Promise<boolean> {
+  const { connection } = agentAccess;
+  const generation = connection.connectionGeneration();
   try {
     return await owner.run(() =>
       synchronizeRewrittenSessionView(agentAccess, sessionId, restoredHistoryId),
     );
   } catch (error) {
     if (owner.isCurrent()) {
+      // The next connection reads the Session anew.
+      if (lostConnection(connection, generation, error)) return true;
       console.error("[session] rollback view could not be refreshed:", error);
       agentAccess.notifications.notify("error", t("agent.synchronizationIncomplete"), {
         source: "session",

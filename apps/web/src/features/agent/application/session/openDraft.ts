@@ -1,5 +1,6 @@
 import { isErrorType } from "@flame/runtime-client";
 import type { SessionModel } from "@flame/runtime-client/wire";
+import { lostConnection } from "@/features/agent/application/acrossConnections";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 import { type AgentSessionViewPort } from "@/features/agent/application/session/sessionAccess";
@@ -41,17 +42,19 @@ async function firstViewCommitted(
 /**
  * The first message turns the draft into a Session. The Session is prepared behind the draft, so
  * the page changes once, with the message already on it. An unused Session stays blank and out of
- * every list, so a failed attempt can simply be repeated.
+ * every list, so a failed attempt can simply be repeated. "interrupted" when nothing but a lost
+ * connection stood in the way.
  */
 export async function openDraft(
-  { commands, notifications, runtime, state, view }: AgentDependencies,
+  { commands, connection, notifications, runtime, state, view }: AgentDependencies,
   destination: DraftDestination,
   // False when nothing is left to send.
   opened: (draft: OpenedDraft) => boolean,
-): Promise<void> {
+): Promise<"settled" | "interrupted"> {
   const owner = commands.current();
   const opening = state.beginDraftOpening();
-  if (!opening) return;
+  if (!opening) return "settled";
+  const generation = connection.connectionGeneration();
   let unused: string | undefined;
   try {
     const session = await owner.run(() => runtime.createSession(destination));
@@ -63,7 +66,8 @@ export async function openDraft(
       throw new Error("the new Session could not be read");
     if (opened({ sessionId, show: () => opening.show() })) unused = undefined;
   } catch (error) {
-    if (!owner.isCurrent()) return;
+    if (!owner.isCurrent()) return "settled";
+    if (lostConnection(connection, generation, error)) return "interrupted";
     // The draft goes on without a folder that is gone, so it asks for another one.
     if (isErrorType(error, "workspace_unavailable")) {
       state.setDraftPlace({ projectId: destination.projectId });
@@ -74,4 +78,5 @@ export async function openDraft(
     if (unused) state.closeSession(unused);
     opening.release();
   }
+  return "settled";
 }

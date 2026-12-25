@@ -6,7 +6,7 @@ import { WORKSPACE_SETTINGS_VIEW, type Navigator } from "@/lib/navigation";
 import { closeOpenSession } from "@/features/agent/application/session/sessionSelectionModel";
 import { createSessionDraft } from "@/features/agent/adapters/sessionDraft";
 import {
-  isEmptySession,
+  sessionContent,
   type AgentSessionLifecycle,
   type AgentSessionStatePort,
   type AgentSessionViewPort,
@@ -15,9 +15,6 @@ import { createAgentViewSelectors } from "@/features/agent/adapters/agentViewSel
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import { createPublicationSlot } from "@/lib/publicationSlot";
-import { useSyncExternalStore } from "react";
-
-const noCancellationSubscription = () => () => {};
 
 export function createAgentState(
   navigation: Navigator,
@@ -28,7 +25,7 @@ export function createAgentState(
   const useAgentStore = projection.store;
   const {
     getCurrentSessionView,
-    useStopAction,
+    useSessionActions,
     useInputTarget,
     useCurrentRootRun,
     useToolCalls,
@@ -36,6 +33,7 @@ export function createAgentState(
     useOpenSet,
     useCurrentRootRunning,
     useRunOpening,
+    useMessageUnderWay,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
     useAgentProblem,
@@ -215,24 +213,11 @@ export function createAgentState(
         runId ? (state.sessions[sessionId]?.view.runsById.get(runId) ?? null) : null,
       );
     },
-    useRunCancellationPending: (runId) => {
-      const sessionId = navigation.use((location) => location.session);
-      const cancellation = useAgentStore(
-        (state) => state.sessions[sessionId]?.actions?.cancellation,
-      );
-      const run = useAgentStore((state) =>
-        runId ? state.sessions[sessionId]?.view.runsById.get(runId) : undefined,
-      );
-      const pending = useSyncExternalStore(
-        cancellation?.subscribe ?? noCancellationSubscription,
-        () => runId !== null && cancellation?.isPending(runId) === true,
-      );
-      return !!run && run.status !== "finished" && (run.stopping || pending);
-    },
     usePlan,
     useOpenSet,
     useCurrentRootRunning,
     useRunOpening,
+    useMessageUnderWay,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
     useRootNarrativeMessages,
@@ -241,12 +226,12 @@ export function createAgentState(
     useTranscriptRows,
     useHistoryId,
     useEarlierHistoryCursor,
-    useSessionEmpty: (sessionId) =>
-      useAgentStore((state) => isEmptySession(state.sessions[sessionId])),
+    useSessionContent: (sessionId) =>
+      useAgentStore((state) => sessionContent(state.sessions[sessionId])),
     useProblem: useAgentProblem,
     useOpeningCommands: useAgentOpeningCommands,
     useSharedMaterial: useAgentSharedMaterial,
-    useStopAction,
+    useSessionActions,
     useInputTarget,
     getCurrentView: getCurrentSessionView,
     getSessions: () => useAgentStore.getState().sessions,

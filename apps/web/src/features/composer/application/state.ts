@@ -18,6 +18,8 @@ export interface ComposerSubmission {
   readonly draft: ComposerDraft;
   readonly model?: SessionModel;
   claimInputDelivery(): ComposerInputDelivery | null;
+  /** Keeps a send that came too early. An edit or another page takes it back. */
+  hold(): void;
   consume(): boolean;
 }
 
@@ -85,6 +87,8 @@ export interface ComposerStatePort {
   retryPersistence(): void;
   getRecoveryDrafts(): string;
   useInputDeliveryPending(): boolean;
+  takeBackSend(): boolean;
+  useSendHeld(): boolean;
   captureSubmission(sessionId?: string): ComposerSubmission;
   /** Hands over what was typed when the page turns from one conversation to another. */
   moveDraft(from: string, to: string): void;

@@ -97,7 +97,12 @@ export function captureInteraction(
       throw error;
     }
     if (result.status === "unknown") {
-      receipt.publish({ type: "awaiting", command: result });
+      const awaiting: AwaitingInteraction = { type: "awaiting", command: result };
+      receipt.publish(awaiting);
+      const settled = () => {
+        if (receipt.state === awaiting) receipt.publish(IDLE_INTERACTION);
+      };
+      void result.answered.then(settled, settled);
       return unknown(result);
     }
     receipt.publish(IDLE_INTERACTION);

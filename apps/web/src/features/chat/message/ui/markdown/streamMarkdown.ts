@@ -8,6 +8,10 @@ interface MarkdownTail {
   codeStart?: number;
 }
 
+// A line that has only opened a block. It waits for its text: "-" alone would also turn the line
+// above into a heading.
+const ONLY_OPENED = /^[\s>]*(?:[-+*]|\d{1,9}[.)]?|#{1,6}|-+|=+)?(?:\s+\[[ xX]?\]?)?\s*$/;
+
 function closeInline(source: string, start: number): MarkdownTail {
   const line = source.slice(start);
   const stack: string[] = [];
@@ -26,6 +30,8 @@ function closeInline(source: string, start: number): MarkdownTail {
     else if (!after) source = source.slice(0, start + match.index);
     else if (after.trim() && (marker[0] !== "_" || !/[\p{L}\d]/u.test(before))) stack.push(marker);
   }
+  const last = source.lastIndexOf("\n") + 1;
+  if (ONLY_OPENED.test(source.slice(last))) source = source.slice(0, last);
   const suffix = stack.reverse().join("");
   return {
     markdown: suffix ? source.trimEnd() + suffix : source,

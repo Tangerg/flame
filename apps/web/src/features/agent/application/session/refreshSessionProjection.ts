@@ -11,6 +11,7 @@ import {
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import { retainLocalMessages } from "@/features/agent/application/view/viewMutations";
 import { restoreUnresolvedSteers } from "@/features/agent/application/input/steering";
+import { steerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 interface RefreshSessionProjectionOptions {
   baseline?: SessionView;
   history?: HistoryRefresh;
@@ -35,14 +36,17 @@ export async function refreshAgentSessionProjection(
   const shared = material.projectAssociatedSharedMaterial(projected.shared);
   const view = shared === projected.shared ? projected : { ...projected, shared };
   const previous = viewPort.getSession(sessionId)?.view;
-  const committed = viewPort.commitViewRefresh(
+  const commit = viewPort.commitViewRefresh(
     sessionId,
     token,
     previous ? retainLocalMessages(previous, view) : view,
     material.unresolvedOpenings,
   );
-  if (!committed) return null;
+  if (commit === "outdated") return refreshAgentSessionProjection(agentAccess, sessionId, options);
+  if (commit === "superseded") return null;
   for (const steer of material.retiredSteers ?? []) viewPort.appendRetiredSteer(sessionId, steer);
+  for (const { idempotencyKey, userItemId } of material.recordedSteers ?? [])
+    agentAccess.commands.current().acceptSteer(steerMessageId(idempotencyKey), userItemId);
   if (material.unresolvedSteers?.length)
     restoreUnresolvedSteers(agentAccess, sessionId, material.unresolvedSteers);
   material.acknowledgeRecoveredCommands?.();

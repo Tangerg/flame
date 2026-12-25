@@ -363,6 +363,7 @@ function visualAgentRuntimeGateway(
         userInput: await openingDraft(runtimeClient(), opening.body.blocks),
       };
     },
+    resumeOpenings: () => [],
     prepareSteer: async (_sessionId, _historyId, runId, input) => () => {
       const mutation = mutationResult(async () => {
         document.documentElement.dataset.visualSteeredRun = runId;
@@ -530,7 +531,7 @@ type AgentProjectionStore = ReturnType<VisualClient["agent"]["projection"]["stor
 // A recorded view replaces the Session's projection the way a fresh read would.
 function publishVisualView(store: AgentProjectionStore, view: AgentSessionView, failure: string) {
   const refresh = store.beginViewRefresh(VISUAL_SESSION_ID, "invalidate");
-  if (!refresh || !store.commitViewRefresh(VISUAL_SESSION_ID, refresh, view))
+  if (!refresh || store.commitViewRefresh(VISUAL_SESSION_ID, refresh, view) !== "committed")
     throw new Error(failure);
 }
 
@@ -713,6 +714,54 @@ export async function installVisualAgentFixture(
     );
     return true;
   };
+  const stopVisualRoot = () => {
+    document.documentElement.dataset.visualStoppedRoot = VISUAL_ROOT_RUN_ID;
+    document.documentElement.dataset.visualRootStopCalls = String(++rootStopInvocations);
+    if (rootStopPresentation === "unavailable") {
+      installVisualRuntimeServiceStatusPort(visual, "unavailable");
+      return false;
+    }
+    if (rootStopPresentation === "settled") {
+      const root = snapshot.runs[0];
+      if (
+        snapshot.runs.length !== 1 ||
+        root?.id !== VISUAL_ROOT_RUN_ID ||
+        root.status === "finished"
+      )
+        throw new Error("The stop fixture requires one unfinished captured root Run");
+      const finished = {
+        ...root,
+        status: "finished" as const,
+        finishedAt: "2026-07-31T08:02:00.000Z",
+        outcome: {
+          kind: "canceled" as const,
+          detail: "The isolated fixture stopped this Run.",
+        },
+      };
+      snapshot.runs = [visualRun("finished", finished)];
+      snapshot.requests = [];
+      const stoppedView = projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot));
+      publishVisualView(store, stoppedView, "Failed to publish the captured root outcome");
+    }
+    return true;
+  };
+  const stopping = new Set<string>();
+  const stopReaders = new Set<() => void>();
+  visual.agent.dependencies = {
+    ...visual.agent.dependencies,
+    stops: {
+      request: ({ runId }) => {
+        stopping.add(runId);
+        for (const notify of stopReaders) notify();
+        return runId === VISUAL_ROOT_RUN_ID ? stopVisualRoot() : cancelVisualRun(runId);
+      },
+      isRequested: (runId) => stopping.has(runId),
+      subscribe: (notify) => {
+        stopReaders.add(notify);
+        return () => stopReaders.delete(notify);
+      },
+    },
+  };
   store.setActions(VISUAL_SESSION_ID, {
     retryOpening: () => null,
     send: (input) => {
@@ -723,37 +772,6 @@ export async function installVisualAgentFixture(
         runId: VISUAL_ROOT_RUN_ID,
         userItemId: "item_visual_submitted",
       });
-    },
-    stop: () => {
-      document.documentElement.dataset.visualStoppedRoot = VISUAL_ROOT_RUN_ID;
-      document.documentElement.dataset.visualRootStopCalls = String(++rootStopInvocations);
-      if (rootStopPresentation === "unavailable") {
-        installVisualRuntimeServiceStatusPort(visual, "unavailable");
-        return false;
-      }
-      if (rootStopPresentation === "settled") {
-        const root = snapshot.runs[0];
-        if (
-          snapshot.runs.length !== 1 ||
-          root?.id !== VISUAL_ROOT_RUN_ID ||
-          root.status === "finished"
-        )
-          throw new Error("The stop fixture requires one unfinished captured root Run");
-        const finished = {
-          ...root,
-          status: "finished" as const,
-          finishedAt: "2026-07-31T08:02:00.000Z",
-          outcome: {
-            kind: "canceled" as const,
-            detail: "The isolated fixture stopped this Run.",
-          },
-        };
-        snapshot.runs = [visualRun("finished", finished)];
-        snapshot.requests = [];
-        const stoppedView = projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot));
-        publishVisualView(store, stoppedView, "Failed to publish the captured root outcome");
-      }
-      return true;
     },
     respond: (submission, onSettled) => {
       document.documentElement.dataset.visualResumedItem = answerVisualRequests(
@@ -771,11 +789,6 @@ export async function installVisualAgentFixture(
         "Failed to publish the visual Runtime response",
       );
       return true;
-    },
-    cancellation: {
-      cancel: cancelVisualRun,
-      isPending: () => false,
-      subscribe: () => () => {},
     },
   });
 

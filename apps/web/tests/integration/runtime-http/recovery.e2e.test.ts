@@ -66,7 +66,6 @@ import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { gitIn } from "./gitCrash";
 import { MemoryMutationStorage } from "./mutationStorage";
 import {
-  followWebSession,
   observeWebCatalog,
   openWebComposer,
   openWebConversation,
@@ -318,7 +317,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         }
         return response;
       });
-      const web = openWebSession(client, sessionId);
+      const web = await openWebConversation(fixture.baseUrl, client, sessionId);
       const access = web.agent.access;
       const advance = await observeWebCatalog(fixture.client, web);
       const queryKey = [AGENT_SESSIONS_KEY];
@@ -331,7 +330,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         },
       });
       const unsubscribe = observer.subscribe(() => {});
-      const unfollow = followWebSession(web, client);
       let openingSession: Promise<string> | undefined;
       const openFromDraft = async () => {
         access.startDraft();
@@ -376,7 +374,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         release.resolve();
         const newId = await openingSession?.catch(() => null);
         unsubscribe();
-        unfollow();
         queryClient.removeQueries({ queryKey });
         web.dispose();
         await client.close();
@@ -496,8 +493,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         throw new Error("disconnected before the original creation could be reobserved");
       return fault.fetch(url, init);
     });
-    const reported = Promise.withResolvers<void>();
-    const web = await openWebConversation(fixture.baseUrl, client, "", () => reported.resolve());
+    const reported: string[] = [];
+    const web = await openWebConversation(fixture.baseUrl, client, "", ({ message }) =>
+      reported.push(message),
+    );
     const { composer } = web;
     const { access } = web.agent;
     const created = async () =>
@@ -511,11 +510,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       });
       composer.access.checkpoint(DraftContent.fromText(text));
       sendWebInput(web, composer);
-      await within(reported.promise, "the failed first message");
+      await expect.poll(() => composer.store.getState().heldDraft?.value).toBe(text);
       expect(access.getActiveSessionId()).toBe("");
       expect(composer.access.captureSubmission().draft.value).toBe(text);
 
       loseResponse = false;
+      await expect.poll(() => web.connection.stream.connectionGeneration()).toBeTruthy();
       const shown = Promise.withResolvers<string>();
       const stopPage = access.subscribeActiveSessionId(shown.resolve);
       sendWebInput(web, composer);
@@ -540,6 +540,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         pendingReviews: new Map(),
       });
       expect(recents.map(({ id }) => id)).toEqual([sessionId]);
+      expect(reported).toEqual([]);
     } finally {
       web.dispose();
       await client.close();
@@ -1174,16 +1175,23 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     let committed = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (method === "sessions.snapshot" && committed) {
+      if (committed && (method === "sessions.snapshot" || method === "sessions.watch")) {
         refreshing.resolve();
-        throw new Error("Session read unavailable after the rollback committed");
+        return new Response(null, { status: 500 });
       }
       const response = await fetch(url, init);
       if (method === "history.rollback") committed = true;
       return response;
     });
-    const { agent, notifications, dispose } = openWebSession(client, sessionId);
+    const { agent, notifications, dispose } = await openWebConversation(
+      fixture.baseUrl,
+      client,
+      sessionId,
+    );
     try {
+      await expect
+        .poll(() => Boolean(agent.dependencies.view.getSession(sessionId)?.actions))
+        .toBe(true);
       await expect(
         agent.access.rollbackSessionFromMessage(sessionId, { id: userItemId, runId }),
       ).resolves.toEqual({
@@ -1296,20 +1304,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     let committed = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (method === "sessions.snapshot" && committed) {
-        throw new Error("Session read unavailable before regeneration could start");
-      }
+      if (committed && (method === "sessions.snapshot" || method === "sessions.watch"))
+        return new Response(null, { status: 500 });
       const response = await fetch(url, init);
       if (method === "history.rollback") committed = true;
       return response;
     });
-    const web = openWebSession(client, sessionId);
+    const web = await openWebConversation(fixture.baseUrl, client, sessionId);
+    // Node has no database for the drafts of a window. This composer keeps them in memory.
     const composer = openWebComposer(web, sessionId);
     const access = web.agent.access;
     const unsent = "My separate unsent notes stay in the draft.";
     composer.access.checkpoint(DraftContent.fromText(unsent));
     try {
-      await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
+      await expect
+        .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
+        .toBe(true);
       const reply = access
         .activeAgentConversation()
         ?.messages.find((message) => message.role === "assistant" && message.runId === run.runId);

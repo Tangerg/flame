@@ -12,6 +12,7 @@ import {
 import { PROTOCOL, type PlannedUnit } from "@frame/runtime/protocol";
 import {
   isErrorType,
+  RpcConnectionError,
   type BrowserUse,
   componentRuntime,
   type ComponentClient,
@@ -44,8 +45,10 @@ import {
 } from "@/features/plugins/adapters/NativeComponentMount";
 import { releaseComponent } from "./componentLifetime";
 import {
+  followRuntime,
   type RuntimeConnectionGeneration,
   type RuntimeProcess,
+  type RuntimeStream,
 } from "@/features/connection/public/services";
 import { settleBeforeAbort } from "@/lib/asyncOwnership";
 
@@ -67,6 +70,11 @@ interface RealmRPC {
   readonly client: FlameClient;
   readonly lifetime: Lifetime;
 }
+
+type RuntimeLine = Pick<
+  RuntimeStream,
+  "connectionGeneration" | "subscribeConnection" | "reportConnectionLoss"
+>;
 
 type DocumentPhase = "active" | "reloadRequired" | "retiring";
 
@@ -136,6 +144,7 @@ export class ComponentModules {
   readonly #wrap: (children: ReactNode) => ReactNode;
   #attachedGeneration?: RuntimeConnectionGeneration;
   #rpc?: RealmRPC;
+  #line?: RuntimeLine;
   #host: RuntimeConnectionGeneration | null = null;
   #arrival = Promise.withResolvers<void>();
   #selectedHost?: RuntimeProcess;
@@ -161,7 +170,13 @@ export class ComponentModules {
     reportPluginError("installed-components", "other", error, diagnostics);
   };
 
-  observeHost(host: RuntimeConnectionGeneration | null): void {
+  follow(line: RuntimeLine): () => void {
+    this.#line = line;
+    this.#observeHost(line.connectionGeneration());
+    return followRuntime(line, line.connectionGeneration, (host) => this.#observeHost(host));
+  }
+
+  #observeHost(host: RuntimeConnectionGeneration | null): void {
     const previous = this.reloadRequired();
     this.#host = host;
     if (host) {
@@ -202,6 +217,15 @@ export class ComponentModules {
     return this.#host;
   }
 
+  // What fails while its connection goes says nothing about the component.
+  async #lineWentDown(generation: RuntimeConnectionGeneration): Promise<boolean> {
+    if (this.#host === generation)
+      await this.#rpc?.client.runtime.describe().catch((error: unknown) => {
+        if (error instanceof RpcConnectionError) this.#line?.reportConnectionLoss(generation);
+      });
+    return this.#host !== generation;
+  }
+
   readonly reloadRequired = (): boolean => this.#phase !== "active" || this.#storeChanged();
 
   // The Runtime these components came from is gone, whoever answers now.
@@ -226,7 +250,8 @@ export class ComponentModules {
 
   async #connect(generation: RuntimeConnectionGeneration): Promise<void> {
     this.#bootstrap.assertOpen();
-    if (this.#connection) await this.#connection;
+    // Its failure goes to whoever asked for it.
+    if (this.#connection) await this.#connection.catch(() => {});
     const preceding = this.#rpc;
     if (
       preceding &&
@@ -459,7 +484,22 @@ export class ComponentModules {
       parent?: Use,
     ): Promise<ComponentAcquisition> => {
       const owners = AbortSignal.any([mountSignal, context.signal, scope.lifetime.signal]);
-      const generation = await this.#connected(process, owners);
+      for (;;) {
+        const generation = await this.#connected(process, owners);
+        try {
+          return await acquireOver(generation, owners, context, mountSignal, parent);
+        } catch (error) {
+          if (owners.aborted || !(await this.#lineWentDown(generation))) throw error;
+        }
+      }
+    };
+    const acquireOver = async (
+      generation: RuntimeConnectionGeneration,
+      owners: AbortSignal,
+      context: HostContext,
+      mountSignal: AbortSignal,
+      parent?: Use,
+    ): Promise<ComponentAcquisition> => {
       await this.#connect(generation);
       owners.throwIfAborted();
       if (this.#phase !== "active")

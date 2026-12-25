@@ -71,8 +71,6 @@ export function resendRun(
             source: "session",
           },
         );
-      } else if (result.status === "unknown") {
-        notifications.notify("info", t("agent.command.unknown"), { source: "session" });
       } else if (result.status === "noInput") {
         notifications.notify("info", t("session.regenerate.noInput"), {
           source: "session",

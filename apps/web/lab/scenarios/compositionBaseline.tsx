@@ -100,7 +100,12 @@ export async function createCompositionFixture(
     VISUAL_RUNTIME_PROCESS.storeNamespace,
     location.origin,
   );
-  modules.observeHost(new RuntimeConnectionGeneration(process));
+  const connection = new RuntimeConnectionGeneration(process);
+  modules.follow({
+    connectionGeneration: () => connection,
+    subscribeConnection: () => () => {},
+    reportConnectionLoss: () => {},
+  });
   const compositions = new ComponentCompositions(runtime, modules, process, lifetime);
   function Board({ context }: { context: WorkbenchContext }) {
     return context.compose({

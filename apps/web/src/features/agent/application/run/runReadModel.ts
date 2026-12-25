@@ -1,5 +1,5 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   type AgentProblem,
   type AgentModelSelection,
@@ -7,6 +7,7 @@ import {
   type AgentRunView,
 } from "@/features/agent/public/sessionView";
 
+import { cancelSessionRun } from "@/features/agent/application/run/runCommands";
 import { runFailureProblem } from "@/features/agent/application/view/runOutcome";
 export class CurrentRootMaterial {
   static readonly idle = new CurrentRootMaterial(null);
@@ -42,14 +43,34 @@ export class CurrentRootMaterial {
 }
 
 export function useStopCurrentRootRun(): (() => boolean) | null {
-  const { view } = useAgentDependencies();
-  const run = view.useCurrentRootRun();
-  const stop = view.useStopAction();
-  return run?.actions.cancel.allowed && run.actions.cancel.condition && !run.stopping ? stop : null;
+  const agentAccess = useAgentDependencies();
+  const run = agentAccess.view.useCurrentRootRun();
+  const target = run?.actions.cancel.allowed ? run : null;
+  const stop = useCallback(
+    () =>
+      target !== null &&
+      cancelSessionRun(agentAccess, { sessionId: target.sessionId, runId: target.id }),
+    [agentAccess, target],
+  );
+  return target && stop;
+}
+
+function useStopRequested(runId: string | null): boolean {
+  const { stops } = useAgentDependencies();
+  return useSyncExternalStore(stops.subscribe, () => runId !== null && stops.isRequested(runId));
 }
 
 export function useRunCancellationPending(runId: string | null): boolean {
-  return useAgentDependencies().view.useRunCancellationPending(runId);
+  const run = useActiveRun(runId);
+  const requested = useStopRequested(runId);
+  return run !== null && run.status !== "finished" && (run.stopping || requested);
+}
+
+/** The turn is asked to stop, and the Runtime has not said that it knows. */
+export function useStopHeld(): boolean {
+  const run = useAgentDependencies().view.useCurrentRootRun();
+  const requested = useStopRequested(run?.id ?? null);
+  return run !== null && run.status !== "finished" && !run.stopping && requested;
 }
 
 export function useCurrentRootMaterial(): CurrentRootMaterial {

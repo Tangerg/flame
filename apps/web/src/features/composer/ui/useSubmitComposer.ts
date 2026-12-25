@@ -14,7 +14,7 @@ export function useSubmitComposer(): () => void {
   const agent = useAgent();
   const sendInput = useSubmitChatInput();
   const directory = useWorkingDirectory();
-  const { rejectsImages, agentCanSend } = use(ComposerCapabilities);
+  const { rejectsImages, readiness } = use(ComposerCapabilities);
 
   return useCallback(
     () =>
@@ -24,8 +24,9 @@ export function useSubmitComposer(): () => void {
         directory,
         sendInput,
         rejectsImages,
-        canSend: () => agentCanSend && runtimeCommandsAvailable(runtime),
+        readiness: () =>
+          readiness === "ready" && !runtimeCommandsAvailable(runtime) ? "waiting" : readiness,
       }),
-    [agent, composer, runtime, sendInput, directory, rejectsImages, agentCanSend],
+    [agent, composer, runtime, sendInput, directory, rejectsImages, readiness],
   );
 }

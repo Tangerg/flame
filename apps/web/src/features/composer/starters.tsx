@@ -5,7 +5,6 @@ import { useSlashCommandStarters } from "@/features/composer/public/extensionPoi
 import { use } from "react";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent/public/session";
-import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { needsProviderSetup, useProviders } from "@/features/providers/public/queries";
 import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
 
@@ -18,10 +17,9 @@ export function StarterItems({
 }) {
   const t = useT();
   const starters = useSlashCommandStarters();
-  const { agentCanSend } = use(ComposerCapabilities);
-  const runtimeAvailable = useRuntimeCommandsAvailable();
+  const { readiness } = use(ComposerCapabilities);
   const { data: providers } = useProviders();
-  const available = agentCanSend && runtimeAvailable && !needsProviderSetup(providers);
+  const available = readiness === "ready" && !needsProviderSetup(providers);
   const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
   const listing = useWorkspaceListFiles(
     available && workspaceId ? { workspaceId, limit: 32 } : undefined,

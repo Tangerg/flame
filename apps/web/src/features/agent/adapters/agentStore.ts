@@ -1,5 +1,6 @@
 import type { SessionPreview } from "./sessionPreviews";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
+import { withUnansweredMessages } from "@/features/agent/adapters/optimisticUserMessage";
 import {
   projectRootRunSettlement,
   type RootRunSettlement,
@@ -7,6 +8,7 @@ import {
 import {
   type AgentSessionViewEntry,
   type AgentHistoryAnchor,
+  type AgentViewCommit,
   type AgentViewRefreshToken,
   type AgentSessionActions,
   type SynchronizeSessionAction,
@@ -39,6 +41,7 @@ interface SessionEntry extends AgentSessionViewEntry {
   // problem is presentation the user and local commands own; an authoritative
   // refresh replaces view but never this.
   problem: ProblemPresentation;
+  /** What was read as it was written stays until the next watch has it, too. */
   previews: readonly SessionPreview[];
   refreshSequence: bigint;
 }
@@ -61,7 +64,7 @@ interface AgentStore {
     token: AgentViewRefreshToken,
     view: AgentSessionView,
     openingCommands?: readonly AgentOpeningCommand[],
-  ) => boolean;
+  ) => AgentViewCommit;
   retireProjectionGeneration: (sessionIds: readonly string[]) => void;
   replaceServerScope: (sessionIds: readonly string[]) => void;
   reconcileMessageIdentity: (
@@ -79,7 +82,8 @@ interface AgentStore {
   dropSession: (sessionId: string) => void;
   setActions: (sessionId: string, actions: AgentSessionActions | null) => void;
   setSynchronize: (sessionId: string, action: SynchronizeSessionAction | null) => void;
-  projectOpeningAccepted: (sessionId: string, idempotencyKey: string) => void;
+  /** A command that is on its way again, or answered, waits for nobody's word. */
+  withdrawOpeningCommand: (sessionId: string, idempotencyKey: string) => void;
   dismissProblem: (target: DisplayedSessionProblem) => void;
   setCommandError: (sessionId: string, error: AgentProblem | null) => void;
 }
@@ -217,18 +221,20 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
     },
     commitViewRefresh: (sessionId, token, view, openingCommands) => {
       const settlements: RootRunSettlement[] = [];
-      let committed = false;
+      let commit = "superseded" as AgentViewCommit;
       set((state) => {
         const entry = state.sessions[sessionId];
         if (
           !entry ||
           entry.viewEpoch !== token.generation ||
-          entry.refreshSequence !== token.requestSequence ||
-          entry.viewRevision !== token.viewRevision
-        ) {
+          entry.refreshSequence !== token.requestSequence
+        )
+          return state;
+        if (entry.viewRevision !== token.viewRevision) {
+          commit = "outdated";
           return state;
         }
-        committed = true;
+        commit = "committed";
         const previous = entry.view;
         if (entry.hasAuthoritativeSnapshot && previous.historyId === view.historyId) {
           const roots = new Set([
@@ -242,14 +248,14 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           }
         }
         return patchSessionState(state, sessionId, {
-          view,
+          view: openingCommands ? withUnansweredMessages(view, openingCommands) : view,
           ...(openingCommands ? { openingCommands } : {}),
           viewRevision: advanceProjectionCounter(entry.viewRevision),
           hasAuthoritativeSnapshot: true,
         });
       });
-      if (committed) publishSettlements(token.generation, settlements);
-      return committed;
+      if (commit === "committed") publishSettlements(token.generation, settlements);
+      return commit;
     },
     retireProjectionGeneration: (sessionIds) =>
       set((state) => {
@@ -317,17 +323,16 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
         return { sessions: next };
       }),
     setActions: (sessionId, actions) =>
-      set((state) =>
-        patchSessionState(state, sessionId, actions ? { actions } : { actions, previews: [] }),
-      ),
-    projectOpeningAccepted: (sessionId, idempotencyKey) =>
+      set((state) => patchSessionState(state, sessionId, { actions })),
+    withdrawOpeningCommand: (sessionId, idempotencyKey) =>
       set((state) => {
         const entry = state.sessions[sessionId];
-        if (!entry) return state;
+        const left = entry?.openingCommands.filter(
+          (command) => command.idempotencyKey !== idempotencyKey,
+        );
+        if (!entry || left?.length === entry.openingCommands.length) return state;
         return patchSessionState(state, sessionId, {
-          openingCommands: entry.openingCommands.filter(
-            (command) => command.idempotencyKey !== idempotencyKey,
-          ),
+          openingCommands: left,
           viewRevision: advanceProjectionCounter(entry.viewRevision),
         });
       }),
@@ -371,8 +376,8 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       token: AgentViewRefreshToken,
       view: AgentSessionView,
       openingCommands?: readonly AgentOpeningCommand[],
-    ): boolean {
-      if (!this.#ownsGeneration()) return false;
+    ): AgentViewCommit {
+      if (!this.#ownsGeneration()) return "superseded";
       return useAgentStore.getState().commitViewRefresh(sessionId, token, view, openingCommands);
     }
 

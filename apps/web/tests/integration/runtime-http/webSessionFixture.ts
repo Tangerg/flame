@@ -8,13 +8,14 @@ import { createComposer } from "@/features/composer/adapters/composerStatePorts"
 import { submitComposer } from "@/features/composer/application/submitComposer";
 import type { WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
+import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 
 import { invalidateWorkspaceEvent } from "@/features/workspace/adapters/queryInvalidation";
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
 import type { TopicName } from "@flame/runtime-client/wire";
 
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { within } from "./observation";
 
 export function openWebSession(
@@ -72,9 +73,16 @@ export async function openWebConversation(
   sessionId: string,
   present?: Parameters<typeof openWebSession>[2],
 ) {
+  // Node keeps localStorage only in a file.
+  vi.stubGlobal("localStorage", sessionStorage);
+  onTestFinished(() => {
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
   const web = openWebSession(client, sessionId, present);
   const sidecar = createSidecarClient({ baseUrl });
   web.connection.start(runtimeServiceInspector(() => ({ endpoint: baseUrl, client, sidecar })));
+  web.agent.start();
   await web.connection.status.refresh();
   const composer = openWebComposer(web, sessionId);
   const stops = [composer.start(), followWebSession(web, client)];
@@ -89,29 +97,40 @@ export async function openWebConversation(
   };
 }
 
-/** Observes the Session on the page, or the one being prepared behind a draft, as the app does. */
-export function followWebSession(
-  { agent }: ReturnType<typeof openWebSession>,
+/**
+ * Observes the Session on the page, or the one being prepared behind a draft, on each connection as
+ * the app does.
+ */
+function followWebSession(
+  { agent, connection: { stream } }: ReturnType<typeof openWebSession>,
   client: FlameClient,
 ) {
   const { sessions, access } = agent;
   let observed = "";
+  let connected: RuntimeConnectionGeneration | null = null;
   let unbind = () => {};
   const follow = () => {
     const next = sessions.store.getState().draftOpening?.sessionId ?? access.getActiveSessionId();
-    if (next === observed) return;
+    const generation = stream.connectionGeneration();
+    if (next === observed && generation === connected) return;
     unbind();
     observed = next;
-    unbind = next
-      ? bindAgentSession(
-          agent.sessionDependencies(),
-          () => client,
-          next,
-          () => {},
-        )
-      : () => {};
+    connected = generation;
+    unbind =
+      next && generation
+        ? bindAgentSession(
+            agent.sessionDependencies(),
+            () => client,
+            next,
+            () => stream.reportConnectionLoss(generation),
+          )
+        : () => {};
   };
-  const stops = [sessions.store.subscribe(follow), access.subscribeActiveSessionId(follow)];
+  const stops = [
+    sessions.store.subscribe(follow),
+    access.subscribeActiveSessionId(follow),
+    stream.subscribeConnection(follow),
+  ];
   follow();
   return () => {
     for (const stop of stops) stop();
@@ -135,7 +154,7 @@ export function sendWebInput(
     directory,
     sendInput: (id, input) => submitAgentInput(agent.dependencies, id, input),
     rejectsImages: false,
-    canSend: () => true,
+    readiness: () => "ready",
   });
 }
 

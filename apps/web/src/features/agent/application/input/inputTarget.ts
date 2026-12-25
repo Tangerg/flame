@@ -1,11 +1,42 @@
 import type { AgentSessionViewEntry } from "../session/sessionAccess";
+import { openingMessageId } from "../view/optimisticMessageIdentity";
 import { selectCurrentRootRun } from "../view/runTree";
 
 import type { InputTarget } from "./inputSubmission";
 
+// A sent message belongs to no Run until the Runtime publishes the one it opens. One that
+// waits for a word opens none.
+export function selectRunOpening({
+  openingCommands,
+  view,
+}: Pick<AgentSessionViewEntry, "openingCommands" | "view">): boolean {
+  return view.messages.some(
+    ({ id, role, runId, steer }) =>
+      role === "user" &&
+      runId === null &&
+      !steer &&
+      !openingCommands.some(({ idempotencyKey }) => openingMessageId(idempotencyKey) === id),
+  );
+}
+
+/** What was sent from the Session, a supplement included, and has no answer yet. */
+export function selectMessageUnderWay(
+  entry: Pick<AgentSessionViewEntry, "openingCommands" | "view">,
+): boolean {
+  return (
+    selectRunOpening(entry) ||
+    entry.view.messages.some(({ steer }) => steer?.delivery === "pending")
+  );
+}
+
 // Select the operation and its admission token from the same committed view.
 export function selectInputTarget(entry: AgentSessionViewEntry | undefined): InputTarget {
-  if (!entry?.actions || entry.openingCommands.length || !entry.view.historyId)
+  if (
+    !entry?.actions ||
+    !entry.view.historyId ||
+    entry.openingCommands.length ||
+    selectRunOpening(entry)
+  )
     return { kind: "blocked" };
   const { historyId, start } = entry.view;
   const root = selectCurrentRootRun(entry.view);

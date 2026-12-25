@@ -16,6 +16,7 @@ import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { useAgentInputAvailability } from "@/features/agent/public/input";
+import { HeldSend, useSendReadiness } from "@/features/composer/ui/sendReadiness";
 import { describeFailureCode } from "@/lib/rpcErrors";
 import { useId, useMemo, useRef, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
@@ -37,7 +38,7 @@ export function Composer({
   const rejectingModel = model?.rejectsInput("image") ? model : undefined;
   const hasImages = composer.useHasImages();
   const warningId = useId();
-  const { allowed: agentCanSend, reason } = useAgentInputAvailability();
+  const { reason } = useAgentInputAvailability();
   // The conversation or the tray already shows what these wait for.
   const explained = reason === "run_waiting" || reason === "effect_unresolved";
   const imageWarning =
@@ -45,6 +46,7 @@ export function Composer({
       ? t("composer.attachImage.compatibility", { model: rejectingModel.label })
       : undefined;
   const warning = imageWarning ?? describeFailureCode(reason) ?? reason;
+  const readiness = useSendReadiness(Boolean(warning));
   const inputRef = useRef<HTMLDivElement>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
@@ -98,13 +100,14 @@ export function Composer({
         value={{
           input: inputRef,
           offerStarters: initial && !draftLoading,
-          agentCanSend,
+          readiness,
           waiting: reason === "run_waiting",
           acceptsImages,
           rejectsImages: Boolean(rejectingModel),
           warningId: warning ? warningId : undefined,
         }}
       >
+        <HeldSend />
         {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
         <div
           {...stylex.props(

@@ -13,7 +13,7 @@ export function useActiveSessionPlan() {
   return useAgentDependencies().view.usePlan();
 }
 
-export function useSessionEmpty(sessionId: string) {
-  return useAgentDependencies().view.useSessionEmpty(sessionId);
+export function useSessionContent(sessionId: string) {
+  return useAgentDependencies().view.useSessionContent(sessionId);
 }
 export type { AgentProjectionMaterial } from "@/features/agent/application/session/sessionAccess";

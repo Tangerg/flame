@@ -16,8 +16,8 @@ interface RunOpeningController {
   isStarting: () => boolean;
   begin: <Result extends OpenedRun>(
     open: () => Promise<Result>,
-    callbacks: {
-      observe: (opening: Result) => Promise<void>;
+    callbacks?: {
+      observe?: () => Promise<void>;
       onResult?: (opening: Result) => void;
       releaseProvisional?: () => void;
     },
@@ -36,7 +36,7 @@ export function createRunOpeningController({
 
   return {
     isStarting: () => active !== null,
-    begin(open, { observe, onResult, releaseProvisional }) {
+    begin(open, { observe, onResult, releaseProvisional } = {}) {
       active?.releasePending();
       onBegin();
       const span = startRunSpan({ "flame.session_id": sessionId });
@@ -65,7 +65,7 @@ export function createRunOpeningController({
             try {
               releasePendingView = undefined;
               onResult?.(opening);
-              await observe(opening);
+              await observe?.();
             } catch (err) {
               if (isCanceled() || active !== openingLease) return;
               failure = err;

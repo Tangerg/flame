@@ -11,6 +11,12 @@ interface SessionRollbackLease {
   release(): void;
 }
 
+interface UnansweredSteer {
+  readonly sentHere: boolean;
+  retry(): void;
+  accept(userItemId: string): void;
+}
+
 interface AgentCommandEffect {
   settle(): void;
   rollback(): void;
@@ -26,7 +32,7 @@ export function createAgentCommands() {
     readonly #forks = new Map<string, { sessionId: string; flight: Promise<unknown> }>();
     readonly #rollbacks = new Map<string, { resendingRunId: string | null }>();
     readonly #effects = new Set<AgentCommandEffect>();
-    readonly #steerRetries = new Map<string, () => void>();
+    readonly #steers = new Map<string, UnansweredSteer>();
     readonly #retiredError = new GenerationRetiredError(AGENT_COMMAND_OWNER);
     readonly #cohort = new RetirableTaskCohort(this.#retiredError);
 
@@ -145,18 +151,32 @@ export function createAgentCommands() {
       return effect;
     }
 
-    retainSteerRetry(messageId: string, retry: () => void): void {
+    retainSteer(messageId: string, steer: UnansweredSteer): void {
       this.assertCurrent();
-      this.#steerRetries.set(messageId, retry);
+      this.#steers.set(messageId, steer);
+    }
+
+    #takeSteer(messageId: string): UnansweredSteer | undefined {
+      this.assertCurrent();
+      const steer = this.#steers.get(messageId);
+      this.#steers.delete(messageId);
+      return steer;
+    }
+
+    /** Sends again what left from this window. What an earlier one left waits for a word. */
+    resumeSteers(): void {
+      for (const [messageId, { sentHere }] of [...this.#steers])
+        if (sentHere) this.retrySteer(messageId);
     }
 
     retrySteer(messageId: string): boolean {
-      this.assertCurrent();
-      const retry = this.#steerRetries.get(messageId);
-      if (!retry) return false;
-      this.#steerRetries.delete(messageId);
-      retry();
-      return true;
+      const steer = this.#takeSteer(messageId);
+      steer?.retry();
+      return steer !== undefined;
+    }
+
+    acceptSteer(messageId: string, userItemId: string): void {
+      this.#takeSteer(messageId)?.accept(userItemId);
     }
 
     dispose(): void {
@@ -171,7 +191,7 @@ export function createAgentCommands() {
       this.#forks.clear();
       this.#rollbacks.clear();
       notify();
-      this.#steerRetries.clear();
+      this.#steers.clear();
       for (const effect of [...this.#effects]) effect.rollback();
     }
   }

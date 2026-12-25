@@ -23,6 +23,8 @@ interface ComposerState {
   unassignedModel: SessionModel | undefined;
   persistenceState: ComposerPersistenceState;
   pendingInputDeliveries: ReadonlyMap<string, InputDeliveryClaim>;
+  /** What waits to go out. Any change to the draft makes it another draft, which does not. */
+  heldDraft: ComposerDraft | null;
 }
 
 interface InputDeliveryClaim {
@@ -50,6 +52,7 @@ interface ComposerActions {
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   setUnassignedModel(model: SessionModel): void;
   clear(): void;
+  takeBackSend(): boolean;
   captureSubmission(sessionId?: string): ComposerSubmission;
   replaceDraft(input: DraftPart[]): void;
   captureDraft(sessionId?: string): DraftCapture;
@@ -126,6 +129,7 @@ export function createComposerStore() {
       unassignedModel: undefined,
       persistenceState: runtimeStore === null ? { status: "loading" } : SAVED,
       pendingInputDeliveries: new Map(),
+      heldDraft: null,
     },
     hydration: runtimeStore === null ? "loaded" : "unread",
     writing: false,
@@ -220,9 +224,18 @@ export function createComposerStore() {
   function settle(read: ImageRead, result: ImageReadResult) {
     if (disposed || read.controller.signal.aborted) return;
     const owner = read.target;
+    const { composer: before, heldDraft } = owner.state;
+    const composer = before.settleImageRead(read.sessionId, read.id, result);
     owner.state = {
       ...owner.state,
-      composer: owner.state.composer.settleImageRead(read.sessionId, read.id, result),
+      composer,
+      // A held send waits for its images. One that cannot be read is worth another look first.
+      heldDraft:
+        heldDraft === before.draft
+          ? result.status === "ready"
+            ? composer.draft
+            : null
+          : heldDraft,
     };
     present(owner);
   }
@@ -366,6 +379,11 @@ export function createComposerStore() {
           text: "replaced",
         });
       },
+      takeBackSend: () => {
+        const held = get().heldDraft === get().composer.draft;
+        if (held) publish({ heldDraft: null }, null);
+        return held;
+      },
       captureSubmission: (sessionId = get().composer.activeSessionId) => {
         const owner = current;
         const generation = storageGeneration;
@@ -430,6 +448,11 @@ export function createComposerStore() {
                 return changed && current === owner && composer.activeSessionId === sessionId;
               },
             };
+          },
+          hold: () => {
+            const { composer } = owner.state;
+            if (composer.activeSessionId === sessionId && composer.draft === draft)
+              publish({ heldDraft: draft }, null, owner);
           },
           consume: () => {
             if (generation !== storageGeneration) return false;
@@ -540,7 +563,7 @@ export function createComposerStore() {
         ]);
       },
       loadSession: (sessionId) =>
-        publish((s) => ({ composer: s.composer.activate(sessionId) }), null),
+        publish((s) => ({ composer: s.composer.activate(sessionId), heldDraft: null }), null),
       discardSession: (sessionId) => {
         cancelReads(current, sessionId);
         const { composer } = current.state;

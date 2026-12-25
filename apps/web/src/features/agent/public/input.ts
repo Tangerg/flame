@@ -5,10 +5,15 @@ import { submitCapturedAgentInput } from "@/features/agent/application/input/sub
 
 export {
   useAgentInputAvailability,
+  useMessageUnderWay,
   useSubmitChatInput,
   type SubmitChatInput,
 } from "@/features/agent/application/input/chatSend";
 export { type AgentInputSettlement } from "@/features/agent/application/input/inputSubmission";
+export {
+  useUnansweredInput,
+  type UnansweredInput,
+} from "@/features/agent/application/input/unansweredInput";
 
 export function useSubmitCapturedAgentInput() {
   const agentAccess = useAgentDependencies();

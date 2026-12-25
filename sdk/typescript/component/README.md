@@ -169,6 +169,9 @@ through `context.interaction`. Use `context.message` for the original message.
 - Start I/O inside `context.track(signal => ...)`. Honor cancellation and
   return the whole promise. `context.signal` ends local observation when
   the mount retires. Runtime still owns previously accepted commands.
+- A read whose connection is lost is asked again until it is answered or its
+  signal ends, so a read fails only when the Runtime refused it. Commands and
+  streams are never repeated: use their original key.
 - For state that must survive closing a view, `defineComponent(source => View)`
   creates a synchronous, I/O-free owner for the acquired component. Release
   retained data when `source.signal` ends. Keep ordinary state in React.
