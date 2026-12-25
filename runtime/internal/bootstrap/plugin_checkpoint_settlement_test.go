@@ -61,8 +61,7 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	defer db.Close()
 	var orphaned int
 	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM plugin_binding_records record
-		WHERE NOT EXISTS (SELECT 1 FROM executor_checkpoint_bindings WHERE binding_digest=record.digest)
-		  AND NOT EXISTS (SELECT 1 FROM plugin_commands WHERE binding_digest=record.digest)`).Scan(&orphaned); err != nil {
+		WHERE NOT EXISTS (SELECT 1 FROM executor_checkpoint_bindings WHERE binding_digest=record.digest)`).Scan(&orphaned); err != nil {
 		t.Fatal(err)
 	}
 	if orphaned != 0 {

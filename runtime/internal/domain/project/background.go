@@ -11,7 +11,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-var ErrBackgroundCapacity = errors.New("project background work is paused or its admission limit was reached")
+var (
+	ErrBackgroundCapacity = errors.New("project background work is paused or its admission limit was reached")
+	ErrOccurrenceAdmitted = errors.New("another command already started a run for this occurrence")
+)
 
 const (
 	MinBackgroundRuns       = 1

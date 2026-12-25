@@ -26,13 +26,13 @@ grant. Frame transports that evidence. Only Runtime can validate its authority.
 
 ## Lost replies
 
-The Frame command ID carries the idempotency key. A business refusal settles
-the command. An unexpected failure leaves its outcome unknown. Only the original
-backend's [receipt](../../sdk/go/plugin/README.md#outcomes-and-receipts) can
-settle it, so an update waits for unconfirmed commands. The installation's
-current release reads every settled receipt.
+The Frame command ID carries the idempotency key. Runtime's record proves only
+that a command was sent. The installation owns how it ended, in a
+[receipt](../../sdk/go/plugin/README.md#outcomes-and-receipts) that every later
+release reads, so an update never waits for a lost answer. A command that the
+installation never admitted had no effect. One that it admitted and never
+finished ends with an unknown outcome.
 
 An operation that changes nothing outside is a query and keeps no receipt. Its
 failure is definite. Runtime reads the receipt of a model's write Tool as soon as
-its answer is lost, also when the user stops the Run. The call stays unknown only
-if the backend admitted it and holds no reply.
+its answer is lost, also when the user stops the Run.

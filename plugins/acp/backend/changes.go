@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"log/slog"
 	"time"
 
@@ -23,7 +22,7 @@ func (c *connector) followChanges(ctx context.Context, setup backend.Setup, sour
 		c.mu.Lock()
 		c.saveReports(ctx)
 		c.mu.Unlock()
-		if err := announce(ctx, setup, source); err != nil && ctx.Err() == nil {
+		if err := setup.Announce(ctx, source); err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "acp: announce session change", "error", err)
 		}
 		select {
@@ -32,15 +31,4 @@ func (c *connector) followChanges(ctx context.Context, setup backend.Setup, sour
 		case <-time.After(pause):
 		}
 	}
-}
-
-func announce(ctx context.Context, setup backend.Setup, source protocol.Source) error {
-	if setup.Runtime == nil {
-		return nil
-	}
-	call, err := setup.Background(ctx)
-	if err != nil {
-		return err
-	}
-	return setup.Runtime.InvalidateContribution(call, protocol.InvalidateContributionRequest{Source: source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 }

@@ -79,19 +79,17 @@ func ServeIsolation(ctx context.Context) error {
 		return err
 	}
 	defer db.Close()
-	writeMethod := methods.Write.Method().Name()
-	write, err := methods.Write.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input IsolationWrite) (int, error) {
-		revision, err := pluginstorage.Command(ctx, db, writeMethod, invocation.CommandID(), invocation.Input(), nil,
-			func(ctx context.Context, _ IsolationWrite) (pluginstorage.CommandPlan[int], error) {
-				var revision int
-				if err := db.Executor(ctx).QueryRowContext(ctx, `SELECT revision FROM probe WHERE id=1`).Scan(&revision); err != nil {
-					return pluginstorage.CommandPlan[int]{}, err
-				}
-				return pluginstorage.NewCommandPlan(revision+1, func(ctx context.Context) error {
-					_, err := db.Executor(ctx).ExecContext(ctx, `UPDATE probe SET revision=? WHERE id=1`, revision+1)
-					return err
-				})
+	write, err := methods.Write.ImplementInvocation(func(ctx context.Context, command frame.Invocation, input IsolationWrite) (int, error) {
+		revision, err := pluginstorage.Invoke(ctx, db, command, nil, func(ctx context.Context) (pluginstorage.CommandPlan[int], error) {
+			var revision int
+			if err := db.Executor(ctx).QueryRowContext(ctx, `SELECT revision FROM probe WHERE id=1`).Scan(&revision); err != nil {
+				return pluginstorage.CommandPlan[int]{}, err
+			}
+			return pluginstorage.NewCommandPlan(revision+1, func(ctx context.Context) error {
+				_, err := db.Executor(ctx).ExecContext(ctx, `UPDATE probe SET revision=? WHERE id=1`, revision+1)
+				return err
 			})
+		})
 		if err == nil && input.LoseReply {
 			os.Exit(24)
 		}

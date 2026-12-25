@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -71,20 +69,11 @@ func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRe
 	return plugins.BindContribution(snapshot, contribution)
 }
 
-func (c *installedCall) accepts(record plugin.CommandBinding) error {
-	r := c.request
-	if record.Provider.InstallationID != r.Installation || record.Provider.Digest != r.Digest || record.Contribution != r.Contribution || record.Contract != r.Contract.Identity() {
-		return errors.Join(frame.ErrConflict, plugin.ErrCommandConflict)
-	}
-	return nil
-}
-
 func (c *installedCall) target(identity.InstallationID) framecall.Target { return c.request.Target }
 
 func (c *installedCall) Open(ctx context.Context) (plugins.OpenedCall, error) {
 	if c.Kind() == frame.Command {
-		route := commandRoute{streaming: c.method.Streaming(), method: c.request.Method, input: c.request.Input, resolve: c.resolve, target: c.target, accepts: c.accepts}
-		return c.calls.beginCommand(ctx, route)
+		return c.openCommand(ctx)
 	}
 	ctx, query, err := c.openQuery(ctx)
 	if err != nil {
@@ -92,41 +81,90 @@ func (c *installedCall) Open(ctx context.Context) (plugins.OpenedCall, error) {
 	}
 	invocation, err := frame.NewQueryInvocation(c.request.Method, c.request.Input)
 	if err != nil {
-		return plugins.OpenedCall{}, errors.Join(err, query.lease.Close())
+		query.lease.Release(ctx)
+		return plugins.OpenedCall{}, err
 	}
-	invoke := leasedInvocation(ctx, query.lease.Close, func(send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
-		return invokeExport(ctx, query.lease, query.location.ContributionID.String(), invocation, send)
+	invoke := consumedOnce(ctx, func() { query.lease.Release(ctx) }, func(send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+		defer query.lease.Release(ctx)
+		return answerQuery(ctx, query, invocation, send)
 	})
 	return plugins.OpenedCall{Invoke: invoke}, nil
 }
 
-// Cancellation can arrive after admission but before a stream is consumed.
-// Only the first consumer or the cancellation callback may own the lease.
-func leasedInvocation(ctx context.Context, closeLease func() error, invoke plugins.Invocation) plugins.Invocation {
-	take := context.AfterFunc(ctx, func() {
-		if err := closeLease(); err != nil {
-			slog.ErrorContext(ctx, "release abandoned plugin invocation", telemetry.Error(err))
+// openCommand has recorded the command once it returns. One whose caller leaves
+// before consuming it was never sent, and its plugin says so.
+func (c *installedCall) openCommand(ctx context.Context) (plugins.OpenedCall, error) {
+	command, err := c.calls.openCommand(ctx, commandRoute{streaming: c.method.Streaming(), method: c.request.Method, input: c.request.Input, resolve: c.resolve, target: c.target})
+	if err != nil {
+		return plugins.OpenedCall{}, err
+	}
+	invoke := consumedOnce(ctx, func() { command.release(ctx) }, func(send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+		receipt, err := command.run(ctx, send, nil)
+		if err != nil {
+			return framevalue.JSON{}, err
 		}
+		return receipt.End.Result()
 	})
-	return func(send frame.Send[framevalue.JSON]) (_ framevalue.JSON, returned error) {
+	return plugins.OpenedCall{Invoke: invoke, Dispatched: command.lease != nil}, nil
+}
+
+// Replay answers a command that was recorded before. It needs nothing of the
+// release that accepted the command, which may be gone.
+func (c *CommandCalls) Replay(record plugin.CommandRecord) plugins.Call {
+	return recordedCall{calls: c, record: record}
+}
+
+type recordedCall struct {
+	calls  *CommandCalls
+	record plugin.CommandRecord
+}
+
+func (recordedCall) Kind() frame.MethodKind { return frame.Command }
+
+func (c recordedCall) Open(ctx context.Context) (plugins.OpenedCall, error) {
+	if err := admitCaller(ctx); err != nil {
+		return plugins.OpenedCall{}, err
+	}
+	return plugins.OpenedCall{Invoke: func(frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+		receipt, err := c.calls.observe(ctx, c.record)
+		if err != nil {
+			return framevalue.JSON{}, err
+		}
+		return receipt.End.Result()
+	}}, nil
+}
+
+// Receipt reads how a recorded command ended, or only its phase once the reply
+// can no longer be read.
+func (c *CommandCalls) Receipt(ctx context.Context, record plugin.CommandRecord) (plugins.CommandReceipt, error) {
+	if err := admitCaller(ctx); err != nil {
+		return plugins.CommandReceipt{}, err
+	}
+	receipt, err := c.observe(ctx, record)
+	if errors.Is(err, plugin.ErrReceiptUnavailable) {
+		err = nil
+	}
+	return receipt, err
+}
+
+// consumedOnce hands an opened call to its consumer, or to abandon when the
+// caller leaves first.
+func consumedOnce(ctx context.Context, abandon func(), invoke plugins.Invocation) plugins.Invocation {
+	take := context.AfterFunc(ctx, abandon)
+	return func(send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 		if !take() {
 			if err := context.Cause(ctx); err != nil {
 				return framevalue.JSON{}, err
 			}
 			return framevalue.JSON{}, frame.ErrConflict
 		}
-		defer func() { returned = errors.Join(returned, closeLease()) }()
 		return invoke(send)
 	}
 }
 
-func invokeExport(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, send frame.Send[framevalue.JSON], scoped ...frame.Implementation) (framevalue.JSON, error) {
+func answerQuery(ctx context.Context, query openedQuery, invocation frame.Invocation, send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	var result framevalue.JSON
-	call := lease.Call
-	if invocation.Kind() == frame.Query {
-		call = lease.Query
-	}
-	err := call(ctx, export, func(ctx context.Context, service frame.Service) error {
+	err := query.lease.Query(ctx, query.location.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
 		var err error
 		if send == nil {
 			result, err = service.Invoke(ctx, invocation)
@@ -134,7 +172,7 @@ func invokeExport(ctx context.Context, lease *backend.Lease, export string, invo
 			result, err = service.Stream(ctx, invocation, send)
 		}
 		return err
-	}, scoped...)
+	})
 	return result, err
 }
 

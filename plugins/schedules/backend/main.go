@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 
@@ -11,8 +12,8 @@ import (
 
 const toolSummary = "Create and manage recurring schedules that start new agent sessions automatically."
 
-func run(ctx context.Context, database string) (err error) {
-	db, err := sqlite.Open(ctx, database)
+func run(ctx context.Context, data string) (err error) {
+	db, err := sqlite.Open(ctx, filepath.Join(data, "schedules.db"))
 	if err != nil {
 		return err
 	}
@@ -24,4 +25,4 @@ func run(ctx context.Context, database string) (err error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.MainWithReceipts("schedules", run) }
+func main() { backend.Main("schedules", run) }

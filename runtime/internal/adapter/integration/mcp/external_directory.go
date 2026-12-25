@@ -51,8 +51,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 			return nil, err
 		}
 	}
-	command := operation.Start(ctx, extension.Automatic, c.methods.Change.Method().Name(), "")
-	invocation, err := operation.Capture(command, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID().String()})
+	invocation, err := u.invocation(operation.Start(ctx, extension.Automatic, c.methods.Change.Method().Name(), ""))
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +68,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 	if err != nil {
 		return nil, err
 	}
-	return c.settleDirectory(submission.Dispatch(), u, pending, false)
+	return c.settleDirectory(submission.Dispatch(), u, pending)
 }
 
 func (c *ExternalConnector) RecoverDirectoryChange(ctx context.Context, receipt operation.ReplayClaim) (*mcpapp.DirectorySettlement, error) {
@@ -108,31 +107,23 @@ func (c *ExternalConnector) resumeDirectoryChange(ctx context.Context, pending m
 			err = errors.Join(err, u.lease.Close())
 		}
 	}()
-	return c.settleDirectory(ctx, u, pending, true)
+	return c.settleDirectory(ctx, u, pending)
 }
 
-func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse, pending mcpapp.PendingDirectoryChange, recoverReceipt bool) (*mcpapp.DirectorySettlement, error) {
+func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse, pending mcpapp.PendingDirectoryChange) (*mcpapp.DirectorySettlement, error) {
 	intent := pending.Intent
-	ctx, method, err := bindConnectorCommand(ctx, u, intent.Connector, intent.Invocation, c.methods.Change)
+	command, err := bindConnectorCommand(u, intent.Connector, intent.Invocation, c.methods.Change)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
-	var decision wire.Decision
-	var found bool
-	if recoverReceipt {
-		decision, found, err = method.Receipt(ctx, intent.Change)
-	}
-	if err == nil && !found {
-		// The Connector commits the directory and its receipt in one transaction.
-		// The retained command can reach that same owner again after a lost request.
-		decision, err = method.Call(ctx, intent.Change)
-	}
-	if err != nil {
+	decision, err := command.Call(ctx, intent.Change)
+	if err != nil && !backend.Stated(err) {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
-	var refusal error
+	refusal := err
 	removed, deleted := decision.Removal()
 	switch {
+	case refusal != nil:
 	case intent.Change.Replacement == nil && deleted:
 	case intent.Change.Replacement != nil && decision.Revision() != "":
 	case decision == wire.Busy:
@@ -143,7 +134,7 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 			refusal = mcpapp.ErrServerAlreadyExists
 		}
 	default:
-		return nil, errors.Join(operation.ErrOutcomePending, mcpapp.ErrInvalidServerConfiguration)
+		refusal = mcpapp.ErrInvalidServerConfiguration
 	}
 	name, err := mcpserver.ParseServerName(intent.Change.Name)
 	if err != nil {
@@ -182,44 +173,54 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 	}, nil
 }
 
-// connectorCommand is one retained connector command under its original invocation.
+// connectorCommand is a command under its original invocation. The connector
+// commits its directory and receipt together, so a repeated Call is answered
+// with the first decision.
 type connectorCommand[P, R any] struct {
-	use    *connectorUse
-	method frame.TypedMethod[P, R]
+	use        *connectorUse
+	invocation framecall.Invocation
+	method     frame.TypedMethod[P, R]
 }
 
-func bindConnectorCommand[P, R any](ctx context.Context, u *connectorUse, connector plugin.BindingChoice, invocation framecall.Invocation, method frame.TypedMethod[P, R]) (context.Context, connectorCommand[P, R], error) {
+func bindConnectorCommand[P, R any](u *connectorUse, connector plugin.BindingChoice, invocation framecall.Invocation, method frame.TypedMethod[P, R]) (connectorCommand[P, R], error) {
 	if connector != u.source.Choice() {
-		return ctx, connectorCommand[P, R]{}, plugin.ErrStale
+		return connectorCommand[P, R]{}, plugin.ErrStale
 	}
-	ctx, err := framecall.WithInvocation(ctx, invocation)
-	return ctx, connectorCommand[P, R]{use: u, method: method}, err
+	return connectorCommand[P, R]{use: u, invocation: invocation, method: method}, nil
 }
 
 func (c connectorCommand[P, R]) Call(ctx context.Context, input P) (R, error) {
-	return backend.Invoke(ctx, c.use.lease, c.use.source.ContributionID, c.method, input)
+	ctx, err := framecall.WithInvocation(ctx, c.invocation)
+	if err != nil {
+		var zero R
+		return zero, err
+	}
+	return backend.Command(ctx, c.use.lease, c.use.source.ContributionID, c.method, input)
 }
 
-func (c connectorCommand[P, R]) Receipt(ctx context.Context, input P) (R, bool, error) {
-	return backend.ReadReceipt(ctx, c.use.lease, c.method, input)
+// End learns how the command ended without sending it.
+func (c connectorCommand[P, R]) End(ctx context.Context, input P) (R, error) {
+	ctx, err := framecall.WithInvocation(ctx, c.invocation)
+	if err != nil {
+		var zero R
+		return zero, err
+	}
+	return backend.End(ctx, c.use.lease, c.method, input)
 }
 
 func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, intent mcpapp.DirectoryIntent, token, revision string) error {
 	if intent.Change.Replacement == nil || intent.Change.Replacement.LaunchGrant != token {
 		return mcpapp.ErrInvalidServerConfiguration
 	}
-	ctx, method, err := bindConnectorCommand(ctx, u, intent.Connector, intent.Invocation, c.methods.Change)
+	command, err := bindConnectorCommand(u, intent.Connector, intent.Invocation, c.methods.Change)
 	if err != nil {
 		return err
 	}
-	decision, found, err := method.Receipt(ctx, intent.Change)
-	if err != nil {
+	decision, err := command.End(ctx, intent.Change)
+	if err != nil && !backend.Stated(err) {
 		return err
 	}
-	if !found {
-		return plugin.ErrUnavailable
-	}
-	if decision.Revision() != revision {
+	if err != nil || decision.Revision() != revision {
 		return mcpapp.ErrInvalidServerConfiguration
 	}
 	return nil

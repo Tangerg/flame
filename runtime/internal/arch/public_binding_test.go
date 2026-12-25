@@ -54,9 +54,6 @@ var _ = protocol.DecodeRequest
 var _ = backend.Serve
 var _ backend.Unit
 var _ = pluginsdk.CallTextEmbedding
-var _ = pluginsdk.ServeTools
-var _ = pluginsdk.ReadToolReceipt
-var _ = pluginsdk.DecodeReply[string]
 var _ = frame.NewTypedMethod[struct{}, string]
 var _ = frame.NewTypedStreamingMethod[struct{}, uint64, bool]
 var _ frame.MethodDescriptor
@@ -144,76 +141,80 @@ func TestPublicToolCollaboratorsHaveNoFeatureDependency(t *testing.T) {
 	}
 }
 
-func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
+type change struct{ Value string }
+
+func TestPublicBackendAnswersARepeatedCommandFromItsStore(t *testing.T) {
+	ctx := t.Context()
 	schema := []string{pluginstorage.CommandsSchema, "CREATE TABLE IF NOT EXISTS records (value TEXT NOT NULL)"}
-	db, err := sqlitebase.OpenSchema(t.Context(), filepath.Join(t.TempDir(), "private.db"), schema)
+	db, err := sqlitebase.OpenSchema(ctx, filepath.Join(t.TempDir(), "private.db"), schema)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	input, err := framevalue.EncodeJSON(struct{}{})
+	method, err := frame.NewTypedMethod[change, bool](frame.MethodConfig{Name: "records/update", Kind: frame.Command, Target: extension.ScopeInstallation})
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls := 0
-	for range 2 {
-		value, err := pluginstorage.Command(t.Context(), db, "records.update", "original", input, nil, func(_ context.Context, _ struct{}) (pluginstorage.CommandPlan[bool], error) {
-			calls++
-			return pluginstorage.NewCommandPlan(true, func(ctx context.Context) error {
-				_, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO records VALUES ('owned')")
-				return err
-			})
+	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "example.com/records", Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, method.Method())
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(_ context.Context, input change) (pluginstorage.CommandPlan[bool], error) {
+		return pluginstorage.NewCommandPlan(true, func(ctx context.Context) error {
+			_, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO records VALUES (?)", input.Value)
+			return err
 		})
-		if err != nil || !value {
-			t.Fatalf("owned command = %v, %v", value, err)
+	}
+	update, err := pluginstorage.CommandImplementation(db, method, nil, write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: "update_record", Title: "Update a record", Description: "Update a record in the database."}, "records/update", nil, write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unit := backend.Unit{Name: "records", Contributions: map[string]*plugincontract.Capability{"records": contract}, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		return backend.Prepared{
+			Contributions: map[string][]frame.Implementation{"records": {update}},
+			ToolSummary:   "Manage records.", Tools: []pluginsdk.Tool{tool}, Receipts: pluginstorage.Receipts(db),
+		}, nil
+	}}
+	served, err := unit.Open(ctx, backend.Setup{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := served.Exports["records"]
+	for range 2 {
+		if done, err := method.Command(ctx, records, "original", change{"owned"}); err != nil || !done {
+			t.Fatalf("command = %v, %v", done, err)
 		}
 	}
-	receipt, _, err := pluginstorage.ReadReceipt(t.Context(), db, pluginsdk.ReceiptRequest{ID: "original", Method: "records.update", InputDigest: input.Digest()})
-	if err != nil || !receipt.HasReply() {
-		t.Fatalf("public owner read = %+v, %v", receipt, err)
+	if _, err := method.Command(ctx, records, "original", change{"another"}); !errors.Is(err, frame.ErrConflict) {
+		t.Fatalf("a changed input reused the identity of a command: %v", err)
 	}
-	value, err := pluginsdk.DecodeReply[bool](receipt.Reply)
-	if err != nil || !value {
-		t.Fatalf("original owner value = %v, %v", value, err)
-	}
-	command, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: "update_record", Title: "Update a record", Description: "Update a record in the database."}, "records.update", nil, func(context.Context, struct{}) (pluginstorage.CommandPlan[bool], error) {
-		calls++
-		return pluginstorage.NewCommandPlan(true, nil)
-	})
+	input, err := framevalue.EncodeJSON(change{"owned"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := pluginsdk.ServeTools("Manage records.", []pluginsdk.Tool{command}, pluginstorage.Receipts(db))
+	receipts, err := pluginsdk.ReceiptMethod()
 	if err != nil {
 		t.Fatal(err)
 	}
-	methods, err := pluginsdk.NewToolMethods()
+	receipt, err := receipts.Query(ctx, served.Exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: "original", Method: "records/update", InputDigest: input.Digest()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	projected, err := methods.Receipt.Query(t.Context(), tools, pluginsdk.ReceiptRequest{ID: "original", Method: "update_record", InputDigest: input.Digest()})
-	if err != nil || projected.Result == nil || projected.Result.FailureKind != "" || string(projected.Result.Output.Details) != "true" {
-		t.Fatalf("public Tool projection = %+v, %v", projected, err)
-	}
-	changed, err := framevalue.EncodeJSON(map[string]bool{"changed": true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = pluginstorage.Command(t.Context(), db, "records.update", "original", changed, nil, func(context.Context, map[string]bool) (pluginstorage.CommandPlan[bool], error) {
-		calls++
-		return pluginstorage.NewCommandPlan(false, nil)
-	})
-	if !errors.Is(err, frame.ErrConflict) {
-		t.Fatalf("changed identity lacks public conflict category: %v", err)
+	if done, err := pluginsdk.DecodeReply[bool](receipt.Reply); err != nil || !done {
+		t.Fatalf("receipt = %v, %v", done, err)
 	}
 	var count int
-	if err := db.Read(t.Context(), func(reader sqlitebase.Reader) error {
-		return reader.QueryRowContext(t.Context(), "SELECT count(*) FROM records").Scan(&count)
+	if err := db.Read(ctx, func(reader sqlitebase.Reader) error {
+		return reader.QueryRowContext(ctx, "SELECT count(*) FROM records").Scan(&count)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 1 || count != 1 {
-		t.Fatalf("receipt repeated business mutation: calls=%d records=%d", calls, count)
+	if count != 1 {
+		t.Fatalf("a repeated command wrote %d records", count)
 	}
 }
 `

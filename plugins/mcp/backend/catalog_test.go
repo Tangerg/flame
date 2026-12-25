@@ -13,6 +13,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -133,5 +134,11 @@ func invokeCatalogCommand[P, R any](t *testing.T, c catalog, prepare func(contex
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pluginstorage.Command(t.Context(), c.db, "test", rand.Text(), admitted, nil, prepare)
+	command, err := frame.NewCommandInvocation(rand.Text(), "test", admitted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pluginstorage.Invoke(t.Context(), c.db, command, nil, func(ctx context.Context) (pluginstorage.CommandPlan[R], error) {
+		return prepare(ctx, input)
+	})
 }

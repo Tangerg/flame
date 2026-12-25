@@ -14,47 +14,45 @@ import (
 var errPDFTruncated = errors.New("knowledge base: the selected render has truncated text")
 
 func (l *library) importPDF(ctx context.Context, invocation frame.Invocation, input wire.ImportPDFInput) (knowledge.Header, error) {
-	return l.indexDocument(ctx, wire.ImportPDF, invocation.CommandID(), invocation.Input(), func(ctx context.Context) (knowledge.Draft, int64, error) {
+	return l.indexDocument(ctx, invocation, input.ExpectedRevision, func(ctx context.Context) (knowledge.Draft, error) {
 		if err := requireHuman(ctx); err != nil {
-			return knowledge.Draft{}, 0, err
+			return knowledge.Draft{}, err
 		}
 		if err := requireProject(input.Project); err != nil {
-			return knowledge.Draft{}, 0, err
+			return knowledge.Draft{}, err
 		}
 		result, err := callArtifact(ctx, l, input.Source.InstallationID, l.artifacts.methods.ExtractPDF, researchartifact.PDFRequest{
 			Project: input.Project, ID: input.Source.ID, Revision: input.Source.Revision, Render: input.Source.Render,
 		})
 		if err != nil {
-			return knowledge.Draft{}, 0, err
+			return knowledge.Draft{}, err
 		}
 		if !result.Available {
-			return knowledge.Draft{}, 0, knowledge.ErrNotFound
+			return knowledge.Draft{}, knowledge.ErrNotFound
 		}
 		if result.Truncated {
-			return knowledge.Draft{}, 0, errPDFTruncated
+			return knowledge.Draft{}, errPDFTruncated
 		}
 		if len(knowledge.SourcePages(result.Text)) != int(result.Pages) {
-			return knowledge.Draft{}, 0, knowledge.ErrInvalidDocument
+			return knowledge.Draft{}, knowledge.ErrInvalidDocument
 		}
-		draft, err := knowledge.NewPDFDraft(knowledge.Content{
+		return knowledge.NewPDFDraft(knowledge.Content{
 			ID: input.ID, Project: input.Project, Title: result.Title, Source: result.Title, Text: result.Text,
 		}, knowledge.PDFSource{
 			InstallationID: input.Source.InstallationID, ID: input.Source.ID, Revision: input.Source.Revision, Render: input.Source.Render, Gaps: result.Gaps,
 		}, input.FirstPageText)
-		return draft, input.ExpectedRevision, err
 	})
 }
 
 func (l *library) correctPDF(ctx context.Context, invocation frame.Invocation, input wire.CorrectPDFInput) (knowledge.Header, error) {
-	return l.indexDocument(ctx, wire.CorrectPDF, invocation.CommandID(), invocation.Input(), func(ctx context.Context) (knowledge.Draft, int64, error) {
+	return l.indexDocument(ctx, invocation, input.ExpectedRevision, func(ctx context.Context) (knowledge.Draft, error) {
 		if err := requireHuman(ctx); err != nil {
-			return knowledge.Draft{}, 0, err
+			return knowledge.Draft{}, err
 		}
 		current, err := l.store.read(ctx, input.ID)
 		if err != nil {
-			return knowledge.Draft{}, 0, err
+			return knowledge.Draft{}, err
 		}
-		draft, err := current.PreparePDFCorrection(input.Project, input.ExpectedRevision, input.Page, input.Text)
-		return draft, input.ExpectedRevision, err
+		return current.PreparePDFCorrection(input.Project, input.ExpectedRevision, input.Page, input.Text)
 	})
 }

@@ -23,7 +23,6 @@
     {
       "id": "connector",
       "runtime": "native",
-      "receiptDatabase": "external-servers.db",
       "entry": "bin/connector"
     }
   ],

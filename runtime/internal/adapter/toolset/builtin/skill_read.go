@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	skillspec "github.com/Tangerg/scope/skills"
@@ -21,19 +20,19 @@ type SkillUsageRecorder interface {
 }
 
 type SkillReaders struct {
-	Tools        []toolcontract.Tool
-	Dependencies []plugin.Dependency
-	Summaries    []skillspec.Summary
+	Tools     []toolcontract.Tool
+	Selection promptsource.SkillSelection
+	Summaries []skillspec.Summary
 }
 
-func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageRecorder, packages promptsource.SkillSources, retained []plugin.Dependency) (SkillReaders, error) {
+func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageRecorder, sources promptsource.SkillSources, kept *promptsource.SkillSelection) (SkillReaders, error) {
 	if lo.IsNil(recorder) {
 		return SkillReaders{}, errors.New("skill: usage recorder is required")
 	}
 	decorateUser := func(user skillspec.ResourceSource) skillspec.ResourceSource {
 		return recordingSource{ResourceSource: user, recorder: recorder}
 	}
-	source, dependencies, err := promptsource.OverlaySkillSource(ctx, cwd, userDir, packages, decorateUser, retained)
+	source, selection, err := promptsource.OverlaySkillSource(ctx, cwd, userDir, sources, decorateUser, kept)
 	if err != nil {
 		return SkillReaders{}, fmt.Errorf("skill: build source: %w", err)
 	}
@@ -48,7 +47,7 @@ func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageR
 	if err != nil {
 		return SkillReaders{}, fmt.Errorf("skill: build tools: %w", err)
 	}
-	return SkillReaders{Tools: tools, Dependencies: dependencies, Summaries: summaries}, nil
+	return SkillReaders{Tools: tools, Selection: selection, Summaries: summaries}, nil
 }
 
 type recordingSource struct {

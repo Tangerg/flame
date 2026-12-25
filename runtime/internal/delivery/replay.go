@@ -89,6 +89,17 @@ func (c keyedCall) result(ctx context.Context, payload []byte, err error) protoc
 	}
 }
 
+// ended tells how a command failed that nothing but its own error describes.
+// Without a decision it may have taken effect.
+func (c keyedCall) ended(ctx context.Context, err error) protocol.Failure {
+	failure := projectError(err)
+	if !failure.Problem().Undecided() {
+		return failure
+	}
+	slog.ErrorContext(ctx, "delivery: command ended without a decision", telemetry.RPCMethod(c.method.Meta.Name.String()), telemetry.Error(err))
+	return protocol.NewFailure(protocol.ErrOutcomeUnknown, failure.Problem().Message, err)
+}
+
 func (c keyedCall) reportUnconfirmed(ctx context.Context, err error) {
 	slog.ErrorContext(ctx, "delivery: idempotency receipt is unconfirmed after a completed operation", telemetry.RPCMethod(c.method.Meta.Name.String()), telemetry.Error(err))
 	trace.SpanFromContext(ctx).RecordError(fmt.Errorf("idempotency: store %s replay: %w", c.method.Meta.Name, err))
@@ -287,13 +298,14 @@ func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, appl
 	registry.external(meta, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
 		payload, err := call.replay.InvokeOnce(ctx, call.key, call.fingerprint, call.admit, call.dispatch, func(work context.Context) ([]byte, error) {
 			value, err := apply(owner, work, in)
-			if err != nil {
-				if projectError(err).Problem().Undecided() {
-					return nil, err
-				}
-				return encodeAcknowledgement(err)
+			var payload []byte
+			if err == nil {
+				payload, err = encodeAtomicResult(call.method, value)
 			}
-			return encodeAtomicResult(call.method, value)
+			if err != nil {
+				payload, err = encodeAcknowledgement(call.ended(work, err))
+			}
+			return payload, err
 		})
 		if errors.Is(err, operation.ErrOutcomePending) {
 			if err != operation.ErrOutcomePending {

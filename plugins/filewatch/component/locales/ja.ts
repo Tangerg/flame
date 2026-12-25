@@ -56,4 +56,9 @@ export const ja = {
   "run.canceled": "キャンセル済み",
   "run.lost": "復旧不可",
   "run.deleted": "削除済み",
+  "run.refused": "開始されませんでした",
+  "rpcError.target_workspace":
+    "セッションは現在、別のフォルダーを使っています。",
+  "rpcError.target_project":
+    "セッションは現在、別のプロジェクトに属しています。",
 } as const;

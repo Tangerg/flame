@@ -94,7 +94,6 @@ type RetirementPrior string
 
 const (
 	PriorAbsent         RetirementPrior = "absent"
-	PriorPrepared       RetirementPrior = "prepared"
 	PriorAlreadyRetired RetirementPrior = "alreadyRetired"
 )
 
@@ -241,7 +240,7 @@ func (receipt Receipt) FailureDecision(failure Failure) (*CommandDecision, error
 	case errors.Is(failure, ErrDispatchUnconfirmed):
 		decision.State = DecisionUnconfirmed
 		decision.Failure = new(failure.Problem())
-	case errors.Is(failure, ErrPluginRefused), receipt.Source == nil:
+	case errors.Is(failure, ErrPluginRefused), errors.Is(failure, ErrOutcomeUnknown), receipt.Source == nil:
 		decision.State = DecisionFailed
 		decision.Failure = new(failure.Problem())
 	default:
@@ -259,12 +258,10 @@ func (lookup CommandLookup) unavailable() error {
 	switch lookup.Outcome {
 	case DecisionPending:
 		return lookup.commandError(ErrCommandProcessing)
-	case DecisionUnconfirmed:
-		return lookup.commandError(ErrDispatchUnconfirmed)
 	case DecisionDone, DecisionFailed:
 		return lookup.commandError(ErrResultUnavailable)
 	default:
-		return lookup.commandError(ErrOutcomeUnknown)
+		return lookup.commandError(ErrDispatchUnconfirmed)
 	}
 }
 
@@ -275,7 +272,13 @@ func (decision CommandDecision) PluginOutput(binding InvocationTarget) (*PluginO
 	switch decision.State {
 	case "failed":
 		failure := decision.Failure
-		if len(decision.Value) != 0 || failure == nil || failure.Code != PluginRefused || failure.Recovery != RecoverReview {
+		if len(decision.Value) != 0 || failure == nil {
+			return nil, ErrInvalidResponse
+		}
+		if failure.Code == ProblemOutcomeUnknown {
+			return nil, decision.commandError(recordedRejection(*failure))
+		}
+		if failure.Code != PluginRefused || failure.Recovery != RecoverReview {
 			return nil, ErrInvalidResponse
 		}
 		if failure.Plugin == nil {
@@ -346,7 +349,7 @@ func (lookup CommandLookup) verify(scope, method, key string, binding *Invocatio
 	case LookupProcessing:
 		return lookup.commandError(ErrCommandProcessing)
 	case LookupAbsent, LookupExpired:
-		return lookup.commandError(ErrOutcomeUnknown)
+		return lookup.commandError(ErrDispatchUnconfirmed)
 	case LookupAccepted:
 		if receipt == nil || lookup.Body == nil || lookup.Outcome == "" || (lookup.Body.State == BodyIncluded) != (lookup.Decision != nil) {
 			return ErrInvalidResponse

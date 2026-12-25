@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	json "encoding/json/v2"
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -72,6 +73,9 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	input := map[string]any{"title": "Runtime deliverable", "format": "docx", "contentJSON": content, "provenance": map[string]any{"sources": []any{}, "assumptions": []any{}, "units": "", "reproduction": "Isolated public Runtime fixture"}}
 	var first nativeRevision
 	created := d.nativeCall("create", input, fixtureCommandKey("original-deliverable"), &first)
+	uneven := maps.Clone(input)
+	uneven["contentJSON"] = `{"title":"Uneven table","blocks":[{"type":"table","headers":["Name","Value"],"rows":[["only a name"]]}]}`
+	d.requireRefusal("create", uneven, fixtureCommandKey("uneven-table"), "invalid_native")
 	var opened struct {
 		InspectionJSON string `json:"inspectionJSON"`
 	}
@@ -177,6 +181,7 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	if d.nativeCall("edit", editInput, fixtureCommandKey("original-edit"), nil) != edited {
 		t.Fatal("original edit receipt changed")
 	}
+	d.requireRefusal("create", uneven, fixtureCommandKey("uneven-table"), "invalid_native")
 	published, cursor := readSuggestion("", proposal, "adopted")
 	if saved := published.Publication; cursor == "" || saved == nil || saved.Revision != second.ID || len(saved.Choices) != 1 || saved.Choices[0] != 0 {
 		t.Fatalf("missing saved choice after replay: %+v", saved)

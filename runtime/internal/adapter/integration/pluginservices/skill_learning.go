@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
-	frame "github.com/Tangerg/frame/sdk/go"
 
 	skillspec "github.com/Tangerg/scope/skills"
 	"github.com/samber/lo"
@@ -65,7 +64,7 @@ func NewSkillLearning(config SkillLearningConfig) (*SkillLearning, error) {
 
 func (s *SkillLearning) maintain(ctx context.Context, binding plugins.ContributionBinding, plan runs.MaintenancePlan, work run.CompletedWork) error {
 	mineErr := s.mine(ctx, binding, plan, work.ToolCalls)
-	archiveErr := s.archive(ctx, binding, plan, work.FinishedAt)
+	archiveErr := s.archive(ctx, binding, work.FinishedAt)
 	return errors.Join(mineErr, archiveErr)
 }
 
@@ -91,36 +90,45 @@ func (s *SkillLearning) mine(ctx context.Context, binding plugins.ContributionBi
 	if err != nil {
 		return err
 	}
-	reply, err := invokeResolvedCommand[skilllearning.Run, skilllearning.MineResult](mining, s.commands, method.Method().Name(), request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, services...)
+	result, err := invokeResolvedCommand(mining, s.commands, method, request, boundTo(binding), services...)
 	_, callbackErr := state.outcome()
 	if err := errors.Join(err, callbackErr); err != nil {
 		return fmt.Errorf("skill learning: mine: %w", err)
 	}
-	advice := reply.value.Proposal
-	if advice == nil {
-		return nil
+	if result.Opened != nil {
+		s.proposals.changed()
+		recordMinedSkillProposal(ctx, result.Opened.Revises)
 	}
-	s.proposals.changed()
-	recordMinedSkillProposal(ctx, advice.Revises)
 	return nil
 }
 
-func (s *SkillLearning) archive(ctx context.Context, binding plugins.ContributionBinding, plan runs.MaintenancePlan, now time.Time) error {
-	method, err := skilllearning.ArchiveMethod()
-	if err != nil {
-		return err
-	}
-	reply, err := invokeResolvedCommand[skilllearning.ArchiveRequest, skilllearning.ArchiveAdvice](maintenanceInvocation(ctx, method.Method().Name(), plan, binding), s.commands, method.Method().Name(), skilllearning.ArchiveRequest{Now: now}, func(advice skilllearning.ArchiveAdvice) error { return advice.Validate(now) }, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil })
+func (s *SkillLearning) archive(ctx context.Context, binding plugins.ContributionBinding, now time.Time) error {
+	advice, err := s.archiveAdvice(ctx, binding, now)
 	if err != nil {
 		return fmt.Errorf("skill learning: archive advice: %w", err)
 	}
-	if reply.value.InactiveSince == nil {
+	if advice.InactiveSince == nil {
 		return nil
 	}
-	if err := frame.ContextError(ctx); err != nil {
-		return err
-	}
-	archived, err := s.archives.ArchiveIdle(ctx, now, *reply.value.InactiveSince)
+	archived, err := s.archives.ArchiveIdle(ctx, now, *advice.InactiveSince)
 	recordArchivedIdleSkills(ctx, len(archived))
 	return err
+}
+
+func (s *SkillLearning) archiveAdvice(ctx context.Context, binding plugins.ContributionBinding, now time.Time) (_ skilllearning.ArchiveAdvice, returned error) {
+	var zero skilllearning.ArchiveAdvice
+	method, err := skilllearning.ArchiveMethod()
+	if err != nil {
+		return zero, err
+	}
+	lease, err := borrowContribution(ctx, s.commands.backends, binding)
+	if err != nil {
+		return zero, err
+	}
+	defer func() { returned = errors.Join(returned, lease.Close()) }()
+	advice, err := query(ctx, binding, lease, method, skilllearning.ArchiveRequest{Now: now})
+	if err != nil {
+		return zero, err
+	}
+	return advice, advice.Validate(now)
 }

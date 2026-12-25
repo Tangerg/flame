@@ -59,4 +59,8 @@ export const fr = {
   "run.canceled": "Annulé",
   "run.lost": "Irrécupérable",
   "run.deleted": "Supprimé",
+  "run.refused": "Non démarré",
+  "rpcError.target_workspace": "La session utilise désormais un autre dossier.",
+  "rpcError.target_project":
+    "La session appartient désormais à un autre projet.",
 } as const;

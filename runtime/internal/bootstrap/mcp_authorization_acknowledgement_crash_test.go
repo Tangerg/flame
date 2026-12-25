@@ -22,6 +22,7 @@ const (
 	authorizationAckCrashHome   = "FLAME_TEST_MCP_AUTH_ACK_HOME"
 	authorizationAckCrashRunner = "FLAME_TEST_MCP_AUTH_ACK_RUNNER"
 	authorizationAckCrashRemote = "FLAME_TEST_MCP_AUTH_ACK_REMOTE"
+	authorizationStartRefused   = "FLAME_TEST_MCP_AUTH_START_REFUSED"
 	authorizationAckCrashKey    = "start-original-authorization"
 	authorizationAckFixture     = "original-authorization.json"
 	authorizationAckServer      = "authorization-fixture"
@@ -47,13 +48,20 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := poMCPOpen(t, testRuntimeConfigAt(t, home, os.Getenv(authorizationAckCrashRunner)))
-	installExternalConnector(r)
+	connector := installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerDraft{
 		Name: authorizationAckServer, Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: os.Getenv(authorizationAckCrashRemote)},
 		HandshakeMS: 5000,
 	}, "create-authorization-fixture")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	if os.Getenv(authorizationStartRefused) != "" {
+		if _, err := connectorStore(t, home, connector.ID).ExecContext(t.Context(), `CREATE TRIGGER refuse_test_authorization_start
+			BEFORE INSERT ON attempts
+			BEGIN SELECT RAISE(ABORT, 'refuse authorization before recording its receipt'); END`); err != nil {
+			t.Fatal(err)
+		}
+	}
 	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_mcp_authorization_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+authorizationAckCrashKey+`' AND NEW.kind = 'response'
@@ -63,8 +71,7 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 }
 
 func TestMCPAuthorizationAcknowledgementRecoversTheOriginalAttempt(t *testing.T) {
-	home, runnerDir := crashMCPAuthorization(t, "TestMCPAuthorizationAcknowledgementCrashChild")
-	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_mcp_authorization_acknowledgement")
+	home, runnerDir := crashMCPAuthorization(t)
 	body, err := os.ReadFile(filepath.Join(home, authorizationAckFixture))
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +91,7 @@ func TestMCPAuthorizationAcknowledgementRecoversTheOriginalAttempt(t *testing.T)
 	}
 	attempt := awaitMCPAuthorization(t, r, original.Value.ID)
 	if attempt.ID != original.Value.ID || attempt.ServerID != server ||
-		attempt.State != protocol.MCPAuthorizationFailed || attempt.Problem == nil || attempt.Problem.Code != "effect_unresolved" {
+		attempt.State != protocol.MCPAuthorizationFailed || attempt.Problem == nil || attempt.Problem.Code != protocol.ErrOutcomeUnknown.Code() {
 		t.Fatalf("connector did not recover the interrupted attempt: %+v", attempt)
 	}
 }
@@ -109,7 +116,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 	}
 	allowReceipt()
 
-	store := authorizationCrashStore(t, filepath.Join(cfg.stores.DataDirectory, "plugins", "data", connector.ID, "external-servers.db"))
+	store := connectorStore(t, cfg.stores.DataDirectory, connector.ID)
 	var original string
 	if err := store.QueryRowContext(t.Context(), `SELECT id FROM attempts WHERE name=?`, authorizationAckServer).Scan(&original); err != nil {
 		t.Fatal(err)
@@ -135,46 +142,14 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 	}
 }
 
-const unacceptedAuthorizationStore = "unaccepted-authorization-store"
-
-func TestMCPAuthorizationUnacceptedStartCrashChild(t *testing.T) {
-	home := os.Getenv(authorizationAckCrashHome)
-	if home == "" {
-		return
-	}
-	r := poMCPOpen(t, testRuntimeConfigAt(t, home, os.Getenv(authorizationAckCrashRunner)))
-	connector := installExternalConnector(r)
-	server := r.createUserServer(protocol.MCPServerDraft{
-		Name: authorizationAckServer, Enabled: true,
-		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: os.Getenv(authorizationAckCrashRemote)},
-		HandshakeMS: 5000,
-	}, "create-authorization-fixture")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
-	path := filepath.Join(home, "plugins", "data", connector.ID, "external-servers.db")
-	store := authorizationCrashStore(t, path)
-	if _, err := store.ExecContext(t.Context(), `CREATE TRIGGER refuse_test_authorization_start
-		BEFORE INSERT ON attempts
-		BEGIN SELECT RAISE(ABORT, 'refuse authorization before recording its receipt'); END`); err != nil {
-		t.Fatal(err)
-	}
-	request := r.serverTarget(server)
-	result := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CommandOptions{IdempotencyKey: authorizationAckCrashKey})
-	if result.Receipt == nil || !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
-		t.Fatalf("interrupted authorization = %+v", result)
-	}
-	if err := os.WriteFile(filepath.Join(home, unacceptedAuthorizationStore), []byte(path), 0600); err != nil {
-		t.Fatal(err)
-	}
-	os.Exit(commandCrashExit)
-}
-
 func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
-	home, runnerDir := crashMCPAuthorization(t, "TestMCPAuthorizationUnacceptedStartCrashChild")
-	path, err := os.ReadFile(filepath.Join(home, unacceptedAuthorizationStore))
-	if err != nil {
-		t.Fatal(err)
+	home, runnerDir := crashMCPAuthorization(t, authorizationStartRefused+"=1")
+	cfg := testRuntimeConfigAt(t, home, runnerDir)
+	starts, err := cfg.stores.MCPServers.PendingAuthorizationStarts(t.Context())
+	if err != nil || len(starts) != 1 {
+		t.Fatalf("interrupted start was not retained: %v, %v", starts, err)
 	}
-	store := authorizationCrashStore(t, string(path))
+	store := connectorStore(t, home, starts[0].Intent.Connector.Installation.String())
 	if _, err := store.ExecContext(t.Context(), "DROP TRIGGER refuse_test_authorization_start"); err != nil {
 		t.Fatal(err)
 	}
@@ -187,11 +162,6 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 		}
 	}
 	assertAttempts(0)
-	cfg := testRuntimeConfigAt(t, home, runnerDir)
-	starts, err := cfg.stores.MCPServers.PendingAuthorizationStarts(t.Context())
-	if err != nil || len(starts) != 1 {
-		t.Fatalf("interrupted start was not retained: %v, %v", starts, err)
-	}
 	r := poMCPOpen(t, cfg)
 	server := userServerKey(authorizationAckServer)
 	request := r.serverTarget(server)
@@ -213,9 +183,9 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 	assertAttempts(1)
 }
 
-func authorizationCrashStore(t *testing.T, path string) *sql.DB {
+func connectorStore(t *testing.T, home, installation string) *sql.DB {
 	t.Helper()
-	store, err := persistencefixture.OpenExistingSQL(path)
+	store, err := persistencefixture.OpenExistingSQL(filepath.Join(home, "plugins", "data", installation, "external-servers.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,12 +193,15 @@ func authorizationCrashStore(t *testing.T, path string) *sql.DB {
 	return store
 }
 
-func crashMCPAuthorization(t *testing.T, childTest string) (home, runnerDir string) {
+// crashMCPAuthorization leaves a sign-in start that Runtime died on while it
+// recorded how the connector had answered.
+func crashMCPAuthorization(t *testing.T, environment ...string) (home, runnerDir string) {
 	t.Helper()
 	home, runnerDir = disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
-	requireCrash(t, childTest, authorizationAckCrashHome+"="+home,
-		authorizationAckCrashRunner+"="+runnerDir, authorizationAckCrashRemote+"="+remote)
+	requireCrash(t, "TestMCPAuthorizationAcknowledgementCrashChild", append(environment, authorizationAckCrashHome+"="+home,
+		authorizationAckCrashRunner+"="+runnerDir, authorizationAckCrashRemote+"="+remote)...)
+	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_mcp_authorization_acknowledgement")
 	return home, runnerDir
 }

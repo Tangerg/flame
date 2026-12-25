@@ -54,6 +54,13 @@ func (b ContributionBinding) Dependency() plugin.Dependency {
 	return plugin.Dependency{InstallationID: b.InstallationID(), Digest: b.Digest}
 }
 
+func (b ContributionBinding) Source(contract *plugincontract.Capability) plugin.ContributionSource {
+	return plugin.ContributionSource{
+		Installation: b.InstallationID(), Release: b.Digest, Contribution: b.ContributionID,
+		Contract: contract.Config().Reference, ContractDigest: b.Contract.Digest(),
+	}
+}
+
 func (b ContributionBinding) SameContribution(other ContributionBinding) bool {
 	b.Activation = plugin.Activation{}
 	other.Activation = plugin.Activation{}

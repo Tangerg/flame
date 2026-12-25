@@ -30,7 +30,7 @@ function originalPlugin(
 ) {
   const { contributionId, installationId, release: digest } = binding.source;
   const installation = installations?.find(({ id }) => id === installationId);
-  const release = installation?.selected.digest === digest ? installation.release : undefined;
+  const release = installation?.release;
   const component = (["workspaceView", "settingsPane"] as const)
     .map((placement) =>
       release?.components.find(
@@ -44,8 +44,9 @@ function originalPlugin(
       : release
         ? labelIn(locale, release.summary).name
         : t("plugins.commands.operation"),
-    version: release?.summary.packageVersion,
-    isGone: installations !== undefined && (!release || !installation?.enabled),
+    version:
+      installation?.selected.digest === digest ? release?.summary.packageVersion : undefined,
+    isDisabled: installation?.enabled === false,
   };
 }
 
@@ -188,7 +189,7 @@ function PluginCommandRow({
   const locale = useLocale();
   const row = useRef<HTMLDivElement>(null);
   const { pendingCommands } = operations;
-  const { name, version, isGone } = originalPlugin(installations, binding, locale, t);
+  const { name, version, isDisabled } = originalPlugin(installations, binding, locale, t);
   const error = outcome && "error" in outcome ? causeText(outcome.error, t) : undefined;
   const button = (action: "recover" | "retire") => ({
     size: "sm" as const,
@@ -204,7 +205,7 @@ function PluginCommandRow({
     <ListRow ref={row} tabIndex={-1}>
       <RecordHeading
         title={name}
-        description={isPending && isGone && t("plugins.commands.ownerUnavailable")}
+        description={isPending && isDisabled && t("plugins.commands.disabled")}
         actions={
           isPending && (
             <>

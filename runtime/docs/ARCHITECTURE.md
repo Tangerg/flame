@@ -79,11 +79,11 @@ ledger, which holds no Session.
    coordinates general replay. [Run acceptance](../internal/application/agent/runs/command_acceptance.go)
    records the opening independently of subsequent progress. `commands.get`
    can recover the original IDs even after the Run has finished.
-3. For an [installed backend](../../docs/decisions/installed-backends-on-frame.md),
-   query its receipt through the captured installation. An unconfirmed command
-   also needs the captured release. Frame transports the call. The backend owns
-   its business transaction. Missing evidence leaves the result unconfirmed,
-   even if a newer installation is live.
+3. An [installed backend](../../docs/decisions/installed-backends-on-frame.md)
+   owns the end of a command it was sent. Runtime reads the receipt from the
+   release that serves the installation now and never sends the command again. A
+   disabled installation answers once it is enabled. The command of a removed one
+   ends as unknown.
 
 For work spanning a database commit and an external call,
 the owner commits the reservation and the recovery intent together.

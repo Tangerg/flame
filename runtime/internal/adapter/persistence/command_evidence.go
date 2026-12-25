@@ -62,14 +62,12 @@ func (i *idempotencyStore) InspectCommand(ctx context.Context, key string) (oper
 				return result, false, err
 			}
 		case idempotencyPlugin:
-			// The original binding is the authority for both delivery and
-			// observation. Never infer a source from today's installation.
 			command, found, err := i.db.readPluginCommand(ctx, pluginID)
 			if err != nil {
 				return result, false, err
 			}
 			if !found {
-				return result, false, errors.New("sqlite: plugin command has no binding record")
+				return result, false, errors.New("sqlite: public key names a missing plugin command")
 			}
 			result.Plugin = command
 		case idempotencyResponse:

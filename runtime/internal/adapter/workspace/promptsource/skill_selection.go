@@ -2,9 +2,7 @@ package promptsource
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 
@@ -31,10 +29,11 @@ type selectedSkill struct {
 }
 
 type resolvedSkills struct {
-	byName map[string]selectedSkill
+	choices []skilllearning.Choice
+	byName  map[string]selectedSkill
 }
 
-func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources SkillSources, retained []plugin.Dependency) (*resolvedSkills, error) {
+func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources SkillSources, kept *SkillSelection) (*resolvedSkills, error) {
 	repository, err := openRuntimeSkillSource(RepositorySkillDir(workspaceRoot), workspaceRoot)
 	if err != nil {
 		return nil, err
@@ -43,23 +42,29 @@ func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources S
 	if err != nil {
 		return nil, err
 	}
-	packages := sources.Packages
-	bundles, err := packages.SkillBundles(ctx, retained)
+	var bundles []PackageSkillBundle
+	if kept == nil {
+		bundles, err = sources.Packages.SkillBundles(ctx)
+	} else {
+		bundles, err = sources.Packages.KeptSkillBundles(ctx, kept.Packages)
+	}
 	if err != nil {
 		return nil, err
 	}
-	if repository == nil && user == nil && len(bundles) == 0 && (sources.Capture == nil || sources.Capture.Command == "") {
-		return nil, nil
-	}
-	set := candidates{readers: make(map[skilllearning.Choice]selectedSkill), installed: make(map[string]bool)}
-	set.input.Library = fmt.Sprintf("%x", sha256.Sum256([]byte(workspaceRoot)))
-	if err := set.bundles(bundles, packages); err != nil {
+	set := candidates{readers: make(map[skilllearning.Choice]selectedSkill), copies: make(map[string]int)}
+	if err := set.bundles(bundles, sources.Packages); err != nil {
 		return nil, err
 	}
 	if err := set.directories(ctx, user, repository); err != nil {
 		return nil, err
 	}
-	return set.selectReaders(ctx, sources)
+	var choices []skilllearning.Choice
+	if kept != nil {
+		choices = kept.Choices
+	} else if choices, err = set.choose(ctx, sources.Discover); err != nil {
+		return nil, err
+	}
+	return &resolvedSkills{choices: choices, byName: set.read(choices)}, nil
 }
 
 func (s *resolvedSkills) names() []string {
@@ -69,9 +74,6 @@ func (s *resolvedSkills) names() []string {
 func (s *resolvedSkills) find(ctx context.Context, name string) (selectedSkill, error) {
 	if err := skillSourceContextError(ctx, skillSourceSelect); err != nil {
 		return selectedSkill{}, err
-	}
-	if s == nil {
-		return selectedSkill{}, skillspec.ErrSkillNotFound
 	}
 	selected, found := s.byName[name]
 	if !found {
@@ -83,14 +85,14 @@ func (s *resolvedSkills) find(ctx context.Context, name string) (selectedSkill, 
 	return selected, nil
 }
 
-func (s *resolvedSkills) dependencies() []plugin.Dependency {
-	var result []plugin.Dependency
+func (s *resolvedSkills) selection() SkillSelection {
+	var packages []plugin.Dependency
 	for _, selected := range s.byName {
 		if dependency, installed := selected.origin.Installation(); installed && selected.source != nil {
-			result = append(result, dependency)
+			packages = append(packages, dependency)
 		}
 	}
-	return plugin.CompactDependencies(result)
+	return SkillSelection{Choices: s.choices, Packages: plugin.CompactDependencies(packages)}
 }
 
 func (s *runtimeSkillOverlay) modelSource(ctx context.Context, name string) (skillspec.ResourceSource, error) {

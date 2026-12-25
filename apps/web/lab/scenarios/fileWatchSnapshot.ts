@@ -82,6 +82,7 @@ interface RecordedObservation {
   revision?: number;
   title?: string;
   run?: Pick<Run, "status" | "outcome">;
+  refusal?: Observation["refusal"];
 }
 
 const completed: RecordedObservation["run"] = {
@@ -114,6 +115,12 @@ const RECORDED: readonly RecordedObservation[] = [
       },
     },
   },
+  {
+    id: "obs-10",
+    observed: 460,
+    paths: ["docs/exports.md"],
+    refusal: { code: "not_found", message: "not_found" },
+  },
   { id: "obs-05", observed: 1210, kind: "resync", paths: TRIGGER.paths, run: completed },
   {
     id: "obs-04",
@@ -141,14 +148,13 @@ const ACCUMULATED = Array.from({ length: 6 }, (_, round) =>
     ...record,
     id: `${record.id}-${round}`,
     observed: record.observed + round * 4_400,
-    ...(round && { run: completed }),
+    ...(round && !record.refusal && { run: completed }),
   })),
 ).flat();
 
 function visualObservation(record: RecordedObservation, rule: Trigger): Observation {
   return {
     capture: {
-      generation: "visual-generation",
       invocation: {
         id: record.id,
         origin: "service",
@@ -158,7 +164,6 @@ function visualObservation(record: RecordedObservation, rule: Trigger): Observat
       observedAt: minutesAgo(record.observed),
       paths: [...record.paths],
       revision: record.revision ?? REVISION,
-      sequence: Number(record.id.slice(4, 6)),
       trigger: { ...rule, ...(record.title && { title: record.title }) },
     },
     ...(record.run && {
@@ -167,6 +172,7 @@ function visualObservation(record: RecordedObservation, rule: Trigger): Observat
         sessionId: rule.targetSessionId ?? `session-${record.id}`,
       },
     }),
+    refusal: record.refusal,
   };
 }
 
@@ -202,7 +208,7 @@ export class VisualFileWatch {
       revision: state === "inactive" ? 0 : this.#settings.revision,
       ...(state === "failed" && { error: "too many open files in system" }),
       ...(state === "stalled" && {
-        dispatchError: "the model gpt-5.6-sol is not available from openai",
+        dispatchError: "project background work is paused or its admission limit was reached",
       }),
     };
     this.#recorded = off
@@ -222,7 +228,7 @@ export class VisualFileWatch {
         return { ...this.#status };
       case METHODS.events:
         return this.#recorded.map((record) => {
-          const { capture, destination } = visualObservation(record, this.#rule);
+          const { capture, destination, refusal } = visualObservation(record, this.#rule);
           const { kind, observedAt, paths, revision } = capture;
           return {
             id: record.id,
@@ -232,6 +238,7 @@ export class VisualFileWatch {
             pathCount: paths.length,
             revision,
             destination,
+            refusal,
           };
         });
       case METHODS.event: {

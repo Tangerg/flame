@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"crypto/rand"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -12,16 +11,14 @@ import (
 )
 
 func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t *testing.T) {
-	loss, evidence := probeFirstParty(t, "memory", messageFault{method: "flame.memory/add.v3", mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
-	install := func(source, key string) *installedFixture {
-		value := r.installAndInspect(source, fixtureCommandKey(key+"-install"))
+	install := func(key string) *installedFixture {
+		value := r.installAndInspect(filepath.Join(firstPartyPackages, "memory"), fixtureCommandKey(key+"-install"))
 		r.must(delivery.PluginsSetEnablement, r.enablement(value.ID, true), fixtureCommandKey(key+"-enable"))
 		return r.pluginInstallation(value.ID)
 	}
-	first := install(loss, "first")
-	second := install(filepath.Join(firstPartyPackages, "memory"), "second")
+	first, second := install("first"), install("second")
 	server := func(value *installedFixture) *string {
 		return new(installedServerKey(value.ID, "memory"))
 	}
@@ -47,22 +44,15 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	}
 	choose(first, fixtureCommandKey("choose-first"))
 	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "original owner's fact"})
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("uncertain")}); result.Failure == nil {
-		t.Fatal("lost response became confirmed")
-	}
-	if _, err := os.Stat(evidence); err != nil {
-		t.Fatalf("no committed response witnessed: %v", err)
-	}
+	r.must(delivery.PluginsCall, request, fixtureCommandKey("original"))
 	choose(second, fixtureCommandKey("choose-second"))
-	assertUnresolvedInstallationIsHeld(t, r, first, protocol.ErrEffectUnresolved)
 	r = reopenPluginRuntime(t, r, &cfg)
-	assertUnresolvedInstallationIsHeld(t, r, first, protocol.ErrEffectUnresolved)
 	r.poMCPTools(server(first), memoryToolsReady)
-	r.must(delivery.PluginsCall, request, fixtureCommandKey("uncertain"))
+	r.must(delivery.PluginsCall, request, fixtureCommandKey("original"))
 	r.poMCPTools(server(second), memoryToolsReady)
 	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
 	if len(page.Rows) != 0 {
-		t.Fatalf("original recovery mutated selected replacement: %+v", page.Rows)
+		t.Fatalf("a repeated command changed the selected replacement: %+v", page.Rows)
 	}
 	r.must(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "selected owner's fact"}), fixtureCommandKey("new-command"))
 	r = reopenPluginRuntime(t, r, &cfg)

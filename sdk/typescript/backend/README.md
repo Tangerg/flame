@@ -47,7 +47,7 @@ register cleanup with `defer`.
 
 A model Tool is a query or a command. Register one that changes nothing with
 `backend.queryTool` and any other with `backend.commandTool`, which needs
-`toolReceipts`. The descriptor requires a stable `name`, a short action `title`
+`receipts`. The descriptor requires a stable `name`, a short action `title`
 for people, a `description` whose first line explains when to use it, and an
 object `inputSchema`. Use `toolSummary` on the backend for the directory's
 one-sentence overview.
@@ -60,35 +60,49 @@ The decoder receives the admitted input value. Commands and Tool calls also
 receive frozen evidence in `context.command`. Use `originalCommand(context)`
 to require it. Its `id`, `kind`, published `method`, canonical `input` and
 `inputDigest` identify the request before application decoding or argument
-rewrites. Queries never acquire command evidence. Register `receipts` and
-`toolReceipts` to return retained outcomes after a lost reply. A command reader
-returns the original `CommandReply` or `undefined` when there is no retained
-outcome. The SDK encodes the receipt for Runtime. Rebuild backends with the
-current SDK when upgrading the receipt contract. Use `admitReply` at the
-storage boundary and `decodeReply` to return its value or throw the retained
-refusal. The application decides what to retain and when to settle.
+rewrites. Queries never acquire command evidence.
+
+A command ends with a value, with a `Refusal`, or interrupted. Register one
+`receipts` reader so that a caller whose answer was lost still learns the end.
+It covers contribution commands and command Tools and returns what the backend
+retains for a request:
+
+| `receipts` returns | How the command ended                               |
+| ------------------ | --------------------------------------------------- |
+| `{ reply }`        | As the retained value or refusal states             |
+| `undefined`        | As a failure without an effect: never admitted      |
+| `{}`               | Interrupted: it was admitted and may have an effect |
+
+Only a refusal's message is public. After every error of a command, the SDK asks
+the same reader how the command ended, and its caller gets that answer. Settle
+the receipt before throwing, and throw the original error. If the answer does not
+tell the same refusal, stderr receives the category and source location of the
+error. Return `undefined` only for a command the backend never admitted. The
+caller of such a command still gets the refusal that was thrown. Settle a command
+even when its call was canceled: Frame answers a canceled caller at once, and the
+SDK lets a call and a receipt of one command take turns. Use `admitReply` at the
+storage boundary and `decodeReply` to return the value or throw the retained
+refusal.
+
+A command Tool has two parts. `execute` returns the command's value, which is
+what the receipt retains, and `result` shows a value to the model. A retained
+call therefore reads like a live one:
+
+```ts
+backend.commandTool(descriptor, {
+  execute: (context, input) => notes.create(context, input),
+  result: (note) => ({ output: { details: note } }),
+});
+```
 
 A Tool that throws a `Refusal` rejects the call with its public message. Any
-other error of a query is a failure that names only the Tool; its error category
-and source location go to stderr. After such an error of a command, its Tool
-receipt decides how the call ended:
+other error of a query is a failure that names only the Tool. An interrupted
+command Tool leaves its outcome unknown, which ends the Run tree as lost.
 
-| `toolReceipts` returns | Outcome                                  |
-| ---------------------- | ---------------------------------------- |
-| `{ result }`           | The original result                      |
-| `undefined`            | A failure: the call never took effect    |
-| `{}`                   | Unknown, which ends the Run tree as lost |
-
-Return `undefined` only for a call the backend never admitted. Settle a command
-even when its call was canceled. Runtime reads the receipt after a call whose
-answer was lost, and the SDK first waits for a call that is still running.
-
-A successful Tool returns `{ output }`. A refused invocation carries
-`failureKind: "rejected"`. Use `refusedTool(reply.failure)` to publish a
-stored refusal with the same message as a live refusal. Use `failureKind: "failed"` for a definite unsuccessful outcome, including a reported engine
-failure. Return the same output and kind when reading a Tool receipt. Only
-public feedback belongs in the output. A failed engine with no feedback
-returns `{ output: {}, failureKind: "failed" }`.
+A successful Tool returns `{ output }`. Use `failureKind: "failed"` for a
+definite unsuccessful outcome, including a reported engine failure. Only public
+feedback belongs in the output. A failed engine with no feedback returns
+`{ output: {}, failureKind: "failed" }`.
 
 `ToolBlock` uses `kind` to distinguish text with optional citations from
 media. A media source contains bytes, an absolute URI or an owner-defined
@@ -107,13 +121,6 @@ mutation rolls back before another operation is admitted. If rollback cannot be
 confirmed, the owner fences all new statements and transactions before closing
 the original connection. Reopening and reading the original durable evidence
 establishes whether a lost commit succeeded.
-
-A trusted backend declaring `receiptDatabase` opens the path from
-`receiptDatabase(process.env)`. Include `...receiptView("commands")` in
-the schema for command rows with `id`, `method`, `digest` and `reply`.
-For a shared table with a `kind` column use `receiptView("commandsAndTools")`
-to exclude Tool receipts. This view lets the host verify the original
-decision after withdrawal without activation or a second receipt store.
 
 List streaming queries that start each subscription with a full snapshot
 in the descriptor's `snapshotStreams`. This promise participates in identity.

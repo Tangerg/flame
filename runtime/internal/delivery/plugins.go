@@ -5,6 +5,7 @@ import (
 	"reflect"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -80,7 +81,7 @@ func registerPlugins(r *Registry) {
 	r.command(meta(PluginsSetReleaseTracking, "SetPluginReleaseTracking", installation, protocol.ErrSourceUntrusted, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginReleaseTracking))
 	r.command(meta(PluginsConfigure, "ConfigurePlugin", installation, protocol.ErrConfigInvalid, protocol.ErrSecretInvalid, protocol.ErrPluginInUse, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginConfiguration))
 	r.command(meta(PluginsSetEnablement, "SetPluginEnablement", installation, protocol.ErrConfigInvalid, protocol.ErrDependencyMissing, protocol.ErrGrantRequired, protocol.ErrReleaseUnavailable), atomicReplay((*Handler).commitPluginEnablement))
-	r.command(meta(PluginsUninstall, "UninstallPlugin", reflect.TypeFor[*protocol.Removed](), protocol.ErrPluginInUse, protocol.ErrEffectUnresolved, protocol.ErrDependencyInUse), atomicReplay((*Handler).commitPluginUninstall))
+	r.command(meta(PluginsUninstall, "UninstallPlugin", reflect.TypeFor[*protocol.Removed](), protocol.ErrPluginInUse, protocol.ErrDependencyInUse), atomicReplay((*Handler).commitPluginUninstall))
 }
 
 func (r *Registry) registerExtension(name Name, goName string, delivery plugins.Delivery) {
@@ -93,9 +94,8 @@ func (r *Registry) registerExtension(name Name, goName string, delivery plugins.
 		meta.Event = reflect.TypeFor[protocol.PluginStreamEvent]()
 	}
 	registered := r.add(meta, nil)
-	registered.prepare = func(handler *Handler, ctx context.Context, parameters any) (*Method, error) {
-		request := parameters.(protocol.CallPluginRequest)
-		call, err := handler.preparePlugin(ctx, request, delivery)
+	registered.prepare = func(handler *Handler, ctx context.Context, parameters any, recorded *plugin.Command) (*Method, error) {
+		call, err := handler.preparePlugin(ctx, parameters.(protocol.CallPluginRequest), delivery, recorded)
 		if err != nil {
 			return nil, err
 		}

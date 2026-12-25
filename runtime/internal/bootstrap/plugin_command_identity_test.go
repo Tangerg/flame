@@ -46,7 +46,7 @@ func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.
 	}
 	success(key, first, original)
 	output, stderr, err := call(key, next)
-	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), protocol.ErrKeyConflict.Error()) || strings.Contains(string(stderr), protocol.ErrInternal.Error()) {
+	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), "the same request was already made with other contents") {
 		t.Fatalf("changed input reached business execution or uncertainty: stdout=%s stderr=%s error=%v", output, stderr, err)
 	}
 	refused := runtime.invoke(delivery.PluginsCall, next, key)

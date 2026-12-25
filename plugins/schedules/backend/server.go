@@ -2,151 +2,61 @@ package main
 
 import (
 	"context"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+	"errors"
 
 	rpc "github.com/Tangerg/flame/plugins/schedules/internal/contract"
-	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/sqlite"
-	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-
-	"github.com/Tangerg/flame/sdk/go/pagination"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/flame/sdk/go/timezone"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	"github.com/google/uuid"
 )
 
 const contribution = "schedules-provider"
 
 func newUnit(db framesqlite.Database) (backend.Unit, error) {
-	store := sqlite.NewScheduleStore(db)
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	scanner, err := scheduling.NewScanner(store)
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	list, err := contracts.List.ImplementQuery(func(ctx context.Context, input wire.ListInput) (wire.Page, error) {
-		page, err := listSchedules(ctx, store, input)
-		return page, pluginsdk.Refuse(err, classify)
-	})
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	handlers := scheduleServer{db: db, store: store, scanner: scanner}
 	return backend.Unit{
 		Name:          "schedules",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			coordinator, err := scheduling.New(scheduling.Dependencies{Store: store, Paths: remoteRuns{client: setup.Runtime}, NewScheduleID: func() string { return schedule.IDPrefix + uuid.NewString() }})
-			if err != nil {
-				return backend.Prepared{}, err
-			}
-			management, err := managementCommands(db, contracts, coordinator)
-			if err != nil {
-				return backend.Prepared{}, err
-			}
-			source := setup.Source(contribution, contracts.Capability)
-			commands := toolCommands{source: source, coordinator: coordinator, db: db, store: store, runtime: setup.Runtime}
-			modelTools, err := buildSchedules(commands)
-			if err != nil {
-				return backend.Prepared{}, err
-			}
-			runNowCommand, err := contracts.RunNow.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input wire.ItemInput) (schedule.RunReference, error) {
-				reference, err := commands.runNow(ctx, invocation, input)
-				return reference, pluginsdk.Refuse(err, classify)
-			})
-			if err != nil {
+			store := sqlite.NewScheduleStore(db)
+			schedules := definitions{db: db, store: store, runtime: setup.Runtime}
+			firings := &runs{db: db, store: store, setup: setup, source: setup.Source(contribution, contracts.Capability)}
+
+			list, listErr := contracts.List.ImplementQuery(schedules.list)
+			create, createErr := contracts.Create.ImplementInvocation(schedules.create)
+			update, updateErr := contracts.Update.ImplementInvocation(schedules.update)
+			remove, removeErr := pluginstorage.CommandImplementation(db, contracts.Delete, classify, schedules.remove)
+			run, runErr := contracts.RunNow.ImplementInvocation(firings.request)
+			tools, toolsErr := modelTools(schedules, firings)
+			if err := errors.Join(listErr, createErr, updateErr, removeErr, runErr, toolsErr); err != nil {
 				return backend.Prepared{}, err
 			}
 			return backend.Prepared{
-				Contributions: map[string][]frame.Implementation{contribution: append(management, list, runNowCommand)},
+				Contributions: map[string][]frame.Implementation{contribution: {list, create, update, remove, run}},
 				ToolSummary:   toolSummary,
-				Tools:         modelTools,
-				Receipts:      pluginstorage.Receipts(db),
+				Tools:         tools,
+				Receipts:      receipts{ReceiptStore: pluginstorage.Receipts(db), firings: store},
 				Activate: func(ctx context.Context) error {
-					return handlers.activate(ctx, setup, source)
+					if setup.Runtime == nil {
+						return nil
+					}
+					calling, err := setup.Background(ctx)
+					if err != nil {
+						return err
+					}
+					if err := firings.connect(calling); err != nil {
+						return err
+					}
+					return setup.Lifetime.Go(setup.Lifetime.Context(), firings.work)
 				},
 			}, nil
 		},
 	}, nil
-}
-
-type scheduleServer struct {
-	db      framesqlite.Database
-	store   *sqlite.ScheduleStore
-	scanner *scheduling.Scanner
-}
-
-func listSchedules(ctx context.Context, store *sqlite.ScheduleStore, input wire.ListInput) (wire.Page, error) {
-	limit, err := pagination.ParseLimit(input.Limit)
-	if err != nil {
-		return wire.Page{}, err
-	}
-	page, err := store.ListPage(ctx, input.ProjectID, input.Cursor, limit)
-	if err != nil {
-		return wire.Page{}, err
-	}
-	rows := make([]schedule.Snapshot, len(page.Rows))
-	for i, value := range page.Rows {
-		rows[i] = value.Snapshot()
-	}
-	return wire.Page{Rows: rows, NextCursor: page.NextCursor}, nil
-}
-
-func (s scheduleServer) activate(ctx context.Context, setup backend.Setup, source protocol.Source) error {
-	if setup.Runtime == nil {
-		return nil
-	}
-	call, err := setup.Background(ctx)
-	if err != nil {
-		return err
-	}
-	host, err := connectRunHost(call, s.db, setup.Runtime, source)
-	if err != nil {
-		return err
-	}
-	scanner, err := newScheduleScanner(s, host, setup)
-	if err != nil {
-		return err
-	}
-	return setup.Lifetime.Go(setup.Lifetime.Context(), scanner.run)
-}
-
-type toolCommands struct {
-	source      protocol.Source
-	coordinator *scheduling.Coordinator
-	db          framesqlite.Database
-	store       *sqlite.ScheduleStore
-	runtime     *runtimeclient.Client
-}
-
-func (t toolCommands) list(ctx context.Context, in wire.ListInput) (wire.Page, error) {
-	page, err := listSchedules(ctx, t.store, in)
-	return page, pluginsdk.Refuse(err, classify)
-}
-
-func (t toolCommands) create(ctx context.Context, input createScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-	draft, err := input.draft(timezone.Host)
-	if err != nil {
-		return pluginstorage.CommandPlan[schedule.Snapshot]{}, err
-	}
-	return definitionPlan(t.coordinator.PrepareCreate(ctx, draft))
-}
-
-func (t toolCommands) update(ctx context.Context, input scheduling.UpdateCommand) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-	return definitionPlan(t.coordinator.PrepareUpdate(ctx, input))
-}
-
-func (t toolCommands) delete(ctx context.Context, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
-	return prepareScheduleDeletion(ctx, t.coordinator, input)
 }

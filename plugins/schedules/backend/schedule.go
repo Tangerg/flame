@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
@@ -8,6 +10,9 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/timezone"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const (
@@ -20,7 +25,7 @@ const (
 
 const (
 	listSchedulesDescription = "List scheduled tasks with their instructions, timing and next run.\n\n" +
-		"Use id to run a schedule now. To edit or delete it, also pass its revision as expected_revision. Check next_run_at for the next start and latest_run for the last session. Paused schedules have no next_run_at.\n\n" +
+		"Use id to run a schedule now. To edit or delete it, also pass its revision as expected_revision. Check next_run_at for the next start and latest_run for the last session. Paused schedules have no next_run_at. latest_refusal says why the newest run did not start.\n\n" +
 		"Schedules are listed newest first. When next_cursor is not empty, pass it as cursor for the next page."
 
 	createScheduleDescription = "Schedule a recurring task that starts a new agent session on each run.\n\n" +
@@ -29,7 +34,7 @@ const (
 
 	updateScheduleDescription = "Change, pause or resume a recurring schedule when the user asks.\n\n" +
 		"Pass id and expected_revision from schedules_list, plus only the fields to change; omitted fields keep their values. Set enabled to false to pause or true to resume.\n\n" +
-		"Each run also changes the revision. On a conflict, read the latest schedule and check that the intended change still applies."
+		"On a conflict, read the latest schedule and check that the intended change still applies."
 
 	deleteScheduleDescription = "Delete a recurring schedule permanently when the user asks.\n\n" +
 		"Pass id and expected_revision from schedules_list. Sessions it already started are kept. To stop a schedule without deleting it, set enabled to false with schedules_update."
@@ -50,30 +55,26 @@ type createScheduleArgs struct {
 	TimeZone        string `json:"time_zone,omitempty" jsonschema_description:"IANA time zone, such as Asia/Shanghai. Defaults to this computer's time zone."`
 }
 
-func buildSchedules(t toolCommands) ([]pluginsdk.Tool, error) {
-	list, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listSchedulesTool, Title: "List schedules", Description: listSchedulesDescription}, t.list)
-	if err != nil {
-		return nil, err
-	}
-	create, err := pluginstorage.CommandTool(t.db, pluginsdk.ToolConfig{Name: createScheduleTool, Title: "Create a schedule", Description: createScheduleDescription}, wire.Create, classify, t.create)
-	if err != nil {
-		return nil, err
-	}
-	update, err := pluginstorage.CommandTool(t.db, pluginsdk.ToolConfig{Name: updateScheduleTool, Title: "Update a schedule", Description: updateScheduleDescription}, wire.Update, classify, t.update)
-	if err != nil {
-		return nil, err
-	}
-	deleteSchedule, err := pluginstorage.CommandTool(t.db, pluginsdk.ToolConfig{Name: deleteScheduleTool, Title: "Delete a schedule", Description: deleteScheduleDescription}, wire.Delete, classify, t.delete)
-	if err != nil {
-		return nil, err
-	}
-	manualRun, err := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: runScheduleTool, Title: "Run a schedule now", Description: runScheduleDescription}, pluginsdk.ToolCommand[wire.ItemInput, schedule.RunReference]{
-		Method: wire.RunNow, Execute: t.run, DecodeReply: decodeRunReference,
+func modelTools(schedules definitions, firings *runs) ([]pluginsdk.Tool, error) {
+	list, listErr := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listSchedulesTool, Title: "List schedules", Description: listSchedulesDescription}, schedules.list)
+	create, createErr := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: createScheduleTool, Title: "Create a schedule", Description: createScheduleDescription}, pluginsdk.ToolCommand[createScheduleArgs, schedule.Snapshot]{
+		Method: wire.Create,
+		Execute: func(ctx context.Context, command frame.Invocation, input createScheduleArgs) (schedule.Snapshot, error) {
+			draft, err := input.draft(timezone.Host)
+			if err != nil {
+				return schedule.Snapshot{}, pluginsdk.Refuse(err, classify)
+			}
+			return schedules.create(ctx, command, draft)
+		},
 	})
-	if err != nil {
-		return nil, err
-	}
-	return []pluginsdk.Tool{list, create, update, deleteSchedule, manualRun}, nil
+	update, updateErr := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: updateScheduleTool, Title: "Update a schedule", Description: updateScheduleDescription}, pluginsdk.ToolCommand[wire.UpdateInput, schedule.Snapshot]{
+		Method: wire.Update, Execute: schedules.update,
+	})
+	remove, removeErr := pluginstorage.CommandTool(schedules.db, pluginsdk.ToolConfig{Name: deleteScheduleTool, Title: "Delete a schedule", Description: deleteScheduleDescription}, wire.Delete, classify, schedules.remove)
+	run, runErr := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: runScheduleTool, Title: "Run a schedule now", Description: runScheduleDescription}, pluginsdk.ToolCommand[wire.ItemInput, schedule.RunReference]{
+		Method: wire.RunNow, Execute: firings.request,
+	})
+	return []pluginsdk.Tool{list, create, update, remove, run}, errors.Join(listErr, createErr, updateErr, removeErr, runErr)
 }
 
 func (in createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedule.Draft, error) {

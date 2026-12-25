@@ -1,10 +1,6 @@
 import { CONFLICT_CODE } from "@frame/sdk/node";
 import { METHODS } from "../contracts/methods";
-import {
-  openPrivateDatabase,
-  receiptView,
-  type Database,
-} from "@flame/backend-sdk/sqlite";
+import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { Temporal } from "@js-temporal/polyfill";
 import {
   Capability,
@@ -13,6 +9,7 @@ import {
   admitReply,
   decodeReply,
   type CommandReply,
+  type RetainedCommand,
   digestJSON,
   identifyJSON,
   originalCommand,
@@ -37,12 +34,11 @@ type Snapshot = {
   period: Period;
   value: RecordValue;
 };
-type StoredCommand = {
-  method: string;
-  input: string;
-  digest: string;
-  reply: CommandReply | null;
-};
+interface StoredCommand extends RetainedCommand {
+  readonly method: string;
+  readonly input: string;
+  readonly digest: string;
+}
 
 const refusalCode = {
   accountingUnavailable: "accounting_unavailable",
@@ -60,7 +56,6 @@ const interruptedCapture = {
 };
 
 const schemas = {
-  ...receiptView("commands"),
   commands:
     "CREATE TABLE commands (id TEXT PRIMARY KEY NOT NULL, method TEXT NOT NULL, input TEXT NOT NULL CHECK(json_valid(input)), digest TEXT NOT NULL, reply TEXT CHECK(reply IS NULL OR json_valid(reply)))",
   reports:
@@ -195,7 +190,7 @@ export class Archive {
       throw new Error("usage reports: corrupt original command evidence");
     const reply =
       row.reply === null
-        ? null
+        ? undefined
         : this.#reply(method, admitReply(parseJSON(row.reply)));
     if (reply && canonicalJSON(reply) !== row.reply)
       throw new Error("usage reports: corrupt original outcome");
@@ -243,8 +238,7 @@ export class Archive {
         previous.digest !== inputDigest
       )
         conflict();
-      if (previous.reply === null) unconfirmed();
-      return previous.reply;
+      return previous.reply ?? unconfirmed();
     }
     this.#db
       .prepare("INSERT INTO commands(id,method,input,digest) VALUES(?,?,?,?)")
@@ -278,7 +272,7 @@ export class Archive {
       context.signal.throwIfAborted();
       summary(observation);
       value = observation;
-    } catch {
+    } catch (cause) {
       const failure = context.signal.aborted
         ? interruptedCapture
         : {
@@ -287,7 +281,7 @@ export class Archive {
               "could not capture Runtime accounting before saving the report",
           };
       this.#db.transaction(() => this.#settle(command, { failure }));
-      throw new Refusal(failure.code, failure.message);
+      throw cause;
     }
     const snapshot: Snapshot = {
       id: reportId(command.id, input.period, value),
@@ -347,7 +341,7 @@ export class Archive {
     if (
       !original ||
       original.method !== METHODS.capture ||
-      original.reply === null ||
+      !original.reply ||
       original.input !== canonicalJSON({ period: snapshot.period })
     )
       throw new Error("usage reports: saved report lacks original settlement");
@@ -411,15 +405,15 @@ export class Archive {
       }),
     ) as ReportRemoval;
   }
-  receipt(request: ReceiptRequest): CommandReply | undefined {
+  receipt(request: ReceiptRequest): RetainedCommand | undefined {
     const original = this.#command(request.id);
-    if (!original) return undefined;
     if (
-      original.method !== request.method ||
-      original.digest !== request.inputDigest
+      original &&
+      (original.method !== request.method ||
+        original.digest !== request.inputDigest)
     )
       conflict();
-    return original.reply ?? undefined;
+    return original;
   }
   close(): void {
     this.#db.close();

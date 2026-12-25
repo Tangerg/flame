@@ -32,6 +32,7 @@ export const de: Record<string, string> = {
   "run.starting": "Wird gestartet…",
   "run.started": "Der Zeitplan wird ausgeführt.",
   "run.failed": "Der Lauf konnte nicht gestartet werden.",
+  "run.refused": "Der letzte Lauf wurde nicht gestartet ({{time}})",
   "fact.lastRun": "Letzter Lauf",
   edit: "„{{name}}“ bearbeiten",
   "edit.overtaken":

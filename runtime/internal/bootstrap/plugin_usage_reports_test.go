@@ -1,15 +1,12 @@
 package bootstrap
 
 import (
-	"context"
 	json "encoding/json/v2"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -34,7 +31,7 @@ func usageReportsPackageWithBackendFixture(t *testing.T, fixture string) string 
 	return source
 }
 
-func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *testing.T) {
+func TestUsageReportsAnswersACommandWhoseReplyWasLost(t *testing.T) {
 	source := usageReportsPackageWithBackendFixture(t, "usage-reply-loss.ts")
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
@@ -42,56 +39,28 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	makeRequest := installedCapabilityRequests(t, installed, "usage-reports")
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
-	loseReply := func(request protocol.CallPluginRequest, key string) {
+	losesReply := func(request protocol.CallPluginRequest, operation, key string) {
 		t.Helper()
-		options := protocol.CommandOptions{IdempotencyKey: key}
-		func() {
-			use, _ := r.reserveConnectedBackend(installed.ID)
-			defer func() {
-				if _, err := use.Close(t.Context()); err != nil {
-					t.Error(err)
-				}
-			}()
-			work, err := use.Lifetime().Enter(t.Context())
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer work.Finish()
-			first := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options)
-			if !errors.Is(first.Failure, protocol.ErrDispatchUnconfirmed) || first.Receipt == nil || first.Receipt.Key != key {
-				t.Fatalf("lost %s response became a known success", request.Operation)
-			}
-			waitCallContributorState(t, r, installed.ID, protocol.MCPServerFailed)
-			for _, call := range []struct {
-				request protocol.CallPluginRequest
-				meta    protocol.CommandOptions
-			}{{request, options}, {list, protocol.CommandOptions{}}} {
-				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-				waiting := r.Endpoint().Invoke(ctx, delivery.PluginsCall, call.request, call.meta)
-				cancel()
-				if call.meta.IdempotencyKey != "" {
-					if !errors.Is(ctx.Err(), context.DeadlineExceeded) || !errors.Is(waiting.Failure, protocol.ErrDispatchUnconfirmed) || waiting.Receipt == nil || waiting.Receipt.Key != key {
-						t.Fatalf("%s while the original instance is held: %+v, %v", call.request.Operation, waiting, ctx.Err())
-					}
-				} else if !errors.Is(waiting.Failure, context.DeadlineExceeded) {
-					t.Fatalf("%s while the original instance is held: %v", call.request.Operation, waiting.Failure)
-				}
-			}
-		}()
-		r.mustPluginCall(list, "")
-		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey(key+"-disable"))
+		first := r.must(delivery.PluginsCall, request, key)
+		if _, err := os.Stat(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "response-lost-"+operation)); err != nil {
+			t.Fatalf("the backend did not exit before its reply: %v", err)
+		}
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey(operation+"-disable"))
 		r = reopenPluginRuntime(t, r, &cfg)
 		evidence := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key, IncludeResult: new(false)}, "").(*protocol.CommandLookup)
 		if evidence.Outcome != protocol.DecisionDone || evidence.Decision != nil || evidence.Body == nil ||
 			evidence.Body.State != protocol.BodyNotRequested || r.installation(installed.ID).Enabled {
 			t.Fatalf("withdrawn usage reports did not confirm %s without returning its private reply: %+v", request.Operation, evidence)
 		}
-		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey(key+"-enable"))
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey(operation+"-enable"))
 		waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+		if again := r.must(delivery.PluginsCall, request, key); generatedJSON(t, again) != generatedJSON(t, first) {
+			t.Fatalf("%s answered %s after a restart, first %s", request.Operation, generatedJSON(t, again), generatedJSON(t, first))
+		}
 	}
 
 	capture := makeRequest(testsupport.UsageReportsCaptureV1Method, testsupport.UsageReportsCaptureV1Input{Period: "daily"})
-	loseReply(capture, fixtureCommandKey("original-lost-save"))
+	losesReply(capture, "capture", fixtureCommandKey("original-lost-save"))
 	saved := pluginOutput[testsupport.UsageReportsCaptureV1Output](r, capture, fixtureCommandKey("original-lost-save"))
 	headers := pluginOutput[testsupport.UsageReportsListV2Output](r, list, "")
 	if saved.Id == "" || len(headers.Reports) != 1 || headers.Reports[0].Id != saved.Id || headers.Reports[0].ObservedAt != saved.ObservedAt {
@@ -99,10 +68,9 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 	}
 
 	remove := makeRequest(testsupport.UsageReportsDeleteV2Method, testsupport.UsageReportsDeleteV2Input{Id: saved.Id})
-	loseReply(remove, fixtureCommandKey("original-lost-removal"))
-	removed := pluginOutput[testsupport.UsageReportsDeleteV2Output](r, remove, fixtureCommandKey("original-lost-removal"))
-	if remaining := pluginOutput[testsupport.UsageReportsListV2Output](r, list, ""); removed.Id != saved.Id || len(remaining.Reports) != 0 {
-		t.Fatalf("lost deletion did not settle for %s: %+v, %+v", saved.Id, removed, remaining)
+	losesReply(remove, "remove", fixtureCommandKey("original-lost-removal"))
+	if remaining := pluginOutput[testsupport.UsageReportsListV2Output](r, list, ""); len(remaining.Reports) != 0 {
+		t.Fatalf("lost deletion did not settle for %s: %+v", saved.Id, remaining)
 	}
 }
 

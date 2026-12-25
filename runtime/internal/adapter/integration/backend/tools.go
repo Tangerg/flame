@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -66,7 +65,7 @@ func (t Tool) Call(ctx context.Context, invocation toolcontract.Invocation) (too
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	defer lease.finish(ctx)
+	defer lease.Release(ctx)
 	return lease.callTool(ctx, t, invocation)
 }
 
@@ -77,7 +76,7 @@ func (t Tool) CallActivation(ctx context.Context, activation plugin.Activation, 
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	defer lease.finish(ctx)
+	defer lease.Release(ctx)
 	if lease.fingerprint != t.server.AuthorityFingerprint() {
 		return toolcontract.Result{}, plugin.ErrStale
 	}
@@ -95,13 +94,6 @@ func (t Tool) CallActivation(ctx context.Context, activation plugin.Activation, 
 	original := tools[index]
 	original.held = lease
 	return original.Call(ctx, invocation)
-}
-
-// A failed cleanup cannot change how a call ended.
-func (l *Lease) finish(ctx context.Context) {
-	if err := l.Close(); err != nil {
-		slog.WarnContext(ctx, "backend: release the instance of a Tool call", telemetry.MCPServer(l.id.String()), telemetry.Error(err))
-	}
 }
 
 // admit refuses a call whose source authority or connection changed after
@@ -162,57 +154,58 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 			}
 		}()
 	}
-	var result pluginsdk.ToolResult
-	// A command can outlive its canceled call and still needs its host.
-	err = l.Call(context.WithoutCancel(ctx), sdkbackend.ToolsExport, func(held context.Context, tools frame.Service) error {
-		var err error
-		result, err = sendToolCall(ctx, held, tools, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: toolContext})
-		return err
-	}, scoped...)
+	result, err := l.sendToolCall(ctx, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: toolContext}, scoped)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	return result.ToolOutcome()
 }
 
-// toolReceiptWait bounds how long a stopped call waits for its command to end.
-const toolReceiptWait = 15 * time.Second
+var errToolInterrupted = fmt.Errorf("%w: the call was interrupted and may have taken effect", frame.ErrOutcomeUnknown)
 
-// sendToolCall ends with calling, but reads the receipt of a command whose
-// answer was lost for as long as held allows.
-func sendToolCall(calling, held context.Context, tools frame.Service, callID string, effect toolcontract.Effect, call pluginsdk.ToolCall) (pluginsdk.ToolResult, error) {
-	var zero pluginsdk.ToolResult
+func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcontract.Effect, call pluginsdk.ToolCall, scoped []frame.Implementation) (pluginsdk.ToolResult, error) {
+	var result pluginsdk.ToolResult
 	methods, err := pluginsdk.NewToolMethods()
 	if err != nil {
-		return zero, err
+		return result, err
 	}
 	command, err := pluginsdk.ToolCallCommandID(callID)
 	if err != nil {
-		return zero, err
+		return result, err
 	}
 	admitted, err := framevalue.ParseJSON(call.Arguments)
 	if err != nil {
-		return zero, err
-	}
-	if err := frame.ContextError(calling); err != nil {
-		return zero, err
-	}
-	sending, stop := within(calling, held)
-	defer stop()
-	result, err := methods.Call.Command(sending, tools, command, call)
-	if effect == toolcontract.EffectSafe {
-		return result, queryError(calling, call.Name, err)
-	}
-	if !errors.Is(err, frame.ErrOutcomeUnknown) {
 		return result, err
 	}
-	waiting, cancel := context.WithTimeout(held, toolReceiptWait)
-	defer cancel()
-	retained, receiptErr := pluginsdk.ReadToolReceipt(waiting, tools, callID, call.Name, admitted)
-	if receiptErr != nil || retained == nil {
-		return zero, errors.Join(err, receiptErr)
+	if effect == toolcontract.EffectSafe {
+		err := l.Call(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+			var err error
+			result, err = methods.Call.Command(ctx, tools, command, call)
+			return err
+		}, scoped...)
+		return result, queryError(ctx, call.Name, err)
 	}
-	return *retained, nil
+	ended, err := settle(ctx, l, sdkbackend.ToolsExport,
+		func(ctx context.Context, tools frame.Service) (*pluginsdk.ToolResult, error) {
+			result, err := methods.Call.Command(ctx, tools, command, call)
+			return &result, err
+		},
+		func(ctx context.Context, lease *Lease) (ended *pluginsdk.ToolResult, _ error) {
+			err := lease.read(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+				var err error
+				ended, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, call.Name, admitted)
+				return err
+			})
+			return ended, err
+		}, scoped...)
+	switch {
+	case err != nil:
+		return result, err
+	case ended == nil:
+		return result, errToolInterrupted
+	default:
+		return *ended, nil
+	}
 }
 
 // tools lists the instance's Tools under the source descriptor that admitted it.

@@ -46,7 +46,7 @@ the extraction ledger or consuming pending curation work.
 Curation can prune only automatic proposals whose exact revisions appeared
 in its input. Human edits, pins, rejections and records outside the input
 budget remain protected. Model work happens outside the transaction.
-Publication commits the item changes, watermark and receipt together.
+Publication commits the item changes and watermark together.
 
 ## Storage and development
 

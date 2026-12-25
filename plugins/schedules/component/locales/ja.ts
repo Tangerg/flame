@@ -32,6 +32,7 @@ export const ja: Record<string, string> = {
   "run.starting": "開始中…",
   "run.started": "スケジュールの実行を開始しました。",
   "run.failed": "実行を開始できませんでした。",
+  "run.refused": "前回の実行は開始されませんでした（{{time}}）",
   "fact.lastRun": "前回の実行",
   edit: "「{{name}}」を編集",
   "edit.overtaken":

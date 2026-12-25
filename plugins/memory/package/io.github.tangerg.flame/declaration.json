@@ -23,7 +23,6 @@
     {
       "id": "memory",
       "runtime": "native",
-      "receiptDatabase": "memory.db",
       "entry": "bin/memory"
     }
   ],

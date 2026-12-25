@@ -122,8 +122,8 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, ProjectId: &project.ID, Title: "original", Instructions: "captured input", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
 	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("lost-core")})
-	if lost.Failure == nil {
-		t.Fatal("lost Core acknowledgement became private success")
+	if !errors.Is(lost.Failure, protocol.ErrDispatchUnconfirmed) {
+		t.Fatalf("a start without an answer was decided: %+v, %v", lost.Value, lost.Failure)
 	}
 	var accepted protocol.Started
 	select {
@@ -159,9 +159,16 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	if refused.Failure == nil {
 		t.Fatal("a new event exceeded the Project's daily admission limit")
 	}
-	page := readSchedulePage(r)
-	if len(page.Rows) != 1 || generatedInteger(t, page.Rows[0].Revision) != generatedInteger(t, saved.Revision)+1 {
-		t.Fatalf("private acknowledgement did not advance exactly once: %+v", page.Rows)
+	latest := func() *testsupport.SchedulesListing {
+		t.Helper()
+		page := readSchedulePage(r)
+		if len(page.Rows) != 1 || page.Rows[0].Revision != saved.Revision || page.Rows[0].LatestRun == nil {
+			t.Fatalf("the schedule lost its definition or its runs: %+v", page.Rows)
+		}
+		return page.Rows[0]
+	}
+	if row := latest(); row.LatestRun.RunId != accepted.RunID || row.LatestRefusal == nil || row.LatestRefusal.Code != protocol.ErrTriggerBlocked.Code() {
+		t.Fatalf("the schedule does not show its runs: %+v", row)
 	}
 	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
 	if len(sessions.Data) != 0 {
@@ -173,6 +180,9 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("extend-budget"))
 	second := readScheduleRun(r, request, fixtureCommandKey("second-event"))
 	waitForProtocolRunTerminal(t, t.Context(), r.api, second.RunId)
+	if row := latest(); row.LatestRun.RunId != second.RunId || row.LatestRefusal != nil {
+		t.Fatalf("the schedule does not show its newest run: %+v", row)
+	}
 	read := protocol.GetBackgroundRequest{ProjectID: project.ID, PageQuery: protocol.PageQuery{Limit: new(1)}}
 	first := r.must(delivery.ProjectsGetBackground, read, "").(*protocol.Background)
 	if first.Recent.NextCursor == "" || len(first.Recent.Data) != 1 || first.AdmittedToday != 2 || first.Active != 0 {

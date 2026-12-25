@@ -5,7 +5,6 @@ package contract
 import (
 	published "github.com/Tangerg/flame/plugins/schedules/contracts"
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -15,7 +14,7 @@ type Contracts struct {
 	Capability *plugincontract.Capability
 	List       frame.TypedMethod[wire.ListInput, wire.Page]
 	Create     frame.TypedMethod[schedule.Draft, schedule.Snapshot]
-	Update     frame.TypedMethod[scheduling.UpdateCommand, schedule.Snapshot]
+	Update     frame.TypedMethod[wire.UpdateInput, schedule.Snapshot]
 	Delete     frame.TypedMethod[wire.DeleteInput, wire.DeleteResult]
 	RunNow     frame.TypedMethod[wire.ItemInput, schedule.RunReference]
 }
@@ -30,7 +29,7 @@ func NewContracts() (Contracts, error) {
 		Capability: capability,
 		List:       plugincontract.Bind[wire.ListInput, wire.Page](methods, wire.List),
 		Create:     plugincontract.Bind[schedule.Draft, schedule.Snapshot](methods, wire.Create),
-		Update:     plugincontract.Bind[scheduling.UpdateCommand, schedule.Snapshot](methods, wire.Update),
+		Update:     plugincontract.Bind[wire.UpdateInput, schedule.Snapshot](methods, wire.Update),
 		Delete:     plugincontract.Bind[wire.DeleteInput, wire.DeleteResult](methods, wire.Delete),
 		RunNow:     plugincontract.Bind[wire.ItemInput, schedule.RunReference](methods, wire.RunNow),
 	}

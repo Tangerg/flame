@@ -15,9 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginprocess "github.com/Tangerg/flame/sdk/go/plugin/process"
-	pluginsqlite "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
 
 	"github.com/Tangerg/frame/sdk/go"
@@ -144,19 +142,6 @@ func (r *Releases) dataRoot(id identity.InstallationID) string {
 	return filepath.Join(r.dataDirectory, id.String())
 }
 
-func (r *Releases) RetainedReceipt(ctx context.Context, snapshot plugin.Snapshot, record plugin.CommandBinding) (pluginsdk.Receipt, error) {
-	server, ok := snapshot.Selected.Server(record.Server)
-	if !ok || server.ReceiptDatabase == "" || snapshot.Selected.Isolated() || snapshot.Installation.ServerEnabled(record.Server) ||
-		snapshot.Installation.ID() != record.Provider.InstallationID || snapshot.Selected.Digest() != record.Provider.Digest {
-		return pluginsdk.Receipt{}, plugin.ErrUnavailable
-	}
-	data := r.dataRoot(record.Provider.InstallationID)
-	if err := unchangedDataRoot(data); err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	return pluginsqlite.RetainedReceipt(ctx, filepath.Join(data, server.ReceiptDatabase), pluginsdk.CommandID(record.ID), record.Method, record.Input)
-}
-
 func unchangedDataRoot(data string) error {
 	resolved, err := filepath.EvalSymlinks(data)
 	if err != nil {
@@ -194,9 +179,6 @@ func (r *Releases) process(installation plugin.Installation, release plugin.Rele
 	}
 	env[pluginprocess.RootVariable] = dir
 	env[pluginprocess.DataVariable] = data
-	if declared.ReceiptDatabase != "" {
-		env[pluginprocess.ReceiptDatabaseVariable] = filepath.Join(data, declared.ReceiptDatabase)
-	}
 	hasPath := false
 	for key := range env {
 		if strings.EqualFold(key, "PATH") {

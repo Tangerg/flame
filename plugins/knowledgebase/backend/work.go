@@ -50,19 +50,10 @@ func callArtifact[Input, Output any](ctx context.Context, l *library, installati
 }
 
 func (l *library) acceptWork(ctx context.Context, invocation frame.Invocation, input wire.WorkAccept) (wire.WorkReceipt, error) {
-	prepared, err := storage.AdmitCommand[wire.WorkReceipt](ctx, l.store.db, wire.AcceptWork, invocation.CommandID(), invocation.Input(), nil)
-	if err != nil {
-		return wire.WorkReceipt{}, err
-	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.Replay()
-	}
-	digest, err := l.reviewWorkArtifact(ctx, input)
-	return storage.CompleteExternalCommand(ctx, prepared, classify, func(tx context.Context) (storage.CommandPlan[wire.WorkReceipt], error) {
-		if err != nil {
-			return storage.CommandPlan[wire.WorkReceipt]{}, err
-		}
-		return l.store.prepareWork(tx, input, digest)
+	return storage.InvokeAfter(ctx, l.store.db, invocation, classify, func(ctx context.Context) (string, error) {
+		return l.reviewWorkArtifact(ctx, input)
+	}, func(ctx context.Context, digest string) (storage.CommandPlan[wire.WorkReceipt], error) {
+		return l.store.prepareWork(ctx, input, digest)
 	})
 }
 

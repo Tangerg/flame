@@ -31,7 +31,8 @@ func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation,
 	result := e.InvokeWire(ctx, name, parameters, options)
 	if result.Failure != nil {
 		problem := result.Failure.Problem()
-		if invocation.Kind() == frame.Command && problem.Undecided() && problem.Recorded == nil {
+		unknown := problem.Undecided() && problem.Recorded == nil || problem.Code == protocol.ProblemOutcomeUnknown
+		if invocation.Kind() == frame.Command && unknown {
 			return framevalue.JSON{}, frame.ErrOutcomeUnknown
 		}
 		return framevalue.JSON{}, refusal(result.Failure)

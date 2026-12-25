@@ -92,13 +92,10 @@ func (a *learningAdmission) admitDraft(candidate skilllearning.Proposal, session
 	if err != nil {
 		return skilllearning.Admission{}, err
 	}
-	if candidate.Revises && (read.name != candidate.Skill.Name || read.revision == "" || read.revision != candidate.Previous) {
+	if candidate.Previous != "" && (read.name != candidate.Skill.Name || read.revision != candidate.Previous) {
 		return skilllearning.Admission{}, errors.New("skill learning: revision does not match the admitted current source")
 	}
-	if !candidate.Revises && candidate.Previous != "" {
-		return skilllearning.Admission{}, errors.New("skill learning: new proposal cannot replace current bytes")
-	}
-	p := skills.Proposal{Scope: skills.ScopeUser, Origin: skills.ProposalOriginMined, SourceSession: sessionID.String(), Name: candidate.Skill.Name, Description: candidate.Skill.Description, Instructions: candidate.Skill.Instructions, Revises: candidate.Revises}
+	p := skills.Proposal{Scope: skills.ScopeUser, Origin: skills.ProposalOriginMined, SourceSession: sessionID.String(), Name: candidate.Skill.Name, Description: candidate.Skill.Description, Instructions: candidate.Skill.Instructions, Previous: candidate.Previous}
 	if err := p.Validate(); err != nil {
 		if errors.Is(err, skills.ErrUnsafeProposal) {
 			return skilllearning.Admission{}, nil

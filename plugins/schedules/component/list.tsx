@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import {
+  problemText,
   useSessionOpener,
   type Translate,
   type WorkbenchContext,
@@ -91,7 +92,7 @@ function ScheduleRow({
   const session = useSessionOpener(context, t);
   const name = nameOf(item);
   const more = t("actions.more", { name });
-  const { nextRunAt, latestRun, modelSelection } = item;
+  const { nextRunAt, latestRun, latestRefusal, modelSelection } = item;
   const project = projectOf(item);
   const starting =
     sent?.id === item.id &&
@@ -199,7 +200,18 @@ function ScheduleRow({
           </Disclosure.Body>
         </Disclosure.Content>
       </Disclosure>
-      {feedback?.id === item.id && feedback.notice}
+      {feedback?.id === item.id
+        ? feedback.notice
+        : latestRefusal && (
+            <Notice
+              status="warning"
+              title={t("run.refused", {
+                time: formatMoment(locale, latestRefusal.firedAt),
+              })}
+            >
+              {problemText(latestRefusal, t)}
+            </Notice>
+          )}
       {session.failure && (
         <Notice status="warning">{session.failure.text}</Notice>
       )}

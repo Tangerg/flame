@@ -180,6 +180,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		defer releaseKey()
 	}
 	if method.prepare != nil {
+		var recorded *plugin.Command
 		if key := options.IdempotencyKey; key != "" {
 			record, found, err := e.store.InspectCommand(ctx, operation.ScopedKey(ctx, key))
 			if err != nil {
@@ -189,13 +190,11 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 				if failure := checkCommandIntent(record, parameters.fingerprint); failure != nil {
 					return failed(failure)
 				}
-				if record.Plugin == nil {
-					return failed(protocol.WithRegistration(projectError(protocol.ErrKeyConflict), true))
-				}
+				recorded = record.Plugin
 			}
 		}
 
-		prepared, err := method.prepare(e.target, ctx, parameters.value)
+		prepared, err := method.prepare(e.target, ctx, parameters.value, recorded)
 		if err != nil {
 			return decline(projectError(err))
 		}
@@ -222,7 +221,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	}
 	accepted := result.Failure == nil ||
 		method.external && (errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) || result.Failure.Recorded() || errors.Is(result.Failure, protocol.ErrCommandProcessing)) ||
-		name == PluginsCall && (errors.Is(result.Failure, protocol.ErrPluginRefused) || errors.Is(result.Failure, plugin.ErrCommandUnconfirmed) || errors.Is(result.Failure, protocol.ErrCommandProcessing))
+		name == PluginsCall && (errors.Is(result.Failure, protocol.ErrPluginRefused) || errors.Is(result.Failure, protocol.ErrOutcomeUnknown) || errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) || errors.Is(result.Failure, protocol.ErrCommandProcessing))
 	if accepted && publicKey != "" && method.Meta.ReturnsDecision() {
 		record, err := e.idempotency.CommittedEvidence(ctx, options.IdempotencyKey)
 		// A competing workflow can block this intent before it has a receipt.

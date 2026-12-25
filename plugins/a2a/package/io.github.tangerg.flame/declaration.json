@@ -23,7 +23,6 @@
     {
       "id": "a2a",
       "runtime": "native",
-      "receiptDatabase": "a2a.db",
       "entry": "bin/a2a"
     }
   ],

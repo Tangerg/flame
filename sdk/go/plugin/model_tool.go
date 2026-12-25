@@ -45,8 +45,8 @@ func NewQueryTool[P, R any](config ToolConfig, query func(context.Context, P) (R
 type ToolCommand[P, R any] struct {
 	Method  string
 	Execute func(context.Context, frame.Invocation, P) (R, error)
-	// DecodeReply adds any owner-specific checks to the standard reply codec.
-	DecodeReply func([]byte) (R, error)
+	// Failure states a result that the model has to read as a failed call.
+	Failure func(R) error
 }
 
 // NewCommandTool builds a model Tool over the wire types of NewQueryTool whose
@@ -56,16 +56,14 @@ func NewCommandTool[P, R any](config ToolConfig, command ToolCommand[P, R]) (Too
 	if !frame.ValidName(command.Method) || command.Execute == nil {
 		return Tool{}, fmt.Errorf("plugin: Tool %q requires a command method and handler", config.Name)
 	}
-	if command.DecodeReply == nil {
-		command.DecodeReply = DecodeReply[R]
-	}
 	model, err := newModelTool[P, R](config, tool.EffectUnsafe)
 	if err != nil {
 		return Tool{}, err
 	}
-	binding, err := tool.Bind(commandTool[P, R]{model, command})
+	served := commandTool[P, R]{model, command}
+	binding, err := tool.Bind(served)
 	return Tool{binding: binding, receipt: commandReceipt{method: command.Method, decode: func(reply []byte) (tool.Result, error) {
-		return model.result(command.DecodeReply(reply))
+		return served.outcome(DecodeReply[R](reply))
 	}}}, err
 }
 
@@ -190,7 +188,14 @@ func (t commandTool[P, R]) Call(ctx context.Context, invocation tool.Invocation)
 	if err != nil {
 		return tool.Result{}, err
 	}
-	return t.result(t.command.Execute(ctx, command, input))
+	return t.outcome(t.command.Execute(ctx, command, input))
+}
+
+func (t commandTool[P, R]) outcome(value R, err error) (tool.Result, error) {
+	if err == nil && t.command.Failure != nil {
+		err = t.command.Failure(value)
+	}
+	return t.result(value, err)
 }
 
 func (t modelTool[P, R]) result(value R, err error) (tool.Result, error) {

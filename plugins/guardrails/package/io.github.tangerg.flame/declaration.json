@@ -23,7 +23,6 @@
     {
       "id": "guardrails",
       "runtime": "native",
-      "receiptDatabase": "guardrails.db",
       "entry": "bin/guardrails"
     }
   ],

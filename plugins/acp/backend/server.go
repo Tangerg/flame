@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/plugins/acp/internal/contract"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
@@ -49,11 +48,11 @@ func newUnit(c *connector) (backend.Unit, error) {
 		}
 		return c.get(ctx, input)
 	})
-	open, openErr := externalCommand(c, methods.Open, true, c.open)
-	create, createErr := externalCommand(c, methods.Create, false, c.create)
-	prompt, promptErr := localSessionCommand(c, methods.Prompt, c.prompt)
-	cancel, cancelErr := localSessionCommand(c, methods.Cancel, c.cancel)
-	permission, permissionErr := localSessionCommand(c, methods.Permission, c.answer)
+	open, openErr := sessionCommand(methods.Open, c.openSession)
+	create, createErr := sessionCommand(methods.Create, c.createSession)
+	prompt, promptErr := sessionCommand(methods.Prompt, changeSession(c, c.prompt))
+	cancel, cancelErr := sessionCommand(methods.Cancel, changeSession(c, c.cancel))
+	permission, permissionErr := sessionCommand(methods.Permission, changeSession(c, c.answer))
 	if err := errors.Join(agentsErr, registeredErr, listErr, getErr, openErr, createErr, promptErr, cancelErr, permissionErr); err != nil {
 		return backend.Unit{}, err
 	}
@@ -83,48 +82,80 @@ func requireHuman(ctx context.Context) error {
 	return nil
 }
 
-func localSessionCommand[P any](c *connector, method frame.TypedMethod[P, wire.SessionReceipt], decide sessionAction[P]) (frame.Implementation, error) {
-	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ P) (wire.SessionReceipt, error) {
-		if err := requireHuman(ctx); err != nil {
-			return wire.SessionReceipt{}, err
-		}
-		receipt, err := localCommand(c, ctx, invocation, decide)
-		return receipt, pluginsdk.Refuse(err, nil)
-	})
-}
+type sessionAction[P any] func(context.Context, frame.Invocation, P) (wire.SessionReceipt, error)
 
-func externalCommand[P any](c *connector, method frame.TypedMethod[P, wire.SessionReceipt], replayable bool, acquire func(context.Context, P) (acquisition, error)) (frame.Implementation, error) {
+func sessionCommand[P any](method frame.TypedMethod[P, wire.SessionReceipt], run sessionAction[P]) (frame.Implementation, error) {
 	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input P) (wire.SessionReceipt, error) {
 		if err := requireHuman(ctx); err != nil {
 			return wire.SessionReceipt{}, err
 		}
-		receipt, err := externalSession(ctx, c, invocation, input, replayable, acquire)
-		return receipt, pluginsdk.Refuse(err, nil)
+		return run(ctx, invocation, input)
 	})
 }
 
-func externalSession[P any](ctx context.Context, c *connector, invocation frame.Invocation, input P, replayable bool, acquire func(context.Context, P) (acquisition, error)) (wire.SessionReceipt, error) {
+// openSession reopens what the agent already has, so a repeated or interrupted
+// one changes nothing.
+func (c *connector) openSession(ctx context.Context, invocation frame.Invocation, input wire.OpenRequest) (wire.SessionReceipt, error) {
 	c.requests.Lock()
 	defer c.requests.Unlock()
-	prepared, err := pluginstorage.AdmitCommand[wire.SessionReceipt](ctx, c.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil)
-	if err != nil {
-		return wire.SessionReceipt{}, err
-	}
-	if prepared.Settled() {
-		return prepared.Replay()
-	}
-	if !prepared.NewlyAdmitted() && !replayable {
-		return wire.SessionReceipt{}, frame.ErrOutcomeUnknown
-	}
-	acquired, effectErr := acquire(ctx, input)
-	receipt, err := pluginstorage.CompleteExternalCommand(ctx, prepared, nil, func(context.Context) (pluginstorage.CommandPlan[wire.SessionReceipt], error) {
-		if effectErr != nil {
-			return pluginstorage.CommandPlan[wire.SessionReceipt]{}, effectErr
-		}
-		return pluginstorage.NewCommandPlan(acquired.session.receipt(), acquired.store)
+	return pluginstorage.InvokeAfter(ctx, c.db, invocation, nil, func(ctx context.Context) (nativeSession, error) {
+		return c.open(ctx, input)
+	}, func(_ context.Context, opened nativeSession) (pluginstorage.CommandPlan[wire.SessionReceipt], error) {
+		return pluginstorage.NewCommandPlan(opened.receipt(), nil)
 	})
-	if err == nil && acquired.attach != nil {
-		acquired.attach()
+}
+
+func (c *connector) createSession(ctx context.Context, invocation frame.Invocation, input wire.CreateRequest) (wire.SessionReceipt, error) {
+	c.requests.Lock()
+	defer c.requests.Unlock()
+	return pluginstorage.Once(ctx, c.db, invocation, func(ctx context.Context) (wire.SessionReceipt, error) {
+		if err := checkPrompt(input.Text); err != nil {
+			return wire.SessionReceipt{}, err
+		}
+		link, cwd, err := c.attach(ctx, input.AgentID, input.CWD)
+		if err != nil {
+			return wire.SessionReceipt{}, err
+		}
+		var created creation
+		receipt, err := pluginstorage.Perform(ctx, c.db, invocation, nil, pluginstorage.External[wire.SessionReceipt]{
+			Run: func(ctx context.Context) (_ pluginstorage.CommandPlan[wire.SessionReceipt], err error) {
+				if created, err = c.create(ctx, link, cwd, input.Text); err != nil {
+					return pluginstorage.CommandPlan[wire.SessionReceipt]{}, err
+				}
+				return pluginstorage.NewCommandPlan(created.session.receipt(), created.store)
+			},
+		})
+		if err == nil && created.attach != nil {
+			created.attach()
+		}
+		return receipt, err
+	})
+}
+
+// changeSession decides a command on a stored session. Its effect follows once
+// the decision is durable, before anybody can read the session.
+func changeSession[P any](c *connector, decide func(ctx context.Context, input P, command string) (decision, error)) sessionAction[P] {
+	return func(ctx context.Context, invocation frame.Invocation, input P) (wire.SessionReceipt, error) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.saveReports(ctx)
+		var effect func()
+		receipt, err := pluginstorage.Invoke(ctx, c.db, invocation, nil, func(ctx context.Context) (pluginstorage.CommandPlan[wire.SessionReceipt], error) {
+			decided, err := decide(ctx, input, invocation.CommandID())
+			if err != nil {
+				return pluginstorage.CommandPlan[wire.SessionReceipt]{}, err
+			}
+			effect = decided.effect
+			return pluginstorage.NewCommandPlan(decided.session.receipt(), func(ctx context.Context) error {
+				if err := c.saveState(ctx, decided.session); err != nil {
+					return err
+				}
+				return c.record(ctx, decided.session.ID, decided.observed...)
+			})
+		})
+		if err == nil && effect != nil {
+			effect()
+		}
+		return receipt, err
 	}
-	return receipt, err
 }

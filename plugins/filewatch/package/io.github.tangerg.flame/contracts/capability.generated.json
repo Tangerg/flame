@@ -187,9 +187,6 @@
           "Capture": {
             "additionalProperties": false,
             "properties": {
-              "generation": {
-                "type": "string"
-              },
               "invocation": {
                 "$ref": "#/$defs/Invocation"
               },
@@ -215,18 +212,11 @@
                 "minimum": -9223372036854775808,
                 "type": "integer"
               },
-              "sequence": {
-                "maximum": 18446744073709551615,
-                "minimum": 0,
-                "type": "integer"
-              },
               "trigger": {
                 "$ref": "#/$defs/Draft"
               }
             },
             "required": [
-              "generation",
-              "sequence",
               "revision",
               "kind",
               "paths",
@@ -333,6 +323,22 @@
             ],
             "type": "object"
           },
+          "Refusal": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": "object"
+          },
           "Target": {
             "additionalProperties": false,
             "properties": {
@@ -358,6 +364,9 @@
           },
           "destination": {
             "$ref": "#/$defs/Destination"
+          },
+          "refusal": {
+            "$ref": "#/$defs/Refusal"
           }
         },
         "required": [
@@ -368,7 +377,7 @@
       "target": "installation"
     },
     {
-      "description": "Read at most 256 retained observation headers, newest first. Accepted means core confirmed the captured Run opening, not that execution completed. Pending intents are never pruned.",
+      "description": "Read at most 256 retained observation headers, newest first. A destination names the Run that Runtime started, not that it completed. A refusal says why none will start. An observation with neither is pending and is never pruned.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -423,6 +432,9 @@
                 "minimum": -9223372036854775808,
                 "type": "integer"
               },
+              "refusal": {
+                "$ref": "#/$defs/Refusal"
+              },
               "revision": {
                 "maximum": 9223372036854775807,
                 "minimum": -9223372036854775808,
@@ -436,6 +448,22 @@
               "observedAt",
               "firstPath",
               "pathCount"
+            ],
+            "type": "object"
+          },
+          "Refusal": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
             ],
             "type": "object"
           }
@@ -539,7 +567,7 @@
       "target": "installation"
     },
     {
-      "description": "Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm; accepted dispatch intents continue reconciliation.",
+      "description": "Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm. What it retained before still starts.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,

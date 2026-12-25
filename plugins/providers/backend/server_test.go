@@ -14,13 +14,11 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -28,7 +26,6 @@ import (
 
 type providerBackend struct {
 	service frame.Service
-	exports map[string]frame.Service
 	stop    func()
 }
 
@@ -56,7 +53,7 @@ func openProvider(t *testing.T, data string) providerBackend {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return providerBackend{service: prepared.Exports[contribution], exports: prepared.Exports, stop: stop}
+	return providerBackend{service: prepared.Exports[contribution], stop: stop}
 }
 
 func providerContext(t *testing.T) context.Context {
@@ -66,24 +63,6 @@ func providerContext(t *testing.T) context.Context {
 		t.Fatal(err)
 	}
 	return ctx
-}
-
-func providerReceipt[P, R any](ctx context.Context, b providerBackend, method frame.TypedMethod[P, R], id string, input P) (R, bool, error) {
-	var zero R
-	admitted, err := framevalue.EncodeJSON(input)
-	if err != nil {
-		return zero, false, err
-	}
-	read, err := pluginsdk.ReceiptMethod()
-	if err != nil {
-		return zero, false, err
-	}
-	receipt, err := read.Query(ctx, b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
-	if err != nil || !receipt.HasReply() {
-		return zero, receipt.HasReply(), err
-	}
-	value, err := pluginsdk.DecodeReply[R](receipt.Reply)
-	return value, true, err
 }
 
 func openChat(t *testing.T, b providerBackend, provider, endpoint string) modelprovider.Chat {
@@ -125,7 +104,7 @@ func TestProfilesOnlyPublishRequestedProviders(t *testing.T) {
 	}
 }
 
-func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
+func TestCredentialSnapshotSurvivesRestartAndALostReplyStaysUnknown(t *testing.T) {
 	for _, exchange := range []struct {
 		name string
 		// replyLost drops the connection after the upstream accepted the request.
@@ -176,18 +155,6 @@ func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
 			} else if result.Failure == nil || result.Failure.Execution != coreinvocation.FailureUnknown {
 				t.Fatalf("lost exchange became confirmed: %+v", result)
 			}
-			owner.stop()
-			owner = openProvider(t, data)
-			for range 2 {
-				repeated, err := method.Command(providerContext(t), owner.service, "exchange", request)
-				if err != nil || calls.Load() != initialCalls || (repeated.Failure == nil) != (result.Failure == nil) {
-					t.Fatalf("receipt repeated provider work: %+v %v calls=%d", repeated, err, calls.Load())
-				}
-			}
-			request.Request.Messages = []chat.Message{chat.NewUserMessage(chat.NewTextPart("different question"))}
-			if _, err := method.Command(providerContext(t), owner.service, "exchange", request); err == nil || calls.Load() != initialCalls {
-				t.Fatal("changed original request was dispatched")
-			}
 		})
 	}
 }
@@ -216,7 +183,7 @@ func TestDeepSeekRequestRefusalDoesNotReachProvider(t *testing.T) {
 	}
 }
 
-func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
+func TestAModelExchangeMakesExactlyOneHTTPAttempt(t *testing.T) {
 	for _, binding := range []struct {
 		provider  string
 		embedding bool
@@ -320,10 +287,6 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 					(outcome.failure == "" && first != nil) || (outcome.failure != "" && (first == nil ||
 					first.Kind != outcome.failure || first.Execution != outcome.execution)) {
 					t.Fatalf("%s: %d requests, failure=%+v, error=%v", outcome.id, calls.Load()-before, first, err)
-				}
-				replay, err := exchange(outcome.id)
-				if err != nil || calls.Load() != before+1 || (replay == nil) != (first == nil) || (first != nil && *replay != *first) {
-					t.Fatalf("%s receipt replay: %d requests, failure=%+v, error=%v", outcome.id, calls.Load()-before, replay, err)
 				}
 			}
 		})

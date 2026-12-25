@@ -5,9 +5,7 @@ export interface ApproveV1Input {
   command: string;
 }
 
-export interface ApproveV1Output {
-  decision: string;
-}
+export type ApproveV1Output = Record<string, never>;
 
 export interface ArchiveV2Input {
   now: string;
@@ -17,56 +15,32 @@ export interface ArchiveV2Output {
   inactiveSince?: string;
 }
 
-export interface CaptureV1Input {
-  items: Array<CaptureV1InputCandidate>;
-  library: string;
-}
-
-export interface CaptureV1InputCandidate {
+export interface Candidate {
   name: string;
   scope: string;
   source: string;
 }
 
-export interface CaptureV1Output {
-  entries: Array<CaptureV1OutputChoice>;
-}
-
-export interface CaptureV1OutputChoice {
+export interface Choice {
   name: string;
   source: string;
 }
-
-export interface ConfirmV1Input {
-  permit: Permit;
-  proposal: ConfirmV1InputReviewRef;
-  published: boolean;
-}
-
-export interface ConfirmV1InputReviewRef {
-  command: string;
-}
-
-export type ConfirmV1Output = Record<string, never>;
 
 export interface DiscoverV1Input {
-  items: Array<DiscoverV1InputCandidate>;
-  library: string;
-}
-
-export interface DiscoverV1InputCandidate {
-  name: string;
-  scope: string;
-  source: string;
+  items: Array<Candidate>;
 }
 
 export interface DiscoverV1Output {
-  entries: Array<DiscoverV1OutputChoice>;
+  entries: Array<Choice>;
 }
 
-export interface DiscoverV1OutputChoice {
-  name: string;
-  source: string;
+export interface Draft {
+  library: string;
+  origin: string;
+  previous?: string;
+  scope: string;
+  skill: ReviewV1OutputSkill;
+  sourceSession: string;
 }
 
 export interface MineV2Input {
@@ -76,30 +50,22 @@ export interface MineV2Input {
 }
 
 export interface MineV2Output {
-  proposal?: Proposal;
+  opened?: Mined;
 }
 
-export interface MineV2OutputSkill {
-  description: string;
-  instructions: string;
-  name: string;
+export interface MineV2OutputReviewRef {
+  command: string;
 }
 
-export interface Permit {
-  decision: string;
-}
-
-export interface Proposal {
-  previous?: string;
+export interface Mined {
+  review: MineV2OutputReviewRef;
   revises: boolean;
-  skill: MineV2OutputSkill;
 }
 
 export interface ProposeV1Input {
   library: string;
   origin: string;
-  previous: string;
-  revises: boolean;
+  previous?: string;
   scope: string;
   skill: ProposeV1InputSkill;
   sourceSession: string;
@@ -121,13 +87,29 @@ export interface RejectV1Input {
 
 export type RejectV1Output = Record<string, never>;
 
+export interface ReviewV1Input {
+  command: string;
+}
+
+export interface ReviewV1Output {
+  draft: Draft;
+  status: string;
+}
+
+export interface ReviewV1OutputSkill {
+  description: string;
+  instructions: string;
+  name: string;
+}
+
 export interface ReviewsV1Input {
   repository: string;
+  status?: string;
   user: string;
 }
 
 export interface ReviewsV1Output {
-  proposals: Array<ReviewsV1OutputReviewRef>;
+  reviews: Array<ReviewsV1OutputReviewRef>;
 }
 
 export interface ReviewsV1OutputReviewRef {
@@ -138,34 +120,31 @@ export interface MethodInputs {
   "flame.skill-learning/archive.v2": ArchiveV2Input;
   "flame.skill-learning/mine.v2": MineV2Input;
   "flame.skills/approve.v1": ApproveV1Input;
-  "flame.skills/capture.v1": CaptureV1Input;
-  "flame.skills/confirm.v1": ConfirmV1Input;
   "flame.skills/discover.v1": DiscoverV1Input;
   "flame.skills/propose.v1": ProposeV1Input;
   "flame.skills/reject.v1": RejectV1Input;
+  "flame.skills/review.v1": ReviewV1Input;
   "flame.skills/reviews.v1": ReviewsV1Input;
 }
 export interface MethodOutputs {
   "flame.skill-learning/archive.v2": ArchiveV2Output;
   "flame.skill-learning/mine.v2": MineV2Output;
   "flame.skills/approve.v1": ApproveV1Output;
-  "flame.skills/capture.v1": CaptureV1Output;
-  "flame.skills/confirm.v1": ConfirmV1Output;
   "flame.skills/discover.v1": DiscoverV1Output;
   "flame.skills/propose.v1": ProposeV1Output;
   "flame.skills/reject.v1": RejectV1Output;
+  "flame.skills/review.v1": ReviewV1Output;
   "flame.skills/reviews.v1": ReviewsV1Output;
 }
 export const METHODS = {
-  ["flame.skill-learning/archive.v2"]: { kind: "command", target: "installation" },
+  ["flame.skill-learning/archive.v2"]: { kind: "query", target: "installation" },
   ["flame.skill-learning/mine.v2"]: { kind: "command", target: "installation" },
   ["flame.skills/approve.v1"]: { kind: "command", target: "installation" },
-  ["flame.skills/capture.v1"]: { kind: "command", target: "installation" },
-  ["flame.skills/confirm.v1"]: { kind: "command", target: "installation" },
   ["flame.skills/discover.v1"]: { kind: "query", target: "installation" },
   ["flame.skills/propose.v1"]: { kind: "command", target: "installation" },
   ["flame.skills/reject.v1"]: { kind: "command", target: "installation" },
+  ["flame.skills/review.v1"]: { kind: "query", target: "installation" },
   ["flame.skills/reviews.v1"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.skill-learning.v2", ["scope"]: "installation", contract: "4397606fba9c00747c57674abc592779db6a807d99eb3be19b3784a218928f65" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"now\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"now\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skill-learning/archive.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"inactiveSince\":{\"format\":\"date-time\",\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"toolCalls\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"library\",\"sessionId\",\"toolCalls\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skill-learning/mine.v2\",\"output\":{\"$defs\":{\"Proposal\":{\"additionalProperties\":false,\"properties\":{\"previous\":{\"type\":\"string\"},\"revises\":{\"type\":\"boolean\"},\"skill\":{\"$ref\":\"#/$defs/Skill\"}},\"required\":[\"skill\",\"revises\"],\"type\":\"object\"},\"Skill\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"proposal\":{\"$ref\":\"#/$defs/Proposal\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/approve.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"type\":\"string\"}},\"required\":[\"decision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Candidate\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\",\"scope\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/Candidate\"},\"type\":\"array\"},\"library\":{\"type\":\"string\"}},\"required\":[\"library\",\"items\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/capture.v1\",\"output\":{\"$defs\":{\"Choice\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/Choice\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Permit\":{\"additionalProperties\":false,\"properties\":{\"decision\":{\"type\":\"string\"}},\"required\":[\"decision\"],\"type\":\"object\"},\"ReviewRef\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"permit\":{\"$ref\":\"#/$defs/Permit\"},\"proposal\":{\"$ref\":\"#/$defs/ReviewRef\"},\"published\":{\"type\":\"boolean\"}},\"required\":[\"proposal\",\"permit\",\"published\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/confirm.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Candidate\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\",\"scope\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/Candidate\"},\"type\":\"array\"},\"library\":{\"type\":\"string\"}},\"required\":[\"library\",\"items\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/discover.v1\",\"output\":{\"$defs\":{\"Choice\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/Choice\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Skill\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"previous\":{\"type\":\"string\"},\"revises\":{\"type\":\"boolean\"},\"scope\":{\"type\":\"string\"},\"skill\":{\"$ref\":\"#/$defs/Skill\"},\"sourceSession\":{\"type\":\"string\"}},\"required\":[\"library\",\"scope\",\"skill\",\"origin\",\"sourceSession\",\"revises\",\"previous\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/propose.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/reject.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"repository\":{\"type\":\"string\"},\"user\":{\"type\":\"string\"}},\"required\":[\"repository\",\"user\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/reviews.v1\",\"output\":{\"$defs\":{\"ReviewRef\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"proposals\":{\"items\":{\"$ref\":\"#/$defs/ReviewRef\"},\"type\":\"array\"}},\"required\":[\"proposals\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.skill-learning.v2\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.skill-learning.v2", ["scope"]: "installation", contract: "3b377ffe1fff770088c4c6581e8bd82fdc6093b589d86b9b40574e5b6f5bf4ce" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"now\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"now\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skill-learning/archive.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"inactiveSince\":{\"format\":\"date-time\",\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"toolCalls\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"library\",\"sessionId\",\"toolCalls\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skill-learning/mine.v2\",\"output\":{\"$defs\":{\"Mined\":{\"additionalProperties\":false,\"properties\":{\"review\":{\"$ref\":\"#/$defs/ReviewRef\"},\"revises\":{\"type\":\"boolean\"}},\"required\":[\"review\",\"revises\"],\"type\":\"object\"},\"ReviewRef\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"opened\":{\"$ref\":\"#/$defs/Mined\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/approve.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Candidate\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\",\"scope\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/Candidate\"},\"type\":\"array\"}},\"required\":[\"items\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/discover.v1\",\"output\":{\"$defs\":{\"Choice\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/Choice\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Skill\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"previous\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"skill\":{\"$ref\":\"#/$defs/Skill\"},\"sourceSession\":{\"type\":\"string\"}},\"required\":[\"library\",\"scope\",\"skill\",\"origin\",\"sourceSession\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/propose.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/reject.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/review.v1\",\"output\":{\"$defs\":{\"Draft\":{\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"previous\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"skill\":{\"$ref\":\"#/$defs/Skill\"},\"sourceSession\":{\"type\":\"string\"}},\"required\":[\"library\",\"scope\",\"skill\",\"origin\",\"sourceSession\"],\"type\":\"object\"},\"Skill\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"draft\":{\"$ref\":\"#/$defs/Draft\"},\"status\":{\"type\":\"string\"}},\"required\":[\"draft\",\"status\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"repository\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"user\":{\"type\":\"string\"}},\"required\":[\"repository\",\"user\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/reviews.v1\",\"output\":{\"$defs\":{\"ReviewRef\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reviews\":{\"items\":{\"$ref\":\"#/$defs/ReviewRef\"},\"type\":\"array\"}},\"required\":[\"reviews\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.skill-learning.v2\",\"scope\":\"installation\"}";

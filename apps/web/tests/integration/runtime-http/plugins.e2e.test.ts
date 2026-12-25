@@ -14,10 +14,8 @@ import {
 } from "./observation";
 
 import { readComponentModule, openComponentRealm } from "./componentRealm";
-import { execFile } from "node:child_process";
 import { chmod, cp, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { Lifetime } from "@frame/sdk";
@@ -879,190 +877,153 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     }
   }, 30000);
 
-  it.each(["browser", "backend"] as const)(
-    "checks only the original receipt across a %s reply loss and upgrade",
-    async (loss) => {
-      const packageRoot = join(fixture.root, "withdrawn-reports-" + loss);
-      const original = join(fixture.shippedPluginsDirectory, "usagereports");
-      await cp(original, packageRoot, {
-        recursive: true,
-        filter: (path) => path !== join(original, "backend"),
-      });
-      const repository = join(import.meta.dirname, "../../../../..");
-      await promisify(execFile)(process.execPath, [
-        join(repository, "sdk/typescript/backend/testing/build.mjs"),
-        join(packageRoot, "backend"),
-        join(repository, "runtime/internal/testsupport/testdata/usage-reply-loss.ts"),
-      ]);
-      const { plugins } = fixture.client;
-      const installed = await installTestPackage(fixture.client, packageRoot);
-      await plugins.setEnabled({ ...installationTarget(installed), enabled: true });
-      const owner = await fixture.getInstallation(installed.id);
-      const component = owner.release.components.find(({ id }) => id === "usage-reports")!;
-      const storage = new MemoryMutationStorage();
-      let response: unknown;
-      const methods: string[] = [];
-      let drop = false;
-      const author = await openComponentRealm(
-        fixture,
-        { ...releaseID(owner), componentId: component.id, path: component.entry },
-        { scope: "client", clientId: crypto.randomUUID() },
-        {
-          mutationStorage: storage,
-          fetch: async (url, init) => {
-            const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-            if (method) methods.push(method);
-            if (drop && method !== "plugins.call") throw new Error("component offline");
-            const reply = await fetch(url, init);
-            if (drop) {
-              response = await reply.json();
-              throw new Error("lost browser response after dispatch");
-            }
-            return reply;
-          },
+  it("finds a lost reply again after the plugin was updated", async () => {
+    const shipped = join(fixture.shippedPluginsDirectory, "usagereports");
+    const [earlier, current] = ["earlier-reports", "current-reports"].map((name) =>
+      join(fixture.root, name),
+    ) as [string, string];
+    await cp(shipped, earlier, { recursive: true });
+    await cp(shipped, current, { recursive: true });
+    const manifest = join(earlier, "plugin.json");
+    await writeFile(
+      manifest,
+      JSON.stringify({ ...JSON.parse(await readFile(manifest, "utf8")), version: "1.0.0" }),
+    );
+    const { plugins } = fixture.client;
+    const installed = await installTestPackage(fixture.client, earlier);
+    await plugins.setEnabled({ ...installationTarget(installed), enabled: true });
+    const owner = await fixture.getInstallation(installed.id);
+    const component = owner.release.components.find(({ id }) => id === "usage-reports")!;
+    const storage = new MemoryMutationStorage();
+    let response: unknown;
+    const methods: string[] = [];
+    let drop = false;
+    const author = await openComponentRealm(
+      fixture,
+      { ...releaseID(owner), componentId: component.id, path: component.entry },
+      { scope: "client", clientId: crypto.randomUUID() },
+      {
+        mutationStorage: storage,
+        fetch: async (url, init) => {
+          const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+          if (method) methods.push(method);
+          if (drop && method !== "plugins.call") throw new Error("component offline");
+          const reply = await fetch(url, init);
+          if (drop) {
+            response = await reply.json();
+            throw new Error("lost browser response after dispatch");
+          }
+          return reply;
         },
-      );
-      const capture = (period: "daily" | "weekly") =>
-        author.client.plugins.invoke({
-          source: operationBinding(owner, component)!,
-          target: { scope: "installation", reference: owner.id },
-          operation: REPORTS.capture,
-          input: { period },
-        });
-      methods.length = 0;
-      await expect(capture("weekly")).resolves.toMatchObject({
-        output: { period: "weekly", id: expect.any(String) },
+      },
+    );
+    const capture = () =>
+      author.client.plugins.invoke({
+        source: operationBinding(owner, component)!,
+        target: { scope: "installation", reference: owner.id },
+        operation: REPORTS.capture,
+        input: { period: "weekly" },
       });
-      expect(methods).toEqual(["plugins.call"]);
-      expect(storage.size).toBe(0);
-      drop = true;
-      const command = capture(loss === "browser" ? "weekly" : "daily");
-      try {
-        await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
-        expect(response).toMatchObject({
-          result: { state: loss === "browser" ? "done" : "unconfirmed" },
-        });
-        expect(methods.filter((method) => method === "plugins.call")).toHaveLength(2);
-      } finally {
-        await author.close();
-      }
-      const current =
-        loss === "backend"
-          ? await plugins.setEnabled({ ...installationTarget(owner), enabled: false })
-          : owner;
-      const watching =
-        loss === "browser"
-          ? await watchCatalog(fixture.client, {
-              topics: [{ name: "contribution", source: operationBinding(owner, component)! }],
-            })
-          : undefined;
-      const upgrade = join(fixture.root, "replacement-reports-" + loss);
-      await cp(original, upgrade, { recursive: true });
-      const staged = await plugins.stage({
-        installationId: owner.id,
-        version: current.version,
-        source: await uploadTestPackage(fixture.client, upgrade),
+    methods.length = 0;
+    await expect(capture()).resolves.toMatchObject({
+      output: { period: "weekly", id: expect.any(String) },
+    });
+    expect(methods).toEqual(["plugins.call"]);
+    expect(storage.size).toBe(0);
+    drop = true;
+    const command = capture();
+    try {
+      await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(response).toMatchObject({ result: { state: "done" } });
+      expect(methods.filter((method) => method === "plugins.call")).toHaveLength(2);
+    } finally {
+      await author.close();
+    }
+    const watching = await watchCatalog(fixture.client, {
+      topics: [{ name: "contribution", source: operationBinding(owner, component)! }],
+    });
+    const staged = await plugins.stage({
+      installationId: owner.id,
+      version: owner.version,
+      source: await uploadTestPackage(fixture.client, current),
+    });
+    if (!staged.staged) throw new Error("the current release was not staged");
+    const checks: string[] = [];
+    const host = createFlameClient(
+      createHttpTransport({
+        baseUrl: fixture.baseUrl,
+        localToken: fixture.localToken,
+        fetch: (url, init) => {
+          const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+          if (method) checks.push(method);
+          return fetch(url, init);
+        },
+      }),
+      { capabilities: () => fixture.discovery, mutationStorage: storage },
+    );
+    let inactive: PluginInstallation;
+    try {
+      const [entry] = host.componentCommands.pending();
+      expect(entry).toMatchObject({
+        idempotencyKey: command.idempotencyKey,
+        namespace: author.delegated.scope,
+        operation: REPORTS.capture,
       });
-      if (!staged.staged) throw new Error("the shipped backend was not staged");
-      const select = {
+      const replacement = await plugins.select({
         installationId: owner.id,
         version: staged.version,
         release: staged.staged.digest,
-      };
-      const checks: string[] = [];
-      const host = createFlameClient(
-        createHttpTransport({
-          baseUrl: fixture.baseUrl,
-          localToken: fixture.localToken,
-          fetch: (url, init) => {
-            const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-            if (method) checks.push(method);
-            return fetch(url, init);
-          },
-        }),
-        { capabilities: () => fixture.discovery, mutationStorage: storage },
-      );
-      let inactive: PluginInstallation;
-      try {
-        const [entry] = host.componentCommands.pending();
-        expect(entry).toMatchObject({
-          idempotencyKey: command.idempotencyKey,
-          namespace: author.delegated.scope,
-          operation: REPORTS.capture,
-        });
-        if (loss === "backend") {
-          // The installation must keep the original backend's receipt reader
-          // until the command no longer depends on its private storage.
-          await expect(plugins.select(select)).rejects.toMatchObject({
-            data: { code: "release_unavailable" },
-          });
-          const first = await entry!.check();
-          expect(first.evidence).toMatchObject({
-            state: "accepted",
-            outcome: "done",
-            receipt: { source: operationBinding(owner, component) },
-          });
-          expect(checks).toEqual(["commands.get"]);
-          checks.length = 0;
-        }
-        const replacement = await plugins.select(select);
-        expect(replacement.selected.digest).not.toBe(owner.selected.digest);
-        if (watching) {
-          await expect(
-            within(watching.events.next(), "old release withdrawal"),
-          ).rejects.toMatchObject({
-            data: { code: "forbidden" },
-            reconnect: false,
-          });
-        }
-        await expect(host.commands.get({ key: entry!.idempotencyKey })).resolves.toMatchObject({
-          state: "absent",
-        });
-        const { evidence, acknowledge } = await entry!.check();
-        expect(evidence).toMatchObject({
-          state: "accepted",
-          outcome: "done",
-          body: { state: "redacted", refs: [] },
-          receipt: {
-            scope: author.delegated.scope,
-            key: command.idempotencyKey,
-            refs: [],
-            source: operationBinding(owner, component),
-          },
-        });
-        expect(evidence).not.toHaveProperty("decision");
-        acknowledge!();
-        expect(host.componentCommands.pending()).toEqual([]);
-        expect(checks).toEqual(["commands.get", "commands.get"]);
-        inactive = replacement.enabled
-          ? await plugins.setEnabled({ ...installationTarget(replacement), enabled: false })
-          : replacement;
-      } finally {
-        await watching?.close();
-        await host.close();
-      }
-      expect(await plugins.retention({ installationId: inactive.id }).autoPagingToArray()).toEqual(
-        [],
-      );
-      // Disablement closes admission. Clean shutdown also waits for backend exit.
-      await fixture.client.close();
-      await fixture.stopRuntimeProcess();
-      await fixture.startRuntimeProcess();
-      expect(await fixture.getInstallation(inactive.id)).toMatchObject({
+      });
+      expect(replacement.selected.digest).not.toBe(owner.selected.digest);
+      await expect(within(watching.events.next(), "old release withdrawal")).rejects.toMatchObject({
+        data: { code: "forbidden" },
+        reconnect: false,
+      });
+      await expect(host.commands.get({ key: entry!.idempotencyKey })).resolves.toMatchObject({
+        state: "absent",
+      });
+      const { evidence, acknowledge } = await entry!.check();
+      expect(evidence).toMatchObject({
+        state: "accepted",
+        outcome: "done",
+        body: { state: "redacted", refs: [] },
+        receipt: {
+          scope: author.delegated.scope,
+          key: command.idempotencyKey,
+          refs: [],
+          source: operationBinding(owner, component),
+        },
+      });
+      expect(evidence).not.toHaveProperty("decision");
+      acknowledge!();
+      expect(host.componentCommands.pending()).toEqual([]);
+      expect(checks).toEqual(["commands.get", "commands.get"]);
+      inactive = await plugins.setEnabled({
+        ...installationTarget(replacement),
         enabled: false,
-        version: inactive.version,
-        selected: { digest: inactive.selected.digest },
       });
-      await fixture.client.plugins.uninstall({
-        installationId: inactive.id,
-        version: inactive.version,
-      });
-      expect((await fixture.client.plugins.list({ installationId: inactive.id })).items).toEqual(
-        [],
-      );
-    },
-    30_000,
-  );
+    } finally {
+      await watching.close();
+      await host.close();
+    }
+    expect(await plugins.retention({ installationId: inactive.id }).autoPagingToArray()).toEqual(
+      [],
+    );
+    // Disablement closes admission. Clean shutdown also waits for backend exit.
+    await fixture.client.close();
+    await fixture.stopRuntimeProcess();
+    await fixture.startRuntimeProcess();
+    expect(await fixture.getInstallation(inactive.id)).toMatchObject({
+      enabled: false,
+      version: inactive.version,
+      selected: { digest: inactive.selected.digest },
+    });
+    await fixture.client.plugins.uninstall({
+      installationId: inactive.id,
+      version: inactive.version,
+    });
+    expect((await fixture.client.plugins.list({ installationId: inactive.id })).items).toEqual([]);
+  }, 30_000);
 
   it("withdraws a component Use whose grant never reached the page", async () => {
     const panel = await fixture.packageNamed("flame.schedules");

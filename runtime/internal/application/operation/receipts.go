@@ -51,7 +51,7 @@ func OriginatingCommand(ctx context.Context) CommandOrigin {
 }
 
 // A single read of the key and the fact it owns. Payload is populated only for
-// local replay records. Installed commands keep their binding and phase in Frame.
+// local replay records.
 type CommandEvidence struct {
 	External                                bool
 	Answered                                []transcript.Item
@@ -70,14 +70,20 @@ type CommandEvidence struct {
 	RetiredAt                               time.Time
 }
 
-func (r CommandEvidence) AwaitingDispatchResult() bool {
-	return r.External && len(r.Payload) == 0 ||
-		r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandDispatched
+// AwaitedDispatch names the dispatch that can still bring the result of the
+// command under key. It is empty once the result is recorded.
+func (r CommandEvidence) AwaitedDispatch(key string) string {
+	switch {
+	case r.External && len(r.Payload) == 0:
+		return key
+	case r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandDispatched:
+		return r.Plugin.Snapshot().ID
+	default:
+		return ""
+	}
 }
 
-func (r CommandEvidence) Retired() bool {
-	return r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandRetired
-}
+func (r CommandEvidence) Retired() bool { return r.Plugin != nil && r.Plugin.Retired() }
 
 type CommandReader interface {
 	NextCommandChange() <-chan struct{}

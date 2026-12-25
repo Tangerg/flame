@@ -144,7 +144,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	commandCalls, err := pluginservices.NewCommandCalls(pluginservices.CommandCallsConfig{
 		Host: deps.framework.host, HostOperations: reserved, Installations: cfg.stores.Installations,
 		Selections: cfg.stores.ProviderSelections, Compositions: cfg.stores.PluginCompositions,
-		Backends: deps.framework.backends, Routing: commands, Publish: deps.publish,
+		Backends: deps.framework.backends, Routing: commands, Running: cfg.stores.Idempotency, Publish: deps.publish,
 	})
 	if err != nil {
 		return environment, err

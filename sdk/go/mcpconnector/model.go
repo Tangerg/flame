@@ -90,10 +90,7 @@ func (c Change) Valid() bool {
 
 type StartDecision string
 
-const (
-	StartUnavailable StartDecision = "unavailable"
-	StartRetired     StartDecision = "retired"
-)
+const StartUnavailable StartDecision = "unavailable"
 
 type Start struct {
 	Name      string `json:"name"`

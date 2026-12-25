@@ -206,9 +206,8 @@ func githubResult[P, R any](t *testing.T, b *githubBackend, method frame.TypedMe
 	return method.Query(ctx, b.exports[contribution], request)
 }
 
-func githubReceipt[P, R any](t *testing.T, b *githubBackend, method frame.TypedMethod[P, R], id string, input P) (R, bool) {
+func githubReceipt[P, R any](t *testing.T, b *githubBackend, method frame.TypedMethod[P, R], id string, input P) (R, error) {
 	t.Helper()
-	var zero R
 	admitted, err := framevalue.EncodeJSON(input)
 	if err != nil {
 		t.Fatal(err)
@@ -221,17 +220,7 @@ func githubReceipt[P, R any](t *testing.T, b *githubBackend, method frame.TypedM
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !receipt.HasReply() {
-		return zero, false
-	}
-	value, err := pluginsdk.DecodeReply[R](receipt.Reply)
-	if errors.Is(err, frame.ErrOutcomeUnknown) {
-		return zero, false
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return value, true
+	return pluginsdk.DecodeReply[R](receipt.Reply)
 }
 
 func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
@@ -299,9 +288,9 @@ func TestReviewWorkKeepsCommitEvidenceAndDiscussionAcrossRestart(t *testing.T) {
 	}
 	owner.stop()
 	owner = openGitHub(t, server, database, "")
-	receipt, found := githubReceipt(t, owner, contracts.SubmitReview, "publish", publication)
-	if !found || receipt.ID != 40 || source.reviewCount.Load() != 1 {
-		t.Fatalf("original publication was not recovered: found=%v calls=%d receipt=%+v", found, source.reviewCount.Load(), receipt)
+	receipt, err := githubReceipt(t, owner, contracts.SubmitReview, "publish", publication)
+	if err != nil || receipt.ID != 40 || source.reviewCount.Load() != 1 {
+		t.Fatalf("original publication was not recovered: calls=%d receipt=%+v, %v", source.reviewCount.Load(), receipt, err)
 	}
 	reopened := reviewRequest(t, owner, contracts.ReviewWork, "read-original", first)
 	other := reviewRequest(t, owner, contracts.ReviewWork, "read-other", second)

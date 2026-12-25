@@ -32,6 +32,7 @@ export const zh: Record<string, string> = {
   "run.starting": "正在启动…",
   "run.started": "定时任务已开始运行。",
   "run.failed": "无法开始运行。",
+  "run.refused": "上次运行没有开始（{{time}}）",
   "fact.lastRun": "上次运行",
   edit: "编辑“{{name}}”",
   "edit.overtaken": "编辑期间，{{fields}}已在别处更改。保存后以你填写的为准。",

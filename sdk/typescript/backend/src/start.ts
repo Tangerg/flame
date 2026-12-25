@@ -1,7 +1,7 @@
 import console, { Console } from "node:console";
 import { syncBuiltinESMExports } from "node:module";
 import { Backend } from "./backend.ts";
-import { failureDiagnostic, type FailurePhase } from "./diagnostic.ts";
+import { failureDiagnostic } from "./diagnostic.ts";
 
 // stdout carries only Frame frames, so every log goes to stderr before the
 // author module and its dependencies are evaluated.
@@ -15,10 +15,10 @@ export async function startBackend(options: {
   globalThis.console = console;
   syncBuiltinESMExports();
   let failure = false;
-  let phase: FailurePhase = "startup";
-  const report = (stage: FailurePhase, cause: unknown) => {
+  let phase = "startup";
+  const report = (stage: string, cause: unknown) => {
     failure = true;
-    process.stderr.write(failureDiagnostic(stage, cause));
+    process.stderr.write(failureDiagnostic(`backend ${stage} failed`, cause));
   };
   // Ending input closes the unit the same way Runtime's close request does.
   const shutdown = () => process.stdin.destroy();

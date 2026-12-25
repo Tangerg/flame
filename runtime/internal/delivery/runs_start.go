@@ -133,21 +133,24 @@ func bindTrigger(command *runs.StartCommand, trigger protocol.Trigger) error {
 					ref, _, err := identifyTool(id)
 					name, ok := ref.BuiltIn()
 					if err != nil || !ok {
-						return protocol.ErrTriggerBlocked
+						return protocol.InvalidParameters(fmt.Errorf("trigger restriction names no built-in tool: %q", id.Name))
 					}
 					names = append(names, name)
 				}
 			}
 			allowed, err := tool.NewRestrictions(names, restrictions.ReadOnly)
 			if err != nil {
-				return protocol.NewFailure(protocol.ErrTriggerBlocked, err.Error(), err)
+				return protocol.InvalidParameters(err)
 			}
 			tools = &allowed
 		}
 	}
 	captured, err := command.BindBackground(event, tools, limit)
-	if err != nil || presentTrigger(captured) != trigger.TriggerRef {
-		return protocol.ErrTriggerBlocked
+	if err != nil {
+		return protocol.InvalidParameters(err)
+	}
+	if presentTrigger(captured) != trigger.TriggerRef {
+		return protocol.InvalidParameters(errors.New("trigger names another source than its caller"))
 	}
 	return nil
 }
@@ -237,6 +240,8 @@ func wireRunStartErr(err error) error {
 		return protocol.NewFailure(protocol.ErrBindingInvalid, err.Error(), err)
 	case errors.Is(err, project.ErrBackgroundCapacity):
 		return protocol.NewFailure(protocol.ErrTriggerBlocked, err.Error(), err)
+	case errors.Is(err, project.ErrOccurrenceAdmitted):
+		return protocol.NewFailure(protocol.ErrIdentityConflict, err.Error(), err)
 	case errors.Is(err, project.ErrInvalid):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	case errors.Is(err, rundomain.ErrSessionBusy):

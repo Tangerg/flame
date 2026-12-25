@@ -32,16 +32,12 @@ func newUnit(learning *learner) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	reviews, reviewsErr := reviewMethods(learning.db)
-	discovery, discoveryErr := discoveryMethods(learning.db)
-	archiving, archiveErr := archive.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request skilllearning.ArchiveRequest) (skilllearning.ArchiveAdvice, error) {
-		return learningCommand(ctx, learning, invocation, request, func(request skilllearning.ArchiveRequest) error {
-			if request.Now.IsZero() {
-				return errors.New("skill learning: archive time is required")
-			}
-			return nil
-		}, func(_ context.Context, request skilllearning.ArchiveRequest) (skilllearning.ArchiveAdvice, error) {
-			return learning.archive(request.Now), nil
-		}, nil)
+	discovery, discoveryErr := discoveryQuery()
+	archiving, archiveErr := archive.ImplementQuery(func(_ context.Context, request skilllearning.ArchiveRequest) (skilllearning.ArchiveAdvice, error) {
+		if request.Now.IsZero() {
+			return skilllearning.ArchiveAdvice{}, &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "skill learning: archive time is required"}
+		}
+		return skilllearning.ArchiveAdvice{InactiveSince: new(request.Now.Add(-idleRetention))}, nil
 	})
 	if err := errors.Join(reviewsErr, discoveryErr, archiveErr); err != nil {
 		return backend.Unit{}, err
@@ -52,27 +48,12 @@ func newUnit(learning *learner) (backend.Unit, error) {
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			inputs := remoteInputs{host: setup.Host}
 			mining, err := mine.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request skilllearning.Run) (skilllearning.MineResult, error) {
-				if !inputs.host.Valid() {
-					return skilllearning.MineResult{}, errors.New("skill learning: the Runtime host is required")
-				}
-				return learningCommand(ctx, learning, invocation, request, skilllearning.Run.Validate, func(ctx context.Context, run skilllearning.Run) (skilllearning.MineResult, error) {
-					result, err := learning.mine(ctx, run, inputs)
-					if err != nil || result.Proposal == nil {
-						return result, err
-					}
-					allowed, err := inputs.admitMined(ctx, *result.Proposal)
-					if err != nil || !allowed {
-						return skilllearning.MineResult{}, err
-					}
-					return result, nil
-				}, func(ctx context.Context, run skilllearning.Run, result skilllearning.MineResult) (func(context.Context) error, error) {
-					return learning.prepareMined(ctx, invocation.CommandID(), run, result)
-				})
+				return learning.propose(ctx, invocation, request, inputs)
 			})
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			implementations := append(append([]frame.Implementation{mining, archiving}, reviews...), discovery...)
+			implementations := append([]frame.Implementation{mining, archiving, discovery}, reviews...)
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{contribution: implementations},
 				Receipts:      pluginstorage.Receipts(learning.db),
@@ -81,47 +62,33 @@ func newUnit(learning *learner) (backend.Unit, error) {
 	}, nil
 }
 
-func learningCommand[P, R any](ctx context.Context, l *learner, invocation frame.Invocation, request P, validate func(P) error, execute func(context.Context, P) (R, error), prepareRecord func(context.Context, P, R) (func(context.Context) error, error)) (R, error) {
-	var zero R
-	input := invocation.Input()
-	prepared, err := pluginstorage.AdmitCommand[R](ctx, l.db, invocation.Member(), invocation.CommandID(), input, func(context.Context) error {
-		if err := validate(request); err != nil {
-			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
+func (l *learner) propose(ctx context.Context, invocation frame.Invocation, run skilllearning.Run, inputs remoteInputs) (skilllearning.MineResult, error) {
+	if !inputs.host.Valid() {
+		return skilllearning.MineResult{}, errors.New("skill learning: the Runtime host is required")
+	}
+	if err := run.Validate(); err != nil {
+		return skilllearning.MineResult{}, &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
+	}
+	return pluginstorage.InvokeAfter(ctx, l.db, invocation, nil, func(ctx context.Context) (*skilllearning.Proposal, error) {
+		proposal, err := l.mine(ctx, run, inputs)
+		if err != nil {
+			// The attempt has used up the turn of its session, so its failure is retained.
+			return nil, pluginsdk.Failed(err)
 		}
-		return nil
-	})
-	if err != nil {
-		return zero, err
-	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.Replay()
-	}
-	value, err := execute(ctx, request)
-	if errors.Is(err, errInvalidSkillDraft) {
-		refusal := &frame.Refusal{Code: refusalInvalidSkillDraft, Message: errInvalidSkillDraft.Error()}
-		return pluginstorage.CompleteExternalCommand(ctx, prepared, nil, func(context.Context) (pluginstorage.CommandPlan[R], error) {
-			return pluginstorage.CommandPlan[R]{}, refusal
-		})
-	}
-	if err != nil {
-		return zero, err
-	}
-	return pluginstorage.CompleteExternalCommand(ctx, prepared, nil, func(ctx context.Context) (pluginstorage.CommandPlan[R], error) {
-		var persist func(context.Context) error
-		if prepareRecord != nil {
-			var err error
-			persist, err = prepareRecord(ctx, request, value)
-			if err != nil {
-				return pluginstorage.CommandPlan[R]{}, err
-			}
-		}
-		return pluginstorage.NewCommandPlan(value, persist)
+		return proposal, nil
+	}, func(ctx context.Context, proposal *skilllearning.Proposal) (pluginstorage.CommandPlan[skilllearning.MineResult], error) {
+		return l.planMined(ctx, invocation.CommandID(), run, proposal)
 	})
 }
 
-func (l *learner) prepareMined(ctx context.Context, id string, run skilllearning.Run, result skilllearning.MineResult) (func(context.Context) error, error) {
-	if result.Proposal == nil {
-		return nil, nil
+func (l *learner) planMined(ctx context.Context, command string, run skilllearning.Run, proposal *skilllearning.Proposal) (pluginstorage.CommandPlan[skilllearning.MineResult], error) {
+	if proposal == nil {
+		return pluginstorage.NewCommandPlan(skilllearning.MineResult{}, nil)
 	}
-	return (reviewQueue{db: l.db}).prepareStage(ctx, id, result.Proposal.Draft(run))
+	review := skilllearning.ReviewRef{Command: command}
+	open, err := (reviewStore{db: l.db}).prepareOpen(ctx, review, proposal.Draft(run))
+	if err != nil {
+		return pluginstorage.CommandPlan[skilllearning.MineResult]{}, err
+	}
+	return pluginstorage.NewCommandPlan(skilllearning.MineResult{Opened: &skilllearning.Mined{Review: review, Revises: proposal.Previous != ""}}, open)
 }

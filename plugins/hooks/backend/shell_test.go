@@ -7,7 +7,7 @@ import (
 
 func TestShellTimeoutKillsDescendantProcessGroup(t *testing.T) {
 	started := time.Now()
-	got := Shell{}.RunHookCommand(t.Context(), commandRequest{
+	got := runHookCommand(t.Context(), commandRequest{
 		Command: `sleep 5 & wait`,
 		Timeout: 40 * time.Millisecond,
 	})

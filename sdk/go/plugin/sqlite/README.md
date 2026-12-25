@@ -1,124 +1,65 @@
 # Private SQLite command receipts
 
-This package binds a plugin's original command input, business decision and receipt
-to its private database. Frame's `sqlite.Database` owns the physical connections,
-transaction lifetime, commit acknowledgement and recovery fence. Runtime routing
-evidence contains no competing business result.
+This package keeps a plugin's commands and their ends in the plugin's own
+database, next to the data that they change. Frame's `sqlite.Database` owns the
+connections, transactions, commit acknowledgement and recovery fence.
 
-## Local commands
+`CommandsSchema` is one table. A row holds the method and the exact input of a
+command from its admission on, and the encoded reply from its end on. A row
+without a reply belongs to a command that was interrupted, and nobody can say
+whether it took effect. Open the database with this schema and return
+`Receipts(db)` as `Prepared.Receipts` of the backend.
 
-`Command`, `CommandImplementation` and `CommandTool` accept a preparation callback that returns an
-immutable `CommandPlan[R]`. They open one independent Frame write transaction and
-run preparation under `RunReadSnapshot` within that transaction. The read lease
-allows the original snapshot to be inspected but physically prohibits mutation
-and promotion to a writer.
+## How a command ends
 
-Preparation validates the input, reads the current business state and asks the
-domain owner for its decision. A classified business refusal becomes the original
-receipt without any business write. A successful preparation calls
-`NewCommandPlan(result, apply)`. The plan accepts a reply only if the stored
-bytes decode as the declared result. An unreadable reply stops the command
-before `apply` and leaves no settled receipt. A nil `apply` represents a
-successful decision requiring no mutation. The plan does not retain a second
-mutable copy of the typed reply.
+A `CommandPlan[R]` is an end together with the write that goes with it.
+`NewCommandPlan(result, apply)` ends with a result, `NewFailurePlan(end, apply)`
+without one. The reply is encoded first, and only if it decodes as `R` again.
+Then the write and the reply commit in one transaction or not at all. Every
+command ends through a plan:
 
-After the read lease ends, the command applies the decided mutation and inserts
-its receipt in the same transaction. Repositories use the Frame
-`sqlite.Database.Executor` inside that scope. Related standalone repository
-operations compose their decision and write with `Database.RunInTx`. Every
-unscoped read enters `Database.Read` or `Database.RunReadSnapshot`; rows and
-connection capabilities must be consumed before that callback returns.
+| Function      | Use it for                                                                    |
+| ------------- | ----------------------------------------------------------------------------- |
+| `Invoke`      | A change of the private database                                              |
+| `InvokeAfter` | The same, when the decision first needs slow work that has no effect          |
+| `Perform`     | An effect that the database cannot undo, such as a request to another service |
+| `Once`        | Slow work before one of the others that a repeated command must skip          |
 
-The classifier is used only during preparation. A mutation, cancellation, receipt
-write or transaction failure rolls the complete write-set back, so the command
-never took effect and retains no receipt. When the commit acknowledgement is
-indeterminate, Frame fences its database and the command returns
-`ErrCommandUnconfirmed`, which asserts `frame.ErrOutcomeUnknown`. The original
-retained receipt is then the only evidence that can establish the outcome after
-reopening.
+`CommandImplementation` serves `Invoke` as a method of a contract, and
+`CommandTool` serves it as a Tool.
 
-`CommandImplementation` consumes the typed input supplied by Frame.
-`CommandTool` consumes the Tool's typed projection of its model arguments.
-Both store the invocation's exact input, including numeric lexemes and original
-field names. For custom typed handlers, `Invoke` takes the original Frame
-invocation and a preparation closure over the typed arguments. Use
-`Command` for an admitted wire document that has no typed
-handler. It decodes the document after the replay check. A completed
-same-key redelivery returns the original reply without preparing or applying
-again. Reusing an identity with a changed method or original input is
-`frame.ErrConflict`. A pending receipt remains unconfirmed;
-its absence never authorizes an external retry.
+`Invoke` decides and applies in one transaction. An interrupted command never
+took effect and leaves no row, so its caller can send it again. The decision runs
+on a read-only snapshot, and its classifier turns business errors into refusals.
+None of these functions retains a refusal given before the command was admitted.
+The SDK keeps it through the store, as it does for the backend's own checks.
 
-`ReadReceipt` and `Receipts` project the original method/input binding
-without entering the command, and report separately whether the database ever
-admitted it. Use `errors.Is` for identity conflicts instead of
-matching error strings or importing Runtime internals.
+`Perform` records the command before its effect starts. `Accept` joins that
+transaction, and its error admits nothing. `Run` performs the effect and returns
+the plan. It alone decides how far its caller can still interrupt it. When nobody
+can establish the effect anymore, it returns an `Unconfirmed` that says so. A
+row without a reply is never carried out again.
 
-## Commands with external work
+A repeated command with the same identity, method and input returns the original
+reply. With another method or input it is `frame.ErrConflict`.
 
-`AdmitCommand[R]` captures the exact input before external I/O. It returns an
-`Admission[R]` and an error. Only `NewlyAdmitted()` authorizes the first external
-attempt. A repeated command usually needs just one branch.
+A command that starts lasting work of its own does not need a second record of
+its end. [Schedules](../../../../plugins/schedules/README.md) embeds
+`ReceiptStore` and reads the end of a requested run from the run itself.
 
-```go
-admission, err := pluginsqlite.AdmitCommand[Result](ctx, db, method, id, input, nil)
-if err != nil {
-	return Result{}, err
-}
-if !admission.NewlyAdmitted() {
-	return admission.Replay()
-}
-```
+Repositories use `Database.Executor` inside a transaction and `Database.Read`
+outside one.
 
-`Replay` decodes a settled reply and returns `ErrCommandUnconfirmed` when no
-receipt was observed. Use `ReplayWith` for a Tool's stricter result decoder.
-`ResumeCommand[R]` reads an existing admission without creating work. Recovery can
-inspect `Input()` and `Settled()` before reconciling pending work against the
-original external owner. When a captured request and its admission arrive
-separately, `BelongsTo` checks the database handle, method and command ID
-before settlement. Each admission describes the instant it was read.
-A later settlement is visible through a new read.
+## Data that refers to Runtime
 
-Use `CompleteCommand` when external work produces a proposal that still needs a
-local decision. Its preparation and mutation use the same read-then-write protocol
-as `Command`, with the existing pending row as the receipt owner. A settled row
-returns its original reply without repeating preparation. `CompleteCommand` owns
-an independent transaction, so a returned result has passed the physical commit
-boundary. Put related business writes in its plan instead of nesting this call in
-another transaction.
+A database that keeps Sessions, Runs or other Runtime identities includes
+`RuntimeTargetSchema`. Call `BindRuntimeTarget` with the `store` from
+`runtime.describe` before serving it. The data then belongs to that store. An
+update of the plugin keeps the command scope of its installation, so the new
+release continues what an earlier one accepted.
 
-`CompleteExternalCommand` uses that same protocol after an authoritative external
-acknowledgement. It preserves the acknowledgement across cancellation of the
-original request and bounds settlement with the package's single external
-settlement timeout. The caller supplies the same preparation callback and does not
-recreate the cancellation policy.
-
-`Admission.Complete` attaches an authoritative result to an existing local
-transaction. `Admission.SettleExternal` independently persists an external
-acknowledgement and optional business evidence under the same bounded cancellation
-policy. Both operations require the `plugin.EncodedReply[R]` returned by
-`plugin.EncodeReply`. The result type must match the admission. A zero reply
-is refused before any evidence write. Repeated settlement must match the
-original reply byte for byte and never repeats the evidence callback.
-
-A private database that dispatches durable work to Runtime includes
-`RuntimeTargetSchema`. Bind the authenticated `Discovery.store` with
-`BindRuntimeTarget`. Record `Discovery.scope` with each captured request.
-A release change may grant a new command scope within the same store.
-Only reconcile a pending request under its original scope.
-
-Private schemas include `CommandsSchema` and use Frame's `OpenSchema` for admission.
-Frame owns all backend write connections and transactions. Incompatible
-private formats are refused without conversion; development builds use a fresh
-data directory.
-
-`CommandsSchema` also declares the read-only `flame_receipts` view over
-settled and pending rows. It stores no second copy. For trusted installations
-that opt in, the host can read the original file after withdrawal, without
-creating a database, running schema admission or loading backend code.
-The view exposes `id`, `method`, exactly one of canonical `input` or its
-`digest`, and the encoded `reply`. Only a matching, non-null, validated reply
-proves a decision. The host discloses no withdrawn reply body.
+Frame refuses a private format that no longer matches. Use a fresh data
+directory during development.
 
 ## Single-value state
 

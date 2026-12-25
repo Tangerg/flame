@@ -12,6 +12,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -20,7 +21,6 @@ const (
 	runsPerMiningAttempt        = 3
 	maxTrackedSessions          = 4096
 	minimumConversationMessages = 4
-	archiveCheckInterval        = 6 * time.Hour
 	idleRetention               = 30 * 24 * time.Hour
 )
 
@@ -29,37 +29,37 @@ type learner struct {
 	mu          sync.Mutex
 	complexRuns map[string]*miningSession
 	visits      uint64
-	lastArchive time.Time
 }
 
 func openLearner(ctx context.Context, path string) (*learner, error) {
-	db, err := sqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, reviewsSchema})
+	db, err := sqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, reviewsSchema, openReviewsSchema})
 	if err != nil {
 		return nil, err
 	}
 	return &learner{db: db, complexRuns: make(map[string]*miningSession)}, nil
 }
 
-func (l *learner) mine(ctx context.Context, run skilllearning.Run, inputs remoteInputs) (skilllearning.MineResult, error) {
+// mine returns no proposal when the conversation taught nothing new.
+func (l *learner) mine(ctx context.Context, run skilllearning.Run, inputs remoteInputs) (*skilllearning.Proposal, error) {
 	if run.ToolCalls < minimumToolCalls || !l.miningDue(run.SessionID) {
-		return skilllearning.MineResult{}, nil
+		return nil, nil
 	}
 	conversation, err := inputs.Conversation(ctx)
 	if err != nil {
-		return skilllearning.MineResult{}, err
+		return nil, err
 	}
 	if conversation.MessageCount < minimumConversationMessages {
-		return skilllearning.MineResult{}, nil
+		return nil, nil
 	}
 	if len(conversation.Transcript) > skilllearning.MaxTranscriptBytes {
-		return skilllearning.MineResult{}, errors.New("skill learning: conversation exceeds the transcript limit")
+		return nil, errors.New("skill learning: conversation exceeds the transcript limit")
 	}
 	document, err := inputs.Complete(ctx, skillMinerPrompt, conversation.Transcript)
 	if err != nil {
-		return skilllearning.MineResult{}, err
+		return nil, err
 	}
 	if noSkill(document) {
-		return skilllearning.MineResult{}, nil
+		return nil, nil
 	}
 	name, revision := strings.CutPrefix(strings.TrimSpace(document), revisionMarker)
 	name = strings.TrimSpace(name)
@@ -68,26 +68,29 @@ func (l *learner) mine(ctx context.Context, run skilllearning.Run, inputs remote
 		var found bool
 		document, previous, found, err = reviseSkill(ctx, inputs, name, conversation.Transcript)
 		if err != nil || !found || noSkill(document) {
-			return skilllearning.MineResult{}, err
+			return nil, err
 		}
 	}
 	skill, err := skillspec.Parse([]byte(strings.TrimSpace(document)))
+	if err == nil && revision {
+		err = skill.ValidateFor(name)
+	}
 	if err != nil {
-		return skilllearning.MineResult{}, errors.Join(errInvalidSkillDraft, err)
+		return nil, invalidDraft(err)
 	}
-	if revision {
-		if err := skill.ValidateFor(name); err != nil {
-			return skilllearning.MineResult{}, errors.Join(errInvalidSkillDraft, err)
-		}
+	proposal := &skilllearning.Proposal{
+		Skill: skilllearning.Skill{Name: skill.Name, Description: skill.Description, Instructions: skill.Instructions}, Previous: previous,
 	}
-	return skilllearning.MineResult{Proposal: &skilllearning.Proposal{
-		Skill: skilllearning.Skill{Name: skill.Name, Description: skill.Description, Instructions: skill.Instructions}, Revises: revision, Previous: previous,
-	}}, nil
+	allowed, err := inputs.admitMined(ctx, *proposal)
+	if err != nil || !allowed {
+		return nil, err
+	}
+	return proposal, nil
 }
 
 func reviseSkill(ctx context.Context, inputs remoteInputs, name, transcript string) (document, previous string, found bool, err error) {
 	if err := skillspec.ValidateName(name); err != nil {
-		return "", "", false, errors.Join(errInvalidSkillDraft, err)
+		return "", "", false, invalidDraft(err)
 	}
 	read, err := inputs.ReadSkill(ctx, name)
 	if err != nil || read.Skill == nil {
@@ -102,7 +105,9 @@ func reviseSkill(ctx context.Context, inputs remoteInputs, name, transcript stri
 	return document, read.Revision, true, err
 }
 
-var errInvalidSkillDraft = errors.New("skill learning: model returned an invalid skill document")
+func invalidDraft(cause error) error {
+	return &frame.Refusal{Code: refusalInvalidSkillDraft, Message: strings.ToValidUTF8("skill learning: the model returned an invalid skill document: "+cause.Error(), "\uFFFD")}
+}
 
 type miningSession struct {
 	runs      int
@@ -139,16 +144,6 @@ func (l *learner) forgetLeastRecentSession() {
 		}
 	}
 	delete(l.complexRuns, oldest)
-}
-
-func (l *learner) archive(now time.Time) skilllearning.ArchiveAdvice {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if !l.lastArchive.IsZero() && now.Sub(l.lastArchive) < archiveCheckInterval {
-		return skilllearning.ArchiveAdvice{}
-	}
-	l.lastArchive = now
-	return skilllearning.ArchiveAdvice{InactiveSince: new(now.Add(-idleRetention))}
 }
 
 func noSkill(document string) bool {

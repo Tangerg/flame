@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -62,14 +63,24 @@ func (s Setup) Background(ctx context.Context) (context.Context, error) {
 	return framecall.WithInvocation(ctx, invocation)
 }
 
+// Announce tells everyone who shows source that its data changed outside a
+// command.
+func (s Setup) Announce(ctx context.Context, source protocol.Source) error {
+	calling, err := s.Background(ctx)
+	if err != nil {
+		return err
+	}
+	return s.Runtime.InvalidateContribution(calling, protocol.InvalidateContributionRequest{Source: source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+}
+
 type Prepared struct {
 	Contributions map[string][]frame.Implementation
 	// ToolSummary is the first thing a model reads about Tools before loading them.
 	ToolSummary string
 	Tools       []pluginsdk.Tool
-	// Receipts is nil when the backend retains no command outcome; a lost reply
-	// then stays unknown.
-	Receipts pluginsdk.ReceiptReader
+	// Receipts is nil when the backend retains no replies. The outcome of a
+	// command whose answer was lost then stays unknown.
+	Receipts pluginsdk.ReceiptStore
 	Activate func(context.Context) error
 }
 
@@ -189,45 +200,23 @@ func (u Unit) open(ctx context.Context, setup Setup, exports map[string]frame.Ca
 	if len(prepared.Contributions) != len(u.Contributions) {
 		return process.Prepared{}, errors.New("backend: prepared contributions differ from the declared contributions")
 	}
+	commands := pluginsdk.NewCommands(prepared.Receipts)
 	served := make(map[string]frame.Service, len(exports))
 	for id := range u.Contributions {
 		service, err := frame.Implement(exports[id], prepared.Contributions[id]...)
+		if err == nil {
+			service, err = commands.Contribution(service)
+		}
 		if err != nil {
 			return process.Prepared{}, fmt.Errorf("backend: contribution %s: %w", id, err)
 		}
 		served[id] = service
 	}
-	served[ReceiptsExport], err = serveReceipts(exports[ReceiptsExport], prepared.Receipts)
-	if err != nil {
-		return process.Prepared{}, err
-	}
-	served[ToolsExport], err = pluginsdk.ServeTools(prepared.ToolSummary, prepared.Tools, prepared.Receipts)
-	if err != nil {
+	var receiptsErr, toolsErr error
+	served[ReceiptsExport], receiptsErr = commands.Receipts()
+	served[ToolsExport], toolsErr = commands.Tools(prepared.ToolSummary, prepared.Tools)
+	if err := errors.Join(receiptsErr, toolsErr); err != nil {
 		return process.Prepared{}, err
 	}
 	return process.Prepared{Exports: served, Activate: prepared.Activate}, nil
-}
-
-func serveReceipts(contract frame.Capability, read pluginsdk.ReceiptReader) (frame.Service, error) {
-	if read == nil {
-		read = func(context.Context, pluginsdk.ReceiptRequest) (pluginsdk.Receipt, bool, error) {
-			return pluginsdk.Receipt{}, false, errors.New("backend: no command outcome is retained")
-		}
-	}
-	method, err := pluginsdk.ReceiptMethod()
-	if err != nil {
-		return frame.Service{}, err
-	}
-	implementation, err := method.ImplementQuery(func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
-		if err := request.Validate(); err != nil {
-			return pluginsdk.Receipt{}, err
-		}
-		// The command may still be running, so its absence proves nothing yet.
-		receipt, _, err := read(ctx, request)
-		return receipt, err
-	})
-	if err != nil {
-		return frame.Service{}, err
-	}
-	return frame.Implement(contract, implementation)
 }

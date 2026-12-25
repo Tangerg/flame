@@ -22,7 +22,9 @@ type PackageSkillBundle struct {
 	Skills     []plugin.Skill
 }
 type PackageSkills interface {
-	SkillBundles(context.Context, []plugin.Dependency) ([]PackageSkillBundle, error)
+	SkillBundles(context.Context) ([]PackageSkillBundle, error)
+	// KeptSkillBundles supplies exactly the named releases or fails.
+	KeptSkillBundles(context.Context, []plugin.Dependency) ([]PackageSkillBundle, error)
 	ReadSkillResource(context.Context, plugin.Dependency, string, string) ([]byte, error)
 }
 type packageSkillSource struct {

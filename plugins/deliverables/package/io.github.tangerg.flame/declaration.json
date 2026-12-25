@@ -23,7 +23,6 @@
     {
       "id": "deliverables",
       "runtime": "node",
-      "receiptDatabase": "deliverables.db",
       "entry": "backend/start.mjs"
     }
   ],

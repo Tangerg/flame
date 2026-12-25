@@ -81,29 +81,20 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 		case event.Result != nil:
 			finals++
 			d := event.Result.Decision
-			if event.Result.Kind != "command" || d == nil || d.State != protocol.DecisionUnconfirmed || d.Failure == nil || d.Failure.Code != protocol.ErrDispatchUnconfirmed.Error() || d.Failure.Recovery != protocol.RecoverLookup || len(d.Value) != 0 || !reflect.DeepEqual(start.Receipt, &d.Receipt) {
-				t.Fatalf("process exit must retain the original receipt and require verification: %+v", d)
+			if event.Result.Kind != "command" || d == nil || d.State != protocol.DecisionFailed || d.Failure == nil || d.Failure.Code != protocol.ErrOutcomeUnknown.Code() || d.Failure.Recovery != protocol.RecoverReview || len(d.Value) != 0 || !reflect.DeepEqual(start.Receipt, &d.Receipt) {
+				t.Fatalf("an interrupted command must keep its receipt and ask for a review: %+v", d)
 			}
 		}
 	}
 	if chunks != 1 || finals != 1 || starts.Load() != 1 {
 		t.Fatalf("stream chunks=%d finals=%d starts=%d", chunks, finals, starts.Load())
 	}
-	refused := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, r.uninstall(installed.ID), protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("uninstall-unknown")})
-	if !errors.Is(refused.Failure, protocol.ErrEffectUnresolved) {
-		t.Fatalf("unknown original command released its source dependency: %v", refused.Failure)
-	}
-	server := installedServerKey(installed.ID, "contributor")
-	r.must(delivery.MCPServersReconnect, r.serverTarget(server), "reconnect-original-source")
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
-
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-interrupted"))
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(installed.ID), fixtureCommandKey("remove-interrupted"))
 	evidence := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: start.Receipt.Key}, "").(*protocol.CommandLookup)
-	unknown := evidence.State == "accepted" && evidence.Outcome == "unconfirmed" && reflect.DeepEqual(evidence.Receipt, start.Receipt)
-	if !unknown || starts.Load() != 1 || receipts.Load() == 0 {
-		t.Fatalf("original unknown stream was resubmitted or settled: unknown=%v starts=%d receipts=%d", unknown, starts.Load(), receipts.Load())
+	if evidence.State != "accepted" || evidence.Outcome != protocol.DecisionFailed || !reflect.DeepEqual(evidence.Receipt, start.Receipt) || starts.Load() != 1 || receipts.Load() == 0 {
+		t.Fatalf("the interrupted command changed its end: %+v, starts=%d receipts=%d", evidence, starts.Load(), receipts.Load())
 	}
-	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("stop-unconfirmed"))
-	r.mustFail(delivery.PluginsUninstall, r.uninstall(installed.ID), "remove-disabled-unconfirmed", protocol.ErrEffectUnresolved)
 }
 
 func TestInstalledQueryReleasesPluginOnAbandonmentAndBeforeResult(t *testing.T) {

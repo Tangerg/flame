@@ -48,8 +48,7 @@ the same boundary that supplies their audience to discovery.
 
 Use `onDemandServers` for backends that serve explicit operations and stay
 disconnected until first use or reconnect. Background contributors and Tool
-discovery require eager servers. Accepted calls retain their original attempt
-and receipt owner across connection replacement.
+discovery require eager servers.
 
 ### Isolated native operations
 
@@ -236,14 +235,11 @@ new subscription begins with a complete current snapshot. Method names are
 unique and part of the capability identity. Every other stream reports
 `resume: "none"`. Never resubmit a command to reconstruct a stream.
 
-A trusted managed backend may declare `receiptDatabase` as one local
-`.db` filename in the installation data directory. The SDK uses the path
-provided at launch. A disabled backend grants no execution or disclosure.
-The host can verify a lost command outcome against the original database's
-`flame_receipts` view by invocation, method and input. An isolated package
-cannot grant access to a local database. A backend without durable evidence
-must leave an unconfirmed dispatch unresolved. Rebuild plugins and author
-kits with the matching SDK and use a fresh home for this protocol change.
+A backend keeps the [receipts](../sdk/go/plugin/README.md#outcomes-and-receipts)
+of its commands in its own database, also across updates. Runtime asks the
+installation how a command ended whose answer was lost. A disabled backend
+answers after it is enabled again. Rebuild plugins and author kits with the
+matching SDK and use a fresh home when the protocol changes.
 
 When regenerating the distribution, rebuild filewatch and schedules against
 captured workspace IDs. Paths remain useful for presentation and selection.

@@ -17,6 +17,11 @@ import {
 } from "../contracts/limits";
 import { evidenceBytes } from "./receiptEvidence";
 import { Receipts, type OriginalCommand } from "./receipts";
+import {
+  deliverable,
+  toolResult,
+  type OriginalToolResult,
+} from "./tool-result";
 
 const limits = {
   maxRecords: 10,
@@ -70,7 +75,13 @@ function tool(id: string): OriginalCommand {
   };
 }
 
-it("leaves malformed or incomplete tool replies pending across restart", () => {
+function retainedResult(receipts: Receipts, original: OriginalCommand) {
+  const reply = receipts.receipt(original)?.reply;
+  if (!reply || !("value" in reply)) throw new Error("no retained value");
+  return toolResult(reply.value);
+}
+
+it("tells the model to inspect the computer when an engine result is unreadable", () => {
   const invalid = [
     { structuredContent: { a: 1 } },
     ...[[1], null, false, 5, "x"].map((structuredContent) => ({
@@ -126,41 +137,25 @@ it("leaves malformed or incomplete tool replies pending across restart", () => {
       ],
     },
     { content: [{ type: "image", mimeType: "image/png", data: "!" }] },
+    {
+      content: [
+        { type: "image", data: "Zg==", mimeType: "image/png;encoding" },
+      ],
+    },
+    { content: [], requestState: "pending", inputRequests: {} },
   ];
-  const path = mkdtempSync(join(tmpdir(), "flame-invalid-results-"));
-  const database = join(path, "computer.db");
-  const capacity = {
-    ...limits,
-    maxRecords: invalid.length + 1,
-    maxBytes: 65536,
-  };
-  try {
-    const records = invalid.map((_, index) => tool(`call-${index}`));
-    const first = new Receipts(database, capacity);
-    try {
-      for (const [index, record] of records.entries()) {
-        first.admit(record);
-        first.markDispatched(record.id);
-        expect(() => first.settle(record, { value: invalid[index] })).toThrow();
-      }
-    } finally {
-      first.close();
-    }
-    const reopened = new Receipts(database, capacity);
-    try {
-      for (const record of records) {
-        expect(reopened.toolReceipt(record)).toEqual({});
-        expect(reopened.admit(record)).toMatchObject({
-          fresh: false,
-          record: { state: "pending", dispatched: true },
-        });
-      }
-    } finally {
-      reopened.close();
-    }
-  } finally {
-    rmSync(path, { recursive: true });
-  }
+  for (const result of invalid)
+    expect(toolResult(deliverable(result as OriginalToolResult))).toEqual({
+      output: {
+        content: [
+          {
+            kind: "text",
+            text: expect.stringContaining("inspect the current state"),
+          },
+        ],
+      },
+      failureKind: "failed",
+    });
 });
 
 it("retains exact metadata and structured object members after reopening", () => {
@@ -181,7 +176,7 @@ it("retains exact metadata and structured object members after reopening", () =>
     }
     const reopened = new Receipts(database, limits);
     try {
-      const output = reopened.toolReceipt(record)?.result?.output;
+      const { output } = retainedResult(reopened, record);
       expect(output?.content?.[1]?.metadata?.["mcp/content"]).toStrictEqual({
         type: "resource",
         resource: { uri: "urn:doc", _meta: {} },
@@ -202,73 +197,45 @@ it("retains exact metadata and structured object members after reopening", () =>
   }
 });
 
-it.each([
-  {
-    scenario: "malformed media",
-    invalid: {
-      content: [
-        { type: "image", data: "Zg==", mimeType: "image/png;encoding" },
-      ],
-    },
-    content: [{ type: "text", text: "unavailable: No session" }],
-    output: { content: [{ kind: "text", text: "unavailable: No session" }] },
-  },
-  {
-    scenario: "pending input",
-    invalid: { content: [], requestState: "pending", inputRequests: {} },
-    content: [],
-    output: {},
-  },
-])(
-  "keeps $scenario unconfirmed and preserves refusals and failures across restart",
-  ({ invalid, content, output }) => {
-    const path = mkdtempSync(join(tmpdir(), "flame-computer-recovery-"));
-    const database = join(path, "computer.db");
-    const refused = tool("refused");
-    const failed = tool("failed");
-    const malformed = tool("malformed");
+it("preserves refusals, failures and interrupted operations across restart", () => {
+  const path = mkdtempSync(join(tmpdir(), "flame-computer-recovery-"));
+  const database = join(path, "computer.db");
+  const refused = tool("refused");
+  const failed = tool("failed");
+  const interrupted = tool("interrupted");
+  const undispatched = tool("undispatched");
+  const failure = { code: "unavailable", message: "No session" };
+  const capacity = { ...limits, maxBytes: 16384 };
+  try {
+    const receipts = new Receipts(database, capacity);
     try {
-      let receipts = new Receipts(database, limits);
-      try {
-        receipts.admit(refused);
-        receipts.admit(failed);
-        receipts.admit(malformed);
-        receipts.markDispatched(malformed.id);
-        expect(() => receipts.settle(malformed, { value: invalid })).toThrow();
-        expect(
-          receipts.settle(refused, {
-            failure: { code: "unavailable", message: "No session" },
-          }),
-        ).toMatchObject({ result: { failureKind: "rejected" } });
-        expect(
-          receipts.settle(failed, {
-            value: { isError: true, content },
-          }),
-        ).toMatchObject({ result: { failureKind: "failed" } });
-      } finally {
-        receipts.close();
-      }
-      receipts = new Receipts(database, limits);
-      try {
-        expect(receipts.toolReceipt(refused)?.result?.failureKind).toBe(
-          "rejected",
-        );
-        expect(receipts.toolReceipt(failed)).toEqual({
-          result: { output, failureKind: "failed" },
-        });
-        expect(receipts.toolReceipt(malformed)).toEqual({});
-        expect(receipts.admit(malformed)).toMatchObject({
-          fresh: false,
-          record: { state: "pending", dispatched: true },
-        });
-      } finally {
-        receipts.close();
-      }
+      for (const original of [refused, failed, interrupted, undispatched])
+        receipts.admit(original);
+      receipts.settle(refused, { failure });
+      receipts.markDispatched(failed.id);
+      receipts.settle(failed, { value: { isError: true, content: [] } });
+      receipts.markDispatched(interrupted.id);
     } finally {
-      rmSync(path, { recursive: true });
+      receipts.close();
     }
-  },
-);
+    const reopened = new Receipts(database, capacity);
+    try {
+      expect(reopened.receipt(refused)?.reply).toEqual({ failure });
+      expect(retainedResult(reopened, failed)).toEqual({
+        output: {},
+        failureKind: "failed",
+      });
+      expect(reopened.receipt(interrupted)).toMatchObject({ dispatched: true });
+      expect(reopened.receipt(interrupted)?.reply).toBeUndefined();
+      expect(reopened.receipt(undispatched)).toBeUndefined();
+      expect(reopened.admit(interrupted)).toMatchObject({ fresh: false });
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    rmSync(path, { recursive: true });
+  }
+});
 
 it("withholds settled replies when stored caller evidence is invalid after restart", () => {
   const path = mkdtempSync(join(tmpdir(), "flame-computer-identity-"));
@@ -326,7 +293,7 @@ it("keeps the last record available for revocation and preserves replays", () =>
     receipts.settle(first, { value: {} });
     expect(receipts.admit(first)).toMatchObject({
       fresh: false,
-      record: { state: "settled" },
+      record: { reply: { value: {} } },
     });
     expect(() => receipts.admit(last)).toThrow(
       "computer receipt capacity exceeded",

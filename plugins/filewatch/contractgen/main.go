@@ -20,11 +20,11 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	statusMethod, err := frame.NewTypedMethod[struct{}, filewatch.Status](frame.MethodConfig{Name: "flame.filewatch/status.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm; accepted dispatch intents continue reconciliation."})
+	statusMethod, err := frame.NewTypedMethod[struct{}, filewatch.Status](frame.MethodConfig{Name: "flame.filewatch/status.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm. What it retained before still starts."})
 	if err != nil {
 		return nil, err
 	}
-	eventsMethod, err := frame.NewTypedMethod[struct{}, []filewatch.Header](frame.MethodConfig{Name: "flame.filewatch/events.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read at most 256 retained observation headers, newest first. Accepted means core confirmed the captured Run opening, not that execution completed. Pending intents are never pruned."})
+	eventsMethod, err := frame.NewTypedMethod[struct{}, []filewatch.Header](frame.MethodConfig{Name: "flame.filewatch/events.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read at most 256 retained observation headers, newest first. A destination names the Run that Runtime started, not that it completed. A refusal says why none will start. An observation with neither is pending and is never pruned."})
 	if err != nil {
 		return nil, err
 	}

@@ -54,9 +54,9 @@ prompt confirms cancellation. If the process is lost, its running turn becomes
 unconfirmed. Reconnect opens the same native Session, and the next message then
 goes on from there.
 
-Creation retains the native Session and command receipt together.
-Recover a pending command using its original
-installation release and contract.
+Creation retains the native Session and command receipt together. An agent that
+leaves the request unanswered may still have created a Session, so the command
+ends as unconfirmed and is never sent again.
 
 To exercise the installed OpenCode with a temporary workspace and a loopback
 model fixture, set `FLAME_OPENCODE_NATIVE_EXECUTABLE` to its absolute executable
@@ -65,9 +65,7 @@ the repository workspace. Set `FLAME_PI_ACP_NATIVE_EXECUTABLE` and
 `FLAME_PI_NATIVE_EXECUTABLE` to exercise the Registry adapter and Pi with
 `go test ./runtime/internal/bootstrap -run '^TestACPRegistry'`.
 
-The ACP installation stores its session and command evidence in `acp.db`.
-Complete pending native commands with the original installation and keep its data
-directory with that deployment. Use a fresh private data directory for this
-release's native Session identities and storage schema.
+The ACP installation stores its sessions and command receipts in `acp.db` and
+refuses a store of another schema.
 
 [OpenCode ACP documentation](https://opencode.ai/docs/cli/acp/)

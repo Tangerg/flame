@@ -3,6 +3,7 @@ package plugin
 import (
 	"errors"
 
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -39,6 +40,11 @@ func (s ContributionSource) Validate() error {
 		return ErrInvalid
 	}
 	return errors.Join(s.Installation.Validate(), s.Release.Validate(), s.Contribution.Validate(), s.ContractDigest.Validate())
+}
+
+// Member names the contribution apart from its contract.
+func (s ContributionSource) Member() extension.ContributionSource {
+	return extension.ContributionSource{InstallationID: s.Installation.String(), Release: s.Release.String(), Contribution: s.Contribution.String()}
 }
 
 func (s ContributionSource) Choice() BindingChoice {

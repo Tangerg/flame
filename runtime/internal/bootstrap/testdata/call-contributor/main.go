@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -111,7 +112,7 @@ func contractOf(selected mode) (*plugincontract.Capability, error) {
 	}
 }
 
-func implement(selected mode, trace string, setup backend.Setup) ([]frame.Implementation, pluginsdk.ReceiptReader, error) {
+func implement(selected mode, trace string, setup backend.Setup) ([]frame.Implementation, pluginsdk.ReceiptStore, error) {
 	switch selected {
 	case outerObserver, innerObserver:
 		implementations, err := observer{layer: selected, trace: trace, host: setup.Host}.implement()
@@ -223,7 +224,7 @@ func droppingStreamContract() (frame.TypedStreamingMethod[struct{}, string, bool
 	return method, contract, nil
 }
 
-func implementDroppingStream(trace string) ([]frame.Implementation, pluginsdk.ReceiptReader, error) {
+func implementDroppingStream(trace string) ([]frame.Implementation, pluginsdk.ReceiptStore, error) {
 	method, _, err := droppingStreamContract()
 	if err != nil {
 		return nil, nil, err
@@ -240,11 +241,17 @@ func implementDroppingStream(trace string) ([]frame.Implementation, pluginsdk.Re
 		os.Exit(29)
 		return false, nil
 	})
-	receipts := func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, bool, error) {
-		return pluginsdk.Receipt{}, true, record(ctx, trace, map[string]string{"phase": "receipt", "id": string(request.ID)})
-	}
-	return []frame.Implementation{implementation}, receipts, err
+	return []frame.Implementation{implementation}, tracedReceipts{trace: trace}, err
 }
+
+// tracedReceipts reports every lookup of a command that never got an end.
+type tracedReceipts struct{ trace string }
+
+func (r tracedReceipts) Read(ctx context.Context, request pluginsdk.ReceiptRequest) (jsontext.Value, bool, error) {
+	return nil, true, record(ctx, r.trace, map[string]string{"phase": "receipt", "id": string(request.ID)})
+}
+
+func (r tracedReceipts) Refuse(context.Context, frame.Invocation, *frame.Refusal) error { return nil }
 
 // observer records each layer's entry and exit around the host continuation,
 // refusing a call whose model identity is not the original one.

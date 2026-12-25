@@ -32,6 +32,7 @@ export const en: Record<string, string> = {
   "run.starting": "Starting…",
   "run.started": "The schedule is running.",
   "run.failed": "Couldn’t start the run.",
+  "run.refused": "The last run didn’t start ({{time}})",
   "fact.lastRun": "Last run",
   edit: "Edit “{{name}}”",
   "edit.overtaken":

@@ -13,7 +13,7 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
-func TestHandleRetirementAndReceiptSurviveBackendExitTogether(t *testing.T) {
+func TestHandleRetirementWaitsForWorkAndSurvivesBackendExit(t *testing.T) {
 	started := make(chan struct{})
 	allowReply := make(chan struct{})
 	var exchanges atomic.Int32
@@ -59,9 +59,8 @@ func TestHandleRetirementAndReceiptSurviveBackendExitTogether(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("the accepted exchange never reached the provider")
 	}
-	const interruptedClose = "interrupted-close"
 	go func() {
-		_, err := retire.Command(inFlight, interrupted.service, interruptedClose, opened.Handle)
+		_, err := retire.Command(inFlight, interrupted.service, "interrupted-close", opened.Handle)
 		closeDone <- err
 	}()
 	for attempt := 1; ; attempt++ {
@@ -76,8 +75,10 @@ func TestHandleRetirementAndReceiptSurviveBackendExitTogether(t *testing.T) {
 			break
 		}
 	}
-	if _, found, err := providerReceipt(ctx, interrupted, retire, interruptedClose, opened.Handle); err != nil || found {
-		t.Fatalf("retirement was confirmed while an accepted exchange was still active: found=%t, err=%v", found, err)
+	select {
+	case err := <-closeDone:
+		t.Fatalf("retirement ended while an accepted exchange was still active: %v", err)
+	default:
 	}
 	exit()
 	select {
@@ -99,22 +100,15 @@ func TestHandleRetirementAndReceiptSurviveBackendExitTogether(t *testing.T) {
 
 	interrupted.stop()
 	owner := openProvider(t, data)
-	if _, found, err := providerReceipt(ctx, owner, retire, interruptedClose, opened.Handle); err != nil || found {
-		t.Fatalf("interrupted retirement receipt: found=%t, err=%v", found, err)
-	}
 	if result, err := call.Command(ctx, owner.service, "exchange-after-exit", request); err != nil || result.Failure != nil || result.Response == nil {
-		t.Fatalf("retirement changed the handle without committing its receipt: %+v, %v", result, err)
+		t.Fatalf("an interrupted retirement changed the handle: %+v, %v", result, err)
 	}
 
-	const completed = "confirmed-close"
-	if _, err := retire.Command(ctx, owner.service, completed, opened.Handle); err != nil {
+	if _, err := retire.Command(ctx, owner.service, "confirmed-close", opened.Handle); err != nil {
 		t.Fatal(err)
 	}
 	owner.stop()
 	owner = openProvider(t, data)
-	if _, found, err := providerReceipt(ctx, owner, retire, completed, opened.Handle); err != nil || !found {
-		t.Fatalf("retirement committed without a recoverable receipt: found=%t, err=%v", found, err)
-	}
 	before := exchanges.Load()
 	result, err := call.Command(ctx, owner.service, "examine-retired-handle", request)
 	if err != nil || result.Failure == nil || result.Failure.Execution != coreinvocation.FailureNotExecuted || exchanges.Load() != before {

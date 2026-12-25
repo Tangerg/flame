@@ -195,11 +195,11 @@ func TestTaskBindingSurvivesRestartAndCardReplacement(t *testing.T) {
 	if err != nil || replayed != original {
 		t.Fatalf("original receipt changed: %+v %v", replayed, err)
 	}
-	receipt, _, err := pluginstorage.ReadReceipt(t.Context(), c.db, pluginsdk.ReceiptRequest{ID: "send-original", Method: contracts.Send.Method().Name(), InputDigest: input.Digest()})
-	if err != nil || !receipt.HasReply() {
-		t.Fatalf("durable receipt: %+v %v", receipt, err)
+	reply, _, err := pluginstorage.Receipts(c.db).Read(t.Context(), pluginsdk.ReceiptRequest{ID: "send-original", Method: contracts.Send.Method().Name(), InputDigest: input.Digest()})
+	if err != nil {
+		t.Fatal(err)
 	}
-	decoded, err := pluginsdk.DecodeReply[wire.Result](receipt.Reply)
+	decoded, err := pluginsdk.DecodeReply[wire.Result](reply)
 	if err != nil || decoded != original {
 		t.Fatalf("receipt: %+v %v", decoded, err)
 	}

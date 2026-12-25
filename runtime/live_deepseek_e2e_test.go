@@ -48,7 +48,7 @@ func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if liveScheduleRevision(t, created.Revision) != 1 || created.LatestRun != nil || created.NextRunAt == nil {
+	if liveScheduleRevision(t, created.Revision) != 1 || created.NextRunAt == nil {
 		t.Fatalf("created Schedule = %+v, want pristine revision one", created)
 	}
 
@@ -119,7 +119,7 @@ func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 		t.Fatalf("Schedules: %+v", schedules)
 	}
 	current := schedules.Rows[0]
-	if current.Id != created.Id || liveScheduleRevision(t, current.Revision) != liveScheduleRevision(t, created.Revision)+1 || current.LatestRun == nil {
+	if current.Id != created.Id || current.Revision != created.Revision || current.LatestRun == nil || current.LatestRun.RunId != started.RunId {
 		t.Fatalf("Schedule after manual Run: %+v", current)
 	}
 	if current.NextRunAt == nil || !liveScheduleTime(t, string(*current.NextRunAt)).Equal(liveScheduleTime(t, string(*created.NextRunAt))) {

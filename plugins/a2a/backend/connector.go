@@ -65,75 +65,54 @@ func (c *connector) list(context.Context, struct{}) (wire.Agents, error) {
 	return result, nil
 }
 
-func (c *connector) send(ctx context.Context, command frame.Invocation, request wire.SendRequest) (_ wire.Result, err error) {
-	method, id, input := command.Member(), command.CommandID(), command.Input()
-	previous, err := pluginstorage.ResumeCommand[wire.Result](ctx, c.db, method, id)
-	if err == nil {
-		if previous.Input() != input {
-			return wire.Result{}, frame.ErrConflict
+// request sends one request to an agent. The receipt promises an outcome from
+// here on, so the caller can no longer interrupt it.
+func (c *connector) request(ctx context.Context, command frame.Invocation, operation string, send func(context.Context) (pluginstorage.CommandPlan[wire.Result], error)) (wire.Result, error) {
+	return pluginstorage.Perform(ctx, c.db, command, nil, pluginstorage.External[wire.Result]{
+		Run: func(ctx context.Context) (pluginstorage.CommandPlan[wire.Result], error) {
+			calling, sent := httpguard.WithSendTrace(context.WithoutCancel(ctx))
+			plan, err := send(calling)
+			if err != nil {
+				return plan, callFailure(operation, sent(), err)
+			}
+			return plan, nil
+		},
+	})
+}
+
+func (c *connector) send(ctx context.Context, command frame.Invocation, request wire.SendRequest) (wire.Result, error) {
+	return pluginstorage.Once(ctx, c.db, command, func(ctx context.Context) (_ wire.Result, err error) {
+		selected, err := c.admitSend(request)
+		if err != nil {
+			return wire.Result{}, err
 		}
-		return previous.Replay()
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return wire.Result{}, err
-	}
-	selected, err := c.admitSend(request)
-	if err != nil {
-		return c.refuseSend(ctx, method, id, input, err)
-	}
-	client, endpoint, err := selected.discover(ctx)
-	if err != nil {
+		client, endpoint, err := selected.discover(ctx)
 		if ctx.Err() != nil {
 			return wire.Result{}, errors.Join(err, frame.ContextError(ctx))
 		}
-		return c.refuseSend(ctx, method, id, input, &frame.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"})
-	}
-	defer func() { err = errors.Join(err, client.Destroy()) }()
-	message := &a2a.SendMessageRequest{
-		Message: a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart(request.Message)),
-		Config:  &a2a.SendMessageConfig{ReturnImmediately: true},
-	}
-	prepared, err := pluginstorage.AdmitCommand[wire.Result](ctx, c.db, method, id, input, nil)
-	if err != nil {
-		return wire.Result{}, err
-	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.Replay()
-	}
-	// The receipt promises an outcome from here on, so the caller can no longer
-	// interrupt the command.
-	ctx = context.WithoutCancel(ctx)
-	calling, sent := httpguard.WithSendTrace(ctx)
-	remote, err := client.SendMessage(calling, message)
-	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, callFailure("send", sent(), err))
-	}
-	result, err := project(id, request.Agent, remote)
-	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, unusableAnswer("message", err))
-	}
-	encoded, err := pluginsdk.EncodeReply(result, nil, nil)
-	if err != nil {
-		return wire.Result{}, err
-	}
-	err = prepared.SettleExternal(ctx, encoded, func(ctx context.Context) error {
-		if result.TaskID == "" {
-			return nil
-		}
-		binding := taskBinding{Agent: request.Agent, Authority: selected.authority, Endpoint: endpoint, TaskID: a2a.TaskID(result.TaskID), ContextID: result.ContextID}
-		data, err := json.Marshal(binding)
 		if err != nil {
-			return err
+			return wire.Result{}, &frame.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"}
 		}
-		_, err = c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO bindings(request_id,binding) VALUES(?,?)`, id, string(data))
-		return err
-	})
-	return result, err
-}
-
-func (c *connector) refuseSend(ctx context.Context, method, id string, input framevalue.JSON, cause error) (wire.Result, error) {
-	return pluginstorage.Command(ctx, c.db, method, id, input, nil, func(context.Context, wire.SendRequest) (pluginstorage.CommandPlan[wire.Result], error) {
-		return pluginstorage.CommandPlan[wire.Result]{}, cause
+		defer func() { err = errors.Join(err, client.Destroy()) }()
+		return c.request(ctx, command, "send", func(ctx context.Context) (pluginstorage.CommandPlan[wire.Result], error) {
+			remote, err := client.SendMessage(ctx, &a2a.SendMessageRequest{
+				Message: a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart(request.Message)),
+				Config:  &a2a.SendMessageConfig{ReturnImmediately: true},
+			})
+			if err != nil {
+				return pluginstorage.CommandPlan[wire.Result]{}, err
+			}
+			result, err := project(command.CommandID(), request.Agent, remote)
+			if err != nil {
+				return pluginstorage.CommandPlan[wire.Result]{}, unusableAnswer("message", err)
+			}
+			return pluginstorage.NewCommandPlan(result, func(ctx context.Context) error {
+				if result.TaskID == "" {
+					return nil
+				}
+				return c.bind(ctx, command.CommandID(), taskBinding{Agent: request.Agent, Authority: selected.authority, Endpoint: endpoint, TaskID: a2a.TaskID(result.TaskID), ContextID: result.ContextID})
+			})
+		})
 	})
 }
 
@@ -167,35 +146,38 @@ func (c *connector) status(ctx context.Context, request wire.TaskRequest) (_ wir
 	return binding.project(request.RequestID, task)
 }
 
-func (c *connector) cancel(ctx context.Context, command frame.Invocation, request wire.TaskRequest) (_ wire.Result, err error) {
-	method, id, input := command.Member(), command.CommandID(), command.Input()
-	prepared, err := pluginstorage.AdmitCommand[wire.Result](ctx, c.db, method, id, input, nil)
+func (c *connector) cancel(ctx context.Context, command frame.Invocation, request wire.TaskRequest) (wire.Result, error) {
+	return pluginstorage.Once(ctx, c.db, command, func(ctx context.Context) (_ wire.Result, err error) {
+		binding, selected, err := c.binding(ctx, request.RequestID)
+		if err != nil {
+			return wire.Result{}, err
+		}
+		client, err := selected.connect(ctx, binding.Endpoint)
+		if err != nil {
+			return wire.Result{}, &frame.Refusal{Code: refusalEndpointRejected, Message: "a2a: original endpoint cannot be admitted"}
+		}
+		defer func() { err = errors.Join(err, client.Destroy()) }()
+		return c.request(ctx, command, "cancel", func(ctx context.Context) (pluginstorage.CommandPlan[wire.Result], error) {
+			task, err := client.CancelTask(ctx, &a2a.CancelTaskRequest{ID: binding.TaskID})
+			if err != nil {
+				return pluginstorage.CommandPlan[wire.Result]{}, err
+			}
+			result, err := binding.project(request.RequestID, task)
+			if err != nil {
+				return pluginstorage.CommandPlan[wire.Result]{}, unusableAnswer("cancellation", err)
+			}
+			return pluginstorage.NewCommandPlan(result, nil)
+		})
+	})
+}
+
+func (c *connector) bind(ctx context.Context, id string, binding taskBinding) error {
+	data, err := json.Marshal(binding)
 	if err != nil {
-		return wire.Result{}, err
+		return err
 	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.Replay()
-	}
-	ctx = context.WithoutCancel(ctx)
-	binding, selected, err := c.binding(ctx, request.RequestID)
-	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, err)
-	}
-	client, err := selected.connect(ctx, binding.Endpoint)
-	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, &frame.Refusal{Code: refusalEndpointRejected, Message: "a2a: original endpoint cannot be admitted"})
-	}
-	defer func() { err = errors.Join(err, client.Destroy()) }()
-	calling, sent := httpguard.WithSendTrace(ctx)
-	task, err := client.CancelTask(calling, &a2a.CancelTaskRequest{ID: binding.TaskID})
-	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, callFailure("cancel", sent(), err))
-	}
-	result, err := binding.project(request.RequestID, task)
-	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, unusableAnswer("cancellation", err))
-	}
-	return complete(ctx, prepared, result, nil)
+	_, err = c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO bindings(request_id,binding) VALUES(?,?)`, id, string(data))
+	return err
 }
 
 func (c *connector) binding(ctx context.Context, id string) (taskBinding, agent, error) {
@@ -263,27 +245,20 @@ func project(id, agent string, remote a2a.SendMessageResult) (wire.Result, error
 	return result, nil
 }
 
-func complete(ctx context.Context, prepared *pluginstorage.Admission[wire.Result], result wire.Result, operationErr error) (wire.Result, error) {
-	encoded, err := pluginsdk.EncodeReply(result, operationErr, nil)
-	if err != nil {
-		return wire.Result{}, err
-	}
-	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
-		return wire.Result{}, err
-	}
-	return encoded.Decode()
-}
-
 // callFailure tells apart what became of a request: the agent never received
-// it, answered it with an error, or left it unanswered and may still act on it.
+// it, answered it with something of no use, or left it unanswered and may still
+// act on it.
 func callFailure(operation string, sent bool, cause error) error {
 	if !sent {
 		return &frame.Refusal{Code: refusalAgentUnreachable, Message: "a2a: the agent could not be reached and received nothing"}
 	}
+	if _, stated := errors.AsType[*pluginsdk.Unconfirmed](cause); stated {
+		return cause
+	}
 	if answer, answered := errors.AsType[*a2a.Error](cause); answered {
 		return &pluginsdk.Unconfirmed{Message: "a2a: the agent answered the " + operation + " request with an error: " + answer.Message}
 	}
-	return &remoteError{operation: operation, cause: cause}
+	return &pluginsdk.Unconfirmed{Message: "a2a: the agent received the " + operation + " request but did not answer; it may still act on it"}
 }
 
 func unusableAnswer(received string, cause error) error {

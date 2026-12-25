@@ -25,6 +25,7 @@ import (
 type Memory struct {
 	contract      *plugincontract.Capability
 	recall        frame.TypedMethod[memorycontract.ContextV1Input, memorycontract.ContextV1Output]
+	maintenance   frame.TypedMethod[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output]
 	installations plugins.Store
 	utility       modeladapter.AuxiliaryResolver
 	embedder      func(context.Context) (*modeladapter.Embedder, bool, error)
@@ -54,11 +55,12 @@ func NewMemory(config MemoryConfig) (*Memory, error) {
 	if err != nil {
 		return nil, err
 	}
-	recall, err := plugincontract.BindMethod[memorycontract.ContextV1Input, memorycontract.ContextV1Output](contract, memorycontract.ContextV1Method)
-	if err != nil {
+	recall, recallErr := plugincontract.BindMethod[memorycontract.ContextV1Input, memorycontract.ContextV1Output](contract, memorycontract.ContextV1Method)
+	maintenance, maintenanceErr := plugincontract.BindMethod[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output](contract, memorycontract.MaintainV2Method)
+	if err := errors.Join(recallErr, maintenanceErr); err != nil {
 		return nil, err
 	}
-	return &Memory{contract: contract, recall: recall, installations: config.Installations, utility: config.Utility, embedder: config.Embeddings, commands: config.Commands}, nil
+	return &Memory{contract: contract, recall: recall, maintenance: maintenance, installations: config.Installations, utility: config.Utility, embedder: config.Embeddings, commands: config.Commands}, nil
 }
 
 func (m *Memory) Context(ctx context.Context, project, text string) (_ execution.MemoryContext, returned error) {
@@ -120,6 +122,6 @@ func (m *Memory) maintain(ctx context.Context, binding plugins.ContributionBindi
 	if err != nil {
 		return err
 	}
-	_, err = invokeResolvedCommand[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, plan, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, services...)
+	_, err = invokeResolvedCommand(maintenanceInvocation(ctx, memorycontract.MaintainV2Method, plan, binding), m.commands, m.maintenance, request, boundTo(binding), services...)
 	return err
 }

@@ -12,51 +12,55 @@ const (
 	StaleReview = "stale_review"
 )
 
+// Draft is a document proposed for a library. Previous is the digest of the
+// document that it revises, if any.
 type Draft struct {
 	Library       string               `json:"library"`
 	Scope         skill.Scope          `json:"scope"`
 	Skill         Skill                `json:"skill"`
 	Origin        skill.ProposalOrigin `json:"origin"`
 	SourceSession string               `json:"sourceSession"`
-	Revises       bool                 `json:"revises"`
-	Previous      string               `json:"previous"`
+	Previous      string               `json:"previous,omitzero"`
 }
 
+// ReviewRef names a review by the command that proposed its draft.
 type ReviewRef struct {
 	Command string `json:"command"`
 }
-type Libraries struct {
-	Repository string `json:"repository"`
-	User       string `json:"user"`
-}
-type Queue struct {
-	Proposals []ReviewRef `json:"proposals"`
-}
-type Permit struct {
-	Decision string `json:"decision"`
-}
-type Publication struct {
-	Proposal  ReviewRef `json:"proposal"`
-	Permit    Permit    `json:"permit"`
-	Published bool      `json:"published"`
+
+type Review struct {
+	Draft  Draft              `json:"draft"`
+	Status skill.ReviewStatus `json:"status"`
 }
 
-var proposeMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Draft, ReviewRef], frame.MethodConfig{Name: "flame.skills/propose.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stage a reviewed library draft under its immutable originating command."})
+// ReviewFilter selects the reviews of two libraries, in every status unless it
+// names one.
+type ReviewFilter struct {
+	Repository string             `json:"repository"`
+	User       string             `json:"user"`
+	Status     skill.ReviewStatus `json:"status,omitzero"`
+}
+
+type ReviewList struct {
+	Reviews []ReviewRef `json:"reviews"`
+}
+
+var proposeMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Draft, ReviewRef], frame.MethodConfig{Name: "flame.skills/propose.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Open a review of a draft under its originating command. It replaces the open review of the same skill in the same library."})
 
 func ProposeMethod() (frame.TypedMethod[Draft, ReviewRef], error) { return proposeMethod() }
 
-var queueMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Libraries, Queue], frame.MethodConfig{Name: "flame.skills/reviews.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List outstanding proposal commands in the admitted libraries, including publications awaiting confirmation."})
+var reviewsMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReviewFilter, ReviewList], frame.MethodConfig{Name: "flame.skills/reviews.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List the reviews of the admitted libraries, including the decided ones."})
 
-func QueueMethod() (frame.TypedMethod[Libraries, Queue], error) { return queueMethod() }
+func ReviewsMethod() (frame.TypedMethod[ReviewFilter, ReviewList], error) { return reviewsMethod() }
 
-var approveMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReviewRef, Permit], frame.MethodConfig{Name: "flame.skills/approve.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Record a human decision for the current proposal and retain its original publication permit."})
+var reviewMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReviewRef, Review], frame.MethodConfig{Name: "flame.skills/review.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read one review with its complete draft and the decision made on it."})
 
-func ApproveMethod() (frame.TypedMethod[ReviewRef, Permit], error) { return approveMethod() }
+func ReviewMethod() (frame.TypedMethod[ReviewRef, Review], error) { return reviewMethod() }
 
-var confirmMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Publication, struct{}], frame.MethodConfig{Name: "flame.skills/confirm.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Close the original publication after the authorized filesystem owner confirms publication or a definite precondition conflict."})
+var approveMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReviewRef, struct{}], frame.MethodConfig{Name: "flame.skills/approve.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Record a person's approval of an open review. The caller alone publishes the approved draft."})
 
-func ConfirmMethod() (frame.TypedMethod[Publication, struct{}], error) { return confirmMethod() }
+func ApproveMethod() (frame.TypedMethod[ReviewRef, struct{}], error) { return approveMethod() }
 
-var rejectMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReviewRef, struct{}], frame.MethodConfig{Name: "flame.skills/reject.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Withdraw an exact pending proposal before approval."})
+var rejectMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReviewRef, struct{}], frame.MethodConfig{Name: "flame.skills/reject.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Record a person's rejection of an open review."})
 
 func RejectMethod() (frame.TypedMethod[ReviewRef, struct{}], error) { return rejectMethod() }

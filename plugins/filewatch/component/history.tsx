@@ -39,6 +39,7 @@ import {
 const PAGE = 20;
 
 const NEEDS_A_LOOK: Partial<Record<string, Tone>> = {
+  refused: "warning",
   waiting: "warning",
   lost: "warning",
   failed: "danger",
@@ -132,7 +133,15 @@ function ObservationRow({
   context,
   operations,
   title,
-  observation: { id, kind, firstPath, pathCount, observedAt, destination },
+  observation: {
+    id,
+    kind,
+    firstPath,
+    pathCount,
+    observedAt,
+    destination,
+    refusal,
+  },
   elsewhere,
   leadsElsewhere,
   run,
@@ -148,11 +157,16 @@ function ObservationRow({
 }) {
   const { open, failure } = useSessionOpener(context, t);
   const others = Number(pathCount) - 1;
-  const state = !destination
-    ? "pending"
-    : run === null
-      ? "deleted"
-      : (run?.outcome?.kind ?? run?.status);
+  const state = refusal
+    ? "refused"
+    : !destination
+      ? "pending"
+      : run === null
+        ? "deleted"
+        : (run?.outcome?.kind ?? run?.status);
+  const problem =
+    refusal ??
+    (run?.outcome?.kind === "failed" ? run.outcome.problem : undefined);
   return (
     <Disclosure>
       <Disclosure.Heading>
@@ -201,11 +215,7 @@ function ObservationRow({
             operations={operations}
             id={id}
             title={title}
-            problem={
-              run?.outcome?.kind === "failed"
-                ? problemText(run.outcome.problem, t)
-                : undefined
-            }
+            problem={problem && problemText(problem, t)}
           />
         </Disclosure.Body>
       </Disclosure.Content>

@@ -23,7 +23,6 @@
     {
       "id": "providers",
       "runtime": "native",
-      "receiptDatabase": "providers.db",
       "entry": "bin/providers"
     }
   ],

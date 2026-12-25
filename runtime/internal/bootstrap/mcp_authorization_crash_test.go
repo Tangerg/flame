@@ -95,7 +95,7 @@ func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T
 	cfg := testRuntimeConfigAt(t, data, runnerDir)
 	restored := poMCPOpen(t, cfg)
 	attempt := awaitMCPAuthorization(t, restored, string(id))
-	if attempt.State != protocol.MCPAuthorizationFailed || attempt.Problem == nil || attempt.Problem.Code != "effect_unresolved" || attempt.FinishedAt == nil {
+	if attempt.State != protocol.MCPAuthorizationFailed || attempt.Problem == nil || attempt.Problem.Code != protocol.ErrOutcomeUnknown.Code() || attempt.FinishedAt == nil {
 		t.Fatalf("restored authorization = %+v", attempt)
 	}
 }

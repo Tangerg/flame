@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync"
 
@@ -10,8 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -43,6 +43,27 @@ func (l *Lease) Server() mcpserver.ID           { return l.id }
 func (l *Lease) Context() context.Context       { return l.use.Context() }
 func (l *Lease) Close() error                   { l.once.Do(l.close); return l.err }
 func (l *Lease) close()                         { _, l.err = l.use.Close(context.Background()) }
+
+// Release closes the lease of a call that has ended. A failed cleanup cannot
+// change how it ended.
+func (l *Lease) Release(ctx context.Context) {
+	if err := l.Close(); err != nil {
+		slog.WarnContext(ctx, "backend: release the instance of a call", telemetry.MCPServer(l.id.String()), telemetry.Error(err))
+	}
+}
+
+var errInvocationRequired = errors.New("backend: a call into a backend requires its invocation")
+
+// read runs call with the service of an export that answers from the backend's
+// own records. A grant would hide the one that a running command of the same
+// invocation still uses for its host calls.
+func (l *Lease) read(ctx context.Context, export string, call func(context.Context, frame.Service) error) error {
+	source, found := l.export(export)
+	if !found {
+		return frame.ErrContractMismatch
+	}
+	return framehost.BorrowExport(ctx, l.use, source, call)
+}
 
 // Call runs call with the named export's service. Scoped implementations
 // answer the backend's host calls only inside this call.
@@ -176,6 +197,7 @@ func (b *Backends) await(ctx context.Context, id mcpserver.ID) (*instance, error
 	for {
 		b.mu.Lock()
 		current := b.entries[id]
+		b.endWithdrawnLocked(current)
 		if current != nil && current.live != nil && current.live.server.SameConnection(server) {
 			live := current.live
 			b.mu.Unlock()
@@ -291,51 +313,8 @@ func unavailable(id mcpserver.ID, err error) error {
 	return err
 }
 
-// Receipt reads the retained reply of a command whose answer was lost. A
-// retained refusal is returned as the command's settled error.
-func (l *Lease) Receipt(ctx context.Context, method frame.Method, input framevalue.JSON) (_ framevalue.JSON, found bool, _ error) {
-	invocation, found := framecall.InvocationFrom(ctx)
-	if !found || method.Kind() != frame.Command {
-		return framevalue.JSON{}, false, frame.ErrInvalid
-	}
-	read, err := pluginsdk.ReceiptMethod()
-	if err != nil {
-		return framevalue.JSON{}, false, err
-	}
-	request := pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(invocation.ID), Method: method.Name(), InputDigest: input.Digest()}
-	if err := request.Validate(); err != nil {
-		return framevalue.JSON{}, false, err
-	}
-	var receipt pluginsdk.Receipt
-	err = l.Query(ctx, sdkbackend.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
-		var err error
-		receipt, err = read.Query(ctx, receipts, request)
-		return err
-	})
-	return decodeReceipt(method, receipt, err)
-}
-
-func (b *Backends) RetainedReceipt(ctx context.Context, snapshot plugin.Snapshot, record plugin.CommandBinding, method frame.Method) (framevalue.JSON, bool, error) {
-	receipt, err := b.config.Packages.RetainedReceipt(ctx, snapshot, record)
-	return decodeReceipt(method, receipt, err)
-}
-
-func decodeReceipt(method frame.Method, receipt pluginsdk.Receipt, err error) (framevalue.JSON, bool, error) {
-	if err != nil || !receipt.HasReply() {
-		return framevalue.JSON{}, false, err
-	}
-	reply, err := pluginsdk.DecodeReply[framevalue.JSON](receipt.Reply)
-	if err != nil {
-		return framevalue.JSON{}, true, err
-	}
-	if err := method.ValidateOutput(reply); err != nil {
-		return framevalue.JSON{}, true, errors.Join(frame.ErrContractMismatch, err)
-	}
-	return reply, true, nil
-}
-
-// Invoke uses the captured invocation for both the grant and the contribution's
-// command identity. Model Tools have a separate, namespaced receipt protocol.
+// Invoke calls a contribution once, for a query or for a command whose backend
+// retains no reply. Command serves one that does.
 func Invoke[P, R any](ctx context.Context, lease *Lease, contribution plugin.ContributionID, method frame.TypedMethod[P, R], input P, scoped ...frame.Implementation) (R, error) {
 	var value R
 	if method.Method().Kind() == frame.Query {
@@ -349,26 +328,11 @@ func Invoke[P, R any](ctx context.Context, lease *Lease, contribution plugin.Con
 	err := lease.Call(ctx, contribution.String(), func(ctx context.Context, service frame.Service) error {
 		invocation, found := framecall.InvocationFrom(ctx)
 		if !found {
-			return frame.ErrInvalid
+			return errInvocationRequired
 		}
 		var err error
 		value, err = method.Command(ctx, service, invocation.ID, input)
 		return err
 	}, scoped...)
 	return value, err
-}
-
-// ReadReceipt reads the retained reply of a command whose outcome was lost.
-func ReadReceipt[P, R any](ctx context.Context, lease *Lease, method frame.TypedMethod[P, R], input P) (R, bool, error) {
-	var value R
-	admitted, err := framevalue.EncodeJSON(input)
-	if err != nil {
-		return value, false, err
-	}
-	reply, found, err := lease.Receipt(ctx, method.Method(), admitted)
-	if err != nil || !found {
-		return value, found, err
-	}
-	err = reply.Decode(&value)
-	return value, true, err
 }

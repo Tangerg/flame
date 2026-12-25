@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.935d46e15654fbcea1b023618257658dc4fcda682e0a5f5584733071efad8e1a";
+export const PROTOCOL_VERSION = "flame.rpc.086359538fc29b266eba5ee694643fdb11e8db65537b008aef876575567ab965";
 
 export const ARCHIVE_REVISION = "flame.archive.4";
 export const TRAJECTORY_REVISION = "flame.trajectory.4";
@@ -365,7 +365,7 @@ export const PROBLEM_RECOVERY = {
   "offset_invalid": "fix",
   "operation_limited": "fix",
   "operation_unknown": "refresh",
-  "outcome_unknown": "lookup",
+  "outcome_unknown": "review",
   "output_released": "none",
   "package_invalid": "review",
   "parse_error": "fix",
@@ -415,7 +415,7 @@ export const PROBLEM_RECOVERY = {
   "test_forbidden": "reauthorize",
   "too_large": "fix",
   "topic_invalid": "fix",
-  "trigger_blocked": "review",
+  "trigger_blocked": "wait",
   "unauthenticated": "reauthorize",
   "unavailable": "wait",
   "vcs_unavailable": "review",
@@ -2941,7 +2941,7 @@ export interface Retirement {
   retiredAt: string;
 }
 
-export type RetirementPrior = "absent" | "prepared" | "alreadyRetired";
+export type RetirementPrior = "absent" | "alreadyRetired";
 
 export interface ReviewLocation {
   changeId: string;
@@ -4020,7 +4020,7 @@ export const WIRE_ENUMS = {
   ResultShape: ["search", "patch", "command"],
   ResyncReason: ["gap", "accessChanged", "overload"],
   RetentionStatus: ["active", "closing", "unconfirmed"],
-  RetirementPrior: ["absent", "prepared", "alreadyRetired"],
+  RetirementPrior: ["absent", "alreadyRetired"],
   ReviewSide: ["before", "after"],
   RiskLevel: ["low", "medium", "high", "critical", "unknown"],
   RollbackScope: ["history", "files", "historyAndFiles"],

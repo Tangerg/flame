@@ -22,7 +22,7 @@ func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
 	t.Run("new occurrence", func(t *testing.T) {
 		testAutomaticScheduleDispatch(t, packaged, "schedules", false)
 	})
-	t.Run("independent trigger recovers a pending occurrence", func(t *testing.T) {
+	t.Run("independent trigger starts a waiting occurrence after an update", func(t *testing.T) {
 		source := filepath.Join(t.TempDir(), "project-check")
 		if err := os.CopyFS(source, os.DirFS(packaged)); err != nil {
 			t.Fatal(err)
@@ -60,50 +60,85 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, enabled), key)
 	}
 	setEnabled(false, "stop-before-first-firing")
-	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	ctx := t.Context()
+	db := openScheduleDatabase(t, cfg, installed.ID)
 	first := time.Now().UTC().Truncate(time.Minute).Add(-25 * time.Hour)
 	second := first.Add(24 * time.Hour)
-	scan := func(due time.Time, key string) (state, runID, workspaceID string) {
+	scan := func(due time.Time, key string) *testsupport.SchedulesListing {
 		t.Helper()
-		if _, err := db.ExecContext(ctx, "UPDATE schedules SET next_run_at = ? WHERE id = ?", due.UnixMilli(), saved.Id); err != nil {
-			t.Fatal(err)
-		}
+		makeScheduleDue(t, db, saved.Id, due)
 		setEnabled(true, key)
 		awaitScheduleScan(r, installed.source("schedules-provider"), db, saved.Id, due, false)
-		if err := db.QueryRowContext(ctx, `SELECT state, coalesce(run_id,''), workspace_id FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&state, &runID, &workspaceID); err != nil {
-			t.Fatalf("missing firing at %v: %v", due, err)
-		}
-		return state, runID, workspaceID
+		return readSchedulePage(r).Rows[0]
 	}
-	state, rejected, captured := scan(first, "scan-captured-unavailable-workspace")
-	if state != "refused" || saved.WorkspaceId == nil || captured != *saved.WorkspaceId {
-		t.Fatalf("unavailable captured workspace left its firing in state %q for %q", state, captured)
-	}
-	if rejected != "" {
-		t.Fatalf("refused firing produced a Run: %s", rejected)
-	}
-	var reason string
-	if err := db.QueryRowContext(ctx, `SELECT refusal FROM schedule_firings WHERE schedule_id=? AND due_at=?`, saved.Id, first.UnixMilli()).Scan(&reason); err != nil || reason != protocol.ErrWorkspaceUnavailable.Error() {
-		t.Fatalf("original refusal evidence = %q, %v", reason, err)
+	refused := scan(first, "scan-captured-unavailable-workspace")
+	if refused.LatestRun != nil || refused.LatestRefusal == nil || refused.LatestRefusal.Code != protocol.ErrWorkspaceUnavailable.Code() || refused.LatestRefusal.Message == "" {
+		t.Fatalf("the schedule does not say why its run did not start: %+v", refused)
 	}
 	r.mustPluginCall(scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
-		Id: saved.Id, ExpectedRevision: readSchedulePage(r).Rows[0].Revision, Cwd: &newWorkspace,
+		Id: saved.Id, ExpectedRevision: saved.Revision, Cwd: &newWorkspace,
 	}), "repair-schedule-workspace")
 	setEnabled(false, "stop-before-next-firing")
-	state, accepted, captured := scan(second, "scan-next-firing-with-repaired-workspace")
-	expectedWorkspace := testWorkspaceID(t, r.api, newWorkspace)
-	if state != "accepted" || captured != expectedWorkspace || accepted == rejected {
-		t.Fatalf("next firing = %q, %q in %q, want a new accepted Run in %q", state, accepted, captured, expectedWorkspace)
+	started := scan(second, "scan-next-firing-with-repaired-workspace")
+	if started.LatestRun == nil || started.LatestRefusal != nil {
+		t.Fatalf("the next occurrence did not start: %+v", started)
 	}
-	waitForProtocolRunTerminal(t, ctx, r.api, accepted)
-	run, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, accepted))
-	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
-		t.Fatalf("repaired occurrence did not run: %+v, %v", run, err)
+	session := r.sessionInfo(started.LatestRun.SessionId)
+	if expected := testWorkspaceID(t, r.api, newWorkspace); session.WorkspaceID != expected {
+		t.Fatalf("the next occurrence started in %q, want %q", session.WorkspaceID, expected)
+	}
+	run := waitForProtocolRunTerminal(t, t.Context(), r.api, started.LatestRun.RunId).Run
+	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("repaired occurrence did not run: %+v", run)
+	}
+}
+
+func TestPausingOrDeletingAScheduleWithdrawsItsWaitingRun(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	r := poMCPOpen(t, cfg)
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
+	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
+	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Paused project"}, fixtureCommandKey("create-project")).(*protocol.Project)
+	activity := func() *protocol.Background {
+		t.Helper()
+		return r.must(delivery.ProjectsGetBackground, protocol.GetBackgroundRequest{ProjectID: project.ID}, "").(*protocol.Background)
+	}
+	pauseProject := func(paused bool, key string) {
+		t.Helper()
+		policy := activity().Policy
+		policy.Paused = paused
+		r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey(key))
+	}
+	pauseProject(true, "pause-project")
+	create := func(title string) *testsupport.SchedulesCreateV2Output {
+		t.Helper()
+		return readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
+			Enabled: true, ProjectId: &project.ID, Title: title, Instructions: "Check the project.", Cron: "0 0 1 1 *", TimeZone: "UTC",
+		}), fixtureCommandKey("create-"+title))
+	}
+	paused, deleted, kept := create("paused"), create("deleted"), create("kept")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("stop-before-due"))
+	db := openScheduleDatabase(t, cfg, installed.ID)
+	// The backend starts waiting runs in the order they became due.
+	due := time.Now().UTC().Truncate(time.Minute).Add(-time.Minute)
+	makeScheduleDue(t, db, paused.Id, due.Add(-2*time.Minute))
+	makeScheduleDue(t, db, deleted.Id, due.Add(-time.Minute))
+	makeScheduleDue(t, db, kept.Id, due)
+	scan := func(projectPaused bool, key string) {
+		t.Helper()
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey(key))
+		awaitScheduleScan(r, installed.source("schedules-provider"), db, kept.Id, due, projectPaused)
+	}
+	scan(true, "scan-while-paused")
+	if state := activity(); state.AdmittedToday != 0 {
+		t.Fatalf("a paused project admitted scheduled work: %+v", state)
+	}
+	r.mustPluginCall(scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{Id: paused.Id, ExpectedRevision: paused.Revision, Enabled: new(false)}), fixtureCommandKey("pause-schedule"))
+	readScheduleDeletion(r, scheduleDeleteRequest(r, deleted.Id, deleted.Revision), fixtureCommandKey("delete-schedule"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("stop-with-waiting-runs"))
+	pauseProject(false, "unpause-project")
+	scan(false, "scan-after-unpausing")
+	if state := activity(); state.AdmittedToday != 1 || len(state.Recent.Data) != 1 || state.Recent.Data[0].Trigger.OccurrenceID != kept.Id {
+		t.Fatalf("a withdrawn occurrence started: %+v", state)
 	}
 }
 
@@ -130,20 +165,10 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	})
 	saved := readScheduleCreate(r, create, fixtureCommandKey("create-schedule"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("stop-before-due"))
-	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	db := openScheduleDatabase(t, cfg, installed.ID)
 	ctx := t.Context()
 	due := time.Now().UTC().Truncate(time.Minute).Add(-time.Minute)
-	if _, err := db.ExecContext(ctx, "UPDATE schedules SET next_run_at = ? WHERE id = ?", due.UnixMilli(), saved.Id); err != nil {
-		t.Fatal(err)
-	}
+	makeScheduleDue(t, db, saved.Id, due)
 	activate := func(key string, paused bool) {
 		t.Helper()
 		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), key)
@@ -151,31 +176,23 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	}
 	activate(fixtureCommandKey("scan-due-occurrence"), policy.Paused)
 
-	var runID, sessionID, capturedProject, state string
-	readFiring := func() {
-		t.Helper()
-		if err := db.QueryRowContext(ctx, `SELECT coalesce(run_id,''),coalesce(session_id,''),project_id,state
-       FROM schedule_firings WHERE schedule_id=? AND due_at=?`, saved.Id, due.UnixMilli()).Scan(&runID, &sessionID, &capturedProject, &state); err != nil {
-			t.Fatal(err)
-		}
-		if capturedProject != project.ID {
-			t.Fatalf("occurrence captured Project %q, want %q", capturedProject, project.ID)
-		}
-	}
-	readFiring()
 	if restart {
-		if state != "pending" || runID != "" || sessionID != "" || activity().AdmittedToday != 0 {
-			t.Fatalf("paused project admitted an occurrence: %s, %q, %q", state, runID, sessionID)
+		if waiting := readSchedulePage(r).Rows[0]; waiting.LatestRun != nil || waiting.LatestRefusal != nil || activity().AdmittedToday != 0 {
+			t.Fatalf("paused project decided an occurrence: %+v", waiting)
 		}
+		stageCommandReplacement(t, r, installed, source)
 		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), "stop-with-pending-occurrence")
 		policy.Paused = false
 		r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("unpause-project"))
+		r.must(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), fixtureCommandKey("update-with-pending-occurrence"))
+		installed = r.pluginInstallation(installed.ID)
 		activate("reopen-with-pending-occurrence", policy.Paused)
-		readFiring()
 	}
-	if state != "accepted" || runID == "" || sessionID == "" {
-		t.Fatalf("missing Runtime admission: %s, %q, %q", state, runID, sessionID)
+	page := readSchedulePage(r)
+	if len(page.Rows) != 1 || page.Rows[0].Id != saved.Id || page.Rows[0].LatestRun == nil || page.Rows[0].NextRunAt == nil {
+		t.Fatalf("schedule did not retain its firing acceptance: %+v", page)
 	}
+	runID, sessionID := page.Rows[0].LatestRun.RunId, page.Rows[0].LatestRun.SessionId
 	admitted := activity()
 	if admitted.AdmittedToday != 1 || len(admitted.Recent.Data) != 1 {
 		t.Fatalf("automatic dispatch admitted %d Runs to the captured Project, want one", admitted.AdmittedToday)
@@ -184,21 +201,13 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	occurrenceID := fmt.Sprintf("%s:%d", saved.Id, due.UnixMilli())
 	if entry.RunID != runID || entry.SessionID != sessionID || entry.Title != "Scheduled project check" || entry.Trigger.Event != "schedule" ||
 		entry.Trigger.Source.InstallationID != installed.ID || entry.Trigger.Source.Release != installed.Selected.Digest || entry.Trigger.Source.ContributionID != create.Source.ContributionID ||
-		entry.Trigger.OccurrenceID != saved.Id || entry.Trigger.OccurrenceVersion != occurrenceID || entry.Trigger.ProjectID != capturedProject {
+		entry.Trigger.OccurrenceID != saved.Id || entry.Trigger.OccurrenceVersion != occurrenceID || entry.Trigger.ProjectID != project.ID {
 		t.Fatalf("automatic dispatch changed its captured occurrence: %+v", entry)
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, runID)
 	finished, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, runID))
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("captured scheduled Run did not complete: %+v, %v", finished, err)
-	}
-	page := readSchedulePage(r)
-	if len(page.Rows) != 1 || page.Rows[0].Id != saved.Id || page.Rows[0].LatestRun == nil || page.Rows[0].NextRunAt == nil {
-		t.Fatalf("schedule did not retain its firing acceptance: %+v", page)
-	}
-	result := page.Rows[0].LatestRun
-	if result == nil || result.RunId != runID || result.SessionId != sessionID {
-		t.Fatalf("catalog result does not identify the accepted cron occurrence: %+v", result)
 	}
 	if next, err := time.Parse(time.RFC3339Nano, string(*page.Rows[0].NextRunAt)); err != nil || !next.After(due) {
 		t.Fatalf("schedule did not advance past its accepted occurrence: %v, %v", next, err)
@@ -241,6 +250,23 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	}
 }
 
+func openScheduleDatabase(t *testing.T, cfg assemblyConfig, installation string) *sql.DB {
+	t.Helper()
+	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installation, "schedules.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
+func makeScheduleDue(t *testing.T, db *sql.DB, id string, due time.Time) {
+	t.Helper()
+	if _, err := db.ExecContext(t.Context(), "UPDATE schedules SET next_run_at = ? WHERE id = ?", due.UnixMilli(), id); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A disabled source cannot be observed. Subscribe once it is active, then
 // read the firing in case the initial scan already committed its change.
 func awaitScheduleScan(r *poMCPRuntime, source protocol.Source, db *sql.DB, id string, due time.Time, paused bool) {
@@ -249,8 +275,8 @@ func awaitScheduleScan(r *poMCPRuntime, source protocol.Source, db *sql.DB, id s
 	waitForChange := watchPluginData(r, source)
 	var ready bool
 	if err := db.QueryRowContext(t.Context(), `SELECT EXISTS(
-        SELECT 1 FROM schedule_firings
-        WHERE schedule_id = ? AND due_at = ? AND (? OR state <> 'pending')
+        SELECT 1 FROM firings
+        WHERE schedule_id = ? AND due_at = ? AND (? OR capture IS NULL)
     )`, id, due.UnixMilli(), paused).Scan(&ready); err != nil {
 		t.Fatal(err)
 	}

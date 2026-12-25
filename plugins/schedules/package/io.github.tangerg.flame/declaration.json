@@ -23,7 +23,6 @@
     {
       "id": "schedules",
       "runtime": "native",
-      "receiptDatabase": "schedules.db",
       "entry": "bin/schedules"
     }
   ],
@@ -107,6 +106,10 @@
           {
             "title": "Last run",
             "field": "/latestRun/firedAt"
+          },
+          {
+            "title": "Not started",
+            "field": "/latestRefusal/message"
           },
           {
             "title": "Workspace",

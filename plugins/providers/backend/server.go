@@ -48,30 +48,24 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 		})),
 		implement(remote.ImplementQuery(found.remoteModels)),
 		implement(verify.ImplementQuery(found.verify)),
-		implement(openChat.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ modelprovider.Open) (modelprovider.Chat, error) {
-			return openClient(ctx, store, chatClient, invocation, func(handle modelprovider.Handle, client *client, input modelprovider.Open) modelprovider.Chat {
+		implement(openChat.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input modelprovider.Open) (modelprovider.Chat, error) {
+			return openClient(ctx, store, chatClient, invocation, input, func(handle modelprovider.Handle, client *client) modelprovider.Chat {
 				return chatProjection(handle, client, input, pluginsdk.CommandID(invocation.CommandID()))
 			})
 		})),
-		implement(reopen.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ modelprovider.Reopen) (modelprovider.Chat, error) {
-			return store.reopenChat(ctx, originalChat, invocation)
+		implement(reopen.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input modelprovider.Reopen) (modelprovider.Chat, error) {
+			return store.reopenChat(ctx, originalChat, invocation, input)
 		})),
-		implement(openEmbedding.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, _ modelprovider.Open) (modelprovider.Embedder, error) {
-			return openClient(ctx, store, embeddingClient, invocation, func(handle modelprovider.Handle, _ *client, input modelprovider.Open) modelprovider.Embedder {
+		implement(openEmbedding.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input modelprovider.Open) (modelprovider.Embedder, error) {
+			return openClient(ctx, store, embeddingClient, invocation, input, func(handle modelprovider.Handle, _ *client) modelprovider.Embedder {
 				return modelprovider.Embedder{Handle: handle, Provider: input.Connection.Provider, Model: input.Model, Space: embeddingSpaceID(input.Connection.Provider, input.Model, input.Connection.BaseURL)}
 			})
 		})),
 		implement(release.ImplementInvocation(store.closeClient)),
-		implement(call.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request modelprovider.ChatRequest) (modelprovider.ChatResult, error) {
-			return execute(ctx, store, invocation, request, modelprovider.ChatRequest.Validate, store.call)
-		})),
-		implement(count.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request modelprovider.ChatRequest) (modelprovider.TokenCount, error) {
-			return execute(ctx, store, invocation, request, modelprovider.ChatRequest.Validate, store.count)
-		})),
-		implement(embed.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request modelprovider.EmbeddingRequest) (modelprovider.EmbeddingResult, error) {
-			return execute(ctx, store, invocation, request, modelprovider.EmbeddingRequest.Validate, store.embed)
-		})),
-		implement(stream.ImplementInvocation(store.stream)),
+		implement(call.ImplementCommand(exchange(store.call))),
+		implement(count.ImplementCommand(exchange(store.count))),
+		implement(embed.ImplementCommand(exchange(store.embed))),
+		implement(stream.ImplementCommand(store.stream)),
 	}
 	if err := errors.Join(errs...); err != nil {
 		return backend.Unit{}, err
@@ -82,7 +76,9 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{contribution: implementations},
-				Receipts:      pluginstorage.Receipts(store.db),
+				Receipts: receipts{ReceiptStore: pluginstorage.Receipts(store.db), exchanges: []string{
+					call.Method().Name(), count.Method().Name(), embed.Method().Name(), stream.Method().Name(),
+				}},
 			}, nil
 		},
 	}, nil

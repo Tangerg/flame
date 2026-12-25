@@ -22,9 +22,9 @@ const (
 type ProposalStatus string
 
 const (
-	ProposalOpen     ProposalStatus = "open"
-	ProposalApproved ProposalStatus = "approved"
-	ProposalRejected ProposalStatus = "rejected"
+	ProposalOpen     ProposalStatus = ProposalStatus(skill.Open)
+	ProposalApproved ProposalStatus = ProposalStatus(skill.Approved)
+	ProposalRejected ProposalStatus = ProposalStatus(skill.Rejected)
 )
 
 //flame:enum

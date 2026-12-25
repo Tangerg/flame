@@ -317,13 +317,3 @@ func (s *InstallationStore) SaveStaged(ctx context.Context, id identity.Installa
 			rand.Text(), digest, source, id.String(), expected))
 	})
 }
-
-func (s *InstallationStore) UnresolvedEffects(ctx context.Context, id identity.InstallationID) (bool, error) {
-	return scopedValue(ctx, s.db.read, func(tx context.Context) (bool, error) {
-		var pending bool
-		err := s.db.connection(tx).QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM plugin_commands command
- JOIN plugin_binding_units units USING(binding_digest)
- WHERE units.installation_id=? AND command.phase=?)`, id.String(), plugin.CommandDispatched).Scan(&pending)
-		return pending, err
-	})
-}

@@ -3,7 +3,6 @@ package plugin
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -17,154 +16,108 @@ import (
 )
 
 var (
-	ErrCommandConflict    = errors.New("plugin: command binding conflicts")
+	ErrCommandConflict    = errors.New("plugin: command identity belongs to another command")
 	ErrReceiptUnavailable = errors.New("plugin: original command result is unavailable")
 	ErrCommandUnconfirmed = fmt.Errorf("plugin: command outcome is unconfirmed: %w", frame.ErrOutcomeUnknown)
 	ErrCommandRetired     = errors.New("plugin: command retired before dispatch")
 )
 
+// OutcomeLost reports that a command ended and nobody can learn anymore whether
+// it took effect. An unconfirmed command may still tell.
+func OutcomeLost(err error) bool {
+	return errors.Is(err, frame.ErrOutcomeUnknown) && !errors.Is(err, ErrCommandUnconfirmed)
+}
+
 type CommandPhase string
 
 const (
-	CommandPrepared   CommandPhase = "prepared"
 	CommandDispatched CommandPhase = "dispatched"
 	CommandSucceeded  CommandPhase = "succeeded"
-	CommandRefused    CommandPhase = "refused"
+	CommandFailed     CommandPhase = "failed"
 	CommandRetired    CommandPhase = "retired"
 )
 
-func (p CommandPhase) Valid() bool {
-	return p == CommandPrepared || p.WasDispatched() || p == CommandRetired
-}
-
-func (p CommandPhase) WasDispatched() bool {
-	return p == CommandDispatched || p.Settled()
-}
-
 func (p CommandPhase) Settled() bool {
-	return p == CommandSucceeded || p == CommandRefused
+	return p == CommandSucceeded || p == CommandFailed
 }
 
 func validCommandText(value string) bool {
 	return value != "" && utf8.ValidString(value) && utf8.RuneCountInString(value) <= MaximumCommandTextCharacters
 }
 
-type CommandBinding struct {
-	ID           string
-	Method       string
-	Input        framevalue.JSON
-	Contract     framevalue.JSON
-	Contribution ContributionID
-	Provider     Dependency
-	Activation   Activation
-	Server       mcpserver.ServerName
-	Phase        CommandPhase
-	Invocation   framecall.Invocation
-}
-
-// Choice names the contribution that owns the command's settled result.
-func (record CommandBinding) Choice() BindingChoice {
-	return BindingChoice{Installation: record.Provider.InstallationID, Contribution: record.Contribution, ContractDigest: record.Contract.Digest()}
+// CommandRecord names a command Runtime sent and the contribution it was sent
+// to. The plugin owns how the command ended; Phase repeats what it stated.
+type CommandRecord struct {
+	ID         string
+	Method     string
+	Input      framevalue.JSON
+	Source     ContributionSource
+	Server     mcpserver.ServerName
+	Invocation framecall.Invocation
+	Phase      CommandPhase
 }
 
 type Command struct {
-	record            CommandBinding
-	contractReference string
+	record CommandRecord
 }
 
-func NewCommand(record CommandBinding) (*Command, error) {
-	record.Phase = CommandPrepared
-	return RestoreCommand(record)
-}
-
-func NewUnboundRetirement(id string) (*Command, error) {
-	if !validCommandText(id) {
-		return nil, fmt.Errorf("%w: command identity", ErrInvalid)
-	}
-	return &Command{record: CommandBinding{ID: id, Phase: CommandRetired}}, nil
-}
-
-func RestoreCommand(record CommandBinding) (*Command, error) {
-	if !validCommandText(record.ID) || !validCommandText(record.Method) {
-		return nil, fmt.Errorf("%w: command identity or method", ErrInvalid)
-	}
-	if !record.Phase.Valid() {
-		return nil, fmt.Errorf("%w: command phase", ErrInvalid)
-	}
-	if err := record.Contribution.Validate(); err != nil {
-		return nil, err
-	}
-	if err := record.Server.Validate(); err != nil {
-		return nil, err
-	}
-	contract, err := record.validateContract()
+// NewCommand admits a command that is about to be sent under contract.
+func NewCommand(contract *plugincontract.Capability, record CommandRecord) (*Command, error) {
+	record.Phase = CommandDispatched
+	command, err := RestoreCommand(record)
 	if err != nil {
 		return nil, err
 	}
-	if err := record.validateProvenance(); err != nil {
-		return nil, err
-	}
-	record.Contract = contract.Identity()
-	return &Command{record: record, contractReference: contract.Config().Reference}, nil
-}
-
-func (record CommandBinding) validateContract() (*plugincontract.Capability, error) {
-	if err := record.Input.Validate(); err != nil {
-		return nil, err
-	}
-	contract, err := plugincontract.ParseCapability(record.Contract.Bytes())
-	if err != nil {
-		return nil, err
+	if contract == nil || contract.Config().Reference != record.Source.Contract || contract.Identity().Digest() != record.Source.ContractDigest {
+		return nil, fmt.Errorf("%w: command contract differs from its source", ErrInvalid)
 	}
 	method, found := contract.Method(record.Method)
 	if !found || method.Kind() != frame.Command {
-		return nil, fmt.Errorf("%w: command does not belong to its original capability", ErrInvalid)
+		return nil, fmt.Errorf("%w: command does not belong to its contract", ErrInvalid)
 	}
 	if err := method.ValidateInput(record.Input); err != nil {
-		return nil, fmt.Errorf("%w: command input differs from its original contract: %w", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: command input differs from its contract: %w", ErrInvalid, err)
 	}
-	if err := extension.ValidateInvocation(record.Invocation); err != nil {
+	if record.Invocation.Target.Scope != method.Target() {
+		return nil, fmt.Errorf("%w: command target differs from its contract", ErrInvalid)
+	}
+	return command, nil
+}
+
+// NewRetirement takes an identity that no command has used, so that a late
+// delivery can no longer use it.
+func NewRetirement(id string) (*Command, error) {
+	if !validCommandText(id) {
+		return nil, fmt.Errorf("%w: command identity", ErrInvalid)
+	}
+	return &Command{record: CommandRecord{ID: id, Phase: CommandRetired}}, nil
+}
+
+func RestoreCommand(record CommandRecord) (*Command, error) {
+	if !validCommandText(record.ID) || !validCommandText(record.Method) {
+		return nil, fmt.Errorf("%w: command identity or method", ErrInvalid)
+	}
+	if record.Phase != CommandDispatched && !record.Phase.Settled() {
+		return nil, fmt.Errorf("%w: command phase", ErrInvalid)
+	}
+	if err := errors.Join(record.Input.Validate(), record.Source.Validate(), record.Server.Validate(), extension.ValidateInvocation(record.Invocation)); err != nil {
 		return nil, err
 	}
-	if record.Invocation.ID != record.ID || record.Invocation.Target.Scope != method.Target() {
-		return nil, fmt.Errorf("%w: command invocation differs from its identity or target contract", ErrInvalid)
+	if record.Invocation.ID != record.ID {
+		return nil, fmt.Errorf("%w: command invocation differs from its identity", ErrInvalid)
 	}
-	return contract, nil
+	if target := record.Invocation.Target; target.Scope == extension.ScopeInstallation && target.Reference != record.Source.Installation.String() {
+		return nil, fmt.Errorf("%w: command target differs from its installation", ErrInvalid)
+	}
+	return &Command{record: record}, nil
 }
 
-func (record CommandBinding) validateProvenance() error {
-	if err := record.Provider.Validate(); err != nil {
-		return err
-	}
-	if err := record.Activation.Validate(); err != nil {
-		return err
-	}
-	if !record.Activation.DependsOn(record.Provider) {
-		return fmt.Errorf("%w: command dependencies omit the original provider", ErrInvalid)
-	}
-	if record.Invocation.Target.Scope == extension.ScopeInstallation && record.Invocation.Target.Reference != record.Provider.InstallationID.String() {
-		return fmt.Errorf("%w: command target differs from its installation", ErrInvalid)
-	}
-	return nil
-}
+func (c *Command) Snapshot() CommandRecord { return c.record }
 
-func (c *Command) Snapshot() CommandBinding {
-	return c.record
-}
-
-func (c *Command) ContractReference() string { return c.contractReference }
-
-func (c *Command) HasBinding() bool { return c.record.Method != "" }
-
-func (c *Command) SameBinding(other *Command) bool {
-	a, b := c.record, other.record
-	return a.ID == b.ID && a.Method == b.Method && a.Input == b.Input && a.Contract == b.Contract &&
-		a.Provider == b.Provider && a.Server == b.Server && a.Contribution == b.Contribution &&
-		a.Invocation == b.Invocation && a.Activation.Equal(b.Activation)
-}
+func (c *Command) Retired() bool { return c.record.Phase == CommandRetired }
 
 func (c *Command) AdmitReplay(method string, input framevalue.JSON) error {
-	if c.record.Phase == CommandRetired {
+	if c.Retired() {
 		return ErrCommandRetired
 	}
 	if c.record.Method != method || c.record.Input != input {
@@ -173,40 +126,21 @@ func (c *Command) AdmitReplay(method string, input framevalue.JSON) error {
 	return nil
 }
 
-var pendingCommandPhases = []CommandPhase{CommandPrepared, CommandDispatched}
-
-func PendingCommandPhases() []CommandPhase { return slices.Clone(pendingCommandPhases) }
-
-func (c *Command) Pending() bool { return slices.Contains(pendingCommandPhases, c.record.Phase) }
-
-func (c *Command) Dispatch() error {
-	if c.record.Phase == CommandRetired {
-		return ErrCommandRetired
-	}
-	if c.record.Phase != CommandPrepared {
+// Retire refuses a command that was sent, because it has an end of its own.
+func (c *Command) Retire() error {
+	if !c.Retired() {
 		return ErrCommandUnconfirmed
 	}
-	c.record.Phase = CommandDispatched
 	return nil
 }
 
-func (c *Command) Retire() error {
-	switch c.record.Phase {
-	case CommandPrepared, CommandRetired:
-		c.record.Phase = CommandRetired
-		return nil
-	default:
-		return ErrCommandUnconfirmed
-	}
-}
-
-func (c *Command) Observe(outcome CommandPhase) error {
-	if !outcome.Settled() || !c.record.Phase.WasDispatched() {
+func (c *Command) Observe(end CommandPhase) error {
+	if !end.Settled() || c.Retired() {
 		return fmt.Errorf("%w: invalid observation for command phase %s", ErrInvalid, c.record.Phase)
 	}
-	if c.record.Phase.Settled() && c.record.Phase != outcome {
+	if c.record.Phase.Settled() && c.record.Phase != end {
 		return ErrCommandConflict
 	}
-	c.record.Phase = outcome
+	c.record.Phase = end
 	return nil
 }

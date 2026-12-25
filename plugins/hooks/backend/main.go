@@ -3,14 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
-func run(ctx context.Context, database string) (returned error) {
-	db, err := sqlite.OpenSchema(ctx, database, []string{pluginstorage.CommandsSchema})
+func run(ctx context.Context, data string) (returned error) {
+	db, err := sqlite.OpenSchema(ctx, filepath.Join(data, "commands.db"), []string{pluginstorage.CommandsSchema})
 	if err != nil {
 		return err
 	}
@@ -22,4 +23,4 @@ func run(ctx context.Context, database string) (returned error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.MainWithReceipts("hooks", run) }
+func main() { backend.Main("hooks", run) }

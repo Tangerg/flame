@@ -137,14 +137,10 @@ func (s *Handler) admitRunCommand(ctx context.Context, op runs.CommandOperation,
 func commandReceipt(scope, key string, record operation.CommandEvidence) *protocol.Receipt {
 	receipt := &protocol.Receipt{Key: key, Scope: scope, Method: record.Method, RequestID: record.RequestID, DecidedAt: record.DecidedAt,
 		LookupUntil: record.LookupUntil}
-	if record.Plugin != nil && record.Plugin.HasBinding() {
-		captured := record.Plugin.Snapshot()
-		receipt.Operation = captured.Method
-		receipt.Source = &protocol.Source{
-			InstallationID: captured.Provider.InstallationID.String(), Release: captured.Provider.Digest.String(),
-			ContributionID: captured.Contribution.String(), Contract: record.Plugin.ContractReference(),
-			ContractDigest: captured.Contract.Digest().String(),
-		}
+	if record.Plugin != nil && !record.Retired() {
+		command := record.Plugin.Snapshot()
+		receipt.Operation = command.Method
+		receipt.Source = new(presentBindingSource(command.Source))
 	}
 	if record.RunOperation != "" {
 		receipt.Refs = []protocol.Ref{{Type: "Session", ID: record.SessionID}, {Type: "Run", ID: record.RunID}}
@@ -185,7 +181,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 	lookup.Receipt = receipt
 	var outcome storedOutcome
 	switch {
-	case record.AwaitingDispatchResult() && s.commands.ActiveDispatch(key) != nil:
+	case s.commands.ActiveDispatch(record.AwaitedDispatch(key)) != nil:
 		lookup.State = protocol.LookupAccepted
 		lookup.Outcome = protocol.DecisionPending
 		lookup.Body = &protocol.CommandBody{State: protocol.BodyPending, Refs: receipt.Refs}
@@ -227,65 +223,15 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 			return err
 		}
 		outcome.Value = data
-	case record.Plugin != nil:
-		// A captured provider is the sole owner of its receipt body.
-		lookup.State = "accepted"
-		phase := record.Plugin.Snapshot().Phase
-		call := receipt.Source != nil && (receipt.Method == PluginsCall.String() || receipt.Method == PluginsStream.String())
-		var reply *plugins.CommandReply
-		if call && (phase == plugin.CommandDispatched || include && phase.Settled()) {
-			observed, err := s.pluginCalls.Receipt(ctx, record.Plugin, receipt.Method == PluginsStream.String())
-			switch {
-			case ctx.Err() != nil:
-				return context.Cause(ctx)
-			case err == nil:
-				phase, reply = observed.Phase, observed.Reply
-			case !errors.Is(err, plugin.ErrUnavailable) && !errors.Is(err, plugin.ErrCommandUnconfirmed) && !errors.Is(err, plugin.ErrReceiptUnavailable):
-				return err
-			}
-		}
-		switch phase {
-		case plugin.CommandRetired:
-			lookup.State = "retired"
-			lookup.Outcome = "retired"
-			lookup.Retirement = &protocol.Retirement{Key: lookup.Key, RetiredAt: record.RetiredAt, Prior: "prepared"}
-			if !record.Plugin.HasBinding() {
-				lookup.Receipt = nil
-				lookup.Retirement.Prior = "absent"
-			}
-		case plugin.CommandPrepared:
-			lookup.State = "processing"
-			lookup.Receipt = nil
-			return nil
-		case plugin.CommandSucceeded:
-			lookup.Outcome = "done"
-		case plugin.CommandRefused:
-			lookup.Outcome = "failed"
-		case plugin.CommandDispatched:
-			lookup.Outcome = protocol.DecisionUnconfirmed
-		default:
-			return errors.New("command has an unknown plugin phase")
-		}
+	case record.Retired():
+		lookup.State = protocol.LookupRetired
+		lookup.Outcome = protocol.DecisionRetired
+		lookup.Receipt = nil
+		lookup.Retirement = &protocol.Retirement{Key: lookup.Key, RetiredAt: record.RetiredAt, Prior: protocol.PriorAbsent}
 		lookup.Body = &protocol.CommandBody{State: protocol.BodyRedacted}
-		if lookup.State != protocol.LookupAccepted || !call {
-			return nil
-		}
-		if !include {
-			lookup.Body.State = protocol.BodyNotRequested
-			return nil
-		}
-		if reply == nil {
-			return nil
-		}
-		target := protocol.InvocationTarget{Source: *receipt.Source, Operation: receipt.Operation}
-		value, err := pluginResult(target, reply.Output, reply.Refusal)
-		decision, err := CommandDecision(*receipt, value, err)
-		if err != nil {
-			return err
-		}
-		lookup.Body.State = "included"
-		lookup.Decision = decision
 		return nil
+	case record.Plugin != nil:
+		return s.presentPluginCommand(ctx, lookup, record.Plugin.Snapshot(), include)
 	case len(record.Payload) == 0:
 		if record.External {
 			method, ok := registry.lookup(Name(record.Method))
@@ -390,6 +336,52 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 	return nil
 }
 
+// presentPluginCommand asks the plugin for the reply, and for the end of a
+// command whose end Runtime has not learned.
+func (s *Handler) presentPluginCommand(ctx context.Context, lookup *protocol.CommandLookup, command plugin.CommandRecord, include bool) error {
+	lookup.State = protocol.LookupAccepted
+	lookup.Body = &protocol.CommandBody{State: protocol.BodyNotRequested}
+	if include {
+		lookup.Body.State = protocol.BodyRedacted
+	}
+	observed := plugins.CommandReceipt{Phase: command.Phase}
+	if include || !command.Phase.Settled() {
+		read, err := s.pluginCalls.Receipt(ctx, command)
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
+		if err != nil && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+			return err
+		}
+		if err == nil {
+			observed = read
+		}
+	}
+	if observed.End == nil {
+		switch observed.Phase {
+		case plugin.CommandSucceeded:
+			lookup.Outcome = protocol.DecisionDone
+		case plugin.CommandFailed:
+			lookup.Outcome = protocol.DecisionFailed
+		default:
+			lookup.Outcome = protocol.DecisionUnconfirmed
+		}
+		return nil
+	}
+	output, failure := observed.End.Result()
+	value, failure := pluginResult(protocol.InvocationTarget{Source: *lookup.Receipt.Source, Operation: lookup.Receipt.Operation}, output, failure)
+	decision, err := CommandDecision(*lookup.Receipt, value, failure)
+	if err != nil {
+		return err
+	}
+	lookup.Outcome = decision.State
+	if include {
+		lookup.Body.State = protocol.BodyIncluded
+		lookup.Decision = decision
+	}
+	return nil
+}
+
 func (s *Handler) retireCommand(ctx context.Context, in protocol.RetireCommandRequest, outcome atomicOutcome) error {
 	target := operation.ScopedKey(ctx, in.Key)
 	id := operation.Identity(operation.Bind(ctx, s.storeIdentity.Scope(ctx), target))
@@ -406,8 +398,8 @@ func (s *Handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 	if found && record.Plugin == nil {
 		return protocol.ErrKeyConflict
 	}
-	// Frame serializes retirement with the first dispatch. The target fence
-	// and the command that installed it must commit in that same transaction.
+	// The target fence and the command that installed it must commit in one
+	// transaction, which a command that was sent under the key refuses.
 	receipt := func(ctx context.Context, write func(context.Context) (struct{}, error)) error {
 		return outcome.complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
 			previous, found, err := s.commands.InspectCommand(tx, target)
@@ -419,10 +411,7 @@ func (s *Handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 				if previous.Plugin == nil {
 					return nil, protocol.ErrKeyConflict
 				}
-				prior = protocol.PriorPrepared
-				if !previous.RetiredAt.IsZero() {
-					prior = protocol.PriorAlreadyRetired
-				}
+				prior = protocol.PriorAlreadyRetired
 			}
 			if _, err := write(tx); err != nil {
 				return nil, err

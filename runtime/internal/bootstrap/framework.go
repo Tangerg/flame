@@ -143,7 +143,7 @@ func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetim
 }
 
 func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime, packages *pluginpackage.Releases, publish invalidation.Publish) (*frameworkComposition, error) {
-	commands, err := plugins.NewCommands(cfg.stores.PluginCommands, cfg.stores.Admission)
+	commands, err := plugins.NewCommands(cfg.stores.PluginCommands, cfg.stores.Transactor)
 	if err != nil {
 		return nil, err
 	}

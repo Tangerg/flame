@@ -40,55 +40,64 @@ func NewSkills(releases *Releases, installations skillInstallations) (*Skills, e
 	return &Skills{releases: releases, installations: installations}, nil
 }
 
-func (s *Skills) SkillBundles(ctx context.Context, retained []plugin.Dependency) ([]promptsource.PackageSkillBundle, error) {
-	var installations []plugin.Snapshot
-	if retained == nil {
-		var err error
-		installations, err = s.installations.List(ctx)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		if err := plugin.ValidateDependencies(retained); err != nil {
-			return nil, err
-		}
-		for _, dependency := range retained {
-			snapshot, found, err := s.installations.Get(ctx, dependency.InstallationID)
-			if err != nil {
-				return nil, err
-			}
-			if !found || snapshot.Installation.Dependency() != dependency {
-				return nil, errors.Join(workspaceapp.ErrSkillUnavailable, plugin.ErrStale)
-			}
-			installations = append(installations, snapshot)
-		}
+func (s *Skills) SkillBundles(ctx context.Context) ([]promptsource.PackageSkillBundle, error) {
+	installations, err := s.installations.List(ctx)
+	if err != nil {
+		return nil, err
 	}
 	var bundles []promptsource.PackageSkillBundle
 	for _, snapshot := range installations {
-		installation, release := snapshot.Installation, snapshot.Selected
-		if !installation.Enabled() {
-			if retained != nil {
-				return nil, workspaceapp.ErrSkillUnavailable
-			}
-			continue
-		}
-		enabled, err := installation.EnabledSkills(release)
+		bundle, err := s.bundle(snapshot)
 		if err != nil {
 			return nil, err
 		}
-		if len(enabled) == 0 {
-			if retained != nil {
-				return nil, workspaceapp.ErrSkillUnavailable
-			}
-			continue
+		if len(bundle.Skills) > 0 {
+			bundles = append(bundles, bundle)
 		}
-		root, err := s.releases.Root(release.Digest())
-		if err != nil {
-			return nil, err
-		}
-		bundles = append(bundles, promptsource.PackageSkillBundle{Root: filepath.Join(root, skillsDirectory), Skills: enabled, Dependency: installation.Dependency()})
 	}
 	return bundles, nil
+}
+
+func (s *Skills) KeptSkillBundles(ctx context.Context, dependencies []plugin.Dependency) ([]promptsource.PackageSkillBundle, error) {
+	if err := plugin.ValidateDependencies(dependencies); err != nil {
+		return nil, err
+	}
+	bundles := make([]promptsource.PackageSkillBundle, 0, len(dependencies))
+	for _, dependency := range dependencies {
+		snapshot, found, err := s.installations.Get(ctx, dependency.InstallationID)
+		if err != nil {
+			return nil, err
+		}
+		if !found || snapshot.Installation.Dependency() != dependency {
+			return nil, errors.Join(workspaceapp.ErrSkillUnavailable, plugin.ErrStale)
+		}
+		bundle, err := s.bundle(snapshot)
+		if err != nil {
+			return nil, err
+		}
+		if len(bundle.Skills) == 0 {
+			return nil, workspaceapp.ErrSkillUnavailable
+		}
+		bundles = append(bundles, bundle)
+	}
+	return bundles, nil
+}
+
+// bundle is empty while the installation offers no Skill.
+func (s *Skills) bundle(snapshot plugin.Snapshot) (promptsource.PackageSkillBundle, error) {
+	installation, release := snapshot.Installation, snapshot.Selected
+	if !installation.Enabled() {
+		return promptsource.PackageSkillBundle{}, nil
+	}
+	enabled, err := installation.EnabledSkills(release)
+	if err != nil {
+		return promptsource.PackageSkillBundle{}, err
+	}
+	root, err := s.releases.Root(release.Digest())
+	if err != nil {
+		return promptsource.PackageSkillBundle{}, err
+	}
+	return promptsource.PackageSkillBundle{Root: filepath.Join(root, skillsDirectory), Skills: enabled, Dependency: installation.Dependency()}, nil
 }
 
 func (s *Skills) ReadSkillResource(ctx context.Context, dependency plugin.Dependency, name, resource string) ([]byte, error) {

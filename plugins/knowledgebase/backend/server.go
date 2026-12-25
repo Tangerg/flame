@@ -125,13 +125,6 @@ func query[Input, Output any](method frame.TypedMethod[Input, Output], read func
 	})
 }
 
-func command[Input, Output any](method frame.TypedMethod[Input, Output], run func(context.Context, frame.Invocation, Input) (Output, error)) (frame.Implementation, error) {
-	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input Input) (Output, error) {
-		output, err := run(ctx, invocation, input)
-		return output, pluginsdk.Refuse(err, classify)
-	})
-}
-
 func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, error) {
 	implementations := []frame.Implementation{}
 	var failures []error
@@ -139,7 +132,7 @@ func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, e
 		implementations = append(implementations, implementation)
 		failures = append(failures, err)
 	}
-	add(command(contracts.AcceptWork, l.acceptWork))
+	add(contracts.AcceptWork.ImplementInvocation(l.acceptWork))
 	add(query(contracts.ReadWork, l.readWork))
 	add(query(contracts.ListWork, l.store.listWork))
 	add(pluginstorage.CommandImplementation(l.store.db, contracts.Move, classify, func(ctx context.Context, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
@@ -151,14 +144,10 @@ func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, e
 	add(pluginstorage.CommandImplementation(l.store.db, contracts.AcceptClaim, classify, l.store.acceptClaim))
 	add(query(contracts.ReadClaim, l.store.readClaim))
 	add(query(contracts.ListClaims, l.store.listClaims))
-	add(command(contracts.Import, func(ctx context.Context, invocation frame.Invocation, _ wire.ImportInput) (knowledge.Header, error) {
-		return l.importDocument(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
-	}))
-	add(command(contracts.ImportPDF, l.importPDF))
-	add(command(contracts.CorrectPDF, l.correctPDF))
-	add(command(contracts.Reindex, func(ctx context.Context, invocation frame.Invocation, _ wire.DocumentInput) (knowledge.Header, error) {
-		return l.reindexDocument(ctx, invocation.Member(), invocation.CommandID(), invocation.Input())
-	}))
+	add(contracts.Import.ImplementInvocation(l.importDocument))
+	add(contracts.ImportPDF.ImplementInvocation(l.importPDF))
+	add(contracts.CorrectPDF.ImplementInvocation(l.correctPDF))
+	add(contracts.Reindex.ImplementInvocation(l.reindexDocument))
 	add(pluginstorage.CommandImplementation(l.store.db, contracts.Delete, classify, func(ctx context.Context, input wire.DocumentInput) (pluginstorage.CommandPlan[bool], error) {
 		return l.store.prepareDeletion(ctx, input.ID, input.ExpectedRevision)
 	}))

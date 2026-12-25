@@ -42,7 +42,6 @@ saved. It uses model discovery when supported. A successful empty
 catalog confirms reachability. Stream-only profiles such as DeepSeek perform
 a model exchange using the default model.
 Removing a saved connection clears its endpoint and API key in one command.
-Reconcile an uncertain write before editing that resource again.
 
 ## Request options
 
@@ -66,14 +65,15 @@ the provider or a lost receipt after dispatch cannot establish this.
 A final client-error response such as a rejected model name records a
 failed attempt. The Session can accept another request. Timeouts, redirects,
 server errors and interrupted exchanges leave the outcome unconfirmed.
-The backend refuses a second
-dispatch under its key, including redirects on POST. The stream receipt
-binds the final response digest and any observed failure. Runtime verifies
-the digest before delivering the ending delta. Keep private storage
-protected because handles and receipts can contain secrets.
+Runtime sends an exchange once and the backend refuses redirects on POST.
+The backend retains neither the request nor the response, because Runtime
+owns the conversation. A stream ends with the final response digest and any
+observed failure. Runtime verifies the digest before delivering the ending
+delta. Keep private storage protected because handles contain secrets.
 
-Closing stops new handle use, joins admitted exchanges and records the
-receipt with snapshot removal. A waiting Run still needs its original
+Closing stops new handle use, joins admitted exchanges and removes the
+snapshot. Opening and closing keep a receipt, so a backend that exits on the way
+does not leave its Run undecided. A waiting Run still needs its original
 release and construction receipt. A disabled or missing adapter fails
 explicitly. Finish waiting work with its matching deployment before upgrading.
 

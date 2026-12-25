@@ -23,7 +23,6 @@
     {
       "id": "filewatch",
       "runtime": "native",
-      "receiptDatabase": "filewatch.db",
       "entry": "bin/filewatch"
     }
   ],

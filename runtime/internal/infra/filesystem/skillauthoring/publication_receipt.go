@@ -45,12 +45,12 @@ func (r publicationRecord) validate() error {
 
 type publicationReceipt struct {
 	root   *os.Root
-	permit string
+	review string
 }
 
 func (r publicationReceipt) load() (publicationRecord, bool, error) {
 	var record publicationRecord
-	data, found, err := readBoundedFile(r.root, r.permit)
+	data, found, err := readBoundedFile(r.root, r.review)
 	if err != nil || !found {
 		return record, found, err
 	}
@@ -65,5 +65,5 @@ func (r publicationReceipt) save(record publicationRecord) error {
 	if err != nil {
 		return fmt.Errorf("skill publication: encode receipt: %w", err)
 	}
-	return replaceFile(r.root, r.permit, data, filesystem.PrivateFileMode)
+	return replaceFile(r.root, r.review, data, filesystem.PrivateFileMode)
 }

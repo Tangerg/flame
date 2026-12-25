@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"fmt"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -77,19 +76,14 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	}), fixtureCommandKey("create-schedule"))
 	deletion := scheduleDeleteRequest(r, saved.Id, saved.Revision)
 	const key = "test-command-lost-deletion"
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, deletion, protocol.CommandOptions{
-		IdempotencyKey: key})
-	if lost.Failure == nil {
-		t.Fatal("withheld deletion reply appeared successful")
-	}
-	if _, err := os.Stat(evidence); err != nil {
-		t.Fatal(err)
+	accepted := readScheduleDeletion(r, deletion, key)
+	if withheld := withheldResult[testsupport.SchedulesDeleteV3Output](t, evidence); accepted != withheld || accepted.Id != saved.Id || accepted.Revision != saved.Revision {
+		t.Fatalf("recovered deletion = %+v, original = %+v", accepted, withheld)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, scheduleToolsReady)
-	accepted := readScheduleDeletion(r, deletion, key)
-	if accepted.Id != saved.Id || generatedInteger(t, accepted.Revision) != generatedInteger(t, saved.Revision) {
-		t.Fatalf("recovered deletion = %+v, original = %+v", accepted, saved)
+	if replay := readScheduleDeletion(r, deletion, key); replay != accepted {
+		t.Fatalf("replayed deletion = %+v, original = %+v", replay, accepted)
 	}
 	if page := readSchedulePage(r); len(page.Rows) != 0 {
 		t.Fatalf("replayed deletion recreated schedule: %+v", page)

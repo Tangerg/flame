@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func run(ctx context.Context, database string) (err error) {
-	store, err := openStore(ctx, database)
+func run(ctx context.Context, data string) (err error) {
+	store, err := openStore(ctx, filepath.Join(data, "providers.db"))
 	if err != nil {
 		return err
 	}
@@ -25,4 +26,4 @@ func run(ctx context.Context, database string) (err error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.MainWithReceipts("model provider", run) }
+func main() { backend.Main("model provider", run) }

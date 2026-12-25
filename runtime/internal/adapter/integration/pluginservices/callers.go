@@ -41,7 +41,7 @@ func (r *CallerRestorer) RestoreInvocation(ctx context.Context, invocation frame
 		return r.commands.RestoreInvocation(ctx, invocation)
 	}
 	actor, managed := operation.ActorFrom(ctx)
-	if !managed || !caller.Matches(invocation, actor.InstallationID(), actor.Release(), actor.Authority(), actor.Server()) {
+	if !managed || !caller.Matches(invocation, actor.InstallationID(), actor.Server()) {
 		return nil, plugin.ErrCommandConflict
 	}
 	return operation.Adopt(ctx, invocation.ID, invocation.Origin, invocation.Parent), nil

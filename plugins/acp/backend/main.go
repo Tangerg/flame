@@ -4,16 +4,17 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func run(ctx context.Context, database string) (err error) {
+func run(ctx context.Context, data string) (err error) {
 	profiles, err := readAgents(os.Getenv("OPENCODE_EXECUTABLE"), os.Getenv("FLAME_ACP_AGENTS"))
 	if err != nil {
 		return err
 	}
-	connector, err := openConnector(ctx, database, profiles)
+	connector, err := openConnector(ctx, filepath.Join(data, "acp.db"), profiles)
 	if err != nil {
 		return err
 	}
@@ -25,4 +26,4 @@ func run(ctx context.Context, database string) (err error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.MainWithReceipts("acp", run) }
+func main() { backend.Main("acp", run) }

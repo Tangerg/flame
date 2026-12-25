@@ -53,13 +53,7 @@ func CaptureToolCaller(executable toolcontract.Tool, invocation framecall.Invoca
 	if !found {
 		return plugin.ToolCaller{}, errors.New("toolset: installed Tool has no captured source")
 	}
-	release, authority, installed := captured.MCPSource().Release()
-	if !installed {
-		return plugin.ToolCaller{}, errors.New("toolset: Tool has no installed caller")
-	}
-	return plugin.NewToolCaller(plugin.ToolCallerSnapshot{
-		Invocation: invocation, Tool: captured.ToolRef(), Release: release, Authority: authority,
-	})
+	return plugin.NewToolCaller(plugin.ToolCallerSnapshot{Invocation: invocation, Tool: captured.ToolRef()})
 }
 
 func InstallationDependency(executable toolcontract.Tool) (plugin.Dependency, bool) {

@@ -24,7 +24,6 @@ export interface CreateV2Output {
   cwd: string;
   id: string;
   instructions: string;
-  latestRun?: CreateV2OutputAcceptedRun;
   modelSelection: CreateV2OutputSelection;
   nextRunAt?: string;
   projectId?: string;
@@ -32,12 +31,6 @@ export interface CreateV2Output {
   timeZone: string;
   title: string;
   workspaceId?: string;
-}
-
-export interface CreateV2OutputAcceptedRun {
-  firedAt: string;
-  runId: string;
-  sessionId: string;
 }
 
 export interface CreateV2OutputSelection {
@@ -64,13 +57,7 @@ export interface ListV2Input {
 
 export interface ListV2Output {
   nextCursor: string;
-  rows: Array<Snapshot>;
-}
-
-export interface ListV2OutputAcceptedRun {
-  firedAt: string;
-  runId: string;
-  sessionId: string;
+  rows: Array<Listing>;
 }
 
 export interface ListV2OutputSelection {
@@ -79,10 +66,33 @@ export interface ListV2OutputSelection {
   reasoningEffort: string;
 }
 
+export interface Listing {
+  createdAt: string;
+  cron: string;
+  cwd: string;
+  id: string;
+  instructions: string;
+  latestRefusal?: RefusedRun;
+  latestRun?: StartedRun;
+  modelSelection: ListV2OutputSelection;
+  nextRunAt?: string;
+  projectId?: string;
+  revision: JSONNumber;
+  timeZone: string;
+  title: string;
+  workspaceId?: string;
+}
+
 export interface Patch {
   model?: string;
   provider?: string;
   reasoningEffort?: string;
+}
+
+export interface RefusedRun {
+  code: string;
+  firedAt: string;
+  message: string;
 }
 
 export interface RunNowV2Input {
@@ -94,20 +104,10 @@ export interface RunNowV2Output {
   sessionId: string;
 }
 
-export interface Snapshot {
-  createdAt: string;
-  cron: string;
-  cwd: string;
-  id: string;
-  instructions: string;
-  latestRun?: ListV2OutputAcceptedRun;
-  modelSelection: ListV2OutputSelection;
-  nextRunAt?: string;
-  projectId?: string;
-  revision: JSONNumber;
-  timeZone: string;
-  title: string;
-  workspaceId?: string;
+export interface StartedRun {
+  firedAt: string;
+  runId: string;
+  sessionId: string;
 }
 
 export interface UpdateV2Input {
@@ -129,7 +129,6 @@ export interface UpdateV2Output {
   cwd: string;
   id: string;
   instructions: string;
-  latestRun?: UpdateV2OutputAcceptedRun;
   modelSelection: UpdateV2OutputSelection;
   nextRunAt?: string;
   projectId?: string;
@@ -137,12 +136,6 @@ export interface UpdateV2Output {
   timeZone: string;
   title: string;
   workspaceId?: string;
-}
-
-export interface UpdateV2OutputAcceptedRun {
-  firedAt: string;
-  runId: string;
-  sessionId: string;
 }
 
 export interface UpdateV2OutputSelection {
@@ -172,5 +165,5 @@ export const METHODS = {
   ["flame.schedules/runNow.v2"]: { kind: "command", target: "installation" },
   ["flame.schedules/update.v2"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "schedules", ["scope"]: "installation", contract: "1a1a37127695c4913af00169ebdde2b02a4057db5e05a86f2c9684d0c072912a" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"instructions\":{\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"projectId\":{\"type\":\"string\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"title\",\"instructions\",\"cwd\",\"cron\",\"timeZone\",\"enabled\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/create.v2\",\"output\":{\"$defs\":{\"AcceptedRun\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/AcceptedRun\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"workspaceId\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"description\":\"Revision from schedules_list. Read the schedule again if it has changed.\",\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"description\":\"Schedule ID from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/delete.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Use next_cursor from the previous page. Omit for the first page.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum schedules per page. Defaults to 100 and is capped at 100.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"projectId\":{\"description\":\"Only list the schedules of this project. Omit to list all.\",\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.schedules/list.v2\",\"output\":{\"$defs\":{\"AcceptedRun\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"Snapshot\":{\"$ref\":\"#/$defs/snapshotProjection\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"},\"snapshotProjection\":{\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/AcceptedRun\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"workspaceId\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/Snapshot\"},\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"Schedule ID from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/runNow.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Patch\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"description\":\"Model ID from the selected provider. Setting the pair resets the reasoning effort unless you specify it too.\",\"type\":\"string\"},\"provider\":{\"description\":\"Provider ID to use with model. Omit both to keep the current pair or set both to empty strings to use the default.\",\"type\":\"string\"},\"reasoningEffort\":{\"description\":\"Reasoning effort supported by the selected model. Use an empty string to reset it or omit it to keep the effort for an unchanged pair.\",\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cron\":{\"description\":\"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays.\",\"type\":\"string\"},\"cwd\":{\"description\":\"Existing working directory for the sessions. An empty string uses the default workspace.\",\"type\":\"string\"},\"enabled\":{\"description\":\"False pauses the schedule; true resumes it.\",\"type\":\"boolean\"},\"expectedRevision\":{\"description\":\"Revision from schedules_list. Read the schedule again if it has changed.\",\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"description\":\"Schedule ID from schedules_list.\",\"type\":\"string\"},\"instructions\":{\"description\":\"Complete, self-contained instructions for each session.\",\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/Patch\",\"description\":\"Model for the sessions. Set provider and model together, or both to empty strings for the default model.\"},\"projectId\":{\"description\":\"Project the sessions start in, as project_id from schedules_list. An empty string starts them outside any project.\",\"type\":\"string\"},\"timeZone\":{\"description\":\"IANA time zone for the cron expression, such as Asia/Shanghai.\",\"type\":\"string\"},\"title\":{\"description\":\"Short name for the schedule list. An empty string clears it.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/update.v2\",\"output\":{\"$defs\":{\"AcceptedRun\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/AcceptedRun\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"workspaceId\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"schedules\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "schedules", ["scope"]: "installation", contract: "919776cd22b9c7e6fbc91155e8e2118db3cc35c37aa72fbdde9985911b396dc9" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"instructions\":{\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"projectId\":{\"type\":\"string\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"title\",\"instructions\",\"cwd\",\"cron\",\"timeZone\",\"enabled\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/create.v2\",\"output\":{\"$defs\":{\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"workspaceId\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"description\":\"Revision from schedules_list. Read the schedule again if it has changed.\",\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"description\":\"Schedule ID from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/delete.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"Use next_cursor from the previous page. Omit for the first page.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum schedules per page. Defaults to 100 and is capped at 100.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"projectId\":{\"description\":\"Only list the schedules of this project. Omit to list all.\",\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.schedules/list.v2\",\"output\":{\"$defs\":{\"Listing\":{\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRefusal\":{\"$ref\":\"#/$defs/RefusedRun\"},\"latestRun\":{\"$ref\":\"#/$defs/StartedRun\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"workspaceId\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"RefusedRun\":{\"additionalProperties\":false,\"properties\":{\"code\":{\"type\":\"string\"},\"firedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"message\":{\"type\":\"string\"}},\"required\":[\"code\",\"message\",\"firedAt\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"StartedRun\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/Listing\"},\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"Schedule ID from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/runNow.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Patch\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"description\":\"Model ID from the selected provider. Setting the pair resets the reasoning effort unless you specify it too.\",\"type\":\"string\"},\"provider\":{\"description\":\"Provider ID to use with model. Omit both to keep the current pair or set both to empty strings to use the default.\",\"type\":\"string\"},\"reasoningEffort\":{\"description\":\"Reasoning effort supported by the selected model. Use an empty string to reset it or omit it to keep the effort for an unchanged pair.\",\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cron\":{\"description\":\"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays.\",\"type\":\"string\"},\"cwd\":{\"description\":\"Existing working directory for the sessions. An empty string uses the default workspace.\",\"type\":\"string\"},\"enabled\":{\"description\":\"False pauses the schedule; true resumes it.\",\"type\":\"boolean\"},\"expectedRevision\":{\"description\":\"Revision from schedules_list. Read the schedule again if it has changed.\",\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"description\":\"Schedule ID from schedules_list.\",\"type\":\"string\"},\"instructions\":{\"description\":\"Complete, self-contained instructions for each session.\",\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/Patch\",\"description\":\"Model for the sessions. Set provider and model together, or both to empty strings for the default model.\"},\"projectId\":{\"description\":\"Project the sessions start in, as project_id from schedules_list. An empty string starts them outside any project.\",\"type\":\"string\"},\"timeZone\":{\"description\":\"IANA time zone for the cron expression, such as Asia/Shanghai.\",\"type\":\"string\"},\"title\":{\"description\":\"Short name for the schedule list. An empty string clears it.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/update.v2\",\"output\":{\"$defs\":{\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"workspaceId\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"schedules\",\"scope\":\"installation\"}";

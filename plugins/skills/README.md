@@ -1,15 +1,16 @@
 # Skills
 
 `flame.skills` selects sources, proposes changes and owns human review
-decisions. Runtime grants access to the captured sources and publishes
-approved bytes under the selected library root.
+decisions. Runtime grants access to the captured sources and publishes what a
+person approved under the selected library root.
 
 ## Find and review
 
 **Available** resolves a name in repository, user and installed order.
 Multiple installed matches without an override produce a diagnostic, listed
-under **Needs attention**. A Run keeps its original discovery decision and
-admitted readers across recovery. New choices apply to new Runs.
+under **Needs attention**. A Run keeps the choices it started with, also when
+this plugin is updated, disabled or removed meanwhile. New choices apply to new
+Runs.
 
 **Personal library** supports Archive and Restore independently of the
 selected provider. The host binds these operations to the personal root,
@@ -24,22 +25,23 @@ command ID. A fork preserves the original proposal and source Session.
 The page follows the Runtime's `skills` topic, which also reports edits to the
 watched `SKILL.md` files. It needs no refresh.
 
-Switching providers selects another queue. A previous queue still needs its
-original installation, in whichever release that runs. Disabling or
-uninstalling it prevents its pending work from publishing.
+The provider keeps every review with its draft and its decision. A review stays
+with its provider when another one is selected, in whichever release that
+provider runs. Its proposals wait while it is disabled and end when it is
+uninstalled.
 
 ## Publication and recovery
 
-Approval reserves the proposal. Runtime compares the active file with the
-reviewed preimage and records the staged file's identity before placement.
-A revision replaces the description and instructions while preserving other
-frontmatter and bundle resources.
+An approval is final, and the skill can receive a new proposal at once. Runtime
+then publishes exactly the text that the person read. It first compares the
+active file with the one the proposal was written against, and refuses when that
+file has changed. A revision replaces the description and instructions while
+preserving other frontmatter and bundle resources.
 
-If acknowledgement is lost, use **Check the result**. The
-[component](component/useSkills.ts) retries the original mutation. A retry
-can complete placement under the same permit or recognize the staged file
-at the destination. Missing evidence leaves publication unconfirmed. A new
-submission can create a different command.
+Runtime journals one publication per review and records the staged file's
+identity before placement. If the acknowledgement is lost, use **Check the
+result**. The [component](component/useSkills.ts) retries the original mutation,
+which completes the placement or recognizes the staged file at its destination.
 
 ## Learning policy
 
@@ -54,11 +56,11 @@ A draft must be a complete, unfenced `SKILL.md` accepted by Scope. A
 revision must retain the name of the inspected user Skill. Runtime checks
 the source and provenance. Invalid drafts settle as `invalid_skill_draft`.
 The proposal and original mining receipt commit together in
-`PLUGIN_DATA/learning.db`. Recovery reads that receipt and never repeats an
-unconfirmed model call.
+`PLUGIN_DATA/learning.db`, so an interrupted attempt has staged nothing. A
+failed attempt keeps its reason and is not repeated.
 
-Archive advice runs independently, at most once every six hours. Runtime
-checks the inclusive 30-day inactivity cutoff under the library lease.
-A first observation starts the grace period. Human-authored Skills stay
-outside automatic archival. Backend restarts reset the scheduling counters
-and keep committed decisions.
+After every Run, Runtime asks which idle Skills to archive. It checks the
+inclusive 30-day inactivity cutoff under the library lease. A first observation
+starts the grace period. Human-authored Skills stay outside automatic archival.
+A restart of the backend resets the learner's count of successful Runs and keeps
+committed decisions.

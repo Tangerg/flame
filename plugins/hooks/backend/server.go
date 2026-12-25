@@ -2,11 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"database/sql"
 	"errors"
-	"fmt"
-	"time"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
@@ -17,8 +13,9 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
+
+const contribution = "hook-provider"
 
 func newUnit(db sqlite.Database) (backend.Unit, error) {
 	if !db.Valid() {
@@ -40,8 +37,23 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	evaluation, err := execute.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, evaluation hookprovider.Evaluation) (hookprovider.Advice, error) {
-		return evaluateEvent(ctx, db, invocation, evaluation)
+	evaluation, err := execute.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input hookprovider.Evaluation) (hookprovider.Advice, error) {
+		return pluginstorage.Perform(ctx, db, invocation, nil, pluginstorage.External[hookprovider.Advice]{
+			Accept: func(context.Context) error {
+				if err := input.Validate(); err != nil {
+					return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
+				}
+				return nil
+			},
+			Run: func(ctx context.Context) (pluginstorage.CommandPlan[hookprovider.Advice], error) {
+				advice := evaluate(ctx, input)
+				// Commands that were stopped have decided nothing.
+				if err := errors.Join(frame.ContextError(ctx), advice.Validate()); err != nil {
+					return pluginstorage.CommandPlan[hookprovider.Advice]{}, err
+				}
+				return pluginstorage.NewCommandPlan(advice, nil)
+			},
+		})
 	})
 	if err != nil {
 		return backend.Unit{}, err
@@ -56,124 +68,4 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 			}, nil
 		},
 	}, nil
-}
-
-const contribution = "hook-provider"
-
-func evaluateEvent(ctx context.Context, db sqlite.Database, invocation frame.Invocation, evaluation hookprovider.Evaluation) (hookprovider.Advice, error) {
-	receipt, err := pluginstorage.AdmitCommand[hookprovider.Advice](ctx, db, invocation.Member(), invocation.CommandID(), invocation.Input(), func(context.Context) error {
-		if err := evaluation.Validate(); err != nil {
-			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
-		}
-		return nil
-	})
-	if err != nil {
-		return hookprovider.Advice{}, err
-	}
-	if receipt.Settled() {
-		return receipt.Replay()
-	}
-	advice := hookprovider.Advice{Diagnostics: []hookprovider.Diagnostic{}}
-	executor := &eventCommands{db: db, eventID: invocation.CommandID(), reconcileOnly: !receipt.NewlyAdmitted()}
-	var commands commandRunner = executor
-	if evaluation.DeclarativeOnly {
-		commands = declarativeOnly{}
-	}
-	evaluator, err := newPolicyEvaluator(commands, func(_ context.Context, source string, err error) {
-		advice.Diagnostics = append(advice.Diagnostics, hookprovider.Diagnostic{Source: source, Message: err.Error()})
-	})
-	if err != nil {
-		return hookprovider.Advice{}, err
-	}
-	decision := evaluator.Run(ctx, evaluation.Rules, evaluation.Input)
-	if executor.uncertain != nil {
-		return hookprovider.Advice{}, executor.uncertain
-	}
-	advice.Decision = decision.CommandDecision
-	if err := advice.Validate(); err != nil {
-		return hookprovider.Advice{}, err
-	}
-	encoded, err := pluginsdk.EncodeReply(advice, nil, nil)
-	if err != nil {
-		return hookprovider.Advice{}, err
-	}
-	if err := receipt.SettleExternal(ctx, encoded, nil); err != nil {
-		return hookprovider.Advice{}, err
-	}
-	return advice, nil
-}
-
-type eventCommands struct {
-	reconcileOnly bool
-	db            sqlite.Database
-	eventID       string
-	uncertain     error
-}
-
-func (e *eventCommands) RunHookCommand(ctx context.Context, req commandRequest) commandResult {
-	if e.uncertain != nil {
-		return commandResult{Err: e.uncertain, ExitCode: -1}
-	}
-	request := hookprovider.Command{Command: req.Command, CWD: req.CWD, Input: req.Input, TimeoutMillis: req.Timeout.Milliseconds()}
-	id := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s:%d", e.eventID, req.Ordinal))))
-	result, err := e.rule(ctx, id, request)
-	if err != nil {
-		e.uncertain = err
-		return commandResult{ExitCode: -1, Err: err}
-	}
-	out := commandResult{ExitCode: result.ExitCode, Stderr: result.Stderr}
-	if result.Decision != nil {
-		out.Decision = *result.Decision
-	}
-	if failure := result.Failure; failure != nil {
-		out.Err = errors.New(failure.Message)
-		out.TimedOut = failure.Kind == hookprovider.TimedOut
-	}
-	return out
-}
-
-const ruleCommandReceipt = "hooks.rule-command"
-
-func (e *eventCommands) rule(ctx context.Context, id string, request hookprovider.Command) (hookprovider.Result, error) {
-	input, err := framevalue.EncodeJSON(request)
-	if err != nil {
-		return hookprovider.Result{}, err
-	}
-	if e.reconcileOnly {
-		original, err := pluginstorage.ResumeCommand[hookprovider.Result](ctx, e.db, ruleCommandReceipt, id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return hookprovider.Result{}, pluginstorage.ErrCommandUnconfirmed
-		}
-		if err != nil {
-			return hookprovider.Result{}, err
-		}
-		if original.Input() != input {
-			return hookprovider.Result{}, frame.ErrConflict
-		}
-		return original.Replay()
-	}
-	prepared, err := pluginstorage.AdmitCommand[hookprovider.Result](ctx, e.db, ruleCommandReceipt, id, input, func(context.Context) error {
-		if err := request.Validate(); err != nil {
-			return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: err.Error()}
-		}
-		return nil
-	})
-	if err != nil {
-		return hookprovider.Result{}, err
-	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.Replay()
-	}
-	result := (Shell{}).RunHookCommand(ctx, commandRequest{Command: request.Command, CWD: request.CWD, Input: request.Input, Timeout: time.Duration(request.TimeoutMillis) * time.Millisecond}).project()
-	if err := result.Validate(); err != nil {
-		return hookprovider.Result{}, err
-	}
-	encoded, err := pluginsdk.EncodeReply(result, nil, nil)
-	if err != nil {
-		return hookprovider.Result{}, err
-	}
-	if err := prepared.SettleExternal(ctx, encoded, nil); err != nil {
-		return hookprovider.Result{}, err
-	}
-	return result, nil
 }

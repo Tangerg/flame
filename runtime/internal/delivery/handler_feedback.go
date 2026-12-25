@@ -41,10 +41,8 @@ func (s *Handler) commitFeedback(ctx context.Context, in protocol.FeedbackReques
 		return protocol.ErrSourceChanged
 	case errors.Is(err, plugin.ErrUnavailable):
 		return protocol.ErrWorkflowUnavailable
-	case errors.Is(err, plugin.ErrInvalid):
-		return protocol.ErrPluginRefused
 	default:
-		return err
+		return providerFailure(err, protocol.ErrPluginRefused)
 	}
 }
 

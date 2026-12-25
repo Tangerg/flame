@@ -11,8 +11,6 @@ import (
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/google/uuid"
 )
 
@@ -53,33 +51,6 @@ type decision struct {
 	session  nativeSession
 	observed []entry
 	effect   func()
-}
-
-type sessionAction[P any] func(context.Context, P, string) (decision, error)
-
-func localCommand[P any](c *connector, ctx context.Context, invocation frame.Invocation, decide sessionAction[P]) (wire.SessionReceipt, error) {
-	id := invocation.CommandID()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.saveReports(ctx)
-	var effect func()
-	receipt, err := pluginstorage.Command(ctx, c.db, invocation.Member(), id, invocation.Input(), nil, func(tx context.Context, input P) (pluginstorage.CommandPlan[wire.SessionReceipt], error) {
-		decided, err := decide(tx, input, id)
-		if err != nil {
-			return pluginstorage.CommandPlan[wire.SessionReceipt]{}, err
-		}
-		effect = decided.effect
-		return pluginstorage.NewCommandPlan(decided.session.receipt(), func(tx context.Context) error {
-			if err := c.saveState(tx, decided.session); err != nil {
-				return err
-			}
-			return c.record(tx, decided.session.ID, decided.observed...)
-		})
-	})
-	if err == nil && effect != nil {
-		effect()
-	}
-	return receipt, err
 }
 
 func checkPrompt(text string) error {

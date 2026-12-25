@@ -174,33 +174,6 @@
     "RecoverV3Output": {
       "type": "string"
     },
-    "RetireAuthorizationStartV3Input": {
-      "additionalProperties": false,
-      "properties": {
-        "attemptId": {
-          "type": "string"
-        },
-        "epoch": {
-          "type": "string"
-        },
-        "grant": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "grant",
-        "epoch",
-        "attemptId"
-      ],
-      "type": "object"
-    },
-    "RetireAuthorizationStartV3Output": {
-      "type": "string"
-    },
     "Settings": {
       "additionalProperties": false,
       "properties": {

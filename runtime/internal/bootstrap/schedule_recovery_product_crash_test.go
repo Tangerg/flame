@@ -206,7 +206,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatal(err)
 			}
 			created := wireSchedule(t, witness.Response.Result.Output.Details)
-			var snapshot testsupport.SchedulesSnapshot
+			var snapshot testsupport.SchedulesCreateV2Output
 			if err := json.Unmarshal(created.Bytes(), &snapshot); err != nil || snapshot.Title != title {
 				t.Fatalf("the backend did not commit the original create: %s, %v", created, err)
 			}
@@ -342,7 +342,7 @@ func assertScheduleResolutionCommitted(t *testing.T, sessionID, rootID string, o
 // published spelling.
 func wireSchedule(t *testing.T, model framevalue.JSON) framevalue.JSON {
 	t.Helper()
-	wire, err := pluginsdk.WireInput[testsupport.SchedulesSnapshot](model)
+	wire, err := pluginsdk.WireInput[testsupport.SchedulesCreateV2Output](model)
 	if err != nil {
 		t.Fatal(err)
 	}

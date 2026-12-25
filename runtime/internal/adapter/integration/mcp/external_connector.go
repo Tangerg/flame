@@ -136,24 +136,27 @@ func (c *ExternalConnector) acquireBinding(ctx context.Context, b plugins.Contri
 	return &connectorUse{epoch: *c.epoch.Load(), source: b, lease: lease}, nil
 }
 
-func connectorCall[P, R any](ctx context.Context, u *connectorUse, m frame.TypedMethod[P, R], input P) (R, error) {
+func (u *connectorUse) invocation(ctx context.Context) (framecall.Invocation, error) {
+	return operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID().String()})
+}
+
+func connectorQuery[P, R any](ctx context.Context, u *connectorUse, m frame.TypedMethod[P, R], input P) (R, error) {
 	var zero R
 	if operation.Identity(ctx) == "" {
 		ctx = operation.Start(ctx, extension.Automatic, m.Method().Name(), "")
 	}
-	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID().String()})
+	invocation, err := u.invocation(ctx)
 	if err != nil {
 		return zero, err
 	}
-	ctx, err = framecall.WithInvocation(ctx, invocation)
-	if err != nil {
+	if ctx, err = framecall.WithInvocation(ctx, invocation); err != nil {
 		return zero, err
 	}
 	return backend.Invoke(ctx, u.lease, u.source.ContributionID, m, input)
 }
 
 func (c *ExternalConnector) entries(ctx context.Context, u *connectorUse, name string) (wire.Directory, error) {
-	directory, err := connectorCall(ctx, u, c.methods.List, wire.Selector{Name: name})
+	directory, err := connectorQuery(ctx, u, c.methods.List, wire.Selector{Name: name})
 	if err != nil {
 		return wire.Directory{}, err
 	}
@@ -294,8 +297,15 @@ func (c *ExternalConnector) recoverAuthorizationEpoch(ctx context.Context, u *co
 	if err := c.deliverAuthorizationFinishesLocked(ctx, u); err != nil {
 		return err
 	}
-	recovery := operation.Start(ctx, extension.Automatic, c.methods.Recover.Method().Name(), u.epoch)
-	decision, err := connectorCall(recovery, u, c.methods.Recover, wire.Recovery{Epoch: u.epoch})
+	invocation, err := u.invocation(operation.Start(ctx, extension.Automatic, c.methods.Recover.Method().Name(), u.epoch))
+	if err != nil {
+		return err
+	}
+	recovery, err := bindConnectorCommand(u, connector, invocation, c.methods.Recover)
+	if err != nil {
+		return err
+	}
+	decision, err := recovery.Call(ctx, wire.Recovery{Epoch: u.epoch})
 	if err != nil {
 		return err
 	}

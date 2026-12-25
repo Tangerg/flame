@@ -36,24 +36,20 @@ type SkillCurator interface {
 
 type SkillProposals interface {
 	SubmitProposal(ctx context.Context, repositoryRoot string, proposal skills.Proposal) (skills.ProposalRef, error)
-	ListProposals(ctx context.Context, repositoryRoot string) ([]SkillReview, error)
-	ApproveProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) error
-	RejectProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) error
+	// Reviews selects one status unless it is empty.
+	Reviews(ctx context.Context, repositoryRoot string, status skill.ReviewStatus) ([]SkillReview, error)
+	Review(ctx context.Context, repositoryRoot string, author plugin.BindingChoice, revision string) (SkillReview, error)
+	Approve(ctx context.Context, target SkillReviewTarget) error
+	Reject(ctx context.Context, target SkillReviewTarget) error
 }
 
-type SkillReviewStatus string
-
-const (
-	SkillReviewOpen     SkillReviewStatus = "open"
-	SkillReviewApproved SkillReviewStatus = "approved"
-	SkillReviewRejected SkillReviewStatus = "rejected"
-)
-
+// SkillReview is a proposal as its provider keeps it. The command that proposed
+// it is its Revision.
 type SkillReview struct {
-	Author   plugin.BindingChoice
-	Status   SkillReviewStatus
-	Revision string
-	Proposal skills.Proposal
+	Author   plugin.BindingChoice `json:"author"`
+	Status   skill.ReviewStatus   `json:"status"`
+	Revision string               `json:"revision"`
+	Proposal skills.Proposal      `json:"proposal"`
 }
 
 func (r SkillReview) Ref() skills.ProposalRef {
@@ -62,7 +58,7 @@ func (r SkillReview) Ref() skills.ProposalRef {
 
 func (r SkillReview) Validate() error {
 	switch r.Status {
-	case SkillReviewOpen, SkillReviewApproved, SkillReviewRejected:
+	case skill.Open, skill.Approved, skill.Rejected:
 	default:
 		return fmt.Errorf("workspace: invalid Skill review status %q", r.Status)
 	}
@@ -206,16 +202,16 @@ func (s *Skills) SubmitProposal(ctx context.Context, cwd string, proposal skills
 	return s.proposals.SubmitProposal(ctx, root, proposal)
 }
 
-func (s *Skills) Proposals(ctx context.Context, cwd string) ([]SkillReview, error) {
+func (s *Skills) Reviews(ctx context.Context, cwd string, status skill.ReviewStatus) ([]SkillReview, error) {
 	root, err := s.scope.ResolveRoot(cwd)
 	if err != nil {
 		return nil, err
 	}
-	reviews, err := s.proposals.ListProposals(ctx, root)
+	reviews, err := s.proposals.Reviews(ctx, root, status)
 	if err != nil {
 		return nil, err
 	}
-	if open := lo.CountBy(reviews, func(r SkillReview) bool { return r.Status == SkillReviewOpen }); open > 2*plugin.MaxInstallations*skill.MaxPendingProposalsPerScope {
+	if open := lo.CountBy(reviews, func(r SkillReview) bool { return r.Status == skill.Open }); open > 2*plugin.MaxInstallations*skill.MaxPendingProposalsPerScope {
 		return nil, fmt.Errorf("%w: review catalog contains %d pending proposals", skills.ErrProposalQueueFull, open)
 	}
 	for index, review := range reviews {
@@ -248,30 +244,37 @@ func validateSkillSummary(summary SkillSummary) error {
 	}).Validate()
 }
 
+// SkillReviewTarget is a review as a person read it to decide on it. Nothing
+// else may be published for that decision.
 type SkillReviewTarget struct {
-	Root     string             `json:"root"`
-	Proposal skills.ProposalRef `json:"proposal"`
+	Root   string      `json:"root"`
+	Review SkillReview `json:"review"`
 }
 
 func (r SkillReviewTarget) Validate() error {
 	if !filepath.IsAbs(r.Root) {
 		return errors.New("workspace: a Skill review requires its resolved root")
 	}
-	return r.Proposal.Validate()
+	return r.Review.Validate()
 }
 
-func (s *Skills) ResolveReviewTarget(cwd string, ref skills.ProposalRef) (SkillReviewTarget, error) {
+func (s *Skills) ReviewTarget(ctx context.Context, cwd string, author plugin.BindingChoice, revision string) (SkillReviewTarget, error) {
 	root, err := s.scope.ResolveRoot(cwd)
 	if err != nil {
 		return SkillReviewTarget{}, err
 	}
-	return SkillReviewTarget{Root: root, Proposal: ref}, nil
+	review, err := s.proposals.Review(ctx, root, author, revision)
+	if err != nil {
+		return SkillReviewTarget{}, err
+	}
+	target := SkillReviewTarget{Root: root, Review: review}
+	return target, target.Validate()
 }
 
-func (s *Skills) ApproveProposal(ctx context.Context, review SkillReviewTarget) error {
-	return s.proposals.ApproveProposal(ctx, review.Root, review.Proposal)
+func (s *Skills) ApproveReview(ctx context.Context, target SkillReviewTarget) error {
+	return s.proposals.Approve(ctx, target)
 }
 
-func (s *Skills) RejectProposal(ctx context.Context, review SkillReviewTarget) error {
-	return s.proposals.RejectProposal(ctx, review.Root, review.Proposal)
+func (s *Skills) RejectReview(ctx context.Context, target SkillReviewTarget) error {
+	return s.proposals.Reject(ctx, target)
 }

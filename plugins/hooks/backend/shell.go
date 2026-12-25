@@ -25,9 +25,7 @@ const (
 	hookProcessWaitDelay      = 2 * time.Second
 )
 
-type Shell struct{}
-
-func (Shell) RunHookCommand(ctx context.Context, req commandRequest) commandResult {
+func runHookCommand(ctx context.Context, req commandRequest) commandResult {
 	if err := frame.ContextError(ctx); err != nil {
 		return commandResult{
 			Err: err, ExitCode: -1, TimedOut: ctx.Err() == context.DeadlineExceeded,
@@ -175,7 +173,6 @@ func exitCodeOf(err error) int {
 }
 
 type commandRequest struct {
-	Ordinal int
 	Command string
 	CWD     string
 	Input   hook.Input
@@ -188,21 +185,4 @@ type commandResult struct {
 	ExitCode int
 	Err      error
 	TimedOut bool
-}
-
-func (r commandResult) project() hookprovider.Result {
-	result := hookprovider.Result{Stderr: r.Stderr, ExitCode: r.ExitCode}
-	if r.Decision.Verdict.Valid() {
-		result.Decision = &r.Decision
-	}
-	if r.Err != nil {
-		kind := hookprovider.Failed
-		if r.TimedOut {
-			kind = hookprovider.TimedOut
-		} else if errors.Is(r.Err, context.Canceled) {
-			kind = hookprovider.Canceled
-		}
-		result.Failure = &hookprovider.Failure{Kind: kind, Message: r.Err.Error()}
-	}
-	return result
 }

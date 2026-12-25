@@ -3,78 +3,90 @@ package plugins
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/identity"
-
-	framehost "github.com/Tangerg/frame/runtime/host"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )
 
-// The provider can attest the original decision after authority to read the
-// body has ended. A nil reply carries no output or refusal diagnostics.
-type CommandReceipt struct {
-	Phase plugin.CommandPhase
-	Reply *CommandReply
+// CommandEnd is how a command ended: with its output, or with the failure its
+// plugin settled on.
+type CommandEnd struct {
+	Output  framevalue.JSON
+	Failure error
 }
 
-type CommandReply struct {
-	Output  framevalue.JSON
-	Refusal error
+func (e CommandEnd) Result() (framevalue.JSON, error) { return e.Output, e.Failure }
+
+// Under checks an output that a receipt retained against the method's contract.
+func (e CommandEnd) Under(method frame.Method) CommandEnd {
+	if e.Failure != nil {
+		return e
+	}
+	if err := method.ValidateOutput(e.Output); err != nil {
+		return CommandEnd{Failure: fmt.Errorf("%w: the plugin answered outside its contract: %w", frame.ErrOutcomeUnknown, err)}
+	}
+	return e
+}
+
+// Phase stays dispatched for a command that ended without anyone knowing
+// whether it took effect.
+func (e CommandEnd) Phase() plugin.CommandPhase {
+	switch {
+	case e.Failure == nil:
+		return plugin.CommandSucceeded
+	case errors.Is(e.Failure, frame.ErrOutcomeUnknown):
+		return plugin.CommandDispatched
+	default:
+		return plugin.CommandFailed
+	}
+}
+
+// CommandReceipt carries no End when Runtime knows the phase but can no longer
+// read what the plugin answered.
+type CommandReceipt struct {
+	Phase plugin.CommandPhase
+	End   *CommandEnd
 }
 
 type CommandStore interface {
-	SuccessfulIDs(context.Context, string) ([]string, error)
 	Get(context.Context, string) (*plugin.Command, bool, error)
-	Save(context.Context, *plugin.Command, operation.Reply[struct{}]) error
+	// Add takes the command's identity together with the public key that named it.
+	Add(context.Context, *plugin.Command) error
+	Save(context.Context, *plugin.Command) error
 }
 
+// Commands records which commands Runtime sent. Its transactions are also
+// Frame's admissions, so a source validated in one is still current when the
+// command commits.
 type Commands struct {
-	store     CommandStore
-	admission framehost.Admission
+	store    CommandStore
+	transact func(context.Context, func(context.Context) error) error
 }
 
-func NewCommands(store CommandStore, admission framehost.Admission) (*Commands, error) {
-	if lo.IsNil(store) || !admission.Valid() {
-		return nil, errors.New("plugins: command store and admission are required")
+func NewCommands(store CommandStore, transact func(context.Context, func(context.Context) error) error) (*Commands, error) {
+	if lo.IsNil(store) || transact == nil {
+		return nil, errors.New("plugins: command store and transactions are required")
 	}
-	return &Commands{store: store, admission: admission}, nil
+	return &Commands{store: store, transact: transact}, nil
 }
 
-func (c *Commands) Get(ctx context.Context, id string) (*plugin.Command, error) {
+func (c *Commands) Get(ctx context.Context, id string) (plugin.CommandRecord, error) {
 	command, err := c.authorized(ctx, id)
 	if err != nil {
-		return nil, err
+		return plugin.CommandRecord{}, err
 	}
-	switch command.Snapshot().Phase {
-	case plugin.CommandPrepared:
-		return nil, plugin.ErrCommandUnconfirmed
-	case plugin.CommandRetired:
-		return nil, plugin.ErrCommandRetired
+	if command.Retired() {
+		return plugin.CommandRecord{}, plugin.ErrCommandRetired
 	}
-	return command, nil
-}
-
-func (c *Commands) Captured(ctx context.Context, id, method string) (plugin.CommandBinding, error) {
-	command, err := c.authorized(ctx, id)
-	if err != nil {
-		return plugin.CommandBinding{}, err
-	}
-	record := command.Snapshot()
-	if record.Phase == plugin.CommandRetired {
-		return plugin.CommandBinding{}, plugin.ErrCommandRetired
-	}
-	if record.Method != method {
-		return plugin.CommandBinding{}, frame.ErrConflict
-	}
-	return record, nil
+	return command.Snapshot(), nil
 }
 
 func (c *Commands) authorized(ctx context.Context, id string) (*plugin.Command, error) {
@@ -87,29 +99,30 @@ func (c *Commands) authorized(ctx context.Context, id string) (*plugin.Command, 
 	}
 	// A backend calls its collaborators through its own Frame imports, never
 	// through Runtime, so it cannot reach another contribution's commands.
-	if _, managed := operation.ActorFrom(ctx); managed && command.HasBinding() {
+	if _, managed := operation.ActorFrom(ctx); managed && !command.Retired() {
 		return nil, plugin.ErrInvalid
 	}
 	return command, nil
 }
 
-func (c *Commands) Retire(ctx context.Context, id string, receipt operation.Reply[struct{}]) error {
-	return c.admission.Admit(ctx, func(ctx context.Context) error {
-		command, err := c.authorized(ctx, id)
-		if errors.Is(err, plugin.ErrNotFound) {
-			command, err = plugin.NewUnboundRetirement(id)
-			if err != nil {
-				return err
+// Retire takes the identity of a command that never arrived, so that a late
+// delivery finds it taken.
+func (c *Commands) Retire(ctx context.Context, id string, reply operation.Reply[struct{}]) error {
+	return c.transact(ctx, func(tx context.Context) error {
+		return reply(tx, func(tx context.Context) (struct{}, error) {
+			command, err := c.authorized(tx, id)
+			if err == nil {
+				return struct{}{}, command.Retire()
 			}
-			return c.store.Save(ctx, command, receipt)
-		}
-		if err != nil {
-			return err
-		}
-		if err := command.Retire(); err != nil {
-			return err
-		}
-		return c.store.Save(ctx, command, receipt)
+			if !errors.Is(err, plugin.ErrNotFound) {
+				return struct{}{}, err
+			}
+			retirement, err := plugin.NewRetirement(id)
+			if err != nil {
+				return struct{}{}, err
+			}
+			return struct{}{}, c.store.Add(tx, retirement)
+		})
 	})
 }
 
@@ -126,8 +139,9 @@ func (c *Commands) RestoreInvocation(ctx context.Context, invocation framecall.I
 		return nil, err
 	}
 	if found {
+		// The current release of an installation continues what an earlier one accepted.
 		record := command.Snapshot()
-		if record.Invocation != invocation || record.Provider.InstallationID != actor.InstallationID() || record.Provider.Digest != actor.Release() || record.Server != actor.Server() || !record.Phase.WasDispatched() {
+		if command.Retired() || record.Invocation != invocation || record.Source.Installation != actor.InstallationID() || record.Server != actor.Server() {
 			return nil, plugin.ErrCommandConflict
 		}
 	} else if invocation.Origin != extension.Automatic || invocation.Parent != "" || invocation.Target.Scope != extension.ScopeInstallation || invocation.Target.Reference != actor.InstallationID().String() {
@@ -136,109 +150,52 @@ func (c *Commands) RestoreInvocation(ctx context.Context, invocation framecall.I
 	return operation.Adopt(ctx, invocation.ID, invocation.Origin, invocation.Parent), nil
 }
 
-func (c *Commands) Find(ctx context.Context, id, method string, input framevalue.JSON) (*plugin.Command, bool, error) {
+func (c *Commands) Find(ctx context.Context, id, method string, input framevalue.JSON) (plugin.CommandRecord, bool, error) {
 	command, found, err := c.store.Get(ctx, id)
-	if err == nil && found {
-		if err := command.AdmitReplay(method, input); err != nil {
-			return nil, false, err
-		}
+	if err != nil || !found {
+		return plugin.CommandRecord{}, false, err
 	}
-	return command, found, err
+	if err := command.AdmitReplay(method, input); err != nil {
+		return plugin.CommandRecord{}, false, err
+	}
+	return command.Snapshot(), true, nil
 }
 
-type CommandAdmission struct {
-	Binding    ContributionBinding
-	Activation plugin.Activation
-}
-
-func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue.JSON, resolve func(context.Context) (CommandAdmission, error), capture func(identity.InstallationID) (framecall.Invocation, error)) (*plugin.Command, error) {
-	var command *plugin.Command
-	err := c.admission.Admit(ctx, func(ctx context.Context) error {
-		previous, found, err := c.Find(ctx, id, method, input)
+// Accept records the command that admit validates, or returns the one that
+// already took the identity. Only the caller whose command it recorded may
+// send it.
+func (c *Commands) Accept(ctx context.Context, id, method string, input framevalue.JSON, admit func(context.Context) (*plugin.Command, error)) (record plugin.CommandRecord, accepted bool, err error) {
+	err = c.transact(ctx, func(tx context.Context) error {
+		previous, found, err := c.Find(tx, id, method, input)
+		if err != nil || found {
+			record = previous
+			return err
+		}
+		command, err := admit(tx)
 		if err != nil {
 			return err
 		}
-		if found {
-			command = previous
-			return nil
-		}
-		admitted, err := resolve(ctx)
-		if err != nil {
-			return err
-		}
-		if capture == nil {
-			return plugin.ErrInvalid
-		}
-		binding := admitted.Binding
-		invocation, err := capture(binding.InstallationID())
-		if err != nil {
-			return err
-		}
-		command, err = plugin.NewCommand(plugin.CommandBinding{ID: id, Method: method, Input: input, Contract: binding.Contract, Contribution: binding.ContributionID, Provider: binding.Dependency(), Activation: admitted.Activation, Server: binding.ServerID().Name(), Invocation: invocation})
-		if err != nil {
-			return err
-		}
-		return c.store.Save(ctx, command, operation.DirectReply(new(struct{})))
+		record, accepted = command.Snapshot(), true
+		return c.store.Add(tx, command)
 	})
-	return command, err
+	if err != nil {
+		return plugin.CommandRecord{}, false, err
+	}
+	return record, accepted, nil
 }
 
-func (c *Commands) Dispatch(ctx context.Context, id string, admit func(context.Context, plugin.CommandBinding) error) (plugin.CommandBinding, error) {
-	return c.transition(ctx, id, func(ctx context.Context, command *plugin.Command) error {
-		record := command.Snapshot()
-		if err := command.Dispatch(); err != nil {
-			return err
-		}
-		return admit(ctx, record)
-	})
-}
-
-func (c *Commands) Observe(ctx context.Context, id string, outcome plugin.CommandPhase) (plugin.CommandBinding, error) {
-	return c.transition(ctx, id, func(_ context.Context, command *plugin.Command) error {
-		return command.Observe(outcome)
-	})
-}
-
-func (c *Commands) transition(ctx context.Context, id string, apply func(context.Context, *plugin.Command) error) (plugin.CommandBinding, error) {
-	var updated *plugin.Command
-	err := c.admission.Admit(ctx, func(ctx context.Context) error {
-		command, found, err := c.store.Get(ctx, id)
+func (c *Commands) Observe(ctx context.Context, id string, end plugin.CommandPhase) error {
+	return c.transact(ctx, func(tx context.Context) error {
+		command, found, err := c.store.Get(tx, id)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return plugin.ErrNotFound
 		}
-		if err := apply(ctx, command); err != nil {
+		if err := command.Observe(end); err != nil {
 			return err
 		}
-		updated = command
-		return c.store.Save(ctx, command, operation.DirectReply(new(struct{})))
+		return c.store.Save(tx, command)
 	})
-	if err != nil {
-		return plugin.CommandBinding{}, err
-	}
-	return updated.Snapshot(), nil
-}
-
-func (c *Commands) Succeeded(ctx context.Context, method string) ([]plugin.CommandBinding, error) {
-	if _, managed := operation.ActorFrom(ctx); managed {
-		return nil, plugin.ErrInvalid
-	}
-	ids, err := c.store.SuccessfulIDs(ctx, method)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]plugin.CommandBinding, 0, len(ids))
-	for _, id := range ids {
-		record, err := c.Captured(ctx, id, method)
-		if err != nil {
-			return nil, err
-		}
-		if record.Phase != plugin.CommandSucceeded {
-			return nil, plugin.ErrInvalid
-		}
-		out = append(out, record)
-	}
-	return out, nil
 }

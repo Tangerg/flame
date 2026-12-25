@@ -49,4 +49,7 @@ export const zhTW = {
   "run.canceled": "已取消",
   "run.lost": "無法復原",
   "run.deleted": "已刪除",
+  "run.refused": "沒有開始",
+  "rpcError.target_workspace": "這個工作階段現在使用另一個資料夾。",
+  "rpcError.target_project": "這個工作階段現在屬於另一個專案。",
 } as const;

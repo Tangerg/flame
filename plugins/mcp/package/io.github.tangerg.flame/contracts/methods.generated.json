@@ -40,14 +40,6 @@
     "output": "schema.json#/$defs/RecoverV3Output"
   },
   {
-    "name": "flame.external-mcp/retire-authorization-start.v3",
-    "kind": "command",
-    "target": "installation",
-    "description": "Return the original authorization start decision or retire the command before it can accept an attempt.",
-    "input": "schema.json#/$defs/RetireAuthorizationStartV3Input",
-    "output": "schema.json#/$defs/RetireAuthorizationStartV3Output"
-  },
-  {
     "name": "flame.external-mcp/settle.v3",
     "kind": "command",
     "target": "installation",

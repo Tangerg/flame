@@ -24,7 +24,7 @@ func registerRuns(registry *Registry) {
 			protocol.ErrCapabilityUnavailable, protocol.ErrSessionBusy, protocol.ErrEffectUnresolved,
 			protocol.ErrWorkspaceUnavailable, protocol.ErrIsolationUnavailable, protocol.ErrModelUnavailable,
 			protocol.ErrInputInvalid, protocol.ErrBindingInvalid, protocol.ErrBudgetExceeded,
-			protocol.ErrTriggerBlocked, protocol.ErrPromptSourceTooLarge, protocol.ErrHooksInvalid,
+			protocol.ErrTriggerBlocked, protocol.ErrIdentityConflict, protocol.ErrPromptSourceTooLarge, protocol.ErrHooksInvalid,
 		},
 	}, (*Handler).StartRun)
 

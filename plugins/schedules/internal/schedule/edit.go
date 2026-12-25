@@ -1,9 +1,9 @@
 package schedule
 
 import (
+	"errors"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/exactint"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
@@ -18,18 +18,12 @@ type Patch struct {
 	Enabled        *bool            `json:"enabled,omitzero" jsonschema_description:"False pauses the schedule; true resumes it."`
 }
 
-type Replacement struct {
-	expectedRevision exactint.Counter
-	state            Schedule
-}
-
-func (r Replacement) ExpectedRevision() uint64 { return r.expectedRevision.Value() }
-func (r Replacement) State() Schedule          { return r.state }
-
-func (s Schedule) Edit(p Patch, workspaceID string, after time.Time) (Replacement, error) {
+// Edit applies a patch. A patch that names a folder needs the workspace that
+// Runtime resolved for it.
+func (s Schedule) Edit(p Patch, workspace *Workspace, after time.Time) (Schedule, error) {
 	next, err := s.advanceRevision()
 	if err != nil {
-		return Replacement{}, err
+		return Schedule{}, err
 	}
 	if p.Title != nil {
 		next.title = *p.Title
@@ -41,20 +35,22 @@ func (s Schedule) Edit(p Patch, workspaceID string, after time.Time) (Replacemen
 		next.projectID = *p.ProjectID
 	}
 	if p.CWD != nil {
-		next.cwd = *p.CWD
-		next.workspaceID = workspaceID
+		if workspace == nil {
+			return Schedule{}, errors.New("schedule: the folder of this edit was not resolved")
+		}
+		next.workspace = *workspace
 	}
 	next.modelSelection, err = p.ModelSelection.Apply(s.modelSelection)
 	if err != nil {
-		return Replacement{}, err
+		return Schedule{}, err
 	}
 	recurrence, changed, err := s.recurrence.patched(p.Cron, p.TimeZone)
 	if err != nil {
-		return Replacement{}, err
+		return Schedule{}, err
 	}
 	next.recurrence = recurrence
 	if err := next.Validate(); err != nil {
-		return Replacement{}, err
+		return Schedule{}, err
 	}
 	enabled := s.Enabled()
 	if p.Enabled != nil {
@@ -62,10 +58,10 @@ func (s Schedule) Edit(p Patch, workspaceID string, after time.Time) (Replacemen
 	}
 	if enabled != s.Enabled() || (enabled && changed) {
 		if err := next.reschedule(enabled, after); err != nil {
-			return Replacement{}, err
+			return Schedule{}, err
 		}
 	}
-	return Replacement{expectedRevision: s.revision, state: next}, nil
+	return next, nil
 }
 
 func (r Recurrence) patched(cron, timeZone *string) (Recurrence, bool, error) {

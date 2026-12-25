@@ -342,15 +342,14 @@ export const en = {
   "plugins.catalog.unread": "Couldn’t read the plugin catalogs",
   "plugins.commands.confirmed": "The operation was carried out.",
   "plugins.commands.details": "Operation details",
+  "plugins.commands.disabled": "The plugin is disabled. Enable it to get the result.",
   "plugins.commands.expired": "The original result has expired.",
   "plugins.commands.explanation":
-    "Only the original plugin can continue this operation. Continuing may finish the same operation. Cancellation succeeds only after verifying it was never sent.",
+    "No answer arrived for these operations. Continuing gets the plugin’s result, or sends the operation if it never arrived. An operation that was sent can’t be canceled.",
   "plugins.commands.failed": "The operation failed.",
   "plugins.commands.notCanceled":
     "Cancellation couldn’t be confirmed. The operation still needs attention.",
   "plugins.commands.operation": "Plugin operation",
-  "plugins.commands.ownerUnavailable":
-    "Original plugin unavailable. Restore it to continue this operation.",
   "plugins.commands.pending": "The operation is still in progress.",
   "plugins.commands.recover": "Continue",
   "plugins.commands.refused": "The plugin returned a failure.",
@@ -993,7 +992,7 @@ export const en = {
   "rpcError.not_found": "This couldn’t be found. It may have been deleted.",
   "rpcError.operation_limited": "The operation exceeded its limit.",
   "rpcError.outcome_unknown":
-    "The outcome is unknown. Check the original command before submitting anything else.",
+    "The action may or may not have taken effect. Check the result before trying again.",
   "rpcError.parse_error": "The request could not be decoded.",
   "rpcError.preview_changed": "This just changed. Check it and try again.",
   "rpcError.preview_expired": "This expired. Try again.",

@@ -146,7 +146,7 @@ func admitManagedBackends(raw jsontext.Value, release *plugin.Builder, root pack
 		return fmt.Errorf("%w: managed backend declarations: %w", plugin.ErrInvalid, err)
 	}
 	for _, value := range values {
-		server := plugin.Server{Name: value.ID, Runtime: value.Runtime, Entry: value.Entry, ReceiptDatabase: value.ReceiptDatabase, Args: value.Args}
+		server := plugin.Server{Name: value.ID, Runtime: value.Runtime, Entry: value.Entry, Args: value.Args}
 		if err := release.AdmitServer(server); err != nil {
 			return fmt.Errorf("%w: managed backend %s: %w", plugin.ErrInvalid, value.ID, err)
 		}

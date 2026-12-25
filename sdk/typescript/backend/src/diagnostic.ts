@@ -1,13 +1,5 @@
 import { types } from "node:util";
 
-export type FailurePhase =
-  | "startup"
-  | "service"
-  | "uncaught exception"
-  | "unhandled rejection"
-  | "cleanup"
-  | "call";
-
 const maximumDiagnosticBytes = 8 << 10;
 const maximumErrors = 16;
 const maximumFrames = 8;
@@ -41,10 +33,7 @@ function sourceFrames(error: Error): string[] {
 
 // Exception text and arbitrary properties can contain requests or credentials.
 // Only error categories, codes and source locations cross this log boundary.
-export function failureDiagnostic(
-  phase: FailurePhase,
-  failure: unknown,
-): string {
+export function failureDiagnostic(summary: string, failure: unknown): string {
   const lines: string[] = [];
   const seen = new Set<Error>();
   let remaining = maximumDiagnosticBytes - Buffer.byteLength(truncated);
@@ -94,7 +83,7 @@ export function failureDiagnostic(
       }
     }
   };
-  append(`plugin: backend ${phase} failed\n`);
+  append(`plugin: ${summary}\n`);
   try {
     visit(failure, "error");
   } catch {

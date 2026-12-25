@@ -291,10 +291,10 @@ func TestReviewPublicationRejectsNewHeadAndRecoversOriginalReceipt(t *testing.T)
 	b.stop()
 	b = f.connect(t)
 	replay := reviewRequest(t, b, f.contracts.SubmitReview, "published", publish)
-	receipt, found := githubReceipt(t, b, f.contracts.SubmitReview, "published", publish)
-	if !found || !reflect.DeepEqual(receipt, first) ||
+	receipt, err := githubReceipt(t, b, f.contracts.SubmitReview, "published", publish)
+	if err != nil || !reflect.DeepEqual(receipt, first) ||
 		!reflect.DeepEqual(replay, first) || f.source.reviewCount.Load() != 1 {
-		t.Fatalf("original receipt did not survive the new head and restart: found=%v writes=%d replay=%+v",
-			found, f.source.reviewCount.Load(), replay)
+		t.Fatalf("original receipt did not survive the new head and restart: writes=%d replay=%+v, %v",
+			f.source.reviewCount.Load(), replay, err)
 	}
 }

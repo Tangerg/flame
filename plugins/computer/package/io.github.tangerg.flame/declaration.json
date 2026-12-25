@@ -23,7 +23,6 @@
     {
       "id": "computer",
       "runtime": "node",
-      "receiptDatabase": "computer.db",
       "entry": "backend/start.mjs"
     }
   ],

@@ -216,10 +216,23 @@ func (b *Backends) watch(current *entry, live *instance) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.entries[current.id] != current || current.live != live {
+	if b.entries[current.id] == current {
+		b.endWithdrawnLocked(current)
+	}
+}
+
+// endWithdrawnLocked makes room for the successor of an instance that ended. A
+// caller that saw the end first does not wait for the watcher.
+func (b *Backends) endWithdrawnLocked(current *entry) {
+	if current == nil || current.live == nil {
 		return
 	}
-	current.live, current.resume = nil, live
+	select {
+	case <-current.live.Withdrawn:
+	default:
+		return
+	}
+	current.live, current.resume = nil, current.live
 	current.failure, current.cause = mcpserver.FailureConnection, errInstanceEnded
 	b.publishLocked(current.id)
 }
@@ -234,8 +247,7 @@ func (b *Backends) awaitReady(ctx context.Context) error {
 }
 
 // restoreRetained recovers the original waiting work on these units before a
-// fresh catalog may occupy them. Command receipts and execution checkpoints
-// own those graphs.
+// fresh catalog may occupy them. Execution checkpoints own those graphs.
 func (b *Backends) restoreRetained(ctx context.Context, plan framehost.BindingPlan) error {
 	binding, err := plan.Snapshot()
 	if err != nil {

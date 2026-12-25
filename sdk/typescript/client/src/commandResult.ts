@@ -45,7 +45,7 @@ export function verifyCommandReceipt(
   }
 }
 
-function refused(data: FailureData | undefined, receipt: Receipt): never {
+export function refused(data: FailureData | undefined, receipt: Receipt): never {
   if (!data || data.recorded === false || !isRpcFailure(data)) mismatch("failure");
   throw new RpcError({ ...data, recorded: true }, data.requestId, receipt);
 }

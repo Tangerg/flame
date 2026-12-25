@@ -9,16 +9,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type ToolCaller struct{ value ToolCallerSnapshot }
 
 type ToolCallerSnapshot struct {
-	Invocation framecall.Invocation
-	Tool       tool.Ref
-	Release    framevalue.Digest
-	Authority  framevalue.Digest
+	Invocation framecall.Invocation `json:"invocation"`
+	Tool       tool.Ref             `json:"tool"`
 }
 
 func NewToolCaller(value ToolCallerSnapshot) (ToolCaller, error) {
@@ -26,12 +23,6 @@ func NewToolCaller(value ToolCallerSnapshot) (ToolCaller, error) {
 		return ToolCaller{}, err
 	}
 	if err := value.Tool.Validate(); err != nil {
-		return ToolCaller{}, err
-	}
-	if err := value.Release.Validate(); err != nil {
-		return ToolCaller{}, err
-	}
-	if err := value.Authority.Validate(); err != nil {
 		return ToolCaller{}, err
 	}
 	server, _, mcp := value.Tool.MCP()
@@ -45,8 +36,10 @@ func NewToolCaller(value ToolCallerSnapshot) (ToolCaller, error) {
 func (t ToolCaller) Snapshot() ToolCallerSnapshot { return t.value }
 func (t ToolCaller) Validate() error              { _, err := NewToolCaller(t.value); return err }
 
-func (t ToolCaller) Matches(invocation framecall.Invocation, installation identity.InstallationID, release, authority framevalue.Digest, server mcpserver.ServerName) bool {
+// Matches reports whether installation may continue the call. An update of the
+// installation continues what its earlier release accepted.
+func (t ToolCaller) Matches(invocation framecall.Invocation, installation identity.InstallationID, server mcpserver.ServerName) bool {
 	source, _, _ := t.value.Tool.MCP()
 	owner, _ := source.Origin().Installation()
-	return t.value.Invocation == invocation && owner == installation && t.value.Release == release && t.value.Authority == authority && source.Name() == server
+	return t.value.Invocation == invocation && owner == installation && source.Name() == server
 }

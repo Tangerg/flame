@@ -1,8 +1,8 @@
 package wire
 
-import (
-	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-)
+import "github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+
+const CapabilityReference = "schedules"
 
 const (
 	List   = "flame.schedules/list.v2"
@@ -19,12 +19,18 @@ type ListInput struct {
 }
 
 type Page struct {
-	Rows       []schedule.Snapshot `json:"rows"`
-	NextCursor string              `json:"nextCursor"`
+	Rows       []schedule.Listing `json:"rows"`
+	NextCursor string             `json:"nextCursor"`
 }
 
 type ItemInput struct {
 	ID string `json:"id" jsonschema_description:"Schedule ID from schedules_list."`
+}
+
+type UpdateInput struct {
+	ID               string `json:"id" jsonschema_description:"Schedule ID from schedules_list."`
+	ExpectedRevision uint64 `json:"expectedRevision" jsonschema:"minimum=1" jsonschema_description:"Revision from schedules_list. Read the schedule again if it has changed."`
+	schedule.Patch
 }
 
 type DeleteInput struct {

@@ -45,13 +45,12 @@ type storedDeclaration struct {
 }
 
 type storedServer struct {
-	Name            mcpserver.ServerName  `json:"name"`
-	Runtime         plugin.BackendRuntime `json:"runtime"`
-	Entry           string                `json:"entry"`
-	ReceiptDatabase string                `json:"receiptDatabase,omitzero"`
-	Args            []string              `json:"args,omitzero"`
-	OnDemand        bool                  `json:"onDemand,omitzero"`
-	Targets         []storedTarget        `json:"targets"`
+	Name     mcpserver.ServerName  `json:"name"`
+	Runtime  plugin.BackendRuntime `json:"runtime"`
+	Entry    string                `json:"entry"`
+	Args     []string              `json:"args,omitzero"`
+	OnDemand bool                  `json:"onDemand,omitzero"`
+	Targets  []storedTarget        `json:"targets"`
 }
 
 type storedTarget struct {
@@ -239,7 +238,7 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 		Version:     declaration.Version,
 		Servers: convertEach(declaration.Servers, func(value plugin.Server) storedServer {
 			return storedServer{
-				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, ReceiptDatabase: value.ReceiptDatabase, Args: value.Args, OnDemand: value.OnDemand,
+				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, Args: value.Args, OnDemand: value.OnDemand,
 				Targets: convertEach(value.Targets, func(value plugin.Target) storedTarget { return storedTarget(value) }),
 			}
 		}),
@@ -277,7 +276,7 @@ func (s storedDeclaration) declaration() plugin.Declaration {
 		Version:  s.Version,
 		Servers: convertEach(s.Servers, func(value storedServer) plugin.Server {
 			return plugin.Server{
-				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, ReceiptDatabase: value.ReceiptDatabase, Args: value.Args, OnDemand: value.OnDemand,
+				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, Args: value.Args, OnDemand: value.OnDemand,
 				Targets: convertEach(value.Targets, func(value storedTarget) plugin.Target { return plugin.Target(value) }),
 			}
 		}),

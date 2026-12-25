@@ -23,7 +23,6 @@
     {
       "id": "modelrouter",
       "runtime": "native",
-      "receiptDatabase": "modelrouter.db",
       "entry": "bin/modelrouter"
     }
   ],

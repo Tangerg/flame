@@ -15,28 +15,25 @@ import (
 
 const publicationStagePrefix = ".skill-publication-"
 
-func (p publication) stagedDirectory() string { return publicationStagePrefix + p.permit }
+func (p publication) stagedDirectory() string { return publicationStagePrefix + p.review }
 
 func (p publication) activeDocument() string {
 	return filepath.Join(p.proposal.Name, skillspec.SkillFile)
 }
 
 func (p publication) preimage() ([]byte, error) {
-	if p.proposal.Revises != (p.previous != "") {
-		return nil, skills.ErrProposalChanged
-	}
 	name := p.proposal.Name
 	active, exists, err := readSkill(p.root, name)
 	if err != nil {
 		return nil, err
 	}
-	if digestDocument(active, exists) != p.previous {
+	if digestDocument(active, exists) != p.proposal.Previous {
 		return nil, skills.ErrProposalChanged
 	}
 	if err := requireVacantDirectory(p.root, p.store.archiveDir(name)); err != nil {
 		return nil, err
 	}
-	if p.proposal.Revises {
+	if p.proposal.Revises() {
 		info, err := p.root.Lstat(name)
 		if err != nil {
 			return nil, err
@@ -54,7 +51,7 @@ func (p publication) preimage() ([]byte, error) {
 
 func (p publication) render(ctx context.Context, original []byte) ([]byte, fs.FileMode, error) {
 	frontmatter, mode := proposalFrontmatter(p.proposal), filesystem.SharedFileMode
-	if p.proposal.Revises {
+	if p.proposal.Revises() {
 		skill, err := skilldocument.Load(ctx, p.proposal.Name, original)
 		if err != nil {
 			return nil, 0, err
@@ -103,18 +100,22 @@ func (p publication) prepare(ctx context.Context) (publicationProof, error) {
 	return publicationProof{FileID: id, Revision: digestDocument(content, true)}, nil
 }
 
-func (p publication) place(ctx context.Context, proof publicationProof) error {
-	// The original staged file identifies this publication even if a later edit
-	// has changed its bytes. A same-content replacement cannot prove the move.
+// The staged file identifies this publication even if a later edit has changed
+// its bytes. A same-content replacement cannot prove the move.
+func (p publication) placed(proof publicationProof) (bool, error) {
 	for _, document := range []string{p.activeDocument(), filepath.Join(p.store.archiveDir(p.proposal.Name), skillspec.SkillFile)} {
 		id, err := documentFileID(p.root, document)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if id == proof.FileID {
-			return nil
+			return true, nil
 		}
 	}
+	return false, nil
+}
+
+func (p publication) place(ctx context.Context, proof publicationProof) error {
 	if err := p.verifyStage(proof); err != nil {
 		return err
 	}
@@ -125,7 +126,7 @@ func (p publication) place(ctx context.Context, proof publicationProof) error {
 		return err
 	}
 	source, destination := p.stagedDirectory(), p.proposal.Name
-	if p.proposal.Revises {
+	if p.proposal.Revises() {
 		source, destination = filepath.Join(source, skillspec.SkillFile), p.activeDocument()
 	}
 	if err := p.root.Rename(source, destination); err != nil {

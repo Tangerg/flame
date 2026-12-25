@@ -99,13 +99,7 @@ const (
 )
 
 func classify(err error) (string, bool) {
-	if refusal, known := frame.RefusalOf(err); known {
-		return refusal.Code, true
-	}
-	if errors.Is(err, errResource) {
-		return "invalid_resource", true
-	}
-	return "", false
+	return "invalid_resource", errors.Is(err, errResource)
 }
 
 const contribution = "github-operations"
@@ -130,13 +124,6 @@ func classified[P, R any](call func(context.Context, P) (R, error)) func(context
 
 func implementQuery[P, R any](method frame.TypedMethod[P, R], call func(context.Context, P) (R, error)) (frame.Implementation, error) {
 	return method.ImplementQuery(classified(call))
-}
-
-func implementCommand[P, R any](method frame.TypedMethod[P, R], call func(context.Context, frame.Invocation, P) (R, error)) (frame.Implementation, error) {
-	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
-		result, err := call(ctx, invocation, input)
-		return result, pluginsdk.Refuse(err, classify)
-	})
 }
 
 func addRead[P, R any](o *operations, method frame.TypedMethod[P, R], config pluginsdk.ToolConfig, call func(context.Context, P) (R, error)) {
@@ -173,7 +160,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 	}))
 	o.add(pluginstorage.CommandImplementation(connector.store.db, contracts.SetProjectReviewLinks, classify, connector.store.prepareReviewLinks))
 	o.add(implementQuery(contracts.CheckoutReview, connector.checkoutReview))
-	o.add(implementCommand(contracts.UpdateReviewWork, connector.changeReviewWork))
+	o.add(contracts.UpdateReviewWork.ImplementInvocation(connector.changeReviewWork))
 	addRead(o, contracts.List, pluginsdk.ToolConfig{Name: "list_issues", Title: "List GitHub issues", Description: listIssuesDescription}, connector.listIssues)
 	addRead(o, contracts.Issue, pluginsdk.ToolConfig{Name: "get_issue", Title: "Read a GitHub issue", Description: getIssueDescription}, connector.getIssue)
 	addRead(o, contracts.File, pluginsdk.ToolConfig{Name: "read_file", Title: "Read a repository file", Description: readFileDescription}, connector.readFile)

@@ -9,10 +9,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func (c *ExternalConnector) AdmitProbe(ctx context.Context) (mcpserver.Source, func() error, error) {
@@ -77,7 +75,7 @@ func (c *ExternalConnector) prepareAuthorizationStart(ctx context.Context, u *co
 		return mcpapp.AuthorizationIntent{}, mcpapp.ErrAuthorizationUnsupported
 	}
 	command := operation.Bind(ctx, c.methods.Start.Method().Name(), operation.Identity(ctx))
-	invocation, err := operation.Capture(command, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID().String()})
+	invocation, err := u.invocation(command)
 	if err != nil {
 		return mcpapp.AuthorizationIntent{}, err
 	}
@@ -108,7 +106,7 @@ func (c *ExternalConnector) ReadAuthorization(ctx context.Context, id mcpapp.Aut
 }
 
 func (c *ExternalConnector) readAuthorization(ctx context.Context, u *connectorUse, id mcpapp.AuthorizationAttemptID, name mcpserver.ServerName, epoch string) (mcpapp.AuthorizationAttempt, error) {
-	result, err := connectorCall(ctx, u, c.methods.Get, wire.Request{ID: id.String(), Epoch: epoch})
+	result, err := connectorQuery(ctx, u, c.methods.Get, wire.Request{ID: id.String(), Epoch: epoch})
 	if err != nil {
 		return mcpapp.AuthorizationAttempt{}, err
 	}

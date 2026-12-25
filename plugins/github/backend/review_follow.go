@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"log/slog"
 	"slices"
@@ -31,13 +30,7 @@ func (c *connector) startReviewFollow(setup backend.Setup, source protocol.Sourc
 	if err != nil {
 		return err
 	}
-	notify := func(ctx context.Context) error {
-		call, err := setup.Background(ctx)
-		if err != nil {
-			return err
-		}
-		return setup.Runtime.InvalidateContribution(call, protocol.InvalidateContributionRequest{Source: source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
-	}
+	notify := func(ctx context.Context) error { return setup.Announce(ctx, source) }
 	err = setup.Lifetime.Go(lifetime, func(ctx context.Context) {
 		c.followReviews(ctx, reviewPollInterval, notify)
 		if closeWebhook != nil {

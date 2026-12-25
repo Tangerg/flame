@@ -121,7 +121,7 @@ func presentMCPAuthorization(attempt mcpapp.AuthorizationAttempt) (protocol.MCPA
 		out.Problem = &protocol.FailureData{Code: string(protocol.MCPStatusAuthorizationFailed), Message: "Authorization failed", Recovery: protocol.RecoverReview}
 	case mcpapp.AuthorizationAttemptUnconfirmed:
 		out.State = protocol.MCPAuthorizationFailed
-		out.Problem = new(protocol.NewFailure(protocol.ErrEffectUnresolved, "Authorization outcome could not be confirmed").Problem())
+		out.Problem = new(protocol.NewFailure(protocol.ErrOutcomeUnknown, "Authorization outcome could not be confirmed").Problem())
 	default:
 		return out, fmt.Errorf("mcp: unknown authorization state")
 	}

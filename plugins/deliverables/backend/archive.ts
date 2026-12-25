@@ -1,10 +1,6 @@
 import { CONFLICT_CODE } from "@frame/sdk/node";
 import type { SQLOutputValue } from "node:sqlite";
-import {
-  openPrivateDatabase,
-  receiptView,
-  type Database,
-} from "@flame/backend-sdk/sqlite";
+import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
@@ -13,6 +9,7 @@ import {
   admitReply,
   decodeReply,
   type CommandReply,
+  type RetainedCommand,
   type CommandEvidence,
   type ReceiptRequest,
   type Invocation,
@@ -64,7 +61,6 @@ function annotationTable(
 }
 
 const tables = Object.freeze({
-  ...receiptView("commandsAndTools"),
   commands:
     "CREATE TABLE commands (sequence INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('command','tool')), method TEXT NOT NULL, digest TEXT NOT NULL CHECK(length(digest)=64), invocation TEXT NOT NULL CHECK(json_valid(invocation)), reply TEXT CHECK(reply IS NULL OR json_valid(reply)))",
   documents:
@@ -135,14 +131,12 @@ function conflict(): never {
 
 function failedCommand(cause: unknown, signal: AbortSignal): Refusal {
   if (cause instanceof Refusal) return cause;
-  const failure = signal.aborted
+  return signal.aborted
     ? refusal("canceled", "deliverable command canceled before publication")
     : refusal(
         "command_failed",
         "deliverable command failed before publication",
       );
-  failure.cause = cause;
-  return failure;
 }
 
 export class Archive {
@@ -295,13 +289,11 @@ export class Archive {
     } catch (cause) {
       // A publication commits together with its receipt, so a command that
       // failed has published nothing.
-      const outcome = failedCommand(cause, signal);
+      const { code, message } = failedCommand(cause, signal);
       this.#db.transaction(() =>
-        this.#settle(original.id, {
-          failure: { code: outcome.code, message: outcome.message },
-        }),
+        this.#settle(original.id, { failure: { code, message } }),
       );
-      throw outcome;
+      throw cause;
     }
   }
 
@@ -315,20 +307,12 @@ export class Archive {
       );
   }
 
-  // Returns undefined for a command the archive never admitted.
-  receipt(
-    request: ReceiptRequest,
-    kind: Original["kind"],
-  ): { readonly reply?: CommandReply } | undefined {
+  receipt(request: ReceiptRequest): RetainedCommand | undefined {
     const row = this.#db
       .prepare("SELECT * FROM commands WHERE id=?")
       .get(request.id);
     if (!row) return undefined;
-    if (
-      row.method !== request.method ||
-      row.kind !== kind ||
-      row.digest !== request.inputDigest
-    )
+    if (row.method !== request.method || row.digest !== request.inputDigest)
       conflict();
     return { reply: this.#reply(row) };
   }

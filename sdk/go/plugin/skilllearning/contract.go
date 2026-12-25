@@ -45,14 +45,20 @@ type Skill struct {
 	Instructions string `json:"instructions"`
 }
 
+// Proposal carries the digest of the document that it revises, if any.
 type Proposal struct {
 	Previous string `json:"previous,omitzero"`
 	Skill    Skill  `json:"skill"`
-	Revises  bool   `json:"revises"`
+}
+
+// Mined is the review that a mining opened.
+type Mined struct {
+	Review  ReviewRef `json:"review"`
+	Revises bool      `json:"revises"`
 }
 
 type MineResult struct {
-	Proposal *Proposal `json:"proposal,omitzero"`
+	Opened *Mined `json:"opened,omitzero"`
 }
 
 type ArchiveRequest struct {
@@ -87,11 +93,11 @@ type ReadResult struct {
 	Skill    *Skill `json:"skill,omitzero"`
 }
 
-var mineMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Run, MineResult], frame.MethodConfig{Name: "flame.skill-learning/mine.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Mine a completed Run using bounded collaborators. Commit an admitted proposal and its original mining receipt in the same transaction."})
+var mineMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Run, MineResult], frame.MethodConfig{Name: "flame.skill-learning/mine.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Mine a completed Run using bounded collaborators. Open a review of an admitted proposal under this command."})
 
 func MineMethod() (frame.TypedMethod[Run, MineResult], error) { return mineMethod() }
 
-var archiveMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ArchiveRequest, ArchiveAdvice], frame.MethodConfig{Name: "flame.skill-learning/archive.v2", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival."})
+var archiveMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ArchiveRequest, ArchiveAdvice], frame.MethodConfig{Name: "flame.skill-learning/archive.v2", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival."})
 
 func ArchiveMethod() (frame.TypedMethod[ArchiveRequest, ArchiveAdvice], error) {
 	return archiveMethod()
@@ -116,11 +122,11 @@ var admitMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Proposal, Ad
 func AdmitMethod() (frame.TypedMethod[Proposal, Admission], error) { return admitMethod() }
 
 func (p Proposal) Draft(run Run) Draft {
-	return Draft{Library: run.Library, Scope: skill.User, Skill: p.Skill, Origin: skill.Mined, SourceSession: run.SessionID, Revises: p.Revises, Previous: p.Previous}
+	return Draft{Library: run.Library, Scope: skill.User, Skill: p.Skill, Origin: skill.Mined, SourceSession: run.SessionID, Previous: p.Previous}
 }
 
 var published = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation},
-	mineMethod, archiveMethod, proposeMethod, queueMethod, approveMethod, confirmMethod, rejectMethod, discoverMethod, captureMethod,
+	mineMethod, archiveMethod, proposeMethod, reviewsMethod, reviewMethod, approveMethod, rejectMethod, discoverMethod,
 )
 
 func Contract() (*plugincontract.Capability, error) { return published() }

@@ -57,9 +57,8 @@ func (r DiagnosticRegistry) List(ctx context.Context, sessionID identity.Session
 	}
 
 	scope := executionctx.WithSessionScope(ctx, sessionID, root)
-	// A listing resolves the same names as a Run without capturing a durable
-	// discovery command or retaining executable bindings.
-	catalog, err := r.resolver.resolve(scope, tool.GroupRoot, resolution{})
+	// A listing resolves the same names as a Run without retaining executable bindings.
+	catalog, err := r.resolver.resolve(scope, tool.GroupRoot, nil, nil)
 	if err != nil {
 		return nil, err
 	}

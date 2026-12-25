@@ -66,16 +66,9 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	if len(initial) != 1 || initial[0].Run != (runmaintenance.CompletedRun{RunID: root, SessionID: session.ID}) {
 		t.Fatalf("observed Run completions = %+v", initial)
 	}
-	binding, found, err := cfg.stores.PluginCommands.Get(ctx, initial[0].ID)
-	if err != nil || !found {
-		t.Fatalf("original completed Run command was not retained: %v", err)
-	}
 	method, err := runmaintenance.CompleteMethod()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if original := binding.Snapshot(); original.Method != method.Method().Name() || original.Provider.InstallationID.String() != installed.ID || !original.Phase.WasDispatched() {
-		t.Fatalf("original completed Run command = %+v", original)
 	}
 	forged := installationCall(installed, "contributor", method.Method().Name(),
 		`{"runId":"forged","sessionId":"forged","toolCalls":1,"compacted":false}`)

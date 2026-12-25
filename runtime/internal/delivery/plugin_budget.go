@@ -112,7 +112,7 @@ func processValueBudget(method frame.Method, target framecall.Target) (protocol.
 		// Receipt queries wrap both a value and a refusal in the backend's
 		// original reply envelope. A direct result can fit while that read fails.
 		for _, outcome := range []error{nil, refusal} {
-			reply, err := pluginsdk.EncodeReply(0, outcome, nil)
+			reply, err := pluginsdk.EncodeReply(0, outcome)
 			if err != nil {
 				return protocol.OperationBudget{}, err
 			}

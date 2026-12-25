@@ -183,36 +183,16 @@ func TestDistributionKeepsTheValueOfARewordedSetting(t *testing.T) {
 	}
 }
 
-func TestDistributionDefersOnlyRetainedWorkAndRespectsStaging(t *testing.T) {
-	cfg := distributionRuntime(t, `{
-        "packages":{"brand":true,"memory":true},
-        "providers":[{"package":"flame.memory","contribution":"memory-provider"}],
-        "workspaceTools":"read-only"
-    }`)
-	root := cfg.deployment.PluginDirectory()
-	memoryDir := filepath.Join(root, "memory")
-	probeBackend(t, memoryDir, messageFault{method: "flame.memory/add.v3", mode: "response"})
+func TestDistributionRespectsStagedAndSelectedReleases(t *testing.T) {
+	cfg := distributionRuntime(t, `{"packages":{"brand":true},"providers":[],"workspaceTools":"read-only"}`)
+	source := filepath.Join(cfg.deployment.PluginDirectory(), "brand")
 	r := poMCPOpen(t, cfg)
-	initial := listedInstallations(r)
-	memory := initial["flame.memory"]
-	server := new(installedServerKey(memory.ID, "memory"))
-	r.poMCPTools(server, memoryToolsReady)
-	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "recovered by the original release"})
-	if result := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("withheld-response")); result.Failure == nil {
-		t.Fatal("lost response appeared confirmed")
-	}
-	brand := r.pluginInstallation(initial["flame.brand"].ID)
-	brandDir := filepath.Join(root, "brand")
-	staged := stageCommandReplacement(t, r, brand, brandDir)
+	brand := r.pluginInstallation(listedInstallations(r)["flame.brand"].ID)
+	staged := stageCommandReplacement(t, r, brand, source)
 	r.close()
-	rebuildPackage(t, memoryDir)
-	rebuildPackage(t, brandDir)
-	rebuildPackage(t, brandDir)
+	rebuildPackage(t, source)
+	rebuildPackage(t, source)
 	r = reopenPluginRuntime(t, r, &cfg)
-	retained := r.installation(memory.ID)
-	if retained.Version != memory.Version || retained.Selected.Digest != memory.Selected.Digest || retained.DistributionDigest == memory.Selected.Digest {
-		t.Fatal("distribution displaced an unconfirmed command's original release")
-	}
 	pending := r.installation(brand.ID)
 	if pending.Version != staged.Version || pending.Staged == nil || pending.Staged.Digest != staged.Staged.Digest || pending.DistributionDigest == pending.Staged.Digest {
 		t.Fatal("startup consumed or overwrote a staged candidate")
@@ -222,16 +202,9 @@ func TestDistributionDefersOnlyRetainedWorkAndRespectsStaging(t *testing.T) {
 		t.Fatal("explicitly selected archive still follows the distribution")
 	}
 	r.mustFail(delivery.PluginsSetManagement, protocol.SetPluginManagementRequest{ReleaseID: selectedRelease(chosen), Version: chosen.Version, Management: protocol.PluginDistribution}, fixtureCommandKey("claim-same-name"), protocol.ErrSourceUntrusted)
-	r.poMCPTools(server, memoryToolsReady)
-	r.must(delivery.PluginsCall, request, fixtureCommandKey("withheld-response"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	if r.installation(brand.ID).Selected.Digest != chosen.Selected.Digest || r.installation(memory.ID).Selected.Digest != retained.DistributionDigest {
-		t.Fatal("startup failed to distinguish pinned and released work")
-	}
-	r.poMCPTools(server, memoryToolsReady)
-	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	if len(page.Rows) != 1 {
-		t.Fatalf("recovery did not preserve the single original effect: %+v", page.Rows)
+	if r.installation(brand.ID).Selected.Digest != chosen.Selected.Digest {
+		t.Fatal("startup displaced an explicitly selected archive")
 	}
 }
 

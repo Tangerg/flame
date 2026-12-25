@@ -8,11 +8,21 @@ const words = (t: Translate, code: string) => {
   return text === key ? undefined : text;
 };
 
-/** Codes whose own sentence names what the person has to correct. */
-const EXPLAINED = ["invalid_params", "hooks_invalid", "package_invalid"];
+/** Codes whose own sentence names what the person has to correct or check. */
+const EXPLAINED = [
+  "invalid_params",
+  "hooks_invalid",
+  "outcome_unknown",
+  "package_invalid",
+  "plugin_refused",
+  "workflow_refused",
+];
 
 /** What a problem that the Runtime reports or has recorded means to the person. */
-export function problemText(problem: FailureData, t: Translate): string {
+export function problemText(
+  problem: Pick<FailureData, "code" | "message" | "field" | "plugin">,
+  t: Translate,
+): string {
   if (problem.plugin) return problem.plugin.message;
   const { code, field, message } = problem;
   // The Runtime often says no more than the code, and otherwise in English.

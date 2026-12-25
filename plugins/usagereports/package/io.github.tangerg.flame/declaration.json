@@ -23,7 +23,6 @@
     {
       "id": "usagereports",
       "runtime": "node",
-      "receiptDatabase": "reports.db",
       "entry": "backend/start.mjs"
     }
   ],

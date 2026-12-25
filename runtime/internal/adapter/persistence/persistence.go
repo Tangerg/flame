@@ -128,6 +128,7 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 		Providers:             &ProviderStore{db: db, registry: config.ManagedSecrets},
 		MCPServers:            &MCPServerStore{db: db, receipts: receipts, registry: config.ManagedSecrets},
 		Installations:         installations,
+		PluginCommands:        &pluginCommandStore{db: db},
 		PluginReleases:        installations.releases,
 		ProviderSelections:    newProviderSelectionStore(db),
 		PluginCompositions:    newCompositionStore(db),
@@ -146,7 +147,6 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 		Idempotency:           receipts,
 		AcceptedContinuations: newAcceptedContinuationStore(db),
 	}
-	bundle.PluginCommands = newPluginCommandStore(db, bundle.commitPluginWrite)
 	bundle.CommitPluginReferences = bundle.commitPluginReferences
 	return bundle, nil
 }

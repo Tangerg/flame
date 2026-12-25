@@ -88,7 +88,6 @@ func classifyError(err error) error {
 		{protocol.ErrVersionConflict, conversation.ErrRevisionConflict},
 		{protocol.ErrCommandProcessing, conversation.ErrCommandInProgress},
 		{protocol.ErrDispatchUnconfirmed, authoring.ErrCommandOutcomeUnknown},
-		{protocol.ErrOutcomeUnknown, authoring.ErrCommandOutcomeUnknown},
 		{protocol.ErrKeyConflict, conversation.ErrCommandConflict},
 		{protocol.ErrScopeMismatch, conversation.ErrCommandStoreMismatch},
 		{protocol.ErrCapabilityUnavailable, conversation.ErrIncompatibleRuntime},

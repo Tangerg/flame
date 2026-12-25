@@ -197,7 +197,7 @@ func TestInterruptedConnectorWorkSettlesAcrossAProductUpdate(t *testing.T) {
 	connected := func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" }
 	r.poMCPTools(&server, connected)
 
-	connector := authorizationCrashStore(t, filepath.Join(cfg.stores.DataDirectory, "plugins", "data", before["flame.mcp"].ID, "external-servers.db"))
+	connector := connectorStore(t, cfg.stores.DataDirectory, before["flame.mcp"].ID)
 	if _, err := connector.ExecContext(t.Context(), `CREATE TRIGGER refuse_sign_in_outcome BEFORE UPDATE OF status ON attempts
 		WHEN NEW.status='succeeded' BEGIN SELECT RAISE(ABORT, 'sign-in outcome refused'); END`); err != nil {
 		t.Fatal(err)

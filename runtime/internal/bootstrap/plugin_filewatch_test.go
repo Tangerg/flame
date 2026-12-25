@@ -214,3 +214,52 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		t.Fatalf("rearmed observation executed %d total model calls, want 2", calls.Load())
 	}
 }
+
+// An observation whose Run can never start ends with the reason, and its rule
+// goes on watching.
+func TestFilewatchEndsAnObservationWhoseSessionIsGone(t *testing.T) {
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "filewatch"))
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	operation := installedCapabilityRequests(t, installed, "filewatch-operations")
+	changes := protocol.Topic{Name: protocol.TopicContribution, Source: new(installed.source("filewatch-operations"))}
+	status := func(context.Context) (*testsupport.FilewatchStatusV1Output, error) {
+		return pluginOutput[testsupport.FilewatchStatusV1Output](r, operation(testsupport.FilewatchStatusV1Method, struct{}{}), ""), nil
+	}
+	watching := func(current *testsupport.FilewatchStatusV1Output) bool {
+		return current.Phase == testsupport.FilewatchStatusV1OutputPhaseWatching
+	}
+
+	workspace := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorDefault}}, "").(*protocol.Workspace)
+	const watched = "source.txt"
+	write := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(workspace.Root.HostPath, watched), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("baseline")
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Analysis", WorkspaceID: workspace.ID}}, fixtureCommandKey("analysis")).(*protocol.SessionInfo)
+	r.mustPluginCall(operation(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{
+		ExpectedRevision: generatedNumber(t, "1"),
+		Trigger: &testsupport.FilewatchConfigureV1InputDraft{
+			Title: "Continue the analysis", Instructions: "Inspect the change.", TargetSessionId: &session.ID,
+			WorkspaceId: workspace.ID, Workspace: workspace.Root.HostPath, Paths: []string{watched},
+		},
+	}), fixtureCommandKey("watch-source"))
+	awaitRuntimeState(t, t.Context(), r.api, changes, "the watch", status, watching)
+
+	r.must(delivery.SessionsDelete, deletionRequest(t, r.api, session.ID), fixtureCommandKey("delete-analysis"))
+	write("edited")
+	observed := awaitRuntimeState(t, t.Context(), r.api, changes, "the observation", func(context.Context) (testsupport.FilewatchEventsV1Output, error) {
+		return *pluginOutput[testsupport.FilewatchEventsV1Output](r, operation(testsupport.FilewatchEventsV1Method, struct{}{}), ""), nil
+	}, func(current testsupport.FilewatchEventsV1Output) bool {
+		return len(current) == 1 && (current[0].Refusal != nil || current[0].Destination != nil)
+	})
+	if refusal := observed[0].Refusal; refusal == nil || refusal.Code != protocol.ErrNotFound.Code() || refusal.Message == "" {
+		t.Fatalf("the observation does not tell why no Run started: %+v", observed[0])
+	}
+	if current, _ := status(t.Context()); !watching(current) || current.DispatchError != nil {
+		t.Fatalf("the refused start held up the rule: %+v", current)
+	}
+}

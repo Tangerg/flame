@@ -4335,7 +4335,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     prior: ref(() => CHECKS.RetirementPrior),
     retiredAt: text(),
   }, ["key", "prior", "retiredAt"]),
-  RetirementPrior: enumOf(["absent", "prepared", "alreadyRetired"]),
+  RetirementPrior: enumOf(["absent", "alreadyRetired"]),
   ReviewLocation: object({
     changeId: text(),
     comparison: ref(() => CHECKS.Comparison),

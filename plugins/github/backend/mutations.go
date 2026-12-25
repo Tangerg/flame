@@ -18,79 +18,56 @@ import (
 	"github.com/Tangerg/scope/httpguard"
 )
 
-func decodeWriteReply[R any](method frame.Method, reply []byte) (R, error) {
-	var result R
-	output, err := pluginsdk.DecodeReply[framevalue.JSON](reply)
-	if err != nil {
-		return result, err
+// write sends a command to GitHub once.
+func write[P, R any](c *connector, method frame.Method, call func(context.Context, P) (R, error)) func(context.Context, frame.Invocation, P) (R, error) {
+	return func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
+		return pluginstorage.Perform(ctx, c.store.db, invocation, classify, pluginstorage.External[R]{
+			// Invalidation joins admission so a lost acknowledgement cannot preserve
+			// a pre-write cache.
+			Accept: func(ctx context.Context) error {
+				_, err := c.store.db.Executor(ctx).ExecContext(ctx, `DELETE FROM responses`)
+				return err
+			},
+			// The receipt promises an outcome from here on, so the caller can no
+			// longer interrupt the write.
+			Run: func(ctx context.Context) (pluginstorage.CommandPlan[R], error) {
+				result, err := call(context.WithoutCancel(ctx), input)
+				if err != nil {
+					return pluginstorage.CommandPlan[R]{}, err
+				}
+				if err := admitted(result, method.ValidateOutput); err != nil {
+					return pluginstorage.CommandPlan[R]{}, unusableAnswer(err)
+				}
+				return pluginstorage.NewCommandPlan(result, nil)
+			},
+		})
 	}
-	if err := method.ValidateOutput(output); err != nil {
-		return result, err
-	}
-	err = output.Decode(&result)
-	return result, err
 }
 
-func mutate[P, R any](ctx context.Context, c *connector, method frame.Method, invocation frame.Invocation, input P, call func(context.Context, P) (R, error)) (R, error) {
-	var zero R
-	prepared, err := pluginstorage.AdmitCommand[R](ctx, c.store.db, method.Name(), invocation.CommandID(), invocation.Input(), func(ctx context.Context) error {
-		// Invalidation joins admission so a lost acknowledgement cannot preserve a
-		// pre-write cache.
-		_, err := c.store.db.Executor(ctx).ExecContext(ctx, `DELETE FROM responses`)
+func admitted(value any, validate func(framevalue.JSON) error) error {
+	wire, err := framevalue.EncodeJSON(value)
+	if err != nil {
 		return err
-	})
-	if err != nil {
-		return zero, err
 	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.ReplayWith(func(reply []byte) (R, error) { return decodeWriteReply[R](method, reply) })
-	}
-	// The receipt promises an outcome from here on, so the caller can no longer
-	// interrupt the write.
-	ctx = context.WithoutCancel(ctx)
-	value, outcomeErr := call(ctx, input)
-	return settleWriteReply(ctx, prepared, method, value, outcomeErr)
-}
-
-func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Admission[R], method frame.Method, value R, outcomeErr error) (R, error) {
-	var zero R
-	reply, err := pluginsdk.EncodeReply(value, outcomeErr, classify)
-	if err != nil {
-		return zero, err
-	}
-	result, replyErr := decodeWriteReply[R](method, reply.JSON().Bytes())
-	if outcomeErr == nil && replyErr != nil {
-		return settleWriteReply(ctx, command, method, zero, unusableAnswer(replyErr))
-	}
-	if err := command.SettleExternal(ctx, reply, nil); err != nil {
-		return zero, err
-	}
-	return result, replyErr
+	return validate(wire)
 }
 
 func addWrite[P, R any](o *operations, c *connector, method frame.TypedMethod[P, R], config pluginsdk.ToolConfig, call func(context.Context, P) (R, error)) {
 	contract := method.Method()
-	execute := func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
-		return mutate(ctx, c, contract, invocation, input, call)
-	}
+	send := write(c, contract, call)
 	model, err := pluginsdk.NewCommandTool(config, pluginsdk.ToolCommand[P, R]{
 		Method: contract.Name(),
 		Execute: func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
-			var zero R
-			wire, err := framevalue.EncodeJSON(input)
-			if err != nil {
+			if err := admitted(input, contract.ValidateInput); err != nil {
+				var zero R
 				return zero, err
 			}
-			if err := contract.ValidateInput(wire); err != nil {
-				return zero, err
-			}
-			return execute(ctx, invocation, input)
+			return send(ctx, invocation, input)
 		},
-		DecodeReply: func(reply []byte) (R, error) { return decodeWriteReply[R](contract, reply) },
 	})
 	o.tools = append(o.tools, model)
 	o.failures = append(o.failures, err)
-	o.add(implementCommand(method, execute))
+	o.add(method.ImplementInvocation(send))
 }
 
 // sendWrite tells apart what became of a write: GitHub never received it,
@@ -115,7 +92,7 @@ func (c *connector) sendWrite(ctx context.Context, method, path string, payload 
 		return nil, err
 	}
 	// No replayable body or synthetic idempotency header: GitHub does not own
-	// our command key. An uncertain delivery can only read its private receipt.
+	// our command key.
 	request.GetBody = nil
 	c.identify(request)
 	request.Header.Set("Content-Type", "application/json")
@@ -124,7 +101,7 @@ func (c *connector) sendWrite(ctx context.Context, method, path string, payload 
 		return nil, refused(refusalUnreachable, "GitHub could not be reached and received nothing")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("github: write request: %w", err)
+		return nil, &pluginsdk.Unconfirmed{Message: "github: GitHub received the write but did not answer; it may have been applied: " + err.Error()}
 	}
 	defer upstream.Body.Close()
 	if upstream.StatusCode != status {

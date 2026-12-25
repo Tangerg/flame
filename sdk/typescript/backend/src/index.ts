@@ -5,7 +5,6 @@ export {
   InvocationScope,
   requirementSlot,
   originalCommand,
-  refusedTool,
   type CallContext,
   type CommandEvidence,
   type Invocation,
@@ -16,11 +15,11 @@ export {
   type StreamFrame,
   type ToolBlock,
   type ToolCitation,
+  type ToolCommand,
   type ToolContext,
   type ToolDescriptor,
   type ToolMedia,
   type ToolOutput,
-  type ToolReceipt,
   type ToolResult,
 } from "./backend.ts";
 export {
@@ -30,7 +29,12 @@ export {
   type Method,
   type MethodDescriptor,
 } from "./contract.ts";
-export { admitReply, decodeReply, type CommandReply } from "./reply.ts";
+export {
+  admitReply,
+  decodeReply,
+  type CommandReply,
+  type RetainedCommand,
+} from "./reply.ts";
 export { Refusal, validName } from "@frame/sdk";
 export { digestJSON, identifyJSON, validCommandID } from "@frame/sdk/node";
 export {

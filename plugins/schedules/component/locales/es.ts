@@ -32,6 +32,7 @@ export const es: Record<string, string> = {
   "run.starting": "Iniciando…",
   "run.started": "La programación está en ejecución.",
   "run.failed": "No se pudo iniciar la ejecución.",
+  "run.refused": "La última ejecución no se inició ({{time}})",
   "fact.lastRun": "Última ejecución",
   edit: "Editar «{{name}}»",
   "edit.overtaken":

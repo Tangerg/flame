@@ -54,4 +54,7 @@ export const ko = {
   "run.canceled": "취소됨",
   "run.lost": "복구 불가",
   "run.deleted": "삭제됨",
+  "run.refused": "시작되지 않음",
+  "rpcError.target_workspace": "세션이 이제 다른 폴더를 사용합니다.",
+  "rpcError.target_project": "세션이 이제 다른 프로젝트에 속합니다.",
 } as const;

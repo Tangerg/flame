@@ -43,9 +43,9 @@ func (s *Handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkill
 			return encodeAcknowledgement(protocol.ErrPathForbidden)
 		}
 		if in.Decision == protocol.SkillApprove {
-			err = s.workspaceSkills.ApproveProposal(work, target)
+			err = s.workspaceSkills.ApproveReview(work, target)
 		} else {
-			err = s.workspaceSkills.RejectProposal(work, target)
+			err = s.workspaceSkills.RejectReview(work, target)
 		}
 		return settleSkillReview(call, in, err, recovering)
 	})
@@ -58,24 +58,22 @@ func (s *Handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkil
 	if err != nil {
 		return zero, err
 	}
-	proposals, err := s.workspaceSkills.Proposals(ctx, root)
+	author, err := parseChoice(in.Author)
+	if err != nil {
+		return zero, err
+	}
+	target, err := s.workspaceSkills.ReviewTarget(ctx, root, author, in.ProposalID)
 	if err != nil {
 		return zero, skillDecisionError(err)
 	}
-	for _, proposal := range proposals {
-		if proposal.Revision != in.ProposalID {
-			continue
-		}
-		row, err := presentSkillProposal(in.WorkspaceID, proposal)
-		if err != nil {
-			return zero, err
-		}
-		if row.Status != protocol.ProposalOpen || row.Version != in.Version || row.Author != in.Author || row.Digest != in.Digest {
-			return zero, protocol.ErrProposalChanged
-		}
-		return s.workspaceSkills.ResolveReviewTarget(root, proposal.Ref())
+	row, err := presentSkillProposal(in.WorkspaceID, target.Review)
+	if err != nil {
+		return zero, err
 	}
-	return zero, protocol.ErrProposalChanged
+	if row.Status != protocol.ProposalOpen || row.Version != in.Version || row.Digest != in.Digest {
+		return zero, protocol.ErrProposalChanged
+	}
+	return target, nil
 }
 
 func skillDecisionError(err error) error {
@@ -85,10 +83,7 @@ func skillDecisionError(err error) error {
 	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled):
 		return protocol.ErrWorkflowRefused
 	}
-	if _, refused := frame.RefusalOf(err); refused {
-		return protocol.ErrWorkflowRefused
-	}
-	return workspaceTargetError(err, protocol.ErrPathForbidden)
+	return providerFailure(workspaceTargetError(err, protocol.ErrPathForbidden), protocol.ErrWorkflowRefused)
 }
 
 func settleSkillReview(call keyedCall, in protocol.ReviewSkillRequest, err error, recovering bool) ([]byte, error) {

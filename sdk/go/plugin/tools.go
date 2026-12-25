@@ -77,16 +77,15 @@ func (t Tool) Definition() tool.Definition { return t.binding.Contract().Definit
 
 func (t Tool) command() bool { return t.receipt.decode != nil }
 
-// ServeTools answers a call with the result or failure the model reads. The
-// outcome stays unknown only for a command whose receipt shows that it was
-// admitted and holds no reply. Without receipts the backend cannot serve a
-// command.
-func ServeTools(summary string, tools []Tool, read ReceiptReader) (frame.Service, error) {
+// Tools answers a call with the result or failure the model reads. The outcome
+// stays unknown only for a command that was admitted and never ended. Without
+// receipts the backend cannot serve a command.
+func (c *Commands) Tools(summary string, tools []Tool) (frame.Service, error) {
 	methods, err := NewToolMethods()
 	if err != nil {
 		return frame.Service{}, err
 	}
-	server := &toolServer{tools: make(map[string]Tool, len(tools)), read: read, commands: attempts{running: make(map[string]chan struct{})}}
+	server := toolServer{tools: make(map[string]Tool, len(tools)), commands: c}
 	catalog := ToolCatalog{Summary: summary, Tools: make([]tool.Definition, 0, len(tools))}
 	for _, served := range tools {
 		definition := served.Definition()
@@ -96,8 +95,8 @@ func ServeTools(summary string, tools []Tool, read ReceiptReader) (frame.Service
 		if _, exists := server.tools[definition.Name]; exists {
 			return frame.Service{}, fmt.Errorf("plugin: duplicate Tool %q", definition.Name)
 		}
-		if served.command() && read == nil {
-			return frame.Service{}, fmt.Errorf("plugin: command Tool %q requires a receipt reader", definition.Name)
+		if served.command() && c.store == nil {
+			return frame.Service{}, fmt.Errorf("plugin: command Tool %q requires a receipt store", definition.Name)
 		}
 		server.tools[definition.Name] = served
 		catalog.Tools = append(catalog.Tools, definition)
@@ -110,16 +109,19 @@ func ServeTools(summary string, tools []Tool, read ReceiptReader) (frame.Service
 	if err := errors.Join(listErr, callErr, receiptErr); err != nil {
 		return frame.Service{}, err
 	}
-	return frame.Implement(methods.capability, list, call, receipt)
+	service, err := frame.Implement(methods.capability, list, call, receipt)
+	if err != nil {
+		return frame.Service{}, err
+	}
+	return decorate(service, c.inTurn)
 }
 
 type toolServer struct {
 	tools    map[string]Tool
-	read     ReceiptReader
-	commands attempts
+	commands *Commands
 }
 
-func (s *toolServer) call(ctx context.Context, id string, call ToolCall) (ToolResult, error) {
+func (s toolServer) call(ctx context.Context, id string, call ToolCall) (ToolResult, error) {
 	served, found := s.tools[call.Name]
 	if !found {
 		return ToolResult{}, &frame.Refusal{Code: unknownToolCode, Message: "plugin: unknown Tool"}
@@ -135,67 +137,57 @@ func (s *toolServer) call(ctx context.Context, id string, call ToolCall) (ToolRe
 	return servedResult(result, ToolFailure(tool.EffectSafe, err))
 }
 
-func (s *toolServer) callCommand(ctx context.Context, served Tool, invocation tool.Invocation) (ToolResult, error) {
-	id := string(invocation.IdempotencyKey())
+func (s toolServer) callCommand(ctx context.Context, served Tool, invocation tool.Invocation) (ToolResult, error) {
 	input, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
 	if err != nil {
 		return servedResult(tool.Result{}, endedFailure(err))
 	}
-	ended, err := s.commands.begin(id)
+	command, err := frame.NewCommandInvocation(string(invocation.IdempotencyKey()), served.receipt.method, input)
 	if err != nil {
-		return ToolResult{}, err
-	}
-	defer ended()
-	// A receipt read before the command began has already answered that it never
-	// took effect.
-	if err := frame.ContextError(ctx); err != nil {
 		return servedResult(tool.Result{}, endedFailure(err))
 	}
 	result, err := served.binding.Call(ctx, invocation)
-	if _, refused := frame.RefusalOf(err); err == nil || refused {
-		return servedResult(result, ToolFailure(tool.EffectUnsafe, err))
+	if _, failed := tool.ClassifyFailure(err); err == nil || failed {
+		return servedResult(result, err)
 	}
-	retained, readErr := s.retained(context.WithoutCancel(ctx), served, ReceiptRequest{ID: CommandID(id), InputDigest: input.Digest()}, err)
-	if readErr != nil || retained == nil {
+	reply, admitted, readErr := s.commands.end(ctx, command, err)
+	if readErr != nil {
 		return ToolResult{}, errors.Join(frame.ErrOutcomeUnknown, err, readErr)
 	}
-	return *retained, nil
+	ended, readErr := served.ended(reply, admitted, err)
+	if readErr != nil || ended == nil {
+		return ToolResult{}, errors.Join(frame.ErrOutcomeUnknown, err, readErr)
+	}
+	return *ended, nil
 }
 
-var errNeverAdmitted = errors.New("the call ended before it took effect")
-
-// A caller asks for a receipt after its call returned. Frame has then canceled
-// a call that is still running, so one that has not begun cannot take effect.
-func (s *toolServer) receipt(ctx context.Context, request ReceiptRequest) (ToolReceipt, error) {
+func (s toolServer) receipt(ctx context.Context, request ReceiptRequest) (ToolReceipt, error) {
 	served, found := s.tools[request.Method]
 	if !found || !served.command() {
 		return ToolReceipt{}, nil
 	}
-	if err := s.commands.wait(ctx, string(request.ID)); err != nil {
+	// The store knows the business command that the call admits, not the Tool.
+	request.Method = served.receipt.method
+	reply, admitted, err := s.commands.retained(ctx, request)
+	if err != nil {
 		return ToolReceipt{}, err
 	}
-	result, err := s.retained(ctx, served, request, errNeverAdmitted)
+	result, err := served.ended(reply, admitted, errNeverAdmitted)
 	return ToolReceipt{Result: result}, err
 }
 
-// retained reads how a command Tool ended from its receipt, or nil while that
-// is unknown. cause explains a command that never took effect.
-func (s *toolServer) retained(ctx context.Context, served Tool, request ReceiptRequest, cause error) (*ToolResult, error) {
-	request.Method = served.receipt.method
-	receipt, admitted, err := s.read(ctx, request)
-	if errors.Is(err, frame.ErrConflict) {
-		// The identity belongs to another command, so this one was never admitted.
-		admitted, err = false, nil
-	}
-	if err != nil || admitted && !receipt.HasReply() {
-		return nil, err
+// ended is how a command Tool ended, or nil for one that was interrupted.
+// cause explains a command that never took effect.
+func (t Tool) ended(reply jsontext.Value, admitted bool, cause error) (*ToolResult, error) {
+	if admitted && len(reply) == 0 {
+		return nil, nil
 	}
 	var result tool.Result
-	err = endedFailure(cause)
+	err := endedFailure(cause)
 	if admitted {
-		result, err = served.receipt.decode(receipt.Reply)
+		result, err = t.receipt.decode(reply)
 		if err == nil {
-			err = served.binding.Contract().ValidateResult(result)
+			err = t.binding.Contract().ValidateResult(result)
 		}
 	}
 	outcome, err := servedResult(result, ToolFailure(tool.EffectUnsafe, err))
@@ -222,44 +214,6 @@ func servedResult(result tool.Result, err error) (ToolResult, error) {
 		return ToolResult{Output: failure.Output(), FailureKind: failure.Kind()}, nil
 	}
 	return ToolResult{Output: result.Output}, err
-}
-
-// attempts are the commands still running in this process. Frame answers a
-// canceled caller before the command has ended.
-type attempts struct {
-	mu      sync.Mutex
-	running map[string]chan struct{}
-}
-
-func (a *attempts) begin(id string) (end func(), err error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if _, active := a.running[id]; active {
-		return nil, fmt.Errorf("%w: plugin: command %s is still running", frame.ErrOutcomeUnknown, id)
-	}
-	ended := make(chan struct{})
-	a.running[id] = ended
-	return func() {
-		a.mu.Lock()
-		delete(a.running, id)
-		a.mu.Unlock()
-		close(ended)
-	}, nil
-}
-
-func (a *attempts) wait(ctx context.Context, id string) error {
-	a.mu.Lock()
-	ended, active := a.running[id]
-	a.mu.Unlock()
-	if !active {
-		return nil
-	}
-	select {
-	case <-ended:
-		return nil
-	case <-ctx.Done():
-		return frame.ContextError(ctx)
-	}
 }
 
 // ToolCallCommandID derives the command identity Runtime gives a model Tool call.

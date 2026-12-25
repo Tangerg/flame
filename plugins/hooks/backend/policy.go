@@ -8,49 +8,33 @@ import (
 	"strings"
 	"time"
 
-	hookdata "github.com/Tangerg/flame/sdk/go/hook"
-	"github.com/samber/lo"
+	"github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 )
-
-type eventAdvice struct{ hookdata.CommandDecision }
 
 const blockExitCode = 2
 
-type commandRunner interface {
-	RunHookCommand(ctx context.Context, req commandRequest) commandResult
-}
+type eventAdvice struct{ hookprovider.Advice }
 
-type policyEvaluator struct {
-	commands commandRunner
-	onError  func(ctx context.Context, source string, err error)
-}
-
-func newPolicyEvaluator(commands commandRunner, onError func(ctx context.Context, source string, err error)) (*policyEvaluator, error) {
-	if lo.IsNil(commands) || onError == nil {
-		return nil, errors.New("hooks: command runner and diagnostic sink are required")
+// evaluate folds every matching rule into one advice.
+func evaluate(ctx context.Context, evaluation hookprovider.Evaluation) hookprovider.Advice {
+	run := runHookCommand
+	if evaluation.DeclarativeOnly {
+		run = refuseHookCommand
 	}
-	return &policyEvaluator{commands: commands, onError: onError}, nil
-}
-
-// An event whose input cannot be projected for a command may only be
-// decided by declarative rules.
-type declarativeOnly struct{}
-
-func (declarativeOnly) RunHookCommand(context.Context, commandRequest) commandResult {
-	return commandResult{Err: errors.New("hook command cannot run for a declarative-only event")}
-}
-
-func (r *policyEvaluator) Run(ctx context.Context, hooks []hookdata.Hook, in hookdata.Input) eventAdvice {
-	dec := eventAdvice{CommandDecision: hookdata.CommandDecision{Verdict: hookdata.CommandAllow}}
-	var commandInput hookdata.Input
+	in := evaluation.Input
+	advice := eventAdvice{hookprovider.Advice{
+		Decision: hook.CommandDecision{Verdict: hook.CommandAllow}, Diagnostics: []hookprovider.Diagnostic{},
+	}}
+	var commandInput hook.Input
 	var commandInputErr error
 	commandInputReady := false
-	for ordinal, h := range hooks {
-		if !matches(h, in) {
+	for _, rule := range evaluation.Rules {
+		if !matches(rule, in) {
 			continue
 		}
-		if h.Command == "" {
-			dec.Fold(hookdata.CommandAllow, "", strings.TrimSpace(h.Inject), "")
+		if rule.Command == "" {
+			advice.fold(hook.CommandAllow, "", strings.TrimSpace(rule.Inject), "")
 			continue
 		}
 		if !commandInputReady {
@@ -58,24 +42,26 @@ func (r *policyEvaluator) Run(ctx context.Context, hooks []hookdata.Hook, in hoo
 			commandInputReady = true
 		}
 		if commandInputErr != nil {
-			r.fail(ctx, h, commandInputErr, &dec)
+			advice.fail(rule, commandInputErr)
 			continue
 		}
-		r.runOne(ctx, ordinal, h, commandInput, &dec)
+		advice.take(rule, run(ctx, commandRequest{
+			Command: rule.Command, CWD: in.CWD, Input: commandInput,
+			Timeout: time.Duration(rule.EffectiveTimeoutMillis()) * time.Millisecond,
+		}))
 	}
-	return dec
+	return advice.Advice
 }
 
-func (r *policyEvaluator) runOne(ctx context.Context, ordinal int, h hookdata.Hook, in hookdata.Input, dec *eventAdvice) {
-	timeout := time.Duration(h.EffectiveTimeoutMillis()) * time.Millisecond
-	result := r.commands.RunHookCommand(ctx, commandRequest{
-		Ordinal: ordinal, Command: h.Command,
-		CWD:     in.CWD,
-		Input:   in,
-		Timeout: timeout,
-	})
+// An event whose input cannot be projected for a command may only be decided
+// by declarative rules.
+func refuseHookCommand(context.Context, commandRequest) commandResult {
+	return commandResult{Err: errors.New("hook command cannot run for a declarative-only event")}
+}
+
+func (a *eventAdvice) take(rule hook.Hook, result commandResult) {
 	if result.TimedOut {
-		r.fail(ctx, h, errors.Join(errors.New("hook timed out"), result.Err), dec)
+		a.fail(rule, errors.Join(errors.New("hook timed out"), result.Err))
 		return
 	}
 
@@ -87,29 +73,32 @@ func (r *policyEvaluator) runOne(ctx context.Context, ordinal int, h hookdata.Ho
 		if reason == "" {
 			reason = strings.TrimSpace(result.Stderr)
 		}
-		dec.Fold(hookdata.CommandDeny, reason, strings.TrimSpace(out.InjectContext), "")
+		a.fold(hook.CommandDeny, reason, strings.TrimSpace(out.InjectContext), "")
 	case result.Err == nil && result.ExitCode == 0:
 		// Exit 0 must carry a complete decoded decision. Treat a missing or
 		// future verdict as a broken hook instead of silently granting it.
 		if !out.Verdict.Valid() {
-			r.fail(ctx, h, errors.New("hook returned an invalid command verdict"), dec)
+			a.fail(rule, errors.New("hook returned an invalid command verdict"))
 			return
 		}
 		verdict := out.Verdict
 		reason := out.Reason
-		if verdict == hookdata.CommandDeny && reason == "" {
+		if verdict == hook.CommandDeny && reason == "" {
 			reason = strings.TrimSpace(result.Stderr)
 		}
-		dec.Fold(verdict, reason, strings.TrimSpace(out.InjectContext), strings.TrimSpace(out.RewriteArguments))
+		a.fold(verdict, reason, strings.TrimSpace(out.InjectContext), strings.TrimSpace(out.RewriteArguments))
 	default:
-		r.fail(ctx, h, hookError(result.ExitCode, result.Stderr, result.Err), dec)
+		a.fail(rule, hookError(result.ExitCode, result.Stderr, result.Err))
 	}
 }
 
-func (r *policyEvaluator) fail(ctx context.Context, rule hookdata.Hook, err error, dec *eventAdvice) {
-	r.onError(ctx, rule.Source, err)
-	if rule.FailurePolicy.Effective() == hookdata.FailureRequired {
-		dec.Fold(hookdata.CommandDeny, "Required hook did not return a valid decision: "+rule.Source, "", "")
+func (a *eventAdvice) fail(rule hook.Hook, err error) {
+	message := err.Error()
+	a.Diagnostics = append(a.Diagnostics, hookprovider.Diagnostic{
+		Source: rule.Source, Message: strings.ToValidUTF8(message[:min(len(message), maxHookCommandOutputBytes)], ""),
+	})
+	if rule.FailurePolicy.Effective() == hook.FailureRequired {
+		a.fold(hook.CommandDeny, "Required hook did not return a valid decision: "+rule.Source, "", "")
 	}
 }
 
@@ -123,15 +112,16 @@ func hookError(exit int, stderr string, runErr error) error {
 	return errors.New("hook exited with code " + strconv.Itoa(exit))
 }
 
-func (d *eventAdvice) Fold(verdict hookdata.CommandVerdict, reason, inject, rewrite string) {
+func (a *eventAdvice) fold(verdict hook.CommandVerdict, reason, inject, rewrite string) {
+	d := &a.Decision
 	switch {
-	case verdict == hookdata.CommandDeny && d.Verdict != hookdata.CommandDeny:
+	case verdict == hook.CommandDeny && d.Verdict != hook.CommandDeny:
 		// A denial is final, so a rewrite an earlier hook asked for no longer
 		// applies. Folding in a different order must not decide the call
 		// differently.
-		d.Verdict, d.Reason, d.RewriteArguments = hookdata.CommandDeny, reason, ""
-	case verdict == hookdata.CommandAsk && d.Verdict != hookdata.CommandDeny:
-		d.Verdict = hookdata.CommandAsk
+		d.Verdict, d.Reason, d.RewriteArguments = hook.CommandDeny, reason, ""
+	case verdict == hook.CommandAsk && d.Verdict != hook.CommandDeny:
+		d.Verdict = hook.CommandAsk
 		if d.Reason == "" {
 			d.Reason = reason
 		}
@@ -142,16 +132,16 @@ func (d *eventAdvice) Fold(verdict hookdata.CommandVerdict, reason, inject, rewr
 		}
 		d.InjectContext += inject
 	}
-	if rewrite != "" && d.RewriteArguments == "" && d.Verdict != hookdata.CommandDeny {
+	if rewrite != "" && d.RewriteArguments == "" && d.Verdict != hook.CommandDeny {
 		d.RewriteArguments = rewrite
 	}
 }
 
-func matches(h hookdata.Hook, in hookdata.Input) bool {
+func matches(h hook.Hook, in hook.Input) bool {
 	if h.Event != in.Event {
 		return false
 	}
-	if in.Event != hookdata.PreToolUse && in.Event != hookdata.PostToolUse {
+	if in.Event != hook.PreToolUse && in.Event != hook.PostToolUse {
 		return true
 	}
 	if h.Matcher == "" {

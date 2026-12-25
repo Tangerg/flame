@@ -807,7 +807,6 @@ func (RetentionStatus) wireEnumValues() []string {
 func (RetirementPrior) wireEnumValues() []string {
 	return []string{
 		string(PriorAbsent),
-		string(PriorPrepared),
 		string(PriorAlreadyRetired),
 	}
 }

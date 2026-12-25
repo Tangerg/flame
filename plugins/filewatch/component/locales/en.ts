@@ -57,4 +57,7 @@ export const en = {
   "run.canceled": "Canceled",
   "run.lost": "Lost",
   "run.deleted": "Deleted",
+  "run.refused": "Not started",
+  "rpcError.target_workspace": "The session works in another folder now.",
+  "rpcError.target_project": "The session belongs to another project now.",
 } as const;

@@ -2,7 +2,6 @@ package main
 
 import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -13,7 +12,7 @@ import (
 func main() { plugincontract.Publish(define) }
 
 func define() (*plugincontract.Capability, error) {
-	listMethod, err := frame.NewTypedMethod[wire.ListInput, wire.Page](frame.MethodConfig{Name: wire.List, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List schedule definitions and their latest accepted Runs, optionally for a Project."})
+	listMethod, err := frame.NewTypedMethod[wire.ListInput, wire.Page](frame.MethodConfig{Name: wire.List, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List schedules with their latest Run and the refusal of their newest firing, optionally for a Project."})
 	if err != nil {
 		return nil, err
 	}
@@ -21,7 +20,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	updateMethod, err := frame.NewTypedMethod[scheduling.UpdateCommand, schedule.Snapshot](frame.MethodConfig{Name: wire.Update, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Change one schedule using its inspected revision."})
+	updateMethod, err := frame.NewTypedMethod[wire.UpdateInput, schedule.Snapshot](frame.MethodConfig{Name: wire.Update, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Change one schedule using its inspected revision."})
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +28,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	runNowMethod, err := frame.NewTypedMethod[wire.ItemInput, schedule.RunReference](frame.MethodConfig{Name: wire.RunNow, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture and reconcile one manual Run through its original Runtime acceptance."})
+	runNowMethod, err := frame.NewTypedMethod[wire.ItemInput, schedule.RunReference](frame.MethodConfig{Name: wire.RunNow, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Start one Run of a schedule now."})
 	if err != nil {
 		return nil, err
 	}

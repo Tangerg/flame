@@ -16,23 +16,28 @@ func digestDocument(content []byte, exists bool) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func (s *Store) Preimage(ctx context.Context, proposal skills.Proposal) (string, error) {
+// Admit refuses a proposal that was not written against the current document.
+func (s *Store) Admit(ctx context.Context, proposal skills.Proposal) error {
 	if err := s.validatePublication(proposal); err != nil {
-		return "", err
+		return err
 	}
 	root, release, err := s.openLeasedRoot(ctx, "inspect publication target")
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer release()
 	content, exists, err := readSkill(root, s.activeDir(proposal.Name))
 	if err != nil {
-		return "", err
+		return err
 	}
-	if exists && !proposal.Revises {
-		return "", skills.ErrConflict
+	switch {
+	case digestDocument(content, exists) == proposal.Previous:
+		return nil
+	case proposal.Revises():
+		return skills.ErrProposalChanged
+	default:
+		return skills.ErrConflict
 	}
-	return digestDocument(content, exists), nil
 }
 
 func (s *Store) validatePublication(p skills.Proposal) error {

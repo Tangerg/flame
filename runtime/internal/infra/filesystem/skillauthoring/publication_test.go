@@ -35,7 +35,7 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 			}
 			proposal := skills.Proposal{
 				Scope: skills.ScopeRepository, Name: "revise", Description: "Read the deployment manifest.",
-				Instructions: "Read the current deployment manifest.", Origin: skills.ProposalOriginRequested, Revises: true,
+				Instructions: "Read the current deployment manifest.", Origin: skills.ProposalOriginRequested,
 			}
 			path := filepath.Join(library, proposal.Name, skillspec.SkillFile)
 			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -49,10 +49,10 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			previous := digestDocument(before, true)
-			permit := fmt.Sprintf("%x", sha256.Sum256([]byte("original publication")))
+			proposal.Previous = digestDocument(before, true)
+			review := fmt.Sprintf("%x", sha256.Sum256([]byte("original publication")))
 			journal := t.TempDir()
-			leavePreparedPublication(t, store, proposal, previous, permit, journal, test.place)
+			leavePreparedPublication(t, store, proposal, review, journal, test.place)
 			if test.alter != nil {
 				test.alter(t, path)
 			}
@@ -60,7 +60,7 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = store.Publish(ctx, proposal, previous, permit, journal, func(ctx context.Context, write func(context.Context) error) error {
+			err = store.Publish(ctx, proposal, review, journal, func(ctx context.Context, write func(context.Context) error) error {
 				return write(ctx)
 			})
 			if !errors.Is(err, test.want) {
@@ -83,7 +83,7 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 	}
 }
 
-func leavePreparedPublication(t *testing.T, store *Store, proposal skills.Proposal, previous, permit, journal string, place bool) {
+func leavePreparedPublication(t *testing.T, store *Store, proposal skills.Proposal, review, journal string, place bool) {
 	t.Helper()
 	root, release, err := store.openWritableRoot(t.Context(), "prepare review fixture")
 	if err != nil {
@@ -95,17 +95,13 @@ func leavePreparedPublication(t *testing.T, store *Store, proposal skills.Propos
 		t.Fatal(err)
 	}
 	defer private.Close()
-	p := publication{store: store, root: root, proposal: proposal, previous: previous, permit: permit}
-	binding, err := p.binding()
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := publication{store: store, root: root, proposal: proposal, review: review}
 	proof, err := p.prepare(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt := publicationReceipt{root: private, permit: permit}
-	if err := receipt.save(publicationRecord{Binding: binding, State: publicationPrepared, Proof: &proof}); err != nil {
+	receipt := publicationReceipt{root: private, review: review}
+	if err := receipt.save(publicationRecord{Binding: p.binding(), State: publicationPrepared, Proof: &proof}); err != nil {
 		t.Fatal(err)
 	}
 	if place {

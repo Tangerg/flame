@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -59,19 +60,23 @@ func (c *ExternalConnector) resumeAuthorizationStart(ctx context.Context, pendin
 
 func (c *ExternalConnector) settleAuthorizationStart(ctx context.Context, u *connectorUse, pending mcpapp.PendingAuthorizationStart, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
 	intent := pending.Intent
-	operationMethod := c.methods.Start
+	command, err := bindConnectorCommand(u, intent.Connector, intent.Invocation, c.methods.Start)
+	if err != nil {
+		return nil, errors.Join(operation.ErrOutcomePending, err)
+	}
+	send := command.Call
 	if intent.Start.Epoch != u.epoch {
-		operationMethod = c.methods.RetireStart
+		// The connection that would have carried this sign-in is gone.
+		send = command.End
 	}
-	ctx, method, err := bindConnectorCommand(ctx, u, intent.Connector, intent.Invocation, operationMethod)
-	if err != nil {
-		return nil, errors.Join(operation.ErrOutcomePending, err)
+	decision, refusal := send(ctx, intent.Start)
+	if refusal != nil && !backend.Stated(refusal) {
+		return nil, errors.Join(operation.ErrOutcomePending, refusal)
 	}
-	decision, err := method.Call(ctx, intent.Start)
-	if err != nil {
-		return nil, errors.Join(operation.ErrOutcomePending, err)
+	if refusal != nil && intent.Start.Epoch != u.epoch {
+		refusal = mcpapp.ErrAuthorizationStartRetired
 	}
-	settlement, err := c.authorizationStartSettlement(ctx, u, intent, decision, replay)
+	settlement, err := c.authorizationStartSettlement(ctx, u, intent, decision, refusal, replay)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
@@ -93,7 +98,7 @@ func (c *ExternalConnector) settleAuthorizationStart(ctx context.Context, u *con
 	return settlement, nil
 }
 
-func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u *connectorUse, intent mcpapp.AuthorizationIntent, decision wire.StartDecision, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
+func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u *connectorUse, intent mcpapp.AuthorizationIntent, decision wire.StartDecision, refusal error, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
 	name, err := mcpserver.ParseServerName(intent.Start.Name)
 	if err != nil {
 		return nil, err
@@ -103,16 +108,16 @@ func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u 
 		return nil, err
 	}
 	created, started := decision.StartTime()
-	settlement := &mcpapp.AuthorizationStartSettlement{Attempt: mcpapp.AuthorizationAttempt{Server: server, CreatedAt: created, Status: mcpapp.AuthorizationAttemptPending}}
+	settlement := &mcpapp.AuthorizationStartSettlement{Refusal: refusal, Attempt: mcpapp.AuthorizationAttempt{Server: server, CreatedAt: created, Status: mcpapp.AuthorizationAttemptPending}}
 	switch {
+	case refusal != nil:
 	case decision == wire.StartUnavailable:
 		settlement.Refusal = mcpapp.ErrUnknownServer
-	case decision == wire.StartRetired:
-		settlement.Refusal = mcpapp.ErrAuthorizationStartRetired
 	case decision.Active() != "":
 		id, err := mcpapp.ParseAuthorizationAttemptID(decision.Active())
 		if err != nil {
-			return nil, err
+			settlement.Refusal = errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
+			break
 		}
 		settlement.Refusal = mcpapp.AuthorizationConflict{ID: id}
 	case started:
@@ -121,7 +126,7 @@ func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u 
 			return nil, err
 		}
 	default:
-		return nil, mcpapp.ErrInvalidServerConfiguration
+		settlement.Refusal = mcpapp.ErrInvalidServerConfiguration
 	}
 	if settlement.Refusal != nil || intent.Start.Epoch != u.epoch {
 		return settlement, nil

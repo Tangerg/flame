@@ -97,6 +97,15 @@ func (t Trigger) Draft() Draft {
 	return draft
 }
 
+// Affected returns the watched paths that the changed files belong to.
+func (t Trigger) Affected(changed []string) []string {
+	return slices.DeleteFunc(slices.Clone(t.draft.Paths), func(path string) bool {
+		return !slices.ContainsFunc(changed, func(name string) bool {
+			return name == path || path == "." || strings.HasPrefix(name, path+"/")
+		})
+	})
+}
+
 type Snapshot struct {
 	Revision int64  `json:"revision" jsonschema:"minimum=1"`
 	Trigger  *Draft `json:"trigger,omitzero"`

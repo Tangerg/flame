@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -105,15 +107,31 @@ func (f *callingRuntime) respond(ctx context.Context, request *chat.Request) (*c
 }
 
 // installTool makes the model call a Tool of an installed backend.
-func (f *callingRuntime) installTool(served pluginsdk.Tool, read pluginsdk.ReceiptReader) {
+func (f *callingRuntime) installTool(served pluginsdk.Tool, receipts pluginsdk.ReceiptStore) {
 	f.t.Helper()
 	const name = "fixture"
 	source := poMCPPackage(f.t, echoPackage(f.t, serveTestBackend(f.t, backend.Unit{Name: name, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
-		return backend.Prepared{ToolSummary: "Fixture tools.", Tools: []pluginsdk.Tool{served}, Receipts: read}, nil
+		return backend.Prepared{ToolSummary: "Fixture tools.", Tools: []pluginsdk.Tool{served}, Receipts: receipts}, nil
 	}})))
 	authorPluginPackage(f.t, source)
 	f.closeFirst()
 	f.callServer(installedServerKey(poMCPActivate(f.poMCPRuntime, source).ID, name))
+}
+
+type memoryReceipts struct{ replies sync.Map }
+
+func (r *memoryReceipts) Read(_ context.Context, request pluginsdk.ReceiptRequest) (jsontext.Value, bool, error) {
+	reply, found := r.replies.Load(string(request.ID))
+	if !found {
+		return nil, false, nil
+	}
+	return reply.(framevalue.JSON).Bytes(), true, nil
+}
+
+func (r *memoryReceipts) Refuse(_ context.Context, command frame.Invocation, refusal *frame.Refusal) error {
+	reply, err := pluginsdk.EncodeReply(struct{}{}, refusal)
+	r.replies.LoadOrStore(command.CommandID(), reply.JSON())
+	return err
 }
 
 // connectServer makes the model call a Tool of an external MCP server.
@@ -264,10 +282,15 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 		{
 			name: "stop during a hook", calls: []chat.ToolCall{write},
 			arrange: func(_ *testing.T, f *callingRuntime) {
-				hooks(f, `{"hooks":[{"event":"PreToolUse","command":"printf reached > hook; sleep 60"}]}`)
+				hooks(f, `{"hooks":[{"event":"PreToolUse","failurePolicy":"required","command":"sh -c 'echo $$ > hook-command; printf reached > hook; exec sleep 60' & wait"}]}`)
 			},
 			hold:  func(_ *testing.T, f *callingRuntime) func() { return f.reached("hook") },
-			state: protocol.ItemCanceled, problem: protocol.ProblemToolCanceled, evidence: "the call was stopped before it ran", after: neverWritten,
+			state: protocol.ItemCanceled, problem: protocol.ProblemToolCanceled, evidence: "the call was stopped before it ran",
+			after: func(t *testing.T, f *callingRuntime) {
+				neverWritten(t, f)
+				wait := lifecycleWaitBudget(t)
+				assertPluginExited(t, waitPluginPID(t, filepath.Join(f.workspace(), "hook-command"), 0, wait), time.Now().Add(wait))
+			},
 		},
 		{
 			name: "stop during an automatic review", mode: approval.ModeAuto, calls: []chat.ToolCall{write},
@@ -355,26 +378,20 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			name: "installed command that ends after the stop",
 			hold: func(t *testing.T, f *callingRuntime) func() {
 				entered := make(chan struct{})
-				var retained sync.Map
+				var retained memoryReceipts
 				f.installTool(testsupport.Must(pluginsdk.NewCommandTool(fixtureTool, pluginsdk.ToolCommand[valueInput, string]{
 					Method: "fixture/record.v1",
 					Execute: func(ctx context.Context, command frame.Invocation, input valueInput) (string, error) {
 						close(entered)
 						<-ctx.Done()
-						reply, err := pluginsdk.EncodeReply("recorded "+input.Value, nil, nil)
+						reply, err := pluginsdk.EncodeReply("recorded "+input.Value, nil)
 						if err != nil {
 							return "", err
 						}
-						retained.Store(command.CommandID(), reply.JSON())
+						retained.replies.Store(command.CommandID(), reply.JSON())
 						return reply.Decode()
 					},
-				})), func(_ context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, bool, error) {
-					reply, found := retained.Load(string(request.ID))
-					if !found {
-						return pluginsdk.Receipt{}, false, nil
-					}
-					return pluginsdk.Receipt{Reply: reply.(framevalue.JSON).Bytes()}, true, nil
-				})
+				})), &retained)
 				return func() { waitForSignal(t, entered, "the installed command") }
 			},
 			state: protocol.ItemSettled, evidence: "recorded review",

@@ -77,8 +77,11 @@ func (u *hookUse) Evaluate(ctx context.Context, request hookprovider.Evaluation)
 		}
 	}
 	calling = operation.Bind(calling, "hooks.evaluate", operation.Identity(calling)+":"+string(request.Input.Event))
-	reply, err := invokeResolvedCommand[hookprovider.Evaluation, hookprovider.Advice](calling, u.calls, method.Method().Name(), request, hookprovider.Advice.Validate, func(context.Context) (plugins.ContributionBinding, error) { return u.binding, nil })
-	return reply.value, err
+	advice, err := invokeResolvedCommand(calling, u.calls, method, request, boundTo(u.binding))
+	if err != nil {
+		return hookprovider.Advice{}, err
+	}
+	return advice, advice.Validate()
 }
 
 func (u *hookUse) Close() error { return u.session.Close() }

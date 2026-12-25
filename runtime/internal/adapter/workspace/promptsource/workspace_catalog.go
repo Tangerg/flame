@@ -11,28 +11,28 @@ import (
 )
 
 type Skills struct {
-	userDir  string
-	packages SkillSources
+	userDir string
+	sources SkillSources
 }
 
-func NewSkills(userDir string, packages SkillSources) (Skills, error) {
-	if err := packages.Validate(); err != nil {
+func NewSkills(userDir string, sources SkillSources) (Skills, error) {
+	if err := sources.Validate(); err != nil {
 		return Skills{}, err
 	}
-	return Skills{userDir: userDir, packages: packages}, nil
+	return Skills{userDir: userDir, sources: sources}, nil
 }
 
 var _ workspaceapp.SkillCatalog = Skills{}
 
 func (w Skills) List(ctx context.Context, cwd string) (workspaceapp.SkillDiscovery, error) {
-	return listSkills(ctx, cwd, w.userDir, w.packages)
+	return listSkills(ctx, cwd, w.userDir, w.sources)
 }
 
 func (w Skills) Get(ctx context.Context, cwd, name string) (workspaceapp.SkillDetail, error) {
 	if err := domainskills.ValidateName(name); err != nil {
 		return workspaceapp.SkillDetail{}, err
 	}
-	selected, err := resolveSkills(ctx, cwd, w.userDir, w.packages, nil)
+	selected, err := resolveSkills(ctx, cwd, w.userDir, w.sources, nil)
 	if err != nil {
 		return workspaceapp.SkillDetail{}, err
 	}

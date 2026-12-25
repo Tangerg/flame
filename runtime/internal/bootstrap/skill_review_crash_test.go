@@ -13,11 +13,9 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	skillspec "github.com/Tangerg/scope/skills"
 	modernsqlite "modernc.org/sqlite"
@@ -28,7 +26,6 @@ const (
 	skillReviewCrashRunner = "FLAME_TEST_SKILL_REVIEW_RUNNER"
 	skillReviewCrashMethod = "FLAME_TEST_SKILL_REVIEW_METHOD"
 	skillReviewConflict    = "FLAME_TEST_SKILL_REVIEW_CONFLICT"
-	skillReviewConfirmCut  = "FLAME_TEST_SKILL_REVIEW_CONFIRM_CUT"
 	skillReviewCrashKey    = "finish-original-review"
 	skillReviewFixtureName = "review-fixture"
 	skillReviewFixtureFile = "original-review.json"
@@ -68,19 +65,10 @@ func TestSkillReviewCrashChild(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, skillReviewFixtureFile), encoded, 0600); err != nil {
 		t.Fatal(err)
 	}
-	cut := `BEFORE UPDATE OF payload ON idempotency_records
-		WHEN OLD.key = '` + skillReviewCrashKey + `' AND NEW.kind = 'response'
-		`
-	if os.Getenv(skillReviewConfirmCut) != "" {
-		confirm, err := skilllearning.ConfirmMethod()
-		if err != nil {
-			t.Fatal(err)
-		}
-		cut = `BEFORE UPDATE OF phase ON plugin_commands
-			WHEN json_extract(OLD.binding_json, '$.method') = '` + confirm.Method().Name() + `' AND NEW.phase = '` + string(plugin.CommandDispatched) + `'
-			`
-	}
-	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_review_acknowledgement `+cut+`BEGIN SELECT test_skill_review_crash(); END`)
+	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_review_acknowledgement
+		BEFORE UPDATE OF payload ON idempotency_records
+		WHEN OLD.key = '`+skillReviewCrashKey+`' AND NEW.kind = 'response'
+		BEGIN SELECT test_skill_review_crash(); END`)
 	decision := protocol.SkillDecision(os.Getenv(skillReviewCrashMethod))
 	result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(ref, decision), protocol.CommandOptions{IdempotencyKey: skillReviewCrashKey})
 	t.Fatalf("public review receipt was not reached: %v", result.Failure)
@@ -88,13 +76,11 @@ func TestSkillReviewCrashChild(t *testing.T) {
 
 func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 	for _, test := range []struct {
-		name               string
-		method             protocol.SkillDecision
-		conflict           bool
-		beforeConfirmation bool
+		name     string
+		method   protocol.SkillDecision
+		conflict bool
 	}{
 		{name: "approved", method: protocol.SkillApprove},
-		{name: "prepared confirmation", method: protocol.SkillApprove, beforeConfirmation: true},
 		{name: "refused publication", method: protocol.SkillApprove, conflict: true},
 		{name: "rejected", method: protocol.SkillReject},
 	} {
@@ -105,9 +91,6 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 				skillReviewCrashRunner + "=" + runnerDir, skillReviewCrashMethod + "=" + string(test.method)}
 			if test.conflict {
 				env = append(env, skillReviewConflict+"=1")
-			}
-			if test.beforeConfirmation {
-				env = append(env, skillReviewConfirmCut+"=1")
 			}
 			requireCrash(t, "TestSkillReviewCrashChild", env...)
 			questionCrashDatabase(t, home, "DROP TRIGGER interrupt_skill_review_acknowledgement")
@@ -139,7 +122,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			}
 			history := r.must(delivery.SkillsProposalsList, decided, "").(*protocol.Page[protocol.SkillProposal]).Data
 			if len(history) != 1 || history[0].ID != original.ID || history[0].Status != decided.Status || history[0].Digest != original.Digest {
-				t.Fatalf("decision lost before confirmation: %+v", history)
+				t.Fatalf("the crash lost the decision: %+v", history)
 			}
 			path := filepath.Join(cfg.skillsUserDir, original.Name, skillspec.SkillFile)
 			if test.conflict {
@@ -185,11 +168,6 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 				}()
 			}
 			r.must(delivery.SkillsReview, reviewSkill(original, test.method), skillReviewCrashKey)
-			if test.beforeConfirmation {
-				if items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data; len(items) != 0 {
-					t.Fatalf("the resumed confirmation did not close the proposal: %+v", items)
-				}
-			}
 		})
 	}
 }

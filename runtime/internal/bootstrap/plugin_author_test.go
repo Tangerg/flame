@@ -170,11 +170,10 @@ func testPackage(t *testing.T, name string, fields map[string]any) map[string]st
 }
 
 type fixtureBackend struct {
-	ReceiptDatabase string   `json:"receiptDatabase,omitzero"`
-	ID              string   `json:"id"`
-	Runtime         string   `json:"runtime"`
-	Entry           string   `json:"entry"`
-	Args            []string `json:"args"`
+	ID      string   `json:"id"`
+	Runtime string   `json:"runtime"`
+	Entry   string   `json:"entry"`
+	Args    []string `json:"args"`
 }
 
 func fixtureBackends(t *testing.T, declaration map[string]jsontext.Value) []fixtureBackend {
@@ -206,11 +205,7 @@ func instrumentBackend(t *testing.T, source string, configure func(id, entry str
 		t.Fatalf("expected one native backend without arguments in %s", path)
 	}
 	original := backends[0]
-	instrumented := configure(original.ID, original.Entry)
-	if original.ReceiptDatabase != "" {
-		instrumented["receiptDatabase"] = original.ReceiptDatabase
-	}
-	declaration["managedBackends"], err = json.Marshal([]any{instrumented})
+	declaration["managedBackends"], err = json.Marshal([]any{configure(original.ID, original.Entry)})
 	if err != nil {
 		t.Fatal(err)
 	}

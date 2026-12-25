@@ -49,4 +49,7 @@ export const zh = {
   "run.canceled": "已取消",
   "run.lost": "无法恢复",
   "run.deleted": "已删除",
+  "run.refused": "没有开始",
+  "rpcError.target_workspace": "这个会话现在使用另一个文件夹。",
+  "rpcError.target_project": "这个会话现在属于另一个项目。",
 } as const;

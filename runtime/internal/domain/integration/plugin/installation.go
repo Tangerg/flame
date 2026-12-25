@@ -18,18 +18,17 @@ const Namespace = "io.github.tangerg.flame"
 const MaxInstallations = 128
 
 var (
-	ErrGrantRequired    = errors.New("plugin: required credential is not configured")
-	ErrDependencyInUse  = errors.New("plugin: required by an active installation")
-	ErrEffectUnresolved = errors.New("plugin: dispatched command remains unconfirmed")
-	ErrLocaleMissing    = errors.New("plugin: locale missing")
-	ErrAssetForbidden   = errors.New("plugin: resource does not belong to component")
-	ErrInvalid          = errors.New("plugin: invalid installation")
-	ErrDisabled         = errors.New("plugin: installation is disabled")
-	ErrVersionConflict  = errors.New("plugin: installation version changed")
-	ErrStale            = errors.New("plugin: stale release")
-	ErrInUse            = errors.New("plugin: release is in use")
-	ErrNotFound         = errors.New("plugin: installation not found")
-	ErrUnavailable      = errors.New("plugin: release is unavailable")
+	ErrGrantRequired   = errors.New("plugin: required credential is not configured")
+	ErrDependencyInUse = errors.New("plugin: required by an active installation")
+	ErrLocaleMissing   = errors.New("plugin: locale missing")
+	ErrAssetForbidden  = errors.New("plugin: resource does not belong to component")
+	ErrInvalid         = errors.New("plugin: invalid installation")
+	ErrDisabled        = errors.New("plugin: installation is disabled")
+	ErrVersionConflict = errors.New("plugin: installation version changed")
+	ErrStale           = errors.New("plugin: stale release")
+	ErrInUse           = errors.New("plugin: release is in use")
+	ErrNotFound        = errors.New("plugin: installation not found")
+	ErrUnavailable     = errors.New("plugin: release is unavailable")
 )
 
 type Record struct {

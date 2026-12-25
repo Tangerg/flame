@@ -71,27 +71,6 @@
       "name": "flame.schedules/create.v2",
       "output": {
         "$defs": {
-          "AcceptedRun": {
-            "additionalProperties": false,
-            "properties": {
-              "firedAt": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "runId": {
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "sessionId",
-              "runId",
-              "firedAt"
-            ],
-            "type": "object"
-          },
           "Selection": {
             "$ref": "#/$defs/selectionJSON_string"
           },
@@ -134,9 +113,6 @@
           },
           "instructions": {
             "type": "string"
-          },
-          "latestRun": {
-            "$ref": "#/$defs/AcceptedRun"
           },
           "modelSelection": {
             "$ref": "#/$defs/Selection"
@@ -225,7 +201,7 @@
       "target": "installation"
     },
     {
-      "description": "List schedule definitions and their latest accepted Runs, optionally for a Project.",
+      "description": "List schedules with their latest Run and the refusal of their newest firing, optionally for a Project.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -251,54 +227,7 @@
       "name": "flame.schedules/list.v2",
       "output": {
         "$defs": {
-          "AcceptedRun": {
-            "additionalProperties": false,
-            "properties": {
-              "firedAt": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "runId": {
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "sessionId",
-              "runId",
-              "firedAt"
-            ],
-            "type": "object"
-          },
-          "Selection": {
-            "$ref": "#/$defs/selectionJSON_string"
-          },
-          "Snapshot": {
-            "$ref": "#/$defs/snapshotProjection"
-          },
-          "selectionJSON_string": {
-            "additionalProperties": false,
-            "properties": {
-              "model": {
-                "type": "string"
-              },
-              "provider": {
-                "type": "string"
-              },
-              "reasoningEffort": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "model",
-              "provider",
-              "reasoningEffort"
-            ],
-            "type": "object"
-          },
-          "snapshotProjection": {
+          "Listing": {
             "additionalProperties": false,
             "properties": {
               "createdAt": {
@@ -317,8 +246,11 @@
               "instructions": {
                 "type": "string"
               },
+              "latestRefusal": {
+                "$ref": "#/$defs/RefusedRun"
+              },
               "latestRun": {
-                "$ref": "#/$defs/AcceptedRun"
+                "$ref": "#/$defs/StartedRun"
               },
               "modelSelection": {
                 "$ref": "#/$defs/Selection"
@@ -357,6 +289,71 @@
               "revision"
             ],
             "type": "object"
+          },
+          "RefusedRun": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "firedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "firedAt"
+            ],
+            "type": "object"
+          },
+          "Selection": {
+            "$ref": "#/$defs/selectionJSON_string"
+          },
+          "StartedRun": {
+            "additionalProperties": false,
+            "properties": {
+              "firedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "runId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId",
+              "runId",
+              "firedAt"
+            ],
+            "type": "object"
+          },
+          "selectionJSON_string": {
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "reasoningEffort": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "model",
+              "provider",
+              "reasoningEffort"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -367,7 +364,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/$defs/Snapshot"
+              "$ref": "#/$defs/Listing"
             },
             "type": "array"
           }
@@ -381,7 +378,7 @@
       "target": "installation"
     },
     {
-      "description": "Capture and reconcile one manual Run through its original Runtime acceptance.",
+      "description": "Start one Run of a schedule now.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -496,27 +493,6 @@
       "name": "flame.schedules/update.v2",
       "output": {
         "$defs": {
-          "AcceptedRun": {
-            "additionalProperties": false,
-            "properties": {
-              "firedAt": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "runId": {
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "sessionId",
-              "runId",
-              "firedAt"
-            ],
-            "type": "object"
-          },
           "Selection": {
             "$ref": "#/$defs/selectionJSON_string"
           },
@@ -559,9 +535,6 @@
           },
           "instructions": {
             "type": "string"
-          },
-          "latestRun": {
-            "$ref": "#/$defs/AcceptedRun"
           },
           "modelSelection": {
             "$ref": "#/$defs/Selection"

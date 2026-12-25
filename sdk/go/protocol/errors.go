@@ -26,7 +26,8 @@ const (
 	ProblemToolFailed          = "tool_failed"
 	ProblemToolCanceled        = "tool_canceled"
 	ProblemChildRunCanceled    = "child_run_canceled"
-	ProblemOutcomeUnknown      = "outcome_unknown"
+	// An action ended, and nobody can tell anymore whether it took effect.
+	ProblemOutcomeUnknown = "outcome_unknown"
 )
 
 type ProblemKind string

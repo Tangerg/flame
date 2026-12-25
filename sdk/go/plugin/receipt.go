@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -49,19 +50,46 @@ func (r ReceiptRequest) Validate() error {
 	return nil
 }
 
-// Receipt carries the original EncodeReply envelope. Without a reply nobody has
-// learned how the command ended.
-type Receipt struct {
-	Reply jsontext.Value `json:"reply,omitzero"`
+func receiptOf(command frame.Invocation) ReceiptRequest {
+	return ReceiptRequest{ID: CommandID(command.CommandID()), Method: command.Member(), InputDigest: command.Input().Digest()}
 }
 
-func (r Receipt) HasReply() bool { return len(r.Reply) != 0 }
+// Receipt states how a command ended, in the envelope of EncodeReply.
+type Receipt struct {
+	Reply jsontext.Value `json:"reply"`
+}
 
-// ReceiptReader reads what the backend retains of a command. It reports false
-// for a command the backend never admitted.
-type ReceiptReader func(context.Context, ReceiptRequest) (receipt Receipt, admitted bool, err error)
+// ReceiptStore keeps how the commands of one backend ended.
+type ReceiptStore interface {
+	// Read returns the reply of a command. It reports admitted as false for a
+	// command the backend never admitted. The reply is empty while an admitted
+	// command has no end.
+	Read(ctx context.Context, request ReceiptRequest) (reply jsontext.Value, admitted bool, err error)
+	// Refuse keeps the refusal of a command that the backend did not admit. An
+	// admitted command keeps its own end.
+	Refuse(ctx context.Context, command frame.Invocation, refusal *frame.Refusal) error
+}
 
-var receiptMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReceiptRequest, Receipt], frame.MethodConfig{Name: "get", Kind: frame.Query, Description: "Read the retained reply of a command whose answer was lost."})
+var (
+	errNeverAdmitted = errors.New("the command ended before it took effect")
+	errInterrupted   = &Unconfirmed{Message: "the command was interrupted and may have taken effect"}
+)
+
+// EndedReceipt states how a command ended that no longer runs, from what its
+// store retains.
+func EndedReceipt(reply jsontext.Value, admitted bool) (Receipt, error) {
+	if len(reply) != 0 {
+		return Receipt{Reply: reply}, nil
+	}
+	var end error = errInterrupted
+	if !admitted {
+		end = errNeverAdmitted
+	}
+	ended, err := EncodeReply(struct{}{}, end)
+	return Receipt{Reply: ended.JSON().Bytes()}, err
+}
+
+var receiptMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ReceiptRequest, Receipt], frame.MethodConfig{Name: "get", Kind: frame.Query, Description: "Read how a command ended whose answer was lost."})
 
 func ReceiptMethod() (frame.TypedMethod[ReceiptRequest, Receipt], error) { return receiptMethod() }
 
@@ -75,11 +103,14 @@ var receiptsCapability = sync.OnceValues(func() (frame.Capability, error) {
 	return frame.NewCapability(ReceiptsReference, method.Method())
 })
 
-// InvalidInputCode refuses input the contract schema admits but the owner rejects.
-const InvalidInputCode = "invalid_input"
+const (
+	// InvalidInputCode refuses input the contract schema admits but the owner rejects.
+	InvalidInputCode = "invalid_input"
+	// FailedCode ends a command that failed for a reason its owner does not classify.
+	FailedCode = "failed"
+)
 
-// Classifier names the business refusals of one owner. Every unclassified
-// failure leaves the outcome unknown.
+// Classifier names the business refusals of one owner.
 type Classifier func(err error) (code string, refused bool)
 
 func Refuse(err error, classify Classifier) error {
@@ -104,9 +135,17 @@ func Refuse(err error, classify Classifier) error {
 	return refusal
 }
 
-// Unconfirmed ends a command whose owner was answered without learning whether
-// the command took effect. A typed caller keeps an unknown outcome, while the
-// model reads the message and decides what to check.
+// Failed ends a command that had no effect.
+func Failed(err error) *frame.Refusal {
+	if refusal, refused := frame.RefusalOf(err); refused {
+		return refusal
+	}
+	return &frame.Refusal{Code: FailedCode, Message: strings.ToValidUTF8(err.Error(), "\uFFFD")}
+}
+
+// Unconfirmed ends a command whose owner cannot learn whether it took effect. A
+// typed caller keeps an unknown outcome, while the model reads the message and
+// decides what to check.
 type Unconfirmed struct {
 	Message string `json:"message"`
 }
@@ -132,31 +171,35 @@ func (r EncodedReply[T]) JSON() framevalue.JSON { return r.document }
 
 func (r EncodedReply[T]) Decode() (T, error) { return DecodeReply[T](r.document.Bytes()) }
 
-// EncodeReply retains how a command ended. Any failure other than a refusal or
-// an Unconfirmed names no end, so it is returned instead of retained.
-func EncodeReply[T any](value T, err error, classify Classifier) (EncodedReply[T], error) {
-	envelope := replyEnvelope[*T]{Value: &value}
-	if unconfirmed, ended := errors.AsType[*Unconfirmed](err); ended {
-		envelope = replyEnvelope[*T]{Unconfirmed: unconfirmed}
-	} else if err != nil {
-		refusal, refused := frame.RefusalOf(Refuse(err, classify))
-		if !refused {
-			return EncodedReply[T]{}, err
-		}
-		envelope = replyEnvelope[*T]{Failure: refusal}
-	}
-	document, err := framevalue.EncodeJSON(envelope)
+// EncodeReply retains how a command ended. An error that asserts
+// frame.ErrOutcomeUnknown leaves its effect unconfirmed, and any other error
+// ends it as failed.
+func EncodeReply[T any](value T, end error) (EncodedReply[T], error) {
+	document, err := framevalue.EncodeJSON(envelopeOf(&value, end))
 	if err != nil {
 		return EncodedReply[T]{}, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
 	reply := EncodedReply[T]{document: document}
 	// A custom codec may emit a value its own reader cannot recover.
-	if envelope.Value != nil {
+	if end == nil {
 		if _, err := reply.Decode(); err != nil {
 			return EncodedReply[T]{}, err
 		}
 	}
 	return reply, nil
+}
+
+func envelopeOf[T any](value *T, end error) replyEnvelope[*T] {
+	if end == nil {
+		return replyEnvelope[*T]{Value: value}
+	}
+	if unconfirmed, ended := errors.AsType[*Unconfirmed](end); ended {
+		return replyEnvelope[*T]{Unconfirmed: unconfirmed}
+	}
+	if errors.Is(end, frame.ErrOutcomeUnknown) {
+		return replyEnvelope[*T]{Unconfirmed: &Unconfirmed{Message: Failed(end).Message}}
+	}
+	return replyEnvelope[*T]{Failure: Failed(end)}
 }
 
 func DecodeReply[T any](data []byte) (T, error) {

@@ -1,4 +1,4 @@
-import { inspectCommand } from "./commandResult";
+import { inspectCommand, refused } from "./commandResult";
 import type {
   CommandDecision,
   InvocationTarget,
@@ -41,8 +41,9 @@ export function pluginError(error: unknown, binding: InvocationTarget) {
 export function pluginDecision(decision: CommandDecision, binding: InvocationTarget): PluginOutput {
   const { state, value, failure } = decision;
   if (state === "failed") {
-    if (failure?.code !== "plugin_refused" || failure.recovery !== "review" || value !== undefined)
-      mismatch("failure");
+    if (value !== undefined) mismatch("value");
+    if (failure?.code === "outcome_unknown") return refused(failure, decision.receipt);
+    if (failure?.code !== "plugin_refused" || failure.recovery !== "review") mismatch("failure");
     if (failure.plugin) throw pluginRefusal(failure.plugin, binding, decision.receipt);
     throw new OperationFailure(failure.code, failure.message, undefined, decision.receipt);
   }

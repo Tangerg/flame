@@ -2,16 +2,13 @@ package bootstrap
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -159,107 +156,14 @@ func TestScheduleManualCommandReplaysAcceptedRunAcrossDisableAndRestart(t *testi
 		t.Fatal("restart reopened an accepted Run")
 	}
 	page := readSchedulePage(r)
-	if len(page.Rows) != 1 || generatedInteger(t, page.Rows[0].Revision) != generatedInteger(t, saved.Revision)+1 {
-		t.Fatalf("acceptance replay advanced definition again=%+v", page.Rows)
+	if len(page.Rows) != 1 || page.Rows[0].Revision != saved.Revision || page.Rows[0].Title != saved.Title || page.Rows[0].Instructions != saved.Instructions {
+		t.Fatalf("running a schedule changed its definition: %+v", page.Rows)
 	}
-	if page.Rows[0].Title != saved.Title || page.Rows[0].Instructions != saved.Instructions {
-		t.Fatalf("restart altered the schedule: %+v", page.Rows[0])
+	if latest := page.Rows[0].LatestRun; latest == nil || latest.RunId != accepted.RunId || latest.SessionId != accepted.SessionId {
+		t.Fatalf("the schedule names another latest Run: %+v", latest)
 	}
 	list := r.selectedRequest("schedules", testsupport.SchedulesListV2Method, testsupport.SchedulesListV2Input{})
 	requirePrivateDataAfterUninstall(r, cfg, list, "schedules.db")
-}
-
-func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
-	source, evidence := probeFirstParty(t, "memory", messageFault{method: "flame.memory/add.v3", mode: "response"})
-	cfg := testRuntimeConfig(t)
-	r := poMCPOpen(t, cfg)
-	installed := poMCPActivate(r, source)
-	if len(installed.Details.Diagnostics) != 0 {
-		t.Fatalf("response-loss fixture admission=%+v", installed.Details.Diagnostics)
-	}
-	server := installedServerKey(installed.ID, "memory")
-	r.poMCPTools(&server, memoryToolsReady)
-	waitForChange := watchPluginData(r, installed.source("memory-provider"))
-	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "committed before transport loss"})
-	lost := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("lost"))
-	if lost.Failure == nil {
-		t.Fatal("withheld reply appeared successful")
-	}
-	if _, err := os.Stat(evidence); err != nil {
-		t.Fatalf("backend did not commit before response loss: %v", err)
-	}
-	waitForChange()
-	installed = stageCommandReplacement(t, r, installed, source)
-	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrEffectUnresolved)
-	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-memory"))
-	r = reopenPluginRuntime(t, r, &cfg)
-	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrEffectUnresolved)
-	pending := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("lost"))
-	if !errors.Is(pending.Failure, protocol.ErrDispatchUnconfirmed) {
-		t.Fatalf("disabled original command became a definite result: %v", pending.Failure)
-	}
-	for _, include := range []bool{false, true} {
-		query := protocol.GetCommandRequest{Key: fixtureCommandKey("lost"), IncludeResult: &include}
-		proof := r.must(delivery.CommandsGet, query, "").(*protocol.CommandLookup)
-		if proof.Outcome != protocol.DecisionDone || proof.Receipt == nil || proof.Receipt.Source == nil || proof.Receipt.Source.Release != installed.Selected.Digest ||
-			proof.Decision != nil || proof.Body == nil || (include && proof.Body.State != protocol.BodyRedacted) || (!include && proof.Body.State != protocol.BodyNotRequested) {
-			t.Fatalf("withdrawn owner did not attest its decision without disclosure: %+v", proof)
-		}
-	}
-	if r.installation(installed.ID).Enabled {
-		t.Fatal("receipt verification reactivated the withdrawn server")
-	}
-	if call := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("new-after-disable")); call.Failure == nil {
-		t.Fatal("withdrawn installation acquired dispatch authority")
-	}
-	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable-memory"))
-	r.poMCPTools(&server, memoryToolsReady)
-	replay := mustMemoryAdd(r, request, fixtureCommandKey("lost"))
-	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	if len(page.Rows) != 1 || generatedJSON(t, page.Rows[0]) != generatedJSON(t, replay) {
-		t.Fatalf("lost reply replay repeated the mutation=%+v", page.Rows)
-	}
-	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
-		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version,
-		Servers: map[string]bool{"memory": false},
-	}, "configure-after-receipt")
-}
-
-func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed *installedFixture, removalError error) {
-	t.Helper()
-	if len(installed.Details.Servers) == 0 {
-		t.Fatal("command fixture has no declared backend")
-	}
-	server := installed.Details.Servers[0].ID
-	unchanged := protocol.ConfigurePluginRequest{Servers: map[string]bool{server: !slices.Contains(installed.DisabledServers, server)}, ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version}
-	result := r.invoke(delivery.PluginsConfigure, unchanged, rand.Text())
-	if result.Failure != nil {
-		t.Fatalf("unchanged configuration replaced the retained binding: %v", result.Failure)
-	}
-
-	change := false
-	if slices.Contains(installed.DisabledServers, server) {
-		change = true
-	}
-	for _, action := range []struct {
-		method delivery.Name
-		input  any
-		want   error
-	}{
-		{delivery.PluginsUninstall, r.uninstall(installed.ID), removalError},
-		{delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version, Servers: map[string]bool{server: change}}, protocol.ErrPluginInUse},
-	} {
-		result := r.invoke(action.method, action.input, rand.Text())
-		if !errors.Is(result.Failure, action.want) {
-			t.Fatalf("unresolved command did not pin its installation for %s: %v, want %v", action.method, result.Failure, action.want)
-		}
-	}
-	if installed.Staged != nil {
-		result := r.invoke(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), rand.Text())
-		if !errors.Is(result.Failure, protocol.ErrReleaseUnavailable) {
-			t.Fatalf("unresolved command did not pin its release: %v", result.Failure)
-		}
-	}
 }
 
 func watchPluginData(r *poMCPRuntime, source protocol.Source) func() {
@@ -297,12 +201,11 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 	r.poMCPTools(server, scheduleToolsReady)
 	waitForChange := watchPluginData(r, installed.source("schedules-provider"))
 	request := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured schedule", Instructions: "inspect captured work", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath})
-	lost := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("lost-create"))
-	if lost.Failure == nil {
-		t.Fatal("withheld create reply appeared successful")
-	}
+	committed := readScheduleCreate(r, request, fixtureCommandKey("lost-create"))
 	waitForChange()
-	committed := withheldResult[testsupport.SchedulesCreateV2Output](t, evidence)
+	if withheld := withheldResult[testsupport.SchedulesCreateV2Output](t, evidence); withheld.Id != committed.Id {
+		t.Fatalf("the lost reply was replaced: %+v, want %+v", committed, withheld)
+	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable"))
@@ -314,16 +217,16 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 	}
 }
 
-func loseManualScheduleReply(r *poMCPRuntime, request protocol.CallPluginRequest, evidence string) testsupport.SchedulesRunNowV2Output {
+func readScheduleRunWithLostReply(r *poMCPRuntime, request protocol.CallPluginRequest, evidence string) testsupport.SchedulesRunNowV2Output {
 	t := r.t
 	t.Helper()
-	if lost := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("lost-manual")); lost.Failure == nil {
-		t.Fatal("withheld manual reply appeared successful")
+	accepted := *readScheduleRun(r, request, fixtureCommandKey("lost-manual"))
+	if withheld := withheldResult[testsupport.SchedulesRunNowV2Output](t, evidence); withheld != accepted {
+		t.Fatalf("the lost reply was replaced: %+v, want %+v", accepted, withheld)
 	}
-	accepted := withheldResult[testsupport.SchedulesRunNowV2Output](t, evidence)
 	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunId), "").(*protocol.RunDetail).Run
 	if run.SessionID != accepted.SessionId {
-		t.Fatalf("the withheld reply did not identify the admitted Run: %+v", run)
+		t.Fatalf("the reply did not identify the admitted Run: %+v", run)
 	}
 	return accepted
 }
@@ -337,7 +240,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	r.poMCPTools(server, scheduleToolsReady)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
-	accepted := loseManualScheduleReply(r, request, evidence)
+	accepted := readScheduleRunWithLostReply(r, request, evidence)
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunId)
 	r = reopenPluginRuntime(t, r, &cfg)
@@ -352,7 +255,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 		}
 	}
 	page := readSchedulePage(r)
-	if len(page.Rows) != 1 || generatedInteger(t, page.Rows[0].Revision) != generatedInteger(t, saved.Revision)+1 {
+	if len(page.Rows) != 1 || page.Rows[0].Revision != saved.Revision {
 		t.Fatalf("manual replay advanced definition: %+v", page.Rows)
 	}
 	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
@@ -370,11 +273,11 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	r.poMCPTools(&server, scheduleToolsReady)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
-	accepted := loseManualScheduleReply(r, request, evidence)
+	accepted := readScheduleRunWithLostReply(r, request, evidence)
 	r.must(delivery.MCPServersReconnect, r.serverTarget(server), fixtureCommandKey("reconnect"))
 	r.poMCPTools(&server, scheduleToolsReady)
 	title, instructions := "edited title", "edited instructions"
-	r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{Id: saved.Id, ExpectedRevision: generatedNumber(t, strconv.FormatUint(generatedInteger(t, saved.Revision)+1, 10)), Title: &title, Instructions: &instructions}), fixtureCommandKey("edit-after-capture"))
+	r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{Id: saved.Id, ExpectedRevision: saved.Revision, Title: &title, Instructions: &instructions}), fixtureCommandKey("edit-after-capture"))
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(&server, scheduleToolsReady)
 	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunId), "").(*protocol.RunDetail).Run
@@ -409,33 +312,5 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
 	if len(sessions.Data) != 1 {
 		t.Fatalf("startup recovery created extra Sessions: %+v", sessions.Data)
-	}
-}
-
-func TestScheduleRunNowMissingReceiptRetainsUncertaintyWithoutCreatingRun(t *testing.T) {
-	source, _ := probeFirstParty(t, "schedules", messageFault{method: testsupport.SchedulesRunNowV2Method, mode: "request"})
-	cfg := testRuntimeConfig(t)
-	r := poMCPOpen(t, cfg)
-	installed := poMCPActivate(r, source)
-	server := new(installedServerKey(installed.ID, "schedules"))
-	r.poMCPTools(server, scheduleToolsReady)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured", Instructions: "inspect", Cron: "0 0 1 1 *", TimeZone: "UTC"}), fixtureCommandKey("create"))
-	request := scheduleRunRequest(r, saved.Id)
-	options := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("missing-receipt")}
-	if outcome := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); outcome.Failure == nil {
-		t.Fatal("withheld manual request appeared successful")
-	}
-	r.must(delivery.MCPServersReconnect, r.serverTarget(*server), fixtureCommandKey("reconnect"))
-	r.poMCPTools(server, scheduleToolsReady)
-	if outcome := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(outcome.Failure, plugin.ErrCommandUnconfirmed) {
-		t.Fatalf("missing receipt became permission to dispatch: %v", outcome.Failure)
-	}
-	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
-	if len(sessions.Data) != 0 {
-		t.Fatal("receipt reconciliation originated a Run")
-	}
-	page := readSchedulePage(r)
-	if len(page.Rows) != 1 || page.Rows[0].Revision != saved.Revision {
-		t.Fatal("missing receipt advanced the definition")
 	}
 }

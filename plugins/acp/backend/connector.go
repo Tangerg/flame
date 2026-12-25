@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/pagination"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/google/uuid"
@@ -196,23 +197,28 @@ func validNativeID(value string) bool {
 	return value != "" && len(value) <= 256 && !strings.ContainsFunc(value, unicode.IsControl)
 }
 
-func (c *connector) list(ctx context.Context, in wire.ListRequest) (wire.NativeSessions, error) {
-	path, err := physicalWorkspace(in.CWD)
+func (c *connector) attach(ctx context.Context, agent, path string) (*agentLink, string, error) {
+	cwd, err := physicalWorkspace(path)
 	if err != nil {
-		return wire.NativeSessions{}, err
+		return nil, "", err
 	}
-	c.requests.Lock()
-	defer c.requests.Unlock()
-	target := agentTarget{agentID(in.AgentID), path}
+	target := agentTarget{agentID(agent), cwd}
 	program, err := c.program(target)
 	if err != nil {
-		return wire.NativeSessions{}, err
+		return nil, "", err
 	}
 	link, err := c.connect(ctx, target, program)
+	return link, cwd, err
+}
+
+func (c *connector) list(ctx context.Context, in wire.ListRequest) (wire.NativeSessions, error) {
+	c.requests.Lock()
+	defer c.requests.Unlock()
+	link, cwd, err := c.attach(ctx, in.AgentID, in.CWD)
 	if err != nil {
 		return wire.NativeSessions{}, err
 	}
-	return c.listConnected(ctx, link, path, in.Cursor)
+	return c.listConnected(ctx, link, cwd, in.Cursor)
 }
 
 func (c *connector) listConnected(ctx context.Context, link *agentLink, cwd, cursor string) (wire.NativeSessions, error) {
@@ -271,64 +277,56 @@ func (c *connector) listedOrigin(ctx context.Context, link *agentLink, cwd, nati
 	}
 }
 
-// acquisition is a session that an agent restored or created.
-type acquisition struct {
-	session nativeSession
-	// store and attach complete a session that is not registered yet.
-	store  func(context.Context) error
-	attach func()
-}
-
-func (c *connector) open(ctx context.Context, in wire.OpenRequest) (acquisition, error) {
+func (c *connector) open(ctx context.Context, in wire.OpenRequest) (nativeSession, error) {
 	var original nativeSession
 	var err error
 	target := agentTarget{agentID(in.AgentID), in.CWD}
 	native := in.NativeID
 	if in.ID != "" {
 		if in.CWD != "" || in.NativeID != "" || in.AgentID != "" {
-			return acquisition{}, refuse(sessionUnavailable, "reopen a stored session by its original ID")
+			return nativeSession{}, refuse(sessionUnavailable, "reopen a stored session by its original ID")
 		}
 		original, err = c.stored(ctx, in.ID)
 		if err != nil {
-			return acquisition{}, err
+			return nativeSession{}, err
 		}
 		target = agentTarget{original.AgentID, original.CWD}
 		native = original.NativeID
 	}
 	if !validNativeID(native) {
-		return acquisition{}, refuse(sessionUnavailable, "select an existing native session")
+		return nativeSession{}, refuse(sessionUnavailable, "select an existing native session")
 	}
 	target.cwd, err = physicalWorkspace(target.cwd)
 	if err != nil {
-		return acquisition{}, err
+		return nativeSession{}, err
 	}
 	if original.ID == "" {
 		original, err = c.findSession(ctx, sessionID(c.machine, target.agent, native))
 		if err != nil {
-			return acquisition{}, err
+			return nativeSession{}, err
 		}
 	}
 	program, err := c.program(target)
 	if err != nil {
-		return acquisition{}, err
+		return nativeSession{}, err
 	}
 	known := original.ID != ""
 	if known && (original.Machine != c.machine || original.CWD != target.cwd) {
-		return acquisition{}, refuse(sessionUnavailable, "the original native session belongs to a different workspace")
+		return nativeSession{}, refuse(sessionUnavailable, "the original native session belongs to a different workspace")
 	}
 	if known && original.authority != program.authority {
-		return acquisition{}, refuse(agentChanged, "the original native session belongs to a different program")
+		return nativeSession{}, refuse(agentChanged, "the original native session belongs to a different program")
 	}
 	link, err := c.connect(ctx, target, program)
 	if err != nil {
-		return acquisition{}, err
+		return nativeSession{}, err
 	}
 	if !known {
 		original = newSession(c.machine, native, target.cwd, link)
 		if link.capabilities.List {
 			listed, err := c.listedOrigin(ctx, link, target.cwd, native)
 			if err != nil {
-				return acquisition{}, err
+				return nativeSession{}, err
 			}
 			original.Title = listed.Title
 			if listed.UpdatedAt != nil {
@@ -336,8 +334,7 @@ func (c *connector) open(ctx context.Context, in wire.OpenRequest) (acquisition,
 			}
 		}
 	}
-	value, err := c.restore(ctx, link, original, known, in.Mode)
-	return acquisition{session: value}, err
+	return c.restore(ctx, link, original, known, in.Mode)
 }
 
 func (c *connector) restore(ctx context.Context, link *agentLink, original nativeSession, known bool, mode string) (nativeSession, error) {
@@ -505,48 +502,36 @@ func (c *connector) nativeBinding(connection *acp.ClientConn, native acp.Session
 	return nil
 }
 
-func (c *connector) create(ctx context.Context, in wire.CreateRequest) (acquisition, error) {
-	if err := checkPrompt(in.Text); err != nil {
-		return acquisition{}, err
-	}
-	cwd, err := physicalWorkspace(in.CWD)
-	if err != nil {
-		return acquisition{}, err
-	}
-	target := agentTarget{agentID(in.AgentID), cwd}
-	program, err := c.program(target)
-	if err != nil {
-		return acquisition{}, err
-	}
-	link, err := c.connect(ctx, target, program)
-	if err != nil {
-		return acquisition{}, err
-	}
-	handle, _, err := link.conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{}})
-	if err != nil {
-		return acquisition{}, cmp.Or(link.refusal(err), err)
-	}
-	return c.acceptCreation(ctx, link, handle, cwd, in.Text)
+// creation is a session that an agent created with its first message. Storing it
+// completes it, and attaching it then starts its turn.
+type creation struct {
+	session nativeSession
+	store   func(context.Context) error
+	attach  func()
 }
 
-func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle *acp.ClientSession, cwd, text string) (acquisition, error) {
+func (c *connector) create(ctx context.Context, link *agentLink, cwd, text string) (creation, error) {
+	handle, _, err := link.conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{}})
+	if err != nil {
+		return creation{}, cmp.Or(link.refusal(err), unusableCreation(err))
+	}
 	native := string(handle.ID())
 	if !validNativeID(native) {
-		return acquisition{}, errors.New("acp: creation acknowledgement omitted a native session ID")
+		return creation{}, unusableCreation(errors.New("the answer has no session ID"))
 	}
 	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	original, err := c.findSession(settle, sessionID(c.machine, link.program.ID, native))
 	if err != nil {
-		return acquisition{}, err
+		return creation{}, unusableCreation(err)
 	}
 	if original.ID != "" {
-		return acquisition{}, errors.New("acp: creation acknowledgement reused a known native session ID")
+		return creation{}, unusableCreation(errors.New("the answer names a session that already existed"))
 	}
 	value := newSession(c.machine, native, cwd, link)
 	bound := &attachedSession{id: value.ID, handle: handle}
 	first := c.begin(value, bound, uuid.NewString(), text)
-	return acquisition{
+	return creation{
 		session: first.session,
 		store: func(tx context.Context) error {
 			if err := c.registerSession(tx, first.session); err != nil {
@@ -561,4 +546,10 @@ func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle 
 			first.effect()
 		},
 	}, nil
+}
+
+// unusableCreation ends a request that the agent left without a usable answer,
+// because it may have created a session nevertheless.
+func unusableCreation(cause error) error {
+	return &pluginsdk.Unconfirmed{Message: "acp: the agent may have created a session without a usable answer: " + cause.Error()}
 }

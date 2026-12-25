@@ -72,7 +72,7 @@ func NewRunMaintenance(commands *CommandCalls, memory *Memory, skills *SkillLear
 					RunID: plan.RunID.String(), SessionID: plan.SessionID.String(), ToolCalls: work.ToolCalls, Compacted: work.Compacted,
 				}
 				call := maintenanceInvocation(ctx, method.Method().Name(), plan, source)
-				_, err := invokeResolvedCommand[runmaintenance.CompletedRun, struct{}](call, commands, method.Method().Name(), request, nil, func(context.Context) (plugins.ContributionBinding, error) { return source, nil })
+				_, err := invokeResolvedCommand(call, commands, method, request, boundTo(source))
 				return err
 			},
 			memory.contract.Identity(): memory.maintain,

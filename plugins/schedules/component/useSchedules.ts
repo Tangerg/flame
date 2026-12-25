@@ -139,7 +139,16 @@ export function useSchedules(
           ...current,
           items: saved
             ? current.items.some((item) => item.id === id)
-              ? current.items.map((item) => (item.id === id ? saved : item))
+              ? current.items.map((item) =>
+                  item.id === id
+                    ? // The answer states the definition, not what became of its runs.
+                      {
+                        ...saved,
+                        latestRun: item.latestRun,
+                        latestRefusal: item.latestRefusal,
+                      }
+                    : item,
+                )
               : [saved, ...current.items]
             : current.items.filter((item) => item.id !== id),
         },

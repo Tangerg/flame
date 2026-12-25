@@ -32,6 +32,7 @@ export const ko: Record<string, string> = {
   "run.starting": "시작하는 중…",
   "run.started": "스케줄 실행이 시작되었습니다.",
   "run.failed": "실행을 시작할 수 없습니다.",
+  "run.refused": "마지막 실행이 시작되지 않았습니다({{time}})",
   "fact.lastRun": "마지막 실행",
   edit: "“{{name}}” 편집",
   "edit.overtaken":

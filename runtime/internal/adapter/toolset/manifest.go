@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -16,16 +17,16 @@ import (
 )
 
 type Manifest struct {
-	Installations  []plugin.Dependency
-	Bindings       []plugin.Activation
-	Resources      []plugin.Dependency
-	Visible        []toolcontract.Tool
-	Deferred       []toolcontract.Tool
-	skillDiscovery string
-	scriptEngine   extension.ContributionSource
-	workflows      workflowOffers
-	discovery      *Discovery
-	close          func() error
+	Installations []plugin.Dependency
+	Bindings      []plugin.Activation
+	Resources     []plugin.Dependency
+	Visible       []toolcontract.Tool
+	Deferred      []toolcontract.Tool
+	skills        []skilllearning.Choice
+	scriptEngine  extension.ContributionSource
+	workflows     workflowOffers
+	discovery     *Discovery
+	close         func() error
 
 	codingWorkspaceTools bool
 	shellBackend         string
@@ -84,11 +85,10 @@ func (m Manifest) Close() error {
 }
 
 type manifestBuilder struct {
-	skillDiscovery promptsource.SkillCapture
+	skills         promptsource.SkillSelection
 	skillDirectory string
 	script         ScriptTool
 	workflows      workflowOffers
-	installations  []plugin.Dependency
 	visible        []toolcontract.Tool
 	deferred       []toolcontract.Tool
 	discovery      *Discovery
@@ -119,15 +119,11 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 	if m.err != nil {
 		return Manifest{}, m.err
 	}
-	installations := slices.Clone(m.installations)
+	installations := slices.Clone(m.skills.Packages)
 	var bindings []plugin.Activation
 	if m.script.Activation.Valid() {
 		bindings = append(bindings, m.script.Activation)
 		installations = append(installations, m.script.Activation.Dependencies()...)
-	}
-	if m.skillDiscovery.Activation.Valid() {
-		bindings = append(bindings, m.skillDiscovery.Activation)
-		installations = append(installations, m.skillDiscovery.Activation.Dependencies()...)
 	}
 	freeze := func(tools []toolcontract.Tool) ([]toolcontract.Tool, error) {
 		frozen := make([]toolcontract.Tool, len(tools))
@@ -157,16 +153,16 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 	}
 
 	return Manifest{
-		Installations:  plugin.CompactDependencies(installations),
-		Bindings:       bindings,
-		Resources:      plugin.CompactDependencies(m.installations),
-		Visible:        visible,
-		Deferred:       deferred,
-		skillDiscovery: m.skillDiscovery.Command,
-		scriptEngine:   m.script.Source,
-		workflows:      m.workflows,
-		discovery:      m.discovery,
-		close:          m.close,
+		Installations: plugin.CompactDependencies(installations),
+		Bindings:      bindings,
+		Resources:     m.skills.Packages,
+		Visible:       visible,
+		Deferred:      deferred,
+		skills:        m.skills.Choices,
+		scriptEngine:  m.script.Source,
+		workflows:     m.workflows,
+		discovery:     m.discovery,
+		close:         m.close,
 
 		codingWorkspaceTools: m.codingWorkspaceTools,
 		shellBackend:         m.shellBackend,

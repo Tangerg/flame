@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -29,22 +28,21 @@ func RepositorySkillDir(workspaceRoot string) string {
 	return filepath.Join(workspaceRoot, repositorySkillsSubdir)
 }
 
-func OverlaySkillSource(ctx context.Context, workspaceRoot, userDir string, packages SkillSources, decorateUser func(skillspec.ResourceSource) skillspec.ResourceSource, retained []plugin.Dependency) (skillspec.ResourceSource, []plugin.Dependency, error) {
+// OverlaySkillSource answers no source when the selection is empty. A restored
+// Run passes the selection it kept.
+func OverlaySkillSource(ctx context.Context, workspaceRoot, userDir string, sources SkillSources, decorateUser func(skillspec.ResourceSource) skillspec.ResourceSource, kept *SkillSelection) (skillspec.ResourceSource, SkillSelection, error) {
 	if decorateUser == nil {
-		return nil, nil, errors.New("skills: user source decorator is required")
+		return nil, SkillSelection{}, errors.New("skills: user source decorator is required")
 	}
-	selected, err := resolveSkills(ctx, workspaceRoot, userDir, packages, retained)
-	if err != nil {
-		return nil, nil, err
+	selected, err := resolveSkills(ctx, workspaceRoot, userDir, sources, kept)
+	if err != nil || len(selected.choices) == 0 {
+		return nil, SkillSelection{}, err
 	}
-	if selected == nil || len(selected.byName) == 0 {
-		return nil, nil, nil
-	}
-	return &runtimeSkillOverlay{selected: selected, decorateUser: decorateUser}, selected.dependencies(), nil
+	return &runtimeSkillOverlay{selected: selected, decorateUser: decorateUser}, selected.selection(), nil
 }
 
-func listSkills(ctx context.Context, workspaceRoot, userDir string, packages SkillSources) (workspaceapp.SkillDiscovery, error) {
-	selected, err := resolveSkills(ctx, workspaceRoot, userDir, packages, nil)
+func listSkills(ctx context.Context, workspaceRoot, userDir string, sources SkillSources) (workspaceapp.SkillDiscovery, error) {
+	selected, err := resolveSkills(ctx, workspaceRoot, userDir, sources, nil)
 	if err != nil {
 		return workspaceapp.SkillDiscovery{}, err
 	}
@@ -121,9 +119,6 @@ func (s *resolvedSkills) list(ctx context.Context) (workspaceapp.SkillDiscovery,
 		return workspaceapp.SkillDiscovery{}, err
 	}
 	out := workspaceapp.SkillDiscovery{Skills: []workspaceapp.SkillSummary{}, Diagnostics: []workspaceapp.SkillDiagnostic{}}
-	if s == nil {
-		return out, nil
-	}
 	for _, name := range s.names() {
 		detail, err := s.get(ctx, name)
 		if cancelErr := skillSourceContextError(ctx, skillSourceList); cancelErr != nil {

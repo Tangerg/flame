@@ -2,61 +2,60 @@ package pluginservices
 
 import (
 	"context"
-	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func feedbackSource(binding plugins.ContributionBinding) extension.AnnotationSource {
-	return extension.AnnotationSource{ContributionSource: binding.ContributionSource(), ContractReference: pluginsdk.FeedbackReference, ContractDigest: binding.Contract.Digest().String()}
+func feedbackSource(source plugin.ContributionSource) extension.AnnotationSource {
+	return extension.AnnotationSource{ContributionSource: source.Member(), ContractReference: source.Contract, ContractDigest: source.ContractDigest.String()}
 }
 
-func (c *CommandCalls) FeedbackSource(ctx context.Context) (extension.AnnotationSource, bool, error) {
+func (c *CommandCalls) feedbackProvider(ctx context.Context) (plugins.ContributionBinding, extension.AnnotationSource, bool, error) {
 	contract, err := pluginsdk.FeedbackContract()
 	if err != nil {
-		return extension.AnnotationSource{}, false, err
+		return plugins.ContributionBinding{}, extension.AnnotationSource{}, false, err
 	}
 	binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
 	if err != nil || !found {
-		return extension.AnnotationSource{}, false, err
+		return plugins.ContributionBinding{}, extension.AnnotationSource{}, false, err
 	}
-	return feedbackSource(binding), true, nil
+	return binding, feedbackSource(binding.Source(contract)), true, nil
+}
+
+func (c *CommandCalls) FeedbackSource(ctx context.Context) (extension.AnnotationSource, bool, error) {
+	_, source, found, err := c.feedbackProvider(ctx)
+	return source, found, err
 }
 
 func (c *CommandCalls) PrepareFeedback(ctx context.Context, expected extension.AnnotationSource, input extension.FeedbackDraft) (extension.AnnotationSource, framevalue.JSON, error) {
-	contract, err := pluginsdk.FeedbackContract()
-	if err != nil {
-		return extension.AnnotationSource{}, framevalue.JSON{}, err
-	}
+	var zero extension.AnnotationSource
 	method, err := pluginsdk.PrepareFeedbackMethod()
 	if err != nil {
-		return extension.AnnotationSource{}, framevalue.JSON{}, err
+		return zero, framevalue.JSON{}, err
 	}
-	reply, err := invokeResolvedCommand(ctx, c, method.Method().Name(), input, framevalue.JSON.Validate, func(ctx context.Context) (plugins.ContributionBinding, error) {
-		binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
-		if err != nil {
+	route, err := installationCommand(method.Method().Name(), input, func(ctx context.Context) (plugins.ContributionBinding, error) {
+		binding, source, found, err := c.feedbackProvider(ctx)
+		switch {
+		case err != nil:
 			return binding, err
-		}
-		if !found {
+		case !found:
 			return binding, plugin.ErrUnavailable
-		}
-		if feedbackSource(binding) != expected {
+		case source != expected:
 			return binding, plugin.ErrStale
 		}
 		return binding, nil
 	})
 	if err != nil {
-		if _, refused := frame.RefusalOf(err); refused {
-			err = errors.Join(plugin.ErrInvalid, err)
-		}
-		return extension.AnnotationSource{}, framevalue.JSON{}, err
+		return zero, framevalue.JSON{}, err
 	}
-	source := feedbackSource(reply.binding)
-	return source, reply.value, nil
+	record, payload, err := c.invokeCommand(ctx, route)
+	if err != nil {
+		return zero, framevalue.JSON{}, err
+	}
+	return feedbackSource(record.Source), payload, nil
 }

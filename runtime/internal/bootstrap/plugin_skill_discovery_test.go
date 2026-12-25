@@ -2,74 +2,72 @@ package bootstrap
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
-	"reflect"
+	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/sdk/go/skill"
-
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
-	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	"github.com/Tangerg/scope/core/chat"
+	skillspec "github.com/Tangerg/scope/skills"
 )
 
-func TestSkillDiscoveryRestoresOriginalReleaseAndRefusesForeignWorkspace(t *testing.T) {
-	cfg := testRuntimeConfig(t)
-	r := poMCPOpen(t, cfg)
-	source := filepath.Join(firstPartyPackages, "skills")
-	first := poMCPActivate(r, source)
-	waitCallContributorState(t, r, first.ID, protocol.MCPServerReady)
-	consumer := func() *pluginservices.SkillGovernance {
-		files, err := skillauthoring.NewUserStore(cfg.skillsUserDir, cfg.stores.SkillMoves(delivery.EncodeSkillMoveReceipt))
-		if err != nil {
-			t.Fatal(err)
-		}
-		publisher, err := workspaceadapter.NewSkillLibraries(files, t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
-		calls := r.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
-		service, err := pluginservices.NewSkillGovernance(calls, publisher)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return service
-	}
-	original := skilllearning.Candidates{Library: "original-project", Items: []skilllearning.Candidate{{Name: "verify", Scope: skill.User, Source: "user"}}}
-	capture := &promptsource.SkillCapture{}
-	result, err := consumer().Discover(t.Context(), original, capture)
-	if err != nil || capture.Command == "" || len(result.Entries) != 1 {
-		t.Fatalf("capture = %+v %+v %v", capture, result, err)
-	}
-	second := r.installAndInspect(source, fixtureCommandKey("install-other"))
-	r.must(delivery.PluginsSetEnablement, r.enablement(second.ID, true), fixtureCommandKey("enable-other"))
-	r.must(delivery.BindingsChoose, r.choose(skilllearning.Reference, second.ID, "skill-learning"), fixtureCommandKey("select-other"))
-	waitCallContributorState(t, r, second.ID, protocol.MCPServerReady)
-	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, first.ID, protocol.MCPServerReady)
-	withNewReader := original
-	withNewReader.Items = append(withNewReader.Items, skilllearning.Candidate{Name: "verify", Scope: skill.Repository, Source: "repository"})
-	restore := &promptsource.SkillCapture{Restore: true, Command: capture.Command}
-	got, err := consumer().Discover(t.Context(), withNewReader, restore)
-	if err != nil || !reflect.DeepEqual(got, result) || !restore.Activation.Equal(capture.Activation) {
-		t.Fatalf("restoration rebound discovery: %+v %v", got, err)
-	}
-	foreign := withNewReader
-	foreign.Library = "different-project"
-	if _, err = consumer().Discover(t.Context(), foreign, restore); !errors.Is(err, plugin.ErrStale) {
-		t.Fatalf("foreign workspace reused capture: %v", err)
-	}
-	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), fixtureCommandKey("retire-original"))
-	if _, err = consumer().Discover(t.Context(), withNewReader, restore); err == nil {
-		t.Fatal("replacement supplied an original capture")
-	}
-	fresh, err := consumer().Discover(t.Context(), withNewReader, nil)
-	if err != nil || len(fresh.Entries) != 1 || fresh.Entries[0].Source != "repository" {
-		t.Fatalf("new discovery did not go to selected provider: %+v %v", fresh, err)
+// A waiting Run goes on with the skills it started with, whatever became of
+// them and of the Skills plugin meanwhile.
+func TestWaitingRunKeepsTheSkillsItStartedWith(t *testing.T) {
+	const personal, project = "Follow the personal instructions.", "Follow the project instructions."
+	for _, test := range []struct {
+		name    string
+		deleted bool
+		state   protocol.ItemState
+		want    string
+	}{
+		{name: "another skill takes its name", state: protocol.ItemSettled, want: personal},
+		{name: "the skill is deleted", deleted: true, state: protocol.ItemFailed, want: "does not exist"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := openCallingRuntime(t, approval.ModeYolo,
+				chat.ToolCall{Name: string(builtin.AskUser), Arguments: `{"questions":[{"question":"Shall I go on?"}]}`},
+				chat.ToolCall{Name: string(builtin.LoadSkill), Arguments: `{"name":"verify"}`})
+			write := func(library, instructions string) {
+				t.Helper()
+				directory := filepath.Join(library, "verify")
+				document := "---\nname: verify\ndescription: Verify the change.\n---\n" + instructions + "\n"
+				if err := errors.Join(os.MkdirAll(directory, 0o700), os.WriteFile(filepath.Join(directory, skillspec.SkillFile), []byte(document), 0o600)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(f.cfg.skillsUserDir, personal)
+			installed := poMCPActivate(f.poMCPRuntime, filepath.Join(firstPartyPackages, "skills"))
+			waitCallContributorState(t, f.poMCPRuntime, installed.ID, protocol.MCPServerReady)
+			run := f.start()
+			awaitBoundary(t, run.events, "the question")
+			question := f.pendingRequest(run.id, protocol.RequestQuestion)
+
+			f.must(delivery.PluginsSetEnablement, f.enablement(installed.ID, false), fixtureCommandKey("disable-skills"))
+			if test.deleted {
+				if err := os.RemoveAll(filepath.Join(f.cfg.skillsUserDir, "verify")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				write(promptsource.RepositorySkillDir(f.workspace()), project)
+			}
+			f.poMCPRuntime = reopenPluginRuntime(t, f.poMCPRuntime, &f.cfg)
+			f.poMCPRuntime.respond(replyTo(question, "Go on."), fixtureCommandKey("go-on"))
+
+			finished := f.must(delivery.RunsGet, getRunRequest(t, f.api, run.id), "").(*protocol.RunDetail).Run
+			if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
+				t.Fatalf("the waiting Run did not go on: %s", generatedJSON(t, finished))
+			}
+			call := run.lastCall()
+			if body := generatedJSON(t, call.Body).String(); call.State != test.state || !strings.Contains(body, test.want) {
+				t.Fatalf("loaded skill = %s %s, want %s with %q", call.State, body, test.state, test.want)
+			}
+		})
 	}
 }

@@ -11,7 +11,6 @@ import {
   originalCommand,
   type CallContext,
   type Invocation,
-  type ToolResult,
 } from "@flame/backend-sdk";
 import { compileSchema } from "@frame/sdk/node";
 import { isJSONObject, projectNumbers } from "@frame/sdk/json";
@@ -39,12 +38,12 @@ import {
   type EngineResult,
   type EngineSurface,
 } from "./engine";
-import { Receipts, type Outcome, type ReceiptRecord } from "./receipts";
+import { Receipts, type ReceiptRecord } from "./receipts";
 import { Session } from "./session";
 import type { Configuration } from "./configuration";
 import { Cua } from "./cua";
 import { refusal } from "./refusal";
-import { deliverable } from "./tool-result";
+import { deliverable, type OriginalToolResult } from "./tool-result";
 
 export type EngineConnection = Pick<Engine, "surface" | "call" | "close">;
 export type ConnectEngine = (
@@ -237,11 +236,11 @@ export class Control {
     };
   }
 
-  async #invoke(
+  async #command<T>(
     context: CallContext,
-    action: (id: string) => unknown,
+    action: (id: string) => T | Promise<T>,
     admission: "ordinary" | "reserved" = "ordinary",
-  ): Promise<Outcome> {
+  ): Promise<T> {
     context.signal.throwIfAborted();
     const original = {
       ...originalCommand(context),
@@ -250,52 +249,48 @@ export class Control {
     };
     const admitted = this.#receipts.admit(original, admission);
     if (!admitted.fresh) {
-      if (admitted.record.state !== "settled")
+      if (!admitted.record.reply)
         throw new Error(
           "computer: original command outcome remains unconfirmed",
         );
-      return admitted.record;
+      return decodeReply(admitted.record.reply) as T;
     }
     try {
-      let value: unknown;
+      let value: T;
       try {
         value = await action(original.id);
       } catch (cause) {
-        const failure = this.#refused(original.id, cause, context.signal);
-        const { code, message } = failure;
-        this.#receipts.settle(original, { failure: { code, message } });
-        throw failure;
+        const refused = this.#refused(original.id, cause, context.signal);
+        if (refused) {
+          const { code, message } = refused;
+          this.#receipts.settle(original, { failure: { code, message } });
+        }
+        throw cause;
       }
-      return this.#receipts.settle(original, { value });
+      this.#receipts.settle(original, { value });
+      return value;
     } finally {
       this.#changed();
     }
   }
 
   // An operation that was never dispatched left the desktop unchanged. The
-  // outcome of any other one stays with its receipt.
-  #refused(id: string, cause: unknown, signal: AbortSignal): Refusal {
+  // outcome of any other one is unknown.
+  #refused(
+    id: string,
+    cause: unknown,
+    signal: AbortSignal,
+  ): Refusal | undefined {
     if (cause instanceof Refusal) return cause;
-    if (this.#receipts.read(id)?.dispatched) throw cause;
-    const failure = signal.aborted
+    if (cause instanceof EngineStartupFailure && cause.cleanup === "closed")
+      return refusal("engine_unavailable", cause.message);
+    if (this.#receipts.read(id)?.dispatched) return undefined;
+    return signal.aborted
       ? refusal("canceled", "computer operation canceled before dispatch")
       : refusal(
           "operation_failed",
           "computer operation failed before dispatch",
         );
-    failure.cause = cause;
-    return failure;
-  }
-
-  async #command<T>(
-    context: CallContext,
-    action: (id: string) => T | Promise<T>,
-    admission?: "ordinary" | "reserved",
-  ): Promise<T> {
-    const outcome = await this.#invoke(context, action, admission);
-    if (outcome.kind !== "command")
-      throw new Error("computer: expected a command");
-    return decodeReply(outcome.reply) as T;
   }
 
   #revocationAdmission(
@@ -391,14 +386,9 @@ export class Control {
           lifetime.signal.aborted ? "canceled" : "startup",
         );
         await resource.disposal;
-        const refused = refusal(
-          "engine_unavailable",
-          cause instanceof EngineStartupFailure
-            ? cause.message
-            : "computer engine could not start; inspect the configured installation and desktop prerequisites",
-        );
-        refused.cause = cause;
-        throw refused;
+        throw cause instanceof EngineStartupFailure
+          ? cause
+          : new EngineStartupFailure("closed", cause);
       } finally {
         context.signal.removeEventListener("abort", abort);
       }
@@ -541,9 +531,7 @@ export class Control {
         response = pending.request.reply(input.responseJSON);
       } catch (cause) {
         if (!(cause instanceof InvalidPermission)) throw cause;
-        const refused = refusal("invalid_permission", cause.message);
-        refused.cause = cause;
-        throw refused;
+        throw refusal("invalid_permission", cause.message);
       }
       this.#receipts.markDispatched(id);
       resource.permission = undefined;
@@ -572,12 +560,11 @@ export class Control {
         throw new Error("computer: upstream tool arguments must be an object");
       args = projected;
     } catch (cause) {
-      const refused = refusal(
+      const reason = cause instanceof Error ? `: ${cause.message}` : "";
+      throw refusal(
         "invalid_arguments",
-        `computer arguments must match the current ${input.tool} input schema`,
+        `computer arguments must match the current ${input.tool} input schema${reason}`,
       );
-      refused.cause = cause;
-      throw refused;
     }
     if (!engine || resource.lifetime.signal.aborted)
       throw refusal("computer_unavailable", "computer engine is not available");
@@ -633,26 +620,17 @@ export class Control {
     });
   }
 
-  async tool(context: CallContext, input: ToolInput): Promise<ToolResult> {
-    const outcome = await this.#invoke(context, async (id) =>
+  tool(context: CallContext, input: ToolInput): Promise<OriginalToolResult> {
+    return this.#command(context, async (id) =>
       deliverable((await this.#execute(context, input, id)).result),
     );
-    if (outcome.kind !== "tool") throw new Error("computer: expected a Tool");
-    return outcome.result;
   }
 
   history(before: string | undefined, limit: number): HistoryPage {
-    const page = this.#receipts.list({ before, limit });
+    const { records, nextCursor } = this.#receipts.list({ before, limit });
     return {
-      entries: page.records.map((record) => ({
-        id: record.id,
-        kind: record.kind,
-        method: record.method,
-        admittedAt: record.admittedAt,
-        dispatched: record.dispatched,
-        settled: record.state === "settled",
-      })),
-      ...(page.nextCursor ? { next: page.nextCursor } : {}),
+      entries: records,
+      ...(nextCursor ? { next: nextCursor } : {}),
     };
   }
 
@@ -670,12 +648,10 @@ export class Control {
       method: record.method,
       admittedAt: record.admittedAt,
       dispatched: record.dispatched,
-      settled: record.state === "settled",
+      settled: record.reply !== undefined,
       inputJSON: record.input,
       invocationJSON: canonicalJSON(record.invocation),
-      ...(record.state === "settled"
-        ? { outcomeJSON: record.outcomeJSON }
-        : {}),
+      ...(record.reply ? { outcomeJSON: canonicalJSON(record.reply) } : {}),
     });
   }
 

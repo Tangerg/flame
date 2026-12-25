@@ -72,11 +72,6 @@ declaration's contribution ID. `Requirements` declares a requirement slot named
 by `RequirementSlot(contribution, requirement)`; its planned providers arrive in
 `Setup.Requirements`.
 
-For a trusted backend with a `receiptDatabase` declaration, use
-`backend.MainWithReceipts`. Its callback receives the exact database path
-under the leased directory. Use the [SQLite command schema](sqlite/README.md)
-to let a withdrawn backend attest a committed decision without execution.
-
 Every unit imports `host` and one `runtime.<namespace>` per Runtime method
 namespace, and exports `receipts` and `tools` alongside its contributions.
 `Setup.Runtime` exposes all methods through a single client. The imports must
@@ -90,6 +85,8 @@ every member of every declared contribution. Register cleanup with
 `Setup.Lifetime`. `Activate` starts owned background work only after the unit
 is served; `Setup.Background` attributes that work to the installation and is
 admitted only for a backend that declares a background contribution.
+`Setup.Announce` tells the readers of a contribution that its data changed
+outside a command.
 
 `Unit.Open` prepares the same unit in the calling process and returns the
 exports `Serve` would offer Runtime. Tests use it to drive the production unit
@@ -127,46 +124,54 @@ title and Session Markdown contracts.
 
 ## Outcomes and receipts
 
-Use `frame.RefusalOf(err)` to recognize a definite business refusal. A second
-cause leaves the outcome unknown even when one cause is a refusal.
-`plugin.Refuse(err, classify)`
-checks `frame.RefusalCause` before the owner classifies a failure or maps a
-command conflict. An interrupted call or an unclassified
-failure, including storage, commit and cancellation errors, leaves the outcome
-unknown. Callers never resend a possibly committed command automatically.
+A command ends in one of three ways, and its owner alone states which:
+
+- a result,
+- a failure, after which the command had no effect,
+- `Unconfirmed`, when nobody can learn anymore whether it took effect.
+
+`plugin.Refuse(err, classify)` turns the errors that the owner classifies into a
+refusal, and maps a command conflict. `frame.RefusalOf(err)` recognizes one. An
+error with a second cause is never a refusal.
 
 When one validation error has both a category and a diagnostic cause, declare
 the category with `errkind.New` from `sdk/go/errkind` and return
 `category.Wrap(cause)`. A classifier can match the category with `errors.Is`.
 Use `errors.Join` for independent failures, such as a write and its cleanup.
 
-The backend owns its business database and command receipts. The same identity
-and input return the original outcome; a changed input under that identity is
-`frame.ErrConflict`. `EncodeReply` seals a success, a refusal or an
-`Unconfirmed` in an immutable `EncodedReply[T]`. It verifies that a successful
-value can be read back as `T` before the owner commits the effect. Pass this
-reply to SQLite directly. Use `reply.JSON()` for custom storage or
-`reply.Decode()` for the typed outcome. `DecodeReply[T]` reads retained bytes
-containing exactly one `value`, `failure` or `unconfirmed` through the Frame wire
-model. A refusal needs both a code and a string message. Use `framevalue.JSON`
-for nullable output. A pointer denotes omission, and a missing required field
-cannot become a zero value during replay. An invalid stored reply leaves the
-outcome unknown. Preserve the evidence and do not repeat the effect.
+The backend keeps how each command ended next to the data that the command
+changed. The same identity and input return the original end; a changed input
+under that identity is `frame.ErrConflict`. `EncodeReply(value, end)` seals an
+end in an immutable `EncodedReply[T]`, before the owner commits the effect. It
+verifies that a result can be read back as `T`. `reply.JSON()` is what a store
+keeps, and `DecodeReply[T]` reads exactly one `value`, `failure` or `unconfirmed`
+from it. Use `framevalue.JSON` for nullable output. A pointer denotes omission,
+and a missing required field cannot become a zero value during replay.
+[`plugin/sqlite`](sqlite/README.md) does all of this for a private SQLite file.
 
-Return `&plugin.Unconfirmed{Message: message}` when a remote system answered
-without saying whether the write took effect, such as an HTTP 502 for a request
-it had received. The command has ended, so its receipt settles. A typed caller
-still reads an unknown outcome, while the model reads the message and can check
-the remote state. A request nobody answered has not ended. Leave it without a
-reply.
+Return `&plugin.Unconfirmed{Message: message}` when the other side of a request
+did not say whether the write took effect, such as after an HTTP 502 or a broken
+connection. A typed caller reads an unknown outcome. The model reads the message
+and can check the remote state.
 
-`Prepared.Receipts` looks up a command by its original identity, method and
-input digest. Return `plugin.Receipt{Reply: reply.Bytes()}` for a retained
-outcome and `plugin.Receipt{}` for an admitted command without a reply. Report
-`admitted` as false only for a command the backend never admitted. Readers use
-`HasReply()` before decoding. [`plugin/sqlite`](sqlite/README.md) implements
-both sides against a private SQLite file. Rebuild installed backends with the
-current receipt contract when updating Runtime.
+`Prepared.Receipts` is the store. `Read` finds how a command ended, by its
+identity, method and input digest:
+
+| The store holds               | The command                               |
+| ----------------------------- | ----------------------------------------- |
+| A reply                       | Ended as the reply states                 |
+| The admission, but no reply   | Was interrupted and may have taken effect |
+| Nothing (`admitted` is false) | Never took effect                         |
+
+`Refuse` keeps a refusal as the end of a command that the store has not admitted.
+The SDK calls it for every refusal, also for one that the backend gave before any
+work began. It then answers the failed command as `Read` states, so the caller
+and every later reader learn the same end.
+
+Runtime calls `Read` when an answer was lost. The SDK first waits for a command
+that is still running. Neither method executes a command. A release answers for
+the commands of every earlier one, so keep the receipts in the installation's
+data directory.
 
 ## Tools
 
@@ -183,26 +188,22 @@ Return ordinary errors. A refusal rejects the call, and any other error of a
 query is a failure whose text the model reads, including a cancellation. After
 such an error of a command, its receipt decides how the call ended:
 
-| Receipt                    | Outcome                                    |
-| -------------------------- | ------------------------------------------ |
-| A result or refusal        | The original result or refusal             |
-| An `Unconfirmed`           | A failure with its message                 |
-| Never admitted             | A failure with the text of the error       |
-| Admitted without a reply   | Unknown, which ends the Run tree as lost   |
+| The command                    | The model reads                      |
+| ------------------------------ | ------------------------------------ |
+| Ended with a result or refusal | That result or refusal               |
+| Ended `Unconfirmed`            | A failure with its message           |
+| Never took effect              | A failure with the text of the error |
+| Was interrupted                | Nothing. The Run stops as lost       |
 
-Therefore see an external write through once it was sent, and settle it even
-when the call was canceled. Runtime reads the receipt after a call whose answer
-was lost. The SDK first waits for a call that is still running, so the receipt
-states how it ended. `ReadToolReceipt` returns a nil result while the outcome is
-unknown, and its error describes the read itself. The receipt query cannot
-execute the command.
+Only the last one needs a person, who has to confirm the unknown effect before
+the Session goes on. Therefore see an external write through once it was sent,
+and settle it even when the call was canceled.
 
 `Execute` has Frame's typed invocation signature. Use the supplied `P` for the
 decision and the invocation's original arguments for the receipt. A model Tool
 and a matching Frame command can share the handler, and live and recovered
 replies share one model projection. A Tool with a narrower public input maps
-that input to its business request at the boundary. An owner-specific reply
-decoder can check the retained result before replay.
+that input to its business request at the boundary.
 
 Both the live reply and a retained `ToolResult` carry the same public `output`
 and optional `failureKind`, Scope's `tool.FailureKind` (`rejected` or `failed`).

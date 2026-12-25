@@ -23,10 +23,11 @@ import (
 type pluginCallUseCases interface {
 	Audience(string, frame.Method) plugins.Audience
 	RenderSessionMarkdown(context.Context, identity.SessionID, []byte) (string, error)
-	Receipt(context.Context, *plugin.Command, bool) (plugins.CommandReceipt, error)
+	Receipt(context.Context, plugin.CommandRecord) (plugins.CommandReceipt, error)
 	RetireCommand(context.Context, string, operation.Reply[struct{}]) error
 	Invalidate(context.Context, plugin.ContributionSource, operation.Reply[struct{}]) error
 	Prepare(context.Context, plugins.CallRequest, plugins.Delivery) (plugins.Call, error)
+	Replay(plugin.CommandRecord) plugins.Call
 }
 
 func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
@@ -106,7 +107,11 @@ func describePluginOperation(declaration protocol.PluginMethod, source protocol.
 	return op, nil
 }
 
-func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery) (plugins.Call, error) {
+func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery, recorded *plugin.Command) (plugins.Call, error) {
+	if recorded != nil {
+		// The release that accepted the command may be gone.
+		return s.pluginCalls.Replay(recorded.Snapshot()), nil
+	}
 	source, err := parseContributionSource(in.Source)
 	if err != nil {
 		return nil, err
@@ -144,16 +149,29 @@ func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginReque
 }
 
 func pluginResult(target protocol.InvocationTarget, result framevalue.JSON, err error) (*protocol.PluginOutput, error) {
-	if errors.Is(err, plugin.ErrCommandUnconfirmed) {
-		return nil, wirePluginError(err)
-	}
-	if refusal, ok := frame.RefusalOf(err); ok {
+	refusal, refused := frame.RefusalOf(err)
+	switch {
+	case err == nil:
+		return &protocol.PluginOutput{Output: result.Bytes()}, nil
+	case refused:
 		return nil, protocol.ProviderRefusal(protocol.PluginFailure{Source: target.Source, Operation: target.Operation, PluginCallFailure: protocol.PluginCallFailure{Code: refusal.Code, Message: refusal.Message}})
-	}
-	if err != nil {
+	case plugin.OutcomeLost(err):
+		return nil, protocol.WithRegistration(protocol.NewFailure(protocol.ErrOutcomeUnknown, err.Error(), err), true)
+	default:
 		return nil, wirePluginError(err)
 	}
-	return &protocol.PluginOutput{Output: result.Bytes()}, nil
+}
+
+// providerFailure presents a failure that a plugin settled on while it served
+// one of Runtime's own methods. Any other error stays as it is.
+func providerFailure(err error, refused protocol.ProblemKind) error {
+	if refusal, ok := frame.RefusalOf(err); ok {
+		return protocol.NewFailure(refused, refusal.Message, err)
+	}
+	if plugin.OutcomeLost(err) {
+		return protocol.NewFailure(protocol.ErrOutcomeUnknown, err.Error(), err)
+	}
+	return err
 }
 
 func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protocol.CallPluginRequest, publicKey string, wait time.Duration) rawResult {
@@ -169,21 +187,17 @@ func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protoco
 		return invokeUnaryPlugin(opened, in.InvocationTarget)
 	}
 	start := &protocol.PluginStart{InvocationTarget: in.InvocationTarget}
-	key := operation.OriginatingCommand(ctx).PluginKey
 	if call.Kind() == frame.Command {
-		record, err := e.idempotency.CommittedEvidence(ctx, key)
+		record, err := e.idempotency.CommittedEvidence(ctx, operation.OriginatingCommand(ctx).PluginKey)
 		if err != nil {
 			return rawResult{err: err}
 		}
-		if record.Plugin == nil || !record.Plugin.Snapshot().Phase.WasDispatched() {
+		if record.Plugin == nil || record.Retired() {
 			return rawResult{err: operation.ErrOutcomeConflict}
 		}
 		start.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
 	}
 	events := func(yield func(protocol.PluginStreamEvent, error) bool) {
-		if opened.Dispatched {
-			defer e.store.TrackDispatch(key)()
-		}
 		var seq uint64
 		stopped := false
 		result, err := opened.Invoke(func(_ context.Context, chunk framevalue.JSON) error {
@@ -225,6 +239,11 @@ func invokeUnaryPlugin(opened plugins.OpenedCall, target protocol.InvocationTarg
 // Keep cancellation attached through admission. Once the original dispatch
 // is durable, its lifetime belongs to Runtime, independently of HTTP delivery.
 func (e *Endpoint) invokePluginCommand(ctx context.Context, call plugins.Call, target protocol.InvocationTarget, wait time.Duration) rawResult {
+	if sending := e.store.ActiveDispatch(operation.Identity(ctx)); sending != nil {
+		if _, sent := awaitDispatch(ctx, wait, sending); !sent {
+			return rawResult{err: protocol.ErrCommandProcessing}
+		}
+	}
 	parent, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	work, release, err := e.invocations.attach(parent)
 	if err != nil {
@@ -245,11 +264,9 @@ func (e *Endpoint) invokePluginCommand(ctx context.Context, call plugins.Call, t
 		return invokeUnaryPlugin(opened, target)
 	}
 	stop()
-	finished := e.store.TrackDispatch(operation.OriginatingCommand(ctx).PluginKey)
 	result := make(chan rawResult, 1)
 	go func() {
 		defer finish()
-		defer finished()
 		result <- invokeUnaryPlugin(opened, target)
 	}()
 	if value, completed := awaitDispatch(ctx, wait, result); completed {

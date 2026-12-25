@@ -93,11 +93,7 @@ var toolFailureKinds = wireVocabulary[tool.FailureKind, string]{
 
 func presentToolFailure(failure tool.Failure) *protocol.FailureData {
 	code := toolFailureKinds.mustWire(failure.Kind)
-	recovery := protocol.RecoverReview
-	if failure.Kind == tool.FailureUnknown {
-		recovery = protocol.RecoverLookup
-	}
-	return &protocol.FailureData{Code: code, Message: cmp.Or(failure.Detail, code), Recovery: recovery}
+	return &protocol.FailureData{Code: code, Message: cmp.Or(failure.Detail, code), Recovery: protocol.RecoverReview}
 }
 
 func presentRunFailure(problem rundomain.Failure) *protocol.FailureData {

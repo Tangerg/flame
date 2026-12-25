@@ -1,27 +1,4 @@
 import { DatabaseSync, type StatementSync } from "node:sqlite";
-import { dirname, isAbsolute, normalize } from "node:path";
-
-export function receiptDatabase(environment: NodeJS.ProcessEnv): string {
-  const path = environment.PLUGIN_RECEIPT_DATABASE;
-  if (
-    !path ||
-    !isAbsolute(path) ||
-    normalize(path) !== path ||
-    dirname(path) !== environment.PLUGIN_DATA
-  )
-    throw new Error(
-      "plugin: a receipt database inside the installation is required",
-    );
-  return path;
-}
-
-// Withdrawal can verify commands without activating a backend or exposing Tools.
-export function receiptView(rows: "commands" | "commandsAndTools") {
-  const filter = rows === "commandsAndTools" ? " WHERE kind='command'" : "";
-  return {
-    flame_receipts: `CREATE VIEW flame_receipts AS SELECT id,method,NULL AS input,digest,reply FROM commands${filter}`,
-  };
-}
 
 export class Database {
   readonly #connection: DatabaseSync;

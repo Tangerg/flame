@@ -33,20 +33,20 @@ func (l *SkillLibraries) Library(_ context.Context, root string, scope skills.Sc
 	return store.Library(), nil
 }
 
-func (l *SkillLibraries) Preimage(ctx context.Context, root string, proposal skills.Proposal) (string, error) {
-	store, err := l.store(proposal.Scope, root)
-	if err != nil {
-		return "", err
-	}
-	return store.Preimage(ctx, proposal)
-}
-
-func (l *SkillLibraries) Publish(ctx context.Context, root string, proposal skills.Proposal, previous, permit string, admit func(context.Context, func(context.Context) error) error) error {
+func (l *SkillLibraries) Admit(ctx context.Context, root string, proposal skills.Proposal) error {
 	store, err := l.store(proposal.Scope, root)
 	if err != nil {
 		return err
 	}
-	return store.Publish(ctx, proposal, previous, permit, l.journal, admit)
+	return store.Admit(ctx, proposal)
+}
+
+func (l *SkillLibraries) Publish(ctx context.Context, root string, proposal skills.Proposal, review string, admit func(context.Context, func(context.Context) error) error) error {
+	store, err := l.store(proposal.Scope, root)
+	if err != nil {
+		return err
+	}
+	return store.Publish(ctx, proposal, review, l.journal, admit)
 }
 
 func (l *SkillLibraries) store(scope skills.Scope, repositoryRoot string) (*skillauthoring.Store, error) {

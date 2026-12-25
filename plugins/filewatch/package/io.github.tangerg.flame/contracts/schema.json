@@ -4,9 +4,6 @@
     "Capture": {
       "additionalProperties": false,
       "properties": {
-        "generation": {
-          "type": "string"
-        },
         "invocation": {
           "$ref": "#/$defs/Invocation"
         },
@@ -32,18 +29,11 @@
           "minimum": -9223372036854775808,
           "type": "integer"
         },
-        "sequence": {
-          "maximum": 18446744073709551615,
-          "minimum": 0,
-          "type": "integer"
-        },
         "trigger": {
           "$ref": "#/$defs/EventV1OutputDraft"
         }
       },
       "required": [
-        "generation",
-        "sequence",
         "revision",
         "kind",
         "paths",
@@ -225,6 +215,9 @@
         },
         "destination": {
           "$ref": "#/$defs/EventV1OutputDestination"
+        },
+        "refusal": {
+          "$ref": "#/$defs/EventV1OutputRefusal"
         }
       },
       "required": [
@@ -306,6 +299,22 @@
       ],
       "type": "object"
     },
+    "EventV1OutputRefusal": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
     "EventsV1Input": {
       "additionalProperties": false,
       "properties": {},
@@ -330,6 +339,22 @@
       "required": [
         "sessionId",
         "runId"
+      ],
+      "type": "object"
+    },
+    "EventsV1OutputRefusal": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
       ],
       "type": "object"
     },
@@ -440,6 +465,9 @@
           "maximum": 9223372036854775807,
           "minimum": -9223372036854775808,
           "type": "integer"
+        },
+        "refusal": {
+          "$ref": "#/$defs/EventsV1OutputRefusal"
         },
         "revision": {
           "maximum": 9223372036854775807,

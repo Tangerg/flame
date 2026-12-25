@@ -43,6 +43,13 @@ func (d Draft) Validate() error {
 	return err
 }
 
+// Workspace is a folder as Runtime resolved it. The zero value is the default
+// workspace of Runtime.
+type Workspace struct {
+	ID   string
+	Path string
+}
+
 type Snapshot struct {
 	WorkspaceID    string               `json:"workspaceId,omitempty"`
 	ProjectID      string               `json:"projectId,omitempty"`
@@ -53,28 +60,27 @@ type Snapshot struct {
 	ModelSelection flamemodel.Selection `json:"modelSelection"`
 	Cron           string               `json:"cron"`
 	TimeZone       string               `json:"timeZone"`
-	LatestRun      AcceptedRun          `json:"latestRun,omitzero"`
 	NextRunAt      time.Time            `json:"nextRunAt,omitzero"`
 	CreatedAt      time.Time            `json:"createdAt"`
 	Revision       uint64               `json:"revision"`
 }
 
+// Schedule is a definition and the time it is due next. Its revision counts the
+// edits of the definition.
 type Schedule struct {
-	workspaceID    string
 	projectID      string
 	id             scheduleIdentity
 	title          string
 	instructions   string
-	cwd            string
+	workspace      Workspace
 	modelSelection flamemodel.Selection
 	recurrence     Recurrence
-	latestRun      AcceptedRun
 	nextRunAt      time.Time
 	createdAt      time.Time
 	revision       exactint.Counter
 }
 
-func New(id string, draft Draft, workspaceID string, createdAt time.Time) (Schedule, error) {
+func New(id string, draft Draft, workspace Workspace, createdAt time.Time) (Schedule, error) {
 	parsedID, err := parseScheduleID(id)
 	if err != nil {
 		return Schedule{}, err
@@ -88,7 +94,7 @@ func New(id string, draft Draft, workspaceID string, createdAt time.Time) (Sched
 	}
 	createdAt = canonicalTime(createdAt)
 	value := Schedule{
-		id: parsedID, projectID: draft.ProjectID, title: draft.Title, instructions: draft.Instructions, cwd: draft.CWD, workspaceID: workspaceID,
+		id: parsedID, projectID: draft.ProjectID, title: draft.Title, instructions: draft.Instructions, workspace: workspace,
 		modelSelection: draft.ModelSelection, recurrence: recurrence,
 		createdAt: createdAt, revision: exactint.First(),
 	}
@@ -114,11 +120,9 @@ func Restore(snapshot Snapshot) (Schedule, error) {
 	if err != nil {
 		return Schedule{}, err
 	}
-	snapshot.LatestRun.FiredAt = canonicalTime(snapshot.LatestRun.FiredAt)
 	value := Schedule{
 		id: parsedID, projectID: snapshot.ProjectID, title: snapshot.Title, instructions: snapshot.Instructions,
-		cwd: snapshot.CWD, workspaceID: snapshot.WorkspaceID, modelSelection: snapshot.ModelSelection, recurrence: recurrence,
-		latestRun: snapshot.LatestRun,
+		workspace: Workspace{ID: snapshot.WorkspaceID, Path: snapshot.CWD}, modelSelection: snapshot.ModelSelection, recurrence: recurrence,
 		nextRunAt: canonicalTime(snapshot.NextRunAt), createdAt: canonicalTime(snapshot.CreatedAt),
 		revision: revision,
 	}
@@ -156,16 +160,8 @@ func (s Schedule) Validate() error {
 	if s.createdAt.IsZero() {
 		return errors.New("schedule: creation time is required")
 	}
-	if s.latestRun != (AcceptedRun{}) {
-		if err := s.latestRun.RunReference.Validate(); err != nil {
-			return err
-		}
-		if s.latestRun.FiredAt.IsZero() || s.latestRun.FiredAt.Before(s.createdAt) {
-			return errRunBeforeCreation
-		}
-		if s.revision == exactint.First() {
-			return errors.New("schedule: an initial definition cannot contain an accepted firing")
-		}
+	if (s.workspace.ID == "") != (s.workspace.Path == "") {
+		return errors.New("schedule: a workspace needs both its identity and its path")
 	}
 	return nil
 }
@@ -192,15 +188,20 @@ func (s *Schedule) reschedule(enabled bool, after time.Time) error {
 
 func (s Schedule) Snapshot() Snapshot {
 	return Snapshot{
-		ID: s.id.String(), ProjectID: s.projectID, Title: s.title, Instructions: s.instructions, CWD: s.cwd, WorkspaceID: s.workspaceID,
+		ID: s.id.String(), ProjectID: s.projectID, Title: s.title, Instructions: s.instructions, CWD: s.workspace.Path, WorkspaceID: s.workspace.ID,
 		ModelSelection: s.modelSelection, Cron: s.recurrence.Cron(), TimeZone: s.recurrence.TimeZone(),
-		LatestRun: s.latestRun, NextRunAt: s.nextRunAt, CreatedAt: s.createdAt,
+		NextRunAt: s.nextRunAt, CreatedAt: s.createdAt,
 		Revision: s.revision.Value(),
 	}
 }
 
-func (s Schedule) ID() string           { return s.id.String() }
-func (s Schedule) Enabled() bool        { return !s.nextRunAt.IsZero() }
-func (s Schedule) NextRunAt() time.Time { return s.nextRunAt }
-func (s Schedule) CreatedAt() time.Time { return s.createdAt }
-func (s Schedule) Revision() uint64     { return s.revision.Value() }
+func (s Schedule) execution() Execution {
+	return Execution{
+		ProjectID: s.projectID, Title: s.title, Instructions: s.instructions, WorkspaceID: s.workspace.ID,
+		ModelSelection: s.modelSelection,
+	}
+}
+
+func (s Schedule) ID() string       { return s.id.String() }
+func (s Schedule) Enabled() bool    { return !s.nextRunAt.IsZero() }
+func (s Schedule) Revision() uint64 { return s.revision.Value() }

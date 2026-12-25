@@ -39,7 +39,7 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, draft.RunID, source.ProjectID, draft.SessionID, source.InstallationID,
 			source.Release, source.Contribution, source.Contract, source.ContractDigest, source.Name, source.ID, source.Version, source.Title, draft.CreatedAt.UnixNano())
 		if isUniqueViolation(err) {
-			return fmt.Errorf("%w: source version already admitted by another command", project.ErrBackgroundCapacity)
+			return project.ErrOccurrenceAdmitted
 		}
 		return err
 	})

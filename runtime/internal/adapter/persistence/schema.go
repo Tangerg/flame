@@ -494,23 +494,18 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_plugin_binding_units_source
 			ON plugin_binding_units(installation_id,release_digest,unit_id)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_commands (
-			retired_at INTEGER,
 			id TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 256),
-			binding_json TEXT CHECK (json_valid(binding_json) AND json_type(binding_json)='object'),
-			binding_digest TEXT REFERENCES plugin_binding_records(digest),
-			phase TEXT NOT NULL CHECK (phase IN ('%[1]s','%[2]s','%[3]s','%[4]s','%[5]s')),
-			CHECK ((binding_json IS NULL) = (binding_digest IS NULL)),
-			CHECK (binding_json IS NOT NULL OR phase='%[5]s'),
-			CHECK ((retired_at IS NOT NULL) = (phase='%[5]s'))
-		)`, plugin.CommandPrepared, plugin.CommandDispatched, plugin.CommandSucceeded, plugin.CommandRefused, plugin.CommandRetired),
-		`CREATE INDEX IF NOT EXISTS idx_plugin_command_binding ON plugin_commands(binding_digest)`,
-		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_command BEFORE UPDATE OF id,binding_json,binding_digest ON plugin_commands
-            BEGIN SELECT RAISE(ABORT,'command binding is immutable'); END`,
+			phase TEXT NOT NULL CHECK (phase IN ('%[1]s','%[2]s','%[3]s','%[4]s')),
+			record TEXT CHECK (json_valid(record) AND json_type(record)='object'),
+			retired_at INTEGER,
+			CHECK ((record IS NULL) = (phase='%[4]s')),
+			CHECK ((retired_at IS NOT NULL) = (phase='%[4]s'))
+		)`, plugin.CommandDispatched, plugin.CommandSucceeded, plugin.CommandFailed, plugin.CommandRetired),
+		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_command BEFORE UPDATE OF id,record,retired_at ON plugin_commands
+			BEGIN SELECT RAISE(ABORT,'command record is immutable'); END`,
 		fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS plugin_command_phase BEFORE UPDATE OF phase ON plugin_commands
-			WHEN NOT (NEW.phase=OLD.phase OR (OLD.phase='%[1]s' AND NEW.phase IN ('%[2]s','%[5]s'))
-				OR (OLD.phase='%[2]s' AND NEW.phase IN ('%[3]s','%[4]s')))
-			BEGIN SELECT RAISE(ABORT,'command phase cannot regress'); END`,
-			plugin.CommandPrepared, plugin.CommandDispatched, plugin.CommandSucceeded, plugin.CommandRefused, plugin.CommandRetired),
+			WHEN NEW.phase<>OLD.phase AND OLD.phase<>'%s'
+			BEGIN SELECT RAISE(ABORT,'command already ended'); END`, plugin.CommandDispatched),
 		`CREATE TABLE IF NOT EXISTS plugin_installation_values (
             installation_id TEXT NOT NULL REFERENCES plugin_installations(id) ON DELETE CASCADE,
             input_id TEXT NOT NULL CHECK (length(input_id) > 0),
@@ -787,8 +782,7 @@ func currentSchema() []string {
 			AFTER DELETE ON executor_checkpoint_bindings
 			BEGIN
 				DELETE FROM plugin_binding_records WHERE digest=OLD.binding_digest
-					AND NOT EXISTS(SELECT 1 FROM executor_checkpoint_bindings WHERE binding_digest=OLD.binding_digest)
-					AND NOT EXISTS(SELECT 1 FROM plugin_commands WHERE binding_digest=OLD.binding_digest);
+					AND NOT EXISTS(SELECT 1 FROM executor_checkpoint_bindings WHERE binding_digest=OLD.binding_digest);
 			END`,
 		checkpointResourceReferencesSchema(),
 		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_resource_installation
@@ -916,10 +910,7 @@ func pendingBindingDigestsSchema() string {
 		SELECT binding.binding_digest
 		  FROM executor_checkpoint_bindings binding
 		  JOIN executor_checkpoints checkpoint USING (root_member_id)
-		 WHERE ` + pendingCheckpointCondition + `
-		UNION
-		SELECT command.binding_digest FROM plugin_commands command
-		 WHERE ` + pendingCommandCondition()
+		 WHERE ` + pendingCheckpointCondition
 }
 
 func pendingReleaseReferencesSchema() string {

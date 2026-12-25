@@ -13,7 +13,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -88,15 +87,6 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 		t.Fatalf("unapproved skill was published: %v", err)
 	}
 	proposal := proposals[0]
-	mine, err := skilllearning.MineMethod()
-	if err != nil {
-		t.Fatal(err)
-	}
-	original, found, err := cfg.stores.PluginCommands.Get(t.Context(), proposal.ID)
-	if err != nil || !found || original.Snapshot().Method != mine.Method().Name() || original.Snapshot().Provider.InstallationID.String() != installed.ID {
-		t.Fatalf("mined review not bound directly to its mining command: %+v %v", original, err)
-	}
-
 	r.must(delivery.Name("history.fork"), protocol.Confirmation{Preview: reviewFork(t, r.Endpoint(), session.ID, "", "Fork holding the same review", false).Preview}, fixtureCommandKey("fork-review"))
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)

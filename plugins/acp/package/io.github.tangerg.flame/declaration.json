@@ -23,7 +23,6 @@
     {
       "id": "acp",
       "runtime": "native",
-      "receiptDatabase": "acp.db",
       "entry": "bin/acp"
     }
   ],

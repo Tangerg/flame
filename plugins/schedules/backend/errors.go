@@ -4,16 +4,18 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
+	"github.com/Tangerg/flame/sdk/go/errkind"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
+
+var errWorkspaceUnavailable = errkind.New("schedules: workspace is unavailable")
 
 func classify(err error) (string, bool) {
 	switch {
 	case flamemodel.IsInvalid(err):
 		return "model_input", true
-	case errors.Is(err, scheduling.ErrWorkspaceUnavailable):
+	case errors.Is(err, errWorkspaceUnavailable):
 		return "workspace", true
 	case errors.Is(err, schedule.ErrNotFound):
 		return "not_found", true

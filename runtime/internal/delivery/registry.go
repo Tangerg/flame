@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -20,7 +21,7 @@ type Registry struct {
 type Method struct {
 	Meta        MethodMeta
 	invoke      func(*Handler, context.Context, any) rawResult
-	prepare     func(*Handler, context.Context, any) (*Method, error)
+	prepare     func(owner *Handler, ctx context.Context, parameters any, recorded *plugin.Command) (*Method, error)
 	ownedReplay ownedReplay
 	external    bool
 	plugin      plugins.Call

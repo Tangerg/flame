@@ -31,7 +31,7 @@ func registerSessionShells(registry *Registry) {
 	registry.query(MethodMeta{Name: sessionShellsList, GoName: "ListShells", Errors: []protocol.ProblemKind{missing}}, (*Handler).ListShells)
 	registry.subscription(MethodMeta{Name: sessionShellsSubscribe, GoName: "WatchShell", Errors: []protocol.ProblemKind{missing, released, protocol.ErrOffsetInvalid}}, (*Handler).WatchShell)
 	registerExternalCommand(registry, MethodMeta{Name: sessionShellsStop, GoName: "StopShell", Errors: []protocol.ProblemKind{missing, released}}, (*Handler).stopShell)
-	registerExternalCommand(registry, MethodMeta{Name: sessionShellsRelease, GoName: "ReleaseShell", Errors: []protocol.ProblemKind{missing, protocol.ErrShellRunning, protocol.ErrEffectUnresolved}}, (*Handler).releaseShell)
+	registerExternalCommand(registry, MethodMeta{Name: sessionShellsRelease, GoName: "ReleaseShell", Errors: []protocol.ProblemKind{missing, protocol.ErrShellRunning}}, (*Handler).releaseShell)
 }
 
 func (s *Handler) shellSession(ctx context.Context, id string) (identity.SessionID, error) {
@@ -165,7 +165,7 @@ func (s *Handler) releaseShell(ctx context.Context, in protocol.ReleaseShellRequ
 	case errors.Is(err, session.ErrShellRunning):
 		return nil, protocol.ErrShellRunning
 	case err != nil:
-		return nil, protocol.NewFailure(protocol.ErrEffectUnresolved, "shell cleanup could not be confirmed", err)
+		return nil, protocol.NewFailure(protocol.ErrOutcomeUnknown, "shell cleanup could not be confirmed", err)
 	}
 	return &protocol.Removed{ID: in.ShellID, RemovedAt: time.Now().UTC()}, nil
 }

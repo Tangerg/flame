@@ -334,7 +334,7 @@ func (p *ModelProviders) OpenChat(ctx context.Context, selection flamemodel.Sele
 		return modeladapter.ResolvedChat{}, err
 	}
 	id := uuid.NewString()
-	opened, err := invokeProvider(ctx, use, method, id, modelprovider.Open{Connection: connection, Model: selection.Model()})
+	opened, err := openProvider(ctx, use, method, id, modelprovider.Open{Connection: connection, Model: selection.Model()})
 	if err != nil {
 		return modeladapter.ResolvedChat{}, err
 	}
@@ -371,7 +371,7 @@ func (p *ModelProviders) RestoreChat(ctx context.Context, selection flamemodel.S
 	if err != nil {
 		return modeladapter.ResolvedChat{}, err
 	}
-	opened, err := invokeProvider(ctx, use, method, uuid.NewString(), modelprovider.Reopen{Original: capture.Chat.Original})
+	opened, err := openProvider(ctx, use, method, uuid.NewString(), modelprovider.Reopen{Original: capture.Chat.Original})
 	if err != nil {
 		return modeladapter.ResolvedChat{}, err
 	}
@@ -410,6 +410,7 @@ func (p *ModelProviders) Close(ctx context.Context) error {
 	return result
 }
 
+// providerMethod calls an open provider. It retains nothing of a model call.
 func providerMethod[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (R, error) {
 	var zero R
 	ctx, leave, err := use.enter(ctx)
@@ -417,34 +418,38 @@ func providerMethod[P, R any](ctx context.Context, use *providerUse, method fram
 		return zero, err
 	}
 	defer leave()
-	return invokeProvider(ctx, use, method, id, input)
+	if ctx, err = providerContext(ctx, use.binding, id); err != nil {
+		return zero, err
+	}
+	return borrowProvider(ctx, use, func(lease *backend.Lease) (R, error) {
+		return backend.Invoke(ctx, lease, use.binding.ContributionID, method, input)
+	})
 }
 
-func invokeProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (R, error) {
+func openProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (R, error) {
 	ctx, err := providerContext(ctx, use.binding, id)
 	if err != nil {
 		var zero R
 		return zero, err
 	}
-	return callBoundProvider(ctx, use, method, input)
+	return settleProvider(ctx, use, method, input)
 }
 
-func callBoundProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], input P) (_ R, returned error) {
-	var zero R
-	borrowed, err := borrowContribution(ctx, use.owner.config.Backends, use.binding)
+// settleProvider opens or closes a client, whose handle the provider retains.
+func settleProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], input P) (R, error) {
+	return borrowProvider(ctx, use, func(lease *backend.Lease) (R, error) {
+		return backend.Command(ctx, lease, use.binding.ContributionID, method, input)
+	})
+}
+
+func borrowProvider[R any](ctx context.Context, use *providerUse, call func(*backend.Lease) (R, error)) (_ R, returned error) {
+	lease, err := borrowContribution(ctx, use.owner.config.Backends, use.binding)
 	if err != nil {
+		var zero R
 		return zero, err
 	}
-	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	value, err := backend.Invoke(ctx, borrowed, use.binding.ContributionID, method, input)
-	if !errors.Is(err, frame.ErrOutcomeUnknown) {
-		return value, err
-	}
-	original, found, receiptErr := backend.ReadReceipt(ctx, borrowed, method, input)
-	if found {
-		return original, receiptErr
-	}
-	return zero, errors.Join(err, receiptErr)
+	defer func() { returned = errors.Join(returned, lease.Close()) }()
+	return call(lease)
 }
 
 func providerContext(ctx context.Context, binding plugins.ContributionBinding, id string) (context.Context, error) {

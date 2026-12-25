@@ -32,6 +32,7 @@ export const zhTW: Record<string, string> = {
   "run.starting": "正在啟動…",
   "run.started": "排程已開始執行。",
   "run.failed": "無法開始執行。",
+  "run.refused": "上次執行沒有開始（{{time}}）",
   "fact.lastRun": "上次執行",
   edit: "編輯「{{name}}」",
   "edit.overtaken": "編輯期間，{{fields}}已在別處變更。儲存後以你填寫的為準。",

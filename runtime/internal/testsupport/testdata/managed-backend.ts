@@ -6,6 +6,7 @@ import {
   canonicalJSON,
   originalCommand,
   parseJSON,
+  type CallContext,
   type RuntimeClient,
 } from "@flame/backend-sdk";
 
@@ -41,7 +42,7 @@ backend.implement(
   },
 );
 // This fixture retains nothing, so a lost answer leaves the call unknown.
-backend.toolReceipts(() => ({}));
+backend.receipts(() => ({}));
 backend.commandTool(
   {
     name: "usage_probe",
@@ -49,45 +50,42 @@ backend.commandTool(
     description: "Read the calling Runtime accounting evidence.",
     inputSchema: { type: "object", additionalProperties: false },
   },
-  async (context) => {
-    if (
-      context.invocation?.origin !== "model" ||
-      context.invocation.target.scope !== "installation" ||
-      !context.invocation.parent
-    )
-      throw new Error("fixture: original tool invocation is required");
-    const command = originalCommand(context);
-    if (
-      !command.id ||
-      command.kind !== "tool" ||
-      command.method !== "usage_probe" ||
-      command.input !== "{}" ||
-      command.inputDigest !== createHash("sha256").update("{}").digest("hex")
-    )
-      throw new Error("fixture: cannot retain the original tool request");
-    const call = { signal: context.signal, invocation: context.invocation };
-    const discovery = (await host()["runtime.describe"]!({}, call)) as {
-      instanceId: string;
-    };
-    const summary = await host()["usage.report"]!({}, call);
-    return {
-      output: {
-        content: [
-          {
-            kind: "text",
-            text:
-              "captured-tool-owner:" +
-              discovery.instanceId +
-              ":" +
-              context.invocation.id +
-              ":" +
-              context.invocation.target.reference +
-              ":" +
-              canonicalJSON(summary),
-          },
-        ],
-      },
-    };
+  {
+    execute: capturedOwner,
+    result: (text) => ({ output: { content: [{ kind: "text", text }] } }),
   },
 );
+
+async function capturedOwner(context: CallContext): Promise<string> {
+  if (
+    context.invocation?.origin !== "model" ||
+    context.invocation.target.scope !== "installation" ||
+    !context.invocation.parent
+  )
+    throw new Error("fixture: original tool invocation is required");
+  const command = originalCommand(context);
+  if (
+    !command.id ||
+    command.kind !== "tool" ||
+    command.method !== "usage_probe" ||
+    command.input !== "{}" ||
+    command.inputDigest !== createHash("sha256").update("{}").digest("hex")
+  )
+    throw new Error("fixture: cannot retain the original tool request");
+  const call = { signal: context.signal, invocation: context.invocation };
+  const discovery = (await host()["runtime.describe"]!({}, call)) as {
+    instanceId: string;
+  };
+  const summary = await host()["usage.report"]!({}, call);
+  return (
+    "captured-tool-owner:" +
+    discovery.instanceId +
+    ":" +
+    context.invocation.id +
+    ":" +
+    context.invocation.target.reference +
+    ":" +
+    canonicalJSON(summary)
+  );
+}
 export default backend;

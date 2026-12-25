@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.935d46e15654fbcea1b023618257658dc4fcda682e0a5f5584733071efad8e1a",
+    "version": "flame.rpc.086359538fc29b266eba5ee694643fdb11e8db65537b008aef876575567ab965",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -487,11 +487,6 @@
           "code": -32010,
           "message": "shell_running",
           "x-flame-recovery": "wait"
-        },
-        {
-          "code": -32010,
-          "message": "effect_unresolved",
-          "x-flame-recovery": "lookup"
         },
         {
           "code": -32004,
@@ -3648,6 +3643,11 @@
         {
           "code": -32010,
           "message": "trigger_blocked",
+          "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "identity_conflict",
           "x-flame-recovery": "review"
         },
         {
@@ -8385,6 +8385,11 @@
         },
         {
           "code": -32010,
+          "message": "plugin_refused",
+          "x-flame-recovery": "review"
+        },
+        {
+          "code": -32010,
           "message": "server_exists",
           "x-flame-recovery": "fix"
         },
@@ -8532,6 +8537,11 @@
           "code": -32010,
           "message": "connector_unavailable",
           "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "plugin_refused",
+          "x-flame-recovery": "review"
         },
         {
           "code": -32010,
@@ -8694,6 +8704,11 @@
           "code": -32010,
           "message": "connector_unavailable",
           "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "plugin_refused",
+          "x-flame-recovery": "review"
         },
         {
           "code": -32001,
@@ -9398,6 +9413,11 @@
           "code": -32010,
           "message": "connector_unavailable",
           "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "plugin_refused",
+          "x-flame-recovery": "review"
         },
         {
           "code": -32001,
@@ -12673,11 +12693,6 @@
         },
         {
           "code": -32010,
-          "message": "effect_unresolved",
-          "x-flame-recovery": "lookup"
-        },
-        {
-          "code": -32010,
           "message": "dependency_in_use",
           "x-flame-recovery": "review"
         },
@@ -15614,7 +15629,7 @@
     {
       "code": "outcome_unknown",
       "rpcCode": -32007,
-      "recovery": "lookup",
+      "recovery": "review",
       "scope": "common"
     },
     {

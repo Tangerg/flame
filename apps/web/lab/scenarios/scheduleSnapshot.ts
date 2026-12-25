@@ -84,6 +84,11 @@ const SCHEDULES: readonly Schedule[] = [
     cron: "30 9 * * 1,3,5",
     timeZone: "America/New_York",
     projectId: "project-reports",
+    latestRefusal: {
+      code: "model_unavailable",
+      message: "model_unavailable",
+      firedAt: "2026-07-31T13:30:00Z",
+    },
     nextRunAt: "2026-08-03T13:30:00Z",
   },
   {
@@ -173,6 +178,7 @@ export class VisualSchedules {
           runId: `run_${row.id}`,
           firedAt: new Date(VISUAL_NOW).toISOString(),
         };
+        delete row.latestRefusal;
         return { sessionId: VISUAL_SESSION_ID, runId: row.latestRun.runId };
       }
       default:

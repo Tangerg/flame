@@ -1,4 +1,3 @@
-import { receiptDatabase } from "@flame/backend-sdk/sqlite";
 import { ASSET_MIME } from "../contracts/media";
 import { mkdirSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -7,7 +6,6 @@ import {
   Capability,
   canonicalJSON,
   parseJSON,
-  refusedTool,
   type CallContext,
 } from "@flame/backend-sdk";
 import descriptor, {
@@ -90,7 +88,7 @@ export function createBackend(
       throw new Error(
         "deliverables: plugin data must be a canonical private directory",
       );
-    archive = new Archive(receiptDatabase(environment));
+    archive = new Archive(join(data, "deliverables.db"));
     context.defer(() => archive.close());
     const engine = new Engine(environment, data);
     const formats = new Formats(formatEntry);
@@ -149,13 +147,11 @@ export function createBackend(
         return toolResult(retained, model);
       });
     else
-      backend.commandTool(tooling, async (context, value) => {
-        const result = await application.command(
-          context,
-          operation,
-          decode(context, value),
-        );
-        return toolResult(result, commandProjection(operation, result));
+      backend.commandTool(tooling, {
+        execute: (context, value) =>
+          application.command(context, operation, decode(context, value)),
+        result: (value) =>
+          toolResult(value, commandProjection(operation, value)),
       });
   }
   const page = modelInput(viewPage.input);
@@ -187,21 +183,7 @@ export function createBackend(
       };
     },
   );
-  backend.receipts((request) => archive.receipt(request, "command")?.reply);
-  backend.toolReceipts((request) => {
-    const receipt = archive.receipt(request, "tool");
-    if (!receipt?.reply) return receipt && {};
-    const { reply } = receipt;
-    return {
-      result:
-        "failure" in reply
-          ? refusedTool(reply.failure)
-          : toolResult(
-              reply.value,
-              commandProjection(request.method, reply.value),
-            ),
-    };
-  });
+  backend.receipts((request) => archive.receipt(request));
   const artifactInput = z.strictObject({
     project: z.string().min(1).max(256),
     id: schemas.header.shape.id,

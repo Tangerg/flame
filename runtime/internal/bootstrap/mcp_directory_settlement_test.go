@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -54,7 +53,7 @@ func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 	}
 
 	withoutKey(delivery.MCPAuthorizationAttemptsCreate, host.serverTarget(server))
-	store := authorizationCrashStore(t, filepath.Join(cfg.stores.DataDirectory, "plugins", "data", connector.ID, "external-servers.db"))
+	store := connectorStore(t, cfg.stores.DataDirectory, connector.ID)
 	var attempts int
 	if err := store.QueryRowContext(t.Context(), `SELECT count(*) FROM attempts WHERE name=?`, originalName).Scan(&attempts); err != nil {
 		t.Fatal(err)

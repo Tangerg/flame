@@ -16,9 +16,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -149,42 +147,6 @@ func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "")
 	restarted.must(delivery.PluginsSetEnablement, restarted.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	assertPluginExited(t, restartedPID, time.Now().Add(lifecycleWaitBudget(t)))
-}
-
-func TestInstalledHookCancellationStopsItsCommandGroup(t *testing.T) {
-	cfg := testRuntimeConfig(t)
-	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"Stop","command":"sh -c 'echo $$ > hook-started; exec sleep 30' & wait"}]}`)
-	r := poMCPOpen(t, cfg)
-	activateHookProvider(t, r.api)
-	resolver, err := newHookResolver(cfg.userHome, cfg.stores.Trust, r.application.delivery.PluginCalls.(adapterhooks.Source))
-	if err != nil {
-		t.Fatal(err)
-	}
-	bound, err := resolver.For(t.Context(), cfg.defaultWorkspacePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = bound.Close() })
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	finished := make(chan error, 1)
-	go func() {
-		_, err := bound.Run(ctx, hook.Input{Event: hook.Stop, SessionID: "session:hooks", CWD: cfg.defaultWorkspacePath})
-		finished <- err
-	}()
-	const wait = 3 * time.Second
-	pid := waitPluginPID(t, filepath.Join(cfg.defaultWorkspacePath, "hook-started"), 0, wait)
-	deadline := time.Now().Add(wait)
-	cancel()
-	select {
-	case err := <-finished:
-		if !errors.Is(err, context.Canceled) {
-			t.Errorf("installed hook cancellation lost its cause: %v", err)
-		}
-	case <-time.After(time.Until(deadline)):
-		t.Fatal("installed command did not observe cancellation")
-	}
-	assertPluginExited(t, pid, deadline)
 }
 
 func waitPluginPID(t *testing.T, path string, previous int, wait time.Duration) int {

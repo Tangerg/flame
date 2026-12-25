@@ -14,7 +14,6 @@
     {
       "id": "github",
       "runtime": "native",
-      "receiptDatabase": "github.db",
       "entry": "bin/github"
     }
   ],

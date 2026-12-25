@@ -70,13 +70,6 @@ func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, 
 	if err != nil {
 		return err
 	}
-	unresolved, err := c.store.UnresolvedEffects(ctx, id)
-	if err != nil {
-		return err
-	}
-	if unresolved {
-		return plugin.ErrEffectUnresolved
-	}
 	if before.Installation.Enabled() {
 		return plugin.ErrInUse
 	}

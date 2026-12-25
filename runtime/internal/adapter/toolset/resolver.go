@@ -238,12 +238,7 @@ func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retaine
 	if err := retained.validate(); err != nil {
 		return Manifest{}, err
 	}
-	capture := &promptsource.SkillCapture{}
-	if retained != nil {
-		capture.Restore = true
-		capture.Command = retained.SkillDiscovery
-	}
-	resolved, err := r.resolve(ctx, group, resolution{retained: retained, restrictions: restrictions, capture: capture})
+	resolved, err := r.resolve(ctx, group, retained, restrictions)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -294,15 +289,7 @@ func (r *Resolver) workflowOffers(ctx context.Context, restrictions *domaintool.
 	return offers, nil
 }
 
-// A catalog query has no execution capture, restrictions or retained bindings.
-type resolution struct {
-	retained     *Retained
-	restrictions *domaintool.Restrictions
-	capture      *promptsource.SkillCapture
-}
-
-func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, request resolution) (_ manifestBuilder, err error) {
-	retained, restrictions := request.retained, request.restrictions
+func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained *Retained, restrictions *domaintool.Restrictions) (_ manifestBuilder, err error) {
 	if !group.Valid() {
 		return manifestBuilder{}, fmt.Errorf("toolset: unsupported Tool group %q", group)
 	}
@@ -358,7 +345,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, request 
 		}
 		return tools, tools.bindDiscovery()
 	}
-	if err := r.resolveSkillTools(ctx, cwd, request, &tools); err != nil {
+	if err := r.resolveSkillTools(ctx, cwd, retained, &tools); err != nil {
 		return manifestBuilder{}, err
 	}
 	tools.direct(localTools.readSearch...)
@@ -425,34 +412,28 @@ func (m *manifestBuilder) bindDiscovery() error {
 	return nil
 }
 
-func (r *Resolver) resolveSkillTools(ctx context.Context, cwd string, request resolution, tools *manifestBuilder) error {
-	var resources []plugin.Dependency
-	sources := r.skillSources
-	if request.retained != nil {
-		resources = append([]plugin.Dependency{}, request.retained.Resources...)
+func (r *Resolver) resolveSkillTools(ctx context.Context, cwd string, retained *Retained, tools *manifestBuilder) error {
+	var kept *promptsource.SkillSelection
+	if retained != nil {
+		kept = &promptsource.SkillSelection{Choices: retained.Skills, Packages: retained.Resources}
 	}
-	sources.Capture = request.capture
-	readers, err := builtin.BuildReaders(ctx, cwd, r.skillsUserDir, r.skillUsage, sources, resources)
+	readers, err := builtin.BuildReaders(ctx, cwd, r.skillsUserDir, r.skillUsage, r.skillSources, kept)
 	if err != nil {
 		return fmt.Errorf("toolset: resolve skill tools: %w", err)
-	}
-	if request.capture != nil {
-		tools.skillDiscovery = *request.capture
 	}
 	for _, reader := range readers.Tools {
 		described, err := describeSkillTool(reader)
 		if err != nil {
 			return err
 		}
-		name := builtincontract.Name(described.Definition().Name)
-		if len(readers.Summaries) > 0 && (name == builtincontract.LoadSkill || name == builtincontract.ReadSkillResource) {
+		switch builtincontract.Name(described.Definition().Name) {
+		case builtincontract.LoadSkill, builtincontract.ReadSkillResource:
 			tools.direct(described)
-		} else {
+		default:
 			tools.deferTools(described)
 		}
 	}
-	tools.installations = readers.Dependencies
+	tools.skills = readers.Selection
 	tools.skillDirectory = skillDirectory(readers.Summaries)
-
 	return nil
 }

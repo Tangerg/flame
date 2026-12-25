@@ -14,6 +14,7 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -165,11 +166,12 @@ func TestCanceledCurationRestoresPendingLedgerWithoutOverwritingHumanFacts(t *te
 	owner.close()
 	recovery := &ledgerRecoveryModel{}
 	owner = openMemoryBackend(t, path, textResponseModel(recovery.reply))
-	if _, found, err := memoryReceipt(ctx, owner, owner.contracts.Maintain, "maintenance", originalInput); err != nil || found {
-		t.Fatalf("canceled model work became known receipt: %t, %v", found, err)
+	_, err = memoryReceipt(ctx, owner, owner.contracts.Maintain, "maintenance", originalInput)
+	if _, refused := frame.RefusalOf(err); !refused {
+		t.Fatalf("canceled maintenance has no definite end: %v", err)
 	}
 	if _, err := callMemory(ctx, owner, owner.contracts.Maintain, "maintenance", originalInput); err == nil {
-		t.Fatal("pending original maintenance restarted model work")
+		t.Fatal("ended maintenance restarted model work")
 	}
 	input := rpc.MaintenanceInput{SessionID: "ses_revoked", Project: project, Compacted: true}
 	published, err := callMemory(ctx, owner, owner.contracts.Maintain, "recover-pending-ledger", input)

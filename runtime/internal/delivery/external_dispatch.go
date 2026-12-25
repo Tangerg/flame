@@ -52,7 +52,7 @@ func (e *Endpoint) busyCommand(ctx context.Context, method *Method, publicKey, f
 	if failure := checkCommandIntent(record, fingerprint); failure != nil {
 		return failed(failure)
 	}
-	if method.Meta.Kind == kindUnary && record.AwaitingDispatchResult() && e.store.ActiveDispatch(key) != nil {
+	if method.Meta.Kind == kindUnary && e.store.ActiveDispatch(record.AwaitedDispatch(key)) != nil {
 		result.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
 	}
 	return result
@@ -73,7 +73,7 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 		if len(previous.Payload) != 0 {
 			return call.result(ctx, previous.Payload, nil)
 		}
-		if done := e.store.ActiveDispatch(key); previous.AwaitingDispatchResult() && done != nil {
+		if done := e.store.ActiveDispatch(previous.AwaitedDispatch(key)); done != nil {
 			if _, completed := awaitDispatch(ctx, wait, done); !completed {
 				return failed(projectError(protocol.ErrCommandProcessing))
 			}

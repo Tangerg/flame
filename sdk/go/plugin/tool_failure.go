@@ -29,7 +29,11 @@ func endedFailure(err error) error {
 		return err
 	}
 	if refusal, refused := frame.RefusalOf(err); refused {
-		return toolFailure(tool.FailureKindRejected, refusal.Message, err)
+		kind := tool.FailureKindRejected
+		if refusal.Code == FailedCode {
+			kind = tool.FailureKindFailed
+		}
+		return toolFailure(kind, refusal.Message, err)
 	}
 	message := err.Error()
 	if partial, known := tool.ClassifyCallError(err); known {

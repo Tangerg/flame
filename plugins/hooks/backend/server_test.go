@@ -62,7 +62,7 @@ func hookContext(t *testing.T) context.Context {
 func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *testing.T) {
 	cwd := t.TempDir()
 	path := filepath.Join(t.TempDir(), "hooks.db")
-	db, hooks, release := openHooks(t, path)
+	_, hooks, release := openHooks(t, path)
 	method, err := hookprovider.EvaluateMethod()
 	if err != nil {
 		t.Fatal(err)
@@ -72,15 +72,8 @@ func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *t
 	if err != nil || first.Decision.Verdict != hook.CommandDeny {
 		t.Fatalf("original=%+v, %v", first, err)
 	}
-	if err := db.RunInTx(t.Context(), func(ctx context.Context) error {
-		_, err := db.Executor(ctx).ExecContext(ctx, "UPDATE commands SET reply=NULL WHERE id=?", "original")
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-
 	release()
-	db, hooks, release = openHooks(t, path)
+	db, hooks, release := openHooks(t, path)
 	replayed, err := method.Command(hookContext(t), hooks, "original", request)
 	if err != nil || replayed.Decision.Reason != "policy" {
 		t.Fatalf("original receipt=%+v, %v", replayed, err)
@@ -92,12 +85,10 @@ func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *t
 		t.Fatal("original command identity accepted changed input")
 	}
 
-	// Simulate an interrupted evaluation whose only rule receipt lacks
-	// exit status. The command already changed the filesystem.
+	// Simulate an evaluation that was interrupted after its command had
+	// already changed the filesystem.
 	if err := db.RunInTx(t.Context(), func(ctx context.Context) error {
-		_, err := db.Executor(ctx).ExecContext(ctx, `UPDATE commands SET reply =
-			CASE WHEN id = ? THEN NULL ELSE json_remove(reply, '$.value.exitCode') END
-			WHERE id = ? OR method = ?`, "original", "original", ruleCommandReceipt)
+		_, err := db.Executor(ctx).ExecContext(ctx, "UPDATE commands SET reply=NULL WHERE id=?", "original")
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -106,7 +97,7 @@ func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *t
 	_, hooks, _ = openHooks(t, path)
 	_, err = method.Command(hookContext(t), hooks, "original", request)
 	if _, refused := frame.RefusalOf(err); err == nil || refused {
-		t.Fatalf("incomplete rule receipt settled the evaluation: %v", err)
+		t.Fatalf("interrupted evaluation has a definite end: %v", err)
 	}
 	bytes, err := os.ReadFile(filepath.Join(cwd, "effect"))
 	if err != nil || string(bytes) != "x" {

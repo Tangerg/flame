@@ -78,9 +78,6 @@
         "instructions": {
           "type": "string"
         },
-        "latestRun": {
-          "$ref": "#/$defs/CreateV2OutputAcceptedRun"
-        },
         "modelSelection": {
           "$ref": "#/$defs/CreateV2OutputSelection"
         },
@@ -116,27 +113,6 @@
         "timeZone",
         "createdAt",
         "revision"
-      ],
-      "type": "object"
-    },
-    "CreateV2OutputAcceptedRun": {
-      "additionalProperties": false,
-      "properties": {
-        "firedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sessionId",
-        "runId",
-        "firedAt"
       ],
       "type": "object"
     },
@@ -226,7 +202,7 @@
         },
         "rows": {
           "items": {
-            "$ref": "#/$defs/Snapshot"
+            "$ref": "#/$defs/Listing"
           },
           "type": "array"
         }
@@ -234,27 +210,6 @@
       "required": [
         "rows",
         "nextCursor"
-      ],
-      "type": "object"
-    },
-    "ListV2OutputAcceptedRun": {
-      "additionalProperties": false,
-      "properties": {
-        "firedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sessionId",
-        "runId",
-        "firedAt"
       ],
       "type": "object"
     },
@@ -278,54 +233,7 @@
       ],
       "type": "object"
     },
-    "Patch": {
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "description": "Model ID from the selected provider. Setting the pair resets the reasoning effort unless you specify it too.",
-          "type": "string"
-        },
-        "provider": {
-          "description": "Provider ID to use with model. Omit both to keep the current pair or set both to empty strings to use the default.",
-          "type": "string"
-        },
-        "reasoningEffort": {
-          "description": "Reasoning effort supported by the selected model. Use an empty string to reset it or omit it to keep the effort for an unchanged pair.",
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "RunNowV2Input": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "description": "Schedule ID from schedules_list.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "RunNowV2Output": {
-      "additionalProperties": false,
-      "properties": {
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sessionId",
-        "runId"
-      ],
-      "type": "object"
-    },
-    "Snapshot": {
+    "Listing": {
       "additionalProperties": false,
       "properties": {
         "createdAt": {
@@ -344,8 +252,11 @@
         "instructions": {
           "type": "string"
         },
+        "latestRefusal": {
+          "$ref": "#/$defs/RefusedRun"
+        },
         "latestRun": {
-          "$ref": "#/$defs/ListV2OutputAcceptedRun"
+          "$ref": "#/$defs/StartedRun"
         },
         "modelSelection": {
           "$ref": "#/$defs/ListV2OutputSelection"
@@ -382,6 +293,95 @@
         "timeZone",
         "createdAt",
         "revision"
+      ],
+      "type": "object"
+    },
+    "Patch": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "description": "Model ID from the selected provider. Setting the pair resets the reasoning effort unless you specify it too.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "Provider ID to use with model. Omit both to keep the current pair or set both to empty strings to use the default.",
+          "type": "string"
+        },
+        "reasoningEffort": {
+          "description": "Reasoning effort supported by the selected model. Use an empty string to reset it or omit it to keep the effort for an unchanged pair.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "RefusedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "firedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "firedAt"
+      ],
+      "type": "object"
+    },
+    "RunNowV2Input": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Schedule ID from schedules_list.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "RunNowV2Output": {
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId"
+      ],
+      "type": "object"
+    },
+    "StartedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "firedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId",
+        "firedAt"
       ],
       "type": "object"
     },
@@ -456,9 +456,6 @@
         "instructions": {
           "type": "string"
         },
-        "latestRun": {
-          "$ref": "#/$defs/UpdateV2OutputAcceptedRun"
-        },
         "modelSelection": {
           "$ref": "#/$defs/UpdateV2OutputSelection"
         },
@@ -494,27 +491,6 @@
         "timeZone",
         "createdAt",
         "revision"
-      ],
-      "type": "object"
-    },
-    "UpdateV2OutputAcceptedRun": {
-      "additionalProperties": false,
-      "properties": {
-        "firedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sessionId",
-        "runId",
-        "firedAt"
       ],
       "type": "object"
     },

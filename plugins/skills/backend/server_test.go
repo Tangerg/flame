@@ -97,56 +97,45 @@ func learningInvocation(t *testing.T, id string, origin framecall.Origin) contex
 	return ctx
 }
 
-func mineReceipt(ctx context.Context, b learningBackend, id string, run skilllearning.Run) (skilllearning.MineResult, bool, error) {
+func mineReceipt(ctx context.Context, b learningBackend, id string, run skilllearning.Run) (skilllearning.MineResult, error) {
 	mine, err := skilllearning.MineMethod()
 	if err != nil {
-		return skilllearning.MineResult{}, false, err
+		return skilllearning.MineResult{}, err
 	}
 	admitted, err := framevalue.EncodeJSON(run)
 	if err != nil {
-		return skilllearning.MineResult{}, false, err
+		return skilllearning.MineResult{}, err
 	}
 	read, err := pluginsdk.ReceiptMethod()
 	if err != nil {
-		return skilllearning.MineResult{}, false, err
+		return skilllearning.MineResult{}, err
 	}
 	receipt, err := read.Query(ctx, b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: mine.Method().Name(), InputDigest: admitted.Digest()})
-	if err != nil || !receipt.HasReply() {
-		return skilllearning.MineResult{}, receipt.HasReply(), err
+	if err != nil {
+		return skilllearning.MineResult{}, err
 	}
-	result, err := pluginsdk.DecodeReply[skilllearning.MineResult](receipt.Reply)
-	return result, true, err
+	return pluginsdk.DecodeReply[skilllearning.MineResult](receipt.Reply)
 }
-
-// learningSettlement is how a mining command settles for one model reply.
-type learningSettlement int
-
-const (
-	// unsettledDraft replies prove nothing, so the command fails without a receipt.
-	unsettledDraft learningSettlement = iota
-	proposedDraft
-	// refusedDraft replies are well-formed but not a skill; the refusal is retained.
-	refusedDraft
-)
 
 type learningReply struct {
 	name string
 	// lost fails the model call instead of replying.
-	lost    bool
-	finish  chat.FinishReason
-	text    string
-	settles learningSettlement
+	lost   bool
+	finish chat.FinishReason
+	text   string
+	// failure is the retained reason of a reply that proposes no skill.
+	failure string
 }
 
 var learningReplies = []learningReply{
-	{name: "completed", finish: chat.FinishReasonStop, text: testSkill, settles: proposedDraft},
-	{name: "response lost", lost: true},
-	{name: "incomplete", finish: chat.FinishReasonLength, text: testSkill},
-	{name: "refused", finish: chat.FinishReasonRefusal, text: testSkill},
-	{name: "malformed document", finish: chat.FinishReasonStop, text: "```markdown\n" + testSkill, settles: refusedDraft},
-	{name: "malformed revision", finish: chat.FinishReasonStop, text: "REVISE: run-tests\ntrailing commentary", settles: refusedDraft},
-	{name: "blank", finish: chat.FinishReasonStop, text: " \n\t ", settles: refusedDraft},
-	{name: "invalid response", finish: chat.FinishReasonStop, text: ""},
+	{name: "completed", finish: chat.FinishReasonStop, text: testSkill},
+	{name: "response lost", lost: true, failure: pluginsdk.FailedCode},
+	{name: "incomplete", finish: chat.FinishReasonLength, text: testSkill, failure: pluginsdk.FailedCode},
+	{name: "refused", finish: chat.FinishReasonRefusal, text: testSkill, failure: pluginsdk.FailedCode},
+	{name: "malformed document", finish: chat.FinishReasonStop, text: "```markdown\n" + testSkill, failure: refusalInvalidSkillDraft},
+	{name: "malformed revision", finish: chat.FinishReasonStop, text: "REVISE: run-tests\ntrailing commentary", failure: refusalInvalidSkillDraft},
+	{name: "blank", finish: chat.FinishReasonStop, text: " \n\t ", failure: refusalInvalidSkillDraft},
+	{name: "invalid response", finish: chat.FinishReasonStop, text: "", failure: pluginsdk.FailedCode},
 }
 
 func TestLearningReceiptsSurviveRestartWithoutRepeatingModelCalls(t *testing.T) {
@@ -175,39 +164,29 @@ func TestLearningReceiptsSurviveRestartWithoutRepeatingModelCalls(t *testing.T) 
 				}
 			}
 			value, err := mine.Command(ctx, owner.exports[contribution], "due", run)
-			complete := reply.settles == proposedDraft
-			invalidDraft := reply.settles == refusedDraft
-			if complete != (err == nil) {
-				t.Fatalf("mining outcome = %+v, %v", value, err)
-			}
-			if invalidDraft {
-				refusal, refused := frame.RefusalOf(err)
-				if !refused || refusal.Code != "invalid_skill_draft" {
-					t.Fatalf("malformed draft did not settle as a refusal: %v", err)
+			requireEnd := func(when string, result skilllearning.MineResult, err error) {
+				t.Helper()
+				if reply.failure == "" {
+					if err != nil || result.Opened == nil || result.Opened.Review.Command != "due" || !reflect.DeepEqual(result, value) {
+						t.Fatalf("%s = %+v, %v", when, result, err)
+					}
+					return
+				}
+				if refusal, refused := frame.RefusalOf(err); !refused || refusal.Code != reply.failure {
+					t.Fatalf("%s did not end as %s: %v", when, reply.failure, err)
 				}
 			}
-			if complete && (value.Proposal == nil || value.Proposal.Skill.Name != "run-tests") {
-				t.Fatalf("draft = %+v", value)
-			}
+			requireEnd("first call", value, err)
 			for range 2 {
-				if repeated, err := mine.Command(ctx, owner.exports[contribution], "due", run); complete != (err == nil) || complete && !reflect.DeepEqual(repeated, value) {
-					t.Fatalf("repeated outcome = %+v, %v", repeated, err)
-				}
+				repeated, err := mine.Command(ctx, owner.exports[contribution], "due", run)
+				requireEnd("repeated call", repeated, err)
 			}
 			owner.close()
 			restarted := openLearning(t, path, host)
-			if repeated, err := mine.Command(ctx, restarted.exports[contribution], "due", run); complete != (err == nil) || complete && !reflect.DeepEqual(repeated, value) {
-				t.Fatalf("restart outcome = %+v, %v", repeated, err)
-			}
-			receipt, found, err := mineReceipt(ctx, restarted, "due", run)
-			if invalidDraft {
-				refusal, refused := frame.RefusalOf(err)
-				if !found || !refused || refusal.Code != "invalid_skill_draft" {
-					t.Fatalf("malformed draft refusal was not retained after restart: found=%t, error=%v", found, err)
-				}
-			} else if err != nil || found != complete || complete && !reflect.DeepEqual(receipt, value) {
-				t.Fatalf("receipt = %+v, %t, %v", receipt, found, err)
-			}
+			repeated, err := mine.Command(ctx, restarted.exports[contribution], "due", run)
+			requireEnd("call after restart", repeated, err)
+			receipt, err := mineReceipt(ctx, restarted, "due", run)
+			requireEnd("receipt after restart", receipt, err)
 			if modelCalls.Load() != 1 {
 				t.Fatalf("replayed model calls = %d", modelCalls.Load())
 			}

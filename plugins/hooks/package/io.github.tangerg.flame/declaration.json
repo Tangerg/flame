@@ -23,7 +23,6 @@
     {
       "id": "hooks",
       "runtime": "native",
-      "receiptDatabase": "commands.db",
       "entry": "bin/hooks"
     }
   ],

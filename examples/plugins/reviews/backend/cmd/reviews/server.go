@@ -102,24 +102,21 @@ func (s reviewService) analyze(ctx context.Context) (reviews.Analysis, error) {
 	return analyzeReview(ctx, s.runtime, s.owner, s.analyzers, invocation.Target, current[0])
 }
 
-func modelUpdate(result reviews.UpdateResult, err error) (reviews.UpdateResult, error) {
-	if err != nil {
-		return reviews.UpdateResult{}, err
-	}
+func updateFailure(result reviews.UpdateResult) error {
 	if result.Type == reviews.Updated {
-		return result, nil
+		return nil
 	}
 	encoded, err := json.Marshal(result)
 	if err != nil {
-		return reviews.UpdateResult{}, err
+		return err
 	}
 	output := tool.NewTextOutput(string(encoded))
 	output.Details = encoded
 	failure, err := tool.NewFailure(tool.FailureConfig{Kind: tool.FailureKindFailed, Output: output, Cause: fmt.Errorf("reviews: %s", result.Type)})
 	if err != nil {
-		return reviews.UpdateResult{}, err
+		return err
 	}
-	return reviews.UpdateResult{}, failure
+	return failure
 }
 
 func (s reviewService) modelTools() ([]pluginsdk.Tool, error) {
@@ -133,13 +130,8 @@ func (s reviewService) modelTools() ([]pluginsdk.Tool, error) {
 	update, err := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{
 		Name: updateReviewTool, Title: "Update a review", Description: method.Descriptor().Description,
 	}, pluginsdk.ToolCommand[reviews.Update, reviews.UpdateResult]{
-		Method: method.Name(),
-		Execute: func(ctx context.Context, command frame.Invocation, input reviews.Update) (reviews.UpdateResult, error) {
-			return modelUpdate(s.store.update(ctx, command, input))
-		},
-		DecodeReply: func(reply []byte) (reviews.UpdateResult, error) {
-			return modelUpdate(pluginsdk.DecodeReply[reviews.UpdateResult](reply))
-		},
+		Method:  method.Name(),
+		Execute: s.store.update, Failure: updateFailure,
 	})
 	if err != nil {
 		return nil, err
@@ -157,9 +149,7 @@ func (s reviewService) implementations() ([]frame.Implementation, error) {
 	list, listErr := s.contracts.List.ImplementQuery(func(ctx context.Context, _ struct{}) (reviews.ListResult, error) {
 		return s.read(ctx)
 	})
-	update, updateErr := s.contracts.Update.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input reviews.Update) (reviews.UpdateResult, error) {
-		return s.store.update(ctx, invocation, input)
-	})
+	update, updateErr := s.contracts.Update.ImplementInvocation(s.store.update)
 	analyze, analyzeErr := s.contracts.Analyzers.ImplementQuery(func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
 		return s.analyze(ctx)
 	})

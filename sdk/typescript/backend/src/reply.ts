@@ -6,6 +6,12 @@ export type CommandReply =
   | { readonly value: unknown }
   | { readonly failure: { readonly code: string; readonly message: string } };
 
+// What a backend retains for a command it admitted. An admitted command without
+// a reply has not ended.
+export interface RetainedCommand {
+  readonly reply?: CommandReply;
+}
+
 export function admitReply(reply: unknown): CommandReply {
   if (reply === null || typeof reply !== "object")
     throw new Error("plugin: invalid operation reply");

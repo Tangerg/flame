@@ -7,12 +7,16 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const maxAuthorizationDeliveryRetry = 30 * time.Second
@@ -93,32 +97,30 @@ func (c *ExternalConnector) deliverAuthorizationFinishesLocked(ctx context.Conte
 }
 
 func (c *ExternalConnector) settleAuthorizationFinish(ctx context.Context, u *connectorUse, pending mcpapp.PendingAuthorizationFinish) error {
-	ctx, method, err := bindConnectorCommand(ctx, u, pending.Route.Connector, pending.Invocation, c.methods.Finish)
+	command, err := bindConnectorCommand(u, pending.Route.Connector, pending.Invocation, c.methods.Finish)
 	if err != nil {
 		return err
 	}
-	input := wire.Completion{ID: pending.ID.String(), Epoch: pending.Route.Epoch, Status: pending.Outcome}
-	decision, found, err := method.Receipt(ctx, input)
-	if err != nil {
+	decision, err := command.Call(ctx, wire.Completion{ID: pending.ID.String(), Epoch: pending.Route.Epoch, Status: pending.Outcome})
+	if !finishDecided(err) {
 		return err
 	}
-	if !found {
-		decision, err = method.Call(ctx, input)
-		if err != nil {
-			return err
-		}
+	if err != nil || decision != wire.Applied && decision != wire.Conflict {
+		slog.ErrorContext(ctx, "mcp: the connector refused an authorization outcome", slog.String("mcp.authorization_attempt", pending.ID.String()), telemetry.Error(err))
 	}
-	switch decision {
-	case wire.Applied, wire.Conflict:
-		if err := c.vault.CompleteAuthorizationFinish(ctx, pending.ID); err != nil {
-			return err
-		}
-		// Only the captured connector's receipt makes the outcome visible to readers.
-		c.publish.Notify(invalidation.ForMCP(mcpserver.UserSource().ID(pending.Route.Name)))
-		return nil
-	default:
-		return mcpapp.ErrInvalidServerConfiguration
+	if err := c.vault.CompleteAuthorizationFinish(ctx, pending.ID); err != nil {
+		return err
 	}
+	// Only the captured connector's answer makes the outcome visible to readers.
+	c.publish.Notify(invalidation.ForMCP(mcpserver.UserSource().ID(pending.Route.Name)))
+	return nil
+}
+
+// finishDecided reports whether the connector took a decision on an outcome. It
+// still waits for one that failed there without a decision.
+func finishDecided(err error) bool {
+	refusal, refused := frame.RefusalOf(err)
+	return err == nil || backend.Stated(err) && !(refused && refusal.Code == pluginsdk.FailedCode)
 }
 
 func (c *ExternalConnector) restoreAuthorizationEpochs(ctx context.Context) error {

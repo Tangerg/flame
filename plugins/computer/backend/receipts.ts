@@ -1,16 +1,11 @@
 import { CONFLICT_CODE } from "@frame/sdk/node";
 import type { SQLOutputValue } from "node:sqlite";
-import {
-  openPrivateDatabase,
-  receiptView,
-  type Database,
-} from "@flame/backend-sdk/sqlite";
+import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
   admitInvocation,
   admitReply,
-  refusedTool,
   type CommandReply,
   InvocationScope,
   canonicalJSON,
@@ -21,10 +16,8 @@ import {
   type CommandEvidence,
   type Invocation,
   type ReceiptRequest,
-  type ToolReceipt,
-  type ToolResult,
+  type RetainedCommand,
 } from "@flame/backend-sdk";
-import { toolResult } from "./tool-result";
 import { evidenceBytes, receiptUsageSQL } from "./receiptEvidence";
 import { refusal } from "./refusal";
 import {
@@ -37,27 +30,15 @@ export interface OriginalCommand extends CommandEvidence {
   readonly admittedAt: string;
 }
 
-export type Outcome =
-  | { readonly kind: "tool"; readonly result: ToolResult }
-  | { readonly kind: "command"; readonly reply: CommandReply };
-
-export type ReceiptRecord = OriginalCommand & {
+export interface ReceiptRecord extends OriginalCommand, RetainedCommand {
   readonly dispatched: boolean;
-} & (
-    | { readonly state: "pending" }
-    | ({ readonly state: "settled"; readonly outcomeJSON: string } & Outcome)
-  );
+}
 
-function outcome(original: OriginalCommand, encoded: string): Outcome {
+function storedReply(encoded: string): CommandReply {
   const reply = admitReply(parseJSON(encoded));
   if (canonicalJSON(reply) !== encoded)
     throw new Error("computer: stored outcome is not canonical");
-  if (original.kind === "command") return { kind: "command", reply };
-  return {
-    kind: "tool",
-    result:
-      "failure" in reply ? refusedTool(reply.failure) : toolResult(reply.value),
-  };
+  return reply;
 }
 
 export interface ReceiptSummary {
@@ -66,7 +47,7 @@ export interface ReceiptSummary {
   readonly method: string;
   readonly admittedAt: string;
   readonly dispatched: boolean;
-  readonly state: "pending" | "settled";
+  readonly settled: boolean;
 }
 
 export interface ReceiptPage {
@@ -179,7 +160,7 @@ function summary(row: Row): ReceiptSummary {
     method: row.method,
     admittedAt: row.admitted_at,
     dispatched: row.dispatched === 1n,
-    state: row.settled === 1n ? "settled" : "pending",
+    settled: row.settled === 1n,
   };
 }
 
@@ -202,20 +183,16 @@ export class Receipts {
       throw new Error("computer: positive finite receipt budgets are required");
     this.#limits = Object.freeze({ ...limits });
     this.#db = openPrivateDatabase(path, "computer", {
-      objects: { commands: schema, ...receiptView("commandsAndTools") },
+      objects: { commands: schema },
     });
   }
 
   #decode(row: Row): ReceiptRecord {
     assertReceiptRow(row);
-    const original = storedOriginal(row);
-    const base = { ...original, dispatched: row.dispatched === 1n };
-    if (row.reply === null) return { ...base, state: "pending" };
     return {
-      ...base,
-      state: "settled",
-      outcomeJSON: row.reply,
-      ...outcome(original, row.reply),
+      ...storedOriginal(row),
+      dispatched: row.dispatched === 1n,
+      ...(row.reply === null ? {} : { reply: storedReply(row.reply) }),
     };
   }
 
@@ -293,7 +270,7 @@ export class Receipts {
   markDispatched(id: string): void {
     this.#db.transaction(() => {
       const current = this.read(id);
-      if (!current || current.state !== "pending" || current.dispatched)
+      if (!current || current.reply || current.dispatched)
         throw new Error(
           "computer: original command cannot be dispatched again",
         );
@@ -301,27 +278,20 @@ export class Receipts {
     });
   }
 
-  settle(original: OriginalCommand, reply: CommandReply): Outcome {
-    const { id } = original;
+  settle(original: OriginalCommand, reply: CommandReply): void {
     const encoded = canonicalJSON(reply);
     if (Buffer.byteLength(encoded) > this.#limits.maxResultBytes)
       throw new Error(
         "computer: observed result exceeds retained result capacity",
       );
-    const projected = outcome(original, encoded);
     this.#db.transaction(() => {
       const current = this.#original(original);
-      if (!current || current.kind !== original.kind)
-        throw new Error("computer: settlement requires its original admission");
-      if (current.state === "settled") {
-        if (current.outcomeJSON !== encoded) conflict();
-        return;
-      }
+      if (!current || current.reply)
+        throw new Error("computer: settlement requires its pending admission");
       this.#db
         .prepare("UPDATE commands SET reply=? WHERE id=?")
-        .run(encoded, id);
+        .run(encoded, original.id);
     });
-    return projected;
   }
 
   #original(request: ReceiptRequest): ReceiptRecord | undefined {
@@ -335,20 +305,10 @@ export class Receipts {
     return original;
   }
 
-  receipt(request: ReceiptRequest): CommandReply | undefined {
+  // An operation the engine never received left the desktop unchanged.
+  receipt(request: ReceiptRequest): RetainedCommand | undefined {
     const original = this.#original(request);
-    if (!original) return undefined;
-    if (original.kind !== "command") conflict();
-    return original.state === "settled" ? original.reply : undefined;
-  }
-
-  // Returns undefined for a call the engine never received.
-  toolReceipt(request: ReceiptRequest): ToolReceipt | undefined {
-    const original = this.#original(request);
-    if (!original) return undefined;
-    if (original.kind !== "tool") conflict();
-    if (original.state === "settled") return { result: original.result };
-    return original.dispatched ? {} : undefined;
+    return original?.reply || original?.dispatched ? original : undefined;
   }
 
   list(input: { before?: string; limit: number }): ReceiptPage {

@@ -2,7 +2,6 @@ package backend
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"sync"
 
@@ -37,7 +36,7 @@ func NewGrants() *Grants { return &Grants{active: map[grantKey][]*grant{}} }
 func (g *Grants) open(ctx context.Context, backend frame.UnitRef, actor operation.Actor, scoped []frame.Implementation) (func(), error) {
 	invocation, found := framecall.InvocationFrom(ctx)
 	if !found {
-		return nil, errors.New("backend: a call into a backend requires its invocation")
+		return nil, errInvocationRequired
 	}
 	key := grantKey{backend: backend, invocation: invocation}
 	value := &grant{ctx: operation.WithActor(ctx, actor), scoped: scoped}

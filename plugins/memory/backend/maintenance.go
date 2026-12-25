@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -15,63 +14,46 @@ import (
 )
 
 func (m memoryServer) maintain(ctx context.Context, invocation frame.Invocation, input rpc.MaintenanceInput) (rpc.MaintenanceResult, error) {
-	prepared, err := pluginstorage.AdmitCommand[rpc.MaintenanceResult](ctx, m.db, rpc.Maintain, invocation.CommandID(), invocation.Input(), func(context.Context) error {
-		if input.Compacted && !m.host.Valid() {
-			return errors.New("memory: the Runtime host is required")
-		}
-		return nil
+	return pluginstorage.Perform(ctx, m.db, invocation, classify, pluginstorage.External[rpc.MaintenanceResult]{
+		Accept: func(context.Context) error {
+			if input.Compacted && !m.host.Valid() {
+				return errors.New("memory: the Runtime host is required")
+			}
+			return nil
+		},
+		Run: func(ctx context.Context) (pluginstorage.CommandPlan[rpc.MaintenanceResult], error) {
+			var result rpc.MaintenanceResult
+			if input.Compacted {
+				var err error
+				if result, err = m.consolidate(ctx, input); err != nil {
+					return pluginstorage.CommandPlan[rpc.MaintenanceResult]{}, err
+				}
+			}
+			return pluginstorage.NewCommandPlan(result, nil)
+		},
 	})
-	if err != nil {
-		return rpc.MaintenanceResult{}, err
-	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.Replay()
-	}
-	publication, err := m.prepareMaintenance(ctx, input)
-	if err != nil {
-		return pluginstorage.CompleteExternalCommand(ctx, prepared, classify, func(context.Context) (pluginstorage.CommandPlan[rpc.MaintenanceResult], error) {
-			return pluginstorage.CommandPlan[rpc.MaintenanceResult]{}, err
-		})
-	}
-	return m.commitMaintenance(ctx, prepared, publication)
 }
 
-func (m memoryServer) prepareMaintenance(ctx context.Context, input rpc.MaintenanceInput) (*agentmemory.Publication, error) {
-	if !input.Compacted {
-		return nil, nil
-	}
+func (m memoryServer) consolidate(ctx context.Context, input rpc.MaintenanceInput) (rpc.MaintenanceResult, error) {
 	sessionID, err := identity.ParseOptionalSession(input.SessionID)
 	if err != nil {
-		return nil, coordination.ErrInvalidInput.Wrap(err)
+		return rpc.MaintenanceResult{}, coordination.ErrInvalidInput.Wrap(err)
 	}
 	consolidator, err := coordination.NewMemoryConsolidator(m.store, remoteModels{host: m.host})
 	if err != nil {
-		return nil, err
+		return rpc.MaintenanceResult{}, err
 	}
-	return consolidator.Prepare(ctx, sessionID, input.Project, coordination.Conversation(input.Conversation))
-}
-
-func (m memoryServer) commitMaintenance(ctx context.Context, command *pluginstorage.Admission[rpc.MaintenanceResult], publication *agentmemory.Publication) (rpc.MaintenanceResult, error) {
-	var result rpc.MaintenanceResult
-	err := m.db.RunInTx(ctx, func(ctx context.Context) error {
-		if publication != nil {
-			published, err := m.store.Reconcile(ctx, *publication)
-			if err != nil {
-				return err
-			}
-			result.Published = published
-		}
-		reply, err := pluginsdk.EncodeReply(result, nil, nil)
-		if err != nil {
-			return err
-		}
-		return command.Complete(ctx, reply)
-	})
+	publication, err := consolidator.Prepare(ctx, sessionID, input.Project, coordination.Conversation(input.Conversation))
 	if err != nil {
-		return rpc.MaintenanceResult{}, errors.Join(frame.ErrOutcomeUnknown, err)
+		// Even a lost model reply has published nothing.
+		return rpc.MaintenanceResult{}, pluginsdk.Failed(pluginsdk.Refuse(err, classify))
 	}
-	if result.Published {
+	if publication == nil {
+		return rpc.MaintenanceResult{}, nil
+	}
+	published, err := m.store.Reconcile(ctx, *publication)
+	if published {
 		coordination.RecordPublishedGeneration(ctx)
 	}
-	return result, nil
+	return rpc.MaintenanceResult{Published: published}, err
 }

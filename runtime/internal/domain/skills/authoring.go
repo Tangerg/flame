@@ -135,15 +135,23 @@ func (e Entry) Validate() error {
 }
 
 // Origin and SourceSession are runtime provenance and must never be accepted from
-// model-authored tool arguments.
+// model-authored tool arguments. Previous is the digest of the document that a
+// revision replaces.
 type Proposal struct {
-	Scope         Scope
-	Name          string
-	Description   string
-	Instructions  string
-	Origin        ProposalOrigin
-	SourceSession string
-	Revises       bool
+	Scope         Scope          `json:"scope"`
+	Name          string         `json:"name"`
+	Description   string         `json:"description"`
+	Instructions  string         `json:"instructions"`
+	Origin        ProposalOrigin `json:"origin"`
+	SourceSession string         `json:"sourceSession,omitzero"`
+	Previous      string         `json:"previous,omitzero"`
+}
+
+func (p Proposal) Revises() bool { return p.Previous != "" }
+
+// Digest covers everything that a publication of the proposal depends on.
+func (p Proposal) Digest() string {
+	return identity.DigestStrings("skill-proposal", string(p.Scope), p.Name, p.Description, p.Instructions, string(p.Origin), p.SourceSession, p.Previous).String()
 }
 
 type ProposalRef struct {

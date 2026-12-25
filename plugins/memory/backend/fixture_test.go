@@ -94,20 +94,19 @@ func callMemory[P, R any](ctx context.Context, b memoryBackend, method frame.Typ
 	return method.Command(ctx, b.exports[contribution], id, input)
 }
 
-func memoryReceipt[P, R any](ctx context.Context, b memoryBackend, method frame.TypedMethod[P, R], id string, input P) (R, bool, error) {
+func memoryReceipt[P, R any](ctx context.Context, b memoryBackend, method frame.TypedMethod[P, R], id string, input P) (R, error) {
 	var zero R
 	admitted, err := framevalue.EncodeJSON(input)
 	if err != nil {
-		return zero, false, err
+		return zero, err
 	}
 	read, err := pluginsdk.ReceiptMethod()
 	if err != nil {
-		return zero, false, err
+		return zero, err
 	}
 	receipt, err := read.Query(ctx, b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
-	if err != nil || !receipt.HasReply() {
-		return zero, receipt.HasReply(), err
+	if err != nil {
+		return zero, err
 	}
-	value, err := pluginsdk.DecodeReply[R](receipt.Reply)
-	return value, true, err
+	return pluginsdk.DecodeReply[R](receipt.Reply)
 }

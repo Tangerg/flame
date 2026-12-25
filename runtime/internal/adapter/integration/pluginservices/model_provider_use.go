@@ -94,6 +94,6 @@ func (u *providerUse) retireHandle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = callBoundProvider(ctx, u, method, u.handle)
+	_, err = settleProvider(ctx, u, method, u.handle)
 	return err
 }

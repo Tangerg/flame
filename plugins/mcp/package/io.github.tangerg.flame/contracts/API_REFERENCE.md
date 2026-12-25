@@ -1,6 +1,6 @@
 # `flame.external-mcp.v3`
 
-Contract digest: `9b5f9a753c0ef68adc572cef0257ed7e84bc274ff236d54a8f526e191cc0cc8d`
+Contract digest: `e0f467b4d7e2fb9f5c7b11910079150b44cf8196f89b666843a8352d57e7b410`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -9,5 +9,4 @@ Contract digest: `9b5f9a753c0ef68adc572cef0257ed7e84bc274ff236d54a8f526e191cc0cc
 | `flame.external-mcp/change.v3` | command | installation | Compare and change one external directory entry. |
 | `flame.external-mcp/list.v3` | query | installation | List external servers and their opaque host launch grants. |
 | `flame.external-mcp/recover.v3` | command | installation | Mark interrupted attempts from earlier Runtime connection epochs as unconfirmed. |
-| `flame.external-mcp/retire-authorization-start.v3` | command | installation | Return the original authorization start decision or retire the command before it can accept an attempt. |
 | `flame.external-mcp/settle.v3` | command | installation | Record the original authorization attempt's terminal result. |

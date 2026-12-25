@@ -111,11 +111,11 @@ revision without changing the current publication target.
   conflict. Confirm completion from the returned merge SHA.
 
 The [write path](backend/mutations.go) records the command and original input
-before its only remote dispatch. After a disconnect, timeout, redirect, server
-error, malformed acknowledgement or failed local commit, read the original
-receipt. An absent receipt leaves the outcome unconfirmed. A similar issue
-or comment cannot prove which command produced it. The Runtime keeps such a
-command and does not uninstall the plugin while one is unresolved.
+before its only remote dispatch, and its receipt states how the write ended.
+A refusal means GitHub changed nothing. After a disconnect, timeout, redirect,
+server error or malformed acknowledgement the write ends as unconfirmed and
+says why. Check GitHub before writing again, because a similar issue or
+comment cannot prove which command produced it.
 
 ## Development
 

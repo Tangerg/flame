@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -27,6 +28,7 @@ type backendProtocolConstants struct {
 	HostImport       string `json:"hostImport"`
 	ReceiptsExport   string `json:"receiptsExport"`
 	ToolsExport      string `json:"toolsExport"`
+	FailedCode       string `json:"failedCode"`
 }
 
 func runBackendProtocol(args []string) error {
@@ -66,6 +68,7 @@ func generateBackendProtocol(nodeReleasePath, directory string) error {
 		HostImport:       backend.HostImport,
 		ReceiptsExport:   backend.ReceiptsExport,
 		ToolsExport:      backend.ToolsExport,
+		FailedCode:       plugin.FailedCode,
 	}
 	imports, importErr := backend.FixedImports()
 	exports, exportErr := backend.FixedExports()

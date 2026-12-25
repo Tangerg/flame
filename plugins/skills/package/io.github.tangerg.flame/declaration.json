@@ -23,7 +23,6 @@
     {
       "id": "skills",
       "runtime": "native",
-      "receiptDatabase": "learning.db",
       "entry": "bin/skills"
     }
   ],

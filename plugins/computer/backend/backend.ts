@@ -1,7 +1,6 @@
-import { receiptDatabase } from "@flame/backend-sdk/sqlite";
 import { METHODS } from "../contracts/methods";
 import { mkdirSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { Backend, Capability, canonicalJSON } from "@flame/backend-sdk";
 import { projectNumber } from "@frame/sdk/json";
 import { z } from "zod";
@@ -14,6 +13,7 @@ import { LIMITS } from "../contracts/limits";
 import { configuration } from "./configuration";
 import { Control, type ConnectEngine } from "./control";
 import { Receipts } from "./receipts";
+import { toolResult } from "./tool-result";
 
 export function createBackend(
   environment: NodeJS.ProcessEnv = process.env,
@@ -33,7 +33,7 @@ export function createBackend(
   let receipts: Receipts;
   backend.onSetup((context) => {
     mkdirSync(data, { recursive: true, mode: 0o700 });
-    receipts = new Receipts(receiptDatabase(environment), LIMITS);
+    receipts = new Receipts(join(data, "computer.db"), LIMITS);
     context.defer(() => receipts.close());
     control = new Control(config, receipts, context.signal, connect);
     context.defer(() => control.close());
@@ -108,7 +108,6 @@ export function createBackend(
   );
   backend.contribute("computer-control", contract);
   backend.receipts((request) => receipts.receipt(request));
-  backend.toolReceipts((request) => receipts.toolReceipt(request));
 
   backend.queryTool(
     {
@@ -190,15 +189,18 @@ export function createBackend(
         description,
         inputSchema: z.toJSONSchema(input) as { type: "object" },
       },
-      (context, value) => {
-        const parsed = value as z.infer<typeof input>;
-        return control.tool(context, {
-          sessionId: parsed.session_id,
-          workerId: parsed.worker_id,
-          surfaceDigest: parsed.surface_digest,
-          tool,
-          arguments: parsed.arguments ?? {},
-        });
+      {
+        execute: (context, value) => {
+          const parsed = value as z.infer<typeof input>;
+          return control.tool(context, {
+            sessionId: parsed.session_id,
+            workerId: parsed.worker_id,
+            surfaceDigest: parsed.surface_digest,
+            tool,
+            arguments: parsed.arguments ?? {},
+          });
+        },
+        result: toolResult,
       },
     );
   }

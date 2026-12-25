@@ -1,9 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"database/sql"
 	json "encoding/json/v2"
 	"errors"
 
@@ -17,11 +15,14 @@ import (
 const (
 	maxPending = 32
 	maxEvents  = 256
+
+	configurationTable = "configuration"
+
+	eventID = `event ->> '$.capture.invocation.id'`
+	pending = `event -> '$.destination' IS NULL AND event -> '$.refusal' IS NULL`
 )
 
 var errStored = errors.New("filewatch: invalid private data")
-
-const configurationTable = "configuration"
 
 type store struct {
 	db       sqlite.Database
@@ -33,21 +34,8 @@ func openStore(ctx context.Context, path string) (*store, error) {
 		pluginstorage.CommandsSchema,
 		pluginstorage.SnapshotSchema(configurationTable),
 		pluginstorage.RuntimeTargetSchema,
-		`CREATE TABLE IF NOT EXISTS events (
-			id TEXT PRIMARY KEY,
-			generation TEXT NOT NULL,
-			sequence INTEGER NOT NULL CHECK(sequence > 0),
-			command_scope TEXT NOT NULL CHECK(command_scope <> ''),
-			capture TEXT NOT NULL CHECK(json_valid(capture)),
-			admitted_session_id TEXT CHECK(admitted_session_id <> ''),
-            admitted_run_id TEXT CHECK(admitted_run_id <> ''),
-            CHECK ((admitted_run_id IS NULL)=(admitted_session_id IS NULL)),
-			UNIQUE(generation, sequence)
-		)`,
-		`CREATE TRIGGER IF NOT EXISTS immutable_capture BEFORE UPDATE OF id,generation,sequence,command_scope,capture ON events BEGIN SELECT RAISE(ABORT,'observation capture is immutable'); END`,
-		`CREATE TRIGGER IF NOT EXISTS immutable_admitted_run BEFORE UPDATE OF admitted_run_id,admitted_session_id ON events
-			WHEN OLD.admitted_run_id IS NOT NULL AND (NEW.admitted_run_id IS NOT OLD.admitted_run_id OR NEW.admitted_session_id IS NOT OLD.admitted_session_id)
-			BEGIN SELECT RAISE(ABORT,'admitted Run is immutable'); END`,
+		`CREATE TABLE IF NOT EXISTS events (position INTEGER PRIMARY KEY, event TEXT NOT NULL CHECK(json_valid(event)))`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS events_id ON events(` + eventID + `)`,
 	})
 	if err != nil {
 		return nil, err
@@ -87,189 +75,105 @@ func (s *store) prepareConfiguration(ctx context.Context, expected int64, draft 
 	return pluginstorage.Replace(s.settings, next.Snapshot(), next.Snapshot())
 }
 
-func (s *store) capture(ctx context.Context, observation filewatch.Observation, scope string) (bool, error) {
-	capture := observation.Capture()
-	encoded, err := json.Marshal(capture, json.Deterministic(true))
+// capture retains an observation of the rule that is still in force.
+func (s *store) capture(ctx context.Context, observation filewatch.Observation) error {
+	encoded, err := json.Marshal(observation.Event())
 	if err != nil {
-		return false, err
+		return err
 	}
-	var inserted bool
-	err = s.db.RunInTx(ctx, func(ctx context.Context) error {
-		connection := s.db.Executor(ctx)
-		var previous, priorScope string
-		err := connection.QueryRowContext(ctx, `SELECT capture,command_scope FROM events WHERE generation=? AND sequence=?`, capture.Generation, capture.Sequence).Scan(&previous, &priorScope)
-		if err == nil {
-			if priorScope != scope || previous != string(encoded) {
-				return errStored
-			}
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
+	return s.db.RunInTx(ctx, func(ctx context.Context) error {
 		current, err := s.configuration(ctx)
 		if err != nil {
 			return err
 		}
-		if current.Revision() != capture.Revision {
+		if current.Revision() != observation.Header().Revision {
 			return filewatch.ErrRevision
 		}
-		definition, err := json.Marshal(current.Snapshot().Trigger, json.Deterministic(true))
-		if err != nil {
+		connection := s.db.Executor(ctx)
+		var waiting int
+		if err := connection.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE `+pending).Scan(&waiting); err != nil {
 			return err
 		}
-		captured, err := json.Marshal(capture.Trigger, json.Deterministic(true))
-		if err != nil {
-			return err
-		}
-		if !bytes.Equal(definition, captured) {
-			return errStored
-		}
-		var pending int
-		if err := connection.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE admitted_run_id IS NULL`).Scan(&pending); err != nil {
-			return err
-		}
-		if pending >= maxPending {
+		if waiting >= maxPending {
 			return filewatch.ErrCapacity
 		}
-		if _, err := connection.ExecContext(ctx, `DELETE FROM events WHERE rowid IN (
-			SELECT rowid FROM events WHERE admitted_run_id IS NOT NULL
-			ORDER BY rowid LIMIT (SELECT max(0, count(*) - ?) FROM events)
+		if _, err := connection.ExecContext(ctx, `DELETE FROM events WHERE position IN (
+			SELECT position FROM events WHERE NOT (`+pending+`)
+			ORDER BY position LIMIT (SELECT max(0, count(*) - ?) FROM events)
 		)`, maxEvents-1); err != nil {
 			return err
 		}
-		_, err = connection.ExecContext(ctx, `INSERT INTO events(id,generation,sequence,capture,command_scope) VALUES(?,?,?,?,?)`, capture.Invocation.ID, capture.Generation, capture.Sequence, string(encoded), scope)
-		inserted = err == nil
+		_, err = connection.ExecContext(ctx, `INSERT INTO events(event) VALUES(?)`, string(encoded))
 		return err
 	})
-	return inserted, err
 }
 
-func (s *store) pending(ctx context.Context) ([]retainedObservation, error) {
-	result := make([]retainedObservation, 0)
-	err := s.visitEvents(ctx, pendingEvents, func(retained retainedObservation) {
-		result = append(result, retained)
-	})
-	return result, err
+func (s *store) pending(ctx context.Context) ([]filewatch.Observation, error) {
+	return s.observations(ctx, `WHERE `+pending+` ORDER BY position`)
 }
 
 func (s *store) headers(ctx context.Context) ([]filewatch.Header, error) {
-	result := make([]filewatch.Header, 0)
-	err := s.visitEvents(ctx, recentEvents, func(retained retainedObservation) {
-		result = append(result, retained.event().Header())
-	})
-	return result, err
+	observations, err := s.observations(ctx, `ORDER BY position DESC`)
+	headers := make([]filewatch.Header, 0, len(observations))
+	for _, observation := range observations {
+		headers = append(headers, observation.Header())
+	}
+	return headers, err
 }
 
 func (s *store) event(ctx context.Context, id string) (filewatch.Event, error) {
-	var retained retainedObservation
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		var err error
-		retained, err = scanObservation(reader.QueryRowContext(ctx, `SELECT `+observationColumns+` FROM events WHERE id = ?`, id).Scan)
-		return err
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return filewatch.Event{}, filewatch.ErrNotFound
-	}
+	found, err := s.observations(ctx, `WHERE `+eventID+` = ?`, id)
 	if err != nil {
 		return filewatch.Event{}, err
 	}
-	return retained.event(), nil
+	if len(found) == 0 {
+		return filewatch.Event{}, filewatch.ErrNotFound
+	}
+	return found[0].Event(), nil
 }
 
-type eventSelection struct {
-	query string
-	limit int
-}
-
-const observationColumns = `id, generation, sequence, capture,command_scope, admitted_session_id,admitted_run_id`
-
-var (
-	pendingEvents = eventSelection{`SELECT ` + observationColumns + ` FROM events WHERE admitted_run_id IS NULL ORDER BY rowid LIMIT ?`, maxPending}
-	recentEvents  = eventSelection{`SELECT ` + observationColumns + ` FROM events ORDER BY rowid DESC LIMIT ?`, maxEvents}
-)
-
-func (s *store) visitEvents(ctx context.Context, selection eventSelection, visit func(retainedObservation)) error {
-	limit := selection.limit
-	return s.db.Read(ctx, func(reader sqlite.Reader) error {
-		rows, err := reader.QueryContext(ctx, selection.query, limit+1)
+func (s *store) observations(ctx context.Context, selection string, arguments ...any) ([]filewatch.Observation, error) {
+	var observations []filewatch.Observation
+	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+		rows, err := reader.QueryContext(ctx, `SELECT event FROM events `+selection, arguments...)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
-		count := 0
 		for rows.Next() {
-			retained, err := scanObservation(rows.Scan)
-			if err != nil {
+			var encoded string
+			if err := rows.Scan(&encoded); err != nil {
 				return err
 			}
-			count++
-			if count > limit {
-				return errStored
+			var event filewatch.Event
+			if err := json.Unmarshal([]byte(encoded), &event, json.RejectUnknownMembers(true)); err != nil {
+				return errors.Join(errStored, err)
 			}
-			visit(retained)
+			observation, err := filewatch.NewObservation(event)
+			if err != nil {
+				return errors.Join(errStored, err)
+			}
+			observations = append(observations, observation)
 		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		return nil
+		return rows.Err()
 	})
+	return observations, err
 }
 
-type retainedObservation struct {
-	scope       string
-	observation filewatch.Observation
-	destination *filewatch.Destination
-}
-
-func (o retainedObservation) event() filewatch.Event {
-	return filewatch.Event{Capture: o.observation.Capture(), Destination: o.destination}
-}
-
-func scanObservation(scan func(...any) error) (retainedObservation, error) {
-	var id, generation, raw, scope string
-	var destination filewatch.Destination
-	var sequence uint64
-	if err := scan(&id, &generation, &sequence, &raw, &scope, &destination.SessionID, &destination.RunID); err != nil {
-		return retainedObservation{}, err
-	}
-	var capture filewatch.Capture
-	if err := json.Unmarshal([]byte(raw), &capture, json.RejectUnknownMembers(true)); err != nil {
-		return retainedObservation{}, errors.Join(errStored, err)
-	}
-	observation, err := filewatch.NewObservation(capture)
-	if err != nil || id != capture.Invocation.ID || generation != capture.Generation || sequence != capture.Sequence {
-		return retainedObservation{}, errors.Join(errStored, err)
-	}
-	retained := retainedObservation{observation: observation, scope: scope}
-	if !destination.RunID.IsZero() {
-		if !matchesTarget(capture, destination) {
-			return retainedObservation{}, errStored
-		}
-		retained.destination = &destination
-	}
-	return retained, nil
-}
-
-func matchesTarget(capture filewatch.Capture, destination filewatch.Destination) bool {
-	target := capture.Trigger.TargetSessionID
-	return !destination.SessionID.IsZero() && !destination.RunID.IsZero() && (target == "" || target == destination.SessionID.String())
-}
-
-func (s *store) recordAcceptedRun(ctx context.Context, capture filewatch.Capture, destination filewatch.Destination) error {
-	if !matchesTarget(capture, destination) {
-		return errStored
+// end records what became of an observation that was still pending.
+func (s *store) end(ctx context.Context, observation filewatch.Observation) error {
+	encoded, err := json.Marshal(observation.Event())
+	if err != nil {
+		return err
 	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		result, err := s.db.Executor(ctx).ExecContext(ctx,
-			`UPDATE events SET admitted_session_id=?,admitted_run_id=? WHERE id=?`, destination.SessionID, destination.RunID, capture.Invocation.ID)
+		result, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE events SET event = ? WHERE `+eventID+` = ? AND `+pending, string(encoded), observation.ID())
 		if err != nil {
 			return err
 		}
-		count, err := result.RowsAffected()
-		if err == nil && count != 1 {
-			return errStored
+		if changed, err := result.RowsAffected(); err != nil || changed != 1 {
+			return errors.Join(errStored, err)
 		}
-		return err
+		return nil
 	})
 }

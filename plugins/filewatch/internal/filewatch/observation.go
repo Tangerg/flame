@@ -3,6 +3,7 @@ package filewatch
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"slices"
 	"time"
 
@@ -10,8 +11,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/google/uuid"
 )
 
 type Kind string
@@ -21,9 +22,9 @@ const (
 	Resync  Kind = "resync"
 )
 
+// Capture is what the watch saw, with the rule and the caller that the Run
+// starts with. Later edits of the rule do not change it.
 type Capture struct {
-	Generation string               `json:"generation"`
-	Sequence   uint64               `json:"sequence"`
 	Revision   int64                `json:"revision"`
 	Kind       Kind                 `json:"kind"`
 	Paths      []string             `json:"paths"`
@@ -32,37 +33,56 @@ type Capture struct {
 	Invocation framecall.Invocation `json:"invocation"`
 }
 
-type Observation struct{ capture Capture }
+type Destination struct {
+	SessionID identity.SessionID `json:"sessionId"`
+	RunID     identity.RunID     `json:"runId"`
+}
 
-func NewObservation(capture Capture) (Observation, error) {
-	if _, err := uuid.Parse(capture.Generation); err != nil {
-		return Observation{}, ErrInvalid
-	}
-	if !capture.positioned() {
-		return Observation{}, ErrInvalid
-	}
-	trigger, err := newTrigger(capture.Trigger)
+// Event is a capture and what became of it. While its Run still has to start,
+// it has neither a destination nor a refusal.
+type Event struct {
+	Capture     Capture        `json:"capture"`
+	Destination *Destination   `json:"destination,omitzero"`
+	Refusal     *frame.Refusal `json:"refusal,omitzero"`
+}
+
+// Observation ends once, with the Run that Runtime started for it or with the
+// reason why it never will.
+type Observation struct{ event Event }
+
+func NewObservation(event Event) (Observation, error) {
+	trigger, err := newTrigger(event.Capture.Trigger)
 	if err != nil {
 		return Observation{}, err
 	}
-	if err := extension.ValidateInvocation(capture.Invocation); err != nil {
-		return Observation{}, ErrInvalid.Wrap(err)
+	if err := event.Capture.validate(); err != nil {
+		return Observation{}, err
 	}
-	if capture.Invocation.Origin != extension.Automatic || capture.Invocation.Parent != "" || capture.Invocation.Target.Scope != extension.ScopeInstallation {
+	if event.Destination != nil && (event.Refusal != nil || !event.Capture.startsIn(*event.Destination)) {
 		return Observation{}, ErrInvalid
 	}
-	if !capture.observesTriggerPaths() {
-		return Observation{}, ErrInvalid
+	if event.Refusal != nil {
+		if err := event.Refusal.Validate(); err != nil {
+			return Observation{}, ErrInvalid.Wrap(err)
+		}
 	}
-	capture.Trigger = trigger.Draft()
-	capture.Paths = slices.Clone(capture.Paths)
-	capture.ObservedAt = capture.ObservedAt.UTC()
-	return Observation{capture: capture}, nil
+	event.Capture.Trigger = trigger.Draft()
+	event.Capture.Paths = slices.Clone(event.Capture.Paths)
+	event.Capture.ObservedAt = event.Capture.ObservedAt.UTC()
+	return Observation{event}, nil
 }
 
-func (c Capture) positioned() bool {
-	return c.Sequence != 0 && c.Sequence <= uint64(exactint.Maximum) && c.Revision >= 1 && c.Revision <= exactint.Maximum && !c.ObservedAt.IsZero() &&
-		slices.Contains(c.Kind.JSONSchemaEnum(), string(c.Kind)) && len(c.Paths) != 0 && len(c.Paths) <= maxPaths
+func (c Capture) validate() error {
+	if c.Revision < 1 || c.Revision > exactint.Maximum || c.ObservedAt.IsZero() || !slices.Contains(c.Kind.JSONSchemaEnum(), string(c.Kind)) || !c.observesTriggerPaths() {
+		return ErrInvalid
+	}
+	if err := extension.ValidateInvocation(c.Invocation); err != nil {
+		return ErrInvalid.Wrap(err)
+	}
+	if c.Invocation.Origin != extension.Automatic || c.Invocation.Parent != "" || c.Invocation.Target.Scope != extension.ScopeInstallation {
+		return ErrInvalid
+	}
+	return nil
 }
 
 func (c Capture) observesTriggerPaths() bool {
@@ -73,52 +93,71 @@ func (c Capture) observesTriggerPaths() bool {
 		}
 		seen[path] = true
 	}
-	return c.Kind != Resync || slices.Equal(c.Paths, c.Trigger.Paths)
+	return len(seen) != 0 && (c.Kind != Resync || slices.Equal(c.Paths, c.Trigger.Paths))
 }
 
-func (o Observation) Capture() Capture {
-	value := o.capture
-	value.Paths = slices.Clone(value.Paths)
-	value.Trigger.Paths = slices.Clone(value.Trigger.Paths)
-	return value
+func (c Capture) startsIn(destination Destination) bool {
+	target := c.Trigger.TargetSessionID
+	return !destination.SessionID.IsZero() && !destination.RunID.IsZero() && (target == "" || target == destination.SessionID.String())
+}
+
+func (o Observation) Event() Event {
+	event := o.event
+	event.Capture.Paths = slices.Clone(event.Capture.Paths)
+	event.Capture.Trigger.Paths = slices.Clone(event.Capture.Trigger.Paths)
+	return event
+}
+
+func (o Observation) ID() string { return o.event.Capture.Invocation.ID }
+
+func (o Observation) Start(destination Destination) (Observation, error) {
+	return o.end(Event{Capture: o.event.Capture, Destination: &destination})
+}
+
+func (o Observation) Refuse(refusal *frame.Refusal) (Observation, error) {
+	return o.end(Event{Capture: o.event.Capture, Refusal: refusal})
+}
+
+func (o Observation) end(event Event) (Observation, error) {
+	if o.event.Destination != nil || o.event.Refusal != nil {
+		return Observation{}, errors.New("filewatch: the observation has already ended")
+	}
+	return NewObservation(event)
 }
 
 func (o Observation) Input() (string, error) {
+	capture := o.event.Capture
 	payload := struct {
 		Revision   int64     `json:"revision"`
 		Kind       Kind      `json:"kind"`
 		Paths      []string  `json:"paths"`
 		ObservedAt time.Time `json:"observedAt"`
-	}{o.capture.Revision, o.capture.Kind, o.capture.Paths, o.capture.ObservedAt}
+	}{capture.Revision, capture.Kind, capture.Paths, capture.ObservedAt}
 	context, err := json.Marshal(payload, jsontext.EscapeForHTML(true))
 	if err != nil {
 		return "", err
 	}
-	return o.capture.Trigger.Instructions + "\n\n<flame-file-observation>\n" + string(context) + "\n</flame-file-observation>", nil
-}
-
-type Destination struct {
-	SessionID identity.SessionID `json:"sessionId"`
-	RunID     identity.RunID     `json:"runId"`
-}
-
-type Event struct {
-	Capture     Capture      `json:"capture"`
-	Destination *Destination `json:"destination,omitzero"`
+	return capture.Trigger.Instructions + "\n\n<flame-file-observation>\n" + string(context) + "\n</flame-file-observation>", nil
 }
 
 type Header struct {
-	ID          string       `json:"id"`
-	Revision    int64        `json:"revision"`
-	Kind        Kind         `json:"kind"`
-	ObservedAt  time.Time    `json:"observedAt"`
-	FirstPath   string       `json:"firstPath"`
-	PathCount   int          `json:"pathCount"`
-	Destination *Destination `json:"destination,omitzero"`
+	ID          string         `json:"id"`
+	Revision    int64          `json:"revision"`
+	Kind        Kind           `json:"kind"`
+	ObservedAt  time.Time      `json:"observedAt"`
+	FirstPath   string         `json:"firstPath"`
+	PathCount   int            `json:"pathCount"`
+	Destination *Destination   `json:"destination,omitzero"`
+	Refusal     *frame.Refusal `json:"refusal,omitzero"`
 }
 
-func (e Event) Header() Header {
-	return Header{ID: e.Capture.Invocation.ID, Revision: e.Capture.Revision, Kind: e.Capture.Kind, ObservedAt: e.Capture.ObservedAt, FirstPath: e.Capture.Paths[0], PathCount: len(e.Capture.Paths), Destination: e.Destination}
+func (o Observation) Header() Header {
+	capture := o.event.Capture
+	return Header{
+		ID: o.ID(), Revision: capture.Revision, Kind: capture.Kind, ObservedAt: capture.ObservedAt,
+		FirstPath: capture.Paths[0], PathCount: len(capture.Paths),
+		Destination: o.event.Destination, Refusal: o.event.Refusal,
+	}
 }
 
 type Phase string
@@ -131,9 +170,10 @@ const (
 )
 
 type Status struct {
-	Revision      int64  `json:"revision"`
-	Phase         Phase  `json:"phase"`
-	Error         string `json:"error,omitempty"`
+	Revision int64  `json:"revision"`
+	Phase    Phase  `json:"phase"`
+	Error    string `json:"error,omitempty"`
+	// DispatchError is why an observation still waits, unless its Session is busy.
 	DispatchError string `json:"dispatchError,omitempty"`
 }
 

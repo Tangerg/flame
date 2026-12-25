@@ -37,13 +37,13 @@ task ID and context ID, even after restart or an Agent Card change. A changed in
 Remote task status remains a remote fact; the connector does not advance a
 second local task state machine.
 
-The connector discovers the Agent Card before claiming a send. A rejected message,
-unconfigured agent or failed discovery leaves its reason in the original receipt.
-Canceling a request with no confirmed task also retains that refusal. Cancellation
-during discovery ends that attempt before it claims a send. Once the connector claims a remote
-operation, a lost response leaves it unconfirmed. Reusing that command identity
-never sends again. Only a confirmed remote reply establishes the result of
-remote task cancellation.
+The connector discovers the Agent Card before it claims a send. A rejected
+message, an unconfigured agent, a failed discovery or a cancellation up to that
+point refuses the command, and the agent receives nothing. Canceling a request
+with no confirmed task is refused the same way. Once the connector claims a
+remote operation, its receipt states how the operation ended. A lost response
+ends it as unconfirmed, and the same command identity never sends again. Only a
+confirmed remote reply establishes the result of remote task cancellation.
 
 Rebuild all consumers and install this package to replace the removed Runtime
 `a2a` configuration and `FLAME_A2A_AGENTS` entrypoint. There is no configuration

@@ -17,8 +17,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/frame/sdk/go/process"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type embed func(context.Context, []string) (pluginsdk.TextEmbeddings, error)
@@ -55,64 +53,44 @@ func newLibrary(store *store, resolve resolveEmbedding, artifacts artifactSource
 	return &library{store: store, resolve: resolve, artifacts: artifacts}, nil
 }
 
-func (l *library) importDocument(ctx context.Context, method, id string, admitted framevalue.JSON) (knowledge.Header, error) {
-	return l.indexDocument(ctx, method, id, admitted, func(context.Context) (knowledge.Draft, int64, error) {
-		var input wire.ImportInput
-		if err := admitted.Decode(&input); err != nil {
-			return knowledge.Draft{}, 0, err
-		}
-		draft, err := knowledge.NewDraft(input.Content)
-		return draft, input.ExpectedRevision, err
+func (l *library) importDocument(ctx context.Context, invocation frame.Invocation, input wire.ImportInput) (knowledge.Header, error) {
+	return l.indexDocument(ctx, invocation, input.ExpectedRevision, func(context.Context) (knowledge.Draft, error) {
+		return knowledge.NewDraft(input.Content)
 	})
 }
 
-func (l *library) reindexDocument(ctx context.Context, method, id string, admitted framevalue.JSON) (knowledge.Header, error) {
-	return l.indexDocument(ctx, method, id, admitted, func(ctx context.Context) (knowledge.Draft, int64, error) {
-		var input wire.DocumentInput
-		if err := admitted.Decode(&input); err != nil {
-			return knowledge.Draft{}, 0, err
-		}
+func (l *library) reindexDocument(ctx context.Context, invocation frame.Invocation, input wire.DocumentInput) (knowledge.Header, error) {
+	return l.indexDocument(ctx, invocation, input.ExpectedRevision, func(ctx context.Context) (knowledge.Draft, error) {
 		document, err := l.store.read(ctx, input.ID)
 		if err != nil {
-			return knowledge.Draft{}, 0, err
+			return knowledge.Draft{}, err
 		}
-		draft, err := document.PrepareReindex(input.ExpectedRevision)
-		return draft, input.ExpectedRevision, err
+		return document.PrepareReindex(input.ExpectedRevision)
 	})
 }
 
-func (l *library) indexDocument(ctx context.Context, method, id string, admitted framevalue.JSON, prepare func(context.Context) (knowledge.Draft, int64, error)) (knowledge.Header, error) {
-	var embedDocument embed
-	prepared, err := pluginstorage.AdmitCommand[knowledge.Header](ctx, l.store.db, method, id, admitted, func(ctx context.Context) error {
-		var err error
-		embedDocument, err = l.resolve(ctx)
-		return err
-	})
-	if err != nil {
-		return knowledge.Header{}, err
-	}
-	if !prepared.NewlyAdmitted() {
-		return prepared.Replay()
-	}
-	var indexed knowledge.IndexedDraft
-	draft, expectedRevision, err := prepare(ctx)
-	if err == nil {
-		indexed, err = l.indexDraft(ctx, draft, expectedRevision, embedDocument)
-	}
-	return pluginstorage.CompleteCommand(ctx, prepared, classify, func(ctx context.Context) (pluginstorage.CommandPlan[knowledge.Header], error) {
+func (l *library) indexDocument(ctx context.Context, invocation frame.Invocation, expected int64, draft func(context.Context) (knowledge.Draft, error)) (knowledge.Header, error) {
+	return pluginstorage.InvokeAfter(ctx, l.store.db, invocation, classify, func(ctx context.Context) (knowledge.IndexedDraft, error) {
+		prepared, err := draft(ctx)
 		if err != nil {
-			return pluginstorage.CommandPlan[knowledge.Header]{}, err
+			return knowledge.IndexedDraft{}, err
 		}
-		return l.store.prepareReplacement(ctx, expectedRevision, indexed)
+		return l.indexDraft(ctx, prepared, expected)
+	}, func(ctx context.Context, indexed knowledge.IndexedDraft) (pluginstorage.CommandPlan[knowledge.Header], error) {
+		return l.store.prepareReplacement(ctx, expected, indexed)
 	})
 }
 
-func (l *library) indexDraft(ctx context.Context, draft knowledge.Draft, expected int64, embedDocument embed) (knowledge.IndexedDraft, error) {
+func (l *library) indexDraft(ctx context.Context, draft knowledge.Draft, expected int64) (knowledge.IndexedDraft, error) {
 	current, err := l.store.indexTarget(ctx, draft.Content().ID, expected)
 	if err != nil {
 		return knowledge.IndexedDraft{}, err
 	}
 	if err := current.CheckDraftReplacement(expected, draft); err != nil {
+		return knowledge.IndexedDraft{}, err
+	}
+	embedDocument, err := l.resolve(ctx)
+	if err != nil {
 		return knowledge.IndexedDraft{}, err
 	}
 	texts := draft.Texts()

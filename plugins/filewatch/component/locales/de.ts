@@ -59,4 +59,9 @@ export const de = {
   "run.canceled": "Abgebrochen",
   "run.lost": "Nicht wiederherstellbar",
   "run.deleted": "Gelöscht",
+  "run.refused": "Nicht gestartet",
+  "rpcError.target_workspace":
+    "Die Sitzung verwendet jetzt einen anderen Ordner.",
+  "rpcError.target_project":
+    "Die Sitzung gehört jetzt zu einem anderen Projekt.",
 } as const;

@@ -41,9 +41,10 @@ admission and human approval. Direct plugin calls cannot originate those
 events. Hook advice cannot bypass approval or undo a committed effect.
 
 The selected backend pins the rules and policy for each admitted event.
-It matches and orders rules, runs each admitted command at most once,
-cancels process groups and records one event receipt. After restart it
-returns known receipts and refuses to rerun an unconfirmed command.
+It matches and orders rules, runs each command at most once, cancels
+process groups and records one event receipt. An event whose commands were
+stopped gives no advice, also not that of a `"required"` policy. An event that was
+interrupted with its backend is unconfirmed, and its commands never run again.
 
-Finish pending work with its original release before replacing it. Disabling
-or uninstalling withdraws future rules. Runtime keeps trust and history.
+An update takes effect with the next event. Disabling or uninstalling withdraws
+future rules. Runtime keeps trust and history.

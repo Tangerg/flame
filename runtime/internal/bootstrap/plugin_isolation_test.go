@@ -78,13 +78,12 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	}
 	write := makeRequest(methods.Write.Method().Name(), backendfixture.IsolationWrite{LoseReply: true})
 	const originalWrite = "isolated-write-lost-reply"
-	lost := r.invoke(delivery.PluginsCall, write, originalWrite)
-	if lost.Failure == nil {
-		t.Fatal("the isolated backend returned the deliberately lost acknowledgement")
+	if written := r.mustPluginCall(write, originalWrite); written != "1" {
+		t.Fatalf("the isolated write lost its answer with its reply: %+v", written)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	if recovered := r.mustPluginCall(write, originalWrite); recovered != "1" {
-		t.Fatalf("the original isolated write receipt was lost: %+v", recovered)
+	if repeated := r.mustPluginCall(write, originalWrite); repeated != "1" {
+		t.Fatalf("the original isolated write receipt was lost: %+v", repeated)
 	}
 	if retained := pluginOutput[backendfixture.IsolationResult](r, request, ""); retained.Revision != 1 {
 		t.Fatalf("replaying the original write advanced the private revision again: %+v", retained)

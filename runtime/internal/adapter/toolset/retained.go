@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -22,11 +23,11 @@ type workflowOffers struct {
 }
 
 type Capture struct {
-	ScriptEngine   extension.ContributionSource `json:"scriptEngine,omitzero"`
-	SkillDiscovery string                       `json:"skillDiscovery,omitzero"`
-	InstalledMCP   []domaintool.Ref             `json:"installedMcp,omitempty"`
-	UserMCP        []mcp.UserToolBinding        `json:"userMcp,omitempty"`
-	Workflows      workflowOffers               `json:"workflows,omitzero"`
+	ScriptEngine extension.ContributionSource `json:"scriptEngine,omitzero"`
+	Skills       []skilllearning.Choice       `json:"skills,omitempty"`
+	InstalledMCP []domaintool.Ref             `json:"installedMcp,omitempty"`
+	UserMCP      []mcp.UserToolBinding        `json:"userMcp,omitempty"`
+	Workflows    workflowOffers               `json:"workflows,omitzero"`
 
 	CodingWorkspaceTools bool   `json:"codingWorkspaceTools"`
 	ShellBackend         string `json:"shellBackend,omitzero"`
@@ -36,7 +37,7 @@ func (m Manifest) Capture() (Capture, error) {
 	capture := Capture{
 		CodingWorkspaceTools: m.codingWorkspaceTools,
 		ShellBackend:         m.shellBackend,
-		SkillDiscovery:       m.skillDiscovery, ScriptEngine: m.scriptEngine, Workflows: m.workflows,
+		Skills:               slices.Clone(m.skills), ScriptEngine: m.scriptEngine, Workflows: m.workflows,
 	}
 	for _, tools := range [2][]toolcontract.Tool{m.Visible, m.Deferred} {
 		for _, executable := range tools {
@@ -80,9 +81,9 @@ func (c Capture) Validate() error {
 			return fmt.Errorf("toolset: captured script engine: %w", err)
 		}
 	}
-	if c.SkillDiscovery != "" {
-		if _, err := framevalue.ParseDigest(c.SkillDiscovery); err != nil {
-			return fmt.Errorf("toolset: captured Skill discovery: %w", err)
+	for index, choice := range c.Skills {
+		if choice.Name == "" || slices.ContainsFunc(c.Skills[:index], func(earlier skilllearning.Choice) bool { return earlier.Name == choice.Name }) {
+			return errors.New("toolset: captured Skills require distinct names")
 		}
 	}
 	for index, ref := range c.InstalledMCP {

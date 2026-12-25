@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -27,8 +26,7 @@ func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *test
 		t.Fatalf("conflicting Tool or CLI mutated the review: %+v, want %+v", after, before)
 	}
 	output, stderr, err = invoke(arguments...)
-	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), protocol.ErrResultUnavailable.Code()) ||
-		strings.Contains(string(stderr), runtimeclient.ErrAcknowledgementUnknown.Error()) || strings.Contains(string(stderr), protocol.ErrDispatchUnconfirmed.Code()) || strings.Contains(string(stderr), protocol.ErrKeyConflict.Code()) {
+	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), "the plugin no longer has the result of this command") {
 		t.Fatalf("conflicting private receipt reopened the decision: stdout=%s stderr=%s error=%v", output, stderr, err)
 	}
 	key := arguments[len(arguments)-1]

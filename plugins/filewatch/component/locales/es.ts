@@ -58,4 +58,7 @@ export const es = {
   "run.canceled": "Cancelado",
   "run.lost": "Irrecuperable",
   "run.deleted": "Eliminado",
+  "run.refused": "No iniciado",
+  "rpcError.target_workspace": "La sesión usa ahora otra carpeta.",
+  "rpcError.target_project": "La sesión pertenece ahora a otro proyecto.",
 } as const;

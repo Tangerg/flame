@@ -3,14 +3,16 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"slices"
 	"sync"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -98,13 +100,13 @@ func constructClient(ctx context.Context, kind clientKind, input modelprovider.O
 
 // Commands never publish into the in-memory cache, so a close cannot be overtaken
 // by a late publication of the client it retired.
-func openClient[R interface{ Validate() error }](ctx context.Context, s *store, kind clientKind, invocation frame.Invocation, project func(modelprovider.Handle, *client, modelprovider.Open) R) (R, error) {
-	return pluginstorage.Command(ctx, s.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil, func(ctx context.Context, input modelprovider.Open) (pluginstorage.CommandPlan[R], error) {
+func openClient[R interface{ Validate() error }](ctx context.Context, s *store, kind clientKind, invocation frame.Invocation, input modelprovider.Open, project func(modelprovider.Handle, *client) R) (R, error) {
+	return pluginstorage.Invoke(ctx, s.db, invocation, nil, func(ctx context.Context) (pluginstorage.CommandPlan[R], error) {
 		construction, err := prepareClient(ctx, kind, input)
 		if err != nil {
 			return pluginstorage.CommandPlan[R]{}, err
 		}
-		result := project(construction.handle, construction.client, input)
+		result := project(construction.handle, construction.client)
 		if err := result.Validate(); err != nil {
 			return pluginstorage.CommandPlan[R]{}, err
 		}
@@ -135,8 +137,8 @@ func (c clientConstruction) insert(ctx context.Context, db sqlite.Database) erro
 	return err
 }
 
-func (s *store) reopenChat(ctx context.Context, originalMethod string, invocation frame.Invocation) (modelprovider.Chat, error) {
-	return pluginstorage.Command(ctx, s.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil, func(ctx context.Context, input modelprovider.Reopen) (pluginstorage.CommandPlan[modelprovider.Chat], error) {
+func (s *store) reopenChat(ctx context.Context, originalMethod string, invocation frame.Invocation, input modelprovider.Reopen) (modelprovider.Chat, error) {
+	return pluginstorage.Invoke(ctx, s.db, invocation, nil, func(ctx context.Context) (pluginstorage.CommandPlan[modelprovider.Chat], error) {
 		if err := input.Validate(); err != nil {
 			return pluginstorage.CommandPlan[modelprovider.Chat]{}, err
 		}
@@ -235,12 +237,12 @@ func (s *store) closeClient(ctx context.Context, invocation frame.Invocation, cl
 	if s.retired {
 		return struct{}{}, errClientStoreRetired
 	}
-	result, err := pluginstorage.Command(ctx, s.db, invocation.Member(), invocation.CommandID(), invocation.Input(), nil, func(_ context.Context, handle modelprovider.Handle) (pluginstorage.CommandPlan[struct{}], error) {
-		if err := handle.Validate(); err != nil {
+	result, err := pluginstorage.Invoke(ctx, s.db, invocation, nil, func(context.Context) (pluginstorage.CommandPlan[struct{}], error) {
+		if err := closing.Validate(); err != nil {
 			return pluginstorage.CommandPlan[struct{}]{}, &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "model provider: invalid handle"}
 		}
 		return pluginstorage.NewCommandPlan(struct{}{}, func(ctx context.Context) error {
-			_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE clients SET snapshot=NULL WHERE id=?`, handle.ID)
+			_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE clients SET snapshot=NULL WHERE id=?`, closing.ID)
 			return err
 		})
 	})
@@ -248,6 +250,28 @@ func (s *store) closeClient(ctx context.Context, invocation frame.Invocation, cl
 		delete(s.clients, closing.ID)
 	}
 	return result, err
+}
+
+// receipts answers for the commands that open or close a client. An exchange
+// leaves nothing behind, because Runtime owns the conversation, so nobody can
+// tell how an interrupted one ended.
+type receipts struct {
+	pluginstorage.ReceiptStore
+	exchanges []string
+}
+
+func (r receipts) Read(ctx context.Context, request pluginsdk.ReceiptRequest) (jsontext.Value, bool, error) {
+	if slices.Contains(r.exchanges, request.Method) {
+		return nil, true, nil
+	}
+	return r.ReceiptStore.Read(ctx, request)
+}
+
+func (r receipts) Refuse(ctx context.Context, command frame.Invocation, refusal *frame.Refusal) error {
+	if slices.Contains(r.exchanges, command.Member()) {
+		return nil
+	}
+	return r.ReceiptStore.Refuse(ctx, command, refusal)
 }
 
 func (s *store) Close() error {

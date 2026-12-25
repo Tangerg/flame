@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.935d46e15654fbcea1b023618257658dc4fcda682e0a5f5584733071efad8e1a` · 135 methods
+Protocol `flame.rpc.086359538fc29b266eba5ee694643fdb11e8db65537b008aef876575567ab965` · 135 methods
 
 ## Methods
 
@@ -18,7 +18,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `shells.list` | query | unary | none | cursor | — | — | `not_found`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `shells.watch` | subscription | stream | none | none | — | — | `not_found`, `output_released`, `offset_invalid` |
 | `shells.stop` | command | unary | ownerRuntime | none | — | — | `not_found`, `output_released` |
-| `shells.release` | command | unary | ownerRuntime | none | — | — | `not_found`, `shell_running`, `effect_unresolved`, `version_conflict` |
+| `shells.release` | command | unary | ownerRuntime | none | — | — | `not_found`, `shell_running`, `version_conflict` |
 | `trajectory.list` | query | unary | none | cursor | `runs.list`, `items.list`, `invocations.list`, `invocations.attempts` | `childRuns` | `not_found`, `history_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `sessions.setDefaults` | command | unary | ownerRuntime | none | — | — | `not_found`, `model_unavailable`, `version_conflict` |
 | `sessions.setFavorite` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
@@ -45,7 +45,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `projects.update` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
 | `invocations.attempts` | query | unary | none | cursor | — | — | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `invocations.list` | query | unary | none | cursor | — | — | `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `prompt_source_too_large`, `hooks_invalid` |
+| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `prompt_source_too_large`, `hooks_invalid` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
 | `runs.cancel` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `condition_stale` |
 | `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |
@@ -85,15 +85,15 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `guidance.list` | query | unary | none | cursor | — | — | `path_forbidden`, `not_found`, `prompt_source_too_large`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `host.executables` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `mcp.servers` | query | unary | none | cursor | — | `mcp` | `connector_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `mcp.create` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `server_exists`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable` |
-| `mcp.update` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `server_managed`, `not_found`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
-| `mcp.delete` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `not_found`, `server_managed`, `server_busy`, `capability_unavailable`, `version_conflict` |
+| `mcp.create` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `plugin_refused`, `server_exists`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable` |
+| `mcp.update` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `plugin_refused`, `server_managed`, `not_found`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
+| `mcp.delete` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `plugin_refused`, `not_found`, `server_managed`, `server_busy`, `capability_unavailable`, `version_conflict` |
 | `mcp.test` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `test_forbidden`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `mcp.reconnect` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `not_found`, `server_disabled`, `capability_unavailable`, `version_conflict` |
 | `mcp.tools` | query | unary | none | cursor | — | `mcp` | `connector_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `mcp.exposure` | query | unary | none | cursor | — | `mcp` | `connector_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `mcp.setExposure` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `not_found`, `source_changed`, `capability_unavailable`, `version_conflict` |
-| `mcp.authorize` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `not_found`, `auth_in_progress`, `auth_unsupported`, `capability_unavailable`, `version_conflict` |
+| `mcp.authorize` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `plugin_refused`, `not_found`, `auth_in_progress`, `auth_unsupported`, `capability_unavailable`, `version_conflict` |
 | `mcp.authorization` | query | unary | none | none | — | `mcp` | `connector_unavailable`, `auth_expired`, `capability_unavailable` |
 | `host.openRealm` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `capability_unavailable` |
 | `host.acquire` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `component_invalid`, `binding_stale`, `capability_unavailable` |
@@ -121,7 +121,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `plugins.track` | command | unary | ownerRuntime | none | — | `plugins` | `source_untrusted`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `plugins.configure` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `secret_invalid`, `plugin_in_use`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `plugins.setEnabled` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `dependency_missing`, `grant_required`, `release_unavailable`, `not_found`, `capability_unavailable`, `version_conflict` |
-| `plugins.uninstall` | command | unary | ownerRuntime | none | — | `plugins` | `plugin_in_use`, `effect_unresolved`, `dependency_in_use`, `not_found`, `capability_unavailable`, `version_conflict` |
+| `plugins.uninstall` | command | unary | ownerRuntime | none | — | `plugins` | `plugin_in_use`, `dependency_in_use`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `hooks.list` | query | unary | none | none | — | — | `workspace_unavailable`, `hooks_invalid` |
 | `hooks.setTrust` | command | unary | ownerRuntime | none | — | — | `workspace_changed`, `launch_forbidden`, `hooks_invalid`, `version_conflict` |
 | `rules.put` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict`, `rule_conflict`, `rule_invalid`, `source_changed` |
@@ -225,7 +225,7 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `offset_invalid` | -32010 | `fix` | method |
 | `operation_limited` | -32006 | `fix` | common |
 | `operation_unknown` | -32010 | `refresh` | method |
-| `outcome_unknown` | -32007 | `lookup` | common |
+| `outcome_unknown` | -32007 | `review` | common |
 | `output_released` | -32010 | `none` | method |
 | `package_invalid` | -32010 | `review` | method |
 | `parse_error` | -32700 | `fix` | common |
@@ -275,7 +275,7 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `test_forbidden` | -32010 | `reauthorize` | method |
 | `too_large` | -32006 | `fix` | common |
 | `topic_invalid` | -32010 | `fix` | method |
-| `trigger_blocked` | -32010 | `review` | method |
+| `trigger_blocked` | -32010 | `wait` | method |
 | `unauthenticated` | -32001 | `reauthorize` | common |
 | `unavailable` | -32007 | `wait` | common |
 | `vcs_unavailable` | -32010 | `review` | method |

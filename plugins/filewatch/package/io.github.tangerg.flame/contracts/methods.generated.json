@@ -19,7 +19,7 @@
     "name": "flame.filewatch/events.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Read at most 256 retained observation headers, newest first. Accepted means core confirmed the captured Run opening, not that execution completed. Pending intents are never pruned.",
+    "description": "Read at most 256 retained observation headers, newest first. A destination names the Run that Runtime started, not that it completed. A refusal says why none will start. An observation with neither is pending and is never pruned.",
     "input": "schema.json#/$defs/EventsV1Input",
     "output": "schema.json#/$defs/EventsV1Output"
   },
@@ -35,7 +35,7 @@
     "name": "flame.filewatch/status.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm; accepted dispatch intents continue reconciliation.",
+    "description": "Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm. What it retained before still starts.",
     "input": "schema.json#/$defs/StatusV1Input",
     "output": "schema.json#/$defs/StatusV1Output"
   }

@@ -247,41 +247,6 @@
       "target": "installation"
     },
     {
-      "description": "Return the original authorization start decision or retire the command before it can accept an attempt.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "attemptId": {
-            "type": "string"
-          },
-          "epoch": {
-            "type": "string"
-          },
-          "grant": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "grant",
-          "epoch",
-          "attemptId"
-        ],
-        "type": "object"
-      },
-      "kind": "command",
-      "name": "flame.external-mcp/retire-authorization-start.v3",
-      "output": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "string"
-      },
-      "target": "installation"
-    },
-    {
       "description": "Record the original authorization attempt's terminal result.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -320,31 +320,37 @@ func (s *reviewSnapshot) edit(input wire.ReviewWorkChange, command string) (int,
 	return selected, nil
 }
 
-func (c *connector) changeReviewWork(ctx context.Context, invocation frame.Invocation, input wire.ReviewWorkChange) (wire.ReviewWork, error) {
+// reviewSubject is what GitHub shows of a pull request while its review changes.
+type reviewSubject struct {
+	pull     wire.PullRequest
+	observed reviewObservation
+}
+
+func (c *connector) readReviewSubject(ctx context.Context, input wire.ReviewWorkChange) (reviewSubject, error) {
 	if input.Finding != nil && input.Decision != nil ||
 		input.Follow != nil && (input.Finding != nil || input.Decision != nil) {
-		return wire.ReviewWork{}, invalidInput("choose one review change")
+		return reviewSubject{}, invalidInput("choose one review change")
 	}
 	if input.Decision != nil || input.Follow != nil {
 		if err := requirePerson(ctx, "a person must decide findings and follow settings"); err != nil {
-			return wire.ReviewWork{}, err
+			return reviewSubject{}, err
 		}
 	}
 	pull, err := c.getPull(ctx, input.IssueInput)
-	if err != nil {
-		return wire.ReviewWork{}, err
+	if err != nil || input.Follow != nil || input.Finding != nil || input.Decision != nil {
+		return reviewSubject{pull: pull}, err
 	}
-	var observed reviewObservation
-	if input.Follow == nil && input.Finding == nil && input.Decision == nil {
-		observed, err = c.inspectReview(ctx, input.ReviewWorkInput, pull)
-		if err != nil {
-			return wire.ReviewWork{}, err
-		}
-	}
-	scope := c.reviewScope(pull.Repository, pull.Number)
-	policy := c.checkPolicies[pull.Repository]
-	result, err := storage.Command(ctx, c.store.db, invocation.Member(), invocation.CommandID(), invocation.Input(), classify, func(ctx context.Context, input wire.ReviewWorkChange) (storage.CommandPlan[wire.ReviewWork], error) {
+	observed, err := c.inspectReview(ctx, input.ReviewWorkInput, pull)
+	return reviewSubject{pull: pull, observed: observed}, err
+}
+
+func (c *connector) changeReviewWork(ctx context.Context, invocation frame.Invocation, input wire.ReviewWorkChange) (wire.ReviewWork, error) {
+	result, err := storage.InvokeAfter(ctx, c.store.db, invocation, classify, func(ctx context.Context) (reviewSubject, error) {
+		return c.readReviewSubject(ctx, input)
+	}, func(ctx context.Context, subject reviewSubject) (storage.CommandPlan[wire.ReviewWork], error) {
 		var empty storage.CommandPlan[wire.ReviewWork]
+		pull := subject.pull
+		scope := c.reviewScope(pull.Repository, pull.Number)
 		snapshot, err := c.store.reviewSnapshot(ctx, scope)
 		if err != nil {
 			return empty, err
@@ -361,7 +367,7 @@ func (c *connector) changeReviewWork(ctx context.Context, invocation frame.Invoc
 			}
 			snapshot.Follow = &reviewFollow{IssueInput: wire.IssueInput{Repository: pull.Repository, Number: pull.Number}, Enabled: *input.Follow}
 		case input.Finding == nil && input.Decision == nil:
-			selected, err = snapshot.observe(input.ReviewWorkInput, observed, policy)
+			selected, err = snapshot.observe(input.ReviewWorkInput, subject.observed, c.checkPolicies[pull.Repository])
 		default:
 			selected, err = snapshot.edit(input, invocation.CommandID())
 		}

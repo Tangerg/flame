@@ -17,7 +17,7 @@ export function CommandNotice({
     ({ error, unanswered }) => unanswered || error !== undefined,
   );
   if (!command) return null;
-  const { error, unanswered, unconfirmed, checking, check } = command;
+  const { error, unanswered, checking, check } = command;
   if (unanswered)
     return (
       <Notice
@@ -29,7 +29,7 @@ export function CommandNotice({
           isPending: checking,
         }}
       >
-        {error !== undefined && !unconfirmed && refusalText(error, t, agent)}
+        {error !== undefined && refusalText(error, t, agent)}
       </Notice>
     );
   return <Notice status="danger">{refusalText(error, t, agent)}</Notice>;

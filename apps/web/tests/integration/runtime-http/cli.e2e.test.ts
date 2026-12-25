@@ -28,7 +28,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     try {
       const result = await within(command.done, "refusal of the first CLI Run");
       expect(result.code).toBe(1);
-      expect(result.stderr).toContain("model_unavailable");
+      expect(result.stderr).toContain("the selected model, provider or options are unavailable");
       await expect(sessionIDs()).resolves.toEqual(before);
     } finally {
       if (command.child.exitCode === null) command.child.kill("SIGKILL");

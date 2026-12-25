@@ -60,7 +60,7 @@ func wirePluginError(err error) error {
 	case errors.Is(err, plugin.ErrCommandUnconfirmed):
 		return protocol.NewFailure(protocol.ErrDispatchUnconfirmed, "the original provider has not confirmed its result", err)
 	case errors.Is(err, plugin.ErrReceiptUnavailable):
-		return protocol.NewFailure(protocol.ErrResultUnavailable, plugin.ErrReceiptUnavailable.Error(), err)
+		return protocol.NewFailure(protocol.ErrResultUnavailable, "the plugin no longer has the result of this command", err)
 	case errors.Is(err, plugin.ErrInvalid):
 		return protocol.InvalidParameters(err)
 	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrInUse):
@@ -166,8 +166,6 @@ func (o atomicOutcome) installationError(err error) error {
 		}
 	case errors.Is(err, plugin.ErrDependencyInUse):
 		err = protocol.ErrDependencyInUse
-	case errors.Is(err, plugin.ErrEffectUnresolved):
-		err = protocol.ErrEffectUnresolved
 	case errors.Is(err, plugins.ErrDependencyMissing):
 		if method == PluginsConfigure {
 			err = protocol.ErrConfigInvalid

@@ -73,10 +73,11 @@ use the last 4,096 code points of the original user message to retrieve four
 chunks. Runtime labels the material as untrusted reference data. Utility and
 independent calls perform no retrieval.
 
-Import and reindex admit the original command before embedding. A stale
-revision fails before model work. On an uncertain response, read the original
-receipt. That lookup never embeds again. Preserve incompatible development
-stores separately and reimport into a fresh one.
+Import and reindex check the revision before embedding, and the index and its
+receipt commit together. A stale revision fails before model work, and a failed
+or interrupted import changes nothing. The receipt of a finished one answers
+without embedding again. Preserve incompatible development stores separately and
+reimport into a fresh one.
 
 ## Development
 

@@ -231,33 +231,35 @@ and a separate command key. Dispatch and retirement are mutually exclusive.
 Replaying a successful retirement returns its original evidence.
 Once the reply expires, only the occupied key survives cleanup. Lookup
 reports `expired` and a late submission cannot repeat the write.
-For installed commands, `commands.get` distinguishes an unconfirmed dispatch
-from a verified provider success or refusal. The receipt names the installation,
+For installed commands, Runtime records that it sent the command, and the
+installation owns how the command ended. The receipt names the installation,
 release, contribution, contract reference and digest captured before dispatch.
-Only that release can finish an unconfirmed command. A settled reply belongs to
-the installation and stays readable after an upgrade. A confirmed command
-refusal has `state: "failed"` with `failure.code: "plugin_refused"`. The
-provider's own code and message are carried by `failure.plugin`. A different
-installed server cannot look up or retire that delegated key.
-Even a status-only lookup checks unresolved dispatches against the original
-provider. A disabled backend that declared a receipt database can attest
-the final state through its read-only view. Runtime never starts it for this
-read. The host can recover a departed component's decision without its
-result, diagnostics or private references. Until a decision is observed,
-missing evidence leaves the dispatch unconfirmed and protects the
-installation against replacement. Once observed, a terminal outcome stays
-final. An exact replay can report `result_unavailable` when the original
-provider cannot supply a matching body. Read the retained receipt and
-outcome through `commands.get`.
+`commands.get` asks the installation, in whichever release it now runs, and
+records its answer. It never sends the command again. A command can end in three
+ways:
+
+- `state: "done"` with the provider's result.
+- `state: "failed"` with `failure.code: "plugin_refused"`. The command had no
+  effect. The provider's own code and message are carried by `failure.plugin`.
+- `state: "failed"` with `failure.code: "outcome_unknown"`. The command was
+  interrupted or its plugin was removed, and nobody can tell anymore whether it
+  took effect.
+
+The command stays `unconfirmed` while the installation cannot answer, for
+example while it is disabled. It never prevents an update or removal of the
+plugin. A recorded end stays final. A later read can report
+`result_unavailable` when the provider no longer holds the matching body. A
+different installed server cannot look up or retire a delegated key. The host
+can recover a departed component's decision without its result, diagnostics or
+private references.
 Check `body.state` before consuming `decision`. A redacted or expired body
 can leave only the receipt and outcome available. The command replay deadline
 limits dispatch. A caller can still query the original store afterwards.
 For commands that dispatch external work, `params._command.waitMs` bounds
 observation after admission. A zero budget lets the caller leave after
 the durable reservation. A live dispatch returns `pending` with its receipt.
-If dispatch stops without proof of the outcome, the same receipt becomes
-`unconfirmed`. Check the original key before concluding whether any effect
-occurred. A request blocked before admission has no accepted receipt.
+Check the original key before concluding whether any effect occurred. A request
+blocked before admission has no accepted receipt.
 
 `POST /content` receives the bytes, `Idempotency-Key`, `Flame-Purpose`,
 `Flame-SHA256`, media type and length. The optional `Flame-Filename` is

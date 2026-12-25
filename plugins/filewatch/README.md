@@ -41,23 +41,23 @@ archived.
 
 ## Recover pending work
 
-The [backend](backend/background.go) records dispatch intent in
-`PLUGIN_DATA/filewatch.db` before opening a Run. It checks `commands.get`
-with the captured invocation key before `runs.start`. Restart, reconfiguration
-and disablement preserve pending work. The database binds the Runtime store
-and generation. Each observation binds its original command scope. A new
-release cannot dispatch or settle older pending observations. Keep the
-installation and its data until work
-settles.
+One part of the [backend](backend/background.go) retains what Runtime observes,
+the other starts a Run for it. They meet only in `PLUGIN_DATA/filewatch.db`, so
+a slow start does not hold up the watch. Every attempt to start an observation
+has the same key. A lost answer is found again instead of starting a second
+Run. Restart, reconfiguration, disablement and an update of the plugin preserve
+pending work. The database belongs to the Runtime store that it first connected
+to. Keep the installation and its data until work settles.
 
-An accepted observation has a `destination` with the Session and Run identities
-assigned by Runtime. Pending observations have no destination. Check the linked Run for
-execution status. A refused opening or unavailable model leaves the original
-selection pending with `dispatchError`. The receipt still settles the intent
-after Run deletion. Use a fresh plugin store for this schema.
+An observation ends once. Its `destination` names the Session and Run that
+Runtime started. Check the linked Run for execution status. A `refusal` says why
+none will start, such as an unavailable model or a target Session that was
+deleted or works in another folder now. Until then the observation is pending. A
+busy target Session, a paused project or an unreachable Runtime only delays it.
+The `dispatchError` of the status names the reason, unless the Session is just
+busy. Use a fresh plugin store for this schema.
 
-The [store](backend/store.go) keeps up to 32 pending intents and 256
-observations in total. It prunes the oldest confirmed entries first.
-At capacity, observation stops while reconciliation continues. Use `events`
-for headers, which name the first affected path, and `event` for one complete
-capture.
+The [store](backend/store.go) keeps up to 32 pending observations and 256 in
+total. It prunes the oldest ended ones first. At capacity, observation stops
+while pending work continues. Use `events` for headers, which name the first
+affected path, and `event` for one complete capture.

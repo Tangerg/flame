@@ -112,7 +112,7 @@ export function unanswered(id: string, body: ReturnType<typeof toolBody>): Item 
     code: "outcome_unknown",
     message:
       "tool call may have taken effect, but its result is unknown: the command did not stop in time",
-    recovery: "lookup",
+    recovery: "review",
   };
   return {
     ...item(id),

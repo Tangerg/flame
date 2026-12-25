@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/skill"
 )
 
 func (s *Handler) skillRoot(ctx context.Context, id string, unavailable error) (string, error) {
@@ -42,8 +43,8 @@ func (s *Handler) ListDiscoveredSkills(ctx context.Context, in protocol.Discover
 		diagnostics = append(diagnostics, protocol.SkillIssue{Name: d.Name, Detail: d.Detail})
 	}
 	out := make([]protocol.Skill, 0, len(found.Skills))
-	for _, skill := range found.Skills {
-		value, err := presentSkillSummary(skill)
+	for _, summary := range found.Skills {
+		value, err := presentSkillSummary(summary)
 		if err != nil {
 			return nil, err
 		}
@@ -112,16 +113,13 @@ func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillP
 	if err != nil {
 		return nil, err
 	}
-	proposals, err := s.workspaceSkills.Proposals(ctx, path)
+	reviews, err := s.workspaceSkills.Reviews(ctx, path, skill.ReviewStatus(in.Status))
 	if err != nil {
 		return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
 	}
-	out := make([]protocol.SkillProposal, 0, len(proposals))
-	for _, p := range proposals {
-		if in.Status != "" && in.Status != protocol.ProposalStatus(p.Status) {
-			continue
-		}
-		row, err := presentSkillProposal(in.WorkspaceID, p)
+	out := make([]protocol.SkillProposal, 0, len(reviews))
+	for _, review := range reviews {
+		row, err := presentSkillProposal(in.WorkspaceID, review)
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +138,7 @@ func presentSkillProposal(workspaceID string, review workspace.SkillReview) (pro
 	if !ok {
 		return protocol.SkillProposal{}, fmt.Errorf("skills.proposals: unsupported origin %q", p.Origin)
 	}
-	row := protocol.SkillProposal{ID: review.Revision, WorkspaceID: workspaceID, Author: presentChoice(review.Author), Scope: scope, Name: p.Name, Description: p.Description, Instructions: p.Instructions, Digest: protocol.ContentDigest([]byte(p.Instructions)), Revises: p.Revises, Origin: origin, SourceSessionID: p.SourceSession, Status: protocol.ProposalStatus(review.Status)}
+	row := protocol.SkillProposal{ID: review.Revision, WorkspaceID: workspaceID, Author: presentChoice(review.Author), Scope: scope, Name: p.Name, Description: p.Description, Instructions: p.Instructions, Digest: p.Digest(), Revises: p.Revises(), Origin: origin, SourceSessionID: p.SourceSession, Status: protocol.ProposalStatus(review.Status)}
 	row.Version = skillProposalVersion(row)
 	return row, nil
 }

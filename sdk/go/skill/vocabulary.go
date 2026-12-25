@@ -15,4 +15,12 @@ const (
 	Mined     ProposalOrigin = "mined"
 )
 
+type ReviewStatus string
+
+const (
+	Open     ReviewStatus = "open"
+	Approved ReviewStatus = "approved"
+	Rejected ReviewStatus = "rejected"
+)
+
 const MaxPendingProposalsPerScope = 128

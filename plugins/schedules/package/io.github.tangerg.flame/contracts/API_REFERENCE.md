@@ -1,11 +1,11 @@
 # `schedules`
 
-Contract digest: `1a1a37127695c4913af00169ebdde2b02a4057db5e05a86f2c9684d0c072912a`
+Contract digest: `919776cd22b9c7e6fbc91155e8e2118db3cc35c37aa72fbdde9985911b396dc9`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
 | `flame.schedules/create.v2` | command | installation | Create one schedule definition. |
 | `flame.schedules/delete.v3` | command | installation | Delete one schedule using its inspected revision. |
-| `flame.schedules/list.v2` | query | installation | List schedule definitions and their latest accepted Runs, optionally for a Project. |
-| `flame.schedules/runNow.v2` | command | installation | Capture and reconcile one manual Run through its original Runtime acceptance. |
+| `flame.schedules/list.v2` | query | installation | List schedules with their latest Run and the refusal of their newest firing, optionally for a Project. |
+| `flame.schedules/runNow.v2` | command | installation | Start one Run of a schedule now. |
 | `flame.schedules/update.v2` | command | installation | Change one schedule using its inspected revision. |

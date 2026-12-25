@@ -8,9 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/skill"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -38,18 +41,20 @@ func TestMiningCrashAtomicallyPreservesProposalAndOriginalReceipt(t *testing.T) 
 		t.Fatal(err)
 	}
 	const id = "original-mining-command"
-	result := skilllearning.MineResult{Proposal: &skilllearning.Proposal{Skill: skilllearning.Skill{Name: "captured", Description: "Check the workspace.", Instructions: "Run the checks."}}}
+	command, err := frame.NewCommandInvocation(id, method.Method().Name(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := skilllearning.Proposal{Skill: skilllearning.Skill{Name: "captured", Description: "Check the workspace.", Instructions: "Run the checks."}}.Draft(run)
+	review := skilllearning.ReviewRef{Command: id}
+	result := skilllearning.MineResult{Opened: &skilllearning.Mined{Review: review}}
 	if phase := miningCrashPoint(os.Getenv(miningCrashPhase)); phase != noMiningCrash {
 		l, err := openLearner(t.Context(), os.Getenv(miningCrashDB))
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd, err := pluginstorage.AdmitCommand[skilllearning.MineResult](t.Context(), l.db, method.Method().Name(), id, input, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = pluginstorage.CompleteExternalCommand(t.Context(), cmd, nil, func(ctx context.Context) (pluginstorage.CommandPlan[skilllearning.MineResult], error) {
-			persist, err := l.prepareMined(ctx, id, run, result)
+		_, err = pluginstorage.Invoke(t.Context(), l.db, command, nil, func(ctx context.Context) (pluginstorage.CommandPlan[skilllearning.MineResult], error) {
+			persist, err := (reviewStore{db: l.db}).prepareOpen(ctx, review, draft)
 			if err != nil {
 				return pluginstorage.CommandPlan[skilllearning.MineResult]{}, err
 			}
@@ -83,23 +88,27 @@ func TestMiningCrashAtomicallyPreservesProposalAndOriginalReceipt(t *testing.T) 
 				t.Fatal(err)
 			}
 			defer l.db.Close()
-			pending, err := (reviewQueue{db: l.db}).pending(t.Context(), skilllearning.Libraries{User: run.Library})
+			reviews := reviewStore{db: l.db}
+			open, err := reviews.list(t.Context(), skilllearning.ReviewFilter{User: run.Library, Status: skill.Open})
 			if err != nil {
 				t.Fatal(err)
 			}
-			command, err := pluginstorage.AdmitCommand[skilllearning.MineResult](t.Context(), l.db, method.Method().Name(), id, input, func(context.Context) error { t.Fatal("recovery repeated mining admission"); return nil })
+			reply, admitted, err := pluginstorage.Receipts(l.db).Read(t.Context(), pluginsdk.ReceiptRequest{ID: id, Method: command.Member(), InputDigest: input.Digest()})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if phase == crashBeforeMiningCommit {
-				if command.Settled() || command.NewlyAdmitted() || len(pending.Proposals) != 0 {
-					t.Fatal("uncommitted mining exposed a proposal or authorized a second model call")
+				if admitted || len(open.Reviews) != 0 {
+					t.Fatal("uncommitted mining exposed a review or a receipt")
 				}
 				return
 			}
-			got, err := command.Replay()
-			if err != nil || got.Proposal == nil || *got.Proposal != *result.Proposal || len(pending.Proposals) != 1 || pending.Proposals[0].Command != id {
-				t.Fatalf("original receipt and queue diverged: %+v %+v %v", pending, got, err)
+			got, err := pluginsdk.DecodeReply[skilllearning.MineResult](reply)
+			if err != nil || got.Opened == nil || *got.Opened != *result.Opened || len(open.Reviews) != 1 || open.Reviews[0] != review {
+				t.Fatalf("original receipt and reviews diverged: %+v %+v %v", open, got, err)
+			}
+			if kept, err := reviews.read(t.Context(), review); err != nil || kept.Draft != draft || kept.Status != skill.Open {
+				t.Fatalf("mined review = %+v, %v", kept, err)
 			}
 		})
 	}

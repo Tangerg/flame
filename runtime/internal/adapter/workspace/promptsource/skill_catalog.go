@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/skill"
@@ -14,16 +15,18 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 )
 
-type SkillCapture struct {
-	Command    string
-	Activation plugin.Activation
-	Restore    bool
+// SkillSelection is what a Run chose to read when it started. The Run keeps
+// it, so no later provider, release or directory replaces a choice.
+type SkillSelection struct {
+	Choices  []skilllearning.Choice
+	Packages []plugin.Dependency
 }
-type DiscoverSkills func(context.Context, skilllearning.Candidates, *SkillCapture) (skilllearning.Catalog, error)
+
+type DiscoverSkills func(context.Context, skilllearning.Candidates) (skilllearning.Catalog, error)
+
 type SkillSources struct {
 	Packages PackageSkills
 	Discover DiscoverSkills
-	Capture  *SkillCapture
 }
 
 func (s SkillSources) Validate() error {
@@ -34,9 +37,10 @@ func (s SkillSources) Validate() error {
 }
 
 type candidates struct {
-	readers   map[skilllearning.Choice]selectedSkill
-	input     skilllearning.Candidates
-	installed map[string]bool
+	readers map[skilllearning.Choice]selectedSkill
+	items   []skilllearning.Candidate
+	// copies counts the installed packages that supply each name.
+	copies map[string]int
 }
 
 func (c *candidates) add(name, source string, scope skill.Scope, reader selectedSkill) error {
@@ -45,9 +49,9 @@ func (c *candidates) add(name, source string, scope skill.Scope, reader selected
 		return errors.New("skill discovery: duplicate admitted source")
 	}
 	c.readers[ref] = reader
-	c.input.Items = append(c.input.Items, skilllearning.Candidate{Name: name, Source: source, Scope: scope})
+	c.items = append(c.items, skilllearning.Candidate{Name: name, Source: source, Scope: scope})
 	if scope == skill.Installation {
-		c.installed[name] = true
+		c.copies[name]++
 	}
 	return nil
 }
@@ -93,26 +97,40 @@ func (c *candidates) bundles(bundles []PackageSkillBundle, packages PackageSkill
 	return nil
 }
 
-func (c *candidates) selectReaders(ctx context.Context, sources SkillSources) (*resolvedSkills, error) {
-	slices.SortFunc(c.input.Items, func(a, b skilllearning.Candidate) int {
+func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) ([]skilllearning.Choice, error) {
+	if len(c.items) == 0 {
+		return nil, nil
+	}
+	slices.SortFunc(c.items, func(a, b skilllearning.Candidate) int {
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Source, b.Source))
 	})
-	result, err := sources.Discover(ctx, c.input, sources.Capture)
+	catalog, err := discover(ctx, skilllearning.Candidates{Items: c.items})
 	if err != nil {
 		return nil, err
 	}
-	selected := &resolvedSkills{byName: make(map[string]selectedSkill)}
-	for _, choice := range result.Entries {
-		if _, duplicate := selected.byName[choice.Name]; duplicate {
-			return nil, workspaceapp.ErrSkillUnavailable
+	chosen := make(map[string]bool, len(catalog.Entries))
+	for _, choice := range catalog.Entries {
+		_, offered := c.readers[choice]
+		conflict := choice.Source == "" && c.copies[choice.Name] > 1
+		if chosen[choice.Name] || !offered && !conflict {
+			return nil, fmt.Errorf("%w: the Skills provider chose %q from a source it was not offered", workspaceapp.ErrSkillUnavailable, choice.Name)
 		}
-		reader, found := c.readers[choice]
-		restored := sources.Capture != nil && sources.Capture.Restore
-		if !found && (choice.Source != "" || (!c.installed[choice.Name] && !restored)) {
-			return nil, workspaceapp.ErrSkillUnavailable
-		}
-		reader.packageCopy = c.installed[choice.Name]
-		selected.byName[choice.Name] = reader
+		chosen[choice.Name] = true
 	}
-	return selected, nil
+	return catalog.Entries, nil
+}
+
+// read leaves out a chosen Skill whose directory is gone, so that a waiting
+// Run resumes and is told that the Skill no longer exists.
+func (c *candidates) read(choices []skilllearning.Choice) map[string]selectedSkill {
+	byName := make(map[string]selectedSkill, len(choices))
+	for _, choice := range choices {
+		reader, found := c.readers[choice]
+		if !found && choice.Source != "" {
+			continue
+		}
+		reader.packageCopy = c.copies[choice.Name] > 0
+		byName[choice.Name] = reader
+	}
+	return byName
 }

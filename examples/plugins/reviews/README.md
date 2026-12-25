@@ -2,9 +2,9 @@
 
 This plugin exposes one review through a React board, the `list_reviews`,
 `update_review` and `analyze_review` model Tools, a `review` Skill and typed installed calls.
-They all read or update the [same backend](backend/cmd/reviews). It stores
-the review and command receipts in the installation's declared `receiptDatabase`. Runtime
-owns approval, Run history and dispatch. Read the backend for current status.
+They all read or update the [same backend](backend/cmd/reviews). It keeps the
+review and its command receipts in one private database. Runtime owns approval,
+Run history and dispatch. Read the backend for current status.
 
 ## Build and install
 

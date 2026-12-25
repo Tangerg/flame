@@ -32,6 +32,7 @@ export const fr: Record<string, string> = {
   "run.starting": "Démarrage…",
   "run.started": "La planification est en cours d’exécution.",
   "run.failed": "Impossible de lancer l’exécution.",
+  "run.refused": "La dernière exécution n’a pas démarré ({{time}})",
   "fact.lastRun": "Dernière exécution",
   edit: "Modifier « {{name}} »",
   "edit.overtaken":

@@ -74,7 +74,7 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	frameworkProblem(ErrUnavailable, rpcUnavailable, RecoverWait),
 	frameworkProblem(ErrDeadline, rpcUnavailable, RecoverLookup),
 	frameworkProblem(ErrInterrupted, rpcUnavailable, RecoverLookup),
-	frameworkProblem(ErrOutcomeUnknown, rpcUnavailable, RecoverLookup),
+	frameworkProblem(ErrOutcomeUnknown, rpcUnavailable, RecoverReview),
 	declaredProblem(ErrAnswerInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrAnswersIncomplete, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrArchiveInvalid, rpcDomain, RecoverReview),
@@ -164,7 +164,7 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrTaskNotReady, rpcDomain, RecoverWait),
 	declaredProblem(ErrTestForbidden, rpcDomain, RecoverReauthorize),
 	declaredProblem(ErrTopicInvalid, rpcDomain, RecoverFix),
-	declaredProblem(ErrTriggerBlocked, rpcDomain, RecoverReview),
+	declaredProblem(ErrTriggerBlocked, rpcDomain, RecoverWait),
 	declaredProblem(ErrVcsUnavailable, rpcDomain, RecoverReview),
 	declaredProblem(ErrWorkflowRefused, rpcDomain, RecoverReview),
 	declaredProblem(ErrWorkflowUnavailable, rpcDomain, RecoverWait),
@@ -292,6 +292,17 @@ func failureData(code, detail string, recovery Recovery) FailureData {
 func (data FailureData) Undecided() bool {
 	spec, ok := problemSpecForType(data.Code)
 	return ok && !spec.methodDeclarable && spec.recovery == RecoverLookup
+}
+
+// RefusalOf reports the problem of a command that had no effect. After any other
+// error the command may still have been carried out.
+func RefusalOf(err error) (FailureData, bool) {
+	failure, answered := errors.AsType[Failure](err)
+	if !answered {
+		return FailureData{}, false
+	}
+	problem := failure.Problem()
+	return problem, !problem.Undecided()
 }
 
 func internalFailure(cause error) Failure {

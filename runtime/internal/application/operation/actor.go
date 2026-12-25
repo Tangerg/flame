@@ -157,7 +157,7 @@ func ScopedKey(ctx context.Context, key string) string {
 	}
 	// A caller may choose any public key, including the digest of a delegated
 	// key. The space separates this storage namespace from all public keys.
-	// A grant refresh may change authority without changing the source.
-	owner := actor.installation.String() + "\x00" + actor.release.String() + "\x00" + actor.server.String()
-	return "delegated " + scopedIdentity(owner, key)
+	// An update keeps the private data of an installation, and with it the
+	// commands that the earlier release sent.
+	return "delegated " + scopedIdentity(actor.installation.String()+"\x00"+actor.server.String(), key)
 }

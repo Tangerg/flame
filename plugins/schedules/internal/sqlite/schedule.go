@@ -3,18 +3,18 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/sdk/go/exactint"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
+// ScheduleStore keeps definitions and their firings. Its writes join the
+// transaction that the caller composes them in.
 type ScheduleStore struct {
 	db framesqlite.Database
 }
@@ -23,247 +23,97 @@ func NewScheduleStore(db framesqlite.Database) *ScheduleStore {
 	return &ScheduleStore{db: db}
 }
 
-const scheduleColumns = `id, title, instructions, cwd, workspace_id, project_id, provider, model, reasoning_effort, cron, time_zone, latest_fired_at, latest_session_id, latest_run_id, next_run_at, created_at, revision`
-
-const occurrenceColumns = `schedule_id, title, instructions, workspace_id, project_id, provider, model, reasoning_effort,
-	due_at, fired_at, command_scope, invocation_json`
+const scheduleColumns = `id, title, instructions, cwd, workspace_id, project_id, provider, model, reasoning_effort, cron, time_zone, next_run_at, created_at, revision`
 
 func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule) error {
+	state := scheduled.Snapshot()
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		if err := scheduled.Validate(); err != nil {
-			return fmt.Errorf("sqlite: validate initial schedule: %w", err)
-		}
-		if scheduled.Revision() != exactint.First().Value() {
-			return fmt.Errorf("sqlite: initial schedule revision is %d: %w", scheduled.Revision(), schedule.ErrRevisionConflict)
-		}
-		snapshot := scheduled.Snapshot()
-		_, err := s.db.Executor(ctx).ExecContext(ctx,
-			`INSERT INTO schedules (id, title, instructions, cwd, workspace_id, project_id, provider, model, reasoning_effort, cron, time_zone, next_run_at, created_at, revision)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			snapshot.ID, snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.WorkspaceID, snapshot.ProjectID,
-			snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), snapshot.Cron, snapshot.TimeZone,
-			nullableMillis(snapshot.NextRunAt), snapshot.CreatedAt.UnixMilli(), snapshot.Revision)
-		if err != nil {
+		if _, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO schedules(`+scheduleColumns+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			state.ID, state.Title, state.Instructions, state.CWD, state.WorkspaceID, state.ProjectID,
+			state.ModelSelection.Provider(), state.ModelSelection.Model(), state.ModelSelection.ReasoningEffort(), state.Cron, state.TimeZone,
+			nullableMillis(state.NextRunAt), state.CreatedAt.UnixMilli(), state.Revision); err != nil {
 			return fmt.Errorf("sqlite: create schedule: %w", err)
 		}
 		return nil
 	})
 }
 
-func (s *ScheduleStore) Update(ctx context.Context, replacement schedule.Replacement) error {
+func (s *ScheduleStore) Update(ctx context.Context, scheduled schedule.Schedule) error {
+	state := scheduled.Snapshot()
+	return s.change(ctx, state.ID, `UPDATE schedules
+		SET title = ?, instructions = ?, cwd = ?, workspace_id = ?, project_id = ?, provider = ?, model = ?, reasoning_effort = ?, cron = ?, time_zone = ?, next_run_at = ?, revision = ?
+		WHERE id = ?`,
+		state.Title, state.Instructions, state.CWD, state.WorkspaceID, state.ProjectID,
+		state.ModelSelection.Provider(), state.ModelSelection.Model(), state.ModelSelection.ReasoningEffort(), state.Cron, state.TimeZone,
+		nullableMillis(state.NextRunAt), state.Revision, state.ID)
+}
+
+func (s *ScheduleStore) Delete(ctx context.Context, id string) error {
+	return s.change(ctx, id, `DELETE FROM schedules WHERE id = ?`, id)
+}
+
+func (s *ScheduleStore) change(ctx context.Context, id, statement string, args ...any) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		expectedRevision := replacement.ExpectedRevision()
-		snapshot := replacement.State().Snapshot()
-		res, err := s.db.Executor(ctx).ExecContext(ctx,
-			`UPDATE schedules
-		 SET title = ?, instructions = ?, cwd = ?, workspace_id=?, project_id = ?, provider = ?, model = ?, reasoning_effort = ?, cron = ?, time_zone = ?, next_run_at = ?, revision = ?
-		 WHERE id = ? AND revision = ?`,
-			snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.WorkspaceID, snapshot.ProjectID,
-			snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), snapshot.Cron, snapshot.TimeZone,
-			nullableMillis(snapshot.NextRunAt), snapshot.Revision, snapshot.ID, expectedRevision)
+		result, err := s.db.Executor(ctx).ExecContext(ctx, statement, args...)
 		if err != nil {
-			return fmt.Errorf("sqlite: update schedule: %w", err)
+			return fmt.Errorf("sqlite: change schedule %q: %w", id, err)
 		}
-		changed, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("sqlite: inspect schedule update: %w", err)
-		}
-		if changed == 0 {
-			return schedule.ErrRevisionConflict
+		if changed, err := result.RowsAffected(); err != nil || changed != 1 {
+			return errors.Join(err, fmt.Errorf("sqlite: change schedule %q: %w", id, schedule.ErrNotFound))
 		}
 		return nil
 	})
 }
 
 func (s *ScheduleStore) Get(ctx context.Context, id string) (schedule.Schedule, error) {
+	if err := schedule.ValidateID(id); err != nil {
+		return schedule.Schedule{}, err
+	}
 	var result schedule.Schedule
-	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		if err := schedule.ValidateID(id); err != nil {
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
+		var err error
+		result, err = scanSchedule(reader.QueryRowContext(ctx, `SELECT `+scheduleColumns+` FROM schedules WHERE id = ?`, id).Scan)
+		return err
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return schedule.Schedule{}, schedule.ErrNotFound
+	}
+	if err != nil {
+		return schedule.Schedule{}, fmt.Errorf("sqlite: read schedule %q: %w", id, err)
+	}
+	return result, nil
+}
+
+// Due lists the schedules whose occurrence can be captured now.
+func (s *ScheduleStore) Due(ctx context.Context, now time.Time) ([]schedule.Schedule, error) {
+	return query(ctx, s.db, "list due schedules", scanSchedule, `SELECT `+scheduleColumns+` FROM schedules
+		WHERE next_run_at <= ? AND NOT EXISTS (SELECT 1 FROM firings WHERE schedule_id = schedules.id AND `+waitingOccurrence+`)
+		ORDER BY `+dueOrder, now.UnixMilli())
+}
+
+type scan = func(...any) error
+
+func query[T any](ctx context.Context, db framesqlite.Database, operation string, read func(scan) (T, error), statement string, args ...any) ([]T, error) {
+	values := []T{}
+	err := db.Read(ctx, func(reader framesqlite.Reader) error {
+		rows, err := reader.QueryContext(ctx, statement, args...)
+		if err != nil {
 			return err
 		}
-		row := s.db.Executor(ctx).QueryRowContext(ctx,
-			`SELECT `+scheduleColumns+`
-		 FROM schedules WHERE id = ?`, id)
-		sc, err := scanSchedule(row.Scan)
-		if errors.Is(err, sql.ErrNoRows) {
-			return schedule.ErrNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("sqlite: get schedule: %w", err)
-		}
-		result = sc
-		return nil
-	})
-	return result, err
-}
-
-func (s *ScheduleStore) Due(ctx context.Context, now time.Time, limit int) ([]schedule.Schedule, error) {
-	if limit <= 0 {
-		return nil, errors.New("sqlite: schedule due limit must be positive")
-	}
-	return s.query(ctx, "list due schedules",
-		`SELECT `+scheduleColumns+`
-		 FROM schedules
-		 WHERE next_run_at <= ?
-		   AND NOT EXISTS (SELECT 1 FROM schedule_firings WHERE schedule_id = schedules.id AND `+pendingFiring+`)
-		 ORDER BY `+dueOrder+` LIMIT ?`, now.UnixMilli(), limit)
-}
-
-func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claimed bool, err error) {
-	if err := claim.Validate(); err != nil {
-		return false, fmt.Errorf("sqlite: invalid schedule claim: %w", err)
-	}
-	snapshot := claim.Occurrence().Snapshot()
-	expectedRevision := claim.ExpectedRevision()
-	state := claim.State()
-	execution := snapshot.Execution
-	invocation, err := json.Marshal(snapshot.Invocation)
-	if err != nil {
-		return false, err
-	}
-	err = s.db.RunInTx(ctx, func(ctx context.Context) error {
-		res, execContextErr := s.db.Executor(ctx).ExecContext(ctx,
-			`UPDATE schedules SET next_run_at = ?, revision = ?
-				 WHERE id = ? AND revision = ? AND next_run_at = ?
-				   AND NOT EXISTS (
-						SELECT 1 FROM schedule_firings
-						 WHERE schedule_id = schedules.id AND `+pendingFiring+`
-				   )`,
-			state.NextRunAt().UnixMilli(), state.Revision(), state.ID(), expectedRevision,
-			snapshot.DueAt.UnixMilli())
-		if execContextErr != nil {
-			return fmt.Errorf("sqlite: claim schedule occurrence: %w", execContextErr)
-		}
-		changed, execContextErr := res.RowsAffected()
-		if execContextErr != nil {
-			return fmt.Errorf("sqlite: inspect schedule occurrence claim: %w", execContextErr)
-		}
-		if changed == 0 {
-			return nil
-		}
-		_, execContextErr = s.db.Executor(ctx).ExecContext(ctx,
-			`INSERT INTO schedule_firings(`+occurrenceColumns+`,state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			snapshot.ScheduleID, execution.Title, execution.Instructions,
-			execution.WorkspaceID, execution.ProjectID, execution.ModelSelection.Provider(), execution.ModelSelection.Model(), execution.ModelSelection.ReasoningEffort(),
-			snapshot.DueAt.UnixMilli(), snapshot.FiredAt.UnixMilli(),
-			snapshot.Scope, string(invocation), firingPending)
-		if execContextErr != nil {
-			return fmt.Errorf("sqlite: persist schedule occurrence: %w", execContextErr)
-		}
-		claimed = true
-		return nil
-	})
-	return claimed, err
-}
-
-func (s *ScheduleStore) Pending(ctx context.Context, after schedule.OccurrenceKey, limit int) ([]schedule.Occurrence, error) {
-	var result []schedule.Occurrence
-	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		if limit <= 0 {
-			return errors.New("sqlite: schedule pending limit must be positive")
-		}
-		query := `SELECT ` + occurrenceColumns + ` FROM schedule_firings WHERE ` + pendingFiring
-		var args []any
-		if !after.DueAt().IsZero() {
-			query += ` AND (due_at, schedule_id) > (?, ?)`
-			args = append(args, after.DueAt().UnixMilli(), after.ScheduleID())
-		}
-		query += ` ORDER BY ` + occurrenceOrder + ` LIMIT ?`
-		args = append(args, limit)
-		rows, err := s.db.Executor(ctx).QueryContext(ctx, query, args...)
-		if err != nil {
-			return fmt.Errorf("sqlite: list pending schedule occurrences: %w", err)
-		}
-		defer func() { _ = rows.Close() }()
-		var occurrences []schedule.Occurrence
+		defer rows.Close()
 		for rows.Next() {
-			occurrence, err := scanOccurrence(rows.Scan)
+			value, err := read(rows.Scan)
 			if err != nil {
-				return fmt.Errorf("sqlite: scan pending schedule occurrence: %w", err)
+				return err
 			}
-			occurrences = append(occurrences, occurrence)
+			values = append(values, value)
 		}
-		if err := rows.Err(); err != nil {
-			return fmt.Errorf("sqlite: list pending schedule occurrences: %w", err)
-		}
-		result = occurrences
-		return nil
+		return rows.Err()
 	})
-	return result, err
-}
-
-func (s *ScheduleStore) recordAcceptedRun(ctx context.Context, request schedule.RunRequest, ref schedule.RunReference) error {
-	current, err := s.Get(ctx, request.ScheduleID())
-	if errors.Is(err, schedule.ErrNotFound) {
-		return nil
-	}
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("sqlite: %s: %w", operation, err)
 	}
-	next, err := current.AcceptRun(request, ref)
-	if err != nil {
-		return err
-	}
-	latest := next.Snapshot().LatestRun
-	result, err := s.db.Executor(ctx).ExecContext(ctx,
-		`UPDATE schedules
-		 SET latest_fired_at = ?, latest_session_id = ?, latest_run_id = ?, revision = ?
-		 WHERE id = ? AND revision = ?`,
-		latest.FiredAt.UnixMilli(), latest.SessionID, latest.RunID, next.Revision(), next.ID(), current.Revision())
-	if err != nil {
-		return fmt.Errorf("sqlite: persist accepted schedule run: %w", err)
-	}
-	updated, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("sqlite: inspect accepted schedule run: %w", err)
-	}
-	if updated == 0 {
-		return schedule.ErrRevisionConflict
-	}
-	return nil
-}
-
-func (s *ScheduleStore) Delete(ctx context.Context, id string, expectedRevision uint64) error {
-	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		result, err := s.db.Executor(ctx).ExecContext(ctx,
-			`DELETE FROM schedules WHERE id = ? AND revision = ?`, id, expectedRevision)
-		if err != nil {
-			return fmt.Errorf("sqlite: delete schedule: %w", err)
-		}
-		deleted, err := result.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("sqlite: inspect deleted schedule: %w", err)
-		}
-		if deleted == 0 {
-			return schedule.ErrRevisionConflict
-		}
-		return nil
-	})
-}
-
-func (s *ScheduleStore) query(ctx context.Context, operation, q string, args ...any) ([]schedule.Schedule, error) {
-	var result []schedule.Schedule
-	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		rows, err := s.db.Executor(ctx).QueryContext(ctx, q, args...)
-		if err != nil {
-			return fmt.Errorf("sqlite: %s: %w", operation, err)
-		}
-		defer func() { _ = rows.Close() }()
-		var out []schedule.Schedule
-		for rows.Next() {
-			sc, err := scanSchedule(rows.Scan)
-			if err != nil {
-				return fmt.Errorf("sqlite: scan schedule: %w", err)
-			}
-			out = append(out, sc)
-		}
-		if err := rows.Err(); err != nil {
-			return fmt.Errorf("sqlite: %s: %w", operation, err)
-		}
-		result = out
-		return nil
-	})
-	return result, err
+	return values, nil
 }
 
 func nullableMillis(value time.Time) any {
@@ -273,57 +123,22 @@ func nullableMillis(value time.Time) any {
 	return value.UnixMilli()
 }
 
-func scanSchedule(scan func(...any) error) (schedule.Schedule, error) {
-	var snapshot schedule.Snapshot
+func scanSchedule(scan scan) (schedule.Schedule, error) {
+	var state schedule.Snapshot
 	var provider, model, reasoningEffort string
-	var firedMillis, nextMillis sql.NullInt64
-	var createdMillis int64
-	if err := scan(&snapshot.ID, &snapshot.Title, &snapshot.Instructions, &snapshot.CWD, &snapshot.WorkspaceID, &snapshot.ProjectID, &provider, &model, &reasoningEffort, &snapshot.Cron, &snapshot.TimeZone,
-		&firedMillis, &snapshot.LatestRun.SessionID, &snapshot.LatestRun.RunID, &nextMillis, &createdMillis, &snapshot.Revision); err != nil {
+	var nextRunAt sql.NullInt64
+	var createdAt int64
+	if err := scan(&state.ID, &state.Title, &state.Instructions, &state.CWD, &state.WorkspaceID, &state.ProjectID,
+		&provider, &model, &reasoningEffort, &state.Cron, &state.TimeZone, &nextRunAt, &createdAt, &state.Revision); err != nil {
 		return schedule.Schedule{}, err
 	}
-	selection, err := flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort)
-	if err != nil {
-		return schedule.Schedule{}, fmt.Errorf("sqlite: decode schedule model selection: %w", err)
+	var err error
+	if state.ModelSelection, err = flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort); err != nil {
+		return schedule.Schedule{}, err
 	}
-	snapshot.ModelSelection = selection
-	if firedMillis.Valid {
-		snapshot.LatestRun.FiredAt = time.UnixMilli(firedMillis.Int64).UTC()
+	if nextRunAt.Valid {
+		state.NextRunAt = time.UnixMilli(nextRunAt.Int64)
 	}
-	if nextMillis.Valid {
-		snapshot.NextRunAt = time.UnixMilli(nextMillis.Int64).UTC()
-	}
-	snapshot.CreatedAt = time.UnixMilli(createdMillis).UTC()
-	scheduled, err := schedule.Restore(snapshot)
-	if err != nil {
-		return schedule.Schedule{}, fmt.Errorf("sqlite: restore schedule: %w", err)
-	}
-	return scheduled, nil
-}
-
-func scanOccurrence(scan func(...any) error) (schedule.Occurrence, error) {
-	var snapshot schedule.OccurrenceSnapshot
-	var provider, model, reasoningEffort string
-	var invocation string
-	var dueAt, firedAt int64
-	if err := scan(&snapshot.ScheduleID, &snapshot.Execution.Title, &snapshot.Execution.Instructions,
-		&snapshot.Execution.WorkspaceID, &snapshot.Execution.ProjectID, &provider, &model, &reasoningEffort,
-		&dueAt, &firedAt, &snapshot.Scope, &invocation); err != nil {
-		return schedule.Occurrence{}, err
-	}
-	if err := json.Unmarshal([]byte(invocation), &snapshot.Invocation, json.RejectUnknownMembers(true)); err != nil {
-		return schedule.Occurrence{}, err
-	}
-	selection, err := flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort)
-	if err != nil {
-		return schedule.Occurrence{}, fmt.Errorf("decode schedule occurrence model selection: %w", err)
-	}
-	snapshot.Execution.ModelSelection = selection
-	snapshot.DueAt = time.UnixMilli(dueAt).UTC()
-	snapshot.FiredAt = time.UnixMilli(firedAt).UTC()
-	occurrence, err := schedule.RestoreOccurrence(snapshot)
-	if err != nil {
-		return schedule.Occurrence{}, fmt.Errorf("decode schedule occurrence: %w", err)
-	}
-	return occurrence, nil
+	state.CreatedAt = time.UnixMilli(createdAt)
+	return schedule.Restore(state)
 }

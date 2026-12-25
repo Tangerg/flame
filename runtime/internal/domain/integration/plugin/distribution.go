@@ -91,7 +91,7 @@ func (r Release) withinAuthority(previous Release) bool {
 	}
 	for _, server := range r.declaration.Servers {
 		old, found := previous.Server(server.Name)
-		if !found || old.Runtime != server.Runtime || old.OnDemand && !server.OnDemand || old.ReceiptDatabase != server.ReceiptDatabase {
+		if !found || old.Runtime != server.Runtime || old.OnDemand && !server.OnDemand {
 			return false
 		}
 	}

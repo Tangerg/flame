@@ -23,7 +23,6 @@
     {
       "id": "feedback",
       "runtime": "native",
-      "receiptDatabase": "commands.db",
       "entry": "bin/feedback"
     }
   ],

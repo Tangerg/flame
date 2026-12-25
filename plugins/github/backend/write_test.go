@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -94,8 +95,8 @@ func TestUnknownGitHubWriteNeverRedispatchesAfterRestart(t *testing.T) {
 			if _, err := githubResult(t, owner, contracts.CreateIssue, "original", input); err == nil || calls.Load() != 1 {
 				t.Fatalf("restart redispatched unknown command: calls=%d %v", calls.Load(), err)
 			}
-			if _, found := githubReceipt(t, owner, contracts.CreateIssue, "original", input); found || calls.Load() != 1 {
-				t.Fatalf("receipt lookup invented an outcome: found=%v calls=%d", found, calls.Load())
+			if _, err := githubReceipt(t, owner, contracts.CreateIssue, "original", input); !errors.Is(err, frame.ErrOutcomeUnknown) || calls.Load() != 1 {
+				t.Fatalf("receipt lookup invented an outcome: calls=%d %v", calls.Load(), err)
 			}
 			changed := contractwire.CreateIssueInput{Repository: "owner/repo", Title: "Different"}
 			_, err = githubResult(t, owner, contracts.CreateIssue, "original", changed)
