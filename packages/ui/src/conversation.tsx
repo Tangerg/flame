@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { ArrowDown, ChevronDown } from "@flame/icons/react";
+import { ChevronDown } from "@flame/icons/react";
 import {
   useCallback,
   useId,
@@ -10,8 +10,8 @@ import {
 } from "react";
 import { Button } from "./button";
 import { ContentVisibility } from "./content-visibility";
-import { handoffFocus } from "./focus";
 import { Icon } from "./font-scale";
+import { LatestButton } from "./latest-button";
 import { ReadingList, type ReadingListHandle } from "./reading-list";
 import { selectionDurationMs } from "./selection-motion";
 import { Skeleton, SkeletonGroup } from "./skeleton";
@@ -21,12 +21,9 @@ import {
   edge,
   layout,
   leading,
-  motion,
   space,
-  surface,
   type,
 } from "./tokens.stylex";
-import { Tooltip } from "./tooltip";
 
 const READING_WIDTH = "45rem";
 const besides = (width: string) =>
@@ -80,18 +77,6 @@ const styles = stylex.create({
     marginBlockEnd: space.s2,
   },
   loadingLine: { height: "0.65em" },
-  latest: {
-    "--button-bg": surface.floating,
-    position: "absolute",
-    zIndex: 1,
-    insetBlockEnd: space.s1,
-    insetInlineStart: "calc(50% - var(--button-size) / 2)",
-    boxShadow: { ":not(:focus-visible)": "var(--surface-shadow)" },
-    transitionProperty: "translate, opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-  },
-  atEnd: { translate: `0 ${space.s1_5}`, opacity: 0 },
   sent: {
     display: "flex",
     flexDirection: "column",
@@ -201,11 +186,6 @@ export function Transcript<T>({
   );
   const atEnd = reader?.atEnd !== false;
   const last = items.at(-1);
-  const latest = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (atEnd && latest.current)
-      handoffFocus(latest.current, reader?.list.getScrollableNode());
-  }, [atEnd, reader]);
   return (
     <div {...stylex.props(styles.fill, styles.transcript)}>
       <ReadingList
@@ -252,23 +232,7 @@ export function Transcript<T>({
           </div>
         )}
       />
-      <Tooltip.Button
-        ref={latest}
-        aria-label={latestLabel}
-        variant="tertiary"
-        isIconOnly
-        inert={atEnd}
-        onClick={() => {
-          if (!reader) return;
-          reader.list.getScrollableNode()?.focus({ preventScroll: true });
-          void reader.list.scrollToEnd({
-            animated: selectionDurationMs() > 0,
-          });
-        }}
-        {...stylex.props(corner.pill, styles.latest, atEnd && styles.atEnd)}
-      >
-        <Icon glyph={ArrowDown} />
-      </Tooltip.Button>
+      <LatestButton label={latestLabel} list={reader?.list} atEnd={atEnd} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { type Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
+import type { Request } from "@flame/runtime-client/wire";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import {
@@ -40,6 +41,15 @@ export function registerAgentDataProviders(
         signal,
       ),
   });
+  registerPendingInputDataProvider(ctx, runtimeClient, connectionGeneration);
+  registerApprovalPolicyDataProviders(ctx, runtimeClient, connectionGeneration);
+}
+
+export function registerPendingInputDataProvider(
+  ctx: Contributor,
+  runtimeClient: () => FlameClient,
+  connectionGeneration: () => RuntimeConnectionGeneration | null,
+): void {
   ctx.add(DATA_PROVIDER, {
     key: PENDING_RUN_INPUTS_KEY,
     fetcher: async (_params, signal): Promise<PendingRunInputRead> => {
@@ -48,26 +58,19 @@ export function registerAgentDataProviders(
         "pending_inputs_read",
         () => runtimeClient().requests.list(undefined, signal).autoPagingToArray(),
       );
-      return {
-        generation,
-        items: pending.map((request): PendingRunInput => ({
-          sessionId: request.sessionId,
-          itemId: request.itemId,
-          childRunId: request.runId === request.rootRunId ? null : request.runId,
-          ...(request.kind === "approval"
-            ? {
-                type: "approval",
-                tool: {
-                  name: request.options.proposal.tool.name,
-                  source: request.options.proposal.tool,
-                },
-              }
-            : { type: "question", prompt: request.prompt }),
-        })),
-      };
+      return { generation, items: pending.map(pendingRunInput) };
     },
   });
-  registerApprovalPolicyDataProviders(ctx, runtimeClient, connectionGeneration);
+}
+
+function pendingRunInput(request: Request): PendingRunInput {
+  const { sessionId, itemId, runId, rootRunId, prompt } = request;
+  const place = { sessionId, itemId, childRunId: runId === rootRunId ? null : runId };
+  if (request.kind !== "approval") return { ...place, type: "question", prompt };
+  const { tool, targetLabel } = request.options.proposal;
+  // Only a built-in tool names what it acts on; the label of others is their own name.
+  const target = tool.origin === "builtin" && targetLabel !== tool.name ? targetLabel : undefined;
+  return { ...place, type: "approval", tool: { name: tool.name, source: tool }, target };
 }
 
 // An answer that comes after its connection is gone can already be out of date.

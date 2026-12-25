@@ -1,5 +1,6 @@
 export const es: Record<string, string> = {
   "output.caption": "Salida",
+  "output.actions": "Acciones de la salida",
   "output.firstPart": "Solo la primera parte de la salida",
   "output.laterPart": "Una parte posterior de la salida",
   "output.running": "El comando seguía en ejecución",

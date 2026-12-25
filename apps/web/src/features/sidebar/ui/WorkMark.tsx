@@ -28,7 +28,7 @@ function Glyph({ signal }: { signal: WorkSignal }) {
       return <Icon name="question" size="sm" />;
     case "failure":
     case "childFailure":
-      return <Icon name="circle-x" size="sm" />;
+      return <Icon name="circle-alert" size="sm" />;
     case "running":
       return <Spinner color="current" size="sm" {...stylex.props(styles.spinner)} />;
     case "review":

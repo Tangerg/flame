@@ -98,6 +98,8 @@ promise settles.
 | Hold the place of what is being read | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger | Expanded content and any retained editor state |
+| Show how things stand without leaving the page | `Glance` in a `Popover`, with a `GlanceRow` for each thing | What each row says, where it leads and what can be done from it |
+| Follow a text that grows at its end | `ReadingList` with a `LatestButton` | The lines, and whether the reader is at the end |
 | Look back on what happened | `DaySections`, each record a `Disclosure` | The records in their order and how earlier ones are reached |
 | Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |
 | Read long content | `DocumentBody` or `ReadingList` | Stable row IDs, source material and navigation |

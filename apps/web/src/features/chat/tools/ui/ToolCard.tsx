@@ -12,6 +12,7 @@ import { InlineToolResult, ToolPreview } from "@/features/chat/tools/ui/ToolPrev
 import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types";
 import { ToolText } from "@/ui/agent/index";
 import { space } from "@flame/ui/tokens.stylex";
+import { useBackgroundCommand } from "@/features/chat/tools/ui/backgroundCommand";
 import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
 import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import {
@@ -67,6 +68,9 @@ export function ToolCard({
   const summaryId = useId();
   const { label, detail } = model.intent;
   const { actions, feedback } = useToolRowActions(tool, detail, summaryId);
+  const background = useBackgroundCommand(tool);
+  const mark = status ?? background?.status;
+  const commands = controls ?? background?.controls;
   const approval = settledApproval(t, tool);
   const groupLabel = approval ? `${approval.label} · ${tool.fn}` : children ? tool.fn : undefined;
   const { pathRef, expandedPath } = useExpandedToolPath(
@@ -121,16 +125,16 @@ export function ToolCard({
             )}
             {model.counts && <DiffStat {...model.counts} />}
             <ToolMeta items={model.metaItems} />
-            {status ??
+            {mark ??
               ((model.status !== "denied" || tool.approvalDecision !== "deny") && (
                 <ToolStatusMarks status={model.status} />
               ))}
           </>
         }
         actions={
-          controls || actions.length > 0 ? (
+          commands || actions.length > 0 ? (
             <ToolRowActions>
-              {controls}
+              {commands}
               {actions}
             </ToolRowActions>
           ) : undefined

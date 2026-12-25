@@ -1,187 +1,131 @@
-import * as stylex from "@stylexjs/stylex";
-import { type ReactNode } from "react";
-import { useContentVisible, vocab, Alert, Button, Disclosure, Metadata, Tooltip } from "@flame/ui";
-import { color, face, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { isLoopbackEndpoint } from "@flame/runtime-client";
+import { Button, CopyButton, GlanceRow, SkeletonList, Tooltip, useContentVisible } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import type { AgentSessionSummary } from "@/features/agent/public/session";
+import { useCommandAction } from "@/features/command/public/commandAction";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { useRuntimeProcess } from "@/features/connection/public/runtime";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
-import { useNotifications } from "@/features/notifications/public/notifier";
+import { openWorkspaceViewInDock } from "@/features/workspace/public/navigation";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
-import { revealLocalPath, useWorkspace } from "@/features/workspace/public/workspace";
+import { isFileBrowser, WORKSPACE_VIEW } from "@/features/workspace/public/views";
+import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
-import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { Icon, iconGlyph } from "@/ui/icons/index";
-
-const styles = stylex.create({
-  folderName: { flex: 1, minInlineSize: 0 },
-  summaryLocation: { maxInlineSize: "50%", minInlineSize: 0, fontWeight: weight.regular },
-  details: {
-    display: "grid",
-    gridTemplateColumns: "fit-content(8rem) minmax(0, 1fr)",
-    alignItems: "baseline",
-    gap: `${space.s2} ${space.s3}`,
-    margin: 0,
-    paddingBlockStart: space.s2,
-  },
-  label: { display: "flex", alignItems: "flex-start", gap: space.s2, color: color.muted },
-  value: { margin: 0, minWidth: 0, overflowWrap: "anywhere", userSelect: "text" },
-  directory: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: space.s1,
-  },
-  path: { minWidth: 0 },
-});
-
-function EnvironmentFact({
-  icon,
-  label,
-  children,
-}: {
-  icon: "folder" | "server" | "git-branch";
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <dt {...stylex.props(styles.label)}>
-        <Icon name={icon} size="sm" {...stylex.props(vocab.hold, vocab.firstLine)} />
-        <span>{label}</span>
-      </dt>
-      <dd {...stylex.props(styles.value)}>{children}</dd>
-    </>
-  );
-}
 
 export function useSessionEnvironment(workspaceId?: string) {
   const { local } = useWorkspace();
   const process = useRuntimeProcess();
   const onThisComputer = process !== null && local.available();
+  const elsewhere =
+    process && !onThisComputer && !isLoopbackEndpoint(process.endpoint) ? process : undefined;
   const canReadGit = useRuntimeCapability("git");
   const visible = useContentVisible();
   const request = canReadGit && visible && workspaceId ? { workspaceId } : undefined;
   const git = useWorkspaceCheckout(request);
   const checkout = request && git.isSuccess ? git.data : undefined;
-  const checkoutStatus =
-    request && git.isPending
-      ? "common.loading"
-      : request && git.isError
-        ? "session.environment.gitUnavailable"
+  const checkoutState = !request
+    ? undefined
+    : git.isPending
+      ? "reading"
+      : git.isError
+        ? "failed"
         : undefined;
   const checkoutLabel = checkout?.linked
     ? "session.environment.worktree"
     : "session.environment.branch";
-  return { process, onThisComputer, checkout, checkoutStatus, checkoutLabel } as const;
+  return { onThisComputer, elsewhere, checkout, checkoutState, checkoutLabel } as const;
 }
 
-export function EnvironmentDetails({
-  path,
-  workspaceId,
-  available,
+/** The folder a session works in, and the branch that is checked out there. */
+export function EnvironmentRows({
+  folder: { id, path, availability },
 }: {
-  path: string;
-  workspaceId?: string;
-  available: boolean;
+  folder: AgentSessionSummary["workspace"];
 }) {
   const t = useT();
-  const { process, onThisComputer, checkout, checkoutStatus, checkoutLabel } =
-    useSessionEnvironment(available ? workspaceId : undefined);
   const workspace = useWorkspace();
-  const { messages } = useNotifications();
-  const canOpen = available && onThisComputer;
-  const { feedback, run } = useAsyncFeedback(canOpen ? path : undefined);
-  const details = (
-    <dl {...stylex.props(styles.details, typeStep.uiSm)}>
-      <EnvironmentFact icon="folder" label={t("session.environment.directory")}>
-        <div {...stylex.props(styles.directory)}>
-          <code dir="ltr" {...stylex.props(face.mono, styles.path)}>
-            {path}
-          </code>
-          {canOpen && (
+  const available = availability === "available";
+  const { onThisComputer, elsewhere, checkout, checkoutState, checkoutLabel } =
+    useSessionEnvironment(available ? id : undefined);
+  const browser = useExtensionPoint(WORKSPACE_VIEW).find(isFileBrowser);
+  const { busy, run } = useCommandAction({
+    fallback: t("file.revealFailed", { path: path ?? "" }),
+  });
+  if (!path) return null;
+  const branch = checkout?.branch ?? checkout?.head;
+  const revealLabel = t("file.reveal");
+  return (
+    <>
+      <GlanceRow
+        icon={iconGlyph("folder")}
+        tone={available ? undefined : "warning"}
+        label={<bdi>{workspaceLabels([path]).get(path) ?? path}</bdi>}
+        title={path}
+        meta={
+          !available
+            ? t("folder.row.missing")
+            : elsewhere && <RuntimeLocation endpoint={elsewhere.endpoint} onThisComputer={false} />
+        }
+        actions={
+          available &&
+          onThisComputer && (
             <Tooltip>
               <Button
-                aria-label={t("session.environment.openFolder")}
+                aria-label={revealLabel}
                 onClick={() =>
-                  void run(
-                    () => revealLocalPath(messages, workspace, path),
-                    t("file.revealFailed", { path }),
-                  )
+                  run(async () => {
+                    if (!(await workspace.local.reveal(path))) throw new Error("no file manager");
+                  })
                 }
                 variant="ghost"
                 isIconOnly
-                isPending={feedback.state === "busy"}
+                isPending={busy}
                 size="sm"
               >
                 <Icon name="folder-open" />
               </Button>
-              <Tooltip.Content>{t("session.environment.openFolder")}</Tooltip.Content>
+              <Tooltip.Content>{revealLabel}</Tooltip.Content>
             </Tooltip>
-          )}
-        </div>
-        {feedback.state === "error" && (
-          <Alert status="danger">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Description>{feedback.reason}</Alert.Description>
-            </Alert.Content>
-          </Alert>
-        )}
-      </EnvironmentFact>
-      {process && (
-        <EnvironmentFact icon="server" label={t("settings.connection.url")}>
-          <code dir="ltr" {...stylex.props(face.mono)}>
-            {process.endpoint}
-          </code>
-        </EnvironmentFact>
+          )
+        }
+        onPress={
+          available && browser
+            ? (origin) => openWorkspaceViewInDock(workspace, browser.id, origin)
+            : undefined
+        }
+      />
+      {checkoutState === "reading" && (
+        <SkeletonList variant="compact" count={1} label={t("common.loading")} />
       )}
-      {checkout && (
-        <>
-          <EnvironmentFact icon="git-branch" label={t(checkoutLabel)}>
-            {checkout.branch ? (
-              <code dir="ltr" {...stylex.props(face.mono)}>
-                {checkout.branch}
-              </code>
-            ) : (
-              <>
-                {t("session.environment.detached")}
-                {checkout.head && (
-                  <div>
-                    <code dir="ltr" {...stylex.props(face.mono)}>
-                      {checkout.head}
-                    </code>
-                  </div>
-                )}
-              </>
-            )}
-          </EnvironmentFact>
-        </>
+      {checkoutState === "failed" && (
+        <GlanceRow
+          icon={iconGlyph("git-branch")}
+          tone="warning"
+          label={t("session.environment.gitUnavailable")}
+        />
       )}
-      {checkoutStatus && (
-        <EnvironmentFact icon="git-branch" label={t(checkoutLabel)}>
-          <span role="status">{t(checkoutStatus)}</span>
-        </EnvironmentFact>
+      {branch && (
+        <GlanceRow
+          icon={iconGlyph("git-branch")}
+          label={
+            <>
+              <span className="sr-only">{t(checkoutLabel)} </span>
+              <bdi dir="ltr">{checkout?.branch ?? branch.slice(0, 7)}</bdi>
+            </>
+          }
+          title={branch}
+          meta={checkout?.branch ? undefined : t("session.environment.detached")}
+          actions={
+            <CopyButton
+              material={branch}
+              label={t("common.copy")}
+              copiedLabel={t("common.copied")}
+            />
+          }
+        />
       )}
-    </dl>
-  );
-
-  return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger {...stylex.props(typeStep.uiSm)}>
-          <Icon name="folder" size="sm" {...stylex.props(vocab.hold)} />
-          <bdi {...stylex.props(styles.folderName, vocab.truncate)}>
-            {workspaceLabels([path]).get(path) ?? path}
-          </bdi>
-          <span {...stylex.props(styles.summaryLocation, vocab.muted, vocab.truncate)}>
-            <RuntimeLocation endpoint={process?.endpoint} onThisComputer={onThisComputer} />
-          </span>
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      {!available && <Metadata>{t("folder.row.missing")}</Metadata>}
-      <Disclosure.Content>{details}</Disclosure.Content>
-    </Disclosure>
+    </>
   );
 }

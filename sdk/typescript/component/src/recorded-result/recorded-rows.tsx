@@ -25,10 +25,11 @@ import {
   Tooltip,
   Icon,
 } from "@flame/ui";
-import { renderAnsi } from "./ansi";
 import { containsQuery, enterFind, findBar, FindField } from "./find";
 import { frameInset } from "./frame";
 import { rowText, type Row } from "./rows";
+import { renderLine } from "./terminal-line";
+import { terminalLines } from "./terminal-text";
 
 const RESULT_PAGE_ROWS = 40;
 
@@ -367,7 +368,12 @@ function RowBody({ row }: { row: Row }) {
         color: diagnosticInk(row.body),
       }}
     >
-      {renderAnsi(row.body || " ")}
+      {terminalLines(row.body || " ").map((line, index) => (
+        <Fragment key={index}>
+          {index > 0 && "\n"}
+          {renderLine(line)}
+        </Fragment>
+      ))}
     </pre>
   );
 }

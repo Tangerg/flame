@@ -9,7 +9,12 @@ export type PendingRunInput = {
   readonly childRunId: string | null;
 } & (
   | { readonly type: "question"; readonly prompt: string }
-  | { readonly type: "approval"; readonly tool: Pick<ToolCall, "name" | "title" | "source"> }
+  | {
+      readonly type: "approval";
+      readonly tool: Pick<ToolCall, "name" | "title" | "source">;
+      /** The command it would run or the file it would touch, where the tool names one. */
+      readonly target?: string;
+    }
 );
 
 export const PENDING_RUN_INPUTS_KEY = "agent.pendingRunInputs";
@@ -23,10 +28,11 @@ const usePendingRunInputRead = createDataQuery<PendingRunInputRead>(PENDING_RUN_
 
 export function usePendingRunInputs() {
   const generation = useRuntimeCatalogGeneration();
-  const { data, error, isError, refetch } = usePendingRunInputRead();
+  const { data, error, isError, isFetching, refetch } = usePendingRunInputRead();
   return {
     data: data?.items,
     error,
+    isFetching,
     refetch,
     isCurrent: !isError && generation !== null && data?.generation === generation,
   };

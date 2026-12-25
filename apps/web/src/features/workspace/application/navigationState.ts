@@ -71,7 +71,6 @@ export interface WorkspaceInspection {
   readonly restoreOrigin?: () => boolean;
   readonly activeElement: Element | null;
   readonly returnSource: WorkspaceInspectionSource;
-  readonly dockReturn?: { readonly hiddenTab?: WorkspaceDockTab };
   readonly returnTarget: string | null;
   readonly returnLinkSource: string | null;
   readonly taskSource?: { readonly target: string; readonly href: string };

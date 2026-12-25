@@ -15,7 +15,6 @@ import { COMMAND } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace/public/navigation";
 import { HistoryLoadingProvider } from "./panel/historyLoading";
-import { TASK_OVERVIEW_ICON, TASK_OVERVIEW_ID, TaskOverview } from "./panel/TaskOverview";
 
 function WorkbenchChat({ panel }: { panel: RefObject<ChatPanelHandle | null> }) {
   useWarmMarkdownRenderer();
@@ -45,23 +44,18 @@ export const workbenchChat = definePlugin({
       order: 0,
       component: InstalledWorkbenchChat,
     });
-    ctx.contributions.add(WORKSPACE_VIEW, {
-      id: TASK_OVERVIEW_ID,
-      title: "taskOverview.title",
-      order: 0,
-      target: "session",
-      dock: {
-        defaultPlacement: "dock",
-        icon: TASK_OVERVIEW_ICON,
-        restoreDockOnReturn: true,
-      },
-      component: TaskOverview,
-    });
     ctx.contributions.add(COMMAND, {
       id: "composer.focus",
       label: "command.focusComposer",
       combo: "Mod+L",
       run: () => panel.current?.focusComposer(),
+    });
+    const prepareTaskOverview = () => panel.current?.prepareTaskOverview() ?? null;
+    ctx.contributions.add(COMMAND, {
+      id: "task.overview",
+      label: "taskOverview.title",
+      run: () => prepareTaskOverview()?.(),
+      prepareForMenu: prepareTaskOverview,
     });
   },
 });

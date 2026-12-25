@@ -1,11 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { WorkspaceChangesActionInput } from "@flame/component-sdk";
-import { PanelSection, RecordGroup } from "@flame/ui";
 import { useWorkspaceFileChanges } from "@/features/workspace/public/queries";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useActiveSessionWorkspace, resolvedWorkspaceId } from "@/features/agent/public/session";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
-import { useT } from "@/lib/i18n/index";
 import { InstalledComponent } from "./InstalledComponent";
 import type { ComponentProps } from "react";
 
@@ -15,7 +13,6 @@ export function WorkspaceChangesAction({
 }: Omit<ComponentProps<typeof InstalledComponent>, "scope" | "placement"> & {
   targetView: string;
 }) {
-  const t = useT();
   const workspace = useWorkspace();
   const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
   const changes = useWorkspaceFileChanges(workspaceId);
@@ -41,15 +38,11 @@ export function WorkspaceChangesAction({
   );
   if (!workspaceId || !changes?.length) return null;
   return (
-    <PanelSection title={t("taskOverview.changes")}>
-      <RecordGroup variant="list">
-        <InstalledComponent
-          {...props}
-          scope="workspace"
-          placement="workspaceChangesAction"
-          input={input}
-        />
-      </RecordGroup>
-    </PanelSection>
+    <InstalledComponent
+      {...props}
+      scope="workspace"
+      placement="workspaceChangesAction"
+      input={input}
+    />
   );
 }

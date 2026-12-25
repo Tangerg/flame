@@ -66,11 +66,14 @@ export function agentRunPresentationState(
   return agentRunIsFinished(run) ? terminalRunPresentationState(run.outcome) : run.status;
 }
 
+function pendingRunInputSubject(t: Translate, input: PendingRunInput): string {
+  if (input.type === "question") return input.prompt || t("question.action.open");
+  const headline = approvalHeadline(t, input.tool);
+  return input.target ? `${headline} · ${input.target}` : headline;
+}
+
 export function pendingRunInputTitle(t: Translate, input: PendingRunInput): string {
-  const action =
-    input.type === "question"
-      ? input.prompt || t("question.action.open")
-      : t("workIndex.pending.approval", { action: approvalHeadline(t, input.tool) });
+  const action = pendingRunInputSubject(t, input);
   return input.childRunId ? t("workIndex.pending.subagent", { action }) : action;
 }
 

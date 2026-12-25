@@ -172,7 +172,6 @@ export const zh = {
   "refused.token": "GitHub 不接受这个令牌。请在“设置 › 插件”里换一个。",
   "refused.unreachable": "无法连接 GitHub。",
 
-  task: "关联的 PR",
-  "task.open": "打开复审",
+  "task.failing": "检查没通过",
   "github.open": "在 GitHub 上查看",
 } as const;

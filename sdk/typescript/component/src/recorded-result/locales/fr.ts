@@ -1,5 +1,6 @@
 export const fr: Record<string, string> = {
   "output.caption": "Sortie",
+  "output.actions": "Actions sur la sortie",
   "output.firstPart": "Seulement le début de la sortie",
   "output.laterPart": "Une partie ultérieure de la sortie",
   "output.running": "La commande était encore en cours",

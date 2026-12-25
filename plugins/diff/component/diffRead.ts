@@ -52,15 +52,6 @@ export function viewedPaths(
   );
 }
 
-export function worktreeReviewProgress(
-  { error, accepted }: Read,
-  marks: ReadonlyMap<string, FileVersion> | undefined,
-) {
-  if (error || accepted?.comparison.mode !== "all") return;
-  const total = accepted.patches.size;
-  if (total > 0) return { total, viewed: viewedPaths(accepted, marks).size };
-}
-
 // Paths are addressed relative to the workspace root the diff reads.
 export function diffWorkspace(
   captured: WorkspaceComponentContext<"changes">["workspace"],

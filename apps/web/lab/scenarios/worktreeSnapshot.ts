@@ -199,6 +199,20 @@ function visualTree(record: RecordedTree): VisualTree {
 const PATCH_REF = "visual-handoff-";
 
 // The recorded Runtime's worktrees, with the refusals its own rules give.
+export function visualCheckout(workspaceId: string): Checkout {
+  return {
+    workspaceId,
+    repositoryId: workspaceId,
+    revision: `${workspaceId}-1`,
+    head: workspaceId === PAYMENTS_ID ? PAYMENTS_BASE : BASE,
+    branch: "main",
+    detached: false,
+    dirty: false,
+    linked: false,
+    observedAt: new Date().toISOString(),
+  };
+}
+
 export class VisualWorktrees {
   readonly #sources = new Map(
     [
@@ -239,20 +253,6 @@ export class VisualWorktrees {
     };
   }
 
-  checkout(workspaceId: string): Checkout {
-    return {
-      workspaceId,
-      repositoryId: workspaceId,
-      revision: `${workspaceId}-1`,
-      head: workspaceId === PAYMENTS_ID ? PAYMENTS_BASE : BASE,
-      branch: "main",
-      detached: false,
-      dirty: false,
-      linked: false,
-      observedAt: new Date().toISOString(),
-    };
-  }
-
   preview(key: TaskKey): Handoff {
     const { task, patch } = this.#ready(key);
     if (patch === undefined || this.#staged.has(task.sourceId))
@@ -265,7 +265,7 @@ export class VisualWorktrees {
         expiresAt: new Date(Date.now() + 600_000).toISOString(),
       },
       task,
-      target: this.checkout(task.sourceId),
+      target: visualCheckout(task.sourceId),
       digest: task.version.padEnd(64, "0"),
       patch: {
         ref: PATCH_REF + task.id,

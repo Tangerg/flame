@@ -4,11 +4,15 @@ import {
   useContextState,
   useTranslator,
 } from "@flame/component-sdk";
+import { FileOutput } from "@flame/icons/react";
 import {
   Button,
+  GlanceRow,
   RecordExcerpt,
   RecordHeading,
+  SkeletonList,
   useContentVisible,
+  useInGlance,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { catalogs } from "./catalogs";
@@ -72,7 +76,27 @@ export function DeliverableResult({
     document ? produced.id : undefined,
   );
   const format = t(`format.${produced.format}`);
-  const views = context.views;
+  const { views } = context;
+  const open =
+    views &&
+    ((origin: HTMLElement) =>
+      views.open(
+        DELIVERABLES_VIEW,
+        encodeTarget({ document: produced.documentId, revision: produced.id }),
+        origin,
+      ));
+  if (useInGlance())
+    return current ? (
+      <GlanceRow
+        icon={FileOutput}
+        label={<bdi>{document?.title ?? format}</bdi>}
+        title={document?.title}
+        meta={document && format}
+        onPress={open}
+      />
+    ) : (
+      <SkeletonList variant="compact" count={1} label={t("common.loading")} />
+    );
   return (
     <article aria-label={t("link.result")}>
       <RecordHeading
@@ -87,23 +111,14 @@ export function DeliverableResult({
               : t("common.loading")
         }
         actions={
-          views && (
+          open && (
             <Button
               aria-label={
                 document
                   ? t("link.openNamed", { title: document.title })
                   : undefined
               }
-              onClick={(event) =>
-                views.open(
-                  DELIVERABLES_VIEW,
-                  encodeTarget({
-                    document: produced.documentId,
-                    revision: produced.id,
-                  }),
-                  event.currentTarget,
-                )
-              }
+              onClick={({ currentTarget }) => open(currentTarget)}
               variant="tertiary"
               size="sm"
             >

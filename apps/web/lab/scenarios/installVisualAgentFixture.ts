@@ -24,7 +24,11 @@ import {
 import { type CommandResult, type ServerCapabilities } from "@flame/runtime-client/wire";
 
 import { subagentsView } from "@/features/chat/message/subagents";
-import { registerApprovalPolicyDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
+import {
+  registerApprovalPolicyDataProviders,
+  registerPendingInputDataProvider,
+} from "@/features/agent/adapters/runtimeDataProviders";
+import { registerShellDataProviders } from "@/features/shells/adapters/runtimeShells";
 import { contributeAgentSurfaces } from "@/features/agent/bootstrap/index";
 import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
@@ -73,10 +77,13 @@ import {
   type WorkspaceFolderSummary,
 } from "@/features/workspace/public/queries";
 import {
+  WORKSPACE_CHECKOUT_KEY,
   WORKSPACE_LIST_FILES_KEY,
+  type WorkspaceCheckoutQuery,
   type WorkspaceFileEntry,
   type WorkspaceListFilesQuery,
 } from "@/features/workspace/application/workspaceQueries";
+import { visualCheckout } from "./worktreeSnapshot";
 import {
   projectRuntimeAgentSnapshot,
   type RuntimeAgentSessionSnapshot,
@@ -480,11 +487,21 @@ const visualAgentSessions = (
     provides: { sessions: AGENT_SESSIONS },
     setup(ctx) {
       contributeAgentSurfaces(ctx.contributions);
-      registerApprovalPolicyDataProviders(
+      const connection = [
         ctx.contributions,
         runtimeClient,
         visual.stream.connectionGeneration,
-      );
+      ] as const;
+      registerApprovalPolicyDataProviders(...connection);
+      registerPendingInputDataProvider(...connection);
+      registerShellDataProviders(ctx.contributions, runtimeClient);
+      ctx.contributions.add(DATA_PROVIDER, {
+        key: WORKSPACE_CHECKOUT_KEY,
+        fetcher: async (params) =>
+          visualCheckout(
+            requiredParams<WorkspaceCheckoutQuery>(WORKSPACE_CHECKOUT_KEY, params).workspaceId,
+          ),
+      });
       ctx.contributions.add(DATA_PROVIDER, {
         key: AGENT_SESSIONS_KEY,
         fetcher: async () => [...sessions.values()],

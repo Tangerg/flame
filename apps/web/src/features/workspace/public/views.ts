@@ -40,7 +40,6 @@ export interface WorkspaceViewSpec {
     icon?: IconName;
     /** How the Dock offers the view, in the views' order. Others open from elsewhere. */
     offer?: "everyday" | "occasional";
-    restoreDockOnReturn?: true;
   };
   target?: ComponentScope | "project";
   component: ComponentType;

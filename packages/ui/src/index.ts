@@ -234,6 +234,15 @@ export {
   type StatSwitchItemProps,
   type StatSwitchProps,
 } from "./stat-switch";
+export { LatestButton } from "./latest-button";
+export {
+  Glance,
+  GlanceRow,
+  GlanceSection,
+  useInGlance,
+  type GlanceProps,
+  type GlanceRowProps,
+} from "./glance";
 export {
   Steps,
   type StepProps,

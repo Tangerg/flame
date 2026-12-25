@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { type ReactNode } from "react";
 import { Button, vocab } from "@flame/ui";
-import { isLoopbackEndpoint } from "@flame/runtime-client";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
@@ -88,10 +87,7 @@ function EnvironmentRow({ place }: { place: StartingPlace }) {
   const t = useT();
   const { folder, projectId, fixed } = place;
   const name = useFolderName(folder);
-  const { process, onThisComputer, checkout, checkoutLabel } = useSessionEnvironment(
-    folder?.workspaceId,
-  );
-  const elsewhere = process && !onThisComputer && !isLoopbackEndpoint(process.endpoint);
+  const { elsewhere, checkout, checkoutLabel } = useSessionEnvironment(folder?.workspaceId);
   return (
     <div role="group" aria-label={t("session.environment.label")} {...stylex.props(styles.row)}>
       {!fixed ? (
@@ -126,7 +122,7 @@ function EnvironmentRow({ place }: { place: StartingPlace }) {
       )}
       {elsewhere && (
         <Fact icon="server" label={t("connection.location.label")}>
-          <RuntimeLocation endpoint={process.endpoint} onThisComputer={false} />
+          <RuntimeLocation endpoint={elsewhere.endpoint} onThisComputer={false} />
         </Fact>
       )}
     </div>

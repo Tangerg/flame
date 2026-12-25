@@ -65,19 +65,19 @@ export function formatTaskHandoff(
     lines.push(`${t("session.environment.directory")} · ${session.workspace.path}`);
 
   const section = (title: string, items: readonly string[]) => {
-    if (items.length) lines.push("", title, ...items.map((item) => `- ${item}`));
+    if (items.length) lines.push("", title, ...items.map((item) => `- ${singleLine(item)}`));
   };
   section(
     t("workIndex.section.pending"),
     pendingUnavailable ? [...pending, t("taskOverview.handoff.pendingUnknown")] : pending,
   );
+  section(t("goal.edit.label"), goal ? [goal] : []);
   section(t("taskOverview.plan"), [
-    ...(goal ? [singleLine(goal)] : []),
     ...(plan?.steps.length
       ? [t("taskOverview.handoff.planVersion", { revision: plan.version })]
       : []),
     ...(plan?.steps.map(
-      (step) => `${t(`taskOverview.step.${step.status}`)} · ${singleLine(step.description)}`,
+      (step) => `${t(`taskOverview.step.${step.status}`)} · ${step.description}`,
     ) ?? []),
   ]);
 

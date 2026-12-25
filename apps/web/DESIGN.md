@@ -82,6 +82,9 @@ measure. An icon-only action needs an accessible name on its control.
   scrolls. Enlarging the Dock leaves its tabs and controls in their places.
   Closing the last tab closes the Dock. A Session comes back with its Dock as
   it was left.
+- Say in the task overview what waits, what runs and where the work stands, one
+  row for each. A row leads to the place that has more. Plugins add to it with
+  one row too.
 - Size the Dock from [available panel space](src/features/shell/workbench/panel/shellGeometry.ts).
   Give every view the same width, so changing tabs never moves the
   conversation. Save a ratio only after an explicit resize. When the reader and

@@ -45,8 +45,6 @@ export const de: Record<string, string> = {
   "read.noGit": "Dieser Ordner verwendet kein Git",
   "read.noBase": "Es gibt keinen Hauptbranch zum Vergleichen",
   "read.paused": "Änderungen werden nicht mehr automatisch aktualisiert.",
-  "worktree.title": "Nicht committete Änderungen",
-  "worktree.files_one": "{{count}} Datei",
-  "worktree.files_other": "{{count}} Dateien",
-  "worktree.viewed": "{{viewed}} von {{total}} gesehen",
+  "worktree.files_one": "{{count}} Datei geändert",
+  "worktree.files_other": "{{count}} Dateien geändert",
 };

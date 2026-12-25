@@ -43,7 +43,5 @@ export const zhTW: Record<string, string> = {
   "read.noGit": "這個資料夾沒有使用 Git",
   "read.noBase": "找不到可以比較的主要分支",
   "read.paused": "變更不再自動更新。",
-  "worktree.title": "未提交的變更",
-  "worktree.files_other": "{{count}} 個檔案",
-  "worktree.viewed": "已查看 {{viewed}} / {{total}}",
+  "worktree.files_other": "改了 {{count}} 個檔案",
 };

@@ -1,5 +1,6 @@
 export const zh: Record<string, string> = {
   "output.caption": "输出",
+  "output.actions": "输出操作",
   "output.firstPart": "只有前一部分输出",
   "output.laterPart": "后面的一部分输出",
   "output.running": "命令当时还在运行",

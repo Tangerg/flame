@@ -173,7 +173,6 @@ export const zhTW = {
   "refused.token": "GitHub 不接受這個權杖。請在「設定 › 外掛」中換一個。",
   "refused.unreachable": "無法連線到 GitHub。",
 
-  task: "關聯的 PR",
-  "task.open": "開啟複審",
+  "task.failing": "檢查沒通過",
   "github.open": "在 GitHub 上查看",
 } as const;

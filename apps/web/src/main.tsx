@@ -18,6 +18,8 @@ import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/wor
 import { WorkingDirectoryProvider } from "@/features/navigation/public/workingDirectory";
 import { createProjects } from "@/features/projects/index";
 import { ProjectsProvider } from "@/features/projects/public/projects";
+import { createShells } from "@/features/shells/index";
+import { ShellsProvider } from "@/features/shells/public/shells";
 import { MessageSaveContext } from "@/features/chat/public/messageSave";
 import { createAppNavigation } from "@/router";
 import { createRuntimeMutationJournalStorage } from "@/features/connection/adapters/runtimeMutationJournalStorage";
@@ -96,6 +98,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     connection.access.localWorkspaceAvailable,
   );
   const projects = createProjects(connection.client, workspace.access);
+  const shells = createShells(connection.client);
   const directory = createWorkingDirectoryPicker(
     () => host.chooseWorkingDirectory(),
     connection.access.localWorkspaceAvailable,
@@ -157,13 +160,15 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
                 <WorkspaceProvider value={workspace.access}>
                   <WorkingDirectoryProvider value={directory.access}>
                     <ProjectsProvider value={projects.access}>
-                      <MessageSaveContext value={messageSave}>
-                        <NotificationProvider value={notifications.access}>
-                          <InstalledPluginsProvider value={installedPlugins.access}>
-                            {children}
-                          </InstalledPluginsProvider>
-                        </NotificationProvider>
-                      </MessageSaveContext>
+                      <ShellsProvider value={shells}>
+                        <MessageSaveContext value={messageSave}>
+                          <NotificationProvider value={notifications.access}>
+                            <InstalledPluginsProvider value={installedPlugins.access}>
+                              {children}
+                            </InstalledPluginsProvider>
+                          </NotificationProvider>
+                        </MessageSaveContext>
+                      </ShellsProvider>
                     </ProjectsProvider>
                   </WorkingDirectoryProvider>
                 </WorkspaceProvider>

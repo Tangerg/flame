@@ -44,7 +44,5 @@ export const ja: Record<string, string> = {
   "read.noGit": "このフォルダーでは Git を使っていません",
   "read.noBase": "比較できるメインブランチがありません",
   "read.paused": "変更は自動では更新されなくなりました。",
-  "worktree.title": "未コミットの変更",
-  "worktree.files_other": "{{count}} ファイル",
-  "worktree.viewed": "{{total}} 件中 {{viewed}} 件を確認済み",
+  "worktree.files_other": "{{count}} 件のファイルを変更",
 };

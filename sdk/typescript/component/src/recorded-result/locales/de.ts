@@ -1,5 +1,6 @@
 export const de: Record<string, string> = {
   "output.caption": "Ausgabe",
+  "output.actions": "Ausgabeaktionen",
   "output.firstPart": "Nur der erste Teil der Ausgabe",
   "output.laterPart": "Ein späterer Teil der Ausgabe",
   "output.running": "Der Befehl lief noch",

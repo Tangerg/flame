@@ -185,7 +185,6 @@ export const ja = {
     "GitHub がこのトークンを受け付けません。「設定 › プラグイン」で新しいものを入力してください。",
   "refused.unreachable": "GitHub に接続できません。",
 
-  task: "プルリクエスト",
-  "task.open": "レビューを開く",
+  "task.failing": "チェック失敗",
   "github.open": "GitHub で見る",
 } as const;

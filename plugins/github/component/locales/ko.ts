@@ -184,7 +184,6 @@ export const ko = {
     "GitHub에서 이 토큰을 받아들이지 않습니다. 설정 › 플러그인에서 새 토큰을 입력하세요.",
   "refused.unreachable": "GitHub에 연결할 수 없습니다.",
 
-  task: "풀 리퀘스트",
-  "task.open": "검토 열기",
+  "task.failing": "검사 실패",
   "github.open": "GitHub에서 보기",
 } as const;

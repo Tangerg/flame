@@ -21,6 +21,8 @@ import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/wor
 import { WorkingDirectoryProvider } from "@/features/navigation/public/workingDirectory";
 import { createProjects } from "@/features/projects";
 import { ProjectsProvider } from "@/features/projects/public/projects";
+import { createShells } from "@/features/shells/index";
+import { ShellsProvider } from "@/features/shells/public/shells";
 import { MessageSaveContext } from "@/features/chat/public/messageSave";
 import { createNotifications } from "@/features/notifications/adapters/notifications";
 import { NotificationProvider } from "@/features/notifications/public/notifier";
@@ -118,6 +120,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   );
   const workspace = createWorkspace(navigation, host, runtime.localWorkspaceAvailable);
   const projects = createProjects(runtimeClient, workspace.access);
+  const shells = createShells(runtimeClient);
   workspace.dock.activate(VISUAL_RUNTIME_PROCESS.storeNamespace);
   const directory = createWorkingDirectoryPicker(
     async () => "/Users/visual/selected-project",
@@ -156,13 +159,15 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
                 <WorkspaceProvider value={workspace.access}>
                   <WorkingDirectoryProvider value={directory.access}>
                     <ProjectsProvider value={projects.access}>
-                      <MessageSaveContext value={messageSave}>
-                        <NotificationProvider value={notifications.access}>
-                          <InstalledPluginsProvider value={installedPlugins.access}>
-                            {children}
-                          </InstalledPluginsProvider>
-                        </NotificationProvider>
-                      </MessageSaveContext>
+                      <ShellsProvider value={shells}>
+                        <MessageSaveContext value={messageSave}>
+                          <NotificationProvider value={notifications.access}>
+                            <InstalledPluginsProvider value={installedPlugins.access}>
+                              {children}
+                            </InstalledPluginsProvider>
+                          </NotificationProvider>
+                        </MessageSaveContext>
+                      </ShellsProvider>
                     </ProjectsProvider>
                   </WorkingDirectoryProvider>
                 </WorkspaceProvider>

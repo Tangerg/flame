@@ -46,9 +46,7 @@ export const fr: Record<string, string> = {
   "read.noGit": "Ce dossier n’utilise pas Git",
   "read.noBase": "Aucune branche principale à comparer",
   "read.paused": "Les modifications ne s’actualisent plus d’elles-mêmes.",
-  "worktree.title": "Modifications non validées",
-  "worktree.files_one": "{{count}} fichier",
-  "worktree.files_many": "{{count}} fichiers",
-  "worktree.files_other": "{{count}} fichiers",
-  "worktree.viewed": "{{viewed}} sur {{total}} vus",
+  "worktree.files_one": "{{count}} fichier modifié",
+  "worktree.files_many": "{{count}} fichiers modifiés",
+  "worktree.files_other": "{{count}} fichiers modifiés",
 };

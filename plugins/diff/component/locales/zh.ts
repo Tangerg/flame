@@ -43,7 +43,5 @@ export const zh: Record<string, string> = {
   "read.noGit": "这个文件夹没有使用 Git",
   "read.noBase": "找不到可以比较的主分支",
   "read.paused": "改动不再自动更新。",
-  "worktree.title": "未提交的改动",
-  "worktree.files_other": "{{count}} 个文件",
-  "worktree.viewed": "已查看 {{viewed}} / {{total}}",
+  "worktree.files_other": "改了 {{count}} 个文件",
 };

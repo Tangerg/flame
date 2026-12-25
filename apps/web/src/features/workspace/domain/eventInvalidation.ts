@@ -14,6 +14,7 @@ export type WorkspaceInvalidationTarget =
   | "projects"
   | "providers"
   | "sessionApprovalMode"
+  | "sessionShells"
   | "sessions";
 
 export interface WorkspaceInvalidationEvent {
@@ -24,6 +25,7 @@ export interface WorkspaceInvalidationEvent {
 }
 
 interface WorkspaceQueryScope {
+  sessionId?: string;
   workspaceId?: string;
   cwd?: string;
   path?: string;
@@ -41,6 +43,10 @@ export function workspaceQueryAffected(
   params: WorkspaceQueryScope | undefined,
   event: WorkspaceInvalidationEvent,
 ): boolean {
+  if (target === "sessionShells")
+    return (
+      !event.sessionIds?.length || !params?.sessionId || event.sessionIds.includes(params.sessionId)
+    );
   if (!FILE_TARGETS.has(target)) return true;
   if (!event.topics.includes("workspace")) return true;
   if (
@@ -98,6 +104,7 @@ const TOPIC_INVALIDATIONS = {
   models: ["providers", "models"],
   policy: ["approvalMode", "sessionApprovalMode", "approvalRules"],
   projects: ["projects"],
+  shells: ["sessionShells"],
   // The installed plugins follow these catalogs themselves.
   plugins: [],
   bindings: [],

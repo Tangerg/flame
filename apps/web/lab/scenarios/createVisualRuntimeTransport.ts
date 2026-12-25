@@ -95,7 +95,7 @@ import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
 import { VisualNativeSessions, type VisualNativeSessionState } from "./nativeSessionArchive";
-import { VisualWorktrees } from "./worktreeSnapshot";
+import { visualCheckout, VisualWorktrees } from "./worktreeSnapshot";
 import {
   VISUAL_FOLLOWED_SESSION,
   VisualFileWatch,
@@ -218,9 +218,10 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       }),
     };
   },
-  "workspaces.checkout": (params, facts) =>
-    recordedWorktrees(facts).checkout((params as WorkspaceRequest).workspaceId),
+  "workspaces.checkout": (params) => visualCheckout((params as WorkspaceRequest).workspaceId),
   "projects.list": () => ({ items: VISUAL_PROJECTS }),
+  "shells.list": () => ({ items: [] }),
+  "requests.list": (_, { snapshot }) => ({ items: snapshot.requests ?? [] }),
   "tasks.list": (params, facts) => recordedWorktrees(facts).list(params as ListTasksRequest),
   "tasks.create": (params, facts) => recordedWorktrees(facts).create(params as CreateTaskRequest),
   "tasks.previewHandoff": (params, facts) => recordedWorktrees(facts).preview(params as TaskKey),

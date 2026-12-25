@@ -1,5 +1,6 @@
 export const zhTW: Record<string, string> = {
   "output.caption": "輸出",
+  "output.actions": "輸出操作",
   "output.firstPart": "只有前一部分輸出",
   "output.laterPart": "後面的一部分輸出",
   "output.running": "命令當時還在執行",

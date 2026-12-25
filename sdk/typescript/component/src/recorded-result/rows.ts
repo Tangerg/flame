@@ -1,4 +1,4 @@
-import { ansiText } from "./ansi";
+import { ansiText } from "./terminal-text";
 
 export type Row =
   | { kind: "source"; number: number; body: string }

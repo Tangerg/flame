@@ -191,7 +191,6 @@ export const es = {
     "GitHub no acepta el token. Introduce uno nuevo en Ajustes › Plugins.",
   "refused.unreachable": "No se puede conectar con GitHub.",
 
-  task: "Pull request",
-  "task.open": "Abrir revisión",
+  "task.failing": "Comprobación fallida",
   "github.open": "Ver en GitHub",
 } as const;

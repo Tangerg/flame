@@ -3,6 +3,8 @@ import { readArchive, readMarkdown, reviewRestore, restoreArchive } from "./tran
 import { parseJSON, stringifyJSON, type JSONValue } from "@frame/sdk/json";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { releaseID } from "@/features/plugins/adapters/packages";
+import { createShells } from "@/features/shells/adapters/runtimeShells";
+import { ShellLog } from "@/features/shells/application/shellLog";
 import { openComponentRealm } from "./componentRealm";
 import {
   applySessionChange,
@@ -74,6 +76,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     return { sessionId, started, events };
   }
 
+  function outputReader(shell: { id: string; sessionId: string }) {
+    const shells = createShells(() => fixture.client);
+    const log = new ShellLog();
+    return {
+      log,
+      text: () => log.view().lines.map(({ text }) => text),
+      follow: (signal: AbortSignal) =>
+        log.follow((from) => shells.follow(shell, from, signal), signal),
+      stop: () => shells.stop(shell),
+    };
+  }
+
   it("drains every retained byte even when the first page already reports exit", async () => {
     // Split the first UTF-8 character across the 256 KiB page boundary.
     const { sessionId, started, events } = await launchShell("E2E_APPROVAL print the build log.", {
@@ -111,6 +125,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     expect(exited).toBe(true);
     expect(chunks).toHaveLength(2);
     expect(Buffer.concat(chunks).toString()).toBe("0".repeat(262143) + "中文");
+    const whole = outputReader(shell);
+    await whole.follow(AbortSignal.timeout(10_000));
+    expect(whole.log.view().state).toBe("ended");
+    expect(whole.text()).toEqual(["0".repeat(262143) + "中文"]);
     await expect(shells.watch({ ...ref, offset: "9007199254740993" })).rejects.toMatchObject({
       data: { code: "offset_invalid" },
     });
@@ -121,6 +139,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     await nextSingleSessionChange(events, "shells", sessionId);
     expect((await shells.list({ sessionId })).items).toEqual([]);
     await expect(shells.watch(ref)).rejects.toMatchObject({ data: { code: "output_released" } });
+    const late = outputReader(shell);
+    await late.follow(AbortSignal.timeout(10_000));
+    expect(late.log.view()).toEqual({ lines: [], state: "released" });
+  }, 30_000);
+
+  it("reads a background command on from where a lost connection left it, until it is stopped", async () => {
+    const { sessionId, events } = await launchShell("E2E_BACKGROUND_SHELL");
+    await nextSingleSessionChange(events, "shells", sessionId);
+    const [shell] = (await fixture.client.shells.list({ sessionId, state: "running" })).items;
+    if (!shell) throw new Error("missing live shell");
+    const { log, text, follow, stop } = outputReader(shell);
+    const connection = new AbortController();
+    const lost = follow(connection.signal);
+    const read = Promise.withResolvers<void>();
+    log.subscribe(() => {
+      if (text()[0] === "中文") read.resolve();
+    });
+    await within(read.promise, "the output that the command has written");
+    connection.abort();
+    await within(lost, "the reading to stop with its connection");
+    const ended = follow(new AbortController().signal);
+    await stop();
+    await within(ended, "the end of the output");
+    expect(log.view().state).toBe("ended");
+    expect(text()).toEqual(["中文"]);
   }, 30_000);
 
   it("projects only the captured result and refuses to retarget its reads", async () => {

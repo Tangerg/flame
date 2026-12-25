@@ -43,7 +43,5 @@ export const ko: Record<string, string> = {
   "read.noGit": "이 폴더는 Git을 사용하지 않습니다",
   "read.noBase": "비교할 기본 브랜치가 없습니다",
   "read.paused": "변경 사항이 더 이상 자동으로 업데이트되지 않습니다.",
-  "worktree.title": "커밋되지 않은 변경 사항",
-  "worktree.files_other": "파일 {{count}}개",
-  "worktree.viewed": "{{total}}개 중 {{viewed}}개 확인함",
+  "worktree.files_other": "파일 {{count}}개 변경됨",
 };

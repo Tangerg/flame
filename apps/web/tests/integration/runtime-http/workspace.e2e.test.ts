@@ -40,10 +40,7 @@ import {
   commentSubject,
   placeComment,
 } from "../../../../../plugins/diff/component/comments";
-import {
-  viewedPaths,
-  worktreeReviewProgress,
-} from "../../../../../plugins/diff/component/diffRead";
+import { viewedPaths } from "../../../../../plugins/diff/component/diffRead";
 import { parseVisualDiff, readVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
 import { createHash } from "node:crypto";
 import {
@@ -1250,10 +1247,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       ["Notes.txt", { comparison, patch: text }],
       ["Renamed.txt", { comparison, patch: moved }],
     ]);
-    const current = { loading: false, accepted };
-    expect(worktreeReviewProgress(current, viewed)).toEqual({ viewed: 2, total: 2 });
-    const error = { cause: new Error("read failed"), mode: "all" as const };
-    expect(worktreeReviewProgress({ ...current, error }, viewed)).toBeUndefined();
+    expect(viewedPaths(accepted, viewed)).toEqual(new Set(["Notes.txt", "Renamed.txt"]));
 
     const comment = {
       ...commentSubject(accepted, "Notes.txt", { side: "before", start: 7, end: 7 }),
@@ -1288,10 +1282,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     expect(commentsText(path, [last], replaced)).toContain(
       "Notes.txt:24 (these lines have changed since)\n> changed\nSay what changed.",
     );
-    expect(worktreeReviewProgress({ loading: false, accepted: replaced }, viewed)).toEqual({
-      viewed: 1,
-      total: 2,
-    });
+    expect(viewedPaths(replaced, viewed)).toEqual(new Set(["Renamed.txt"]));
     await writeFile(notes, edited);
     await git("commit", "--quiet", "--allow-empty", "--only", "-m", "advance HEAD");
     const advanced = await read();

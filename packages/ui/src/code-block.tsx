@@ -217,7 +217,7 @@ export function CodeWrapButton({
 }
 
 interface CodeActionsProps {
-  code: string;
+  code: string | (() => string);
   labels: CodeActionLabels;
   wrappable?: boolean;
   copyable?: boolean;

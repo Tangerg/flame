@@ -44,8 +44,6 @@ export const en: Record<string, string> = {
   "read.noGit": "This folder isn’t using Git",
   "read.noBase": "There’s no main branch to compare with",
   "read.paused": "Changes no longer update on their own.",
-  "worktree.title": "Uncommitted changes",
-  "worktree.files_one": "{{count}} file",
-  "worktree.files_other": "{{count}} files",
-  "worktree.viewed": "{{viewed}} of {{total}} viewed",
+  "worktree.files_one": "{{count}} file changed",
+  "worktree.files_other": "{{count}} files changed",
 };

@@ -10,6 +10,7 @@ import {
 } from "@/features/agent/public/approvalPolicy";
 import { MODELS_KEY, PROVIDERS_KEY } from "@/features/providers/public/queries";
 import { PROJECTS_KEY } from "@/features/projects/public/projects";
+import { SESSION_SHELLS_KEY } from "@/features/shells/public/shells";
 import {
   WORKSPACE_CHECKOUT_KEY,
   WORKSPACE_FILES_CHANGED_KEY,
@@ -39,6 +40,7 @@ const QUERY_KEYS: Record<
   projects: PROJECTS_KEY,
   providers: PROVIDERS_KEY,
   sessionApprovalMode: SESSION_APPROVAL_MODE_KEY,
+  sessionShells: SESSION_SHELLS_KEY,
 };
 
 function invalidateWorkspaceTargets(
@@ -63,7 +65,7 @@ function invalidateWorkspaceTargets(
     const predicate = (query: { queryKey: readonly unknown[] }) =>
       workspaceQueryAffected(
         target,
-        query.queryKey[1] as { workspaceId?: string; cwd?: string; path?: string } | undefined,
+        query.queryKey[1] as Parameters<typeof workspaceQueryAffected>[1],
         event,
       );
     void replaceCachedRead({ queryKey: [QUERY_KEYS[target]], predicate });

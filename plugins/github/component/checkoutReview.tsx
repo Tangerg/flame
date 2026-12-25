@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import {
   contributionTopic,
   useRuntimeSnapshot,
@@ -6,30 +5,16 @@ import {
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import {
-  Button,
-  Disclosure,
-  ListRow,
-  Metadata,
-  PanelSection,
-  RecordGroup,
-  RecordSummary,
-  SkeletonList,
-} from "@flame/ui";
-import { CheckList, ExternalLink, githubChecks } from "./checks";
+import { GitPullRequest } from "@flame/icons/react";
+import { GlanceRow } from "@flame/ui";
+import { githubChecks } from "./checks";
 import { METHODS } from "./methods";
 import {
   useOperations,
   type CheckoutTarget,
   type Operations,
 } from "./operations";
-import {
-  addressText,
-  pullAddress,
-  pullName,
-  type Reference,
-} from "./references";
-import { refusalText } from "./refusals";
+import { addressText, pullName, type Reference } from "./references";
 
 const MAX_CHECKS = 32;
 
@@ -87,102 +72,59 @@ function MatchedReview({
   // A summary only adds what is certain.
   const review = error === undefined ? value?.review : undefined;
   if (!review) return null;
-  const { projectId, head } = target;
-  const { views } = context;
   return (
-    <PanelSection title={t("task")}>
-      <RecordGroup variant="list">
-        <ListRow>
-          <Disclosure>
-            <Disclosure.Heading>
-              <Disclosure.Trigger>
-                <RecordSummary
-                  title={review.title}
-                  description={pullName(review)}
-                />
-                <Disclosure.Indicator />
-              </Disclosure.Trigger>
-              {views && (
-                <Button
-                  variant="tertiary"
-                  size="sm"
-                  onClick={(event) =>
-                    views.open(
-                      "github-reviews",
-                      addressText({ projectId, opened: review }),
-                      event.currentTarget,
-                    )
-                  }
-                >
-                  {t("task.open")}
-                </Button>
-              )}
-            </Disclosure.Heading>
-            <Disclosure.Content>
-              <Disclosure.Body>
-                <CheckoutChecks
-                  context={context}
-                  operations={operations}
-                  review={review}
-                  head={head}
-                  t={t}
-                />
-                <Metadata>
-                  <ExternalLink href={pullAddress(review)}>
-                    {t("github.open")}
-                  </ExternalLink>
-                </Metadata>
-              </Disclosure.Body>
-            </Disclosure.Content>
-          </Disclosure>
-        </ListRow>
-      </RecordGroup>
-    </PanelSection>
+    <ReviewRow
+      context={context}
+      operations={operations}
+      review={review}
+      target={target}
+      t={t}
+    />
   );
 }
 
-function CheckoutChecks({
+function ReviewRow({
   context,
   operations,
-  review: { repository },
-  head,
+  review,
+  target: { projectId, head },
   t,
 }: {
   context: WorkbenchContext;
   operations: Operations;
-  review: Reference;
-  head: string;
+  review: Reference & { title: string };
+  target: CheckoutTarget;
   t: Translate;
 }) {
-  const { value, error } = useRuntimeSnapshot(context, [], (signal) =>
+  const { views } = context;
+  const { repository, number, title } = review;
+  const { value } = useRuntimeSnapshot(context, [], (signal) =>
     operations.query(
       METHODS.checkRuns,
       { repository, ref: head, page: 1, limit: MAX_CHECKS },
       signal,
     ),
   );
-  const checks = useMemo(
-    () =>
-      githubChecks(
-        value?.checkRuns.filter(({ headSha }) => headSha === head) ?? [],
-        t,
-      ),
-    [head, t, value],
-  );
-  if (error !== undefined)
-    return <Metadata role="status">{refusalText(error, t)}</Metadata>;
-  if (!value)
-    return <SkeletonList variant="label" label={t("common.loading")} />;
-  const isPartial =
-    value.nextPage !== undefined || checks.length !== value.checkRuns.length;
+  const failing = githubChecks(
+    value?.checkRuns.filter(({ headSha }) => headSha === head) ?? [],
+    t,
+  ).some(({ standing }) => standing === "failed");
   return (
-    <>
-      {checks.length > 0 && <CheckList checks={checks} t={t} />}
-      {isPartial ? (
-        <Metadata>{t("checks.partial")}</Metadata>
-      ) : (
-        checks.length === 0 && <Metadata>{t("checks.empty")}</Metadata>
-      )}
-    </>
+    <GlanceRow
+      icon={GitPullRequest}
+      tone={failing ? "danger" : undefined}
+      label={<bdi>{title}</bdi>}
+      title={`${title}\n${pullName(review)}`}
+      meta={failing ? t("task.failing") : `#${number}`}
+      onPress={
+        views &&
+        ((origin) =>
+          views.open(
+            "github-reviews",
+            addressText({ projectId, opened: review }),
+            origin,
+          ))
+      }
+    />
   );
 }

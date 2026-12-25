@@ -46,9 +46,7 @@ export const es: Record<string, string> = {
   "read.noGit": "Esta carpeta no usa Git",
   "read.noBase": "No hay una rama principal con la que comparar",
   "read.paused": "Los cambios ya no se actualizan solos.",
-  "worktree.title": "Cambios sin confirmar",
-  "worktree.files_one": "{{count}} archivo",
-  "worktree.files_many": "{{count}} archivos",
-  "worktree.files_other": "{{count}} archivos",
-  "worktree.viewed": "{{viewed}} de {{total}} vistos",
+  "worktree.files_one": "{{count}} archivo modificado",
+  "worktree.files_many": "{{count}} archivos modificados",
+  "worktree.files_other": "{{count}} archivos modificados",
 };

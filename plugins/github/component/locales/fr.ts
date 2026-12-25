@@ -192,7 +192,6 @@ export const fr = {
     "GitHub n’accepte pas le jeton. Saisissez-en un nouveau dans Paramètres › Plugins.",
   "refused.unreachable": "GitHub est injoignable.",
 
-  task: "Pull request",
-  "task.open": "Ouvrir la revue",
+  "task.failing": "Vérification échouée",
   "github.open": "Voir sur GitHub",
 } as const;

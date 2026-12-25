@@ -57,6 +57,7 @@ import { sidebarFooter } from "@/features/sidebar/index";
 import { sidebarFolders } from "@/features/sidebar/index";
 import { sidebarProjects } from "@/features/sidebar/index";
 import { createProjectsPlugin } from "@/features/projects/index";
+import { createShellsPlugin } from "@/features/shells/index";
 import { sidebarActivity } from "@/features/sidebar/index";
 import { createSystemNotificationsPlugin } from "@/features/notifications/index";
 import { statusNotifications } from "@/features/notifications/index";
@@ -121,6 +122,7 @@ export function createBuiltinPlugins(
     pluginManagementPane,
     createProviderCatalogPlugin(runtimeClient),
     createProjectsPlugin(runtimeClient),
+    createShellsPlugin(runtimeClient),
     fileView,
     subagentsView,
   ];

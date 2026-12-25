@@ -12,6 +12,7 @@ import {
   useCallback,
   useImperativeHandle,
   useLayoutEffect,
+  useRef,
   useState,
   type Ref,
 } from "react";
@@ -74,15 +75,17 @@ import {
 import { DockHeader } from "@/features/shell/workbench/panel/DockHeader";
 import { WorkspaceViewStack } from "@/features/shell/workbench/panel/WorkspaceViewStack";
 import {
-  TASK_OVERVIEW_ID,
-  TaskOverviewAction,
+  TaskOverview,
+  type TaskOverviewHandle,
 } from "@/features/shell/workbench/panel/TaskOverview";
+import type { CommandMenuAction } from "@/features/command/public/commands";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { type WorkspaceFolderVisit } from "@/features/workspace/public/fileBrowser";
 
 export interface ChatPanelHandle {
   focusComposer(): void;
+  prepareTaskOverview(): CommandMenuAction | null;
 }
 
 interface Props {
@@ -303,7 +306,11 @@ export function ChatPanel({ ref }: Props) {
     () => registerComposerFocusPresentation(composerAccess, requestComposerFocus),
     [requestComposerFocus, composerAccess],
   );
-  useImperativeHandle(ref, () => ({ focusComposer: requestComposerFocus }));
+  const taskOverview = useRef<TaskOverviewHandle>(null);
+  useImperativeHandle(ref, () => ({
+    focusComposer: requestComposerFocus,
+    prepareTaskOverview: () => taskOverview.current?.prepare() ?? null,
+  }));
 
   const issues = new Map<string, InstalledViewIssue>();
   const issueForView = useInstalledViewIssues();
@@ -472,15 +479,7 @@ export function ChatPanel({ ref }: Props) {
             </Group>
             {dockControlShown && (
               <div className="agent-dock-control">
-                {activeSessionId && (
-                  <TaskOverviewAction
-                    onReturn={
-                      inspectionReturn?.inspection.viewId === TASK_OVERVIEW_ID
-                        ? inspectionReturn.onReturn
-                        : undefined
-                    }
-                  />
-                )}
+                {activeSessionId && <TaskOverview ref={taskOverview} />}
                 <AgentDockToggle
                   open={dockVisible || dockFills}
                   shortcut={dockShortcut}

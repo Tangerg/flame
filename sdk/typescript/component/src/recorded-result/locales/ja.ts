@@ -1,5 +1,6 @@
 export const ja: Record<string, string> = {
   "output.caption": "出力",
+  "output.actions": "出力の操作",
   "output.firstPart": "出力の最初の部分のみ",
   "output.laterPart": "出力の続きの部分",
   "output.running": "このときコマンドは実行中でした",

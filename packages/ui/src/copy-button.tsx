@@ -27,7 +27,8 @@ export function CopyButton({
   write,
   ...props
 }: {
-  material: string;
+  /** Text that is still being written is read when it is copied. */
+  material: string | (() => string);
   label: string;
   copiedLabel: string;
   placement?: Placement;
@@ -35,11 +36,12 @@ export function CopyButton({
   className?: string;
 }) {
   const copy = useCopy(material, label, write, "inline");
+  const subject = typeof material === "string" ? material : undefined;
   const [feedback, setFeedback] = useState<
-    "pending" | { material: string } | null
+    "pending" | { subject: string | undefined } | null
   >(null);
   const pending = feedback === "pending";
-  const copied = !pending && feedback?.material === material;
+  const copied = feedback !== null && !pending && feedback.subject === subject;
 
   useEffect(() => {
     if (!feedback || feedback === "pending") return;
@@ -49,7 +51,7 @@ export function CopyButton({
 
   async function handleCopy() {
     setFeedback("pending");
-    setFeedback((await copy()) ? { material } : null);
+    setFeedback((await copy()) ? { subject } : null);
   }
 
   return (

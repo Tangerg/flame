@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
 import { FileDiff } from "@flame/icons/react";
 import {
   defineComponent,
@@ -7,14 +7,9 @@ import {
   type WorkspaceChangesActionInput,
   useTranslator,
 } from "@flame/component-sdk";
-import {
-  DiffStat,
-  RecordButton,
-  RecordSummary,
-  useContentVisible,
-} from "@flame/ui";
+import { DiffStat, GlanceRow } from "@flame/ui";
 import { ChangesView, type Bookmark, type Review } from "./ChangesView";
-import { diffWorkspace, useDiffRead, worktreeReviewProgress } from "./diffRead";
+import { diffWorkspace } from "./diffRead";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -23,11 +18,7 @@ import { ko } from "./locales/ko";
 import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
-import {
-  captureViewedFiles,
-  viewedFilesScope,
-  type ViewedFileStore,
-} from "./viewedFiles";
+import { captureViewedFiles, viewedFilesScope } from "./viewedFiles";
 import type { VisualDiff } from "./visualDiff";
 import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
 
@@ -90,94 +81,31 @@ export const WorktreeChanges = defineComponent<
   unknown,
   unknown,
   WorkspaceComponentContext<"changes">
->((source) => {
-  const viewedFiles = captureViewedFiles(source);
-  return (props) => (
-    <WorktreeChangesRow
-      {...props}
-      input={props.input as WorkspaceChangesActionInput | undefined}
-      viewedFiles={viewedFiles}
-    />
-  );
-});
+>(() => (props) => (
+  <WorktreeChangesRow
+    {...props}
+    input={props.input as WorkspaceChangesActionInput | undefined}
+  />
+));
 
 function WorktreeChangesRow({
   context,
   locale,
   input,
-  viewedFiles,
-}: WorkspaceComponentProps<"changes", WorkspaceChangesActionInput> & {
-  viewedFiles: ViewedFileStore;
-}) {
+}: WorkspaceComponentProps<"changes", WorkspaceChangesActionInput>) {
   const t = useTranslator(CATALOGS, locale);
-  const visible = useContentVisible();
   const summary = summarizeWorkingTreeChanges(input?.changes);
   if (!input || !summary) return null;
-  const counted =
-    (summary.added !== undefined && summary.added !== 0) ||
-    (summary.removed !== undefined && summary.removed !== 0);
-  const count = t("worktree.files", { count: summary.files });
+  const { files, added, removed } = summary;
   return (
-    <RecordButton
-      onClick={(event) => {
+    <GlanceRow
+      icon={FileDiff}
+      label={t("worktree.files", { count: files })}
+      meta={(added || removed) && <DiffStat added={added} removed={removed} />}
+      onPress={(origin) => {
         context.signal.throwIfAborted();
-        input.openView(event.currentTarget);
+        input.openView(origin);
       }}
-    >
-      <RecordSummary
-        icon={FileDiff}
-        title={t("worktree.title")}
-        description={
-          visible && context.workspace?.workspaceId && context.sessionId ? (
-            <WorktreeReviewStatus
-              workspaceId={context.workspace.workspaceId}
-              context={context}
-              viewedFiles={viewedFiles}
-              t={t}
-              count={count}
-            />
-          ) : (
-            count
-          )
-        }
-      />
-      {counted && <DiffStat added={summary.added} removed={summary.removed} />}
-    </RecordButton>
-  );
-}
-
-function WorktreeReviewStatus({
-  workspaceId,
-  context,
-  viewedFiles,
-  t,
-  count,
-}: {
-  context: WorkspaceComponentProps<"changes">["context"];
-  workspaceId: string;
-  viewedFiles: ViewedFileStore;
-  t: ReturnType<typeof useTranslator>;
-  count: string;
-}) {
-  const scope = viewedFilesScope(context.sessionId, workspaceId);
-  const viewed = useSyncExternalStore(viewedFiles.subscribe, () =>
-    viewedFiles.read(scope),
-  );
-  const { runtime, signal, track } = context;
-  const { read, observationFailed } = useDiffRead({
-    runtime,
-    signal,
-    track,
-    workspaceId,
-    mode: "all",
-    visible: true,
-  });
-  const progress = observationFailed
-    ? undefined
-    : worktreeReviewProgress(read, viewed?.all);
-  return (
-    <span role="status">
-      {progress?.viewed ? t("worktree.viewed", progress) : count}
-    </span>
+    />
   );
 }

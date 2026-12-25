@@ -1,32 +1,35 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useMemo, useState } from "react";
 import {
-  Button,
-  Disclosure,
-  Metadata,
-  Panel,
-  PanelSection,
-  RecordButton,
-  RecordGroup,
-  RecordSummary,
+  useCallback,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
+import {
+  Glance,
+  GlanceRow,
+  GlanceSection,
+  isConcealed,
+  Popover,
   Steps,
   Tooltip,
-  handoffFocus,
   useCopy,
-  vocab,
 } from "@flame/ui";
-import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { layout, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { fmtTokens } from "@/lib/format";
 import { Icon } from "@/ui/index";
-import { DataError } from "@/ui/atoms/data-error";
 import { StatusDot } from "@/ui/atoms/status-dot";
+import { iconGlyph } from "@/ui/icons/index";
 import { Slot } from "@/extensions/host/Slot";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import {
   unreadChildFailures,
   useActiveSession,
   useChildFailureReads,
+  type AgentSessionSummary,
 } from "@/features/agent/public/session";
 import {
   describeRunFailure,
@@ -35,141 +38,162 @@ import {
   useCurrentRootMaterial,
   usePendingRunInputs,
 } from "@/features/agent/public/run";
-import {
-  agentRunPresentationState,
-  agentRunStatusLabel,
-  pendingRunInputTitle,
-} from "@/features/agent/public/runPresentation";
+import { pendingRunInputTitle } from "@/features/agent/public/runPresentation";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
 } from "@/features/agent/public/conversation";
 import { useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
-import { useContextUsage } from "@/features/chat/public/contextUsage";
 import { MessageAttachments } from "@/features/chat/public/message/rendering";
-import { delegatedRunSummary } from "@/features/chat/public/message/subagents";
+import { delegatedRunSummary, SubagentStopButton } from "@/features/chat/public/message/subagents";
 import { InlineToolResult, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
 import { useRendererTitle } from "@/features/plugins/public/renderers";
+import type { CommandMenuAction } from "@/features/command/public/commands";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { useWorkspace } from "@/features/workspace/public/workspace";
+import {
+  openShellOutput,
+  ShellStopButton,
+  useRunningShells,
+} from "@/features/shells/public/shells";
+import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
 import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
 import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
-import {
-  collapseWorkspaceDock,
-  openWorkspaceSubagentRun,
-  openWorkspaceViewInDock,
-  useWorkspaceDock,
-} from "@/features/workspace/public/navigation";
-import { EnvironmentDetails } from "./SessionEnvironment";
+import { useWorkspace } from "@/features/workspace/public/workspace";
+import { EnvironmentRows } from "./SessionEnvironment";
 import { taskOverviewEvidence } from "./taskOverviewEvidence";
 import { formatTaskHandoff } from "./taskHandoff";
 import { useHistoryLoading } from "./historyLoading";
 
-export const TASK_OVERVIEW_ID = "task-overview";
-export const TASK_OVERVIEW_ICON = "clipboard-list";
-
-const RESULT_BATCH = 3;
-const SOURCE_BATCH = 6;
-
 const styles = stylex.create({
-  summary: {
-    "--layout-section-gap": space.s4,
-    "--layout-content-gap": space.s2,
-    "--layout-row-padding": space.s2,
-    "--disclosure-row-padding": space.s1,
-  },
   trigger: { position: "relative" },
-  attention: { position: "absolute", insetBlockStart: space.s0_5, insetInlineEnd: space.s0_5 },
-  leadingAction: { "--ghost-hang": 1 },
-  history: {
+  mark: { position: "absolute", insetBlockStart: space.s0_5, insetInlineEnd: space.s0_5 },
+  popup: {
+    "--layout-menu-inset": space.s1_5,
+    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
     display: "flex",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    columnGap: space.s2,
+    flexDirection: "column",
+    width: "min(22rem, var(--available-width))",
+    maxHeight: "min(40rem, var(--available-height))",
+    overflow: "hidden",
+    borderRadius: radius.floatingPanel,
   },
-  usage: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    columnGap: space.s3,
-    rowGap: space.s1,
-    margin: 0,
+  // A step of one line is as high as the other rows.
+  steps: {
+    "--layout-content-gap": "calc(var(--menu-row-height) - 1lh)",
+    paddingInline: space.s2,
+    paddingBlock: "calc((var(--menu-row-height) - 1lh) / 2)",
   },
-  usageValue: { margin: 0, minInlineSize: 0, overflowWrap: "anywhere" },
-  text: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+  sources: { paddingInline: space.s2, paddingBlock: space.s1 },
 });
 
-export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
+export interface TaskOverviewHandle {
+  /** Opens the overview, where there is a place to open it from. */
+  prepare(): CommandMenuAction | null;
+}
+
+/** What a task has come to, over the conversation it belongs to. */
+export function TaskOverview({ ref }: { ref?: Ref<TaskOverviewHandle> }) {
   const t = useT();
-  const workspace = useWorkspace();
-  const dock = useWorkspaceDock();
   const session = useActiveSession();
-  const childFailureReads = useChildFailureReads();
-  const hasChildFailure = Boolean(
-    session && unreadChildFailures(session, childFailureReads).length,
-  );
-  const open = dock.open && dock.activeViewId === TASK_OVERVIEW_ID;
+  const failureReads = useChildFailureReads();
+  const waiting = session ? unreadChildFailures(session, failureReads).length > 0 : false;
+  const running = useRunningShells().length;
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const glance = useRef<HTMLDivElement>(null);
+  const left = useRef(false);
+  const leave = useCallback(() => {
+    left.current = true;
+    setOpen(false);
+  }, []);
+  const change = (next: boolean) => {
+    if (next) left.current = false;
+    setOpen(next);
+  };
+  useImperativeHandle(ref, () => ({
+    prepare: () => (trigger.current && !isConcealed(trigger.current) ? () => change(true) : null),
+  }));
   const title = t("taskOverview.title");
-  const label = hasChildFailure ? `${title} · ${t("workIndex.section.pending")}` : title;
+  const note = waiting
+    ? t("workIndex.section.pending")
+    : running > 0
+      ? t("shells.count", { count: running })
+      : undefined;
   return (
-    <Tooltip.Button
-      placement="bottom"
-      aria-label={label}
-      aria-expanded={open}
-      onClick={(event) => {
-        if (!open) openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
-        else if (onReturn) onReturn();
-        else collapseWorkspaceDock(workspace);
-      }}
-      variant={open ? "tertiary" : "ghost"}
-      size="sm"
-      isIconOnly
-      {...stylex.props(styles.trigger)}
-    >
-      <Icon name={TASK_OVERVIEW_ICON} />
-      {/* The header's run status already says when the turn waits. */}
-      {hasChildFailure && (
-        <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
-      )}
-    </Tooltip.Button>
+    <Popover open={open} onOpenChange={change}>
+      <Tooltip.Button
+        ref={trigger}
+        placement="bottom"
+        aria-label={note ? `${title} · ${note}` : title}
+        variant="ghost"
+        size="sm"
+        isIconOnly
+        {...stylex.props(styles.trigger)}
+      >
+        <Icon name="clipboard-list" />
+        {/* The header already says when the turn waits. */}
+        {note && (
+          <StatusDot
+            tone={waiting ? "waiting" : "idle"}
+            className={stylex.props(styles.mark).className}
+          />
+        )}
+      </Tooltip.Button>
+      <Popover.Content
+        aria-label={title}
+        placement="bottom end"
+        offset={6}
+        initialFocus={glance}
+        finalFocus={() => !left.current}
+        className={stylex.props(styles.popup).className}
+      >
+        {session && (
+          <Glance ref={glance} opener={trigger} onLeave={leave}>
+            <Overview session={session} />
+          </Glance>
+        )}
+      </Popover.Content>
+    </Popover>
   );
 }
 
-export function TaskOverview() {
+function Overview({ session }: { session: AgentSessionSummary }) {
   const t = useT();
   const locale = useLocale();
   const workspace = useWorkspace();
-  const session = useActiveSession();
-  const childFailureReads = useChildFailureReads();
-  const childFailures = session ? unreadChildFailures(session, childFailureReads) : [];
-  const inputs = usePendingRunInputs();
-  const available = useRuntimeCommandsAvailable();
-  const inputFailure = available ? inputs.error : null;
-  const pendingInputs = inputFailure
-    ? []
-    : (inputs.data?.filter(({ sessionId }) => sessionId === session?.id) ?? []);
-  const root = useCurrentRootMaterial();
-  const rows = useActiveConversationRows();
-  const hasEarlier = useEarlierHistoryCursor() !== null;
-  const history = useHistoryLoading();
-  const historyControl = useCallback((button: HTMLButtonElement | null) => {
-    if (!button) return;
-    return () => {
-      handoffFocus(button, button.closest<HTMLElement>('[role="tabpanel"], [role="region"]'));
-    };
-  }, []);
-  const plan = useActiveSessionPlan();
-  const goal = useActiveGoalMaterial().value?.current;
-  const context = useContextUsage();
+  const showTranscript = useShowTranscript();
   const [, setReveal] = useTranscriptReveal();
   const openRequest = useOpenRequest();
-  const showTranscript = useShowTranscript();
+
+  const failureReads = useChildFailureReads();
+  const available = useRuntimeCommandsAvailable();
+  const inputs = usePendingRunInputs();
+  const unread = available && inputs.error;
+  const requests = unread
+    ? []
+    : (inputs.data ?? [])
+        .filter(({ sessionId }) => sessionId === session.id)
+        .map((input) => ({ input, title: pendingRunInputTitle(t, input) }));
+  const childFailures = unreadChildFailures(session, failureReads).map(({ runId, taskLabel }) => ({
+    runId,
+    title: taskLabel || t("agent.runTree.delegated.one"),
+  }));
+  const root = useCurrentRootMaterial();
+  const failure =
+    root.runId && root.status === "finished" && isAgentRunFailure(root.outcome)
+      ? { runId: root.runId, outcome: root.outcome }
+      : undefined;
+
+  const plan = useActiveSessionPlan();
+  const steps = plan?.steps ?? [];
+  const goal = useActiveGoalMaterial().value?.current;
+  const shells = useRunningShells();
+
+  const rows = useActiveConversationRows();
+  const evidence = useMemo(() => taskOverviewEvidence(rows), [rows]);
   const resolveRenderer = useStandaloneToolResult();
   const rendererTitle = useRendererTitle();
-  const evidence = useMemo(() => taskOverviewEvidence(rows), [rows]);
-  const [resultLimit, setResultLimit] = useState(RESULT_BATCH);
   const outputs = useMemo(
     () =>
       evidence.successfulTools.flatMap((tool) => {
@@ -178,307 +202,212 @@ export function TaskOverview() {
       }),
     [evidence.successfulTools, resolveRenderer],
   );
+  const hasEarlier = useEarlierHistoryCursor() !== null;
+  const history = useHistoryLoading();
 
-  const steps = plan?.steps ?? [];
-  const requests = pendingInputs.map((input) => ({ input, title: pendingRunInputTitle(t, input) }));
-  const failures = childFailures.map(({ runId, taskLabel }) => ({
-    runId,
-    title: t("taskOverview.childFailure", {
-      task: taskLabel || t("agent.runTree.delegated.one"),
-    }),
-  }));
   const copyLabel = t("taskOverview.handoff.copy");
   const copyHandoff = useCopy(
     () =>
-      session
-        ? formatTaskHandoff(
-            {
-              session,
-              run: root,
-              rows,
-              hasEarlier,
-              goal: goal?.objective,
-              plan,
-              pending: [...requests, ...failures].map(({ title }) => title),
-              pendingUnavailable: !inputs.isCurrent,
-              cached: !available,
-              outputs: outputs.map(({ tool, renderer }) => ({
-                tool,
-                title: rendererTitle(renderer),
-              })),
-            },
-            t,
-            locale,
-            new Date(),
-          )
-        : "",
+      formatTaskHandoff(
+        {
+          session,
+          run: root,
+          rows,
+          hasEarlier,
+          goal: goal?.objective,
+          plan,
+          pending: [...requests, ...childFailures].map(({ title }) => title),
+          pendingUnavailable: !inputs.isCurrent,
+          cached: !available,
+          outputs: outputs.map(({ tool, renderer }) => ({ tool, title: rendererTitle(renderer) })),
+        },
+        t,
+        locale,
+        new Date(),
+      ),
     copyLabel,
   );
-  const canCopy =
-    !!session &&
-    (!!root.runId || !!goal || steps.length > 0 || requests.length > 0 || failures.length > 0);
-  const folder = session?.workspace;
-  const latestFinishedRun =
-    session && root.runId && root.status === "finished"
-      ? { sessionId: session.id, runId: root.runId, outcome: root.outcome }
-      : null;
-  const outcome = latestFinishedRun?.outcome;
-  const outcomeTitle = agentRunStatusLabel(
-    t,
-    agentRunPresentationState({ status: "finished", outcome: outcome ?? null }),
-  );
-  const outcomeReason = isAgentRunFailure(outcome)
-    ? describeRunFailure(t, outcome).headline
-    : outcome?.type === "canceled"
-      ? outcome.detail
-      : undefined;
-  const hasEvidence =
-    pendingInputs.length ||
-    inputFailure ||
-    childFailures.length ||
-    goal ||
-    steps.length ||
-    evidence.sources.length ||
-    outputs.length ||
-    hasEarlier ||
-    evidence.running.length ||
-    folder?.path ||
-    latestFinishedRun ||
-    context;
-  const readStatus = !available
-    ? t(hasEvidence ? "taskOverview.handoff.cached" : "runtime.connection.unavailable")
-    : session && !inputs.isCurrent && !inputFailure
-      ? t("taskOverview.pendingRefreshing")
-      : undefined;
 
   return (
-    <Panel label={t("taskOverview.title")} className={stylex.props(styles.summary).className}>
-      <Metadata role="status" aria-atomic="true" className={readStatus ? undefined : "sr-only"}>
-        {readStatus}
-      </Metadata>
-      {session && (pendingInputs.length > 0 || childFailures.length > 0 || inputFailure) && (
-        <PanelSection
-          title={t(
-            childFailures.length || inputFailure
-              ? "workIndex.section.pending"
-              : "taskOverview.awaiting",
-          )}
-        >
-          <RecordGroup variant="list" hidden={!pendingInputs.length && !childFailures.length}>
-            {requests.map(({ input, title }) => (
-              <RecordButton
-                key={input.itemId}
-                disabled={!inputs.isCurrent}
-                onClick={({ currentTarget }) => openRequest?.(input, currentTarget)}
-              >
-                <RecordSummary title={<bdi>{title}</bdi>} />
-              </RecordButton>
-            ))}
-            {failures.map(({ runId, title }) => (
-              <RecordButton
-                key={runId}
-                onClick={({ currentTarget }) => {
-                  setReveal?.({ kind: "childFailure", sessionId: session.id, runId });
-                  openWorkspaceSubagentRun(workspace, runId, currentTarget);
-                }}
-              >
-                <RecordSummary title={<bdi>{title}</bdi>} />
-              </RecordButton>
-            ))}
-          </RecordGroup>
-          {inputFailure && (
-            <DataError
-              failure={inputFailure}
-              title={t("workIndex.pending.loadFailed")}
-              sub=""
-              size="compact"
-              align="start"
-              onRetry={() => void inputs.refetch()}
+    <>
+      {(requests.length > 0 || childFailures.length > 0 || failure || unread) && (
+        <GlanceSection title={t("workIndex.section.pending")}>
+          {requests.map(({ input, title }) => (
+            <GlanceRow
+              key={input.itemId}
+              icon={iconGlyph(input.type === "question" ? "question" : "shield")}
+              label={<bdi>{title}</bdi>}
+              title={title}
+              disabled={!inputs.isCurrent}
+              onPress={(origin) => openRequest?.(input, origin)}
+            />
+          ))}
+          {childFailures.map(({ runId, title }) => (
+            <GlanceRow
+              key={runId}
+              icon={iconGlyph("bot")}
+              tone="danger"
+              label={<bdi>{title}</bdi>}
+              title={title}
+              meta={t("agent.runTree.status.error")}
+              onPress={(origin) => {
+                setReveal?.({ kind: "childFailure", sessionId: session.id, runId });
+                openWorkspaceSubagentRun(workspace, runId, origin);
+              }}
+            />
+          ))}
+          {failure && (
+            <GlanceRow
+              icon={iconGlyph("circle-alert")}
+              tone="danger"
+              label={describeRunFailure(t, failure.outcome).headline}
+              title={describeRunFailure(t, failure.outcome).headline}
+              onPress={
+                hasRunOutcomeDetails(failure.outcome) && setReveal
+                  ? () => {
+                      showTranscript(session.id);
+                      setReveal({
+                        kind: "runOutcome",
+                        sessionId: session.id,
+                        runId: failure.runId,
+                      });
+                    }
+                  : undefined
+              }
             />
           )}
-        </PanelSection>
+          {unread && (
+            <GlanceRow
+              icon={iconGlyph("refresh")}
+              tone="warning"
+              label={t("workIndex.pending.loadFailed")}
+              meta={t("common.retry")}
+              isPending={inputs.isFetching}
+              stays
+              onPress={() => void inputs.refetch()}
+            />
+          )}
+        </GlanceSection>
       )}
-      {latestFinishedRun &&
-        (hasRunOutcomeDetails(outcome) && setReveal ? (
-          <RecordGroup variant="list">
-            <RecordButton
-              onClick={() => {
-                showTranscript(latestFinishedRun.sessionId);
-                setReveal({
-                  kind: "runOutcome",
-                  sessionId: latestFinishedRun.sessionId,
-                  runId: latestFinishedRun.runId,
-                });
-              }}
-            >
-              <RecordSummary
-                title={outcomeTitle}
-                description={
-                  outcomeReason && outcomeReason !== t("runError.unknown") ? (
-                    <bdi>{outcomeReason}</bdi>
-                  ) : undefined
-                }
+      {steps.length > 0 && (
+        <GlanceSection title={t("taskOverview.plan")}>
+          <Steps resting={root.status !== "running"} {...stylex.props(styles.steps, typeStep.uiMd)}>
+            {steps.map(({ id, status, description }) => (
+              <Steps.Item key={id} status={status} label={t(`taskOverview.step.${status}`)}>
+                {description}
+              </Steps.Item>
+            ))}
+          </Steps>
+        </GlanceSection>
+      )}
+      {(shells.length > 0 || evidence.running.length > 0) && (
+        <GlanceSection title={t("taskOverview.running")}>
+          {evidence.running.map(({ narrative: { run }, ordinal, siblingCount, taskLabel }) => {
+            const { label } = delegatedRunSummary(t, run, ordinal, siblingCount, taskLabel);
+            return (
+              <GlanceRow
+                key={run.id}
+                icon={iconGlyph("bot")}
+                label={<bdi>{label}</bdi>}
+                title={label}
+                actions={<SubagentStopButton run={run} runLabel={label} />}
+                onPress={(origin) => openWorkspaceSubagentRun(workspace, run.id, origin)}
               />
-            </RecordButton>
-          </RecordGroup>
-        ) : (
-          <Metadata>{outcomeTitle}</Metadata>
-        ))}
-      {(goal || steps.length > 0) && (
-        <PanelSection title={t("taskOverview.plan")}>
-          {goal && (
-            <p dir="auto" {...stylex.props(styles.text)}>
-              {goal.objective}
-            </p>
-          )}
-          {steps.length > 0 && (
-            <Steps>
-              {steps.map(({ id, status, description }) => (
-                <Steps.Item key={id} status={status} label={t(`taskOverview.step.${status}`)}>
-                  {description}
-                </Steps.Item>
-              ))}
-            </Steps>
-          )}
-        </PanelSection>
+            );
+          })}
+          {shells.map((shell) => (
+            <GlanceRow
+              key={shell.id}
+              icon={iconGlyph("terminal")}
+              label={<bdi>{shell.title}</bdi>}
+              title={shell.title}
+              actions={<ShellStopButton shell={shell} />}
+              onPress={(origin) => openShellOutput(workspace, shell, origin)}
+            />
+          ))}
+        </GlanceSection>
       )}
-      <Slot name="session.summary.changes" />
-      <Slot name="session.summary" />
-      {evidence.sources.length > 0 && (
-        <PanelSection title={t("taskOverview.sources")}>
-          <MessageAttachments items={evidence.sources.slice(0, SOURCE_BATCH)} pictures="tile" />
-          {evidence.sources.length > SOURCE_BATCH && (
-            <Disclosure>
-              <Disclosure.Heading>
-                <Disclosure.Trigger>
-                  {t("taskOverview.moreSources")}
-                  <Disclosure.Indicator />
-                </Disclosure.Trigger>
-              </Disclosure.Heading>
-              <Disclosure.Content>
-                <Disclosure.Body>
-                  <MessageAttachments
-                    items={evidence.sources.slice(SOURCE_BATCH)}
-                    pictures="tile"
-                  />
-                </Disclosure.Body>
-              </Disclosure.Content>
-            </Disclosure>
-          )}
-        </PanelSection>
+      {session.workspace.path && (
+        <GlanceSection title={t("taskOverview.folder")}>
+          <EnvironmentRows folder={session.workspace} />
+          <Slot name="session.summary.changes" />
+          <Slot name="session.summary" />
+        </GlanceSection>
       )}
       {outputs.length > 0 && (
-        <PanelSection title={t("taskOverview.results")}>
-          {outputs.slice(0, resultLimit).map(({ tool, renderer }) => (
-            <InlineToolResult key={tool.id} tool={tool} renderer={renderer} />
-          ))}
-          {outputs.length > resultLimit && (
-            <Button
-              className={stylex.props(styles.leadingAction).className}
-              onClick={() => setResultLimit(resultLimit + RESULT_BATCH)}
-              variant="ghost"
-              size="sm"
-            >
-              {t("taskOverview.moreResults")}
-            </Button>
-          )}
-        </PanelSection>
+        <GlanceSection title={t("taskOverview.results")}>
+          <Few items={outputs} count={4}>
+            {(shown) =>
+              shown.map(({ tool, renderer }) => (
+                <InlineToolResult key={tool.id} tool={tool} renderer={renderer} />
+              ))
+            }
+          </Few>
+        </GlanceSection>
       )}
-      {hasEarlier && (
-        <div {...stylex.props(styles.history)}>
-          <Button
-            {...stylex.props(styles.leadingAction)}
-            ref={historyControl}
-            disabled={history.status === "loading"}
-            onClick={history.load}
-            variant="ghost"
-            size="sm"
-          >
-            {t("chat.history.loadEarlier")}
-          </Button>
-          <Metadata role="status">
-            {t(
-              history.status === "failed"
-                ? "chat.history.earlierFailed"
-                : history.status === "loading"
-                  ? "common.loading"
-                  : "taskOverview.loadedHistory",
+      {evidence.sources.length > 0 && (
+        <GlanceSection title={t("taskOverview.sources")}>
+          <Few items={evidence.sources} count={6}>
+            {(shown) => (
+              <div {...stylex.props(styles.sources)}>
+                <MessageAttachments items={shown} pictures="small" />
+              </div>
             )}
-          </Metadata>
-        </div>
+          </Few>
+        </GlanceSection>
       )}
-      {evidence.running.length > 0 && (
-        <PanelSection title={t("taskOverview.running")}>
-          <RecordGroup variant="list">
-            {evidence.running.map(({ narrative, ordinal, siblingCount, taskLabel }) => (
-              <RecordButton
-                key={narrative.run.id}
-                onClick={({ currentTarget }) =>
-                  openWorkspaceSubagentRun(workspace, narrative.run.id, currentTarget)
-                }
-              >
-                <RecordSummary
-                  title={
-                    <bdi>
-                      {
-                        delegatedRunSummary(t, narrative.run, ordinal, siblingCount, taskLabel)
-                          .label
-                      }
-                    </bdi>
-                  }
-                />
-              </RecordButton>
-            ))}
-          </RecordGroup>
-        </PanelSection>
+      {(hasEarlier || root.runId) && (
+        <GlanceSection>
+          {hasEarlier && (
+            <GlanceRow
+              icon={iconGlyph("history")}
+              tone={history.status === "failed" ? "warning" : undefined}
+              label={t(
+                history.status === "failed"
+                  ? "chat.history.earlierFailed"
+                  : "chat.history.loadEarlier",
+              )}
+              meta={history.status === "failed" ? t("common.retry") : undefined}
+              isPending={history.status === "loading"}
+              stays
+              onPress={history.load}
+            />
+          )}
+          {root.runId && (
+            <GlanceRow icon={iconGlyph("copy")} label={copyLabel} stays onPress={copyHandoff} />
+          )}
+        </GlanceSection>
       )}
-      {folder?.path && (
-        <PanelSection title={t("session.environment.label")}>
-          <EnvironmentDetails
-            workspaceId={folder.id}
-            path={folder.path}
-            available={folder.availability === "available"}
-          />
-        </PanelSection>
+    </>
+  );
+}
+
+/** The first of many, and a row that brings the others. */
+function Few<Item>({
+  items,
+  count,
+  children,
+}: {
+  items: readonly Item[];
+  count: number;
+  children(shown: readonly Item[]): ReactNode;
+}) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const rest = items.length - count;
+  // A row for a single one would take the place that one needs.
+  const cut = !all && rest > 1;
+  return (
+    <>
+      {children(cut ? items.slice(0, count) : items)}
+      {cut && (
+        <GlanceRow
+          icon={iconGlyph("chevron-down")}
+          label={t("taskOverview.more", { count: rest })}
+          stays
+          onPress={() => setAll(true)}
+        />
       )}
-      {context && (
-        <dl {...stylex.props(styles.usage, typeStep.uiSm)}>
-          <dt {...stylex.props(vocab.muted)}>{t("taskOverview.context")}</dt>
-          <dd {...stylex.props(styles.usageValue, vocab.figures)}>
-            <bdi
-              title={t("context.usage.statusLeft", {
-                percent: context.percent,
-                remaining: context.remainingPercent,
-              })}
-            >
-              {context.percent}%
-            </bdi>
-            <span {...stylex.props(vocab.muted)}>
-              {" · "}
-              {t("context.usage.tooltip", {
-                used: fmtTokens(context.usedTokens),
-                window: fmtTokens(context.windowTokens),
-              })}
-            </span>
-          </dd>
-        </dl>
-      )}
-      {!hasEvidence && !readStatus && (
-        <p {...stylex.props(styles.text, vocab.muted)}>{t("taskOverview.empty")}</p>
-      )}
-      {canCopy && (
-        <div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={copyHandoff}
-            {...stylex.props(styles.leadingAction)}
-          >
-            <Icon name="copy" size="sm" />
-            {copyLabel}
-          </Button>
-        </div>
-      )}
-    </Panel>
+    </>
   );
 }

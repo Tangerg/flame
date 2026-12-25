@@ -187,7 +187,6 @@ export const en = {
     "GitHub does not accept the token. Enter a new one under Settings › Plugins.",
   "refused.unreachable": "GitHub cannot be reached.",
 
-  task: "Pull request",
-  "task.open": "Open review",
+  "task.failing": "Checks failed",
   "github.open": "View on GitHub",
 } as const;
