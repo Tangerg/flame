@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -24,7 +26,7 @@ type sessionPreview struct {
 	activity  []grid.Drawable
 }
 
-func previewSession(snapshot conversation.SessionSnapshot, presentation blockPresentation) (*sessionPreview, error) {
+func previewSession(snapshot conversation.SessionSnapshot, unsent authoring.Message, presentation blockPresentation) (*sessionPreview, error) {
 	theme := presentation.theme
 	preview := &sessionPreview{}
 	add := func(value string, style grid.Style) { preview.attend(theme, value, style) }
@@ -40,8 +42,20 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 		}
 	}
 	latest, ok := snapshot.LatestRun()
-	if !ok {
+	switch {
+	case !unsent.IsEmpty():
+		draft := "Draft"
+		if unsent.HasTextInput() {
+			draft += format.Separator + unsent.Text
+		}
+		for _, file := range unsent.Attachments {
+			draft += format.Separator + "@" + file.Name
+		}
+		add(draft, theme.Text)
+	case !ok:
 		add("No runs yet", theme.Muted)
+	}
+	if !ok {
 		return preview, nil
 	}
 	var children, active int
@@ -133,13 +147,11 @@ func (b *sessionBrowser) loadPreview(sessionID string) {
 			}
 		}
 		if err == nil {
-			pane.preview, err = previewSession(snapshot, b.presentation())
+			pane.preview, err = previewSession(snapshot, b.unsent(sessionID), b.presentation())
 		}
 		pane.previewFailed = err
 		if err != nil {
 			pane.preview = nil
-		} else if draft, ok := b.workbench.Draft(sessionID); ok && sessionID != pane.currentID {
-			pane.preview.attend(b.theme, "Draft · "+promptSummary(draft.Message), b.theme.Text)
 		}
 		pane.picker.Element().Invalidate()
 		if pane.group != nil {

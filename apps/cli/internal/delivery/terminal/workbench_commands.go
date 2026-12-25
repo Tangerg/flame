@@ -9,8 +9,10 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -256,6 +258,15 @@ func (c *promptComposer) deleteStash(stash workbench.Stash) error {
 		return errors.New("the stashed prompt was already gone")
 	}
 	return nil
+}
+
+// promptLabel is the start of a message, which names what has no title yet.
+func promptLabel(message authoring.Message) string {
+	if message.IsEmpty() {
+		return ""
+	}
+	label := text.Of(statusLineText(promptSummary(message)), grid.Style{}).Truncate(dialogColumns, "…")
+	return strings.Clone(label.String())
 }
 
 func promptSummary(message authoring.Message) string {

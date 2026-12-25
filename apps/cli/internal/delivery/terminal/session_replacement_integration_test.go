@@ -45,7 +45,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	case <-ctx.Done():
 		t.Fatal("terminal did not create a replacement Session", context.Cause(ctx))
 	}
-	notice := "created another session · " + displayTitle(replacement) + " · could not open it"
+	const notice = "created another session · could not open it"
 	host.Shows(t, notice)
 	select {
 	case duplicate := <-created:

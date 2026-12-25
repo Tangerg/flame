@@ -598,8 +598,9 @@ composer says so with the key for the dashboard, as in
 `ctrl+\ 1 session waiting`. An unfocused terminal also sends a notification.
 The dashboard counts both as waiting and lists them first.
 
-Sessions that were opened and left without a message are not listed, here or
-in the dashboard. A search with `id:` finds them too.
+A session without a title goes by the draft that waits in it. Sessions that
+were opened and left without a word are not listed, here or in the dashboard. A
+search with `id:` finds them too.
 
 Both the session picker and dashboard accept filters after an optional search
 term. Combine `s:running` or `s:favorite` with `w:workspace`, `id:session-id`,

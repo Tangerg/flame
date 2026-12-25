@@ -9,9 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -30,6 +28,7 @@ type agentDashboard struct {
 	target          agentTarget
 	drafts          map[agentTarget]base.EditorSnapshot
 	openingLabels   map[string]string
+	unsent          func(id string) authoring.Message
 	send            func(agentTarget, authoring.Message, bool) error
 	runCommand      func(string, string, func())
 	inputDialog     modal
@@ -54,7 +53,7 @@ func (a *app) showDashboard() {
 	d := &agentDashboard{
 		theme: b.theme, currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: modelLabel(a.options),
 		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
-		openingLabels: make(map[string]string), waitingRuns: newTranscriptHistory(),
+		openingLabels: make(map[string]string), unsent: b.unsent, waitingRuns: newTranscriptHistory(),
 		send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notices: b,
 		editor: composerContent{ctx: a.ctx, validate: a.validateMessageCapabilities},
@@ -158,8 +157,7 @@ func (s *sessionCenterPane) sortAgents(rows []conversation.Session) {
 }
 
 func (s *sessionCenterPane) showOpening(id string, message authoring.Message) {
-	label := text.Of(statusLineText(promptSummary(message)), grid.Style{}).Truncate(dialogColumns, "…")
-	s.dashboard.openingLabels[id] = strings.Clone(label.String())
+	s.dashboard.openingLabels[id] = promptLabel(message)
 	// The catalog event can arrive before the dispatch receipt supplies the label.
 	if slices.ContainsFunc(s.catalog.items, func(session conversation.Session) bool { return session.ID == id }) {
 		s.refreshRows()
@@ -167,8 +165,5 @@ func (s *sessionCenterPane) showOpening(id string, message authoring.Message) {
 }
 
 func (d *agentDashboard) title(session conversation.Session) string {
-	if title := statusLineText(session.Title); title != "" {
-		return title
-	}
-	return cmp.Or(d.openingLabels[session.ID], untitledSession(session))
+	return displayTitle(session, d.openingLabels[session.ID], promptLabel(d.unsent(session.ID)))
 }

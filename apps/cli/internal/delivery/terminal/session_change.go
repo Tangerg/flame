@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
@@ -44,7 +45,10 @@ type sessionMutationResult struct {
 }
 
 func (r sessionChangeReceipt) summary() string {
-	return r.action + " · " + displayTitle(r.session)
+	if title := statusLineText(r.session.Title); title != "" {
+		return r.action + format.Separator + title
+	}
+	return r.action
 }
 
 type sessionOpeningSource uint8

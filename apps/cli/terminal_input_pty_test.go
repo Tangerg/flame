@@ -807,13 +807,12 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token,
 	})
 	s := launchTerminalPTY(t, ptytest.Size{Cols: 120, Rows: 36}, env, "--session", first.ID, "--cwd", local)
-	switchTo := func(id, prompt, hint string) {
+	switchTo := func(query, name, prompt, hint string) {
 		t.Helper()
 		writeTerminalInput(t, s, "\x12")
 		waitForVisibleTerminalText(t, s, "Sessions", "search sessions")
-		query := "id:" + id[4:12]
 		writeTerminalInput(t, s, query)
-		waitForVisibleTerminalText(t, s, query, "❯ ○ Untitled "+id[4:12], "No runs yet")
+		waitForVisibleTerminalText(t, s, query, "❯ ○ "+name)
 		writeTerminalInput(t, s, "\r")
 		waitForVisibleTerminalText(t, s, prompt, hint)
 	}
@@ -826,18 +825,18 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md !", "第二行 é", "alt+x manage")
 	writeTerminalInput(t, s, "ABCD\x1b[1;2D\x1b[1;2D")
 	waitForVisibleTerminalText(t, s, "ABCD!", "esc deselect")
-	switchTo(second.ID, "Ask flame", "ctrl+x shortcuts")
+	switchTo("id:"+second.ID[4:12], "Untitled", "Ask flame", "ctrl+x shortcuts")
 	writeTerminalInput(t, s, "\x1fother!\x1b[D")
 	waitForVisibleTerminalText(t, s, "❯ other!")
-	switchTo(first.ID, "ABCD!", "esc deselect")
+	switchTo("检查", "检查 中文 ABCD! · 1 attachment", "ABCD!", "esc deselect")
 	writeTerminalInput(t, s, "\x1b[1;2Cy")
 	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md ABCy!", "第二行 é")
 	writeTerminalInput(t, s, "\x1f")
 	waitForVisibleTerminalText(t, s, "ABCD!", "esc deselect")
-	switchTo(second.ID, "other!", "enter send")
+	switchTo("other", "other!", "other!", "enter send")
 	writeTerminalInput(t, s, "+")
 	waitForVisibleTerminalText(t, s, "❯ other+!")
-	switchTo(first.ID, "ABCD!", "esc deselect")
+	switchTo("检查", "检查 中文 ABCD! · 1 attachment", "ABCD!", "esc deselect")
 	writeTerminalInput(t, s, "\x1f")
 	waitForVisibleTerminalText(t, s, "检查 中文 @brief notes.md !", "alt+x manage")
 	writeTerminalInput(t, s, "\x1f")

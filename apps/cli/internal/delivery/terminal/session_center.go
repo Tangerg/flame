@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -30,6 +31,7 @@ type sessionCenterPane struct {
 	queue     *workbench.Queue
 	// queueRests is asked about settled sessions.
 	queueRests func(id string) bool
+	unsent     func(id string) authoring.Message
 	picker     *picker[conversation.Session]
 	catalog    sessionCatalog
 	// untouched reports a session with nothing to return to.
@@ -44,8 +46,10 @@ type sessionCenterPane struct {
 
 	dashboard *agentDashboard
 	group     *scene.Group
-	// grouped rows stand under the name of their workspace.
+	// grouped rows stand under the name of their workspace. Others name it if
+	// they are of several.
 	grouped        bool
+	several        bool
 	dismiss        func()
 	loadMore       func()
 	toggleFavorite func(conversation.Session)
@@ -114,12 +118,12 @@ func (s *sessionCenterPane) title(session conversation.Session) string {
 	if s.dashboard != nil {
 		return s.dashboard.title(session)
 	}
-	return displayTitle(session)
+	return displayTitle(session, promptLabel(s.unsent(session.ID)))
 }
 
 func (s *sessionCenterPane) detail(session conversation.Session) string {
 	place, when := "", compactRelativeAge(session.LastActivityAt)
-	if !s.grouped && s.spansWorkspaces() {
+	if s.several && !s.grouped {
 		place = workspaceName(displayWorkspace(session.Workspace))
 	}
 	if session.ID == s.currentID {
@@ -129,13 +133,11 @@ func (s *sessionCenterPane) detail(session conversation.Session) string {
 	if count := s.queue.WaitingCount(session.ID); count > 0 {
 		queued = fmt.Sprintf("%d queued", count)
 	}
-	return joinStatusLabels(notableState(session), queued, place, when)
-}
-
-func (s *sessionCenterPane) spansWorkspaces() bool {
-	return slices.ContainsFunc(s.catalog.items, func(session conversation.Session) bool {
-		return session.Workspace.Path != s.catalog.items[0].Workspace.Path
-	})
+	drafted := ""
+	if !s.unsent(session.ID).IsEmpty() {
+		drafted = "draft"
+	}
+	return joinStatusLabels(notableState(session), queued, drafted, place, when)
 }
 
 func (s *sessionCenterPane) indicator(session conversation.Session) text.Line {
@@ -219,6 +221,9 @@ func (s *sessionCenterPane) matches(query string) ([]conversation.Session, strin
 			return !s.matchesFilter(session, filter)
 		})
 	}
+	s.several = slices.ContainsFunc(rows, func(session conversation.Session) bool {
+		return session.Workspace.Path != rows[0].Workspace.Path
+	})
 	if d := s.dashboard; d != nil {
 		s.sortAgents(rows)
 		if s.grouped = d.byWorkspace && len(pattern) == 0; s.grouped {
@@ -253,10 +258,7 @@ func (s *sessionCenterPane) matchesFilter(session conversation.Session, filter s
 	contains := func(value string) bool { return strings.Contains(strings.ToLower(value), filter.value) }
 	switch filter.key {
 	case "a":
-		if s.dashboard != nil {
-			return contains(s.dashboard.title(session)) || contains(s.dashboard.openingLabels[session.ID])
-		}
-		return contains(session.Title)
+		return contains(s.title(session)) || s.dashboard != nil && contains(s.dashboard.openingLabels[session.ID])
 	case "s":
 		return strings.HasPrefix(strings.ToLower(agentState(session)), filter.value) || strings.HasPrefix(string(s.standing(session)), filter.value) ||
 			session.Favorite && strings.HasPrefix("favorite", filter.value)

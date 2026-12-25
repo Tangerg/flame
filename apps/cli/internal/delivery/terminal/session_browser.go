@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -60,7 +61,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	}
 	pane := &sessionCenterPane{
 		theme: b.theme, keys: sessionKeys(), currentID: b.session.current.ID, dashboard: dashboard,
-		queue: b.workbench.Queue(), queueRests: b.queueRests,
+		queue: b.workbench.Queue(), queueRests: b.queueRests, unsent: b.unsent,
 		untouched: b.untouched, rowsChanged: b.refreshPreview, dismiss: b.dismissCatalog,
 		loadMore: b.loadMoreSessions, toggleFavorite: b.toggleSessionFavorite, rename: b.openSessionRename, delete: b.openSessionDelete,
 	}
@@ -94,6 +95,16 @@ func (b *sessionBrowser) untouched(session conversation.Session) bool {
 	}
 	_, drafted := b.workbench.Draft(session.ID)
 	return !drafted && b.workbench.Queue().WaitingCount(session.ID) == 0
+}
+
+// unsent is the draft that waits in a session. That of the current one is on
+// the page.
+func (b *sessionBrowser) unsent(id string) authoring.Message {
+	if id == b.session.current.ID {
+		return authoring.Message{}
+	}
+	draft, _ := b.workbench.Draft(id)
+	return draft.Message
 }
 
 func (b *sessionBrowser) dismiss() {
@@ -203,7 +214,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 		b.warn("wait for the replies on their way before you delete this session")
 		return
 	}
-	b.confirm.ask("Delete this session permanently?", "Delete", displayTitle(session), func() { b.deleteSessionFromCenter(session) })
+	b.confirm.ask("Delete this session permanently?", "Delete", b.pane.title(session), func() { b.deleteSessionFromCenter(session) })
 }
 
 func (b *sessionBrowser) updateSessionFromCenter(slot operationSlot, write func(context.Context) (conversation.Session, error), action string, settled func(error)) bool {
