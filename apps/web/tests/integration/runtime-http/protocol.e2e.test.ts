@@ -116,7 +116,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       });
     const client = createFlameClient(connect());
     onTestFinished(() => client.close());
-    await expect(client.sessions.list()).rejects.toBeInstanceOf(RpcProtocolError);
+    const refused = { data: { code: "revision_mismatch", recorded: false } };
+    await expect(client.sessions.list()).rejects.toMatchObject(refused);
     expect(paths).toEqual([HTTP_ENDPOINTS.info.path]);
 
     const storage = new MemoryMutationStorage();
@@ -131,7 +132,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         mediaType: "application/json",
         data: new TextEncoder().encode("{}"),
       }),
-    ).rejects.toBeInstanceOf(RpcProtocolError);
+    ).rejects.toMatchObject(refused);
     expect(paths).toEqual([HTTP_ENDPOINTS.info.path, HTTP_ENDPOINTS.info.path]);
     expect(upload.content.pending()).toEqual([]);
     expect(storage.size).toBe(0);

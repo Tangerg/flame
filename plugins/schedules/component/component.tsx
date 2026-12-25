@@ -17,13 +17,13 @@ import {
 } from "@flame/ui";
 import { Controls } from "./controls";
 import { ScheduleDeletion, ScheduleEditor } from "./dialogs";
-import type { Fields } from "./fields";
+import type { Fields, Schedule } from "./fields";
 import { ScheduleList } from "./list";
 import { DEFAULT_MODEL } from "./modelFields";
 import { readerZone, repeatText } from "./repeat";
 import type { Template } from "./templates";
 import { useFilters } from "./useFilters";
-import { useSchedules, type Schedule, type Task } from "./useSchedules";
+import { useSchedules, type Task } from "./useSchedules";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";

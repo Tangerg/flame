@@ -835,13 +835,15 @@ const RETRY_CAP_MS = 2_000;
 
 // Calls changed once the subscription is live, so a reader catches up on what
 // happened before it subscribed, and again on every event of the subscribed
-// topics or a resync. That call has no event. A lost connection is subscribed
-// to again, which starts over with such a call; any other failure rejects.
+// topics or a resync. That call has no event. A lost connection is reported and
+// subscribed to again, which starts over with such a call; any other failure
+// rejects.
 export async function watchRuntimeTopics(
   runtime: TopicSource,
   request: WatchRuntimeRequest,
   signal: AbortSignal,
   changed: (event?: CatalogEvent) => void,
+  lost?: () => void,
 ): Promise<void> {
   let failures = 0;
   while (!signal.aborted) {
@@ -852,10 +854,11 @@ export async function watchRuntimeTopics(
       });
     } catch (error) {
       if (signal.aborted) return;
-      const lost =
+      const reconnect =
         error instanceof RpcConnectionError ||
         (error instanceof RpcStreamError && error.reconnect);
-      if (!lost) throw error;
+      if (!reconnect) throw error;
+      lost?.();
       await pause(
         Math.min(RETRY_BASE_MS * 2 ** failures++, RETRY_CAP_MS),
         signal,
@@ -876,17 +879,21 @@ export function observeRuntimeSnapshot(
 ): () => void {
   const controller = new AbortController();
   const signal = AbortSignal.any([context.signal, controller.signal]);
-  let opened = false;
+  let started = false;
+  const next = (event?: CatalogEvent) => {
+    started = true;
+    read(signal, event);
+  };
+  const readUnwatched = () => {
+    if (!started) next();
+  };
   void context
     .track(() =>
-      watchRuntimeTopics(context.runtime, request, signal, (event) => {
-        opened = true;
-        read(signal, event);
-      }),
+      watchRuntimeTopics(context.runtime, request, signal, next, readUnwatched),
     )
     .catch((error) => {
       if (signal.aborted) return;
-      if (!opened) read(signal);
+      readUnwatched();
       failed(error);
     });
   return () => controller.abort();

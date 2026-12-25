@@ -174,9 +174,10 @@ through `context.interaction`. Use `context.message` for the original message.
   retained data when `source.signal` ends. Keep ordinary state in React.
 - `useRuntimeSnapshot` covers a view's reads. Outside React,
   `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
-  reading and returns a disposer. If opening fails, it still requests a read
-  and reports the subscription error separately. Use `watchRuntimeTopics` when
-  work requires a live subscription. If the initial callback throws, the
+  reading and returns a disposer. If opening fails, it still requests a read.
+  Both observers subscribe again after a lost connection and read once more;
+  any other subscription error is reported separately. Use `watchRuntimeTopics`
+  when work requires a live subscription. If the initial callback throws, the
   observer releases its subscription before propagating the error. Use one
   `CursorPager` per captured query, `move` for navigation and `refresh` for
   invalidation.

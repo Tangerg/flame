@@ -11,7 +11,7 @@ import {
 import { useHiddenPopupRelease } from "./popup-visibility";
 import { usePressFeedback } from "./press-feedback";
 import type { Searchable } from "./search-words";
-import { selectListClasses } from "./select.styles";
+import { selectListClasses, type SelectVariants } from "./select.styles";
 
 export interface SelectOption<
   Value extends string | number,
@@ -28,6 +28,20 @@ export interface SelectOption<
   /** The font family a typeface shows its own name in. */
   fontFamily?: string;
   disabled?: boolean;
+}
+
+export interface SelectChoiceProps<Value extends string | number>
+  extends
+    Omit<
+      ComponentPropsWithRef<"button">,
+      "children" | "onChange" | "type" | "value"
+    >,
+    SelectVariants {
+  options: readonly SelectOption<Value>[];
+  /** `null` shows the placeholder. */
+  value: Value | null;
+  onValueChange(value: NoInfer<Value>): void;
+  placeholder?: string;
 }
 
 /** One line of the list, whichever Base UI part owns the choice. */

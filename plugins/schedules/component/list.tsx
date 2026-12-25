@@ -26,11 +26,11 @@ import {
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { effortName } from "./effort";
-import { nameOf } from "./fields";
+import { nameOf, type Schedule } from "./fields";
 import { METHODS } from "./methods";
 import { foreignZone, repeatInZone } from "./repeat";
 import type { Filters } from "./useFilters";
-import type { Schedule, SchedulesState, Task } from "./useSchedules";
+import type { SchedulesState, Task } from "./useSchedules";
 
 interface ListProps {
   schedules: SchedulesState;

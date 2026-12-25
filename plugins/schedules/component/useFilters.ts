@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Schedule } from "./useSchedules";
+import type { Schedule } from "./fields";
 
 // "all" lifts the filter; the others keep schedules in that state.
 const UNFILTERED = "all";

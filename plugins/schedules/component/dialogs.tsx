@@ -12,12 +12,19 @@ import {
   TextArea,
   type FormDialogProps,
 } from "@flame/ui";
-import { changesTo, fieldsOf, nameOf, trimmed, type Fields } from "./fields";
+import {
+  changesTo,
+  fieldsOf,
+  nameOf,
+  trimmed,
+  type Fields,
+  type Schedule,
+} from "./fields";
 import { FolderField } from "./folderField";
 import { ModelFields } from "./modelFields";
 import { readerZone } from "./repeat";
 import { RepeatFields } from "./repeatFields";
-import type { Schedule, SchedulesState, Task } from "./useSchedules";
+import type { SchedulesState, Task } from "./useSchedules";
 
 interface TaskProps {
   schedules: SchedulesState;

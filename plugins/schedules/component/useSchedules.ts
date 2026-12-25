@@ -13,11 +13,10 @@ import type {
   MethodInputs,
   MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import { changesTo, fieldsOf, type Fields } from "./fields";
+import { changesTo, fieldsOf, type Fields, type Schedule } from "./fields";
 import { METHODS } from "./methods";
 import { bindScheduleOperations } from "./scheduleCommands";
 
-export type Schedule = MethodOutputs[typeof METHODS.list]["rows"][number];
 type Command = (typeof METHODS)["create" | "update" | "delete" | "runNow"];
 
 export type Task =

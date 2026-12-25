@@ -1,44 +1,22 @@
 import { ChevronDown } from "@flame/icons/react";
 import { Select as BaseSelect } from "@base-ui/react/select";
-import {
-  useRef,
-  type ComponentPropsWithRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { composeClassName } from "./class-name";
 import { Icon } from "./font-scale";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import {
   useSelectOption,
   useSelectPopup,
+  type SelectChoiceProps,
   type SelectOption,
 } from "./select-popup";
 import { SearchedSelect, type SelectSearch } from "./select-search";
-import {
-  selectListClasses,
-  selectVariants,
-  type SelectVariants,
-} from "./select.styles";
+import { selectListClasses, selectVariants } from "./select.styles";
 import { useSharedRef } from "./shared-ref";
 import { useFieldVariant } from "./surface-context";
 
 export type { SelectOption } from "./select-popup";
 export type { SelectSearch } from "./select-search";
-
-export interface SelectChoiceProps<Value extends string | number>
-  extends
-    Omit<
-      ComponentPropsWithRef<"button">,
-      "children" | "onChange" | "type" | "value"
-    >,
-    SelectVariants {
-  options: readonly SelectOption<Value>[];
-  /** `null` shows the placeholder. */
-  value: Value | null;
-  onValueChange(value: NoInfer<Value>): void;
-  placeholder?: string;
-}
 
 export interface SelectProps<
   Value extends string | number,

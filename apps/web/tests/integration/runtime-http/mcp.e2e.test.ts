@@ -420,7 +420,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     ).toEqual([]);
   }, 30_000);
 
-  it("reads the latest MCP directory even when opening live updates fails", async () => {
+  it("reads the latest MCP directory while live updates cannot be opened", async () => {
     const name = "http-e2e-during-subscription";
     const opening = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
@@ -437,8 +437,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     const settings = new MCPSettings({ ...context, runtimeIdentity: client });
     const settled = Promise.withResolvers<void>();
     const unsubscribe = settings.subscribe(() => {
-      const { servers, observationFailure } = settings.getSnapshot();
-      if (observationFailure && servers.phase !== "loading") settled.resolve();
+      if (settings.getSnapshot().servers.phase !== "loading") settled.resolve();
     });
     const stop = settings.observe(context);
     try {
@@ -450,9 +449,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         handshakeMs: 30000,
       });
       release.resolve();
-      await within(settled.promise, "the directory snapshot and observation failure");
-      const { servers, observationFailure } = settings.getSnapshot();
-      expect(observationFailure).toBeDefined();
+      await within(settled.promise, "the directory snapshot");
+      const { servers } = settings.getSnapshot();
       expect(servers.phase).toBe("ready");
       expect(servers.data?.find((entry) => entry.name === name)).toMatchObject({
         enabled: false,

@@ -1,7 +1,11 @@
 import { shortName } from "@flame/ui";
-import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import type {
+  MethodInputs,
+  MethodOutputs,
+} from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import type { METHODS } from "./methods";
-import type { Schedule } from "./useSchedules";
+
+export type Schedule = MethodOutputs[typeof METHODS.list]["rows"][number];
 
 /** What someone writes to make a schedule. */
 export type Fields = Required<

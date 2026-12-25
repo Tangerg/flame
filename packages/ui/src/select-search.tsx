@@ -7,10 +7,10 @@ import { Icon } from "./font-scale";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { SearchBox } from "./search-field";
 import { rankedMatches } from "./search-words";
-import type { SelectChoiceProps } from "./select";
 import {
   useSelectOption,
   useSelectPopup,
+  type SelectChoiceProps,
   type SelectOption,
 } from "./select-popup";
 import { selectListClasses, selectVariants } from "./select.styles";
