@@ -208,17 +208,23 @@ func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 	return t.section(header, row.body, open)
 }
 
+// preview stays behind its row, whose status alone has the color of a failure.
 func (t *toolBlock) preview(row *toolRow) kit.Stack {
 	call := row.call
-	if toolRejected(call) {
-		reason := rejectionSection(call)
-		if strings.TrimSpace(reason.Text) == "" {
+	excerpt := func(line text.Line) kit.Stack {
+		return kit.Stack{kit.Split{Start: line, Ellipsis: t.theme.Glyphs.Ellipsis}}
+	}
+	switch {
+	case toolDenied(call):
+		feedback := statusLineText(call.Feedback)
+		if feedback == "" {
 			return nil
 		}
-		return kit.Stack{kit.Label{Text: reason.Title + format.Separator + statusLineText(reason.Text), Style: t.theme.Warning, Ellipsis: t.theme.Glyphs.Ellipsis}}
-	}
-	if call.Status == conversation.ToolError && call.Problem != nil {
-		return kit.Stack{kit.Label{Text: statusLineText(call.Reply()), Style: t.theme.Danger, Ellipsis: t.theme.Glyphs.Ellipsis}}
+		// What the user wrote has the mark of a prompt.
+		mark := text.Of(t.theme.Glyphs.Marker+" ", t.theme.Accent)
+		return excerpt(append(mark, text.Of(feedback, t.theme.Muted)...))
+	case call.Status == conversation.ToolError && call.Problem != nil:
+		return excerpt(text.Of(statusLineText(call.Reply()), t.theme.Muted))
 	}
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
 		return nil
@@ -347,8 +353,9 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 			status = "rejected"
 		}
 	case conversation.ToolCanceled:
-		status, statusStyle = "canceled", t.theme.Warning
-		if toolRejected(row.call) {
+		// The user knows, so neither needs a color.
+		status = "canceled"
+		if toolDenied(row.call) {
 			status = "denied"
 		}
 	default:
@@ -358,7 +365,7 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 		status, statusStyle, settled = "exit "+strconv.Itoa(*code), t.theme.Danger, false
 		if *code < 0 {
 			// A signal ended the command before it could report a code.
-			status, statusStyle = "stopped", t.theme.Warning
+			status, statusStyle = "stopped", t.theme.Muted
 		}
 	}
 	if page := row.call.OutputPage; page != nil {
@@ -418,7 +425,7 @@ func (t *toolBlock) groupHeader() toolHeader {
 		case conversation.ToolOK:
 		}
 	}
-	style := t.theme.Success
+	style := t.theme.Muted
 	var states []string
 	if running > 0 {
 		states, style = append(states, fmt.Sprintf("%d running", running)), t.theme.Info
@@ -427,7 +434,7 @@ func (t *toolBlock) groupHeader() toolHeader {
 		states, style = append(states, fmt.Sprintf("%d awaiting approval", waiting)), t.theme.Warning
 	}
 	if canceled > 0 {
-		states, style = append(states, fmt.Sprintf("%d canceled", canceled)), t.theme.Warning
+		states = append(states, fmt.Sprintf("%d canceled", canceled))
 	}
 	if failed > 0 {
 		states, style = append(states, fmt.Sprintf("%d failed", failed)), t.theme.Danger

@@ -368,9 +368,15 @@ func toolRejected(call conversation.ToolCall) bool {
 	return call.Problem != nil && call.Problem.Code == protocol.ProblemToolRejected
 }
 
+// toolDenied reports the user's own refusal. Runtime rejects a call by itself
+// when it breaks a rule of its tool.
+func toolDenied(call conversation.ToolCall) bool {
+	return toolRejected(call) && call.Status == conversation.ToolCanceled
+}
+
 func rejectionSection(call conversation.ToolCall) toolSection {
 	title, text := reasonSection, call.Problem.Message
-	if call.Status == conversation.ToolCanceled {
+	if toolDenied(call) {
 		title, text = "Feedback", call.Feedback
 	}
 	return toolSection{Title: title, Style: toolSectionParagraph, Text: text}

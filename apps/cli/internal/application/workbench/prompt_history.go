@@ -25,6 +25,16 @@ func (s *Store) History() []authoring.Message {
 	return messages
 }
 
+// LastPrompt is the newest entry of the history that all sessions share.
+func (s *Store) LastPrompt() (authoring.Message, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.history) == 0 {
+		return authoring.Message{}, false
+	}
+	return s.history[len(s.history)-1].Clone(), true
+}
+
 func (s *Store) MoveDraftToHistory(sessionID string, message authoring.Message) error {
 	if err := protocol.ValidateSessionID(sessionID); err != nil {
 		return err

@@ -83,6 +83,22 @@ func (p *promptView) recallMessage(message authoring.Message) {
 	p.showEditor(promptDraft{editor: editor})
 }
 
+// recallsLastTurn reports whether the history starts with the prompt that this
+// conversation ended on, and not with one from another session.
+func (p *promptView) recallsLastTurn() bool {
+	last, ok := p.composer.workbench.LastPrompt()
+	if !ok {
+		return false
+	}
+	t := p.transcript
+	for i := t.content.Len() - 1; i >= 0; i-- {
+		if turn, ok := t.userTurn(t.content.ItemAt(i).ID()); ok {
+			return turn.prompt == last.Text
+		}
+	}
+	return false
+}
+
 func (p *promptView) leaveHistory() {
 	draft := p.composer.recall.Draft()
 	p.composer.recall = nil

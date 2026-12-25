@@ -214,7 +214,7 @@ func (a *app) headerPanel() scene.Element {
 func (a *app) planPanel() scene.Element {
 	var shown scene.Snapshot[*sessionContextLease]
 	return scene.NewElement(scene.ElementConfig{
-		Measure: layout.MeasureRows(a.activity.HeightForWidth),
+		Measure: layout.MeasureRows(a.activity.panelRows),
 		Paint: func(frame scene.Frame) {
 			shown.Stage(frame, a.lifecycle.state.context)
 			a.activity.Draw(frame.View)

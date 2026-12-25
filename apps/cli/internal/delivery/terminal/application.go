@@ -378,6 +378,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.reader = newReaderSurface(readerConfig)
 	a.reviewReader = newReaderSurface(readerConfig)
 	a.activity.reader = a.reader
+	a.activity.working = func() bool { return a.runs.conversation().Busy() }
 	a.prompts = a.interruptForms(a.runs, func() *transcriptHistory { return &a.transcript.history }, nil)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker()

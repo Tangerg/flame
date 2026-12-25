@@ -22,11 +22,11 @@ type outcomeBlock struct {
 func newOutcomeBlock(presentation blockPresentation, run conversation.Run, sealed bool) *outcomeBlock {
 	theme := presentation.theme
 	mark, style := text.Of("! ", theme.Warning), theme.Text
-	switch run.Outcome.Kind {
+	switch kind := run.Outcome.Kind; kind {
 	case runoutcome.Failed, runoutcome.Lost:
-		mark = text.Of("! ", theme.Danger)
+		mark = text.Of("! ", outcomeStyle(theme, kind))
 	case runoutcome.Canceled, runoutcome.TimedOut:
-		mark, style = text.Of(presentation.theme.Glyphs.Free+" ", theme.Warning), theme.Muted
+		mark, style = text.Of(theme.Glyphs.Free+" ", outcomeStyle(theme, kind)), theme.Muted
 	}
 	block := &outcomeBlock{run: run}
 	if summary := outcomeSummary(run.Outcome); summary != "" {
@@ -57,6 +57,11 @@ func (b *outcomeBlock) readerDocument() readerDocument {
 	return document
 }
 
+// unanswered reports a turn that ended without its answer.
+func unanswered(outcome conversation.Outcome) bool {
+	return outcome.Kind != "" && outcome.Kind != runoutcome.Completed
+}
+
 // outcomeSummary says what ended a turn and what to do about it. The words of
 // the provider and the Runtime stay in Outcome.Explanation.
 func outcomeSummary(outcome conversation.Outcome) string {
@@ -67,7 +72,7 @@ func outcomeSummary(outcome conversation.Outcome) string {
 	case runoutcome.TimedOut:
 		summary = "Timed out"
 	case runoutcome.Lost:
-		summary = "Lost: " + outcome.Cause()
+		summary = "This run was lost: " + outcome.Cause() + "."
 	case runoutcome.Failed:
 		summary = failureSummary(outcome)
 	}
@@ -96,7 +101,7 @@ func failureSummary(outcome conversation.Outcome) string {
 	case protocol.ProblemTimeout:
 		return "The request to the model service timed out. Check your connection and try again."
 	case protocol.ProblemProviderUnavailable:
-		return "The model service is temporarily unavailable."
+		return "The model service is temporarily unavailable. Try again in a moment."
 	case protocol.ProblemProviderRejected:
 		return "The model service did not accept this request. Check your account balance and the model's settings."
 	case protocol.ProblemIncompleteOutput:

@@ -192,8 +192,6 @@ func (p blockPresentation) present(block conversation.Block) ([]grid.Drawable, e
 		return []grid.Drawable{newToolBlock(p, *block.Tool)}, nil
 	case conversation.BlockNotice:
 		present = presentNotice
-	case conversation.BlockError:
-		present = presentFailure
 	default:
 		return nil, fmt.Errorf("terminal transcript: no presenter for block kind %q", block.Kind)
 	}

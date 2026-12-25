@@ -9,6 +9,8 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -358,11 +360,11 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "x")
 	screen = waitForVisibleTerminalText(t, session, "[stop]", "❯ unfinished text", "enter queue")
 	clickTerminalLabel(t, session, screen, "[stop]")
-	canceled := waitForVisibleTerminalText(t, session, "canceled", "❯ unfinished text")
+	canceled := waitForVisibleTerminalText(t, session, "Canceled", "❯ unfinished text")
 	if strings.Contains(strings.Join(canceled.Rows(), "\n"), "[stop]") {
 		t.Fatal("canceled run still offered a stop button")
 	}
-	waitForVisibleTerminalText(t, session, "canceled", "❯ unfinished text", "enter send")
+	waitForVisibleTerminalText(t, session, "Canceled", "❯ unfinished text", "enter send")
 	snapshot := readPTYSession(t, connection)
 	requireSingleCanceledRun(t, snapshot.Runs)
 	quitInteractiveSession(t, session)
@@ -1867,7 +1869,11 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 40, Rows: 12}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "review the changes\r")
-	waitForVisibleTerminalText(t, session, "did not accept", "! failed", "tab read")
+	waitForVisibleTerminalText(t, session, "did not accept", "up reuse prompt")
+	writeTerminalInput(t, session, "\x1b[A")
+	waitForVisibleTerminalText(t, session, "❯ review the changes", "enter send")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "Ask flame", "up reuse prompt")
 	if err := session.Resize(ptytest.Size{Cols: 80, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
@@ -1878,7 +1884,7 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Status", "Last run · failed", protocol.ProblemProviderRejected, "Approval mode", "esc close")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "Follow up!", "! failed", "enter send")
+	waitForVisibleTerminalText(t, session, "Follow up!", "did not accept", "enter send")
 	writeTerminalInput(t, session, " here")
 	resumed := waitForVisibleTerminalText(t, session, "Follow up here!", "review the changes")
 	if strings.Contains(strings.Join(resumed.Rows(), "\n"), protocol.ProblemProviderRejected) {
@@ -1887,6 +1893,41 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("reading the error changed the run: %+v", snapshot.Runs)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	target, err := url.Parse(hosted.remote.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var severed atomic.Bool
+	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if severed.Load() {
+			panic(http.ErrAbortHandler)
+		}
+		proxy.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	hosted.remote.Endpoint = server.URL
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	severed.Store(true)
+	server.CloseClientConnections()
+	waitForVisibleTerminalText(t, session, "can't reach the Runtime, trying again")
+	writeTerminalInput(t, session, "review the changes\r")
+	waitForVisibleTerminalText(t, session, "1 queued", "review the changes", "can't reach the Runtime, trying again")
+	severed.Store(false)
+	answered := waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
+	if strings.Contains(strings.Join(answered.Rows(), "\n"), "can't reach the Runtime") {
+		t.Fatal("the terminal still reports the Runtime as lost")
+	}
+	if prompts := submittedUserTexts(readPTYSession(t, connection)); !slices.Equal(prompts, []string{"review the changes"}) {
+		t.Fatalf("prompts sent after the connection returned = %q", prompts)
 	}
 	quitInteractiveSession(t, session)
 }
@@ -1918,7 +1959,7 @@ func TestInteractiveSessionClosedByAnUnknownResultMovesUnsentPrompts(t *testing.
 	writeTerminalInput(t, session, "then update the notes\r")
 	waitForVisibleTerminalText(t, session, "1 queued", "then update the notes")
 	close(fail)
-	waitForVisibleTerminalText(t, session, "temporarily unavailable", "can't take new messages", "! failed", "1 queued", "ctrl+n new session")
+	waitForVisibleTerminalText(t, session, "temporarily unavailable", "can't take new messages", "1 queued", "ctrl+n new session")
 	writeTerminalInput(t, session, "and the changelog\r")
 	waitForVisibleTerminalText(t, session, "❯ and the changelog", "ctrl+n starts another with this draft", "1 queued")
 	writeTerminalInput(t, session, "\x0e")
@@ -2127,7 +2168,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	pending := stagePTYReview(t, session, connection, "cancel interrupt review", false)
 	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
 	// The parked Run can finish naming the Session after cancellation is visible.
-	waitForVisibleTerminalText(t, session, "canceled", "tab read", runtimefixture.MaintenanceReply)
+	waitForVisibleTerminalText(t, session, "Canceled", "tab read", runtimefixture.MaintenanceReply)
 
 	ended := readPTYSession(t, connection).Session
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
@@ -2135,7 +2176,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, session, title, "canceled", "tab read")
+	waitForVisibleTerminalText(t, session, title, "Canceled", "tab read")
 
 	writeTerminalInput(t, session, "run after cancellation\r")
 	waitForVisibleTerminalText(t, session, "input received", "tab read")

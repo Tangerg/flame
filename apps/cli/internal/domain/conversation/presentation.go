@@ -32,7 +32,7 @@ var (
 	ErrCommandConflict      = errors.New("command identity conflict")
 	ErrCommandStoreMismatch = errors.New("command belongs to another runtime idempotency store")
 	ErrSessionGap           = errors.New("session observation lost continuity")
-	ErrDisconnected         = errors.New("runtime disconnected")
+	ErrDisconnected         = errors.New("can't reach the Runtime")
 	ErrIncompatibleRuntime  = errors.New("runtime protocol is incompatible")
 )
 
@@ -45,7 +45,6 @@ const (
 	BlockQuestion  BlockKind = "question"
 	BlockTool      BlockKind = "tool"
 	BlockNotice    BlockKind = "notice"
-	BlockError     BlockKind = "error"
 )
 
 type BlockStatus string

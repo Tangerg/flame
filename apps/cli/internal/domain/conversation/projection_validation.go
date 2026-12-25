@@ -61,7 +61,7 @@ func (b Block) validateStatus(completed bool) error {
 	if completed == (b.Status == BlockStatusRunning) {
 		return fmt.Errorf("block %s status %q disagrees with its event lifecycle", b.ID, b.Status)
 	}
-	if !slices.Contains([]BlockKind{BlockUser, BlockAssistant, BlockReasoning, BlockQuestion, BlockTool, BlockNotice, BlockError}, b.Kind) {
+	if !slices.Contains([]BlockKind{BlockUser, BlockAssistant, BlockReasoning, BlockQuestion, BlockTool, BlockNotice}, b.Kind) {
 		return fmt.Errorf("block %s has invalid kind %q", b.ID, b.Kind)
 	}
 	if b.Status == BlockStatusRunning && !slices.Contains([]BlockKind{BlockAssistant, BlockReasoning, BlockTool}, b.Kind) {

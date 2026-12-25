@@ -234,10 +234,7 @@ func compactUsageLabel(usage conversation.Usage, glyphs kit.Glyphs) string {
 	if usage.Tokens.Output != "" {
 		parts = append(parts, glyphs.Descending+compactTokens(usage.Tokens.Output))
 	}
-	if !usage.Empty() && usage.Tokens.Completeness != protocol.UsageComplete {
-		if len(parts) == 0 {
-			return "usage " + string(usage.Tokens.Completeness)
-		}
+	if len(parts) > 0 && usage.Tokens.Completeness != protocol.UsageComplete {
 		parts = append(parts, string(usage.Tokens.Completeness))
 	}
 	return strings.Join(parts, "  ")
@@ -269,6 +266,8 @@ type activityView struct {
 	items  []protocol.PlanStep
 	reader *readerSurface
 	plan   readerQuery
+	// working reports a Run that can go on with the steps.
+	working func() bool
 }
 
 func newActivityView(theme kit.Theme) *activityView {
@@ -340,6 +339,27 @@ func (a *activityView) HeightForWidth(width int) int {
 	return min(len(a.items)+1, maximum)
 }
 
+// panelRows leaves the page to the conversation between Runs, when the status
+// row says where the plan stopped.
+func (a *activityView) panelRows(width int) int {
+	if !a.working() {
+		return 0
+	}
+	return a.HeightForWidth(width)
+}
+
+func (a *activityView) stoppedAt() string {
+	done, active := activityProgress(a.items)
+	switch {
+	case a.working() || done == len(a.items):
+		return ""
+	case active < 0:
+		return fmt.Sprintf("Plan %d/%d", done, len(a.items))
+	default:
+		return fmt.Sprintf("Plan step %d/%d%s%s", active+1, len(a.items), format.Separator, statusLineText(a.items[active].Description))
+	}
+}
+
 // Draw lists the steps around the active one. A single row names that step.
 func (a *activityView) Draw(view grid.View) {
 	width, height := view.Size()
@@ -351,9 +371,13 @@ func (a *activityView) Draw(view grid.View) {
 	if active >= 0 {
 		progress = fmt.Sprintf("step %d/%d", active+1, len(a.items))
 	}
+	current, marker := a.theme.Text, a.theme.Accent
+	if !a.working() {
+		current, marker = a.theme.Muted, a.theme.Muted
+	}
 	heading := append(text.Of("Plan", a.theme.Strong), text.Of("  "+progress, a.theme.Subtle)...)
 	if height == 1 && active >= 0 {
-		heading = append(heading, text.Of("  "+statusLineText(a.items[active].Description), a.theme.Text)...)
+		heading = append(heading, text.Of("  "+statusLineText(a.items[active].Description), current)...)
 	}
 	heading.Truncate(width, a.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 
@@ -364,7 +388,7 @@ func (a *activityView) Draw(view grid.View) {
 		mark, markStyle := planStepMark(a.theme, item.Status)
 		style := a.theme.Muted
 		if index == active {
-			style = a.theme.Text
+			style, markStyle = current, marker
 		}
 		line := append(text.Of(mark+" ", markStyle), text.Of(statusLineText(item.Description), style)...)
 		line.Truncate(width, a.theme.Glyphs.Ellipsis).Draw(view, 0, row)
@@ -403,6 +427,7 @@ type statusView struct {
 	doing              string
 	notice             string
 	problem            string
+	offline            bool
 	elapsed            string
 	usage              conversation.Usage
 	contextTokens      string
@@ -427,7 +452,7 @@ func newStatusView(theme kit.Theme) *statusView {
 }
 
 func (s *statusView) Reset() {
-	*s = statusView{theme: s.theme, doing: idleActivity, problem: s.problem}
+	*s = statusView{theme: s.theme, doing: idleActivity, problem: s.problem, offline: s.offline}
 }
 
 // stopControl names the key only while it stops the Run at once. With a draft
@@ -504,7 +529,17 @@ func (a *app) statusPanel() scene.Element {
 			if running := a.shellPicker.running(); running > 0 {
 				place(keyHint{label: "[" + countedNoun(running, "shell") + "]"}, 24, statusTarget{action: openShells})
 			}
-			add(a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.bar.Alive()), statusTarget{action: openUsage})
+			finding := a.search.bar.Alive()
+			used, cost := a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), finding, a.transcript.rowsBelow == 0)
+			add(cost, statusTarget{action: openUsage})
+			if stopped := a.activity.stoppedAt(); stopped != "" && !finding && !a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
+				at := statusTextColumn
+				if used > 0 {
+					at = used + controlGap
+				}
+				line := text.Of(stopped, a.status.theme.Muted).Truncate(max(w-at, 0), a.status.theme.Glyphs.Ellipsis)
+				add(grid.Area(at, 0, line.Draw(frame.View, at, 0), 1), statusTarget{action: showPlan})
+			}
 			shown.Stage(frame, controls)
 		},
 		Handle: func(event scene.Event) scene.EventResult {
@@ -524,6 +559,8 @@ func (a *app) statusPanel() scene.Element {
 				return event.Result(true)
 			}
 			switch target.action {
+			case showPlan:
+				a.showPlan()
 			case openShells:
 				a.showShells()
 			case openUsage:
@@ -544,37 +581,47 @@ func (a *app) statusPanel() scene.Element {
 	})
 }
 
-// draw returns the cells of the turn's cost. Every line starts on the text
-// column, and only a mark stands before it.
-func (s *statusView) draw(view grid.View, finding bool) (cost image.Rectangle) {
+// statusTextColumn leaves room for the mark before a state.
+const statusTextColumn = 2
+
+// draw returns how much of the row it took and the cells of the turn's cost.
+// Every line starts on the text column, and only a mark stands before it. At
+// the end of the conversation the last entry already tells of a turn without
+// its answer.
+func (s *statusView) draw(view grid.View, finding, atEnd bool) (used int, cost image.Rectangle) {
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
-		return
+		return 0, cost
 	}
 	ellipsis := s.theme.Glyphs.Ellipsis
 	switch {
 	case s.problem != "":
-		text.Of("! "+statusLineText(s.problem), s.theme.Danger).Truncate(width, ellipsis).Draw(view, 0, 0)
+		used = text.Of("! "+statusLineText(s.problem), s.theme.Danger).Truncate(width, ellipsis).Draw(view, 0, 0)
+	case s.offline:
+		line := append(text.Of("! ", s.theme.Danger), text.Of(conversation.ErrDisconnected.Error()+", trying again", s.theme.Text)...)
+		used = line.Truncate(width, ellipsis).Draw(view, 0, 0)
 	case s.phase == statusActive:
 		status := s.status
 		status.Theme = s.theme
 		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
-		used := min(width, status.Width()+1)
+		used = min(width, status.Width()+1)
 		status.Draw(view.Sub(grid.Area(0, 0, used, 1)))
 		if label := runningDescendantsLabel(s.runningDescendants); label != "" && used+controlGap+text.Width(label) <= width {
-			view.Text(used+controlGap, 0, label, s.theme.Subtle)
+			used += controlGap + view.Text(used+controlGap, 0, label, s.theme.Subtle)
 		}
 	case s.notice != "" && !finding:
 		// The search bar reports its own count, so it replaces notices as well.
-		text.Of("  "+statusLineText(s.notice), s.theme.Muted).Truncate(width, ellipsis).Draw(view, 0, 0)
+		used = text.Of("  "+statusLineText(s.notice), s.theme.Muted).Truncate(width, ellipsis).Draw(view, 0, 0)
+	case atEnd && (unanswered(s.outcome) || s.phase == statusFailed):
 	default:
-		used := s.runState().Truncate(width, ellipsis).Draw(view, 0, 0)
+		used = s.runState().Truncate(width, ellipsis).Draw(view, 0, 0)
 		if summary := s.usageSummary(); summary != "" && used > 0 && used+2+text.Width(summary) <= width {
 			cost = grid.Area(used+2, 0, text.Width(summary), 1)
 			view.Text(cost.Min.X, 0, summary, s.theme.Subtle)
+			used = cost.Max.X
 		}
 	}
-	return
+	return used, cost
 }
 
 func (s *statusView) runState() text.Line {
@@ -584,7 +631,7 @@ func (s *statusView) runState() text.Line {
 	case runoutcome.Completed:
 		state = append(text.Of(s.theme.Glyphs.Taken+" ", s.theme.Success), text.Of(label, s.theme.Muted)...)
 	case runoutcome.Canceled, runoutcome.TimedOut:
-		state = text.Of(s.theme.Glyphs.Free+" "+label, s.theme.Warning)
+		state = text.Of(s.theme.Glyphs.Free+" "+label, outcomeStyle(s.theme, s.outcome.Kind))
 	case runoutcome.Failed, runoutcome.Lost:
 		state = text.Of("! "+label, s.theme.Danger)
 	default:
@@ -603,14 +650,8 @@ func (s *statusView) runState() text.Line {
 
 func (s *statusView) usageSummary() string {
 	tokens := s.usage.Tokens
-	if s.outcome.Kind == "" || s.usage.Empty() {
+	if s.outcome.Kind == "" || tokens.Cost == nil {
 		return ""
-	}
-	if tokens.Cost == nil {
-		if tokens.Completeness == protocol.UsageComplete {
-			return ""
-		}
-		return "usage " + string(tokens.Completeness)
 	}
 	cost := format.Cost(*tokens.Cost)
 	if tokens.Completeness != protocol.UsageComplete {
@@ -619,11 +660,13 @@ func (s *statusView) usageSummary() string {
 	return cost
 }
 
+// outcomeStyle leaves the color of a warning to what still needs the user, who
+// knows about a cancellation.
 func outcomeStyle(theme kit.Theme, outcome runoutcome.Kind) grid.Style {
 	switch outcome {
 	case runoutcome.Completed:
 		return theme.Success
-	case runoutcome.Canceled, runoutcome.TimedOut:
+	case runoutcome.TimedOut:
 		return theme.Warning
 	case runoutcome.Failed, runoutcome.Lost:
 		return theme.Danger
@@ -633,6 +676,16 @@ func outcomeStyle(theme kit.Theme, outcome runoutcome.Kind) grid.Style {
 }
 
 func (s *statusView) setProblem(problem string) { s.problem = strings.TrimSpace(problem) }
+
+// unreachable outlasts the notices of everything that fails for this reason.
+func (s *statusView) unreachable() { s.offline = true }
+
+// reached drops them, because whatever they were about is read again.
+func (s *statusView) reached() {
+	if s.offline {
+		s.offline, s.notice = false, ""
+	}
+}
 
 func (s *statusView) setRunningDescendants(count int) {
 	s.runningDescendants = max(count, 0)
@@ -754,8 +807,9 @@ func (s *statusView) note(label string) {
 // picker or renaming a session cannot erase how the turn ended.
 func (s *statusView) notify(label string) { s.notice = label }
 
-func (s *statusView) fail(detail string, busy bool) {
-	s.doing, s.notice = "client failed: "+detail, ""
+// fail leaves the reason to the conversation.
+func (s *statusView) fail(busy bool) {
+	s.doing, s.notice = "client failed", ""
 	s.outcome = conversation.Outcome{}
 	s.elapsed = ""
 	s.phase = statusFailed

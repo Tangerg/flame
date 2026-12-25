@@ -203,17 +203,16 @@ func planProgress(steps []planworkflow.Step) string {
 		return "Clear the plan"
 	}
 	var completed int
-	var current string
-	for _, step := range steps {
+	for index, step := range steps {
 		switch step.Status {
 		case planworkflow.PlanStatusCompleted:
 			completed++
 		case planworkflow.PlanStatusInProgress:
-			current = " · " + step.Description
+			return fmt.Sprintf("Plan step %d/%d · %s", index+1, len(steps), step.Description)
 		case planworkflow.PlanStatusPending:
 		}
 	}
-	return fmt.Sprintf("Plan %d/%d", completed, len(steps)) + current
+	return fmt.Sprintf("Plan %d/%d", completed, len(steps))
 }
 
 func summarized[T any](encoded []byte, summarize func(T) argumentSummary) (argumentSummary, bool) {

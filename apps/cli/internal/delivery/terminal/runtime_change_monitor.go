@@ -12,13 +12,18 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const workspaceWatchID = "flame-active-workspace"
+const (
+	workspaceWatchID = "flame-active-workspace"
+	// runtimeCatalog needs nothing but the Host, so it alone tells whether the
+	// Runtime can be reached.
+	runtimeCatalog = "runtime"
+)
 
 func (a *app) followRuntimeChanges() {
 	a.operations.Cancel(gitReadOperation)
 	a.header.SetWorkspaceChanges(nil)
 	active := a.lifecycle.state.current.Workspace
-	a.followCatalog("runtime", a.observedRuntimeTopics(), active)
+	a.followCatalog(runtimeCatalog, a.observedRuntimeTopics(), active)
 	var workspaceID string
 	if active.State == protocol.WorkspaceReady {
 		workspaceID = active.ID
@@ -50,12 +55,18 @@ func (a *app) followCatalog(name string, topics []protocol.Topic, active workspa
 			source: a.runtime, topics: topics, recovery: runtimeRecoveryBackoff,
 			applyEvent: func(event protocol.CatalogEvent) error {
 				return deliver(func() {
+					if name == runtimeCatalog {
+						a.status.reached()
+					}
 					a.applyRuntimeInvalidation(event)
 					if event.Affects(protocol.TopicWorkspace) {
 						a.refreshWorkspaceChanges(active)
 					}
 				})
 			},
+		}
+		if name == runtimeCatalog {
+			monitor.unreachable = func() error { return deliver(a.status.unreachable) }
 		}
 		if err := monitor.run(ctx); err != nil && context.Cause(ctx) == nil {
 			_ = deliver(func() {
@@ -97,6 +108,8 @@ type runtimeChangeMonitor struct {
 	recovery   retry.Backoff
 	topics     []protocol.Topic
 	applyEvent func(protocol.CatalogEvent) error
+	// unreachable hears of each attempt that did not reach the Runtime.
+	unreachable func() error
 }
 
 func (a *app) observedRuntimeTopics() []protocol.Topic {
@@ -122,6 +135,11 @@ func (r runtimeChangeMonitor) run(ctx context.Context) error {
 		attempt, err := r.openSubscriptionAttempt(ctx)
 		if err != nil {
 			setupFailures++
+			if errors.Is(err, conversation.ErrDisconnected) && r.unreachable != nil {
+				if err := r.unreachable(); err != nil {
+					return err
+				}
+			}
 			if retryErr := r.waitToRetry(ctx, err, setupFailures); retryErr != nil {
 				return retryErr
 			}

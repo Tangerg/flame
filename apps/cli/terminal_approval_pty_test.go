@@ -207,7 +207,7 @@ func TestInteractiveStopReachesAWaitingRunOnlyFromAnEmptyComposer(t *testing.T) 
 		t.Fatalf("clearing the draft settled the question: %+v", waiting.Interrupts)
 	}
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "Not answered", "canceled", "tab read")
+	waitForVisibleTerminalText(t, session, "Not answered", "Canceled", "tab read")
 	requireSingleCanceledRun(t, readPTYSession(t, connection).Runs)
 	writeTerminalInput(t, session, "\x1b[A")
 	waitForVisibleTerminalText(t, session, "❯ a later note")
@@ -374,7 +374,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 		t.Fatalf("canceled default change = %+v, %v", mode, err)
 	}
 	writeTerminalInput(t, session, "\x03")
-	completed := waitForVisibleTerminalText(t, session, "branch completed", "tab read", "denied", "Feedback · "+feedback)
+	completed := waitForVisibleTerminalText(t, session, "branch completed", "tab read", "denied", "❯ "+feedback)
 	clickTerminalLabel(t, session, completed, "$ printf original")
 	expanded := waitForVisibleTerminalText(t, session, "▾ Run contract checks", "printf original", "Feedback", feedback, "read full")
 	if strings.Contains(strings.Join(expanded.Rows(), "\n"), "Output") {

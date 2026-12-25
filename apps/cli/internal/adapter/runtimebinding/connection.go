@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"slices"
 	"sync"
@@ -153,7 +154,12 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 	}
 	opened, err := openConnection(ctx, o.config, target)
 	if errors.Is(err, conversation.ErrDisconnected) {
-		return nil, fmt.Errorf("cannot reach the runtime, check that it is running and verify --runtime-url: %w", err)
+		reason := err
+		if request, ok := errors.AsType[*url.Error](err); ok {
+			reason = request.Err
+		}
+		return nil, fmt.Errorf("%w at %s, check that it is running and verify --runtime-url: %w",
+			conversation.ErrDisconnected, target.Endpoint, reason)
 	}
 	if err != nil {
 		return nil, err

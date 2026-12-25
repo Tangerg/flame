@@ -196,6 +196,9 @@ information.
 If the latest run failed or was lost, its diagnostic appears first.
 A turn that fails, gets canceled or is lost also says so below its own
 messages, with what to do next. Press `Enter` on that line for the diagnostic.
+In the empty composer `Up` brings the prompt back for another try.
+When the Runtime cannot be reached, the status row says so until it is back.
+A prompt written in the meantime waits in the queue and is then sent.
 While the result of an earlier action is unknown, the session cannot take
 another message. Press `Ctrl+N` twice to continue in a new session. Your draft
 and queued prompts move into its composer for review.
@@ -255,9 +258,10 @@ fewer always hide the sidebar.
 
 In the full reader, rendered Markdown uses a centered column
 up to 120 cells wide. Markdown source, diffs and logs use the full width.
-The plan above the composer leaves the page once every step is done.
-Click the plan in either layout, press
-`F7` or run `/view-plan` to read and search all steps. The reader follows plan
+The plan stands above the composer while a Run works on it. Between Runs the
+status row names the step where the plan stopped, until every step is done.
+Click the plan in either place or in the sidebar, press `F7` or run
+`/view-plan` to read and search all steps. The reader follows plan
 updates from Runtime. Click the Git change count in the header or run
 `/changes` for the changed files. `Enter` reads the diff of a file or of all of
 them, and `b` returns to the list. In the sidebar, click a file to read its

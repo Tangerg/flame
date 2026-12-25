@@ -21,10 +21,15 @@ type projectedError struct {
 }
 
 func (p projectedError) Error() string {
-	if p.problem != nil {
+	switch {
+	case p.problem != nil:
 		return failure.String(p.problem)
+	case errors.Is(p.kind, conversation.ErrDisconnected):
+		// The request and the socket are named once, when the CLI connects.
+		return conversation.ErrDisconnected.Error()
+	default:
+		return p.source.Error()
 	}
-	return p.source.Error()
 }
 
 func (p projectedError) Unwrap() []error {

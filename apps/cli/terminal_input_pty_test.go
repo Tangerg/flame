@@ -1,15 +1,18 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
@@ -1055,14 +1058,22 @@ func TestInteractivePlanSurvivesLayoutChangesWithoutReplacingTheDraft(t *testing
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	line := strings.Repeat("核对", 25)
 	writeTerminalInput(t, s, "\x1b[200~exercise a long session plan\n"+line+"\x1b[201~\r")
-	waitForVisibleTerminalText(t, s, line, "branch completed", "step 2/6")
+	waitForVisibleTerminalText(t, s, line, "branch completed", "● completed", "step 2/6")
 	if err := s.Resize(ptytest.Size{Cols: 156, Rows: 30}); err != nil {
 		t.Fatal(err)
 	}
 	waitForVisibleTerminalText(t, s, line, "Recent turns", "branch completed", "step 2/6")
 	writeTerminalInput(t, s, "draft in progress\x1b[17~")
-	screen := waitForVisibleTerminalText(t, s, "turn sidebar hidden", "step 2/6", "draft in progress")
-	clickTerminalLabel(t, s, screen, "step 2/6")
+	rows := waitForVisibleTerminalText(t, s, "turn sidebar hidden", "step 2/6", "draft in progress").Rows()
+	// The conversation has the same words in the row of the tool.
+	status := slices.IndexFunc(rows, func(row string) bool {
+		return strings.Contains(row, "● completed") && strings.Contains(row, "Plan step 2/6")
+	})
+	if status < 0 {
+		t.Fatalf("the status row does not name the step:\n%s", strings.Join(rows, "\n"))
+	}
+	before, _, _ := strings.Cut(rows[status], "Plan step 2/6")
+	writeTerminalInput(t, s, fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%[1]d;%[2]dm", text.Width(before)+1, status+1))
 	waitForVisibleTerminalText(t, s, "Session plan", "1/6 completed", "○ Archive the supporting documents")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "draft in progress", "enter send")

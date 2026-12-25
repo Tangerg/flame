@@ -57,8 +57,8 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 	if children > 0 {
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
 	}
-	if warning := outcomeWarning(latest.Outcome); warning != "" {
-		add(warning, theme.Warning)
+	if outcomeWarning(latest.Outcome) != "" {
+		preview.attention = append(preview.attention, newOutcomeBlock(presentation, latest, false))
 	}
 	for _, block := range slices.Backward(conversation.Readable(snapshot.Transcript)) {
 		if block.RunID != latest.ID || block.Redacted {
@@ -72,7 +72,7 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 			continue
 		}
 		switch block.Kind {
-		case conversation.BlockAssistant, conversation.BlockError, conversation.BlockNotice, conversation.BlockQuestion, conversation.BlockTool:
+		case conversation.BlockAssistant, conversation.BlockNotice, conversation.BlockQuestion, conversation.BlockTool:
 			var err error
 			if preview.activity, err = presentation.present(block); err != nil {
 				return nil, err

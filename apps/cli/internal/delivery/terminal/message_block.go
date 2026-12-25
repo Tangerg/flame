@@ -350,7 +350,7 @@ func markdownLook(appearance terminalAppearance, locale string) markdown.Look {
 }
 
 func presentError(theme kit.Theme, message string) grid.Drawable {
-	return newNoteBlock(theme, "runtime", message, theme.Danger)
+	return &noteBlock{label: "Error", Stack: kit.Stack{newMarkedText(text.Of("! ", theme.Danger), message, theme.Text)}}
 }
 
 // noteBlock is a labelled statement about the conversation rather than part of it.

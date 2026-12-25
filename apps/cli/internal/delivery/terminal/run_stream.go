@@ -280,7 +280,7 @@ func (r *runs) fail(err error) {
 	r.transcript().rejectLivePresentation()
 	r.transcript().Append(presentError(r.transcript().theme, err.Error()))
 	blocked := r.runAdmissionBlocked()
-	r.status.fail(err.Error(), blocked)
+	r.status.fail(blocked)
 	r.syncAnimation()
 	r.link.raiseAttention(failureAttention())
 }

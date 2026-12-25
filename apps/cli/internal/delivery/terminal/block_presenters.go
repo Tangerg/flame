@@ -46,7 +46,3 @@ func presentQuestionRecord(p blockPresentation, block conversation.Block) []grid
 func presentNotice(p blockPresentation, block conversation.Block) []grid.Drawable {
 	return []grid.Drawable{newNoteBlock(p.theme, cmp.Or(block.Title, "Notice"), block.Text, p.theme.Text)}
 }
-
-func presentFailure(p blockPresentation, block conversation.Block) []grid.Drawable {
-	return []grid.Drawable{presentError(p.theme, block.Text)}
-}

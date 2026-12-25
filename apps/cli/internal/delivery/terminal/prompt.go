@@ -859,6 +859,9 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 	case p.composer.workbench.StashCount() > 0:
 		action(stashPrompt, "restore")
 	case !actions.deferred && t.content.Len() > 0:
+		if actions.unanswered && p.recallsLastTurn() {
+			hint("up", "reuse prompt")
+		}
 		hint(firstKey(p.focus, base.FocusNext, p.keys), "read")
 	}
 	return true
