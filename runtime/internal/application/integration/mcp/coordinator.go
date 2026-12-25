@@ -44,7 +44,8 @@ type Connections interface {
 	CheckLaunch(context.Context, mcpserver.Server) error
 	BeginAuthorize(ctx context.Context, name mcpserver.ID, grant AuthorizationGrant) (Attempt, error)
 	AuthorizationURL(context.Context, mcpserver.ID, AuthorizationAttemptID) string
-	Probe(ctx context.Context, server mcpserver.Server) error
+	// Probe fails only when it could not ask the server.
+	Probe(ctx context.Context, server mcpserver.Server) (mcpserver.ConnectionStatus, error)
 }
 
 type registry interface {

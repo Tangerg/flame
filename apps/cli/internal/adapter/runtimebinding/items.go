@@ -35,7 +35,7 @@ func (r *Connection) ReadRunTranscript(ctx context.Context, key protocol.Session
 			if item.RunID != runID {
 				return nil, runtimeContractViolation("list items for run %q returned item %q from %q", runID, item.ID, item.RunID)
 			}
-			block, err := r.projectItem(ctx, item, nil)
+			block, err := r.projectItem(ctx, item)
 			if err != nil {
 				return nil, runtimeContractViolation("list run items: %v", err)
 			}
@@ -107,7 +107,7 @@ func (r *Connection) RecentAssistantReplies(ctx context.Context, key protocol.Se
 				if item.Body.Phase != protocol.MessagePhaseFinalAnswer {
 					continue
 				}
-				reply, err := r.projectItem(ctx, item, nil)
+				reply, err := r.projectItem(ctx, item)
 				if err != nil {
 					yield(conversation.Block{}, runtimeContractViolation("read assistant reply: %v", err))
 					return
@@ -162,7 +162,8 @@ func (r *Connection) resolveItemBody(ctx context.Context, item *protocol.Item) e
 	}
 	return nil
 }
-func (r *Connection) projectItem(ctx context.Context, item protocol.Item, request *protocol.Request) (conversation.Block, error) {
+
+func (r *Connection) projectItem(ctx context.Context, item protocol.Item) (conversation.Block, error) {
 	if err := r.resolveItemBody(ctx, &item); err != nil {
 		return conversation.Block{}, err
 	}
@@ -194,23 +195,15 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 		}
 		b.Kind, b.Tool, b.CreatedAt = conversation.BlockTool, &tool, time.Time{}
 		b.Status = tool.Status.BlockStatus()
-	case protocol.BodyPrompt:
-		b.Kind = conversation.BlockQuestion
-		if request != nil {
-			question, err := projectQuestion(*request)
-			if err != nil {
-				return conversation.Block{}, err
-			}
-			b.Question = &question
-		} else {
-			b.Record = new(questionRecord(item))
+	case protocol.BodyQuestion, protocol.BodyPlanReview:
+		b.Kind, b.Record = conversation.BlockQuestion, new(questionRecord(item))
+		if item.State == protocol.ItemOpen {
+			b.Status = conversation.BlockStatusRunning
 		}
 	case protocol.BodyCompaction:
-		b.Kind, b.Title, b.Text = conversation.BlockNotice, "Context compacted", cmp.Or(body.Summary, body.Reason)
-	case protocol.BodyNotice:
-		b.Kind, b.Text = conversation.BlockNotice, body.Message
+		b.Kind, b.Title, b.Text = conversation.BlockNotice, "Context compacted", body.Summary
 	case protocol.BodyRestricted:
-		b.Kind, b.Title = conversation.BlockNotice, withheld(body.Reason)
+		b.Kind, b.Title = conversation.BlockNotice, "The agent called a tool that is not available"
 	default:
 		return conversation.Block{}, runtimeContractViolation("unsupported item body %q", body.Type)
 	}
@@ -218,18 +211,6 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 		return conversation.Block{}, fmt.Errorf("project item %s: %w", item.ID, err)
 	}
 	return b, nil
-}
-
-// withheld says why the Runtime leaves a part of the conversation out.
-func withheld(reason string) string {
-	switch reason {
-	case "unknown_tool":
-		return "The agent called a tool that is not available"
-	case "reference_unavailable":
-		return "A source of this message is not available"
-	default:
-		return strings.ReplaceAll(reason, "_", " ")
-	}
 }
 
 func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, parts []protocol.Block) error {
@@ -273,7 +254,7 @@ func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, 
 		case protocol.BlockExcerpt:
 			notes = append(notes, part.Text)
 		case protocol.BlockRestricted:
-			notes = append(notes, withheld(part.Reason)+".")
+			notes = append(notes, "A source of this message is not available.")
 		default:
 			return runtimeContractViolation("unsupported block %q", part.Kind)
 		}
@@ -342,21 +323,15 @@ func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 				}
 				text = append(text, string(data))
 			} else {
-				text = append(text, cmp.Or(part.Text, part.Reason))
+				text = append(text, part.Text)
 			}
 		}
 		tool.Output = strings.Join(text, "\n")
 	}
-	for _, decision := range body.Decisions {
-		if decision.Decision == string(protocol.DecisionDeny) {
-			tool.Feedback = decision.Reason
-		}
+	if resolution := body.Resolution; resolution != nil && resolution.Decision == protocol.DecisionDeny {
+		tool.Feedback = resolution.Reason
 	}
-	if problem := body.Problem; problem != nil {
-		// The text a failed call returned is its problem.
-		tool.Problem = problem.Clone()
-		tool.Output, tool.FirstLine = "", 0
-	}
+	tool.Problem = body.Problem.Clone()
 	return tool, nil
 }
 

@@ -330,7 +330,6 @@
       },
       "required": [
         "code",
-        "message",
         "firedAt"
       ],
       "type": "object"

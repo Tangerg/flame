@@ -66,7 +66,7 @@ func (registry *Registry) getCommand(s *Handler, ctx context.Context, in protoco
 		if err != nil {
 			return nil, err
 		}
-		result := &protocol.CommandLookup{Key: in.Key, State: "absent"}
+		result := &protocol.CommandLookup{Key: in.Key, State: protocol.LookupAbsent}
 		if found {
 			if err := registry.presentCommand(s, ctx, result, record, key, scope, include); err != nil {
 				return nil, err
@@ -84,7 +84,7 @@ func (registry *Registry) getCommand(s *Handler, ctx context.Context, in protoco
 					}
 				}
 				if failure := result.Rejection; failure != nil {
-					result.Rejection = &protocol.FailureData{Code: failure.Code, Message: "component command rejected", Recorded: new(true), Recovery: failure.Recovery}
+					result.Rejection = &protocol.FailureData{Code: failure.Code, Recorded: new(true), Recovery: failure.Recovery}
 				}
 			}
 		}
@@ -174,7 +174,7 @@ func CommandDecision(receipt protocol.Receipt, value any, err error) (*protocol.
 
 func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup *protocol.CommandLookup, record operation.CommandEvidence, key, scope string, include bool) error {
 	if record.Expired {
-		lookup.State = "expired"
+		lookup.State = protocol.LookupExpired
 		return nil
 	}
 	receipt := commandReceipt(scope, lookup.Key, record)
@@ -188,9 +188,9 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		return nil
 	case record.RunOperation != "":
 		if record.Removed {
-			lookup.State = "accepted"
-			lookup.Outcome = "done"
-			lookup.Body = &protocol.CommandBody{State: "expired", Refs: receipt.Refs}
+			lookup.State = protocol.LookupAccepted
+			lookup.Outcome = protocol.DecisionDone
+			lookup.Body = &protocol.CommandBody{State: protocol.BodyExpired, Refs: receipt.Refs}
 			return nil
 		}
 		var value any
@@ -251,7 +251,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 			}
 			return nil
 		}
-		lookup.State = "processing"
+		lookup.State = protocol.LookupProcessing
 		lookup.Receipt = nil
 		return nil
 	case record.Method == stageMethod.String():
@@ -280,7 +280,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		return nil
 	}
 	if outcome.Problem != nil {
-		lookup.State = "rejected"
+		lookup.State = protocol.LookupRejected
 		lookup.Rejection = outcome.Problem
 		lookup.Rejection.Recorded = new(true)
 		return nil
@@ -288,8 +288,8 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 	if len(outcome.Value) == 0 || receipt.Method == "" || receipt.RequestID == "" {
 		return errors.New("incomplete stored command evidence")
 	}
-	lookup.State = "accepted"
-	lookup.Outcome = "done"
+	lookup.State = protocol.LookupAccepted
+	lookup.Outcome = protocol.DecisionDone
 	if scope != s.storeIdentity.Scope(ctx) {
 		lookup.Body = &protocol.CommandBody{State: protocol.BodyRedacted}
 		return nil
@@ -301,7 +301,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 			return err
 		}
 		receipt.Refs = []protocol.Ref{ref}
-		lookup.Body = &protocol.CommandBody{State: "redacted", Refs: receipt.Refs}
+		lookup.Body = &protocol.CommandBody{State: protocol.BodyRedacted, Refs: receipt.Refs}
 		return nil
 	case stageMethod:
 		stage, err := presentStaging(scope, lookup.Key, record)
@@ -328,9 +328,9 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 	} else if err != nil {
 		return err
 	}
-	lookup.Body = &protocol.CommandBody{State: "notRequested", Refs: receipt.Refs}
+	lookup.Body = &protocol.CommandBody{State: protocol.BodyNotRequested, Refs: receipt.Refs}
 	if include {
-		lookup.Body.State = "included"
+		lookup.Body.State = protocol.BodyIncluded
 		lookup.Decision = &protocol.CommandDecision{State: lookup.Outcome, Receipt: *receipt, Value: outcome.Value}
 	}
 	return nil

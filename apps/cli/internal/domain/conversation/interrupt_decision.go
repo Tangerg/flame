@@ -5,6 +5,7 @@ import (
 	"slices"
 )
 
+// InterruptDecision has no Answer before the user gives one.
 type InterruptDecision struct {
 	Interrupt Interrupt
 	Answer    Answer
@@ -12,10 +13,23 @@ type InterruptDecision struct {
 
 type InterruptDecisions []InterruptDecision
 
+func (d InterruptDecision) clone() InterruptDecision {
+	d.Interrupt = d.Interrupt.Clone()
+	if d.Answer != nil {
+		d.Answer = d.Answer.Clone()
+	}
+	return d
+}
+
+func (d InterruptDecision) equal(other InterruptDecision) bool {
+	return d.Interrupt.Equal(other.Interrupt) && (d.Answer == nil) == (other.Answer == nil) &&
+		(d.Answer == nil || d.Answer.Equal(other.Answer))
+}
+
 func (d InterruptDecisions) Clone() InterruptDecisions {
 	out := make(InterruptDecisions, len(d))
 	for i, decision := range d {
-		out[i] = InterruptDecision{Interrupt: CloneInterrupt(decision.Interrupt), Answer: CloneAnswer(decision.Answer)}
+		out[i] = decision.clone()
 	}
 	return out
 }
@@ -23,7 +37,7 @@ func (d InterruptDecisions) Clone() InterruptDecisions {
 func (d InterruptDecisions) Interrupts() []Interrupt {
 	items := make([]Interrupt, len(d))
 	for i, decision := range d {
-		items[i] = CloneInterrupt(decision.Interrupt)
+		items[i] = decision.Interrupt.Clone()
 	}
 	return items
 }
@@ -37,7 +51,7 @@ func (d InterruptDecisions) Validate() error {
 		if target.SessionKey != first.SessionKey || target.RootRunID != first.RootRunID || target.Condition != first.Condition || target.RequestID == "" || target.Condition == "" {
 			return fmt.Errorf("request %d is outside the reviewed set", i+1)
 		}
-		if err := ValidateAnswer(decision.Interrupt, decision.Answer); err != nil {
+		if err := decision.Interrupt.Accept(decision.Answer); err != nil {
 			return fmt.Errorf("interrupt decision %d: %w", i+1, err)
 		}
 	}
@@ -45,7 +59,5 @@ func (d InterruptDecisions) Validate() error {
 }
 
 func (d InterruptDecisions) Equal(other InterruptDecisions) bool {
-	return slices.EqualFunc(d, other, func(a, b InterruptDecision) bool {
-		return interruptEqual(a.Interrupt, b.Interrupt) && answerEqual(a.Answer, b.Answer)
-	})
+	return slices.EqualFunc(d, other, InterruptDecision.equal)
 }

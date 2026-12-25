@@ -65,7 +65,7 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 			t.Fatal(err)
 		}
 		physical, err := api.query[*protocol.Page[protocol.Attempt]](t.Context(), "invocations.attempts", protocol.ListAttemptsRequest{CallID: id})
-		if err != nil || len(physical.Data) != 1 || physical.Data[0].Request == nil || physical.Data[0].Index != 1 || physical.Data[0].Actual.Model != model || physical.Data[0].CallID != id {
+		if err != nil || len(physical.Data) != 1 || physical.Data[0].Request == nil || physical.Data[0].Actual.Model != model || physical.Data[0].CallID != id {
 			t.Fatalf("physical request after caller reuse = %+v, %v", physical, err)
 		}
 		original, err := endpoint.ReadContent(t.Context(), physical.Data[0].Request.Ref)
@@ -88,7 +88,7 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 		t.Fatalf("session usage = %+v", usage)
 	}
 	for index, bucket := range usage.Data {
-		if bucket.Provider != providers[index] || bucket.Model != model || bucket.Tokens.Input != "10" || bucket.Coverage.Possible != 1 || bucket.CallCount != 1 {
+		if bucket.Provider != providers[index] || bucket.Model != model || bucket.Tokens.Input != "10" || bucket.Coverage.Possible != 1 {
 			t.Fatalf("model bucket lost its identity or contribution: %+v", bucket)
 		}
 	}
@@ -97,11 +97,11 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	if !reflect.DeepEqual(usage.Data, summary.Data) || !reflect.DeepEqual(usage.Totals, summary.Totals) {
 		t.Fatalf("session and summary account for different calls: %+v / %+v", usage, summary)
 	}
-	if summary.Totals.Coverage != (protocol.UsageCoverage{Possible: 2, Reported: 2, Estimated: 1, Settled: 2, Unpriced: 1}) ||
-		!reflect.DeepEqual(summary.Totals.Estimated, []protocol.Money{{Currency: "USD", Amount: "0"}}) || len(summary.Totals.Cost) != 0 || summary.Totals.Tokens.Cost != nil {
-		t.Fatalf("partial pricing lost the estimated zero or claimed a bill: %+v", summary.Totals)
+	if summary.Totals.Coverage != (protocol.UsageCoverage{Possible: 2, Settled: 2, Reported: 2, Priced: 1}) ||
+		!reflect.DeepEqual(summary.Totals.Tokens.Cost, &protocol.Money{Currency: "USD", Amount: "0"}) {
+		t.Fatalf("one of two calls was priced at zero: %+v", summary.Totals)
 	}
-	if summary.Sessions != 1 || summary.Runs != 0 || summary.Totals.CallCount != 2 {
+	if summary.Sessions != 1 || summary.Runs != 0 {
 		t.Fatalf("physical groups = %+v", summary)
 	}
 	query.Limit = new(1)

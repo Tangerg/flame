@@ -74,12 +74,12 @@ func (f UsageFilter) key(call modelref.EndpointUsage, zone *time.Location) Usage
 	return key
 }
 
+// UsageBucket sums the model calls of one group. The cost covers the priced ones.
 type UsageBucket struct {
 	UsageKey
-	Calls                                                   int
-	Possible, Settled, Failed, Unknown, Reported, Estimated int
-	Tokens                                                  accounting.Tokens
-	Estimate                                                accounting.Cost
+	Possible, Settled, Failed, Unknown, Reported, Priced int
+	Tokens                                               accounting.Tokens
+	Cost                                                 accounting.Cost
 }
 
 type UsageReport struct {
@@ -146,10 +146,9 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 	if !f.From.IsZero() && !f.From.Before(report.Until) {
 		return report, ErrUsageRange
 	}
-	groups := map[UsageKey]*usageAccumulator{}
+	groups := map[UsageKey]*UsageBucket{}
 	sessions := map[identity.SessionID]struct{}{}
 	runs := map[identity.RunID]struct{}{}
-	total := newAccumulator(UsageKey{})
 	// A late settlement can change a bucket without moving its start time.
 	// Reject that continuation so one report cannot mix two sets of evidence.
 	digest := sha256.New()
@@ -163,7 +162,7 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 		if !call.RunID.IsZero() {
 			runs[call.RunID] = struct{}{}
 		}
-		if err := total.add(call); err != nil {
+		if err := report.Totals.add(call); err != nil {
 			return err
 		}
 		if len(f.GroupBy) == 0 {
@@ -172,7 +171,7 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 		fmt.Fprintf(digest, "%s:%s\n", call.ID, call.State)
 		k := f.key(call, zone)
 		if groups[k] == nil {
-			groups[k] = newAccumulator(k)
+			groups[k] = &UsageBucket{UsageKey: k}
 		}
 		return groups[k].add(call)
 	})
@@ -180,7 +179,6 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 		return report, err
 	}
 	report.Sessions, report.Runs = len(sessions), len(runs)
-	report.Totals = total.bucket
 	seal := hex.EncodeToString(digest.Sum(nil))
 	keys := slices.SortedFunc(maps.Keys(groups), UsageKey.compare)
 	if key != nil {
@@ -202,24 +200,12 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 		}
 	}
 	for _, k := range keys {
-		report.Page.Rows = append(report.Page.Rows, groups[k].bucket)
+		report.Page.Rows = append(report.Page.Rows, *groups[k])
 	}
 	return report, nil
 }
 
-type usageAccumulator struct {
-	bucket UsageBucket
-	calls  map[string]struct{}
-}
-
-func newAccumulator(key UsageKey) *usageAccumulator {
-	return &usageAccumulator{bucket: UsageBucket{UsageKey: key}, calls: make(map[string]struct{})}
-}
-
-func (u *usageAccumulator) add(call modelref.EndpointUsage) error {
-	u.calls[call.CallerID] = struct{}{}
-	b := &u.bucket
-	b.Calls = len(u.calls)
+func (b *UsageBucket) add(call modelref.EndpointUsage) error {
 	b.Possible++
 	switch call.State {
 	case modelref.InvocationCompleted:
@@ -243,16 +229,16 @@ func (u *usageAccumulator) add(call modelref.EndpointUsage) error {
 	// The endpoint records the captured catalog price. No provider currently
 	// reports a bill, including when the estimated price is exactly zero.
 	if _, ok := call.Cost.NanoUSD(); ok {
-		if b.Estimated == 0 {
-			b.Estimate = call.Cost
+		if b.Priced == 0 {
+			b.Cost = call.Cost
 		} else {
-			sum, err := b.Estimate.Add(call.Cost)
+			sum, err := b.Cost.Add(call.Cost)
 			if err != nil {
 				return err
 			}
-			b.Estimate = sum
+			b.Cost = sum
 		}
-		b.Estimated++
+		b.Priced++
 	}
 	return nil
 }

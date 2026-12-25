@@ -126,15 +126,8 @@ export function SavedReport({
             <Stats
               values={[
                 [
-                  t(
-                    summary.totals.cost.length
-                      ? "column.cost"
-                      : "fact.estimatedCost",
-                  ),
-                  fmt.money([
-                    ...summary.totals.cost,
-                    ...summary.totals.estimated,
-                  ]),
+                  t("fact.estimatedCost"),
+                  fmt.money(summary.totals.tokens.cost),
                 ],
                 [
                   t("fact.tokens.inputTokens"),
@@ -176,10 +169,6 @@ export function SavedReport({
   );
 }
 
-function priced({ coverage }: Bucket) {
-  return BigInt(`${coverage.priced}`) + BigInt(`${coverage.estimated}`);
-}
-
 function Coverage({
   bucket,
   t,
@@ -189,19 +178,19 @@ function Coverage({
   t: Translate;
   fmt: Formatters;
 }) {
-  const { possible, missing, unpriced } = bucket.coverage;
+  const { possible, reported, priced } = bucket.coverage;
   return (
     <span>
       {t(
-        `${missing}` === "0" && `${unpriced}` === "0"
+        [reported, priced].every((part) => `${part}` === `${possible}`)
           ? "overview.attempts"
           : "overview.summary",
         {
           // Selects the plural form only; the exact JSONNumber is displayed.
           count: Number(`${possible}`),
           calls: fmt.count(possible),
-          reported: fmt.count(bucket.coverage.reported),
-          priced: fmt.count(`${priced(bucket)}`),
+          reported: fmt.count(reported),
+          priced: fmt.count(priced),
         },
       )}
     </span>
@@ -217,11 +206,7 @@ function Days({
   t: Translate;
   fmt: Formatters;
 }) {
-  const spent = ({ cost, estimated }: Bucket) =>
-    [...cost, ...estimated].reduce(
-      (total, { amount }) => total + Number(amount),
-      0,
-    );
+  const spent = ({ tokens }: Bucket) => Number(tokens.cost?.amount ?? 0);
   const highest = Math.max(...items.map(spent));
   return (
     <Table label={t("report.breakdown.title")}>
@@ -242,9 +227,7 @@ function Days({
             >
               {fmt.day(bucket.day!)}
             </Table.RowHeader>
-            <Table.Cell numeric>
-              {fmt.money([...bucket.cost, ...bucket.estimated])}
-            </Table.Cell>
+            <Table.Cell numeric>{fmt.money(bucket.tokens.cost)}</Table.Cell>
             <Table.Cell numeric>{fmt.count(bucket.tokens.input)}</Table.Cell>
             <Table.Cell numeric>{fmt.count(bucket.tokens.output)}</Table.Cell>
           </Table.Row>
@@ -256,16 +239,15 @@ function Days({
 
 /** What a bucket recorded, to the last digit. */
 function bucketFacts(bucket: Bucket, t: Translate, fmt: Formatters) {
-  const { coverage, tokens, cost, estimated } = bucket;
+  const { coverage, tokens } = bucket;
   const calls = fmt.count(coverage.possible);
   return [
-    [t("fact.estimatedCost"), fmt.exactMoney(estimated)],
-    [t("fact.billedCost"), fmt.exactMoney(cost)],
+    [t("fact.estimatedCost"), fmt.exactMoney(tokens.cost)],
     [t("fact.tokens.inputTokens"), fmt.count(tokens.input)],
     [t("fact.tokens.outputTokens"), fmt.count(tokens.output)],
     [t("fact.attempts"), calls],
     [t("fact.usageRecorded"), `${fmt.count(coverage.reported)}/${calls}`],
-    [t("fact.pricedAttempts"), `${fmt.count(`${priced(bucket)}`)}/${calls}`],
+    [t("fact.pricedAttempts"), `${fmt.count(coverage.priced)}/${calls}`],
     [t("fact.outcomeUnknown"), fmt.count(coverage.unknown)],
   ] as const;
 }

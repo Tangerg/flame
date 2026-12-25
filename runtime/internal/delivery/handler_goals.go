@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -142,8 +141,6 @@ func mapGoalErr(err error) error {
 		return protocol.ErrNotFound
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
-	case errors.Is(err, plugin.ErrUnavailable):
-		return protocol.NewFailure(protocol.ErrWorkflowUnavailable, "the goal workflow is unavailable", err)
 	case errors.Is(err, goals.ErrGoalExists):
 		return protocol.ErrGoalExists
 	case errors.Is(err, goal.ErrStale):
@@ -155,27 +152,17 @@ func mapGoalErr(err error) error {
 	case errors.Is(err, goal.ErrBudgetExceeded):
 		return protocol.ErrBudgetExceeded
 	case errors.Is(err, goals.ErrWorkflowRefused), errors.Is(err, goal.ErrInvalid):
-		return protocol.ErrWorkflowRefused
+		return protocol.ErrPluginRefused
 	case errors.Is(err, goal.ErrObjectiveRequired), flamemodel.IsInvalid(err):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	default:
-		return mapModelError(err)
+		return providerFailure(mapModelError(err), protocol.ErrPluginRefused)
 	}
 }
 
 func presentGoalUsage(used goal.Usage) protocol.GoalUsage {
-	usage := protocol.TokenUsage{Completeness: protocol.UsageUnknown}
-	if used.Reported {
-		completeness := protocol.UsageComplete
-		if used.Partial {
-			completeness = protocol.UsagePartial
-		}
-		usage = presentTokenUsage(used.Tokens, completeness)
-		if nano, ok := used.Cost.NanoUSD(); ok {
-			usage.Cost = new(presentUSD(nano))
-		}
-	}
-	return protocol.GoalUsage{Runs: strconv.Itoa(used.Runs), Calls: strconv.FormatInt(used.Calls, 10), Usage: usage}
+	return protocol.GoalUsage{Runs: strconv.Itoa(used.Runs), Calls: strconv.FormatInt(used.Calls, 10),
+		Usage: presentTokenUsage(used.Tokens, used.Cost, usageCompleteness(used.Reported, used.Partial))}
 }
 
 func presentGoalSlot(slot goal.Slot) (*protocol.GoalSlot, error) {

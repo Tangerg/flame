@@ -35,7 +35,6 @@ export const ja: Record<string, string> = {
   "fact.tokens.outputTokens": "出力トークン",
   "accounting.title": "会計の詳細",
   "fact.estimatedCost": "推定費用",
-  "fact.billedCost": "請求額",
   "column.day": "日付（{{zone}}）",
   "column.cost": "費用",
   "fact.attempts": "モデル試行",

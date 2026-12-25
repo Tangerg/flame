@@ -132,7 +132,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     !!selectedChild &&
     selectedChild === pendingJump?.childRunId;
   const inlineRequest = !!pendingJump?.childRunId && !inspectingRequest;
-  const composerQuestionId = pendingQuestion?.itemId;
+  const composerQuestionId = pendingQuestion?.block.itemId;
   const requestMessageId =
     reveal?.kind === "request" && reveal.childRunId === null
       ? transcriptInterruptMessageId(rows, reveal.itemId)

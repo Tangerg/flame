@@ -20,6 +20,10 @@ func RequireReleasesUnder(ctx context.Context, host framehost.Host, releases []p
 	if err := host.Admission().CheckAdmitted(ctx); err != nil {
 		return err
 	}
+	return requireReleases(host, releases)
+}
+
+func requireReleases(host framehost.Host, releases []plugin.Dependency) error {
 	for _, release := range releases {
 		if !ReleaseEnabled(host, release) {
 			return fmt.Errorf("%w: installation %s no longer runs release %s", plugin.ErrStale, release.InstallationID, release.Digest)

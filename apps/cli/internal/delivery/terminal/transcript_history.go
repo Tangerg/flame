@@ -77,12 +77,9 @@ const requesterColumns = 40
 
 // requestTitle also says which subagent needs the decision.
 func (h *transcriptHistory) requestTitle(interrupt conversation.Interrupt, glyphs kit.Glyphs) string {
-	var title, relation string
-	switch request := interrupt.(type) {
-	case conversation.Approval:
-		title, relation = request.Title, " for "
-	case conversation.Question:
-		title, relation = request.Title, " from "
+	title, relation := interrupt.Heading(), " from "
+	if _, ok := interrupt.(conversation.Approval); ok {
+		relation = " for "
 	}
 	task := h.task(interrupt.Target().RunID)
 	if task == "" {
@@ -91,15 +88,10 @@ func (h *transcriptHistory) requestTitle(interrupt conversation.Interrupt, glyph
 	return title + relation + text.Of(task, grid.Style{}).Truncate(requesterColumns, glyphs.Ellipsis).String()
 }
 
-func (h *transcriptHistory) Speaker(block conversation.Block) string {
-	switch {
-	case block.Kind == conversation.BlockReasoning:
-		return reasoningSpeaker
-	case block.Kind != conversation.BlockUser:
-		return assistantSpeaker
-	case h.root(block.RunID):
+// prompter names who wrote the prompts of a Run.
+func (h *transcriptHistory) prompter(runID string) string {
+	if h.root(runID) {
 		return selfSpeaker
-	default:
-		return instructionSpeaker
 	}
+	return instructionSpeaker
 }

@@ -20,7 +20,7 @@ export function cancelSessionRun(
 ): boolean {
   const session = view.getSession(sessionId)?.view;
   const run = session?.runsById.get(runId);
-  if (!session?.historyId || run?.sessionId !== sessionId || !run.actions.cancel.allowed)
+  if (!session?.historyId || run?.sessionId !== sessionId || !run.actions.cancel.condition)
     return false;
   return stops.request({ sessionId, historyId: session.historyId, runId });
 }

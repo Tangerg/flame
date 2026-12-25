@@ -63,8 +63,7 @@ func emitPart(ctx context.Context, emit frame.Send[framevalue.JSON], part protoc
 }
 
 func refusal(failure protocol.Failure) error {
-	problem := failure.Problem()
-	refused := &frame.Refusal{Code: problem.Code, Message: problem.Message}
+	refused := failure.Problem().Refusal()
 	if err := refused.Validate(); err != nil {
 		return errors.Join(failure, err)
 	}

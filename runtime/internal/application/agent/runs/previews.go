@@ -9,14 +9,29 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
+type PreviewChannel string
+
+const (
+	PreviewText   PreviewChannel = "text"
+	PreviewOutput PreviewChannel = "output"
+)
+
+// PreviewEnd is empty while a preview is live.
+type PreviewEnd string
+
+const (
+	PreviewSettled   PreviewEnd = "settled"
+	PreviewDiscarded PreviewEnd = "discarded"
+)
+
 type Preview struct {
 	ID      string
 	RunID   identity.RunID
 	ItemID  identity.ItemID
-	Channel string
+	Channel PreviewChannel
 	Offset  uint64
 	Text    string
-	End     string
+	End     PreviewEnd
 }
 
 type previewFeed struct {
@@ -121,7 +136,7 @@ const maxPreviewBytes = 64 << 10
 
 type previewText struct {
 	item    identity.ItemID
-	channel string
+	channel PreviewChannel
 	text    string
 }
 
@@ -156,7 +171,7 @@ func (f *previewFeed) settled(id identity.SessionID, item identity.ItemID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if session := f.sessions[id]; session != nil {
-		session.end(item, "settled")
+		session.end(item, PreviewSettled)
 		f.prune(id)
 	}
 }
@@ -170,12 +185,12 @@ func (f *previewFeed) discard(id identity.SessionID, runID identity.RunID) {
 	}
 	for item, p := range session.active {
 		if p.position.RunID == runID {
-			session.end(item, "discarded")
+			session.end(item, PreviewDiscarded)
 		}
 	}
 	f.prune(id)
 }
-func (s *sessionPreviews) end(id identity.ItemID, reason string) {
+func (s *sessionPreviews) end(id identity.ItemID, reason PreviewEnd) {
 	p := s.active[id]
 	if p == nil {
 		return

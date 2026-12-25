@@ -1,6 +1,6 @@
 # `flame.external-mcp.v3`
 
-Contract digest: `e0f467b4d7e2fb9f5c7b11910079150b44cf8196f89b666843a8352d57e7b410`
+Contract digest: `a81dc6c12acb63113de05042638ae287b646670b85f0be7586d9721e3eca2072`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

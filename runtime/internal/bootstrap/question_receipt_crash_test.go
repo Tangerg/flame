@@ -113,7 +113,7 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 	request := decision(pending.Data[0], protocol.DecisionAnswer)
 	request.Answers = nil
 	for _, question := range pending.Data {
-		prompt := question.Options.Fields[0].Label
+		prompt := question.Options.Fields[0].Prompt
 		var answer string
 		switch prompt {
 		case leftQuestion:
@@ -187,9 +187,9 @@ func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testin
 				if item.Kind != protocol.ItemQuestion {
 					continue
 				}
-				prompt, answers := item.Body.Prompt, item.Body.Decisions
+				prompt, resolution := item.Body.Fields[0].Prompt, item.Body.Resolution
 				answer, found := want[prompt]
-				if !found || len(answers) != 1 || len(answers[0].Values) != 1 || answers[0].Values[0].Text == nil || *answers[0].Values[0].Text != answer {
+				if !found || resolution == nil || len(resolution.Values) != 1 || resolution.Values[0].Text != answer {
 					t.Errorf("recovered Question Item = %+v", item)
 				}
 				delete(want, prompt)

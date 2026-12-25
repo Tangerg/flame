@@ -127,11 +127,11 @@ func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, cal
 				return "approval"
 			}
 		case conversation.Question:
-			switch {
-			case request.RunID != runID || !call.AsksUser():
-			case request.Plan == nil:
+			if request.RunID == runID && call.AsksUser() {
 				return "your answer"
-			case call.Builtin() == builtin.ExitPlanMode:
+			}
+		case conversation.PlanReview:
+			if request.RunID == runID && call.Builtin() == builtin.ExitPlanMode {
 				return "your review"
 			}
 		}
@@ -160,10 +160,7 @@ func (t *transcriptView) liveActivity() string {
 	label := statusWorking
 	switch block := entry.content.(type) {
 	case *markdownBlock:
-		label = reasoningSpeaker
-		if block.assistant {
-			label = "writing"
-		}
+		label = "writing"
 	case *toolBlock:
 		for _, row := range slices.Backward(block.rows) {
 			if row.call.Status == conversation.ToolRunning {
@@ -186,7 +183,7 @@ func (t *transcriptView) liveActivity() string {
 
 func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, error) {
 	presentation := t.blockPresentation
-	presentation.speaker = t.history.Speaker(block)
+	presentation.prompter = t.history.prompter(block.RunID)
 	presentation.image = t.presentImage
 	rendered, err := presentation.present(block)
 	if !t.history.root(block.RunID) && block.Status != conversation.BlockStatusIncomplete {
@@ -205,9 +202,7 @@ func (p blockPresentation) present(block conversation.Block) ([]grid.Drawable, e
 	case conversation.BlockUser:
 		present = presentUser
 	case conversation.BlockAssistant:
-		present = presentMarkdown(assistantSpeaker)
-	case conversation.BlockReasoning:
-		present = presentMarkdown(reasoningSpeaker)
+		present = presentReply
 	case conversation.BlockQuestion:
 		present = presentQuestionRecord
 	case conversation.BlockTool:

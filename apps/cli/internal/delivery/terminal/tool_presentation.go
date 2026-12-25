@@ -22,7 +22,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 )
 
@@ -48,6 +47,7 @@ const (
 	requestSection   = "Request"
 	problemSection   = "Problem"
 	reasonSection    = "Reason"
+	feedbackSection  = "Feedback"
 	resultSection    = "Result"
 )
 
@@ -335,6 +335,9 @@ func requestMetadata(call conversation.ToolCall) []string {
 	if call.Duration > 0 {
 		metadata = append(metadata, "total    "+format.Duration(call.Duration)+" (includes any approval wait)")
 	}
+	if call.Problem != nil {
+		metadata = append(metadata, "problem  "+call.Problem.Code)
+	}
 	if page := call.OutputPage; page != nil {
 		metadata = append(metadata, outputPageMetadata(*page)...)
 	}
@@ -371,17 +374,25 @@ func toolDenied(call conversation.ToolCall) bool {
 	return toolRejected(call) && call.Status == conversation.ToolCanceled
 }
 
-func rejectionSection(call conversation.ToolCall) toolSection {
-	title, text := reasonSection, call.Problem.Message
-	if toolDenied(call) {
-		title, text = "Feedback", call.Feedback
+// failedInWords reports a call that says why it failed. The result of any other
+// call is data, which has a view of its own.
+func failedInWords(call conversation.ToolCall) bool {
+	return call.Problem != nil && len(call.ResultJSON) == 0
+}
+
+func failureSection(call conversation.ToolCall) toolSection {
+	title := problemSection
+	switch {
+	case toolDenied(call):
+		title = feedbackSection
+	case toolRejected(call), call.Status == conversation.ToolCanceled, call.Status == conversation.ToolUnknown:
+		title = reasonSection
 	}
-	return toolSection{Title: title, Style: toolSectionParagraph, Text: text}
+	return toolSection{Title: title, Style: toolSectionParagraph, Text: call.Reply()}
 }
 
 func hasCommandOutput(call conversation.ToolCall) bool {
-	// A rejected call started no process.
-	return !toolRejected(call) && call.Builtin().ResultShape() == extension.ResultShapeCommand
+	return call.Builtin().ResultShape() == extension.ResultShapeCommand && !failedInWords(call)
 }
 
 // repeatsKnownResult reports a result the reader has already seen: the steps or
@@ -402,32 +413,18 @@ func repeatsKnownResult(call conversation.ToolCall, detail toolDetail) bool {
 
 func toolSections(call conversation.ToolCall, preview []toolSection, detail toolDetail) []toolSection {
 	sections := slices.Clone(preview)
-	rejected := toolRejected(call)
-	answered := !rejected && strings.TrimSpace(call.Reply()) != ""
+	answered := strings.TrimSpace(call.Reply()) != ""
 	var output toolSection
-	if strings.TrimSpace(call.Output) != "" && !hasCommandOutput(call) && (len(preview) == 0 || !repeatsKnownResult(call, detail)) {
+	switch {
+	case !answered || hasCommandOutput(call):
+	case failedInWords(call):
+		sections = append(sections, failureSection(call))
+	case len(preview) == 0 || !repeatsKnownResult(call, detail):
 		output = toolOutputSection(call)
 		sections = append(sections, output)
 	}
-	switch {
-	case rejected && detail != fullToolDetail:
-		if reason := rejectionSection(call); strings.TrimSpace(reason.Text) != "" {
-			sections = append(sections, reason)
-		}
-	case call.Problem != nil && detail != fullToolDetail:
-		title := problemSection
-		if call.Status == conversation.ToolCanceled {
-			title = reasonSection
-		}
-		sections = append(sections, toolSection{Title: title, Style: toolSectionParagraph, Text: call.Reply()})
-	case call.Problem != nil:
-		encoded, err := json.Marshal(call.Problem, json.Deterministic(true))
-		if err != nil {
-			encoded = []byte(failure.Diagnostic(call.Problem))
-		}
-		sections = append(sections, jsonSection(problemSection, prettyJSON(encoded)))
-	}
-	if detail == fullToolDetail || (len(preview) == 0 && !answered) {
+	// A rejection speaks of the arguments.
+	if detail == fullToolDetail || (len(preview) == 0 && (!answered || toolRejected(call))) {
 		if call.ArgumentsText != "" {
 			sections = append(sections, toolSection{Title: argumentsSection, Style: toolSectionCode, Text: call.ArgumentsText})
 		} else if len(call.ArgumentsJSON) != 0 {
@@ -439,7 +436,7 @@ func toolSections(call conversation.ToolCall, preview []toolSection, detail tool
 			sections = append(sections, toolSection{Title: requestSection, Style: toolSectionCode, Text: strings.Join(metadata, "\n")})
 		}
 	}
-	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !answered && !rejected && !hasCommandOutput(call)) {
+	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !answered && !hasCommandOutput(call)) {
 		raw := prettyJSON(call.ResultJSON)
 		if output.Text != raw {
 			sections = append(sections, jsonSection(resultSection, raw))

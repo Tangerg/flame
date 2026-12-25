@@ -47,10 +47,6 @@
       },
       "type": "object"
     },
-    "AuthorV1OutputDigest": {
-      "pattern": "^[0-9a-f]{64}$",
-      "type": "string"
-    },
     "AuthorV1OutputStep": {
       "additionalProperties": false,
       "properties": {
@@ -70,11 +66,15 @@
       ],
       "type": "object"
     },
+    "Digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
     "Document": {
       "additionalProperties": false,
       "properties": {
         "digest": {
-          "$ref": "#/$defs/AuthorV1OutputDigest"
+          "$ref": "#/$defs/Digest"
         },
         "steps": {
           "items": {
@@ -88,51 +88,6 @@
         "digest"
       ],
       "type": "object"
-    },
-    "ReviewV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "$ref": "#/$defs/ReviewV1InputDigest"
-        },
-        "steps": {
-          "items": {
-            "$ref": "#/$defs/ReviewV1InputStep"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "steps",
-        "digest"
-      ],
-      "type": "object"
-    },
-    "ReviewV1InputDigest": {
-      "pattern": "^[0-9a-f]{64}$",
-      "type": "string"
-    },
-    "ReviewV1InputStep": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "description",
-        "status"
-      ],
-      "type": "object"
-    },
-    "ReviewV1Output": {
-      "type": "string"
     }
   }
 }

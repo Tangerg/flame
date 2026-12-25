@@ -11,9 +11,12 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-type planReviewer interface {
+type planReader interface {
 	State(ctx context.Context, sessionID identity.SessionID) (plandomain.Current, error)
-	Review(ctx context.Context, proposed plandomain.Document) (string, error)
+}
+
+type planAuthority interface {
+	CheckAuthor(ctx context.Context) error
 }
 
 type planWriter interface {
@@ -22,7 +25,8 @@ type planWriter interface {
 }
 
 type PlanUseCases interface {
-	planReviewer
+	planAuthority
+	planReader
 	planWriter
 }
 
@@ -50,8 +54,8 @@ type PlanTools struct {
 	UnplannedExit toolcontract.Tool
 }
 
-func BuildPlan(modes PlanModePolicy, plans PlanUseCases, available func(context.Context) (bool, error)) (PlanTools, error) {
-	enter, err := newEnter(modes, available)
+func BuildPlan(modes PlanModePolicy, plans PlanUseCases) (PlanTools, error) {
+	enter, err := newEnter(modes, plans)
 	if err != nil {
 		return PlanTools{}, fmt.Errorf("plan: build enter_plan_mode: %w", err)
 	}

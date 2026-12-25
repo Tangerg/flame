@@ -27,7 +27,7 @@ func (r *Connection) ListDiagnosticTools(ctx context.Context) ([]workspace.Diagn
 	tools := make([]workspace.DiagnosticToolDescriptor, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
 	for index, value := range values {
-		if !value.Diagnostic || !value.Available || value.Identity.Origin != protocol.ToolBuiltin || value.Safety != protocol.ToolRead {
+		if !value.Diagnostic || value.Identity.Origin != protocol.ToolBuiltin || value.Safety != protocol.ToolRead {
 			return nil, runtimeContractViolation(
 				"list diagnostic tools item %d is not safe for direct invocation: %q",
 				index+1,

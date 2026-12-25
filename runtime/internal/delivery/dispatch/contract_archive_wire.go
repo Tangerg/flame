@@ -19,18 +19,16 @@ func registerArchiveConditions(s *Shapes) {
 }
 func registerTrajectoryObservationConstraints(s *Shapes) {
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Invocation](), Rules: []ConditionalRule{
-		{When: whenEquals("state", string(protocol.ModelInvocationStarted)), Forbidden: []string{"endedAt", "usage", "firstOutputMs", "observedText", "problem"}},
+		{When: whenEquals("state", string(protocol.ModelInvocationStarted)), Forbidden: []string{"endedAt", "usage", "firstOutputMs", "observedText"}},
 		{When: whenEquals("state", string(protocol.ModelInvocationCompleted)), Required: []string{"endedAt"}},
 		{When: whenEquals("state", string(protocol.ModelInvocationFailed)), Required: []string{"endedAt"}},
 		{When: whenEquals("state", string(protocol.ModelInvocationUnknown)), Required: []string{"endedAt"}, Forbidden: []string{"firstOutputMs"}},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Attempt](), Rules: []ConditionalRule{
-		{When: whenEquals("state", string(protocol.AttemptReserved)), Forbidden: []string{"endedAt", "sentAt", "usage", "response", "problem", "pricing"}},
-		{When: whenEquals("state", string(protocol.AttemptSent)), Required: []string{"sentAt"}, Forbidden: []string{"endedAt"}},
-		{When: whenEquals("state", string(protocol.AttemptSucceeded)), Required: []string{"endedAt"}},
-		{When: whenEquals("state", string(protocol.AttemptFailed)), Required: []string{"endedAt"}},
-		{When: whenEquals("state", string(protocol.AttemptUnknown)), Required: []string{"endedAt"}},
-		{When: whenEquals("state", string(protocol.AttemptNotSent)), Required: []string{"endedAt"}, Forbidden: []string{"sentAt", "usage", "response", "pricing"}},
+		{When: whenEquals("state", string(protocol.ModelInvocationStarted)), Forbidden: []string{"endedAt", "usage", "response"}},
+		{When: whenEquals("state", string(protocol.ModelInvocationCompleted)), Required: []string{"endedAt"}},
+		{When: whenEquals("state", string(protocol.ModelInvocationFailed)), Required: []string{"endedAt"}},
+		{When: whenEquals("state", string(protocol.ModelInvocationUnknown)), Required: []string{"endedAt"}},
 	}})
 }
 
@@ -56,8 +54,6 @@ func registerTrajectoryValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListAttemptsRequest](), Constraints: []FieldConstraint{
 		{Field: "callId", Kind: ConstraintNonEmpty}, {Field: "callId", Kind: ConstraintIdentity}, {Field: "callId", Kind: ConstraintMaxLength, Limit: modelref.MaximumInvocationIDCharacters},
 	}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Attempt](), Constraints: []FieldConstraint{
-		{Field: "index", Kind: ConstraintPositive}, {Field: "firstOutputMs", Kind: ConstraintNonNegative}, {Field: "callId", Kind: ConstraintNonEmpty}, {Field: "id", Kind: ConstraintNonEmpty},
-	}})
+	nonEmpty[protocol.Attempt](s, "callId", "id")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Invocation](), Constraints: append(requiredResourceIdentity("runId"), FieldConstraint{Field: "firstOutputMs", Kind: ConstraintNonNegative}, FieldConstraint{Field: "id", Kind: ConstraintNonEmpty})})
 }

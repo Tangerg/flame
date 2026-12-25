@@ -49,7 +49,7 @@ func newInterruptReview(items []conversation.Interrupt) (*interruptReview, error
 	}
 	decisions := make(conversation.InterruptDecisions, len(items))
 	for index, item := range items {
-		decisions[index].Interrupt = conversation.CloneInterrupt(item)
+		decisions[index].Interrupt = item.Clone()
 	}
 	return reviewOf(decisions), nil
 }
@@ -80,10 +80,10 @@ func (i *interruptReview) Accept(answer conversation.Answer) error {
 	if !ok {
 		return errors.New("interrupt review has no current item")
 	}
-	if err := conversation.ValidateAnswer(decision.Interrupt, answer); err != nil {
+	if err := decision.Interrupt.Accept(answer); err != nil {
 		return err
 	}
-	i.decisions[i.current].Answer = conversation.CloneAnswer(answer)
+	i.decisions[i.current].Answer = answer.Clone()
 	i.current++
 	return nil
 }

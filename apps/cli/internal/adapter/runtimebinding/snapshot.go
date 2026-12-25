@@ -105,11 +105,8 @@ func (r *Connection) projectSessionSnapshot(ctx context.Context, view *protocol.
 		if req.SessionKey != key || current.Active == nil || req.RootRunID != current.Active.ID || req.RequiredCount != len(requests) {
 			return out, errViewAdvanced
 		}
-		if req.Answer.Allowed {
-			condition := current.Active.Actions.Respond.Condition
-			if condition == nil || req.Answer.Condition == nil || condition.Token != req.Answer.Condition.Token {
-				return out, errViewAdvanced
-			}
+		if req.Answer.Allowed() && req.Answer != current.Active.Actions.Respond {
+			return out, errViewAdvanced
 		}
 		byItem[req.ItemID] = req
 		if !slices.ContainsFunc(items, func(item protocol.Item) bool { return item.ID == req.ItemID }) {
@@ -137,7 +134,7 @@ func (r *Connection) projectSessionSnapshot(ctx context.Context, view *protocol.
 		if item.SessionKey != key {
 			return out, runtimeContractViolation("item %s belongs to another session history", item.ID)
 		}
-		block, err := r.projectItem(ctx, item, byItem[item.ID])
+		block, err := r.projectItem(ctx, item)
 		if err != nil {
 			return out, err
 		}
@@ -283,7 +280,7 @@ func (r *Connection) ObserveSession(ctx context.Context, id string) (conversatio
 			case event.PreviewEnd != nil:
 				update.PreviewEnd = event.PreviewEnd
 			case event.Reset != nil:
-				if event.Reset.CanReload {
+				if event.Reset.Reason == protocol.ResetHistoryChanged {
 					yield(update, conversation.ErrDisconnected)
 				} else {
 					yield(update, fmt.Errorf("%w: %s", conversation.ErrNotFound, event.Reset.Reason))

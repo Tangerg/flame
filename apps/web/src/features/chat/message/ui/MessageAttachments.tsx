@@ -101,11 +101,7 @@ function AttachedChip({ block }: { block: Exclude<AttachedBlock, { kind: "image"
     case "restricted":
       return (
         <Chip icon="alert">
-          {t(
-            block.reason === "unknown_tool"
-              ? "message.restricted.tool"
-              : "message.restricted.reference",
-          )}
+          {t(`message.restricted.${block.part}`)}
         </Chip>
       );
   }

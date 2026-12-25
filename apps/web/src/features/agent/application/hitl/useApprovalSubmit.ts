@@ -21,23 +21,15 @@ export function useApprovalSubmit(request: ApprovalRequest) {
   const [preview, setPreview] = useState<PreviewState>();
   const review = preview?.status === "ready" ? preview.review : undefined;
   const pending = preview?.status === "pending" ? preview : undefined;
-  const condition = request.answer.condition?.token;
+  const { condition } = request.answer;
   useEffect(() => () => pending?.controller.abort(), [pending]);
   const send = useCallback(
     (decision: ApprovalDecision, options?: ApprovalSubmitOptions) => {
-      if (
-        !available ||
-        pending ||
-        review ||
-        !condition ||
-        !request.options.allowed.includes(decision)
-      )
-        return;
-      const requestId = request.id;
+      if (!available || pending || review || !condition) return;
       const { editedArgs, rememberId } = options ?? {};
       if (editedArgs === undefined && rememberId === undefined) {
         setPreview(undefined);
-        submit({ requestId, decision });
+        submit({ decision });
         return;
       }
       const controller = new AbortController();
@@ -47,7 +39,7 @@ export function useApprovalSubmit(request: ApprovalRequest) {
           {
             sessionId: request.sessionId,
             historyId: request.historyId,
-            requestId,
+            requestId: request.id,
             condition,
             decision,
             ...(editedArgs !== undefined ? { arguments: editedArgs } : {}),
@@ -67,14 +59,8 @@ export function useApprovalSubmit(request: ApprovalRequest) {
     [available, pending, review, condition, request, submit, runtime],
   );
   const confirm = () => {
-    if (
-      !available ||
-      !review ||
-      review.conflicts.length ||
-      !request.options.allowed.includes(review.decision)
-    )
-      return;
-    submit({ decision: review.decision, requestId: request.id, preview: review.preview });
+    if (!available || !review || review.conflicts.length) return;
+    submit({ decision: review.decision, preview: review.preview });
   };
   const registerActions = useCallback(
     (actions: ApprovalActions) => approvalActions.register(request.id, actions),

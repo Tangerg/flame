@@ -168,10 +168,10 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !run.Run.Actions.Steer.Allowed {
+	if !run.Run.Actions.Steer.Allowed() {
 		t.Fatalf("active root cannot receive input: %+v", run)
 	}
-	request := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: run.Run.Actions.Steer.Condition.Token, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: steer}}}
+	request := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: run.Run.Actions.Steer.Condition, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: steer}}}
 	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, request, protocol.CommandOptions{IdempotencyKey: "steer-before-initial-call"}).Failure; failure != nil {
 		t.Fatal(failure)
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 
@@ -49,12 +50,12 @@ func SkillLibraryImplementations(governance *SkillGovernance, documents userSkil
 
 // requireChosen admits only the plugin that the user chose for Skills.
 func (l skillLibrary) requireChosen(ctx context.Context) error {
-	chosen, found, err := l.governance.selected(ctx)
+	chosen, err := l.governance.calls.role(ctx, l.governance.contract)
 	if err != nil {
 		return err
 	}
 	caller, managed := operation.ActorFrom(ctx)
-	if !found || !managed || caller.InstallationID() != chosen.InstallationID() {
+	if chosen.Availability != plugin.Available || !managed || caller.InstallationID() != chosen.Binding.InstallationID() {
 		return &frame.Refusal{Code: skillprovider.NotChosen, Message: "the user has not chosen this plugin for Skills"}
 	}
 	return nil

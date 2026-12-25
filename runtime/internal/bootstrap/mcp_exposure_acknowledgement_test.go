@@ -45,7 +45,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 	exposure := func(enabled bool) protocol.MCPExposure {
 		t.Helper()
 		result, err := host.api.query[*protocol.Page[protocol.MCPExposure]](t.Context(), "mcp.exposure", protocol.ListMCPExposureRequest{ServerID: serverID})
-		if err != nil || result == nil || len(result.Data) != 1 || result.Data[0].ServerID != serverID || result.Data[0].ToolID != serverTool.ID || result.Data[0].Enabled != enabled || result.Data[0].Effective != enabled {
+		if err != nil || result == nil || len(result.Data) != 1 || result.Data[0].ServerID != serverID || result.Data[0].ToolID != serverTool.ID || result.Data[0].Enabled != enabled || result.Data[0].Effective() != enabled {
 			t.Fatalf("tool exposure = %+v, %v, want enabled %v", result, err, enabled)
 		}
 		return result.Data[0]

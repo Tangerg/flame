@@ -83,7 +83,7 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[MCPServerDraft, *MCPServer]("mcp.create", frame.Command),
 	unaryRuntimeMethod[UpdateMCPServerRequest, *MCPServer]("mcp.update", frame.Command),
 	unaryRuntimeMethod[MCPServerTarget, *Removed]("mcp.delete", frame.Command),
-	unaryRuntimeMethod[TestMCPServerRequest, *Probe]("mcp.test", frame.Command),
+	unaryRuntimeMethod[TestMCPServerRequest, *MCPStatus]("mcp.test", frame.Command),
 	unaryRuntimeMethod[MCPServerTarget, *MCPServer]("mcp.reconnect", frame.Command),
 	unaryRuntimeMethod[ListMCPToolsRequest, *Page[MCPTool]]("mcp.tools", frame.Query),
 	unaryRuntimeMethod[ListMCPExposureRequest, *Page[MCPExposure]]("mcp.exposure", frame.Query),

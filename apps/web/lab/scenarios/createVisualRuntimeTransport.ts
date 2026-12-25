@@ -270,7 +270,8 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       ),
       current: {
         policy: visualMode(approval),
-        start: { allowed: session.activity === "idle" },
+        start:
+          session.activity === "idle" ? { condition: "visual-start" } : { reason: "session_busy" },
         unresolved: unresolvedEffects(snapshot.items),
       },
       preferences: { version: "visual-preference-" + id, favorite: session.favorite },

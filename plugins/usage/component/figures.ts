@@ -76,44 +76,25 @@ export function makeFormatters(locale: string) {
   };
 }
 
-/** Billed and estimated amounts belong to different attempts, so together they are what is known. */
-export function knownCost(bucket: UsageBucket) {
-  const amounts = new Map<string, number>();
-  for (const { currency, amount } of [...bucket.cost, ...bucket.estimated])
-    amounts.set(currency, (amounts.get(currency) ?? 0) + Number(amount));
-  return amounts;
-}
-
-export function costText(bucket: UsageBucket, fmt: Formatters) {
-  return [...knownCost(bucket)]
-    .map(([currency, amount]) => fmt.money(amount, currency))
-    .join(" + ");
+export function costText({ tokens: { cost } }: UsageBucket, fmt: Formatters) {
+  return cost ? fmt.money(Number(cost.amount), cost.currency) : "";
 }
 
 /** Undefined when no attempt reported it, which is not zero. */
-export function measured(
-  bucket: UsageBucket,
-  measure: Measure,
-  currency: string,
-) {
-  if (measure === "cost") return knownCost(bucket).get(currency);
-  const tokens = bucket.tokens[measure];
-  return tokens === undefined ? undefined : Number(tokens);
+export function measured({ tokens }: UsageBucket, measure: Measure) {
+  const value = measure === "cost" ? tokens.cost?.amount : tokens[measure];
+  return value === undefined ? undefined : Number(value);
 }
 
 /** Tokens count as known, not as the total, while an attempt has reported none. */
 export function tokenLabel(
   field: (typeof TOKENS)[number],
-  { missing, reported }: UsageCoverage,
+  { possible, reported }: UsageCoverage,
   t: Translate,
 ) {
   return t(
-    missing === 0 && reported > 0
+    reported > 0 && reported === possible
       ? `fact.tokens.${field}Tokens`
       : `fact.known.${field}Tokens`,
   );
-}
-
-export function costLabel(bucket: UsageBucket, t: Translate) {
-  return t(bucket.cost.length ? "fact.knownSubtotal" : "fact.estimatedCost");
 }

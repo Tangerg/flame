@@ -7,41 +7,41 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-// AbandonedToolCall is the end of a call that changed nothing before its Run
-// ended. The transcript and the model read the same reason.
-func AbandonedToolCall(ending run.Ending) tool.Failure {
-	abandoned := tool.Failure{Kind: tool.FailureCanceled}
-	switch ending := ending.(type) {
-	case run.Canceled:
-		abandoned.Detail = "tool call canceled before completion"
-		if ending.Detail != "" {
-			abandoned.Detail += ": " + ending.Detail
-		}
-	case run.TimedOut:
-		abandoned.Detail = "tool call did not complete before the run timed out"
-	case run.Failed:
-		abandoned.Detail = "tool call did not complete because the run failed"
-	case run.Lost:
-		abandoned.Detail = "tool call did not complete because the run was lost"
-	default:
-		abandoned.Detail = "tool call ended without a result before the run finished"
-	}
-	return abandoned
-}
-
-// UnansweredToolCall is the end of a started call that its Run left without a
+// unansweredToolCall is the end of a started call that its Run left without a
 // result. Only a Tool without effects is known to have changed nothing. A call
 // without a reason of its own was cut off by what ended its Run.
-func UnansweredToolCall(ending run.Ending, effect toolcontract.Effect, reason string) tool.Failure {
+func unansweredToolCall(ending run.Ending, effect toolcontract.Effect, reason string) tool.Failure {
 	if effect == toolcontract.EffectSafe {
-		return AbandonedToolCall(ending)
+		return tool.Failure{Kind: tool.FailureCanceled}
 	}
 	if lost, ok := ending.(run.Lost); ok && reason == "" {
 		reason = lost.Loss.Detail
 	}
-	unknown := tool.Failure{Kind: tool.FailureUnknown, Detail: "tool call may have taken effect, but its result is unknown"}
-	if reason != "" {
-		unknown.Detail += ": " + reason
+	return tool.Failure{Kind: tool.FailureUnknown, Detail: reason}
+}
+
+// unansweredReply tells the model how a call without a result ended.
+func unansweredReply(ending run.Ending, failure tool.Failure) string {
+	if failure.Kind == tool.FailureUnknown {
+		return withReason("tool call may have taken effect, but its result is unknown", failure.Detail)
 	}
-	return unknown
+	switch ending := ending.(type) {
+	case run.Canceled:
+		return withReason("tool call canceled before completion", ending.Detail)
+	case run.TimedOut:
+		return "tool call did not complete before the run timed out"
+	case run.Failed:
+		return "tool call did not complete because the run failed"
+	case run.Lost:
+		return "tool call did not complete because the run was lost"
+	default:
+		return "tool call ended without a result before the run finished"
+	}
+}
+
+func withReason(reply, reason string) string {
+	if reason == "" {
+		return reply
+	}
+	return reply + ": " + reason
 }

@@ -39,8 +39,9 @@ func registerSkillValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SkillProposal](), Constraints: append(required("id", "version", "name", "workspaceId", "instructions", "description"), digest)})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ReviewSkillRequest](), Constraints: append(required("proposalId", "workspaceId", "version"), digest)})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Publication](), Rules: []ConditionalRule{
-		{When: whenEquals("decision", string(protocol.PublicationRejected)), AllowedValues: []AllowedValueSet{{Field: "state", Values: []string{string(protocol.PublicationNotRequired)}}}, Forbidden: []string{"skill", "problem"}},
-		{When: whenEquals("decision", string(protocol.PublicationApproved)), AllowedValues: []AllowedValueSet{{Field: "state", Values: []string{string(protocol.PublicationPrepared), string(protocol.PublicationPublished), string(protocol.PublicationFailed), string(protocol.PublicationUnknown)}}}},
-		{When: whenEquals("state", string(protocol.PublicationFailed)), Required: []string{"problem"}, Forbidden: []string{"skill"}},
+		{When: whenEquals("decision", string(protocol.PublicationRejected)), AllowedValues: []AllowedValueSet{{Field: "state", Values: []string{string(protocol.PublicationNotRequired)}}}, Forbidden: []string{"problem"}},
+		{When: whenEquals("decision", string(protocol.PublicationApproved)), AllowedValues: []AllowedValueSet{{Field: "state", Values: []string{string(protocol.PublicationPublished), string(protocol.PublicationFailed)}}}},
+		{When: whenEquals("state", string(protocol.PublicationPublished)), Forbidden: []string{"problem"}},
+		{When: whenEquals("state", string(protocol.PublicationFailed)), Required: []string{"problem"}},
 	}})
 }

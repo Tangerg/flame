@@ -99,9 +99,6 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 	}()
 
 	assembly := composeConfig(settings, stores, buildID, deployment, preset)
-	if err := seedModelSettings(ctx, stores, settings); err != nil {
-		return assemblyConfig{}, config.Settings{}, err
-	}
 	pluginLog, err := openPluginLog(cfg.DataDirectory)
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err

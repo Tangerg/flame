@@ -144,7 +144,7 @@ func (p *interruptPrompts) shortcut() reviewShortcut {
 		// One approval dialog serves multiple items in a review.
 		return reviewShortcut{p.approvalDialog.Dialog, p.approval.ItemID, "approval"}
 	case p.questionnaire != nil && p.questionnaire.sheet != nil && !p.questionnaire.sheet.Open():
-		return reviewShortcut{p.questionnaire.sheet.Dialog, p.questionnaire.question.ItemID, "question"}
+		return reviewShortcut{p.questionnaire.sheet.Dialog, p.questionnaire.request.Target().ItemID, "question"}
 	default:
 		return reviewShortcut{}
 	}
@@ -176,7 +176,7 @@ func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
 
 func (p *interruptPrompts) requestLabel() string {
 	if p.questionnaire != nil {
-		if p.questionnaire.question.Plan != nil {
+		if _, ok := p.questionnaire.request.(conversation.PlanReview); ok {
 			return p.questionnaire.Title()
 		}
 		return statusLineText(p.questionnaire.Current().field.Prompt)
@@ -262,7 +262,7 @@ func (p *interruptPrompts) closeForm() {
 	}
 	if review := p.questionnaire; review != nil {
 		review.responses = review.collect()
-		p.review.questionnaires[review.question.ItemID] = review
+		p.review.questionnaires[review.request.Target().ItemID] = review
 		p.questionnaire = nil
 		review.dismissField()
 	}
@@ -313,13 +313,10 @@ func (p *interruptPrompts) prepareCurrentInterrupt() {
 		p.run.fail(errors.New("interrupt review has no current item"))
 		return
 	}
-	switch item := decision.Interrupt.(type) {
-	case conversation.Approval:
-		p.prepareApproval(item, decision.Answer)
-	case conversation.Question:
-		p.prepareQuestion(item, decision.Answer)
-	default:
-		p.run.fail(fmt.Errorf("%w: %T", conversation.ErrUnsupportedInterrupt, decision.Interrupt))
+	if approval, ok := decision.Interrupt.(conversation.Approval); ok {
+		p.prepareApproval(approval, decision.Answer)
+	} else {
+		p.prepareQuestion(decision.Interrupt, decision.Answer)
 	}
 }
 

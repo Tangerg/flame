@@ -13,8 +13,8 @@ export const zhTW: Record<string, string> = {
   "providers.group.unavailable": "無法使用",
   "providers.group.unavailable.reason": "已啟用的外掛不再提供它們。",
   "providers.incomplete": "設定未完成",
-  "providers.key.env": "金鑰來自環境變數",
-  "providers.key.managed": "受管理金鑰",
+  "providers.connection.launch": "來自 Flame 的設定",
+  "providers.connection.managed": "受管理金鑰",
   "providers.enable.named": "使用 {{provider}}",
   "providers.actions": "{{provider}} 的更多操作",
   "providers.connect": "連線",
@@ -23,7 +23,7 @@ export const zhTW: Record<string, string> = {
   "providers.disconnect": "移除連線",
   "providers.disconnect.named": "移除 {{provider}} 連線",
   "providers.disconnect.title": "移除 {{provider}} 連線？",
-  "providers.disconnect.stored":
+  "providers.disconnect.saved":
     "已儲存的連線資訊會被刪除，包括 API 金鑰。再次連線時需要重新填寫。",
   "providers.disconnect.managed": "這裡不再使用受管理金鑰，金鑰本身會保留。",
   "providers.disconnect.address": "已儲存的基礎 URL 會被刪除。",
@@ -38,10 +38,10 @@ export const zhTW: Record<string, string> = {
   "providers.test.unknown": "測試結果未知。",
   "providers.models.unread": "無法載入它的模型",
   "providers.form.apiKey": "API 金鑰",
-  "providers.form.apiKey.stored": "已儲存一個金鑰，留空則繼續使用。",
+  "providers.form.apiKey.saved": "已儲存一個金鑰，留空則繼續使用。",
   "providers.form.apiKey.managed": "正在使用受管理金鑰，留空則繼續使用。",
-  "providers.form.apiKey.env":
-    "正在使用環境變數中的金鑰。在這裡填寫後會改用新的金鑰。",
+  "providers.form.apiKey.launch":
+    "正在使用 Flame 設定中的金鑰。在這裡填寫後會改用新的金鑰。",
   "providers.form.apiKey.missing": "請填寫 API 金鑰。",
   "providers.form.apiKey.retargeted": "基礎 URL 變了，請重新填寫 API 金鑰。",
   "providers.form.apiKey.refused": "這個金鑰無法使用。請檢查金鑰和基礎 URL。",

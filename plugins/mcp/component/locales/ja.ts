@@ -95,10 +95,6 @@ export const ja: Record<string, string> = {
   "mcp.test.needsSaved":
     "保存済みの値は読み戻せないため、保存前にはテストできません。保存すると自動的に再接続します。",
   "mcp.connectionOk": "接続は正常です",
-  "mcp.testOutcome.timedOut":
-    "接続テストがタイムアウトしました。サーバーを確認して、もう一度お試しください。",
-  "mcp.testOutcome.failed":
-    "サーバーに接続できないか、有効なツール一覧が返されませんでした。設定を確認して再試行してください。",
   "mcp.delete.title": "「{{server}}」を削除しますか？",
   "mcp.delete.body":
     "このサーバーのツールも削除されます。後で再び追加できます。",
@@ -134,6 +130,8 @@ export const ja: Record<string, string> = {
     "サインインが完了しませんでした。もう一度お試しください。",
   "mcpStatus.mcp_dial_failed":
     "このサーバーに接続できません — コマンドか URL を確認して再試行してください。",
+  "mcpStatus.mcp_timed_out":
+    "このサーバーは時間内に接続してツール一覧を返しませんでした。サーバーを確認するか、接続タイムアウトを長くしてください。",
   "mcpStatus.mcp_tool_discovery_failed":
     "接続しましたが、このサーバーは使用可能なツール一覧を返しませんでした。サーバーを確認して再試行してください。",
   "mcpStatus.mcp_configuration_failed":

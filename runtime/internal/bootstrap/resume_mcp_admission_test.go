@@ -55,7 +55,7 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	requireDeferred := func(phase string) {
 		t.Helper()
 		refused := r.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)
-		if !errors.Is(refused.Failure, protocol.ErrUnavailable) || refused.Failure.Problem().Recovery != protocol.RecoverWait {
+		if !errors.Is(refused.Failure, protocol.ErrServerUnavailable) || refused.Failure.Problem().Recovery != protocol.RecoverWait {
 			state, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, run.RunID))
 			t.Fatalf("%s: Resume = %v (%v), want a temporary refusal; Run = %+v, %v", phase, refused.Failure, errors.Unwrap(refused.Failure), state, err)
 		}

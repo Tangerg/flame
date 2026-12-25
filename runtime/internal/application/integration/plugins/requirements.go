@@ -92,6 +92,20 @@ func readRequirementCatalog(ctx context.Context, store Store, selections Selecti
 	return catalog, nil
 }
 
+// providers are the implementations that a backend starts with. A requirement
+// that is not optional needs one.
+func (c requirementCatalog) providers(required plugin.Requirement) ([]ContributionBinding, error) {
+	candidates, err := c.candidates(required)
+	if err != nil || len(candidates) != 0 || required.Optional {
+		return candidates, err
+	}
+	contract, err := plugincontract.ParseCapability(required.Contract.Bytes())
+	if err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("%w: %w", ErrDependencyMissing, plugin.Unselected.Require(contract.Config().Reference))
+}
+
 func (c requirementCatalog) candidates(required plugin.Requirement) ([]ContributionBinding, error) {
 	contract, err := plugincontract.ParseCapability(required.Contract.Bytes())
 	if err != nil {

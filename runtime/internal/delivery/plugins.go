@@ -85,7 +85,7 @@ func registerPlugins(r *Registry) {
 }
 
 func (r *Registry) registerExtension(name Name, goName string, delivery plugins.Delivery) {
-	meta := MethodMeta{Name: name, GoName: goName, CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged, protocol.ErrBindingStale, protocol.ErrTargetInvalid, protocol.ErrOperationUnknown, protocol.ErrContractInvalid, protocol.ErrPluginRefused, protocol.ErrPluginUnavailable, protocol.ErrResultUnavailable, protocol.ErrNotFound},
+	meta := MethodMeta{Name: name, GoName: goName, CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged, protocol.ErrBindingStale, protocol.ErrTargetInvalid, protocol.ErrOperationUnknown, protocol.ErrContractInvalid, protocol.ErrPluginRefused, protocol.ErrResultUnavailable, protocol.ErrNotFound},
 		Operation: OperationExtension, Idempotency: idempotencyOwnerPlugin, Pagination: paginationNone,
 		Params: reflect.TypeFor[protocol.CallPluginRequest](), Kind: kindUnary, Result: reflect.TypeFor[*protocol.PluginOutput]()}
 	if delivery == plugins.Streaming {

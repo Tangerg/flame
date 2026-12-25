@@ -12,6 +12,7 @@ import (
 
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -67,7 +68,10 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		testsupport.Must(transcript.RestoreItem(transcript.ItemSnapshot{
 			Identity: transcript.ItemIdentity{ItemID: spawnID, SessionID: root.SessionID(), RunID: root.ID(), OccurredAt: at},
 			Status:   transcript.ItemIncomplete,
-			Body:     transcript.ToolCallBody{Invocation: transcript.ToolInvocation{Name: "delegate_task"}, FinishedAt: at, ExecutionDuration: new(time.Duration)},
+			Body: transcript.ToolCallBody{
+				Invocation: transcript.ToolInvocation{Name: "delegate_task"}, FinishedAt: at, ExecutionDuration: new(time.Duration),
+				Failure: &tool.Failure{Kind: tool.FailureChildRunCanceled},
+			},
 		})),
 		testsupport.Must(transcript.NewAgentMessage(childItemID, transcript.MessageFinalAnswer, []transcript.ContentBlock{{Kind: transcript.TextContent, Text: "child evidence"}})),
 	} {

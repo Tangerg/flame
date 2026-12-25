@@ -40,14 +40,21 @@ const (
 	ToolInvocationStarted    ToolInvocationState = "started"
 	ToolInvocationCompleted  ToolInvocationState = "completed"
 	ToolInvocationIncomplete ToolInvocationState = "incomplete"
+	// The call was answered without running its Tool.
+	ToolInvocationRefused ToolInvocationState = "refused"
 )
 
 func (t ToolInvocationState) Valid() bool {
-	return t == ToolInvocationStarted || t == ToolInvocationCompleted || t == ToolInvocationIncomplete
+	return t == ToolInvocationStarted || t == ToolInvocationIncomplete || t.Answered()
 }
 
 func (t ToolInvocationState) Settled() bool {
-	return t == ToolInvocationCompleted || t == ToolInvocationIncomplete
+	return t == ToolInvocationIncomplete || t.Answered()
+}
+
+// Answered reports that the call has a result.
+func (t ToolInvocationState) Answered() bool {
+	return t == ToolInvocationCompleted || t == ToolInvocationRefused
 }
 
 func (t ToolInvocationState) String() string {
@@ -77,8 +84,8 @@ type ToolAttempt struct {
 }
 
 func (t ToolInvocationCommit) Validate() error {
-	if (t.State == ToolInvocationCompleted) != (t.Publication != nil) {
-		return errors.New("runs: only a completed Tool invocation carries its exact result")
+	if t.State.Answered() != (t.Publication != nil) {
+		return errors.New("runs: only an answered Tool invocation carries its exact result")
 	}
 	if t.Publication != nil {
 		if !t.Publication.Digest.Valid() {
@@ -117,6 +124,12 @@ func (t ToolAttempt) Validate() error {
 	}
 	if !t.State.Valid() {
 		return fmt.Errorf("runs: Tool invocation has unknown state %q", t.State)
+	}
+	if t.State == ToolInvocationRefused {
+		if !t.StartedAt.IsZero() || t.FinishedAt.IsZero() {
+			return errors.New("runs: refused Tool invocation has only a finish time")
+		}
+		return nil
 	}
 	return validateAttemptTiming("Tool invocation", t.State.Settled(), t.StartedAt, t.FinishedAt)
 }
@@ -431,6 +444,10 @@ func validateToolInvocationItem(invocation ToolInvocationCommit, item transcript
 			}
 		default:
 			return fmt.Errorf("runs: completed Tool invocation %q Item is not terminal", invocation.CallID)
+		}
+	case ToolInvocationRefused:
+		if item.Status() != transcript.ItemIncomplete {
+			return fmt.Errorf("runs: refused Tool invocation %q Item did not fail", invocation.CallID)
 		}
 	case ToolInvocationIncomplete:
 		if item.Status() != transcript.ItemIncomplete && item.Status() != transcript.ItemRunning {

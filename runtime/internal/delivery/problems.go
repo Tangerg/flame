@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -32,9 +33,11 @@ func projectError(err error) protocol.Failure {
 	return protocol.ProjectError(dependencyError(err))
 }
 
-// A dependency's availability can affect any operation. Only plugin APIs
-// expose the installation and release decisions behind that dependency.
+// Any operation can need a plugin or an MCP server that cannot serve now.
 func dependencyError(err error) error {
+	if disconnected, known := errors.AsType[*mcpserver.NotConnectedError](err); known {
+		return protocol.NewFailure(protocol.ErrServerUnavailable, disconnected.Server.String()+" is not connected", err)
+	}
 	switch {
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
@@ -42,9 +45,18 @@ func dependencyError(err error) error {
 		return protocol.ErrOperationLimited
 	case errors.Is(err, plugin.ErrStale):
 		return protocol.ErrConditionStale
-	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrInUse):
-		return protocol.NewFailure(protocol.ErrUnavailable, "a required provider is unavailable", err)
+	case errors.Is(err, plugin.ErrUnavailable):
+		return missingPlugin(protocol.ErrPluginUnavailable, err)
 	default:
 		return err
 	}
+}
+
+// missingPlugin says which plugin is in the way, if its error knows.
+func missingPlugin(kind protocol.ProblemKind, err error) protocol.Failure {
+	var reason string
+	if unavailable, known := errors.AsType[*plugin.UnavailableError](err); known {
+		reason = unavailable.Reason()
+	}
+	return protocol.NewFailure(kind, reason, err)
 }

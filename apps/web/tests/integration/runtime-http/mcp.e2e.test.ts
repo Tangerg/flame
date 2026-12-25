@@ -225,7 +225,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     const sent = async () => {
       received.length = 0;
       const target = await readMCPServerTarget(client, name);
-      await expect(client.mcp.test(target)).resolves.toMatchObject({ state: "reachable" });
+      await expect(client.mcp.test(target)).resolves.toMatchObject({ state: "ready" });
       const {
         authorization,
         "x-first": first,
@@ -332,7 +332,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       await expect(settings.save(context, replacement)).resolves.toBe(true);
       const saved = await readServer();
       if (saved.connection.transport !== "stdio") throw new Error("lost stdio transport");
-      expect(saved.connection.args).toBeUndefined();
+      expect(saved.connection).not.toHaveProperty("args");
       expect(JSON.stringify(saved)).not.toContain("with spaces");
       expect(JSON.stringify(saved)).not.toContain("new value");
       expect(Object.keys(saved.connection.env ?? {}).sort()).toEqual([
@@ -340,8 +340,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         "NEW_NAME",
         "SPACE_NAME",
       ]);
-      await expect(client.mcp.test(directoryTarget(saved))).resolves.toMatchObject({
-        state: "reachable",
+      await expect(client.mcp.test(directoryTarget(saved))).resolves.toEqual({
+        state: "ready",
+        toolCount: 1,
       });
       expect(JSON.parse(await readFile(evidence, "utf8"))).toEqual({
         args: values,
@@ -356,7 +357,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const updated = await readServer();
       expect(updated.connection).not.toHaveProperty("env");
       await expect(client.mcp.test(directoryTarget(updated))).resolves.toMatchObject({
-        state: "reachable",
+        state: "ready",
       });
       expect(JSON.parse(await readFile(evidence, "utf8"))).toEqual({ args: values });
     } finally {
@@ -497,7 +498,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const drafts = imported.map((entry) => entry.draft({ executable }));
       for (const draft of drafts) {
         await expect(fixture.client.mcp.test({ draft })).resolves.toMatchObject({
-          state: "reachable",
+          state: "ready",
         });
       }
       expect(requests).toContain("initialize");
@@ -650,7 +651,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         await within(probe, "the fresh MCP Add draft probe");
         expect(settings.getSnapshot().feedback.get(key)).toEqual({
           kind: "tested",
-          outcome: "reachable",
+          status: { state: "ready", toolCount: 0 },
         });
       } finally {
         release.resolve();
@@ -671,8 +672,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       name: server,
     };
 
-    await expect(fixture.client.mcp.test({ draft: candidate })).resolves.toMatchObject({
-      state: "reachable",
+    await expect(fixture.client.mcp.test({ draft: candidate })).resolves.toEqual({
+      state: "ready",
+      toolCount: 1,
     });
 
     const connection = await watchCatalog(fixture.client, { topics: [{ name: "mcp" }] });
@@ -761,7 +763,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     });
     const disable = { serverId, toolId: ping.id, version: ping.exposure.version, enabled: false };
     const hidden = await fixture.client.mcp.setExposure(disable);
-    expect(hidden).toMatchObject({ serverId, toolId: ping.id, enabled: false, effective: false });
+    expect(hidden).toMatchObject({ serverId, toolId: ping.id, enabled: false, available: true });
     await expect(fixture.client.mcp.exposure({ serverId })).resolves.toEqual({ items: [hidden] });
     await expect(
       fixture.client.mcp.setExposure({ ...disable, version: hidden.version }),
@@ -774,7 +776,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       version: hidden.version,
       enabled: true,
     });
-    expect(visible).toMatchObject({ enabled: true, effective: true });
+    expect(visible).toMatchObject({ enabled: true, available: true });
     await expect(fixture.client.mcp.exposure({ serverId })).resolves.toEqual({ items: [visible] });
     const allTools = await fixture.client.mcp.tools().autoPagingToArray();
     expect(allTools.filter((entry) => entry.serverId === serverId)).toMatchObject([

@@ -39,8 +39,6 @@ func (s *Handler) commitFeedback(ctx context.Context, in protocol.FeedbackReques
 	switch {
 	case errors.Is(err, annotation.ErrConflict), errors.Is(err, plugin.ErrStale):
 		return protocol.ErrSourceChanged
-	case errors.Is(err, plugin.ErrUnavailable):
-		return protocol.ErrWorkflowUnavailable
 	default:
 		return providerFailure(err, protocol.ErrPluginRefused)
 	}
@@ -137,7 +135,7 @@ func (s *Handler) feedbackCommand(ctx context.Context, in protocol.FeedbackReque
 		}
 		component = new(annotationSource(*actor.Source))
 	default:
-		return zero, protocol.ErrWorkflowUnavailable
+		return zero, protocol.ErrAudienceForbidden
 	}
 	return feedback.Command{Subject: annotation.Subject{SessionID: row.SessionID(), RunID: row.RunID(), ItemID: row.ID(), HistoryID: row.HistoryID, Digest: item.EvidenceDigest}, Component: component, Source: source, Payload: payload, Position: position, SupersedesID: in.SupersedesID}, nil
 }

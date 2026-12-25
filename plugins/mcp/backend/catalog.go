@@ -19,8 +19,8 @@ import (
 var entriesSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS entries(
  name TEXT PRIMARY KEY, revision TEXT NOT NULL, grant TEXT NOT NULL,
  enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), description TEXT NOT NULL,
- handshake_seconds INTEGER NOT NULL CHECK(handshake_seconds BETWEEN 0 AND %d)
-)`, duration.MaxSeconds)
+ handshake_ms INTEGER NOT NULL CHECK(handshake_ms BETWEEN 1 AND %d)
+)`, duration.MaxMilliseconds)
 
 const attemptsSchema = `CREATE TABLE IF NOT EXISTS attempts(
  id TEXT PRIMARY KEY, name TEXT NOT NULL, epoch TEXT NOT NULL,
@@ -38,14 +38,14 @@ type catalog struct {
 func (c catalog) list(ctx context.Context, selector wire.Selector) (wire.Directory, error) {
 	directory := wire.Directory{Entries: []wire.Entry{}}
 	err := c.db.Read(ctx, func(reader framesqlite.Reader) error {
-		rows, err := reader.QueryContext(ctx, `SELECT name,revision,grant,enabled,description,handshake_seconds FROM entries WHERE ?='' OR name=? ORDER BY name`, selector.Name, selector.Name)
+		rows, err := reader.QueryContext(ctx, `SELECT name,revision,grant,enabled,description,handshake_ms FROM entries WHERE ?='' OR name=? ORDER BY name`, selector.Name, selector.Name)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var entry wire.Entry
-			if err := rows.Scan(&entry.Name, &entry.Revision, &entry.LaunchGrant, &entry.Enabled, &entry.Description, &entry.HandshakeSeconds); err != nil {
+			if err := rows.Scan(&entry.Name, &entry.Revision, &entry.LaunchGrant, &entry.Enabled, &entry.Description, &entry.HandshakeMS); err != nil {
 				return err
 			}
 			directory.Entries = append(directory.Entries, entry)
@@ -83,7 +83,7 @@ func (c catalog) prepareChange(ctx context.Context, change wire.Change) (plugins
 	settings := *change.Replacement
 	revision = rand.Text()
 	return pluginstorage.NewCommandPlan(wire.Saved(revision), func(ctx context.Context) error {
-		if _, err := c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO entries VALUES(?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET revision=excluded.revision,grant=excluded.grant, enabled=excluded.enabled, description=excluded.description, handshake_seconds=excluded.handshake_seconds`, change.Name, revision, settings.LaunchGrant, settings.Enabled, settings.Description, settings.HandshakeSeconds); err != nil {
+		if _, err := c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO entries VALUES(?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET revision=excluded.revision,grant=excluded.grant, enabled=excluded.enabled, description=excluded.description, handshake_ms=excluded.handshake_ms`, change.Name, revision, settings.LaunchGrant, settings.Enabled, settings.Description, settings.HandshakeMS); err != nil {
 			return err
 		}
 		if !settings.Enabled || grant != settings.LaunchGrant {

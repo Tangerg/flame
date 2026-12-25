@@ -5,9 +5,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/duration"
-
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/scope/jsonschema"
 )
 
 const (
@@ -40,17 +38,6 @@ const (
 const AttemptRetentionSeconds = 600
 const AuthorizationLifetime = 5 * time.Minute
 
-// Zero leaves the handshake bounded only by its caller.
-type HandshakeSeconds int64
-
-func (s HandshakeSeconds) Valid() bool { return s >= 0 && int64(s) <= duration.MaxSeconds }
-
-func (s HandshakeSeconds) Duration() time.Duration { return time.Duration(s) * time.Second }
-
-func (HandshakeSeconds) JSONSchemaConstraints() jsonschema.Constraints {
-	return jsonschema.Constraints{Minimum: new(0.0), Maximum: new(float64(duration.MaxSeconds))}
-}
-
 type Entry struct {
 	Name     string `json:"name"`
 	Revision string `json:"revision"`
@@ -58,10 +45,10 @@ type Entry struct {
 }
 
 type Settings struct {
-	LaunchGrant      string           `json:"launchGrant"`
-	Enabled          bool             `json:"enabled"`
-	Description      string           `json:"description"`
-	HandshakeSeconds HandshakeSeconds `json:"handshakeSeconds"`
+	LaunchGrant string                        `json:"launchGrant"`
+	Enabled     bool                          `json:"enabled"`
+	Description string                        `json:"description"`
+	HandshakeMS duration.PositiveMilliseconds `json:"handshakeMs"`
 }
 
 type Selector struct {
@@ -85,7 +72,7 @@ func (c Change) Valid() bool {
 	if e == nil {
 		return c.Expected != ""
 	}
-	return e.LaunchGrant != "" && e.HandshakeSeconds.Valid()
+	return e.LaunchGrant != "" && e.HandshakeMS.Valid()
 }
 
 type StartDecision string

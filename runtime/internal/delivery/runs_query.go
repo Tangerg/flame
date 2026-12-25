@@ -64,20 +64,9 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 }
 
 func presentRunUsage(metrics run.Metrics) protocol.TokenUsage {
-	out := protocol.TokenUsage{Completeness: protocol.UsageUnknown}
-	if usage, reported := metrics.Usage(); reported {
-		total := usage.Total()
-		completeness := protocol.UsageComplete
-		if metrics.Partial() {
-			completeness = protocol.UsagePartial
-		}
-		out = presentTokenUsage(total.Tokens, completeness)
-		if nano, known := total.Cost.NanoUSD(); known {
-			out.Cost = new(presentUSD(nano))
-		}
-	}
-
-	return out
+	usage, reported := metrics.Usage()
+	total := usage.Total()
+	return presentTokenUsage(total.Tokens, total.Cost, usageCompleteness(reported, metrics.Partial()))
 }
 
 func (s *Handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {

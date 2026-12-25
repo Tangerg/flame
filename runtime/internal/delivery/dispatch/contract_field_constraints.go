@@ -20,7 +20,6 @@ const (
 	ConstraintNonNegative   ConstraintKind = "nonNegative"
 	ConstraintNonEmptyItems ConstraintKind = "nonEmptyItems"
 	ConstraintUniqueItems   ConstraintKind = "uniqueItems"
-	ConstraintMinItems      ConstraintKind = "minItems"
 	ConstraintMaxItems      ConstraintKind = "maxItems"
 	ConstraintMaxLength     ConstraintKind = "maxLength"
 	ConstraintMaxItemLength ConstraintKind = "maxItemLength"
@@ -72,7 +71,6 @@ var constraintRules = map[ConstraintKind]struct {
 	ConstraintPatternItems:  {patternArgument, stringItemsCarrier},
 	ConstraintNonEmptyItems: {noArgument, arrayCarrier},
 	ConstraintUniqueItems:   {noArgument, arrayCarrier},
-	ConstraintMinItems:      {limitArgument, arrayCarrier},
 	ConstraintMaxItems:      {limitArgument, arrayCarrier},
 	ConstraintPositive:      {noArgument, numberCarrier},
 	ConstraintMaximum:       {limitArgument, numberCarrier},
@@ -129,7 +127,7 @@ type FieldConstraint struct {
 
 func (f FieldConstraint) String() string {
 	switch f.Kind {
-	case ConstraintMinItems, ConstraintMaxItems, ConstraintMaxLength, ConstraintMaxItemLength, ConstraintMaximum:
+	case ConstraintMaxItems, ConstraintMaxLength, ConstraintMaxItemLength, ConstraintMaximum:
 		return fmt.Sprintf("%s(%d)", f.Kind, f.Limit)
 	case ConstraintPattern, ConstraintPatternItems:
 		return fmt.Sprintf("%s(%s)", f.Kind, strconv.Quote(f.Value))

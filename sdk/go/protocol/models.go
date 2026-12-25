@@ -25,27 +25,23 @@ type ListModelsRequest struct {
 	Search     string `json:"search,omitempty"`
 }
 type ModelInfo struct {
-	Provider          string            `json:"provider"`
-	Model             string            `json:"model"`
-	Name              string            `json:"name"`
-	Enabled           bool              `json:"enabled"`
-	Default           bool              `json:"default"`
-	Deprecated        bool              `json:"deprecated"`
-	KnowledgeCutoff   string            `json:"knowledgeCutoff,omitempty"`
-	Capabilities      ModelCapabilities `json:"capabilities"`
-	Limits            TokenLimits       `json:"limits"`
-	Pricing           []PriceBand       `json:"pricing"`
-	Options           map[string]any    `json:"options"`
-	UnavailableReason string            `json:"unavailableReason,omitempty"`
+	Provider        string            `json:"provider"`
+	Model           string            `json:"model"`
+	Name            string            `json:"name"`
+	Enabled         bool              `json:"enabled"`
+	Default         bool              `json:"default"`
+	Deprecated      bool              `json:"deprecated"`
+	KnowledgeCutoff string            `json:"knowledgeCutoff,omitempty"`
+	Capabilities    ModelCapabilities `json:"capabilities"`
+	Limits          TokenLimits       `json:"limits"`
+	Pricing         []PriceBand       `json:"pricing"`
 }
 
 // The three token maxima are independent bounds.
 type TokenLimits struct {
-	Context        string   `json:"context,omitempty"`
-	MaxInput       string   `json:"maxInput,omitempty"`
-	MaxOutput      string   `json:"maxOutput,omitempty"`
-	TemperatureMin *float64 `json:"temperatureMin,omitzero"`
-	TemperatureMax *float64 `json:"temperatureMax,omitzero"`
+	Context   string `json:"context,omitempty"`
+	MaxInput  string `json:"maxInput,omitempty"`
+	MaxOutput string `json:"maxOutput,omitempty"`
 }
 
 //flame:enum

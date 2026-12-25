@@ -23,12 +23,10 @@ var (
 	ErrLocaleMissing   = errors.New("plugin: locale missing")
 	ErrAssetForbidden  = errors.New("plugin: resource does not belong to component")
 	ErrInvalid         = errors.New("plugin: invalid installation")
-	ErrDisabled        = errors.New("plugin: installation is disabled")
 	ErrVersionConflict = errors.New("plugin: installation version changed")
 	ErrStale           = errors.New("plugin: stale release")
 	ErrInUse           = errors.New("plugin: release is in use")
 	ErrNotFound        = errors.New("plugin: installation not found")
-	ErrUnavailable     = errors.New("plugin: release is unavailable")
 )
 
 type Record struct {

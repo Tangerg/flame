@@ -30,8 +30,8 @@ const (
 )
 
 type mcpFormResult struct {
-	probe     protocol.ProbeState
-	probeName string
+	tested string
+	status protocol.MCPStatus
 }
 
 type mcpFormSubmission struct {
@@ -151,8 +151,8 @@ func (m *mcpFormFlow) prepare(service MCPManagement, policy mutation.ReplayPolic
 	server := "the MCP server " + candidate.Name
 	if m.mode == mcpFormProbe {
 		return newMCPFormMutation(wording{doing: "testing " + server, do: "test " + server}, policy, func(ctx context.Context, id authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
-			state, err := service.TestServer(ctx, id, candidate, mode)
-			return mcpFormResult{probe: state, probeName: candidate.Name}, err
+			status, err := service.TestServer(ctx, id, candidate, mode)
+			return mcpFormResult{tested: candidate.Name, status: status}, err
 		})
 	}
 	return newMCPFormMutation(wording{doing: "creating " + server, done: "created " + server, do: "create " + server}, policy,

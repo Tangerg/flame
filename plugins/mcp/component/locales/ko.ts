@@ -92,10 +92,6 @@ export const ko: Record<string, string> = {
   "mcp.test.needsSaved":
     "저장된 값은 다시 읽을 수 없어 저장하기 전에는 테스트할 수 없습니다. 저장하면 자동으로 다시 연결됩니다.",
   "mcp.connectionOk": "연결 정상",
-  "mcp.testOutcome.timedOut":
-    "연결 테스트 시간이 초과되었습니다. 서버를 확인한 뒤 다시 시도하세요.",
-  "mcp.testOutcome.failed":
-    "서버에 연결하지 못했거나 유효한 도구 목록을 받지 못했습니다. 설정을 확인한 뒤 다시 시도하세요.",
   "mcp.delete.title": "“{{server}}”을(를) 삭제할까요?",
   "mcp.delete.body":
     "이 서버의 도구도 함께 제거됩니다. 나중에 다시 추가할 수 있습니다.",
@@ -128,6 +124,8 @@ export const ko: Record<string, string> = {
     "로그인이 완료되지 않았습니다. 다시 시도하세요.",
   "mcpStatus.mcp_dial_failed":
     "이 서버에 연결할 수 없습니다 — 명령이나 URL을 확인하고 다시 시도하세요.",
+  "mcpStatus.mcp_timed_out":
+    "이 서버가 제한 시간 안에 연결하고 도구 목록을 보내지 않았습니다. 서버를 확인하거나 연결 제한 시간을 늘리세요.",
   "mcpStatus.mcp_tool_discovery_failed":
     "연결되었지만 이 서버가 사용 가능한 도구 목록을 반환하지 않았습니다. 서버를 확인하고 다시 시도하세요.",
   "mcpStatus.mcp_configuration_failed":

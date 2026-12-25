@@ -21,10 +21,7 @@ func (i *InteractionExecutor) admitRecovery(ctx context.Context, releases []plug
 	}); err != nil {
 		return restorationError(err)
 	}
-	if i.config.CallComposition.Pending(releases) {
-		return runs.ErrOriginalSourcePending
-	}
-	return nil
+	return restorationError(i.config.CallComposition.Pending(releases))
 }
 
 func lostWaiting(

@@ -24,7 +24,6 @@ export const zhTW: Record<string, string> = {
   "overview.summary_other":
     "{{calls}} 次模型嘗試 · {{reported}} 次有用量 · {{priced}} 次已計價",
   "totals.label": "已記錄用量合計",
-  "fact.knownSubtotal": "費用與估算",
   "fact.known.inputTokens": "已知輸入 token",
   "fact.tokens.inputTokens": "輸入 token",
   "fact.known.outputTokens": "已知輸出 token",
@@ -44,7 +43,7 @@ export const zhTW: Record<string, string> = {
   "fact.runs": "關聯執行",
   "accounting.title": "核算明細",
   "accounting.note":
-    "Token 合計僅包含已回報的用量。未知結果與未回報的用量可能增加消耗。已知價格小計僅包含已計價的嘗試；總費用需要每次嘗試都已計價。已刪除或從未記錄的呼叫無法重建。零 token 是已記錄的值。「未回報」表示價格無法取得，或沒有用量回報。",
+    "Token 合計僅包含已回報的用量。未知結果與未回報的用量可能增加消耗。估算費用僅包含已計價的嘗試。已刪除或從未記錄的呼叫無法重建。零 token 是已記錄的值。「未回報」表示價格無法取得，或沒有用量回報。",
   "empty.title": "此時間範圍內沒有保留的模型嘗試",
   "breakdown.title": "用量明細",
   "breakdown.group": "依來源記錄的用量",
@@ -55,7 +54,6 @@ export const zhTW: Record<string, string> = {
   "breakdown.empty.title": "沒有相符的資料列",
   "cost.notReported": "未回報",
   "fact.estimatedCost": "估算費用",
-  "fact.billedCost": "已計費金額",
   "fact.observedAt": "統計截至",
   "column.cost": "費用",
   "trend.label": "每日{{measure}}",

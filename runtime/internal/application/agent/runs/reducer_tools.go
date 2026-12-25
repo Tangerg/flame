@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -23,7 +24,8 @@ type openTool struct {
 	toolCallIndex     uint32
 	item              transcript.Item
 	attemptInvocation transcript.ToolInvocation
-	attemptStartedAt  time.Time
+	// Zero until the Tool runs.
+	attemptStartedAt time.Time
 }
 
 func (t *openTool) startedAs(start ToolCallStarted) bool {
@@ -62,7 +64,7 @@ func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvo
 		attempt.SessionID != r.cfg.Opened.SessionID() {
 		return fmt.Errorf("%w: restored Tool attempt %q differs from its durable Item", errExecutorContract, started.CallID)
 	}
-	ref, err := r.toolStart(started)
+	ref, err := r.openToolCall(started)
 	if err != nil {
 		return err
 	}
@@ -72,10 +74,11 @@ func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvo
 }
 
 func (r *reducer) startToolCall(started ToolCallStarted) (reduction, error) {
-	ref, err := r.toolStart(started)
+	ref, err := r.openToolCall(started)
 	if err != nil {
 		return reduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 	}
+	ref.attemptStartedAt = r.now()
 	out := r.durable()
 	commit := out.commit
 	commit.Items = []ItemWrite{{item: ref.item}}
@@ -106,7 +109,7 @@ func (r *reducer) takeTools() []*openTool {
 func (r *reducer) abandonTools(out *reduction, ending run.Ending, unknownCalls map[string]string) error {
 	for _, drained := range r.resume.remainingDrainedTools() {
 		item := r.resume.callItems[drained.CallID]
-		settlement, err := item.AbandonToolCall(AbandonedToolCall(ending), r.now())
+		settlement, err := item.AbandonToolCall(tool.Failure{Kind: tool.FailureCanceled}, r.now())
 		if err != nil {
 			return fmt.Errorf("abandon resumed tool call %q: %w", drained.CallID, err)
 		}
@@ -115,8 +118,8 @@ func (r *reducer) abandonTools(out *reduction, ending run.Ending, unknownCalls m
 	}
 	for _, ref := range r.takeTools() {
 		finishedAt := r.now()
-		failure := UnansweredToolCall(ending, ref.effect, unknownCalls[ref.callID])
-		settlement, err := ref.item.AbandonStartedToolCall(ref.attemptInvocation, failure, ref.attemptStartedAt, finishedAt)
+		failure := unansweredToolCall(ending, ref.effect, unknownCalls[ref.callID])
+		settlement, err := ref.item.FailToolCall(ref.attemptInvocation, nil, failure, ref.attemptStartedAt, finishedAt)
 		if err != nil {
 			return err
 		}
@@ -139,18 +142,19 @@ func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error
 	}
 
 	out := r.durable()
-	ref, open := r.tools[start.CallID]
-	if open {
+	state := ToolInvocationCompleted
+	ref, started := r.tools[start.CallID]
+	if started {
 		if !ref.startedAs(start) {
 			return reduction{}, errors.New("runs: result publication differs from its open call")
 		}
 	} else {
-		// Rejected calls can settle without a separate dispatch admission.
 		var err error
-		ref, err = r.toolStart(start)
+		ref, err = r.openToolCall(start)
 		if err != nil {
 			return reduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 		}
+		state = ToolInvocationRefused
 	}
 	finishedAt := r.now()
 	if err := r.completeTool(&out, ref, result.Presentation, finishedAt); err != nil {
@@ -158,7 +162,7 @@ func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error
 	}
 	delete(r.tools, ref.callID)
 	out.commit.ToolInvocations = []ToolInvocationCommit{{
-		ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), ToolInvocationCompleted, finishedAt),
+		ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), state, finishedAt),
 		Publication: &result.Publication,
 	}}
 	return out, nil

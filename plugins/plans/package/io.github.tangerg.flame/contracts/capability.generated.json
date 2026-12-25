@@ -100,61 +100,6 @@
         "type": "object"
       },
       "target": "installation"
-    },
-    {
-      "description": "Prepare the human review of one exact immutable plan.",
-      "input": {
-        "$defs": {
-          "Digest": {
-            "pattern": "^[0-9a-f]{64}$",
-            "type": "string"
-          },
-          "Step": {
-            "additionalProperties": false,
-            "properties": {
-              "description": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "description",
-              "status"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "digest": {
-            "$ref": "#/$defs/Digest"
-          },
-          "steps": {
-            "items": {
-              "$ref": "#/$defs/Step"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "steps",
-          "digest"
-        ],
-        "type": "object"
-      },
-      "kind": "query",
-      "name": "flame.plan-workflow/review.v1",
-      "output": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "string"
-      },
-      "target": "installation"
     }
   ],
   "protocol": "io.github.tangerg.flame/plugin/2",

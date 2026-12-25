@@ -54,7 +54,7 @@ func (s *Handler) itemWindow(ctx context.Context, count, bytes *int) (*itemWindo
 			if err != nil {
 				return false, err
 			}
-			item.Body = protocol.ItemBody{Type: protocol.BodyDeferred, Reason: "window_bytes", Content: ref}
+			item.Body = protocol.ItemBody{Type: protocol.BodyDeferred, Content: ref}
 			encoded, err = json.Marshal(item)
 			if err != nil {
 				return false, err

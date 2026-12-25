@@ -5,8 +5,8 @@ import {
   activityStatus,
   failedDelegations,
   summarizeActivity,
+  waveToolCalls,
 } from "@/features/agent/public/messagePresentation";
-import { waveStepCount, waveToolCalls } from "@/features/agent/public/messagePresentation";
 import { activityLine, AgentActivityDisclosure } from "@/ui/agent/index";
 import { ToolGroupRows, ToolStatusMarks } from "@/features/chat/public/tools/rendering";
 import { useT } from "@/lib/i18n/index";
@@ -43,14 +43,14 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
   }, [revealing]);
   const open = revealing || (expanded ?? showActivitySteps);
   const failed = open ? 0 : failedDelegations(tools);
-  const summary = summarizeActivity(t, tools) || t("agent.steps", { count: waveStepCount(units) });
+  const summary = summarizeActivity(t, tools);
 
   return (
     <AgentActivityDisclosure
       shell="line"
       contentInset="rows"
       contentClassName={stylex.props(activityLine.group).className}
-      icon={tools.length > 0 ? toolGroupIconFor(tools) : "brain"}
+      icon={toolGroupIconFor(tools)}
       label={summary}
       fullText={summary}
       trailing={

@@ -16,8 +16,8 @@ export const ko: Record<string, string> = {
   "providers.group.unavailable.reason":
     "활성 플러그인에서 더 이상 제공하지 않습니다.",
   "providers.incomplete": "설정 미완료",
-  "providers.key.env": "환경 변수의 키 사용",
-  "providers.key.managed": "관리형 키",
+  "providers.connection.launch": "Flame 설정에서 가져옴",
+  "providers.connection.managed": "관리형 키",
   "providers.enable.named": "{{provider}} 사용",
   "providers.actions": "{{provider}}에 대한 추가 작업",
   "providers.connect": "연결",
@@ -26,7 +26,7 @@ export const ko: Record<string, string> = {
   "providers.disconnect": "연결 제거",
   "providers.disconnect.named": "{{provider}} 연결 제거",
   "providers.disconnect.title": "{{provider}} 연결을 제거할까요?",
-  "providers.disconnect.stored":
+  "providers.disconnect.saved":
     "API 키를 포함해 저장된 연결 정보가 모두 삭제됩니다. 다시 연결하려면 키를 입력해야 합니다.",
   "providers.disconnect.managed":
     "여기서 관리형 키를 더 이상 사용하지 않습니다. 키 자체는 유지됩니다.",
@@ -44,12 +44,12 @@ export const ko: Record<string, string> = {
   "providers.test.unknown": "테스트 결과를 알 수 없습니다.",
   "providers.models.unread": "모델을 불러올 수 없습니다",
   "providers.form.apiKey": "API 키",
-  "providers.form.apiKey.stored":
+  "providers.form.apiKey.saved":
     "저장된 키가 있습니다. 비워 두면 그대로 사용합니다.",
   "providers.form.apiKey.managed":
     "관리형 키를 사용 중입니다. 비워 두면 그대로 사용합니다.",
-  "providers.form.apiKey.env":
-    "환경 변수의 키를 사용 중입니다. 여기에 입력하면 그 키를 대신 사용합니다.",
+  "providers.form.apiKey.launch":
+    "Flame 설정에 있는 키를 사용 중입니다. 여기에 입력하면 그 키를 대신 사용합니다.",
   "providers.form.apiKey.missing": "API 키를 입력하세요.",
   "providers.form.apiKey.retargeted":
     "기본 URL이 바뀌었습니다. API 키를 다시 입력하세요.",

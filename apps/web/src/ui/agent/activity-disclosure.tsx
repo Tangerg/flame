@@ -114,10 +114,6 @@ const styles = stylex.create({
     "--row-detail-ink": { default: color.foregroundFaint, ":hover": color.muted },
   },
   headerCurrent: { "--row-ink": color.foreground, "--row-detail-ink": color.muted },
-  headerPublishesDim: {
-    "--row-ink": { default: color.foregroundFaint, ":hover": color.muted },
-    "--row-detail-ink": color.foregroundFaint,
-  },
   // The name of what has a page carries the line, as the name of a file does.
   name: { color: "var(--row-ink)" },
   note: { flex: "1 1 0", minWidth: 0, color: color.foregroundFaint },
@@ -207,7 +203,6 @@ type AgentActivityDisclosureProps = Omit<ComponentPropsWithoutRef<"div">, "child
     onOpenChange: (open: boolean) => void;
     progress?: { value: number; label: string };
     tone?: ActivityTone;
-    ink?: "dim";
     shell: ActivityShell;
     summaryId?: string;
     children?: ReactNode;
@@ -230,7 +225,6 @@ export function AgentActivityDisclosure({
   onOpenChange,
   progress,
   tone = "default",
-  ink,
   shell,
   summaryId,
   children,
@@ -261,13 +255,7 @@ export function AgentActivityDisclosure({
     >
       <div
         data-slot="agent-activity-header"
-        className={clsx(
-          stylex.props(
-            reveal.host,
-            styles.header,
-            ink === "dim" ? styles.headerPublishesDim : styles.headerPublishes,
-          ).className,
-        )}
+        {...stylex.props(reveal.host, styles.header, styles.headerPublishes)}
       >
         <TriggerShell
           disclosable={disclosable}

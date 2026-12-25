@@ -23,11 +23,11 @@ func (c *CommandCalls) HookProvider(ctx context.Context) (adapterhooks.Provider,
 	if err != nil {
 		return nil, false, err
 	}
-	binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
-	if err != nil || !found {
+	resolved, err := c.role(ctx, contract)
+	if err != nil || resolved.Availability != plugin.Available {
 		return nil, false, err
 	}
-	return &chosenHooks{calls: c, binding: binding, captureID: uuid.NewString()}, true, nil
+	return &chosenHooks{calls: c, binding: resolved.Binding, captureID: uuid.NewString()}, true, nil
 }
 
 // chosenHooks keeps the release that a person chose when the event began, so the

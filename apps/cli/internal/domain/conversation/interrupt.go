@@ -7,22 +7,64 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
-var ErrUnsupportedInterrupt = errors.New("interrupt is unsupported")
+// Interrupt is a request that waits for the user.
+type Interrupt interface {
+	Target() ReviewTarget
+	// Heading names the request.
+	Heading() string
+	Validate() error
+	// Accept checks an answer to the request.
+	Accept(Answer) error
+	Clone() Interrupt
+	Equal(Interrupt) bool
+}
 
-func validateInterrupt(interrupt Interrupt) error {
-	switch item := interrupt.(type) {
-	case Approval:
-		return item.Validate()
-	case Question:
-		return item.Validate()
-	case nil:
-		return errors.New("interrupt is nil")
-	default:
-		return fmt.Errorf("%w: %T", ErrUnsupportedInterrupt, interrupt)
-	}
+// Answer closes the Interrupt of its kind.
+type Answer interface {
+	Clone() Answer
+	Equal(Answer) bool
+}
+
+type Approval struct {
+	ReviewTarget
+	Title         string                    `json:"title"`
+	Reasons       []string                  `json:"reasons"`
+	Tool          *ToolCall                 `json:"tool"`
+	Risk          protocol.RiskLevel        `json:"risk"`
+	EditablePaths []string                  `json:"editablePaths"`
+	Remember      []protocol.RememberChoice `json:"remember"`
+}
+
+type ApprovalAnswer struct {
+	Preview          *protocol.Preview          `json:"preview,omitzero"`
+	Decision         protocol.AnswerDecision    `json:"decision"`
+	Remember         protocol.ApprovalRuleScope `json:"remember"`
+	Reason           string                     `json:"reason"`
+	ArgumentOverride *ToolArgumentOverride      `json:"argumentOverride"`
+}
+
+// Question asks its Fields together.
+type Question struct {
+	ReviewTarget
+	Fields []question.Field `json:"fields"`
+}
+
+type QuestionAnswer struct {
+	Values []question.Value `json:"values"`
+}
+
+// PlanReview asks what becomes of a proposed plan.
+type PlanReview struct {
+	ReviewTarget
+	Plan protocol.Plan `json:"plan"`
+}
+
+type PlanAnswer struct {
+	Decision protocol.AnswerDecision `json:"decision"`
+	Reason   string                  `json:"reason,omitzero"`
 }
 
 func ValidateInterrupts(interrupts []Interrupt) error {
@@ -31,7 +73,7 @@ func ValidateInterrupts(interrupts []Interrupt) error {
 	}
 	seen := make(map[string]struct{}, len(interrupts))
 	for i, interrupt := range interrupts {
-		if err := validateInterrupt(interrupt); err != nil {
+		if err := interrupt.Validate(); err != nil {
 			return fmt.Errorf("interrupt %d: %w", i+1, err)
 		}
 		id := interrupt.Target().ItemID
@@ -43,14 +85,26 @@ func ValidateInterrupts(interrupts []Interrupt) error {
 	return nil
 }
 
+func CloneInterrupts(interrupts []Interrupt) []Interrupt {
+	out := make([]Interrupt, len(interrupts))
+	for i, interrupt := range interrupts {
+		out[i] = interrupt.Clone()
+	}
+	return out
+}
+
+func InterruptsEqual(left, right []Interrupt) bool {
+	return slices.EqualFunc(left, right, Interrupt.Equal)
+}
+
+func (t ReviewTarget) validate() error {
+	return errors.Join(protocol.ValidateRunID(t.RunID), protocol.ValidateItemID(t.ItemID))
+}
+
+func (a Approval) Heading() string { return a.Title }
+
 func (a Approval) Validate() error {
-	var problems []error
-	if err := protocol.ValidateRunID(a.RunID); err != nil {
-		problems = append(problems, err)
-	}
-	if err := protocol.ValidateItemID(a.ItemID); err != nil {
-		problems = append(problems, err)
-	}
+	problems := []error{a.ReviewTarget.validate()}
 	if strings.TrimSpace(a.Title) == "" {
 		problems = append(problems, errors.New("title is empty"))
 	}
@@ -73,90 +127,37 @@ func (a Approval) Validate() error {
 	return nil
 }
 
-func (a Approval) Clone() Approval {
+func (a Approval) Accept(answer Answer) error {
+	given, ok := answer.(ApprovalAnswer)
+	if !ok {
+		return errors.New("approval requires an approval answer")
+	}
+	if given.ArgumentOverride != nil && len(a.EditablePaths) == 0 {
+		return errors.New("this request does not permit changes")
+	}
+	if given.Remember != "" && !slices.ContainsFunc(a.Remember, func(choice protocol.RememberChoice) bool { return choice.Scope == given.Remember }) {
+		return errors.New("this request does not offer that rule scope")
+	}
+	return given.Validate()
+}
+
+func (a Approval) Clone() Interrupt {
 	a.Reasons = slices.Clone(a.Reasons)
 	a.EditablePaths = slices.Clone(a.EditablePaths)
 	a.Remember = slices.Clone(a.Remember)
 	if a.Tool != nil {
-		tool := a.Tool.Clone()
-		a.Tool = &tool
+		a.Tool = new(a.Tool.Clone())
 	}
 	return a
 }
 
-func (a Approval) Equal(other Approval) bool {
-	if a.ReviewTarget != other.ReviewTarget || a.Title != other.Title || !slices.Equal(a.Reasons, other.Reasons) || !slices.Equal(a.EditablePaths, other.EditablePaths) || !slices.EqualFunc(a.Remember, other.Remember, func(l, r protocol.RememberChoice) bool {
-		return l.ID == r.ID && l.RuleScope == r.RuleScope && l.RequiresExplicitConsent == r.RequiresExplicitConsent
-	}) ||
-		a.Risk != other.Risk || (a.Tool == nil) != (other.Tool == nil) {
-		return false
-	}
-	return a.Tool == nil || a.Tool.Equal(*other.Tool)
-}
-
-func (q Question) Validate() error {
-	var problems []error
-	if err := protocol.ValidateRunID(q.RunID); err != nil {
-		problems = append(problems, err)
-	}
-	if err := protocol.ValidateItemID(q.ItemID); err != nil {
-		problems = append(problems, err)
-	}
-	if strings.TrimSpace(q.Title) == "" {
-		problems = append(problems, errors.New("title is empty"))
-	}
-	if _, err := q.AnswerContract(); err != nil {
-		problems = append(problems, err)
-	}
-	if err := errors.Join(problems...); err != nil {
-		return fmt.Errorf("question: %w", err)
-	}
-	return nil
-}
-
-func (q Question) Clone() Question { return cloneQuestion(q) }
-
-func (q Question) Equal(other Question) bool {
-	return q.ReviewTarget == other.ReviewTarget && equalPlans(q.Plan, other.Plan) && q.Title == other.Title &&
-		slices.EqualFunc(q.Fields, other.Fields, QuestionField.Equal)
-}
-
-func (q QuestionField) Validate() error {
-	_, err := (Question{Fields: []QuestionField{q}}).AnswerContract()
-	return err
-}
-
-func (q QuestionField) Equal(other QuestionField) bool {
-	return q.ID == other.ID && q.Prompt == other.Prompt && q.Header == other.Header && q.Kind == other.Kind &&
-		q.AllowCustom == other.AllowCustom && slices.Equal(q.Options, other.Options)
-}
-
-func ValidateAnswer(interrupt Interrupt, answer Answer) error {
-	if err := validateInterrupt(interrupt); err != nil {
-		return err
-	}
-	switch item := interrupt.(type) {
-	case Approval:
-		provided, ok := answer.(ApprovalAnswer)
-		if !ok {
-			return errors.New("approval requires an approval answer")
-		}
-		if provided.ArgumentOverride != nil && len(item.EditablePaths) == 0 {
-			return errors.New("this request does not permit changes")
-		}
-		if provided.Remember != "" && !slices.ContainsFunc(item.Remember, func(choice protocol.RememberChoice) bool { return choice.Scope == provided.Remember }) {
-			return errors.New("this request does not offer that rule scope")
-		}
-		return provided.Validate()
-	case Question:
-		provided, ok := answer.(QuestionAnswer)
-		if !ok {
-			return errors.New("question requires a question answer")
-		}
-		return validateQuestionAnswer(item, provided)
-	default:
-		return fmt.Errorf("%w: %T", ErrUnsupportedInterrupt, interrupt)
-	}
+func (a Approval) Equal(interrupt Interrupt) bool {
+	other, ok := interrupt.(Approval)
+	return ok && a.ReviewTarget == other.ReviewTarget && a.Title == other.Title && a.Risk == other.Risk &&
+		slices.Equal(a.Reasons, other.Reasons) && slices.Equal(a.EditablePaths, other.EditablePaths) &&
+		slices.EqualFunc(a.Remember, other.Remember, func(l, r protocol.RememberChoice) bool {
+			return l.ID == r.ID && l.RuleScope == r.RuleScope && l.RequiresExplicitConsent == r.RequiresExplicitConsent
+		}) && equalOptionalValue(a.Tool, other.Tool)
 }
 
 func (a ApprovalAnswer) Validate() error {
@@ -174,151 +175,97 @@ func (a ApprovalAnswer) Validate() error {
 	return nil
 }
 
-func (q Question) AnswerContract() (questioncontract.Contract, error) {
-	if err := questioncontract.ValidateFieldCount(len(q.Fields)); err != nil {
-		return questioncontract.Contract{}, err
-	}
-	fields := make([]questioncontract.Field, len(q.Fields))
-	for index, field := range q.Fields {
-		var kind questioncontract.Kind
-		switch field.Kind {
-		case QuestionText:
-			kind = questioncontract.Text
-		case QuestionSingle, QuestionMulti:
-			kind = questioncontract.Choice
-		default:
-			return questioncontract.Contract{}, fmt.Errorf("unknown question kind %q", field.Kind)
-		}
-		labels := make([]string, len(field.Options))
-		for i, option := range field.Options {
-			labels[i] = option.Label
-		}
-		fields[index] = questioncontract.Field{Kind: kind, Options: labels, Multiple: field.Kind == QuestionMulti, AllowCustom: field.AllowCustom}
-	}
-	return questioncontract.New(fields)
+func (a ApprovalAnswer) Clone() Answer {
+	a.ArgumentOverride = a.ArgumentOverride.Clone()
+	return a
 }
 
-func validateQuestionAnswer(question Question, answer QuestionAnswer) error {
-	contract, err := question.AnswerContract()
-	if err != nil {
-		return err
-	}
-	if err := contract.Validate(answer.Values); err != nil {
-		return err
-	}
-	if question.Plan != nil {
-		if len(answer.Values) != 2 || len(answer.Values[0]) != 1 {
-			return errors.New("choose a plan decision")
-		}
-		var reason string
-		if len(answer.Values[1]) > 0 {
-			reason = strings.TrimSpace(answer.Values[1][0])
-		}
-		for _, option := range question.Fields[0].Options {
-			if option.Label != answer.Values[0][0] {
-				continue
-			}
-			switch protocol.AnswerDecision(option.ID) {
-			case protocol.DecisionRequestChanges:
-				if reason == "" {
-					return errors.New("describe the requested plan changes")
-				}
-			case protocol.DecisionApprovePlan:
-				if reason != "" {
-					return errors.New("approval cannot carry a rejection reason")
-				}
-			}
-		}
+func (a ApprovalAnswer) Equal(answer Answer) bool {
+	other, ok := answer.(ApprovalAnswer)
+	return ok && equalOptional(a.Preview, other.Preview) && a.Decision == other.Decision && a.Remember == other.Remember &&
+		a.Reason == other.Reason && a.ArgumentOverride.Equal(other.ArgumentOverride)
+}
+
+func (q Question) Heading() string { return "Question" }
+
+func (q Question) Validate() error {
+	if err := errors.Join(q.ReviewTarget.validate(), question.Validate(q.Fields)); err != nil {
+		return fmt.Errorf("question: %w", err)
 	}
 	return nil
 }
 
-func CloneInterrupt(interrupt Interrupt) Interrupt {
-	switch item := interrupt.(type) {
-	case Approval:
-		return item.Clone()
-	case Question:
-		return item.Clone()
+func (q Question) Accept(answer Answer) error {
+	given, ok := answer.(QuestionAnswer)
+	if !ok {
+		return errors.New("question requires a question answer")
+	}
+	return question.Accept(q.Fields, given.Values)
+}
+
+func (q Question) Clone() Interrupt {
+	q.Fields = question.CloneAll(q.Fields)
+	return q
+}
+
+func (q Question) Equal(interrupt Interrupt) bool {
+	other, ok := interrupt.(Question)
+	return ok && q.ReviewTarget == other.ReviewTarget && slices.EqualFunc(q.Fields, other.Fields, question.Field.Equal)
+}
+
+func (a QuestionAnswer) Clone() Answer {
+	return QuestionAnswer{Values: question.CloneAll(a.Values)}
+}
+
+func (a QuestionAnswer) Equal(answer Answer) bool {
+	other, ok := answer.(QuestionAnswer)
+	return ok && slices.EqualFunc(a.Values, other.Values, question.Value.Equal)
+}
+
+func (p PlanReview) Heading() string { return "Plan review" }
+
+func (p PlanReview) Validate() error {
+	if err := errors.Join(p.ReviewTarget.validate(), validatePlan(p.Plan)); err != nil {
+		return fmt.Errorf("plan review: %w", err)
+	}
+	return nil
+}
+
+func (p PlanReview) Accept(answer Answer) error {
+	given, ok := answer.(PlanAnswer)
+	if !ok {
+		return errors.New("plan review requires a plan answer")
+	}
+	return given.Validate()
+}
+
+func (p PlanReview) Clone() Interrupt {
+	p.Plan = *ClonePlan(&p.Plan)
+	return p
+}
+
+func (p PlanReview) Equal(interrupt Interrupt) bool {
+	other, ok := interrupt.(PlanReview)
+	return ok && p.ReviewTarget == other.ReviewTarget && equalPlans(&p.Plan, &other.Plan)
+}
+
+func (a PlanAnswer) Validate() error {
+	switch a.Decision {
+	case protocol.DecisionApprovePlan:
+		if a.Reason != "" {
+			return errors.New("an approved plan takes no reason")
+		}
+	case protocol.DecisionRequestChanges:
+		if a.Reason == "" {
+			return errors.New("describe the requested plan changes")
+		}
+	case protocol.DecisionRejectPlan:
 	default:
-		return nil
+		return errors.New("choose a plan decision")
 	}
+	return nil
 }
 
-func cloneQuestion(question Question) Question {
-	question.Plan = ClonePlan(question.Plan)
-	question.Fields = slices.Clone(question.Fields)
-	for i := range question.Fields {
-		question.Fields[i].Options = slices.Clone(question.Fields[i].Options)
-	}
-	return question
-}
+func (a PlanAnswer) Clone() Answer { return a }
 
-func cloneAnswers(values [][]string) [][]string {
-	if values == nil {
-		return nil
-	}
-	cloned := make([][]string, len(values))
-	for i, answers := range values {
-		cloned[i] = slices.Clone(answers)
-	}
-	return cloned
-}
-
-func equalAnswerValues(left, right [][]string) bool {
-	return slices.EqualFunc(left, right, func(left, right []string) bool {
-		return slices.Equal(left, right)
-	})
-}
-
-func CloneInterrupts(interrupts []Interrupt) []Interrupt {
-	out := make([]Interrupt, len(interrupts))
-	for i, interrupt := range interrupts {
-		out[i] = CloneInterrupt(interrupt)
-	}
-	return out
-}
-
-func CloneAnswer(answer Answer) Answer {
-	switch item := answer.(type) {
-	case ApprovalAnswer:
-		item.ArgumentOverride = item.ArgumentOverride.Clone()
-		return item
-	case QuestionAnswer:
-		cloned := item
-		cloned.Values = cloneAnswers(item.Values)
-		return cloned
-	default:
-		return nil
-	}
-}
-
-func answerEqual(left, right Answer) bool {
-	switch typed := left.(type) {
-	case ApprovalAnswer:
-		other, ok := right.(ApprovalAnswer)
-		return ok && equalOptional(typed.Preview, other.Preview) && typed.Decision == other.Decision && typed.Remember == other.Remember &&
-			typed.Reason == other.Reason && typed.ArgumentOverride.Equal(other.ArgumentOverride)
-	case QuestionAnswer:
-		other, ok := right.(QuestionAnswer)
-		return ok && equalAnswerValues(typed.Values, other.Values)
-	default:
-		return left == nil && right == nil
-	}
-}
-
-func InterruptsEqual(left, right []Interrupt) bool {
-	return slices.EqualFunc(left, right, interruptEqual)
-}
-
-func interruptEqual(left, right Interrupt) bool {
-	switch typed := left.(type) {
-	case Approval:
-		other, ok := right.(Approval)
-		return ok && typed.Equal(other)
-	case Question:
-		other, ok := right.(Question)
-		return ok && typed.Equal(other)
-	default:
-		return left == nil && right == nil
-	}
-}
+func (a PlanAnswer) Equal(answer Answer) bool { return a == answer }

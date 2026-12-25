@@ -31,7 +31,6 @@ const ITEM_GLYPHS: Record<ItemKind, IconGlyph> = {
   tool: Wrench,
   question: MessageQuestion,
   planReview: ListChecks,
-  notice: CircleInfo,
   compaction: Fold,
 };
 

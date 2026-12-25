@@ -89,9 +89,6 @@ export const zhTW: Record<string, string> = {
   "mcp.test.needsSaved":
     "儲存前無法測試：已儲存的值不會再讀出。儲存後會自動重新連線。",
   "mcp.connectionOk": "連線正常",
-  "mcp.testOutcome.timedOut": "連線測試逾時。請檢查伺服器後重試。",
-  "mcp.testOutcome.failed":
-    "伺服器未能連線，或未提供有效的工具清單。請檢查其設定後重試。",
   "mcp.delete.title": "刪除「{{server}}」？",
   "mcp.delete.body": "它的工具也會移除。之後可以重新新增。",
   "mcp.import": "從 JSON 匯入",
@@ -119,6 +116,8 @@ export const zhTW: Record<string, string> = {
   "mcpStatus.mcp_authorization_required": "這個伺服器需要先登入才能使用。",
   "mcpStatus.mcp_authorization_failed": "登入未完成，請重試。",
   "mcpStatus.mcp_dial_failed": "連不上這個伺服器——檢查命令或 URL 後重試。",
+  "mcpStatus.mcp_timed_out":
+    "這個伺服器沒有及時連線並回傳工具清單。請檢查伺服器，或延長連線逾時。",
   "mcpStatus.mcp_tool_discovery_failed":
     "已連線，但這個伺服器沒有回傳可用的工具清單。請檢查伺服器後重試。",
   "mcpStatus.mcp_configuration_failed":

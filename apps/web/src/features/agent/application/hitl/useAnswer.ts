@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
-import type { Answer, Request } from "@flame/runtime-client/wire";
+import type { Request } from "@flame/runtime-client/wire";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
+import type { AnswerContent } from "@/features/agent/domain/hitl";
 
 export function usePendingRequest(runId?: string) {
   const { view, answers } = useAgentDependencies();
@@ -10,7 +11,7 @@ export function usePendingRequest(runId?: string) {
       ? set.requests.find(
           (request) =>
             (!runId || request.runId === runId) &&
-            request.answer.allowed &&
+            request.answer.condition &&
             answers.state(set.sessionId, request.id) === "unsubmitted",
         )
       : undefined,
@@ -23,8 +24,8 @@ export function useAnswer(request?: Request) {
     request ? answers.state(request.sessionId, request.id) : "unsubmitted",
   );
   const submit = useCallback(
-    (answer: Answer) => request !== undefined && answers.stage(request, answer),
+    (content: AnswerContent) => request !== undefined && answers.stage(request, content),
     [answers, request],
   );
-  return { state, available: !!request?.answer.allowed && state === "unsubmitted", submit };
+  return { state, available: !!request?.answer.condition && state === "unsubmitted", submit };
 }

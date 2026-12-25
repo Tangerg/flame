@@ -57,11 +57,11 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	calls := r.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
 	ctx := t.Context()
-	selectedAuthor := func(t *testing.T, author func(context.Context) (plugin.BindingChoice, bool, error), want *installedFixture) plugin.BindingChoice {
+	selectedAuthor := func(t *testing.T, author func(context.Context) (plugin.BindingChoice, error), want *installedFixture) plugin.BindingChoice {
 		t.Helper()
-		choice, selected, err := author(ctx)
-		if err != nil || !selected || choice.Installation.String() != want.ID {
-			t.Fatalf("selected author = %+v, %t, %v", choice, selected, err)
+		choice, err := author(ctx)
+		if err != nil || choice.Installation.String() != want.ID {
+			t.Fatalf("selected author = %+v, %v", choice, err)
 		}
 		return choice
 	}
@@ -69,17 +69,13 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		first, chooseSecond := installWorkflowAuthors(t, r, "plans", planworkflow.Reference, "plan-workflow")
 		proposal := planworkflow.Proposal{Steps: []planworkflow.Step{{Description: "check originally proposed steps", Status: planworkflow.PlanStatusPending}}}
 		author := selectedAuthor(t, calls.PlanAuthor, first)
-		issued, err := calls.AuthorPlan(ctx, author, proposal)
-		if err != nil {
-			t.Fatal(err)
-		}
 		second := chooseSecond()
-		if _, err := calls.ReviewPlan(ctx, author, issued); err != nil {
+		if _, err := calls.AuthorPlan(ctx, author, proposal); err != nil {
 			t.Fatalf("selection change withdrew the still-admitted original: %v", err)
 		}
 		r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), "withdraw-original-plan")
-		if _, err := calls.ReviewPlan(ctx, author, issued); !errors.Is(err, plugin.ErrUnavailable) {
-			t.Fatalf("replacement reviewed original: %v", err)
+		if _, err := calls.AuthorPlan(ctx, author, proposal); !errors.Is(err, plugin.ErrUnavailable) {
+			t.Fatalf("replacement authored in the name of the original: %v", err)
 		}
 		if _, err := calls.AuthorPlan(ctx, selectedAuthor(t, calls.PlanAuthor, second), proposal); err != nil {
 			t.Fatalf("the selected provider could not author a new plan: %v", err)

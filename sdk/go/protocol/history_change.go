@@ -94,7 +94,6 @@ type DraftUnavailable string
 
 const (
 	DraftExpired   DraftUnavailable = "expired"
-	DraftRevoked   DraftUnavailable = "revoked"
 	DraftRemoved   DraftUnavailable = "removed"
 	DraftNoOpening DraftUnavailable = "noOpening"
 )

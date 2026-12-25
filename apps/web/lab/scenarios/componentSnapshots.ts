@@ -81,25 +81,21 @@ function usageBucket(
   missing = 0,
   unpriced = 0,
 ): UsageBucket {
+  const reported = calls - missing;
   return {
-    callCount: calls,
     tokens: {
-      ...(input !== undefined ? { input } : {}),
-      ...(output !== undefined ? { output } : {}),
-      completeness: missing === calls ? "unknown" : missing > 0 ? "partial" : "complete",
+      input,
+      output,
+      cost: price === undefined ? undefined : { currency: "USD", amount: price },
+      completeness: reported === 0 ? "unknown" : missing > 0 ? "partial" : "complete",
     },
-    estimated: price === undefined ? [] : [{ currency: "USD", amount: price }],
-    cost: [],
     coverage: {
       possible: calls,
-      reported: calls - missing,
-      missing,
-      estimated: calls - unpriced,
-      unpriced,
-      priced: 0,
-      settled: calls - missing,
+      settled: reported,
       failed: 0,
       unknown: missing,
+      reported,
+      priced: calls - unpriced,
     },
   };
 }
@@ -141,7 +137,7 @@ function savedUsage(id: string, since: string, observedAt: string, totals: Usage
       totals,
       items: [{ day: since.slice(0, 10), ...totals }],
       sessions: 1,
-      runs: totals.callCount,
+      runs: totals.coverage.possible,
     },
   };
 }

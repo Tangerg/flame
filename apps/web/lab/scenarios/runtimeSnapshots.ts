@@ -6,7 +6,6 @@ const catalogEntry = {
   deprecated: false,
   enabled: true,
   pricing: [],
-  options: { type: "object", additionalProperties: false },
   limits: {},
   capabilities: {
     input: [],

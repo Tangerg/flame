@@ -275,7 +275,6 @@ export class VisualWorktrees {
         name: "handoff.patch",
         sha256: "0".repeat(64),
       },
-      conflicts: [],
     };
   }
 

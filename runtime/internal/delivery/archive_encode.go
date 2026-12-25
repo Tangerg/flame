@@ -107,12 +107,6 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 				}
 				block += 1 + len(part.Citations)
 			}
-		case transcript.QuestionBody:
-			if review := body.Question.Review; review != nil {
-				value.Proposal = presentPlan(item.SessionID, review.Proposal)
-			} else {
-				value.Fields = archivedFields(body.Question)
-			}
 		case transcript.CompactionBody:
 			value.DroppedMessages = body.DroppedMessages
 		case transcript.ToolCallBody:

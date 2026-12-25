@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -21,14 +22,17 @@ func newQuestionRecord(theme kit.Theme, record conversation.QuestionRecord) *not
 		paragraph.Indent = mark.Width()
 		note.Stack = append(note.Stack, paragraph)
 	}
-	for i, answer := range record.Answers {
+	for i, field := range record.Fields {
 		if i > 0 {
 			note.Stack = append(note.Stack, kit.Gap(1))
 		}
-		beside(answer.Question, theme.Muted)
-		if answer.Answer != "" {
-			note.Stack = append(note.Stack, newMarkedText(mark, answer.Answer, theme.Text))
-		} else if record.Decision == protocol.DecisionAnswer {
+		beside(field.Prompt, theme.Muted)
+		if record.Decision != protocol.DecisionAnswer {
+			continue
+		}
+		if answer := format.Answer(record.Values[i]); answer != "" {
+			note.Stack = append(note.Stack, newMarkedText(mark, answer, theme.Text))
+		} else {
 			beside("Skipped", theme.Subtle)
 		}
 	}

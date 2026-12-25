@@ -127,9 +127,6 @@ func (t *textRenderer) renderCompletedBlock(b conversation.Block, text string) {
 		t.userBlock(b, text)
 	case conversation.BlockAssistant:
 		t.proseBlock(b, text)
-	case conversation.BlockReasoning:
-		t.blank()
-		t.block("· ", text)
 	case conversation.BlockTool:
 		t.tool(b)
 	case conversation.BlockQuestion:
@@ -253,6 +250,10 @@ func (t *textRenderer) plan(items []protocol.PlanStep) {
 	}
 	t.blank()
 	t.line("plan")
+	t.steps(items)
+}
+
+func (t *textRenderer) steps(items []protocol.PlanStep) {
 	for _, it := range items {
 		mark := "☐"
 		switch it.Status {
@@ -269,27 +270,28 @@ func (t *textRenderer) plan(items []protocol.PlanStep) {
 
 func (t *textRenderer) interrupted(interrupt conversation.Interrupt) {
 	t.blank()
+	t.line("? " + interrupt.Heading())
 	switch item := interrupt.(type) {
 	case conversation.Approval:
-		t.line("? " + item.Title)
 		if item.Tool != nil {
 			t.block("  ", textToolPrimary(item.Tool))
 		}
 		t.block("  ", format.ApprovalReasons(item.Reasons))
 	case conversation.Question:
-		t.line("? " + item.Title)
 		for _, field := range item.Fields {
 			t.line("  - " + field.Prompt)
 		}
+	case conversation.PlanReview:
+		t.steps(item.Plan.Steps)
 	}
 }
 
 func (t *textRenderer) answered(record conversation.QuestionRecord) {
 	t.blank()
-	for _, answer := range record.Answers {
-		t.block("? ", answer.Question)
+	for i, field := range record.Fields {
+		t.block("? ", field.Prompt)
 		if record.Decision == protocol.DecisionAnswer {
-			t.block("  ", cmp.Or(answer.Answer, "skipped"))
+			t.block("  ", cmp.Or(format.Answer(record.Values[i]), "skipped"))
 		}
 	}
 	if verdict := record.Verdict(); verdict != "" {

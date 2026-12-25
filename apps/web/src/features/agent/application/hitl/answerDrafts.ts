@@ -1,5 +1,6 @@
 import type { Answer, Request } from "@flame/runtime-client/wire";
 import type { AgentSessionViewPort } from "@/features/agent/application/session/sessionAccess";
+import type { AnswerContent } from "@/features/agent/domain/hitl";
 
 type SubmissionState = "unsubmitted" | "pending" | "accepted";
 interface Batch {
@@ -26,7 +27,7 @@ export class AnswerDrafts {
     });
   }
 
-  stage(request: Request, answer: Answer): boolean {
+  stage(request: Request, content: AnswerContent): boolean {
     const { sessionId, id } = request;
     const entry = this.view.getSession(sessionId);
     const set = entry?.view.openSet;
@@ -34,9 +35,7 @@ export class AnswerDrafts {
       this.#retired ||
       !entry?.actions ||
       !set?.condition ||
-      set.condition !== request.answer.condition?.token ||
-      !request.answer.allowed ||
-      id !== answer.requestId ||
+      set.condition !== request.answer.condition ||
       !set.requests.some((value) => value.id === id) ||
       set.requests.length !== set.requiredCount
     )
@@ -48,7 +47,7 @@ export class AnswerDrafts {
       submitted: false,
     };
     if (batch.condition !== condition || batch.submitted || batch.answers.has(id)) return false;
-    batch.answers.set(id, answer);
+    batch.answers.set(id, { ...content, requestId: id });
     this.#batches.set(sessionId, batch);
     this.#changed();
     if (batch.answers.size !== set.requiredCount) return true;

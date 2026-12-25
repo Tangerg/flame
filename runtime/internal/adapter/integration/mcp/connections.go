@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"sync"
 
+	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -24,7 +25,6 @@ type server struct {
 	verifiedCatalogVersion uint64
 	unavailable            mcpserver.ConnectionState
 	failure                mcpserver.ConnectionFailure
-	cause                  error
 
 	oauth auth.OAuthHandler
 
@@ -51,8 +51,12 @@ func (s *server) connectionState() mcpserver.ConnectionState {
 	}
 }
 
+func (s *server) status() mcpserver.ConnectionStatus {
+	return mcpserver.ConnectionStatus{Server: s.id, State: s.connectionState(), Failure: s.failure, ToolCount: len(s.tools)}
+}
+
 func (s *server) clearConnection() {
-	s.session, s.tools, s.unavailable, s.failure, s.cause = nil, nil, "", "", nil
+	s.session, s.tools, s.unavailable, s.failure = nil, nil, "", ""
 }
 
 func (s *server) markConnected(session *sdk.ClientSession, tools []Executable, version uint64) {
@@ -64,21 +68,28 @@ func (s *server) markConnected(session *sdk.ClientSession, tools []Executable, v
 	s.session, s.tools = session, tools
 }
 
-func (s *server) markFailed(failure mcpserver.ConnectionFailure, cause error) {
+func (s *server) fail(cause error, step mcpserver.ConnectionFailure) {
 	s.clearConnection()
-	s.unavailable, s.failure, s.cause = mcpserver.ConnectionFailed, failure, cause
+	s.unavailable, s.failure = failedAt(step, cause)
+	if s.unavailable == mcpserver.ConnectionNeedsAuth {
+		s.oauth = nil
+	}
 }
 
-func (s *server) fail(cause error, step mcpserver.ConnectionFailure) {
+// failedAt says what a connection that ended at a step means for its server. Some
+// causes say more than the step.
+func failedAt(step mcpserver.ConnectionFailure, cause error) (mcpserver.ConnectionState, mcpserver.ConnectionFailure) {
 	switch {
+	case errors.Is(cause, mcpapp.ErrAuthorizationDenied), errors.Is(cause, mcpapp.ErrAuthorizationExpired):
+		return mcpserver.ConnectionFailed, mcpserver.FailureAuthorization
 	case errors.Is(cause, mcpserver.ErrAuthorizationRequired):
-		s.clearConnection()
-		s.unavailable = mcpserver.ConnectionNeedsAuth
-		s.oauth = nil
+		return mcpserver.ConnectionNeedsAuth, ""
 	case errors.Is(cause, errStaticAuthorizationRejected):
-		s.markFailed(mcpserver.FailureConfiguration, cause)
+		return mcpserver.ConnectionFailed, mcpserver.FailureConfiguration
+	case errors.Is(cause, errNoAnswer):
+		return mcpserver.ConnectionFailed, mcpserver.FailureTimeout
 	default:
-		s.markFailed(step, cause)
+		return mcpserver.ConnectionFailed, step
 	}
 }
 
@@ -220,5 +231,3 @@ func retireSession(session *sdk.ClientSession, cleanup sessionCleanup) (err erro
 	}
 	return err
 }
-
-var ErrUnavailable = errors.New("mcp: exact server connection is unavailable")

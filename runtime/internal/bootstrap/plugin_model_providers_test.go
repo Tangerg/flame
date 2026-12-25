@@ -45,7 +45,7 @@ func TestInstalledModelProviderAbsenceAndDisablementLeaveManagementAvailable(t *
 	historical := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "historical session"}}, fixtureCommandKey("with-provider")).(*protocol.SessionInfo)
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-provider"))
 	start.Target = existingTarget(historical)
-	r.mustFail(delivery.RunsStart, start, "start-without-enabled-provider", protocol.ErrModelUnavailable)
+	r.mustFail(delivery.RunsStart, start, "start-without-enabled-provider", protocol.ErrPluginUnavailable)
 	page := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
 	expected := map[string]string{empty.ID: empty.Title, historical.ID: historical.Title}
 	for _, current := range page.Data {
@@ -224,7 +224,7 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 				t.Fatal(err)
 			}
 			current := awaitBoundary(t, events, "model exchange to settle").Info.Current
-			if len(current.Unresolved) != 0 || !current.Start.Allowed {
+			if len(current.Unresolved) != 0 || !current.Start.Allowed() {
 				t.Fatalf("a model call without a response holds the session: %+v, start = %+v", current.Unresolved, current.Start)
 			}
 			settled, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
@@ -242,7 +242,7 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 			if err != nil || len(endpoints.Data) != test.wantSteps {
 				t.Fatalf("physical endpoints = %+v, %v, want %d", endpoints, err, test.wantSteps)
 			}
-			if wantDispatch && endpoints.Data[0].State != protocol.AttemptUnknown {
+			if wantDispatch && endpoints.Data[0].State != protocol.ModelInvocationUnknown {
 				t.Fatalf("unconfirmed physical endpoint = %+v", endpoints.Data[0])
 			}
 			if dispatched := exchanges.Load() > priorExchanges; dispatched != wantDispatch {
@@ -310,7 +310,7 @@ func TestFailedModelCallLeavesTheSessionReady(t *testing.T) {
 			if outcome.Kind != runoutcome.Failed || outcome.Problem == nil || outcome.Problem.Code != test.problem {
 				t.Fatalf("Run outcome = %+v, want failure %s", outcome, test.problem)
 			}
-			if len(current.Unresolved) != 0 || !current.Start.Allowed {
+			if len(current.Unresolved) != 0 || !current.Start.Allowed() {
 				t.Fatalf("a failed model call blocked the session: %+v, start = %+v", outcome, current.Start)
 			}
 		})
@@ -380,7 +380,7 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 		t.Fatalf("physical endpoints = %+v, %v", endpoints, err)
 	}
 	endpoint := endpoints.Data[0]
-	if endpoint.State != protocol.AttemptUnknown || endpoint.Response != nil || endpoint.Problem == nil || endpoint.Problem.Code != "dispatch_unknown" {
+	if endpoint.State != protocol.ModelInvocationUnknown || endpoint.Response != nil {
 		t.Fatalf("physical endpoint accepted unconfirmed output: %+v", endpoint)
 	}
 }

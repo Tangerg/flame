@@ -335,7 +335,7 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 		query := parameters.(protocol.WatchShellRequest)
 		from := query.Offset
 		if from == "" {
-			from = start.Shell.First
+			from = "0"
 		}
 		if start.Shell.SessionID != query.SessionID || start.Shell.ID != query.ShellID || start.From != from {
 			return protocol.OperationResult{}, invalidRemote("shell watch acknowledged another process or position")

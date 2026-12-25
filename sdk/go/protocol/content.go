@@ -21,7 +21,6 @@ const (
 	ContentPackage    ContentPurpose = "package"
 	ContentArchive    ContentPurpose = "archive"
 	ContentTrajectory ContentPurpose = "trajectory"
-	ContentAsset      ContentPurpose = "asset"
 	ContentModule     ContentPurpose = "module"
 	ContentFile       ContentPurpose = "file"
 	ContentResult     ContentPurpose = "result"

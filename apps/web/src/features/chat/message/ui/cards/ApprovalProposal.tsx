@@ -94,7 +94,6 @@ export function ApprovalProposal({
   original,
   preview,
   editing,
-  prompt,
   titleId,
   descriptionId,
   children,
@@ -102,7 +101,6 @@ export function ApprovalProposal({
   original: Proposal;
   preview?: Proposal;
   editing?: ApprovalEditField;
-  prompt: string;
   titleId: string;
   descriptionId: string;
   children?: ReactNode;
@@ -111,9 +109,10 @@ export function ApprovalProposal({
   const proposal = preview ?? original;
   const step = preview ? "review" : (editing ?? "read");
   const body = useStepResize(step);
-  const { tool: source, targetLabel, risk } = proposal;
+  const { tool: source, title, targetLabel, risk } = proposal;
   const tool = {
     name: source.name,
+    title,
     source,
     ...(source.origin === "builtin" ? BUILTIN_TOOLS[source.name] : {}),
   };
@@ -163,10 +162,6 @@ export function ApprovalProposal({
     targetLabel !== command && targetLabel !== path && targetLabel !== tool.name
       ? targetLabel
       : undefined;
-  const description =
-    prompt !== tool.title && prompt !== headline && prompt !== tool.name && prompt !== targetLabel
-      ? prompt
-      : undefined;
   const reason = explainRisk(proposal, t);
   const critical = risk.level === "critical";
 
@@ -214,7 +209,6 @@ export function ApprovalProposal({
             {origin}
           </bdi>
         )}
-        {description && <p {...stylex.props(vocab.wrapText, typeStep.uiMd)}>{description}</p>}
         {target && (
           <bdi
             data-copyable=""

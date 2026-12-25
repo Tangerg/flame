@@ -1,9 +1,5 @@
 package protocol
 
-import (
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
-)
-
 //flame:enum
 type ItemOrder string
 
@@ -24,31 +20,7 @@ const (
 	MessagePhaseFinalAnswer MessagePhase = "final"
 )
 
-type QuestionFieldType string
-
-const (
-	QuestionFieldText   QuestionFieldType = QuestionFieldType(questioncontract.Text)
-	QuestionFieldChoice QuestionFieldType = QuestionFieldType(questioncontract.Choice)
-)
-
-func (QuestionFieldType) Values() []string { return questioncontract.Kind("").Values() }
-
 type GetItemRequest struct {
 	SessionKey
 	ItemID string `json:"itemId"`
-}
-
-type QuestionField struct {
-	Prompt      string            `json:"prompt"`
-	Header      string            `json:"header,omitempty"`
-	Type        QuestionFieldType `json:"type"`
-	Options     []QuestionOption  `json:"options,omitempty"`
-	Multiple    bool              `json:"multiple,omitzero"`
-	AllowCustom bool              `json:"allowCustom,omitzero"`
-}
-
-type QuestionOption struct {
-	Label       string `json:"label"`
-	Description string `json:"description,omitempty"`
-	Preview     string `json:"preview,omitempty"`
 }

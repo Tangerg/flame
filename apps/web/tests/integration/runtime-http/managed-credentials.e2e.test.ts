@@ -83,12 +83,12 @@ describe("Runtime managed credentials", () => {
     ).rejects.toMatchObject(invalid);
     await expect(
       fixture.client.providers.update({ ...target, credential: reference("pinned-key") }),
-    ).resolves.toMatchObject({ configured: true, credentialSource: "managed" });
+    ).resolves.toMatchObject({ configured: true, connectionSource: "managed" });
     const saved = await fixture.client.providers.update({
       ...(await providerTarget(fixture.client, provider)),
       credential: reference("provider-key"),
     });
-    expect(saved).toMatchObject({ configured: true, credentialSource: "managed" });
+    expect(saved).toMatchObject({ configured: true, connectionSource: "managed" });
     expect(JSON.stringify(saved)).not.toContain(key);
     expect(JSON.stringify(saved)).not.toContain("provider-key");
 
@@ -99,7 +99,7 @@ describe("Runtime managed credentials", () => {
       fixture.client.mcp.test({
         draft: { ...draft, connection: { ...connection, args: [...connection.args, "extra"] } },
       }),
-    ).rejects.toMatchObject({ data: { code: "test_forbidden" } });
+    ).rejects.toMatchObject(invalid);
     await expect(
       fixture.client.mcp.create({
         ...draft,
@@ -137,7 +137,7 @@ describe("Runtime managed credentials", () => {
     const request = { serverId: created.id, version: created.version };
     await restart(grants, ["providers", "mcp"]);
     const updated = await readProvider();
-    expect(updated).toMatchObject({ credentialSource: "managed", configured: true });
+    expect(updated).toMatchObject({ connectionSource: "managed", configured: true });
     expect(updated.profile!.source.release).not.toBe(release);
     expect((await fixture.packageNamed("flame.mcp")).selected.digest).not.toBe(
       connector.selected.digest,
@@ -151,22 +151,20 @@ describe("Runtime managed credentials", () => {
     await expect(
       fixture.client.providers.test(await providerTarget(fixture.client, provider)),
     ).resolves.toMatchObject({ state: "reachable" });
-    await expect(fixture.client.mcp.test(request)).resolves.toMatchObject({ state: "reachable" });
+    await expect(fixture.client.mcp.test(request)).resolves.toMatchObject({ state: "ready" });
     expect(JSON.parse(await readFile(evidence, "utf8"))).toMatchObject({
       value,
       args: ["", "with spaces"],
     });
     await restart([]);
-    expect(await readProvider()).toMatchObject({ credentialSource: "managed", configured: false });
-    await expect(fixture.client.mcp.test(request)).rejects.toMatchObject({
-      data: { code: "test_forbidden" },
-    });
+    expect(await readProvider()).toMatchObject({ connectionSource: "managed", configured: false });
+    await expect(fixture.client.mcp.test(request)).rejects.toMatchObject(invalid);
     await expect(
       fixture.client.providers.update({
         ...(await providerTarget(fixture.client, provider)),
         credential: { op: "clear" },
       }),
-    ).resolves.toMatchObject({ credentialSource: "env" });
+    ).resolves.toMatchObject({ connectionSource: "launch" });
     await fixture.client.mcp.delete(request);
   }, 60000);
 });

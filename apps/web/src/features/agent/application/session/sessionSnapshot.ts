@@ -1,12 +1,5 @@
-import type {
-  Block,
-  Request,
-  Item,
-  Resolution,
-  AnswerSet,
-  Delivery,
-} from "@flame/runtime-client/wire";
-import type { ContentBlock, BlockStatus, QuestionItem } from "@/features/agent/public/contentBlock";
+import type { AnswerSet, Block, Delivery, Item } from "@flame/runtime-client/wire";
+import type { ContentBlock, BlockStatus } from "@/features/agent/public/contentBlock";
 import {
   EMPTY_AGENT_SESSION_VIEW,
   type AgentSessionView,
@@ -53,7 +46,7 @@ function messageBlocks(
         return { ...part, itemId };
       }
       case "restricted":
-        return { kind: "restricted", reason: block.reason, itemId };
+        return { kind: "restricted", part: "reference", itemId };
     }
   });
 }
@@ -80,55 +73,6 @@ function userMessage(delivery: Delivery, blocks: ContentBlock[], runId: string |
   };
 }
 
-function historicalAnswers(decision: Resolution): string[][] {
-  if (!decision.values?.length) return [[decision.reason ?? decision.decision]];
-  return decision.values.map((value) => [
-    ...(value.choiceIds ?? []),
-    ...[value.choiceId, value.text, value.boolean, value.integer, value.customText]
-      .filter((v) => v !== undefined)
-      .map(String),
-  ]);
-}
-
-function prompts(prompt: string, request: Request | undefined): QuestionItem[] {
-  if (request?.kind === "planReview")
-    return [
-      {
-        type: "choice",
-        planReview: true,
-        prompt: [prompt, ...request.options.plan.steps.map((step) => step.description)].join("\n"),
-        header: "",
-        multiple: false,
-        allowCustom: false,
-        options: request.options.allowed.map((id) => ({ id, label: id, description: "" })),
-      },
-    ];
-  if (request?.kind !== "question") return [{ type: "text", prompt, header: "" }];
-  return request.options.fields.map((field) => {
-    const base = { field, header: field.description ?? "", prompt: field.label };
-    if (field.kind === "boolean")
-      return {
-        ...base,
-        type: "choice",
-        multiple: false,
-        allowCustom: false,
-        options: ["true", "false"].map((id) => ({ id, label: id, description: "" })),
-      };
-    if (field.kind === "single" || field.kind === "multi")
-      return {
-        ...base,
-        type: "choice",
-        options: (field.choices ?? []).map((choice) => ({
-          ...choice,
-          description: choice.description ?? "",
-        })),
-        multiple: field.kind === "multi",
-        allowCustom: field.allowCustom ?? false,
-      };
-    return { ...base, type: "text" };
-  });
-}
-
 // A preview and the committed Item must share a row to keep active controls mounted.
 export function assistantTurn(
   itemId: string,
@@ -147,7 +91,6 @@ export function projectHistory(
   const toolCalls: Record<string, ToolCall> = {};
   const commands = new Map<string, string>();
   const openTurns = new Map<string, Message>();
-  const pending = new Map(openSet?.requests.map((request) => [request.itemId, request]));
   function assistant(item: Item, blocks: ContentBlock[], phase: Message["phase"] = "commentary") {
     const turn = phase === "commentary" ? openTurns.get(item.runId) : undefined;
     if (turn) {
@@ -186,14 +129,6 @@ export function projectHistory(
           messages.push(userMessage(body.delivery, blocks, runId));
           openTurns.delete(runId);
         } else {
-          if (body.summary)
-            blocks.unshift({
-              kind: "reasoning",
-              itemId,
-              text: body.summary,
-              status,
-              startedAt: item.createdAt,
-            });
           assistant(item, blocks, body.phase);
         }
         break;
@@ -206,23 +141,10 @@ export function projectHistory(
         assistant(item, [{ kind: "tool", itemId }]);
         break;
       }
-      case "prompt": {
-        const request = pending.get(itemId);
-        const decision = body.decisions.findLast((value) => value.resolvedBy === "owner");
-        const answers = decision && historicalAnswers(decision);
-        assistant(item, [
-          {
-            kind: "question",
-            itemId,
-            status,
-            questions: prompts(body.prompt, request),
-            answered: !!decision,
-            answers,
-          },
-        ]);
+      case "question":
+      case "planReview":
+        assistant(item, [{ kind: "question", itemId, body }]);
         break;
-      }
-      case "notice":
       case "compaction":
       case "restricted":
         messages.push({
@@ -232,10 +154,8 @@ export function projectHistory(
           createdAt: item.createdAt,
           blocks: [
             body.type === "compaction"
-              ? { kind: "compaction", summary: body.summary ?? body.reason }
-              : body.type === "restricted"
-                ? { kind: "restricted", reason: body.reason, itemId }
-                : { kind: "text", text: body.message, itemId, status },
+              ? { kind: "compaction", summary: body.summary }
+              : { kind: "restricted", part: "tool", itemId },
           ],
         });
         openTurns.delete(runId);

@@ -528,7 +528,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       .catalog({ catalogId: "distribution" })
       .autoPagingToArray();
     const entry = catalog.find((entry) => entry.name === defaultTrajectory.selected.name);
-    if (!entry?.trusted) throw new Error("no trusted trajectory release");
+    if (!entry) throw new Error("the catalog has no trajectory release");
     const { catalogId, entryId, sha256 } = entry;
     const target = await fixture.client.plugins.install({
       source: { kind: "catalog", catalogId, entryId, sha256 },
@@ -1123,7 +1123,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         const options = { credential: original.credential, idempotencyKey: crypto.randomUUID() };
         const sealed = await fixture.client.host.seal(request, options);
         await nextInvalidation(events, "components");
-        expect(sealed).toMatchObject({ ...request, sealed: true, outstanding: 0 });
+        expect(sealed).toEqual({ ...request, outstanding: 0 });
         await expect(fixture.client.host.seal(request, options)).resolves.toEqual(sealed);
       }
     }
@@ -1407,7 +1407,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     );
     const { id: realmId } = reloaded.session;
     expect(await retention(realmId)).toHaveLength(2);
-    await expect(reloaded.unload()).resolves.toEqual({ realmId, sealed: true, outstanding: 0 });
+    await expect(reloaded.unload()).resolves.toEqual({ realmId, outstanding: 0 });
     expect(await retention(realmId)).toEqual([]);
     await window.vanish();
     expect(await retention()).toEqual(obligations("closing"));

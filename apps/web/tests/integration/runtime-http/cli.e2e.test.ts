@@ -202,7 +202,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       const runs = await observer.runs.list({ sessionId: asSessionId(session.card.session.id) });
       expect(runs.items).toHaveLength(1);
       const run = runs.items[0];
-      if (!run || !run.actions.steer.allowed) throw new Error("CLI run is not accepting input");
+      if (!run?.actions.steer.condition) throw new Error("CLI run is not accepting input");
       const runId = asRunId(run.id);
       const view = await observer.sessions.snapshot({ sessionId: asSessionId(run.sessionId) });
       expect(view.info.current.active?.id).toBe(run.id);

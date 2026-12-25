@@ -34,7 +34,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       expect(provider).toMatchObject({
         id: "openai",
         credential: { configured: true },
-        credentialSource: "stored",
+        connectionSource: "saved",
       });
       expect(JSON.stringify(provider)).not.toContain("cutpoint-provider-secret");
       await expect(nextInvalidation(events, "models")).resolves.toMatchObject({
@@ -45,7 +45,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
           expect.objectContaining({
             id: "openai",
             credential: { configured: true },
-            credentialSource: "stored",
+            connectionSource: "saved",
             version: provider.version,
           }),
         ]),

@@ -25,7 +25,6 @@ export const ja: Record<string, string> = {
   "overview.summary_other":
     "{{calls}} 件のモデル試行 · {{reported}} 件に使用量 · {{priced}} 件が価格確定",
   "totals.label": "記録された使用量の合計",
-  "fact.knownSubtotal": "費用と見積もり",
   "fact.known.inputTokens": "既知の入力トークン",
   "fact.tokens.inputTokens": "入力トークン",
   "fact.known.outputTokens": "既知の出力トークン",
@@ -45,7 +44,7 @@ export const ja: Record<string, string> = {
   "fact.runs": "関連実行",
   "accounting.title": "会計の詳細",
   "accounting.note":
-    "トークンの合計には報告された使用量のみが含まれます。不明な結果や未報告の使用量により消費が増える場合があります。既知価格の小計には価格確定の試行のみが含まれます。合計コストにはすべての試行の価格確定が必要です。削除された、または記録されなかった呼び出しは再構築できません。ゼロトークンも記録された値です。「未報告」は、価格を確認できないか、使用量が報告されていないことを示します。",
+    "トークンの合計には報告された使用量のみが含まれます。不明な結果や未報告の使用量により消費が増える場合があります。見積もり費用には価格確定の試行のみが含まれます。削除された、または記録されなかった呼び出しは再構築できません。ゼロトークンも記録された値です。「未報告」は、価格を確認できないか、使用量が報告されていないことを示します。",
   "empty.title": "この期間に保持されたモデル試行はありません",
   "breakdown.title": "使用量の内訳",
   "breakdown.group": "ソース別の記録使用量",
@@ -56,7 +55,6 @@ export const ja: Record<string, string> = {
   "breakdown.empty.title": "一致する行はありません",
   "cost.notReported": "未報告",
   "fact.estimatedCost": "見積もり費用",
-  "fact.billedCost": "請求費用",
   "fact.observedAt": "集計日時",
   "column.cost": "費用",
   "trend.label": "日別の{{measure}}",

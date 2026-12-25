@@ -127,9 +127,9 @@ func providerState(provider protocol.Provider) string {
 		state = "no base URL yet"
 	case !configured && provider.BaseURL != nil:
 		state = "no API key yet"
-	case provider.CredentialSource == protocol.ProviderKeySourceEnv:
-		state = "key from the environment"
-	case provider.CredentialSource == protocol.ProviderKeySourceManaged:
+	case provider.ConnectionSource == protocol.ProviderConnectionLaunch:
+		state = "from Flame's configuration"
+	case provider.ConnectionSource == protocol.ProviderConnectionManaged:
 		state = "managed key"
 	}
 	if provider.BaseURL != nil {
@@ -262,27 +262,26 @@ func (m *modelConfigScreens) proceed(needed bool, done string) {
 	m.tell(done)
 }
 
-// removal says what goes with the connection. A key from the environment stays.
+// removal says what goes with a saved connection. There is none to remove
+// otherwise.
 func removal(provider protocol.Provider) string {
-	switch {
-	case provider.CredentialSource == protocol.ProviderKeySourceStored:
-		return "Its saved API key and base URL are deleted. You need the key again to reconnect."
-	case provider.CredentialSource == protocol.ProviderKeySourceManaged:
-		return "Flame no longer uses the managed key here. The key itself is kept."
-	case provider.BaseURL != nil:
+	switch provider.ConnectionSource {
+	case protocol.ProviderConnectionSaved:
+		if provider.Credential.Configured {
+			return "Its saved API key and base URL are deleted. You need the key again to reconnect."
+		}
 		return "Its saved base URL is deleted."
-	default:
-		return ""
+	case protocol.ProviderConnectionManaged:
+		return "Flame no longer uses the managed key here. The key itself is kept."
+	case protocol.ProviderConnectionLaunch:
 	}
+	return ""
 }
 
 func (m *modelConfigScreens) askDisconnect(provider protocol.Provider) {
-	request := protocol.UpdateProviderRequest{Provider: provider.ID, Version: provider.Version}
-	if provider.BaseURL != nil {
-		request.BaseURL = protocol.Clear[string]()
-	}
-	if source := provider.CredentialSource; source == protocol.ProviderKeySourceStored || source == protocol.ProviderKeySourceManaged {
-		request.Credential = &protocol.SecretEdit{Op: protocol.SecretClear}
+	request := protocol.UpdateProviderRequest{
+		Provider: provider.ID, Version: provider.Version,
+		BaseURL: protocol.Clear[string](), Credential: &protocol.SecretEdit{Op: protocol.SecretClear},
 	}
 	subject := "the connection to " + provider.ID
 	m.confirm("Remove "+subject+"?", "Remove", removal(provider), func() {
@@ -353,7 +352,7 @@ func (f *providerForm) checkKey() error {
 	case !provider.Credential.Configured && required:
 		return errors.New("enter an API key")
 	// A key stays with the address that it was entered for.
-	case provider.Credential.Configured && f.retargeted() && (required || provider.CredentialSource != protocol.ProviderKeySourceEnv):
+	case provider.Credential.Configured && f.retargeted() && (required || provider.ConnectionSource != protocol.ProviderConnectionLaunch):
 		return errors.New("the base URL is new, enter the API key again")
 	}
 	return nil
@@ -454,15 +453,15 @@ func (f *providerForm) destination(address string) string {
 }
 
 func keyPlaceholder(provider protocol.Provider) string {
-	switch provider.CredentialSource {
-	case protocol.ProviderKeySourceStored:
-		return "saved, leave empty to keep it"
-	case protocol.ProviderKeySourceManaged:
-		return "managed, leave empty to keep it"
-	case protocol.ProviderKeySourceEnv:
-		return "from the environment, a key entered here is used instead"
-	default:
+	switch {
+	case !provider.Credential.Configured:
 		return "paste your key"
+	case provider.ConnectionSource == protocol.ProviderConnectionLaunch:
+		return "from Flame's configuration, a key entered here is used instead"
+	case provider.ConnectionSource == protocol.ProviderConnectionManaged:
+		return "managed, leave empty to keep it"
+	default:
+		return "saved, leave empty to keep it"
 	}
 }
 

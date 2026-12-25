@@ -26,6 +26,8 @@ export type ToolCallStatus = CapturedToolResult["status"];
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & {
+  /** Why it has no result, from the person who denied it or the Runtime that lost it. */
+  reason?: string;
   title?: string;
   category?: ToolCategory;
   changes?: Mutable<RecordedFileChange>[];
@@ -65,14 +67,16 @@ export function selectOpeningUserMessage(
 }
 
 export interface AgentProblem {
-  message?: string;
   code?: string;
-  lossReason?: LossReason;
+  /** What the code alone does not say, in English. */
+  message?: string;
   retryAfterMs?: number;
 }
 
 export type AgentRunFailureOutcome =
-  { type: "timedOut" | "failed"; error: AgentProblem } | { type: "lost"; loss: AgentRunLoss };
+  | { type: "timedOut" }
+  | { type: "failed"; error: AgentProblem }
+  | { type: "lost"; loss: AgentRunLoss };
 
 interface AgentRunLoss {
   reason: LossReason;

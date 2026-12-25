@@ -165,15 +165,9 @@ function useInitialEndPlacement({
   };
 }
 
-// A fit-content list is a scroll stop only once its content overflows.
-function useViewportGeometry(
-  list: ReadingListHandle | null,
-  measureOverflow: boolean,
-  trackScrollEdges: boolean,
-): boolean {
-  const [overflowing, setOverflowing] = useState(false);
+function useScrollEdges(list: ReadingListHandle | null, tracked: boolean) {
   useLayoutEffect(() => {
-    if (!list || (!measureOverflow && !trackScrollEdges)) return;
+    if (!list || !tracked) return;
     const viewport = list.getScrollableNode();
     if (!viewport) return;
     const native = list.getNativeScrollRef();
@@ -189,27 +183,18 @@ function useViewportGeometry(
         remaining - Math.max(0, top) > 1,
       );
     };
-    const measure = () => {
-      if (measureOverflow)
-        setOverflowing(viewport.scrollHeight > viewport.clientHeight);
-      if (trackScrollEdges) publishEdges();
-    };
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(publishEdges);
     observer.observe(viewport);
     if (content) observer.observe(content);
-    measure();
-    if (trackScrollEdges)
-      viewport.addEventListener("scroll", publishEdges, { passive: true });
+    publishEdges();
+    viewport.addEventListener("scroll", publishEdges, { passive: true });
     return () => {
       observer.disconnect();
-      if (trackScrollEdges) {
-        viewport.removeEventListener("scroll", publishEdges);
-        viewport.removeAttribute("data-scroll-before");
-        viewport.removeAttribute("data-scroll-after");
-      }
+      viewport.removeEventListener("scroll", publishEdges);
+      viewport.removeAttribute("data-scroll-before");
+      viewport.removeAttribute("data-scroll-after");
     };
-  }, [list, measureOverflow, trackScrollEdges]);
-  return overflowing;
+  }, [list, tracked]);
 }
 
 // The browser moves a reader at the end up when the viewport gets taller or the
@@ -567,7 +552,6 @@ export function ReadingList<T>({
   ref,
   style,
   renderAll = false,
-  fitContent = false,
   trackScrollEdges = false,
   maintainScrollAtEndThreshold,
   initialEndLayoutReady,
@@ -587,7 +571,6 @@ export function ReadingList<T>({
   ref?: Ref<ReadingListHandle>;
   style?: CSSProperties;
   renderAll?: boolean;
-  fitContent?: boolean;
   trackScrollEdges?: boolean;
   maintainScrollAtEndThreshold?: number;
   initialEndLayoutReady?: boolean;
@@ -644,13 +627,8 @@ export function ReadingList<T>({
   });
   const waitingForInitialEnd = initialEnd.waiting;
   const releaseInitialEnd = initialEnd.release;
-  const overflowing = useViewportGeometry(
-    list,
-    fitContent && visible,
-    trackScrollEdges && visible,
-  );
+  useScrollEdges(list, trackScrollEdges && visible);
   useEndHeldThroughLayout(list);
-  const hasScrollStop = !fitContent || overflowing;
   const renderedAll = useRef(renderAll);
   const [selected, setSelected] = useState<string[]>([]);
   const [focused, setFocused] = useState<FocusedRow | null>(null);
@@ -860,7 +838,9 @@ export function ReadingList<T>({
       <LegendList
         key={windowed.generation}
         ref={bind}
-        {...(hasScrollStop ? { role, "aria-label": label, tabIndex: 0 } : {})}
+        role={role}
+        aria-label={label}
+        tabIndex={0}
         onKeyDown={(event) => readerKeyDown(event, currentList.current)}
         className={className}
         contentContainerClassName="reading-list-content"
@@ -883,7 +863,7 @@ export function ReadingList<T>({
         alwaysRender={renderAll ? { top: data.length } : { keys: pinned }}
         style={{
           width: "100%",
-          height: fitContent ? undefined : "100%",
+          height: "100%",
           minHeight: 0,
           flex: 1,
         }}

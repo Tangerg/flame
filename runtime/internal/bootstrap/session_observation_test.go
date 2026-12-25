@@ -62,7 +62,7 @@ func observeBefore(t *testing.T, ctx context.Context, api *protocolFixture, id s
 }
 
 func existingTarget(info *protocol.SessionInfo) protocol.StartTarget {
-	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: info.ID, HistoryID: info.HistoryID, Condition: info.Current.Start.Condition.Token}
+	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: info.ID, HistoryID: info.HistoryID, Condition: info.Current.Start.Condition}
 }
 
 func (a *protocolFixture) startObserved(ctx context.Context, id string, input []protocol.InputBlock, options *protocol.RunOptions) (*protocol.Started, *sessionObservation, error) {
@@ -70,7 +70,7 @@ func (a *protocolFixture) startObserved(ctx context.Context, id string, input []
 	if err != nil {
 		return nil, nil, err
 	}
-	if !observation.view.Info.Current.Start.Allowed {
+	if !observation.view.Info.Current.Start.Allowed() {
 		observation.cancel()
 		return nil, nil, fmt.Errorf("session does not permit opening: %s", observation.view.Info.Current.Start.Reason)
 	}

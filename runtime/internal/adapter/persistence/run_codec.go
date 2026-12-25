@@ -83,7 +83,6 @@ func decodeRunCapabilities(encoded string) (rundomain.Capabilities, error) {
 type runProblemRow struct {
 	Kind              rundomain.FailureKind `json:"kind"`
 	Detail            string                `json:"detail,omitempty"`
-	DocURL            string                `json:"docUrl,omitempty"`
 	RetryAfterSeconds int                   `json:"retryAfterSeconds,omitzero"`
 }
 
@@ -158,15 +157,13 @@ type runLossEvidenceRow struct {
 func encodeRunEnding(ending rundomain.Ending) (outcome, encoded string, err error) {
 	var row any
 	switch ending := ending.(type) {
-	case rundomain.Completed:
-		return string(runoutcome.Completed), "", nil
+	case rundomain.Completed, rundomain.TimedOut:
+		return string(ending.Outcome()), "", nil
 	case rundomain.Canceled:
-		row = runEndingDetailRow{Detail: ending.Detail}
-	case rundomain.TimedOut:
 		row = runEndingDetailRow{Detail: ending.Detail}
 	case rundomain.Failed:
 		row = runFailureRow{Failure: &runProblemRow{
-			Kind: ending.Failure.Kind, Detail: ending.Failure.Detail, DocURL: ending.Failure.DocURL,
+			Kind: ending.Failure.Kind, Detail: ending.Failure.Detail,
 			RetryAfterSeconds: ending.Failure.RetryAfterSeconds(),
 		}}
 	case rundomain.Lost:
@@ -183,12 +180,15 @@ func encodeRunEnding(ending rundomain.Ending) (outcome, encoded string, err erro
 
 func decodeRunEnding(outcome runoutcome.Kind, encoded string) (rundomain.Ending, error) {
 	switch outcome {
-	case runoutcome.Completed:
+	case runoutcome.Completed, runoutcome.TimedOut:
 		if encoded != "" {
-			return nil, errors.New("a completed Run stores ending facts")
+			return nil, fmt.Errorf("a %s Run stores ending facts", outcome)
+		}
+		if outcome == runoutcome.TimedOut {
+			return rundomain.TimedOut{}, nil
 		}
 		return rundomain.Completed{}, nil
-	case runoutcome.Canceled, runoutcome.TimedOut:
+	case runoutcome.Canceled:
 		var row *runEndingDetailRow
 		if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
 			return nil, err
@@ -196,10 +196,7 @@ func decodeRunEnding(outcome runoutcome.Kind, encoded string) (rundomain.Ending,
 		if row == nil {
 			return nil, errors.New("Run ending detail must be an object")
 		}
-		if outcome == runoutcome.Canceled {
-			return rundomain.Canceled{Detail: row.Detail}, nil
-		}
-		return rundomain.TimedOut{Detail: row.Detail}, nil
+		return rundomain.Canceled{Detail: row.Detail}, nil
 	case runoutcome.Failed:
 		var row runFailureRow
 		if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
@@ -456,7 +453,7 @@ func (row runProblemRow) failure() (rundomain.Failure, error) {
 	if err != nil {
 		return rundomain.Failure{}, fmt.Errorf("decode run failure: %w", err)
 	}
-	return rundomain.Failure{Kind: row.Kind, Detail: row.Detail, DocURL: row.DocURL, RetryAfter: retryAfter}, nil
+	return rundomain.Failure{Kind: row.Kind, Detail: row.Detail, RetryAfter: retryAfter}, nil
 }
 
 func messageMarkValue(mark rundomain.MessageMark) sql.NullInt64 {

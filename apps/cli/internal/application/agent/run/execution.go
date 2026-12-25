@@ -247,14 +247,10 @@ func UnattendedAnswers(approveAll bool) func(context.Context, []conversation.Int
 	return func(_ context.Context, interrupts []conversation.Interrupt) (conversation.InterruptDecisions, error) {
 		answers := make(conversation.InterruptDecisions, 0, len(interrupts))
 		for _, interrupt := range interrupts {
-			switch item := interrupt.(type) {
-			case conversation.Approval:
-				answers = append(answers, conversation.InterruptDecision{Interrupt: item, Answer: approvalAnswer(approveAll)})
-			case conversation.Question:
-				return nil, &interruptRequiredError{title: item.Title, sessionID: item.SessionID}
-			default:
-				return nil, fmt.Errorf("%w: %T", conversation.ErrUnsupportedInterrupt, interrupt)
+			if _, ok := interrupt.(conversation.Approval); !ok {
+				return nil, &interruptRequiredError{title: interrupt.Heading(), sessionID: interrupt.Target().SessionID}
 			}
+			answers = append(answers, conversation.InterruptDecision{Interrupt: interrupt, Answer: approvalAnswer(approveAll)})
 		}
 		return answers, nil
 	}

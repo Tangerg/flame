@@ -50,11 +50,11 @@ func (s Session) Key() protocol.SessionKey {
 // Held reports a Session that takes no message until the user has checked its
 // unresolved actions.
 func (s Session) Held() bool {
-	return !s.Start.Allowed && s.Start.Reason == string(protocol.ErrEffectUnresolved)
+	return s.Start.Reason == string(protocol.ErrEffectUnresolved)
 }
 
 func (s Session) Equal(other Session) bool {
-	return equalAction(s.Start, other.Start) && reflect.DeepEqual(s.Unresolved, other.Unresolved) &&
+	return s.Start == other.Start && reflect.DeepEqual(s.Unresolved, other.Unresolved) &&
 		s.HistoryID == other.HistoryID && s.LastRootID == other.LastRootID && s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
 		s.LastRootOutcome == other.LastRootOutcome &&
 		s.Provider == other.Provider && s.Model == other.Model && s.ReasoningEffort == other.ReasoningEffort &&
@@ -213,8 +213,8 @@ func (s SessionSnapshot) validateTranscript() (snapshotTranscript, error) {
 		if block.Status != BlockStatusRunning {
 			continue
 		}
-		if block.Kind != BlockTool {
-			return snapshotTranscript{}, fmt.Errorf("session snapshot: transcript block %d: only a tool call can be durably running", i+1)
+		if block.Kind != BlockTool && block.Kind != BlockQuestion {
+			return snapshotTranscript{}, fmt.Errorf("session snapshot: transcript block %d: only a tool call or a question can be durably running", i+1)
 		}
 		indexed.running = append(indexed.running, block)
 	}

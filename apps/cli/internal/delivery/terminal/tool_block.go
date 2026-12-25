@@ -226,11 +226,15 @@ func (t *toolBlock) preview(row *toolRow) kit.Stack {
 		// What the user wrote has the mark of a prompt.
 		mark := text.Of(t.theme.Glyphs.Marker+" ", t.theme.Accent)
 		return excerpt(append(mark, text.Of(feedback, t.theme.Muted)...))
-	case call.Problem != nil && call.Status == conversation.ToolError:
-		return excerpt(text.Of(statusLineText(call.Reply()), t.theme.Muted))
-	case call.Status == conversation.ToolUnknown:
-		// The reason opens with what the status says.
+	case call.Status == conversation.ToolCanceled:
+		// The user knows why.
 		return nil
+	case call.Problem != nil && row.log == nil:
+		reason := statusLineText(call.Reply())
+		if reason == "" {
+			return nil
+		}
+		return excerpt(text.Of(reason, t.theme.Muted))
 	}
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
 		return nil
@@ -626,7 +630,7 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 			paragraph.SetLinks(kit.LinkConfig{Enabled: section.Links})
 			blocks = append(blocks, paragraph)
 		case toolSectionMarkdown:
-			message := newMarkdownBlock(p.theme, p.look, assistantSpeaker, conversation.BlockAssistant)
+			message := newMarkdownBlock(p.theme, p.look)
 			message.setSource(context.Background(), value)
 			blocks = append(blocks, message.body())
 		case toolSectionCode:

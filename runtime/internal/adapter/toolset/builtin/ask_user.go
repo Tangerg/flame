@@ -1,6 +1,7 @@
 package builtin
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 )
@@ -31,8 +33,8 @@ func (askUserArgs) JSONSchemaConstraints() jsonschema.Constraints {
 
 func (questionArg) JSONSchemaConstraints() jsonschema.Constraints {
 	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"header":  {MaxLength: new(uint64(transcript.MaximumQuestionHeaderCharacters))},
-		"options": {MinItems: new(uint64(questioncontract.MinimumOptions)), MaxItems: new(uint64(questioncontract.MaximumOptions))},
+		"header":  {MaxLength: new(uint64(questioncontract.MaximumHeaderCharacters))},
+		"options": {MinItems: new(uint64(questioncontract.MinimumChoices)), MaxItems: new(uint64(questioncontract.MaximumChoices))},
 	}}
 }
 
@@ -41,19 +43,19 @@ type optionArg struct {
 	Description string `json:"description,omitempty" jsonschema_description:"One line on what the choice means or implies."`
 }
 
-func (a askUserArgs) toFields() []transcript.QuestionField {
-	fields := make([]transcript.QuestionField, len(a.Questions))
-	for i, q := range a.Questions {
-		fields[i] = transcript.QuestionField{Prompt: q.Question, Header: q.Header, Kind: questioncontract.Text}
-		if len(q.Options) == 0 {
-			continue
-		}
-		fields[i].Kind, fields[i].Multiple, fields[i].AllowCustom = questioncontract.Choice, q.MultiSelect, true
-		for _, o := range q.Options {
-			fields[i].Options = append(fields[i].Options, transcript.QuestionOption{Label: o.Label, Description: o.Description})
-		}
+func (q questionArg) field() questioncontract.Field {
+	field := questioncontract.Field{Header: q.Header, Prompt: q.Question, Kind: questioncontract.Text}
+	if len(q.Options) == 0 {
+		return field
 	}
-	return fields
+	field.Kind, field.AllowCustom = questioncontract.Single, true
+	if q.MultiSelect {
+		field.Kind = questioncontract.Multi
+	}
+	for _, option := range q.Options {
+		field.Choices = append(field.Choices, questioncontract.Choice(option))
+	}
+	return field
 }
 
 type userQuestioner struct{}
@@ -65,35 +67,36 @@ func NewAskUser() (toolcontract.Tool, error) {
 			Description: fmt.Sprintf("Ask the user up to %d questions and wait for the answers.\n\n"+
 				"Use it only when you cannot continue without a decision, a clarification or information only the user has; do not use it for progress updates or to confirm what the user already asked for. "+
 				"For a multiple-choice question give %d to %d options with your recommended option first; the user can still type their own answer. Omit options for a free-text question.",
-				questioncontract.MaximumFields, questioncontract.MinimumOptions, questioncontract.MaximumOptions),
+				questioncontract.MaximumFields, questioncontract.MinimumChoices, questioncontract.MaximumChoices),
 		},
 		userQuestioner{},
 	)
 }
 
 func (userQuestioner) ask(_ context.Context, args askUserArgs) (transcript.Question, error) {
-	return transcript.Question{Fields: args.toFields()}, nil
+	fields := make([]questioncontract.Field, len(args.Questions))
+	for i, question := range args.Questions {
+		fields[i] = question.field()
+	}
+	return transcript.Question{Fields: fields}, nil
 }
 
 func (userQuestioner) answered(_ context.Context, question transcript.Question) (string, error) {
-	fields, answers := question.Fields, question.Answers
-	if len(fields) == 1 {
-		if len(answers[0]) == 0 {
+	if len(question.Fields) == 1 {
+		words := question.Answers[0].Words()
+		if len(words) == 0 {
 			return "The user skipped this question.", nil
 		}
-		return strings.Join(answers[0], "\n"), nil
+		return strings.Join(words, "\n"), nil
 	}
-	var b strings.Builder
-	for i, q := range fields {
-		label := q.Header
-		if label == "" {
-			label = q.Prompt
+	lines := make([]string, len(question.Fields))
+	for i, field := range question.Fields {
+		lines[i] = cmp.Or(field.Header, field.Prompt)
+		if words := question.Answers[i].Words(); len(words) > 0 {
+			lines[i] += ": " + strings.Join(words, ", ")
+		} else {
+			lines[i] += " (skipped)"
 		}
-		if len(answers[i]) == 0 {
-			fmt.Fprintf(&b, "%s (skipped)\n", label)
-			continue
-		}
-		fmt.Fprintf(&b, "%s: %s\n", label, strings.Join(answers[i], ", "))
 	}
-	return strings.TrimSpace(b.String()), nil
+	return strings.Join(lines, "\n"), nil
 }

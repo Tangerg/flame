@@ -133,6 +133,8 @@ func interruptAttention(interrupts []conversation.Interrupt) attentionSignal {
 			message = "flame needs tool approval"
 		case conversation.Question:
 			message = "flame has a question"
+		case conversation.PlanReview:
+			message = "flame has a plan to review"
 		}
 	}
 	return attentionSignal{priority: attentionActionRequired, marker: "action required", notification: message}

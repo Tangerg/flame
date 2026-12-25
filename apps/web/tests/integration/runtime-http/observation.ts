@@ -327,7 +327,7 @@ export function answerText(set: AnswerSet & { condition: string }, text: string)
   return response(set, {
     requestId: question.id,
     decision: "answer",
-    values: [{ fieldId: field.id, text }],
+    values: [{ text }],
   });
 }
 

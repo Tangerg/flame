@@ -19,17 +19,7 @@ func (c *connections) statuses() []mcpserver.ConnectionStatus {
 	defer c.mu.Unlock()
 	out := make([]mcpserver.ConnectionStatus, 0, len(c.servers))
 	for _, configuredServer := range c.servers {
-		state := configuredServer.connectionState()
-		var failure mcpserver.ConnectionFailure
-		if state == mcpserver.ConnectionFailed {
-			failure = configuredServer.failure
-		}
-		out = append(out, mcpserver.ConnectionStatus{
-			Server:    configuredServer.id,
-			State:     state,
-			Failure:   failure,
-			ToolCount: len(configuredServer.tools),
-		})
+		out = append(out, configuredServer.status())
 	}
 	return out
 }

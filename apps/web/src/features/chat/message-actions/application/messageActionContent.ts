@@ -6,7 +6,6 @@ export function messageDraftContent(message: Message): DraftPart[] {
   for (const block of message.blocks) {
     switch (block.kind) {
       case "text":
-      case "reasoning":
         if (block.text) parts.push({ kind: "text", text: block.text });
         break;
       case "image":

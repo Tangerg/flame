@@ -9,8 +9,19 @@
   "state": "open",
   "createdAt": "2026-07-07T10:00:00Z",
   "body": {
-    "type": "prompt",
-    "prompt": "Any additional notes?",
-    "decisions": []
+    "type": "question",
+    "fields": [
+      {
+        "header": "Scope",
+        "prompt": "Which packages should the change cover?",
+        "kind": "multi",
+        "choices": [
+          { "label": "runtime", "description": "The execution core." },
+          { "label": "cli" }
+        ],
+        "allowCustom": true
+      },
+      { "prompt": "Any additional notes?", "kind": "text" }
+    ]
   }
 }

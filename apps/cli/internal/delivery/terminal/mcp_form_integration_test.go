@@ -88,7 +88,7 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	created := readConfigured()
 	empty, found := created.Connection.Env["EMPTY"]
 	if created.State != protocol.MCPServerDisabled ||
-		len(created.Connection.Args) != 0 || created.Connection.Executable == nil || !created.Connection.Executable.Enabled ||
+		created.Connection.Executable == nil || !created.Connection.Executable.Enabled ||
 		!found || !empty.Configured || !created.Connection.Env["SPACE"].Configured {
 		t.Fatalf("configured server lost explicitly typed values: %+v", created)
 	}
@@ -107,7 +107,7 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	host.Shows(t, "changed the MCP server "+name)
 	updated := readConfigured()
 	if updated.Version == created.Version || updated.HandshakeMS != timeoutMS ||
-		!slices.Equal(updated.Connection.Args, created.Connection.Args) || updated.Connection.Executable == nil || *updated.Connection.Executable != *created.Connection.Executable ||
+		updated.Connection.Executable == nil || *updated.Connection.Executable != *created.Connection.Executable ||
 		!maps.Equal(updated.Connection.Env, created.Connection.Env) {
 		t.Fatalf("timeout edit changed the original connection or failed to commit: %+v", updated)
 	}

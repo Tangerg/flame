@@ -15,45 +15,27 @@ export interface AuthorV1Output {
   refusal?: string;
 }
 
-export type AuthorV1OutputDigest = string;
-
 export interface AuthorV1OutputStep {
   description: string;
   id?: string;
   status: string;
 }
 
+export type Digest = string;
+
 export interface Document {
-  digest: AuthorV1OutputDigest;
+  digest: Digest;
   steps: Array<AuthorV1OutputStep>;
 }
 
-export interface ReviewV1Input {
-  digest: ReviewV1InputDigest;
-  steps: Array<ReviewV1InputStep>;
-}
-
-export type ReviewV1InputDigest = string;
-
-export interface ReviewV1InputStep {
-  description: string;
-  id?: string;
-  status: string;
-}
-
-export type ReviewV1Output = string;
-
 export interface MethodInputs {
   "flame.plan-workflow/author.v1": AuthorV1Input;
-  "flame.plan-workflow/review.v1": ReviewV1Input;
 }
 export interface MethodOutputs {
   "flame.plan-workflow/author.v1": AuthorV1Output;
-  "flame.plan-workflow/review.v1": ReviewV1Output;
 }
 export const METHODS = {
   ["flame.plan-workflow/author.v1"]: { kind: "query", target: "installation" },
-  ["flame.plan-workflow/review.v1"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.plan-workflow.v1", ["scope"]: "installation", contract: "f33c5c9e843bf4ab6b4cada9deebafdc78b2e70519ec7c094b5363437113c3df" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"Step\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"description\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"steps\":{\"items\":{\"$ref\":\"#/$defs/Step\"},\"type\":\"array\"}},\"required\":[\"steps\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.plan-workflow/author.v1\",\"output\":{\"$defs\":{\"Digest\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"Document\":{\"additionalProperties\":false,\"properties\":{\"digest\":{\"$ref\":\"#/$defs/Digest\"},\"steps\":{\"items\":{\"$ref\":\"#/$defs/Step\"},\"type\":\"array\"}},\"required\":[\"steps\",\"digest\"],\"type\":\"object\"},\"Step\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"description\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/Document\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Digest\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"Step\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"description\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"digest\":{\"$ref\":\"#/$defs/Digest\"},\"steps\":{\"items\":{\"$ref\":\"#/$defs/Step\"},\"type\":\"array\"}},\"required\":[\"steps\",\"digest\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.plan-workflow/review.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.plan-workflow.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.plan-workflow.v1", ["scope"]: "installation", contract: "95e4a1b805e2a16570c56d8fa18b76d437dd88aed48f39f409b88f7a3cea6414" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"Step\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"description\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"steps\":{\"items\":{\"$ref\":\"#/$defs/Step\"},\"type\":\"array\"}},\"required\":[\"steps\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.plan-workflow/author.v1\",\"output\":{\"$defs\":{\"Digest\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"Document\":{\"additionalProperties\":false,\"properties\":{\"digest\":{\"$ref\":\"#/$defs/Digest\"},\"steps\":{\"items\":{\"$ref\":\"#/$defs/Step\"},\"type\":\"array\"}},\"required\":[\"steps\",\"digest\"],\"type\":\"object\"},\"Step\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"description\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/Document\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.plan-workflow.v1\",\"scope\":\"installation\"}";

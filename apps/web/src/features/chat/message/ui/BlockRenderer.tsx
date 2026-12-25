@@ -13,7 +13,6 @@ import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMes
 import { ApprovalCard } from "@/features/chat/message/ui/cards/index";
 import { CompactionBlock } from "@/features/chat/message/ui/cards/index";
 import { QuestionCard } from "@/features/chat/message/ui/cards/index";
-import { ReasoningBlock } from "@/features/chat/message/ui/cards/index";
 import {
   ToolCard,
   ToolGroup,
@@ -102,25 +101,12 @@ function renderBlock(
     case "tool":
       return renderToolBlock(facts.toolCalls[block.itemId], facts, ctx, inlineRenderer);
 
-    case "reasoning":
-      return (
-        <ReasoningBlock
-          key={block.itemId}
-          text={block.text}
-          status={block.status}
-          startedAt={block.startedAt}
-        />
-      );
-
     case "question":
       return (
         <QuestionCard
-          key={(block.itemId && facts.awaiting.get(block.itemId)?.id) ?? block.itemId ?? key}
-          request={block.itemId ? facts.awaiting.get(block.itemId) : undefined}
-          status={block.status}
-          questions={block.questions}
-          answered={block.answered}
-          answers={block.answers}
+          key={block.itemId}
+          body={block.body}
+          request={facts.awaiting.get(block.itemId)}
         />
       );
 
@@ -160,7 +146,7 @@ function renderUnit(
   if (unit.approval) {
     return (
       <ApprovalCard
-        key={unit.approval.id + ":" + unit.approval.answer.condition?.token}
+        key={unit.approval.id + ":" + unit.approval.answer.condition}
         request={unit.approval}
       />
     );
@@ -253,24 +239,17 @@ export function renderMessageBlocks(
     const attached = group.flatMap((member) => attachedUnit(member) ?? []);
     const anchor = renderUnitAnchor(message.id, unit);
     const inlineReply =
-      message.role === "assistant" &&
-      unit.kind === "block" &&
-      (unit.block.kind === "text" || (unit.block.kind === "reasoning" && !previous));
-    const opensReply =
-      message.role === "assistant" &&
-      unit.kind === "block" &&
-      unit.block.kind === "text" &&
-      !previous;
+      message.role === "assistant" && unit.kind === "block" && unit.block.kind === "text";
+    const opensReply = inlineReply && !previous;
     // Approval controls, the focus they hand back to the settled row, and a row that
     // leads to a page hold no reader state, so they must not keep the process from folding.
     const activity =
       unit.kind === "toolGroup" ||
       (unit.kind === "block" &&
         !unit.approval &&
-        (unit.block.kind === "reasoning" ||
-          (unit.block.kind === "tool" &&
-            !standaloneResults.has(unit.block.itemId) &&
-            !facts.delegatedRuns[unit.block.itemId])));
+        unit.block.kind === "tool" &&
+        !standaloneResults.has(unit.block.itemId) &&
+        !facts.delegatedRuns[unit.block.itemId]);
     return (
       <motion.div
         key={renderUnitKey(rowKey, unit)}

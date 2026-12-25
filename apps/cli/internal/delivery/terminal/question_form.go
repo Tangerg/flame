@@ -1,12 +1,12 @@
 package terminal
 
 import (
-	"errors"
 	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -31,36 +31,32 @@ type questionForm struct {
 	worded, remarked questionChoice
 }
 
-func (p *interruptPrompts) newQuestionForm(review *questionnaire) (*questionForm, error) {
+func (p *interruptPrompts) newQuestionForm(review *questionnaire) *questionForm {
 	response := review.Current()
 	form := &questionForm{}
-	line := base.EditorConfig{SingleLine: true, Clipboard: p.clipboard}
+	line := base.EditorConfig{SingleLine: true, Clipboard: p.clipboard, Initial: response.words}
+	_, plan := review.request.(conversation.PlanReview)
 	switch {
-	case review.question.Plan != nil:
-		line.Placeholder, line.Initial = "Describe the changes you want", review.responses[1].text
-		form.worded = review.planDecision(protocol.DecisionRequestChanges)
-		form.remarked = review.planDecision(protocol.DecisionRejectPlan)
-	case response.field.Kind == conversation.QuestionText:
-		line.Placeholder, line.Initial = "Leave empty to skip", response.text
+	case plan:
+		line.Placeholder = "Describe the changes you want"
+		form.worded = offeredQuestionChoice(string(protocol.DecisionRequestChanges))
+		form.remarked = offeredQuestionChoice(string(protocol.DecisionRejectPlan))
+	case response.field.Kind == question.Text:
+		line.Placeholder = "Leave empty to skip"
 		answer := kit.NewEditor(kit.EditorConfig{Behavior: line, Scope: p.theme.Scope(), Prompt: kit.Glyphs.Prompt})
 		form.words, form.field = answer.Controller(), base.NewField(base.FieldConfig{Control: promptedAnswer{answer}})
-		return form, nil
+		return form
 	case response.field.AllowCustom:
-		line.Placeholder, line.Initial = "Your own answer", response.custom
+		line.Placeholder = "Your own answer"
 		form.worded = customQuestionChoice()
-	}
-	switch response.field.Kind {
-	case conversation.QuestionSingle, conversation.QuestionMulti:
-	default:
-		return nil, errors.New("runtime returned an unsupported question field kind")
 	}
 	if form.worded != (questionChoice{}) {
 		line.Look = p.theme
 		form.words = base.NewEditor(line)
 		form.words.Session().Subscribe(func(base.ChangeMap) { form.adoptWords() })
 	}
-	p.offer(form, response, review.options())
-	return form, nil
+	p.offer(form, *response, review.options())
+	return form
 }
 
 // promptedAnswer marks where a question without choices is answered.
@@ -70,9 +66,9 @@ func (a promptedAnswer) Revision() uint64 { return a.Controller().Revision() }
 
 // offer lists the options of a question. What follows their labels shares a
 // column, so the choices compare down one.
-func (p *interruptPrompts) offer(form *questionForm, response *questionResponse, options []questionOption) {
+func (p *interruptPrompts) offer(form *questionForm, response questionResponse, options []questionOption) {
 	keys, free, taken := base.DefaultListKeys(), p.theme.Glyphs.Free, p.theme.Glyphs.Taken
-	multiple := response.field.Kind == conversation.QuestionMulti
+	multiple := response.field.Kind == question.Multi
 	if multiple {
 		keys, free, taken = base.DefaultMultiSelectKeys(), "[ ]", "[x]"
 	}
@@ -89,10 +85,10 @@ func (p *interruptPrompts) offer(form *questionForm, response *questionResponse,
 		Items: items, Keys: keys, Look: p.theme, Row: p.questionRow(rows, options, free, taken),
 	}
 	if multiple {
-		form.multiple = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{Initial: response.multiple, OptionsConfig: config})
+		form.multiple = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{Initial: response.taken, OptionsConfig: config})
 		rows.choiceRows = form.multiple
 	} else {
-		form.single = base.NewSelect(base.SelectConfig[questionChoice]{Initial: response.single, OptionsConfig: config})
+		form.single = base.NewSelect(base.SelectConfig[questionChoice]{Initial: response.taken[0], OptionsConfig: config})
 		rows.choiceRows = form.single
 	}
 	rows.mount()

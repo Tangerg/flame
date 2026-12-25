@@ -24,18 +24,17 @@ type settledCall struct {
 }
 
 func (s settledCall) failure() *tool.Failure {
-	detail, _ := s.entry.Result.Output.Text()
 	switch {
 	case s.entry.Disposition == interaction.ResultSucceeded:
 		return nil
 	case s.stopped:
-		return &tool.Failure{Kind: tool.FailureCanceled, Detail: detail}
+		return &tool.Failure{Kind: tool.FailureCanceled}
 	case s.child.Cause() == scoperun.TerminationCauseHostCancellation:
-		return &tool.Failure{Kind: tool.FailureChildRunCanceled, Detail: stopReason(s.child)}
+		return &tool.Failure{Kind: tool.FailureChildRunCanceled}
 	case s.entry.Disposition == interaction.ResultRejected:
-		return &tool.Failure{Kind: tool.FailureRejected, Detail: detail}
+		return &tool.Failure{Kind: tool.FailureRejected}
 	default:
-		return &tool.Failure{Kind: tool.FailureExecution, Detail: detail}
+		return &tool.Failure{Kind: tool.FailureExecution}
 	}
 }
 

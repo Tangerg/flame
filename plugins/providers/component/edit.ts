@@ -61,7 +61,7 @@ export class ProviderEdit {
   }
 
   get problems(): Problems {
-    const { credential, credentialSource, profile } = this.provider;
+    const { credential, connectionSource, profile } = this.provider;
     const { apiKey, baseUrl } = this.#entered;
     const problems: Problems = {};
     if (!apiKey) {
@@ -71,7 +71,7 @@ export class ProviderEdit {
       else if (
         credential.configured &&
         this.#isRetargeted &&
-        (isRequired || credentialSource !== "env")
+        (isRequired || connectionSource !== "launch")
       )
         problems.apiKey = "retargeted";
     }

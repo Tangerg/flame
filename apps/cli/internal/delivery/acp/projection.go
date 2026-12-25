@@ -42,7 +42,7 @@ func (p *projection) Begin(run conversation.Run, _ authoring.RunOptions) error {
 func (*projection) Close() error { return nil }
 
 func (p *projection) Update(update conversation.SessionUpdate) error {
-	if delta := update.Preview; delta != nil && delta.Channel == "text" && delta.Block == 0 && delta.RunID == p.root {
+	if delta := update.Preview; delta != nil && delta.Channel == protocol.PreviewText && delta.RunID == p.root {
 		key := conversation.BlockKey(delta.RunID, delta.ItemID)
 		text := p.text[key]
 		if text == nil {
@@ -105,10 +105,6 @@ func (p *projection) block(block conversation.Block, root, history bool) error {
 	switch block.Kind {
 	case conversation.BlockAssistant:
 		return p.assistant(key, block)
-	case conversation.BlockReasoning:
-		if !block.Redacted && block.Status != conversation.BlockStatusRunning && block.Text != "" {
-			return p.completedText(key, block)
-		}
 	case conversation.BlockUser:
 		if history {
 			return p.completedText(key, block)
@@ -189,8 +185,6 @@ func (p *projection) chunk(kind conversation.BlockKind, key string, content acp.
 	switch kind {
 	case conversation.BlockUser:
 		return p.update(&acp.UserMessageChunk{ContentChunk: chunk})
-	case conversation.BlockReasoning:
-		return p.update(&acp.AgentThoughtChunk{ContentChunk: chunk})
 	default:
 		return p.update(&acp.AgentMessageChunk{ContentChunk: chunk})
 	}

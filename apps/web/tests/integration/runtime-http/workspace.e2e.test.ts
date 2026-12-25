@@ -647,7 +647,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       .list({ workspaceId, diagnosticOnly: true, limit: 1 })
       .autoPagingToArray();
     const readTool = diagnostics.find((entry) => entry.name === "read");
-    expect(readTool).toMatchObject({ safety: "read", diagnostic: true, available: true });
+    expect(readTool).toMatchObject({ safety: "read", diagnostic: true });
     const tool = readTool!.identity;
     const request = { workspaceId, tool, arguments: { path: filename } };
     const read = async () => JSON.stringify((await fixture.client.tools.inspect(request)).output);
@@ -1704,7 +1704,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     expect(guidance.map((doc) => doc.scope)).toEqual(["home", "repositoryRoot", "cwd"]);
     for (const doc of guidance)
       expect(doc).toMatchObject({
-        active: true,
         version: expect.any(String),
         rootId: expect.any(String),
       });

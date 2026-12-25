@@ -1,18 +1,15 @@
 import type { PreviewDelta, PreviewEnd } from "@flame/runtime-client";
 import { assistantTurn } from "@/features/agent/application/session/sessionSnapshot";
 import type { AgentSessionView, Message } from "@/features/agent/public/sessionView";
-import { tupleKey } from "@/lib/tupleKey";
 
 export interface SessionPreview {
   readonly runId: string;
   readonly itemId: string;
-  readonly block: number;
   readonly channel: PreviewDelta["channel"];
   readonly text: string;
 }
 
 interface Draft extends SessionPreview {
-  readonly previewId: string;
   bytes: bigint;
   text: string;
   frozen: boolean;
@@ -22,22 +19,18 @@ export class SessionPreviews {
   readonly #drafts = new Map<string, Draft>();
   readonly #utf8 = new TextEncoder();
 
-  append(delta: PreviewDelta) {
-    const { previewId, runId, itemId, block, channel, offset, text } = delta;
-    const id = tupleKey(previewId, String(block), channel);
-    const draft = this.#drafts.get(id) ?? {
+  append({ previewId, runId, itemId, channel, offset, text }: PreviewDelta) {
+    const draft = this.#drafts.get(previewId) ?? {
       runId,
       itemId,
-      previewId,
-      block,
       channel,
       bytes: 0n,
       text: "",
       frozen: false,
     };
     if (draft.frozen) return false;
-    this.#drafts.set(id, draft);
-    if (draft.runId !== runId || draft.itemId !== itemId || String(draft.bytes) !== offset) {
+    this.#drafts.set(previewId, draft);
+    if (String(draft.bytes) !== offset) {
       draft.frozen = true;
       return false;
     }
@@ -46,10 +39,8 @@ export class SessionPreviews {
     return true;
   }
 
-  end({ previewId, itemId }: PreviewEnd) {
-    for (const [id, draft] of this.#drafts) {
-      if (draft.previewId === previewId && draft.itemId === itemId) this.#drafts.delete(id);
-    }
+  end({ previewId }: PreviewEnd) {
+    this.#drafts.delete(previewId);
   }
 
   prune(view: AgentSessionView) {
@@ -59,10 +50,9 @@ export class SessionPreviews {
   }
 
   snapshot(): SessionPreview[] {
-    return Array.from(this.#drafts.values(), ({ itemId, runId, block, channel, text }) => ({
+    return Array.from(this.#drafts.values(), ({ itemId, runId, channel, text }) => ({
       itemId,
       runId,
-      block,
       channel,
       text,
     }));
@@ -85,10 +75,10 @@ export function withSessionPreviews(view: AgentSessionView, previews: readonly S
   let tools: AgentSessionView["toolCalls"] | undefined;
   const messages = new Map<string, Message>();
   for (const draft of previews) {
-    const { itemId, runId, block, channel, text } = draft;
+    const { itemId, runId, channel, text } = draft;
     const run = view.runsById.get(runId);
     if (!text || run?.status !== "running" || superseded(view, draft)) continue;
-    if (channel === "stdout" || channel === "stderr") {
+    if (channel === "output") {
       const tool = view.toolCalls[itemId];
       if (tool && tool.runId === runId) {
         tools ??= { ...view.toolCalls };
@@ -96,30 +86,13 @@ export function withSessionPreviews(view: AgentSessionView, previews: readonly S
       }
       continue;
     }
-    let message = messages.get(itemId);
-    if (!message) {
-      message = assistantTurn(itemId, runId, []);
-      messages.set(itemId, message);
-    }
-    if (channel === "summary") {
-      message.blocks.unshift({
-        kind: "reasoning",
-        itemId,
-        text,
-        status: "running",
-        startedAt: run.createdAt,
-      });
-    } else {
-      message.blocks.push({
-        kind: "text",
-        itemId,
-        text,
-        status: "running",
-        assistant: view.historyId
-          ? { sessionId: run.sessionId, historyId: view.historyId, runId, itemId, block }
-          : undefined,
-      });
-    }
+    const assistant = view.historyId
+      ? { sessionId: run.sessionId, historyId: view.historyId, runId, itemId, block: 0 }
+      : undefined;
+    messages.set(
+      itemId,
+      assistantTurn(itemId, runId, [{ kind: "text", itemId, text, status: "running", assistant }]),
+    );
   }
   if (!tools && !messages.size) return view;
   return {

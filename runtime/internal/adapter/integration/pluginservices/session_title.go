@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -22,10 +23,11 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	if err != nil {
 		return "", err
 	}
-	location, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, contract)
-	if errors.Is(err, errInactive) {
-		return "", nil
+	resolved, err := c.role(ctx, contract)
+	if err != nil || resolved.Availability != plugin.Available {
+		return "", err
 	}
+	location, borrowed, err := c.open(ctx, resolved)
 	if err != nil {
 		return "", err
 	}

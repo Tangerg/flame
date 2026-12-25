@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -105,15 +104,15 @@ func (w *watcher) attempt(ctx context.Context, observation filewatch.Observation
 
 // finalRefusal is why an observation will never start. After any other error it
 // waits for its next attempt.
-func finalRefusal(err error) *frame.Refusal {
-	if refusal, refused := frame.RefusalOf(err); refused {
+func finalRefusal(err error) *filewatch.Refusal {
+	if refusal, elsewhere := errors.AsType[*filewatch.Refusal](err); elsewhere {
 		return refusal
 	}
 	problem, refused := protocol.RefusalOf(err)
 	if !refused || problem.Recovery == protocol.RecoverWait || occupied(err) {
 		return nil
 	}
-	return &frame.Refusal{Code: problem.Code, Message: problem.Message}
+	return &filewatch.Refusal{Code: problem.Code, Message: problem.Message}
 }
 
 // occupied reports that the target Session is at work, or went on while the
@@ -143,10 +142,10 @@ func (w *watcher) opening(ctx context.Context, observation filewatch.Observation
 		return start, err
 	}
 	action := target.Current.Start
-	if !action.Allowed || action.Condition == nil {
+	if !action.Allowed() {
 		return start, protocol.ErrSessionBusy
 	}
-	start.Target = protocol.StartTarget{Kind: protocol.StartExisting, SessionID: target.ID, HistoryID: target.HistoryID, Condition: action.Condition.Token}
+	start.Target = protocol.StartTarget{Kind: protocol.StartExisting, SessionID: target.ID, HistoryID: target.HistoryID, Condition: action.Condition}
 	return start, nil
 }
 
@@ -158,10 +157,10 @@ func (w *watcher) target(ctx context.Context, trigger filewatch.Draft) (*protoco
 		return nil, err
 	}
 	if session.WorkspaceID != trigger.WorkspaceID {
-		return nil, &frame.Refusal{Code: "target_workspace", Message: "the target session works in another folder now"}
+		return nil, &filewatch.Refusal{Code: "target_workspace", Message: "the target session works in another folder now"}
 	}
 	if trigger.ProjectID != "" && session.ProjectID != trigger.ProjectID {
-		return nil, &frame.Refusal{Code: "target_project", Message: "the target session belongs to another project now"}
+		return nil, &filewatch.Refusal{Code: "target_project", Message: "the target session belongs to another project now"}
 	}
 	return session, nil
 }

@@ -45,7 +45,7 @@ func (s *Handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 		rows = append(rows, protocol.Tool{
 			Identity: presentToolID(t.Reference, t.Authority), Name: t.Name, Description: t.Description,
 			Input: jsontext.Value(t.InputSchema.JSON()), Output: jsontext.Value(t.OutputSchema.JSON()),
-			Safety: safety, Diagnostic: t.Diagnostic, MatchFields: []protocol.MatchField{protocol.MatchField(t.Reference.MatchField())}, Available: true,
+			Safety: safety, Diagnostic: t.Diagnostic, MatchFields: []protocol.MatchField{protocol.MatchField(t.Reference.MatchField())},
 		})
 	}
 	return catalogPage(ctx, s, rows, toolsList, in.PageQuery, []string{bound.ID(), in.SessionID, strconv.FormatBool(in.DiagnosticOnly)}, func(t protocol.Tool) string { return t.Name })

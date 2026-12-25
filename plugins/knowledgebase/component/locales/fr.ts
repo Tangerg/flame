@@ -266,6 +266,7 @@ export const fr = {
   inboxGap: "Page PDF {{page}} illisible",
   inboxWaiting: "En attente de réponse",
   inboxApproval: "Approbation demandée · {{tool}}",
+  inboxPlanReview: "Plan à examiner",
   inboxFailed: "Échec de l’exécution",
   inboxTimedOut: "Délai d’exécution dépassé",
   inboxLost: "Résultat de l’exécution perdu",

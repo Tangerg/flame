@@ -41,7 +41,6 @@ type BlockKind string
 const (
 	BlockUser      BlockKind = "user"
 	BlockAssistant BlockKind = "assistant"
-	BlockReasoning BlockKind = "reasoning"
 	BlockQuestion  BlockKind = "question"
 	BlockTool      BlockKind = "tool"
 	BlockNotice    BlockKind = "notice"
@@ -56,24 +55,21 @@ const (
 )
 
 type Block struct {
-	EvidenceDigest  string
-	ID              string
-	RunID           string
-	Status          BlockStatus
-	Kind            BlockKind
-	CreatedAt       time.Time
-	Redacted        bool
-	DroppedMessages int
-	Attachments     []authoring.Attachment
-	Images          []InlineImage
-	UserPrompt      string
+	EvidenceDigest string
+	ID             string
+	RunID          string
+	Status         BlockStatus
+	Kind           BlockKind
+	CreatedAt      time.Time
+	Attachments    []authoring.Attachment
+	Images         []InlineImage
+	UserPrompt     string
 	// Title names what a notice records. An ordinary notice has none.
 	Title string
 	Text  string
-	// Question waits for the user. Record replaces it afterwards.
-	Question *Question
-	Record   *QuestionRecord
-	Tool     *ToolCall
+	// Record is running while its request waits for the user.
+	Record *QuestionRecord
+	Tool   *ToolCall
 }
 
 func equalOptional[T comparable](left, right *T) bool {
@@ -103,10 +99,6 @@ func writeBlockKeyField(encoded *strings.Builder, value string) {
 func (b Block) Clone() Block {
 	b.Attachments = slices.Clone(b.Attachments)
 	b.Images = cloneInlineImages(b.Images)
-	if b.Question != nil {
-		question := cloneQuestion(*b.Question)
-		b.Question = &question
-	}
 	if b.Record != nil {
 		b.Record = new(b.Record.Clone())
 	}
@@ -119,12 +111,12 @@ func (b Block) Clone() Block {
 
 func (b Block) Equal(other Block) bool {
 	if b.ID != other.ID || b.RunID != other.RunID || b.Status != other.Status || b.Kind != other.Kind ||
-		!b.CreatedAt.Equal(other.CreatedAt) || b.Redacted != other.Redacted || b.DroppedMessages != other.DroppedMessages ||
+		!b.CreatedAt.Equal(other.CreatedAt) ||
 		b.Title != other.Title || b.Text != other.Text || b.UserPrompt != other.UserPrompt ||
 		!slices.Equal(b.Attachments, other.Attachments) || !equalInlineImages(b.Images, other.Images) {
 		return false
 	}
-	return equalOptionalValue(b.Question, other.Question) && equalOptionalValue(b.Record, other.Record) && equalOptionalValue(b.Tool, other.Tool)
+	return equalOptionalValue(b.Record, other.Record) && equalOptionalValue(b.Tool, other.Tool)
 }
 
 type InlineImage struct {
@@ -222,10 +214,10 @@ func (t ToolCall) AsksUser() bool {
 
 // Reply is what the call returned, or why it ended without a result.
 func (t ToolCall) Reply() string {
-	if t.Problem != nil {
-		return cmp.Or(strings.TrimSpace(t.Problem.Message), t.Problem.Code)
+	if t.Problem == nil {
+		return t.Output
 	}
-	return t.Output
+	return cmp.Or(t.Output, t.Feedback, t.Problem.Message)
 }
 
 func (t ToolCall) Clone() ToolCall {

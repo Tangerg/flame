@@ -120,7 +120,7 @@ func TestTerminalRecoversSessionGapWithoutRestartingTheRun(t *testing.T) {
 	}}
 	final, err := follow.UntilBoundary(ctx)
 	if err != nil || !final.Session.Favorite || len(final.Runs) != 1 || final.Session.LastRootOutcome != runoutcome.Completed ||
-		!final.Session.Start.Allowed || starts.Load() != 1 || watches.Load() != 2 {
+		!final.Session.Start.Allowed() || starts.Load() != 1 || watches.Load() != 2 {
 		t.Fatalf("recovered session = %+v, starts=%d watches=%d: %v", final.Session, starts.Load(), watches.Load(), err)
 	}
 }

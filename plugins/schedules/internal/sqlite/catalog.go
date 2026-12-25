@@ -10,8 +10,7 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
-
-	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
@@ -88,7 +87,7 @@ func scanListing(scan scan) (schedule.Listing, error) {
 			RunReference: schedule.RunReference{SessionID: sessionID.String, RunID: runID.String}, FiredAt: time.UnixMilli(startedAt.Int64).UTC(),
 		}
 	}
-	reason, err := decodeStored[frame.Refusal](refusal)
+	reason, err := decodeStored[protocol.FailureData](refusal)
 	if reason != nil && err == nil {
 		listing.LatestRefusal = schedule.RefusedRun{Code: reason.Code, Message: reason.Message, FiredAt: time.UnixMilli(refusedAt.Int64).UTC()}
 	}

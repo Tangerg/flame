@@ -3,6 +3,8 @@ package protocol
 import (
 	"encoding/json/jsontext"
 	"time"
+
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 type ListRequestsRequest struct {
@@ -49,10 +51,8 @@ type Request struct {
 	RunID         string         `json:"runId"`
 	ItemID        string         `json:"itemId"`
 	CreatedAt     time.Time      `json:"createdAt"`
-	ExpiresAt     time.Time      `json:"expiresAt,omitzero"`
 	Kind          RequestKind    `json:"kind"`
-	Prompt        string         `json:"prompt"`
-	Options       RequestOptions `json:"options"`
+	Options       RequestOptions `json:"options,omitzero"`
 	Answer        Action         `json:"answer"`
 	RequiredCount int            `json:"requiredCount"`
 }
@@ -60,14 +60,9 @@ type Request struct {
 type RequestOptions struct {
 	Proposal      *Proposal        `json:"proposal,omitzero"`
 	EditablePaths []string         `json:"editablePaths,omitzero"`
-	Allowed       []AnswerDecision `json:"allowed,omitzero"`
 	Remember      []RememberChoice `json:"remember,omitzero"`
-	Fields        []Field          `json:"fields,omitzero"`
-	CanDecline    *bool            `json:"canDecline,omitzero"`
+	Fields        []question.Field `json:"fields,omitzero"`
 	Plan          *Plan            `json:"plan,omitzero"`
-	Digest        string           `json:"digest,omitempty"`
-	Reason        string           `json:"reason,omitempty"`
-	CanReadDetail *bool            `json:"canReadDetail,omitzero"`
 }
 
 type RememberChoice struct {
@@ -98,11 +93,13 @@ const (
 	RiskMedium   RiskLevel = "medium"
 	RiskHigh     RiskLevel = "high"
 	RiskCritical RiskLevel = "critical"
-	RiskUnknown  RiskLevel = "unknown"
 )
 
+// Proposal is one exact Tool call. Title is the display name that the Tool
+// declares, if it declares one.
 type Proposal struct {
 	Tool        ToolID         `json:"tool"`
+	Title       string         `json:"title,omitempty"`
 	Target      Ref            `json:"target"`
 	TargetLabel string         `json:"targetLabel"`
 	Arguments   jsontext.Value `json:"arguments"`
@@ -120,47 +117,6 @@ type ApprovalPreview struct {
 	Conflicts []string             `json:"conflicts"`
 }
 
-type Choice struct {
-	ID          string `json:"id"`
-	Label       string `json:"label"`
-	Description string `json:"description,omitempty"`
-}
-
-//flame:enum
-type FieldKind string
-
-const (
-	FieldText    FieldKind = "text"
-	FieldInteger FieldKind = "integer"
-	FieldBoolean FieldKind = "boolean"
-	FieldSingle  FieldKind = "single"
-	FieldMulti   FieldKind = "multi"
-)
-
-type Field struct {
-	ID          string    `json:"id"`
-	Label       string    `json:"label"`
-	Description string    `json:"description,omitempty"`
-	Kind        FieldKind `json:"kind"`
-	Required    bool      `json:"required"`
-	Sensitive   bool      `json:"sensitive"`
-	Choices     []Choice  `json:"choices,omitempty"`
-	AllowCustom bool      `json:"allowCustom,omitzero"`
-	Min         *int      `json:"min,omitzero"`
-	Max         *int      `json:"max,omitzero"`
-	MaxBytes    *int      `json:"maxBytes,omitzero"`
-}
-
-type Value struct {
-	FieldID    string   `json:"fieldId"`
-	Text       *string  `json:"text,omitzero"`
-	Integer    *int     `json:"integer,omitzero"`
-	Boolean    *bool    `json:"boolean,omitzero"`
-	ChoiceID   string   `json:"choiceId,omitempty"`
-	ChoiceIDs  []string `json:"choiceIds,omitzero"`
-	CustomText *string  `json:"customText,omitzero"`
-}
-
 //flame:enum
 type AnswerDecision string
 
@@ -168,18 +124,20 @@ const (
 	DecisionAllow          AnswerDecision = "allow"
 	DecisionDeny           AnswerDecision = "deny"
 	DecisionAnswer         AnswerDecision = "answer"
-	DecisionDecline        AnswerDecision = "decline"
 	DecisionApprovePlan    AnswerDecision = "approvePlan"
 	DecisionRequestChanges AnswerDecision = "requestChanges"
 	DecisionRejectPlan     AnswerDecision = "rejectPlan"
 )
 
+// Answer closes one Request. Its Values answer the Fields of a question, one
+// for each in the same order. A person who declines to answer leaves them all
+// empty.
 type Answer struct {
-	RequestID string         `json:"requestId"`
-	Decision  AnswerDecision `json:"decision"`
-	Values    []Value        `json:"values,omitzero"`
-	Preview   *Preview       `json:"preview,omitzero"`
-	Reason    string         `json:"reason,omitempty"`
+	RequestID string           `json:"requestId"`
+	Decision  AnswerDecision   `json:"decision"`
+	Values    []question.Value `json:"values,omitzero"`
+	Preview   *Preview         `json:"preview,omitzero"`
+	Reason    string           `json:"reason,omitempty"`
 }
 
 type AnswerSet struct {
@@ -195,22 +153,27 @@ type ResolvedBy string
 
 const (
 	ResolvedByOwner      ResolvedBy = "owner"
-	ResolvedByPolicy     ResolvedBy = "policy"
 	ResolvedByTimeout    ResolvedBy = "timeout"
 	ResolvedByCancel     ResolvedBy = "cancel"
 	ResolvedBySuperseded ResolvedBy = "superseded"
 )
 
+// Resolution says how a request ended. It has a decision when the owner made
+// one.
 type Resolution struct {
-	RequestID      string     `json:"requestId"`
-	ItemID         string     `json:"itemId"`
-	Decision       string     `json:"decision"`
-	ResolvedBy     ResolvedBy `json:"resolvedBy"`
-	At             time.Time  `json:"at"`
-	Values         []Value    `json:"values,omitzero"`
-	Reason         string     `json:"reason,omitempty"`
-	RuleID         string     `json:"ruleId,omitempty"`
-	ProposalDigest string     `json:"proposalDigest,omitempty"`
+	Decision       AnswerDecision   `json:"decision,omitzero"`
+	ResolvedBy     ResolvedBy       `json:"resolvedBy"`
+	At             time.Time        `json:"at"`
+	Values         []question.Value `json:"values,omitzero"`
+	Reason         string           `json:"reason,omitempty"`
+	RuleID         string           `json:"ruleId,omitempty"`
+	ProposalDigest string           `json:"proposalDigest,omitempty"`
+}
+
+type ResolvedRequest struct {
+	RequestID string `json:"requestId"`
+	ItemID    string `json:"itemId"`
+	Resolution
 }
 
 type RespondRunRequest struct {
@@ -221,20 +184,10 @@ type RespondRunRequest struct {
 	Input     []InputBlock `json:"input,omitempty"`
 }
 
-//flame:enum
-type ResponseNext string
-
-const (
-	ResponseResuming ResponseNext = "resuming"
-	ResponseStopping ResponseNext = "stopping"
-	ResponseFinished ResponseNext = "finished"
-)
-
 type Responded struct {
-	RootRunID   string       `json:"rootRunId"`
-	Resolutions []Resolution `json:"resolutions"`
-	Delivery    *Delivery    `json:"delivery,omitzero"`
-	Next        ResponseNext `json:"next"`
+	RootRunID   string            `json:"rootRunId"`
+	Resolutions []ResolvedRequest `json:"resolutions"`
+	Delivery    *Delivery         `json:"delivery,omitzero"`
 }
 
 const MaxAnswerBatch = 64

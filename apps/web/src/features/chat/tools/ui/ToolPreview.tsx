@@ -124,17 +124,14 @@ export function ToolPreview({
   raw,
   expandedPath,
 }: ToolPreviewProps & { raw?: boolean; expandedPath?: string }) {
-  const declined = tool.status === "denied";
-  const inspected = declined ? { ...tool, result: undefined } : tool;
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
-  const match = toolRenderers(renderers, inspected);
+  const match = toolRenderers(renderers, tool);
   const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
   const own = raw || renderer ? undefined : ownResult(tool);
-  const stopped = tool.status === "canceled";
-  const broken = tool.status === "err" || tool.status === "unknown";
-  // Some failures return the same diagnostic as both the error and the copyable result.
-  const showReason =
-    declined || ((stopped || broken) && (own || renderer || tool.error !== tool.result));
+  const declined = tool.status === "denied" || tool.status === "canceled";
+  // Flame's own view shows what a failed call was about, not what it returned.
+  const reason =
+    tool.reason ?? (own && (declined || tool.status === "err") ? tool.result : undefined);
   return (
     <>
       {expandedPath !== undefined && (
@@ -150,16 +147,16 @@ export function ToolPreview({
           {control}
         </div>
       )}
-      {showReason && tool.error && (
+      {reason && (
         <p
           data-copyable=""
-          {...stylex.props(styles.reason, (declined || stopped) && vocab.muted, typeStep.uiSm)}
+          {...stylex.props(styles.reason, declined && vocab.muted, typeStep.uiSm)}
         >
-          {tool.error}
+          {reason}
         </p>
       )}
       {own ?? (
-        <ToolInspector tool={inspected} collapseResult={raw}>
+        <ToolInspector tool={tool} collapseResult={raw}>
           {renderer && !raw
             ? (fallback) => <RenderToolResult tool={tool} renderer={renderer} fallback={fallback} />
             : undefined}

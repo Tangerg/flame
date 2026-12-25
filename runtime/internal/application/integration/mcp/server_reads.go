@@ -20,12 +20,12 @@ func (c *Coordinator) Servers(ctx context.Context) ([]Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	statuses := c.statusesByName()
+	statuses := c.statuses()
 	out := make([]Server, 0, len(servers))
 	for _, server := range servers {
-		view, err := serverView(server, statuses[server.ID()])
-		if err != nil {
-			return nil, err
+		view := AcceptedServer(server)
+		if status, realized := statuses[server.ID()]; realized && server.Enabled {
+			view.Status = status
 		}
 		if view.ID.Origin().Kind() == mcpserver.OriginUser {
 			view.CurrentAttemptID = active[view.ID.Name()].String()
@@ -42,10 +42,10 @@ func (c *Coordinator) Servers(ctx context.Context) ([]Server, error) {
 	return out, nil
 }
 
-func (c *Coordinator) statusesByName() map[mcpserver.ID]*mcpserver.ConnectionStatus {
-	statuses := make(map[mcpserver.ID]*mcpserver.ConnectionStatus)
+func (c *Coordinator) statuses() map[mcpserver.ID]mcpserver.ConnectionStatus {
+	statuses := make(map[mcpserver.ID]mcpserver.ConnectionStatus)
 	for _, status := range append(c.connections.Statuses(), c.backends.Statuses()...) {
-		statuses[status.Server] = &status
+		statuses[status.Server] = status
 	}
 	return statuses
 }

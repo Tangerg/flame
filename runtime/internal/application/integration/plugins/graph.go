@@ -61,15 +61,23 @@ func (r *Registry) Graphs(ctx context.Context) (Graphs, error) {
 	return Graphs{catalog: catalog}, err
 }
 
-// Backend names the Graph of a backend, unless it is not enabled.
-func (g Graphs) Backend(id mcpserver.ID) (_ *Graph, enabled bool, _ error) {
+// Backend names the Graph of a backend, unless it cannot run with the plugins as
+// they are.
+func (g Graphs) Backend(id mcpserver.ID) (*Graph, error) {
 	installation, _ := id.Origin().Installation()
 	root, found := g.catalog.installations[installation]
-	if _, declared := root.Selected.Server(id.Name()); !found || !declared || !root.Installation.ServerEnabled(id.Name()) {
-		return nil, false, nil
+	if _, declared := root.Selected.Server(id.Name()); !found || !declared {
+		return nil, plugin.Missing.Require(id.Name().String())
+	}
+	title := root.Selected.Label().Title
+	if !root.Installation.ServerEnabled(id.Name()) {
+		return nil, plugin.Disabled.Require(title)
 	}
 	graph, err := g.catalog.graph(root, id.Name())
-	return graph, true, err
+	if errors.Is(err, plugin.ErrUnavailable) {
+		return nil, plugin.NotRunning(title, err)
+	}
+	return graph, err
 }
 
 // Eager lists the enabled backends that run before their first use. A backend
@@ -110,7 +118,7 @@ func (c requirementCatalog) graph(root plugin.Snapshot, server mcpserver.ServerN
 			return nil
 		}
 		if !snapshot.Installation.ServerEnabled(name) {
-			return errors.Join(ErrDependencyMissing, plugin.ErrUnavailable)
+			return fmt.Errorf("%w: %w", ErrDependencyMissing, plugin.Disabled.Require(snapshot.Selected.Label().Title))
 		}
 		visiting[unit] = true
 		configuration, err := EncodeFrameworkConfiguration(snapshot.Installation.Snapshot())
@@ -129,12 +137,9 @@ func (c requirementCatalog) graph(root plugin.Snapshot, server mcpserver.ServerN
 			}
 			for _, required := range contribution.Requires {
 				choice := framehost.BindingChoice{Unit: unit, Slot: requirementSlot(contribution.ID, required.ID), Providers: []frame.ExportRef{}}
-				providers, err := c.candidates(required)
+				providers, err := c.providers(required)
 				if err != nil {
 					return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, err)
-				}
-				if len(providers) == 0 && !required.Optional {
-					return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, errors.Join(ErrDependencyMissing, plugin.ErrUnavailable))
 				}
 				for _, provider := range providers {
 					source, err := provider.exportRef()

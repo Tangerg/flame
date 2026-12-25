@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
@@ -20,13 +21,13 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 	target := func(run, item string) conversation.ReviewTarget {
 		return conversation.ReviewTarget{SessionKey: protocol.SessionKey{SessionID: session, HistoryID: "history_review"}, RootRunID: rootRun, RunID: run, ItemID: item, RequestID: "req_" + item, Condition: "observed-review-condition"}
 	}
-	values := [][]string{{"as reviewed"}}
-	fields := []conversation.QuestionField{{Prompt: "Notes", Kind: conversation.QuestionText}}
+	values := []question.Value{{Chosen: []string{"Unit"}, Text: "as reviewed"}}
+	fields := []question.Field{{Prompt: "Which checks?", Kind: question.Multi, Choices: []question.Choice{{Label: "Unit"}, {Label: "Load"}}, AllowCustom: true}}
 	pending := workbench.PendingResume{
 		CommandID: mutation.NewCommandID(), RunID: rootRun, Replay: authoring.UnprotectedGuard(),
 		Decisions: conversation.InterruptDecisions{
 			{
-				Interrupt: conversation.Question{ReviewTarget: target(rootRun, questionItem), Title: "How?", Fields: fields},
+				Interrupt: conversation.Question{ReviewTarget: target(rootRun, questionItem), Fields: fields},
 				Answer:    conversation.QuestionAnswer{Values: values},
 			},
 			{
@@ -43,8 +44,8 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := pending.Decisions.Clone()
-	values[0][0] = "edited after staging"
-	fields[0].Prompt = "edited after staging"
+	values[0].Chosen[0] = "edited after staging"
+	fields[0].Choices[0].Label = "edited after staging"
 	if err := store.StagePendingResume(session, pending); err == nil {
 		t.Fatal("same command ID replaced a staged decision")
 	}
@@ -55,8 +56,8 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 	if !ok || len(restored.Decisions) != 2 {
 		t.Fatal("reopen lost the mixed review")
 	}
-	if question, ok := restored.Decisions[0].Interrupt.(conversation.Question); !ok || question.Fields[0].Prompt != "Notes" {
-		t.Fatalf("recovered question = %+v", question)
+	if asked, ok := restored.Decisions[0].Interrupt.(conversation.Question); !ok || asked.Fields[0].Choices[0].Label != "Unit" {
+		t.Fatalf("recovered question = %+v", asked)
 	}
 	if prompt, ok := restored.Decisions[1].Interrupt.(conversation.Approval); !ok || len(prompt.Reasons) != 1 || prompt.Reasons[0] != "externalTool" || prompt.Risk != protocol.RiskHigh {
 		t.Fatalf("recovered approval = %+v", prompt)
@@ -65,7 +66,7 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 	if command.CommandID != pending.CommandID || !command.Decisions.Equal(want) {
 		t.Fatalf("recovered command = %+v, want %+v", command, want)
 	}
-	command.Decisions[0].Answer.(conversation.QuestionAnswer).Values[0][0] = "edited after reading"
+	command.Decisions[0].Answer.(conversation.QuestionAnswer).Values[0].Chosen[0] = "edited after reading"
 	if !restored.Command().Decisions.Equal(want) {
 		t.Fatal("editing the projected command changed the original review")
 	}

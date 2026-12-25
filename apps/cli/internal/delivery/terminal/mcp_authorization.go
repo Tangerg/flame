@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -121,7 +122,7 @@ func (m *mcpScreens) tellSignIn(attempt protocol.MCPAuthorization) {
 	}
 	notice := "the sign-in to " + server + " " + string(attempt.State)
 	if attempt.Problem != nil {
-		notice += ": " + attempt.Problem.Message
+		notice += ": " + failure.Explain(attempt.Problem)
 	}
 	m.warn(notice)
 }
@@ -138,7 +139,7 @@ func mcpAuthorizationDocument(detail protocol.MCPAuthDetail) readerDocument {
 		lines = append(lines, "finished "+attempt.FinishedAt.Format(time.RFC3339))
 	}
 	if attempt.Problem != nil {
-		lines = append(lines, "problem  "+attempt.Problem.Message)
+		lines = append(lines, "problem  "+failure.Explain(attempt.Problem))
 	}
 	if detail.AuthorizationURL != "" {
 		lines = append(lines, "Open this address to sign in", detail.AuthorizationURL)

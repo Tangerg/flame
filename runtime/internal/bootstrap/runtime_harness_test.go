@@ -229,10 +229,10 @@ func connectRuntimeHTTP(t *testing.T, host *Instance, api *protocolFixture, limi
 func steerRequest(t *testing.T, ctx context.Context, api *protocolFixture, key protocol.SessionKey, root string, input []protocol.InputBlock) protocol.SteerRunRequest {
 	t.Helper()
 	current, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: key, RunID: root})
-	if err != nil || !current.Run.Actions.Steer.Allowed || current.Run.Actions.Steer.Condition == nil {
+	if err != nil || !current.Run.Actions.Steer.Allowed() {
 		t.Fatalf("missing steer condition for %s: %+v, %v", root, current, err)
 	}
-	return protocol.SteerRunRequest{SessionKey: key, RootRunID: root, Condition: current.Run.Actions.Steer.Condition.Token, Input: input}
+	return protocol.SteerRunRequest{SessionKey: key, RootRunID: root, Condition: current.Run.Actions.Steer.Condition, Input: input}
 }
 
 // Stable labels let independent processes refer to the same original test command.

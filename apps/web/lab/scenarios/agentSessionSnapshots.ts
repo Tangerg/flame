@@ -9,6 +9,7 @@ import type {
   Field,
   Action,
   AnswerSet,
+  Plan,
   PreviewDelta,
   Resolution,
   ItemBody,
@@ -41,8 +42,7 @@ export const VISUAL_HISTORY_ID = "visual-history";
 const SCOPE = { sessionId: SESSION_ID, historyId: VISUAL_HISTORY_ID };
 const ROOT_RUN_ID = "run_root";
 const CREATED_AT = "2026-07-31T08:00:00.000Z";
-const ACTION: Action = { allowed: true, condition: { token: "visual-condition" } };
-const DISABLED: Action = { allowed: false, reason: "unavailable" };
+const ACTION: Action = { condition: "visual-condition" };
 
 export interface RuntimeAgentSessionSnapshot {
   items: Item[];
@@ -53,8 +53,24 @@ export interface RuntimeAgentSessionSnapshot {
   inputs?: AgentSessionSnapshot["inputs"];
 }
 
+// What a Run in this state allows, with the reasons that the Runtime gives.
+function runActions(run: Omit<Run, "actions">): Run["actions"] {
+  const refused = (reason: string, cancel: Action = { reason }) => ({
+    steer: { reason },
+    respond: { reason },
+    cancel,
+  });
+  if (run.status === "finished") return refused("run_finished");
+  if (run.stopping) return refused("run_stopping");
+  if (run.recovering) return refused("session_busy", ACTION);
+  if (run.parentRunId) return refused("invalid_params", ACTION);
+  return run.status === "waiting"
+    ? { steer: { reason: "run_waiting" }, respond: ACTION, cancel: ACTION }
+    : { steer: ACTION, respond: { reason: "request_closed" }, cancel: ACTION };
+}
+
 export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
-  return {
+  const run = {
     ...SCOPE,
     id: ROOT_RUN_ID,
     rootRunId: patch.id ?? ROOT_RUN_ID,
@@ -64,12 +80,8 @@ export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
     recovering: false,
     ...patch,
     status,
-    actions: {
-      steer: status === "running" && !patch.parentRunId ? ACTION : DISABLED,
-      respond: status === "waiting" && !patch.parentRunId ? ACTION : DISABLED,
-      cancel: status !== "finished" ? ACTION : DISABLED,
-    },
   };
+  return { ...run, actions: runActions(run) };
 }
 
 function item(id: string, runId = ROOT_RUN_ID, createdAt = CREATED_AT) {
@@ -80,8 +92,9 @@ export function toolBody(
   fields: {
     arguments: Record<string, unknown>;
     result?: unknown;
-    problem?: string;
-    decision?: Resolution;
+    /** What the call answered when it failed. */
+    failure?: string;
+    resolution?: Resolution;
   },
 ): Extract<ItemBody, { type: "tool" }> {
   const identity: ToolID =
@@ -89,20 +102,23 @@ export function toolBody(
       ? { origin: "builtin", name: tool, version: "builtin/1", fingerprint: "2".repeat(64) }
       : tool.source;
   const { command, path } = fields.arguments;
-  const title = typeof tool === "string" ? BUILTIN_TOOLS[tool].title : tool.modelName;
   return {
     type: "tool",
     tool: identity,
-    title,
+    title: typeof tool === "string" ? BUILTIN_TOOLS[tool].title : undefined,
     target: String(command ?? path ?? identity.name),
     arguments: fields.arguments,
     structured: fields.result,
     effects: [],
     childIds: [],
-    decisions: fields.decision ? [fields.decision] : [],
-    ...(fields.problem
-      ? { problem: { code: "tool_rejected", message: fields.problem, recovery: "review" } }
-      : {}),
+    resolution: fields.resolution,
+    ...(fields.failure !== undefined && {
+      result: [{ kind: "text", text: fields.failure }],
+      problem: { code: "tool_failed", recovery: "review" },
+    }),
+    ...(fields.resolution?.decision === "deny" && {
+      problem: { code: "tool_rejected", recovery: "review" },
+    }),
   };
 }
 
@@ -110,8 +126,7 @@ export function toolBody(
 export function unanswered(id: string, body: ReturnType<typeof toolBody>): Item {
   const problem: FailureData = {
     code: "outcome_unknown",
-    message:
-      "tool call may have taken effect, but its result is unknown: the command did not stop in time",
+    message: "the command did not stop in time",
     recovery: "review",
   };
   return {
@@ -119,7 +134,11 @@ export function unanswered(id: string, body: ReturnType<typeof toolBody>): Item 
     kind: "tool",
     state: "failed",
     finishedAt: CREATED_AT,
-    body: { ...body, problem, effects: [{ id, title: body.title, target: body.target }] },
+    body: {
+      ...body,
+      problem,
+      effects: [{ id, tool: body.tool, title: body.title, target: body.target }],
+    },
   };
 }
 
@@ -222,31 +241,6 @@ const OPENING_RESPONSE: Item = {
   ...RUNNING_RESPONSE,
   body: { type: "message", phase: "final", blocks: [] },
 };
-
-const RUNNING_REASONING = {
-  ...item("item_reasoning", ROOT_RUN_ID, CREATED_AT),
-  kind: "assistant",
-  state: "open",
-  body: {
-    type: "message",
-    blocks: [],
-    phase: "commentary",
-    summary: [
-      "The framework must expose execution capability without knowing the application’s persistence records.",
-      "That boundary is the whole reason a Run can be replayed: the framework owns the step, the application owns what a step MEANT.",
-      "If the framework knew about records it would have to know about transactions, and then about idempotency keys, and then it would be the application.",
-      "So the seam is drawn where the knowledge stops rather than where the call stack happens to be.",
-      "Which leaves one question open — who decides a step is finished — and the answer has to be the side that can durably say so.",
-      "A step the framework calls finished is a claim; a step the application has written down is a fact, and only the second one survives a restart.",
-      "So the protocol carries the claim and the store carries the fact, and recovery is the act of reconciling the two in that order.",
-      "Everything else in this boundary follows from that ordering, including why an interrupt has to be durable before it is acknowledged.",
-      "Which also settles the compaction question: a summary is application material, so the framework may ask for one but must never assume it happened.",
-      "The same reasoning applies to a Goal, whose lifecycle is a durable fact and whose progress is a claim.",
-      "A Plan is the same shape one level down: its steps are claims the model makes, and only the Runtime can mark one done because only the Runtime watched it happen.",
-      "That is also why a steer arrives as an item rather than as an edit — an edit would rewrite a fact, and an item adds one.",
-    ].join(" "),
-  },
-} satisfies Item;
 
 const RUNNING_PLAN: NonNullable<AgentSessionSnapshot["plan"]> = {
   version: "visual-3",
@@ -795,7 +789,7 @@ const SHELL_FAILED: Item = {
   finishedAt: "2026-07-31T08:00:00.120Z",
   body: toolBody("apply_patch", {
     arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
-    problem: "store.go changed on disk after it was read.",
+    failure: "store.go changed on disk after it was read.",
   }),
 };
 
@@ -835,32 +829,17 @@ const SHELL_PATCH: Item = {
 const SHELL_DENIED: Item = {
   ...item("item_shells_denied", ROOT_RUN_ID, CREATED_AT),
   kind: "tool",
-  state: "failed",
+  state: "canceled",
   finishedAt: "2026-07-31T08:00:00.015Z",
   body: toolBody("apply_patch", {
     arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
-    problem: "Denied",
-    decision: {
-      decision: "deny",
-      itemId: "item_shells_denied",
-      resolvedBy: "owner",
+    resolution: {
       at: "2026-07-31T08:00:00.015Z",
-      requestId: "request_denied",
+      decision: "deny",
+      reason: "Keep the migration out of this change.",
+      resolvedBy: "owner",
     },
   }),
-};
-
-const WAVE_REASONING_ONE: Item = {
-  ...item("item_w_reason_1", ROOT_RUN_ID, CREATED_AT),
-  kind: "assistant",
-  state: "settled",
-  finishedAt: CREATED_AT,
-  body: {
-    type: "message",
-    blocks: [],
-    phase: "commentary",
-    summary: "Find where the boundary is enforced before changing anything.",
-  },
 };
 
 const WAVE_READ: Item = {
@@ -906,19 +885,6 @@ const WAVE_ANSWER_ONE = message(
   "commentary",
 );
 
-const WAVE_REASONING_TWO: Item = {
-  ...item("item_w_reason_2", ROOT_RUN_ID, CREATED_AT),
-  kind: "assistant",
-  state: "settled",
-  finishedAt: CREATED_AT,
-  body: {
-    type: "message",
-    blocks: [],
-    phase: "commentary",
-    summary: "So the change is one call site, plus a test that proves the rollback.",
-  },
-};
-
 const WAVE_PATCH: Item = {
   ...item("item_w_edit", ROOT_RUN_ID, CREATED_AT),
   kind: "tool",
@@ -942,18 +908,6 @@ const WAVE_ANSWER_TWO = message(
   "commentary",
 );
 
-const WAVE_LIVE_REASONING: Item = {
-  ...item("item_w_reason_3", ROOT_RUN_ID, CREATED_AT),
-  kind: "assistant",
-  state: "open",
-  body: {
-    type: "message",
-    blocks: [],
-    phase: "commentary",
-    summary: "Now check whether the test suite covers the rollback path.",
-  },
-};
-
 const WAVE_LIVE_TOOL: Item = {
   ...item("item_w_live", ROOT_RUN_ID, CREATED_AT),
   kind: "tool",
@@ -975,7 +929,6 @@ function preview(itemId: string, runId: string, offset: number, text: string): V
       itemId,
       runId,
       channel: "text",
-      block: 0,
       offset: String(offset),
       text,
     },
@@ -1002,11 +955,7 @@ export function evidenceTimeline(searchArrivesLater: boolean) {
     }),
   });
   return {
-    initial: [
-      { ...RUNNING_REASONING, state: "settled", finishedAt: CREATED_AT } satisfies Item,
-      RUNNING_READ,
-      ...(searchArrivesLater ? [] : [RUNNING_TOOL]),
-    ],
+    initial: [RUNNING_READ, ...(searchArrivesLater ? [] : [RUNNING_TOOL])],
     updates,
   };
 }
@@ -1458,20 +1407,6 @@ const NARRATIVE_TURN_1 = message(
   "Pull the retry logic out of checkout into its own hook, run the tests, then show me the tradeoffs.",
 );
 
-const NARRATIVE_REASONING: Item = {
-  ...item("item_n_reasoning", ROOT_RUN_ID, "2026-07-31T08:01:00.000Z"),
-  kind: "assistant",
-  state: "settled",
-  finishedAt: "2026-07-31T08:01:00.000Z",
-  body: {
-    type: "message",
-    blocks: [],
-    phase: "commentary",
-    summary:
-      "The retry loop is inlined in handleSubmit with a hardcoded ceiling and no backoff. Extracting it has two hazards: the idempotency key has to survive the whole retry cycle, and the component may unmount mid-flight.",
-  },
-};
-
 function narrativeTool(
   id: string,
   tool: FixtureTool,
@@ -1537,34 +1472,43 @@ const NARRATIVE_TURN_3 = message(
   "Go with the first one, and add a regression test for the refresh case.",
 );
 
-function prompt(id: string, text: string, createdAt: string, decision?: Resolution): Item {
+function settledQuestion(
+  id: string,
+  fields: Field[],
+  createdAt: string,
+  resolution: Resolution,
+): Item {
   return {
     ...item(id, ROOT_RUN_ID, createdAt),
     kind: "question",
-    state: decision ? "settled" : "canceled",
-    finishedAt: createdAt,
-    body: { type: "prompt", prompt: text, decisions: decision ? [decision] : [] },
+    state: resolution.resolvedBy === "owner" ? "settled" : "canceled",
+    finishedAt: resolution.at,
+    body: { type: "question", fields, resolution },
   };
 }
-const CANCELED_QUESTION = prompt(
+const CANCELED_QUESTION = settledQuestion(
   "item_canceled_question",
-  "Should the review cover the CLI too?",
+  [{ kind: "text", prompt: "Should the review cover the CLI too?" }],
   "2026-07-31T08:00:08.000Z",
+  { at: "2026-07-31T08:00:12.000Z", resolvedBy: "cancel" },
 );
-const NARRATIVE_ANSWERED_QUESTION = prompt(
+const NARRATIVE_ANSWERED_QUESTION = settledQuestion(
   "item_n_question",
-  "Where should the idempotency key be minted?\nAnything to hold back?",
+  [
+    {
+      header: "Key",
+      kind: "single",
+      prompt: "Where should the idempotency key be minted?",
+      choices: [{ label: "At checkout" }, { label: "On the server" }],
+    },
+    { header: "Rollout", kind: "text", prompt: "Anything to hold back?" },
+  ],
   "2026-07-31T08:01:30.000Z",
   {
-    requestId: "req_n_question",
-    itemId: "item_n_question",
     at: "2026-07-31T08:01:34.000Z",
     decision: "answer",
     resolvedBy: "owner",
-    values: [
-      { fieldId: "lifetime", text: "At checkout" },
-      { fieldId: "rollout", text: "Ship behind the existing payments flag." },
-    ],
+    values: [{ chosen: ["At checkout"] }, { text: "Ship behind the existing payments flag." }],
   },
 );
 const NARRATIVE_COMPACTION: Item = {
@@ -1574,7 +1518,6 @@ const NARRATIVE_COMPACTION: Item = {
   finishedAt: "2026-07-31T08:02:00.000Z",
   body: {
     type: "compaction",
-    reason: "context_limit",
     throughItemId: "item_n_question",
     summary: "Earlier tool output folded into a summary.",
   },
@@ -1593,17 +1536,16 @@ function request(itemId: string, runId: string, createdAt: string) {
 }
 function approval(value: Item): Request {
   if (value.body.type !== "tool") throw new Error("No tool in the visual request");
-  const { arguments: args, tool, target } = value.body;
+  const { arguments: args, tool, title, target } = value.body;
   return {
     ...request(value.id, value.runId, value.createdAt),
     kind: "approval",
-    prompt: target,
     options: {
-      allowed: ["allow", "deny"],
       editablePaths: ["/command"],
       remember: [],
       proposal: {
         tool,
+        title,
         targetLabel: target,
         target: { type: "command", id: target },
         arguments: args,
@@ -1620,7 +1562,6 @@ function pendingQuestion(
   fields: Field[],
 ): Pick<RuntimeAgentSessionSnapshot, "items" | "requests"> {
   const createdAt = "2026-07-31T08:00:09.000Z";
-  const label = fields.map((f) => f.label).join("\n");
   return {
     items: [
       PROMPT,
@@ -1629,17 +1570,67 @@ function pendingQuestion(
         ...item(id, ROOT_RUN_ID, createdAt),
         kind: "question",
         state: "open",
-        body: { type: "prompt", prompt: label, decisions: [] },
+        body: { type: "question", fields },
       },
     ],
-    requests: [
-      {
-        ...request(id, ROOT_RUN_ID, createdAt),
-        kind: "question",
-        prompt: label,
-        options: { fields, canDecline: false },
-      },
+    requests: [{ ...request(id, ROOT_RUN_ID, createdAt), kind: "question", options: { fields } }],
+  };
+}
+function proposedPlan(version: string, steps: readonly string[]): Plan {
+  return {
+    author: {
+      installationId: VISUAL_COMPONENT_INSTALLATION,
+      contributionId: "plans",
+      contractDigest: "6".repeat(64),
+    },
+    id: "plan_visual",
+    sessionId: SESSION_ID,
+    version,
+    updatedAt: CREATED_AT,
+    steps: steps.map((description, index) => ({
+      id: `step_${index + 1}`,
+      description,
+      status: "pending",
+    })),
+  };
+}
+function planReview(id: string, createdAt: string, plan: Plan, resolution?: Resolution): Item {
+  return {
+    ...item(id, ROOT_RUN_ID, createdAt),
+    kind: "planReview",
+    state: resolution ? "settled" : "open",
+    finishedAt: resolution?.at,
+    body: { type: "planReview", plan, resolution },
+  };
+}
+/** The first draft went back with a reason, the second waits. */
+function pendingPlanReview(): Pick<RuntimeAgentSessionSnapshot, "items" | "requests"> {
+  const id = "item_plan_review";
+  const createdAt = "2026-07-31T08:00:09.000Z";
+  const plan = proposedPlan("2", [
+    "Move the idempotency check ahead of the flush and keep both in one transaction",
+    "Return the first receipt when a key repeats",
+    "Cover the restart between commit and receipt",
+    "Run the Runtime acceptance suite",
+  ]);
+  return {
+    items: [
+      PROMPT,
+      planReview(
+        "item_plan_review_draft",
+        "2026-07-31T08:00:04.000Z",
+        proposedPlan("1", ["Move the idempotency check", "Run the Runtime acceptance suite"]),
+        {
+          at: "2026-07-31T08:00:07.000Z",
+          decision: "requestChanges",
+          reason: "Say how a repeated key is answered, and test the restart.",
+          resolvedBy: "owner",
+        },
+      ),
+      COMMENTARY_RESPONSE,
+      planReview(id, createdAt, plan),
     ],
+    requests: [{ ...request(id, ROOT_RUN_ID, createdAt), kind: "planReview", options: { plan } }],
   };
 }
 const CHILD_TOOL: Item = {
@@ -1669,19 +1660,39 @@ function handOver(
   runId: string,
   createdAt: string,
   task: { summary: string; instructions: string },
-  ended?: { finishedAt: string; reply?: string; problem?: string },
+  ended?: { finishedAt: string; outcome: Run["outcome"]; answer?: string },
 ): Item {
-  return {
+  const call = {
     ...item(id, runId, createdAt),
-    kind: "tool",
-    state: ended ? "settled" : "open",
-    ...(ended ? { finishedAt: ended.finishedAt } : {}),
-    body: toolBody("delegate_task", {
-      arguments: task,
-      result: ended?.reply === undefined ? undefined : { reply: ended.reply },
-      problem: ended?.problem,
-    }),
+    kind: "tool" as const,
+    finishedAt: ended?.finishedAt,
   };
+  const { answer, outcome } = ended ?? {};
+  switch (outcome?.kind) {
+    case undefined:
+      return { ...call, state: "open", body: toolBody("delegate_task", { arguments: task }) };
+    case "completed":
+      return {
+        ...call,
+        state: "settled",
+        body: toolBody("delegate_task", { arguments: task, result: { reply: answer } }),
+      };
+    case "canceled":
+      return {
+        ...call,
+        state: "canceled",
+        body: {
+          ...toolBody("delegate_task", { arguments: task }),
+          problem: { code: "child_run_canceled", recovery: "review" },
+        },
+      };
+    default:
+      return {
+        ...call,
+        state: "failed",
+        body: toolBody("delegate_task", { arguments: task, failure: answer }),
+      };
+  }
 }
 
 const FINISHED_SUBAGENTS: ReadonlyArray<{
@@ -1689,8 +1700,8 @@ const FINISHED_SUBAGENTS: ReadonlyArray<{
   seconds: number;
   task: { summary: string; instructions: string };
   outcome: Run["outcome"];
-  reply?: string;
-  problem?: string;
+  /** What the call that handed the task over got back. */
+  answer?: string;
 }> = [
   {
     id: "run_fan_ok",
@@ -1701,7 +1712,7 @@ const FINISHED_SUBAGENTS: ReadonlyArray<{
         "List what `runtime/internal` imports, package by package.\n\nName every import that points from the domain to an adapter.",
     },
     outcome: { kind: "completed" },
-    reply:
+    answer:
       "The graph is clean. **214 packages**, and none of them imports an adapter from `domain`.\n\n- `application` reaches storage through four interfaces\n- `bootstrap` is the only package that sees both sides",
   },
   {
@@ -1719,7 +1730,7 @@ const FINISHED_SUBAGENTS: ReadonlyArray<{
         message: "The fixture generator exited 1.",
       },
     },
-    problem: "The fixture generator exited 1.",
+    answer: "The fixture generator exited 1.",
   },
   {
     id: "run_fan_canceled",
@@ -1729,7 +1740,6 @@ const FINISHED_SUBAGENTS: ReadonlyArray<{
       instructions: "List every command of the CLI with its flags.",
     },
     outcome: { kind: "canceled", detail: "The user canceled this delegation." },
-    problem: "The user canceled this delegation.",
   },
   {
     id: "run_fan_trace",
@@ -1739,7 +1749,7 @@ const FINISHED_SUBAGENTS: ReadonlyArray<{
       instructions: "Follow each writer back to the command that starts it.",
     },
     outcome: { kind: "completed" },
-    reply:
+    answer:
       "Three commands can write while a Run is open: sending a message, answering a request and stopping the Run. Each of them goes through the same transaction, so a reader sees either all of a change or none of it.",
   },
 ];
@@ -1757,11 +1767,11 @@ const FINISHED_SUBAGENT_RUNS: Run[] = FINISHED_SUBAGENTS.map(({ id, seconds, out
 );
 
 const FINISHED_SUBAGENT_CALLS: Item[] = FINISHED_SUBAGENTS.map(
-  ({ id, seconds, task, reply, problem }) =>
+  ({ id, seconds, task, outcome, answer }) =>
     handOver(`item_${id}`, ROOT_RUN_ID, "2026-07-31T08:00:07.000Z", task, {
       finishedAt: after("2026-07-31T08:00:07.000Z", seconds),
-      reply,
-      problem,
+      outcome,
+      answer,
     }),
 );
 
@@ -1810,36 +1820,27 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ...pendingQuestion("item_question_multi", [
       {
         kind: "multi",
-        id: "gate",
-        required: true,
-        sensitive: false,
         allowCustom: true,
-        description: "Gates",
-        label: "Which gates should run before the release?",
+        header: "Gates",
+        prompt: "Which gates should run before the release?",
         choices: [
           {
-            id: "choice_280",
             label: "Race detector",
             description: "Exercise concurrency and cancellation paths.",
           },
           {
-            id: "choice_462",
             label: "Visual suite",
             description: "Verify light, dark, long-content, and HITL states.",
           },
           {
-            id: "choice_649",
             label: "Conformance",
             description: "Replay the canonical wire samples against the schema.",
           },
           {
-            id: "choice_838",
             label:
               "Run all release checks for the selected workspace and include concurrency diagnostics",
-            description: "",
           },
           {
-            id: "choice_1074",
             label:
               "Run all release checks for the selected workspace and include accessibility diagnostics",
             description: "Keep the full option visible before choosing a release gate.",
@@ -1854,19 +1855,14 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ...pendingQuestion("item_question", [
       {
         kind: "single",
-        id: "gate",
-        required: true,
-        sensitive: false,
-        description: "Gate",
-        label: "Which gate should run next?",
+        header: "Gate",
+        prompt: "Which gate should run next?",
         choices: [
           {
-            id: "choice_226",
             label: "Race detector",
             description: "Exercise concurrency and cancellation paths.",
           },
           {
-            id: "choice_408",
             label: "Visual suite",
             description: "Verify light, dark, long-content, and HITL states.",
           },
@@ -1874,14 +1870,12 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       },
       {
         kind: "text",
-        id: "context",
-        required: true,
-        sensitive: false,
-        description: "Context",
-        label: "What should this gate protect?",
+        header: "Context",
+        prompt: "What should this gate protect?",
       },
     ]),
   },
+  "plan-review": { runs: [run("waiting")], ...pendingPlanReview() },
   terminal: {
     runs: [
       run("finished", {
@@ -1917,12 +1911,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         },
       }),
     ],
-    items: [
-      PROMPT,
-      { ...RUNNING_REASONING, id: "item_canceled_reasoning", state: "canceled" },
-      COMMENTARY_RESPONSE,
-      CANCELED_QUESTION,
-    ],
+    items: [PROMPT, COMMENTARY_RESPONSE, CANCELED_QUESTION],
   },
   error: {
     runs: [
@@ -2042,8 +2031,8 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       ),
       CHILD_TOOL,
       ...FINISHED_SUBAGENT_CALLS,
-      ...FINISHED_SUBAGENTS.flatMap(({ id, reply }) =>
-        reply ? [message("assistant", `item_${id}_answer`, reply, id)] : [],
+      ...FINISHED_SUBAGENTS.flatMap(({ id, answer }) =>
+        answer ? [message("assistant", `item_${id}_answer`, answer, id)] : [],
       ),
       {
         ...item("item_nested_running", "run_nested", "2026-07-31T08:00:06.000Z"),
@@ -2163,7 +2152,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [run("waiting")],
     items: [
       NARRATIVE_TURN_1,
-      NARRATIVE_REASONING,
       narrativeTool(
         "item_n_read",
         "read",
@@ -2365,15 +2353,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     items: [
       message("user", "item_genui_prompt", "Present the plugin delivery review as a report."),
       {
-        ...WAVE_REASONING_ONE,
-        body: {
-          type: "message",
-          blocks: [],
-          phase: "commentary",
-          summary: "Read the package evidence before presenting the delivery review.",
-        },
-      },
-      {
         ...WAVE_READ,
         body: toolBody("read", {
           arguments: { path: "plugins/genui/README.md" },
@@ -2386,16 +2365,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
 
   waves: {
     runs: [run("running")],
-    items: [
-      PROMPT,
-      WAVE_REASONING_ONE,
-      WAVE_READ,
-      WAVE_GREP,
-      WAVE_ANSWER_ONE,
-      WAVE_REASONING_TWO,
-      WAVE_PATCH,
-      WAVE_ANSWER_TWO,
-    ],
+    items: [PROMPT, WAVE_READ, WAVE_GREP, WAVE_ANSWER_ONE, WAVE_PATCH, WAVE_ANSWER_TWO],
   },
 };
 
@@ -2445,7 +2415,7 @@ export function projectRuntimeAgentSnapshot({
   const openSet: AnswerSet | null = requests.length
     ? {
         ...SCOPE,
-        condition: root?.actions.respond.condition?.token,
+        condition: root?.actions.respond.condition,
         rootRunId: ROOT_RUN_ID,
         requiredCount: requests.length,
         requests,
@@ -2458,9 +2428,9 @@ export function projectRuntimeAgentSnapshot({
     openSet,
     start:
       root && root.status !== "finished"
-        ? DISABLED
+        ? { reason: "session_busy" }
         : unresolved.length
-          ? { allowed: false, reason: "effect_unresolved" }
+          ? { reason: "effect_unresolved" }
           : ACTION,
     unresolved,
     media: new Map(),
@@ -2474,16 +2444,10 @@ export function projectRuntimeAgentSnapshot({
 }
 
 export const VISUAL_LIVE_ITEMS: Partial<Record<VisualAgentState, Item[]>> = {
-  running: [RUNNING_REASONING, RUNNING_SET_PLAN, RUNNING_READ, RUNNING_TOOL, RUNNING_RESPONSE],
-  "answer-opening": [
-    RUNNING_REASONING,
-    RUNNING_SET_PLAN,
-    RUNNING_READ,
-    RUNNING_TOOL,
-    OPENING_RESPONSE,
-  ],
-  steer: [RUNNING_REASONING, RUNNING_READ, RUNNING_TOOL, RUNNING_RESPONSE],
-  waves: [WAVE_LIVE_REASONING, WAVE_LIVE_TOOL],
+  running: [RUNNING_SET_PLAN, RUNNING_READ, RUNNING_TOOL, RUNNING_RESPONSE],
+  "answer-opening": [RUNNING_SET_PLAN, RUNNING_READ, RUNNING_TOOL, OPENING_RESPONSE],
+  steer: [RUNNING_READ, RUNNING_TOOL, RUNNING_RESPONSE],
+  waves: [WAVE_LIVE_TOOL],
 };
 export const VISUAL_GOALS: Partial<Record<VisualAgentState, Omit<GoalReadModel, "author">>> = {
   running: {

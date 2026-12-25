@@ -33,12 +33,8 @@ func TerminalConversation(
 		return nil, err
 	}
 	for _, call := range open.Unanswered(results) {
-		failure, started := unanswered[call.ID]
-		if !started {
-			failure = AbandonedToolCall(ending)
-		}
 		results = append(results, corechat.ToolResult{
-			ID: call.ID, Name: call.Name, Output: toolcontract.NewTextOutput(failure.Detail), IsError: true,
+			ID: call.ID, Name: call.Name, Output: toolcontract.NewTextOutput(unansweredReply(ending, unanswered[call.ID])), IsError: true,
 		})
 	}
 	return open.Close(results)

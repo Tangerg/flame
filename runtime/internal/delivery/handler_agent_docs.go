@@ -23,7 +23,7 @@ func (s *Handler) ListGuidance(ctx context.Context, in protocol.ListGuidanceRequ
 		if !ok {
 			return nil, fmt.Errorf("guidance.list: unsupported document scope %q", doc.Scope)
 		}
-		rows = append(rows, protocol.Guidance{RootID: doc.RootID, Path: doc.Path, Scope: scope, Version: protocol.ContentDigest([]byte(doc.Content)), Active: true})
+		rows = append(rows, protocol.Guidance{RootID: doc.RootID, Path: doc.Path, Scope: scope, Version: protocol.ContentDigest([]byte(doc.Content))})
 	}
 	return catalogPage(ctx, s, rows, guidanceList, in.PageQuery, in.WorkspaceID, func(doc protocol.Guidance) string {
 		return doc.RootID + "\x00" + doc.Path

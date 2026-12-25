@@ -35,7 +35,6 @@ export const ko: Record<string, string> = {
   "fact.tokens.outputTokens": "출력 토큰",
   "accounting.title": "정산 세부 정보",
   "fact.estimatedCost": "예상 비용",
-  "fact.billedCost": "청구 금액",
   "column.day": "날짜({{zone}})",
   "column.cost": "비용",
   "fact.attempts": "모델 시도",

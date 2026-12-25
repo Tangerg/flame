@@ -9,8 +9,8 @@ import (
 // blockPresentation is how conversation blocks look where they are shown.
 type blockPresentation struct {
 	terminalAppearance
-	look    markdown.Look
-	speaker string
+	look     markdown.Look
+	prompter string
 	// promptMargin is the room around a prompt on its surface.
 	promptMargin int
 	// still shows every prompt whole, because nothing unfolds there.

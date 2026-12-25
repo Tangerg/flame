@@ -20,7 +20,7 @@ import {
   SkeletonList,
 } from "@flame/ui";
 import { Breakdown, bucketFacts } from "./breakdown";
-import { knownCost, makeFormatters, measured, MEASURES } from "./figures";
+import { makeFormatters, measured, MEASURES } from "./figures";
 import type { Measure } from "./figures";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -64,9 +64,8 @@ export function Usage({ context, locale }: PluginComponentProps) {
   const days = daily.value;
   const sources = breakdown.value;
   const error = daily.error ?? breakdown.error;
-  const [currency = "USD"] = days ? knownCost(days.totals).keys() : [];
   const reported = MEASURES.filter(
-    (field) => days && measured(days.totals, field, currency) !== undefined,
+    (field) => days && measured(days.totals, field) !== undefined,
   );
   const measure =
     chosen && reported.includes(chosen) ? chosen : (reported[0] ?? "cost");
@@ -120,7 +119,6 @@ export function Usage({ context, locale }: PluginComponentProps) {
       {days && days.totals.coverage.possible > 0 && (
         <Overview
           days={days}
-          currency={currency}
           measure={measure}
           onMeasureChange={setMeasure}
           day={day}
@@ -134,7 +132,6 @@ export function Usage({ context, locale }: PluginComponentProps) {
         <>
           <Breakdown
             sources={sources}
-            currency={currency}
             measure={measure}
             group={group}
             onGroupChange={setGroup}

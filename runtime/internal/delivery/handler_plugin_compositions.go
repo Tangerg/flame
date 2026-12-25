@@ -108,8 +108,8 @@ func bindingError(err, invalid error) error {
 	case errors.Is(err, plugins.ErrTarget):
 		return protocol.ErrTargetInvalid
 	case errors.Is(err, plugins.ErrDependencyMissing):
-		return protocol.ErrDependencyMissing
-	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrUnavailable):
+		return missingPlugin(protocol.ErrDependencyMissing, err)
+	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrUnavailable):
 		return protocol.ErrSourceChanged
 	case errors.Is(err, plugin.ErrInvalid):
 		return invalid

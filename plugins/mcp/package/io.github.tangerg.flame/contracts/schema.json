@@ -110,9 +110,9 @@
         "enabled": {
           "type": "boolean"
         },
-        "handshakeSeconds": {
-          "maximum": 9.223372036e+09,
-          "minimum": 0,
+        "handshakeMs": {
+          "maximum": 9.223372036854e+12,
+          "minimum": 1,
           "type": "integer"
         },
         "launchGrant": {
@@ -131,7 +131,7 @@
         "launchGrant",
         "enabled",
         "description",
-        "handshakeSeconds"
+        "handshakeMs"
       ],
       "type": "object"
     },
@@ -183,9 +183,9 @@
         "enabled": {
           "type": "boolean"
         },
-        "handshakeSeconds": {
-          "maximum": 9.223372036e+09,
-          "minimum": 0,
+        "handshakeMs": {
+          "maximum": 9.223372036854e+12,
+          "minimum": 1,
           "type": "integer"
         },
         "launchGrant": {
@@ -196,7 +196,7 @@
         "launchGrant",
         "enabled",
         "description",
-        "handshakeSeconds"
+        "handshakeMs"
       ],
       "type": "object"
     },

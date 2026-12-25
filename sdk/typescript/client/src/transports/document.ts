@@ -1,5 +1,5 @@
 import { bodyCancellation, isPrimaryFailure, retainCleanupFailure } from "./body";
-import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
+import { errorMessage, failureMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
 import {
   HTTP_HEADERS,
   HTTP_FAILURES,
@@ -48,7 +48,7 @@ function readProblem(text: string, response: Response): HTTPProblem | undefined 
 export function httpFailure(text: string, response: Response): RpcTransportError {
   const problem = readProblem(text, response);
   const requestId = response.headers.get(HTTP_HEADERS.requestId) ?? undefined;
-  const detail = problem?.failure.message ?? "transport request failed";
+  const detail = problem ? failureMessage(problem.failure) : "transport request failed";
   return new RpcTransportError(
     `http ${response.status}: ${detail}${requestId ? ` (request ${requestId})` : ""}`,
     response.status,

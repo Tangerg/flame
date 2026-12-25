@@ -53,7 +53,7 @@ func TestStdioSessionCleanupKillsDescendants(t *testing.T) {
 			stdioDescendantPID:  pidFile,
 		}))},
 	}
-	session, cleanup, err := dial(t.Context(), t.Context(), client, config, nil, config.HandshakeMS.Duration())
+	session, cleanup, err := dial(t.Context(), t.Context(), client, config, nil)
 	if err != nil {
 		t.Fatalf("dial helper server: %v", err)
 	}

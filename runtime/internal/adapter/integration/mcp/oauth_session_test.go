@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -57,7 +58,7 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 	}))
 	t.Cleanup(resource.Close)
 	cfg := mcpserver.Server{
-		Source: mcpserver.UserSource(), Name: testsupport.ServerName("rotating-oauth"), Enabled: true,
+		Source: mcpserver.UserSource(), Name: testsupport.ServerName("rotating-oauth"), Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: resource.URL},
 	}
 	target, ok := cfg.OAuthTarget()
@@ -69,8 +70,15 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	connect := func(ctx context.Context, ended chan<- error) {
+		status, err := probe(ctx, cfg, handler)
+		if err == nil && status.State != mcpserver.ConnectionConnected {
+			err = fmt.Errorf("probe ended as %+v", status)
+		}
+		ended <- err
+	}
 	canceled := make(chan error, 1)
-	go func() { canceled <- probe(ctx, cfg, handler) }()
+	go connect(ctx, canceled)
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):
@@ -79,7 +87,7 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 	remainingCtx, stop := context.WithTimeout(t.Context(), 5*time.Second)
 	defer stop()
 	remaining := make(chan error, 1)
-	go func() { remaining <- probe(remainingCtx, cfg, handler) }()
+	go connect(remainingCtx, remaining)
 	cancel()
 	select {
 	case err := <-canceled:

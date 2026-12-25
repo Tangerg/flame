@@ -15,6 +15,7 @@ import (
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/go-sdk/auth"
 	"github.com/Tangerg/go-sdk/oauthex"
 	"golang.org/x/oauth2"
@@ -50,7 +51,7 @@ const (
 )
 
 func newOAuthFlow(ctx context.Context) (*oauthFlow, error) {
-	if err := ctx.Err(); err != nil {
+	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")

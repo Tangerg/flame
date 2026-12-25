@@ -7,6 +7,7 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -19,7 +20,7 @@ import (
 )
 
 type modelRole interface {
-	Load(context.Context) (flamemodel.Selection, bool, error)
+	Read(context.Context) (modelref.RoleSetting, error)
 }
 
 // IndependentModels performs the model exchanges no conversation makes: a
@@ -70,10 +71,11 @@ func (m *IndependentModels) Implementation() (frame.Implementation, error) {
 }
 
 func (m *IndependentModels) utilityExchange(ctx context.Context, request *chat.Request) (*chat.Response, error) {
-	selection, _, err := m.utility.Load(ctx)
+	role, err := m.utility.Read(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("utility model: read the user's choice: %w", err)
 	}
+	selection := role.Selection
 	if !selection.Configured() {
 		selection = m.fallback
 	}

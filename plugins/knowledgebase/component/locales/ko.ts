@@ -250,6 +250,7 @@ export const ko = {
   inboxGap: "PDF {{page}}페이지를 읽을 수 없음",
   inboxWaiting: "입력 대기 중",
   inboxApproval: "승인 요청 · {{tool}}",
+  inboxPlanReview: "검토할 계획",
   inboxFailed: "실행 실패",
   inboxTimedOut: "실행 시간 초과",
   inboxLost: "실행 결과 유실",

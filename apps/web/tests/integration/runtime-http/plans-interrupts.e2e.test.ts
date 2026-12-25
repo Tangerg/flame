@@ -11,6 +11,12 @@ import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { planRenderUnits, waveToolCalls } from "@/features/agent/public/messagePresentation";
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
+import {
+  answerWords,
+  chooseAnswer,
+  questionAnswer,
+  writeAnswer,
+} from "@/features/agent/presentation/questionPresentation";
 import { queryClient } from "@/lib/queryClient";
 import {
   awaitRun,
@@ -106,10 +112,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       body: {
         type: "tool",
         tool: { name: "set_plan" },
-        problem: {
-          code: "tool_failed",
-          message: expect.stringContaining("at most one step may be in progress"),
-        },
+        problem: { code: "tool_failed" },
+        result: [
+          { kind: "text", text: expect.stringContaining("at most one step may be in progress") },
+        ],
       },
     });
     await expect(
@@ -154,12 +160,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     expect(question).toMatchObject({
       kind: "question",
       runId: started.runId,
-      options: { fields: [{ description: "Continue the HTTP lifecycle check?" }] },
+      options: {
+        fields: [
+          { header: "Continue", prompt: "Continue the HTTP lifecycle check?", kind: "text" },
+        ],
+      },
     });
     const waiting = await fixture.client.runs.get(runKey(started));
     expect(waiting.run).toMatchObject({
       status: "waiting",
-      actions: { respond: { allowed: true, condition: { token: set.condition } } },
+      actions: { respond: { condition: set.condition } },
     });
     expect(waiting.run).not.toHaveProperty("activeSegmentId");
     const text = "E2E_RESUME_INPUT preserve this once.";
@@ -204,6 +214,52 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     ).toHaveLength(1);
   }, 30_000);
 
+  it("accepts what the app answers to several questions and keeps each with its answer", async () => {
+    const { client } = fixture;
+    const { card } = await client.sessions.create({
+      workspaceId: fixture.workspaceId,
+      title: "Release questions",
+    });
+    const started = await client.runs.start({
+      target: await fixture.startTarget(asSessionId(card.session.id)),
+      input: [{ kind: "text", text: "E2E_QUESTIONS ask about the release." }],
+    });
+    const set = await waitingSet(client, started);
+    const [request] = set.requests;
+    if (request?.kind !== "question") throw new Error("expected the questions about the release");
+    const [checks, , date] = request.options.fields;
+    const chosen = chooseAnswer(checks!, {}, ["Unit tests (Recommended)"]);
+    const draft = [
+      writeAnswer(checks!, chosen, "A smoke test on staging"),
+      {},
+      writeAnswer(date!, {}, "Not before Monday"),
+    ];
+    await client.runs.respond(response(set, { requestId: request.id, ...questionAnswer(draft) }));
+    await expect(awaitRun(client, started)).resolves.toMatchObject({
+      outcome: { kind: "completed" },
+    });
+    const material = await runtimeSessionMaterial(
+      client,
+      createAgentSharedMaterial(),
+      await client.sessions.snapshot({ sessionId: started.sessionId }),
+    );
+    const answered = buildTranscriptRows(projectAgentSessionSnapshot(material.snapshot))
+      .flatMap(({ message }) => message.blocks)
+      .flatMap((block) => {
+        if (block.kind !== "question" || block.body.type !== "question") return [];
+        const { fields, resolution } = block.body;
+        return fields.map(({ prompt }, index) => [
+          prompt,
+          answerWords(resolution!.values![index]!),
+        ]);
+      });
+    expect(answered).toEqual([
+      ["Which checks should run before the release?", "Unit tests, A smoke test on staging"],
+      ["Which platform ships first?", ""],
+      ["When should it ship?", "Not before Monday"],
+    ]);
+  }, 30_000);
+
   it("rejects the entire stale approval set after another window cancels a sibling during steering", async () => {
     const { client } = fixture;
     const other = fixture.createRuntimeClient();
@@ -230,7 +286,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       expect(first!.runId).not.toBe(second!.runId);
       const sibling = { ...sessionKey(started), runId: first!.runId };
       const { run } = await other.runs.get(sibling);
-      const condition = run.actions.cancel.condition?.token;
+      const { condition } = run.actions.cancel;
       if (!condition) throw new Error("sibling has no cancellation condition");
       await other.runs.cancel({ ...sibling, condition });
       const current = await waitingSet(other, started);
@@ -433,7 +489,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         type: "tool",
         target: "printf approval-edited",
         arguments: { command: "printf approval-original" },
-        decisions: [{ decision: "allow", proposalDigest: proposal.digest }],
+        resolution: { decision: "allow", proposalDigest: proposal.digest },
       },
     });
     expect(

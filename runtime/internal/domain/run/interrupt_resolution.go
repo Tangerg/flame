@@ -2,10 +2,10 @@ package run
 
 import (
 	"errors"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 type InterruptResolution struct {
@@ -14,8 +14,8 @@ type InterruptResolution struct {
 }
 
 type QuestionAnswer struct {
-	answers [][]string
-	review  *plan.Decision
+	values []question.Value
+	review *plan.Decision
 }
 
 func NewPlanReviewAnswer(decision plan.Decision) (InterruptResolution, error) {
@@ -32,15 +32,11 @@ func (q QuestionAnswer) Review() *plan.Decision {
 	return new(*q.review)
 }
 
-func NewQuestionAnswer(answers [][]string) (InterruptResolution, error) {
-	if len(answers) == 0 {
-		return InterruptResolution{}, errors.New("interrupt: question answer requires fields")
+func NewQuestionAnswer(values []question.Value) (InterruptResolution, error) {
+	if len(values) == 0 {
+		return InterruptResolution{}, errors.New("interrupt: question answer requires values")
 	}
-	owned := make([][]string, len(answers))
-	for index, values := range answers {
-		owned[index] = append([]string(nil), values...)
-	}
-	return InterruptResolution{question: &QuestionAnswer{answers: owned}}, nil
+	return InterruptResolution{question: &QuestionAnswer{values: question.CloneAll(values)}}, nil
 }
 
 func NewApprovalAnswer(answer approval.Resolution) (InterruptResolution, error) {
@@ -74,10 +70,4 @@ func (r InterruptResolution) Approval() *approval.Resolution {
 	return new(*r.approval)
 }
 
-func (q QuestionAnswer) Answers() [][]string {
-	answers := make([][]string, len(q.answers))
-	for index, values := range q.answers {
-		answers[index] = slices.Clone(values)
-	}
-	return answers
-}
+func (q QuestionAnswer) Values() []question.Value { return question.CloneAll(q.values) }

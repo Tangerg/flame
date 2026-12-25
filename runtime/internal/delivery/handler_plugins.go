@@ -65,8 +65,6 @@ func wirePluginError(err error) error {
 		return protocol.NewFailure(protocol.ErrResultUnavailable, "the plugin no longer has the result of this command", err)
 	case errors.Is(err, plugin.ErrInvalid):
 		return protocol.InvalidParameters(err)
-	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrInUse):
-		return protocol.NewFailure(protocol.ErrPluginUnavailable, "", err)
 	case errors.Is(err, plugin.ErrNotFound):
 		return protocol.NewFailure(protocol.ErrNotFound, "", err)
 	case errors.Is(err, plugin.ErrStale):
@@ -82,7 +80,7 @@ func (s *Handler) GetPluginRelease(ctx context.Context, in protocol.ReleaseID) (
 		return nil, err
 	}
 	release, err := s.plugins.Release(ctx, plugin.Dependency{InstallationID: id, Digest: digest})
-	if errors.Is(err, plugin.ErrNotFound) || errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, plugin.ErrDisabled) || errors.Is(err, plugin.ErrStale) {
+	if errors.Is(err, plugin.ErrNotFound) || errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, plugin.ErrStale) {
 		return nil, protocol.ErrReleaseUnavailable
 	}
 	if err != nil {
@@ -98,7 +96,7 @@ func (s *Handler) ListPluginCatalog(ctx context.Context, in protocol.ListPluginC
 		return nil, protocol.ErrCatalogUnavailable
 	}
 	return catalogPage(ctx, s, presentAll(entries, func(entry plugins.CatalogEntry) protocol.CatalogEntry {
-		return protocol.CatalogEntry{PluginLabel: protocol.PluginLabel(entry.Label), CatalogID: entry.Source.CatalogID, EntryID: entry.Source.EntryID, Name: entry.Name, Version: entry.Version, SHA256: entry.Source.SHA256.String(), Trusted: true}
+		return protocol.CatalogEntry{PluginLabel: protocol.PluginLabel(entry.Label), CatalogID: entry.Source.CatalogID, EntryID: entry.Source.EntryID, Name: entry.Name, Version: entry.Version, SHA256: entry.Source.SHA256.String()}
 	}), PluginsCatalog, in.PageQuery, []string{in.CatalogID, in.Search}, func(v protocol.CatalogEntry) string { return v.CatalogID + "\x00" + v.EntryID })
 }
 
@@ -170,9 +168,9 @@ func (o atomicOutcome) installationError(err error) error {
 		err = protocol.ErrDependencyInUse
 	case errors.Is(err, plugins.ErrDependencyMissing):
 		if method == PluginsConfigure {
-			err = protocol.ErrConfigInvalid
+			err = missingPlugin(protocol.ErrConfigInvalid, err)
 		} else {
-			err = protocol.ErrDependencyMissing
+			err = missingPlugin(protocol.ErrDependencyMissing, err)
 		}
 	case errors.Is(err, plugin.ErrUntrusted):
 		err = protocol.ErrSourceUntrusted
@@ -188,7 +186,7 @@ func (o atomicOutcome) installationError(err error) error {
 		} else {
 			err = protocol.ErrPluginInUse
 		}
-	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled):
+	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrUnavailable):
 		switch method {
 		case PluginsConfigure, PluginsSetManagement, PluginsSetReleaseTracking:
 			err = protocol.ErrSourceChanged

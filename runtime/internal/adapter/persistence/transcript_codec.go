@@ -4,13 +4,15 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/question"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type transcriptItemPayload struct {
@@ -34,9 +36,9 @@ type transcriptItemPayload struct {
 }
 
 type questionPayload struct {
-	Review  *plan.Review                  `json:"review,omitzero"`
-	Fields  transcriptjson.QuestionFields `json:"fields"`
-	Answers [][]string                    `json:"answers,omitempty"`
+	Review  *plan.Review     `json:"review,omitzero"`
+	Fields  []question.Field `json:"fields,omitzero"`
+	Answers []question.Value `json:"answers,omitzero"`
 }
 
 type toolInvocationPayload struct {
@@ -52,7 +54,6 @@ type toolInvocationPayload struct {
 type toolFailurePayload struct {
 	Kind   tool.FailureKind `json:"kind"`
 	Detail string           `json:"detail,omitempty"`
-	DocURL string           `json:"docUrl,omitempty"`
 }
 
 func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
@@ -66,7 +67,7 @@ func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
 	case transcript.ReasoningBody:
 		payload.Text, payload.Redacted = variant.Text, variant.Redacted
 	case transcript.QuestionBody:
-		payload.Question = &questionPayload{Review: variant.Question.Review, Fields: transcriptjson.CaptureFields(variant.Question.Fields), Answers: variant.Question.Answers}
+		payload.Question = new(questionPayload(variant.Question))
 	case transcript.CompactionBody:
 		payload.Summary, payload.DroppedMessages = variant.Summary, variant.DroppedMessages
 	case transcript.ToolCallBody:
@@ -92,11 +93,7 @@ func encodeToolCall(payload *transcriptItemPayload, call transcript.ToolCallBody
 		payload.ExecutionDurationNanos = new(call.ExecutionDuration.Nanoseconds())
 	}
 	if call.Failure != nil {
-		encoded, err := encodeToolFailurePayload(*call.Failure)
-		if err != nil {
-			return err
-		}
-		payload.Failure = &encoded
+		payload.Failure = &toolFailurePayload{Kind: call.Failure.Kind, Detail: call.Failure.Detail}
 	}
 	if !call.AcknowledgedAt.IsZero() {
 		payload.AcknowledgedAt = new(call.AcknowledgedAt.UnixNano())
@@ -124,9 +121,7 @@ func decodeTranscriptItem(data []byte) (transcript.ItemSnapshot, error) {
 		if payload.Question == nil {
 			return transcript.ItemSnapshot{}, errors.New("question item has no prompt")
 		}
-		snapshot.Body = transcript.QuestionBody{Question: transcript.Question{
-			Review: payload.Question.Review, Fields: payload.Question.Fields.Decode(), Answers: payload.Question.Answers,
-		}}
+		snapshot.Body = transcript.QuestionBody{Question: transcript.Question(*payload.Question)}
 	case transcript.Compaction:
 		snapshot.Body = transcript.CompactionBody{Summary: payload.Summary, DroppedMessages: payload.DroppedMessages}
 	case transcript.ToolCall:
@@ -164,11 +159,7 @@ func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, err
 		call.ExecutionDuration = new(time.Duration(*payload.ExecutionDurationNanos))
 	}
 	if payload.Failure != nil {
-		failure, err := decodeToolFailurePayload(*payload.Failure)
-		if err != nil {
-			return transcript.ToolCallBody{}, err
-		}
-		call.Failure = &failure
+		call.Failure = &tool.Failure{Kind: payload.Failure.Kind, Detail: payload.Failure.Detail}
 	}
 	if payload.AcknowledgedAt != nil {
 		call.AcknowledgedAt = time.Unix(0, *payload.AcknowledgedAt).UTC()
@@ -207,22 +198,4 @@ func decodeToolInvocationPayload(payload toolInvocationPayload) (transcript.Tool
 		invocation.Result = &result
 	}
 	return invocation, nil
-}
-
-func encodeToolFailurePayload(failure tool.Failure) (toolFailurePayload, error) {
-	if !failure.Kind.Valid() {
-		return toolFailurePayload{}, fmt.Errorf("unknown Tool failure kind %q", failure.Kind)
-	}
-	return toolFailurePayload{
-		Kind: failure.Kind, Detail: failure.Detail, DocURL: failure.DocURL,
-	}, nil
-}
-
-func decodeToolFailurePayload(payload toolFailurePayload) (tool.Failure, error) {
-	if !payload.Kind.Valid() {
-		return tool.Failure{}, fmt.Errorf("unknown Tool failure kind %q", payload.Kind)
-	}
-	return tool.Failure{
-		Kind: payload.Kind, Detail: payload.Detail, DocURL: payload.DocURL,
-	}, nil
 }

@@ -259,6 +259,7 @@ export const en = {
   inboxGap: "Unreadable PDF page {{page}}",
   inboxWaiting: "Waiting for input",
   inboxApproval: "Approval requested · {{tool}}",
+  inboxPlanReview: "Plan to review",
   inboxFailed: "Run failed",
   inboxTimedOut: "Run timed out",
   inboxLost: "Run outcome lost",

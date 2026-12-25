@@ -3,9 +3,7 @@ package delivery
 import (
 	"cmp"
 	"context"
-	json "encoding/json/v2"
 	"errors"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,20 +15,10 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/scope/jsonschema"
 	"github.com/Tangerg/scope/models/catalog"
 )
 
 func selectionFromWire(value protocol.SessionModel) (flamemodel.Selection, error) {
-	if value.Options != nil {
-		schema, err := jsonschema.For[flamemodel.SelectionOptions]()
-		if err != nil {
-			return flamemodel.Selection{}, err
-		}
-		if err := schema.Validate(value.Options); err != nil {
-			return flamemodel.Selection{}, protocol.NewFailure(protocol.ErrInvalidParams, "model options do not match the published schema", err)
-		}
-	}
 	selection, err := flamemodel.NewWithReasoningEffort(value.Provider, value.Model, value.ReasoningEffort)
 	if err != nil {
 		return flamemodel.Selection{}, protocol.InvalidParameters(err)
@@ -46,14 +34,6 @@ func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest)
 	if err != nil {
 		return nil, mapModelError(err)
 	}
-	schema, err := jsonschema.For[flamemodel.SelectionOptions]()
-	if err != nil {
-		return nil, err
-	}
-	var options map[string]any
-	if err := json.Unmarshal(schema.JSON(), &options); err != nil {
-		return nil, err
-	}
 	selected := s.sessions.DefaultModelSelection()
 	out := make([]protocol.ModelInfo, 0, len(models.Models))
 	search := strings.ToLower(in.Search)
@@ -61,7 +41,7 @@ func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest)
 		if search != "" && !strings.Contains(strings.ToLower(model.ID), search) && !strings.Contains(strings.ToLower(model.DisplayName), search) {
 			continue
 		}
-		presented := presentModel(in.Provider, model, models.Enabled, options)
+		presented := presentModel(in.Provider, model, models.Enabled)
 		if !supports(presented.Capabilities, in.Capability) {
 			continue
 		}
@@ -140,8 +120,10 @@ func modelSelectionProblem(err error) error {
 		reason = provider + " has no API key"
 	case errors.Is(refused, modelapp.ErrProviderBaseURLRequired):
 		reason = provider + " has no base URL"
-	case errors.Is(refused, modelapp.ErrProviderUnsupported), errors.Is(refused, plugin.ErrUnavailable):
+	case errors.Is(refused, modelapp.ErrProviderUnsupported):
 		reason = "no enabled plugin offers " + provider
+	case errors.Is(refused, plugin.ErrUnavailable):
+		return missingPlugin(protocol.ErrPluginUnavailable, err)
 	case errors.Is(refused, modelapp.ErrProviderContract):
 		reason = "the plugin that offers " + provider + " did not open the model"
 	case errors.Is(refused, modelapp.ErrEmbeddingUnsupported):
@@ -182,7 +164,7 @@ func mapModelError(err error) error {
 	return err
 }
 
-func presentModel(provider string, model catalog.Model, enabled bool, options map[string]any) protocol.ModelInfo {
+func presentModel(provider string, model catalog.Model, enabled bool) protocol.ModelInfo {
 	info := protocol.ModelInfo{
 		Provider: provider, Model: model.ID, Name: cmp.Or(model.DisplayName, model.ID), Enabled: enabled, Deprecated: model.Deprecated,
 		Capabilities: protocol.ModelCapabilities{
@@ -190,11 +172,7 @@ func presentModel(provider string, model catalog.Model, enabled bool, options ma
 			Input: presentModalities(model.Modalities.Input), Output: presentModalities(model.Modalities.Output),
 			Tools: model.ToolCall, Structured: model.StructuredOutput,
 		},
-		Options: maps.Clone(options),
 		Pricing: make([]protocol.PriceBand, 0, len(model.Pricing)),
-	}
-	if !enabled {
-		info.UnavailableReason = "provider_disabled"
 	}
 	if !model.KnowledgeCutoff.IsZero() {
 		info.KnowledgeCutoff = model.KnowledgeCutoff.Format(time.DateOnly)
@@ -231,7 +209,6 @@ var modalities = wireVocabulary[catalog.Modality, protocol.Modality]{
 }
 
 func presentModalities(in []catalog.Modality) []protocol.Modality {
-
 	out := make([]protocol.Modality, len(in))
 	for i, modality := range in {
 		out[i] = modalities.mustWire(modality)

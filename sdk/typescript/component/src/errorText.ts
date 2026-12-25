@@ -10,13 +10,16 @@ const words = (t: Translate, code: string) => {
 
 /** Codes whose own sentence names what the person has to correct or check. */
 const EXPLAINED = [
-  "invalid_params",
+  "config_invalid",
+  "dependency_missing",
   "hooks_invalid",
+  "invalid_params",
+  "model_unavailable",
   "outcome_unknown",
   "package_invalid",
   "plugin_refused",
   "plugin_unavailable",
-  "workflow_refused",
+  "server_unavailable",
 ];
 
 /** What a problem that the Runtime reports or has recorded means to the person. */
@@ -26,10 +29,10 @@ export function problemText(
 ): string {
   if (problem.plugin) return problem.plugin.message;
   const { code, field, message } = problem;
-  // The Runtime often says no more than the code, and otherwise in English.
   const text = words(t, code);
-  if (!text) return message;
-  const detail = EXPLAINED.includes(code) && message !== code ? message : field;
+  if (!text) return message ?? code;
+  // The message is English, so it follows only where it is needed.
+  const detail = (EXPLAINED.includes(code) && message) || field;
   return detail ? `${text} (${detail})` : text;
 }
 

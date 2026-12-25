@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
+	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/go-sdk/auth"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -39,7 +39,7 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 		c.mu.Unlock()
 	}
 	prepared.oauth = oauth
-	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeMS.Duration(), nil)
+	return c.dialAndSwap(attempt.ctx, attempt, prepared, nil)
 }
 
 func reusableOAuth(current, candidate mcpserver.Server, handler auth.OAuthHandler) auth.OAuthHandler {
@@ -65,12 +65,11 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 	}
 	c.mu.Unlock()
 
-	// The human flow has its own deadline; a handshake timeout cannot bound it.
-	ctx, cancel := context.WithDeadline(attempt.ctx, attempt.plan.authorization.ExpiresAt)
+	ctx, cancel := context.WithDeadlineCause(attempt.ctx, attempt.plan.authorization.ExpiresAt, mcpapp.ErrAuthorizationExpired)
 	flow, err := newOAuthFlow(ctx)
 	if err != nil {
 		cancel()
-		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)
+		c.failAttempt(attempt, err, mcpserver.FailureAuthorization)
 		return err
 	}
 	defer func() {
@@ -83,14 +82,14 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 	c.mu.Unlock()
 	handler, err := newOAuthHandler(ctx, c.lifetime, flow.redirectURI, flow.fetch, c.oauthSessions, target)
 	if err != nil {
-		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)
+		c.failAttempt(attempt, err, mcpserver.FailureAuthorization)
 		return err
 	}
-	return c.dialAndSwap(ctx, attempt, prepared, 0, handler)
+	return c.dialAndSwap(ctx, attempt, prepared, handler)
 }
 
-func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, handshake time.Duration) (*sdk.ClientSession, *ownedSession, uint64, error) {
-	session, cleanupSession, err := dial(ctx, c.lifetime, c.client, prepared.server, prepared.oauth, handshake)
+func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch) (*sdk.ClientSession, *ownedSession, uint64, error) {
+	session, cleanupSession, err := dial(ctx, c.lifetime, c.client, prepared.server, prepared.oauth)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	err = errors.Join(err, c.ownSessionLocked(session, cleanupSession))
@@ -102,16 +101,21 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch, 
 	return session, owned, catalogVersion, err
 }
 
-func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, handshake time.Duration, signIn *authorizationAttemptHandler) error {
-	if signIn != nil {
-		prepared.oauth = signIn
-	}
+func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepared *launch, signIn *authorizationAttemptHandler) error {
 	cfg := prepared.server
-	session, owned, catalogVersion, err := c.adoptLaunchSession(ctx, prepared, handshake)
+	connecting, cancel := ctx, context.CancelFunc(func() {})
+	if signIn != nil {
+		// Here the server waits for a person.
+		prepared.oauth = signIn
+	} else {
+		connecting, cancel = answering(ctx, cfg)
+	}
+	defer cancel()
+	session, owned, catalogVersion, err := c.adoptLaunchSession(connecting, prepared)
 	step := mcpserver.FailureConnection
 	var verifiedTools []Executable
 	if err == nil {
-		verifiedTools, err = sourceTools(ctx, c, cfg, session)
+		verifiedTools, err = sourceTools(connecting, c, cfg, session)
 		step = mcpserver.FailureToolDiscovery
 	}
 	if signIn != nil {
@@ -202,7 +206,7 @@ func (c *connections) refuse(ctx context.Context, name mcpserver.ID, failure mcp
 		target.attempt = nil
 	}
 	withdrawn := target.session
-	target.markFailed(failure, nil)
+	target.fail(nil, failure)
 	c.retireSessionLocked(withdrawn)
 	c.publishToolsLocked(name)
 	c.mu.Unlock()

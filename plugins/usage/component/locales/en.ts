@@ -28,7 +28,6 @@ export const en: Record<string, string> = {
   "overview.summary_other":
     "{{calls}} model attempts · {{reported}} with usage · {{priced}} priced",
   "totals.label": "Recorded usage totals",
-  "fact.knownSubtotal": "Cost and estimates",
   "fact.known.inputTokens": "Known input tokens",
   "fact.tokens.inputTokens": "Input tokens",
   "fact.known.outputTokens": "Known output tokens",
@@ -48,7 +47,7 @@ export const en: Record<string, string> = {
   "fact.runs": "Associated runs",
   "accounting.title": "Accounting details",
   "accounting.note":
-    "Token totals include reported usage only. Unknown outcomes and unreported usage may add consumption. The known price subtotal includes priced attempts only; total cost requires every attempt to be priced. Deleted or never recorded calls can’t be reconstructed. Zero tokens are recorded values. “Not reported” marks unavailable pricing or usage with no reports.",
+    "Token totals include reported usage only. Unknown outcomes and unreported usage may add consumption. The estimated cost covers priced attempts only. Deleted or never recorded calls can’t be reconstructed. Zero tokens are recorded values. “Not reported” marks unavailable pricing or usage with no reports.",
   "empty.title": "No retained model attempts in this period",
   "breakdown.title": "Usage breakdown",
   "breakdown.group": "Recorded usage by source",
@@ -59,7 +58,6 @@ export const en: Record<string, string> = {
   "breakdown.empty.title": "No matching rows",
   "cost.notReported": "Not reported",
   "fact.estimatedCost": "Estimated cost",
-  "fact.billedCost": "Billed cost",
   "fact.observedAt": "As of",
   "column.cost": "Cost",
   "trend.label": "{{measure}} by day",

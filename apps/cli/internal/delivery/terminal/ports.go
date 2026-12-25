@@ -117,7 +117,7 @@ type MCPManagement interface {
 	CreateServer(context.Context, authoring.CommandID, protocol.MCPServerDraft, mutation.Delivery) error
 	UpdateServer(context.Context, authoring.CommandID, protocol.UpdateMCPServerRequest, mutation.Delivery) error
 	DeleteServer(context.Context, protocol.MCPServerTarget) error
-	TestServer(context.Context, authoring.CommandID, protocol.MCPServerDraft, mutation.Delivery) (protocol.ProbeState, error)
+	TestServer(context.Context, authoring.CommandID, protocol.MCPServerDraft, mutation.Delivery) (protocol.MCPStatus, error)
 	Tools(context.Context, string) ([]protocol.MCPTool, error)
 	ReconnectServer(context.Context, protocol.MCPServerTarget) error
 	StartAuthorization(context.Context, authoring.CommandID, protocol.MCPServerTarget, mutation.Delivery) (mcp.AuthorizationReference, error)

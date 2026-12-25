@@ -207,7 +207,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			after := usage()
-			if after.CallCount != before.CallCount || after.Coverage.Possible != before.Coverage.Possible ||
+			if after.Coverage.Possible != before.Coverage.Possible ||
 				after.Coverage.Settled != before.Coverage.Settled+1 {
 				t.Fatalf("the original utility attempt must settle exactly once: before=%+v after=%+v", before, after)
 			}

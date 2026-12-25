@@ -298,11 +298,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     const before = catalogReads;
     const operation = providers.test(requested);
     const receipt = await operation;
-    expect(receipt).toMatchObject({
-      state: "reachable",
-      target: { type: "provider", id: selected.id },
-      checkedAt: expect.any(String),
-    });
+    expect(receipt).toEqual({ state: "reachable" });
     await expect(operation.retry()).resolves.toEqual(receipt);
     expect(catalogReads - before).toBe(1);
     const entries = await models
@@ -361,7 +357,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     expect(updated).toMatchObject({
       id: providerId,
       credential: { configured: true },
-      credentialSource: "stored",
+      connectionSource: "saved",
     });
     expect(JSON.stringify(updated)).not.toContain("alpha-credential-omega");
     await expect(
@@ -370,26 +366,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       state: "reachable",
     });
 
-    await fixture.client.providers.update({
-      ...(await providerTarget(fixture.client, providerId)),
-      baseUrl: null,
-      credential: { op: "clear" },
-    });
-    try {
-      await expect(
-        fixture.client.providers.test(await providerTarget(fixture.client, providerId)),
-      ).resolves.toMatchObject({
-        state: "notConfigured",
-      });
-      await expect(fixture.client.models.list({ provider: providerId })).rejects.toMatchObject({
-        data: { code: "invalid_params" },
-      });
-    } finally {
-      await fixture.client.providers.update({
+    // What was saved goes, and the connection the Runtime was started with is back.
+    await expect(
+      fixture.client.providers.update({
         ...(await providerTarget(fixture.client, providerId)),
-        baseUrl: fixture.providerBaseUrl,
-      });
-    }
+        baseUrl: null,
+        credential: { op: "clear" },
+      }),
+    ).resolves.toMatchObject({
+      connectionSource: "launch",
+      baseUrl: fixture.providerBaseUrl,
+      configured: true,
+    });
     await expect(
       fixture.client.providers.test(await providerTarget(fixture.client, providerId)),
     ).resolves.toMatchObject({

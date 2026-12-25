@@ -16,8 +16,8 @@ export const ja: Record<string, string> = {
   "providers.group.unavailable.reason":
     "有効なプラグインでは提供されなくなりました。",
   "providers.incomplete": "設定が未完了",
-  "providers.key.env": "キーは環境変数から",
-  "providers.key.managed": "管理対象のキー",
+  "providers.connection.launch": "Flame の設定から",
+  "providers.connection.managed": "管理対象のキー",
   "providers.enable.named": "{{provider}} を使用",
   "providers.actions": "{{provider}} のその他の操作",
   "providers.connect": "接続",
@@ -26,7 +26,7 @@ export const ja: Record<string, string> = {
   "providers.disconnect": "接続を削除",
   "providers.disconnect.named": "{{provider}} の接続を削除",
   "providers.disconnect.title": "{{provider}} の接続を削除しますか？",
-  "providers.disconnect.stored":
+  "providers.disconnect.saved":
     "API キーを含む保存済みの接続情報が削除されます。再接続するにはキーの入力が必要です。",
   "providers.disconnect.managed":
     "ここでは管理対象のキーを使用しなくなります。キー自体は残ります。",
@@ -45,12 +45,12 @@ export const ja: Record<string, string> = {
   "providers.test.unknown": "テストの結果は不明です。",
   "providers.models.unread": "モデルを読み込めませんでした",
   "providers.form.apiKey": "API キー",
-  "providers.form.apiKey.stored":
+  "providers.form.apiKey.saved":
     "キーは保存済みです。空欄のままにすると引き続き使用します。",
   "providers.form.apiKey.managed":
     "管理対象のキーを使用中です。空欄のままにすると引き続き使用します。",
-  "providers.form.apiKey.env":
-    "環境変数のキーを使用中です。ここに入力すると、そのキーに切り替わります。",
+  "providers.form.apiKey.launch":
+    "Flame の設定にあるキーを使用中です。ここに入力すると、そのキーに切り替わります。",
   "providers.form.apiKey.missing": "API キーを入力してください。",
   "providers.form.apiKey.retargeted":
     "ベース URL が変わりました。API キーを入力し直してください。",

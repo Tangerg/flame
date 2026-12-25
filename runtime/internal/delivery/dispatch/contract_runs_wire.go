@@ -4,9 +4,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
@@ -26,7 +24,7 @@ func registerRunUnions(s *Shapes) {
 
 	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.Outcome](), Variants: []VariantSpec{
 		{Tag: string(runoutcome.Completed)},
-		{Tag: string(runoutcome.TimedOut), Required: []string{"problem"}},
+		{Tag: string(runoutcome.TimedOut)},
 		{Tag: string(runoutcome.Failed), Required: []string{"problem"}},
 		{Tag: string(runoutcome.Canceled), Optional: []string{"detail"}},
 		{Tag: string(runoutcome.Lost), Required: []string{"lossReason"}, Optional: []string{"detail"}},
@@ -53,21 +51,6 @@ func registerRunValues(s *Shapes) {
 			{Field: "topP", Kind: ConstraintMaximum, Limit: 1},
 			{Field: "stop", Kind: ConstraintNonEmptyItems},
 			{Field: "stop", Kind: ConstraintUniqueItems},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.QuestionField](),
-		Constraints: []FieldConstraint{
-			{Field: "prompt", Kind: ConstraintPattern, Value: `\S`},
-			{Field: "header", Kind: ConstraintMaxLength, Limit: transcript.MaximumQuestionHeaderCharacters},
-			{Field: "options", Kind: ConstraintMinItems, Limit: questioncontract.MinimumOptions},
-			{Field: "options", Kind: ConstraintMaxItems, Limit: questioncontract.MaximumOptions},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.QuestionOption](),
-		Constraints: []FieldConstraint{
-			{Field: "label", Kind: ConstraintPattern, Value: `\S`},
 		},
 	})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetRunRequest](), Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("sessionId")...), requiredResourceIdentity("historyId")...)})

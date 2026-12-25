@@ -7,7 +7,7 @@ import type {
 } from "@flame/runtime-client/wire";
 import { canonicalJSON } from "@frame/sdk/json";
 import { validateWire } from "./generated/wire.validate.generated";
-import { isErrorType, OperationFailure, RpcProtocolError } from "./errors";
+import { failureMessage, isErrorType, OperationFailure, RpcProtocolError } from "./errors";
 import { MutationLookupError } from "./mutation";
 import type { PluginDeliveryMethod } from "./request";
 import type { MutationReservation } from "./mutationJournal";
@@ -45,7 +45,7 @@ export function pluginDecision(decision: CommandDecision, binding: InvocationTar
     if (failure?.code === "outcome_unknown") return refused(failure, decision.receipt);
     if (failure?.code !== "plugin_refused" || failure.recovery !== "review") mismatch("failure");
     if (failure.plugin) throw pluginRefusal(failure.plugin, binding, decision.receipt);
-    throw new OperationFailure(failure.code, failure.message, undefined, decision.receipt);
+    throw new OperationFailure(failure.code, failureMessage(failure), undefined, decision.receipt);
   }
   if (state === "unconfirmed" || state === "pending") throw MutationLookupError.observed(decision);
   if (state !== "done" || failure) mismatch("state");

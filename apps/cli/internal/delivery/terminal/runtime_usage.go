@@ -78,7 +78,7 @@ var usageColumns = []factColumn{
 	{title: "Cache read", number: true},
 	{title: "Cache write", number: true},
 	{title: "Reasoning", number: true},
-	{title: "Cost", number: true},
+	{title: "Estimated cost", number: true},
 	{title: "Note"},
 }
 
@@ -88,12 +88,9 @@ func usageCells(bucket protocol.UsageBucket) []string {
 	for _, amount := range []string{tokens.Input, tokens.Output, tokens.CacheRead, tokens.CacheWrite, tokens.Reasoning} {
 		cells = append(cells, format.Digits(amount))
 	}
-	var costs []string
-	for _, cost := range bucket.Cost {
-		costs = append(costs, format.Amount(cost))
-	}
-	for _, cost := range bucket.Estimated {
-		costs = append(costs, format.Amount(cost)+" estimated")
+	var cost string
+	if tokens.Cost != nil {
+		cost = format.Amount(*tokens.Cost)
 	}
 	running := coverage.Possible - coverage.Settled - coverage.Failed - coverage.Unknown
 	var gaps []string
@@ -105,12 +102,12 @@ func usageCells(bucket protocol.UsageBucket) []string {
 		{coverage.Failed, "failed"},
 		{coverage.Unknown, "unconfirmed"},
 		// Neither a running request nor one without usage can have a price.
-		{coverage.Missing - running, "without usage"},
-		{coverage.Unpriced - coverage.Missing, "without a price"},
+		{coverage.Possible - coverage.Reported - running, "without usage"},
+		{coverage.Reported - coverage.Priced, "without a price"},
 	} {
 		if gap.count > 0 {
 			gaps = append(gaps, format.Thousands(int64(gap.count))+" "+gap.state)
 		}
 	}
-	return append(cells, strings.Join(costs, " + "), strings.Join(gaps, format.Separator))
+	return append(cells, cost, strings.Join(gaps, format.Separator))
 }

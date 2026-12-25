@@ -169,18 +169,11 @@ func (c *Conversation) ClearPresentation() {
 	}
 }
 
-func actionToken(action protocol.Action) string {
-	if !action.Allowed || action.Condition == nil {
-		return ""
-	}
-	return action.Condition.Token
-}
-
 func (c *Conversation) SteerCondition() string {
 	if c.Phase() != Running {
 		return ""
 	}
-	return actionToken(c.runs[c.RunID()].Actions.Steer)
+	return c.runs[c.RunID()].Actions.Steer.Condition
 }
 
-func (c *Conversation) CancelCondition() string { return actionToken(c.runs[c.RunID()].Actions.Cancel) }
+func (c *Conversation) CancelCondition() string { return c.runs[c.RunID()].Actions.Cancel.Condition }

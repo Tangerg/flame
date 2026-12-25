@@ -222,7 +222,7 @@ describe("CLI Workbench Runtime ownership", () => {
         originalWeb.sessions.snapshot({ sessionId }),
       ]);
       expect(description.scope).toBe(firstNamespace);
-      const oldAction = view.info.current.start.condition?.token;
+      const oldAction = view.info.current.start.condition;
       if (!oldAction) throw new Error("missing original action");
       try {
         await within(

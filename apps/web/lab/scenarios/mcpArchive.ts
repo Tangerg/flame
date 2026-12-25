@@ -9,10 +9,10 @@ import type {
   MCPServer,
   MCPServerDraft,
   MCPServerTarget,
+  MCPStatus,
   MCPTool,
   Page,
   PROBLEM_CODES,
-  Probe,
   PutRuleRequest,
   RemoveRuleRequest,
   Removed,
@@ -61,15 +61,11 @@ const server = (name: string, connection: MCPConnection, about: Partial<MCPServe
 
 const SIGN_IN_REQUIRED = {
   state: "authorizationRequired",
-  problem: {
-    code: "mcp_authorization_required",
-    message: "Sign-in required",
-    recovery: "reauthorize",
-  },
+  problem: { code: "mcp_authorization_required", recovery: "reauthorize" },
 } as const;
 const UNREACHABLE = {
   state: "failed",
-  problem: { code: "mcp_dial_failed", message: "MCP connection failed", recovery: "review" },
+  problem: { code: "mcp_dial_failed", recovery: "review" },
 } as const;
 
 const DIRECTORY: readonly MCPServer[] = [
@@ -131,6 +127,8 @@ const LINEAR_TOOLS: readonly Pick<MCPTool, "name" | "title" | "description">[] =
   { name: "update_issue", title: "Update issue", description: "Change an issue’s fields." },
 ];
 
+/** How many tools a server that nobody described turns out to offer. */
+const NEW_TOOLS = 4;
 const namedTools = (count: number) =>
   Array.from({ length: count }, (_, index) => ({
     name: `tool_${String(index + 1).padStart(2, "0")}`,
@@ -221,7 +219,7 @@ export class VisualMcp {
   catalog(): Page<Tool> {
     return {
       items: [...this.#tools.values()].flat().map((tool) => ({
-        available: tool.available,
+        available: tool.exposure.available,
         description: tool.description ?? "",
         diagnostic: false,
         identity: {
@@ -270,15 +268,11 @@ export class VisualMcp {
     return { id: ruleId, removedAt: new Date().toISOString() };
   }
 
-  async test({ draft, serverId }: TestMCPServerRequest): Promise<Probe> {
+  async test({ draft, serverId }: TestMCPServerRequest): Promise<MCPStatus> {
     await new Promise((resolve) => setTimeout(resolve, 600));
     const connection = draft?.connection ?? this.#find(serverId!).connection;
-    return {
-      state: this.#reaches(connection) ? "reachable" : "failed",
-      target: { type: "MCPServer", id: serverId ?? draft!.name },
-      capabilities: [],
-      checkedAt: new Date().toISOString(),
-    };
+    if (!this.#reaches(connection)) return UNREACHABLE;
+    return { state: "ready", toolCount: this.#tools.get(serverId ?? "")?.length || NEW_TOOLS };
   }
 
   create({ name, description = "", enabled, handshakeMs, connection }: MCPServerDraft): MCPServer {
@@ -322,12 +316,7 @@ export class VisualMcp {
       const tool = this.#tools.get(serverId)?.find(({ id }) => id === toolId);
       if (tool?.exposure.version !== version)
         return refuse("source_changed", "The tool changed since it was read.");
-      tool.exposure = {
-        ...tool.exposure,
-        enabled,
-        effective: enabled,
-        version: crypto.randomUUID(),
-      };
+      tool.exposure = { ...tool.exposure, enabled, version: crypto.randomUUID() };
       return structuredClone(tool.exposure);
     });
   }
@@ -410,7 +399,7 @@ export class VisualMcp {
       const found = this.#servers.find(({ id }) => id === current.id);
       if (found?.state !== "connecting") return;
       if (this.#reaches(found.connection)) {
-        if (!this.#tools.get(found.id)?.length) this.#offer(found.id, namedTools(4));
+        if (!this.#tools.get(found.id)?.length) this.#offer(found.id, namedTools(NEW_TOOLS));
         this.#replace(found, { state: "ready", toolCount: this.#tools.get(found.id)!.length });
       } else {
         this.#replace(found, UNREACHABLE);
@@ -432,8 +421,7 @@ export class VisualMcp {
           serverId,
           modelName: about.name,
           conflicts: [],
-          available: true,
-          exposure: { serverId, toolId: id, version: "v1", enabled, effective: enabled },
+          exposure: { serverId, toolId: id, version: "v1", enabled, available: true },
         };
       }),
     );

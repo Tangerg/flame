@@ -98,10 +98,6 @@ export const es: Record<string, string> = {
   "mcp.test.needsSaved":
     "No se puede probar antes de guardar: los valores guardados no vuelven a leerse. Al guardar, el servidor se reconecta solo.",
   "mcp.connectionOk": "Conexión correcta",
-  "mcp.testOutcome.timedOut":
-    "La prueba de conexión superó el tiempo límite. Revisa el servidor e inténtalo de nuevo.",
-  "mcp.testOutcome.failed":
-    "El servidor no se conectó o no ofreció una lista de herramientas válida. Revisa su configuración y vuelve a intentarlo.",
   "mcp.delete.title": "¿Eliminar «{{server}}»?",
   "mcp.delete.body":
     "Sus herramientas también se eliminan. Puedes volver a añadirlo más tarde.",
@@ -140,6 +136,8 @@ export const es: Record<string, string> = {
     "No se completó el inicio de sesión. Inténtalo de nuevo.",
   "mcpStatus.mcp_dial_failed":
     "No se pudo conectar con este servidor — revisa el comando o la URL y reinténtalo.",
+  "mcpStatus.mcp_timed_out":
+    "Este servidor no se conectó ni envió su lista de herramientas a tiempo. Revisa el servidor o amplía el límite de conexión.",
   "mcpStatus.mcp_tool_discovery_failed":
     "Conectado, pero este servidor no devolvió una lista de herramientas utilizable. Revisa el servidor y vuelve a intentarlo.",
   "mcpStatus.mcp_configuration_failed":

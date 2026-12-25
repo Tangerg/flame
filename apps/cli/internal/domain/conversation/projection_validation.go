@@ -61,13 +61,10 @@ func (b Block) validateStatus(completed bool) error {
 	if completed == (b.Status == BlockStatusRunning) {
 		return fmt.Errorf("block %s status %q disagrees with its event lifecycle", b.ID, b.Status)
 	}
-	if !slices.Contains([]BlockKind{BlockUser, BlockAssistant, BlockReasoning, BlockQuestion, BlockTool, BlockNotice}, b.Kind) {
+	if !slices.Contains([]BlockKind{BlockUser, BlockAssistant, BlockQuestion, BlockTool, BlockNotice}, b.Kind) {
 		return fmt.Errorf("block %s has invalid kind %q", b.ID, b.Kind)
 	}
-	if b.Status == BlockStatusRunning && !slices.Contains([]BlockKind{BlockAssistant, BlockReasoning, BlockTool}, b.Kind) {
-		return fmt.Errorf("%s block %s cannot be running", b.Kind, b.ID)
-	}
-	if slices.Contains([]BlockKind{BlockUser, BlockQuestion, BlockNotice}, b.Kind) && b.Status != BlockStatusCompleted {
+	if slices.Contains([]BlockKind{BlockUser, BlockNotice}, b.Kind) && b.Status != BlockStatusCompleted {
 		return fmt.Errorf("%s block %s must be completed", b.Kind, b.ID)
 	}
 	return nil
@@ -88,12 +85,6 @@ func (b Block) validateEnvelope(completed bool) error {
 	}
 	if b.Kind == BlockTool && !b.CreatedAt.IsZero() {
 		return fmt.Errorf("tool block %s carries a message creation time", b.ID)
-	}
-	if b.Kind != BlockReasoning && b.Redacted {
-		return fmt.Errorf("%s block %s is marked as redacted reasoning", b.Kind, b.ID)
-	}
-	if b.Kind != BlockNotice && b.DroppedMessages != 0 {
-		return fmt.Errorf("%s block %s carries a dropped-message count", b.Kind, b.ID)
 	}
 	return nil
 }
@@ -139,7 +130,7 @@ func (b Block) validateProjection() error {
 	case BlockTool:
 		return b.validateToolProjection()
 	default:
-		if b.Question != nil || b.Record != nil {
+		if b.Record != nil {
 			return fmt.Errorf("%s block %s carries a question projection", b.Kind, b.ID)
 		}
 		if b.Tool != nil {
@@ -150,19 +141,10 @@ func (b Block) validateProjection() error {
 }
 
 func (b Block) validateQuestionProjection() error {
-	if (b.Question == nil) == (b.Record == nil) {
-		return fmt.Errorf("question block %s needs either an open question or its record", b.ID)
+	if b.Record == nil {
+		return fmt.Errorf("question block %s has no question", b.ID)
 	}
-	if b.Record != nil {
-		if err := b.Record.Validate(); err != nil {
-			return fmt.Errorf("block %s: %w", b.ID, err)
-		}
-		return nil
-	}
-	if b.Question.ItemID != b.ID {
-		return fmt.Errorf("question block %s carries item id %s", b.ID, b.Question.ItemID)
-	}
-	if err := b.Question.Validate(); err != nil {
+	if err := b.Record.Validate(); err != nil {
 		return fmt.Errorf("block %s: %w", b.ID, err)
 	}
 	return nil
@@ -209,15 +191,10 @@ func validateInterruptItem(interrupt Interrupt, block Block) error {
 		if !block.Tool.sameInvocation(*item.Tool) {
 			return fmt.Errorf("approval item %s differs from its tool block", itemID)
 		}
-	case Question:
-		if block.Kind != BlockQuestion || block.Status != BlockStatusCompleted || block.Question == nil {
-			return fmt.Errorf("question item %s is not a completed question", itemID)
-		}
-		if !block.Question.Equal(item) {
-			return fmt.Errorf("question item %s differs from its question block", itemID)
-		}
 	default:
-		return fmt.Errorf("interrupt item %s has unsupported type %T", itemID, interrupt)
+		if block.Kind != BlockQuestion || block.Status != BlockStatusRunning {
+			return fmt.Errorf("question item %s does not wait", itemID)
+		}
 	}
 	return nil
 }

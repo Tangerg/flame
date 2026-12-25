@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -134,25 +133,8 @@ func CloneContent(blocks []ContentBlock) []ContentBlock {
 
 type Question struct {
 	Review  *plan.Review
-	Fields  []QuestionField
-	Answers [][]string
-}
-
-const MaximumQuestionHeaderCharacters = 12
-
-type QuestionField struct {
-	Prompt      string
-	Header      string
-	Kind        questioncontract.Kind
-	Options     []QuestionOption
-	Multiple    bool
-	AllowCustom bool
-}
-
-type QuestionOption struct {
-	Label       string
-	Description string
-	Preview     string
+	Fields  []questioncontract.Field
+	Answers []questioncontract.Value
 }
 
 type ToolInvocation struct {
@@ -351,32 +333,10 @@ func (q Question) Validate() error {
 		}
 		return q.Review.Validate()
 	}
-	contract, err := q.AnswerContract()
-	if err != nil {
+	if err := questioncontract.Validate(q.Fields); err != nil || q.Answers == nil {
 		return err
 	}
-	if q.Answers != nil {
-		return contract.Validate(q.Answers)
-	}
-	return nil
-}
-
-func (q Question) AnswerContract() (questioncontract.Contract, error) {
-	if err := questioncontract.ValidateFieldCount(len(q.Fields)); err != nil {
-		return questioncontract.Contract{}, err
-	}
-	fields := make([]questioncontract.Field, len(q.Fields))
-	for index, field := range q.Fields {
-		if err := field.validate(index); err != nil {
-			return questioncontract.Contract{}, err
-		}
-		labels := make([]string, len(field.Options))
-		for i, option := range field.Options {
-			labels[i] = option.Label
-		}
-		fields[index] = questioncontract.Field{Kind: field.Kind, Options: labels, Multiple: field.Multiple, AllowCustom: field.AllowCustom}
-	}
-	return questioncontract.New(fields)
+	return questioncontract.Accept(q.Fields, q.Answers)
 }
 
 func (q Question) Answer(answer run.QuestionAnswer) (Question, error) {
@@ -391,7 +351,7 @@ func (q Question) Answer(answer run.QuestionAnswer) (Question, error) {
 	if decision != nil {
 		answered.Review.Decision = decision
 	} else {
-		answered.Answers = answer.Answers()
+		answered.Answers = answer.Values()
 	}
 	return answered, answered.Validate()
 }
@@ -401,38 +361,7 @@ func (q Question) Answered() bool {
 }
 
 func (q Question) Equal(other Question) bool {
-	if !q.Review.Equal(other.Review) || len(q.Fields) != len(other.Fields) || q.Answered() != other.Answered() {
-		return false
-	}
-	for index, field := range q.Fields {
-		candidate := other.Fields[index]
-		if field.Prompt != candidate.Prompt ||
-			field.Header != candidate.Header ||
-			field.Kind != candidate.Kind ||
-			field.Multiple != candidate.Multiple ||
-			field.AllowCustom != candidate.AllowCustom ||
-			!slices.Equal(field.Options, candidate.Options) {
-			return false
-		}
-	}
-	if !q.Answered() {
-		return true
-	}
-	return slices.EqualFunc(q.Answers, other.Answers, func(left, right []string) bool {
-		return slices.Equal(left, right)
-	})
-}
-
-func (field QuestionField) validate(index int) error {
-	if strings.TrimSpace(field.Prompt) == "" {
-		return fmt.Errorf("question field %d prompt is required", index)
-	}
-	if utf8.RuneCountInString(field.Header) > MaximumQuestionHeaderCharacters {
-		return fmt.Errorf(
-			"question field %d header must be at most %d characters",
-			index,
-			MaximumQuestionHeaderCharacters,
-		)
-	}
-	return nil
+	return q.Review.Equal(other.Review) && q.Answered() == other.Answered() &&
+		slices.EqualFunc(q.Fields, other.Fields, questioncontract.Field.Equal) &&
+		slices.EqualFunc(q.Answers, other.Answers, questioncontract.Value.Equal)
 }

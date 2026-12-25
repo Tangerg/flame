@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
@@ -26,6 +27,8 @@ type Server struct {
 
 	Connection Connection
 
+	// HandshakeMS is how long the server may take to connect and to list its
+	// Tools.
 	HandshakeMS duration.PositiveMilliseconds
 }
 
@@ -66,22 +69,22 @@ func (s Server) Validate() error {
 	if err := s.Name.Validate(); err != nil {
 		return err
 	}
-	return s.ValidateConnection()
-}
-
-func (s Server) ValidateConnection() error {
-	if s.HandshakeMS < 0 || int64(s.HandshakeMS) > duration.MaxMilliseconds {
-		return fmt.Errorf("mcpserver %q: handshake milliseconds outside supported duration", s.ID())
+	if !s.HandshakeMS.Valid() {
+		return fmt.Errorf("mcpserver %q: the connection time is not between 1 and %d milliseconds", s.ID(), duration.MaxMilliseconds)
 	}
-	switch s.Connection.(type) {
-	case nil:
-		return fmt.Errorf("mcpserver %q: a connection is required", s.ID())
-	case StdioConnection, HTTPConnection:
-	default:
-		return fmt.Errorf("mcpserver %q: connection must be a value variant", s.ID())
-	}
-	if err := s.Connection.validate(); err != nil {
+	if err := ValidateConnection(s.Connection); err != nil {
 		return fmt.Errorf("mcpserver %q: %w", s.ID(), err)
 	}
 	return nil
+}
+
+func ValidateConnection(connection Connection) error {
+	switch connection.(type) {
+	case nil:
+		return errors.New("a connection is required")
+	case StdioConnection, HTTPConnection:
+		return connection.validate()
+	default:
+		return errors.New("connection must be a value variant")
+	}
 }

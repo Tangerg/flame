@@ -54,17 +54,11 @@ func wireCancellationError(err error) error {
 		return protocol.ErrHistoryChanged
 	case errors.Is(err, runs.ErrCommandKeyConflict):
 		return protocol.ErrKeyConflict
-	case errors.Is(err, runs.ErrOriginalSourcePending):
-		return wireOriginalSourcePending(err)
 	case errors.Is(err, runs.ErrInvalidCancellationReason):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	default:
 		return wireRunAccessError(err)
 	}
-}
-
-func wireOriginalSourcePending(err error) protocol.Failure {
-	return protocol.NewFailure(protocol.ErrUnavailable, "a plugin or tool source of this task is temporarily unavailable", err)
 }
 
 func (s *Handler) SteerRun(ctx context.Context, in protocol.SteerRunRequest) (*protocol.Delivery, error) {

@@ -201,7 +201,7 @@ func (r *reducer) admitToolStart(e ToolCallStarted) error {
 	return nil
 }
 
-func (r *reducer) toolStart(e ToolCallStarted) (*openTool, error) {
+func (r *reducer) openToolCall(e ToolCallStarted) (*openTool, error) {
 	if err := r.admitToolStart(e); err != nil {
 		return nil, err
 	}
@@ -213,7 +213,7 @@ func (r *reducer) toolStart(e ToolCallStarted) (*openTool, error) {
 	ref := &openTool{
 		callID: e.CallID, sourceCallID: e.SourceCallID, effect: e.Effect,
 		modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex,
-		item: item, attemptInvocation: invocation, attemptStartedAt: r.now(),
+		item: item, attemptInvocation: invocation,
 	}
 	r.toolCallIDs[e.CallID] = struct{}{}
 	r.toolPositions[toolPosition{modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex}] = e.CallID
@@ -257,7 +257,7 @@ func (r *reducer) streamToolOutput(e ToolOutputDelta) (reduction, error) {
 	if e.Text == "" {
 		return reduction{}, fmt.Errorf("%w: empty tool output delta", errExecutorContract)
 	}
-	return reduction{preview: &previewText{item: ref.item.ID(), channel: "stdout", text: e.Text}}, nil
+	return reduction{preview: &previewText{item: ref.item.ID(), channel: PreviewOutput, text: e.Text}}, nil
 }
 
 func (r *reducer) completeTool(out *reduction, ref *openTool, e ToolPresentation, finishedAt time.Time) error {

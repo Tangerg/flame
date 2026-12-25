@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/instant"
+	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 )
 
 type Body interface {
@@ -58,6 +59,12 @@ type ToolCallBody struct {
 
 func (p ToolCallBody) OutcomeUnknown() bool {
 	return p.Failure != nil && p.Failure.Kind == tool.FailureUnknown
+}
+
+// Denied reports that a person refused the call, which then never ran. Their
+// decision holds the reason, however the Run ended.
+func (p ToolCallBody) Denied() bool {
+	return p.Approval != nil && p.Approval.Decision() == approval.Deny
 }
 
 type CompactionBody struct {
@@ -152,12 +159,18 @@ func (p ToolCallBody) validateTerminalFacts(status ItemStatus) error {
 			return errors.New("transcript: running ToolCall carries terminal facts")
 		}
 	case ItemCompleted:
-		if p.FinishedAt.IsZero() || p.ExecutionDuration == nil || p.Failure != nil {
+		if p.FinishedAt.IsZero() || p.ExecutionDuration == nil || p.Failure != nil || p.Denied() {
 			return errors.New("transcript: completed ToolCall has invalid terminal facts")
 		}
 	case ItemIncomplete:
-		if p.FinishedAt.IsZero() {
-			return errors.New("transcript: incomplete ToolCall has no finish time")
+		if p.FinishedAt.IsZero() || p.Failure == nil {
+			return errors.New("transcript: incomplete ToolCall has invalid terminal facts")
+		}
+		if p.Denied() && (p.Failure.Kind != tool.FailureRejected || p.ExecutionDuration != nil || p.Invocation.Result != nil) {
+			return errors.New("transcript: denied ToolCall ran")
+		}
+		if p.OutcomeUnknown() && p.Invocation.Result != nil {
+			return errors.New("transcript: ToolCall has a result and an unknown outcome")
 		}
 	}
 	return nil
@@ -315,28 +328,10 @@ func (t ToolInvocation) clone() ToolInvocation {
 	return t
 }
 
-func (question Question) Clone() Question {
-	cloned := Question{
-		Review:  question.Review.Clone(),
-		Fields:  make([]QuestionField, len(question.Fields)),
-		Answers: CloneAnswers(question.Answers),
+func (q Question) Clone() Question {
+	return Question{
+		Review:  q.Review.Clone(),
+		Fields:  questioncontract.CloneAll(q.Fields),
+		Answers: questioncontract.CloneAll(q.Answers),
 	}
-	for index, field := range question.Fields {
-		cloned.Fields[index] = field
-		cloned.Fields[index].Options = append([]QuestionOption(nil), field.Options...)
-	}
-	return cloned
-}
-
-// Appended onto a nil slice rather than cloned so a skipped field encodes as null,
-// the published shape; slices.Clone would publish [].
-func CloneAnswers(answers [][]string) [][]string {
-	if answers == nil {
-		return nil
-	}
-	cloned := make([][]string, len(answers))
-	for index, values := range answers {
-		cloned[index] = append([]string(nil), values...)
-	}
-	return cloned
 }

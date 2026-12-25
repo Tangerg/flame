@@ -15,8 +15,8 @@ export const es: Record<string, string> = {
   "providers.group.unavailable": "No disponibles",
   "providers.group.unavailable.reason": "Ningún plugin activado los ofrece ya.",
   "providers.incomplete": "Configuración incompleta",
-  "providers.key.env": "Clave del entorno",
-  "providers.key.managed": "Clave gestionada",
+  "providers.connection.launch": "De la configuración de Flame",
+  "providers.connection.managed": "Clave gestionada",
   "providers.enable.named": "Usar {{provider}}",
   "providers.actions": "Más acciones para {{provider}}",
   "providers.connect": "Conectar",
@@ -25,7 +25,7 @@ export const es: Record<string, string> = {
   "providers.disconnect": "Eliminar conexión",
   "providers.disconnect.named": "Eliminar la conexión de {{provider}}",
   "providers.disconnect.title": "¿Eliminar la conexión de {{provider}}?",
-  "providers.disconnect.stored":
+  "providers.disconnect.saved":
     "Se elimina todo lo guardado, incluida la clave de API. La necesitarás para volver a conectar.",
   "providers.disconnect.managed":
     "Flame deja de usar aquí la clave gestionada. La clave en sí se conserva.",
@@ -43,12 +43,12 @@ export const es: Record<string, string> = {
   "providers.test.unknown": "Se desconoce el resultado de la prueba.",
   "providers.models.unread": "No se pudieron cargar sus modelos",
   "providers.form.apiKey": "Clave de API",
-  "providers.form.apiKey.stored":
+  "providers.form.apiKey.saved":
     "Hay una clave guardada. Déjalo vacío para conservarla.",
   "providers.form.apiKey.managed":
     "Se usa una clave gestionada. Déjalo vacío para conservarla.",
-  "providers.form.apiKey.env":
-    "La clave viene del entorno. Si escribes otra aquí, se usará esa.",
+  "providers.form.apiKey.launch":
+    "La clave viene de la configuración de Flame. Si escribes otra aquí, se usará esa.",
   "providers.form.apiKey.missing": "Escribe una clave de API.",
   "providers.form.apiKey.retargeted":
     "La URL base cambió. Vuelve a escribir la clave de API.",

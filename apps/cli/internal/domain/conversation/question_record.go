@@ -2,25 +2,22 @@ package conversation
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
-// QuestionRecord is what stays in the conversation of a question or a plan
-// review that no longer waits for the user.
+// QuestionRecord is what the conversation holds of a question or a plan review.
 type QuestionRecord struct {
 	Kind protocol.RequestKind `json:"kind"`
-	// Decision is empty when the Run ended before the user made one.
+	// Fields is empty for a plan review.
+	Fields []question.Field `json:"fields,omitzero"`
+	// Decision is empty until the user makes one, and when the Run ended before.
 	Decision protocol.AnswerDecision `json:"decision,omitzero"`
+	Values   []question.Value        `json:"values,omitzero"`
 	Reason   string                  `json:"reason,omitzero"`
-	Answers  []RecordedAnswer        `json:"answers,omitzero"`
-}
-
-// RecordedAnswer leaves Answer empty when the user skipped the question.
-type RecordedAnswer struct {
-	Question string `json:"question"`
-	Answer   string `json:"answer,omitzero"`
 }
 
 // Verdict says what became of the whole request. Answers need none.
@@ -29,8 +26,6 @@ func (r QuestionRecord) Verdict() string {
 	switch r.Decision {
 	case protocol.DecisionAnswer:
 		return ""
-	case protocol.DecisionDecline:
-		verdict = "Declined"
 	case protocol.DecisionApprovePlan:
 		verdict = "Plan approved"
 	case protocol.DecisionRequestChanges:
@@ -50,23 +45,30 @@ func (r QuestionRecord) Verdict() string {
 }
 
 func (r QuestionRecord) Validate() error {
-	switch {
-	case r.Kind == protocol.RequestPlanReview && len(r.Answers) == 0:
+	if r.Kind == protocol.RequestPlanReview {
+		if len(r.Fields) > 0 || len(r.Values) > 0 {
+			return errors.New("question record: a plan review has no fields")
+		}
 		return nil
-	case r.Kind == protocol.RequestQuestion && len(r.Answers) > 0:
-		return nil
-	default:
-		return errors.New("question record: its kind and answers disagree")
 	}
+	err := question.Validate(r.Fields)
+	if err == nil && r.Decision != "" {
+		err = question.Accept(r.Fields, r.Values)
+	}
+	if err != nil {
+		return fmt.Errorf("question record: %w", err)
+	}
+	return nil
 }
 
 func (r QuestionRecord) Clone() QuestionRecord {
-	r.Answers = slices.Clone(r.Answers)
+	r.Fields, r.Values = question.CloneAll(r.Fields), question.CloneAll(r.Values)
 	return r
 }
 
 func (r QuestionRecord) Equal(other QuestionRecord) bool {
-	return r.Kind == other.Kind && r.Decision == other.Decision && r.Reason == other.Reason && slices.Equal(r.Answers, other.Answers)
+	return r.Kind == other.Kind && r.Decision == other.Decision && r.Reason == other.Reason &&
+		slices.EqualFunc(r.Fields, other.Fields, question.Field.Equal) && slices.EqualFunc(r.Values, other.Values, question.Value.Equal)
 }
 
 // Readable leaves out of a transcript what a reader finds elsewhere. A request
@@ -77,7 +79,7 @@ func Readable(transcript []Block) []Block {
 	records := make(map[string]int)
 	for _, block := range slices.Backward(transcript) {
 		switch {
-		case block.Question != nil:
+		case block.Record != nil && block.Status == BlockStatusRunning:
 			continue
 		case block.Record != nil:
 			records[block.RunID]++

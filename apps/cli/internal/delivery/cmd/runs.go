@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/spf13/cobra"
 )
@@ -175,7 +176,7 @@ func writeRunDetails(cmd *cobra.Command, detail protocol.RunDetail) error {
 			outcome += format.Separator + run.Outcome.Detail
 		}
 		if problem := run.Outcome.Problem; problem != nil {
-			outcome += format.Separator + problem.Message
+			outcome += format.Separator + failure.Explain(problem)
 		}
 		if loss := run.Outcome.LossReason; loss != "" {
 			outcome += format.Separator + string(loss)

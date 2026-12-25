@@ -71,12 +71,9 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if prepared.input != nil {
 		return toolcontract.Result{InputRequest: prepared.input}, nil
 	}
-	binding, err := o.commitStart(ctx, call, prepared)
-	if err != nil && prepared.failure == nil {
-		prepared.failure = neverRan(ctx, err)
-	}
-	if prepared.failure != nil {
-		return toolcontract.Result{}, prepared.failure
+	binding, err := o.begin(ctx, call, prepared)
+	if err != nil {
+		return toolcontract.Result{}, err
 	}
 	ctx, mutatedPaths := toolset.TrackFileMutations(ctx)
 	ran, err := o.perform(ctx, call, binding, prepared)
@@ -151,9 +148,26 @@ func (o *observedInteractionTool) callContext(ctx context.Context, call toolDisp
 	return runinput.WithCapabilities(ctx, o.start.InterruptTypes)
 }
 
-// commitStart captures how the call enters the product before publishing it, so
-// its result finds the same start however the call ends.
-func (o *observedInteractionTool) commitStart(ctx context.Context, call toolDispatch, prepared preparedCall) (runs.ToolBinding, error) {
+// begin captures how the call enters the product, so its result finds the same
+// call however it ends, and publishes the start of one that will run. A crash
+// leaves the outcome of a published start unknown, which a refused call never is.
+func (o *observedInteractionTool) begin(ctx context.Context, call toolDispatch, prepared preparedCall) (runs.ToolBinding, error) {
+	capture := o.capture(call, prepared)
+	err := o.session.captureToolCall(capture)
+	if prepared.failure != nil {
+		return runs.ToolBinding{}, prepared.failure
+	}
+	var binding runs.ToolBinding
+	if err == nil {
+		binding, err = o.publishStart(ctx, call.member, capture)
+	}
+	if err != nil {
+		return runs.ToolBinding{}, neverRan(ctx, err)
+	}
+	return binding, nil
+}
+
+func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCall) toolCallCapture {
 	effect, proposal := call.invocation.Effect.ID(), call.invocation.ToolCall()
 	capture := toolCallCapture{
 		MemberID: call.member.MemberID, ProcessID: effect.Process,
@@ -164,22 +178,21 @@ func (o *observedInteractionTool) commitStart(ctx context.Context, call toolDisp
 			Input: transcript.AdmittedInput(prepared.arguments), Effect: o.contract.Effect(),
 		},
 	}
-	recoverable := o.receiptRelease != nil && prepared.failure == nil
-	if recoverable {
+	if o.receiptRelease != nil && prepared.failure == nil {
 		capture.Receipt = &toolReceiptEvidence{EffectID: effect, Release: *o.receiptRelease, Authority: o.sourceFingerprint}
 	}
-	if err := o.session.captureToolCall(capture); err != nil {
+	return capture
+}
+
+func (o *observedInteractionTool) publishStart(ctx context.Context, member runs.ExecutorMember, capture toolCallCapture) (runs.ToolBinding, error) {
+	if capture.Receipt == nil {
+		return o.session.publishFact(ctx, member, capture.Start)
+	}
+	started, err := o.recoverableStart(ctx, capture.Start)
+	if err != nil {
 		return runs.ToolBinding{}, err
 	}
-	var started runs.ExecutionFact = capture.Start
-	if recoverable {
-		var err error
-		started, err = o.recoverableStart(ctx, capture.Start)
-		if err != nil {
-			return runs.ToolBinding{}, err
-		}
-	}
-	return o.session.publishFact(ctx, call.member, started)
+	return o.session.publishFact(ctx, member, started)
 }
 
 // recoverableStart adds what a later Runtime needs to ask the original source

@@ -23,7 +23,6 @@
       "path": "internal/config/config.go",
       "limit": 200
     },
-    "decisions": [],
     "childIds": [],
     "effects": [],
     "result": [

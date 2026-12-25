@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.b95199544746f501a9cff3878af52fd15e873c77b20ac3cd186323d18a38204b",
+  "protocolVersion": "flame.rpc.0962ac800cdbeae7276a8fa33cde4c33573838d75747a9c74038404613e2eee1",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -99,19 +99,43 @@
     "Action": {
       "type": "object",
       "properties": {
-        "allowed": {
-          "type": "boolean"
-        },
         "condition": {
-          "$ref": "#/$defs/Condition"
+          "type": "string",
+          "minLength": 1
         },
         "reason": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
-      "required": [
-        "allowed"
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "condition"
+              ]
+            },
+            {
+              "required": [
+                "reason"
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "required": [
+              "condition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": false
+            }
+          }
+        }
       ]
     },
     "Actor": {
@@ -266,20 +290,6 @@
         {
           "properties": {
             "decision": {
-              "const": "decline"
-            },
-            "preview": false,
-            "reason": false,
-            "values": false
-          },
-          "required": [
-            "decision",
-            "requestId"
-          ]
-        },
-        {
-          "properties": {
-            "decision": {
               "const": "approvePlan"
             },
             "preview": false,
@@ -326,7 +336,6 @@
         "allow",
         "deny",
         "answer",
-        "decline",
         "approvePlan",
         "requestChanges",
         "rejectPlan"
@@ -491,7 +500,7 @@
         },
         "revision": {
           "type": "string",
-          "pattern": "^flame\\.archive\\.4$"
+          "pattern": "^flame\\.archive\\.5$"
         },
         "runs": {
           "type": "array",
@@ -589,12 +598,6 @@
         "droppedMessages": {
           "type": "integer"
         },
-        "fields": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/QuestionField"
-          }
-        },
         "finishedAt": {
           "type": "string",
           "format": "date-time"
@@ -609,9 +612,6 @@
         "ordinal": {
           "type": "string",
           "minLength": 1
-        },
-        "proposal": {
-          "$ref": "#/$defs/Plan"
         },
         "revision": {
           "type": "string",
@@ -787,9 +787,6 @@
         "model": {
           "$ref": "#/$defs/SessionModel"
         },
-        "projectLabel": {
-          "type": "string"
-        },
         "title": {
           "type": "string"
         },
@@ -846,7 +843,6 @@
       "type": "string",
       "enum": [
         "module",
-        "asset",
         "locale"
       ]
     },
@@ -867,29 +863,12 @@
           "type": "string",
           "format": "date-time"
         },
-        "endpoint": {
-          "type": "string"
-        },
-        "firstOutputMs": {
-          "type": "integer",
-          "minimum": 0
-        },
         "id": {
           "type": "string",
           "minLength": 1
         },
-        "index": {
-          "type": "integer",
-          "minimum": 1
-        },
         "kind": {
           "$ref": "#/$defs/ModelEndpointKind"
-        },
-        "pricing": {
-          "$ref": "#/$defs/Pricing"
-        },
-        "problem": {
-          "$ref": "#/$defs/FailureData"
         },
         "request": {
           "$ref": "#/$defs/Content"
@@ -897,16 +876,12 @@
         "response": {
           "$ref": "#/$defs/Content"
         },
-        "sentAt": {
-          "type": "string",
-          "format": "date-time"
-        },
         "startedAt": {
           "type": "string",
           "format": "date-time"
         },
         "state": {
-          "$ref": "#/$defs/AttemptState"
+          "$ref": "#/$defs/ModelInvocationState"
         },
         "usage": {
           "$ref": "#/$defs/TokenUsage"
@@ -917,9 +892,7 @@
         "actual",
         "callId",
         "caller",
-        "endpoint",
         "id",
-        "index",
         "kind",
         "startedAt",
         "state"
@@ -929,7 +902,7 @@
           "if": {
             "properties": {
               "state": {
-                "const": "reserved"
+                "const": "started"
               }
             },
             "required": [
@@ -939,10 +912,7 @@
           "then": {
             "properties": {
               "endedAt": false,
-              "pricing": false,
-              "problem": false,
               "response": false,
-              "sentAt": false,
               "usage": false
             }
           }
@@ -951,27 +921,7 @@
           "if": {
             "properties": {
               "state": {
-                "const": "sent"
-              }
-            },
-            "required": [
-              "state"
-            ]
-          },
-          "then": {
-            "properties": {
-              "endedAt": false
-            },
-            "required": [
-              "sentAt"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "state": {
-                "const": "succeeded"
+                "const": "completed"
               }
             },
             "required": [
@@ -1017,41 +967,7 @@
               "endedAt"
             ]
           }
-        },
-        {
-          "if": {
-            "properties": {
-              "state": {
-                "const": "notSent"
-              }
-            },
-            "required": [
-              "state"
-            ]
-          },
-          "then": {
-            "properties": {
-              "pricing": false,
-              "response": false,
-              "sentAt": false,
-              "usage": false
-            },
-            "required": [
-              "endedAt"
-            ]
-          }
         }
-      ]
-    },
-    "AttemptState": {
-      "type": "string",
-      "enum": [
-        "reserved",
-        "sent",
-        "succeeded",
-        "failed",
-        "unknown",
-        "notSent"
       ]
     },
     "Background": {
@@ -1196,9 +1112,6 @@
         "label": {
           "type": "string"
         },
-        "reason": {
-          "type": "string"
-        },
         "text": {
           "type": "string"
         },
@@ -1215,7 +1128,6 @@
               "const": "text"
             },
             "label": false,
-            "reason": false,
             "url": false
           },
           "required": [
@@ -1228,7 +1140,6 @@
             "kind": {
               "const": "image"
             },
-            "reason": false,
             "text": false,
             "url": false
           },
@@ -1242,7 +1153,6 @@
             "kind": {
               "const": "attachment"
             },
-            "reason": false,
             "text": false,
             "url": false
           },
@@ -1257,7 +1167,6 @@
             "kind": {
               "const": "link"
             },
-            "reason": false,
             "text": false
           },
           "required": [
@@ -1272,7 +1181,6 @@
               "const": "excerpt"
             },
             "label": false,
-            "reason": false,
             "url": false
           },
           "required": [
@@ -1292,8 +1200,7 @@
             "url": false
           },
           "required": [
-            "kind",
-            "reason"
+            "kind"
           ]
         }
       ]
@@ -1316,8 +1223,7 @@
         "pending",
         "redacted",
         "expired",
-        "notRequested",
-        "secret"
+        "notRequested"
       ]
     },
     "Boundary": {
@@ -1594,9 +1500,6 @@
           "type": "string",
           "minLength": 1
         },
-        "trusted": {
-          "type": "boolean"
-        },
         "version": {
           "type": "string"
         }
@@ -1611,7 +1514,6 @@
         "name",
         "sha256",
         "title",
-        "trusted",
         "version"
       ]
     },
@@ -1764,16 +1666,12 @@
         "description": {
           "type": "string"
         },
-        "id": {
-          "type": "string"
-        },
         "label": {
           "type": "string"
         }
       },
       "unevaluatedProperties": false,
       "required": [
-        "id",
         "label"
       ]
     },
@@ -1869,10 +1767,6 @@
         "receipt": {
           "$ref": "#/$defs/Receipt"
         },
-        "retryAfterMs": {
-          "type": "integer",
-          "minimum": 1
-        },
         "state": {
           "$ref": "#/$defs/DecisionState"
         },
@@ -1897,8 +1791,7 @@
           },
           "then": {
             "properties": {
-              "failure": false,
-              "retryAfterMs": false
+              "failure": false
             },
             "required": [
               "value"
@@ -1918,7 +1811,6 @@
           },
           "then": {
             "properties": {
-              "retryAfterMs": false,
               "value": false
             },
             "required": [
@@ -1958,7 +1850,6 @@
           "then": {
             "properties": {
               "failure": false,
-              "retryAfterMs": false,
               "value": false
             }
           }
@@ -1976,7 +1867,6 @@
           },
           "then": {
             "properties": {
-              "retryAfterMs": false,
               "value": false
             },
             "required": [
@@ -2028,10 +1918,6 @@
         "retirement": {
           "$ref": "#/$defs/Retirement"
         },
-        "retryAfterMs": {
-          "type": "integer",
-          "minimum": 1
-        },
         "state": {
           "$ref": "#/$defs/LookupState"
         }
@@ -2060,8 +1946,7 @@
               "outcome": false,
               "receipt": false,
               "rejection": false,
-              "retirement": false,
-              "retryAfterMs": false
+              "retirement": false
             }
           }
         },
@@ -2103,8 +1988,7 @@
               "body": false,
               "decision": false,
               "outcome": false,
-              "retirement": false,
-              "retryAfterMs": false
+              "retirement": false
             },
             "required": [
               "receipt",
@@ -2149,8 +2033,7 @@
           "then": {
             "properties": {
               "decision": false,
-              "rejection": false,
-              "retryAfterMs": false
+              "rejection": false
             },
             "required": [
               "body",
@@ -2175,8 +2058,7 @@
               "decision": false,
               "outcome": false,
               "rejection": false,
-              "retirement": false,
-              "retryAfterMs": false
+              "retirement": false
             }
           }
         }
@@ -2617,22 +2499,6 @@
         "resolved"
       ]
     },
-    "Condition": {
-      "type": "object",
-      "properties": {
-        "expiresAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "token": {
-          "type": "string"
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "token"
-      ]
-    },
     "ConfigurePluginRequest": {
       "type": "object",
       "properties": {
@@ -2777,7 +2643,6 @@
         "package",
         "archive",
         "trajectory",
-        "asset",
         "module",
         "file",
         "result",
@@ -3345,7 +3210,6 @@
       "type": "string",
       "enum": [
         "expired",
-        "revoked",
         "removed",
         "noOpening"
       ]
@@ -3365,13 +3229,16 @@
         },
         "title": {
           "type": "string"
+        },
+        "tool": {
+          "$ref": "#/$defs/ToolID"
         }
       },
       "unevaluatedProperties": false,
       "required": [
         "id",
         "target",
-        "title"
+        "tool"
       ]
     },
     "EffectiveMode": {
@@ -3536,9 +3403,6 @@
           "type": "string",
           "pattern": "^(/([^~/]|~[01])*)+$"
         },
-        "limit": {
-          "type": "string"
-        },
         "message": {
           "type": "string",
           "minLength": 1
@@ -3567,7 +3431,6 @@
       "unevaluatedProperties": false,
       "required": [
         "code",
-        "message",
         "recovery"
       ],
       "allOf": [
@@ -3654,49 +3517,26 @@
             "$ref": "#/$defs/Choice"
           }
         },
-        "description": {
-          "type": "string"
-        },
-        "id": {
+        "header": {
           "type": "string"
         },
         "kind": {
           "$ref": "#/$defs/FieldKind"
         },
-        "label": {
+        "prompt": {
           "type": "string"
-        },
-        "max": {
-          "type": "integer"
-        },
-        "maxBytes": {
-          "type": "integer"
-        },
-        "min": {
-          "type": "integer"
-        },
-        "required": {
-          "type": "boolean"
-        },
-        "sensitive": {
-          "type": "boolean"
         }
       },
       "unevaluatedProperties": false,
       "required": [
-        "id",
         "kind",
-        "label",
-        "required",
-        "sensitive"
+        "prompt"
       ]
     },
     "FieldKind": {
       "type": "string",
       "enum": [
         "text",
-        "integer",
-        "boolean",
         "single",
         "multi"
       ]
@@ -3803,9 +3643,6 @@
         },
         "kind": {
           "$ref": "#/$defs/FileKind"
-        },
-        "mediaType": {
-          "type": "string"
         },
         "modifiedAt": {
           "type": "string",
@@ -4853,9 +4690,6 @@
     "Guidance": {
       "type": "object",
       "properties": {
-        "active": {
-          "type": "boolean"
-        },
         "path": {
           "type": "string",
           "pattern": "\\S"
@@ -4874,7 +4708,6 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "active",
         "path",
         "rootId",
         "scope",
@@ -4913,12 +4746,6 @@
     "Handoff": {
       "type": "object",
       "properties": {
-        "conflicts": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "digest": {
           "type": "string"
         },
@@ -4940,7 +4767,6 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "conflicts",
         "digest",
         "patch",
         "preview",
@@ -5589,17 +5415,11 @@
           "type": "string",
           "minLength": 1
         },
-        "itemId": {
-          "type": "string"
-        },
         "observedText": {
           "type": "string"
         },
         "origin": {
           "type": "string"
-        },
-        "problem": {
-          "$ref": "#/$defs/FailureData"
         },
         "requested": {
           "$ref": "#/$defs/SessionModel"
@@ -5652,7 +5472,6 @@
               "endedAt": false,
               "firstOutputMs": false,
               "observedText": false,
-              "problem": false,
               "usage": false
             }
           }
@@ -5859,17 +5678,8 @@
             "type": "string"
           }
         },
-        "code": {
-          "type": "string"
-        },
         "content": {
           "$ref": "#/$defs/Content"
-        },
-        "decisions": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Resolution"
-          }
         },
         "delivery": {
           "$ref": "#/$defs/Delivery"
@@ -5880,32 +5690,23 @@
             "$ref": "#/$defs/Effect"
           }
         },
-        "level": {
-          "type": "string"
-        },
-        "message": {
-          "type": "string"
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Field"
+          }
         },
         "phase": {
           "$ref": "#/$defs/MessagePhase"
         },
         "plan": {
-          "$ref": "#/$defs/PlanRef"
-        },
-        "preview": {
-          "type": "string"
+          "$ref": "#/$defs/Plan"
         },
         "problem": {
           "$ref": "#/$defs/FailureData"
         },
-        "prompt": {
-          "type": "string"
-        },
-        "reason": {
-          "type": "string"
-        },
-        "related": {
-          "$ref": "#/$defs/Ref"
+        "resolution": {
+          "$ref": "#/$defs/Resolution"
         },
         "result": {
           "type": "array",
@@ -5942,21 +5743,16 @@
           "properties": {
             "arguments": false,
             "childIds": false,
-            "code": false,
             "content": false,
-            "decisions": false,
             "effects": false,
-            "level": false,
-            "message": false,
+            "fields": false,
             "plan": false,
-            "preview": false,
             "problem": false,
-            "prompt": false,
-            "reason": false,
-            "related": false,
+            "resolution": false,
             "result": false,
             "resultRef": false,
             "structured": false,
+            "summary": false,
             "target": false,
             "throughItemId": false,
             "title": false,
@@ -5973,17 +5769,11 @@
         {
           "properties": {
             "blocks": false,
-            "code": false,
             "content": false,
             "delivery": false,
-            "level": false,
-            "message": false,
+            "fields": false,
             "phase": false,
             "plan": false,
-            "preview": false,
-            "prompt": false,
-            "reason": false,
-            "related": false,
             "summary": false,
             "throughItemId": false,
             "type": {
@@ -5992,10 +5782,8 @@
           },
           "required": [
             "childIds",
-            "decisions",
             "effects",
             "target",
-            "title",
             "tool",
             "type"
           ]
@@ -6005,49 +5793,12 @@
             "arguments": false,
             "blocks": false,
             "childIds": false,
-            "code": false,
             "content": false,
-            "delivery": false,
-            "effects": false,
-            "level": false,
-            "message": false,
-            "phase": false,
-            "preview": false,
-            "problem": false,
-            "reason": false,
-            "related": false,
-            "resultRef": false,
-            "structured": false,
-            "summary": false,
-            "target": false,
-            "throughItemId": false,
-            "title": false,
-            "tool": false,
-            "type": {
-              "const": "prompt"
-            }
-          },
-          "required": [
-            "decisions",
-            "prompt",
-            "type"
-          ]
-        },
-        {
-          "properties": {
-            "arguments": false,
-            "blocks": false,
-            "childIds": false,
-            "content": false,
-            "decisions": false,
             "delivery": false,
             "effects": false,
             "phase": false,
             "plan": false,
-            "preview": false,
             "problem": false,
-            "prompt": false,
-            "reason": false,
             "result": false,
             "resultRef": false,
             "structured": false,
@@ -6057,13 +5808,11 @@
             "title": false,
             "tool": false,
             "type": {
-              "const": "notice"
+              "const": "question"
             }
           },
           "required": [
-            "code",
-            "level",
-            "message",
+            "fields",
             "type"
           ]
         },
@@ -6072,19 +5821,42 @@
             "arguments": false,
             "blocks": false,
             "childIds": false,
-            "code": false,
             "content": false,
-            "decisions": false,
             "delivery": false,
             "effects": false,
-            "level": false,
-            "message": false,
+            "fields": false,
+            "phase": false,
+            "problem": false,
+            "result": false,
+            "resultRef": false,
+            "structured": false,
+            "summary": false,
+            "target": false,
+            "throughItemId": false,
+            "title": false,
+            "tool": false,
+            "type": {
+              "const": "planReview"
+            }
+          },
+          "required": [
+            "plan",
+            "type"
+          ]
+        },
+        {
+          "properties": {
+            "arguments": false,
+            "blocks": false,
+            "childIds": false,
+            "content": false,
+            "delivery": false,
+            "effects": false,
+            "fields": false,
             "phase": false,
             "plan": false,
-            "preview": false,
             "problem": false,
-            "prompt": false,
-            "related": false,
+            "resolution": false,
             "result": false,
             "resultRef": false,
             "structured": false,
@@ -6096,7 +5868,7 @@
             }
           },
           "required": [
-            "reason",
+            "summary",
             "throughItemId",
             "type"
           ]
@@ -6106,17 +5878,13 @@
             "arguments": false,
             "blocks": false,
             "childIds": false,
-            "code": false,
-            "decisions": false,
             "delivery": false,
             "effects": false,
-            "level": false,
-            "message": false,
+            "fields": false,
             "phase": false,
             "plan": false,
             "problem": false,
-            "prompt": false,
-            "related": false,
+            "resolution": false,
             "result": false,
             "resultRef": false,
             "structured": false,
@@ -6131,7 +5899,6 @@
           },
           "required": [
             "content",
-            "reason",
             "type"
           ]
         },
@@ -6140,19 +5907,14 @@
             "arguments": false,
             "blocks": false,
             "childIds": false,
-            "code": false,
             "content": false,
-            "decisions": false,
             "delivery": false,
             "effects": false,
-            "level": false,
-            "message": false,
+            "fields": false,
             "phase": false,
             "plan": false,
-            "preview": false,
             "problem": false,
-            "prompt": false,
-            "related": false,
+            "resolution": false,
             "result": false,
             "resultRef": false,
             "structured": false,
@@ -6166,7 +5928,6 @@
             }
           },
           "required": [
-            "reason",
             "type"
           ]
         }
@@ -6177,8 +5938,8 @@
       "enum": [
         "message",
         "tool",
-        "prompt",
-        "notice",
+        "question",
+        "planReview",
         "compaction",
         "deferred",
         "restricted"
@@ -6192,7 +5953,6 @@
         "tool",
         "question",
         "planReview",
-        "notice",
         "compaction"
       ]
     },
@@ -7387,12 +7147,6 @@
     "MCPConnection": {
       "type": "object",
       "properties": {
-        "args": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "authorization": {
           "$ref": "#/$defs/SecretState"
         },
@@ -7427,7 +7181,6 @@
       "oneOf": [
         {
           "properties": {
-            "args": false,
             "env": false,
             "executable": false,
             "transport": {
@@ -7532,14 +7285,11 @@
     "MCPExposure": {
       "type": "object",
       "properties": {
-        "effective": {
+        "available": {
           "type": "boolean"
         },
         "enabled": {
           "type": "boolean"
-        },
-        "reason": {
-          "type": "string"
         },
         "serverId": {
           "type": "string",
@@ -7556,7 +7306,7 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "effective",
+        "available",
         "enabled",
         "serverId",
         "toolId",
@@ -7641,6 +7391,90 @@
         {
           "if": {
             "properties": {
+              "state": {
+                "const": "ready"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "toolCount"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "toolCount"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "ready"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "authorizationRequired"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "problem"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "problem"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "problem"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "authorizationRequired",
+                  "failed"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
               "origin": {
                 "const": "user"
               }
@@ -7673,56 +7507,6 @@
             "required": [
               "release"
             ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "state": {
-                "const": "ready"
-              }
-            },
-            "required": [
-              "state"
-            ]
-          },
-          "then": {
-            "required": [
-              "toolCount"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "state": {
-                "const": "failed"
-              }
-            },
-            "required": [
-              "state"
-            ]
-          },
-          "then": {
-            "required": [
-              "problem"
-            ]
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "toolCount"
-            ]
-          },
-          "then": {
-            "properties": {
-              "state": {
-                "enum": [
-                  "ready"
-                ]
-              }
-            }
           }
         }
       ]
@@ -7786,12 +7570,115 @@
         "version"
       ]
     },
+    "MCPStatus": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/FailureData"
+        },
+        "state": {
+          "$ref": "#/$defs/MCPServerState"
+        },
+        "toolCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2048
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "state"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "ready"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "toolCount"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "toolCount"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "ready"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "authorizationRequired"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "problem"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "problem"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "problem"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "authorizationRequired",
+                  "failed"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
     "MCPTool": {
       "type": "object",
       "properties": {
-        "available": {
-          "type": "boolean"
-        },
         "conflicts": {
           "type": "array",
           "items": {
@@ -7830,7 +7717,6 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "available",
         "conflicts",
         "exposure",
         "id",
@@ -8229,10 +8115,6 @@
           "type": "string",
           "minLength": 1
         },
-        "options": {
-          "type": "object",
-          "additionalProperties": {}
-        },
         "pricing": {
           "type": "array",
           "items": {
@@ -8242,9 +8124,6 @@
         "provider": {
           "type": "string",
           "minLength": 1
-        },
-        "unavailableReason": {
-          "type": "string"
         }
       },
       "unevaluatedProperties": false,
@@ -8256,7 +8135,6 @@
         "limits",
         "model",
         "name",
-        "options",
         "pricing",
         "provider"
       ]
@@ -8276,9 +8154,6 @@
         "index": {
           "type": "string",
           "minLength": 1
-        },
-        "itemId": {
-          "type": "string"
         },
         "payload": {},
         "role": {
@@ -8423,11 +8298,11 @@
             "kind": {
               "const": "timedOut"
             },
-            "lossReason": false
+            "lossReason": false,
+            "problem": false
           },
           "required": [
-            "kind",
-            "problem"
+            "kind"
           ]
         },
         {
@@ -9082,8 +8957,7 @@
       "type": "string",
       "enum": [
         "budget",
-        "skipped",
-        "changed"
+        "skipped"
       ]
     },
     "PatchResult": {
@@ -9485,9 +9359,6 @@
         "componentId": {
           "type": "string"
         },
-        "detail": {
-          "type": "string"
-        },
         "kind": {
           "$ref": "#/$defs/PluginComponentType"
         }
@@ -9775,19 +9646,10 @@
         "delivery": {
           "type": "string"
         },
-        "errors": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "kind": {
           "type": "string"
         },
         "name": {
-          "type": "string"
-        },
-        "positionField": {
           "type": "string"
         },
         "resume": {
@@ -9801,7 +9663,6 @@
       "required": [
         "audience",
         "delivery",
-        "errors",
         "kind",
         "name",
         "resume",
@@ -9823,19 +9684,10 @@
         "delivery": {
           "type": "string"
         },
-        "errors": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "kind": {
           "type": "string"
         },
         "name": {
-          "type": "string"
-        },
-        "positionField": {
           "type": "string"
         },
         "resume": {
@@ -9851,7 +9703,6 @@
         "budget",
         "callable",
         "delivery",
-        "errors",
         "kind",
         "name",
         "resume",
@@ -10866,18 +10717,12 @@
       "type": "string",
       "enum": [
         "text",
-        "summary",
-        "stdout",
-        "stderr"
+        "output"
       ]
     },
     "PreviewDelta": {
       "type": "object",
       "properties": {
-        "block": {
-          "type": "integer",
-          "minimum": 0
-        },
         "channel": {
           "$ref": "#/$defs/PreviewChannel"
         },
@@ -10904,7 +10749,6 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "block",
         "channel",
         "itemId",
         "offset",
@@ -10939,8 +10783,7 @@
       "type": "string",
       "enum": [
         "settled",
-        "discarded",
-        "replaced"
+        "discarded"
       ]
     },
     "PreviewRequest": {
@@ -11077,47 +10920,16 @@
         "currency"
       ]
     },
-    "Pricing": {
-      "type": "string",
-      "enum": [
-        "reported",
-        "billed",
-        "estimated"
-      ]
-    },
     "Probe": {
       "type": "object",
       "properties": {
-        "capabilities": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "checkedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "latencyMs": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "problem": {
-          "$ref": "#/$defs/FailureData"
-        },
         "state": {
           "$ref": "#/$defs/ProbeState"
-        },
-        "target": {
-          "$ref": "#/$defs/Ref"
         }
       },
       "unevaluatedProperties": false,
       "required": [
-        "capabilities",
-        "checkedAt",
-        "state",
-        "target"
+        "state"
       ]
     },
     "ProbeState": {
@@ -11127,8 +10939,7 @@
         "notConfigured",
         "invalidCredentials",
         "timedOut",
-        "failed",
-        "unknown"
+        "failed"
       ]
     },
     "Project": {
@@ -11197,6 +11008,9 @@
         "targetLabel": {
           "type": "string"
         },
+        "title": {
+          "type": "string"
+        },
         "tool": {
           "$ref": "#/$defs/ToolID"
         }
@@ -11230,11 +11044,11 @@
         "configured": {
           "type": "boolean"
         },
+        "connectionSource": {
+          "$ref": "#/$defs/ProviderConnectionSource"
+        },
         "credential": {
           "$ref": "#/$defs/SecretState"
-        },
-        "credentialSource": {
-          "$ref": "#/$defs/ProviderKeySource"
         },
         "enabled": {
           "type": "boolean"
@@ -11273,20 +11087,20 @@
         "version"
       ]
     },
+    "ProviderConnectionSource": {
+      "type": "string",
+      "enum": [
+        "saved",
+        "managed",
+        "launch"
+      ]
+    },
     "ProviderEndpoint": {
       "type": "string",
       "enum": [
         "fixed",
         "configurable",
         "required"
-      ]
-    },
-    "ProviderKeySource": {
-      "type": "string",
-      "enum": [
-        "stored",
-        "env",
-        "managed"
       ]
     },
     "ProviderProfile": {
@@ -11332,9 +11146,6 @@
           "type": "string",
           "minLength": 1
         },
-        "skill": {
-          "$ref": "#/$defs/Skill"
-        },
         "state": {
           "$ref": "#/$defs/PublicationState"
         },
@@ -11365,7 +11176,6 @@
           "then": {
             "properties": {
               "problem": false,
-              "skill": false,
               "state": {
                 "enum": [
                   "notRequired"
@@ -11389,12 +11199,27 @@
             "properties": {
               "state": {
                 "enum": [
-                  "prepared",
                   "published",
-                  "failed",
-                  "unknown"
+                  "failed"
                 ]
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "published"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "problem": false
             }
           }
         },
@@ -11410,9 +11235,6 @@
             ]
           },
           "then": {
-            "properties": {
-              "skill": false
-            },
             "required": [
               "problem"
             ]
@@ -11431,10 +11253,8 @@
       "type": "string",
       "enum": [
         "notRequired",
-        "prepared",
         "published",
-        "failed",
-        "unknown"
+        "failed"
       ]
     },
     "PutRuleRequest": {
@@ -11456,91 +11276,6 @@
       "required": [
         "rulesVersion",
         "spec"
-      ]
-    },
-    "QuestionField": {
-      "type": "object",
-      "properties": {
-        "allowCustom": {
-          "type": "boolean"
-        },
-        "header": {
-          "type": "string",
-          "maxLength": 12
-        },
-        "multiple": {
-          "type": "boolean"
-        },
-        "options": {
-          "type": "array",
-          "minItems": 2,
-          "maxItems": 4,
-          "items": {
-            "$ref": "#/$defs/QuestionOption"
-          }
-        },
-        "prompt": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "type": {
-          "$ref": "#/$defs/QuestionFieldType"
-        }
-      },
-      "unevaluatedProperties": false,
-      "oneOf": [
-        {
-          "properties": {
-            "allowCustom": false,
-            "multiple": false,
-            "options": false,
-            "type": {
-              "const": "text"
-            }
-          },
-          "required": [
-            "prompt",
-            "type"
-          ]
-        },
-        {
-          "properties": {
-            "type": {
-              "const": "choice"
-            }
-          },
-          "required": [
-            "options",
-            "prompt",
-            "type"
-          ]
-        }
-      ]
-    },
-    "QuestionFieldType": {
-      "type": "string",
-      "enum": [
-        "text",
-        "choice"
-      ]
-    },
-    "QuestionOption": {
-      "type": "object",
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "label": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "preview": {
-          "type": "string"
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "label"
       ]
     },
     "Range": {
@@ -11744,16 +11479,12 @@
         },
         "realmId": {
           "type": "string"
-        },
-        "sealed": {
-          "type": "boolean"
         }
       },
       "unevaluatedProperties": false,
       "required": [
         "outstanding",
-        "realmId",
-        "sealed"
+        "realmId"
       ]
     },
     "RealmOpened": {
@@ -12134,10 +11865,6 @@
           "type": "string",
           "format": "date-time"
         },
-        "expiresAt": {
-          "type": "string",
-          "format": "date-time"
-        },
         "historyId": {
           "type": "string"
         },
@@ -12152,9 +11879,6 @@
         },
         "options": {
           "$ref": "#/$defs/RequestOptions"
-        },
-        "prompt": {
-          "type": "string"
         },
         "requiredCount": {
           "type": "integer"
@@ -12178,15 +11902,10 @@
             },
             "options": {
               "properties": {
-                "canDecline": false,
-                "canReadDetail": false,
-                "digest": false,
                 "fields": false,
-                "plan": false,
-                "reason": false
+                "plan": false
               },
               "required": [
-                "allowed",
                 "editablePaths",
                 "proposal",
                 "remember"
@@ -12201,7 +11920,6 @@
             "itemId",
             "kind",
             "options",
-            "prompt",
             "requiredCount",
             "rootRunId",
             "runId",
@@ -12215,17 +11933,12 @@
             },
             "options": {
               "properties": {
-                "allowed": false,
-                "canReadDetail": false,
-                "digest": false,
                 "editablePaths": false,
                 "plan": false,
                 "proposal": false,
-                "reason": false,
                 "remember": false
               },
               "required": [
-                "canDecline",
                 "fields"
               ]
             }
@@ -12238,7 +11951,6 @@
             "itemId",
             "kind",
             "options",
-            "prompt",
             "requiredCount",
             "rootRunId",
             "runId",
@@ -12252,17 +11964,12 @@
             },
             "options": {
               "properties": {
-                "canDecline": false,
-                "canReadDetail": false,
                 "editablePaths": false,
                 "fields": false,
                 "proposal": false,
-                "reason": false,
                 "remember": false
               },
               "required": [
-                "allowed",
-                "digest",
                 "plan"
               ]
             }
@@ -12275,7 +11982,6 @@
             "itemId",
             "kind",
             "options",
-            "prompt",
             "requiredCount",
             "rootRunId",
             "runId",
@@ -12287,22 +11993,7 @@
             "kind": {
               "const": "unavailable"
             },
-            "options": {
-              "properties": {
-                "allowed": false,
-                "canDecline": false,
-                "digest": false,
-                "editablePaths": false,
-                "fields": false,
-                "plan": false,
-                "proposal": false,
-                "remember": false
-              },
-              "required": [
-                "canReadDetail",
-                "reason"
-              ]
-            }
+            "options": false
           },
           "required": [
             "answer",
@@ -12311,8 +12002,6 @@
             "id",
             "itemId",
             "kind",
-            "options",
-            "prompt",
             "requiredCount",
             "rootRunId",
             "runId",
@@ -12333,21 +12022,6 @@
     "RequestOptions": {
       "type": "object",
       "properties": {
-        "allowed": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/AnswerDecision"
-          }
-        },
-        "canDecline": {
-          "type": "boolean"
-        },
-        "canReadDetail": {
-          "type": "boolean"
-        },
-        "digest": {
-          "type": "string"
-        },
         "editablePaths": {
           "type": "array",
           "items": {
@@ -12366,9 +12040,6 @@
         "proposal": {
           "$ref": "#/$defs/Proposal"
         },
-        "reason": {
-          "type": "string"
-        },
         "remember": {
           "type": "array",
           "items": {
@@ -12381,13 +12052,8 @@
     "ResetReason": {
       "type": "string",
       "enum": [
-        "gap",
-        "expired",
-        "restarted",
         "historyChanged",
-        "accessChanged",
-        "deleted",
-        "tooLarge"
+        "deleted"
       ]
     },
     "Resolution": {
@@ -12398,18 +12064,12 @@
           "format": "date-time"
         },
         "decision": {
-          "type": "string"
-        },
-        "itemId": {
-          "type": "string"
+          "$ref": "#/$defs/AnswerDecision"
         },
         "proposalDigest": {
           "type": "string"
         },
         "reason": {
-          "type": "string"
-        },
-        "requestId": {
           "type": "string"
         },
         "resolvedBy": {
@@ -12428,10 +12088,83 @@
       "unevaluatedProperties": false,
       "required": [
         "at",
-        "decision",
-        "itemId",
-        "requestId",
         "resolvedBy"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "resolvedBy": {
+                "const": "owner"
+              }
+            },
+            "required": [
+              "resolvedBy"
+            ]
+          },
+          "then": {
+            "required": [
+              "decision"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resolvedBy": {
+                "const": "timeout"
+              }
+            },
+            "required": [
+              "resolvedBy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": false,
+              "reason": false,
+              "values": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resolvedBy": {
+                "const": "cancel"
+              }
+            },
+            "required": [
+              "resolvedBy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": false,
+              "reason": false,
+              "values": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resolvedBy": {
+                "const": "superseded"
+              }
+            },
+            "required": [
+              "resolvedBy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": false,
+              "reason": false,
+              "values": false
+            }
+          }
+        }
       ]
     },
     "ResolveBindingsRequest": {
@@ -12593,10 +12326,52 @@
       "type": "string",
       "enum": [
         "owner",
-        "policy",
         "timeout",
         "cancel",
         "superseded"
+      ]
+    },
+    "ResolvedRequest": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decision": {
+          "$ref": "#/$defs/AnswerDecision"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "proposalDigest": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "resolvedBy": {
+          "$ref": "#/$defs/ResolvedBy"
+        },
+        "ruleId": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Value"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "at",
+        "itemId",
+        "requestId",
+        "resolvedBy"
       ]
     },
     "RespondRunRequest": {
@@ -12647,13 +12422,10 @@
         "delivery": {
           "$ref": "#/$defs/Delivery"
         },
-        "next": {
-          "$ref": "#/$defs/ResponseNext"
-        },
         "resolutions": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Resolution"
+            "$ref": "#/$defs/ResolvedRequest"
           }
         },
         "rootRunId": {
@@ -12662,17 +12434,8 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "next",
         "resolutions",
         "rootRunId"
-      ]
-    },
-    "ResponseNext": {
-      "type": "string",
-      "enum": [
-        "resuming",
-        "stopping",
-        "finished"
       ]
     },
     "RestoreMode": {
@@ -12841,9 +12604,6 @@
         "itemId": {
           "type": "string"
         },
-        "modelOnly": {
-          "$ref": "#/$defs/Content"
-        },
         "sessionId": {
           "type": "string"
         },
@@ -12873,7 +12633,6 @@
       "type": "string",
       "enum": [
         "gap",
-        "accessChanged",
         "overload"
       ]
     },
@@ -13092,8 +12851,7 @@
         "low",
         "medium",
         "high",
-        "critical",
-        "unknown"
+        "critical"
       ]
     },
     "Role": {
@@ -14322,16 +14080,8 @@
     "SecretState": {
       "type": "object",
       "properties": {
-        "changedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
         "configured": {
           "type": "boolean"
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -14568,7 +14318,6 @@
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
-        "options": {},
         "provider": {
           "type": "string",
           "minLength": 1,
@@ -14590,16 +14339,12 @@
     "SessionReset": {
       "type": "object",
       "properties": {
-        "canReload": {
-          "type": "boolean"
-        },
         "reason": {
           "$ref": "#/$defs/ResetReason"
         }
       },
       "unevaluatedProperties": false,
       "required": [
-        "canReload",
         "reason"
       ]
     },
@@ -14950,10 +14695,6 @@
         "exitCode": {
           "type": "integer"
         },
-        "first": {
-          "type": "string",
-          "pattern": "^(0|[1-9][0-9]*)$"
-        },
         "id": {
           "type": "string",
           "minLength": 1
@@ -14990,7 +14731,6 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "first",
         "id",
         "itemId",
         "next",
@@ -15001,23 +14741,12 @@
         "version"
       ]
     },
-    "ShellChannel": {
-      "type": "string",
-      "enum": [
-        "stdout",
-        "stderr",
-        "combined"
-      ]
-    },
     "ShellData": {
       "type": "object",
       "properties": {
         "bytes": {
           "type": "string",
           "contentEncoding": "base64"
-        },
-        "channel": {
-          "$ref": "#/$defs/ShellChannel"
         },
         "hasMore": {
           "type": "boolean"
@@ -15038,7 +14767,6 @@
       "unevaluatedProperties": false,
       "required": [
         "bytes",
-        "channel",
         "hasMore",
         "next",
         "offset",
@@ -15053,9 +14781,6 @@
         },
         "exit": {
           "$ref": "#/$defs/ShellExit"
-        },
-        "gap": {
-          "$ref": "#/$defs/ShellGap"
         }
       },
       "unevaluatedProperties": false
@@ -15138,29 +14863,6 @@
         }
       ]
     },
-    "ShellGap": {
-      "type": "object",
-      "properties": {
-        "first": {
-          "type": "string",
-          "pattern": "^(0|[1-9][0-9]*)$"
-        },
-        "next": {
-          "type": "string",
-          "pattern": "^(0|[1-9][0-9]*)$"
-        },
-        "requested": {
-          "type": "string",
-          "pattern": "^(0|[1-9][0-9]*)$"
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "first",
-        "next",
-        "requested"
-      ]
-    },
     "ShellKey": {
       "type": "object",
       "properties": {
@@ -15202,8 +14904,7 @@
         "running",
         "stopping",
         "exited",
-        "lost",
-        "released"
+        "lost"
       ]
     },
     "Signature": {
@@ -16191,12 +15892,6 @@
         "maxOutput": {
           "type": "string",
           "minLength": 1
-        },
-        "temperatureMax": {
-          "type": "number"
-        },
-        "temperatureMin": {
-          "type": "number"
         }
       },
       "unevaluatedProperties": false
@@ -16234,9 +15929,6 @@
     "Tool": {
       "type": "object",
       "properties": {
-        "available": {
-          "type": "boolean"
-        },
         "description": {
           "type": "string"
         },
@@ -16263,7 +15955,6 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "available",
         "description",
         "diagnostic",
         "identity",
@@ -16559,7 +16250,7 @@
         },
         "revision": {
           "type": "string",
-          "pattern": "^flame\\.trajectory\\.4$"
+          "pattern": "^flame\\.trajectory\\.5$"
         },
         "runs": {
           "type": "array",
@@ -16897,27 +16588,11 @@
     "UsageBucket": {
       "type": "object",
       "properties": {
-        "callCount": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "cost": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Money"
-          }
-        },
         "coverage": {
           "$ref": "#/$defs/UsageCoverage"
         },
         "day": {
           "type": "string"
-        },
-        "estimated": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Money"
-          }
         },
         "model": {
           "type": "string"
@@ -16940,10 +16615,7 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "callCount",
-        "cost",
         "coverage",
-        "estimated",
         "tokens"
       ]
     },
@@ -16958,15 +16630,7 @@
     "UsageCoverage": {
       "type": "object",
       "properties": {
-        "estimated": {
-          "type": "integer",
-          "minimum": 0
-        },
         "failed": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "missing": {
           "type": "integer",
           "minimum": 0
         },
@@ -16989,23 +16653,16 @@
         "unknown": {
           "type": "integer",
           "minimum": 0
-        },
-        "unpriced": {
-          "type": "integer",
-          "minimum": 0
         }
       },
       "unevaluatedProperties": false,
       "required": [
-        "estimated",
         "failed",
-        "missing",
         "possible",
         "priced",
         "reported",
         "settled",
-        "unknown",
-        "unpriced"
+        "unknown"
       ]
     },
     "UsageDimension": {
@@ -17136,35 +16793,17 @@
     "Value": {
       "type": "object",
       "properties": {
-        "boolean": {
-          "type": "boolean"
-        },
-        "choiceId": {
-          "type": "string"
-        },
-        "choiceIds": {
+        "chosen": {
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "customText": {
-          "type": "string"
-        },
-        "fieldId": {
-          "type": "string"
-        },
-        "integer": {
-          "type": "integer"
-        },
         "text": {
           "type": "string"
         }
       },
-      "unevaluatedProperties": false,
-      "required": [
-        "fieldId"
-      ]
+      "unevaluatedProperties": false
     },
     "ViewChange": {
       "type": "object",

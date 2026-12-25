@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"crypto/hmac"
 	"errors"
 	"strconv"
 	"time"
@@ -114,8 +113,8 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 	return reply, nil
 }
 
-func requireAnswerAction(action protocol.Action, token string) error {
-	if !action.Allowed {
+func requireAnswerAction(action protocol.Action, condition string) error {
+	if !action.Allowed() {
 		switch action.Reason {
 		case protocol.ErrCapabilityUnavailable.Code():
 			return protocol.ErrCapabilityUnavailable
@@ -127,15 +126,14 @@ func requireAnswerAction(action protocol.Action, token string) error {
 			return protocol.ErrRequestClosed
 		}
 	}
-	if !matchesCondition(action, token) {
+	if !matchesCondition(action, condition) {
 		return protocol.ErrConditionStale
 	}
 	return nil
 }
 
 func (v *sessionViews) approvalPreview(ctx context.Context, condition string, value runs.ApprovalPreview) protocol.Preview {
-	signed := v.allow(ctx, RequestsPreview, condition, value.ID, value.ItemID.String(), value.ProposalDigest, value.RulesVersion, string(value.Decision), string(value.Scope), value.ExpiresAt.Format(time.RFC3339Nano), strconv.FormatBool(value.HasConflicts))
-	return protocol.Preview{ID: value.ID, Condition: signed.Condition.Token, ExpiresAt: value.ExpiresAt}
+	return v.preview(ctx, RequestsPreview, value.ID, value.ExpiresAt, condition, value.ItemID.String(), value.ProposalDigest, value.RulesVersion, string(value.Decision), string(value.Scope), strconv.FormatBool(value.HasConflicts))
 }
 
 func (s *Handler) confirmedApproval(ctx context.Context, row sessions.RequestRow, condition string, answer protocol.Answer) (runs.ApprovalPreview, error) {
@@ -153,10 +151,9 @@ func (s *Handler) confirmedApproval(ctx context.Context, row sessions.RequestRow
 	if err != nil {
 		return runs.ApprovalPreview{}, err
 	}
-	expected := s.views.approvalPreview(ctx, condition, captured)
 	if captured.ItemID != row.Request.Item.ID() || captured.RootRunID != row.Set.Root.ID() ||
 		captured.SetVersion != row.Set.Root.RequestVersion || captured.Decision != approval.Decision(answer.Decision) ||
-		!hmac.Equal([]byte(expected.Condition), []byte(preview.Condition)) || !preview.ExpiresAt.Equal(expected.ExpiresAt) {
+		!samePreview(s.views.approvalPreview(ctx, condition, captured), *preview) {
 		return runs.ApprovalPreview{}, protocol.ErrPreviewChanged
 	}
 	if captured.HasConflicts {

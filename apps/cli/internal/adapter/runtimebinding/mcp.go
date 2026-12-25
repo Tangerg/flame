@@ -53,21 +53,21 @@ func (r *Connection) ReconnectServer(ctx context.Context, target protocol.MCPSer
 	return classifyError(err)
 }
 
-func (r *Connection) TestServer(ctx context.Context, key authoring.CommandID, candidate protocol.MCPServerDraft, mode mutation.Delivery) (protocol.ProbeState, error) {
+func (r *Connection) TestServer(ctx context.Context, key authoring.CommandID, candidate protocol.MCPServerDraft, mode mutation.Delivery) (protocol.MCPStatus, error) {
 	options, err := r.originalCommandOptions(key)
 	if err != nil {
-		return "", err
+		return protocol.MCPStatus{}, err
 	}
-	result, err := r.deliver(ctx, mode, "mcp.test", options, func() (*protocol.Probe, error) {
+	result, err := r.deliver(ctx, mode, "mcp.test", options, func() (*protocol.MCPStatus, error) {
 		return r.client.TestMCPServer(ctx, protocol.TestMCPServerRequest{Draft: &candidate}, options)
 	})
 	if err != nil {
-		return "", err
+		return protocol.MCPStatus{}, err
 	}
-	if result == nil || result.Target.ID != candidate.Name {
-		return "", runtimeContractViolation("MCP probe did not identify the candidate")
+	if result == nil {
+		return protocol.MCPStatus{}, runtimeContractViolation("test MCP server returned nil")
 	}
-	return result.State, nil
+	return *result, nil
 }
 
 func (r *Connection) Tools(ctx context.Context, serverID string) ([]protocol.MCPTool, error) {
@@ -94,7 +94,7 @@ func (r *Connection) PublishedMCPTool(ctx context.Context, workspaceID, serverID
 	}
 	for _, row := range tools {
 		tool := row.Identity
-		if row.Available && tool.Origin == protocol.ToolMCP && tool.Name == name && tool.ServerID == serverID {
+		if tool.Origin == protocol.ToolMCP && tool.Name == name && tool.ServerID == serverID {
 			return tool, nil
 		}
 	}

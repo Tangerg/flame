@@ -256,7 +256,7 @@ func TestFilewatchEndsAnObservationWhoseSessionIsGone(t *testing.T) {
 	}, func(current testsupport.FilewatchEventsV1Output) bool {
 		return len(current) == 1 && (current[0].Refusal != nil || current[0].Destination != nil)
 	})
-	if refusal := observed[0].Refusal; refusal == nil || refusal.Code != protocol.ErrNotFound.Code() || refusal.Message == "" {
+	if refusal := observed[0].Refusal; refusal == nil || refusal.Code != protocol.ErrNotFound.Code() {
 		t.Fatalf("the observation does not tell why no Run started: %+v", observed[0])
 	}
 	if current, _ := status(t.Context()); !watching(current) || current.DispatchError != nil {

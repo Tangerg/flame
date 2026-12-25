@@ -140,7 +140,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		t.Fatal(err)
 	}
 	config := mcpserver.Server{
-		Source: target.Source, Name: target.Name, Enabled: true,
+		Source: target.Source, Name: target.Name, Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: endpoint},
 	}
 	owner, err := newConnections(ctx, ctx, grantStore)
@@ -191,7 +191,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	candidate, err := owner.begin(ctx, connectionPlan{
 		id: config.ID(), accepts: config.SameConnection, retainSession: true,
 		launch: func(owner *connections, candidate *attempt, prepared *launch) error {
-			return owner.dialAndSwap(signInCtx, candidate, prepared, 0, handler)
+			return owner.dialAndSwap(signInCtx, candidate, prepared, handler)
 		},
 	}, resolve, nil)
 	if err != nil {

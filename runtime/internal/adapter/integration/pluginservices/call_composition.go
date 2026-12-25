@@ -3,11 +3,9 @@ package pluginservices
 import (
 	"context"
 	"errors"
-	"slices"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
@@ -40,12 +38,7 @@ func (o *CallComposition) Reach(ctx context.Context, bindings []plugins.Contribu
 	return nil
 }
 
-// Pending reports that a backend of one of the releases is starting or could
-// not start. Its next use tries again, so work that waits need not.
-func (o *CallComposition) Pending(releases []plugin.Dependency) bool {
-	return slices.ContainsFunc(o.calls.backends.Statuses(), func(status mcpserver.ConnectionStatus) bool {
-		installation, _ := status.Server.Origin().Installation()
-		return status.State != mcpserver.ConnectionConnected &&
-			slices.ContainsFunc(releases, func(release plugin.Dependency) bool { return release.InstallationID == installation })
-	})
+// Pending names a backend of one of the releases that cannot run yet.
+func (o *CallComposition) Pending(releases []plugin.Dependency) error {
+	return o.calls.backends.Pending(releases)
 }

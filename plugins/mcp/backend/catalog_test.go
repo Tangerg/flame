@@ -29,7 +29,7 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 	}
 	c := open()
 	name := "files"
-	entry := wire.Settings{LaunchGrant: "permitted-by-host", Enabled: true, HandshakeSeconds: wire.HandshakeSeconds(duration.MaxSeconds)}
+	entry := wire.Settings{LaunchGrant: "permitted-by-host", Enabled: true, HandshakeMS: duration.PositiveMilliseconds(duration.MaxMilliseconds)}
 	change := func(expect string, replacement *wire.Settings, want wire.Decision) {
 		t.Helper()
 		result, err := invokeCatalogCommand(t, c, c.prepareChange, wire.Change{Name: name, Expected: expect, Replacement: replacement})
@@ -61,7 +61,7 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 		return values.Entries[0]
 	}
 	tooLong := entry
-	tooLong.HandshakeSeconds = wire.HandshakeSeconds(duration.MaxSeconds + 1)
+	tooLong.HandshakeMS++
 	change("", &tooLong, wire.Conflict)
 	begin := func(id, epoch string) wire.StartDecision {
 		t.Helper()

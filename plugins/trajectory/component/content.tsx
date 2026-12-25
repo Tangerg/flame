@@ -29,7 +29,7 @@ import {
 import * as token from "@flame/ui/tokens.stylex";
 import type { ObservationRow } from "./evidence";
 import type { Formatters } from "./format";
-import { blockText, itemText } from "./recordedText";
+import { answerText, blockText, itemText } from "./recordedText";
 
 function RecordedImage({
   context,
@@ -213,6 +213,7 @@ function RecordedBlocks({
         />
       );
     const text = ansiText(blockText(block));
+    if (!text) return null;
     return (
       <Fragment key={index}>
         {output && !isLine(text) ? (
@@ -258,17 +259,20 @@ export function RecordedContent({
   switch (body.type) {
     case "message":
       return <RecordedBlocks blocks={body.blocks} label={label} {...shared} />;
-    case "prompt":
+    case "question": {
+      const values = body.resolution?.values;
+      if (!values)
+        return <RecordedProse label={label}>{itemText(body)}</RecordedProse>;
       return (
-        <>
-          <RecordedProse label={label}>{body.prompt}</RecordedProse>
-          <RecordedBlocks
-            blocks={body.result ?? []}
-            label={label}
-            {...shared}
-          />
-        </>
+        <Facts
+          layout="rows"
+          values={body.fields.map(({ prompt }, index) => [
+            prompt,
+            answerText(values[index]!) || t("value.unanswered"),
+          ])}
+        />
       );
+    }
     case "tool": {
       const output = t("evidence.output");
       return (

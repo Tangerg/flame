@@ -24,7 +24,6 @@ export const zh: Record<string, string> = {
   "overview.summary_other":
     "{{calls}} 次模型尝试 · {{reported}} 次有用量 · {{priced}} 次已计价",
   "totals.label": "已记录用量合计",
-  "fact.knownSubtotal": "费用与估算",
   "fact.known.inputTokens": "已知输入 token",
   "fact.tokens.inputTokens": "输入 token",
   "fact.known.outputTokens": "已知输出 token",
@@ -44,7 +43,7 @@ export const zh: Record<string, string> = {
   "fact.runs": "关联运行",
   "accounting.title": "核算明细",
   "accounting.note":
-    "Token 合计仅包含已报告的用量。未知结果与未报告的用量可能增加消耗。已知价格小计仅包含已计价的尝试；总费用需要每次尝试都已计价。已删除或从未记录的调用无法重建。零 token 是已记录的值。“未报告”表示价格不可用，或没有用量报告。",
+    "Token 合计仅包含已报告的用量。未知结果与未报告的用量可能增加消耗。估算费用仅包含已计价的尝试。已删除或从未记录的调用无法重建。零 token 是已记录的值。“未报告”表示价格不可用，或没有用量报告。",
   "empty.title": "此时间段内没有保留的模型尝试",
   "breakdown.title": "用量明细",
   "breakdown.group": "按来源记录的用量",
@@ -55,7 +54,6 @@ export const zh: Record<string, string> = {
   "breakdown.empty.title": "没有匹配的行",
   "cost.notReported": "未报告",
   "fact.estimatedCost": "估算费用",
-  "fact.billedCost": "已计费金额",
   "fact.observedAt": "统计截至",
   "column.cost": "费用",
   "trend.label": "每日{{measure}}",

@@ -1,4 +1,4 @@
-import type { Field, Content } from "@flame/runtime-client/wire";
+import type { Content, ItemBody } from "@flame/runtime-client/wire";
 
 export type DraftFile = { kind: "attachment"; content: Content; label: string; data?: string };
 export type DraftPart =
@@ -17,32 +17,8 @@ export interface AssistantTextSource {
 
 export type BlockStatus = "running" | "complete" | "incomplete";
 
-interface QuestionOption {
-  id: string;
-  label: string;
-  description: string;
-  preview?: string;
-}
-
-interface QuestionItemBase {
-  field?: Field;
-  prompt: string;
-  header: string;
-}
-
-interface TextQuestionItem extends QuestionItemBase {
-  type: "text";
-}
-
-export interface ChoiceQuestionItem extends QuestionItemBase {
-  planReview?: boolean;
-  type: "choice";
-  options: QuestionOption[];
-  multiple: boolean;
-  allowCustom: boolean;
-}
-
-export type QuestionItem = TextQuestionItem | ChoiceQuestionItem;
+/** What a person is asked, and how it was resolved. It waits until it is. */
+export type QuestionBody = Extract<ItemBody, { type: "question" | "planReview" }>;
 
 interface ContentBlockMap {
   text: {
@@ -53,26 +29,12 @@ interface ContentBlockMap {
     itemId?: string;
   };
   image: { kind: "image"; mime: string; data: string; label?: string; itemId?: string };
-  restricted: { kind: "restricted"; reason: string; itemId: string };
+  restricted: { kind: "restricted"; part: "reference" | "tool"; itemId: string };
   attachment: DraftFile & { itemId?: string };
   reference: { kind: "reference"; label: string; text: string; itemId?: string };
-  reasoning: {
-    kind: "reasoning";
-    itemId: string;
-    text: string;
-    status: BlockStatus;
-    startedAt: string;
-  };
   tool: { kind: "tool"; itemId: string };
-  question: {
-    kind: "question";
-    status: BlockStatus;
-    itemId?: string;
-    questions: QuestionItem[];
-    answered?: boolean;
-    answers?: string[][];
-  };
-  compaction: { kind: "compaction"; summary: string; droppedMessages?: number };
+  question: { kind: "question"; itemId: string; body: QuestionBody };
+  compaction: { kind: "compaction"; summary: string };
 }
 
 export type ContentBlock = ContentBlockMap[keyof ContentBlockMap];

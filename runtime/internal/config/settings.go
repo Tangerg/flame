@@ -15,11 +15,11 @@ type Server struct {
 }
 
 type Settings struct {
-	ManagedSecrets        secret.Registry
-	DefaultSelection      flamemodel.Selection
-	ProviderSeeds         []provider.Provider
-	EnvironmentCredential provider.EnvironmentCredential
-	UtilityRole           flamemodel.Selection
+	ManagedSecrets   secret.Registry
+	DefaultSelection flamemodel.Selection
+	// A connection or utility model that a person chose takes the place of these.
+	Connections  map[string]provider.Connection
+	UtilityModel flamemodel.Selection
 
 	ToolResultOffloadThreshold *int
 

@@ -70,7 +70,7 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 		deps.lifetime.resources = append(deps.lifetime.resources, installed.Close)
 		providerAdapters = installed
 	}
-	modelServices, err := buildModelEnvironment(ctx, cfg, providerAdapters, deps.publish)
+	modelServices, err := buildModelEnvironment(cfg, providerAdapters, deps.publish)
 	if err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	if err != nil {
 		return err
 	}
-	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.chatResolver, cfg.stores.UtilityRole, cfg.defaultSelection)
+	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.chatResolver, modelServices.utilityRole, cfg.defaultSelection)
 	if err != nil {
 		return err
 	}

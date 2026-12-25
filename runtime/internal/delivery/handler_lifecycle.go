@@ -48,7 +48,7 @@ func (registry *Registry) discover(s *Handler, ctx context.Context, _ struct{}) 
 	methods := make([]string, 0, len(registry.names))
 	for _, name := range registry.names {
 		meta := registry.byName[name].Meta
-		if meta.checkAudience(ctx) == nil && meta.available(features) {
+		if meta.serves(ctx) && meta.available(features) {
 			methods = append(methods, name.String())
 		}
 	}

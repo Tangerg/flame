@@ -193,7 +193,7 @@ func (s *Handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 	if err != nil {
 		return nil, err
 	}
-	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Patch: patch, Conflicts: []string{}}, nil
+	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Patch: patch}, nil
 }
 
 func (s *Handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffRequest, commit operation.CommitPlan) error {

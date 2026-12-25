@@ -61,11 +61,11 @@ export const Providers = defineComponent((source) => {
 const describes = ({ id }: Provider, query: string) =>
   [id, providerDisplayName(id)].join("\n").toLowerCase().includes(query);
 
-/** What a removal takes away, by where the key came from. */
-const removalOf = ({ credentialSource }: Provider) =>
-  credentialSource === "stored" || credentialSource === "managed"
-    ? credentialSource
-    : "address";
+/** What a removal takes away. */
+const removalOf = ({ connectionSource, credential }: Provider) => {
+  if (connectionSource === "managed") return "managed";
+  return credential.configured ? "saved" : "address";
+};
 
 function ProvidersPane({
   context,

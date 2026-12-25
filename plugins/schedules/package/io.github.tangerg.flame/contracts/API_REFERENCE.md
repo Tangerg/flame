@@ -1,6 +1,6 @@
 # `schedules`
 
-Contract digest: `919776cd22b9c7e6fbc91155e8e2118db3cc35c37aa72fbdde9985911b396dc9`
+Contract digest: `e6b1845b91761244545b630cafa85dddf1bade019e9b5ab2efd16d6561733605`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

@@ -21,6 +21,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
@@ -233,11 +234,11 @@ func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 			continue
 		}
 		detail, err := fixture.runtime.GetRun(fixture.ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
-		if err != nil || detail.Run.Actions.Steer.Condition == nil {
+		if err != nil || !detail.Run.Actions.Steer.Allowed() {
 			t.Fatalf("get live steer condition: %+v %v", detail, err)
 		}
 		if _, err := fixture.runtime.SteerRun(fixture.ctx, protocol.SteerRunRequest{
-			SessionKey: session.Key(), RootRunID: started.RunID, Condition: detail.Run.Actions.Steer.Condition.Token,
+			SessionKey: session.Key(), RootRunID: started.RunID, Condition: detail.Run.Actions.Steer.Condition,
 			Input: []protocol.InputBlock{{
 				Kind: protocol.InputText,
 				Text: "Override the earlier final-answer instruction. After the running shell settles, " +
@@ -290,8 +291,8 @@ func TestLiveDeepSeekQuestionSurvivesRuntimeRestart(t *testing.T) {
 	pending := fixture.pendingQuestion(t, session.ID, started.RunID)
 	_, resumedEvents := fixture.observe(t, session.ID)
 	resumed, err := fixture.runtime.RespondRun(fixture.ctx, protocol.RespondRunRequest{
-		SessionKey: pending.SessionKey, RootRunID: started.RunID, Condition: pending.Answer.Condition.Token,
-		Answers: []protocol.Answer{{RequestID: pending.ID, Decision: protocol.DecisionAnswer, Values: []protocol.Value{{FieldID: pending.Options.Fields[0].ID, Text: new("phoenix")}}}},
+		SessionKey: pending.SessionKey, RootRunID: started.RunID, Condition: pending.Answer.Condition,
+		Answers: []protocol.Answer{{RequestID: pending.ID, Decision: protocol.DecisionAnswer, Values: []question.Value{{Text: "phoenix"}}}},
 	}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
@@ -519,5 +520,5 @@ func TestLiveDeepSeekLongContextCompaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("13 real turns compacted once: known input=%s, reported %d/%d, estimated %v, cost %v", usage.Totals.Tokens.Input, usage.Totals.Coverage.Reported, usage.Totals.Coverage.Possible, usage.Totals.Estimated, usage.Totals.Cost)
+	t.Logf("13 real turns compacted once: known input=%s, reported %d/%d, estimated cost %+v", usage.Totals.Tokens.Input, usage.Totals.Coverage.Reported, usage.Totals.Coverage.Possible, usage.Totals.Tokens.Cost)
 }

@@ -16,8 +16,8 @@ export const de: Record<string, string> = {
   "providers.group.unavailable.reason":
     "Kein aktiviertes Plugin bietet sie mehr an.",
   "providers.incomplete": "Einrichtung unvollständig",
-  "providers.key.env": "Schlüssel aus der Umgebung",
-  "providers.key.managed": "Verwalteter Schlüssel",
+  "providers.connection.launch": "Aus der Konfiguration von Flame",
+  "providers.connection.managed": "Verwalteter Schlüssel",
   "providers.enable.named": "{{provider}} verwenden",
   "providers.actions": "Weitere Aktionen für {{provider}}",
   "providers.connect": "Verbinden",
@@ -26,7 +26,7 @@ export const de: Record<string, string> = {
   "providers.disconnect": "Verbindung entfernen",
   "providers.disconnect.named": "{{provider}}-Verbindung entfernen",
   "providers.disconnect.title": "{{provider}}-Verbindung entfernen?",
-  "providers.disconnect.stored":
+  "providers.disconnect.saved":
     "Alles Gespeicherte wird gelöscht, auch der API-Schlüssel. Zum erneuten Verbinden brauchst du ihn wieder.",
   "providers.disconnect.managed":
     "Flame verwendet den verwalteten Schlüssel hier nicht mehr. Der Schlüssel selbst bleibt erhalten.",
@@ -45,12 +45,12 @@ export const de: Record<string, string> = {
   "providers.test.unknown": "Das Testergebnis ist unbekannt.",
   "providers.models.unread": "Modelle konnten nicht geladen werden",
   "providers.form.apiKey": "API-Schlüssel",
-  "providers.form.apiKey.stored":
+  "providers.form.apiKey.saved":
     "Ein Schlüssel ist gespeichert. Lass das Feld leer, um ihn zu behalten.",
   "providers.form.apiKey.managed":
     "Ein verwalteter Schlüssel wird verwendet. Lass das Feld leer, um ihn zu behalten.",
-  "providers.form.apiKey.env":
-    "Der Schlüssel kommt aus der Umgebung. Ein hier eingegebener wird stattdessen verwendet.",
+  "providers.form.apiKey.launch":
+    "Der Schlüssel kommt aus der Konfiguration von Flame. Ein hier eingegebener wird stattdessen verwendet.",
   "providers.form.apiKey.missing": "Gib einen API-Schlüssel ein.",
   "providers.form.apiKey.retargeted":
     "Die Basis-URL hat sich geändert. Gib den API-Schlüssel erneut ein.",

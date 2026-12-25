@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	json "encoding/json/v2"
 	"time"
@@ -12,8 +13,17 @@ import (
 
 const previewLifetime = 5 * time.Minute
 
-// Only the caller and method that reviewed this input may submit it. The
-// preparation is immutable, but its preconditions must be checked again.
+// preview binds what was reviewed to its caller and method. Only they may submit it.
+func (key actionKey) preview(ctx context.Context, method Name, id string, expiresAt time.Time, reviewed ...string) protocol.Preview {
+	facts := append([]string{id, expiresAt.Format(time.RFC3339Nano)}, reviewed...)
+	return protocol.Preview{ID: id, ExpiresAt: expiresAt, Condition: key.condition(ctx, method, facts...)}
+}
+
+func samePreview(issued, given protocol.Preview) bool {
+	return issued.ExpiresAt.Equal(given.ExpiresAt) && hmac.Equal([]byte(issued.Condition), []byte(given.Condition))
+}
+
+// The stored preparation is immutable, but its preconditions must be checked again.
 func (s *Handler) issuePreview(ctx context.Context, method Name, source *protocol.SessionKey, value any) (protocol.Preview, error) {
 	data, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
@@ -27,8 +37,7 @@ func (s *Handler) issuePreview(ctx context.Context, method Name, source *protoco
 	if err := s.content.PublishContent(ctx, operation.ContentOwner(ctx), stored, now); err != nil {
 		return protocol.Preview{}, err
 	}
-	signed := s.views.allow(ctx, method, stored.Ref, stored.SHA256, stored.ExpiresAt.Format(time.RFC3339Nano))
-	return protocol.Preview{ID: stored.Ref, ExpiresAt: stored.ExpiresAt, Condition: signed.Condition.Token}, nil
+	return s.views.preview(ctx, method, stored.Ref, stored.ExpiresAt, stored.SHA256), nil
 }
 
 func (s *Handler) inspectPreview(ctx context.Context, method Name, in protocol.Preview, value any) error {
@@ -40,7 +49,7 @@ func (s *Handler) inspectPreview(ctx context.Context, method Name, in protocol.P
 	if err != nil {
 		return err
 	}
-	if !ok || stored.Purpose != "private."+string(method) || !stored.ExpiresAt.Equal(in.ExpiresAt) || !matchesCondition(s.views.allow(ctx, method, in.ID, stored.SHA256, stored.ExpiresAt.Format(time.RFC3339Nano)), in.Condition) {
+	if !ok || stored.Purpose != "private."+string(method) || !samePreview(s.views.preview(ctx, method, in.ID, stored.ExpiresAt, stored.SHA256), in) {
 		return protocol.ErrPreviewChanged
 	}
 	return decodeStoredJSON(stored.Data, value)

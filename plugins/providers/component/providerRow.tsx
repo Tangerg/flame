@@ -36,9 +36,9 @@ interface ProviderProps {
   t: Translate;
 }
 
-/** What Flame keeps for a provider, and not what comes from its surroundings. */
-const isRemovable = ({ credential, credentialSource, baseUrl }: Provider) =>
-  credentialSource !== "env" && (credential.configured || Boolean(baseUrl));
+/** A connection from Flame's own configuration can only be changed there. */
+const isRemovable = ({ connectionSource }: Provider) =>
+  connectionSource === "saved" || connectionSource === "managed";
 
 export type Standing = "configured" | "available" | "unavailable";
 
@@ -181,7 +181,7 @@ export function ProviderRow({
     settings.subscribe,
     settings.getSnapshot,
   );
-  const { id, configured, credentialSource, baseUrl } = provider;
+  const { id, configured, connectionSource, baseUrl } = provider;
   const isIncomplete = !configured && standingOf(provider) === "configured";
   const test = commands.get(testOf(provider));
   const outcome = test ? undefined : outcomes.get(testOf(provider));
@@ -209,8 +209,11 @@ export function ProviderRow({
         title={providerDisplayName(id)}
         status={
           <>
-            {(credentialSource === "env" || credentialSource === "managed") && (
-              <RecordMeta>{t(`providers.key.${credentialSource}`)}</RecordMeta>
+            {(connectionSource === "launch" ||
+              connectionSource === "managed") && (
+              <RecordMeta>
+                {t(`providers.connection.${connectionSource}`)}
+              </RecordMeta>
             )}
             <RecordMeta>
               <span role="status">{standing()}</span>

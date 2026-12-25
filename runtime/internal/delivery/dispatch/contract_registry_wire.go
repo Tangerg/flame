@@ -36,7 +36,6 @@ func registerNotifications(s *Shapes) {
 	s.notification(NotificationSpec{Name: NotificationSessionReset, ParamsType: typeOf[protocol.SessionReset]()})
 	s.notification(NotificationSpec{Name: NotificationShellData, ParamsType: typeOf[protocol.ShellData]()})
 	s.notification(NotificationSpec{Name: NotificationShellExit, ParamsType: typeOf[protocol.ShellExit]()})
-	s.notification(NotificationSpec{Name: NotificationShellGap, ParamsType: typeOf[protocol.ShellGap]()})
 	s.notification(NotificationSpec{Name: NotificationPluginChunk, ParamsType: typeOf[protocol.PluginChunk]()})
 	s.notification(NotificationSpec{Name: NotificationPluginResult, ParamsType: typeOf[protocol.PluginReply]()})
 	s.notification(NotificationSpec{Name: NotificationCatalogInvalidate, ParamsType: typeOf[protocol.Invalidation]()})
@@ -47,19 +46,19 @@ func typeOf[T any]() reflect.Type { return reflect.TypeFor[T]() }
 
 func registerObjectConstraints(s *Shapes) {
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.CommandDecision](), Rules: []ConditionalRule{
-		{When: whenEquals("state", string(protocol.DecisionDone)), Required: []string{"value"}, Forbidden: []string{"failure", "retryAfterMs"}},
-		{When: whenEquals("state", string(protocol.DecisionFailed)), Required: []string{"failure"}, Forbidden: []string{"value", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.DecisionDone)), Required: []string{"value"}, Forbidden: []string{"failure"}},
+		{When: whenEquals("state", string(protocol.DecisionFailed)), Required: []string{"failure"}, Forbidden: []string{"value"}},
 		{When: whenEquals("state", string(protocol.DecisionPending)), Forbidden: []string{"value", "failure"}},
-		{When: whenEquals("state", string(protocol.DecisionRetired)), Forbidden: []string{"value", "failure", "retryAfterMs"}},
-		{When: whenEquals("state", string(protocol.DecisionUnconfirmed)), Required: []string{"failure"}, Forbidden: []string{"value", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.DecisionRetired)), Forbidden: []string{"value", "failure"}},
+		{When: whenEquals("state", string(protocol.DecisionUnconfirmed)), Required: []string{"failure"}, Forbidden: []string{"value"}},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.CommandLookup](), Rules: []ConditionalRule{
-		{When: whenEquals("state", string(protocol.LookupAbsent)), Forbidden: []string{"receipt", "decision", "rejection", "body", "outcome", "retirement", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.LookupAbsent)), Forbidden: []string{"receipt", "decision", "rejection", "body", "outcome", "retirement"}},
 		{When: whenEquals("state", string(protocol.LookupProcessing)), Forbidden: []string{"receipt", "decision", "rejection", "body", "outcome", "retirement"}},
-		{When: whenEquals("state", string(protocol.LookupRejected)), Required: []string{"receipt", "rejection"}, Forbidden: []string{"decision", "body", "outcome", "retirement", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.LookupRejected)), Required: []string{"receipt", "rejection"}, Forbidden: []string{"decision", "body", "outcome", "retirement"}},
 		{When: whenEquals("state", string(protocol.LookupAccepted)), Required: []string{"receipt", "outcome", "body"}, Forbidden: []string{"rejection", "retirement"}},
-		{When: whenEquals("state", string(protocol.LookupRetired)), Required: []string{"retirement", "body"}, Forbidden: []string{"rejection", "decision", "retryAfterMs"}},
-		{When: whenEquals("state", string(protocol.LookupExpired)), Forbidden: []string{"decision", "rejection", "body", "outcome", "retirement", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.LookupRetired)), Required: []string{"retirement", "body"}, Forbidden: []string{"rejection", "decision"}},
+		{When: whenEquals("state", string(protocol.LookupExpired)), Forbidden: []string{"decision", "rejection", "body", "outcome", "retirement"}},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.FailureData](), Rules: []ConditionalRule{
 		{When: whenEquals("recovery", string(protocol.RecoverWait)), Required: []string{"retryAfterMs"}},
@@ -161,12 +160,11 @@ func registerShellConstraints(s *Shapes) {
 	nonEmpty[protocol.ReleaseShellRequest](s, "version")
 	nonEmpty[protocol.ListShellsRequest](s, "sessionId")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Shell](), Constraints: []FieldConstraint{
-		{Field: "id", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, {Field: "sessionId", Kind: ConstraintNonEmpty}, {Field: "runId", Kind: ConstraintNonEmpty}, {Field: "itemId", Kind: ConstraintNonEmpty}, wideField("first"), wideField("next"),
+		{Field: "id", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, {Field: "sessionId", Kind: ConstraintNonEmpty}, {Field: "runId", Kind: ConstraintNonEmpty}, {Field: "itemId", Kind: ConstraintNonEmpty}, wideField("next"),
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ShellStart](), Constraints: []FieldConstraint{wideField("from")}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ShellData](), Constraints: []FieldConstraint{wideField("offset"), wideField("next"), {Field: "shellId", Kind: ConstraintNonEmpty}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ShellExit](), Constraints: []FieldConstraint{wideField("next"), {Field: "shellId", Kind: ConstraintNonEmpty}}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ShellGap](), Constraints: []FieldConstraint{wideField("requested"), wideField("first"), wideField("next")}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.WatchShellRequest](), Constraints: []FieldConstraint{wideField("offset")}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ShellExit](), Rules: []ConditionalRule{
 		{AllowedValues: []AllowedValueSet{{Field: "state", Values: []string{string(protocol.ShellExited), string(protocol.ShellLost)}}}},

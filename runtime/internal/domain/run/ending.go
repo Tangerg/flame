@@ -18,7 +18,7 @@ type Canceled struct{ Detail string }
 
 type Failed struct{ Failure Failure }
 
-type TimedOut struct{ Detail string }
+type TimedOut struct{}
 
 type Lost struct{ Loss Loss }
 
@@ -34,7 +34,7 @@ func (c Canceled) validate() error { return validateEndingDetail(c.Detail) }
 
 func (f Failed) validate() error { return f.Failure.Validate() }
 
-func (t TimedOut) validate() error { return validateEndingDetail(t.Detail) }
+func (TimedOut) validate() error { return nil }
 
 func (l Lost) validate() error { return l.Loss.Validate() }
 

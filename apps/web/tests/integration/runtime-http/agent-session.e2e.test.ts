@@ -71,7 +71,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       expect(terminal.outcome).toMatchObject({ kind: "failed" });
       const run = runKey(started);
       expect(await fixture.client.runs.get(run)).toMatchObject({ steps: 0, localCallsUsed: 0 });
-      expect((await fixture.client.sessions.get(sessionId)).current.start.allowed).toBe(true);
+      expect((await fixture.client.sessions.get(sessionId)).current.start.condition).toBeTruthy();
       await fixture.killRuntimeProcess();
       await fixture.startRuntimeProcess();
       const calls = await fixture.client.invocations.list(run).autoPagingToArray();
@@ -80,7 +80,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         .attempts({ callId: calls[0]!.id })
         .autoPagingToArray();
       expect(attempts).toEqual([]);
-      expect((await fixture.client.sessions.get(sessionId)).current.start.allowed).toBe(true);
+      expect((await fixture.client.sessions.get(sessionId)).current.start.condition).toBeTruthy();
     } finally {
       await fixture.client.providers.update({
         ...(await providerTarget(fixture.client, provider)),
@@ -162,7 +162,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
 
     expect((await client.sessions.get(sessionId)).current).toMatchObject({
       unresolved: [],
-      start: { allowed: true },
+      start: { condition: expect.any(String) },
     });
     const next = await client.runs.start({ target: await fixture.startTarget(sessionId), input });
     expect((await awaitRun(client, next)).outcome).toMatchObject({ kind: "completed" });
@@ -859,7 +859,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       const details = await client.runs.get(runKey(started));
       await client.runs.cancel({
         ...runKey(started),
-        condition: details.run.actions.cancel.condition!.token,
+        condition: details.run.actions.cancel.condition!,
       });
       await awaitRun(client, started);
       const evidence = await client.commands.get({ key: steer.idempotencyKey });
@@ -1351,10 +1351,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         kind: "question",
         state: "settled",
         body: {
-          type: "prompt",
-          decisions: [
-            { requestId: question.id, decision: "answer", values: [{ text: "Original answer" }] },
-          ],
+          type: "question",
+          resolution: { decision: "answer", values: [{ text: "Original answer" }] },
         },
       });
       await expect(client.requests.list({ sessionId })).resolves.toMatchObject({ items: [] });

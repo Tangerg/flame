@@ -33,7 +33,6 @@ type PartialReason string
 const (
 	PartialBudget  PartialReason = "budget"
 	PartialSkipped PartialReason = "skipped"
-	PartialChanged PartialReason = "changed"
 )
 
 type ListFilesRequest struct {
@@ -82,7 +81,6 @@ type FileEntry struct {
 	Bytes      string    `json:"bytes,omitempty"`
 	ModifiedAt time.Time `json:"modifiedAt,omitzero"`
 	Ignored    bool      `json:"ignored"`
-	MediaType  string    `json:"mediaType,omitempty"`
 }
 
 type Files struct {

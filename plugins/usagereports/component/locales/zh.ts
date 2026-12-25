@@ -34,7 +34,6 @@ export const zh: Record<string, string> = {
   "fact.tokens.outputTokens": "输出 token",
   "accounting.title": "核算明细",
   "fact.estimatedCost": "预计费用",
-  "fact.billedCost": "实际费用",
   "column.day": "日期（{{zone}}）",
   "column.cost": "费用",
   "fact.attempts": "模型尝试",

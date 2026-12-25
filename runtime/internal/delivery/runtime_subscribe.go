@@ -148,7 +148,7 @@ func (s *Handler) checkCatalogSource(ctx context.Context, source protocol.Source
 		return protocol.ErrTopicInvalid
 	}
 	err = s.plugins.CheckActive(ctx, parsed)
-	if errors.Is(err, plugin.ErrNotFound) || errors.Is(err, plugin.ErrStale) || errors.Is(err, plugin.ErrDisabled) {
+	if errors.Is(err, plugin.ErrNotFound) || errors.Is(err, plugin.ErrStale) || errors.Is(err, plugin.ErrUnavailable) {
 		return protocol.ErrTopicInvalid
 	}
 	return err

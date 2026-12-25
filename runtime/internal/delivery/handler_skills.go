@@ -20,13 +20,11 @@ func (s *Handler) skillRoot(ctx context.Context, id string, unavailable error) (
 	return location.Path(), nil
 }
 
-func skillReadError(err, unavailable error) error {
-	switch {
-	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrCommandUnconfirmed), errors.Is(err, skills.ErrNotFound), errors.Is(err, workspace.ErrSkillUnavailable):
-		return unavailable
-	default:
-		return err
+func skillReadError(err, outside error) error {
+	if errors.Is(err, plugin.ErrStale) || errors.Is(err, skills.ErrNotFound) || errors.Is(err, workspace.ErrSkillUnavailable) {
+		return protocol.ErrSourceChanged
 	}
+	return providerFailure(workspaceTargetError(err, outside), protocol.ErrPluginRefused)
 }
 
 func (s *Handler) ListDiscoveredSkills(ctx context.Context, in protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
@@ -36,7 +34,7 @@ func (s *Handler) ListDiscoveredSkills(ctx context.Context, in protocol.Discover
 	}
 	found, err := s.workspaceSkills.List(ctx, path)
 	if err != nil {
-		return nil, skillReadError(workspaceTargetError(err, protocol.ErrWorkspaceUnavailable), protocol.ErrWorkflowUnavailable)
+		return nil, skillReadError(err, protocol.ErrWorkspaceUnavailable)
 	}
 	diagnostics := make([]protocol.SkillIssue, 0, len(found.Diagnostics))
 	for _, d := range found.Diagnostics {
@@ -64,7 +62,7 @@ func (s *Handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetai
 	}
 	found, err := s.workspaceSkills.List(ctx, path)
 	if err != nil {
-		return nil, skillReadError(workspaceTargetError(err, protocol.ErrPathForbidden), protocol.ErrSourceChanged)
+		return nil, skillReadError(err, protocol.ErrPathForbidden)
 	}
 	for _, summary := range found.Skills {
 		item, err := presentSkillSummary(summary)
@@ -79,7 +77,7 @@ func (s *Handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetai
 		}
 		detail, err := s.workspaceSkills.Get(ctx, path, summary.Name)
 		if err != nil {
-			return nil, skillReadError(workspaceTargetError(err, protocol.ErrPathForbidden), protocol.ErrSourceChanged)
+			return nil, skillReadError(err, protocol.ErrPathForbidden)
 		}
 		if detail.SkillSummary != summary {
 			return nil, protocol.ErrSourceChanged
@@ -115,7 +113,7 @@ func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillP
 	}
 	reviews, err := s.workspaceSkills.Reviews(ctx, path, skill.ReviewStatus(in.Status))
 	if err != nil {
-		return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
+		return nil, skillReadError(err, protocol.ErrNotFound)
 	}
 	out := make([]protocol.SkillProposal, 0, len(reviews))
 	for _, review := range reviews {

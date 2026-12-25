@@ -1,6 +1,5 @@
 import type { ComponentProps } from "react";
 import type { AgentActivityDisclosure } from "@/ui/agent/index";
-import type { ReasoningBlock } from "@/features/chat/message/ui/cards/ReasoningBlock";
 import type { ComposerImageAttachment } from "@/features/composer/public/attachments";
 import type { DotTone } from "@/lib/tone";
 import type { AlertProps } from "@flame/ui";
@@ -103,16 +102,6 @@ export const referenceVariants = [
   { id: "short", title: messages.variants.short, long: false },
   { id: "long", title: messages.variants.long, long: true },
 ] as const satisfies readonly (LabVariant & { long: boolean })[];
-
-export const reasoningVariants = [
-  { id: "running", title: messages.variants.running, status: "running", short: false },
-  { id: "complete", title: messages.variants.complete, status: "complete", short: false },
-  { id: "incomplete", title: messages.variants.incomplete, status: "incomplete", short: false },
-  { id: "short", title: messages.variants.short, status: "complete", short: true },
-] as const satisfies readonly (LabVariant & {
-  status: ComponentProps<typeof ReasoningBlock>["status"];
-  short: boolean;
-})[];
 
 export const composerVariants = [
   {

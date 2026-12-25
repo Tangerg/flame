@@ -64,7 +64,6 @@ type SealRealmRequest struct {
 
 type RealmClosure struct {
 	RealmID     PluginBrowserRealmID `json:"realmId"`
-	Sealed      bool                 `json:"sealed"`
 	Outstanding int                  `json:"outstanding"`
 }
 

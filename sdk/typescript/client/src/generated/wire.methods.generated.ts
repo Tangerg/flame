@@ -112,6 +112,7 @@ import type {
   MCPServer,
   MCPServerDraft,
   MCPServerTarget,
+  MCPStatus,
   Maintenance,
   ManagedSkill,
   OpenRealmRequest,
@@ -1934,7 +1935,7 @@ export interface WireShapes {
   "mcp.create": { params: MCPServerDraft; result: MCPServer };
   "mcp.update": { params: UpdateMCPServerRequest; result: MCPServer };
   "mcp.delete": { params: MCPServerTarget; result: Removed };
-  "mcp.test": { params: TestMCPServerRequest; result: Probe };
+  "mcp.test": { params: TestMCPServerRequest; result: MCPStatus };
   "mcp.reconnect": { params: MCPServerTarget; result: MCPServer };
   "mcp.tools": { params: ListMCPToolsRequest; result: PageOfMCPTool };
   "mcp.exposure": { params: ListMCPExposureRequest; result: PageOfMCPExposure };

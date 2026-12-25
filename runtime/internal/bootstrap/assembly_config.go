@@ -56,11 +56,11 @@ type assemblyConfig struct {
 
 	sandboxDir string
 
-	environmentCredential provider.EnvironmentCredential
-
 	approvalMode approval.Mode
 
 	defaultSelection flamemodel.Selection
+	connections      map[string]provider.Connection
+	utilityModel     flamemodel.Selection
 
 	checkpointDir string
 

@@ -82,7 +82,7 @@ func (r ResolvedChat) InputTokenCounter() (InputTokenCounter, bool) {
 }
 
 type credentialLookup interface {
-	Get(ctx context.Context, id string) (provider.Provider, bool, error)
+	Get(ctx context.Context, id string) (provider.Provider, error)
 }
 
 type ChatResolver struct {
@@ -125,20 +125,9 @@ func resolveConnection(ctx context.Context, providers credentialLookup, selectio
 	if err := selection.ValidateExact(); err != nil {
 		return provider.Provider{}, fmt.Errorf("model: selection: %w", err)
 	}
-	providerID := selection.Provider()
-	entry, ok, err := providers.Get(ctx, providerID)
+	entry, err := providers.Get(ctx, selection.Provider())
 	if err != nil {
 		return provider.Provider{}, err
-	}
-	if !ok {
-		entry, err = provider.New(providerID)
-		if err != nil {
-			return provider.Provider{}, err
-		}
-	}
-
-	if entry.ID() != providerID {
-		return provider.Provider{}, errors.New("model: provider registry identity mismatch")
 	}
 	if !entry.Enabled() {
 		return provider.Provider{}, modelapp.ErrProviderDisabled

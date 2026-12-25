@@ -134,7 +134,7 @@ func TestTerminalLiveSearchOpensTheDisplayedQuestion(t *testing.T) {
 	host.Shows(t, "Describe intent")
 	host.Type(" ")
 	host.Press(input.Enter)
-	host.Shows(t, "one non-empty text value is required")
+	host.Shows(t, "the written answer is blank")
 	host.Press(input.Backspace)
 	host.Type("Review the proposal")
 	host.Press(input.Enter)

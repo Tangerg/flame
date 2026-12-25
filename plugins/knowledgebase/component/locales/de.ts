@@ -260,6 +260,7 @@ export const de = {
   inboxGap: "PDF-Seite {{page}} ist unlesbar",
   inboxWaiting: "Wartet auf Eingabe",
   inboxApproval: "Genehmigung angefordert · {{tool}}",
+  inboxPlanReview: "Plan zur Prüfung",
   inboxFailed: "Lauf fehlgeschlagen",
   inboxTimedOut: "Zeitlimit des Laufs erreicht",
   inboxLost: "Laufergebnis verloren",

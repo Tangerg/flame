@@ -62,7 +62,7 @@ func (s *Handler) ListShells(ctx context.Context, in protocol.ListShellsRequest)
 }
 
 func presentShell(shell session.Shell) protocol.Shell {
-	out := protocol.Shell{ID: shell.ID, Version: shell.Version, SessionID: shell.SessionID, RunID: shell.RunID, ItemID: shell.ItemID, Title: shell.Title, State: protocol.ShellRunning, First: "0", Next: strconv.FormatInt(shell.Next, 10)}
+	out := protocol.Shell{ID: shell.ID, Version: shell.Version, SessionID: shell.SessionID, RunID: shell.RunID, ItemID: shell.ItemID, Title: shell.Title, State: protocol.ShellRunning, Next: strconv.FormatInt(shell.Next, 10)}
 	if shell.Stopping {
 		out.State = protocol.ShellStopping
 	}
@@ -107,7 +107,7 @@ func (s *Handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 	return ack, func(yield func(protocol.ShellEvent, error) bool) {
 		current, page, changed := initial, first, ready
 		for firstPage := true; ctx.Err() == nil; firstPage = false {
-			data := protocol.ShellData{ShellID: page.ShellID, Offset: strconv.FormatInt(page.Offset, 10), Next: strconv.FormatInt(page.NextOffset, 10), Channel: protocol.ShellCombined, Bytes: []byte(page.Text), HasMore: page.HasMore}
+			data := protocol.ShellData{ShellID: page.ShellID, Offset: strconv.FormatInt(page.Offset, 10), Next: strconv.FormatInt(page.NextOffset, 10), Bytes: []byte(page.Text), HasMore: page.HasMore}
 			if (firstPage || len(data.Bytes) > 0) && !yield(protocol.ShellEvent{Data: &data}, nil) {
 				return
 			}

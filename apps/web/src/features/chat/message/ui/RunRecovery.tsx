@@ -4,7 +4,7 @@ import { Button, formatDuration, vocab } from "@flame/ui";
 import { useAgent } from "@/features/agent/public/agent";
 import { type TerminalRun } from "@/features/agent/public/conversation";
 import { useAgentInputAvailability, useSubmitChatInput } from "@/features/agent/public/input";
-import { isAgentRunFailure, runFailureProblem } from "@/features/agent/public/run";
+import { isAgentRunFailure } from "@/features/agent/public/run";
 import { resendRun } from "@/features/chat/message-actions/public/messageActions";
 import { useComposer } from "@/features/composer/public/composer";
 import { focusComposer } from "@/features/composer/public/focus";
@@ -49,12 +49,13 @@ export function RunRecovery({
   const { messages } = useNotifications();
   const { allowed, reason } = useAgentInputAvailability();
   const [sending, setSending] = useState(false);
-  const problem = isAgentRunFailure(outcome) ? runFailureProblem(outcome) : null;
+  const problem = outcome?.type === "failed" ? outcome.error : undefined;
   const left = useTimeLeft(
     problem?.retryAfterMs && finishedAt ? Date.parse(finishedAt) + problem.retryAfterMs : 0,
   );
+  if (!isAgentRunFailure(outcome)) return null;
   // The same words would stop it again, and a held Session first waits for its user.
-  if (!problem || problem.code === "agent_stuck" || reason === "effect_unresolved") return null;
+  if (problem?.code === "agent_stuck" || reason === "effect_unresolved") return null;
 
   const goOn = t(worked ? "agent.runOutcome.continue" : "agent.runOutcome.retry");
   const send = async () => {
@@ -72,7 +73,7 @@ export function RunRecovery({
 
   return (
     <>
-      {problem.code === "invalid_credentials" && (
+      {problem?.code === "invalid_credentials" && (
         <Button
           variant="outline"
           size="sm"

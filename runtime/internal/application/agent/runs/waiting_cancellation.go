@@ -9,6 +9,7 @@ import (
 	"time"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/samber/lo"
 )
@@ -218,16 +219,15 @@ func (w waitingCancellationBuilder) terminalProjection() ([]rundomain.Replacemen
 
 func (w waitingCancellationBuilder) settleWaitingItems() ([]transcript.Replacement, error) {
 	terminalItems := make([]transcript.Replacement, 0, len(w.plan.withdrawn)+len(w.plan.canceledTools))
-	failure := AbandonedToolCall(w.ending())
 	for _, item := range w.plan.withdrawn {
-		change, err := item.Withdraw(transcript.ResolutionOwnerCancel, w.finishedAt, failure)
+		change, err := item.Withdraw(transcript.ResolutionOwnerCancel, w.finishedAt)
 		if err != nil {
 			return nil, fmt.Errorf("runs: withdraw subtree request %q: %w", item.ID(), err)
 		}
 		terminalItems = append(terminalItems, change)
 	}
 	for _, item := range w.plan.canceledTools {
-		itemReplacement, err := item.AbandonToolCall(failure, w.finishedAt)
+		itemReplacement, err := item.AbandonToolCall(tool.Failure{Kind: tool.FailureCanceled}, w.finishedAt)
 		if err != nil {
 			return nil, fmt.Errorf("runs: settle waiting Item %q: %w", item.ID(), err)
 		}

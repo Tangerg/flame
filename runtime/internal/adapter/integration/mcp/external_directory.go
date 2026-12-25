@@ -32,9 +32,6 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 	if err != nil {
 		return nil, err
 	}
-	if u == nil {
-		return nil, plugin.ErrUnavailable
-	}
 	defer func() {
 		if settle == nil {
 			err = errors.Join(err, u.lease.Close())
@@ -59,7 +56,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 	if replacement != nil {
 		input.Replacement = &wire.Settings{
 			Description: replacement.Description, Enabled: replacement.Enabled,
-			HandshakeSeconds: wire.HandshakeSeconds(replacement.HandshakeMS / 1000),
+			HandshakeMS: replacement.HandshakeMS,
 		}
 	}
 	pending, err := c.vault.PrepareDirectoryChange(ctx, mcpapp.PendingDirectoryChange{

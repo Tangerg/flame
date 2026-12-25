@@ -58,7 +58,7 @@ func (i Installation) authorizePresentation(release Release, digest framevalue.D
 		return fmt.Errorf("%w: presentation release", ErrStale)
 	}
 	if !i.Enabled() {
-		return fmt.Errorf("%w: presentation requires an enabled installation", ErrDisabled)
+		return Disabled.Require(release.Label().Title)
 	}
 	return nil
 }

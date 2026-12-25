@@ -84,7 +84,7 @@ var methodMetadata = map[string]methodMeta{
 	"mcp.create":                  {Name: "mcp.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.MCPServer](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"mcp.update":                  {Name: "mcp.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.MCPServer](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"mcp.delete":                  {Name: "mcp.delete", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Removed](), Event: nil, ResultNullable: false, ReturnsDecision: true},
-	"mcp.test":                    {Name: "mcp.test", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Probe](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"mcp.test":                    {Name: "mcp.test", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.MCPStatus](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"mcp.reconnect":               {Name: "mcp.reconnect", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.MCPServer](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"mcp.tools":                   {Name: "mcp.tools", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.MCPTool]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"mcp.exposure":                {Name: "mcp.exposure", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.MCPExposure]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
@@ -201,7 +201,6 @@ const (
 	notificationSessionReset      = "session.reset"
 	notificationShellData         = "shell.data"
 	notificationShellExit         = "shell.exit"
-	notificationShellGap          = "shell.gap"
 	notificationPluginChunk       = "plugin.chunk"
 	notificationPluginResult      = "plugin.result"
 	notificationCatalogInvalidate = "catalog.invalidate"

@@ -143,7 +143,7 @@ func (r *runs) attempt(ctx context.Context, version string) (schedule.Firing, er
 		if problem.Recovery == protocol.RecoverWait && !firing.Requested() {
 			return firing, nil
 		}
-		firing, err = firing.Refuse(&frame.Refusal{Code: problem.Code, Message: problem.Message})
+		firing, err = firing.Refuse(problem)
 	} else {
 		firing, err = firing.Start(run)
 	}

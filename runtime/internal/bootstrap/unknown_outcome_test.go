@@ -31,7 +31,7 @@ func (r *poMCPRuntime) heldBy(id string) protocol.Effect {
 	info := r.sessionInfo(id)
 	unresolved := info.Current.Unresolved
 	if len(unresolved) != 1 || !unresolved[0].AcknowledgedAt.IsZero() ||
-		info.Current.Start.Allowed || info.Current.Start.Reason != protocol.ErrEffectUnresolved.Code() {
+		info.Current.Start != (protocol.Action{Reason: protocol.ErrEffectUnresolved.Code()}) {
 		r.t.Fatalf("one unknown action should hold the session: %s", generatedJSON(r.t, info.Current))
 	}
 	return unresolved[0]
@@ -39,7 +39,7 @@ func (r *poMCPRuntime) heldBy(id string) protocol.Effect {
 
 func (r *poMCPRuntime) free(id string) {
 	r.t.Helper()
-	if current := r.sessionInfo(id).Current; len(current.Unresolved) != 0 || !current.Start.Allowed {
+	if current := r.sessionInfo(id).Current; len(current.Unresolved) != 0 || !current.Start.Allowed() {
 		r.t.Fatalf("the session is still held: %s", generatedJSON(r.t, current))
 	}
 }
@@ -83,7 +83,7 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 			}
 			call, action := run.lastCall(), f.heldBy(f.session.ID)
 			if call.State != protocol.ItemFailed || call.Body.Problem == nil || call.Body.Problem.Code != protocol.ProblemOutcomeUnknown ||
-				action.ID != call.ID || action.Title == "" {
+				action.ID != call.ID || action.Tool != *call.Body.Tool {
 				t.Fatalf("Tool call = %s, action = %s", generatedJSON(t, call), generatedJSON(t, action))
 			}
 
@@ -136,7 +136,7 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 			if told == nil || !told.IsError {
 				t.Fatalf("the model was not told that its call failed: %+v", told)
 			}
-			if text, _ := told.Output.Text(); text != call.Body.Problem.Message {
+			if text, _ := told.Output.Text(); !strings.Contains(text, call.Body.Problem.Message) {
 				t.Fatalf("the model was told %q, the user %q", text, call.Body.Problem.Message)
 			}
 		})

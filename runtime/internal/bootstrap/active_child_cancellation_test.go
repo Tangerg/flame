@@ -58,8 +58,7 @@ func TestLaterStopOfARunningChildJoinsTheFirst(t *testing.T) {
 	reply, err = stopRun(ctx, restarted, request, stopKey(activeChildCancelKey))
 	requireStopEnded(t, reply, err, child.ID, runoutcome.Canceled, activeChildCancelReason)
 	spawning := spawningItem(t, ctx, cold, child)
-	if spawning.State != protocol.ItemCanceled || spawning.Body.Problem == nil ||
-		spawning.Body.Problem.Code != protocol.ProblemChildRunCanceled || spawning.Body.Problem.Message != request.Reason {
+	if spawning.State != protocol.ItemCanceled || spawning.Body.Problem == nil || spawning.Body.Problem.Code != protocol.ProblemChildRunCanceled {
 		t.Errorf("the original parent Tool Item did not record its child cancellation: %+v", spawning)
 	}
 }

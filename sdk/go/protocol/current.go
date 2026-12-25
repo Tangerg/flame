@@ -2,16 +2,14 @@ package protocol
 
 import "time"
 
+// Action is open, and its command repeats the condition so that it applies to the
+// state the caller saw. Or it is closed for a reason.
 type Action struct {
-	Allowed   bool       `json:"allowed"`
-	Condition *Condition `json:"condition,omitzero"`
-	Reason    string     `json:"reason,omitempty"`
+	Condition string `json:"condition,omitempty"`
+	Reason    string `json:"reason,omitempty"`
 }
 
-type Condition struct {
-	Token     string    `json:"token"`
-	ExpiresAt time.Time `json:"expiresAt,omitzero"`
-}
+func (a Action) Allowed() bool { return a.Condition != "" }
 
 type Current struct {
 	Active      *Run          `json:"active,omitzero"`
@@ -88,7 +86,8 @@ type Maintenance struct {
 // which holds the reason and everything else that is known about the action.
 type Effect struct {
 	ID             string    `json:"id"`
-	Title          string    `json:"title"`
+	Tool           ToolID    `json:"tool"`
+	Title          string    `json:"title,omitempty"`
 	Target         string    `json:"target"`
 	AcknowledgedAt time.Time `json:"acknowledgedAt,omitzero"`
 }

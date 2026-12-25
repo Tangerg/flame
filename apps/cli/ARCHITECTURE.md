@@ -156,8 +156,9 @@ original and cannot authorize a changed request under that key.
   hidden view can receive new output without keeping a second transcript.
   While output is visible, new log deliveries replace the body of the same
   Oolong block. This preserves its scroll position even when multiple
-  deliveries arrive before the next frame. Only streaming reasoning and
-  tool output default to a short tail. Replies start expanded.
+  deliveries arrive before the next frame. Only the streaming replies of
+  subagents and tool output default to a short tail. Other replies start
+  expanded.
   The active status and live link use the same transcript entry. Runtime
   snapshots supply the active duration and take precedence during recovery
   and cancellation.

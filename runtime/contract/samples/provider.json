@@ -7,7 +7,7 @@
   "credential": {
     "configured": true
   },
-  "credentialSource": "stored",
+  "connectionSource": "saved",
   "configured": true,
   "profile": {
     "source": {

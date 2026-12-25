@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/duration"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 
@@ -48,19 +47,6 @@ type DirectoryResult struct {
 }
 
 type LaunchGrant struct {
-	// The connector stores whole seconds. Only the remainder travels with the launch grant.
-	RemainderMS int64
-	Connection  mcpserver.Connection
-	Proposal    *DirectoryIntent
-}
-
-func (g LaunchGrant) Handshake(seconds wire.HandshakeSeconds) (duration.PositiveMilliseconds, error) {
-	if !seconds.Valid() || g.RemainderMS < 0 || g.RemainderMS >= 1000 {
-		return 0, ErrInvalidServerConfiguration
-	}
-	ms := int64(seconds)*1000 + g.RemainderMS
-	if ms <= 0 || ms > duration.MaxMilliseconds {
-		return 0, ErrInvalidServerConfiguration
-	}
-	return duration.PositiveMilliseconds(ms), nil
+	Connection mcpserver.Connection
+	Proposal   *DirectoryIntent
 }

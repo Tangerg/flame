@@ -15,6 +15,8 @@ const (
 
 type PositiveMilliseconds int64
 
+func (ms PositiveMilliseconds) Valid() bool { return ms > 0 && int64(ms) <= MaxMilliseconds }
+
 func (PositiveMilliseconds) JSONSchemaConstraints() jsonschema.Constraints {
 	return jsonschema.Constraints{Minimum: new(1.0), Maximum: new(float64(MaxMilliseconds))}
 }

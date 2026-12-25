@@ -99,10 +99,6 @@ export const de: Record<string, string> = {
   "mcp.test.needsSaved":
     "Vor dem Speichern nicht testbar: Gespeicherte Werte werden nie wieder ausgelesen. Danach verbindet sich der Server von selbst neu.",
   "mcp.connectionOk": "Verbindung OK",
-  "mcp.testOutcome.timedOut":
-    "Zeitüberschreitung beim Verbindungstest. Prüfe den Server und versuche es erneut.",
-  "mcp.testOutcome.failed":
-    "Der Server hat keine Verbindung hergestellt oder keine gültige Tool-Liste geliefert. Prüfe die Einstellungen und versuche es erneut.",
   "mcp.delete.title": "„{{server}}“ löschen?",
   "mcp.delete.body":
     "Seine Tools werden ebenfalls entfernt. Du kannst ihn später wieder hinzufügen.",
@@ -138,6 +134,8 @@ export const de: Record<string, string> = {
     "Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.",
   "mcpStatus.mcp_dial_failed":
     "Dieser Server ist nicht erreichbar — prüfe Befehl oder URL und versuche es erneut.",
+  "mcpStatus.mcp_timed_out":
+    "Dieser Server hat sich nicht rechtzeitig verbunden und seine Tools gemeldet. Prüfe den Server oder verlängere den Verbindungs-Timeout.",
   "mcpStatus.mcp_tool_discovery_failed":
     "Verbunden, aber dieser Server hat keine verwendbare Tool-Liste geliefert. Prüfe den Server und versuche es erneut.",
   "mcpStatus.mcp_configuration_failed":

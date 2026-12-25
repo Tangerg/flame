@@ -3,17 +3,18 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
-	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/scope/jsonschema"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/question"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 type ApprovalPrompt struct {
@@ -31,7 +32,7 @@ type QuestionPrompt struct {
 	Review    *plan.Review
 	ToolName  string
 	Arguments tool.Arguments
-	Fields    []transcript.QuestionField
+	Fields    []question.Field
 }
 
 type Interrupt interface {

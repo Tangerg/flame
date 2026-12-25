@@ -26,6 +26,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 func TestRuntimeClients(t *testing.T) {
@@ -227,7 +228,7 @@ func TestRuntimeClients(t *testing.T) {
 			t.Fatal(err)
 		}
 		last, err, ok := read()
-		if err != nil || !ok || last.Reset == nil || last.Reset.CanReload || last.Reset.Reason != "deleted" {
+		if err != nil || !ok || last.Reset == nil || last.Reset.Reason != protocol.ResetDeleted {
 			t.Fatalf("deleted session reset = %+v, %v", last, err)
 		}
 		if _, err, ok := read(); err != nil || ok {
@@ -582,7 +583,10 @@ func testResponseAcknowledgements(t *testing.T, host http.Handler, scope string)
 					http.Error(w, err.Error(), http.StatusBadRequest)
 					return
 				}
-				result := protocol.Responded{RootRunID: runID, Next: protocol.ResponseResuming, Resolutions: []protocol.Resolution{{ItemID: "item_question", RequestID: "req_item_question", ResolvedBy: protocol.ResolvedByOwner, Decision: "answer", At: time.Unix(10, 0).UTC(), Values: []protocol.Value{{FieldID: "f1", Text: new("yes")}}}}}
+				result := protocol.Responded{RootRunID: runID, Resolutions: []protocol.ResolvedRequest{{
+					RequestID: "req_item_question", ItemID: "item_question",
+					Resolution: protocol.Resolution{ResolvedBy: protocol.ResolvedByOwner, Decision: protocol.DecisionAnswer, At: time.Unix(10, 0).UTC(), Values: []question.Value{{Text: "yes"}}},
+				}}}
 				if !withInput {
 					result.Delivery = &protocol.Delivery{UserItemID: "item_unrequested", RootRunID: runID, Origin: protocol.DeliveryResponse, Sequence: "1", AcceptedAt: time.Unix(10, 0).UTC(), Disposition: protocol.InputPending, Observation: protocol.ObservationPending}
 				}
@@ -613,7 +617,7 @@ func testResponseAcknowledgements(t *testing.T, host http.Handler, scope string)
 			}))
 			t.Cleanup(server.Close)
 			client := remoteTestClient(t, server.URL)
-			request := protocol.RespondRunRequest{SessionKey: protocol.SessionKey{SessionID: "ses_fixture", HistoryID: "hist_fixture"}, RootRunID: runID, Condition: "fixture", Answers: []protocol.Answer{{RequestID: "req_item_question", Decision: protocol.DecisionAnswer, Values: []protocol.Value{{FieldID: "f1", Text: new("yes")}}}}}
+			request := protocol.RespondRunRequest{SessionKey: protocol.SessionKey{SessionID: "ses_fixture", HistoryID: "hist_fixture"}, RootRunID: runID, Condition: "fixture", Answers: []protocol.Answer{{RequestID: "req_item_question", Decision: protocol.DecisionAnswer, Values: []question.Value{{Text: "yes"}}}}}
 			if withInput {
 				request.Input = []protocol.InputBlock{{Kind: protocol.InputText, Text: "additional input"}}
 			}

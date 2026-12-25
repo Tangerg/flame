@@ -45,10 +45,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     const role = "flame.skills.v1";
     const catalog = await plugins.catalog({ catalogId: "distribution" }).autoPagingToArray();
     const entry = catalog.find((candidate) => candidate.name === first.selected.name);
-    if (!entry?.trusted) throw new Error("Missing trusted skill release");
+    if (!entry) throw new Error("the catalog has no skill release");
     const canPropose = async () =>
       (await fixture.client.tools.list({ workspaceId }).autoPagingToArray()).some(
-        (tool) => tool.name === "propose_skill" && tool.available,
+        (tool) => tool.name === "propose_skill",
       );
     expect(await canPropose()).toBe(true);
     await plugins.setEnabled({ ...installationTarget(first), enabled: false });

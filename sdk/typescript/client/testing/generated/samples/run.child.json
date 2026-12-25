@@ -19,15 +19,12 @@
   "recovering": false,
   "actions": {
     "cancel": {
-      "allowed": false,
       "reason": "run_finished"
     },
     "steer": {
-      "allowed": false,
       "reason": "run_finished"
     },
     "respond": {
-      "allowed": false,
       "reason": "run_finished"
     }
   }

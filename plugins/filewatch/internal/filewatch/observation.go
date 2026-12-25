@@ -1,6 +1,7 @@
 package filewatch
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -11,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -38,12 +38,22 @@ type Destination struct {
 	RunID     identity.RunID     `json:"runId"`
 }
 
+// Refusal is why no Run started. Runtime reported it, or the target Session is
+// not where the rule expects it.
+type Refusal struct {
+	Code string `json:"code"`
+	// What the code alone does not say.
+	Message string `json:"message,omitempty"`
+}
+
+func (r *Refusal) Error() string { return cmp.Or(r.Message, r.Code) }
+
 // Event is a capture and what became of it. While its Run still has to start,
 // it has neither a destination nor a refusal.
 type Event struct {
-	Capture     Capture        `json:"capture"`
-	Destination *Destination   `json:"destination,omitzero"`
-	Refusal     *frame.Refusal `json:"refusal,omitzero"`
+	Capture     Capture      `json:"capture"`
+	Destination *Destination `json:"destination,omitzero"`
+	Refusal     *Refusal     `json:"refusal,omitzero"`
 }
 
 // Observation ends once, with the Run that Runtime started for it or with the
@@ -61,10 +71,8 @@ func NewObservation(event Event) (Observation, error) {
 	if event.Destination != nil && (event.Refusal != nil || !event.Capture.startsIn(*event.Destination)) {
 		return Observation{}, ErrInvalid
 	}
-	if event.Refusal != nil {
-		if err := event.Refusal.Validate(); err != nil {
-			return Observation{}, ErrInvalid.Wrap(err)
-		}
+	if event.Refusal != nil && event.Refusal.Code == "" {
+		return Observation{}, ErrInvalid
 	}
 	event.Capture.Trigger = trigger.Draft()
 	event.Capture.Paths = slices.Clone(event.Capture.Paths)
@@ -114,7 +122,7 @@ func (o Observation) Start(destination Destination) (Observation, error) {
 	return o.end(Event{Capture: o.event.Capture, Destination: &destination})
 }
 
-func (o Observation) Refuse(refusal *frame.Refusal) (Observation, error) {
+func (o Observation) Refuse(refusal *Refusal) (Observation, error) {
 	return o.end(Event{Capture: o.event.Capture, Refusal: refusal})
 }
 
@@ -141,14 +149,14 @@ func (o Observation) Input() (string, error) {
 }
 
 type Header struct {
-	ID          string         `json:"id"`
-	Revision    int64          `json:"revision"`
-	Kind        Kind           `json:"kind"`
-	ObservedAt  time.Time      `json:"observedAt"`
-	FirstPath   string         `json:"firstPath"`
-	PathCount   int            `json:"pathCount"`
-	Destination *Destination   `json:"destination,omitzero"`
-	Refusal     *frame.Refusal `json:"refusal,omitzero"`
+	ID          string       `json:"id"`
+	Revision    int64        `json:"revision"`
+	Kind        Kind         `json:"kind"`
+	ObservedAt  time.Time    `json:"observedAt"`
+	FirstPath   string       `json:"firstPath"`
+	PathCount   int          `json:"pathCount"`
+	Destination *Destination `json:"destination,omitzero"`
+	Refusal     *Refusal     `json:"refusal,omitzero"`
 }
 
 func (o Observation) Header() Header {

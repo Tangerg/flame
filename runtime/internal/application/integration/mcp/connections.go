@@ -76,22 +76,12 @@ func (c *Coordinator) connectionTarget(ctx context.Context, input DirectoryTarge
 	return srv, nil
 }
 
-type connectionOutcome uint8
-
-const (
-	connectionSucceeded connectionOutcome = iota + 1
-	connectionFailed
-	connectionCanceled
-	connectionDenied
-	connectionExpired
-)
-
 func (c *Coordinator) dispatchConnection(
 	ctx context.Context,
 	name mcpserver.ID,
 	begin func(context.Context) (Attempt, error),
 	start <-chan struct{},
-	completed func(connectionOutcome),
+	completed func(error),
 ) error {
 	ownerCtx, releaseOwner, ok := c.tasks.Attach(ctx)
 	if !ok {
@@ -105,29 +95,16 @@ func (c *Coordinator) dispatchConnection(
 	if !c.tasks.StartLinked(ownerCtx, func(ctx context.Context) {
 		defer releaseOwner()
 		defer attempt.Close()
-		outcome := connectionCanceled
+		end := context.Canceled
 		if completed != nil {
-			defer func() { completed(outcome) }()
+			defer func() { completed(end) }()
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-start:
 		}
-		err := attempt.Run()
-		switch {
-		case err == nil:
-			outcome = connectionSucceeded
-		case errors.Is(err, ErrAuthorizationDenied):
-			outcome = connectionDenied
-		case errors.Is(err, context.DeadlineExceeded):
-			outcome = connectionExpired
-		case errors.Is(err, context.Canceled), errors.Is(err, mcpserver.ErrOAuthSessionSuperseded):
-			outcome = connectionCanceled
-		default:
-			outcome = connectionFailed
-			slog.ErrorContext(ctx, "mcp: connection operation failed", telemetry.MCPServer(name.String()), telemetry.Error(err))
-		}
+		end = attempt.Run()
 		c.invalidations.Notify(invalidation.ForMCP(name))
 	}) {
 		attempt.Close()

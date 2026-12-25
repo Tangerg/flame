@@ -22,10 +22,8 @@ import (
 )
 
 var (
-	errClosed        = fmt.Errorf("%w: the backends of this Runtime are closed", plugin.ErrUnavailable)
-	errNotEnabled    = fmt.Errorf("%w: the backend is not enabled", plugin.ErrUnavailable)
-	errInstanceEnded = fmt.Errorf("%w: the process of the backend ended", plugin.ErrUnavailable)
-	errOtherRelease  = fmt.Errorf("%w: the backend runs another release", plugin.ErrStale)
+	errClosed       = fmt.Errorf("%w: the backends of this Runtime are closed", plugin.ErrUnavailable)
+	errOtherRelease = fmt.Errorf("%w: the backend runs another release", plugin.ErrStale)
 )
 
 type pluginCatalog interface {
@@ -141,6 +139,21 @@ func (b *Backends) Statuses() []mcpserver.ConnectionStatus {
 	return statuses
 }
 
+// Pending names a backend of one of the releases that is starting or could not
+// start. Its next use tries again, so work that waits need not.
+func (b *Backends) Pending(releases []plugin.Dependency) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, current := range b.sortedLocked() {
+		installation, _ := current.id.Origin().Installation()
+		if current.live == nil && !current.idle() &&
+			slices.ContainsFunc(releases, func(release plugin.Dependency) bool { return release.InstallationID == installation }) {
+			return plugin.NotRunning(current.attempt.title(), nil)
+		}
+	}
+	return nil
+}
+
 // Follow brings the backends into line with the installed plugins and the
 // user's choices between them. It ends every instance that would run with
 // something else now, and starts the backends that run before their first use.
@@ -177,7 +190,7 @@ func (b *Backends) followHeld(ctx context.Context) (plugins.Graphs, error) {
 		if current.idle() {
 			continue
 		}
-		if graph, enabled, err := graphs.Backend(id); err == nil && enabled && graph.Equal(current.attempt.graph) {
+		if graph, err := graphs.Backend(id); err == nil && graph.Equal(current.attempt.graph) {
 			continue
 		}
 		outdated = append(outdated, current.withdrawLocked())
@@ -193,12 +206,9 @@ func (b *Backends) followHeld(ctx context.Context) (plugins.Graphs, error) {
 // joinHeld returns the running instance of an enabled backend or the attempt
 // that starts one.
 func (b *Backends) joinHeld(graphs plugins.Graphs, id mcpserver.ID) (*instance, *attempt, error) {
-	graph, enabled, err := graphs.Backend(id)
+	graph, err := graphs.Backend(id)
 	if err != nil {
 		return nil, nil, err
-	}
-	if !enabled {
-		return nil, nil, errNotEnabled
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -225,12 +235,9 @@ func (b *Backends) BeginReconnect(ctx context.Context, target mcpserver.Server) 
 	if err != nil {
 		return nil, err
 	}
-	graph, enabled, err := graphs.Backend(target.ID())
+	graph, err := graphs.Backend(target.ID())
 	if err != nil {
 		return nil, err
-	}
-	if !enabled {
-		return nil, errNotEnabled
 	}
 	b.mu.Lock()
 	if b.closed {
@@ -263,9 +270,7 @@ func (b *Backends) await(ctx context.Context, id mcpserver.ID) (*instance, error
 			return joined.live, nil
 		}
 		if !errors.Is(joined.err, errReplaced) {
-			// Why a process did not start says nothing about the release that the
-			// caller wants, whatever the cause wraps.
-			return nil, fmt.Errorf("%w: %v", plugin.ErrUnavailable, joined.err)
+			return nil, plugin.NotRunning(joined.title(), joined.err)
 		}
 	}
 }

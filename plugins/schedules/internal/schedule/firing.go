@@ -7,9 +7,9 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/samber/lo"
 
-	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -42,7 +42,7 @@ type FiringSnapshot struct {
 	FiredAt time.Time
 	Capture *Capture
 	Run     *RunReference
-	Refusal *frame.Refusal
+	Refusal *protocol.FailureData
 }
 
 // Firing is one start of a schedule, either an occurrence of its recurrence or
@@ -70,7 +70,7 @@ func RestoreFiring(state FiringSnapshot) (Firing, error) {
 	case state.Run != nil:
 		err = state.Run.Validate()
 	default:
-		err = state.Refusal.Validate()
+		err = protocol.ValidateWireTree(*state.Refusal)
 	}
 	if err != nil {
 		return Firing{}, err
@@ -126,7 +126,7 @@ func (f Firing) Result() (RunReference, error) {
 	case f.state.Run != nil:
 		return *f.state.Run, nil
 	case f.state.Refusal != nil:
-		return RunReference{}, f.state.Refusal
+		return RunReference{}, f.state.Refusal.Refusal()
 	default:
 		return RunReference{}, ErrPending
 	}
@@ -134,9 +134,9 @@ func (f Firing) Result() (RunReference, error) {
 
 func (f Firing) Start(run RunReference) (Firing, error) { return f.end(&run, nil) }
 
-func (f Firing) Refuse(refusal *frame.Refusal) (Firing, error) { return f.end(nil, refusal) }
+func (f Firing) Refuse(problem protocol.FailureData) (Firing, error) { return f.end(nil, &problem) }
 
-func (f Firing) end(run *RunReference, refusal *frame.Refusal) (Firing, error) {
+func (f Firing) end(run *RunReference, refusal *protocol.FailureData) (Firing, error) {
 	if f.state.Capture == nil {
 		return Firing{}, errors.New("schedule: the firing has already ended")
 	}

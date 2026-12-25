@@ -21,10 +21,6 @@
       "text"
     ]
   },
-  "options": {
-    "type": "object",
-    "additionalProperties": false
-  },
   "pricing": [
     {
       "aboveInput": "0",

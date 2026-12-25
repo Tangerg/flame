@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 )
@@ -25,23 +24,18 @@ var ErrDirectoryRevisionConflict = errors.New("mcp: server configuration changed
 
 var ErrAuthorizationAttemptNotFound = errors.New("mcp: MCP authorization attempt not found")
 
-var ErrAuthorizationOwnerUnavailable = errors.New("mcp: the connector that owns this authorization attempt is unavailable")
-
 var ErrAuthorizationUnsupported = errors.New("mcp: interactive authorization requires a user-configured Streamable HTTP server without static authorization")
 
-func (c *Coordinator) TestServer(ctx context.Context, target DirectoryTarget, draft *ServerInput) (result TestResult, err error) {
+// TestServer says what the status of the server would be if it connected now.
+func (c *Coordinator) TestServer(ctx context.Context, target DirectoryTarget, draft *ServerInput) (status mcpserver.ConnectionStatus, err error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return status, err
 	}
 	source, release, err := c.external.AdmitProbe(ctx)
 	if err != nil {
-		return "", err
+		return status, err
 	}
-	defer func() {
-		if releaseErr := release(); releaseErr != nil {
-			result, err = "", errors.Join(err, releaseErr)
-		}
-	}()
+	defer func() { err = errors.Join(err, release()) }()
 	var srv mcpserver.Server
 	if draft != nil {
 		srv, err = serverCandidate(*draft)
@@ -49,33 +43,16 @@ func (c *Coordinator) TestServer(ctx context.Context, target DirectoryTarget, dr
 	} else {
 		srv, err = c.directoryServer(ctx, target)
 		if err == nil && srv.Source != source {
-			return "", ErrDirectoryRevisionConflict
+			return status, ErrDirectoryRevisionConflict
 		}
 	}
 	if err != nil {
-		return "", err
+		return status, err
 	}
 	if err := srv.CheckSecrets(); err != nil {
-		return "", err
+		return status, err
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, min(srv.HandshakeMS.Duration(), 30*time.Second))
-	defer cancel()
-	probeErr := c.connections.Probe(probeCtx, srv)
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	switch {
-	case errors.Is(probeErr, mcpserver.ErrLaunchForbidden):
-		return "", probeErr
-	case probeErr == nil:
-		return TestSucceeded, nil
-	case errors.Is(probeErr, mcpserver.ErrAuthorizationRequired):
-		return TestAuthorizationRequired, nil
-	case errors.Is(probeErr, context.DeadlineExceeded):
-		return TestTimedOut, nil
-	default:
-		return TestFailed, nil
-	}
+	return c.connections.Probe(ctx, srv)
 }
 
 func userServer(name mcpserver.ServerName) (mcpserver.ID, error) {
@@ -99,9 +76,6 @@ func serverCandidate(input ServerInput) (mcpserver.Server, error) {
 		Description: input.Description,
 		Connection:  connection,
 		HandshakeMS: input.HandshakeMS,
-	}
-	if srv.HandshakeMS <= 0 {
-		return mcpserver.Server{}, ErrInvalidServerConfiguration
 	}
 	if err := srv.Validate(); err != nil {
 		return mcpserver.Server{}, fmt.Errorf("%w: %w", ErrInvalidServerConfiguration, err)
@@ -129,9 +103,6 @@ func applyServerPatch(current mcpserver.Server, patch ServerPatch) (mcpserver.Se
 	}
 	if patch.HandshakeMS != nil {
 		updated.HandshakeMS = *patch.HandshakeMS
-	}
-	if updated.HandshakeMS <= 0 {
-		return mcpserver.Server{}, ErrInvalidServerConfiguration
 	}
 	if err := updated.Validate(); err != nil {
 		return mcpserver.Server{}, fmt.Errorf("%w: %w", ErrInvalidServerConfiguration, err)

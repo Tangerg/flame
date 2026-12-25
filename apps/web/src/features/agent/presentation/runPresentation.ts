@@ -5,10 +5,10 @@ import {
 } from "@/features/agent/public/sessionView";
 import { approvalHeadline } from "@/features/agent/presentation/toolLabel";
 import type { PendingRunInput } from "@/features/agent/application/run/pendingInputs";
+import type { DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
 import { type Translate } from "@/lib/i18n/index";
 import { describeFailureCode } from "@/lib/rpcErrors";
 import {
-  runFailureProblem,
   terminalRunPresentationState,
   type TerminalRunPresentationState,
 } from "@/features/agent/application/view/runOutcome";
@@ -28,26 +28,39 @@ export function agentRunStatusLabel(t: Translate, state: AgentRunPresentationSta
   return t(statusKeys[state]);
 }
 
-export function describeSessionProblem(
-  t: Translate,
-  error: AgentProblem,
-): { headline: string; detail: string | undefined } {
-  const named =
-    (error.lossReason ? t(`agent.loss.${error.lossReason}`) : undefined) ??
-    describeFailureCode(error.code);
-  if (!named) return { headline: error.message ?? t("runError.unknown"), detail: undefined };
-  return { headline: named, detail: error.message !== named ? error.message : undefined };
+interface Description {
+  headline: string;
+  detail?: string;
+}
+
+function describeProblem(t: Translate, { code, message }: AgentProblem): Description {
+  const named = describeFailureCode(code);
+  return named
+    ? { headline: named, detail: message }
+    : { headline: message ?? t("runError.unknown") };
 }
 
 /** Says how a Run failed. Only an error of Flame itself has more to it than that. */
-export function describeRunFailure(
+export function describeRunFailure(t: Translate, outcome: AgentRunFailureOutcome): Description {
+  switch (outcome.type) {
+    case "timedOut":
+      return { headline: t("agent.runOutcome.timedOut") };
+    case "lost":
+      return { headline: t(`agent.loss.${outcome.loss.reason}`) };
+    case "failed": {
+      const { headline, detail } = describeProblem(t, outcome.error);
+      return outcome.error.code === "internal" ? { headline, detail } : { headline };
+    }
+  }
+}
+
+export function describeSessionProblem(
   t: Translate,
-  outcome: AgentRunFailureOutcome,
-): { headline: string; detail?: string } {
-  if (outcome.type === "timedOut") return { headline: t("agent.runOutcome.timedOut") };
-  const problem = runFailureProblem(outcome);
-  const { headline, detail } = describeSessionProblem(t, problem);
-  return { headline, detail: problem.code === "internal" ? detail : undefined };
+  problem: DisplayedSessionProblem,
+): Description {
+  return problem.kind === "command"
+    ? describeProblem(t, problem.error)
+    : describeRunFailure(t, problem.outcome);
 }
 
 export function agentRunIsRunning(run: Pick<AgentRunView, "status">): boolean {
@@ -65,9 +78,18 @@ export function agentRunPresentationState(
 }
 
 function pendingRunInputSubject(t: Translate, input: PendingRunInput): string {
-  if (input.type === "question") return input.prompt || t("question.action.open");
-  const headline = approvalHeadline(t, input.tool);
-  return input.target ? `${headline} · ${input.target}` : headline;
+  switch (input.type) {
+    case "question":
+      return input.prompt;
+    case "planReview":
+      return t("plan.review.title");
+    case "unavailable":
+      return t("session.status.waiting");
+    case "approval": {
+      const headline = approvalHeadline(t, input.tool);
+      return input.target ? `${headline} · ${input.target}` : headline;
+    }
+  }
 }
 
 export function pendingRunInputTitle(t: Translate, input: PendingRunInput): string {

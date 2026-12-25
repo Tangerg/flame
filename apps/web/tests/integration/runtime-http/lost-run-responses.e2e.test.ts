@@ -150,7 +150,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
         {
           id: set.requests[0]!.itemId,
           state: "settled",
-          body: { type: "prompt", decisions: [{ decision: "answer", values: [{ text: "Yes" }] }] },
+          body: {
+            type: "question",
+            resolution: { decision: "answer", values: [{ text: "Yes" }] },
+          },
         },
       ]);
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({

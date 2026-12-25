@@ -1,4 +1,4 @@
-import type { RespondRunRequest, Resolution } from "@flame/runtime-client/wire";
+import type { RespondRunRequest } from "@flame/runtime-client/wire";
 import { run, type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import { VISUAL_NOW } from "./agentFixtureFacts";
 export function answerVisualRequests(
@@ -9,24 +9,26 @@ export function answerVisualRequests(
   const first = snapshot.requests?.[0];
   if (
     !first ||
-    first.answer.condition?.token !== submission.condition ||
+    first.answer.condition !== submission.condition ||
     snapshot.requests?.length !== submission.answers.length
   )
     throw new Error("The visual questions changed");
   for (const answer of submission.answers) {
     const request = snapshot.requests.find((r) => r.id === answer.requestId);
     const item = snapshot.items.find((i) => i.id === request?.itemId);
-    if (!request || !item || (item.body.type !== "prompt" && item.body.type !== "tool"))
+    if (
+      item?.body.type !== "question" &&
+      item?.body.type !== "planReview" &&
+      item?.body.type !== "tool"
+    )
       throw new Error("No visual item for this answer");
-    const resolution: Resolution = {
+    item.body.resolution = {
       at,
-      itemId: item.id,
-      requestId: request.id,
       resolvedBy: "owner",
       decision: answer.decision,
-      values: answer.decision === "answer" ? answer.values : undefined,
+      reason: "reason" in answer ? answer.reason : undefined,
+      values: "values" in answer ? answer.values : undefined,
     };
-    item.body.decisions = [resolution];
     if (answer.decision === "allow") continue;
     item.state = answer.decision === "deny" ? "canceled" : "settled";
     item.finishedAt = at;

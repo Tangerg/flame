@@ -105,7 +105,7 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 			case sessions.TrajectoryEndpoint:
 				observed := source.Observation
 				row.RunID, row.CallID, row.AttemptID = observed.Snapshot().RunID.String(), observed.CallerID(), pos.ID
-				row.Summary = observed.ServedModel() + " · " + string(attemptStates.mustWire(observed.State()))
+				row.Summary = observed.ServedModel() + " · " + string(modelInvocationStates.mustWire(observed.State()))
 				row.Evidence = []protocol.Ref{{Type: "Attempt", ID: pos.ID}}
 				if export {
 					value, err := s.presentAttempt(tx, observed)

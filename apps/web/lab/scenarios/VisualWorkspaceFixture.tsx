@@ -118,7 +118,6 @@ function captureTranscriptLayout(view: Window, active: Element | null) {
     frame: [
       rect.top + (parseFloat(style.scrollPaddingTop) || 0),
       rect.bottom - (parseFloat(style.scrollPaddingBottom) || 0),
-      parseFloat(style.getPropertyValue("--reading-frame-height")),
       viewport.scrollTop,
       viewport.scrollHeight,
     ],

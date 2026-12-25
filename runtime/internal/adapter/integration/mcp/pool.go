@@ -77,9 +77,9 @@ func (p *Pool) BeginAuthorize(ctx context.Context, name mcpserver.ID, grant mcpa
 	return attempt, nil
 }
 
-func (p *Pool) Probe(ctx context.Context, server mcpserver.Server) error {
+func (p *Pool) Probe(ctx context.Context, server mcpserver.Server) (mcpserver.ConnectionStatus, error) {
 	if err := p.CheckLaunch(ctx, server); err != nil {
-		return err
+		return mcpserver.ConnectionStatus{}, err
 	}
 	return p.inner.probe(ctx, server)
 }

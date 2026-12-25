@@ -108,7 +108,7 @@ func (r *poMCPRuntime) requireComponentModule(asset protocol.PluginAssetRequest)
 	}
 	seal := command()
 	closed, err := client.SealRealm(control, protocol.SealRealmRequest{RealmID: opened.Realm.ID}, seal)
-	if err != nil || !closed.Sealed {
+	if err != nil {
 		t.Fatalf("seal: %+v, %v", closed, err)
 	}
 	again, err := client.SealRealm(control, protocol.SealRealmRequest{RealmID: opened.Realm.ID}, seal)

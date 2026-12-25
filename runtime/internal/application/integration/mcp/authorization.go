@@ -36,7 +36,10 @@ type AuthorizationConflict struct{ ID AuthorizationAttemptID }
 
 func (AuthorizationConflict) Error() string { return "mcp: authorization is in progress" }
 
-var ErrAuthorizationDenied = errors.New("mcp: authorization denied")
+var (
+	ErrAuthorizationDenied  = errors.New("mcp: authorization denied")
+	ErrAuthorizationExpired = errors.New("mcp: authorization expired")
+)
 
 type AuthorizationGrant struct {
 	ID        AuthorizationAttemptID
@@ -125,8 +128,8 @@ func (c *Coordinator) launchAuthorization(write *mutationScope, settlement *Auth
 	}
 	start := make(chan struct{})
 	defer close(start)
-	err := c.dispatchConnection(write.ownerCtx, server, begin, start, func(outcome connectionOutcome) {
-		finish(authorizationAttemptStatus(outcome))
+	err := c.dispatchConnection(write.ownerCtx, server, begin, start, func(err error) {
+		finish(authorizationEnd(err))
 	})
 	if err != nil {
 		slog.ErrorContext(write.ownerCtx, "mcp: start accepted authorization", telemetry.MCPServer(server.String()), telemetry.Error(err))
@@ -149,19 +152,17 @@ func (c *Coordinator) AuthorizationAttempt(ctx context.Context, id string) (Auth
 	return attempt, err
 }
 
-func authorizationAttemptStatus(outcome connectionOutcome) AuthorizationAttemptStatus {
-	switch outcome {
-	case connectionDenied:
-		return AuthorizationAttemptDenied
-	case connectionExpired:
-		return AuthorizationAttemptExpired
-	case connectionSucceeded:
+func authorizationEnd(err error) AuthorizationAttemptStatus {
+	switch {
+	case err == nil:
 		return AuthorizationAttemptSucceeded
-	case connectionFailed:
-		return AuthorizationAttemptFailed
-	case connectionCanceled:
+	case errors.Is(err, ErrAuthorizationDenied):
+		return AuthorizationAttemptDenied
+	case errors.Is(err, ErrAuthorizationExpired):
+		return AuthorizationAttemptExpired
+	case errors.Is(err, context.Canceled), errors.Is(err, mcpserver.ErrOAuthSessionSuperseded):
 		return AuthorizationAttemptCanceled
 	default:
-		panic("mcp: unknown MCP connection outcome")
+		return AuthorizationAttemptFailed
 	}
 }

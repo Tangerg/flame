@@ -74,7 +74,7 @@ func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.Arc
 		call.ExecutionDuration = new(time.Duration(n))
 	}
 	if snap.Decision.By == transcript.ResolutionOwnerUser {
-		d := item.Body.Decisions[0]
+		d := item.Body.Resolution
 		resolved, err := approval.Resolve(approval.Decision(d.Decision), "", data.Edited, d.Reason)
 		if err != nil {
 			return err
@@ -84,7 +84,11 @@ func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.Arc
 		return errors.New("edited tool arguments lack owner approval")
 	}
 	if p := item.Body.Problem; p != nil {
-		call.Failure = &tool.Failure{Kind: tool.FailureKind(p.Code), Detail: p.Message}
+		kind, known := toolFailureKinds.domain(p.Code)
+		if !known {
+			return errors.New("unknown tool failure")
+		}
+		call.Failure = &tool.Failure{Kind: kind, Detail: p.Message}
 	}
 	if effects := item.Body.Effects; len(effects) > 0 {
 		call.AcknowledgedAt = effects[0].AcknowledgedAt

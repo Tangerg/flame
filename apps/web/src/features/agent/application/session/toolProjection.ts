@@ -213,7 +213,7 @@ export function projectToolCall(
   body: Extract<ItemBody, { type: "tool" }>,
   commandOf: (shellId: string) => string | undefined,
 ): ToolCall {
-  const { tool: source, decisions, title, problem } = body;
+  const { tool: source, title, problem } = body;
   const presentation = source.origin === "builtin" ? BUILTIN_TOOLS[source.name] : undefined;
   const result =
     body.structured !== undefined
@@ -243,12 +243,12 @@ export function projectToolCall(
     result,
     followed: typeof args.shell_id === "string" ? commandOf(args.shell_id) : undefined,
   };
-  const resolution = decisions.findLast((value) => value.resolvedBy === "owner");
+  const { resolution } = body;
   const decision = resolution?.decision;
   const approvalDecision = decision === "allow" || decision === "deny" ? decision : undefined;
   // An item exists while approval is pending. That wait is not execution time.
   const duration =
-    item.finishedAt && approvalDecision !== "deny"
+    item.finishedAt && (!resolution || decision === "allow")
       ? Date.parse(item.finishedAt) - Date.parse(resolution?.at ?? item.createdAt)
       : undefined;
   return {
@@ -275,8 +275,7 @@ export function projectToolCall(
               : item.state === "settled" && !problem
                 ? "ok"
                 : "err",
-    // Runtime repeats the code where it has nothing more to say.
-    error: problem?.message === problem?.code ? undefined : problem?.message,
+    reason: approvalDecision === "deny" ? resolution?.reason : problem?.message,
     approvalDecision,
     durationMillis: duration !== undefined && duration >= 0 ? duration : undefined,
     ...categoryFields(tool, asRecord(result)),

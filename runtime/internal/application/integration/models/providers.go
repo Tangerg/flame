@@ -21,13 +21,14 @@ import (
 )
 
 type ProviderSummary struct {
-	ID               string
-	Version          string
-	Enabled          bool
-	BaseURL          *string
-	CredentialSource provider.KeySource
-	Configured       bool
-	Profile          *ProviderProfile
+	ID         string
+	Version    string
+	Enabled    bool
+	BaseURL    *string
+	HasKey     bool
+	Source     provider.ConnectionSource
+	Configured bool
+	Profile    *ProviderProfile
 }
 
 var (
@@ -84,7 +85,7 @@ func (c *Coordinator) ListProviders(ctx context.Context, filter string) ([]Provi
 
 // Configuration survives the absence or failure of its selected adapter.
 func (c *Coordinator) provider(ctx context.Context, id string) (provider.Provider, *ProviderProfile, error) {
-	entry, found, err := c.providers.Get(ctx, id)
+	entry, err := c.providers.Get(ctx, id)
 	if err != nil {
 		return provider.Provider{}, nil, err
 	}
@@ -93,13 +94,10 @@ func (c *Coordinator) provider(ctx context.Context, id string) (provider.Provide
 		return provider.Provider{}, nil, err
 	}
 	profile, known := profiles[id]
-	if !found {
-		if !known {
-			return provider.Provider{}, nil, ErrProviderUnsupported
-		}
-		entry, err = provider.New(id)
+	if !known && !entry.Kept() {
+		return provider.Provider{}, nil, ErrProviderUnsupported
 	}
-	return entry, profile, err
+	return entry, profile, nil
 }
 
 func (c *Coordinator) activeProvider(ctx context.Context, id string) (provider.Provider, ProviderProfile, error) {
@@ -125,23 +123,20 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 		return fmt.Errorf("%w: provider %q has no changes", ErrProviderUpdateRequired, id)
 	}
 	if err := complete(ctx, func(tx context.Context) (ProviderSummary, error) {
-		previous, _, err := c.providers.Get(tx, id)
-		if err != nil {
-			return ProviderSummary{}, err
-		}
-		if version != providerSummary(id, profile, previous).Version {
-			return ProviderSummary{}, ErrProviderChanged
-		}
 		if profile != nil {
 			if err := c.catalog.CheckSource(tx, id, profile.Implementation.Source); err != nil {
 				return ProviderSummary{}, err
 			}
 		}
-		entry, err := c.providers.Update(tx, id, patch, func(entry provider.Provider) error {
-			if profile == nil {
-				return nil
+		entry, err := c.providers.Update(tx, id, func(entry provider.Provider) (provider.Provider, error) {
+			if version != providerSummary(id, profile, entry).Version {
+				return provider.Provider{}, ErrProviderChanged
 			}
-			return profile.validate(entry, patch)
+			next, err := entry.Apply(patch)
+			if err != nil || profile == nil {
+				return next, err
+			}
+			return next, profile.validate(next, patch)
 		})
 		if err != nil {
 			return ProviderSummary{}, err
@@ -161,11 +156,11 @@ func (p ProviderProfile) validate(entry provider.Provider, patch provider.Patch)
 			return err
 		}
 	}
-	endpoint, configured := entry.BaseURL()
-	if configured && p.Endpoint.Example == "" && !p.Metadata.RequiresConfiguredEndpoint() {
+	endpoint := entry.Connection().BaseURL()
+	if endpoint.Present() && p.Endpoint.Example == "" && !p.Metadata.RequiresConfiguredEndpoint() {
 		return flamemodel.ErrEndpointOverride
 	}
-	if p.Metadata.RequiresConfiguredEndpoint() && !configured && !patch.ClearsConnection() && (!patch.APIKey.Empty() || !patch.BaseURL.Empty()) {
+	if p.Metadata.RequiresConfiguredEndpoint() && !endpoint.Present() && !patch.ClearsConnection() && (!patch.APIKey.Empty() || !patch.BaseURL.Empty()) {
 		return fmt.Errorf("%w: provider %q", ErrProviderBaseURLRequired, entry.ID())
 	}
 	return p.Endpoint.ValidateOverride(endpoint.String())
@@ -290,11 +285,10 @@ func (c *Coordinator) configuredProvider(ctx context.Context, id string) (Provid
 }
 
 func providerSummary(id string, profile *ProviderProfile, entry provider.Provider) ProviderSummary {
-	endpoint, present := entry.BaseURL()
-	credential, _ := entry.Credential()
-	keySource, _ := credential.Source()
-	summary := ProviderSummary{ID: id, Profile: profile, Enabled: entry.Enabled(), CredentialSource: keySource}
-	if present {
+	connection := entry.Connection()
+	endpoint := connection.BaseURL()
+	summary := ProviderSummary{ID: id, Profile: profile, Enabled: entry.Enabled(), HasKey: connection.APIKey().Present(), Source: entry.Source()}
+	if endpoint.Present() {
 		summary.BaseURL = new(endpoint.String())
 	}
 	var source extension.ContributionSource
@@ -303,6 +297,6 @@ func providerSummary(id string, profile *ProviderProfile, entry provider.Provide
 		summary.Configured = profile.configurationSatisfied(entry)
 	}
 	// Revision rotates on credential edits. Never fingerprint a secret into a public tag.
-	summary.Version = identity.DigestStrings("provider", id, entry.Revision(), source.InstallationID, source.Release, source.Contribution, endpoint.String(), string(keySource)).String()
+	summary.Version = identity.DigestStrings("provider", id, entry.Revision(), source.InstallationID, source.Release, source.Contribution, endpoint.String(), string(summary.Source)).String()
 	return summary
 }

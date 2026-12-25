@@ -26,6 +26,13 @@ export function useOpenRequest() {
   }, [workspace, setReveal, showTranscript]);
 }
 
+const ACTIONS = {
+  approval: "composer.action.reviewApproval",
+  question: "question.action.open",
+  planReview: "plan.review.title",
+  unavailable: "session.status.waiting",
+} as const;
+
 export function usePendingRequestJump(runId?: string) {
   const t = useT();
   const request = usePendingRequest(runId);
@@ -36,7 +43,7 @@ export function usePendingRequestJump(runId?: string) {
   // Root questions already have an answer action in the composer.
   if (!childRunId && kind !== "approval") return;
   return {
-    label: t(kind === "approval" ? "composer.action.reviewApproval" : "question.action.open"),
+    label: t(ACTIONS[kind]),
     childRunId,
     open: (origin: HTMLElement) => open({ sessionId, itemId, childRunId }, origin),
   };

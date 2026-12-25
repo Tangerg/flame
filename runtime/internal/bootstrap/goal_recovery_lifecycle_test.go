@@ -244,7 +244,7 @@ func openRuntimeWithActiveGoal(t *testing.T, cfg assemblyConfig, sessionID, inca
 	producer := poMCPOpen(t, cfg)
 	poMCPActivate(producer, filepath.Join(firstPartyPackages, "goals"))
 	calls := producer.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
-	author, _, err := calls.GoalAuthor(ctx)
+	author, err := calls.GoalAuthor(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

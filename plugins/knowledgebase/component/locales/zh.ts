@@ -229,6 +229,7 @@ export const zh = {
   inboxGap: "无法读取 PDF 第 {{page}} 页",
   inboxWaiting: "等待输入",
   inboxApproval: "请求审批 · {{tool}}",
+  inboxPlanReview: "计划待审阅",
   inboxFailed: "运行失败",
   inboxTimedOut: "运行超时",
   inboxLost: "运行结果已丢失",

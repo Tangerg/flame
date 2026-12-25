@@ -28,13 +28,13 @@ function parseArgs(text: string) {
 }
 
 export function useApprovalArgsEditor(
-  { proposal, allowed, editablePaths }: ApprovalRequest["options"],
+  { proposal, editablePaths }: ApprovalRequest["options"],
   clearFailure?: () => void,
 ) {
   const [draft, setDraft] = useState<Draft>();
   const [invalid, setInvalid] = useState(false);
   const args = proposal.arguments;
-  const editable = allowed.includes("allow") && editablePaths.length > 0 && isJSONObject(args);
+  const editable = editablePaths.length > 0 && isJSONObject(args);
   const field = primaryField(proposal);
   const direct: Draft | undefined =
     field && editable && editablePaths.includes(`/${field}`) && typeof args[field] === "string"

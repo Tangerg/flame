@@ -65,7 +65,7 @@ export class RuntimeRunStops implements RunStops {
     try {
       // Another Runtime process does not know the conditions of the last one.
       const { condition } = (await client.runs.get(run, signal)).run.actions.cancel;
-      if (condition) await client.runs.cancel({ ...run, condition: condition.token });
+      if (condition) await client.runs.cancel({ ...run, condition });
       this.#unanswered.delete(run.runId);
     } catch (error) {
       if (signal.aborted) return;

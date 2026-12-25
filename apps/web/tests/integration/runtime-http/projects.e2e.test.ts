@@ -395,8 +395,7 @@ describe("Go Runtime with an empty plugin distribution", () => {
     });
     await nextSingleSessionChange(events, "sessions", sessionId);
     const current = await client.sessions.get(sessionId);
-    expect(current.current.start).toMatchObject({ allowed: false, reason: "binding_invalid" });
-    expect(current.current.start).not.toHaveProperty("condition");
+    expect(current.current.start).toEqual({ reason: "binding_invalid" });
     const input = [{ kind: "text" as const, text: "must stay unstarted" }];
     for (const target of [existing, { kind: "new" as const, opening }]) {
       await expect(client.runs.start({ target, input })).rejects.toMatchObject({

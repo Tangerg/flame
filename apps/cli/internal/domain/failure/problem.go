@@ -32,7 +32,7 @@ func reason(problem *protocol.FailureData) string {
 	if final := decided[problem.Code]; final != "" {
 		return final
 	}
-	if problem.Message != problem.Code && problem.Message != "" {
+	if problem.Message != "" {
 		return problem.Message
 	}
 	explanation := cmp.Or(implied[problem.Code], strings.ReplaceAll(problem.Code, "_", " "))
@@ -48,7 +48,7 @@ func Diagnostic(problem *protocol.FailureData) string {
 		return ""
 	}
 	parts := []string{problem.Code}
-	if problem.Message != problem.Code {
+	if problem.Message != "" {
 		parts[0] += ": " + problem.Message
 	}
 	if problem.Field != "" {
@@ -116,7 +116,6 @@ var implied = map[string]string{
 	string(protocol.ErrBoundaryInvalid):       "only a complete turn can be used",
 	string(protocol.ErrBudgetExceeded):        "the budget is used up",
 	string(protocol.ErrConfigInvalid):         "the configuration is not complete",
-	string(protocol.ErrConnectorUnavailable):  "the MCP connector is not available right now",
 	string(protocol.ErrContentGone):           "the content is no longer there",
 	string(protocol.ErrDependencyInUse):       "something else still uses it",
 	string(protocol.ErrEffectUnresolved):      "an earlier action may have taken effect, check it first",
@@ -135,6 +134,8 @@ var implied = map[string]string{
 	string(protocol.ErrPathForbidden):         "the path is outside the folder",
 	string(protocol.ErrPlanUnavailable):       "this version of the plan is no longer there",
 	string(protocol.ErrPluginInUse):           "the plugin is still in use",
+	string(protocol.ErrPluginRefused):         "the plugin declined this",
+	string(protocol.ErrPluginUnavailable):     "a plugin this needs is not available right now",
 	string(protocol.ErrProposalChanged):       "the proposal has changed in the meantime",
 	string(protocol.ErrRecoveryRequired):      "an interrupted operation has to be settled first",
 	string(protocol.ErrRememberForbidden):     "this decision cannot be remembered",
@@ -146,6 +147,7 @@ var implied = map[string]string{
 	string(protocol.ErrServerDisabled):        "the server is turned off",
 	string(protocol.ErrServerExists):          "a server with this name already exists",
 	string(protocol.ErrServerManaged):         "a plugin manages this server, change it there",
+	string(protocol.ErrServerUnavailable):     "an MCP server this needs is not connected",
 	string(protocol.ErrShellRunning):          "the command is still running",
 	string(protocol.ErrSourceChanged):         "it has changed in the meantime",
 	string(protocol.ErrSourceUnsettled):       "it is still being written",
@@ -155,4 +157,11 @@ var implied = map[string]string{
 	string(protocol.ErrVcsUnavailable):        "the folder is not a Git repository",
 	string(protocol.ErrWorkspaceChanged):      "the files have changed in the meantime",
 	string(protocol.ErrWorkspaceUnavailable):  "the folder cannot be opened",
+
+	string(protocol.MCPStatusAuthorizationRequired): "it requires a sign-in",
+	string(protocol.MCPStatusAuthorizationFailed):   "the sign-in did not complete",
+	string(protocol.MCPStatusDialFailed):            "it cannot be reached, check its command or URL",
+	string(protocol.MCPStatusToolDiscoveryFailed):   "it did not return a usable list of tools",
+	string(protocol.MCPStatusConfigurationFailed):   "its settings or saved credentials could not be used",
+	string(protocol.MCPStatusTimedOut):              "it did not answer in time",
 }

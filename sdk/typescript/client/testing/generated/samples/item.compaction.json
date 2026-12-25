@@ -12,7 +12,6 @@
   "body": {
     "type": "compaction",
     "throughItemId": "item_13",
-    "summary": "Summarized 8 earlier messages into a context note.",
-    "reason": "context_limit"
+    "summary": "Summarized 8 earlier messages into a context note."
   }
 }

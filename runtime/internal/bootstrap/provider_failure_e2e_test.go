@@ -194,7 +194,7 @@ func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
 	if current.Latest == nil || current.Latest.Outcome == nil || current.Latest.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("a lost subtask reply ended its task: %+v", current.Latest)
 	}
-	if len(current.Unresolved) != 0 || !current.Start.Allowed {
+	if len(current.Unresolved) != 0 || !current.Start.Allowed() {
 		t.Fatalf("a lost subtask reply holds the session: %+v, start = %+v", current.Unresolved, current.Start)
 	}
 	runs, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
@@ -210,7 +210,7 @@ func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
 		t.Fatalf("model calls of the subtask = %+v, %v", calls, err)
 	}
 	attempts, err := api.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", protocol.ListAttemptsRequest{CallID: calls.Data[0].ID})
-	if err != nil || len(attempts.Data) != 1 || attempts.Data[0].State != protocol.AttemptUnknown {
+	if err != nil || len(attempts.Data) != 1 || attempts.Data[0].State != protocol.ModelInvocationUnknown {
 		t.Fatalf("lost reply = %+v, %v, want one unknown attempt", attempts, err)
 	}
 }

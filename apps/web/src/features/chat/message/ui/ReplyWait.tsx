@@ -48,7 +48,7 @@ function Waiting({ opening = false, styles: placement }: WaitProps) {
       {...stylex.props(styles.wait, activityLine.row, type.uiMd, placement)}
     >
       <Icon name="brain" size="md" />
-      <Loader text={t("reasoning.thinking")} />
+      <Loader text={t("message.thinking")} />
     </motion.div>
   );
 }

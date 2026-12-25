@@ -14,7 +14,6 @@ type Guidance struct {
 	RootID  string        `json:"rootId"`
 	Scope   GuidanceScope `json:"scope"`
 	Version string        `json:"version"`
-	Active  bool          `json:"active"`
 }
 type ListGuidanceRequest struct {
 	PageQuery

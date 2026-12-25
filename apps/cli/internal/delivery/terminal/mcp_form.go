@@ -136,10 +136,10 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 		if flow.state == mcpFormClosed {
 			return
 		}
-		if err == nil && flow.mode == mcpFormProbe && result.probe != protocol.ProbeReachable {
+		if err == nil && flow.mode == mcpFormProbe && result.status.State != protocol.MCPServerReady {
 			flow.edit()
 			m.showMCPFormStep(flow)
-			tellServerProbe(flow.dialog, result.probeName, result.probe)
+			tellServerTest(flow.dialog, result.tested, result.status)
 			return
 		}
 		flow.settle(err)
@@ -155,7 +155,7 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 		}
 		m.closeMCPForm(flow)
 		if flow.mode == mcpFormProbe {
-			tellServerProbe(m, result.probeName, result.probe)
+			tellServerTest(m, result.tested, result.status)
 			return
 		}
 		m.tell(submission.text.done)

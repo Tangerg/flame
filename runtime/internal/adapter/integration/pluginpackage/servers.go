@@ -166,7 +166,7 @@ func (r *Releases) descriptorServer(installation plugin.Installation, release pl
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	if err := server.Validate(); err != nil {
+	if err := mcpserver.ValidateConnection(server.Connection); err != nil {
 		return mcpserver.Server{}, fmt.Errorf("pluginpackage: realize server %q: %w", declared.Name, err)
 	}
 	return server, nil

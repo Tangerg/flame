@@ -139,7 +139,7 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 		t.Fatal("the independent Skills view requires a live backend")
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
-	r.mustFail(delivery.SkillsReview, reviewSkill(outstanding, protocol.SkillApprove), "approve-disabled-source", protocol.ErrWorkflowRefused)
+	r.mustFail(delivery.SkillsReview, reviewSkill(outstanding, protocol.SkillApprove), "approve-disabled-source", protocol.ErrPluginUnavailable)
 	before := r.must(delivery.SkillsLibraryList, protocol.ListManagedSkillsRequest{}, "")
 	pending := r.must(delivery.SkillsProposalsList, query, "")
 	r.must(delivery.PluginsUninstall, r.retiredInstallation(installed.ID), fixtureCommandKey("uninstall"))

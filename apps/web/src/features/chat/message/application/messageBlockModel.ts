@@ -57,14 +57,11 @@ function blockOwnsActiveMaterial(
 ): boolean {
   switch (block.kind) {
     case "text":
-    case "reasoning":
       return block.status === "running";
     case "tool":
       return awaiting.has(block.itemId);
     case "question":
-      return (
-        block.status === "running" || (block.itemId !== undefined && awaiting.has(block.itemId))
-      );
+      return !block.body.resolution;
     default:
       return false;
   }

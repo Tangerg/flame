@@ -46,7 +46,7 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 		switch {
 		case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrStale):
 			reason = protocol.ErrSourceChanged.Code()
-		case errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrUnavailable):
+		case errors.Is(err, plugin.ErrUnavailable):
 			reason = protocol.ErrPluginUnavailable.Code()
 		default:
 			return nil, err

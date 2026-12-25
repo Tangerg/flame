@@ -219,7 +219,6 @@ export interface CapturedToolResult {
   };
   readonly result?: string;
   readonly command?: string;
-  readonly error?: string;
   readonly range?: Readonly<{ start: number; end: number }>;
   readonly durationMillis?: number;
   readonly approvalDecision?: "allow" | "deny";

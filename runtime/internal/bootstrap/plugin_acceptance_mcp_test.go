@@ -30,6 +30,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -158,7 +159,7 @@ func (r *poMCPRuntime) runText(sessionID, text, key string) string {
 func (r *poMCPRuntime) pendingRequest(runID string, kind protocol.RequestKind) protocol.Request {
 	r.t.Helper()
 	page := r.must(delivery.RequestsList, protocol.ListRequestsRequest{RootRunID: runID}, "").(*protocol.Page[protocol.Request])
-	if len(page.Data) != 1 || page.Data[0].Kind != kind || !page.Data[0].Answer.Allowed {
+	if len(page.Data) != 1 || page.Data[0].Kind != kind || !page.Data[0].Answer.Allowed() {
 		r.t.Fatalf("expected one actionable %s request for %s, got %+v", kind, runID, page.Data)
 	}
 	return page.Data[0]
@@ -178,27 +179,16 @@ func (r *poMCPRuntime) respond(input protocol.RespondRunRequest, key string) *pr
 }
 
 func decision(request protocol.Request, choice protocol.AnswerDecision) protocol.RespondRunRequest {
-	return protocol.RespondRunRequest{SessionKey: request.SessionKey, RootRunID: request.RootRunID, Condition: request.Answer.Condition.Token, Answers: []protocol.Answer{{RequestID: request.ID, Decision: choice}}}
+	return protocol.RespondRunRequest{SessionKey: request.SessionKey, RootRunID: request.RootRunID, Condition: request.Answer.Condition, Answers: []protocol.Answer{{RequestID: request.ID, Decision: choice}}}
 }
 
 func replyTo(request protocol.Request, text string) protocol.RespondRunRequest {
 	response := decision(request, protocol.DecisionAnswer)
-	field := request.Options.Fields[0]
-	value := protocol.Value{FieldID: field.ID}
-	if field.Kind == protocol.FieldText {
-		value.Text = new(text)
-	} else {
-		for _, option := range field.Choices {
-			if option.Label == text {
-				value.ChoiceID = option.ID
-				break
-			}
-		}
-		if value.ChoiceID == "" {
-			value.CustomText = new(text)
-		}
+	value := question.Value{Text: text}
+	if slices.ContainsFunc(request.Options.Fields[0].Choices, func(choice question.Choice) bool { return choice.Label == text }) {
+		value = question.Value{Chosen: []string{text}}
 	}
-	response.Answers[0].Values = []protocol.Value{value}
+	response.Answers[0].Values = []question.Value{value}
 	return response
 }
 

@@ -116,7 +116,7 @@ func (s *Handler) sealRealm(ctx context.Context, in protocol.SealRealmRequest) (
 	if err != nil {
 		return nil, browserError(err)
 	}
-	return &protocol.RealmClosure{RealmID: in.RealmID, Sealed: true, Outstanding: outstanding}, nil
+	return &protocol.RealmClosure{RealmID: in.RealmID, Outstanding: outstanding}, nil
 }
 
 func browserError(err error) error {
@@ -127,7 +127,7 @@ func browserError(err error) error {
 		return protocol.ErrComponentInvalid
 	case errors.Is(err, pluginbrowser.ErrRecovery):
 		return protocol.ErrRecoveryRequired
-	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrUnavailable):
+	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrUnavailable):
 		return protocol.ErrBindingStale
 	default:
 		return err

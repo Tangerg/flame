@@ -142,7 +142,7 @@ func TestAutoReviewOnlyExecutesAnExplicitlyAllowedCall(t *testing.T) {
 
 func previewApprovalRequest(t *testing.T, request protocol.Request, decision protocol.AnswerDecision, args map[string]any, remember bool) protocol.PreviewRequest {
 	t.Helper()
-	preview := protocol.PreviewRequest{SessionKey: request.SessionKey, RequestID: request.ID, Condition: request.Answer.Condition.Token, Decision: protocol.ApprovalRuleDecision(decision)}
+	preview := protocol.PreviewRequest{SessionKey: request.SessionKey, RequestID: request.ID, Condition: request.Answer.Condition, Decision: protocol.ApprovalRuleDecision(decision)}
 	if args != nil {
 		data, err := json.Marshal(args)
 		if err != nil {
@@ -505,12 +505,11 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				if item.ID != itemID {
 					continue
 				}
-				if item.State != protocol.ItemCanceled || len(item.Body.Decisions) != 1 || item.Body.Decisions[0].Decision != string(protocol.DecisionDeny) || item.Body.Decisions[0].Reason != test.reason || item.Body.Problem == nil {
+				decided, problem := item.Body.Resolution, item.Body.Problem
+				if item.State != protocol.ItemCanceled || decided == nil || decided.Decision != protocol.DecisionDeny || decided.Reason != test.reason ||
+					problem == nil || problem.Code != protocol.ProblemToolRejected {
 					diagnostic, _ := json.Marshal(item)
-					t.Fatalf("denied approval lost its canceled Tool result: %s", diagnostic)
-				}
-				if item.Body.Problem.Code != protocol.ProblemToolRejected || item.Body.Problem.Message == "" || test.reason != "" && item.Body.Problem.Message != test.reason {
-					t.Fatalf("Tool rejection changed the approval: decision=%q error=%+v", item.Body.Decisions[0].Decision, item.Body.Problem)
+					t.Fatalf("denied call = %s, want it canceled with the decision and its reason", diagnostic)
 				}
 				settled = item
 			}

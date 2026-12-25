@@ -82,8 +82,8 @@ func (c requirementCatalog) checkBindings(ref string) error {
 	for _, source := range sources {
 		snapshot := c.installations[source.Installation]
 		provider, state := source.Resolve(snapshot)
-		if state != plugin.Available {
-			return plugin.ErrUnavailable
+		if err := state.Require(source.Contribution.String()); err != nil {
+			return err
 		}
 		if _, err := c.graph(snapshot, provider.Server); err != nil {
 			return err

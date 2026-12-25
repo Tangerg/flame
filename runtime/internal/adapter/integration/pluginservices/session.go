@@ -3,7 +3,6 @@ package pluginservices
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
@@ -14,35 +13,57 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
-	framehost "github.com/Tangerg/frame/runtime/host"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 var (
-	errInactive           = errors.New("managed plugin: no enabled owner")
 	errUseClosed          = errors.New("managed plugin: call use has closed")
 	errStreamUnconfirmed  = errors.New("managed plugin: stream ended without a confirmed result")
 	errInvocationRequired = errors.New("managed plugin: the caller's invocation is required")
 )
 
-func contributionSession(ctx context.Context, host framehost.Host, store plugins.Store, selections plugins.SelectionStore, backends *backend.Backends, required *plugincontract.Capability) (plugins.ContributionBinding, *backend.Lease, error) {
-	binding, found, err := plugins.SelectedContribution(ctx, host, store, selections, required)
+// role finds who serves a role now.
+func (c *CommandCalls) role(ctx context.Context, contract *plugincontract.Capability) (plugins.RoleResolution, error) {
+	return plugins.ResolveRole(ctx, c.framework, c.installations, c.selections, contract, contract.Config().Reference)
+}
+
+// required finds the provider for work that cannot go on without the role.
+func (c *CommandCalls) required(ctx context.Context, contract *plugincontract.Capability) (plugins.ContributionBinding, error) {
+	resolved, err := c.role(ctx, contract)
+	if err != nil {
+		return plugins.ContributionBinding{}, err
+	}
+	return resolved.Required()
+}
+
+func (c *CommandCalls) requiredSession(ctx context.Context, contract *plugincontract.Capability) (plugins.ContributionBinding, *backend.Lease, error) {
+	resolved, err := c.role(ctx, contract)
+	if err != nil {
+		return plugins.ContributionBinding{}, nil, err
+	}
+	return c.open(ctx, resolved)
+}
+
+func (c *CommandCalls) open(ctx context.Context, resolved plugins.RoleResolution) (plugins.ContributionBinding, *backend.Lease, error) {
+	binding, err := resolved.Required()
 	if err != nil {
 		return binding, nil, err
 	}
-	if !found {
-		return binding, nil, fmt.Errorf("%w: %w: %s", plugin.ErrUnavailable, errInactive, required.Config().Reference)
-	}
-	return backends.BorrowContribution(ctx, binding)
+	return c.backends.BorrowContribution(ctx, binding)
 }
 
-func (c *CommandCalls) selectedAuthor(ctx context.Context, contract *plugincontract.Capability) (plugin.BindingChoice, bool, error) {
-	binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
-	if err != nil || !found {
-		return plugin.BindingChoice{}, false, err
+// author is the choice that a new document records of its provider.
+func (c *CommandCalls) author(ctx context.Context, contract *plugincontract.Capability) (plugin.BindingChoice, error) {
+	binding, err := c.required(ctx, contract)
+	if err != nil {
+		return plugin.BindingChoice{}, err
 	}
-	return binding.Choice(), true, nil
+	return binding.Choice(), nil
+}
+
+func (c *CommandCalls) hasAuthor(ctx context.Context, contract *plugincontract.Capability) (bool, error) {
+	resolved, err := c.role(ctx, contract)
+	return resolved.Availability == plugin.Available, err
 }
 
 // authorSession reaches the provider that issued an existing document or
@@ -52,10 +73,7 @@ func (c *CommandCalls) authorSession(ctx context.Context, contract *plugincontra
 	if err != nil {
 		return plugins.ContributionBinding{}, nil, err
 	}
-	if resolved.Availability != plugin.Available {
-		return plugins.ContributionBinding{}, nil, fmt.Errorf("%w: %s contribution %s of installation %s is %s", plugin.ErrUnavailable, contract.Config().Reference, author.Contribution, author.Installation, resolved.Availability)
-	}
-	return c.backends.BorrowContribution(ctx, resolved.Binding)
+	return c.open(ctx, resolved)
 }
 
 // reach fails while the backend of a contribution cannot run, and starts it

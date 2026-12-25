@@ -171,19 +171,18 @@ needs a decision. For a running Run, use its active tool items, including work
 resumed after approval. Slow the mark while waiting and keep it still with
 reduced motion. Show a brief check only for an observed, confirmed completion.
 Keep unresolved outcomes reachable. Show the initial thinking cue with the
-sent message. Put the first line of the reply, reasoning or text, in the cue's
-exact place and replace it without painting both over each other.
+sent message. Put the first line of the reply in the cue's exact place and
+replace it without painting both over each other.
 
 Show one activity line per tool at its transcript position. Put the action,
 target and outcome on that line. Open it to inspect the actual arguments,
 reported output, range or failure. A declined proposal and a failed execution
-after approval must read differently. Keep long reasoning collapsed while
-leaving the answer readable. Group citations with the block they support.
-When an approved command differs from the proposal, show the command that
-ran and mark the approval as edited. Keep the original arguments available
-for inspection. Exclude time spent waiting for a decision from execution time.
-Display provider-defined targets as text unless their owner supplies a safe
-open action.
+after approval must read differently. Group citations with the block they
+support. When an approved command differs from the proposal, show the command
+that ran and mark the approval as edited. Keep the original arguments
+available for inspection. Exclude time spent waiting for a decision from
+execution time. Display provider-defined targets as text unless their owner
+supplies a safe open action.
 
 Show a subagent on one line at the step that started it: its task, how it
 stands, and the step it is at or why it failed. The line opens its page in the

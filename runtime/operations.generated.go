@@ -239,8 +239,8 @@ func (r *Runtime) UpdateMCPServer(ctx context.Context, request protocol.UpdateMC
 func (r *Runtime) DeleteMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.Removed, error) {
 	return r.invoke[protocol.MCPServerTarget, *protocol.Removed](ctx, delivery.Name("mcp.delete"), request, options)
 }
-func (r *Runtime) TestMCPServer(ctx context.Context, request protocol.TestMCPServerRequest, options protocol.CommandOptions) (*protocol.Probe, error) {
-	return r.invoke[protocol.TestMCPServerRequest, *protocol.Probe](ctx, delivery.Name("mcp.test"), request, options)
+func (r *Runtime) TestMCPServer(ctx context.Context, request protocol.TestMCPServerRequest, options protocol.CommandOptions) (*protocol.MCPStatus, error) {
+	return r.invoke[protocol.TestMCPServerRequest, *protocol.MCPStatus](ctx, delivery.Name("mcp.test"), request, options)
 }
 func (r *Runtime) ReconnectMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.MCPServer, error) {
 	return r.invoke[protocol.MCPServerTarget, *protocol.MCPServer](ctx, delivery.Name("mcp.reconnect"), request, options)

@@ -118,7 +118,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     await client.sessions.delete(await fixture.deletionTarget(sessionId));
     await expect(events.next()).resolves.toEqual({
       done: false,
-      value: { reset: { reason: "deleted", canReload: false } },
+      value: { reset: { reason: "deleted" } },
     });
     await expect(events.next()).resolves.toMatchObject({ done: true });
   }, 30_000);
@@ -1106,7 +1106,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         }),
       ).rejects.toThrow();
       expect(writes).toHaveLength(1);
-      expect(await reset).toEqual({ reason: "historyChanged", canReload: true });
+      expect(await reset).toEqual({ reason: "historyChanged" });
       const changed = await client.sessions.snapshot({ sessionId });
       expect(changed.info.card.session.historyId).not.toBe(run.historyId);
       expect(changed.items.items).toEqual([]);

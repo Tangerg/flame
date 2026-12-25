@@ -229,6 +229,7 @@ export const zhTW = {
   inboxGap: "無法讀取 PDF 第 {{page}} 頁",
   inboxWaiting: "等待輸入",
   inboxApproval: "要求核准 · {{tool}}",
+  inboxPlanReview: "計畫待審閱",
   inboxFailed: "執行失敗",
   inboxTimedOut: "執行逾時",
   inboxLost: "執行結果遺失",

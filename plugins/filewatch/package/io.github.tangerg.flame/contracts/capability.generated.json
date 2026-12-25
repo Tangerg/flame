@@ -334,8 +334,7 @@
               }
             },
             "required": [
-              "code",
-              "message"
+              "code"
             ],
             "type": "object"
           },
@@ -462,8 +461,7 @@
               }
             },
             "required": [
-              "code",
-              "message"
+              "code"
             ],
             "type": "object"
           }

@@ -69,6 +69,9 @@ func (a *attempt) Run() error {
 
 func (a *attempt) Close() { a.cancel() }
 
+// title is what people call the plugin.
+func (a *attempt) title() string { return a.graph.Installation().Selected.Label().Title }
+
 func (b *Backends) beginLocked(ctx context.Context, current *entry, graph *plugins.Graph) *attempt {
 	attemptCtx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(b.config.Lifetime.Context(), cancel)

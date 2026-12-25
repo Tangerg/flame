@@ -1,8 +1,6 @@
 package delivery
 
 import (
-	"cmp"
-
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -46,7 +44,6 @@ func presentEnding(ending rundomain.Ending) protocol.Outcome {
 		outcome.Kind, outcome.Detail = runoutcome.Canceled, ending.Detail
 	case rundomain.TimedOut:
 		outcome.Kind = runoutcome.TimedOut
-		outcome.Problem = &protocol.FailureData{Code: protocol.ProblemTimeout, Message: cmp.Or(ending.Detail, "the run timed out"), Recovery: protocol.RecoverReview}
 	case rundomain.Failed:
 		outcome.Kind, outcome.Problem = runoutcome.Failed, presentRunFailure(ending.Failure)
 	case rundomain.Lost:
@@ -83,7 +80,6 @@ var runFailureKinds = wireVocabulary[rundomain.FailureKind, string]{
 }
 
 var toolFailureKinds = wireVocabulary[tool.FailureKind, string]{
-	{tool.FailureInternal, protocol.ProblemInternalError},
 	{tool.FailureRejected, protocol.ProblemToolRejected},
 	{tool.FailureExecution, protocol.ProblemToolFailed},
 	{tool.FailureChildRunCanceled, protocol.ProblemChildRunCanceled},
@@ -92,13 +88,12 @@ var toolFailureKinds = wireVocabulary[tool.FailureKind, string]{
 }
 
 func presentToolFailure(failure tool.Failure) *protocol.FailureData {
-	code := toolFailureKinds.mustWire(failure.Kind)
-	return &protocol.FailureData{Code: code, Message: cmp.Or(failure.Detail, code), Recovery: protocol.RecoverReview}
+	return &protocol.FailureData{Code: toolFailureKinds.mustWire(failure.Kind), Message: failure.Detail, Recovery: protocol.RecoverReview}
 }
 
 func presentRunFailure(problem rundomain.Failure) *protocol.FailureData {
 	failure := &protocol.FailureData{
-		Code: runFailureKinds.mustWire(problem.Kind), Message: cmp.Or(problem.Detail, runFailureKinds.mustWire(problem.Kind)), Recovery: protocol.RecoverReview,
+		Code: runFailureKinds.mustWire(problem.Kind), Message: problem.Detail, Recovery: protocol.RecoverReview,
 		RetryAfterMS: int64(problem.RetryAfterSeconds()) * 1000,
 	}
 	switch {

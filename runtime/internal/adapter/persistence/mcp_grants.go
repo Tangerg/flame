@@ -13,9 +13,8 @@ import (
 )
 
 type launchMaterial struct {
-	RemainderMS int64       `json:"remainderMs"`
-	HTTP        *httpGrant  `json:"http,omitzero"`
-	Process     *stdioGrant `json:"process,omitzero"`
+	HTTP    *httpGrant  `json:"http,omitzero"`
+	Process *stdioGrant `json:"process,omitzero"`
 }
 
 // HTTP field values are octets. JSON strings cannot preserve every admitted credential.
@@ -116,7 +115,7 @@ func encodeLaunchMaterial(server mcpserver.Server) ([]byte, error) {
 	if server.Source.Origin().Kind() != mcpserver.OriginUser {
 		return nil, errors.New("mcp: launch grant requires a user source")
 	}
-	material := launchMaterial{RemainderMS: int64(server.HandshakeMS) % 1000}
+	var material launchMaterial
 	switch connection := server.Connection.(type) {
 	case mcpserver.HTTPConnection:
 		material.HTTP = encodeHTTPGrant(connection)
@@ -151,19 +150,18 @@ func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.Installat
 			}
 			proposal = &value
 		}
-		grant, err := decodeLaunchMaterial(body, name, m.registry)
+		connection, err := decodeLaunchMaterial(body, m.registry)
 		if err != nil {
 			return mcpapp.LaunchGrant{}, false, err
 		}
-		grant.Proposal = proposal
-		return grant, true, nil
+		return mcpapp.LaunchGrant{Connection: connection, Proposal: proposal}, true, nil
 	})
 }
 
-func decodeLaunchMaterial(body []byte, name mcpserver.ServerName, registry secret.Registry) (mcpapp.LaunchGrant, error) {
+func decodeLaunchMaterial(body []byte, registry secret.Registry) (mcpserver.Connection, error) {
 	var material launchMaterial
 	if err := json.Unmarshal(body, &material, json.RejectUnknownMembers(true)); err != nil {
-		return mcpapp.LaunchGrant{}, err
+		return nil, err
 	}
 	var connection mcpserver.Connection
 	var err error
@@ -173,15 +171,12 @@ func decodeLaunchMaterial(body []byte, name mcpserver.ServerName, registry secre
 	case material.Process != nil && material.HTTP == nil:
 		connection, err = material.Process.connection(registry)
 	default:
-		return mcpapp.LaunchGrant{}, errors.New("mcp: invalid stored launch grant")
+		return nil, errors.New("mcp: invalid stored launch grant")
 	}
 	if err != nil {
-		return mcpapp.LaunchGrant{}, err
+		return nil, err
 	}
-	if err := (mcpserver.Server{Source: mcpserver.UserSource(), Name: name, Connection: connection}).Validate(); err != nil {
-		return mcpapp.LaunchGrant{}, err
-	}
-	return mcpapp.LaunchGrant{Connection: connection, RemainderMS: material.RemainderMS}, nil
+	return connection, mcpserver.ValidateConnection(connection)
 }
 
 func (m *MCPServerStore) settleLaunchGrants(ctx context.Context, intent mcpapp.DirectoryIntent, accepted bool) error {

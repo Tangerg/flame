@@ -91,14 +91,11 @@ func (p *ModelProviders) acquireSelected(ctx context.Context, id string) (*provi
 		if resolved, err = p.resolveRole(ctx, extension.ModelProviderRole(id)); err != nil {
 			return plugins.ContributionBinding{}, err
 		}
-		switch resolved.Availability {
-		case plugin.Unselected:
-			return plugins.ContributionBinding{}, errors.Join(plugin.ErrUnavailable, modelapp.ErrProviderUnsupported)
-		case plugin.Available:
-			return resolved.Binding, nil
-		default:
-			return plugins.ContributionBinding{}, plugin.ErrUnavailable
+		binding, err := resolved.Required()
+		if resolved.Availability == plugin.Unselected {
+			err = errors.Join(modelapp.ErrProviderUnsupported, err)
 		}
+		return binding, err
 	})
 	return use, implementationOf(resolved), err
 }
@@ -289,8 +286,8 @@ func (p *ModelProviders) openUse(ctx context.Context, entry provider.Provider) (
 	if err != nil || profile.Authentication == modelprovider.KeyRequired && key == "" {
 		return nil, modelprovider.Profile{}, connection, modelapp.ErrProviderUnconfigured
 	}
-	endpoint, present := entry.BaseURL()
-	if profile.EndpointRequired && !present {
+	endpoint := entry.Connection().BaseURL()
+	if profile.EndpointRequired && !endpoint.Present() {
 		return nil, modelprovider.Profile{}, connection, modelapp.ErrProviderBaseURLRequired
 	}
 	connection = modelprovider.Connection{Provider: entry.ID(), APIKey: key, BaseURL: endpoint.String()}

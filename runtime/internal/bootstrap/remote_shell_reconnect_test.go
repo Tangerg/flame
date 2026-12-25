@@ -167,7 +167,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	}
 	var log string
 	for page, err := range pages {
-		if err != nil || page.Data == nil || page.Data.Offset != strconv.Itoa(len(log)) || page.Data.Channel != protocol.ShellCombined {
+		if err != nil || page.Data == nil || page.Data.Offset != strconv.Itoa(len(log)) {
 			t.Fatalf("streaming live log after %q: %+v %v", log, page, err)
 		}
 		log += string(page.Data.Bytes)

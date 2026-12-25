@@ -30,6 +30,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -344,12 +345,12 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	if amount, ok := new(big.Rat).SetString(cost.Amount); !ok || amount.Sign() <= 0 || cost.Currency != "USD" {
 		t.Fatalf("expected positive USD cost, got %+v", cost)
 	}
-	estimate := "USD " + cost.Amount + " estimated"
+	estimate := "USD " + cost.Amount
 	for _, test := range []struct{ command, window string }{
 		{"/usage 7", "last 7 days"}, {"/usage all", "all time"}, {"/usage", "all time"},
 	} {
 		writeTerminalInput(t, session, test.command+"\r")
-		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", "800", "400", estimate)
+		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", "Estimated cost", "800", "400", estimate)
 		writeTerminalInput(t, session, "\x1b")
 		waitForVisibleTerminalText(t, session, "Ask flame")
 	}
@@ -663,9 +664,9 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Choose platform", "● 1. Linux", "Your own answer")
 	writeTerminalInput(t, session, "\tFreeBSD\r")
-	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration")
-	writeTerminalInput(t, session, " \r")
-	waitForVisibleTerminalText(t, session, "FreeBSD", "branch completed", "enter send", "keep draft 2!")
+	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration", "Your own answer")
+	writeTerminalInput(t, session, "\tLoad\r")
+	waitForVisibleTerminalText(t, session, "❯ FreeBSD", "❯ Load", "branch completed", "enter send", "keep draft 2!")
 	writeTerminalInput(t, session, " here")
 	waitForVisibleTerminalText(t, session, "keep draft 2 here!")
 	writeTerminalInput(t, session, "\t\x1bm")
@@ -706,7 +707,7 @@ func TestInteractiveSearchRevealsFinishedReplyAndPromptReusePreservesDraft(t *te
 	quitInteractiveSession(t, session)
 }
 
-func TestInteractiveReplySurvivesReasoningFoldsAndTurnNavigation(t *testing.T) {
+func TestInteractiveReplyKeepsItsFoldAcrossTurnNavigation(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 32}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -714,7 +715,7 @@ func TestInteractiveReplySurvivesReasoningFoldsAndTurnNavigation(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "complete", "input received")
 	writeTerminalInput(t, session, "draft\t")
 	waitForVisibleTerminalText(t, session, "tab prompt", "input received")
-	writeTerminalInput(t, session, "\x05\t")
+	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "enter send", "input received", "draft")
 	writeTerminalInput(t, session, "\t\x1b[D")
 	waitForVisibleTerminalText(t, session, "▸ input received")
@@ -2565,7 +2566,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 			t.Fatal(err)
 		}
 		for _, block := range blocks {
-			if block.ID == target.ItemID && reviewedChoices(block, "Unit, Integration") {
+			if block.ID == target.ItemID && reviewedChoices(block, "Unit", "Integration") {
 				answered = true
 			}
 			if tool := block.Tool; tool != nil && tool.Name == "shell" {
@@ -2669,12 +2670,10 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 	return pending
 }
 
-func reviewedChoices(block conversation.Block, checks string) bool {
-	return block.Record != nil && slices.Equal(block.Record.Answers, []conversation.RecordedAnswer{
-		{Question: "Describe intent", Answer: "ship safely"},
-		{Question: "Choose platform", Answer: "Darwin"},
-		{Question: "Choose checks", Answer: checks},
-	})
+func reviewedChoices(block conversation.Block, checks ...string) bool {
+	return block.Record != nil && slices.EqualFunc(block.Record.Fields, []string{"Describe intent", "Choose platform", "Choose checks"},
+		func(field question.Field, prompt string) bool { return field.Prompt == prompt }) &&
+		slices.EqualFunc(block.Record.Values, []question.Value{{Text: "ship safely"}, {Chosen: []string{"Darwin"}}, {Chosen: checks}}, question.Value.Equal)
 }
 
 func confirmEditedApproval(t *testing.T, session *ptytest.Session) {

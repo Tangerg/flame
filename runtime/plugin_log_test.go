@@ -40,7 +40,7 @@ func TestPluginLogSaysWhyAPluginDidNotStart(t *testing.T) {
 	}
 
 	rt = openTestRuntime(t, config)
-	if err := askPlugin(); !errors.Is(err, protocol.ErrWorkflowUnavailable) {
+	if err := askPlugin(); !errors.Is(err, protocol.ErrPluginUnavailable) {
 		t.Fatalf("a plugin with a damaged database answered %v", err)
 	}
 	log, err := os.ReadFile(filepath.Join(config.DataDirectory, "plugins.log"))

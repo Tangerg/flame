@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 type ndjsonRenderer struct {
@@ -78,19 +79,16 @@ type generationParamsJSON struct {
 }
 
 type blockFrame struct {
-	ID              string                       `json:"id"`
-	RunID           string                       `json:"runId,omitzero"`
-	Status          string                       `json:"status"`
-	Kind            string                       `json:"kind"`
-	CreatedAt       time.Time                    `json:"createdAt,omitzero"`
-	Redacted        bool                         `json:"redacted,omitzero"`
-	DroppedMessages int                          `json:"droppedMessages,omitzero"`
-	Text            string                       `json:"text,omitzero"`
-	Attachments     []attachmentFrame            `json:"attachments,omitzero"`
-	Images          []imageFrame                 `json:"images,omitzero"`
-	Question        *interruptJSON               `json:"question,omitzero"`
-	Record          *conversation.QuestionRecord `json:"record,omitzero"`
-	Tool            *toolFrame                   `json:"tool,omitzero"`
+	ID          string                       `json:"id"`
+	RunID       string                       `json:"runId,omitzero"`
+	Status      string                       `json:"status"`
+	Kind        string                       `json:"kind"`
+	CreatedAt   time.Time                    `json:"createdAt,omitzero"`
+	Text        string                       `json:"text,omitzero"`
+	Attachments []attachmentFrame            `json:"attachments,omitzero"`
+	Images      []imageFrame                 `json:"images,omitzero"`
+	Record      *conversation.QuestionRecord `json:"record,omitzero"`
+	Tool        *toolFrame                   `json:"tool,omitzero"`
 }
 
 type attachmentFrame struct {
@@ -125,6 +123,7 @@ type toolFrame struct {
 	Arguments     jsontext.Value        `json:"arguments,omitzero"`
 	Result        jsontext.Value        `json:"result,omitzero"`
 	Problem       *protocol.FailureData `json:"problem,omitzero"`
+	Feedback      string                `json:"feedback,omitzero"`
 	ExitCode      *int                  `json:"exitCode,omitzero"`
 	DurationMS    float64               `json:"durationMs,omitzero"`
 }
@@ -136,31 +135,17 @@ type planFrame struct {
 }
 
 type interruptJSON struct {
-	Kind   string `json:"kind"`
-	RunID  string `json:"runId"`
-	ItemID string `json:"itemId"`
-	Title  string `json:"title"`
+	Kind   protocol.RequestKind `json:"kind"`
+	RunID  string               `json:"runId"`
+	ItemID string               `json:"itemId"`
+	Title  string               `json:"title"`
 
-	RequestID string              `json:"requestId"`
-	Reasons   []string            `json:"reasons,omitzero"`
-	Tool      *toolFrame          `json:"tool,omitzero"`
-	Risk      protocol.RiskLevel  `json:"risk,omitzero"`
-	Fields    []questionFieldJSON `json:"fields,omitzero"`
-}
-
-type questionFieldJSON struct {
-	ID          string               `json:"id,omitzero"`
-	Prompt      string               `json:"prompt"`
-	Header      string               `json:"header,omitzero"`
-	Kind        string               `json:"kind"`
-	AllowCustom bool                 `json:"allowCustom,omitzero"`
-	Options     []questionOptionJSON `json:"options,omitzero"`
-}
-
-type questionOptionJSON struct {
-	Label       string `json:"label"`
-	Description string `json:"description,omitzero"`
-	ID          string `json:"id"`
+	RequestID string             `json:"requestId"`
+	Reasons   []string           `json:"reasons,omitzero"`
+	Tool      *toolFrame         `json:"tool,omitzero"`
+	Risk      protocol.RiskLevel `json:"risk,omitzero"`
+	Fields    []question.Field   `json:"fields,omitzero"`
+	Plan      []planFrame        `json:"plan,omitzero"`
 }
 
 type usageJSON struct {
@@ -261,44 +246,23 @@ func encodeGenerationParams(params protocol.GenerationParams) *generationParamsJ
 func encodeInterrupts(interrupts []conversation.Interrupt) []interruptJSON {
 	out := make([]interruptJSON, 0, len(interrupts))
 	for _, interrupt := range interrupts {
-		if encoded := encodeInterrupt(interrupt); encoded != nil {
-			out = append(out, *encoded)
-		}
+		out = append(out, encodeInterrupt(interrupt))
 	}
 	return out
 }
 
-func encodeInterrupt(interrupt conversation.Interrupt) *interruptJSON {
+func encodeInterrupt(interrupt conversation.Interrupt) interruptJSON {
+	target := interrupt.Target()
+	out := interruptJSON{RequestID: target.RequestID, RunID: target.RunID, ItemID: target.ItemID, Title: interrupt.Heading()}
 	switch item := interrupt.(type) {
 	case conversation.Approval:
-		return &interruptJSON{
-			Kind: "approval", RunID: item.RunID, ItemID: item.ItemID, Title: item.Title,
-			RequestID: item.RequestID, Reasons: item.Reasons, Tool: encodeTool(item.Tool), Risk: item.Risk,
-		}
+		out.Kind, out.Reasons, out.Tool, out.Risk = protocol.RequestApproval, item.Reasons, encodeTool(item.Tool), item.Risk
 	case conversation.Question:
-		out := &interruptJSON{
-			Kind: "question", RequestID: item.RequestID, RunID: item.RunID, ItemID: item.ItemID,
-			Title: item.Title,
-		}
-		if item.Plan != nil {
-			out.Kind = "planReview"
-		}
-		for _, field := range item.Fields {
-			encoded := questionFieldJSON{
-				ID: field.ID, Prompt: field.Prompt, Header: field.Header,
-				Kind: string(field.Kind), AllowCustom: field.AllowCustom,
-			}
-			for _, option := range field.Options {
-				encoded.Options = append(encoded.Options, questionOptionJSON{
-					Label: option.Label, Description: option.Description, ID: option.ID,
-				})
-			}
-			out.Fields = append(out.Fields, encoded)
-		}
-		return out
-	default:
-		return nil
+		out.Kind, out.Fields = protocol.RequestQuestion, item.Fields
+	case conversation.PlanReview:
+		out.Kind, out.Plan = protocol.RequestPlanReview, encodePlan(item.Plan.Steps)
 	}
+	return out
 }
 
 func (n *ndjsonRenderer) Close() error { return n.err }
@@ -306,7 +270,7 @@ func (n *ndjsonRenderer) Close() error { return n.err }
 func encodeBlock(b conversation.Block) *blockFrame {
 	out := &blockFrame{
 		ID: b.ID, RunID: b.RunID, Status: string(b.Status), Kind: string(b.Kind),
-		CreatedAt: b.CreatedAt, Redacted: b.Redacted, DroppedMessages: b.DroppedMessages, Text: b.Text, Record: b.Record,
+		CreatedAt: b.CreatedAt, Text: b.Text, Record: b.Record,
 	}
 	for _, attachment := range b.Attachments {
 		out.Attachments = append(out.Attachments, attachmentFrame{
@@ -322,9 +286,6 @@ func encodeBlock(b conversation.Block) *blockFrame {
 	}
 	if b.Tool != nil {
 		out.Tool = encodeTool(b.Tool)
-	}
-	if b.Question != nil {
-		out.Question = encodeInterrupt(*b.Question)
 	}
 	return out
 }
@@ -348,6 +309,7 @@ func encodeTool(tool *conversation.ToolCall) *toolFrame {
 		ArgumentsText: tool.ArgumentsText,
 		Result:        jsontext.Value(tool.ResultJSON),
 		Problem:       tool.Problem.Clone(),
+		Feedback:      tool.Feedback,
 		ExitCode:      tool.ExitCode,
 		DurationMS:    float64(tool.Duration.Milliseconds()),
 	}

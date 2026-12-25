@@ -47,7 +47,6 @@ func (f FailureKind) AllowsRetryAfter() bool {
 type Failure struct {
 	Kind       FailureKind
 	Detail     string
-	DocURL     string
 	RetryAfter time.Duration
 }
 

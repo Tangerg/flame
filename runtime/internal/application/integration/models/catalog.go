@@ -141,13 +141,11 @@ func (profile ProviderProfile) configurationSatisfied(entry provider.Provider) b
 }
 
 func (profile ProviderProfile) missingConfiguration(entry provider.Provider) error {
-	if _, configured := entry.BaseURL(); !configured && profile.Metadata.RequiresConfiguredEndpoint() {
+	if !entry.Connection().BaseURL().Present() && profile.Metadata.RequiresConfiguredEndpoint() {
 		return ErrProviderBaseURLRequired
 	}
-	if _, err := entry.KeyFor(profile.Implementation); err != nil {
-		return ErrProviderUnconfigured
-	}
-	if _, configured := entry.Credential(); !configured && profile.Metadata.RequiresAPIKey() {
+	key, err := entry.KeyFor(profile.Implementation)
+	if err != nil || key == "" && profile.Metadata.RequiresAPIKey() {
 		return ErrProviderUnconfigured
 	}
 	return nil

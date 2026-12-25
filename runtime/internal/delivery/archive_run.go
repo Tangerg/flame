@@ -99,9 +99,7 @@ func restoreArchiveEnding(value protocol.Outcome) (run.Ending, error) {
 	case runoutcome.Canceled:
 		return run.Canceled{Detail: value.Detail}, nil
 	case runoutcome.TimedOut:
-		if value.Problem != nil {
-			return run.TimedOut{Detail: value.Problem.Message}, nil
-		}
+		return run.TimedOut{}, nil
 	case runoutcome.Lost:
 		if reason, ok := lossReasons.domain(value.LossReason); ok {
 			return run.Lost{Loss: run.Loss{Reason: reason, Detail: value.Detail}}, nil

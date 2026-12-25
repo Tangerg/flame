@@ -32,7 +32,7 @@ type ArchiveBlob struct {
 	Data      []byte `json:"data"`
 }
 
-const TrajectoryRevision = "flame.trajectory.4"
+const TrajectoryRevision = "flame.trajectory.5"
 
 type Trajectory struct {
 	Format   string `json:"format"`

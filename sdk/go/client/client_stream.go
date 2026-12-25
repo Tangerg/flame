@@ -120,15 +120,6 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requ
 						return
 					}
 					terminal = true
-				case event.Gap != nil:
-					first, err := strconv.ParseUint(event.Gap.First, 10, 64)
-					requested, reqErr := strconv.ParseUint(at, 10, 64)
-					next, nextErr := strconv.ParseUint(event.Gap.Next, 10, 64)
-					if err != nil || reqErr != nil || nextErr != nil || event.Gap.Requested != at || first <= requested || next < first {
-						fail(invalidRemote("shell gap does not identify a missing byte interval"))
-						return
-					}
-					terminal = true
 				}
 
 			}
@@ -202,9 +193,6 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, requestID string, eventType re
 		case notificationShellExit:
 			value, err := decodeRemote[protocol.ShellExit](notification.Params)
 			return protocol.ShellEvent{Exit: &value}, err
-		case notificationShellGap:
-			value, err := decodeRemote[protocol.ShellGap](notification.Params)
-			return protocol.ShellEvent{Gap: &value}, err
 		default:
 			return nil, invalidRemote("unexpected shell notification")
 		}

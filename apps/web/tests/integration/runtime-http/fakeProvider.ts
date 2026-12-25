@@ -218,6 +218,26 @@ const SCRIPT: readonly ScriptRule[] = [
   },
   {
     when: (turn) =>
+      said(turn, "E2E_QUESTIONS") && turn.tools.has("ask_user") && turn.toolResults === 0,
+    reply: () =>
+      call("ask_user", {
+        questions: [
+          {
+            question: "Which checks should run before the release?",
+            header: "Checks",
+            options: [{ label: "Unit tests (Recommended)" }, { label: "Load tests" }],
+            multi_select: true,
+          },
+          {
+            question: "Which platform ships first?",
+            options: [{ label: "Linux" }, { label: "macOS" }],
+          },
+          { question: "When should it ship?" },
+        ],
+      }),
+  },
+  {
+    when: (turn) =>
       said(turn, "E2E_PLAN_REJECTED") && turn.tools.has("set_plan") && turn.toolResults === 1,
     reply: () =>
       call("set_plan", {

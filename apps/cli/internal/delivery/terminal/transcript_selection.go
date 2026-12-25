@@ -19,7 +19,8 @@ const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
 	disclosureExpanded
-	// Only reasoning follows a short tail. Search temporarily requires all rows.
+	// Only a subagent's reply follows a short tail while it arrives. Search
+	// temporarily requires all rows.
 	disclosureStreaming
 	disclosureStreamingSearch
 	// Search releases only folds that it opened itself.
@@ -276,12 +277,12 @@ func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTar
 	case *markdownBlock:
 		if mode == readerSource {
 			return readerDocument{
-				Title:    entry.title(block.speaker) + " · Markdown",
+				Title:    entry.title(assistantSpeaker) + " · Markdown",
 				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
 				live:     block.streaming, alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: entry.title(block.speaker), body: block.body(), prose: true, live: block.streaming, alternate: "source"}
+		return readerDocument{Title: entry.title(assistantSpeaker), body: block.body(), prose: true, live: block.streaming, alternate: "source"}
 	case *userMessageBlock:
 		return readerDocument{Title: entry.title(block.speaker), Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}
@@ -312,7 +313,7 @@ func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
 	title := "Entry"
 	switch block := block.(type) {
 	case *markdownBlock:
-		title = block.speaker
+		title = assistantSpeaker
 	case *userMessageBlock:
 		title = block.speaker
 	case *noteBlock:

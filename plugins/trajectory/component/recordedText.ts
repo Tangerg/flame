@@ -1,4 +1,9 @@
-import type { Block, ItemBody, SessionModel } from "@flame/runtime-client/wire";
+import type {
+  Block,
+  ItemBody,
+  SessionModel,
+  Value,
+} from "@flame/runtime-client/wire";
 import { isJSONObject, stringifyJSON } from "@frame/sdk/json";
 
 export function blockText(block: Block) {
@@ -7,7 +12,7 @@ export function blockText(block: Block) {
     case "excerpt":
       return block.text;
     case "restricted":
-      return block.reason;
+      return "";
     case "link":
       return `${block.label} ${block.url}`;
     default:
@@ -30,21 +35,23 @@ export function toolTarget(body: Extract<ItemBody, { type: "tool" }>) {
     .join(", ");
 }
 
+export const answerText = ({ chosen = [], text }: Value) =>
+  [...chosen, ...(text ? [text] : [])].join(", ");
+
 export function itemText(body: ItemBody) {
   switch (body.type) {
     case "message":
       return body.blocks.map(blockText).join(" ");
     case "tool":
       return toolTarget(body);
-    case "prompt":
-      return body.prompt;
-    case "notice":
-      return body.message;
+    case "question":
+      return body.fields.map(({ prompt }) => prompt).join("\n");
+    case "planReview":
+      return body.plan.steps.map(({ description }) => description).join("\n");
     case "compaction":
       return body.summary;
     case "deferred":
-      return body.preview;
     case "restricted":
-      return body.reason;
+      return "";
   }
 }

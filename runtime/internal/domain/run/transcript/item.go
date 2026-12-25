@@ -3,9 +3,9 @@ package transcript
 import (
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
@@ -52,7 +52,6 @@ type DecisionStamp struct {
 	At             time.Time               `json:"at"`
 	RuleID         string                  `json:"ruleId,omitempty"`
 	ProposalDigest string                  `json:"proposalDigest,omitempty"`
-	Declined       bool                    `json:"declined,omitzero"`
 }
 
 type Item struct {
@@ -180,15 +179,6 @@ func (i Item) AbandonToolCall(failure tool.Failure, finishedAt time.Time) (Repla
 	return i.settleToolCall(call.Invocation, nil, &failure, ItemIncomplete, time.Time{}, finishedAt)
 }
 
-func (i Item) AbandonStartedToolCall(
-	invocation ToolInvocation,
-	failure tool.Failure,
-	executionStartedAt time.Time,
-	finishedAt time.Time,
-) (Replacement, error) {
-	return i.settleToolCall(invocation, nil, &failure, ItemIncomplete, executionStartedAt, finishedAt)
-}
-
 // AcknowledgeOutcome lets work go on without knowing what the call did. The
 // outcome itself stays unknown.
 func (i Item) AcknowledgeOutcome(at time.Time) (Replacement, error) {
@@ -238,7 +228,7 @@ func (i Item) decided(body Body, stamp DecisionStamp) (Replacement, error) {
 	return i.replacedBy(RestoreItem(ItemSnapshot{Identity: i.identity, Status: i.status, Body: body, Decision: stamp}))
 }
 
-func (i Item) Withdraw(by ResolutionOwner, at time.Time, failure tool.Failure) (Replacement, error) {
+func (i Item) Withdraw(by ResolutionOwner, at time.Time) (Replacement, error) {
 	if i.decision.By != "" || by == ResolutionOwnerUser || by == "" {
 		return Replacement{}, errors.New("transcript: invalid withdrawal")
 	}
@@ -246,7 +236,7 @@ func (i Item) Withdraw(by ResolutionOwner, at time.Time, failure tool.Failure) (
 	if prompt, ok := i.Question(); ok && !prompt.Answered() {
 		return i.replacedBy(RestoreItem(ItemSnapshot{Identity: i.identity, Status: i.status, Body: i.body, Decision: stamp}))
 	}
-	change, err := i.AbandonToolCall(failure, at)
+	change, err := i.AbandonToolCall(tool.Failure{Kind: tool.FailureCanceled}, at)
 	if err != nil {
 		return Replacement{}, err
 	}
@@ -271,6 +261,10 @@ func (i Item) settleToolCall(
 	}
 	if finishedAt.IsZero() || finishedAt.Before(i.identity.OccurredAt) {
 		return Replacement{}, errors.New("transcript: ToolCall finish time precedes its occurrence")
+	}
+	if call.Denied() {
+		invocation, offload, executionStartedAt = call.Invocation, nil, time.Time{}
+		failure = &tool.Failure{Kind: tool.FailureRejected}
 	}
 	var executionDuration *time.Duration
 	if !executionStartedAt.IsZero() {
@@ -301,10 +295,6 @@ func (i Item) settleToolCall(
 	call.Invocation = invocation
 	call.FinishedAt = finishedAt.UTC()
 	call.ExecutionDuration = executionDuration
-	if failure != nil && failure.Kind == tool.FailureRejected && call.Approval != nil && call.Approval.Decision() == approval.Deny {
-		// The model receives feedback even when the user supplied no reason.
-		failure = &tool.Failure{Kind: tool.FailureRejected, Detail: call.Approval.Reason()}
-	}
 	call.Failure = failure
 	state, err := i.with(status, call)
 	if err != nil {
@@ -327,7 +317,7 @@ func (i Item) validate() error {
 			// Only a live decision links a command to its continuation.
 			// An imported or forked history cannot acquire that authority.
 		case ResolutionOwnerCancel, ResolutionOwnerTimeout, ResolutionOwnerSuperseded:
-			if !stamp.SegmentID.IsZero() || stamp.RuleID != "" || stamp.Declined {
+			if !stamp.SegmentID.IsZero() || stamp.RuleID != "" || stamp.ProposalDigest != "" {
 				return errors.New("transcript: withdrawal cannot carry a user decision")
 			}
 		default:
@@ -335,11 +325,11 @@ func (i Item) validate() error {
 		}
 		switch value := i.body.(type) {
 		case ToolCallBody:
-			if (stamp.By == ResolutionOwnerUser) != (value.Approval != nil) || stamp.Declined {
+			if (stamp.By == ResolutionOwnerUser) != (value.Approval != nil) {
 				return errors.New("transcript: inconsistent tool decision")
 			}
 		case QuestionBody:
-			if (stamp.By == ResolutionOwnerUser) != value.Question.Answered() || stamp.RuleID != "" || value.Question.Review != nil && stamp.Declined {
+			if (stamp.By == ResolutionOwnerUser) != value.Question.Answered() || stamp.RuleID != "" || stamp.ProposalDigest != "" {
 				return errors.New("transcript: inconsistent question decision")
 			}
 		default:

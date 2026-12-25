@@ -63,7 +63,7 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	active := current.Current.Active
-	if current.Current.Start.Allowed || active == nil || active.ID != rootID.String() || active.Status != protocol.RunStatusRunning {
+	if current.Current.Start.Allowed() || active == nil || active.ID != rootID.String() || active.Status != protocol.RunStatusRunning {
 		t.Fatalf("opening conflict points to %+v, want the original root %s", active, rootID)
 	}
 }

@@ -178,8 +178,6 @@ func applyShapeConstraint(node *wiregen.Schema, constraint dispatch.FieldConstra
 		node.MinItems = new(1)
 	case dispatch.ConstraintUniqueItems:
 		node.UniqueItems = true
-	case dispatch.ConstraintMinItems:
-		node.MinItems = new(int(constraint.Limit))
 	case dispatch.ConstraintMaxItems:
 		node.MaxItems = new(int(constraint.Limit))
 	case dispatch.ConstraintMaximum:

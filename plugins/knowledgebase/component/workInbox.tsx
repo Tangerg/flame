@@ -6,7 +6,7 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import { asSessionId } from "@flame/runtime-client";
-import type { Outcome } from "@flame/runtime-client/wire";
+import type { Outcome, Request } from "@flame/runtime-client/wire";
 import {
   Disclosure,
   Metadata,
@@ -37,10 +37,24 @@ import { addressText } from "./address";
 
 type InboxProps = { context: WorkbenchContext; t: Translate };
 
+function requestLabel(request: Request, t: Translate) {
+  switch (request.kind) {
+    case "approval": {
+      const { tool, title = tool.name } = request.options.proposal;
+      return t("inboxApproval", { tool: title });
+    }
+    case "question":
+      return request.options.fields[0]!.prompt;
+    case "planReview":
+      return t("inboxPlanReview");
+    case "unavailable":
+      return t("inboxWaiting");
+  }
+}
+
 function outcomeDetail(t: Translate, outcome?: Outcome) {
   switch (outcome?.kind) {
     case "failed":
-    case "timedOut":
       return problemText(outcome.problem, t);
     case "canceled":
     case "lost":
@@ -109,13 +123,7 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
                 key={request.id}
                 context={context}
                 sessionId={sessionId}
-                label={
-                  request.kind === "approval"
-                    ? t("inboxApproval", {
-                        tool: request.options.proposal.tool.name,
-                      })
-                    : request.prompt || t("inboxWaiting")
-                }
+                label={requestLabel(request, t)}
                 description={title}
                 request={{ itemId: request.itemId, childRunId }}
                 t={t}

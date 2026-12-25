@@ -4,7 +4,7 @@
 #   cp config/config.example.yaml config/config.yaml
 #
 # config.yaml is gitignored (it holds your key). Environment settings override
-# supported process options. Provider initialization follows the rules below.
+# supported process options. Every setting is read again at each start.
 # The file must be a regular YAML file no larger than 256 KiB.
 # YAML keys are strict: an unknown or misspelled field fails startup instead of
 # silently falling back to a default.
@@ -22,25 +22,26 @@ provider: anthropic
 model: "claude-opus-5"
 
 # Optional cheaper model for turn-boundary maintenance (compaction summaries,
-# fact extraction, title generation) on the provider named in this file.
-# An empty value leaves the utility role unset on first launch.
+# fact extraction, title generation) on the provider named in this file. It
+# applies until the utility model is chosen in a client. No model is a choice
+# too.
 utilityModel: ""
 
-# Optional first-run provider API key. Runtime may start with a required-key
-# provider still unconfigured so the interactive CLI can save one through
-# providers.update. The file seeds its named provider only once. FLAME_APIKEY
-# is a process-only fallback for the launch provider. If FLAME_BASEURL is set,
-# the environment key is available only at that endpoint.
-# Configure other providers through providers.update. Vendor-specific environment
-# aliases are not read. providers.list reports effective credential provenance
-# without exposing the secret.
+# Optional API key for the provider named in this file. Runtime also starts
+# without the key a provider requires, so that a client can save one. A
+# connection saved in a client takes the place of apiKey and baseUrl. They
+# apply again once it is removed. providers.list reports which connection is
+# in use without exposing its key.
+#
+# FLAME_APIKEY and FLAME_BASEURL override the two for the launch provider. A
+# key stays with its address, so FLAME_BASEURL alone leaves apiKey behind.
+# Vendor-specific environment aliases are not read.
 apiKey: ""
 
-# Optional API endpoint override. Empty = the adapter's built-in default.
+# Optional API endpoint. Empty = the adapter's built-in default.
 # OpenAI-compatible endpoints normally include /v1; Azure OpenAI endpoints
 # must end in /openai/v1; Anthropic-compatible endpoints name the origin or
-# gateway prefix before the adapter-appended /v1. FLAME_BASEURL initializes an
-# endpoint for the launch provider when it has no stored or file configuration.
+# gateway prefix before the adapter-appended /v1.
 baseUrl: ""
 
 # Tool-result eviction: a single tool output larger than this many bytes is

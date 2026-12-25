@@ -9,28 +9,30 @@ import { splitFilePath } from "@/lib/path";
 import { AgentTrayNotice } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 
-type SessionProblem = ReturnType<typeof useActiveSessionProblem>;
+type SessionNotice = ReturnType<typeof useActiveSessionProblem>;
 
 /** The Runtime can find the folder gone before the client reads it again. */
-export function refusedWithoutFolder(problem: SessionProblem): boolean {
-  return problem?.error.code === "workspace_unavailable";
+export function refusedWithoutFolder(notice: SessionNotice): boolean {
+  return (
+    notice?.problem.kind === "command" && notice.problem.error.code === "workspace_unavailable"
+  );
 }
 
 /** A Session keeps its folder for good. The work goes on in another one, with what was typed here. */
 export function ClosedSessionRow() {
   const t = useT();
   const session = useActiveSession();
-  const problem = useActiveSessionProblem();
+  const notice = useActiveSessionProblem();
   const composer = useComposer();
   const { startSessionLike } = useWorkIndexActions();
 
   const path = session?.workspace.path ?? "";
-  const refused = refusedWithoutFolder(problem);
+  const refused = refusedWithoutFolder(notice);
   const folderGone = session?.workspace.availability === "unavailable" || refused;
 
   const goOnElsewhere = () => {
     if (!session) return;
-    if (refused) problem?.dismiss();
+    if (refused) notice?.dismiss();
     composer.moveDraft(session.id, "");
     startSessionLike(session);
   };

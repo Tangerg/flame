@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 )
 
@@ -14,11 +15,11 @@ func (s *SkillGovernance) Discover(ctx context.Context, candidates skillprovider
 	if err != nil {
 		return zero, err
 	}
-	c := s.calls
-	binding, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, s.contract)
-	if errors.Is(err, errInactive) {
-		return zero, nil
+	resolved, err := s.calls.role(ctx, s.contract)
+	if err != nil || resolved.Availability != plugin.Available {
+		return zero, err
 	}
+	binding, borrowed, err := s.calls.open(ctx, resolved)
 	if err != nil {
 		return zero, err
 	}

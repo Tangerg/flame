@@ -161,7 +161,7 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 		}
 	} else {
 		original := attempt.Endpoint.Snapshot().Invocation
-		if len(endpoints.Data) != 1 || endpoints.Data[0].ID != original.ID || endpoints.Data[0].State != protocol.AttemptUnknown ||
+		if len(endpoints.Data) != 1 || endpoints.Data[0].ID != original.ID || endpoints.Data[0].State != protocol.ModelInvocationUnknown ||
 			!endpoints.Data[0].StartedAt.Equal(original.StartedAt) || endpoints.Data[0].Response != nil {
 			t.Fatal("recovery did not settle the original interrupted physical endpoint as unknown")
 		}

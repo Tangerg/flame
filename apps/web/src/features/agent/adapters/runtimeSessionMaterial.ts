@@ -52,7 +52,7 @@ async function answerSet(
   if (!requests.items.length && !requests.next) return null;
   if (!active) throw new ChangedView("open request without an active root");
   const key = keyOf(view);
-  const condition = active.actions.respond.condition?.token;
+  const { condition } = active.actions.respond;
   const set: AnswerSet = requests.next
     ? await client.requests.openSet({ ...key, rootRunId: active.id }, signal)
     : {
@@ -72,7 +72,7 @@ async function answerSet(
         request.requiredCount !== set.requiredCount ||
         request.historyId !== key.historyId ||
         request.sessionId !== key.sessionId ||
-        request.answer.condition?.token !== condition,
+        request.answer.condition !== condition,
     )
   )
     throw new ChangedView("the open request set changed");

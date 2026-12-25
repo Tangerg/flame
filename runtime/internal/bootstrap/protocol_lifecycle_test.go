@@ -253,7 +253,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	if err != nil {
 		p.t.Fatalf("runs.get waiting run: %v", err)
 	}
-	if waiting.Run.Status != protocol.RunStatusWaiting || waiting.Run.Outcome != nil || waiting.Run.Actions.Steer.Allowed || !waiting.Run.Actions.Respond.Allowed {
+	if waiting.Run.Status != protocol.RunStatusWaiting || waiting.Run.Outcome != nil || waiting.Run.Actions.Steer.Allowed() || !waiting.Run.Actions.Respond.Allowed() {
 		p.t.Fatalf("waiting run = %+v, want waiting without outcome or active segment", waiting)
 	}
 	p.requireCatalogStatus(p.api, protocol.SessionStatusWaiting)
@@ -311,7 +311,7 @@ func (p *protocolLifecycleFixture) resumeAndCancel(question protocol.Request) {
 	if err != nil {
 		p.t.Fatalf("runs.respond: %v", err)
 	}
-	if resumed.RootRunID != p.started.RunID || resumed.Next != protocol.ResponseResuming || len(resumed.Resolutions) != 1 || resumed.Resolutions[0].RequestID != question.ID || resumed.Delivery != nil {
+	if resumed.RootRunID != p.started.RunID || len(resumed.Resolutions) != 1 || resumed.Resolutions[0].RequestID != question.ID || resumed.Delivery != nil {
 		p.t.Fatalf("runs.respond did not resolve the original question: %+v", resumed)
 	}
 	select {
@@ -325,7 +325,7 @@ func (p *protocolLifecycleFixture) resumeAndCancel(question protocol.Request) {
 	}
 	var accepted bool
 	for _, item := range items.Data {
-		if item.Kind == protocol.ItemQuestion && item.ID == question.ItemID && reflect.DeepEqual(item.Body.Decisions, resumed.Resolutions) && reflect.DeepEqual(item.Body.Decisions[0].Values, replyTo(question, "Yes").Answers[0].Values) {
+		if item.Kind == protocol.ItemQuestion && item.ID == question.ItemID && reflect.DeepEqual(item.Body.Resolution, &resumed.Resolutions[0].Resolution) && reflect.DeepEqual(item.Body.Resolution.Values, replyTo(question, "Yes").Answers[0].Values) {
 			accepted = true
 		}
 	}
@@ -350,7 +350,7 @@ func (p *protocolLifecycleFixture) assertColdState() {
 	if recovered.Run.Status != protocol.RunStatusFinished ||
 		recovered.Run.Outcome == nil ||
 		recovered.Run.Outcome.Kind != runoutcome.Canceled ||
-		recovered.Run.Actions.Cancel.Allowed || recovered.Run.Actions.Steer.Allowed || recovered.Run.Actions.Respond.Allowed {
+		recovered.Run.Actions.Cancel.Allowed() || recovered.Run.Actions.Steer.Allowed() || recovered.Run.Actions.Respond.Allowed() {
 		p.t.Fatalf("cold run = %+v, want finished(canceled) with closed actions", recovered)
 	}
 	catalog := p.requireCatalogStatus(restartedAPI, protocol.SessionStatusIdle)

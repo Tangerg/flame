@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -30,7 +31,7 @@ func recoverLostTree(
 			if item.RunID() != active.ID() || item.Status() != transcript.ItemRunning {
 				continue
 			}
-			failure := AbandonedToolCall(ending)
+			failure := tool.Failure{Kind: tool.FailureCanceled}
 			for _, open := range tools {
 				if open.ItemID == item.ID() {
 					failure = open.lost(ending)

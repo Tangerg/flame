@@ -368,7 +368,7 @@ export class VisualPlugins {
         const catalogId = summary.name in RELEASES ? COMMUNITY : DISTRIBUTION;
         const { name, packageVersion: version, digest: sha256 } = summary;
         const label = labelled(name, summary);
-        return { ...label, catalogId, entryId: name, name, version, sha256, trusted: true };
+        return { ...label, catalogId, entryId: name, name, version, sha256 };
       }),
     };
   }

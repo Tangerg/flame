@@ -94,7 +94,7 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
     const { run } = await client.runs.get(runKey(started));
     await client.runs.cancel({
       ...runKey(started),
-      condition: run.actions.cancel.condition!.token,
+      condition: run.actions.cancel.condition!,
       reason: "stop",
     });
     await expect(ended).resolves.toMatchObject({ outcome: { kind: "lost" } });
@@ -141,7 +141,7 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
       body: { problem: { code: "outcome_unknown" } },
     });
     const { current } = await client.sessions.get(sessionId);
-    expect(current.start).toEqual({ allowed: false, reason: "effect_unresolved" });
+    expect(current.start).toEqual({ reason: "effect_unresolved" });
     expect(current.unresolved).toMatchObject([{ id: itemId }]);
     await expect(
       client.runs.start({ target, input: [{ kind: "text", text: "Continue unchecked." }] }),
@@ -159,7 +159,7 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
         { effect: { id: itemId }, call: { id: itemId, status: "unknown" } },
       ]);
       await runtime.acknowledgeEffects({ ...key, effectIds: [itemId] });
-      await expect.poll(() => view.getSession(sessionId)?.view.start?.allowed).toBe(true);
+      await expect.poll(() => view.getSession(sessionId)?.view.start?.condition).toBeTruthy();
       web.composer.access.checkpoint(DraftContent.fromText("Continue after checking."));
       sendWebInput(web, web.composer);
       const continued = await awaitSession(client, sessionId, "the continued Run", async (info) => {

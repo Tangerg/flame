@@ -2,7 +2,7 @@
 
 // Shared values do not carry Runtime records or operation handles into client models.
 export type AnswerDecision =
-  "allow" | "deny" | "answer" | "decline" | "approvePlan" | "requestChanges" | "rejectPlan";
+  "allow" | "deny" | "answer" | "approvePlan" | "requestChanges" | "rejectPlan";
 
 export type GateVerdict = "allow" | "ask" | "deny" | "review";
 

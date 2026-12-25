@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/scope/core/content"
 )
 
-const ArchiveRevision = "flame.archive.4"
+const ArchiveRevision = "flame.archive.5"
 const ArchiveFormat = "flame.session"
 
 type Archive struct {
@@ -30,7 +30,6 @@ type ArchiveSession struct {
 	CreatedAt      time.Time     `json:"createdAt"`
 	UpdatedAt      time.Time     `json:"updatedAt"`
 	WorkspaceLabel string        `json:"workspaceLabel,omitempty"`
-	ProjectLabel   string        `json:"projectLabel,omitempty"`
 	Isolated       bool          `json:"isolated"`
 	Favorite       bool          `json:"favorite"`
 	Model          *SessionModel `json:"model,omitzero"`
@@ -72,16 +71,12 @@ type ArchiveItem struct {
 	FinishedAt time.Time          `json:"finishedAt"`
 	Body       ItemBody           `json:"body"`
 
-	// A closed prompt has no open Request to supply its field definitions.
-	Fields          []QuestionField `json:"fields,omitzero"`
-	Proposal        *Plan           `json:"proposal,omitzero"`
-	DroppedMessages int             `json:"droppedMessages,omitzero"`
+	DroppedMessages int `json:"droppedMessages,omitzero"`
 }
 
 type ModelMessage struct {
 	Index     string         `json:"index"`
 	RootRunID string         `json:"rootRunId"`
-	ItemID    string         `json:"itemId,omitempty"`
 	Role      string         `json:"role"`
 	Payload   jsontext.Value `json:"payload"`
 }

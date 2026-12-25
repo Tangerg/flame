@@ -9,6 +9,9 @@ export type PendingRunInput = {
   readonly childRunId: string | null;
 } & (
   | { readonly type: "question"; readonly prompt: string }
+  | { readonly type: "planReview" }
+  /** This window lacks what the request needs. */
+  | { readonly type: "unavailable" }
   | {
       readonly type: "approval";
       readonly tool: Pick<ToolCall, "name" | "title" | "source">;

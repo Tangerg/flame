@@ -224,25 +224,9 @@ type ResumeResponse struct {
 	ProposalDigest   string
 	RulesVersion     string
 	PreviewExpiresAt time.Time
-	Declined         bool
 	ItemID           identity.ItemID
 	Resolution       run.InterruptResolution
 }
-
-type QuestionAnswerError struct {
-	ItemID identity.ItemID
-	Index  int
-	Detail string
-}
-
-func (q *QuestionAnswerError) Error() string {
-	if q.Index < 0 {
-		return fmt.Sprintf("question item %q answers: %s", q.ItemID, q.Detail)
-	}
-	return fmt.Sprintf("question item %q answer %d: %s", q.ItemID, q.Index+1, q.Detail)
-}
-
-func (q *QuestionAnswerError) Unwrap() error { return ErrInvalidInterruptResponse }
 
 type CancellationAddress struct {
 	SessionID identity.SessionID

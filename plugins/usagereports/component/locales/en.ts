@@ -38,7 +38,6 @@ export const en: Record<string, string> = {
   "fact.tokens.outputTokens": "Output tokens",
   "accounting.title": "Accounting details",
   "fact.estimatedCost": "Estimated cost",
-  "fact.billedCost": "Billed cost",
   "column.day": "Day ({{zone}})",
   "column.cost": "Cost",
   "fact.attempts": "Model attempts",

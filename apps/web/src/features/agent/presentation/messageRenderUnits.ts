@@ -18,10 +18,6 @@ export type MessageRenderUnit =
   | ({ kind: "toolGroup"; tools: ToolCall[] } & Superseded)
   | { kind: "wave"; units: MessageRenderUnit[] };
 
-function isProcess(block: ContentBlock): boolean {
-  return block.kind === "reasoning" || block.kind === "tool";
-}
-
 interface PositionedBlock {
   block: ContentBlock;
   index: number;
@@ -48,8 +44,7 @@ export function planRenderUnits(
     if (wave.length === 0) return;
     const inner = planWithinWave(wave, toolCalls, ownedByPrompt, answered, delegating);
     const last = wave[wave.length - 1]!;
-    if (answered[last.index] && inner.length >= 2 && waveToolCalls(inner, toolCalls).length !== 1)
-      units.push({ kind: "wave", units: inner });
+    if (answered[last.index] && inner.length >= 2) units.push({ kind: "wave", units: inner });
     else units.push(...inner);
     wave = [];
   };
@@ -60,7 +55,7 @@ export function planRenderUnits(
     const approval = pending?.kind === "approval" ? pending : undefined;
     const placement =
       tool && !approval && !ownedByPrompt(tool) ? toolResultPlacement?.(tool) : undefined;
-    if (isProcess(block) && !placement && !approval) {
+    if (block.kind === "tool" && !placement && !approval) {
       wave.push({ block, index });
       return;
     }
@@ -145,16 +140,6 @@ function planWithinWave(
 
 function toolOf(block: ContentBlock, toolCalls: Record<string, ToolCall>): ToolCall | undefined {
   return block.kind === "tool" ? toolCalls[block.itemId] : undefined;
-}
-
-export function waveStepCount(units: readonly MessageRenderUnit[]): number {
-  let steps = 0;
-  for (const unit of units) {
-    if (unit.kind === "toolGroup") steps += unit.tools.length;
-    else if (unit.kind === "block" && unit.block.kind === "tool") steps += 1;
-    else if (unit.kind === "block" && unit.block.kind === "reasoning") steps += 1;
-  }
-  return steps;
 }
 
 export function waveToolCalls(

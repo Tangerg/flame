@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -78,48 +77,27 @@ func (s *Handler) deleteMCPServer(ctx context.Context, in protocol.MCPServerTarg
 	return s.mcp.DeleteServer(ctx, target, submission)
 }
 
-func (s *Handler) testMCPServer(ctx context.Context, in protocol.TestMCPServerRequest) (*protocol.Probe, error) {
-
+func (s *Handler) testMCPServer(ctx context.Context, in protocol.TestMCPServerRequest) (*protocol.MCPStatus, error) {
 	var target mcpapp.DirectoryTarget
 	var draft *mcpapp.ServerInput
-	ref := protocol.Ref{Type: "MCPServer", ID: in.ServerID}
 	var err error
 	if in.Draft != nil {
 		input, err := s.mcpDraft(ctx, *in.Draft)
 		if err != nil {
-			return nil, probeFailure(err)
+			return nil, err
 		}
 		draft = &input
-		ref = protocol.Ref{Type: "MCPServerDraft", ID: in.Draft.Name}
 	} else {
 		target, err = mcpTarget(protocol.MCPServerTarget{ServerID: in.ServerID, Version: in.Version})
 		if err != nil {
 			return nil, err
 		}
 	}
-	start := time.Now()
-	result, err := s.mcp.TestServer(ctx, target, draft)
+	status, err := s.mcp.TestServer(ctx, target, draft)
 	if err != nil {
-		return nil, probeFailure(err)
+		return nil, wireMCPError(err)
 	}
-	state := protocol.ProbeFailed
-	switch result {
-	case mcpapp.TestSucceeded:
-		state = protocol.ProbeReachable
-	case mcpapp.TestAuthorizationRequired:
-		state = protocol.ProbeInvalidCredentials
-	case mcpapp.TestTimedOut:
-		state = protocol.ProbeTimedOut
-	}
-	return newProbe(ref, state, start), nil
-}
-
-func probeFailure(err error) error {
-	err = wireMCPError(err)
-	if errors.Is(err, protocol.ErrLaunchForbidden) || errors.Is(err, protocol.ErrServerManaged) || errors.Is(err, protocol.ErrEndpointForbidden) || errors.Is(err, protocol.ErrSecretInvalid) {
-		return protocol.ErrTestForbidden
-	}
-	return err
+	return new(presentMCPStatus(status)), nil
 }
 
 func (s *Handler) commitMCPReconnect(ctx context.Context, in protocol.MCPServerTarget, outcome atomicOutcome) error {
@@ -134,11 +112,7 @@ func (s *Handler) commitMCPReconnect(ctx context.Context, in protocol.MCPServerT
 		}
 		return encodeAtomicResult(outcome.method, &value)
 	})
-	err = wireMCPError(s.mcp.ReconnectServer(ctx, target, reply))
-	if errors.Is(err, protocol.ErrLaunchForbidden) || errors.Is(err, protocol.ErrEndpointForbidden) || errors.Is(err, protocol.ErrSecretInvalid) {
-		err = protocol.ErrConnectorUnavailable
-	}
-	return err
+	return wireMCPError(s.mcp.ReconnectServer(ctx, target, reply))
 }
 
 func (s *Handler) GetMCPAuthorization(ctx context.Context, in protocol.MCPAuthorizationRequest) (*protocol.MCPAuthDetail, error) {
@@ -218,8 +192,6 @@ func wireMCPError(err error) error {
 		return protocol.ReferencedFailure(protocol.ErrAuthInProgress, protocol.Ref{Type: "Authorization", ID: active.ID.String()}, active.Error(), err)
 	}
 	switch {
-	case errors.Is(err, mcpapp.ErrAuthorizationOwnerUnavailable), errors.Is(err, plugin.ErrUnavailable):
-		return protocol.ErrConnectorUnavailable
 	case errors.Is(err, mcpapp.ErrOwnedByInstallation):
 		return protocol.ErrServerManaged
 	case errors.Is(err, mcpapp.ErrDirectoryRevisionConflict), errors.Is(err, plugin.ErrStale):

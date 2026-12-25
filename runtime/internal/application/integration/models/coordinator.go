@@ -62,10 +62,10 @@ type Coordinator struct {
 	lister       ProviderModelLister
 	probeTimeout time.Duration
 
-	utilityRole      roleStore
+	utilityRole      RoleStore
 	utilityValidator ChatModelValidator
 
-	embeddingRole      roleStore
+	embeddingRole      RoleStore
 	embeddingValidator embeddingModelValidator
 	invalidations      invalidation.Publish
 }
@@ -77,10 +77,10 @@ type Config struct {
 	Lister       ProviderModelLister
 	ProbeTimeout time.Duration
 
-	UtilityRole      roleStore
+	UtilityRole      RoleStore
 	UtilityValidator ChatModelValidator
 
-	EmbeddingRole      roleStore
+	EmbeddingRole      RoleStore
 	EmbeddingValidator embeddingModelValidator
 
 	Invalidations invalidation.Publish

@@ -80,10 +80,8 @@ func skillDecisionError(err error) error {
 	switch {
 	case errors.Is(err, skills.ErrConflict), errors.Is(err, skills.ErrNotFound), errors.Is(err, skills.ErrProposalChanged), errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrCommandRetired):
 		return protocol.ErrProposalChanged
-	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled):
-		return protocol.ErrWorkflowRefused
 	}
-	return providerFailure(workspaceTargetError(err, protocol.ErrPathForbidden), protocol.ErrWorkflowRefused)
+	return providerFailure(workspaceTargetError(err, protocol.ErrPathForbidden), protocol.ErrPluginRefused)
 }
 
 func settleSkillReview(call keyedCall, in protocol.ReviewSkillRequest, err error, recovering bool) ([]byte, error) {
@@ -91,7 +89,7 @@ func settleSkillReview(call keyedCall, in protocol.ReviewSkillRequest, err error
 		return nil, err
 	}
 	if errors.Is(err, plugin.ErrCommandUnconfirmed) || errors.Is(err, skills.ErrPublicationUnconfirmed) ||
-		recovering && (errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, plugin.ErrDisabled) || errors.Is(err, plugin.ErrStale)) {
+		recovering && (errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, plugin.ErrStale)) {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
 	if err != nil && !errors.Is(err, skills.ErrPublicationRefused) {

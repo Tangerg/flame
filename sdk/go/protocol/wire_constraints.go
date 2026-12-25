@@ -60,13 +60,6 @@ func nonEmptyItems[T any](field string, values []T) FieldError {
 	return FieldError{}
 }
 
-func minItems[T any](field string, values []T, minimum int) FieldError {
-	if len(values) < minimum {
-		return FieldError{Field: WirePointer(field), Detail: fmt.Sprintf("must contain at least %d items", minimum)}
-	}
-	return FieldError{}
-}
-
 func maxItems[T any](field string, values []T, maximum int) FieldError {
 	if len(values) > maximum {
 		return FieldError{Field: WirePointer(field), Detail: fmt.Sprintf("must contain at most %d items", maximum)}

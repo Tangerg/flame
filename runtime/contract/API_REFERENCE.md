@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.b95199544746f501a9cff3878af52fd15e873c77b20ac3cd186323d18a38204b` · 136 methods
+Protocol `flame.rpc.0962ac800cdbeae7276a8fa33cde4c33573838d75747a9c74038404613e2eee1` · 136 methods
 
 ## Methods
 
@@ -45,7 +45,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `projects.update` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
 | `invocations.attempts` | query | unary | none | cursor | — | — | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `invocations.list` | query | unary | none | cursor | — | — | `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `prompt_source_too_large`, `hooks_invalid`, `plugin_refused`, `plugin_unavailable` |
+| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `prompt_source_too_large`, `hooks_invalid`, `plugin_refused` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
 | `runs.cancel` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `condition_stale` |
 | `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |
@@ -77,35 +77,35 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `files.paths` | query | unary | none | none | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden` |
 | `files.read` | query | unary | none | none | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `media_unsupported` |
 | `runtime.watch` | subscription | stream | none | none | — | — | `topic_invalid`, `path_forbidden` |
-| `skills.discover` | query | unary | none | cursor | — | `skills` | `workspace_unavailable`, `workflow_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `skills.get` | query | unary | none | none | — | `skills` | `source_changed`, `path_forbidden`, `capability_unavailable` |
+| `skills.discover` | query | unary | none | cursor | — | `skills` | `workspace_unavailable`, `source_changed`, `plugin_refused`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `skills.get` | query | unary | none | none | — | `skills` | `source_changed`, `path_forbidden`, `plugin_refused`, `capability_unavailable` |
 | `skills.library` | query | unary | none | cursor | — | `skills` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `skills.proposals` | query | unary | none | cursor | — | `skills` | `not_found`, `workflow_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `skills.proposals` | query | unary | none | cursor | — | `skills` | `not_found`, `source_changed`, `plugin_refused`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `skills.setState` | command | unary | ownerRuntime | none | — | `skills` | `source_changed`, `capability_unavailable`, `version_conflict` |
-| `skills.review` | command | unary | ownerRuntime | none | — | `skills` | `proposal_changed`, `workflow_refused`, `path_forbidden`, `capability_unavailable`, `version_conflict` |
+| `skills.review` | command | unary | ownerRuntime | none | — | `skills` | `proposal_changed`, `plugin_refused`, `path_forbidden`, `capability_unavailable`, `version_conflict` |
 | `guidance.list` | query | unary | none | cursor | — | — | `path_forbidden`, `not_found`, `prompt_source_too_large`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `host.executables` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `mcp.servers` | query | unary | none | cursor | — | `mcp` | `connector_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `mcp.create` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `plugin_refused`, `server_exists`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable` |
-| `mcp.update` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `plugin_refused`, `server_managed`, `not_found`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
-| `mcp.delete` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `plugin_refused`, `not_found`, `server_managed`, `server_busy`, `capability_unavailable`, `version_conflict` |
-| `mcp.test` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `test_forbidden`, `not_found`, `capability_unavailable`, `version_conflict` |
-| `mcp.reconnect` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `not_found`, `server_disabled`, `capability_unavailable`, `version_conflict` |
-| `mcp.tools` | query | unary | none | cursor | — | `mcp` | `connector_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `mcp.exposure` | query | unary | none | cursor | — | `mcp` | `connector_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `mcp.setExposure` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `not_found`, `source_changed`, `capability_unavailable`, `version_conflict` |
-| `mcp.authorize` | command | unary | ownerRuntime | none | — | `mcp` | `connector_unavailable`, `plugin_refused`, `not_found`, `auth_in_progress`, `auth_unsupported`, `capability_unavailable`, `version_conflict` |
-| `mcp.authorization` | query | unary | none | none | — | `mcp` | `connector_unavailable`, `auth_expired`, `capability_unavailable` |
+| `mcp.servers` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `mcp.create` | command | unary | ownerRuntime | none | — | `mcp` | `plugin_refused`, `server_exists`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable` |
+| `mcp.update` | command | unary | ownerRuntime | none | — | `mcp` | `plugin_refused`, `server_managed`, `not_found`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
+| `mcp.delete` | command | unary | ownerRuntime | none | — | `mcp` | `plugin_refused`, `not_found`, `server_managed`, `server_busy`, `capability_unavailable`, `version_conflict` |
+| `mcp.test` | command | unary | ownerRuntime | none | — | `mcp` | `not_found`, `server_managed`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
+| `mcp.reconnect` | command | unary | ownerRuntime | none | — | `mcp` | `not_found`, `server_disabled`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
+| `mcp.tools` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `mcp.exposure` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `mcp.setExposure` | command | unary | ownerRuntime | none | — | `mcp` | `not_found`, `source_changed`, `capability_unavailable`, `version_conflict` |
+| `mcp.authorize` | command | unary | ownerRuntime | none | — | `mcp` | `plugin_refused`, `not_found`, `auth_in_progress`, `auth_unsupported`, `capability_unavailable`, `version_conflict` |
+| `mcp.authorization` | query | unary | none | none | — | `mcp` | `auth_expired`, `capability_unavailable` |
 | `host.openRealm` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `capability_unavailable` |
 | `host.acquire` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `component_invalid`, `binding_stale`, `capability_unavailable` |
 | `host.seal` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `capability_unavailable` |
-| `plugins.stream` | extension | stream | ownerPlugin | none | — | `plugins` | `source_changed`, `binding_stale`, `target_invalid`, `operation_unknown`, `contract_invalid`, `plugin_refused`, `plugin_unavailable`, `result_unavailable`, `not_found`, `capability_unavailable` |
+| `plugins.stream` | extension | stream | ownerPlugin | none | — | `plugins` | `source_changed`, `binding_stale`, `target_invalid`, `operation_unknown`, `contract_invalid`, `plugin_refused`, `result_unavailable`, `not_found`, `capability_unavailable` |
 | `host.invalidate` | command | unary | ownerRuntime | none | — | `plugins` | `binding_stale`, `capability_unavailable` |
 | `plugins.asset` | query | unary | none | none | — | `plugins` | `release_unavailable`, `asset_forbidden`, `binding_stale`, `capability_unavailable` |
 | `plugins.locale` | query | unary | none | none | — | `plugins` | `locale_missing`, `release_unavailable`, `capability_unavailable` |
 | `bindings.point` | query | unary | none | none | — | `plugins` | `target_invalid`, `source_changed`, `contract_invalid`, `capability_unavailable` |
 | `bindings.resolve` | query | unary | none | none | — | `plugins` | `source_changed`, `contract_invalid`, `capability_unavailable` |
-| `plugins.call` | extension | unary | ownerPlugin | none | — | `plugins` | `source_changed`, `binding_stale`, `target_invalid`, `operation_unknown`, `contract_invalid`, `plugin_refused`, `plugin_unavailable`, `result_unavailable`, `not_found`, `capability_unavailable` |
+| `plugins.call` | extension | unary | ownerPlugin | none | — | `plugins` | `source_changed`, `binding_stale`, `target_invalid`, `operation_unknown`, `contract_invalid`, `plugin_refused`, `result_unavailable`, `not_found`, `capability_unavailable` |
 | `bindings.roles` | query | unary | none | cursor | — | `plugins` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `bindings.choose` | command | unary | ownerRuntime | none | — | `plugins` | `source_changed`, `role_invalid`, `dependency_missing`, `capability_unavailable`, `version_conflict` |
 | `bindings.compositions` | query | unary | none | cursor | — | `plugins` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
@@ -133,21 +133,21 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `rules.list` | query | unary | none | cursor | — | — | `not_found`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `rules.remove` | command | unary | ownerRuntime | none | — | — | `version_conflict` |
 | `goals.get` | query | unary | none | none | — | `goals` | `not_found`, `history_changed`, `capability_unavailable` |
-| `goals.start` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_exists`, `goal_locked`, `budget_exceeded`, `model_unavailable`, `capability_unavailable` |
-| `goals.revise` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_locked`, `capability_unavailable`, `version_conflict` |
+| `goals.start` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `plugin_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_exists`, `goal_locked`, `budget_exceeded`, `model_unavailable`, `capability_unavailable` |
+| `goals.revise` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `plugin_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_locked`, `capability_unavailable`, `version_conflict` |
 | `goals.clear` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `capability_unavailable`, `version_conflict` |
-| `goals.stop` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `workflow_unavailable`, `workflow_refused`, `capability_unavailable`, `version_conflict` |
-| `goals.resume` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `not_resumable`, `budget_exceeded`, `capability_unavailable`, `version_conflict` |
+| `goals.stop` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `plugin_refused`, `capability_unavailable`, `version_conflict` |
+| `goals.resume` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `plugin_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `not_resumable`, `budget_exceeded`, `capability_unavailable`, `version_conflict` |
 | `providers.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `providers.update` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
-| `providers.test` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `endpoint_forbidden`, `secret_invalid`, `test_forbidden`, `source_changed`, `version_conflict` |
+| `providers.test` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
 | `models.list` | query | unary | none | cursor | — | — | `catalog_unavailable`, `source_changed`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `models.role` | query | unary | none | none | — | — | — |
 | `models.setRole` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `model_unavailable`, `embedding_incompatible`, `version_conflict` |
 | `tools.list` | query | unary | none | cursor | — | — | `not_found`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `tools.inspect` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden`, `source_changed`, `diagnostic_forbidden` |
 | `usage.report` | query | unary | none | cursor | — | — | `not_found`, `range_invalid`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `feedback.record` | command | unary | ownerRuntime | none | — | — | `source_changed`, `source_unsettled`, `location_invalid`, `plugin_refused`, `workflow_unavailable`, `not_found`, `history_changed` |
+| `feedback.record` | command | unary | ownerRuntime | none | — | — | `source_changed`, `source_unsettled`, `location_invalid`, `plugin_refused`, `not_found`, `history_changed` |
 
 ## Failures
 
@@ -179,7 +179,6 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `composition_invalid` | -32010 | `fix` | method |
 | `condition_stale` | -32004 | `refresh` | method |
 | `config_invalid` | -32010 | `fix` | method |
-| `connector_unavailable` | -32010 | `wait` | method |
 | `content_gone` | -32010 | `refresh` | method |
 | `contract_invalid` | -32010 | `review` | method |
 | `cursor_expired` | -32005 | `refresh` | method |
@@ -234,7 +233,7 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `plan_unavailable` | -32010 | `refresh` | method |
 | `plugin_in_use` | -32010 | `lookup` | method |
 | `plugin_refused` | -32010 | `review` | method |
-| `plugin_unavailable` | -32010 | `wait` | method |
+| `plugin_unavailable` | -32007 | `wait` | common |
 | `policy_invalid` | -32010 | `fix` | method |
 | `preview_changed` | -32004 | `refresh` | method |
 | `preview_expired` | -32004 | `refresh` | method |
@@ -263,9 +262,9 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `server_disabled` | -32010 | `review` | method |
 | `server_exists` | -32010 | `fix` | method |
 | `server_managed` | -32010 | `review` | method |
+| `server_unavailable` | -32007 | `wait` | common |
 | `session_busy` | -32010 | `wait` | method |
 | `shell_running` | -32010 | `wait` | method |
-| `slow_consumer` | -32006 | `refresh` | common |
 | `source_changed` | -32010 | `refresh` | method |
 | `source_unsettled` | -32010 | `wait` | method |
 | `source_untrusted` | -32010 | `reauthorize` | method |
@@ -273,7 +272,6 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `task_conflict` | -32010 | `review` | method |
 | `task_in_use` | -32010 | `review` | method |
 | `task_not_ready` | -32010 | `wait` | method |
-| `test_forbidden` | -32010 | `reauthorize` | method |
 | `too_large` | -32006 | `fix` | common |
 | `topic_invalid` | -32010 | `fix` | method |
 | `trigger_blocked` | -32010 | `wait` | method |
@@ -281,8 +279,6 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `unavailable` | -32007 | `wait` | common |
 | `vcs_unavailable` | -32010 | `review` | method |
 | `version_conflict` | -32004 | `refresh` | method |
-| `workflow_refused` | -32010 | `review` | method |
-| `workflow_unavailable` | -32010 | `wait` | method |
 | `workspace_changed` | -32010 | `refresh` | method |
 | `workspace_unavailable` | -32010 | `review` | method |
 
@@ -365,7 +361,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | tag | required | optional |
 | --- | --- | --- |
 | `completed` | — | — |
-| `timedOut` | `problem` | — |
+| `timedOut` | — | — |
 | `failed` | `problem` | — |
 | `canceled` | — | `detail` |
 | `lost` | `lossReason` | `detail` |
@@ -374,10 +370,10 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 
 | tag | required | optional |
 | --- | --- | --- |
-| `approval` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `prompt`, `answer`, `requiredCount`, `options.proposal`, `options.editablePaths`, `options.allowed`, `options.remember` | `expiresAt` |
-| `question` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `prompt`, `answer`, `requiredCount`, `options.fields`, `options.canDecline` | `expiresAt` |
-| `planReview` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `prompt`, `answer`, `requiredCount`, `options.plan`, `options.digest`, `options.allowed` | `expiresAt` |
-| `unavailable` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `prompt`, `answer`, `requiredCount`, `options.reason`, `options.canReadDetail` | `expiresAt` |
+| `approval` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.proposal`, `options.editablePaths`, `options.remember` | — |
+| `question` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.fields` | — |
+| `planReview` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.plan` | — |
+| `unavailable` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount` | — |
 
 ### `Answer`
 
@@ -386,7 +382,6 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | `allow` | `requestId` | `preview` |
 | `deny` | `requestId` | `preview`, `reason` |
 | `answer` | `requestId`, `values` | — |
-| `decline` | `requestId` | — |
 | `approvePlan` | `requestId` | — |
 | `requestChanges` | `requestId`, `reason` | — |
 | `rejectPlan` | `requestId` | `reason` |
@@ -408,26 +403,19 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | `attachment` | `content` | `label` |
 | `link` | `url`, `label` | — |
 | `excerpt` | `text`, `content` | — |
-| `restricted` | `reason` | — |
+| `restricted` | — | — |
 
 ### `ItemBody`
 
 | tag | required | optional |
 | --- | --- | --- |
-| `message` | `blocks` | `phase`, `delivery`, `summary` |
-| `tool` | `tool`, `title`, `target`, `decisions`, `childIds`, `effects` | `arguments`, `result`, `structured`, `resultRef`, `problem` |
-| `prompt` | `prompt`, `decisions` | `plan`, `result` |
-| `notice` | `level`, `code`, `message` | `related` |
-| `compaction` | `throughItemId`, `reason` | `summary` |
-| `deferred` | `reason`, `content` | `preview` |
-| `restricted` | `reason` | — |
-
-### `QuestionField`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `text` | `prompt` | `header` |
-| `choice` | `prompt`, `options` | `header`, `multiple`, `allowCustom` |
+| `message` | `blocks` | `phase`, `delivery` |
+| `tool` | `tool`, `target`, `childIds`, `effects` | `title`, `arguments`, `result`, `structured`, `resultRef`, `problem`, `resolution` |
+| `question` | `fields` | `resolution` |
+| `planReview` | `plan` | `resolution` |
+| `compaction` | `throughItemId`, `summary` | — |
+| `deferred` | `content` | — |
+| `restricted` | — | — |
 
 ### `SecretEdit`
 
@@ -449,7 +437,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | tag | required | optional |
 | --- | --- | --- |
 | `http` | `url` | `headers`, `authorization` |
-| `stdio` | `executable` | `args`, `env`, `workspaceId` |
+| `stdio` | `executable` | `env`, `workspaceId` |
 
 ### `PackageSource`
 
@@ -542,7 +530,6 @@ TypeScript validator from this single registry projection.
 | `Shell` | `sessionId` | `nonEmpty` |
 | `Shell` | `runId` | `nonEmpty` |
 | `Shell` | `itemId` | `nonEmpty` |
-| `Shell` | `first` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `Shell` | `next` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `ShellStart` | `from` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `ShellData` | `offset` | `pattern("^(0|[1-9][0-9]*)$")` |
@@ -550,9 +537,6 @@ TypeScript validator from this single registry projection.
 | `ShellData` | `shellId` | `nonEmpty` |
 | `ShellExit` | `next` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `ShellExit` | `shellId` | `nonEmpty` |
-| `ShellGap` | `requested` | `pattern("^(0|[1-9][0-9]*)$")` |
-| `ShellGap` | `first` | `pattern("^(0|[1-9][0-9]*)$")` |
-| `ShellGap` | `next` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `WatchShellRequest` | `offset` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `GetRequestRequest` | `requestId` | `nonEmpty` |
 | `OpenSetRequest` | `rootRunId` | `nonEmpty` |
@@ -585,6 +569,8 @@ TypeScript validator from this single registry projection.
 | `PageQuery` | `limit` | `maximum(500)` |
 | `PageQuery` | `cursor` | `maxLength(65536)` |
 | `SessionView` | `cursor` | `nonEmpty` |
+| `Action` | `condition` | `nonEmpty` |
+| `Action` | `reason` | `nonEmpty` |
 | `PreviewEnd` | `previewId` | `nonEmpty` |
 | `PreviewEnd` | `itemId` | `nonEmpty` |
 | `ViewChange` | `previous` | `nonEmpty` |
@@ -595,7 +581,6 @@ TypeScript validator from this single registry projection.
 | `PreviewDelta` | `previewId` | `nonEmpty` |
 | `PreviewDelta` | `runId` | `nonEmpty` |
 | `PreviewDelta` | `itemId` | `nonEmpty` |
-| `PreviewDelta` | `block` | `nonNegative` |
 | `PreviewDelta` | `offset` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `PreviewDelta` | `text` | `nonEmpty` |
 | `Session` | `id` | `nonEmpty` |
@@ -683,8 +668,8 @@ TypeScript validator from this single registry projection.
 | `GetBackgroundRequest` | `projectId` | `maxLength(256)` |
 | `BackgroundPolicy` | `version` | `nonEmpty` |
 | `Archive` | `format` | `pattern("^flame\\.session$")` |
-| `Archive` | `revision` | `pattern("^flame\\.archive\\.4$")` |
-| `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.4$")` |
+| `Archive` | `revision` | `pattern("^flame\\.archive\\.5$")` |
+| `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.5$")` |
 | `ArchiveSession` | `id` | `nonEmpty` |
 | `ArchiveItem` | `id` | `nonEmpty` |
 | `ArchiveItem` | `runId` | `nonEmpty` |
@@ -732,11 +717,6 @@ TypeScript validator from this single registry projection.
 | `GenerationParams` | `topP` | `maximum(1)` |
 | `GenerationParams` | `stop` | `nonEmptyItems` |
 | `GenerationParams` | `stop` | `uniqueItems` |
-| `QuestionField` | `prompt` | `pattern("\\S")` |
-| `QuestionField` | `header` | `maxLength(12)` |
-| `QuestionField` | `options` | `minItems(2)` |
-| `QuestionField` | `options` | `maxItems(4)` |
-| `QuestionOption` | `label` | `pattern("\\S")` |
 | `GetRunRequest` | `runId` | `nonEmpty` |
 | `GetRunRequest` | `runId` | `identity` |
 | `GetRunRequest` | `runId` | `maxLength(256)` |
@@ -789,8 +769,6 @@ TypeScript validator from this single registry projection.
 | `ListAttemptsRequest` | `callId` | `nonEmpty` |
 | `ListAttemptsRequest` | `callId` | `identity` |
 | `ListAttemptsRequest` | `callId` | `maxLength(256)` |
-| `Attempt` | `index` | `positive` |
-| `Attempt` | `firstOutputMs` | `nonNegative` |
 | `Attempt` | `callId` | `nonEmpty` |
 | `Attempt` | `id` | `nonEmpty` |
 | `Invocation` | `runId` | `nonEmpty` |
@@ -858,16 +836,12 @@ TypeScript validator from this single registry projection.
 | `SearchFilesRequest` | `query` | `nonEmpty` |
 | `UsageReport` | `sessions` | `nonNegative` |
 | `UsageReport` | `runs` | `nonNegative` |
-| `UsageBucket` | `callCount` | `nonNegative` |
 | `UsageCoverage` | `possible` | `nonNegative` |
 | `UsageCoverage` | `settled` | `nonNegative` |
 | `UsageCoverage` | `failed` | `nonNegative` |
 | `UsageCoverage` | `unknown` | `nonNegative` |
 | `UsageCoverage` | `reported` | `nonNegative` |
-| `UsageCoverage` | `missing` | `nonNegative` |
 | `UsageCoverage` | `priced` | `nonNegative` |
-| `UsageCoverage` | `estimated` | `nonNegative` |
-| `UsageCoverage` | `unpriced` | `nonNegative` |
 | `Annotation` | `id` | `nonEmpty` |
 | `Annotation` | `sessionId` | `nonEmpty` |
 | `Annotation` | `digest` | `nonEmpty` |
@@ -962,9 +936,9 @@ TypeScript validator from this single registry projection.
 | `MCPServer` | `id` | `nonEmpty` |
 | `MCPServer` | `version` | `nonEmpty` |
 | `MCPServer` | `handshakeMs` | `nonNegative` |
-| `MCPServer` | `toolCount` | `nonNegative` |
-| `MCPServer` | `toolCount` | `maximum(2048)` |
 | `MCPServer` | `currentAttemptId` | `pattern("^mcpauth_[A-Z2-7]{26,64}$")` |
+| `MCPStatus` | `toolCount` | `nonNegative` |
+| `MCPStatus` | `toolCount` | `maximum(2048)` |
 | `MCPTool` | `id` | `nonEmpty` |
 | `MCPTool` | `serverId` | `nonEmpty` |
 | `MCPTool` | `name` | `pattern("^[A-Za-z0-9_.-]{1,128}$")` |
@@ -1124,8 +1098,6 @@ TypeScript validator from this single registry projection.
 | `TestProviderRequest` | `provider` | `maxLength(64)` |
 | `TestProviderRequest` | `model` | `identity` |
 | `TestProviderRequest` | `model` | `maxLength(256)` |
-| `SecretState` | `version` | `nonEmpty` |
-| `Probe` | `latencyMs` | `nonNegative` |
 | `RoleModel` | `version` | `nonEmpty` |
 | `ListModelsRequest` | `provider` | `nonEmpty` |
 | `ListModelsRequest` | `provider` | `identity` |
@@ -1216,9 +1188,7 @@ TypeScript validator from this single registry projection.
 | `FailureData` | `retryAfterMs` | `positive` |
 | `FailureData` | `retryAfterMs` | `maximum(9223372036854)` |
 | `FailureData` | `field` | `pattern("^(/([^~/]|~[01])*)+$")` |
-| `CommandDecision` | `retryAfterMs` | `positive` |
 | `CommandLookup` | `key` | `nonEmpty` |
-| `CommandLookup` | `retryAfterMs` | `positive` |
 | `HTTPProblem` | `requestId` | `nonEmpty` |
 | `HTTPProblem` | `supportedRevision` | `nonEmpty` |
 | `Ref` | `type` | `nonEmpty` |

@@ -12,8 +12,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -86,6 +86,18 @@ const clearEmbeddingRoleKey = "clear-original-embedding-role"
 
 var originalEmbeddingRole = protocol.SessionModel{Provider: "openai-compatible", Model: "original-embedding"}
 
+func chooseOriginalEmbeddingRole(t *testing.T, stores *persistence.Bundle) {
+	t.Helper()
+	setting, err := stores.EmbeddingRole.Read(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	setting.Selection = testsupport.MustModelSelection(originalEmbeddingRole.Provider, originalEmbeddingRole.Model)
+	if _, err := stores.EmbeddingRole.Replace(t.Context(), setting); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func readModelRole(ctx context.Context, endpoint *delivery.Endpoint, kind protocol.ModelRole) (*protocol.RoleModel, error) {
 	return endpoint.Call[protocol.GetModelRoleRequest, *protocol.RoleModel](ctx, delivery.ModelsRole, protocol.GetModelRoleRequest{Role: kind}, protocol.CommandOptions{})
 }
@@ -116,13 +128,7 @@ func TestEmbeddingRoleCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	role, err := flamemodel.New(originalEmbeddingRole.Provider, originalEmbeddingRole.Model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := stores.EmbeddingRole.Seed(t.Context(), role); err != nil {
-		t.Fatal(err)
-	}
+	chooseOriginalEmbeddingRole(t, stores)
 	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("unused")))
 	api, err := protocolHandler(host, home)
 	if err != nil {
@@ -194,7 +200,7 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 	host, _, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	ctx := t.Context()
 	endpoint := host.Endpoint()
-	original := protocol.SessionModel{Provider: "anthropic", Model: "claude-opus-5", Options: []byte(`{}`)}
+	original := protocol.SessionModel{Provider: "anthropic", Model: "claude-opus-5"}
 	first, err := selectModelRole(ctx, endpoint, protocol.RoleUtility, original, "utility-initial-selection")
 	if err != nil {
 		t.Fatal(err)
@@ -209,12 +215,6 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 			t.Fatalf("live utility role = %+v, %v, want %+v", current, err, want)
 		}
 	}
-	unsupported := original
-	unsupported.Options = []byte(`{"baseUrl":"https://untrusted.invalid"}`)
-	if _, err := writeModelRole(ctx, endpoint, protocol.RoleModel{Role: protocol.RoleUtility, Version: first.Version, Model: &unsupported}, "reject-unknown-options"); !errors.Is(err, protocol.ErrInvalidParams) {
-		t.Fatalf("unexpected model options changed the utility role: %v", err)
-	}
-	expectRole(first)
 	allowReceipt := refuseCommandReceipt(t, home)
 	result, err := writeModelRole(ctx, endpoint, clear, key)
 	allowReceipt()
@@ -247,13 +247,7 @@ func TestEmbeddingRoleReadObservesCommittedSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = stores.Close() })
-	original, err := flamemodel.New(originalEmbeddingRole.Provider, originalEmbeddingRole.Model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := stores.EmbeddingRole.Seed(t.Context(), original); err != nil {
-		t.Fatal(err)
-	}
+	chooseOriginalEmbeddingRole(t, stores)
 	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("unused")))
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {

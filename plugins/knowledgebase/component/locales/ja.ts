@@ -251,6 +251,7 @@ export const ja = {
   inboxGap: "PDF の {{page}} ページを読み取れません",
   inboxWaiting: "入力待ち",
   inboxApproval: "承認が必要です · {{tool}}",
+  inboxPlanReview: "確認待ちのプラン",
   inboxFailed: "実行に失敗",
   inboxTimedOut: "実行がタイムアウト",
   inboxLost: "実行結果が失われました",

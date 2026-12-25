@@ -9,10 +9,7 @@ import (
 )
 
 func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable {
-	speaker := p.speaker
-	if speaker == "" {
-		speaker = selfSpeaker
-	}
+	speaker := cmp.Or(p.prompter, selfSpeaker)
 	prompt := newUserMessageBlock(p.theme, speaker, block)
 	if speaker == selfSpeaker {
 		prompt.margin = p.promptMargin
@@ -23,23 +20,14 @@ func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable 
 	return []grid.Drawable{prompt}
 }
 
-func presentMarkdown(speaker string) func(blockPresentation, conversation.Block) []grid.Drawable {
-	return func(p blockPresentation, block conversation.Block) []grid.Drawable {
-		label := speaker
-		if p.speaker != "" {
-			label = p.speaker
-		}
-		message := newMarkdownBlock(p.theme, p.look, label, block.Kind)
-		if block.Kind == conversation.BlockReasoning && block.Status == conversation.BlockStatusIncomplete {
-			message.details = disclosureExpanded
-		}
-		message.setSource(context.Background(), block.Text)
-		rendered := []grid.Drawable{message}
-		for _, image := range block.Images {
-			rendered = append(rendered, p.image(image))
-		}
-		return rendered
+func presentReply(p blockPresentation, block conversation.Block) []grid.Drawable {
+	reply := newMarkdownBlock(p.theme, p.look)
+	reply.setSource(context.Background(), block.Text)
+	rendered := []grid.Drawable{reply}
+	for _, image := range block.Images {
+		rendered = append(rendered, p.image(image))
 	}
+	return rendered
 }
 
 func presentQuestionRecord(p blockPresentation, block conversation.Block) []grid.Drawable {

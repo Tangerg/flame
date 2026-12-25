@@ -305,7 +305,7 @@ func assembleModels(cfg assemblyConfig, policy policyComposition, execution exec
 		Catalog:            modelCapabilities,
 		Prober:             modelCapabilities,
 		Lister:             modelCapabilities,
-		UtilityRole:        cfg.stores.UtilityRole,
+		UtilityRole:        execution.models.utilityRole,
 		UtilityValidator:   execution.models.chatResolver,
 		EmbeddingRole:      cfg.stores.EmbeddingRole,
 		EmbeddingValidator: execution.models.embeddingResolver,

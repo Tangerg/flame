@@ -30,7 +30,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		refusedPhase string
 		lostResponse bool
 		outcome      runoutcome.Kind
-		endpoint     protocol.AttemptState
+		endpoint     protocol.ModelInvocationState
 	}
 	var active atomic.Pointer[scenario]
 	active.Store(new(scenario))
@@ -111,9 +111,9 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	for _, test := range []scenario{
 		{name: "provider refused before dispatch", params: &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}}, outcome: runoutcome.Failed},
 		{name: "observer refused before continuation", refusedPhase: beforeCall, outcome: runoutcome.Failed},
-		{name: "generation observed", endpoint: protocol.AttemptSucceeded, outcome: runoutcome.Completed},
-		{name: "completion acknowledgement failed", refusedPhase: afterCall, endpoint: protocol.AttemptSucceeded, outcome: runoutcome.Failed},
-		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, endpoint: protocol.AttemptUnknown, outcome: runoutcome.Failed},
+		{name: "generation observed", endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Completed},
+		{name: "completion acknowledgement failed", refusedPhase: afterCall, endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Failed},
+		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, endpoint: protocol.ModelInvocationUnknown, outcome: runoutcome.Failed},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			active.Store(&test)
@@ -155,7 +155,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			if wantSteps == 1 && endpoints.Data[0].State != test.endpoint {
 				t.Fatalf("physical provider call = %+v, want %s", endpoints.Data[0], test.endpoint)
 			}
-			if test.endpoint == protocol.AttemptSucceeded {
+			if test.endpoint == protocol.ModelInvocationCompleted {
 				if calls.Data[0].Usage == nil || calls.Data[0].Usage.Input != "7" || calls.Data[0].Usage.Output != "3" {
 					t.Fatalf("original provider usage was lost: %+v", calls.Data[0])
 				}

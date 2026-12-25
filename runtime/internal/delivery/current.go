@@ -19,16 +19,20 @@ import (
 
 type actionKey [32]byte
 
-// Bind a decision to its principal and the facts that can invalidate it.
-// Counters, progress and read-window positions never enter the condition.
-func (key actionKey) allow(ctx context.Context, method Name, parts ...string) protocol.Action {
+// condition binds a decision to its principal and the facts that can invalidate it.
+// Counters, progress and read-window positions never enter it.
+func (key actionKey) condition(ctx context.Context, method Name, parts ...string) string {
 	mac := hmac.New(sha256.New, key[:])
 	mac.Write([]byte("action\x00"))
 	for _, part := range append([]string{operation.ScopedKey(ctx, string(method))}, parts...) {
 		mac.Write(binary.BigEndian.AppendUint64(nil, uint64(len(part))))
 		mac.Write([]byte(part))
 	}
-	return protocol.Action{Allowed: true, Condition: &protocol.Condition{Token: base64.RawURLEncoding.EncodeToString(mac.Sum(nil))}}
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func (key actionKey) allow(ctx context.Context, method Name, parts ...string) protocol.Action {
+	return protocol.Action{Condition: key.condition(ctx, method, parts...)}
 }
 
 func (key actionKey) respondAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
@@ -43,8 +47,8 @@ func (v *sessionViews) cancelAction(ctx context.Context, key protocol.SessionKey
 	return v.allow(ctx, RunsCancel, key.SessionID, key.HistoryID, id, strconv.FormatBool(child))
 }
 
-func matchesCondition(action protocol.Action, token string) bool {
-	return action.Allowed && action.Condition != nil && hmac.Equal([]byte(action.Condition.Token), []byte(token))
+func matchesCondition(action protocol.Action, condition string) bool {
+	return action.Allowed() && hmac.Equal([]byte(action.Condition), []byte(condition))
 }
 
 func unavailableAction(reason error) protocol.Action {

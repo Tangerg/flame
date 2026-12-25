@@ -104,12 +104,16 @@ type connectorUse struct {
 	lease  *backend.Lease
 }
 
+func (c *ExternalConnector) selected(ctx context.Context) (plugins.RoleResolution, error) {
+	return plugins.ResolveRole(ctx, c.host, c.installations, c.selections, c.methods.Contract, wire.Reference)
+}
+
 func (c *ExternalConnector) acquire(ctx context.Context) (*connectorUse, error) {
-	b, found, err := plugins.SelectedContribution(ctx, c.host, c.installations, c.selections, c.methods.Contract)
-	if err != nil || !found {
+	resolved, err := c.selected(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return c.acquireBinding(ctx, b)
+	return c.open(ctx, resolved)
 }
 
 // The connector keeps its directory, attempts and receipts across releases, so
@@ -119,14 +123,15 @@ func (c *ExternalConnector) acquireOriginal(ctx context.Context, connector plugi
 	if err != nil {
 		return nil, err
 	}
-	if resolved.Availability != plugin.Available {
-		return nil, plugin.ErrUnavailable
-	}
-	return c.acquireBinding(ctx, resolved.Binding)
+	return c.open(ctx, resolved)
 }
 
-func (c *ExternalConnector) acquireBinding(ctx context.Context, b plugins.ContributionBinding) (*connectorUse, error) {
-	source, lease, err := c.backends.BorrowContribution(ctx, b)
+func (c *ExternalConnector) open(ctx context.Context, resolved plugins.RoleResolution) (*connectorUse, error) {
+	binding, err := resolved.Required()
+	if err != nil {
+		return nil, err
+	}
+	source, lease, err := c.backends.BorrowContribution(ctx, binding)
 	if err != nil {
 		return nil, err
 	}
@@ -195,13 +200,9 @@ func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e 
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	ms, err := grant.Handshake(e.HandshakeSeconds)
-	if err != nil {
-		return mcpserver.Server{}, err
-	}
 	s := mcpserver.Server{
 		DirectoryRevision: e.Revision, Name: name, Source: source, Connection: grant.Connection,
-		Enabled: e.Enabled, Description: e.Description, HandshakeMS: ms,
+		Enabled: e.Enabled, Description: e.Description, HandshakeMS: e.HandshakeMS,
 	}
 	if err := s.Validate(); err != nil {
 		return mcpserver.Server{}, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
@@ -209,20 +210,24 @@ func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e 
 	return s, nil
 }
 
-// A failed release is reported with the operation's own result. selected
-// is false when no connector contribution is selected.
-func (c *ExternalConnector) use(ctx context.Context, operate func(*connectorUse) error) (selected bool, err error) {
-	u, err := c.acquire(ctx)
-	if err != nil || u == nil {
-		return false, err
+// use reads from the connector. Without one there are no servers to read. A
+// failed release is reported with the operation's own result.
+func (c *ExternalConnector) use(ctx context.Context, operate func(*connectorUse) error) (err error) {
+	resolved, err := c.selected(ctx)
+	if err != nil || resolved.Availability != plugin.Available {
+		return err
+	}
+	u, err := c.open(ctx, resolved)
+	if err != nil {
+		return err
 	}
 	defer func() { err = errors.Join(err, u.lease.Close()) }()
-	return true, operate(u)
+	return operate(u)
 }
 
 func (c *ExternalConnector) List(ctx context.Context) ([]mcpserver.Server, error) {
 	var servers []mcpserver.Server
-	if _, err := c.use(ctx, func(u *connectorUse) error {
+	if err := c.use(ctx, func(u *connectorUse) error {
 		d, err := c.entries(ctx, u, "")
 		if err != nil {
 			return err
@@ -245,7 +250,7 @@ func (c *ExternalConnector) List(ctx context.Context) ([]mcpserver.Server, error
 func (c *ExternalConnector) Get(ctx context.Context, name mcpserver.ServerName) (mcpserver.Server, bool, error) {
 	var server mcpserver.Server
 	found := false
-	_, err := c.use(ctx, func(u *connectorUse) error {
+	err := c.use(ctx, func(u *connectorUse) error {
 		e, ok, err := c.find(ctx, u, name)
 		if err != nil || !ok {
 			return err

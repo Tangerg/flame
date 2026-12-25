@@ -71,7 +71,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		return readSchedulePage(r).Rows[0]
 	}
 	refused := scan(first, "scan-captured-unavailable-workspace")
-	if refused.LatestRun != nil || refused.LatestRefusal == nil || refused.LatestRefusal.Code != protocol.ErrWorkspaceUnavailable.Code() || refused.LatestRefusal.Message == "" {
+	if refused.LatestRun != nil || refused.LatestRefusal == nil || refused.LatestRefusal.Code != protocol.ErrWorkspaceUnavailable.Code() {
 		t.Fatalf("the schedule does not say why its run did not start: %+v", refused)
 	}
 	r.mustPluginCall(scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
@@ -220,7 +220,7 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 			return r.must(delivery.UsageReport, protocol.UsageReportRequest{ProjectID: project.ID}, "").(*protocol.UsageReport).Totals
 		}
 		billed := charges()
-		if original.Outcome == nil || original.Outcome.Kind != runoutcome.Completed || billed.CallCount == 0 {
+		if original.Outcome == nil || original.Outcome.Kind != runoutcome.Completed || billed.Coverage.Possible == 0 {
 			t.Fatalf("missing project settlement: %+v, %+v", original, billed)
 		}
 		archive, err := r.api.exportArchive(ctx, sessionID)

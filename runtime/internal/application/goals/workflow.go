@@ -14,7 +14,7 @@ import (
 )
 
 type Workflow interface {
-	GoalAuthor(context.Context) (author plugin.BindingChoice, selected bool, err error)
+	GoalAuthor(context.Context) (plugin.BindingChoice, error)
 	DecideGoal(context.Context, plugin.BindingChoice, goalworkflow.Request) (goalworkflow.Decision, error)
 }
 

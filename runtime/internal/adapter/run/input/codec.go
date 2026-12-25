@@ -4,13 +4,14 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/question"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -52,7 +53,7 @@ func EncodeResolution(resolution run.InterruptResolution) (scoperun.Payload, err
 	switch resolution.Type() {
 	case run.InterruptQuestion:
 		value := resolution.Question()
-		wire.Question = &questionAnswerPayload{Answers: value.Answers(), Review: value.Review()}
+		wire.Question = &questionAnswerPayload{Values: value.Values(), Review: value.Review()}
 	case run.InterruptApproval:
 		wire.Approval = new(transcriptjson.CaptureApproval(*resolution.Approval()))
 	default:
@@ -91,9 +92,9 @@ type approvalPromptWire struct {
 }
 
 type questionPromptWire struct {
-	Review   *plan.Review                  `json:"review,omitzero"`
-	ToolName string                        `json:"toolName"`
-	Fields   transcriptjson.QuestionFields `json:"fields"`
+	Review   *plan.Review     `json:"review,omitzero"`
+	ToolName string           `json:"toolName"`
+	Fields   []question.Field `json:"fields,omitzero"`
 }
 
 func promptWireFrom(interrupt runs.Interrupt) interruptWire {
@@ -106,7 +107,7 @@ func promptWireFrom(interrupt runs.Interrupt) interruptWire {
 			SourceFingerprint: prompt.SourceFingerprint, CallID: prompt.CallID, Cause: prompt.Cause,
 		}
 	case runs.QuestionPrompt:
-		result.Question = &questionPromptWire{Review: prompt.Review, ToolName: prompt.ToolName, Fields: transcriptjson.CaptureFields(prompt.Fields)}
+		result.Question = &questionPromptWire{Review: prompt.Review, ToolName: prompt.ToolName, Fields: prompt.Fields}
 	}
 	return result
 }
@@ -123,7 +124,7 @@ func (i interruptWire) interrupt() (runs.Interrupt, error) {
 			SourceFingerprint: a.SourceFingerprint, CallID: a.CallID, Cause: a.Cause,
 		}, nil
 	case i.Question != nil && i.Approval == nil:
-		return runs.QuestionPrompt{Review: i.Question.Review, ToolName: i.Question.ToolName, Arguments: *i.Arguments, Fields: i.Question.Fields.Decode()}, nil
+		return runs.QuestionPrompt{Review: i.Question.Review, ToolName: i.Question.ToolName, Arguments: *i.Arguments, Fields: i.Question.Fields}, nil
 	default:
 		return nil, errors.New("exactly one prompt is required")
 	}
@@ -135,8 +136,8 @@ type resolutionPayload struct {
 }
 
 type questionAnswerPayload struct {
-	Answers [][]string     `json:"answers,omitempty" jsonschema:"minItems=1,oneof_required=answers"`
-	Review  *plan.Decision `json:"review,omitempty" jsonschema:"oneof_required=review"`
+	Values []question.Value `json:"values,omitempty" jsonschema:"minItems=1,oneof_required=values"`
+	Review *plan.Decision   `json:"review,omitempty" jsonschema:"oneof_required=review"`
 }
 
 func (r resolutionPayload) resolution() (run.InterruptResolution, error) {
@@ -145,12 +146,12 @@ func (r resolutionPayload) resolution() (run.InterruptResolution, error) {
 	}
 	if r.Question != nil {
 		if r.Question.Review != nil {
-			if r.Question.Answers != nil {
-				return run.InterruptResolution{}, errors.New("run input codec: review cannot include question answers")
+			if r.Question.Values != nil {
+				return run.InterruptResolution{}, errors.New("run input codec: review cannot include question values")
 			}
 			return run.NewPlanReviewAnswer(*r.Question.Review)
 		}
-		return run.NewQuestionAnswer(r.Question.Answers)
+		return run.NewQuestionAnswer(r.Question.Values)
 	}
 	answer, err := r.Approval.Resolution()
 	if err != nil {

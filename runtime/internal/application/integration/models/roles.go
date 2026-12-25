@@ -11,7 +11,7 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
-type roleStore interface {
+type RoleStore interface {
 	Read(context.Context) (modelref.RoleSetting, error)
 	Replace(context.Context, modelref.RoleSetting) (modelref.RoleSetting, error)
 }
@@ -37,7 +37,7 @@ func (c *Coordinator) Role(ctx context.Context, kind RoleKind) (modelref.RoleSet
 }
 
 func (c *Coordinator) SetRole(ctx context.Context, kind RoleKind, next modelref.RoleSetting, complete operation.Reply[modelref.RoleSetting]) error {
-	var store roleStore
+	var store RoleStore
 	var validate func(context.Context, flamemodel.Selection) error
 	switch kind {
 	case Utility:

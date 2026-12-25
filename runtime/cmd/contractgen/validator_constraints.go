@@ -61,8 +61,6 @@ func constraintHelper(kind dispatch.ConstraintKind) string {
 		return "nonEmptyItems"
 	case dispatch.ConstraintUniqueItems:
 		return "uniqueItems"
-	case dispatch.ConstraintMinItems:
-		return "minItems"
 	case dispatch.ConstraintMaxItems:
 		return "maxItems"
 	case dispatch.ConstraintMaxItemLength:

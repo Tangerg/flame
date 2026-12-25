@@ -32,7 +32,7 @@ func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID ident
 			+ COALESCE(octet_length(run_id),0) + COALESCE(octet_length(segment_id),0) + octet_length(state)
 			+ octet_length(endpoint_json) + octet_length(endpoint_failure)) FROM visible_model_attempts WHERE session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(octet_length(call_id) + octet_length(source_call_id) + octet_length(effect)
-			+ octet_length(item_id) + octet_length(run_id) + octet_length(segment_id) + octet_length(state)) FROM tool_invocations WHERE session_id = ?1
+			+ octet_length(item_id) + octet_length(run_id) + octet_length(segment_id) + octet_length(state)) FROM tool_invocations WHERE session_id = ?1 AND started_at IS NOT NULL
 		UNION ALL SELECT COUNT(*), SUM(octet_length(content) + octet_length(session_id)
 			+ octet_length(run_id) + octet_length(item_id) + octet_length(command_id)
 			+ octet_length(component)+octet_length(installation)+octet_length(release)+octet_length(contribution)+octet_length(contract)+octet_length(position)+octet_length(digest)+octet_length(contract_digest)) FROM session_annotations WHERE ` + sessionAnnotationPredicate + `

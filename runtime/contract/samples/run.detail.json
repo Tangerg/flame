@@ -19,15 +19,12 @@
     "recovering": false,
     "actions": {
       "cancel": {
-        "allowed": false,
         "reason": "run_finished"
       },
       "steer": {
-        "allowed": false,
         "reason": "run_finished"
       },
       "respond": {
-        "allowed": false,
         "reason": "run_finished"
       }
     }
@@ -44,6 +41,12 @@
   "effects": [
     {
       "id": "item_12",
+      "tool": {
+        "name": "shell",
+        "origin": "builtin",
+        "version": "1",
+        "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
       "title": "Shell",
       "target": "npm publish",
       "acknowledgedAt": "2026-07-07T10:05:00Z"

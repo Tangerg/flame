@@ -19,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -189,7 +190,7 @@ func (f *liveDeepSeekFixture) pendingQuestion(
 		t.Fatal(err)
 	}
 	if len(interrupts.Data) != 1 || interrupts.Data[0].RootRunID != runID ||
-		interrupts.Data[0].Kind != protocol.RequestQuestion || len(interrupts.Data[0].Options.Fields) != 1 || interrupts.Data[0].Options.Fields[0].Kind != protocol.FieldText || !interrupts.Data[0].Answer.Allowed {
+		interrupts.Data[0].Kind != protocol.RequestQuestion || len(interrupts.Data[0].Options.Fields) != 1 || interrupts.Data[0].Options.Fields[0].Kind != question.Text || !interrupts.Data[0].Answer.Allowed() {
 		t.Fatalf("pending interrupts = %+v, want one question for Run %s", interrupts.Data, runID)
 	}
 	return interrupts.Data[0]
@@ -250,7 +251,7 @@ func (f liveDeepSeekFixture) observe(t *testing.T, sessionID string) (*protocol.
 }
 
 func liveTarget(info *protocol.SessionInfo) protocol.StartTarget {
-	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: info.ID, HistoryID: info.HistoryID, Condition: info.Current.Start.Condition.Token}
+	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: info.ID, HistoryID: info.HistoryID, Condition: info.Current.Start.Condition}
 }
 
 func liveBoundary(t *testing.T, views iter.Seq[protocol.SessionView], runID string, waiting bool) protocol.SessionView {

@@ -75,7 +75,7 @@ func previewSession(snapshot conversation.SessionSnapshot, unsent authoring.Mess
 		preview.attention = append(preview.attention, newOutcomeBlock(presentation, latest))
 	}
 	for _, block := range slices.Backward(conversation.Readable(snapshot.Transcript)) {
-		if block.RunID != latest.ID || block.Redacted {
+		if block.RunID != latest.ID {
 			continue
 		}
 		if block.Kind == conversation.BlockUser {

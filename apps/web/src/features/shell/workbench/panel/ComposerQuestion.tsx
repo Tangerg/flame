@@ -69,11 +69,8 @@ export function ComposerQuestion({
       }}
     >
       <QuestionCard
+        body={request.block.body}
         request={request.request}
-        status={request.block.status}
-        questions={request.block.questions}
-        answered={request.block.answered}
-        answers={request.block.answers}
         disclosure={{ opening, toggle, onToggle: open ? close : openQuestion }}
       />
     </div>

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const (
@@ -70,8 +72,9 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	frameworkProblem(ErrQuotaExceeded, rpcLimit, RecoverWait),
 	frameworkProblem(ErrRateLimited, rpcLimit, RecoverWait),
 	frameworkProblem(ErrOperationLimited, rpcLimit, RecoverFix),
-	frameworkProblem(ErrSlowConsumer, rpcLimit, RecoverRefresh),
 	frameworkProblem(ErrUnavailable, rpcUnavailable, RecoverWait),
+	frameworkProblem(ErrPluginUnavailable, rpcUnavailable, RecoverWait),
+	frameworkProblem(ErrServerUnavailable, rpcUnavailable, RecoverWait),
 	frameworkProblem(ErrDeadline, rpcUnavailable, RecoverLookup),
 	frameworkProblem(ErrInterrupted, rpcUnavailable, RecoverLookup),
 	frameworkProblem(ErrOutcomeUnknown, rpcUnavailable, RecoverReview),
@@ -93,7 +96,6 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrComponentInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrCompositionInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrConfigInvalid, rpcDomain, RecoverFix),
-	declaredProblem(ErrConnectorUnavailable, rpcDomain, RecoverWait),
 	declaredProblem(ErrContentGone, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrContractInvalid, rpcDomain, RecoverReview),
 	declaredProblem(ErrDependencyInUse, rpcDomain, RecoverReview),
@@ -130,7 +132,6 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrPlanUnavailable, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrPluginInUse, rpcDomain, RecoverLookup),
 	declaredProblem(ErrPluginRefused, rpcDomain, RecoverReview),
-	declaredProblem(ErrPluginUnavailable, rpcDomain, RecoverWait),
 	declaredProblem(ErrPolicyInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrPromptSourceTooLarge, rpcDomain, RecoverFix),
 	declaredProblem(ErrProposalChanged, rpcDomain, RecoverRefresh),
@@ -162,12 +163,9 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrTaskConflict, rpcDomain, RecoverReview),
 	declaredProblem(ErrTaskInUse, rpcDomain, RecoverReview),
 	declaredProblem(ErrTaskNotReady, rpcDomain, RecoverWait),
-	declaredProblem(ErrTestForbidden, rpcDomain, RecoverReauthorize),
 	declaredProblem(ErrTopicInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrTriggerBlocked, rpcDomain, RecoverWait),
 	declaredProblem(ErrVcsUnavailable, rpcDomain, RecoverReview),
-	declaredProblem(ErrWorkflowRefused, rpcDomain, RecoverReview),
-	declaredProblem(ErrWorkflowUnavailable, rpcDomain, RecoverWait),
 	declaredProblem(ErrWorkspaceChanged, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrWorkspaceUnavailable, rpcDomain, RecoverReview),
 })
@@ -199,7 +197,7 @@ type problemDetailed interface {
 	Enrich(*FailureData)
 }
 
-func (f *operationFailure) Error() string { return f.data.Message }
+func (f *operationFailure) Error() string { return f.data.Text() }
 
 func (f *operationFailure) Unwrap() error { return f.cause }
 
@@ -279,11 +277,23 @@ func (s problemSpec) problem(detail string) FailureData {
 }
 
 func failureData(code, detail string, recovery Recovery) FailureData {
-	data := FailureData{Code: code, Message: cmp.Or(detail, code), Recovery: recovery}
+	data := FailureData{Code: code, Recovery: recovery}
+	// The text of a bare problem kind is its code.
+	if detail != code {
+		data.Message = detail
+	}
 	if data.Recovery == RecoverWait {
 		data.RetryAfterMS = time.Second.Milliseconds()
 	}
 	return data
+}
+
+// Text describes a problem where a text is required.
+func (data FailureData) Text() string { return cmp.Or(data.Message, data.Code) }
+
+// Refusal carries a problem through Frame. DecodeProblem reads it again.
+func (data FailureData) Refusal() *frame.Refusal {
+	return &frame.Refusal{Code: data.Code, Message: data.Text()}
 }
 
 // Undecided reports a problem that leaves open what became of its command. A
@@ -309,7 +319,7 @@ func internalFailure(cause error) Failure {
 	spec, _ := problemSpecForType(ProblemInternalError)
 	return &operationFailure{
 		cause: errors.Join(ErrInternal, cause),
-		data:  spec.problem("the runtime could not complete the request"),
+		data:  spec.problem(""),
 	}
 }
 
@@ -457,7 +467,7 @@ func ReferencedFailure(kind error, reference Ref, message string, cause error) F
 
 func ProviderRefusal(failure PluginFailure) Failure {
 	spec, _ := problemSpecForType(PluginRefused)
-	data := spec.problem("the original provider refused the operation")
+	data := spec.problem("")
 	data.Plugin = &failure
 	return &operationFailure{cause: ErrPluginRefused, data: data}
 }

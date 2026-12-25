@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"slices"
 
+	toolcontract "github.com/Tangerg/scope/core/tool"
+
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func (i *interactionSession) captureToolGroups() (map[domaintool.Group]toolset.Capture, error) {
@@ -66,12 +68,13 @@ func (i *InteractionExecutor) restoreInteractionSources(ctx context.Context, che
 		return restoration, nil
 	}
 	userTools, err := i.config.RestoreUserTools(ctx, bindings)
-	switch {
-	case errors.Is(err, mcp.ErrOriginalCatalogPending):
+	if _, pending := errors.AsType[*mcpserver.NotConnectedError](err); pending {
 		return nil, fmt.Errorf("%w: %w", runs.ErrOriginalSourcePending, err)
-	case errors.Is(err, mcp.ErrOriginalCatalogChanged):
+	}
+	if errors.Is(err, mcp.ErrOriginalCatalogChanged) {
 		return nil, fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
-	case err != nil:
+	}
+	if err != nil {
 		return nil, err
 	}
 	restoration.userTools = userTools

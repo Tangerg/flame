@@ -1,6 +1,5 @@
 import type {
   Attempt,
-  AttemptState,
   Invocation,
   Item,
   ModelInvocationState,
@@ -35,11 +34,8 @@ function recordTurn(id: string, start: string, steps: Step[], outcome: Outcome) 
     clock += working;
     const finishedAt = at(clock);
     const body =
-      item.body.type === "tool"
-        ? {
-            ...item.body,
-            decisions: item.body.decisions.map((decision) => ({ ...decision, at: finishedAt })),
-          }
+      "resolution" in item.body && item.body.resolution
+        ? { ...item.body, resolution: { ...item.body.resolution, at: finishedAt } }
         : item.body;
     return { ...item, runId: id, createdAt, finishedAt, body };
   });
@@ -69,7 +65,6 @@ const COMPACTION: Item = {
   kind: "compaction",
   body: {
     type: "compaction",
-    reason: "context_limit",
     throughItemId: "item_shells_command",
     summary: "The session suite fails in TestRollbackOnFlushFailure: a failed flush still commits.",
   },
@@ -80,11 +75,6 @@ export function visualRecordedTurns(): RuntimeAgentSessionSnapshot {
   const [prompt, read, command, edit, write, failed, denied, response] = structuredClone(
     RUNTIME_AGENT_SESSION_SNAPSHOTS["tool-shells"].items,
   ) as [Item, Item, Item, Item, Item, Item, Item, Item];
-  if (denied.body.type === "tool") {
-    denied.state = "canceled";
-    denied.body.problem = { code: "tool_rejected", message: "tool_rejected", recovery: "review" };
-    denied.body.result = [{ kind: "text", text: "tool call denied by user" }];
-  }
   const turns = [
     recordTurn(
       "run_search",
@@ -242,44 +232,27 @@ export function visualCalls({ runs, items }: RuntimeAgentSessionSnapshot): Invoc
   });
 }
 
-const ATTEMPT_STATES: Record<ModelInvocationState, AttemptState> = {
-  started: "sent",
-  completed: "succeeded",
-  failed: "failed",
-  unknown: "unknown",
-};
-
 // Runtime records exactly one provider attempt for a call.
 const attemptOf = (call: Invocation): Attempt => ({
   id: `endpoint_${call.id}`,
   callId: call.id,
-  index: 1,
   kind: "chat",
   actual: call.requested,
   caller: { kind: "runtime", id: "automatic" },
-  endpoint: call.requested.provider,
-  state: ATTEMPT_STATES[call.state],
+  state: call.state,
   startedAt: at(Date.parse(call.startedAt) + 4),
   endedAt: call.endedAt,
-  firstOutputMs: call.firstOutputMs,
   usage: call.usage && { ...call.usage, cost: { amount: "0.0214", currency: "USD" } },
-  pricing: call.usage && "estimated",
-  problem:
-    call.state === "failed"
-      ? { code: "provider_failed", message: "the provider call failed", recovery: "review" }
-      : undefined,
 });
 
 // Naming a Session asks the provider outside of every Run.
 const titleRequest = ({ id, createdAt, model }: Run): Attempt => ({
   id: "endpoint_title",
   callId: `title:${id}`,
-  index: 1,
   kind: "chat",
   actual: { ...model, model: "gpt-5.6-luna" },
   caller: { kind: "runtime", id: "automatic" },
-  endpoint: model.provider,
-  state: "succeeded",
+  state: "completed",
   startedAt: at(Date.parse(createdAt) + 60),
   endedAt: at(Date.parse(createdAt) + 780),
   usage: { input: "212", output: "9", completeness: "complete" },
@@ -302,7 +275,7 @@ export function visualRunTotals(
   const total = (field: "input" | "output" | "cacheRead") =>
     String(reported.reduce((sum, usage) => sum + Number(usage[field] ?? 0), 0));
   const waited = snapshot.items
-    .filter(({ runId, body }) => runId === id && body.type === "tool" && body.decisions.length)
+    .filter(({ runId, body }) => runId === id && body.type === "tool" && body.resolution)
     .reduce(
       (sum, item) => sum + Date.parse(item.finishedAt ?? createdAt) - Date.parse(item.createdAt),
       0,
@@ -350,14 +323,14 @@ export function visualTrajectory(snapshot: RuntimeAgentSessionSnapshot): Trace[]
     };
     if (item.body.type !== "tool") return [row];
     row.effects = item.body.effects;
-    if (awaited.has(item.id)) return [row];
+    if (awaited.has(item.id) || item.body.resolution?.decision === "deny") return [row];
     const attempt = (occurredAt: string, summary: string) => ({
       ...recorded("toolAttempt", "Item", item.id, item, occurredAt),
       id: `toolAttempt:${item.id}:${occurredAt}`,
       summary,
       itemId: item.id,
     });
-    const started = item.body.decisions.at(-1)?.at ?? item.createdAt;
+    const started = item.body.resolution?.at ?? item.createdAt;
     if (item.state === "open") return [row, attempt(started, "started")];
     // The parent gives way while its subagent waits for an answer, then runs the call again.
     if (item.body.tool.name === "delegate_task")

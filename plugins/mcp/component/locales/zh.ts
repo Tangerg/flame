@@ -89,9 +89,6 @@ export const zh: Record<string, string> = {
   "mcp.test.needsSaved":
     "保存前无法测试：已保存的值不会再读出。保存后会自动重新连接。",
   "mcp.connectionOk": "连接正常",
-  "mcp.testOutcome.timedOut": "连接测试超时。请检查服务器后重试。",
-  "mcp.testOutcome.failed":
-    "服务器未能连接，或未提供有效的工具列表。请检查其设置后重试。",
   "mcp.delete.title": "删除“{{server}}”？",
   "mcp.delete.body": "它的工具也会移除。之后可以重新添加。",
   "mcp.import": "从 JSON 导入",
@@ -119,6 +116,8 @@ export const zh: Record<string, string> = {
   "mcpStatus.mcp_authorization_required": "该服务器需要先登录才能使用。",
   "mcpStatus.mcp_authorization_failed": "登录未完成，请重试。",
   "mcpStatus.mcp_dial_failed": "连不上这个服务器——检查命令或 URL 后重试。",
+  "mcpStatus.mcp_timed_out":
+    "该服务器没有及时连接并返回工具列表。请检查服务器，或延长连接超时。",
   "mcpStatus.mcp_tool_discovery_failed":
     "已连接，但该服务器没有返回可用的工具列表。请检查服务器后重试。",
   "mcpStatus.mcp_configuration_failed":

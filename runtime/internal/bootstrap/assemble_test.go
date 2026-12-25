@@ -151,7 +151,7 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	}
 	question := testsupport.Must(transcript.NewQuestion(
 		transcript.ItemIdentity{ItemID: testsupport.MustItemID("item_park"), RunID: active.ID(), SessionID: owner.ID(), OccurredAt: parkedAt},
-		transcript.Question{Fields: []transcript.QuestionField{{Prompt: "Continue?", Kind: questioncontract.Text}}},
+		transcript.Question{Fields: []questioncontract.Field{{Prompt: "Continue?", Kind: questioncontract.Text}}},
 	))
 	if err := cfg.stores.Transcript.AppendItem(ctx, question); err != nil {
 		t.Fatalf("put transcript item: %v", err)

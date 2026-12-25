@@ -377,8 +377,8 @@ the grant. A process still requires the host executable grant. Reference a grant
 MCP slot. Ordinary plugin settings do not accept handles. No read exposes
 the identifier or value. Storage keeps the handle and rebinds it at startup.
 Rotate the value with the same recipient and restart the Runtime. A missing
-or mismatched grant cannot authenticate or fall through to an environment
-key. Replace or explicitly clear the affected slot before reusing it.
+or mismatched grant cannot authenticate or fall through to the launch
+configuration. Replace or explicitly clear the affected slot before reusing it.
 
 ## Read history and evidence
 

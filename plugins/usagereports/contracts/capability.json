@@ -201,27 +201,11 @@
           "UsageBucket": {
             "type": "object",
             "properties": {
-              "callCount": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "cost": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Money"
-                }
-              },
               "coverage": {
                 "$ref": "#/$defs/UsageCoverage"
               },
               "day": {
                 "type": "string"
-              },
-              "estimated": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Money"
-                }
               },
               "model": {
                 "type": "string"
@@ -243,42 +227,15 @@
               }
             },
             "required": [
-              "callCount",
-              "cost",
               "coverage",
-              "estimated",
               "tokens"
-            ],
-            "additionalProperties": false
-          },
-          "Money": {
-            "type": "object",
-            "properties": {
-              "amount": {
-                "type": "string"
-              },
-              "currency": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "amount",
-              "currency"
             ],
             "additionalProperties": false
           },
           "UsageCoverage": {
             "type": "object",
             "properties": {
-              "estimated": {
-                "type": "integer",
-                "minimum": 0
-              },
               "failed": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "missing": {
                 "type": "integer",
                 "minimum": 0
               },
@@ -301,22 +258,15 @@
               "unknown": {
                 "type": "integer",
                 "minimum": 0
-              },
-              "unpriced": {
-                "type": "integer",
-                "minimum": 0
               }
             },
             "required": [
-              "estimated",
               "failed",
-              "missing",
               "possible",
               "priced",
               "reported",
               "settled",
-              "unknown",
-              "unpriced"
+              "unknown"
             ],
             "additionalProperties": false
           },
@@ -357,6 +307,22 @@
               "partial",
               "unknown"
             ]
+          },
+          "Money": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "additionalProperties": false
           }
         }
       }

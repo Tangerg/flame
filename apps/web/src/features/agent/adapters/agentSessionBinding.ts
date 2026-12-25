@@ -174,7 +174,7 @@ export function bindAgentSession(
           if (signal.aborted) return;
           if (event.reset) {
             resetObservation();
-            if (event.reset.canReload) void observe();
+            if (event.reset.reason === "historyChanged") void observe();
             else store().replaceServerScope([sessionId]);
             return;
           }

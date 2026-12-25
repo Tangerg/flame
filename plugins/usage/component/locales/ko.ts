@@ -25,7 +25,6 @@ export const ko: Record<string, string> = {
   "overview.summary_other":
     "모델 시도 {{calls}}건 · 사용량 있음 {{reported}}건 · 가격 책정 {{priced}}건",
   "totals.label": "기록된 사용량 합계",
-  "fact.knownSubtotal": "비용 및 추정치",
   "fact.known.inputTokens": "알려진 입력 토큰",
   "fact.tokens.inputTokens": "입력 토큰",
   "fact.known.outputTokens": "알려진 출력 토큰",
@@ -45,7 +44,7 @@ export const ko: Record<string, string> = {
   "fact.runs": "연결된 실행",
   "accounting.title": "정산 세부 정보",
   "accounting.note":
-    "토큰 합계에는 보고된 사용량만 포함됩니다. 알 수 없는 결과와 보고되지 않은 사용량으로 소비가 늘어날 수 있습니다. 알려진 가격 소계에는 가격이 책정된 시도만 포함됩니다. 총비용은 모든 시도에 가격이 책정되어야 합니다. 삭제되었거나 기록되지 않은 호출은 복원할 수 없습니다. 0 토큰도 기록된 값입니다. “보고되지 않음”은 가격을 알 수 없거나 사용량이 보고되지 않았음을 나타냅니다.",
+    "토큰 합계에는 보고된 사용량만 포함됩니다. 알 수 없는 결과와 보고되지 않은 사용량으로 소비가 늘어날 수 있습니다. 추정 비용에는 가격이 책정된 시도만 포함됩니다. 삭제되었거나 기록되지 않은 호출은 복원할 수 없습니다. 0 토큰도 기록된 값입니다. “보고되지 않음”은 가격을 알 수 없거나 사용량이 보고되지 않았음을 나타냅니다.",
   "empty.title": "이 기간에 보존된 모델 시도가 없습니다",
   "breakdown.title": "사용량 내역",
   "breakdown.group": "소스별 기록된 사용량",
@@ -56,7 +55,6 @@ export const ko: Record<string, string> = {
   "breakdown.empty.title": "일치하는 행이 없습니다",
   "cost.notReported": "보고되지 않음",
   "fact.estimatedCost": "추정 비용",
-  "fact.billedCost": "청구 비용",
   "fact.observedAt": "집계 시각",
   "column.cost": "비용",
   "trend.label": "일별 {{measure}}",

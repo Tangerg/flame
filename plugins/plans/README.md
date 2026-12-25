@@ -19,9 +19,9 @@ the conversation.
 
 Install and enable `flame.plans`, then select its `plan-workflow` contribution
 under `flame.plan-workflow.v1`. Every new revision requires an available
-selected provider, whoever wrote the previous one. A revision is presented
-for review by its own author, in the release that installation runs now.
-Existing entries and active review evidence remain readable through Runtime.
+selected provider, whoever wrote the previous one. A review shows the steps
+of the exact revision and needs no provider. Existing entries and active review
+evidence remain readable through Runtime.
 
 Select `plan-compaction` for `flame.compaction.v1` to summarize long Runs around
 verified progress, the next executable step, and blockers. The Plan workflow

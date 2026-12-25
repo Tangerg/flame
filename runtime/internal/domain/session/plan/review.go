@@ -41,7 +41,6 @@ func (d Decision) Validate() error {
 // Preserve the exact authored proposal even when a later revision becomes current.
 type Review struct {
 	Proposal Snapshot  `json:"proposal"`
-	Prompt   string    `json:"prompt"`
 	Decision *Decision `json:"decision,omitzero"`
 }
 
@@ -50,8 +49,8 @@ func (r Review) Validate() error {
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(r.Prompt) == "" || len(proposed.document.Steps) == 0 {
-		return errors.New("plan: review requires a prompt and proposed steps")
+	if len(proposed.document.Steps) == 0 {
+		return errors.New("plan: review requires proposed steps")
 	}
 	if r.Decision != nil {
 		return r.Decision.Validate()
@@ -76,7 +75,7 @@ func (r *Review) Equal(other *Review) bool {
 		return r == other
 	}
 	a, b := r.Proposal, other.Proposal
-	return r.Prompt == other.Prompt && a.Document.Equal(b.Document) && a.Revision == b.Revision &&
+	return a.Document.Equal(b.Document) && a.Revision == b.Revision &&
 		a.UpdatedAt.Equal(b.UpdatedAt) &&
 		(r.Decision == other.Decision || r.Decision != nil && other.Decision != nil && *r.Decision == *other.Decision)
 }

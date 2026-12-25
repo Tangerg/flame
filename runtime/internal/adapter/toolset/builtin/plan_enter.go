@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/samber/lo"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
@@ -20,26 +19,22 @@ const enterDescription = "Switch this session to read-only Plan mode to investig
 type enterArgs struct{}
 
 type enterer struct {
-	modes     planEnterPolicy
-	available func(context.Context) (bool, error)
+	modes planEnterPolicy
+	plans planAuthority
 }
 
-func newEnter(modes planEnterPolicy, available func(context.Context) (bool, error)) (toolcontract.Tool, error) {
-	if lo.IsNil(modes) || available == nil {
-		return nil, fmt.Errorf("%s: Plan mode policy and availability are required", builtincontract.EnterPlanMode)
+func newEnter(modes planEnterPolicy, plans planAuthority) (toolcontract.Tool, error) {
+	if lo.IsNil(modes) || lo.IsNil(plans) {
+		return nil, fmt.Errorf("%s: Plan mode policy and Plan authority are required", builtincontract.EnterPlanMode)
 	}
 	return toolcontract.NewFunc[enterArgs, string](
 		toolcontract.FuncConfig{Name: string(builtincontract.EnterPlanMode), Description: enterDescription},
-		(&enterer{modes: modes, available: available}).enter,
+		(&enterer{modes: modes, plans: plans}).enter,
 	)
 }
 
 func (e *enterer) enter(ctx context.Context, _ enterArgs) (string, error) {
-	ready, err := e.available(ctx)
-	if err == nil && !ready {
-		err = plugin.ErrUnavailable
-	}
-	if err != nil {
+	if err := e.plans.CheckAuthor(ctx); err != nil {
 		return "", fmt.Errorf("%s: %w", builtincontract.EnterPlanMode, err)
 	}
 	changed, err := e.modes.EnterPlanMode(ctx, executionctx.SessionID(ctx))

@@ -44,7 +44,7 @@ func (t *transcriptView) retainPreviews(snapshot conversation.SessionSnapshot, p
 		}
 		if err := t.preview(protocol.PreviewDelta{
 			RunID: entry.origin.run, ItemID: entry.origin.block, PreviewID: old.previewID,
-			Channel: old.channel, Offset: "0", Text: old.block.source,
+			Channel: protocol.PreviewText, Offset: "0", Text: old.block.source,
 		}); err != nil {
 			return err
 		}
@@ -70,7 +70,7 @@ func (t *transcriptView) hasPreview(id string) bool {
 
 func (t *transcriptView) preview(delta protocol.PreviewDelta) error {
 	key := conversation.BlockKey(delta.RunID, delta.ItemID)
-	if delta.Channel == "stdout" || delta.Channel == "stderr" {
+	if delta.Channel == protocol.PreviewOutput {
 		live, ok := t.tools[key]
 		if !ok || live.frozen {
 			return nil
@@ -88,25 +88,18 @@ func (t *transcriptView) preview(delta protocol.PreviewDelta) error {
 		t.tools[key] = live
 		return nil
 	}
-	if delta.Channel != "text" && delta.Channel != "summary" {
-		return nil
-	}
 	live := t.textStreams[key]
 	if live == nil {
 		if delta.Offset != "0" {
 			return nil
 		}
-		kind := conversation.BlockAssistant
-		if delta.Channel == "summary" {
-			kind = conversation.BlockReasoning
-		}
-		if err := t.begin(conversation.Block{ID: delta.ItemID, RunID: delta.RunID, Kind: kind, Status: conversation.BlockStatusRunning}); err != nil {
+		if err := t.begin(conversation.Block{ID: delta.ItemID, RunID: delta.RunID, Kind: conversation.BlockAssistant, Status: conversation.BlockStatusRunning}); err != nil {
 			return err
 		}
 		live = t.textStreams[key]
-		live.previewID, live.channel = delta.PreviewID, delta.Channel
+		live.previewID = delta.PreviewID
 	}
-	if live.frozen || live.previewID != delta.PreviewID || live.channel != delta.Channel {
+	if live.frozen || live.previewID != delta.PreviewID {
 		return nil
 	}
 	if delta.Offset != strconv.Itoa(live.offset) {
@@ -129,13 +122,12 @@ func (t *transcriptView) begin(block conversation.Block) error {
 		return fmt.Errorf("terminal transcript: block %s is already a live tool", block.ID)
 	}
 	t.sealToolGroup()
-	speaker := t.history.Speaker(block)
 	document, err := content.NewStreamDocument(content.StreamConfig{})
 	if err != nil {
 		return err
 	}
-	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.look, speaker, block.Kind)}
-	if block.Kind == conversation.BlockReasoning || !t.history.root(block.RunID) {
+	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.look)}
+	if !t.history.root(block.RunID) {
 		live.block.details = disclosureStreaming
 		if t.search.Query() != "" {
 			live.block.details = disclosureStreamingSearch

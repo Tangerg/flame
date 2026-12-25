@@ -16,8 +16,8 @@ export const fr: Record<string, string> = {
   "providers.group.unavailable.reason":
     "Plus aucun plugin activé ne les propose.",
   "providers.incomplete": "Configuration incomplète",
-  "providers.key.env": "Clé issue de l’environnement",
-  "providers.key.managed": "Clé gérée",
+  "providers.connection.launch": "Issue de la configuration de Flame",
+  "providers.connection.managed": "Clé gérée",
   "providers.enable.named": "Utiliser {{provider}}",
   "providers.actions": "Plus d’actions pour {{provider}}",
   "providers.connect": "Connecter",
@@ -26,7 +26,7 @@ export const fr: Record<string, string> = {
   "providers.disconnect": "Supprimer la connexion",
   "providers.disconnect.named": "Supprimer la connexion {{provider}}",
   "providers.disconnect.title": "Supprimer la connexion {{provider}} ?",
-  "providers.disconnect.stored":
+  "providers.disconnect.saved":
     "Tout ce qui est enregistré est supprimé, y compris la clé API. Il vous la faudra pour vous reconnecter.",
   "providers.disconnect.managed":
     "Flame n’utilise plus la clé gérée ici. La clé elle-même est conservée.",
@@ -44,12 +44,12 @@ export const fr: Record<string, string> = {
   "providers.test.unknown": "Le résultat du test est inconnu.",
   "providers.models.unread": "Impossible de charger ses modèles",
   "providers.form.apiKey": "Clé API",
-  "providers.form.apiKey.stored":
+  "providers.form.apiKey.saved":
     "Une clé est enregistrée. Laissez vide pour la conserver.",
   "providers.form.apiKey.managed":
     "Une clé gérée est utilisée. Laissez vide pour la conserver.",
-  "providers.form.apiKey.env":
-    "La clé vient de l’environnement. Une clé saisie ici la remplace.",
+  "providers.form.apiKey.launch":
+    "La clé vient de la configuration de Flame. Une clé saisie ici la remplace.",
   "providers.form.apiKey.missing": "Saisissez une clé API.",
   "providers.form.apiKey.retargeted":
     "L’URL de base a changé. Saisissez de nouveau la clé API.",

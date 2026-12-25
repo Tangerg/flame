@@ -3,6 +3,8 @@ package protocol
 import (
 	"encoding/json/jsontext"
 	"time"
+
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 //flame:enum
@@ -40,7 +42,6 @@ type Block struct {
 	Content *Content  `json:"content,omitzero"`
 	URL     string    `json:"url,omitempty"`
 	Label   string    `json:"label,omitempty"`
-	Reason  string    `json:"reason,omitempty"`
 }
 
 //flame:enum
@@ -52,7 +53,6 @@ const (
 	ItemTool       ItemKind = "tool"
 	ItemQuestion   ItemKind = "question"
 	ItemPlanReview ItemKind = "planReview"
-	ItemNotice     ItemKind = "notice"
 	ItemCompaction ItemKind = "compaction"
 )
 
@@ -86,40 +86,38 @@ type ItemBodyType string
 const (
 	BodyMessage    ItemBodyType = "message"
 	BodyTool       ItemBodyType = "tool"
-	BodyPrompt     ItemBodyType = "prompt"
-	BodyNotice     ItemBodyType = "notice"
+	BodyQuestion   ItemBodyType = "question"
+	BodyPlanReview ItemBodyType = "planReview"
 	BodyCompaction ItemBodyType = "compaction"
 	BodyDeferred   ItemBodyType = "deferred"
 	BodyRestricted ItemBodyType = "restricted"
 )
 
 type ItemBody struct {
-	Type          ItemBodyType   `json:"type"`
-	Blocks        []Block        `json:"blocks,omitzero"`
-	Delivery      *Delivery      `json:"delivery,omitzero"`
-	Phase         MessagePhase   `json:"phase,omitempty"`
-	Summary       string         `json:"summary,omitempty"`
-	Tool          *ToolID        `json:"tool,omitzero"`
-	Title         string         `json:"title,omitempty"`
-	Target        *string        `json:"target,omitzero"`
-	Arguments     jsontext.Value `json:"arguments,omitzero"`
-	Decisions     []Resolution   `json:"decisions,omitzero"`
-	Result        []Block        `json:"result,omitzero"`
-	Structured    jsontext.Value `json:"structured,omitzero"`
-	ResultRef     *Content       `json:"resultRef,omitzero"`
-	ChildIDs      []string       `json:"childIds,omitzero"`
-	Effects       []Effect       `json:"effects,omitzero"`
-	Problem       *FailureData   `json:"problem,omitzero"`
-	Prompt        string         `json:"prompt,omitempty"`
-	Plan          *PlanRef       `json:"plan,omitzero"`
-	Level         string         `json:"level,omitempty"`
-	Code          string         `json:"code,omitempty"`
-	Message       string         `json:"message,omitempty"`
-	Related       *Ref           `json:"related,omitzero"`
-	ThroughItemID string         `json:"throughItemId,omitempty"`
-	Reason        string         `json:"reason,omitempty"`
-	Content       *Content       `json:"content,omitzero"`
-	Preview       string         `json:"preview,omitempty"`
+	Type       ItemBodyType   `json:"type"`
+	Blocks     []Block        `json:"blocks,omitzero"`
+	Delivery   *Delivery      `json:"delivery,omitzero"`
+	Phase      MessagePhase   `json:"phase,omitempty"`
+	Summary    string         `json:"summary,omitempty"`
+	Tool       *ToolID        `json:"tool,omitzero"`
+	Title      string         `json:"title,omitempty"`
+	Target     *string        `json:"target,omitzero"`
+	Arguments  jsontext.Value `json:"arguments,omitzero"`
+	Result     []Block        `json:"result,omitzero"`
+	Structured jsontext.Value `json:"structured,omitzero"`
+	ResultRef  *Content       `json:"resultRef,omitzero"`
+	ChildIDs   []string       `json:"childIds,omitzero"`
+	Effects    []Effect       `json:"effects,omitzero"`
+	Problem    *FailureData   `json:"problem,omitzero"`
+
+	Fields []question.Field `json:"fields,omitzero"`
+	Plan   *Plan            `json:"plan,omitzero"`
+	// Resolution is absent while the request waits, and from a tool call that
+	// never asked.
+	Resolution *Resolution `json:"resolution,omitzero"`
+
+	ThroughItemID string   `json:"throughItemId,omitempty"`
+	Content       *Content `json:"content,omitzero"`
 }
 
 type ListItemsRequest struct {
@@ -149,5 +147,4 @@ type ResultRecord struct {
 	Blocks     []Block        `json:"blocks"`
 	Structured jsontext.Value `json:"structured,omitzero"`
 	Content    *Content       `json:"content,omitzero"`
-	ModelOnly  *Content       `json:"modelOnly,omitzero"`
 }

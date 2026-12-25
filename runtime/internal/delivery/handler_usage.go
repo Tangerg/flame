@@ -73,16 +73,30 @@ func (s *Handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	return out, nil
 }
 
-func presentTokenUsage(value accounting.Tokens, completeness protocol.UsageCompleteness) protocol.TokenUsage {
-	tokens := protocol.TokenUsage{Completeness: completeness}
-	if completeness != protocol.UsageUnknown {
-		tokens.Input = strconv.FormatInt(value.InputTokens, 10)
-		tokens.Output = strconv.FormatInt(value.OutputTokens, 10)
-		tokens.Reasoning = strconv.FormatInt(value.ReasoningTokens, 10)
-		tokens.CacheRead = strconv.FormatInt(value.CacheReadTokens, 10)
-		tokens.CacheWrite = strconv.FormatInt(value.CacheWriteTokens, 10)
+func usageCompleteness(reported, partial bool) protocol.UsageCompleteness {
+	switch {
+	case !reported:
+		return protocol.UsageUnknown
+	case partial:
+		return protocol.UsagePartial
+	default:
+		return protocol.UsageComplete
 	}
-	return tokens
+}
+
+func presentTokenUsage(tokens accounting.Tokens, cost accounting.Cost, completeness protocol.UsageCompleteness) protocol.TokenUsage {
+	usage := protocol.TokenUsage{Completeness: completeness}
+	if completeness != protocol.UsageUnknown {
+		usage.Input = strconv.FormatInt(tokens.InputTokens, 10)
+		usage.Output = strconv.FormatInt(tokens.OutputTokens, 10)
+		usage.Reasoning = strconv.FormatInt(tokens.ReasoningTokens, 10)
+		usage.CacheRead = strconv.FormatInt(tokens.CacheReadTokens, 10)
+		usage.CacheWrite = strconv.FormatInt(tokens.CacheWriteTokens, 10)
+	}
+	if nano, priced := cost.NanoUSD(); priced {
+		usage.Cost = new(presentUSD(nano))
+	}
+	return usage
 }
 
 func presentUSD(nano int64) protocol.Money {
@@ -91,19 +105,9 @@ func presentUSD(nano int64) protocol.Money {
 }
 
 func presentUsageBucket(b sessions.UsageBucket) protocol.UsageBucket {
-	completeness := protocol.UsageUnknown
-	if b.Reported != 0 {
-		completeness = protocol.UsagePartial
-		if b.Reported == b.Possible {
-			completeness = protocol.UsageComplete
-		}
+	return protocol.UsageBucket{
+		Day: b.Day, Provider: b.Provider, Model: b.Model, Origin: b.Origin, SessionID: b.SessionID, ProjectID: b.ProjectID,
+		Tokens:   presentTokenUsage(b.Tokens, b.Cost, usageCompleteness(b.Reported > 0, b.Reported < b.Possible)),
+		Coverage: protocol.UsageCoverage{Possible: b.Possible, Settled: b.Settled, Failed: b.Failed, Unknown: b.Unknown, Reported: b.Reported, Priced: b.Priced},
 	}
-	tokens := presentTokenUsage(b.Tokens, completeness)
-	out := protocol.UsageBucket{Day: b.Day, Provider: b.Provider, Model: b.Model, Origin: b.Origin, SessionID: b.SessionID, ProjectID: b.ProjectID, CallCount: b.Calls, Tokens: tokens, Cost: []protocol.Money{}, Estimated: []protocol.Money{},
-		Coverage: protocol.UsageCoverage{Possible: b.Possible, Settled: b.Settled, Failed: b.Failed, Unknown: b.Unknown,
-			Reported: b.Reported, Missing: b.Possible - b.Reported, Estimated: b.Estimated, Unpriced: b.Possible - b.Estimated}}
-	if nano, known := b.Estimate.NanoUSD(); known {
-		out.Estimated = []protocol.Money{presentUSD(nano)}
-	}
-	return out
 }

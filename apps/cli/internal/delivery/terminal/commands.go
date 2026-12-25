@@ -227,21 +227,20 @@ func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *a
 }
 
 func (a *app) registerCommands() {
-	a.commands.index.Clear()
-	for _, command := range builtinCommands(currentWorkspacePath) {
-		var shortcut string
-		if command.Shortcut != "" {
-			shortcut = firstKey(a.keys.application, command.Shortcut)
+	a.completion.replaceCommands(func() {
+		a.commands.index.Clear()
+		for _, command := range builtinCommands(currentWorkspacePath) {
+			var shortcut string
+			if command.Shortcut != "" {
+				shortcut = firstKey(a.keys.application, command.Shortcut)
+			}
+			if err := a.commands.addLocal(command, shortcut, a, a.status); err != nil {
+				a.status.warn(err.Error())
+			}
 		}
-		if err := a.commands.addLocal(command, shortcut, a, a.status); err != nil {
-			a.status.warn(err.Error())
-		}
-	}
-	a.extensions.registerCommands(&a.commands)
-	a.screens.plugins.registerViewCommands(a)
-	if token, ok := a.composer.popup.CurrentToken(); ok && token.Trigger.Prefix == commandPrefix {
-		a.composer.popup.Refresh()
-	}
+		a.extensions.registerCommands(&a.commands)
+		a.screens.plugins.registerViewCommands(a)
+	})
 }
 
 const allArgument = "all"

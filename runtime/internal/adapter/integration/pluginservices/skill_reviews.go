@@ -55,22 +55,12 @@ func (s *SkillGovernance) repositoryID(ctx context.Context, root string) (string
 	return identity.DigestStrings("skill-library", path).String(), nil
 }
 
-func (s *SkillGovernance) selected(ctx context.Context) (plugins.ContributionBinding, bool, error) {
-	c := s.calls
-	return plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, s.contract)
-}
-
 func (s *SkillGovernance) ProposalAvailable(ctx context.Context) (bool, error) {
-	_, available, err := s.selected(ctx)
-	return available, err
+	return s.calls.hasAuthor(ctx, s.contract)
 }
 
 func (s *SkillGovernance) provider(ctx context.Context) (plugins.ContributionBinding, error) {
-	binding, available, err := s.selected(ctx)
-	if err == nil && !available {
-		err = plugin.ErrUnavailable
-	}
-	return binding, err
+	return s.calls.required(ctx, s.contract)
 }
 
 // author finds the release that now serves the provider of a review. A review
@@ -78,15 +68,13 @@ func (s *SkillGovernance) provider(ctx context.Context) (plugins.ContributionBin
 func (s *SkillGovernance) author(ctx context.Context, choice plugin.BindingChoice) (plugins.ContributionBinding, error) {
 	c := s.calls
 	resolved, err := plugins.ResolveChoice(ctx, c.framework, c.installations, s.contract, choice)
-	switch {
-	case err != nil:
+	if err != nil {
 		return plugins.ContributionBinding{}, err
-	case resolved.Availability == plugin.Missing:
-		return plugins.ContributionBinding{}, fmt.Errorf("%w: its provider was removed", skills.ErrProposalChanged)
-	case resolved.Availability != plugin.Available:
-		return plugins.ContributionBinding{}, plugin.ErrUnavailable
 	}
-	return resolved.Binding, nil
+	if resolved.Availability == plugin.Missing {
+		return plugins.ContributionBinding{}, fmt.Errorf("%w: its provider was removed", skills.ErrProposalChanged)
+	}
+	return resolved.Required()
 }
 
 func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p skills.Proposal) (skills.ProposalRef, error) {

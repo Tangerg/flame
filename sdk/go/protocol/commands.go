@@ -106,7 +106,6 @@ const (
 	BodyRedacted     BodyState = "redacted"
 	BodyExpired      BodyState = "expired"
 	BodyNotRequested BodyState = "notRequested"
-	BodySecret       BodyState = "secret"
 )
 
 type Retirement struct {
@@ -141,14 +140,14 @@ const (
 )
 
 type FailureData struct {
-	Code         string         `json:"code"`
-	Message      string         `json:"message"`
+	Code string `json:"code"`
+	// What the code alone does not say, in English.
+	Message      string         `json:"message,omitempty"`
 	Recovery     Recovery       `json:"recovery"`
 	Recorded     *bool          `json:"recorded,omitzero"`
 	RequestID    string         `json:"requestId,omitempty"`
 	Field        string         `json:"field,omitempty"`
 	Ref          *Ref           `json:"ref,omitzero"`
-	Limit        string         `json:"limit,omitempty"`
 	RetryAfterMS int64          `json:"retryAfterMs,omitzero"`
 	Plugin       *PluginFailure `json:"plugin,omitzero"`
 }
@@ -156,23 +155,21 @@ type FailureData struct {
 const PluginRefused = "plugin_refused"
 
 type CommandDecision struct {
-	RetryAfterMS int64          `json:"retryAfterMs,omitzero"`
-	Failure      *FailureData   `json:"failure,omitzero"`
-	State        DecisionState  `json:"state"`
-	Receipt      Receipt        `json:"receipt"`
-	Value        jsontext.Value `json:"value,omitzero"`
+	Failure *FailureData   `json:"failure,omitzero"`
+	State   DecisionState  `json:"state"`
+	Receipt Receipt        `json:"receipt"`
+	Value   jsontext.Value `json:"value,omitzero"`
 }
 
 type CommandLookup struct {
-	Key          string           `json:"key"`
-	State        LookupState      `json:"state"`
-	Receipt      *Receipt         `json:"receipt,omitzero"`
-	Decision     *CommandDecision `json:"decision,omitzero"`
-	Rejection    *FailureData     `json:"rejection,omitzero"`
-	Body         *CommandBody     `json:"body,omitzero"`
-	Outcome      DecisionState    `json:"outcome,omitempty"`
-	RetryAfterMS int64            `json:"retryAfterMs,omitzero"`
-	Retirement   *Retirement      `json:"retirement,omitzero"`
+	Key        string           `json:"key"`
+	State      LookupState      `json:"state"`
+	Receipt    *Receipt         `json:"receipt,omitzero"`
+	Decision   *CommandDecision `json:"decision,omitzero"`
+	Rejection  *FailureData     `json:"rejection,omitzero"`
+	Body       *CommandBody     `json:"body,omitzero"`
+	Outcome    DecisionState    `json:"outcome,omitempty"`
+	Retirement *Retirement      `json:"retirement,omitzero"`
 }
 
 // RunReferences remain available after the command body or history is gone.
@@ -250,7 +247,7 @@ func (receipt Receipt) FailureDecision(failure Failure) (*CommandDecision, error
 }
 
 func (decision CommandDecision) commandError(cause error) error {
-	lookup := CommandLookup{Key: decision.Receipt.Key, State: LookupAccepted, Outcome: decision.State, Receipt: &decision.Receipt, Decision: &decision, Body: &CommandBody{State: BodyIncluded}, RetryAfterMS: decision.RetryAfterMS}
+	lookup := CommandLookup{Key: decision.Receipt.Key, State: LookupAccepted, Outcome: decision.State, Receipt: &decision.Receipt, Decision: &decision, Body: &CommandBody{State: BodyIncluded}}
 	return lookup.commandError(cause)
 }
 
@@ -270,7 +267,7 @@ func (decision CommandDecision) PluginOutput(binding InvocationTarget) (*PluginO
 		return nil, ErrInvalidResponse
 	}
 	switch decision.State {
-	case "failed":
+	case DecisionFailed:
 		failure := decision.Failure
 		if len(decision.Value) != 0 || failure == nil {
 			return nil, ErrInvalidResponse
@@ -288,18 +285,19 @@ func (decision CommandDecision) PluginOutput(binding InvocationTarget) (*PluginO
 			return nil, ErrInvalidResponse
 		}
 		return nil, decision.commandError(ProviderRefusal(*failure.Plugin))
-	case "retired":
+	case DecisionRetired:
 		return nil, decision.commandError(WithRegistration(ProjectError(ErrCommandRetired), true))
-	case "unconfirmed", "pending":
-		if len(decision.Value) != 0 || decision.State == "pending" && decision.Failure != nil ||
-			decision.State == "unconfirmed" && decision.Failure == nil {
+	case DecisionPending:
+		if len(decision.Value) != 0 || decision.Failure != nil {
 			return nil, ErrInvalidResponse
 		}
-		if decision.State == DecisionPending {
-			return nil, decision.commandError(ErrCommandProcessing)
+		return nil, decision.commandError(ErrCommandProcessing)
+	case DecisionUnconfirmed:
+		if len(decision.Value) != 0 || decision.Failure == nil {
+			return nil, ErrInvalidResponse
 		}
 		return nil, decision.commandError(ErrDispatchUnconfirmed)
-	case "done":
+	case DecisionDone:
 		var result PluginOutput
 		if decision.Failure != nil || DecodeResponse(decision.Value, &result) != nil {
 			return nil, ErrInvalidResponse

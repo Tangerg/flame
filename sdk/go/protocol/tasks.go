@@ -36,7 +36,6 @@ type Handoff struct {
 	Target      Checkout `json:"target"`
 	Digest      string   `json:"digest"`
 	Patch       Content  `json:"patch"`
-	Conflicts   []string `json:"conflicts"`
 	PlannedRoot *Root    `json:"plannedRoot,omitzero"`
 }
 

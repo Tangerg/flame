@@ -282,21 +282,22 @@ func currentSchema() []string {
 			run_id      TEXT    NOT NULL,
 			segment_id  TEXT    NOT NULL,
 			state       TEXT    NOT NULL,
-			started_at  INTEGER NOT NULL,
+			started_at  INTEGER,
 			finished_at INTEGER,
 			result_digest TEXT,
 			model_result TEXT,
 			source_message_seq INTEGER REFERENCES messages(seq) ON DELETE SET NULL,
 			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE,
-			CHECK (state IN ('%[1]s', '%[2]s', '%[3]s')),
+			CHECK (state IN ('%[1]s', '%[2]s', '%[3]s', '%[7]s')),
 			CHECK (
-				(state = '%[2]s' AND result_digest IS NOT NULL AND result_digest != '' AND
+				(state IN ('%[2]s', '%[7]s') AND result_digest IS NOT NULL AND result_digest != '' AND
 				 model_result IS NOT NULL AND json_valid(model_result) AND json_type(model_result) = 'object') OR
-				(state != '%[2]s' AND result_digest IS NULL AND model_result IS NULL AND source_message_seq IS NULL)
+				(state NOT IN ('%[2]s', '%[7]s') AND result_digest IS NULL AND model_result IS NULL AND source_message_seq IS NULL)
 			),
 			CHECK (
-				(state = '%[1]s' AND finished_at IS NULL) OR
-				(state != '%[1]s' AND finished_at IS NOT NULL AND finished_at >= started_at)
+				(state = '%[1]s' AND started_at IS NOT NULL AND finished_at IS NULL) OR
+				(state = '%[7]s' AND started_at IS NULL AND finished_at IS NOT NULL) OR
+				(state NOT IN ('%[1]s', '%[7]s') AND started_at IS NOT NULL AND finished_at IS NOT NULL AND finished_at >= started_at)
 			),
 			PRIMARY KEY (call_id, segment_id),
 			UNIQUE (item_id, segment_id)
@@ -305,6 +306,7 @@ func currentSchema() []string {
 			string(runs.ToolInvocationCompleted),
 			string(runs.ToolInvocationIncomplete),
 			string(toolcontract.EffectUnsafe), string(toolcontract.EffectIdempotent), string(toolcontract.EffectSafe),
+			string(runs.ToolInvocationRefused),
 		),
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_session
 			ON tool_invocations(session_id, started_at, call_id, segment_id)`,

@@ -100,10 +100,6 @@ export const fr: Record<string, string> = {
   "mcp.test.needsSaved":
     "Impossible de tester avant l’enregistrement : les valeurs enregistrées ne sont jamais relues. Le serveur se reconnecte ensuite tout seul.",
   "mcp.connectionOk": "Connexion OK",
-  "mcp.testOutcome.timedOut":
-    "Le test de connexion a expiré. Vérifiez le serveur et réessayez.",
-  "mcp.testOutcome.failed":
-    "Le serveur ne s’est pas connecté ou n’a pas fourni de liste d’outils valide. Vérifiez ses paramètres et réessayez.",
   "mcp.delete.title": "Supprimer « {{server}} » ?",
   "mcp.delete.body":
     "Ses outils sont aussi supprimés. Vous pourrez l’ajouter de nouveau plus tard.",
@@ -141,6 +137,8 @@ export const fr: Record<string, string> = {
     "La connexion n’a pas abouti. Réessayez.",
   "mcpStatus.mcp_dial_failed":
     "Impossible de joindre ce serveur — vérifiez la commande ou l’URL et réessayez.",
+  "mcpStatus.mcp_timed_out":
+    "Ce serveur n’a pas établi la connexion et envoyé sa liste d’outils à temps. Vérifiez le serveur ou allongez le délai de connexion.",
   "mcpStatus.mcp_tool_discovery_failed":
     "Connecté, mais ce serveur n’a pas renvoyé de liste d’outils utilisable. Vérifiez le serveur et réessayez.",
   "mcpStatus.mcp_configuration_failed":

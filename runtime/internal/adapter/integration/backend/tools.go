@@ -43,7 +43,7 @@ func (t Tool) ServerSummary() string                { return t.summary }
 // Call refuses a call whose source changed after the model saw the Tool.
 func (t Tool) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	lease, err := t.backends.Borrow(ctx, t.server.ID())
-	if errors.Is(err, errNotEnabled) {
+	if plugin.Withdrawn(err) {
 		return toolcontract.Result{}, rejected("source authority is no longer admitted")
 	}
 	if err != nil {
@@ -227,8 +227,8 @@ func (b *Backends) RestoreInstalledTools(ctx context.Context, refs []domaintool.
 		if !seen[source] {
 			seen[source] = true
 			live, err := b.await(ctx, source)
-			if errors.Is(err, errNotEnabled) {
-				return nil, fmt.Errorf("%w: the backend %s was withdrawn", plugin.ErrStale, source)
+			if plugin.Withdrawn(err) {
+				return nil, fmt.Errorf("%w: %w", plugin.ErrStale, err)
 			}
 			if err != nil {
 				return nil, err

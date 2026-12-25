@@ -34,7 +34,6 @@ export const zhTW: Record<string, string> = {
   "fact.tokens.outputTokens": "輸出 token",
   "accounting.title": "核算明細",
   "fact.estimatedCost": "預估費用",
-  "fact.billedCost": "實際費用",
   "column.day": "日期（{{zone}}）",
   "column.cost": "費用",
   "fact.attempts": "模型嘗試",

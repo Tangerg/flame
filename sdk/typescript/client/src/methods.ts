@@ -144,6 +144,7 @@ import type {
   ListProjectsRequest,
   ListTrajectoryRequest,
   MCPServer,
+  MCPStatus,
   PageQuery,
   Executable,
   ListMCPServersRequest,
@@ -465,7 +466,7 @@ export interface Methods {
     create: (request: MCPServerDraft, signal?: AbortSignal) => MutationPromise<MCPServer>;
     update: (request: UpdateMCPServerRequest, signal?: AbortSignal) => MutationPromise<MCPServer>;
     delete: (request: MCPServerTarget, signal?: AbortSignal) => MutationPromise<Removed>;
-    test: (request: TestMCPServerRequest, signal?: AbortSignal) => MutationPromise<Probe>;
+    test: (request: TestMCPServerRequest, signal?: AbortSignal) => MutationPromise<MCPStatus>;
     tools: (
       request?: ListMCPToolsRequest,
       signal?: AbortSignal,

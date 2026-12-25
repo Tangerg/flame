@@ -242,7 +242,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     expect((await fixture.client.requests.list({ ...key, rootRunId: runId })).items).toEqual([]);
     const { items } = await fixture.client.items.list({ ...key, runId, kind: ["question"] });
     expect(items).toMatchObject([
-      { state: "settled", body: { type: "prompt", decisions: [{ values: [{ text: "Yes" }] }] } },
+      {
+        state: "settled",
+        body: { type: "question", resolution: { decision: "answer", values: [{ text: "Yes" }] } },
+      },
     ]);
 
     await waitForGoal(null);

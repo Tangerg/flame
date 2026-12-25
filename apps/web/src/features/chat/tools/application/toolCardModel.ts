@@ -35,7 +35,7 @@ function hasDetails(tool: ToolCall): boolean {
   const name = builtinToolName(tool);
   if (tool.status === "ok" && ((name && CONFIRMING.has(name)) || tool.hits === 0)) return false;
   if (tool.args) return true;
-  if (tool.status === "denied") return Boolean(tool.error);
+  if (tool.status === "denied") return Boolean(tool.reason);
   // A live call can arrive before either its arguments or its output.
   return tool.status !== "running" || Boolean(tool.result);
 }

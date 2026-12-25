@@ -8,12 +8,10 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -58,7 +56,7 @@ func (s itemProjection) blocks(ctx context.Context, key protocol.SessionKey, id 
 func referenceBlock(raw, label string) protocol.Block {
 	link, err := url.Parse(raw)
 	if err != nil || (link.Scheme != "https" && link.Scheme != "http") || link.Hostname() == "" || link.User != nil {
-		return protocol.Block{Kind: protocol.BlockRestricted, Reason: "reference_unavailable"}
+		return protocol.Block{Kind: protocol.BlockRestricted}
 	}
 	return protocol.Block{Kind: protocol.BlockLink, URL: raw, Label: cmp.Or(label, raw)}
 }
@@ -95,20 +93,19 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		out.FinishedAt = stored.FinishedAt
 		if failure := stored.Failure; failure != nil {
 			out.State = protocol.ItemFailed
-			if failure.Kind == tool.FailureCanceled || failure.Kind == tool.FailureChildRunCanceled || (stored.Approval != nil && stored.Approval.Decision() == approval.Deny) {
+			if failure.Kind == tool.FailureCanceled || failure.Kind == tool.FailureChildRunCanceled || stored.Denied() {
 				out.State = protocol.ItemCanceled
 			}
 			body.Problem = presentToolFailure(*failure)
 		}
 		inv := stored.Invocation
 		if inv.Source == (tool.Ref{}) {
-			out.Body = protocol.ItemBody{Type: protocol.BodyRestricted, Reason: "unknown_tool"}
+			out.Body = protocol.ItemBody{Type: protocol.BodyRestricted}
 			break
 		}
 		body.Type = protocol.BodyTool
 		body.Tool = new(presentToolID(inv.Source, inv.SourceFingerprint))
-		title, target := toolHeading(stored)
-		body.Title, body.Target = title, &target
+		body.Title, body.Target = inv.Title, new(callTarget(stored))
 		if _, rejected := inv.Input.Rejected(); !rejected {
 			body.Arguments = jsontext.Value(inv.Input.Arguments().Canonical())
 		}
@@ -126,23 +123,11 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 			body.Result, body.Structured, body.ResultRef, err = s.resultContent(ctx, out.SessionKey, out.ID, *inv.Result)
 		}
 	case transcript.QuestionBody:
-		prompt := stored.Question
-		out.Kind, body.Type = protocol.ItemQuestion, protocol.BodyPrompt
-		if review := prompt.Review; review != nil {
-			out.Kind, body.Prompt = protocol.ItemPlanReview, review.Prompt
-			body.Plan = new(presentPlanRef(out.SessionID, review.Proposal))
+		if review := stored.Question.Review; review != nil {
+			out.Kind, body.Type = protocol.ItemPlanReview, protocol.BodyPlanReview
+			body.Plan = presentPlan(out.SessionID, review.Proposal)
 		} else {
-			prompts := make([]string, len(prompt.Fields))
-			for i, field := range prompt.Fields {
-				prompts[i] = field.Prompt
-			}
-			body.Prompt = strings.Join(prompts, "\n")
-			for i, field := range questionFields(prompt) {
-				if field.Sensitive || len(prompt.Answers) <= i || len(prompt.Answers[i]) == 0 {
-					continue
-				}
-				body.Result = append(body.Result, protocol.Block{Kind: protocol.BlockText, Text: field.Label + " · " + strings.Join(prompt.Answers[i], ", ")})
-			}
+			out.Kind, body.Type, body.Fields = protocol.ItemQuestion, protocol.BodyQuestion, stored.Question.Fields
 		}
 		switch stamp := row.Decision(); stamp.By {
 		case "":
@@ -154,18 +139,15 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		}
 	case transcript.CompactionBody:
 		out.Kind = protocol.ItemCompaction
-		body.Type, body.ThroughItemID, body.Summary, body.Reason = protocol.BodyCompaction, row.ThroughItemID.String(), stored.Summary, "context_limit"
+		body.Type, body.ThroughItemID, body.Summary = protocol.BodyCompaction, row.ThroughItemID.String(), stored.Summary
 	default:
 		return out, fmt.Errorf("delivery: item %q is not public", out.ID)
 	}
 	if out.State == protocol.ItemOpen {
 		out.FinishedAt = time.Time{}
 	}
-	if body.Type == protocol.BodyPrompt || body.Type == protocol.BodyTool {
-		body.Decisions = []protocol.Resolution{}
-		if row.Decision().By != "" {
-			body.Decisions = append(body.Decisions, presentResolution(row.Item))
-		}
+	if row.Decision().By != "" && body.Type != protocol.BodyRestricted {
+		body.Resolution = new(presentResolution(row.Item))
 	}
 	if err == nil {
 		out.EvidenceDigest, err = itemEvidenceDigest(out)
@@ -204,11 +186,13 @@ func itemEvidenceDigest(item protocol.Item) (string, error) {
 	case protocol.BodyMessage:
 		body.Blocks, body.Phase = blocks(b.Blocks), b.Phase
 	case protocol.BodyTool:
-		body.Tool, body.Arguments, body.Decisions = b.Tool, b.Arguments, b.Decisions
+		body.Tool, body.Arguments, body.Resolution = b.Tool, b.Arguments, b.Resolution
 		body.Result, body.Structured, body.ResultRef = blocks(b.Result), b.Structured, stable(b.ResultRef)
 		body.Problem = b.Problem
-	case protocol.BodyPrompt:
-		body.Prompt, body.Plan, body.Decisions, body.Result = b.Prompt, b.Plan, b.Decisions, blocks(b.Result)
+	case protocol.BodyQuestion:
+		body.Fields, body.Resolution = b.Fields, b.Resolution
+	case protocol.BodyPlanReview:
+		body.Plan, body.Resolution = b.Plan, b.Resolution
 	case protocol.BodyCompaction:
 		body.ThroughItemID, body.Summary = b.ThroughItemID, b.Summary
 	default:
@@ -227,15 +211,15 @@ func itemEvidenceDigest(item protocol.Item) (string, error) {
 	return protocol.ContentDigest(data), nil
 }
 
-// The submitted arguments stay as evidence. The heading names the operation
-// that was reviewed.
-func toolHeading(call transcript.ToolCallBody) (title, target string) {
+// callTarget names the target of the operation that was reviewed. The submitted
+// arguments stay as evidence.
+func callTarget(call transcript.ToolCallBody) string {
 	inv := call.Invocation
 	effective := inv.Input.Arguments()
 	if call.Approval != nil {
 		effective = call.Approval.EffectiveArguments(effective)
 	}
-	return cmp.Or(inv.Title, inv.Name), toolTarget(inv.Source, inv.Name, effective)
+	return toolTarget(inv.Source, inv.Name, effective)
 }
 
 func toolTarget(ref tool.Ref, name string, args tool.Arguments) string {

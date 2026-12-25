@@ -766,13 +766,12 @@ func (p *promptView) readingHints() []keyHint {
 		read(reusePrompt, "reuse")
 	}
 	if !searching {
-		reply, _ := t.selectedBlock().(*markdownBlock)
 		switch t.selectedDisclosure() {
 		case disclosureCollapsed:
 			read(base.Expand, "expand")
 		case disclosureExpanded:
 			// Nobody folds away the answer they came to read.
-			if reply == nil || !reply.assistant {
+			if _, reply := t.selectedBlock().(*markdownBlock); !reply {
 				read(base.Collapse, "collapse")
 			}
 		}

@@ -5,19 +5,8 @@ import {
   type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
-import type { Probe } from "@flame/runtime-client/wire";
 import { Notice } from "@flame/ui";
 import type { MCPSettings, Read } from "./settings";
-
-const TEST_FAILURES: Readonly<
-  Record<Exclude<Probe["state"], "reachable">, string>
-> = {
-  invalidCredentials: "mcpStatus.mcp_authorization_required",
-  notConfigured: "mcpStatus.mcp_configuration_failed",
-  unknown: "mcp.testOutcome.failed",
-  timedOut: "mcp.testOutcome.timedOut",
-  failed: "mcp.testOutcome.failed",
-};
 
 export function ReadFailure({
   read,
@@ -96,9 +85,12 @@ export function CommandFeedback({
   if (feedback?.kind === "untested")
     return <Notice status="warning">{t("mcp.test.needsSaved")}</Notice>;
   if (!feedback) return null;
-  return feedback.outcome === "reachable" ? (
-    <Notice status="success">{t("mcp.connectionOk")}</Notice>
-  ) : (
-    <Notice status="danger">{t(TEST_FAILURES[feedback.outcome])}</Notice>
+  const { problem, toolCount } = feedback.status;
+  if (problem)
+    return <Notice status="danger">{t(`mcpStatus.${problem.code}`)}</Notice>;
+  return (
+    <Notice status="success" title={t("mcp.connectionOk")}>
+      {toolCount !== undefined && t("mcp.toolCount", { count: toolCount })}
+    </Notice>
   );
 }

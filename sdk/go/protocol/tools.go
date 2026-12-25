@@ -51,7 +51,6 @@ type Tool struct {
 	Safety      ToolSafety     `json:"safety"`
 	Diagnostic  bool           `json:"diagnostic"`
 	MatchFields []MatchField   `json:"matchFields"`
-	Available   bool           `json:"available"`
 }
 
 type ListToolsRequest struct {

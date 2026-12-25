@@ -52,35 +52,28 @@ type ViewChange struct {
 type ResetReason string
 
 const (
-	ResetGap            ResetReason = "gap"
-	ResetExpired        ResetReason = "expired"
-	ResetRestarted      ResetReason = "restarted"
 	ResetHistoryChanged ResetReason = "historyChanged"
-	ResetAccessChanged  ResetReason = "accessChanged"
 	ResetDeleted        ResetReason = "deleted"
-	ResetTooLarge       ResetReason = "tooLarge"
 )
 
+// SessionReset ends a watch. After a change of history a new watch shows the
+// new one.
 type SessionReset struct {
-	Reason    ResetReason `json:"reason"`
-	CanReload bool        `json:"canReload"`
+	Reason ResetReason `json:"reason"`
 }
 
 //flame:enum
 type PreviewChannel string
 
 const (
-	PreviewText    PreviewChannel = "text"
-	PreviewSummary PreviewChannel = "summary"
-	PreviewStdout  PreviewChannel = "stdout"
-	PreviewStderr  PreviewChannel = "stderr"
+	PreviewText   PreviewChannel = "text"
+	PreviewOutput PreviewChannel = "output"
 )
 
 type PreviewDelta struct {
 	PreviewID string         `json:"previewId"`
 	RunID     string         `json:"runId"`
 	ItemID    string         `json:"itemId"`
-	Block     int            `json:"block"`
 	Channel   PreviewChannel `json:"channel"`
 	Offset    string         `json:"offset"`
 	Text      string         `json:"text"`
@@ -92,7 +85,6 @@ type PreviewEndReason string
 const (
 	PreviewSettled   PreviewEndReason = "settled"
 	PreviewDiscarded PreviewEndReason = "discarded"
-	PreviewReplaced  PreviewEndReason = "replaced"
 )
 
 type PreviewEnd struct {

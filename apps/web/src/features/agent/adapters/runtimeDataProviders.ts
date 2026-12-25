@@ -64,13 +64,15 @@ export function registerPendingInputDataProvider(
 }
 
 function pendingRunInput(request: Request): PendingRunInput {
-  const { sessionId, itemId, runId, rootRunId, prompt } = request;
+  const { sessionId, itemId, runId, rootRunId } = request;
   const place = { sessionId, itemId, childRunId: runId === rootRunId ? null : runId };
-  if (request.kind !== "approval") return { ...place, type: "question", prompt };
-  const { tool, targetLabel } = request.options.proposal;
+  if (request.kind === "question")
+    return { ...place, type: "question", prompt: request.options.fields[0]!.prompt };
+  if (request.kind !== "approval") return { ...place, type: request.kind };
+  const { tool, title, targetLabel } = request.options.proposal;
   // Only a built-in tool names what it acts on; the label of others is their own name.
   const target = tool.origin === "builtin" && targetLabel !== tool.name ? targetLabel : undefined;
-  return { ...place, type: "approval", tool: { name: tool.name, source: tool }, target };
+  return { ...place, type: "approval", tool: { name: tool.name, title, source: tool }, target };
 }
 
 // An answer that comes after its connection is gone can already be out of date.

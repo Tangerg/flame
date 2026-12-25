@@ -1,4 +1,5 @@
 import type { Translate } from "@flame/component-sdk";
+import type { AnswerDecision } from "@flame/runtime-client/wire";
 import { stringifyJSON } from "@frame/sdk/json";
 import type { Tone } from "@flame/ui";
 import type { ObservationRow } from "./evidence";
@@ -60,11 +61,23 @@ export function groupAttempts(rows: readonly ObservationRow[]) {
   });
 }
 
+export function resolution(row: ObservationRow) {
+  if (row.kind === "item" && "resolution" in row.item.body)
+    return row.item.body.resolution;
+}
+
+const VERDICTS: Partial<Record<AnswerDecision, string>> = {
+  allow: "approve",
+  approvePlan: "approve",
+  deny: "deny",
+  rejectPlan: "deny",
+  requestChanges: "changes",
+};
+
 function approval(row: ObservationRow) {
-  if (row.kind !== "item" || row.item.body.type !== "tool") return;
-  const last = row.item.body.decisions.at(-1);
-  if (last?.decision === "deny") return { key: "deny", at: last.at };
-  if (last?.decision === "allow") return { key: "approve", at: last.at };
+  const { decision, at } = resolution(row) ?? {};
+  const key = decision && VERDICTS[decision];
+  if (key && at) return { key, at };
 }
 
 const denied = (row: ObservationRow) => approval(row)?.key === "deny";
@@ -84,7 +97,7 @@ function span(row: ObservationRow): [start: string, end?: string] | undefined {
     case "item": {
       const { body, createdAt, finishedAt } = row.item;
       if (body.type !== "tool" || denied(row)) return;
-      return [body.decisions.at(-1)?.at ?? createdAt, finishedAt];
+      return [body.resolution?.at ?? createdAt, finishedAt];
     }
   }
 }
@@ -104,9 +117,7 @@ function recordedState(row: ObservationRow) {
     case "invocation":
       return row.call.state;
     case "attempt":
-      return row.attempt.state === "succeeded"
-        ? "completed"
-        : row.attempt.state;
+      return row.attempt.state;
     case "toolAttempt":
       return row.trace.summary;
     case "item":
@@ -136,12 +147,9 @@ export function statusTone(row: ObservationRow): Tone {
   switch (current) {
     case "running":
     case "started":
-    case "sent":
-    case "reserved":
       return "accent";
     case "waiting":
     case "unknown":
-    case "notSent":
       return "warning";
     default:
       return "default";

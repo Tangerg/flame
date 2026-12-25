@@ -128,7 +128,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
     for (const row of rows) {
       if (row.kind === "item" && row.item.kind === "user") {
         if (!requests.has(row.item.runId))
-          requests.set(row.item.runId, itemText(row.item.body) ?? "");
+          requests.set(row.item.runId, itemText(row.item.body));
         continue;
       }
       if (row.kind !== "run") continue;

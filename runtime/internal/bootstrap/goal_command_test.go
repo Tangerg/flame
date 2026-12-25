@@ -111,8 +111,8 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	assertOriginalDrive()
 
 	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(author.ID, false), fixtureCommandKey("withdraw-author"))
-	if _, err := api.command[*protocol.Goal](ctx, "goals.stop", started.GoalTarget); !errors.Is(err, protocol.ErrWorkflowUnavailable) {
-		t.Fatalf("stop with unavailable author = %v, want workflow_unavailable", err)
+	if _, err := api.command[*protocol.Goal](ctx, "goals.stop", started.GoalTarget); !errors.Is(err, protocol.ErrPluginUnavailable) {
+		t.Fatalf("stop with unavailable author = %v, want plugin_unavailable", err)
 	}
 	assertOriginalDrive()
 	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(author.ID, true), fixtureCommandKey("restore-author"))

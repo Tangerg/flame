@@ -163,7 +163,7 @@ type ToolInvocationRecovery struct {
 }
 
 func (o OpenToolInvocation) lost(ending rundomain.Lost) tool.Failure {
-	return UnansweredToolCall(ending, o.Effect, "the runtime stopped before the call returned")
+	return unansweredToolCall(ending, o.Effect, "the runtime stopped before the call returned")
 }
 
 func (t ToolInvocationRecovery) Transition() ToolInvocationCommit {

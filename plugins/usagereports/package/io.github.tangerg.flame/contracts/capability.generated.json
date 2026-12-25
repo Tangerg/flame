@@ -160,27 +160,11 @@
           "UsageBucket": {
             "additionalProperties": false,
             "properties": {
-              "callCount": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "cost": {
-                "items": {
-                  "$ref": "#/$defs/Money"
-                },
-                "type": "array"
-              },
               "coverage": {
                 "$ref": "#/$defs/UsageCoverage"
               },
               "day": {
                 "type": "string"
-              },
-              "estimated": {
-                "items": {
-                  "$ref": "#/$defs/Money"
-                },
-                "type": "array"
               },
               "model": {
                 "type": "string"
@@ -202,10 +186,7 @@
               }
             },
             "required": [
-              "callCount",
-              "cost",
               "coverage",
-              "estimated",
               "tokens"
             ],
             "type": "object"
@@ -221,15 +202,7 @@
           "UsageCoverage": {
             "additionalProperties": false,
             "properties": {
-              "estimated": {
-                "minimum": 0,
-                "type": "integer"
-              },
               "failed": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "missing": {
                 "minimum": 0,
                 "type": "integer"
               },
@@ -252,22 +225,15 @@
               "unknown": {
                 "minimum": 0,
                 "type": "integer"
-              },
-              "unpriced": {
-                "minimum": 0,
-                "type": "integer"
               }
             },
             "required": [
-              "estimated",
               "failed",
-              "missing",
               "possible",
               "priced",
               "reported",
               "settled",
-              "unknown",
-              "unpriced"
+              "unknown"
             ],
             "type": "object"
           },

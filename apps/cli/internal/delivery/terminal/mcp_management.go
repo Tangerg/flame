@@ -76,19 +76,27 @@ func mcpToolsOverview(servers []protocol.MCPServer, tools []protocol.MCPTool) re
 	}
 	table := factTable{columns: []factColumn{{}, {title: "Server"}, {title: "Not offered"}, {title: "Purpose"}}}
 	for _, tool := range tools {
-		withheld := ""
-		if !tool.Exposure.Effective {
-			withheld = tool.Exposure.Reason
-		}
 		purpose, _, _ := strings.Cut(strings.TrimSpace(tool.Description), "\n")
 		if tool.Title != "" {
 			purpose = tool.Title
 		}
-		table.rows = append(table.rows, []string{tool.Name, names[tool.ServerID], withheld, purpose})
+		table.rows = append(table.rows, []string{tool.Name, names[tool.ServerID], notOffered(tool.Exposure), purpose})
 	}
 	return readerDocument{
 		Title: title, Detail: countedNoun(len(tools), "tool") + format.Separator + "/mcp-tools <server> for full descriptions",
 		Sections: []toolSection{table.section("")},
+	}
+}
+
+// notOffered says why a model does not get a tool.
+func notOffered(exposure protocol.MCPExposure) string {
+	switch {
+	case !exposure.Enabled:
+		return "turned off"
+	case !exposure.Available:
+		return "not available"
+	default:
+		return ""
 	}
 }
 
@@ -103,8 +111,8 @@ func mcpToolsDocument(server string, tools []protocol.MCPTool) (readerDocument, 
 		if tool.Title != "" {
 			heading += format.Separator + tool.Title
 		}
-		if !tool.Exposure.Effective {
-			heading += format.Separator + "not offered: " + tool.Exposure.Reason
+		if reason := notOffered(tool.Exposure); reason != "" {
+			heading += format.Separator + "not offered: " + reason
 		}
 		sections = append(sections, toolSection{Title: heading, Style: toolSectionParagraph, Text: tool.Description})
 		if len(tool.Conflicts) > 0 {

@@ -116,8 +116,8 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: run.Key(), RunID: run.ID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	for _, item := range items.Data {
 		if item.Body.Tool != nil && "web_"+item.Body.Tool.Name == name.Load().(string) {
-			if len(item.Body.Decisions) != 0 || item.Body.Problem == nil || item.Body.Problem.Code != protocol.ProblemToolRejected || item.Body.Problem.Message != failureText.Load().(string) {
-				t.Fatalf("installation refusal misattributed: decisions=%+v error=%+v", item.Body.Decisions, item.Body.Problem)
+			if body := item.Body; body.Resolution != nil || body.Problem == nil || body.Problem.Code != protocol.ProblemToolRejected || len(body.Result) != 1 || body.Result[0].Text != missingCredential {
+				t.Fatalf("installation refusal misattributed: %s", generatedJSON(t, body))
 			}
 			return
 		}

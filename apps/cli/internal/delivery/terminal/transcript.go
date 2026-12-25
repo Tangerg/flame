@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -59,7 +58,6 @@ const (
 	reusePrompt      keymap.Action = "reuse-prompt"
 	toggleFolds      keymap.Action = "toggle-folds"
 	openSource       keymap.Action = "open-markdown-source"
-	toggleReasoning  keymap.Action = "toggle-reasoning"
 )
 
 type liveTool struct {
@@ -72,7 +70,6 @@ type liveTool struct {
 
 type liveText struct {
 	previewID string
-	channel   protocol.PreviewChannel
 	offset    int
 	frozen    bool
 	document  *content.StreamDocument
@@ -94,15 +91,8 @@ func (t *transcriptView) toggleAll(action keymap.Action) entryDisclosure {
 	for index := range t.content.Len() {
 		id := t.content.ItemAt(index).ID()
 		entry := t.entries[id]
-		switch action {
-		case toggleReasoning:
-			if block, ok := entry.content.(*markdownBlock); !ok || block.assistant {
-				continue
-			}
-		case toggleDetails:
-			if _, ok := entry.content.(*toolBlock); !ok {
-				continue
-			}
+		if _, tool := entry.content.(*toolBlock); action == toggleDetails && !tool {
+			continue
 		}
 		switch entry.disclosure(t.content.Layout().Width()) {
 		case disclosureFixed:
@@ -295,7 +285,7 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 		return t.setSelectedExpanded(true)
 	case toggleDetails:
 		return t.toggleSelected()
-	case toggleReasoning, toggleFolds:
+	case toggleFolds:
 		t.toggleAll(action)
 		return true
 	case copyMetadata:
@@ -349,7 +339,6 @@ func transcriptKeys(vim bool) *keymap.Map {
 	keys.Bind(base.Expand, input.Chord{Code: input.Right})
 	keys.Bind(base.Collapse, input.Chord{Code: input.Left})
 	keys.Bind(toggleDetails, input.Chord{Code: input.Enter})
-	keys.Bind(toggleReasoning, input.Ctrl.Rune('e'))
 	keys.Bind(base.Copy, input.Alt.Rune('c'))
 	keys.Bind(copyMetadata, input.Alt.Rune('y'))
 	keys.Bind(quoteSelection, input.Alt.Rune('q'))
@@ -359,7 +348,7 @@ func transcriptKeys(vim bool) *keymap.Map {
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Tab})
 	keys.Bind(transcriptPrompt, input.Chord{Code: input.Character, Rune: ' '})
 	keys.Bind(commandPalette, input.Chord{Code: input.Character, Rune: '?'})
-	for _, action := range []keymap.Action{toggleDetails, toggleFolds, toggleReasoning, openSource, openReader, transcriptPrompt, commandPalette, searchTranscript, base.Copy, copyMetadata, quoteSelection, reusePrompt} {
+	for _, action := range []keymap.Action{toggleDetails, toggleFolds, openSource, openReader, transcriptPrompt, commandPalette, searchTranscript, base.Copy, copyMetadata, quoteSelection, reusePrompt} {
 		keys.SetPressOnly(action, true)
 	}
 	return keys

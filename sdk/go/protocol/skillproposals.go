@@ -40,10 +40,8 @@ type PublicationState string
 
 const (
 	PublicationNotRequired PublicationState = "notRequired"
-	PublicationPrepared    PublicationState = "prepared"
 	PublicationPublished   PublicationState = "published"
 	PublicationFailed      PublicationState = "failed"
-	PublicationUnknown     PublicationState = "unknown"
 )
 
 //flame:enum
@@ -74,7 +72,6 @@ type Publication struct {
 	Version    string              `json:"version"`
 	Decision   PublicationDecision `json:"decision"`
 	State      PublicationState    `json:"state"`
-	Skill      *Skill              `json:"skill,omitzero"`
 	Problem    *FailureData        `json:"problem,omitzero"`
 }
 type ListSkillProposalsRequest struct {

@@ -265,6 +265,7 @@ export const es = {
   inboxGap: "No se puede leer la página {{page}} del PDF",
   inboxWaiting: "En espera de datos",
   inboxApproval: "Aprobación solicitada · {{tool}}",
+  inboxPlanReview: "Plan por revisar",
   inboxFailed: "Falló la ejecución",
   inboxTimedOut: "Se agotó el tiempo de ejecución",
   inboxLost: "Se perdió el resultado de la ejecución",

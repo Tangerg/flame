@@ -45,7 +45,7 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 		if _, duplicate := stamps[response.ItemID]; duplicate {
 			return ResumeAcceptance{}, ErrInvalidInterruptResponse
 		}
-		stamp := transcript.DecisionStamp{By: transcript.ResolutionOwnerUser, SegmentID: segmentID, ProposalDigest: response.ProposalDigest, Declined: response.Declined}
+		stamp := transcript.DecisionStamp{By: transcript.ResolutionOwnerUser, SegmentID: segmentID, ProposalDigest: response.ProposalDigest}
 		if open.Approval != nil {
 			prompt, err := open.Approval.Prompt(items[open.ItemID])
 			if err != nil {

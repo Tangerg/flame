@@ -23,9 +23,8 @@ selection.
    chat, embeddings, discovery and probes. Unlinking removes the reference
    without deleting the operator’s key.
 2. Open the `model-providers` settings entry to connect a provider and choose
-   the utility and embedding models. A stored credential
-   takes precedence over `FLAME_APIKEY` for the launch provider.
-   `FLAME_BASEURL` also scopes the process key to that endpoint. See
+   the utility and embedding models. A saved connection takes the place of the
+   one in the launch configuration, which applies again once it is removed. See
    [Runtime configuration](../../runtime/config/config.example.yaml).
 3. Use the base URL policy shown for the selected profile. Keep the gateway
    mount path. Anthropic and Google append their API version. OpenAI-compatible

@@ -929,7 +929,6 @@ body,
 
 .msg-scroll-viewport {
   background: var(--app-content-surface);
-  --reading-frame-height: max(0px, 100cqh - 2 * var(--transcript-fade));
   --transcript-editor-start: var(--composer-editor-start);
   /* Centered rows use the scroll content width (100%), not the full frame (100cqi). */
   --transcript-text-shift: calc(

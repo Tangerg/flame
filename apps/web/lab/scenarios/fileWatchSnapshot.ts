@@ -119,7 +119,7 @@ const RECORDED: readonly RecordedObservation[] = [
     id: "obs-10",
     observed: 460,
     paths: ["docs/exports.md"],
-    refusal: { code: "not_found", message: "not_found" },
+    refusal: { code: "not_found" },
   },
   { id: "obs-05", observed: 1210, kind: "resync", paths: TRIGGER.paths, run: completed },
   {

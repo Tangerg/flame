@@ -1,13 +1,10 @@
 package delivery
 
 import (
-	"cmp"
 	"context"
 	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
@@ -19,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 func requestID(item identity.ItemID) string { return "req_" + item.String() }
@@ -152,10 +148,7 @@ func (s *Handler) OpenRequestSet(ctx context.Context, in protocol.OpenSetRequest
 
 func presentOpenSet(policy *approvals.RuntimePolicy, set sessions.RequestSet, action protocol.Action) (*protocol.AnswerSet, error) {
 	key := protocol.SessionKey{SessionID: set.Root.SessionID().String(), HistoryID: set.Root.HistoryID}
-	out := &protocol.AnswerSet{SessionKey: key, RootRunID: set.Root.ID().String(), RequiredCount: set.Root.RequiredCount, Requests: make([]protocol.Request, 0, len(set.Requests))}
-	if action.Allowed {
-		out.Condition = action.Condition.Token
-	}
+	out := &protocol.AnswerSet{SessionKey: key, RootRunID: set.Root.ID().String(), Condition: action.Condition, RequiredCount: set.Root.RequiredCount, Requests: make([]protocol.Request, 0, len(set.Requests))}
 	for _, entry := range set.Requests {
 		request, err := presentRequest(policy, sessions.RequestRow{Set: &set, Request: entry}, action)
 		if err != nil {
@@ -175,7 +168,6 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 	}
 	if action.Reason == protocol.ErrCapabilityUnavailable.Code() {
 		out.Kind = protocol.RequestUnavailable
-		out.Options = protocol.RequestOptions{Reason: action.Reason, CanReadDetail: new(false)}
 		return out, nil
 	}
 	if a := row.Request.Approval; a != nil {
@@ -185,56 +177,22 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 		if err != nil {
 			return protocol.Request{}, err
 		}
-		out.Prompt = cmp.Or(a.Title, a.Tool.PublishedName(a.QualifiedName))
 		out.Kind = protocol.RequestApproval
-		out.Options = protocol.RequestOptions{Proposal: &proposed, EditablePaths: a.EditablePaths(arguments), Allowed: []protocol.AnswerDecision{protocol.DecisionAllow, protocol.DecisionDeny}, Remember: choices}
+		out.Options = protocol.RequestOptions{Proposal: &proposed, EditablePaths: a.EditablePaths(arguments), Remember: choices}
 		return out, nil
 	}
-	prompt, ok := item.Question()
+	asked, ok := item.Question()
 	if !ok {
-		return protocol.Request{}, fmt.Errorf("delivery: request item %q has no interactive prompt", item.ID())
+		return protocol.Request{}, fmt.Errorf("delivery: request item %q asks nothing", item.ID())
 	}
-	if review := prompt.Review; review != nil {
-		proposed := presentPlan(out.SessionID, review.Proposal)
-		data, err := json.Marshal(proposed, json.Deterministic(true))
-		if err != nil {
-			return protocol.Request{}, err
-		}
-		out.Prompt = review.Prompt
+	if review := asked.Review; review != nil {
 		out.Kind = protocol.RequestPlanReview
-		out.Options = protocol.RequestOptions{Plan: proposed, Digest: identity.DigestStrings("plan", string(data), review.Prompt).String(), Allowed: []protocol.AnswerDecision{protocol.DecisionApprovePlan, protocol.DecisionRequestChanges, protocol.DecisionRejectPlan}}
+		out.Options = protocol.RequestOptions{Plan: presentPlan(out.SessionID, review.Proposal)}
 		return out, nil
 	}
 	out.Kind = protocol.RequestQuestion
-	out.Prompt = prompt.Fields[0].Prompt
-	out.Options = protocol.RequestOptions{Fields: questionFields(prompt), CanDecline: new(true)}
+	out.Options = protocol.RequestOptions{Fields: asked.Fields}
 	return out, nil
-}
-
-func questionFields(prompt transcript.Question) []protocol.Field {
-	fields := make([]protocol.Field, len(prompt.Fields))
-	for index, value := range prompt.Fields {
-		field := protocol.Field{ID: "f" + strconv.Itoa(index+1), Kind: protocol.FieldText, Label: value.Prompt}
-		if value.Header != "" {
-			field.Label, field.Description = value.Header, value.Prompt
-		}
-		if value.Kind == question.Choice {
-			field.Kind = protocol.FieldSingle
-			if value.Multiple {
-				field.Kind = protocol.FieldMulti
-			}
-			field.AllowCustom = value.AllowCustom
-			for number, option := range value.Options {
-				desc := option.Description
-				if option.Preview != "" {
-					desc = strings.TrimSpace(desc + "\n" + option.Preview)
-				}
-				field.Choices = append(field.Choices, protocol.Choice{ID: "c" + strconv.Itoa(number+1), Label: option.Label, Description: desc})
-			}
-		}
-		fields[index] = field
-	}
-	return fields
 }
 
 func proposal(row sessions.RequestRow, args tool.Arguments) protocol.Proposal {
@@ -255,7 +213,7 @@ func proposal(row sessions.RequestRow, args tool.Arguments) protocol.Proposal {
 	}
 	risk := protocol.Risk{Level: level, Reasons: []string{string(cause)}, Reversible: a.Tool.SafetyClass() == tool.SafetyClassSafe}
 	digest := identity.DigestStrings("proposal", row.Request.Item.ID().String(), ref.Fingerprint, row.Set.WorkspaceID, target.Type, target.ID, label, a.InputSchema, args.Canonical(), string(a.Tool.SafetyClass()), string(cause))
-	return protocol.Proposal{Tool: ref, Target: target, TargetLabel: label, Arguments: jsontext.Value(args.Canonical()), Schema: jsontext.Value(a.InputSchema), Digest: digest.String(), Risk: risk, Effects: []string{string(a.Tool.SafetyClass())}}
+	return protocol.Proposal{Tool: ref, Title: a.Title, Target: target, TargetLabel: label, Arguments: jsontext.Value(args.Canonical()), Schema: jsontext.Value(a.InputSchema), Digest: digest.String(), Risk: risk, Effects: []string{string(a.Tool.SafetyClass())}}
 }
 
 func rememberChoices(policy *approvals.RuntimePolicy, row sessions.RequestRow, args tool.Arguments, digest string) ([]protocol.RememberChoice, error) {

@@ -45,7 +45,6 @@ var (
 const (
 	selfSpeaker      = "You"
 	assistantSpeaker = "Flame"
-	reasoningSpeaker = "Thinking"
 	// instructionSpeaker heads what a subagent was asked to do.
 	instructionSpeaker = "Instructions"
 )
@@ -215,11 +214,10 @@ func (l lastRows) Draw(view grid.View) {
 	l.whole.Draw(view.Sub(grid.Area(0, l.rows-height, width, height)))
 }
 
+// markdownBlock is what an agent wrote.
 type markdownBlock struct {
 	theme      kit.Theme
-	speaker    string
 	details    entryDisclosure
-	assistant  bool
 	streaming  bool
 	doc        *markdown.Snapshot
 	source     string
@@ -227,13 +225,8 @@ type markdownBlock struct {
 	diagnostic error
 }
 
-func newMarkdownBlock(theme kit.Theme, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
-	details := disclosureExpanded
-	if kind == conversation.BlockReasoning {
-		details = disclosureCollapsed
-		look.Text, look.Strong, look.Quote = theme.Muted, theme.Subtle, theme.Muted
-	}
-	return &markdownBlock{assistant: kind == conversation.BlockAssistant, theme: theme, speaker: speaker, render: look.Incremental(), details: details}
+func newMarkdownBlock(theme kit.Theme, look markdown.Look) *markdownBlock {
+	return &markdownBlock{theme: theme, render: look.Incremental(), details: disclosureExpanded}
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
@@ -241,10 +234,7 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 		return
 	}
 	m.source = source
-	if m.assistant {
-		source = assistantMarkdown(source)
-	}
-	m.doc, m.diagnostic = m.render(ctx, source, m.doc)
+	m.doc, m.diagnostic = m.render(ctx, assistantMarkdown(source), m.doc)
 }
 
 var (
@@ -292,29 +282,16 @@ func assistantMarkdown(source string) string {
 	return out.String()
 }
 
-func (m *markdownBlock) heading() text.Line {
-	if m.details == disclosureCollapsed {
-		line := text.Of(m.theme.Glyphs.Collapsed+" "+m.label(), m.theme.Muted)
-		if lines := strings.Count(strings.TrimSpace(m.source), "\n") + 1; m.source != "" {
-			line = append(line, text.Of("  "+countedNoun(lines, "line"), m.theme.Subtle)...)
-		}
-		return line
+func (m *markdownBlock) folded() text.Line {
+	line := text.Of(m.theme.Glyphs.Collapsed+" "+m.label(), m.theme.Muted)
+	if lines := strings.Count(strings.TrimSpace(m.source), "\n") + 1; m.source != "" {
+		line = append(line, text.Of("  "+countedNoun(lines, "line"), m.theme.Subtle)...)
 	}
-	if m.speaker == reasoningSpeaker {
-		return text.Of(m.theme.Glyphs.Expanded+" "+m.speaker, m.theme.Muted)
-	}
-	mark := m.theme.Glyphs.Taken
-	if m.streaming {
-		mark = m.theme.Glyphs.Marker
-	}
-	return append(text.Of(mark+" ", m.theme.Accent), text.Of(m.speaker, m.theme.Heading)...)
+	return line
 }
 
 // label stands for the message while its body is out of view.
 func (m *markdownBlock) label() string {
-	if m.speaker != assistantSpeaker {
-		return m.speaker
-	}
 	first, _, _ := strings.Cut(strings.TrimSpace(m.source), "\n")
 	return statusLineText(headingMark.ReplaceAllString(first, ""))
 }
@@ -322,7 +299,7 @@ func (m *markdownBlock) label() string {
 // foldReport leaves one line of a long reply that was written for another
 // agent. The conversation continues with what that agent made of it.
 func (m *markdownBlock) foldReport() {
-	if m.assistant && strings.Count(strings.TrimSpace(m.source), "\n") >= messagePreviewRows {
+	if strings.Count(strings.TrimSpace(m.source), "\n") >= messagePreviewRows {
 		m.details = disclosureCollapsed
 	}
 }
@@ -334,11 +311,7 @@ func (m *markdownBlock) report(err error) {
 const messagePreviewRows = 5
 
 func (m *markdownBlock) insetBody() kit.Indent {
-	body := kit.Indent{Body: m.body(), Left: 2}
-	if m.speaker == reasoningSpeaker {
-		body.Rule, body.RuleStyle = m.theme.Glyphs.Vertical, m.theme.Divider
-	}
-	return body
+	return kit.Indent{Body: m.body(), Left: 2}
 }
 
 func (m *markdownBlock) previewRows(width int) int {
@@ -351,25 +324,20 @@ func (m *markdownBlock) previewRows(width int) int {
 }
 
 func (m *markdownBlock) view(width int) kit.Stack {
-	heading := kit.Split{Start: m.heading(), Ellipsis: m.theme.Glyphs.Ellipsis}
 	if m.details == disclosureCollapsed {
-		return kit.Stack{heading}
+		return kit.Stack{kit.Split{Start: m.folded(), Ellipsis: m.theme.Glyphs.Ellipsis}}
 	}
 	if rows := m.previewRows(width); rows > 0 {
 		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.theme.Glyphs.Collapsed, m.label(), messagePreviewRows, rows)
-		heading.Start = text.Of(label, m.theme.Muted)
-		return kit.Stack{heading, messageTail{body: m.insetBody(), rows: rows}}
+		return kit.Stack{kit.Split{Start: text.Of(label, m.theme.Muted), Ellipsis: m.theme.Glyphs.Ellipsis}, messageTail{body: m.insetBody(), rows: rows}}
 	}
-	if !m.headed(width) {
-		return kit.Stack{m.insetBody()}
-	}
-	return kit.Stack{heading, m.insetBody()}
+	return kit.Stack{m.insetBody()}
 }
 
 // The reply is what the reader came for. It needs no name of its own while it
 // is open, and a click on its first line is a click on prose.
 func (m *markdownBlock) headed(width int) bool {
-	return m.speaker != assistantSpeaker || m.details == disclosureCollapsed || m.previewRows(width) > 0
+	return m.details == disclosureCollapsed || m.previewRows(width) > 0
 }
 
 // Clip the rendered Markdown, not its source. A soft wrap at the top of the

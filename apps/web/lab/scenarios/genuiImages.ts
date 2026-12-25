@@ -86,7 +86,6 @@ export async function recordedImageTransport(): Promise<Transport> {
         title: "Capture",
         target: "Lab",
         childIds: [],
-        decisions: [],
         effects: [],
         resultRef: {
           ref: "capture-result",

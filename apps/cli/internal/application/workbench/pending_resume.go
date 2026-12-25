@@ -44,67 +44,60 @@ func (p PendingResume) equal(other PendingResume) bool {
 }
 
 type pendingResumeJSON struct {
-	CommandID  authoring.CommandID    `json:"commandId"`
-	RunID      string                 `json:"runId"`
-	Interrupts []pendingInterruptJSON `json:"interrupts"`
-	Replay     authoring.ReplayGuard  `json:"replay"`
+	CommandID authoring.CommandID   `json:"commandId"`
+	RunID     string                `json:"runId"`
+	Decisions []pendingDecisionJSON `json:"decisions"`
+	Replay    authoring.ReplayGuard `json:"replay"`
 }
 
-type pendingInterruptType string
-
-const (
-	pendingApprovalInterrupt pendingInterruptType = "approval"
-	pendingQuestionInterrupt pendingInterruptType = "question"
-)
-
-type pendingInterruptJSON struct {
-	Type           pendingInterruptType         `json:"type"`
-	Approval       *conversation.Approval       `json:"approval,omitzero"`
-	Question       *conversation.Question       `json:"question,omitzero"`
-	ApprovalAnswer *conversation.ApprovalAnswer `json:"approvalAnswer,omitzero"`
-	QuestionAnswer *conversation.QuestionAnswer `json:"questionAnswer,omitzero"`
+// pendingDecisionJSON has one of the kinds of request with the answer to it.
+type pendingDecisionJSON struct {
+	Approval   *answered[conversation.Approval, conversation.ApprovalAnswer] `json:"approval,omitzero"`
+	Question   *answered[conversation.Question, conversation.QuestionAnswer] `json:"question,omitzero"`
+	PlanReview *answered[conversation.PlanReview, conversation.PlanAnswer]   `json:"planReview,omitzero"`
 }
 
-func newPendingInterruptJSON(
-	interrupt conversation.Interrupt,
-	answer conversation.Answer,
-) (pendingInterruptJSON, error) {
-	switch item := interrupt.(type) {
+type answered[I conversation.Interrupt, A conversation.Answer] struct {
+	Request I `json:"request"`
+	Answer  A `json:"answer"`
+}
+
+func (a *answered[I, A]) decision() conversation.InterruptDecision {
+	return conversation.InterruptDecision{Interrupt: a.Request, Answer: a.Answer}
+}
+
+func encodeDecision(decision conversation.InterruptDecision) (pendingDecisionJSON, error) {
+	var encoded pendingDecisionJSON
+	switch request := decision.Interrupt.(type) {
 	case conversation.Approval:
-		decision, ok := answer.(conversation.ApprovalAnswer)
-		if !ok {
-			return pendingInterruptJSON{}, errors.New("pending approval has another answer kind")
+		if answer, ok := decision.Answer.(conversation.ApprovalAnswer); ok {
+			encoded.Approval = &answered[conversation.Approval, conversation.ApprovalAnswer]{request, answer}
+			return encoded, nil
 		}
-		return pendingInterruptJSON{
-			Type: pendingApprovalInterrupt, Approval: &item, ApprovalAnswer: &decision,
-		}, nil
 	case conversation.Question:
-		response, ok := answer.(conversation.QuestionAnswer)
-		if !ok {
-			return pendingInterruptJSON{}, errors.New("pending question has another answer kind")
+		if answer, ok := decision.Answer.(conversation.QuestionAnswer); ok {
+			encoded.Question = &answered[conversation.Question, conversation.QuestionAnswer]{request, answer}
+			return encoded, nil
 		}
-		return pendingInterruptJSON{
-			Type: pendingQuestionInterrupt, Question: &item, QuestionAnswer: &response,
-		}, nil
-	default:
-		return pendingInterruptJSON{}, fmt.Errorf("pending resume: %w: %T", conversation.ErrUnsupportedInterrupt, interrupt)
+	case conversation.PlanReview:
+		if answer, ok := decision.Answer.(conversation.PlanAnswer); ok {
+			encoded.PlanReview = &answered[conversation.PlanReview, conversation.PlanAnswer]{request, answer}
+			return encoded, nil
+		}
 	}
+	return encoded, fmt.Errorf("pending resume: %T cannot be answered with %T", decision.Interrupt, decision.Answer)
 }
 
-func (p pendingInterruptJSON) decode(index int) (conversation.InterruptDecision, error) {
-	switch p.Type {
-	case pendingApprovalInterrupt:
-		if p.Approval == nil || p.ApprovalAnswer == nil || p.Question != nil || p.QuestionAnswer != nil {
-			return conversation.InterruptDecision{}, fmt.Errorf("pending resume interrupt %d has an invalid approval shape", index+1)
-		}
-		return conversation.InterruptDecision{Interrupt: *p.Approval, Answer: *p.ApprovalAnswer}, nil
-	case pendingQuestionInterrupt:
-		if p.Question == nil || p.QuestionAnswer == nil || p.Approval != nil || p.ApprovalAnswer != nil {
-			return conversation.InterruptDecision{}, fmt.Errorf("pending resume interrupt %d has an invalid question shape", index+1)
-		}
-		return conversation.InterruptDecision{Interrupt: *p.Question, Answer: *p.QuestionAnswer}, nil
+func (p pendingDecisionJSON) decode() (conversation.InterruptDecision, error) {
+	switch {
+	case p.Approval != nil && p.Question == nil && p.PlanReview == nil:
+		return p.Approval.decision(), nil
+	case p.Question != nil && p.Approval == nil && p.PlanReview == nil:
+		return p.Question.decision(), nil
+	case p.PlanReview != nil && p.Approval == nil && p.Question == nil:
+		return p.PlanReview.decision(), nil
 	default:
-		return conversation.InterruptDecision{}, fmt.Errorf("pending resume interrupt %d has unknown kind %q", index+1, p.Type)
+		return conversation.InterruptDecision{}, errors.New("pending resume: a decision needs exactly one kind")
 	}
 }
 
@@ -114,14 +107,14 @@ func (p PendingResume) MarshalJSON() ([]byte, error) {
 	}
 	wire := pendingResumeJSON{
 		CommandID: p.CommandID, RunID: p.RunID, Replay: p.Replay,
-		Interrupts: make([]pendingInterruptJSON, len(p.Decisions)),
+		Decisions: make([]pendingDecisionJSON, len(p.Decisions)),
 	}
 	for index, decision := range p.Decisions {
-		encoded, err := newPendingInterruptJSON(decision.Interrupt, decision.Answer)
+		encoded, err := encodeDecision(decision)
 		if err != nil {
 			return nil, err
 		}
-		wire.Interrupts[index] = encoded
+		wire.Decisions[index] = encoded
 	}
 	return json.Marshal(wire, stateJSONOptions)
 }
@@ -133,10 +126,10 @@ func (p *PendingResume) UnmarshalJSON(encoded []byte) error {
 	}
 	decoded := PendingResume{
 		CommandID: wire.CommandID, RunID: wire.RunID, Replay: wire.Replay,
-		Decisions: make(conversation.InterruptDecisions, len(wire.Interrupts)),
+		Decisions: make(conversation.InterruptDecisions, len(wire.Decisions)),
 	}
-	for index, item := range wire.Interrupts {
-		decision, err := item.decode(index)
+	for index, item := range wire.Decisions {
+		decision, err := item.decode()
 		if err != nil {
 			return err
 		}

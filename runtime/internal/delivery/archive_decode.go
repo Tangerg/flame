@@ -103,12 +103,8 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 	if err := restoreArchiveItems(&out, art, runIDs); err != nil {
 		return out, err
 	}
-	members := make(map[string]string, len(out.Items))
-	for _, item := range art.Items {
-		members[item.ID] = runIDs[item.RunID].Lineage().TreeRootID(runIDs[item.RunID].ID()).String()
-	}
 	for i, record := range art.Messages {
-		if record.Index != strconv.Itoa(i) || record.RootRunID != roots[i] || record.ItemID != "" && members[record.ItemID] != record.RootRunID {
+		if record.Index != strconv.Itoa(i) || record.RootRunID != roots[i] {
 			return out, fmt.Errorf("message %d is outside its recorded root", i)
 		}
 		var message chat.Message

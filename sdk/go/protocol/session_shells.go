@@ -10,16 +10,6 @@ const (
 	ShellStopping ShellState = "stopping"
 	ShellExited   ShellState = "exited"
 	ShellLost     ShellState = "lost"
-	ShellReleased ShellState = "released"
-)
-
-//flame:enum
-type ShellChannel string
-
-const (
-	ShellStdout   ShellChannel = "stdout"
-	ShellStderr   ShellChannel = "stderr"
-	ShellCombined ShellChannel = "combined"
 )
 
 type ShellKey struct {
@@ -49,7 +39,6 @@ type Shell struct {
 	ItemID    string     `json:"itemId"`
 	Title     string     `json:"title"`
 	State     ShellState `json:"state"`
-	First     string     `json:"first"`
 	Next      string     `json:"next"`
 	ExitCode  *int       `json:"exitCode,omitzero"`
 	Signal    string     `json:"signal,omitempty"`
@@ -60,12 +49,11 @@ type ShellStart struct {
 	From  string `json:"from"`
 }
 type ShellData struct {
-	ShellID string       `json:"shellId"`
-	Offset  string       `json:"offset"`
-	Next    string       `json:"next"`
-	Channel ShellChannel `json:"channel"`
-	Bytes   []byte       `json:"bytes"`
-	HasMore bool         `json:"hasMore"`
+	ShellID string `json:"shellId"`
+	Offset  string `json:"offset"`
+	Next    string `json:"next"`
+	Bytes   []byte `json:"bytes"`
+	HasMore bool   `json:"hasMore"`
 }
 type ShellExit struct {
 	ShellID  string       `json:"shellId"`
@@ -76,15 +64,9 @@ type ShellExit struct {
 	EndedAt  time.Time    `json:"endedAt"`
 	Problem  *FailureData `json:"problem,omitzero"`
 }
-type ShellGap struct {
-	Requested string `json:"requested"`
-	First     string `json:"first"`
-	Next      string `json:"next"`
-}
 
 // ShellEvent carries exactly one notification from a shell subscription.
 type ShellEvent struct {
 	Data *ShellData `json:"data,omitzero"`
 	Exit *ShellExit `json:"exit,omitzero"`
-	Gap  *ShellGap  `json:"gap,omitzero"`
 }

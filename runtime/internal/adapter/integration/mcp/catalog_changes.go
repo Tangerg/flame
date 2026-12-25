@@ -63,7 +63,7 @@ func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientS
 			continue
 		}
 		if err != nil {
-			target.markFailed(mcpserver.FailureToolDiscovery, err)
+			target.fail(err, mcpserver.FailureToolDiscovery)
 			c.retireSessionLocked(session)
 		} else {
 			target.markConnected(session, tools, version)

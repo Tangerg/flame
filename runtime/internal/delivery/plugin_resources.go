@@ -52,7 +52,7 @@ func (s *Handler) componentAsset(ctx context.Context, in protocol.PluginAssetReq
 	switch {
 	case errors.Is(err, plugin.ErrStale):
 		return empty, protocol.ErrBindingStale
-	case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled):
+	case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrUnavailable):
 		return empty, protocol.ErrReleaseUnavailable
 	case errors.Is(err, plugin.ErrAssetForbidden):
 		return empty, protocol.ErrAssetForbidden
@@ -109,7 +109,7 @@ func (s *Handler) ReadPluginLocale(ctx context.Context, in protocol.ReadPluginLo
 	switch {
 	case errors.Is(err, plugin.ErrLocaleMissing):
 		return nil, protocol.ErrLocaleMissing
-	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrUnavailable):
+	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrUnavailable):
 		return nil, protocol.ErrReleaseUnavailable
 	case err != nil:
 		return nil, err

@@ -578,13 +578,12 @@ export function useRuntimeFixture(
         card: { session },
         current: { start },
       } = await current().client.sessions.get(sessionId);
-      if (!start.allowed || !start.condition)
-        throw new Error(`Cannot start in ${sessionId}: ${start.reason}`);
+      if (!start.condition) throw new Error(`Cannot start in ${sessionId}: ${start.reason}`);
       return {
         kind: "existing" as const,
         sessionId,
         historyId: session.historyId,
-        condition: start.condition.token,
+        condition: start.condition,
       };
     },
     async steerTarget(session: { id: string; historyId: string }, rootRunId: string) {
@@ -593,13 +592,12 @@ export function useRuntimeFixture(
         historyId: session.historyId,
         runId: rootRunId,
       });
-      if (!run.actions.steer.allowed || !run.actions.steer.condition)
-        throw new Error("missing steering condition");
+      if (!run.actions.steer.condition) throw new Error("missing steering condition");
       return {
         sessionId: session.id,
         historyId: session.historyId,
         rootRunId,
-        condition: run.actions.steer.condition.token,
+        condition: run.actions.steer.condition,
       };
     },
     async deletionTarget(sessionId: SessionId): Promise<DeleteSessionRequest> {

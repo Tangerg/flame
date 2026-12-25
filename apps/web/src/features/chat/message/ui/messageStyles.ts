@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, leading, motion, space, weight } from "@flame/ui/tokens.stylex";
+import { color, leading, motion, space } from "@flame/ui/tokens.stylex";
 export const seamStep = stylex.create({
   none: {},
   tight: { marginTop: space.s1 },
@@ -30,23 +30,6 @@ export const messageStyles = stylex.create({
     paddingTop: space.s2,
     paddingBottom: space.s4,
   },
-  cardPrompt: {
-    marginTop: space.s2,
-    textWrap: "pretty",
-    overflowWrap: "anywhere",
-    fontWeight: weight.medium,
-    lineHeight: leading.body,
-    color: color.foreground,
-  },
-  cardPromptFlush: {
-    minWidth: 0,
-    textWrap: "pretty",
-    overflowWrap: "anywhere",
-    fontWeight: weight.medium,
-    lineHeight: leading.body,
-    color: color.foreground,
-  },
-  quote: { lineHeight: leading.prose, color: color.foregroundFaint },
   identity: {
     display: "flex",
     minWidth: 0,

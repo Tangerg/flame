@@ -24,7 +24,7 @@ type interactionCallComposition interface {
 	ResolveInput(context.Context) ([]plugins.ContributionBinding, error)
 	ResolveToolProposals(context.Context) ([]plugins.ContributionBinding, error)
 	Reach(context.Context, []plugins.ContributionBinding) error
-	Pending([]plugin.Dependency) bool
+	Pending([]plugin.Dependency) error
 	Bind(chat.Model, chat.Streamer, []plugins.ContributionBinding) (chat.Model, chat.Streamer)
 	PrepareInput(context.Context, []plugins.ContributionBinding, flamemodel.Selection, *chat.Request) (*chat.Request, error)
 	PrepareToolProposal(context.Context, []plugins.ContributionBinding, chat.ToolCall) (chat.ToolCall, error)

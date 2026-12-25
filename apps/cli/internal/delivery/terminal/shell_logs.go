@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -180,7 +181,7 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 	case err != nil:
 		status = "could not read on: " + statusLineText(err.Error())
 	case page.Exit != nil && page.Exit.Problem != nil:
-		status = "incomplete · " + statusLineText(page.Exit.Problem.Message)
+		status = "incomplete · " + statusLineText(failure.Explain(page.Exit.Problem))
 	}
 	doc := log.document(r.pane.theme, title, status, live)
 	switch {

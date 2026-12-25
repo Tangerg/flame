@@ -22,7 +22,7 @@ func Error(requestID string, err error) *jsonrpc.Error {
 	if err != nil {
 		return invalidProblemResponse()
 	}
-	return protocol.NewRPCError(code, data.Message, encoded)
+	return protocol.NewRPCError(code, data.Text(), encoded)
 }
 
 func invalidProblemResponse() *jsonrpc.Error {
@@ -31,5 +31,5 @@ func invalidProblemResponse() *jsonrpc.Error {
 	if err != nil {
 		panic(err)
 	}
-	return protocol.NewRPCError(protocol.RPCInternalError, data.Message, encoded)
+	return protocol.NewRPCError(protocol.RPCInternalError, data.Text(), encoded)
 }

@@ -240,7 +240,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	runtimeCtx := t.Context()
 	waitForSignal(t, continued, "surviving parent's model turn")
 	parent, err := api.query[*protocol.RunDetail](runtimeCtx, "runs.get", getRunRequest(t, api, marker.RootID))
-	if err != nil || parent.Run.ID != marker.RootID || parent.Run.Status != protocol.RunStatusRunning || parent.Run.Recovering || !parent.Run.Actions.Steer.Allowed {
+	if err != nil || parent.Run.ID != marker.RootID || parent.Run.Status != protocol.RunStatusRunning || parent.Run.Recovering || !parent.Run.Actions.Steer.Allowed() {
 		t.Fatalf("recovery lost control of the committed parent: %+v, %v; continuation %s", parent, err, marker.SegmentID)
 	}
 	canceled, err := api.query[*protocol.RunDetail](runtimeCtx, "runs.get", getRunRequest(t, api, marker.ChildID))

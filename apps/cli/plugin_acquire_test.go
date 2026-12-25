@@ -127,7 +127,7 @@ func TestPluginCatalogDiscoveryUsesTheRuntime(t *testing.T) {
 		t.Fatalf("trusted catalog lookup: %v\n%s", err, discovered)
 	}
 	entry := listing.Data[0]
-	if !entry.Trusted || entry.CatalogID != "distribution" || entry.EntryID != "flame.providers" || entry.Name != entry.EntryID || entry.SHA256 == "" {
+	if entry.CatalogID != "distribution" || entry.EntryID != "flame.providers" || entry.Name != entry.EntryID || entry.SHA256 == "" {
 		t.Fatalf("catalog lost the release identity or digest: %+v", entry)
 	}
 }

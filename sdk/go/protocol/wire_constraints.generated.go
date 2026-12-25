@@ -1650,7 +1650,7 @@ func (o Outcome) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("kind", "completed"), "problem", object),
 		forbiddenWhen(object.equals("kind", "completed"), "detail", object),
 		forbiddenWhen(object.equals("kind", "completed"), "lossReason", object),
-		requiredWhen(object.equals("kind", "timedOut"), "problem", object),
+		forbiddenWhen(object.equals("kind", "timedOut"), "problem", object),
 		forbiddenWhen(object.equals("kind", "timedOut"), "detail", object),
 		forbiddenWhen(object.equals("kind", "timedOut"), "lossReason", object),
 		requiredWhen(object.equals("kind", "failed"), "problem", object),
@@ -1674,19 +1674,13 @@ func (r Request) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("kind", "approval"), "runId", object),
 		requiredWhen(object.equals("kind", "approval"), "itemId", object),
 		requiredWhen(object.equals("kind", "approval"), "createdAt", object),
-		requiredWhen(object.equals("kind", "approval"), "prompt", object),
 		requiredWhen(object.equals("kind", "approval"), "answer", object),
 		requiredWhen(object.equals("kind", "approval"), "requiredCount", object),
 		requiredWhen(object.equals("kind", "approval"), "options.proposal", object),
 		requiredWhen(object.equals("kind", "approval"), "options.editablePaths", object),
-		requiredWhen(object.equals("kind", "approval"), "options.allowed", object),
 		requiredWhen(object.equals("kind", "approval"), "options.remember", object),
 		forbiddenWhen(object.equals("kind", "approval"), "options.fields", object),
-		forbiddenWhen(object.equals("kind", "approval"), "options.canDecline", object),
 		forbiddenWhen(object.equals("kind", "approval"), "options.plan", object),
-		forbiddenWhen(object.equals("kind", "approval"), "options.digest", object),
-		forbiddenWhen(object.equals("kind", "approval"), "options.reason", object),
-		forbiddenWhen(object.equals("kind", "approval"), "options.canReadDetail", object),
 		requiredWhen(object.equals("kind", "question"), "id", object),
 		requiredWhen(object.equals("kind", "question"), "sessionId", object),
 		requiredWhen(object.equals("kind", "question"), "historyId", object),
@@ -1694,19 +1688,13 @@ func (r Request) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("kind", "question"), "runId", object),
 		requiredWhen(object.equals("kind", "question"), "itemId", object),
 		requiredWhen(object.equals("kind", "question"), "createdAt", object),
-		requiredWhen(object.equals("kind", "question"), "prompt", object),
 		requiredWhen(object.equals("kind", "question"), "answer", object),
 		requiredWhen(object.equals("kind", "question"), "requiredCount", object),
 		requiredWhen(object.equals("kind", "question"), "options.fields", object),
-		requiredWhen(object.equals("kind", "question"), "options.canDecline", object),
 		forbiddenWhen(object.equals("kind", "question"), "options.proposal", object),
 		forbiddenWhen(object.equals("kind", "question"), "options.editablePaths", object),
-		forbiddenWhen(object.equals("kind", "question"), "options.allowed", object),
 		forbiddenWhen(object.equals("kind", "question"), "options.remember", object),
 		forbiddenWhen(object.equals("kind", "question"), "options.plan", object),
-		forbiddenWhen(object.equals("kind", "question"), "options.digest", object),
-		forbiddenWhen(object.equals("kind", "question"), "options.reason", object),
-		forbiddenWhen(object.equals("kind", "question"), "options.canReadDetail", object),
 		requiredWhen(object.equals("kind", "planReview"), "id", object),
 		requiredWhen(object.equals("kind", "planReview"), "sessionId", object),
 		requiredWhen(object.equals("kind", "planReview"), "historyId", object),
@@ -1714,19 +1702,13 @@ func (r Request) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("kind", "planReview"), "runId", object),
 		requiredWhen(object.equals("kind", "planReview"), "itemId", object),
 		requiredWhen(object.equals("kind", "planReview"), "createdAt", object),
-		requiredWhen(object.equals("kind", "planReview"), "prompt", object),
 		requiredWhen(object.equals("kind", "planReview"), "answer", object),
 		requiredWhen(object.equals("kind", "planReview"), "requiredCount", object),
 		requiredWhen(object.equals("kind", "planReview"), "options.plan", object),
-		requiredWhen(object.equals("kind", "planReview"), "options.digest", object),
-		requiredWhen(object.equals("kind", "planReview"), "options.allowed", object),
 		forbiddenWhen(object.equals("kind", "planReview"), "options.proposal", object),
 		forbiddenWhen(object.equals("kind", "planReview"), "options.editablePaths", object),
 		forbiddenWhen(object.equals("kind", "planReview"), "options.remember", object),
 		forbiddenWhen(object.equals("kind", "planReview"), "options.fields", object),
-		forbiddenWhen(object.equals("kind", "planReview"), "options.canDecline", object),
-		forbiddenWhen(object.equals("kind", "planReview"), "options.reason", object),
-		forbiddenWhen(object.equals("kind", "planReview"), "options.canReadDetail", object),
 		requiredWhen(object.equals("kind", "unavailable"), "id", object),
 		requiredWhen(object.equals("kind", "unavailable"), "sessionId", object),
 		requiredWhen(object.equals("kind", "unavailable"), "historyId", object),
@@ -1734,19 +1716,13 @@ func (r Request) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("kind", "unavailable"), "runId", object),
 		requiredWhen(object.equals("kind", "unavailable"), "itemId", object),
 		requiredWhen(object.equals("kind", "unavailable"), "createdAt", object),
-		requiredWhen(object.equals("kind", "unavailable"), "prompt", object),
 		requiredWhen(object.equals("kind", "unavailable"), "answer", object),
 		requiredWhen(object.equals("kind", "unavailable"), "requiredCount", object),
-		requiredWhen(object.equals("kind", "unavailable"), "options.reason", object),
-		requiredWhen(object.equals("kind", "unavailable"), "options.canReadDetail", object),
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.proposal", object),
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.editablePaths", object),
-		forbiddenWhen(object.equals("kind", "unavailable"), "options.allowed", object),
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.remember", object),
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.fields", object),
-		forbiddenWhen(object.equals("kind", "unavailable"), "options.canDecline", object),
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.plan", object),
-		forbiddenWhen(object.equals("kind", "unavailable"), "options.digest", object),
 	)
 	return violations
 }
@@ -1763,10 +1739,6 @@ func (a Answer) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("decision", "answer"), "values", object),
 		forbiddenWhen(object.equals("decision", "answer"), "preview", object),
 		forbiddenWhen(object.equals("decision", "answer"), "reason", object),
-		requiredWhen(object.equals("decision", "decline"), "requestId", object),
-		forbiddenWhen(object.equals("decision", "decline"), "preview", object),
-		forbiddenWhen(object.equals("decision", "decline"), "reason", object),
-		forbiddenWhen(object.equals("decision", "decline"), "values", object),
 		requiredWhen(object.equals("decision", "approvePlan"), "requestId", object),
 		forbiddenWhen(object.equals("decision", "approvePlan"), "preview", object),
 		forbiddenWhen(object.equals("decision", "approvePlan"), "reason", object),
@@ -1807,26 +1779,20 @@ func (b Block) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("kind", "text"), "content", object),
 		forbiddenWhen(object.equals("kind", "text"), "label", object),
 		forbiddenWhen(object.equals("kind", "text"), "url", object),
-		forbiddenWhen(object.equals("kind", "text"), "reason", object),
 		requiredWhen(object.equals("kind", "image"), "content", object),
 		forbiddenWhen(object.equals("kind", "image"), "text", object),
 		forbiddenWhen(object.equals("kind", "image"), "url", object),
-		forbiddenWhen(object.equals("kind", "image"), "reason", object),
 		requiredWhen(object.equals("kind", "attachment"), "content", object),
 		forbiddenWhen(object.equals("kind", "attachment"), "text", object),
 		forbiddenWhen(object.equals("kind", "attachment"), "url", object),
-		forbiddenWhen(object.equals("kind", "attachment"), "reason", object),
 		requiredWhen(object.equals("kind", "link"), "url", object),
 		requiredWhen(object.equals("kind", "link"), "label", object),
 		forbiddenWhen(object.equals("kind", "link"), "text", object),
 		forbiddenWhen(object.equals("kind", "link"), "content", object),
-		forbiddenWhen(object.equals("kind", "link"), "reason", object),
 		requiredWhen(object.equals("kind", "excerpt"), "text", object),
 		requiredWhen(object.equals("kind", "excerpt"), "content", object),
 		forbiddenWhen(object.equals("kind", "excerpt"), "label", object),
 		forbiddenWhen(object.equals("kind", "excerpt"), "url", object),
-		forbiddenWhen(object.equals("kind", "excerpt"), "reason", object),
-		requiredWhen(object.equals("kind", "restricted"), "reason", object),
 		forbiddenWhen(object.equals("kind", "restricted"), "text", object),
 		forbiddenWhen(object.equals("kind", "restricted"), "content", object),
 		forbiddenWhen(object.equals("kind", "restricted"), "label", object),
@@ -1840,193 +1806,126 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 	violations.add(
 		requiredWhen(object.equals("type", "message"), "blocks", object),
 		forbiddenWhen(object.equals("type", "message"), "tool", object),
-		forbiddenWhen(object.equals("type", "message"), "title", object),
 		forbiddenWhen(object.equals("type", "message"), "target", object),
-		forbiddenWhen(object.equals("type", "message"), "decisions", object),
 		forbiddenWhen(object.equals("type", "message"), "childIds", object),
 		forbiddenWhen(object.equals("type", "message"), "effects", object),
+		forbiddenWhen(object.equals("type", "message"), "title", object),
 		forbiddenWhen(object.equals("type", "message"), "arguments", object),
 		forbiddenWhen(object.equals("type", "message"), "result", object),
 		forbiddenWhen(object.equals("type", "message"), "structured", object),
 		forbiddenWhen(object.equals("type", "message"), "resultRef", object),
 		forbiddenWhen(object.equals("type", "message"), "problem", object),
-		forbiddenWhen(object.equals("type", "message"), "prompt", object),
+		forbiddenWhen(object.equals("type", "message"), "resolution", object),
+		forbiddenWhen(object.equals("type", "message"), "fields", object),
 		forbiddenWhen(object.equals("type", "message"), "plan", object),
-		forbiddenWhen(object.equals("type", "message"), "level", object),
-		forbiddenWhen(object.equals("type", "message"), "code", object),
-		forbiddenWhen(object.equals("type", "message"), "message", object),
-		forbiddenWhen(object.equals("type", "message"), "related", object),
 		forbiddenWhen(object.equals("type", "message"), "throughItemId", object),
-		forbiddenWhen(object.equals("type", "message"), "reason", object),
+		forbiddenWhen(object.equals("type", "message"), "summary", object),
 		forbiddenWhen(object.equals("type", "message"), "content", object),
-		forbiddenWhen(object.equals("type", "message"), "preview", object),
 		requiredWhen(object.equals("type", "tool"), "tool", object),
-		requiredWhen(object.equals("type", "tool"), "title", object),
 		requiredWhen(object.equals("type", "tool"), "target", object),
-		requiredWhen(object.equals("type", "tool"), "decisions", object),
 		requiredWhen(object.equals("type", "tool"), "childIds", object),
 		requiredWhen(object.equals("type", "tool"), "effects", object),
 		forbiddenWhen(object.equals("type", "tool"), "blocks", object),
 		forbiddenWhen(object.equals("type", "tool"), "phase", object),
 		forbiddenWhen(object.equals("type", "tool"), "delivery", object),
-		forbiddenWhen(object.equals("type", "tool"), "summary", object),
-		forbiddenWhen(object.equals("type", "tool"), "prompt", object),
+		forbiddenWhen(object.equals("type", "tool"), "fields", object),
 		forbiddenWhen(object.equals("type", "tool"), "plan", object),
-		forbiddenWhen(object.equals("type", "tool"), "level", object),
-		forbiddenWhen(object.equals("type", "tool"), "code", object),
-		forbiddenWhen(object.equals("type", "tool"), "message", object),
-		forbiddenWhen(object.equals("type", "tool"), "related", object),
 		forbiddenWhen(object.equals("type", "tool"), "throughItemId", object),
-		forbiddenWhen(object.equals("type", "tool"), "reason", object),
+		forbiddenWhen(object.equals("type", "tool"), "summary", object),
 		forbiddenWhen(object.equals("type", "tool"), "content", object),
-		forbiddenWhen(object.equals("type", "tool"), "preview", object),
-		requiredWhen(object.equals("type", "prompt"), "prompt", object),
-		requiredWhen(object.equals("type", "prompt"), "decisions", object),
-		forbiddenWhen(object.equals("type", "prompt"), "blocks", object),
-		forbiddenWhen(object.equals("type", "prompt"), "phase", object),
-		forbiddenWhen(object.equals("type", "prompt"), "delivery", object),
-		forbiddenWhen(object.equals("type", "prompt"), "summary", object),
-		forbiddenWhen(object.equals("type", "prompt"), "tool", object),
-		forbiddenWhen(object.equals("type", "prompt"), "title", object),
-		forbiddenWhen(object.equals("type", "prompt"), "target", object),
-		forbiddenWhen(object.equals("type", "prompt"), "childIds", object),
-		forbiddenWhen(object.equals("type", "prompt"), "effects", object),
-		forbiddenWhen(object.equals("type", "prompt"), "arguments", object),
-		forbiddenWhen(object.equals("type", "prompt"), "structured", object),
-		forbiddenWhen(object.equals("type", "prompt"), "resultRef", object),
-		forbiddenWhen(object.equals("type", "prompt"), "problem", object),
-		forbiddenWhen(object.equals("type", "prompt"), "level", object),
-		forbiddenWhen(object.equals("type", "prompt"), "code", object),
-		forbiddenWhen(object.equals("type", "prompt"), "message", object),
-		forbiddenWhen(object.equals("type", "prompt"), "related", object),
-		forbiddenWhen(object.equals("type", "prompt"), "throughItemId", object),
-		forbiddenWhen(object.equals("type", "prompt"), "reason", object),
-		forbiddenWhen(object.equals("type", "prompt"), "content", object),
-		forbiddenWhen(object.equals("type", "prompt"), "preview", object),
-		requiredWhen(object.equals("type", "notice"), "level", object),
-		requiredWhen(object.equals("type", "notice"), "code", object),
-		requiredWhen(object.equals("type", "notice"), "message", object),
-		forbiddenWhen(object.equals("type", "notice"), "blocks", object),
-		forbiddenWhen(object.equals("type", "notice"), "phase", object),
-		forbiddenWhen(object.equals("type", "notice"), "delivery", object),
-		forbiddenWhen(object.equals("type", "notice"), "summary", object),
-		forbiddenWhen(object.equals("type", "notice"), "tool", object),
-		forbiddenWhen(object.equals("type", "notice"), "title", object),
-		forbiddenWhen(object.equals("type", "notice"), "target", object),
-		forbiddenWhen(object.equals("type", "notice"), "decisions", object),
-		forbiddenWhen(object.equals("type", "notice"), "childIds", object),
-		forbiddenWhen(object.equals("type", "notice"), "effects", object),
-		forbiddenWhen(object.equals("type", "notice"), "arguments", object),
-		forbiddenWhen(object.equals("type", "notice"), "result", object),
-		forbiddenWhen(object.equals("type", "notice"), "structured", object),
-		forbiddenWhen(object.equals("type", "notice"), "resultRef", object),
-		forbiddenWhen(object.equals("type", "notice"), "problem", object),
-		forbiddenWhen(object.equals("type", "notice"), "prompt", object),
-		forbiddenWhen(object.equals("type", "notice"), "plan", object),
-		forbiddenWhen(object.equals("type", "notice"), "throughItemId", object),
-		forbiddenWhen(object.equals("type", "notice"), "reason", object),
-		forbiddenWhen(object.equals("type", "notice"), "content", object),
-		forbiddenWhen(object.equals("type", "notice"), "preview", object),
+		requiredWhen(object.equals("type", "question"), "fields", object),
+		forbiddenWhen(object.equals("type", "question"), "blocks", object),
+		forbiddenWhen(object.equals("type", "question"), "phase", object),
+		forbiddenWhen(object.equals("type", "question"), "delivery", object),
+		forbiddenWhen(object.equals("type", "question"), "tool", object),
+		forbiddenWhen(object.equals("type", "question"), "target", object),
+		forbiddenWhen(object.equals("type", "question"), "childIds", object),
+		forbiddenWhen(object.equals("type", "question"), "effects", object),
+		forbiddenWhen(object.equals("type", "question"), "title", object),
+		forbiddenWhen(object.equals("type", "question"), "arguments", object),
+		forbiddenWhen(object.equals("type", "question"), "result", object),
+		forbiddenWhen(object.equals("type", "question"), "structured", object),
+		forbiddenWhen(object.equals("type", "question"), "resultRef", object),
+		forbiddenWhen(object.equals("type", "question"), "problem", object),
+		forbiddenWhen(object.equals("type", "question"), "plan", object),
+		forbiddenWhen(object.equals("type", "question"), "throughItemId", object),
+		forbiddenWhen(object.equals("type", "question"), "summary", object),
+		forbiddenWhen(object.equals("type", "question"), "content", object),
+		requiredWhen(object.equals("type", "planReview"), "plan", object),
+		forbiddenWhen(object.equals("type", "planReview"), "blocks", object),
+		forbiddenWhen(object.equals("type", "planReview"), "phase", object),
+		forbiddenWhen(object.equals("type", "planReview"), "delivery", object),
+		forbiddenWhen(object.equals("type", "planReview"), "tool", object),
+		forbiddenWhen(object.equals("type", "planReview"), "target", object),
+		forbiddenWhen(object.equals("type", "planReview"), "childIds", object),
+		forbiddenWhen(object.equals("type", "planReview"), "effects", object),
+		forbiddenWhen(object.equals("type", "planReview"), "title", object),
+		forbiddenWhen(object.equals("type", "planReview"), "arguments", object),
+		forbiddenWhen(object.equals("type", "planReview"), "result", object),
+		forbiddenWhen(object.equals("type", "planReview"), "structured", object),
+		forbiddenWhen(object.equals("type", "planReview"), "resultRef", object),
+		forbiddenWhen(object.equals("type", "planReview"), "problem", object),
+		forbiddenWhen(object.equals("type", "planReview"), "fields", object),
+		forbiddenWhen(object.equals("type", "planReview"), "throughItemId", object),
+		forbiddenWhen(object.equals("type", "planReview"), "summary", object),
+		forbiddenWhen(object.equals("type", "planReview"), "content", object),
 		requiredWhen(object.equals("type", "compaction"), "throughItemId", object),
-		requiredWhen(object.equals("type", "compaction"), "reason", object),
+		requiredWhen(object.equals("type", "compaction"), "summary", object),
 		forbiddenWhen(object.equals("type", "compaction"), "blocks", object),
 		forbiddenWhen(object.equals("type", "compaction"), "phase", object),
 		forbiddenWhen(object.equals("type", "compaction"), "delivery", object),
 		forbiddenWhen(object.equals("type", "compaction"), "tool", object),
-		forbiddenWhen(object.equals("type", "compaction"), "title", object),
 		forbiddenWhen(object.equals("type", "compaction"), "target", object),
-		forbiddenWhen(object.equals("type", "compaction"), "decisions", object),
 		forbiddenWhen(object.equals("type", "compaction"), "childIds", object),
 		forbiddenWhen(object.equals("type", "compaction"), "effects", object),
+		forbiddenWhen(object.equals("type", "compaction"), "title", object),
 		forbiddenWhen(object.equals("type", "compaction"), "arguments", object),
 		forbiddenWhen(object.equals("type", "compaction"), "result", object),
 		forbiddenWhen(object.equals("type", "compaction"), "structured", object),
 		forbiddenWhen(object.equals("type", "compaction"), "resultRef", object),
 		forbiddenWhen(object.equals("type", "compaction"), "problem", object),
-		forbiddenWhen(object.equals("type", "compaction"), "prompt", object),
+		forbiddenWhen(object.equals("type", "compaction"), "resolution", object),
+		forbiddenWhen(object.equals("type", "compaction"), "fields", object),
 		forbiddenWhen(object.equals("type", "compaction"), "plan", object),
-		forbiddenWhen(object.equals("type", "compaction"), "level", object),
-		forbiddenWhen(object.equals("type", "compaction"), "code", object),
-		forbiddenWhen(object.equals("type", "compaction"), "message", object),
-		forbiddenWhen(object.equals("type", "compaction"), "related", object),
 		forbiddenWhen(object.equals("type", "compaction"), "content", object),
-		forbiddenWhen(object.equals("type", "compaction"), "preview", object),
-		requiredWhen(object.equals("type", "deferred"), "reason", object),
 		requiredWhen(object.equals("type", "deferred"), "content", object),
 		forbiddenWhen(object.equals("type", "deferred"), "blocks", object),
 		forbiddenWhen(object.equals("type", "deferred"), "phase", object),
 		forbiddenWhen(object.equals("type", "deferred"), "delivery", object),
-		forbiddenWhen(object.equals("type", "deferred"), "summary", object),
 		forbiddenWhen(object.equals("type", "deferred"), "tool", object),
-		forbiddenWhen(object.equals("type", "deferred"), "title", object),
 		forbiddenWhen(object.equals("type", "deferred"), "target", object),
-		forbiddenWhen(object.equals("type", "deferred"), "decisions", object),
 		forbiddenWhen(object.equals("type", "deferred"), "childIds", object),
 		forbiddenWhen(object.equals("type", "deferred"), "effects", object),
+		forbiddenWhen(object.equals("type", "deferred"), "title", object),
 		forbiddenWhen(object.equals("type", "deferred"), "arguments", object),
 		forbiddenWhen(object.equals("type", "deferred"), "result", object),
 		forbiddenWhen(object.equals("type", "deferred"), "structured", object),
 		forbiddenWhen(object.equals("type", "deferred"), "resultRef", object),
 		forbiddenWhen(object.equals("type", "deferred"), "problem", object),
-		forbiddenWhen(object.equals("type", "deferred"), "prompt", object),
+		forbiddenWhen(object.equals("type", "deferred"), "resolution", object),
+		forbiddenWhen(object.equals("type", "deferred"), "fields", object),
 		forbiddenWhen(object.equals("type", "deferred"), "plan", object),
-		forbiddenWhen(object.equals("type", "deferred"), "level", object),
-		forbiddenWhen(object.equals("type", "deferred"), "code", object),
-		forbiddenWhen(object.equals("type", "deferred"), "message", object),
-		forbiddenWhen(object.equals("type", "deferred"), "related", object),
 		forbiddenWhen(object.equals("type", "deferred"), "throughItemId", object),
-		requiredWhen(object.equals("type", "restricted"), "reason", object),
+		forbiddenWhen(object.equals("type", "deferred"), "summary", object),
 		forbiddenWhen(object.equals("type", "restricted"), "blocks", object),
 		forbiddenWhen(object.equals("type", "restricted"), "phase", object),
 		forbiddenWhen(object.equals("type", "restricted"), "delivery", object),
-		forbiddenWhen(object.equals("type", "restricted"), "summary", object),
 		forbiddenWhen(object.equals("type", "restricted"), "tool", object),
-		forbiddenWhen(object.equals("type", "restricted"), "title", object),
 		forbiddenWhen(object.equals("type", "restricted"), "target", object),
-		forbiddenWhen(object.equals("type", "restricted"), "decisions", object),
 		forbiddenWhen(object.equals("type", "restricted"), "childIds", object),
 		forbiddenWhen(object.equals("type", "restricted"), "effects", object),
+		forbiddenWhen(object.equals("type", "restricted"), "title", object),
 		forbiddenWhen(object.equals("type", "restricted"), "arguments", object),
 		forbiddenWhen(object.equals("type", "restricted"), "result", object),
 		forbiddenWhen(object.equals("type", "restricted"), "structured", object),
 		forbiddenWhen(object.equals("type", "restricted"), "resultRef", object),
 		forbiddenWhen(object.equals("type", "restricted"), "problem", object),
-		forbiddenWhen(object.equals("type", "restricted"), "prompt", object),
+		forbiddenWhen(object.equals("type", "restricted"), "resolution", object),
+		forbiddenWhen(object.equals("type", "restricted"), "fields", object),
 		forbiddenWhen(object.equals("type", "restricted"), "plan", object),
-		forbiddenWhen(object.equals("type", "restricted"), "level", object),
-		forbiddenWhen(object.equals("type", "restricted"), "code", object),
-		forbiddenWhen(object.equals("type", "restricted"), "message", object),
-		forbiddenWhen(object.equals("type", "restricted"), "related", object),
 		forbiddenWhen(object.equals("type", "restricted"), "throughItemId", object),
+		forbiddenWhen(object.equals("type", "restricted"), "summary", object),
 		forbiddenWhen(object.equals("type", "restricted"), "content", object),
-		forbiddenWhen(object.equals("type", "restricted"), "preview", object),
-	)
-	return violations
-}
-
-func (q QuestionField) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("prompt", q.Prompt, "\\S"),
-	)
-	if object.present("header") {
-		violations.add(
-			maxLength("header", q.Header, 12),
-		)
-	}
-	if object.present("options") {
-		violations.add(
-			minItems("options", q.Options, 2),
-			maxItems("options", q.Options, 4),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "text"), "prompt", object),
-		forbiddenWhen(object.equals("type", "text"), "options", object),
-		forbiddenWhen(object.equals("type", "text"), "multiple", object),
-		forbiddenWhen(object.equals("type", "text"), "allowCustom", object),
-		requiredWhen(object.equals("type", "choice"), "prompt", object),
-		requiredWhen(object.equals("type", "choice"), "options", object),
 	)
 	return violations
 }
@@ -2092,7 +1991,6 @@ func (m MCPConnection) validateWire(object wireObject) []FieldError {
 	violations.add(
 		requiredWhen(object.equals("transport", "http"), "url", object),
 		forbiddenWhen(object.equals("transport", "http"), "executable", object),
-		forbiddenWhen(object.equals("transport", "http"), "args", object),
 		forbiddenWhen(object.equals("transport", "http"), "env", object),
 		forbiddenWhen(object.equals("transport", "http"), "workspaceId", object),
 		requiredWhen(object.equals("transport", "stdio"), "executable", object),
@@ -2417,6 +2315,23 @@ func (s ShellExit) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (r Resolution) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		requiredWhen(object.equals("resolvedBy", "owner"), "decision", object),
+		forbiddenWhen(object.equals("resolvedBy", "timeout"), "decision", object),
+		forbiddenWhen(object.equals("resolvedBy", "timeout"), "values", object),
+		forbiddenWhen(object.equals("resolvedBy", "timeout"), "reason", object),
+		forbiddenWhen(object.equals("resolvedBy", "cancel"), "decision", object),
+		forbiddenWhen(object.equals("resolvedBy", "cancel"), "values", object),
+		forbiddenWhen(object.equals("resolvedBy", "cancel"), "reason", object),
+		forbiddenWhen(object.equals("resolvedBy", "superseded"), "decision", object),
+		forbiddenWhen(object.equals("resolvedBy", "superseded"), "values", object),
+		forbiddenWhen(object.equals("resolvedBy", "superseded"), "reason", object),
+	)
+	return violations
+}
+
 func (i Invocation) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -2435,7 +2350,6 @@ func (i Invocation) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("state", "started"), "usage", object),
 		forbiddenWhen(object.equals("state", "started"), "firstOutputMs", object),
 		forbiddenWhen(object.equals("state", "started"), "observedText", object),
-		forbiddenWhen(object.equals("state", "started"), "problem", object),
 		requiredWhen(object.equals("state", "completed"), "endedAt", object),
 		requiredWhen(object.equals("state", "failed"), "endedAt", object),
 		requiredWhen(object.equals("state", "unknown"), "endedAt", object),
@@ -2447,58 +2361,31 @@ func (i Invocation) validateWire(object wireObject) []FieldError {
 func (a Attempt) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		positiveNumber("index", a.Index),
-	)
-	if object.present("firstOutputMs") {
-		violations.add(
-			nonNegativeNumber("firstOutputMs", *a.FirstOutputMS),
-		)
-	}
-	violations.add(
 		nonEmptyText("callId", a.CallID),
 		nonEmptyText("id", a.ID),
-		forbiddenWhen(object.equals("state", "reserved"), "endedAt", object),
-		forbiddenWhen(object.equals("state", "reserved"), "sentAt", object),
-		forbiddenWhen(object.equals("state", "reserved"), "usage", object),
-		forbiddenWhen(object.equals("state", "reserved"), "response", object),
-		forbiddenWhen(object.equals("state", "reserved"), "problem", object),
-		forbiddenWhen(object.equals("state", "reserved"), "pricing", object),
-		requiredWhen(object.equals("state", "sent"), "sentAt", object),
-		forbiddenWhen(object.equals("state", "sent"), "endedAt", object),
-		requiredWhen(object.equals("state", "succeeded"), "endedAt", object),
+		forbiddenWhen(object.equals("state", "started"), "endedAt", object),
+		forbiddenWhen(object.equals("state", "started"), "usage", object),
+		forbiddenWhen(object.equals("state", "started"), "response", object),
+		requiredWhen(object.equals("state", "completed"), "endedAt", object),
 		requiredWhen(object.equals("state", "failed"), "endedAt", object),
 		requiredWhen(object.equals("state", "unknown"), "endedAt", object),
-		requiredWhen(object.equals("state", "notSent"), "endedAt", object),
-		forbiddenWhen(object.equals("state", "notSent"), "sentAt", object),
-		forbiddenWhen(object.equals("state", "notSent"), "usage", object),
-		forbiddenWhen(object.equals("state", "notSent"), "response", object),
-		forbiddenWhen(object.equals("state", "notSent"), "pricing", object),
 	)
 	return violations
 }
 
 func (c CommandDecision) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("retryAfterMs") {
-		violations.add(
-			positiveNumber("retryAfterMs", c.RetryAfterMS),
-		)
-	}
 	violations.add(
 		requiredWhen(object.equals("state", "done"), "value", object),
 		forbiddenWhen(object.equals("state", "done"), "failure", object),
-		forbiddenWhen(object.equals("state", "done"), "retryAfterMs", object),
 		requiredWhen(object.equals("state", "failed"), "failure", object),
 		forbiddenWhen(object.equals("state", "failed"), "value", object),
-		forbiddenWhen(object.equals("state", "failed"), "retryAfterMs", object),
 		forbiddenWhen(object.equals("state", "pending"), "value", object),
 		forbiddenWhen(object.equals("state", "pending"), "failure", object),
 		forbiddenWhen(object.equals("state", "retired"), "value", object),
 		forbiddenWhen(object.equals("state", "retired"), "failure", object),
-		forbiddenWhen(object.equals("state", "retired"), "retryAfterMs", object),
 		requiredWhen(object.equals("state", "unconfirmed"), "failure", object),
 		forbiddenWhen(object.equals("state", "unconfirmed"), "value", object),
-		forbiddenWhen(object.equals("state", "unconfirmed"), "retryAfterMs", object),
 	)
 	return violations
 }
@@ -2507,20 +2394,12 @@ func (c CommandLookup) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("key", c.Key),
-	)
-	if object.present("retryAfterMs") {
-		violations.add(
-			positiveNumber("retryAfterMs", c.RetryAfterMS),
-		)
-	}
-	violations.add(
 		forbiddenWhen(object.equals("state", "absent"), "receipt", object),
 		forbiddenWhen(object.equals("state", "absent"), "decision", object),
 		forbiddenWhen(object.equals("state", "absent"), "rejection", object),
 		forbiddenWhen(object.equals("state", "absent"), "body", object),
 		forbiddenWhen(object.equals("state", "absent"), "outcome", object),
 		forbiddenWhen(object.equals("state", "absent"), "retirement", object),
-		forbiddenWhen(object.equals("state", "absent"), "retryAfterMs", object),
 		forbiddenWhen(object.equals("state", "processing"), "receipt", object),
 		forbiddenWhen(object.equals("state", "processing"), "decision", object),
 		forbiddenWhen(object.equals("state", "processing"), "rejection", object),
@@ -2533,7 +2412,6 @@ func (c CommandLookup) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("state", "rejected"), "body", object),
 		forbiddenWhen(object.equals("state", "rejected"), "outcome", object),
 		forbiddenWhen(object.equals("state", "rejected"), "retirement", object),
-		forbiddenWhen(object.equals("state", "rejected"), "retryAfterMs", object),
 		requiredWhen(object.equals("state", "accepted"), "receipt", object),
 		requiredWhen(object.equals("state", "accepted"), "outcome", object),
 		requiredWhen(object.equals("state", "accepted"), "body", object),
@@ -2543,13 +2421,11 @@ func (c CommandLookup) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("state", "retired"), "body", object),
 		forbiddenWhen(object.equals("state", "retired"), "rejection", object),
 		forbiddenWhen(object.equals("state", "retired"), "decision", object),
-		forbiddenWhen(object.equals("state", "retired"), "retryAfterMs", object),
 		forbiddenWhen(object.equals("state", "expired"), "decision", object),
 		forbiddenWhen(object.equals("state", "expired"), "rejection", object),
 		forbiddenWhen(object.equals("state", "expired"), "body", object),
 		forbiddenWhen(object.equals("state", "expired"), "outcome", object),
 		forbiddenWhen(object.equals("state", "expired"), "retirement", object),
-		forbiddenWhen(object.equals("state", "expired"), "retryAfterMs", object),
 	)
 	return violations
 }
@@ -2558,8 +2434,12 @@ func (f FailureData) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("code", f.Code),
-		nonEmptyText("message", f.Message),
 	)
+	if object.present("message") {
+		violations.add(
+			nonEmptyText("message", f.Message),
+		)
+	}
 	if object.present("retryAfterMs") {
 		violations.add(
 			positiveNumber("retryAfterMs", f.RetryAfterMS),
@@ -2573,6 +2453,25 @@ func (f FailureData) validateWire(object wireObject) []FieldError {
 	}
 	violations.add(
 		requiredWhen(object.equals("recovery", "wait"), "retryAfterMs", object),
+	)
+	return violations
+}
+
+func (a Action) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("condition") {
+		violations.add(
+			nonEmptyText("condition", a.Condition),
+		)
+	}
+	if object.present("reason") {
+		violations.add(
+			nonEmptyText("reason", a.Reason),
+		)
+	}
+	violations.add(
+		requiredAnyWhen(true, []string{"condition", "reason"}, object),
+		forbiddenWhen(object.present("condition"), "reason", object),
 	)
 	return violations
 }
@@ -2817,6 +2716,24 @@ func (i Item) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (m MCPStatus) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("toolCount") {
+		violations.add(
+			nonNegativeNumber("toolCount", *m.ToolCount),
+			maximumNumber("toolCount", *m.ToolCount, 2048),
+		)
+	}
+	violations.add(
+		requiredWhen(object.equals("state", "ready"), "toolCount", object),
+		allowedValuesWhen(object.present("toolCount"), "state", object, []string{"ready"}),
+		requiredWhen(object.equals("state", "authorizationRequired"), "problem", object),
+		requiredWhen(object.equals("state", "failed"), "problem", object),
+		allowedValuesWhen(object.present("problem"), "state", object, []string{"authorizationRequired", "failed"}),
+	)
+	return violations
+}
+
 func (m MCPServer) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -2826,24 +2743,26 @@ func (m MCPServer) validateWire(object wireObject) []FieldError {
 		nonEmptyText("version", m.Version),
 		nonNegativeNumber("handshakeMs", m.HandshakeMS),
 	)
+	if object.present("currentAttemptId") {
+		violations.add(
+			textPattern("currentAttemptId", m.CurrentAttemptID, "^mcpauth_[A-Z2-7]{26,64}$"),
+		)
+	}
 	if object.present("toolCount") {
 		violations.add(
 			nonNegativeNumber("toolCount", *m.ToolCount),
 			maximumNumber("toolCount", *m.ToolCount, 2048),
 		)
 	}
-	if object.present("currentAttemptId") {
-		violations.add(
-			textPattern("currentAttemptId", m.CurrentAttemptID, "^mcpauth_[A-Z2-7]{26,64}$"),
-		)
-	}
 	violations.add(
+		requiredWhen(object.equals("state", "ready"), "toolCount", object),
+		allowedValuesWhen(object.present("toolCount"), "state", object, []string{"ready"}),
+		requiredWhen(object.equals("state", "authorizationRequired"), "problem", object),
+		requiredWhen(object.equals("state", "failed"), "problem", object),
+		allowedValuesWhen(object.present("problem"), "state", object, []string{"authorizationRequired", "failed"}),
 		forbiddenWhen(object.equals("origin", "user"), "release", object),
 		requiredWhen(object.equals("origin", "installation"), "release", object),
 		forbiddenWhen(object.equals("origin", "installation"), "currentAttemptId", object),
-		requiredWhen(object.equals("state", "ready"), "toolCount", object),
-		requiredWhen(object.equals("state", "failed"), "problem", object),
-		allowedValuesWhen(object.present("toolCount"), "state", object, []string{"ready"}),
 	)
 	return violations
 }
@@ -2936,12 +2855,11 @@ func (p Publication) validateWire(object wireObject) []FieldError {
 	violations.add(
 		nonEmptyText("proposalId", p.ProposalID),
 		nonEmptyText("version", p.Version),
-		forbiddenWhen(object.equals("decision", "rejected"), "skill", object),
 		forbiddenWhen(object.equals("decision", "rejected"), "problem", object),
 		allowedValuesWhen(object.equals("decision", "rejected"), "state", object, []string{"notRequired"}),
-		allowedValuesWhen(object.equals("decision", "approved"), "state", object, []string{"prepared", "published", "failed", "unknown"}),
+		allowedValuesWhen(object.equals("decision", "approved"), "state", object, []string{"published", "failed"}),
+		forbiddenWhen(object.equals("state", "published"), "problem", object),
 		requiredWhen(object.equals("state", "failed"), "problem", object),
-		forbiddenWhen(object.equals("state", "failed"), "skill", object),
 	)
 	return violations
 }
@@ -2976,7 +2894,6 @@ func (s Shell) validateWire(object wireObject) []FieldError {
 		nonEmptyText("sessionId", s.SessionID),
 		nonEmptyText("runId", s.RunID),
 		nonEmptyText("itemId", s.ItemID),
-		textPattern("first", s.First, "^(0|[1-9][0-9]*)$"),
 		textPattern("next", s.Next, "^(0|[1-9][0-9]*)$"),
 	)
 	return violations
@@ -2996,16 +2913,6 @@ func (s ShellData) validateWire(object wireObject) []FieldError {
 		textPattern("offset", s.Offset, "^(0|[1-9][0-9]*)$"),
 		textPattern("next", s.Next, "^(0|[1-9][0-9]*)$"),
 		nonEmptyText("shellId", s.ShellID),
-	)
-	return violations
-}
-
-func (s ShellGap) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("requested", s.Requested, "^(0|[1-9][0-9]*)$"),
-		textPattern("first", s.First, "^(0|[1-9][0-9]*)$"),
-		textPattern("next", s.Next, "^(0|[1-9][0-9]*)$"),
 	)
 	return violations
 }
@@ -3088,7 +2995,6 @@ func (p PreviewDelta) validateWire(object wireObject) []FieldError {
 		nonEmptyText("previewId", p.PreviewID),
 		nonEmptyText("runId", p.RunID),
 		nonEmptyText("itemId", p.ItemID),
-		nonNegativeNumber("block", p.Block),
 		textPattern("offset", p.Offset, "^(0|[1-9][0-9]*)$"),
 		nonEmptyText("text", p.Text),
 	)
@@ -3181,7 +3087,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("format", a.Format, "^flame\\.session$"),
-		textPattern("revision", a.Revision, "^flame\\.archive\\.4$"),
+		textPattern("revision", a.Revision, "^flame\\.archive\\.5$"),
 	)
 	return violations
 }
@@ -3189,7 +3095,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 func (t Trajectory) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("revision", t.Revision, "^flame\\.trajectory\\.4$"),
+		textPattern("revision", t.Revision, "^flame\\.trajectory\\.5$"),
 	)
 	return violations
 }
@@ -3295,14 +3201,6 @@ func (g GenerationParams) validateWire(object wireObject) []FieldError {
 			uniqueItems("stop", g.Stop),
 		)
 	}
-	return violations
-}
-
-func (q QuestionOption) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("label", q.Label, "\\S"),
-	)
 	return violations
 }
 
@@ -3466,14 +3364,6 @@ func (u UsageReport) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (u UsageBucket) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonNegativeNumber("callCount", u.CallCount),
-	)
-	return violations
-}
-
 func (u UsageCoverage) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3482,10 +3372,7 @@ func (u UsageCoverage) validateWire(object wireObject) []FieldError {
 		nonNegativeNumber("failed", u.Failed),
 		nonNegativeNumber("unknown", u.Unknown),
 		nonNegativeNumber("reported", u.Reported),
-		nonNegativeNumber("missing", u.Missing),
 		nonNegativeNumber("priced", u.Priced),
-		nonNegativeNumber("estimated", u.Estimated),
-		nonNegativeNumber("unpriced", u.Unpriced),
 	)
 	return violations
 }
@@ -3894,26 +3781,6 @@ func (p Provider) validateWire(object wireObject) []FieldError {
 		nonEmptyText("version", p.Version),
 		nonEmptyText("name", p.Name),
 	)
-	return violations
-}
-
-func (s SecretState) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("version") {
-		violations.add(
-			nonEmptyText("version", s.Version),
-		)
-	}
-	return violations
-}
-
-func (p Probe) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("latencyMs") {
-		violations.add(
-			nonNegativeNumber("latencyMs", *p.LatencyMS),
-		)
-	}
 	return violations
 }
 

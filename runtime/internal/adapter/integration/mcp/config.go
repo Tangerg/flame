@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
@@ -18,13 +17,19 @@ import (
 	"github.com/Tangerg/scope/httpguard"
 )
 
+var errNoAnswer = errors.New("mcp: the server took too long to answer")
+
+// answering is the time that a server has to connect and to list its Tools.
+func answering(ctx context.Context, server mcpserver.Server) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, server.HandshakeMS.Duration(), errNoAnswer)
+}
+
 func dial(
 	ctx context.Context,
 	lifetime context.Context,
 	client *sdk.Client,
 	server mcpserver.Server,
 	oauth auth.OAuthHandler,
-	handshake time.Duration,
 ) (*sdk.ClientSession, sessionCleanup, error) {
 	if err := server.Validate(); err != nil {
 		return nil, nil, err
@@ -35,7 +40,7 @@ func dial(
 		}
 	}
 	connection := &dialedConnection{client: client, server: server, oauth: oauth}
-	session, cancelLifetime, err := connectSession(ctx, lifetime, handshake, connection.connect)
+	session, cancelLifetime, err := connectSession(ctx, lifetime, connection.connect)
 	cleanup := connection.cleanup(cancelLifetime)
 	if err != nil {
 		return nil, nil, errors.Join(err, cleanup())
@@ -101,12 +106,11 @@ func (d *dialedConnection) cleanup(cancelLifetime context.CancelFunc) sessionCle
 type sessionCleanup func() error
 
 func connectSession(
-	parent context.Context,
+	handshake context.Context,
 	lifetime context.Context,
-	timeout time.Duration,
 	connect func(context.Context) (*sdk.ClientSession, error),
 ) (_ *sdk.ClientSession, release context.CancelFunc, _ error) {
-	if parent == nil {
+	if handshake == nil {
 		return nil, nil, errors.New("mcp: handshake context is required")
 	}
 	if lifetime == nil {
@@ -118,21 +122,15 @@ func connectSession(
 			cancelLifetime()
 		}
 	}()
-	handshakeCtx := parent
-	cancelHandshake := func() {}
-	if timeout > 0 {
-		handshakeCtx, cancelHandshake = context.WithTimeout(parent, timeout)
-	}
-	defer cancelHandshake()
-	stopHandshake := context.AfterFunc(handshakeCtx, cancelLifetime)
+	stopHandshake := context.AfterFunc(handshake, cancelLifetime)
 	defer stopHandshake()
-	if err := errors.Join(frame.ContextError(handshakeCtx), frame.ContextError(lifetime)); err != nil {
+	if err := errors.Join(frame.ContextError(handshake), frame.ContextError(lifetime)); err != nil {
 		return nil, nil, err
 	}
 
 	session, err := connect(lifetimeCtx)
 	stopHandshake()
-	lifetimeErr := errors.Join(frame.ContextError(handshakeCtx), frame.ContextError(lifetime))
+	lifetimeErr := errors.Join(frame.ContextError(handshake), frame.ContextError(lifetime))
 	if err != nil {
 		return nil, nil, errors.Join(err, lifetimeErr)
 	}

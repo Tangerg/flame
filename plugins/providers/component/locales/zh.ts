@@ -13,8 +13,8 @@ export const zh: Record<string, string> = {
   "providers.group.unavailable": "不可用",
   "providers.group.unavailable.reason": "已启用的插件不再提供它们。",
   "providers.incomplete": "设置未完成",
-  "providers.key.env": "密钥来自环境变量",
-  "providers.key.managed": "托管密钥",
+  "providers.connection.launch": "来自 Flame 的配置",
+  "providers.connection.managed": "托管密钥",
   "providers.enable.named": "使用 {{provider}}",
   "providers.actions": "{{provider}} 的更多操作",
   "providers.connect": "连接",
@@ -23,7 +23,7 @@ export const zh: Record<string, string> = {
   "providers.disconnect": "移除连接",
   "providers.disconnect.named": "移除 {{provider}} 连接",
   "providers.disconnect.title": "移除 {{provider}} 连接？",
-  "providers.disconnect.stored":
+  "providers.disconnect.saved":
     "已保存的连接信息会被删除，包括 API 密钥。再次连接时需要重新填写。",
   "providers.disconnect.managed": "这里不再使用托管密钥，密钥本身会保留。",
   "providers.disconnect.address": "已保存的基础 URL 会被删除。",
@@ -38,10 +38,10 @@ export const zh: Record<string, string> = {
   "providers.test.unknown": "测试结果未知。",
   "providers.models.unread": "无法加载它的模型",
   "providers.form.apiKey": "API 密钥",
-  "providers.form.apiKey.stored": "已保存一个密钥，留空则继续使用。",
+  "providers.form.apiKey.saved": "已保存一个密钥，留空则继续使用。",
   "providers.form.apiKey.managed": "正在使用托管密钥，留空则继续使用。",
-  "providers.form.apiKey.env":
-    "正在使用环境变量中的密钥。在这里填写后会改用新的密钥。",
+  "providers.form.apiKey.launch":
+    "正在使用 Flame 配置中的密钥。在这里填写后会改用新的密钥。",
   "providers.form.apiKey.missing": "请填写 API 密钥。",
   "providers.form.apiKey.retargeted": "基础 URL 变了，请重新填写 API 密钥。",
   "providers.form.apiKey.refused": "这个密钥用不了。请检查密钥和基础 URL。",

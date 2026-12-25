@@ -111,7 +111,6 @@ func (a *app) shortcutRows() []shortcutRow {
 		{area: commandCategoryConversation, action: toggleDetails, description: "Expand or collapse the entry, or read a message", keys: transcriptKeys},
 		{area: commandCategoryConversation, action: base.Expand, description: "Expand the entry", keys: transcriptKeys},
 		{area: commandCategoryConversation, action: base.Collapse, description: "Collapse the entry", keys: transcriptKeys},
-		{area: commandCategoryConversation, action: toggleReasoning, description: "Expand or collapse all thinking", keys: transcriptKeys},
 		{area: commandCategoryConversation, action: toggleFolds, description: "Expand or collapse everything", keys: transcriptKeys},
 		{area: commandCategoryConversation, action: base.SelectPrev, description: "Select the previous entry", keys: transcriptKeys},
 		{area: commandCategoryConversation, action: base.SelectNext, description: "Select the next entry", keys: transcriptKeys},

@@ -87,9 +87,8 @@ type Invalidation struct {
 type ResyncReason string
 
 const (
-	ResyncGap           ResyncReason = "gap"
-	ResyncAccessChanged ResyncReason = "accessChanged"
-	ResyncOverload      ResyncReason = "overload"
+	ResyncGap      ResyncReason = "gap"
+	ResyncOverload ResyncReason = "overload"
 )
 
 type CatalogResync struct {

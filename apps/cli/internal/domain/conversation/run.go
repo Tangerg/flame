@@ -75,17 +75,13 @@ func (r Run) Equal(other Run) bool {
 	return r.ID == other.ID && r.SessionID == other.SessionID && r.HistoryID == other.HistoryID && r.Lineage == other.Lineage &&
 		r.TaskLabel == other.TaskLabel && r.GoalID == other.GoalID && r.Provider == other.Provider &&
 		r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
-		r.Status == other.Status && r.Stopping == other.Stopping && r.Recovering == other.Recovering && equalAction(r.Actions.Steer, other.Actions.Steer) && equalAction(r.Actions.Cancel, other.Actions.Cancel) && equalAction(r.Actions.Respond, other.Actions.Respond) &&
+		r.Status == other.Status && r.Stopping == other.Stopping && r.Recovering == other.Recovering && r.Actions == other.Actions &&
 		r.CreatedAt.Equal(other.CreatedAt) && r.FinishedAt.Equal(other.FinishedAt) &&
 		r.ContextTokens == other.ContextTokens &&
 		r.Outcome.Equal(other.Outcome) && r.Usage.Equal(other.Usage)
 }
 
 var ErrSteerReceiptUnavailable = errors.New("steer acceptance receipt is unavailable")
-
-func equalAction(a, b protocol.Action) bool {
-	return a.Allowed == b.Allowed && a.Reason == b.Reason && equalOptional(a.Condition, b.Condition)
-}
 
 type ReviewTarget struct {
 	protocol.SessionKey
@@ -97,67 +93,6 @@ type ReviewTarget struct {
 }
 
 func (t ReviewTarget) Target() ReviewTarget { return t }
-
-type Interrupt interface {
-	isInterrupt()
-	Target() ReviewTarget
-}
-
-type Approval struct {
-	ReviewTarget
-	Title         string                    `json:"title"`
-	Reasons       []string                  `json:"reasons"`
-	Tool          *ToolCall                 `json:"tool"`
-	Risk          protocol.RiskLevel        `json:"risk"`
-	EditablePaths []string                  `json:"editablePaths"`
-	Remember      []protocol.RememberChoice `json:"remember"`
-}
-
-type Question struct {
-	ReviewTarget
-	Title  string          `json:"title"`
-	Fields []QuestionField `json:"fields"`
-	Plan   *protocol.Plan  `json:"plan,omitzero"`
-}
-
-type QuestionKind string
-
-const (
-	QuestionText   QuestionKind = "text"
-	QuestionSingle QuestionKind = "single"
-	QuestionMulti  QuestionKind = "multi"
-)
-
-type QuestionField struct {
-	ID          string            `json:"id"`
-	Prompt      string            `json:"prompt"`
-	Header      string            `json:"header"`
-	Kind        QuestionKind      `json:"kind"`
-	AllowCustom bool              `json:"allowCustom"`
-	Options     []protocol.Choice `json:"options"`
-}
-
-func (Approval) isInterrupt() {}
-
-func (Question) isInterrupt() {}
-
-type Answer interface{ isAnswer() }
-
-type ApprovalAnswer struct {
-	Preview          *protocol.Preview          `json:"preview,omitzero"`
-	Decision         protocol.AnswerDecision    `json:"decision"`
-	Remember         protocol.ApprovalRuleScope `json:"remember"`
-	Reason           string                     `json:"reason"`
-	ArgumentOverride *ToolArgumentOverride      `json:"argumentOverride"`
-}
-
-type QuestionAnswer struct {
-	Values [][]string `json:"values"`
-}
-
-func (ApprovalAnswer) isAnswer() {}
-
-func (QuestionAnswer) isAnswer() {}
 
 // A summary has no metering projection. A detail with unknown counts still
 // carries the Runtime's explicit completeness and active duration.

@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"image"
+	"reflect"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -124,7 +125,11 @@ func (c *promptCompletion) lookup(_ context.Context, token base.Token, deliver f
 		c.lookupFiles(token, deliver)
 		return
 	}
-	found := c.search(token.Query)
+	deliver(c.commandCandidates(token.Query))
+}
+
+func (c *promptCompletion) commandCandidates(query string) []base.Candidate {
+	found := c.search(query)
 	candidates := found.named
 	if len(candidates) == 0 {
 		candidates = found.worded
@@ -135,7 +140,22 @@ func (c *promptCompletion) lookup(_ context.Context, token base.Token, deliver f
 	for i := range candidates {
 		candidates[i] = candidates[i].WithPrefix(commandPrefix)
 	}
-	deliver(candidates)
+	return candidates
+}
+
+// replaceCommands asks for the suggestions again only if they come out
+// different: a new offer takes no key before the next frame shows it.
+func (c *promptCompletion) replaceCommands(replace func()) {
+	token, asked := c.editor.popup.CurrentToken()
+	if !asked || token.Trigger.Prefix != commandPrefix {
+		replace()
+		return
+	}
+	offered := c.commandCandidates(token.Query)
+	replace()
+	if !reflect.DeepEqual(offered, c.commandCandidates(token.Query)) {
+		c.editor.popup.Refresh()
+	}
 }
 
 func (c *promptCompletion) currentToken(editor *base.Editor) (base.Token, bool) {

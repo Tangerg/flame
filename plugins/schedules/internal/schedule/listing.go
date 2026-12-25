@@ -17,6 +17,6 @@ type StartedRun struct {
 
 type RefusedRun struct {
 	Code    string    `json:"code"`
-	Message string    `json:"message"`
+	Message string    `json:"message,omitempty"`
 	FiredAt time.Time `json:"firedAt"`
 }

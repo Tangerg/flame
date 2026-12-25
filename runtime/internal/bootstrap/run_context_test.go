@@ -80,8 +80,8 @@ func TestPluginContextReachesTheModelOrTheRunDoesNotStart(t *testing.T) {
 		}
 	}
 	requireContext("atlas")
-	r.requireRefusal("refuse", protocol.ErrPluginRefused, "contributor: the library is closed today")
-	r.requireRefusal("crash", protocol.ErrPluginUnavailable, "contributor could not add its context to this message")
+	r.requireRefusal("refuse", protocol.ErrPluginRefused, "example.call-contributor: the library is closed today")
+	r.requireRefusal("crash", protocol.ErrPluginUnavailable, "example.call-contributor could not add its context to this message")
 	requireContext("globe")
 	if runs := r.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: r.session}, "").(*protocol.Page[protocol.Run]); len(runs.Data) != 2 {
 		t.Fatalf("a message without its plugin context started a Run: %+v", runs.Data)
@@ -118,7 +118,7 @@ func TestPluginThatCouldNotStartServesTheNextMessage(t *testing.T) {
 	r := openContextRuntime(t)
 	installed := r.activate(source, "library")
 	waitCallContributorState(t, r.poMCPRuntime, installed.ID, protocol.MCPServerFailed)
-	r.requireRefusal("Where is the atlas?", protocol.ErrPluginUnavailable, "library could not add its context to this message")
+	r.requireRefusal("Where is the atlas?", protocol.ErrPluginUnavailable, "library cannot run right now")
 	catalogued.Store(true)
 	r.ask("Where is the globe?", "<flame-context source=\"library\">\nThe atlas is on shelf B7.\n</flame-context>")
 	waitCallContributorState(t, r.poMCPRuntime, installed.ID, protocol.MCPServerReady)

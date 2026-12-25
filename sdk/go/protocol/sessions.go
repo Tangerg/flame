@@ -1,9 +1,6 @@
 package protocol
 
-import (
-	"encoding/json/jsontext"
-	"time"
-)
+import "time"
 
 //flame:enum
 type SessionStatus string
@@ -121,10 +118,9 @@ type SetFavoriteRequest struct {
 }
 
 type SessionModel struct {
-	Provider        string         `json:"provider"`
-	Model           string         `json:"model"`
-	ReasoningEffort string         `json:"reasoningEffort,omitempty"`
-	Options         jsontext.Value `json:"options,omitzero"`
+	Provider        string `json:"provider"`
+	Model           string `json:"model"`
+	ReasoningEffort string `json:"reasoningEffort,omitempty"`
 }
 
 type SessionDefaults struct {

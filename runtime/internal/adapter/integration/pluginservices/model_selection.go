@@ -71,14 +71,12 @@ func (o *CallComposition) selectedModelRoute(ctx context.Context, contract *plug
 	var binding plugins.ContributionBinding
 	chosen := false
 	err := o.admission.Admit(ctx, func(ctx context.Context) error {
-		choice, found, err := o.calls.selections.Get(ctx, contract.Config().Reference)
-		if err != nil || !found || !choice.Snapshot().Selected() {
+		resolved, err := o.calls.role(ctx, contract)
+		if err != nil || resolved.Availability == plugin.Unselected {
 			return err
 		}
-		binding, chosen, err = plugins.SelectedContribution(ctx, o.calls.framework, o.calls.installations, o.calls.selections, contract)
-		if err == nil && !chosen {
-			err = plugin.ErrUnavailable
-		}
+		binding, err = resolved.Required()
+		chosen = err == nil
 		return err
 	})
 	return binding, chosen, err

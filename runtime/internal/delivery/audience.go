@@ -13,44 +13,34 @@ func allowsProfessionalCalls(ctx context.Context) bool {
 }
 
 func (m MethodMeta) checkAudience(ctx context.Context) error {
-	if m.Operation == OperationExtension && !allowsProfessionalCalls(ctx) {
+	if !m.serves(ctx) {
 		return protocol.ErrAudienceForbidden
+	}
+	return nil
+}
+
+func (m MethodMeta) serves(ctx context.Context) bool {
+	if m.Operation == OperationExtension && !allowsProfessionalCalls(ctx) {
+		return false
 	}
 	if operation.GrantFrom(ctx) != nil {
 		switch m.Name {
 		case RuntimeDescribe, WorkspacesResolve, workspacesList, workspaceFilesList, workspaceFilesPaths, workspaceFilesSearch, workspaceFilesRead:
-			return nil
-		default:
-			return protocol.ErrAudienceForbidden
+			return true
 		}
+		return false
 	}
 	_, backend := operation.ActorFrom(ctx)
-	b, component := operation.ComponentFrom(ctx)
-	if m.Name == HostInvalidate && !backend {
-		return protocol.ErrAudienceForbidden
+	binding, component := operation.ComponentFrom(ctx)
+	served := true
+	switch m.Name {
+	case HostInvalidate:
+		served = backend
+	case HostOpenRealm, HostAcquire, HostSeal, PluginsInstall, PluginsStage, PluginsSelect, PluginsSetManagement, PluginsSetReleaseTracking, PluginsConfigure, PluginsSetEnablement, PluginsUninstall, PluginsRetention, BindingsChoose, BindingsCompose:
+		served = !backend && !component
+	case SessionsAcknowledgeEffects, feedbackCreate, guidanceList, hooksList, hooksSetTrust, hostExecutables, mcpServersTest, providersTest,
+		SkillsDiscoveredGet, SkillsDiscoveredList, SkillsLibraryList, SkillsProposalsList, SkillsReview, SkillsSetState:
+		served = !backend
 	}
-	if backend || component {
-		switch m.Name {
-		case HostOpenRealm, HostAcquire, HostSeal, PluginsInstall, PluginsStage, PluginsSelect, PluginsSetManagement, PluginsSetReleaseTracking, PluginsConfigure, PluginsSetEnablement, PluginsUninstall, PluginsRetention, BindingsChoose, BindingsCompose:
-			return protocol.ErrForbidden
-		}
-	}
-	if component && !componentMethod(b, m.Name) {
-		return protocol.ErrAudienceForbidden
-	}
-	if backend {
-		switch m.Name {
-		case guidanceList, SkillsDiscoveredGet, SkillsReview:
-			return protocol.ErrPathForbidden
-		case providersTest, mcpServersTest:
-			return protocol.ErrTestForbidden
-		case hooksSetTrust:
-			return protocol.ErrLaunchForbidden
-		case SessionsAcknowledgeEffects, feedbackCreate, hooksList, SkillsSetState, SkillsLibraryList, SkillsProposalsList, SkillsDiscoveredList:
-			return protocol.ErrAudienceForbidden
-		case hostExecutables:
-			return protocol.ErrForbidden
-		}
-	}
-	return nil
+	return served && (!component || componentMethod(binding, m.Name))
 }

@@ -193,13 +193,21 @@ func includeChildren(requested *bool) bool {
 	return requested == nil || *requested
 }
 
+var previewChannels = wireVocabulary[runs.PreviewChannel, protocol.PreviewChannel]{
+	{runs.PreviewText, protocol.PreviewText}, {runs.PreviewOutput, protocol.PreviewOutput},
+}
+
+var previewEnds = wireVocabulary[runs.PreviewEnd, protocol.PreviewEndReason]{
+	{runs.PreviewSettled, protocol.PreviewSettled}, {runs.PreviewDiscarded, protocol.PreviewDiscarded},
+}
+
 func presentPreview(preview runs.Preview) protocol.SessionEvent {
 	if preview.End != "" {
-		return protocol.SessionEvent{PreviewEnd: &protocol.PreviewEnd{PreviewID: preview.ID, ItemID: preview.ItemID.String(), Reason: protocol.PreviewEndReason(preview.End)}}
+		return protocol.SessionEvent{PreviewEnd: &protocol.PreviewEnd{PreviewID: preview.ID, ItemID: preview.ItemID.String(), Reason: previewEnds.mustWire(preview.End)}}
 	}
 	return protocol.SessionEvent{Preview: &protocol.PreviewDelta{
 		PreviewID: preview.ID, RunID: preview.RunID.String(), ItemID: preview.ItemID.String(),
-		Channel: protocol.PreviewChannel(preview.Channel), Offset: strconv.FormatUint(preview.Offset, 10), Text: preview.Text,
+		Channel: previewChannels.mustWire(preview.Channel), Offset: strconv.FormatUint(preview.Offset, 10), Text: preview.Text,
 	}}
 }
 
@@ -372,7 +380,7 @@ func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 				// An opening and its output can race the notification. Deliver the
 				// committed tool before its text and the final item before previewEnd.
 				pending = &preview
-				if preview.End == "settled" {
+				if preview.End == runs.PreviewSettled {
 					select {
 					case <-dirty:
 					default:
@@ -395,7 +403,7 @@ func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 				yield(protocol.SessionEvent{}, err)
 				return
 			case view.Info.HistoryID != historyID:
-				yield(protocol.SessionEvent{Reset: &protocol.SessionReset{Reason: protocol.ResetHistoryChanged, CanReload: true}}, nil)
+				yield(protocol.SessionEvent{Reset: &protocol.SessionReset{Reason: protocol.ResetHistoryChanged}}, nil)
 				return
 			}
 		}

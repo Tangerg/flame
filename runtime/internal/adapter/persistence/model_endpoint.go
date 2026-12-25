@@ -377,7 +377,7 @@ func (m *ModelInvocationStore) VisitEndpointUsage(ctx context.Context, sessionID
 		return err
 	}
 	return m.db.read(ctx, func(ctx context.Context) error {
-		query := `SELECT call_id,caller_id,origin,provider,model,session_id,run_id,endpoint_project_id,
+		query := `SELECT call_id,origin,provider,model,session_id,run_id,endpoint_project_id,
                state,started_at,tokens,endpoint_cost_nano_usd FROM model_attempts WHERE started_at<?`
 		args := []any{until.UnixNano()}
 		if !sessionID.IsZero() {
@@ -400,7 +400,7 @@ func (m *ModelInvocationStore) VisitEndpointUsage(ctx context.Context, sessionID
 			var provider, model string
 			var tokens *string
 			var cost *int64
-			if err := rows.Scan(&value.ID, &value.CallerID, &value.Origin, &provider, &model, &value.SessionID, &value.RunID, &value.ProjectID, &value.State, &startedAt, &tokens, &cost); err != nil {
+			if err := rows.Scan(&value.ID, &value.Origin, &provider, &model, &value.SessionID, &value.RunID, &value.ProjectID, &value.State, &startedAt, &tokens, &cost); err != nil {
 				return err
 			}
 			value.StartedAt = time.Unix(0, startedAt).UTC()

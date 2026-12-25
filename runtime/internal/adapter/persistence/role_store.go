@@ -20,11 +20,6 @@ func newRoleStore(db *database, table, label string) *RoleStore {
 	return &RoleStore{db: db, table: table, label: label}
 }
 
-func (r *RoleStore) Load(ctx context.Context) (flamemodel.Selection, bool, error) {
-	setting, err := r.Read(ctx)
-	return setting.Selection, setting.Version != "" && setting.Version != r.table, err
-}
-
 func (r *RoleStore) Read(ctx context.Context) (modelref.RoleSetting, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) (modelref.RoleSetting, error) {
 		query := fmt.Sprintf("SELECT provider, model, reasoning_effort, version FROM %s WHERE id = 1", r.table)
@@ -40,13 +35,8 @@ func (r *RoleStore) Read(ctx context.Context) (modelref.RoleSetting, error) {
 		if err != nil {
 			return modelref.RoleSetting{}, fmt.Errorf("sqlite: decode %s: %w", r.label, err)
 		}
-		return modelref.RoleSetting{Selection: role, Version: version}, nil
+		return modelref.RoleSetting{Selection: role, Version: version, Decided: true}, nil
 	})
-}
-
-func (r *RoleStore) Seed(ctx context.Context, role flamemodel.Selection) error {
-	_, err := r.Replace(ctx, modelref.RoleSetting{Selection: role, Version: r.table})
-	return err
 }
 
 func (r *RoleStore) Replace(ctx context.Context, next modelref.RoleSetting) (modelref.RoleSetting, error) {
@@ -68,6 +58,7 @@ func (r *RoleStore) Replace(ctx context.Context, next modelref.RoleSetting) (mod
 		if err != nil {
 			return modelref.RoleSetting{}, fmt.Errorf("sqlite: save %s: %w", r.label, err)
 		}
+		next.Decided = true
 		return next, nil
 	})
 }

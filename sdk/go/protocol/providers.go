@@ -1,10 +1,6 @@
 package protocol
 
-import (
-	"time"
-
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-)
+import flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 type ListProvidersRequest struct {
 	PageQuery
@@ -32,15 +28,17 @@ const (
 )
 
 type Provider struct {
-	ID               string            `json:"id"`
-	Version          string            `json:"version"`
-	Name             string            `json:"name"`
-	Enabled          bool              `json:"enabled"`
-	BaseURL          *string           `json:"baseUrl,omitzero"`
-	Credential       SecretState       `json:"credential"`
-	CredentialSource ProviderKeySource `json:"credentialSource,omitzero"`
-	Configured       bool              `json:"configured"`
-	Profile          *ProviderProfile  `json:"profile" wire:"nullable"`
+	ID         string      `json:"id"`
+	Version    string      `json:"version"`
+	Name       string      `json:"name"`
+	Enabled    bool        `json:"enabled"`
+	BaseURL    *string     `json:"baseUrl,omitzero"`
+	Credential SecretState `json:"credential"`
+	// ConnectionSource says who set the base URL and the credential. It is absent
+	// when there is neither.
+	ConnectionSource ProviderConnectionSource `json:"connectionSource,omitzero"`
+	Configured       bool                     `json:"configured"`
+	Profile          *ProviderProfile         `json:"profile" wire:"nullable"`
 }
 
 type ProviderProfile struct {
@@ -53,12 +51,15 @@ type ProviderProfile struct {
 }
 
 //flame:enum
-type ProviderKeySource string
+type ProviderConnectionSource string
 
 const (
-	ProviderKeySourceStored  ProviderKeySource = "stored"
-	ProviderKeySourceEnv     ProviderKeySource = "env"
-	ProviderKeySourceManaged ProviderKeySource = "managed"
+	ProviderConnectionSaved ProviderConnectionSource = "saved"
+	// ProviderConnectionManaged is a saved one whose credential is a managed secret.
+	ProviderConnectionManaged ProviderConnectionSource = "managed"
+	// ProviderConnectionLaunch comes from the configuration the Runtime was started
+	// with. A saved one takes its place until that is removed.
+	ProviderConnectionLaunch ProviderConnectionSource = "launch"
 )
 
 type UpdateProviderRequest struct {
@@ -84,9 +85,7 @@ type SecretEdit struct {
 	Value    *string         `json:"value,omitzero"`
 }
 type SecretState struct {
-	Configured bool       `json:"configured"`
-	Version    string     `json:"version,omitempty"`
-	ChangedAt  *time.Time `json:"changedAt,omitzero"`
+	Configured bool `json:"configured"`
 }
 
 //flame:enum
@@ -98,14 +97,9 @@ const (
 	ProbeInvalidCredentials ProbeState = "invalidCredentials"
 	ProbeTimedOut           ProbeState = "timedOut"
 	ProbeFailed             ProbeState = "failed"
-	ProbeUnknown            ProbeState = "unknown"
 )
 
+// Probe says how a test of a provider's connection ended.
 type Probe struct {
-	Target       Ref          `json:"target"`
-	State        ProbeState   `json:"state"`
-	CheckedAt    time.Time    `json:"checkedAt"`
-	LatencyMS    *int64       `json:"latencyMs,omitzero"`
-	Capabilities []string     `json:"capabilities"`
-	Problem      *FailureData `json:"problem,omitzero"`
+	State ProbeState `json:"state"`
 }

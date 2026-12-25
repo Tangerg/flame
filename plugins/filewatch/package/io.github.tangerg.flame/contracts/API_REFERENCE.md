@@ -1,6 +1,6 @@
 # `flame.filewatch.v1`
 
-Contract digest: `168ae31ee0b488eb19c7a2d440ca8e2aa88c54d8ea2081dde62abd68e3c0fb42`
+Contract digest: `0119182b623cb9096c9adceb2f8acd09e81d5c84cf319e406e3ddb904f6d1eac`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

@@ -57,7 +57,6 @@ function identify(
 
 export function Breakdown({
   sources,
-  currency,
   measure,
   group,
   onGroupChange,
@@ -66,7 +65,6 @@ export function Breakdown({
   locale,
 }: {
   sources: Sources;
-  currency: string;
   measure: Measure;
   group: Grouping;
   onGroupChange: (group: Grouping) => void;
@@ -80,7 +78,7 @@ export function Breakdown({
   const byDay = sources.group === "byDay";
   const query = filter.trim().toLocaleLowerCase();
   const highest = Math.max(
-    ...items.map((bucket) => measured(bucket, measure, currency) ?? 0),
+    ...items.map((bucket) => measured(bucket, measure) ?? 0),
   );
   const matches = items
     .map((bucket) => ({ bucket, ...identify(sources, bucket, t, fmt) }))
@@ -92,11 +90,7 @@ export function Breakdown({
   const { rows, column, reset } = useTableSort(
     matches,
     ({ bucket, key, title }, name: "source" | Measure) =>
-      name === "source"
-        ? byDay
-          ? key
-          : title
-        : measured(bucket, name, currency),
+      name === "source" ? (byDay ? key : title) : measured(bucket, name),
     {
       fallback: {
         column: byDay ? "source" : measure,
@@ -163,7 +157,7 @@ export function Breakdown({
           </Table.Header>
           <Table.Body>
             {rows.map(({ bucket, key, title, by }) => {
-              const value = measured(bucket, measure, currency);
+              const value = measured(bucket, measure);
               return (
                 <Table.Row
                   key={key}
@@ -218,18 +212,14 @@ export function bucketFacts(
   t: Translate,
   fmt: Formatters,
 ) {
-  const { coverage, tokens, cost, estimated } = bucket;
-  const amounts = (values: typeof cost) =>
-    values
-      .map(({ amount, currency }) => fmt.exactMoney(amount, currency))
-      .join(" + ");
+  const { coverage, tokens } = bucket;
+  const { cost } = tokens;
   const outOf = (part: number) =>
     `${fmt.count(part)}/${fmt.count(coverage.possible)}`;
   return [
-    ...(cost.length ? [[t("fact.billedCost"), amounts(cost)] as const] : []),
     [
       t("fact.estimatedCost"),
-      amounts(estimated) || t("cost.notReported"),
+      cost ? fmt.exactMoney(cost.amount, cost.currency) : t("cost.notReported"),
     ] as const,
     ...TOKENS.map((field) => {
       const value = tokens[field];
@@ -240,10 +230,7 @@ export function bucketFacts(
     }),
     [t("fact.attempts"), fmt.count(coverage.possible)] as const,
     [t("fact.usageRecorded"), outOf(coverage.reported)] as const,
-    [
-      t("fact.pricedAttempts"),
-      outOf(coverage.estimated + coverage.priced),
-    ] as const,
+    [t("fact.pricedAttempts"), outOf(coverage.priced)] as const,
   ];
 }
 

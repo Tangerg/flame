@@ -102,8 +102,8 @@ func (r *Connection) TestProvider(ctx context.Context, request protocol.TestProv
 	if err != nil {
 		return "", err
 	}
-	if result == nil || result.Target.Type != "provider" || result.Target.ID != request.Provider {
-		return "", runtimeContractViolation("probe does not identify provider %q", request.Provider)
+	if result == nil {
+		return "", runtimeContractViolation("test provider returned nil")
 	}
 	return result.State, nil
 }

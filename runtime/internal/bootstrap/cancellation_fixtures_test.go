@@ -35,10 +35,10 @@ func cancelRequest(t *testing.T, api *protocolFixture, runID, reason string) pro
 		t.Fatal(err)
 	}
 	action := detail.Run.Actions.Cancel
-	if !action.Allowed || action.Condition == nil {
+	if !action.Allowed() {
 		t.Fatalf("cannot cancel %s: %+v", runID, detail.Run)
 	}
-	return protocol.CancelRunRequest{SessionKey: target.SessionKey, RunID: runID, Reason: reason, Condition: action.Condition.Token}
+	return protocol.CancelRunRequest{SessionKey: target.SessionKey, RunID: runID, Reason: reason, Condition: action.Condition}
 }
 
 func saveCancelRequest(t *testing.T, path string, request protocol.CancelRunRequest) protocol.CancelRunRequest {

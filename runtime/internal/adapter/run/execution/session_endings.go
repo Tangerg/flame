@@ -53,7 +53,7 @@ func terminationEnding(termination scoperun.Termination) run.Ending {
 	case scoperun.TerminationCauseCompletion:
 		return run.Completed{}
 	case scoperun.TerminationCauseParentDeadline, scoperun.TerminationCauseHostDeadline:
-		return run.TimedOut{Detail: "executor deadline reached"}
+		return run.TimedOut{}
 	case scoperun.TerminationCauseParentCancellation, scoperun.TerminationCauseHostCancellation:
 		if loss, lost := lossFromTermination(termination); lost {
 			return run.Lost{Loss: loss}

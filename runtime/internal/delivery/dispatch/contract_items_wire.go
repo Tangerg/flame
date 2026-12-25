@@ -22,25 +22,17 @@ func registerItemUnions(s *Shapes) {
 		{Tag: string(protocol.BlockAttachment), Required: []string{"content"}, Optional: []string{"label"}},
 		{Tag: string(protocol.BlockLink), Required: []string{"url", "label"}},
 		{Tag: string(protocol.BlockExcerpt), Required: []string{"text", "content"}},
-		{Tag: string(protocol.BlockRestricted), Required: []string{"reason"}},
+		{Tag: string(protocol.BlockRestricted)},
 	}})
 	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.ItemBody](), Variants: []VariantSpec{
-		{Tag: string(protocol.BodyMessage), Required: []string{"blocks"}, Optional: []string{"phase", "delivery", "summary"}},
-		{Tag: string(protocol.BodyTool), Required: []string{"tool", "title", "target", "decisions", "childIds", "effects"}, Optional: []string{"arguments", "result", "structured", "resultRef", "problem"}},
-		{Tag: string(protocol.BodyPrompt), Required: []string{"prompt", "decisions"}, Optional: []string{"plan", "result"}},
-		{Tag: string(protocol.BodyNotice), Required: []string{"level", "code", "message"}, Optional: []string{"related"}},
-		{Tag: string(protocol.BodyCompaction), Required: []string{"throughItemId", "reason"}, Optional: []string{"summary"}},
-		{Tag: string(protocol.BodyDeferred), Required: []string{"reason", "content"}, Optional: []string{"preview"}},
-		{Tag: string(protocol.BodyRestricted), Required: []string{"reason"}},
+		{Tag: string(protocol.BodyMessage), Required: []string{"blocks"}, Optional: []string{"phase", "delivery"}},
+		{Tag: string(protocol.BodyTool), Required: []string{"tool", "target", "childIds", "effects"}, Optional: []string{"title", "arguments", "result", "structured", "resultRef", "problem", "resolution"}},
+		{Tag: string(protocol.BodyQuestion), Required: []string{"fields"}, Optional: []string{"resolution"}},
+		{Tag: string(protocol.BodyPlanReview), Required: []string{"plan"}, Optional: []string{"resolution"}},
+		{Tag: string(protocol.BodyCompaction), Required: []string{"throughItemId", "summary"}},
+		{Tag: string(protocol.BodyDeferred), Required: []string{"content"}},
+		{Tag: string(protocol.BodyRestricted)},
 	}})
-
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.QuestionField](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.QuestionFieldText), Required: []string{"prompt"}, Optional: []string{"header"}},
-			{Tag: string(protocol.QuestionFieldChoice), Required: []string{"prompt", "options"}, Optional: []string{"header", "multiple", "allowCustom"}},
-		},
-	})
 }
 
 func registerItemConditions(s *Shapes) {

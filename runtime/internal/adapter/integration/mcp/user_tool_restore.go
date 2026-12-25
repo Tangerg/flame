@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,10 +13,7 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-var (
-	ErrOriginalCatalogPending = errors.New("mcp: original tool catalog is temporarily unavailable")
-	ErrOriginalCatalogChanged = errors.New("mcp: original tool catalog changed")
-)
+var ErrOriginalCatalogChanged = errors.New("mcp: original tool catalog changed")
 
 type UserToolBinding struct {
 	Reference tool.Ref          `json:"reference"`
@@ -30,10 +28,9 @@ func (b UserToolBinding) Validate() error {
 	return b.Reference.ValidateFingerprint(b.Authority)
 }
 
+// RestoreUserTools finds the Tools that a waiting execution was given. It fails
+// with a NotConnectedError while a server that offers one is not connected.
 func (p *Pool) RestoreUserTools(ctx context.Context, bindings []UserToolBinding) (map[tool.Ref]toolcontract.Tool, error) {
-	if !p.externalDirectoryReady.Load() {
-		return nil, ErrOriginalCatalogPending
-	}
 	type retainedSource struct {
 		authority framevalue.Digest
 		refs      []tool.Ref
@@ -54,9 +51,12 @@ func (p *Pool) RestoreUserTools(ctx context.Context, bindings []UserToolBinding)
 		sourceBindings[source] = group
 	}
 	slices.SortFunc(sources, mcpserver.ID.Compare)
+	if len(sources) > 0 && !p.externalDirectoryReady.Load() {
+		return nil, &mcpserver.NotConnectedError{Server: sources[0].Name()}
+	}
 
 	tools := make(map[tool.Ref]toolcontract.Tool, len(bindings))
-	var pending error
+	var pending *mcpserver.NotConnectedError
 	for _, source := range sources {
 		expected := sourceBindings[source]
 		definition, found, err := p.registry.Definition(ctx, source)
@@ -67,10 +67,8 @@ func (p *Pool) RestoreUserTools(ctx context.Context, bindings []UserToolBinding)
 			return nil, fmt.Errorf("%w: the authority for %s was replaced or withdrawn", ErrOriginalCatalogChanged, source)
 		}
 		catalog, err := p.inner.userCatalog(ctx, definition)
-		if errors.Is(err, ErrOriginalCatalogPending) {
-			if pending == nil {
-				pending = err
-			}
+		if missing, ok := errors.AsType[*mcpserver.NotConnectedError](err); ok {
+			pending = cmp.Or(pending, missing)
 			continue
 		}
 		if err != nil {
@@ -106,7 +104,7 @@ func (c *connections) userCatalog(ctx context.Context, definition mcpserver.Serv
 	current := c.verifiedCatalogLocked(definition.ID())
 	// An admitted empty catalog proves absence. A failed attempt never observed the tools.
 	if current == nil || !current.config.SameConnection(definition) {
-		return nil, fmt.Errorf("%w: %s", ErrOriginalCatalogPending, definition.ID())
+		return nil, &mcpserver.NotConnectedError{Server: definition.Name}
 	}
 	return slices.Clone(current.tools), nil
 }

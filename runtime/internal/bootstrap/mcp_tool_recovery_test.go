@@ -92,7 +92,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				server = installedServerKey(installation, serverName)
 			}
 			toolDiscovered := func(tools []protocol.MCPTool) bool {
-				return len(tools) == 1 && tools[0].Available && tools[0].Name == tool
+				return len(tools) == 1 && tools[0].Exposure.Available && tools[0].Name == tool
 			}
 			listedTool := r.poMCPTools(&server, toolDiscovered)[0]
 			ctx := t.Context()

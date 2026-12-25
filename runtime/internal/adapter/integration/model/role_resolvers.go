@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/samber/lo"
 )
 
 type roleSource interface {
-	Load(context.Context) (flamemodel.Selection, bool, error)
+	Read(context.Context) (modelref.RoleSetting, error)
 }
 
 type ChatModelResolver interface {
@@ -34,13 +35,13 @@ func NewRoleEmbedder(resolver *EmbeddingResolver, role roleSource) (*RoleEmbedde
 }
 
 func (r *RoleEmbedder) Resolve(ctx context.Context) (*Embedder, bool, error) {
-	role, _, err := r.role.Load(ctx)
+	role, err := r.role.Read(ctx)
 	if err != nil {
 		return nil, false, fmt.Errorf("model: read embedding role: %w", err)
 	}
-	if !role.Configured() {
+	if !role.Selection.Configured() {
 		return nil, false, nil
 	}
-	embedder, err := r.resolver.Resolve(ctx, role)
+	embedder, err := r.resolver.Resolve(ctx, role.Selection)
 	return embedder, err == nil, err
 }

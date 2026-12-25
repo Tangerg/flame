@@ -1,5 +1,4 @@
 import {
-  type AgentProblem,
   type AgentRunFailureOutcome,
   type AgentRunOutcome,
 } from "@/features/agent/public/sessionView";
@@ -11,10 +10,6 @@ export function isAgentRunFailure(
 
 export function hasRunOutcomeDetails(outcome: AgentRunOutcome | null | undefined): boolean {
   return outcome != null && outcome.type !== "completed";
-}
-
-export function runFailureProblem(outcome: AgentRunFailureOutcome): AgentProblem {
-  return outcome.type === "lost" ? { lossReason: outcome.loss.reason } : outcome.error;
 }
 
 export type TerminalRunPresentationState = "finished" | "error" | "canceled" | "unconfirmed";

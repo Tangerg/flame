@@ -26,69 +26,47 @@ func (s configShape) configureModels(settings *Settings, path string) error {
 	}
 	settings.DefaultSelection = selection
 
-	fileConnection := s.APIKey != "" || s.BaseURL != ""
-	if (fileConnection || s.UtilityModel != "") && s.Provider == "" {
+	if s.Provider == "" && (s.APIKey != "" || s.BaseURL != "" || s.UtilityModel != "") {
 		return errors.New("config: apiKey, baseUrl, and utilityModel require a provider in config.yaml")
 	}
-	if fileConnection {
-		entry, err := fileProvider(s.Provider, s.APIKey, s.BaseURL)
-		if err != nil {
-			return fmt.Errorf("config: file provider: %w", err)
-		}
-		settings.ProviderSeeds = append(settings.ProviderSeeds, entry)
-	}
-	if s.UtilityModel != "" && s.UtilityModel != s.Model {
-		role, err := flamemodel.New(s.Provider, s.UtilityModel)
+	if s.UtilityModel != "" {
+		settings.UtilityModel, err = flamemodel.New(s.Provider, s.UtilityModel)
 		if err != nil {
 			return fmt.Errorf("config: utility model: %w", err)
 		}
-		settings.UtilityRole = role
 	}
-
-	var endpoint provider.BaseURL
-	if value := os.Getenv("FLAME_BASEURL"); value != "" {
-		endpoint, err = provider.NewBaseURL(value)
+	settings.Connections = map[string]provider.Connection{}
+	for _, source := range []struct{ name, provider, baseURL, key string }{
+		{path, s.Provider, s.BaseURL, s.APIKey},
+		{"FLAME_BASEURL and FLAME_APIKEY", providerID, os.Getenv("FLAME_BASEURL"), os.Getenv("FLAME_APIKEY")},
+	} {
+		connection, err := overridden(settings.Connections[source.provider], source.baseURL, source.key)
 		if err != nil {
-			return fmt.Errorf("config: FLAME_BASEURL: %w", err)
+			return fmt.Errorf("config: %s: %w", source.name, err)
 		}
-		if !fileConnection || providerID != s.Provider {
-			entry, err := provider.NewConfigured(providerID, provider.APIKey{}, endpoint)
-			if err != nil {
-				return err
-			}
-			settings.ProviderSeeds = append(settings.ProviderSeeds, entry)
-		}
-	}
-	if value := os.Getenv("FLAME_APIKEY"); value != "" {
-		key, err := provider.NewAPIKey(value)
-		if err != nil {
-			return fmt.Errorf("config: FLAME_APIKEY: %w", err)
-		}
-		settings.EnvironmentCredential, err = provider.NewEnvironmentCredential(providerID, key, endpoint)
-		if err != nil {
-			return err
+		if connection.Present() {
+			settings.Connections[source.provider] = connection
 		}
 	}
 	return nil
 }
 
-func fileProvider(id, key, endpoint string) (provider.Provider, error) {
-	var (
-		apiKey  provider.APIKey
-		baseURL provider.BaseURL
-		err     error
-	)
+// overridden replaces the parts that are set. A key stays with the address it
+// was set for.
+func overridden(connection provider.Connection, baseURL, key string) (provider.Connection, error) {
+	if baseURL != "" {
+		address, err := provider.NewBaseURL(baseURL)
+		if err != nil {
+			return provider.Connection{}, err
+		}
+		connection = connection.At(address)
+	}
 	if key != "" {
-		apiKey, err = provider.NewAPIKey(key)
+		secret, err := provider.NewAPIKey(key)
 		if err != nil {
-			return provider.Provider{}, err
+			return provider.Connection{}, err
 		}
+		connection = connection.WithKey(secret)
 	}
-	if endpoint != "" {
-		baseURL, err = provider.NewBaseURL(endpoint)
-		if err != nil {
-			return provider.Provider{}, err
-		}
-	}
-	return provider.NewConfigured(id, apiKey, baseURL)
+	return connection, nil
 }

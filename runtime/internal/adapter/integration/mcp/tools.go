@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -9,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/agent/interaction"
@@ -25,6 +27,8 @@ type Tool interface {
 }
 
 func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.Server, session *sdk.ClientSession) ([]Executable, error) {
+	ctx, cancel := answering(ctx, descriptor)
+	defer cancel()
 	server := descriptor.ID()
 	source := scopemcp.ToolSource{Name: descriptor.Name.String(), Session: session}
 	tools := scopemcp.DiscoverTools(ctx, []scopemcp.ToolSource{source}, scopemcp.ToolDiscoveryConfig{
@@ -39,7 +43,7 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 	var result []Executable
 	for executable, err := range tools {
 		if err != nil {
-			return nil, authorizationFailure(descriptor, err)
+			return nil, errors.Join(authorizationFailure(descriptor, err), frame.ContextError(ctx))
 		}
 		if err := mcpserver.ValidateRemoteToolCount(len(result) + 1); err != nil {
 			return nil, fmt.Errorf("mcp: validate tools from server %q: %w", server, err)

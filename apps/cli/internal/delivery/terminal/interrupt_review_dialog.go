@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -36,7 +37,7 @@ func (p *interruptPrompts) openInterruptSummary() {
 		return
 	}
 	form := &questionForm{}
-	p.offer(form, &questionResponse{single: submitReview}, []questionOption{
+	p.offer(form, questionResponse{taken: []questionChoice{submitReview}}, []questionOption{
 		{label: "Submit all decisions", value: submitReview},
 		{label: "Go back and edit", value: editReview},
 		{label: "Cancel the run", value: cancelReview},
@@ -103,6 +104,9 @@ func (p *interruptPrompts) reviewContent(review *interruptReview) kit.Stack {
 		case conversation.Question:
 			answer, _ := decision.Answer.(conversation.QuestionAnswer)
 			content = append(content, p.reviewedQuestion(request, answer)...)
+		case conversation.PlanReview:
+			answer, _ := decision.Answer.(conversation.PlanAnswer)
+			content = append(content, p.reviewedPlan(request, answer)...)
 		}
 	}
 	return content
@@ -135,22 +139,21 @@ func (p *interruptPrompts) reviewedApproval(request conversation.Approval, answe
 }
 
 func (p *interruptPrompts) reviewedQuestion(request conversation.Question, answer conversation.QuestionAnswer) kit.Stack {
-	if request.Plan != nil {
-		var given []string
-		for _, values := range answer.Values {
-			given = append(given, values...)
-		}
-		return kit.Stack{p.reviewedRequest(request.Title), reviewedAnswer(kit.NewParagraph(strings.Join(given, format.Separator), p.theme.Text))}
-	}
 	content := make(kit.Stack, 0, 2*len(request.Fields))
 	for index, field := range request.Fields {
-		given, style := "Skipped", p.theme.Muted
-		if index < len(answer.Values) && len(answer.Values[index]) > 0 {
-			given, style = strings.Join(answer.Values[index], ", "), p.theme.Text
+		given, style := format.Answer(answer.Values[index]), p.theme.Text
+		if given == "" {
+			given, style = "Skipped", p.theme.Muted
 		}
 		content = append(content, p.reviewedRequest(field.Prompt), reviewedAnswer(kit.NewParagraph(given, style)))
 	}
 	return content
+}
+
+func (p *interruptPrompts) reviewedPlan(request conversation.PlanReview, answer conversation.PlanAnswer) kit.Stack {
+	chosen := slices.IndexFunc(planOptions, func(option questionOption) bool { return option.value.value == string(answer.Decision) })
+	given := strings.Join(nonEmptyStrings([]string{planOptions[chosen].label, answer.Reason}), format.Separator)
+	return kit.Stack{p.reviewedRequest(request.Heading()), reviewedAnswer(kit.NewParagraph(given, p.theme.Text))}
 }
 
 func (p *interruptPrompts) reviewedRequest(label string) grid.Drawable {

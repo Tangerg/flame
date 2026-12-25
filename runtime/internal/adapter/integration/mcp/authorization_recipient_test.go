@@ -23,7 +23,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 	t.Cleanup(upstream.Close)
 
 	original := mcpserver.Server{
-		Source: mcpserver.UserSource(), Name: testsupport.ServerName("recipient-fixture"), Enabled: true,
+		Source: mcpserver.UserSource(), Name: testsupport.ServerName("recipient-fixture"), Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: upstream.URL + "/original"},
 	}
 	current := original.Clone()

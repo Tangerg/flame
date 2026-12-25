@@ -26,8 +26,7 @@ func modelSelectionIdentities() []FieldConstraint {
 
 func registerUsageValues(s *Shapes) {
 	nonNegative[protocol.UsageReport](s, "sessions", "runs")
-	nonNegative[protocol.UsageBucket](s, "callCount")
-	nonNegative[protocol.UsageCoverage](s, "possible", "settled", "failed", "unknown", "reported", "missing", "priced", "estimated", "unpriced")
+	nonNegative[protocol.UsageCoverage](s, "possible", "settled", "failed", "unknown", "reported", "priced")
 }
 
 func registerProviderValues(s *Shapes) {
@@ -37,8 +36,6 @@ func registerProviderValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateProviderRequest](), Constraints: append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...)})
 	test := append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...)
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.TestProviderRequest](), Constraints: append(test, boundedIdentity("model", model.MaximumModelIdentityCharacters)...)})
-	nonEmpty[protocol.SecretState](s, "version")
-	nonNegative[protocol.Probe](s, "latencyMs")
 }
 
 func registerModelValues(s *Shapes) {

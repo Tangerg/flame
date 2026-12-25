@@ -164,7 +164,7 @@ func (a *attempt) run() {
 			// Detach by attempt identity; a stale source read cannot remove its successor.
 			c.removeLocked(a.target)
 		} else {
-			c.rejectAttemptLocked(a, mcpserver.FailureConfiguration, a.err)
+			c.rejectAttemptLocked(a, a.err, mcpserver.FailureConfiguration)
 		}
 	}
 	c.mu.Unlock()
@@ -223,19 +223,19 @@ func (c *connections) currentAttempt(attempt *attempt) bool {
 	return c.find(attempt.target.id) == attempt.target && attempt.target.attempt == attempt
 }
 
-func (c *connections) failAttempt(attempt *attempt, failure mcpserver.ConnectionFailure, cause error) {
+func (c *connections) failAttempt(attempt *attempt, cause error, step mcpserver.ConnectionFailure) {
 	c.mu.Lock()
 	if c.currentAttempt(attempt) {
-		c.rejectAttemptLocked(attempt, failure, cause)
+		c.rejectAttemptLocked(attempt, cause, step)
 	}
 	c.mu.Unlock()
 }
 
-func (c *connections) rejectAttemptLocked(attempt *attempt, failure mcpserver.ConnectionFailure, cause error) {
+func (c *connections) rejectAttemptLocked(attempt *attempt, cause error, step mcpserver.ConnectionFailure) {
 	target := attempt.target
 	target.attempt = nil
 	if target.session == nil {
-		target.markFailed(failure, cause)
+		target.fail(cause, step)
 		c.publishToolsLocked(target.id)
 	}
 }

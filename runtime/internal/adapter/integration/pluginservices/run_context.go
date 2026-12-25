@@ -38,16 +38,12 @@ func (c *CommandCalls) ContributeRunContext(ctx context.Context, started session
 	asking, asked := errgroup.WithContext(executionctx.WithSessionScope(ctx, started.ID(), request.Workspace))
 	for index, contributor := range contributors {
 		asking.Go(func() error {
-			name := contributor.ServerID().Name().String()
 			text, err := c.askContributor(asked, contributor, method, request)
 			if ended := frame.ContextError(asked); err != nil && ended != nil {
 				return ended
 			}
-			if err != nil {
-				return &runs.PluginContextError{Plugin: name, Err: err}
-			}
-			contributed[index] = execution.PluginContext{Plugin: name, RunContext: text}
-			return nil
+			contributed[index] = execution.PluginContext{Plugin: contributor.ServerID().Name().String(), RunContext: text}
+			return err
 		})
 	}
 	if err := asking.Wait(); err != nil {
@@ -62,5 +58,9 @@ func (c *CommandCalls) askContributor(ctx context.Context, contributor plugins.C
 		return pluginsdk.RunContext{}, err
 	}
 	defer func() { returned = errors.Join(returned, lease.Close()) }()
-	return query(ctx, contributor, lease, method, request)
+	text, err := query(ctx, contributor, lease, method, request)
+	if err != nil {
+		return pluginsdk.RunContext{}, &runs.PluginContextError{Plugin: lease.Title(), Err: err}
+	}
+	return text, nil
 }

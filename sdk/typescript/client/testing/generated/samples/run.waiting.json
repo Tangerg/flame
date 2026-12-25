@@ -13,20 +13,13 @@
   "recovering": false,
   "actions": {
     "cancel": {
-      "allowed": true,
-      "condition": {
-        "token": "condition01"
-      }
+      "condition": "condition01"
     },
     "steer": {
-      "allowed": false,
       "reason": "run_waiting"
     },
     "respond": {
-      "allowed": true,
-      "condition": {
-        "token": "condition02"
-      }
+      "condition": "condition02"
     }
   }
 }

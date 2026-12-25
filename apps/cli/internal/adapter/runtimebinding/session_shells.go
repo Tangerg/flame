@@ -61,9 +61,6 @@ func (r *Connection) FollowSessionShell(ctx context.Context, request protocol.Wa
 			case event.Exit != nil:
 				yield(conversation.ShellOutput{Next: event.Exit.Next, Exit: event.Exit}, nil)
 				return
-			case event.Gap != nil:
-				yield(conversation.ShellOutput{}, protocol.NewFailure(protocol.ErrOutputReleased, "Shell output is unavailable before byte "+event.Gap.First))
-				return
 			default:
 				yield(conversation.ShellOutput{}, runtimeContractViolation("empty shell event"))
 				return

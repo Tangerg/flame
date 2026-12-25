@@ -235,7 +235,7 @@ function Overview({ session }: { session: AgentSessionSummary }) {
           {requests.map(({ input, title }) => (
             <GlanceRow
               key={input.itemId}
-              icon={iconGlyph(input.type === "question" ? "question" : "shield")}
+              icon={iconGlyph(input.type === "approval" ? "shield" : "question")}
               label={<bdi>{title}</bdi>}
               title={title}
               disabled={!inputs.isCurrent}

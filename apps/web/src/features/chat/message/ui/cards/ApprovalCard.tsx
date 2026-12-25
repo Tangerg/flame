@@ -85,7 +85,7 @@ function ApprovalScope({ review, id }: { review: ApprovalPreview; id: string }) 
 }
 
 export function ApprovalCard({ request }: { request: ApprovalRequest }) {
-  const { proposal, allowed, remember } = request.options;
+  const { proposal, remember } = request.options;
   const t = useT();
   const titleId = useId();
   const descriptionId = useId();
@@ -208,7 +208,6 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
         original={proposal}
         preview={review?.proposal}
         editing={editor.draft?.kind}
-        prompt={request.prompt}
         titleId={titleId}
         descriptionId={descriptionId}
       >
@@ -271,60 +270,57 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
                 )}
               </Button>
             )}
-            {allowed.includes("deny") && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                focusableWhenDisabled
-                onMouseDown={retainDraftFocus}
-                onClick={decline}
-              >
-                {t("approval.action.deny")}
-              </Button>
-            )}
-            {allowed.includes("allow") &&
-              (remember.length === 0 ? (
-                allow
-              ) : (
-                <Dropdown>
-                  {() => (
-                    <>
-                      <ButtonGroup aria-label={t("approval.action.allowOptions")}>
-                        {allow}
-                        <Button
-                          ref={optionsButton}
-                          render={<Dropdown.Trigger />}
-                          focusableWhenDisabled
-                          aria-label={t("approval.action.allowOptions")}
-                          variant="primary"
-                          size="sm"
-                          isIconOnly
-                          disabled={allowDisabled}
-                          isPending={pending === "rule"}
-                        >
-                          <ButtonGroup.Separator />
-                          <Icon name="chevron-down" size="xs" />
-                        </Button>
-                      </ButtonGroup>
-                      <Dropdown.Popover
-                        ref={optionsMenu}
-                        placement="bottom end"
-                        finalFocus={restoreOptionsFocus}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              focusableWhenDisabled
+              onMouseDown={retainDraftFocus}
+              onClick={decline}
+            >
+              {t("approval.action.deny")}
+            </Button>
+            {remember.length === 0 ? (
+              allow
+            ) : (
+              <Dropdown>
+                {() => (
+                  <>
+                    <ButtonGroup aria-label={t("approval.action.allowOptions")}>
+                      {allow}
+                      <Button
+                        ref={optionsButton}
+                        render={<Dropdown.Trigger />}
+                        focusableWhenDisabled
+                        aria-label={t("approval.action.allowOptions")}
+                        variant="primary"
+                        size="sm"
+                        isIconOnly
+                        disabled={allowDisabled}
+                        isPending={pending === "rule"}
                       >
-                        <Dropdown.Menu>
-                          {remember.map((choice) => (
-                            <Dropdown.Item key={choice.id} onClick={() => approve(choice.id)}>
-                              <Icon name={scopes[choice.scope].icon} />
-                              {t(scopes[choice.scope].label)}
-                            </Dropdown.Item>
-                          ))}
-                        </Dropdown.Menu>
-                      </Dropdown.Popover>
-                    </>
-                  )}
-                </Dropdown>
-              ))}
+                        <ButtonGroup.Separator />
+                        <Icon name="chevron-down" size="xs" />
+                      </Button>
+                    </ButtonGroup>
+                    <Dropdown.Popover
+                      ref={optionsMenu}
+                      placement="bottom end"
+                      finalFocus={restoreOptionsFocus}
+                    >
+                      <Dropdown.Menu>
+                        {remember.map((choice) => (
+                          <Dropdown.Item key={choice.id} onClick={() => approve(choice.id)}>
+                            <Icon name={scopes[choice.scope].icon} />
+                            {t(scopes[choice.scope].label)}
+                          </Dropdown.Item>
+                        ))}
+                      </Dropdown.Menu>
+                    </Dropdown.Popover>
+                  </>
+                )}
+              </Dropdown>
+            )}
           </>
         )}
       </div>

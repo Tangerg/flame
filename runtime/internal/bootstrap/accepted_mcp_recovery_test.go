@@ -103,11 +103,11 @@ func TestRecoveringRunStopsBeforeItsApprovedAction(t *testing.T) {
 	f := startRecoveringMCPRun(t, acceptedCrashMCPTool)
 	ctx := acceptedCrashContext(t)
 	recovering, err := f.host.Endpoint().Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet, f.lookup(t, f.id), protocol.CommandOptions{})
-	if err != nil || !recovering.Run.Recovering || !recovering.Run.Actions.Cancel.Allowed {
+	if err != nil || !recovering.Run.Recovering || !recovering.Run.Actions.Cancel.Allowed() {
 		t.Fatalf("the recovering Run cannot be stopped: %+v, %v", recovering, err)
 	}
 	const key, reason = "stop-of-the-recovering-run", "Stop before the original tools are back."
-	request := protocol.CancelRunRequest{SessionKey: recovering.Run.Key(), RunID: f.id, Condition: recovering.Run.Actions.Cancel.Condition.Token, Reason: reason}
+	request := protocol.CancelRunRequest{SessionKey: recovering.Run.Key(), RunID: f.id, Condition: recovering.Run.Actions.Cancel.Condition, Reason: reason}
 	reply, err := stopRun(ctx, f.host, request, acceptedStop(key))
 	requireStopRequested(t, reply, err, f.id)
 	f.upstream.release()
@@ -210,7 +210,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		return endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet, get, protocol.CommandOptions{})
 	}
 	held, err := readRun(ctx)
-	if err != nil || held.Run.Status != protocol.RunStatusRunning || !held.Run.Recovering || held.Run.Actions.Steer.Allowed {
+	if err != nil || held.Run.Status != protocol.RunStatusRunning || !held.Run.Recovering || held.Run.Actions.Steer.Allowed() {
 		t.Fatalf("the original Segment lost ownership while its source was connecting: %+v, %v", held, err)
 	}
 	client := connectRunObserver(t, host, f.info)
@@ -259,16 +259,16 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if outcome == runoutcome.Canceled {
 		waitForSignal(t, f.enteredModel, "the restored model call after the approved effect")
 		live, err := client.GetRun(ctx, get)
-		if err != nil || live.Run.Actions.Steer.Condition == nil || live.Run.Actions.Cancel.Condition == nil {
+		if err != nil || !live.Run.Actions.Steer.Allowed() || !live.Run.Actions.Cancel.Allowed() {
 			t.Fatalf("read steerable run: %+v %v", live, err)
 		}
-		steer.Condition = live.Run.Actions.Steer.Condition.Token
+		steer.Condition = live.Run.Actions.Steer.Condition
 		steerKey.IdempotencyKey = "steer-restored-run-after-new-condition"
 		admitted, err := client.SteerRun(ctx, steer, steerKey)
 		if err != nil || admitted.UserItemID == "" {
 			t.Fatalf("retry steer on the restored Segment = %+v, %v", admitted, err)
 		}
-		stopRun.Condition = live.Run.Actions.Cancel.Condition.Token
+		stopRun.Condition = live.Run.Actions.Cancel.Condition
 		stopKey.IdempotencyKey = "stop-restored-run-after-new-condition"
 		canceled, err := client.CancelRun(ctx, stopRun, stopKey)
 		if err != nil || canceled.RunID != id || canceled.State != protocol.CancellationAlreadyEnded || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled || canceled.Outcome.Detail != stopRun.Reason {

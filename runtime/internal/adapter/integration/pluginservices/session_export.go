@@ -33,7 +33,7 @@ func (c *CommandCalls) RenderSessionMarkdown(ctx context.Context, sessionID iden
 	if err := identified.Validate(); err != nil {
 		return "", err
 	}
-	location, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, contract)
+	location, borrowed, err := c.requiredSession(ctx, contract)
 	if err != nil {
 		return "", err
 	}

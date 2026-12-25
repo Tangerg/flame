@@ -9,17 +9,20 @@ import (
 	goalmcp "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow"
 )
 
-func (c *CommandCalls) GoalAuthor(ctx context.Context) (plugin.BindingChoice, bool, error) {
+func (c *CommandCalls) GoalAuthor(ctx context.Context) (plugin.BindingChoice, error) {
 	contract, err := goalmcp.Contract()
 	if err != nil {
-		return plugin.BindingChoice{}, false, err
+		return plugin.BindingChoice{}, err
 	}
-	return c.selectedAuthor(ctx, contract)
+	return c.author(ctx, contract)
 }
 
 func (c *CommandCalls) GoalAvailable(ctx context.Context) (bool, error) {
-	_, found, err := c.GoalAuthor(ctx)
-	return found, err
+	contract, err := goalmcp.Contract()
+	if err != nil {
+		return false, err
+	}
+	return c.hasAuthor(ctx, contract)
 }
 
 func (c *CommandCalls) DecideGoal(ctx context.Context, author plugin.BindingChoice, input goalworkflow.Request) (_ goalworkflow.Decision, returned error) {

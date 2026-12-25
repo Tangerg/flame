@@ -17,14 +17,12 @@ import {
   type ShellStart,
   type ShellData,
   type ShellExit,
-  type ShellGap,
 } from "@flame/runtime-client/wire";
 import {
   CATALOG_INVALIDATE,
   CATALOG_RESYNC,
   SHELL_DATA,
   SHELL_EXIT,
-  SHELL_GAP,
   SESSION_CHANGE,
   SESSION_RESET,
   SESSION_PREVIEW,
@@ -95,10 +93,7 @@ function eventStream<T>(channel: PushPullChannel<T>, parent?: AbortSignal) {
   };
 }
 
-export type ShellEvent =
-  | { data: ShellData; exit?: never; gap?: never }
-  | { exit: ShellExit; data?: never; gap?: never }
-  | { gap: ShellGap; data?: never; exit?: never };
+export type ShellEvent = { data: ShellData; exit?: never } | { exit: ShellExit; data?: never };
 
 export function streamShellOutput(request: WatchShellRequest, signal?: AbortSignal) {
   const channel = createPushPullChannel<ShellEvent>({ capacity: 0 });
@@ -114,13 +109,13 @@ export function streamShellOutput(request: WatchShellRequest, signal?: AbortSign
       if (
         start.shell.id !== shellId ||
         start.shell.sessionId !== request.sessionId ||
-        start.from !== (request.offset ?? start.shell.first)
+        start.from !== (request.offset ?? "0")
       )
         throw mismatch();
       let at = start.from;
       let more = true;
       const end = (error?: Error) =>
-        stream.fail(error ?? new RpcConnectionError("shell stream ended without an exit or gap"));
+        stream.fail(error ?? new RpcConnectionError("shell stream ended without an exit"));
       const data = observeNotifications(SHELL_DATA, {
         async next(page) {
           let bytes;
@@ -158,31 +153,9 @@ export function streamShellOutput(request: WatchShellRequest, signal?: AbortSign
         fail: stream.fail,
         end,
       });
-      const gap = observeNotifications(SHELL_GAP, {
-        async next(value) {
-          if (
-            value.requested !== at ||
-            BigInt(value.first) <= BigInt(at) ||
-            BigInt(value.next) < BigInt(value.first)
-          ) {
-            stream.fail(mismatch());
-            return;
-          }
-          if (await channel.send({ gap: value })) stream.finish();
-        },
-        fail: stream.fail,
-        end,
-      });
       return {
         deliver(...args: Parameters<typeof data.deliver>) {
-          switch (args[0].method) {
-            case SHELL_EXIT:
-              return exit.deliver(...args);
-            case SHELL_GAP:
-              return gap.deliver(...args);
-            default:
-              return data.deliver(...args);
-          }
+          return (args[0].method === SHELL_EXIT ? exit : data).deliver(...args);
         },
         end,
       };

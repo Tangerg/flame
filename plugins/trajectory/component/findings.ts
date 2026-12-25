@@ -1,19 +1,29 @@
 import { problemText, type Translate } from "@flame/component-sdk";
-import type { ItemBody, Outcome, TokenUsage } from "@flame/runtime-client/wire";
+import type {
+  FailureData,
+  Outcome,
+  TokenUsage,
+} from "@flame/runtime-client/wire";
 import type { Fact } from "@flame/ui";
 import type { ObservationRow } from "./evidence";
 import type { Formatters } from "./format";
-import { blockText, modelName } from "./recordedText";
-import { duration, readable, type RecordEntry } from "./recordFacts";
+import { modelName } from "./recordedText";
+import {
+  duration,
+  readable,
+  resolution,
+  type RecordEntry,
+} from "./recordFacts";
+
+function explain(problem: FailureData, t: Translate) {
+  const text = problemText(problem, t);
+  return problem.message === text ? [text] : [text, problem.message];
+}
 
 function outcomeProblems(outcome: Outcome | undefined, t: Translate) {
   switch (outcome?.kind) {
     case "failed":
-    case "timedOut": {
-      const { code, message } = outcome.problem;
-      const text = problemText(outcome.problem, t);
-      return message === code || message === text ? [text] : [text, message];
-    }
+      return explain(outcome.problem, t);
     case "canceled":
       return [outcome.detail];
     case "lost":
@@ -23,25 +33,20 @@ function outcomeProblems(outcome: Outcome | undefined, t: Translate) {
   }
 }
 
-function toolProblem(body: ItemBody) {
-  if (body.type !== "tool" || !body.problem) return;
-  const { code, message } = body.problem;
-  // A refused call usually returns the same words as its output.
-  const repeated = body.result?.some((block) =>
-    blockText(block).includes(message),
-  );
-  return repeated || message === code ? undefined : message;
-}
-
 function rowProblems(row: ObservationRow, t: Translate) {
   switch (row.kind) {
     case "run":
       return outcomeProblems(row.run.outcome, t);
-    case "invocation":
-      return [row.call.problem?.message];
-    case "item":
-      return [toolProblem(row.item.body)];
-    // A provider request only repeats that it failed. Its Run says why.
+    case "item": {
+      const { body } = row.item;
+      return [
+        ...(body.type === "tool" && body.problem
+          ? explain(body.problem, t)
+          : []),
+        resolution(row)?.reason,
+      ];
+    }
+    // A model call only repeats that it failed. Its Run says why.
     default:
       return [];
   }
@@ -84,8 +89,8 @@ function callFacts(
   const facts: Fact[] = [];
   if (call && attempt && attempt.actual.model !== call.requested.model)
     facts.push([t("fact.servedModel"), modelName(attempt.actual)]);
-  if (source.firstOutputMs !== undefined)
-    facts.push([t("fact.firstOutput"), fmt.duration(source.firstOutputMs)]);
+  if (call?.firstOutputMs !== undefined)
+    facts.push([t("fact.firstOutput"), fmt.duration(call.firstOutputMs)]);
   const usage = attempt?.usage ?? source.usage;
   if (usage) facts.push(...usageFacts(usage, t, fmt));
   else facts.push([t("fact.usage"), t("value.unrecorded")]);

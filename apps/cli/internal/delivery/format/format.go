@@ -1,6 +1,7 @@
 package format
 
 import (
+	"cmp"
 	"math"
 	"strconv"
 	"strings"
@@ -8,12 +9,16 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 // Separator joins inline metadata wherever the CLI presents it.
 const Separator = " · "
 
 const ContinueHeld = "Continue this session?"
+
+// Answer is empty for a question that was left unanswered.
+func Answer(value question.Value) string { return strings.Join(value.Words(), ", ") }
 
 // Unresolved names the actions to check before a held Session goes on.
 func Unresolved(actions []protocol.Effect) string {
@@ -24,7 +29,7 @@ func Unresolved(actions []protocol.Effect) string {
 		text.WriteString("These actions may have taken effect. Check them before you continue.")
 	}
 	for _, action := range actions {
-		name := action.Title
+		name := cmp.Or(action.Title, conversation.ToolLabel(action.Tool))
 		if action.Target != name {
 			name += Separator + action.Target
 		}

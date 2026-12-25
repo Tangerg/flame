@@ -10,18 +10,20 @@ import { Icon } from "@/ui/index";
 export function SessionProblemRow() {
   const t = useT();
   const active = useActiveSessionProblem();
-  const problem = refusedWithoutFolder(active) ? null : active;
-  const told = problem && describeSessionProblem(t, problem.error);
+  const notice = refusedWithoutFolder(active) ? null : active;
+  const problem = notice?.problem;
+  const told = problem && describeSessionProblem(t, problem);
+  const run = problem?.kind === "run" ? problem : undefined;
   return (
-    <div data-session-run-problem={problem?.runId} tabIndex={problem?.runId ? -1 : undefined}>
+    <div data-session-run-problem={run?.runId} tabIndex={run ? -1 : undefined}>
       <AgentTrayNotice
-        shown={problem !== null}
+        shown={notice !== null}
         mark={
           <Icon
             name="alert"
             size="sm"
             className={
-              stylex.props(vocab.hold, problem?.error.lossReason ? vocab.warning : vocab.danger)
+              stylex.props(vocab.hold, run?.outcome.type === "lost" ? vocab.warning : vocab.danger)
                 .className
             }
           />
@@ -29,7 +31,7 @@ export function SessionProblemRow() {
         action={
           <Button
             aria-label={t("common.close")}
-            onClick={problem?.dismiss}
+            onClick={notice?.dismiss}
             variant="ghost"
             isIconOnly
             size="sm"

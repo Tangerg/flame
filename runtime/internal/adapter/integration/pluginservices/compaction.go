@@ -16,7 +16,7 @@ func (c *CommandCalls) CompactionInstructions(ctx context.Context) (_ string, re
 	if err != nil {
 		return "", err
 	}
-	binding, session, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, contract)
+	binding, session, err := c.requiredSession(ctx, contract)
 	if err != nil {
 		return "", err
 	}

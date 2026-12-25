@@ -97,11 +97,11 @@ func oauthStoreFixture(t *testing.T, target mcpserver.OAuthTarget) oauthSessionS
 func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler auth.OAuthHandler) (*sdk.ClientSession, error) {
 	t.Helper()
 	cfg := mcpserver.Server{
-		Source: target.Source, Name: target.Name, Enabled: true,
+		Source: target.Source, Name: target.Name, Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: target.URL},
 	}
 	client := newClient(nil)
-	session, cleanup, err := dial(t.Context(), t.Context(), client, cfg, handler, cfg.HandshakeMS.Duration())
+	session, cleanup, err := dial(t.Context(), t.Context(), client, cfg, handler)
 	if err == nil {
 		t.Cleanup(func() {
 			_ = session.Close()

@@ -1,8 +1,6 @@
 package delivery
 
 import (
-	"fmt"
-
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
@@ -12,7 +10,7 @@ import (
 func presentProvider(info modelapp.ProviderSummary) (protocol.Provider, error) {
 	out := protocol.Provider{
 		ID: info.ID, Name: info.ID, Version: info.Version, Enabled: info.Enabled,
-		Configured: info.Configured, BaseURL: info.BaseURL,
+		Configured: info.Configured, BaseURL: info.BaseURL, Credential: protocol.SecretState{Configured: info.HasKey},
 	}
 	if profile := info.Profile; profile != nil {
 		contract, err := modelprovider.Contract()
@@ -36,26 +34,18 @@ func presentProvider(info modelapp.ProviderSummary) (protocol.Provider, error) {
 			out.Profile.Endpoint = protocol.EndpointRequired
 		}
 	}
-	if info.CredentialSource != "" {
-		source, err := presentProviderKeySource(info.CredentialSource)
-		if err != nil {
-			return protocol.Provider{}, err
+	if info.Source != "" {
+		source, known := connectionSources.wire(info.Source)
+		if !known {
+			return protocol.Provider{}, runtimeProduced("an unknown connection source", nil)
 		}
-		out.CredentialSource = source
-		out.Credential.Configured = true
+		out.ConnectionSource = source
 	}
 	return out, nil
 }
 
-func presentProviderKeySource(source provider.KeySource) (protocol.ProviderKeySource, error) {
-	switch source {
-	case provider.KeyStored:
-		return protocol.ProviderKeySourceStored, nil
-	case provider.KeyManaged:
-		return protocol.ProviderKeySourceManaged, nil
-	case provider.KeyEnvironment:
-		return protocol.ProviderKeySourceEnv, nil
-	default:
-		return "", fmt.Errorf("providers: unsupported key source %q", source)
-	}
+var connectionSources = wireVocabulary[provider.ConnectionSource, protocol.ProviderConnectionSource]{
+	{provider.ConnectionSaved, protocol.ProviderConnectionSaved},
+	{provider.ConnectionManaged, protocol.ProviderConnectionManaged},
+	{provider.ConnectionLaunch, protocol.ProviderConnectionLaunch},
 }

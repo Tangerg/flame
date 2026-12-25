@@ -6,6 +6,7 @@ import (
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *runs) followRecoveredSession() {
@@ -74,7 +75,7 @@ func (s *streamFollower) follow() {
 				applyErr = s.runs.sessions.reconcileRunSnapshot(*committed, previews, "")
 			case update.Preview != nil && committed != nil:
 				delta := update.Preview
-				if delta.Channel != "stdout" && delta.Channel != "stderr" && !acceptsTextPreview(*committed, delta.RunID, delta.ItemID) {
+				if delta.Channel == protocol.PreviewText && !acceptsTextPreview(*committed, delta.RunID, delta.ItemID) {
 					return
 				}
 				applyErr = s.runs.transcript().preview(*delta)

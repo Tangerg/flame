@@ -19,12 +19,9 @@ type planStore interface {
 	Save(ctx context.Context, sessionID identity.SessionID, replacement plan.Replacement) error
 }
 
-// PlanWorkflow separates who writes the next Plan from who presents an existing
-// one: a version stays with its author when another provider is selected.
 type PlanWorkflow interface {
-	PlanAuthor(context.Context) (author plugin.BindingChoice, selected bool, err error)
+	PlanAuthor(context.Context) (plugin.BindingChoice, error)
 	AuthorPlan(context.Context, plugin.BindingChoice, planworkflow.Proposal) (planworkflow.Document, error)
-	ReviewPlan(context.Context, plugin.BindingChoice, planworkflow.Document) (string, error)
 }
 
 type PlanClock func() time.Time
@@ -66,18 +63,21 @@ func (c *PlanCoordinator) State(ctx context.Context, sessionID identity.SessionI
 	return c.store.State(ctx, sessionID)
 }
 
+// CheckAuthor fails while no provider can write a Plan.
+func (c *PlanCoordinator) CheckAuthor(ctx context.Context) error {
+	_, err := c.workflow.PlanAuthor(ctx)
+	return err
+}
+
 // Author asks the selected provider for the next version. Only Commit writes it.
 func (c *PlanCoordinator) Author(ctx context.Context, sessionID identity.SessionID, steps []plan.Step) (plan.Replacement, error) {
 	current, err := c.State(ctx, sessionID)
 	if err != nil {
 		return plan.Replacement{}, err
 	}
-	author, selected, err := c.workflow.PlanAuthor(ctx)
+	author, err := c.workflow.PlanAuthor(ctx)
 	if err != nil {
 		return plan.Replacement{}, err
-	}
-	if !selected {
-		return plan.Replacement{}, plugin.ErrUnavailable
 	}
 	document, err := c.workflow.AuthorPlan(ctx, author, plan.ProposalOf(steps))
 	if err != nil {
@@ -92,14 +92,6 @@ func (c *PlanCoordinator) Commit(ctx context.Context, sessionID identity.Session
 	}
 	c.invalidations.Notify(invalidation.InSession(invalidation.Plan, sessionID))
 	return nil
-}
-
-func (c *PlanCoordinator) Review(ctx context.Context, proposed plan.Document) (string, error) {
-	document, err := planworkflow.Seal(plan.ProposalOf(proposed.Steps))
-	if err != nil {
-		return "", err
-	}
-	return c.workflow.ReviewPlan(ctx, proposed.Author, document)
 }
 
 // recorded makes a document from the history current again. Its author already

@@ -21,13 +21,6 @@ var modelInvocationStates = wireVocabulary[modelref.InvocationState, protocol.Mo
 	{modelref.InvocationUnknown, protocol.ModelInvocationUnknown},
 }
 
-var attemptStates = wireVocabulary[modelref.InvocationState, protocol.AttemptState]{
-	{modelref.InvocationStarted, protocol.AttemptReserved},
-	{modelref.InvocationCompleted, protocol.AttemptSucceeded},
-	{modelref.InvocationFailed, protocol.AttemptFailed},
-	{modelref.InvocationUnknown, protocol.AttemptUnknown},
-}
-
 func (s *Handler) ListAttempts(ctx context.Context, in protocol.ListAttemptsRequest) (*protocol.Page[protocol.Attempt], error) {
 	if err := modelref.ValidateInvocationID(in.CallID); err != nil {
 		return nil, protocol.InvalidParameters(err)
@@ -62,16 +55,10 @@ func (s *Handler) presentAttempt(ctx context.Context, observation modelref.Endpo
 	}
 	// The journal admits a single physical dispatch per caller. A parent
 	// identifies an enclosing operation, never another attempt of this call.
-	value := protocol.Attempt{ID: call.ID, CallID: call.Caller.ID, Index: 1, Kind: modelEndpointKinds.mustWire(call.Kind()), Actual: protocol.SessionModel{Provider: call.Provider, Model: observation.ServedModel()}, Caller: actor, Endpoint: call.Provider, State: attemptStates.mustWire(row.State), StartedAt: call.StartedAt, EndedAt: row.FinishedAt, Usage: reportedUsage(observation.ReportedUsage())}
-	if nano, priced := row.Cost.NanoUSD(); priced && value.Usage != nil {
-		value.Pricing = protocol.PriceEstimated
+	value := protocol.Attempt{ID: call.ID, CallID: call.Caller.ID, Kind: modelEndpointKinds.mustWire(call.Kind()), Actual: protocol.SessionModel{Provider: call.Provider, Model: observation.ServedModel()}, Caller: actor, State: modelInvocationStates.mustWire(row.State), StartedAt: call.StartedAt, EndedAt: row.FinishedAt, Usage: reportedUsage(observation.ReportedUsage())}
+	// Only reported usage has a price.
+	if nano, priced := row.Cost.NanoUSD(); priced {
 		value.Usage.Cost = new(presentUSD(nano))
-	}
-	if row.Failure != "" {
-		value.Problem = &protocol.FailureData{Code: "provider_failed", Message: "the provider call failed", Recovery: protocol.RecoverReview}
-		if row.State == modelref.InvocationUnknown {
-			value.Problem = &protocol.FailureData{Code: "dispatch_unknown", Message: "provider delivery could not be confirmed", Recovery: protocol.RecoverReview}
-		}
 	}
 	if _, delegated := operation.ActorFrom(ctx); !delegated && call.Kind() == modelref.EndpointChat {
 		var err error

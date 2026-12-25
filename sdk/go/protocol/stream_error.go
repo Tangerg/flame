@@ -8,7 +8,7 @@ type StreamError struct {
 	cause     Failure
 }
 
-func (e *StreamError) Error() string { return e.Failure.Message }
+func (e *StreamError) Error() string { return e.Failure.Text() }
 func (e *StreamError) Unwrap() error { return e.cause }
 
 func NewStreamError(failure Failure, requestID string, subscription bool) *StreamError {

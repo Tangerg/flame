@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
@@ -35,10 +34,10 @@ type unplannedExitArgs struct{}
 
 type exiter struct {
 	modes planExitPolicy
-	plan  planReviewer
+	plan  planReader
 }
 
-func newExit(modes planExitPolicy, plan planReviewer) (toolcontract.Tool, error) {
+func newExit(modes planExitPolicy, plan planReader) (toolcontract.Tool, error) {
 	if lo.IsNil(modes) || lo.IsNil(plan) {
 		return nil, fmt.Errorf("%s: Plan mode policy and Plan state are required", builtincontract.ExitPlanMode)
 	}
@@ -64,14 +63,7 @@ func (e *exiter) ask(ctx context.Context, args exitArgs) (transcript.Question, e
 	if committed.Revision() != args.Revision {
 		return transcript.Question{}, fmt.Errorf("revision %d is not the current plan; pass the revision your last set_plan call returned", args.Revision)
 	}
-	prompt, err := e.plan.Review(ctx, committed.Document())
-	if errors.Is(err, plugin.ErrUnavailable) {
-		return transcript.Question{}, fmt.Errorf("the provider that wrote revision %d is unavailable; write the plan again with set_plan: %w", args.Revision, err)
-	}
-	if err != nil {
-		return transcript.Question{}, err
-	}
-	return transcript.Question{Review: &plan.Review{Proposal: committed.Snapshot(), Prompt: prompt}}, nil
+	return transcript.Question{Review: &plan.Review{Proposal: committed.Snapshot()}}, nil
 }
 
 func (e *exiter) answered(ctx context.Context, question transcript.Question) (string, error) {
@@ -112,9 +104,9 @@ func (u *unplannedExiter) ask(ctx context.Context, _ unplannedExitArgs) (transcr
 	if err := requirePlanMode(ctx, u.modes, executionctx.SessionID(ctx)); err != nil {
 		return transcript.Question{}, err
 	}
-	return transcript.Question{Fields: []transcript.QuestionField{{
-		Header: "Plan mode", Prompt: "Leave Plan mode so the agent can make changes?", Kind: questioncontract.Choice,
-		Options: []transcript.QuestionOption{
+	return transcript.Question{Fields: []questioncontract.Field{{
+		Header: "Plan mode", Prompt: "Leave Plan mode so the agent can make changes?", Kind: questioncontract.Single,
+		Choices: []questioncontract.Choice{
 			{Label: "Leave Plan mode", Description: "Edits, commands and network access follow the approval mode again."},
 			{Label: "Stay in Plan mode", Description: "The agent keeps read-only access."},
 		},
@@ -122,8 +114,8 @@ func (u *unplannedExiter) ask(ctx context.Context, _ unplannedExitArgs) (transcr
 }
 
 func (u *unplannedExiter) answered(ctx context.Context, question transcript.Question) (string, error) {
-	leave := question.Fields[0].Options[0].Label
-	if !slices.Contains(question.Answers[0], leave) {
+	leave := question.Fields[0].Choices[0].Label
+	if !slices.Contains(question.Answers[0].Chosen, leave) {
 		return "The user did not agree to end Plan mode. The session stays read-only: keep investigating with read-only tools.", nil
 	}
 	restored, _, err := u.modes.LeavePlanMode(ctx, executionctx.SessionID(ctx))

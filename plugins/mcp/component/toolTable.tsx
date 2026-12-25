@@ -19,14 +19,14 @@ const toolSource = (tool: ToolID) =>
 const words = (text: string) => text.toLowerCase().replace(/[\s_-]+/g, " ");
 
 function ToolSummary({ tool, t }: { tool: MCPTool; t: Translate }) {
-  const { name, title = name, description, available, conflicts } = tool;
+  const { name, title = name, description, exposure, conflicts } = tool;
   return (
     <RecordSummary
       title={title}
       status={
         <RecordMeta>
           {words(title) !== words(name) && <span>{name}</span>}
-          {!available && <span>{t("mcp.tools.unavailable")}</span>}
+          {!exposure.available && <span>{t("mcp.tools.unavailable")}</span>}
         </RecordMeta>
       }
       description={

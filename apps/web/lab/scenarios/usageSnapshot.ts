@@ -1,9 +1,4 @@
-import type {
-  TokenUsage,
-  UsageBucket,
-  UsageReport,
-  UsageReportRequest,
-} from "@flame/runtime-client/wire";
+import type { UsageBucket, UsageReport, UsageReportRequest } from "@flame/runtime-client/wire";
 
 const DAY = 86_400_000;
 const MODELS = [
@@ -63,34 +58,27 @@ function total(calls: readonly Attempt[]): UsageBucket {
     String(reported.reduce((value, { tokens }) => value + tokens![field], 0));
   const missing = calls.length - reported.length;
   return {
-    callCount: calls.length,
     tokens: {
       ...(reported.length && {
         input: sum("input"),
         output: sum("output"),
         cacheRead: sum("cacheRead"),
       }),
+      ...(priced.length && {
+        cost: {
+          currency: "USD",
+          amount: priced.reduce((value, { usd }) => value + usd!, 0).toFixed(6),
+        },
+      }),
       completeness: missing ? (reported.length ? "partial" : "unknown") : "complete",
-    } satisfies TokenUsage,
-    cost: [],
-    estimated: priced.length
-      ? [
-          {
-            currency: "USD",
-            amount: priced.reduce((value, { usd }) => value + usd!, 0).toFixed(6),
-          },
-        ]
-      : [],
+    },
     coverage: {
       possible: calls.length,
-      reported: reported.length,
-      missing,
-      estimated: priced.length,
-      priced: 0,
-      unpriced: calls.length - priced.length,
       settled: reported.length,
       failed: missing,
       unknown: 0,
+      reported: reported.length,
+      priced: priced.length,
     },
   };
 }

@@ -137,7 +137,6 @@ type CatalogEntry struct {
 	Name      string `json:"name"`
 	Version   string `json:"version"`
 	SHA256    string `json:"sha256"`
-	Trusted   bool   `json:"trusted"`
 }
 type ListPluginCatalogRequest struct {
 	PageQuery
@@ -233,14 +232,12 @@ type PluginOperation struct {
 // A release describes a method. Only the contract read under the current
 // authority can describe whether the caller may invoke it.
 type PluginMethod struct {
-	PositionField string   `json:"positionField,omitempty"`
-	Name          string   `json:"name"`
-	Kind          string   `json:"kind"`
-	Target        string   `json:"target"`
-	Delivery      string   `json:"delivery"`
-	Audience      string   `json:"audience"`
-	Resume        string   `json:"resume"`
-	Errors        []string `json:"errors"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Target   string `json:"target"`
+	Delivery string `json:"delivery"`
+	Audience string `json:"audience"`
+	Resume   string `json:"resume"`
 }
 
 type OperationBudget struct {
@@ -275,7 +272,6 @@ type AssetPurpose string
 
 const (
 	AssetModule AssetPurpose = "module"
-	AssetAsset  AssetPurpose = "asset"
 	AssetLocale AssetPurpose = "locale"
 )
 
@@ -381,7 +377,6 @@ type PluginDiagnostic struct {
 	Kind        PluginComponentType  `json:"kind"`
 	ComponentID string               `json:"componentId,omitempty"`
 	Code        PluginDiagnosticCode `json:"code"`
-	Detail      string               `json:"detail,omitempty"`
 }
 
 //flame:enum

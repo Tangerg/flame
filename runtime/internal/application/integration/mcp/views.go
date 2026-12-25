@@ -1,7 +1,6 @@
 package mcp
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 
@@ -53,35 +52,9 @@ type Server struct {
 	Connection       Connection
 	HandshakeMS      duration.PositiveMilliseconds
 	Enabled          bool
-	State            ServerState
+	Status           mcpserver.ConnectionStatus
 	CurrentAttemptID string
 }
-
-type ServerState struct {
-	Type      ServerStateType
-	ToolCount *int
-	Failure   mcpserver.ConnectionFailure
-}
-
-type ServerStateType string
-
-const (
-	ServerDisabled     ServerStateType = "disabled"
-	ServerDisconnected ServerStateType = "disconnected"
-	ServerConnecting   ServerStateType = "connecting"
-	ServerConnected    ServerStateType = "connected"
-	ServerFailed       ServerStateType = "failed"
-	ServerNeedsAuth    ServerStateType = "needsAuth"
-)
-
-type TestResult string
-
-const (
-	TestSucceeded             TestResult = "succeeded"
-	TestAuthorizationRequired TestResult = "authorization_required"
-	TestTimedOut              TestResult = "timeout"
-	TestFailed                TestResult = "failed"
-)
 
 func connectionView(server mcpserver.Server) Connection {
 	view := Connection{Transport: server.Transport()}
@@ -99,37 +72,16 @@ func connectionView(server mcpserver.Server) Connection {
 	return view
 }
 
+// AcceptedServer is a server whose connection has not followed its configuration
+// yet.
 func AcceptedServer(server mcpserver.Server) Server {
-	state := ServerDisconnected
+	state := mcpserver.ConnectionDisconnected
 	if !server.Enabled {
-		state = ServerDisabled
+		state = mcpserver.ConnectionDisabled
 	}
 	return Server{
 		Version: server.Version(), ID: server.ID(), Source: server.Source, Description: server.Description,
-		Enabled: server.Enabled, Connection: connectionView(server), HandshakeMS: server.HandshakeMS, State: ServerState{Type: state},
+		Enabled: server.Enabled, Connection: connectionView(server), HandshakeMS: server.HandshakeMS,
+		Status: mcpserver.ConnectionStatus{Server: server.ID(), State: state},
 	}
-}
-
-func serverView(server mcpserver.Server, status *mcpserver.ConnectionStatus) (Server, error) {
-	view := AcceptedServer(server)
-	if !server.Enabled {
-		return view, nil
-	}
-	if status == nil {
-		return view, nil
-	}
-	switch status.State {
-	case mcpserver.ConnectionConnecting:
-		view.State.Type = ServerConnecting
-	case mcpserver.ConnectionConnected:
-		view.State.Type = ServerConnected
-		view.State.ToolCount = &status.ToolCount
-	case mcpserver.ConnectionFailed:
-		view.State = ServerState{Type: ServerFailed, Failure: status.Failure}
-	case mcpserver.ConnectionNeedsAuth:
-		view.State.Type = ServerNeedsAuth
-	default:
-		return Server{}, fmt.Errorf("mcp: project connection state %q", status.State)
-	}
-	return view, nil
 }

@@ -27,16 +27,15 @@ type UsageReportRequest struct {
 	GroupBy   []UsageDimension `json:"groupBy,omitempty"`
 }
 
+// UsageCoverage counts the possible model calls behind a figure, how they ended,
+// and how many of them reported their usage and have a price.
 type UsageCoverage struct {
-	Possible  int `json:"possible"`
-	Settled   int `json:"settled"`
-	Failed    int `json:"failed"`
-	Unknown   int `json:"unknown"`
-	Reported  int `json:"reported"`
-	Missing   int `json:"missing"`
-	Priced    int `json:"priced"`
-	Estimated int `json:"estimated"`
-	Unpriced  int `json:"unpriced"`
+	Possible int `json:"possible"`
+	Settled  int `json:"settled"`
+	Failed   int `json:"failed"`
+	Unknown  int `json:"unknown"`
+	Reported int `json:"reported"`
+	Priced   int `json:"priced"`
 }
 
 type Money struct {
@@ -54,11 +53,12 @@ const (
 )
 
 type TokenUsage struct {
-	Input        string            `json:"input,omitempty"`
-	Output       string            `json:"output,omitempty"`
-	CacheRead    string            `json:"cacheRead,omitempty"`
-	CacheWrite   string            `json:"cacheWrite,omitempty"`
-	Reasoning    string            `json:"reasoning,omitempty"`
+	Input      string `json:"input,omitempty"`
+	Output     string `json:"output,omitempty"`
+	CacheRead  string `json:"cacheRead,omitempty"`
+	CacheWrite string `json:"cacheWrite,omitempty"`
+	Reasoning  string `json:"reasoning,omitempty"`
+	// An estimate from the provider's list prices. No provider reports a bill.
 	Cost         *Money            `json:"cost,omitzero"`
 	Completeness UsageCompleteness `json:"completeness"`
 }
@@ -70,10 +70,7 @@ type UsageBucket struct {
 	Origin    string        `json:"origin,omitempty"`
 	SessionID string        `json:"sessionId,omitempty"`
 	ProjectID string        `json:"projectId,omitempty"`
-	CallCount int           `json:"callCount"`
 	Tokens    TokenUsage    `json:"tokens"`
-	Cost      []Money       `json:"cost"`
-	Estimated []Money       `json:"estimated"`
 	Coverage  UsageCoverage `json:"coverage"`
 }
 

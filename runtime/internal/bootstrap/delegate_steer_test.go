@@ -44,11 +44,11 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !root.Run.Actions.Steer.Allowed {
+	if !root.Run.Actions.Steer.Allowed() {
 		t.Fatalf("active root cannot receive input: %+v", root)
 	}
 	options := protocol.CommandOptions{IdempotencyKey: "steer-root-mid-delegation"}
-	steer := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: root.Run.Actions.Steer.Condition.Token, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: guidance}}}
+	steer := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: root.Run.Actions.Steer.Condition, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: guidance}}}
 	invalid := steer
 	invalid.Condition = "invalid"
 	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, invalid, protocol.CommandOptions{IdempotencyKey: "steer-with-unissued-grant"}).Failure; !errors.Is(failure, protocol.ErrConditionStale) {

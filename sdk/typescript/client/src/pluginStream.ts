@@ -6,6 +6,7 @@ import {
   RpcProtocolError,
   RpcConnectionError,
   RpcCancellationError,
+  failureMessage,
 } from "./errors";
 import { MutationLookupError } from "./mutation";
 import type {
@@ -104,7 +105,7 @@ async function receiveStream(
             if (failure)
               throw failure.plugin
                 ? pluginRefusal(failure.plugin, request)
-                : new OperationFailure(failure.code, failure.message);
+                : new OperationFailure(failure.code, failureMessage(failure));
             if (!value) mismatch("value");
             done.resolve(value);
           }

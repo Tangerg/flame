@@ -17,8 +17,7 @@ const (
 
 func registerGoals(registry *Registry) {
 	activationErrors := []protocol.ProblemKind{
-		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale,
-		protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused,
+		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrPluginRefused,
 		protocol.ErrSessionBusy, protocol.ErrEffectUnresolved, protocol.ErrBindingInvalid,
 	}
 	registry.query(MethodMeta{Name: goalsGet, GoName: "GetGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged},
@@ -36,7 +35,7 @@ func registerGoals(registry *Registry) {
 		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.GoalSlot](),
 	}, atomicReplay((*Handler).commitClearGoal))
 
-	registry.command(MethodMeta{Name: goalsStop, GoName: "StopGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrGoalLocked, protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused},
+	registry.command(MethodMeta{Name: goalsStop, GoName: "StopGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrGoalLocked, protocol.ErrPluginRefused},
 		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
 	}, atomicReplay((*Handler).commitStopGoal))
 

@@ -41,32 +41,28 @@ export function makeFormatters(locale: string, t: Translate) {
           : typeof value === "object"
             ? value.toString()
             : number.format(value),
-    money: (amounts: readonly Money[]) =>
-      amounts
-        .map(({ amount, currency }) => {
-          const format = new Intl.NumberFormat(locale, {
-            style: "currency",
-            currency,
-          });
-          const cent = 10 ** -format.resolvedOptions().maximumFractionDigits!;
-          const value = Number(amount);
-          // A charge too small to round up is still not free.
-          return value > 0 && value < cent / 2
-            ? "<" + format.format(cent)
-            : format.format(value);
-        })
-        .join(" + ") || t("cost.notReported"),
+    money(cost?: Money) {
+      if (!cost) return t("cost.notReported");
+      const format = new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency: cost.currency,
+      });
+      const cent = 10 ** -format.resolvedOptions().maximumFractionDigits!;
+      const value = Number(cost.amount);
+      // A charge too small to round up is still not free.
+      return value > 0 && value < cent / 2
+        ? "<" + format.format(cent)
+        : format.format(value);
+    },
     /** Every digit the archive holds. */
-    exactMoney: (amounts: readonly Money[]) =>
-      amounts
-        .map(({ amount, currency }) =>
-          new Intl.NumberFormat(locale, {
+    exactMoney: (cost?: Money) =>
+      cost
+        ? new Intl.NumberFormat(locale, {
             style: "currency",
-            currency,
+            currency: cost.currency,
             maximumFractionDigits: 20,
-          }).format(amount as Intl.StringNumericLiteral),
-        )
-        .join(" + ") || t("cost.notReported"),
+          }).format(cost.amount as Intl.StringNumericLiteral)
+        : t("cost.notReported"),
     /** A calendar day such as "2026-12-24", which has no time zone of its own. */
     day: (key: string) => day.format(new Date(key)),
     time: (iso: string) => dateTime.format(new Date(iso)),

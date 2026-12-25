@@ -90,11 +90,11 @@ func (c *Capabilities) admit(ctx context.Context, selection flamemodel.Selection
 	if err != nil {
 		return err
 	}
-	entry, ok, err := c.providers.Get(ctx, selection.Provider())
+	entry, err := c.providers.Get(ctx, selection.Provider())
 	if err != nil {
 		return err
 	}
-	if ok && !entry.Enabled() {
+	if !entry.Enabled() {
 		return modelapp.ErrProviderDisabled
 	}
 	var metadata *catalog.Model

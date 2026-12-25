@@ -12,8 +12,8 @@ import type {
   MCPAuthDetail,
   MCPExposure,
   MCPServerTarget,
+  MCPStatus,
   MCPTool,
-  Probe,
   ToolID,
   Executable,
   Workspace,
@@ -43,7 +43,7 @@ type Command =
 type ActiveCommand = Command & { readonly batch: CommandBatch };
 export type Feedback =
   | { kind: "error"; error: unknown }
-  | { kind: "tested"; outcome: Probe["state"] }
+  | { kind: "tested"; status: MCPStatus }
   /** Only the saved server has the stored values that the test needs. */
   | { kind: "untested" };
 export interface AuthorizationObservation {
@@ -631,11 +631,10 @@ export class MCPSettings {
       controller.signal,
     ]);
     try {
-      const result = await context.track(() =>
+      const status = await context.track(() =>
         context.runtime.mcp.test(request, signal),
       );
-      if (!signal.aborted)
-        this.#feedback(key, { kind: "tested", outcome: result.state });
+      if (!signal.aborted) this.#feedback(key, { kind: "tested", status });
     } catch (error) {
       if (!signal.aborted) this.#feedback(key, { kind: "error", error });
     } finally {

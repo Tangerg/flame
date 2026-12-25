@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 )
 
 func settleResumeAnswers(
@@ -59,15 +58,7 @@ func settleResumeAnswer(item transcript.Item, prompt transcript.Prompt, response
 		if answer == nil {
 			return transcript.Replacement{}, errors.New("question response is required")
 		}
-		change, err := item.AnswerQuestion(*answer, stamp)
-		if err == nil {
-			return change, nil
-		}
-		index, detail := -1, err.Error()
-		if field, ok := errors.AsType[*questioncontract.FieldError](err); ok {
-			index, detail = field.Index, field.Cause.Error()
-		}
-		return transcript.Replacement{}, &QuestionAnswerError{ItemID: item.ID(), Index: index, Detail: detail}
+		return item.AnswerQuestion(*answer, stamp)
 	default:
 		return transcript.Replacement{}, fmt.Errorf("unknown interrupt prompt %T", prompt)
 	}

@@ -17,14 +17,11 @@ func (c *CommandCalls) AcquireCodeIntelligence(ctx context.Context) (toolset.Cod
 	if err != nil {
 		return nil, false, err
 	}
-	choice, selected, err := c.selections.Get(ctx, contract.Config().Reference)
-	if err != nil || !selected || !choice.Snapshot().Selected() {
+	resolved, err := c.role(ctx, contract)
+	if err != nil || resolved.Availability == plugin.Unselected {
 		return nil, false, err
 	}
-	binding, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, contract)
-	if errors.Is(err, errInactive) {
-		return nil, false, plugin.ErrUnavailable
-	}
+	binding, borrowed, err := c.open(ctx, resolved)
 	if err != nil {
 		return nil, false, err
 	}

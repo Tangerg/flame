@@ -54,7 +54,7 @@ func TestMCPAuthorizationReadsTheOriginalConnector(t *testing.T) {
 	}
 
 	r.must(delivery.PluginsSetEnablement, r.enablement(original.ID, false), "disable-original-connector")
-	if _, err := r.authorization(t.Context(), ref.ID); !errors.Is(err, protocol.ErrConnectorUnavailable) {
+	if _, err := r.authorization(t.Context(), ref.ID); !errors.Is(err, protocol.ErrPluginUnavailable) {
 		t.Fatalf("revoked owner must report unavailability: %v", err)
 	}
 }

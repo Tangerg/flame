@@ -47,7 +47,7 @@ func TestWaitingChildCancellationWaitsForItsOriginalMCP(t *testing.T) {
 	waitForSignal(t, upstream.connecting, "the original MCP handshake to enter the held transport")
 	reply, err := stopRun(ctx, r.Instance, request, stopKey(waitingChildRecoveryKey))
 	failure, ok := errors.AsType[protocol.Failure](err)
-	if !ok || !errors.Is(failure, protocol.ErrUnavailable) || failure.Problem().Recovery != protocol.RecoverWait ||
+	if !ok || !errors.Is(failure, protocol.ErrServerUnavailable) || failure.Problem().Recovery != protocol.RecoverWait ||
 		failure.Problem().Recorded == nil || !*failure.Problem().Recorded {
 		t.Fatalf("the stop does not say that it waits for the original tools: %+v, %v", reply, err)
 	}

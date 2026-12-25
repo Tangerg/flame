@@ -54,10 +54,10 @@ const provider = (id: string, about: Partial<Provider> = {}): Provider => ({
   ...about,
 });
 
-const keyed = (credentialSource: Provider["credentialSource"]) => ({
+const keyed = (connectionSource: Provider["connectionSource"]) => ({
   configured: true,
   credential: { configured: true },
-  credentialSource,
+  connectionSource,
 });
 
 const embeds = (defaultEmbeddingModel: string) =>
@@ -84,7 +84,7 @@ export const VISUAL_PROVIDERS: readonly Provider[] = [
       },
     }),
   }),
-  provider("deepseek", keyed("env")),
+  provider("deepseek", keyed("launch")),
   provider("fireworks"),
   provider("google", {
     profile: {
@@ -97,9 +97,9 @@ export const VISUAL_PROVIDERS: readonly Provider[] = [
   provider("minimax"),
   provider("mistral", { profile: embeds("mistral-embed") }),
   provider("moonshot", keyed("managed")),
-  provider("openai", { ...keyed("stored"), profile: embeds("text-embedding-3-large") }),
+  provider("openai", { ...keyed("saved"), profile: embeds("text-embedding-3-large") }),
   provider("openai-compatible", {
-    ...keyed("stored"),
+    ...keyed("saved"),
     enabled: false,
     baseUrl: "http://studio.local:11434/v1",
     profile: offered({ endpoint: "required", embeddingCapable: true }),
@@ -108,7 +108,7 @@ export const VISUAL_PROVIDERS: readonly Provider[] = [
   provider("perplexity"),
   provider("together"),
   provider("xai"),
-  provider("xiaomi", { ...keyed("stored"), configured: false, profile: null }),
+  provider("xiaomi", { ...keyed("saved"), configured: false, profile: null }),
   provider("zhipu"),
 ];
 
@@ -124,7 +124,7 @@ const refuse = (code: keyof typeof PROBLEM_CODES, message: string): never => {
 };
 
 const unset = (current: Provider): Provider => {
-  const { baseUrl: _, credentialSource: __, ...kept } = current;
+  const { baseUrl: _, connectionSource: __, ...kept } = current;
   return { ...kept, configured: false, credential: { configured: false } };
 };
 
@@ -194,15 +194,14 @@ export class VisualProviders {
         return refuse("secret_invalid", "The key has surrounding spaces.");
       const address = baseUrl === undefined ? current.baseUrl : (baseUrl ?? undefined);
       const isMoved = address !== current.baseUrl;
-      const isFromEnvironment = current.credentialSource === "env";
-      if (isMoved && !credential && current.credential.configured && !isFromEnvironment)
+      const isLaunched = current.connectionSource === "launch";
+      if (isMoved && !credential && current.credential.configured && !isLaunched)
         return refuse("secret_invalid", "A new destination needs a new credential.");
-      const { baseUrl: _, credentialSource, ...kept } = current;
-      const source = key
-        ? "stored"
-        : credential || (isMoved && isFromEnvironment)
-          ? undefined
-          : credentialSource;
+      const { baseUrl: _, connectionSource: __, ...kept } = current;
+      const isKeyed =
+        key !== undefined || (!credential && !isMoved && current.credential.configured);
+      const isChanged = isMoved || credential !== undefined;
+      const source = isChanged && (isKeyed || address) ? "saved" : current.connectionSource;
       if (key) {
         if (isRejected(key)) this.#rejecting.add(id);
         else this.#rejecting.delete(id);
@@ -211,12 +210,12 @@ export class VisualProviders {
         ...kept,
         enabled: enabled ?? current.enabled,
         version: following(current),
-        credential: { configured: source !== undefined },
+        credential: { configured: isKeyed },
         configured:
-          source !== undefined &&
+          isKeyed &&
           current.profile !== null &&
           (current.profile.endpoint !== "required" || address !== undefined),
-        ...(source && { credentialSource: source }),
+        ...((isKeyed || address) && source && { connectionSource: source }),
         ...(address && { baseUrl: address }),
       };
       this.#providers = this.#providers.map((other) => (other === current ? next : other));
@@ -237,9 +236,6 @@ export class VisualProviders {
             : isReached
               ? "reachable"
               : "failed",
-      target: { type: "provider", id },
-      capabilities: [],
-      checkedAt: new Date().toISOString(),
     };
   }
 

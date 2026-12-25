@@ -30,7 +30,6 @@ export const de: Record<string, string> = {
   "overview.summary_other":
     "{{calls}} Modellversuche · {{reported}} mit Nutzung · {{priced}} mit Preis",
   "totals.label": "Summen der erfassten Nutzung",
-  "fact.knownSubtotal": "Kosten und Schätzungen",
   "fact.known.inputTokens": "Bekannte Eingabe-Tokens",
   "fact.tokens.inputTokens": "Eingabe-Tokens",
   "fact.known.outputTokens": "Bekannte Ausgabe-Tokens",
@@ -50,7 +49,7 @@ export const de: Record<string, string> = {
   "fact.runs": "Zugeordnete Läufe",
   "accounting.title": "Abrechnungsdetails",
   "accounting.note":
-    "Token-Summen umfassen nur die gemeldete Nutzung. Unbekannte Ergebnisse und nicht gemeldete Nutzung können den Verbrauch erhöhen. Die Zwischensumme bekannter Preise umfasst nur Versuche mit Preis; die Gesamtkosten erfordern, dass jeder Versuch einen Preis hat. Gelöschte oder nie erfasste Aufrufe können nicht rekonstruiert werden. Null Tokens sind erfasste Werte. „Nicht gemeldet“ kennzeichnet fehlende Preise oder nicht gemeldete Nutzung.",
+    "Token-Summen umfassen nur die gemeldete Nutzung. Unbekannte Ergebnisse und nicht gemeldete Nutzung können den Verbrauch erhöhen. Die geschätzten Kosten umfassen nur Versuche mit Preis. Gelöschte oder nie erfasste Aufrufe können nicht rekonstruiert werden. Null Tokens sind erfasste Werte. „Nicht gemeldet“ kennzeichnet fehlende Preise oder nicht gemeldete Nutzung.",
   "empty.title": "Keine behaltenen Modellversuche in diesem Zeitraum",
   "breakdown.title": "Nutzungsaufschlüsselung",
   "breakdown.group": "Erfasste Nutzung nach Quelle",
@@ -61,7 +60,6 @@ export const de: Record<string, string> = {
   "breakdown.empty.title": "Keine passenden Zeilen",
   "cost.notReported": "Nicht gemeldet",
   "fact.estimatedCost": "Geschätzte Kosten",
-  "fact.billedCost": "Abgerechnete Kosten",
   "fact.observedAt": "Stand",
   "column.cost": "Kosten",
   "trend.label": "{{measure}} pro Tag",

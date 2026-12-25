@@ -15,6 +15,7 @@ const (
 	MCPStatusDialFailed            MCPStatusProblemType = "mcp_dial_failed"
 	MCPStatusToolDiscoveryFailed   MCPStatusProblemType = "mcp_tool_discovery_failed"
 	MCPStatusConfigurationFailed   MCPStatusProblemType = "mcp_configuration_failed"
+	MCPStatusTimedOut              MCPStatusProblemType = "mcp_timed_out"
 )
 
 //flame:enum
@@ -85,25 +86,32 @@ type MCPConnection struct {
 	Headers       map[string]SecretState `json:"headers,omitzero"`
 	Authorization *SecretState           `json:"authorization,omitzero"`
 	Executable    *Executable            `json:"executable,omitzero"`
-	Args          []string               `json:"args,omitzero"`
 	Env           map[string]SecretState `json:"env,omitzero"`
 	WorkspaceID   string                 `json:"workspaceId,omitempty"`
 }
+
+// MCPStatus says how a server's connection stands, or how one that was made to
+// test the server ended.
+type MCPStatus struct {
+	State     MCPServerState `json:"state"`
+	ToolCount *int           `json:"toolCount,omitzero"`
+	Problem   *FailureData   `json:"problem,omitzero"`
+}
+
 type MCPServer struct {
-	ID               string         `json:"id"`
-	Version          string         `json:"version"`
-	Name             string         `json:"name"`
-	Origin           MCPOrigin      `json:"origin"`
-	Release          *ReleaseID     `json:"release,omitzero"`
-	Editable         bool           `json:"editable"`
-	Description      string         `json:"description"`
-	Enabled          bool           `json:"enabled"`
-	Connection       MCPConnection  `json:"connection"`
-	HandshakeMS      int64          `json:"handshakeMs"`
-	State            MCPServerState `json:"state"`
-	ToolCount        *int           `json:"toolCount,omitzero"`
-	CurrentAttemptID string         `json:"currentAttemptId,omitempty"`
-	Problem          *FailureData   `json:"problem,omitzero"`
+	MCPStatus
+	ID          string        `json:"id"`
+	Version     string        `json:"version"`
+	Name        string        `json:"name"`
+	Origin      MCPOrigin     `json:"origin"`
+	Release     *ReleaseID    `json:"release,omitzero"`
+	Editable    bool          `json:"editable"`
+	Description string        `json:"description"`
+	Enabled     bool          `json:"enabled"`
+	Connection  MCPConnection `json:"connection"`
+	// HandshakeMS is how long the server may take to connect and to list its tools.
+	HandshakeMS      int64  `json:"handshakeMs"`
+	CurrentAttemptID string `json:"currentAttemptId,omitempty"`
 }
 type MCPServerDraft struct {
 	Name        string                        `json:"name"`
@@ -133,14 +141,19 @@ type TestMCPServerRequest struct {
 	Version  string          `json:"version,omitempty"`
 	Draft    *MCPServerDraft `json:"draft,omitzero"`
 }
+
+// MCPExposure says whether a model may use a tool: the user has it enabled and
+// its server offers it.
 type MCPExposure struct {
 	Version   string `json:"version"`
 	ServerID  string `json:"serverId"`
 	ToolID    string `json:"toolId"`
 	Enabled   bool   `json:"enabled"`
-	Effective bool   `json:"effective"`
-	Reason    string `json:"reason,omitempty"`
+	Available bool   `json:"available"`
 }
+
+func (e MCPExposure) Effective() bool { return e.Enabled && e.Available }
+
 type MCPTool struct {
 	ID          string         `json:"id"`
 	ServerID    string         `json:"serverId"`
@@ -150,7 +163,6 @@ type MCPTool struct {
 	Description string         `json:"description,omitempty"`
 	Input       map[string]any `json:"input,omitzero"`
 	Conflicts   []ToolID       `json:"conflicts"`
-	Available   bool           `json:"available"`
 	Exposure    MCPExposure    `json:"exposure"`
 }
 type ListMCPToolsRequest struct {

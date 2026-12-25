@@ -33,7 +33,6 @@ export const fr: Record<string, string> = {
   "overview.summary_other":
     "{{calls}} tentatives de modèle · {{reported}} avec utilisation · {{priced}} avec un prix",
   "totals.label": "Totaux d’utilisation enregistrée",
-  "fact.knownSubtotal": "Coûts et estimations",
   "fact.known.inputTokens": "Tokens d’entrée connus",
   "fact.tokens.inputTokens": "Tokens d’entrée",
   "fact.known.outputTokens": "Tokens de sortie connus",
@@ -53,7 +52,7 @@ export const fr: Record<string, string> = {
   "fact.runs": "Exécutions associées",
   "accounting.title": "Détails comptables",
   "accounting.note":
-    "Les totaux de tokens n’incluent que l’utilisation signalée. Les résultats inconnus et l’utilisation non signalée peuvent ajouter de la consommation. Le sous-total du prix connu n’inclut que les tentatives tarifées ; le coût total exige que chaque tentative soit tarifée. Les appels supprimés ou jamais enregistrés ne peuvent pas être reconstitués. Zéro token est une valeur enregistrée. « Non signalé » indique un prix indisponible ou une utilisation qui n’a pas été signalée.",
+    "Les totaux de tokens n’incluent que l’utilisation signalée. Les résultats inconnus et l’utilisation non signalée peuvent ajouter de la consommation. Le coût estimé n’inclut que les tentatives tarifées. Les appels supprimés ou jamais enregistrés ne peuvent pas être reconstitués. Zéro token est une valeur enregistrée. « Non signalé » indique un prix indisponible ou une utilisation qui n’a pas été signalée.",
   "empty.title": "Aucune tentative de modèle conservée sur cette période",
   "breakdown.title": "Détail de l’utilisation",
   "breakdown.group": "Utilisation enregistrée par source",
@@ -64,7 +63,6 @@ export const fr: Record<string, string> = {
   "breakdown.empty.title": "Aucune ligne correspondante",
   "cost.notReported": "Non signalé",
   "fact.estimatedCost": "Coût estimé",
-  "fact.billedCost": "Coût facturé",
   "fact.observedAt": "Données au",
   "column.cost": "Coût",
   "trend.label": "{{measure}} par jour",

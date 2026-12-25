@@ -195,6 +195,11 @@ as happens when a slow SSH connection delivers several keys at once, is used up
 without effect. The text typed next continues the query, so `@arch`, `Tab`,
 `@app` ends as the word `@arch@app` with no file attached.
 
+`Refresh` offers the candidates anew, so a key right after it is lost even when
+they are the same. The commands of plugins arrive some seconds after a start of
+the CLI. [`replaceCommands`](../../apps/cli/internal/delivery/terminal/composer_completion.go)
+refreshes only when they change the suggestions.
+
 Remove this entry when the key waits for the frame with the candidates. Write
 `@arch` and a tab to the terminal in one piece and check that the file is
 attached.

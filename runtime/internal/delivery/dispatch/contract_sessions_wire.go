@@ -13,6 +13,10 @@ func registerSessionConditions(s *Shapes) {
 		{Tag: string(protocol.WatchSnapshot), Required: []string{"view"}},
 		{Tag: string(protocol.WatchReplay), Required: []string{"after"}},
 	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Action](), Rules: []ConditionalRule{
+		{RequiredAny: []string{"condition", "reason"}},
+		{When: whenPresent("condition"), Forbidden: []string{"reason"}},
+	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.HistoryProposal](), Rules: []ConditionalRule{
 		{When: whenEquals("kind", string(protocol.HistoryFork)), Required: []string{"destination"}, Forbidden: []string{"scope"}},
 		{When: whenEquals("kind", string(protocol.HistoryRollback)), Required: []string{"scope"}, Forbidden: []string{"destination", "newTask"}},
@@ -27,6 +31,7 @@ func registerSessionConditions(s *Shapes) {
 
 func registerSessionValues(s *Shapes) {
 	nonEmpty[protocol.SessionView](s, "cursor")
+	nonEmpty[protocol.Action](s, "condition", "reason")
 	nonEmpty[protocol.PreviewEnd](s, "previewId", "itemId")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ViewChange](), Constraints: []FieldConstraint{
 		{Field: "previous", Kind: ConstraintNonEmpty}, {Field: "cursor", Kind: ConstraintNonEmpty},
@@ -34,7 +39,7 @@ func registerSessionValues(s *Shapes) {
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PreviewDelta](), Constraints: []FieldConstraint{
 		{Field: "previewId", Kind: ConstraintNonEmpty}, {Field: "runId", Kind: ConstraintNonEmpty}, {Field: "itemId", Kind: ConstraintNonEmpty},
-		{Field: "block", Kind: ConstraintNonNegative}, wideField("offset"), {Field: "text", Kind: ConstraintNonEmpty},
+		wideField("offset"), {Field: "text", Kind: ConstraintNonEmpty},
 	}})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.Session](),

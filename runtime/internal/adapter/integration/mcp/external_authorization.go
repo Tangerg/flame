@@ -18,9 +18,6 @@ func (c *ExternalConnector) AdmitProbe(ctx context.Context) (mcpserver.Source, f
 	if err != nil {
 		return mcpserver.Source{}, nil, err
 	}
-	if u == nil {
-		return mcpserver.Source{}, nil, plugin.ErrUnavailable
-	}
 	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
 	if err != nil {
 		return mcpserver.Source{}, nil, errors.Join(err, u.lease.Close())
@@ -32,9 +29,6 @@ func (c *ExternalConnector) StartAuthorization(ctx context.Context, server mcpse
 	u, err := c.acquire(ctx)
 	if err != nil {
 		return nil, err
-	}
-	if u == nil {
-		return nil, plugin.ErrUnavailable
 	}
 	defer func() {
 		if settlement == nil {
@@ -95,9 +89,6 @@ func (c *ExternalConnector) ReadAuthorization(ctx context.Context, id mcpapp.Aut
 		return mcpapp.AuthorizationAttempt{}, mcpapp.ErrAuthorizationAttemptNotFound
 	}
 	u, err := c.acquireOriginal(ctx, route.Connector)
-	if errors.Is(err, plugin.ErrUnavailable) {
-		return mcpapp.AuthorizationAttempt{}, errors.Join(mcpapp.ErrAuthorizationOwnerUnavailable, err)
-	}
 	if err != nil {
 		return mcpapp.AuthorizationAttempt{}, err
 	}
@@ -155,7 +146,7 @@ func (c *ExternalConnector) readAuthorization(ctx context.Context, u *connectorU
 
 func (c *ExternalConnector) CurrentAuthorizations(ctx context.Context) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
 	current := make(map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID)
-	_, err := c.use(ctx, func(u *connectorUse) error {
+	err := c.use(ctx, func(u *connectorUse) error {
 		latest, err := c.vault.LatestAuthorizations(ctx, u.source.Choice(), u.epoch)
 		if err != nil {
 			return err

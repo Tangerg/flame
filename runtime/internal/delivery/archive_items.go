@@ -149,7 +149,7 @@ func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[
 	verifier := archiveBlobs{}
 	projection := itemProjection{reference: verifier.reference, children: true}
 	for _, value := range art.Items {
-		if value.Kind != protocol.ItemAssistant && len(value.Citations) != 0 || value.Kind != protocol.ItemCompaction && value.DroppedMessages != 0 || value.Kind != protocol.ItemQuestion && len(value.Fields) != 0 || value.Kind != protocol.ItemPlanReview && value.Proposal != nil {
+		if value.Kind != protocol.ItemAssistant && len(value.Citations) != 0 || value.Kind != protocol.ItemCompaction && value.DroppedMessages != 0 {
 			return errors.New("archive evidence belongs to a different item kind")
 		}
 		r, ok := runs[value.RunID]
@@ -181,9 +181,6 @@ func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[
 		strand := "root"
 		if !r.Lineage().IsRoot() {
 			strand = value.RunID
-		}
-		if value.Kind != protocol.ItemQuestion && value.Fields != nil || value.Kind != protocol.ItemPlanReview && value.Proposal != nil || value.Kind != protocol.ItemCompaction && value.DroppedMessages != 0 {
-			return errors.New("invalid item detail")
 		}
 		if input := inputs[value.ID]; input != nil && value.Kind != protocol.ItemUser {
 			return errors.New("input identity collides with another item")

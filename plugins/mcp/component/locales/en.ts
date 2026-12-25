@@ -95,10 +95,6 @@ export const en: Record<string, string> = {
   "mcp.test.needsSaved":
     "This can’t be tested before it is saved, because saved values are never read back. Once saved, the server reconnects by itself.",
   "mcp.connectionOk": "Connection OK",
-  "mcp.testOutcome.timedOut":
-    "The connection test timed out. Check the server and try again.",
-  "mcp.testOutcome.failed":
-    "The server didn’t connect or didn’t offer a valid tool list. Check its settings and retry.",
   "mcp.delete.title": "Delete “{{server}}”?",
   "mcp.delete.body":
     "Its tools are removed with it. You can add it again later.",
@@ -132,6 +128,8 @@ export const en: Record<string, string> = {
   "mcpStatus.mcp_authorization_failed": "Sign-in didn’t complete. Try again.",
   "mcpStatus.mcp_dial_failed":
     "Couldn’t reach this server — check the command or URL and retry.",
+  "mcpStatus.mcp_timed_out":
+    "This server didn’t connect and list its tools in time. Check the server or allow a longer connection timeout.",
   "mcpStatus.mcp_tool_discovery_failed":
     "Connected, but this server didn’t return a usable tool list. Check the server and retry.",
   "mcpStatus.mcp_configuration_failed":

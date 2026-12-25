@@ -4,8 +4,8 @@ import type { AgentRunOutcome, AgentRunView } from "@/features/agent/public/sess
 function runtimeRunOutcome(outcome: Outcome): AgentRunOutcome {
   switch (outcome.kind) {
     case "completed":
-      return { type: "completed" };
     case "timedOut":
+      return { type: outcome.kind };
     case "failed":
       return { type: outcome.kind, error: outcome.problem };
     case "lost":

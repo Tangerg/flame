@@ -19,6 +19,9 @@ export function isRpcFailure(data: FailureData): data is FailureData & { code: R
   );
 }
 
+/** Describes a failure where a text is required. */
+export const failureMessage = ({ code, message = code }: FailureData) => message;
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -48,7 +51,7 @@ export class RpcError extends Error {
     readonly requestId = data.requestId,
     readonly receipt?: Receipt,
   ) {
-    super(data.message);
+    super(failureMessage(data));
     this.name = "RpcError";
   }
 

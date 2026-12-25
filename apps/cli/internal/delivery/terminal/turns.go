@@ -98,7 +98,7 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 		if !found || entry.origin.run != turn.origin.run {
 			continue
 		}
-		if message, ok := entry.content.(*markdownBlock); ok && message.assistant {
+		if message, ok := entry.content.(*markdownBlock); ok {
 			last = message.insetBody()
 		} else if _, reply := last.(kit.Indent); !reply {
 			last = entry.content

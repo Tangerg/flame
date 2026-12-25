@@ -23,22 +23,18 @@ func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.C
 		return toolset.ScriptTool{}, err
 	}
 	var binding plugins.ContributionBinding
-	var found bool
 	if source == (extension.ContributionSource{}) {
-		binding, found, err = plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
-		if err == nil && found {
+		binding, err = c.required(ctx, contract)
+		if err == nil {
 			err = reach(ctx, c.backends, binding)
 		}
 		if errors.Is(err, plugin.ErrUnavailable) {
 			return toolset.ScriptTool{}, nil
 		}
 	} else {
-		binding, found, err = plugins.CapturedContribution(ctx, c.framework, c.installations, contract, source)
-		if errors.Is(err, plugin.ErrUnavailable) || err == nil && !found {
-			return toolset.ScriptTool{}, errors.Join(plugin.ErrStale, err)
-		}
+		binding, err = plugins.CapturedContribution(ctx, c.framework, c.installations, contract, source)
 	}
-	if err != nil || !found {
+	if err != nil {
 		return toolset.ScriptTool{}, err
 	}
 	tool, err := toolset.NewScriptTool(c.useScriptEngine(binding))

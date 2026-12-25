@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -248,7 +249,7 @@ func (s *skillScreens) decideSkillProposal(proposal protocol.SkillProposal, verd
 			}
 			switch {
 			case result.Problem != nil:
-				s.warn(text.done + ", but could not publish it: " + result.Problem.Message)
+				s.warn(text.done + ", but could not publish it: " + failure.Explain(result.Problem))
 			case result.Decision == protocol.PublicationApproved && result.State != protocol.PublicationPublished:
 				s.tell(text.done + ", its publication is " + string(result.State))
 			default:

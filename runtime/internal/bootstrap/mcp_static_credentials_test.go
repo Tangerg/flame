@@ -1,33 +1,60 @@
 package bootstrap
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/duration"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
+func TestMCPServerTestFindsWhatItsConnectionFinds(t *testing.T) {
+	challenge := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Bearer realm="fixture"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}
+	remote := poMCPRemoteHandler(t, "record")
+	silent := func(w http.ResponseWriter, req *http.Request) {
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		if bytes.Contains(body, []byte(`"tools/list"`)) {
+			<-req.Context().Done()
+			return
+		}
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		remote.ServeHTTP(w, req)
+	}
 	cases := []struct {
 		name          string
+		remote        http.HandlerFunc
 		authorization string
-		probe         protocol.ProbeState
+		handshakeMS   duration.PositiveMilliseconds
 		state         protocol.MCPServerState
 		problem       protocol.MCPStatusProblemType
 	}{
 		{
-			name: "static", authorization: "Bearer expired-fixture",
-			probe: protocol.ProbeFailed, state: protocol.MCPServerFailed, problem: protocol.MCPStatusConfigurationFailed,
+			name: "refused static credential", remote: challenge, authorization: "Bearer expired-fixture", handshakeMS: 5000,
+			state: protocol.MCPServerFailed, problem: protocol.MCPStatusConfigurationFailed,
 		},
 		{
-			name:  "interactive",
-			probe: protocol.ProbeInvalidCredentials, state: protocol.MCPServerAuthorizationRequired, problem: protocol.MCPStatusAuthorizationRequired,
+			name: "required sign-in", remote: challenge, handshakeMS: 5000,
+			state: protocol.MCPServerAuthorizationRequired, problem: protocol.MCPStatusAuthorizationRequired,
+		},
+		{
+			name: "tools that are never listed", remote: silent, handshakeMS: 500,
+			state: protocol.MCPServerFailed, problem: protocol.MCPStatusTimedOut,
 		},
 	}
 	for _, test := range cases {
@@ -36,8 +63,7 @@ func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
 				if supplied := r.Header.Get("Authorization"); supplied != test.authorization {
 					t.Errorf("upstream received Authorization %q, want %q", supplied, test.authorization)
 				}
-				w.Header().Set("WWW-Authenticate", `Bearer realm="fixture"`)
-				w.WriteHeader(http.StatusUnauthorized)
+				test.remote(w, r)
 			}))
 			t.Cleanup(upstream.Close)
 			r := poMCPOpen(t, testRuntimeConfig(t))
@@ -45,19 +71,19 @@ func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
 			candidate := protocol.MCPServerDraft{
 				Name: "credential-fixture", Enabled: true,
 				Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: upstream.URL},
-				HandshakeMS: 5000,
+				HandshakeMS: test.handshakeMS,
 			}
 			if test.authorization != "" {
 				candidate.Connection.Authorization = &protocol.SecretEdit{Op: protocol.SecretSet, Value: new(test.authorization)}
 			}
-			probe, err := r.api.command[*protocol.Probe](t.Context(), "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
-			if err != nil || probe.State != test.probe {
-				t.Fatalf("probe outcome = %+v, %v; want %s", probe, err, test.probe)
+			tested, err := r.api.command[*protocol.MCPStatus](t.Context(), "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
+			if err != nil || tested.State != test.state || tested.Problem == nil || tested.Problem.Code != string(test.problem) {
+				t.Fatalf("the test found %+v, %v; want %s with %s", tested, err, test.state, test.problem)
 			}
 			server := r.createUserServer(candidate, "save-credential-fixture")
-			status := r.waitServerState(t.Context(), server, protocol.MCPServerFailed, protocol.MCPServerAuthorizationRequired)
-			if status.State != test.state || status.Problem == nil || status.Problem.Code != string(test.problem) {
-				t.Fatalf("connection status = %+v, want %s with %s", status, test.state, test.problem)
+			connected := r.waitServerState(t.Context(), server, protocol.MCPServerFailed, protocol.MCPServerAuthorizationRequired)
+			if !reflect.DeepEqual(connected.MCPStatus, *tested) {
+				t.Fatalf("the connection found %+v, its test %+v", connected.MCPStatus, *tested)
 			}
 		})
 	}
@@ -114,13 +140,13 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	r.must(delivery.MCPServersReconnect, r.serverTarget(server), "connect-with-issued-grant")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 
-	result, err := r.api.command[*protocol.Probe](ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
-	if err != nil || result.State != protocol.ProbeReachable {
-		t.Errorf("matching probe = %+v, %v; want reachable", result, err)
+	result, err := r.api.command[*protocol.MCPStatus](ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
+	if err != nil || result.State != protocol.MCPServerReady {
+		t.Errorf("matching probe = %+v, %v; want ready", result, err)
 	}
 	candidate.Connection.URL = upstream.URL + differentResource
-	result, err = r.api.command[*protocol.Probe](ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
-	if err != nil || result.State != protocol.ProbeInvalidCredentials {
+	result, err = r.api.command[*protocol.MCPStatus](ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
+	if err != nil || result.State != protocol.MCPServerAuthorizationRequired {
 		t.Errorf("different recipient probe = %+v, %v; want authorization required", result, err)
 	}
 

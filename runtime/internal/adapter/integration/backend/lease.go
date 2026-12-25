@@ -31,6 +31,7 @@ type Lease struct {
 }
 
 func (l *Lease) Actor() operation.Actor         { return l.actor }
+func (l *Lease) Title() string                  { return l.release.Label().Title }
 func (l *Lease) Fingerprint() framevalue.Digest { return l.server.AuthorityFingerprint() }
 func (l *Lease) Server() mcpserver.ID           { return l.server.ID() }
 func (l *Lease) Context() context.Context       { return l.use.Context() }
@@ -131,18 +132,17 @@ func (l *Lease) export(name string) (frame.ExportRef, bool) {
 // Borrow leases the running instance of an enabled backend, and starts one when
 // there is none.
 func (b *Backends) Borrow(ctx context.Context, id mcpserver.ID) (*Lease, error) {
-	lease, err := b.borrowRunning(ctx, id)
-	if errors.Is(err, errInstanceEnded) {
-		// Its successor gets one try. A process that does not stay up must not
-		// start again and again.
-		return b.borrowRunning(ctx, id)
-	}
-	return lease, err
-}
-
-func (b *Backends) borrowRunning(ctx context.Context, id mcpserver.ID) (*Lease, error) {
 	live, err := b.await(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	lease, err := b.borrow(ctx, live)
+	if err == nil || !live.ended() {
+		return lease, err
+	}
+	// Its successor gets one try. A process that does not stay up must not start
+	// again and again.
+	if live, err = b.await(ctx, id); err != nil {
 		return nil, err
 	}
 	return b.borrow(ctx, live)
@@ -181,14 +181,13 @@ func (b *Backends) borrow(ctx context.Context, live *instance) (*Lease, error) {
 		return nil, err
 	}
 	use, err := b.config.Host.Acquire(ctx, live.plan, framehost.UseConfig{Owner: b.config.Lifetime, Scope: scope})
-	switch {
-	case err == nil:
+	if err == nil {
 		return &Lease{instance: live, backends: b, use: use}, nil
-	case live.ended():
-		return nil, errInstanceEnded
-	default:
-		return nil, plugins.FrameworkError(err)
 	}
+	if err = plugins.FrameworkError(err); live.ended() || errors.Is(err, plugin.ErrUnavailable) {
+		err = plugin.NotRunning(live.release.Label().Title, err)
+	}
+	return nil, err
 }
 
 // openedScope owns every Use. Frame opens it only after recovery.

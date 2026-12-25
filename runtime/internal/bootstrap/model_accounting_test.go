@@ -52,7 +52,7 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if model.calls != 2 || len(sources.Data) != 2 || usage.Totals.Coverage.Possible != 2 || usage.Totals.Coverage.Reported != 1 || usage.Totals.Coverage.Unpriced == 0 {
+	if model.calls != 2 || len(sources.Data) != 2 || usage.Totals.Coverage.Possible != 2 || usage.Totals.Coverage.Reported != 1 || usage.Totals.Coverage.Priced == usage.Totals.Coverage.Possible {
 		t.Fatalf("expected one reported and one unknown physical call: calls=%d sources=%+v usage=%+v", model.calls, sources, usage)
 	}
 	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed {

@@ -1,14 +1,13 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
-  type AgentProblem,
   type AgentModelSelection,
   type AgentRunOutcome,
   type AgentRunView,
 } from "@/features/agent/public/sessionView";
 
 import { cancelSessionRun } from "@/features/agent/application/run/runCommands";
-import { runFailureProblem } from "@/features/agent/application/view/runOutcome";
+import type { DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
 export class CurrentRootMaterial {
   static readonly idle = new CurrentRootMaterial(null);
 
@@ -45,7 +44,7 @@ export class CurrentRootMaterial {
 export function useStopCurrentRootRun(): (() => boolean) | null {
   const agentAccess = useAgentDependencies();
   const run = agentAccess.view.useCurrentRootRun();
-  const target = run?.actions.cancel.allowed ? run : null;
+  const target = run?.actions.cancel.condition ? run : null;
   const stop = useCallback(
     () =>
       target !== null &&
@@ -96,22 +95,17 @@ export function useIsRunOpening(): boolean {
 }
 
 interface SessionProblemNotice {
-  readonly error: AgentProblem;
-  readonly runId?: string;
+  readonly problem: DisplayedSessionProblem;
   dismiss(): void;
 }
 
 export function useActiveSessionProblem(): SessionProblemNotice | null {
   const agentAccess = useAgentDependencies();
-  const displayed = agentAccess.view.useProblem();
-  return useMemo(() => {
-    if (!displayed) return null;
-    return {
-      error: displayed.kind === "command" ? displayed.error : runFailureProblem(displayed.outcome),
-      ...(displayed.kind === "run" && { runId: displayed.runId }),
-      dismiss: () => agentAccess.view.dismissProblem(displayed),
-    };
-  }, [agentAccess, displayed]);
+  const problem = agentAccess.view.useProblem();
+  return useMemo(
+    () => problem && { problem, dismiss: () => agentAccess.view.dismissProblem(problem) },
+    [agentAccess, problem],
+  );
 }
 
 function epochMillis(iso: string | undefined): number | null {

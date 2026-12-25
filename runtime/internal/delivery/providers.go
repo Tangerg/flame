@@ -16,5 +16,5 @@ func registerProviders(registry *Registry) {
 	registry.query(MethodMeta{Name: providersList, GoName: "ListProviders"}, (*Handler).ListProviders)
 	registry.command(MethodMeta{Name: ProvidersUpdate, GoName: "UpdateProvider", Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable, protocol.ErrEndpointForbidden, protocol.ErrSecretInvalid, protocol.ErrSourceChanged}, Result: reflect.TypeFor[*protocol.Provider]()}, atomicReplay((*Handler).commitProviderUpdate))
 
-	registerExternalCommand(registry, MethodMeta{Name: providersTest, GoName: "TestProvider", Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable, protocol.ErrEndpointForbidden, protocol.ErrSecretInvalid, protocol.ErrTestForbidden, protocol.ErrSourceChanged}}, (*Handler).testProvider)
+	registerExternalCommand(registry, MethodMeta{Name: providersTest, GoName: "TestProvider", Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable, protocol.ErrEndpointForbidden, protocol.ErrSecretInvalid, protocol.ErrSourceChanged}}, (*Handler).testProvider)
 }

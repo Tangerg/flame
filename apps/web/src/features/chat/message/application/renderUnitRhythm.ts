@@ -9,7 +9,6 @@ function unitVoice(unit: MessageRenderUnit): UnitVoice {
     case "text":
       return "prose";
     case "tool":
-    case "reasoning":
     case "compaction":
       return "process";
     case "question":

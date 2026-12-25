@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { Button, vocab } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
-import { toolIntent } from "@/features/agent/public/messagePresentation";
+import { toolActionLabel, toolIntent } from "@/features/agent/public/messagePresentation";
 import {
   resolvedWorkspaceCwd,
   useAcknowledgeEffects,
@@ -60,11 +60,12 @@ export function UnknownOutcomesRow() {
       <span {...stylex.props(styles.told)}>
         <span>{t("unknownOutcomes.title", { count: outcomes.length })}</span>
         {outcomes.map(({ effect, call, childRunId }) => {
+          const { tool: source, title, target } = effect;
           const { label, detail } = call
             ? toolIntent(t, call, folder)
             : {
-                label: { kind: "prose" as const, value: effect.title },
-                detail: effect.target && { kind: "machine" as const, value: effect.target },
+                label: toolActionLabel(t, { name: source.name, title, source }, "action"),
+                detail: target && { kind: "machine" as const, value: target },
               };
           return (
             <TextButton

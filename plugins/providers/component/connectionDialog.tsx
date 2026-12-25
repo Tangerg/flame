@@ -56,7 +56,7 @@ export function ConnectionDialog({
     settings.getSnapshot,
   );
   // What it was opened for stands while it closes on the saved provider.
-  const [{ configured, credentialSource }] = useState(provider);
+  const [{ configured, credential, connectionSource }] = useState(provider);
   const [changes, setChanges] = useState<Partial<ProviderFields>>({});
   const [attempted, setAttempted] = useState(false);
   const { id, profile } = provider;
@@ -75,7 +75,9 @@ export function ConnectionDialog({
     if (problems.apiKey === "retargeted")
       return { hint: t("providers.form.apiKey.retargeted") };
     return {
-      hint: credentialSource && t(`providers.form.apiKey.${credentialSource}`),
+      hint:
+        credential.configured &&
+        t(`providers.form.apiKey.${connectionSource!}`),
     };
   };
   const addressMessage = () => {

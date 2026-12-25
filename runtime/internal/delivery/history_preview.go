@@ -125,7 +125,7 @@ func (s *Handler) previewForkTree(ctx context.Context, id identity.SessionID, in
 	intent.CheckoutRevision = checkout.Revision
 	return &protocol.Handoff{
 		Task:   protocol.TaskTree{ID: tree.ID, SourceID: intent.WorkspaceID, Version: review.Digest, State: protocol.TreePreparing, BaseCommit: tree.Head},
-		Target: *checkout, Digest: review.Digest, Patch: patch, Conflicts: []string{},
+		Target: *checkout, Digest: review.Digest, Patch: patch,
 		PlannedRoot: &protocol.Root{ID: tree.ID, Label: tree.Path, HostPath: tree.Path},
 	}, nil
 }

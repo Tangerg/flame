@@ -94,11 +94,11 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	mark("first provider entered; steer requested")
 	const instruction = "    finish with the steered marker  \n"
 	detail, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: opened.RunID})
-	if err != nil || detail.Run.Actions.Steer.Condition == nil {
+	if err != nil || !detail.Run.Actions.Steer.Allowed() {
 		t.Fatalf("steerable run: %+v %v", detail, err)
 	}
 	unacknowledged := dispatchSteerWithoutLocalSettlement(t, ctx, connection, session.ID, authoring.SteerDraft{
-		SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: opened.RunID, HistoryID: session.HistoryID, Condition: detail.Run.Actions.Steer.Condition.Token},
+		SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: opened.RunID, HistoryID: session.HistoryID, Condition: detail.Run.Actions.Steer.Condition},
 		Message:     authoring.Message{Text: instruction},
 	})
 	receipt := unacknowledged.receipt

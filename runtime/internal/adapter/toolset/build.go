@@ -89,7 +89,7 @@ func Build(config BuildConfig) (_ Built, err error) {
 		return Built{}, fmt.Errorf("toolset: build ask_user: %w", err)
 	}
 
-	planFamily, err := builtin.BuildPlan(config.PlanMode, config.Plan, config.PlanAvailable)
+	planFamily, err := builtin.BuildPlan(config.PlanMode, config.Plan)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build Plan family: %w", err)
 	}

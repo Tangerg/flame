@@ -40,7 +40,7 @@ func (r *Connection) PrepareStart(ctx context.Context, input authoring.RunStartP
 		return protocol.StartTarget{}, classifyError(err)
 	}
 	action := session.Current.Start
-	if !action.Allowed || action.Condition == nil {
+	if !action.Allowed() {
 		if session.Current.Active != nil {
 			return protocol.StartTarget{}, conversation.ErrSessionBusy
 		}
@@ -49,7 +49,7 @@ func (r *Connection) PrepareStart(ctx context.Context, input authoring.RunStartP
 		}
 		return protocol.StartTarget{}, fmt.Errorf("start refused: %s", action.Reason)
 	}
-	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: session.ID, HistoryID: session.HistoryID, Condition: action.Condition.Token}, nil
+	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: session.ID, HistoryID: session.HistoryID, Condition: action.Condition}, nil
 }
 
 func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (protocol.Started, error) {
@@ -116,11 +116,11 @@ func (r *Connection) sendCancellation(ctx context.Context, input conversation.Ca
 		return &protocol.Cancellation{RunID: run.ID, State: protocol.CancellationAlreadyEnded, Outcome: run.Outcome}, nil
 	case run.Stopping:
 		return &protocol.Cancellation{RunID: run.ID, State: protocol.CancellationRequested}, nil
-	case !action.Allowed || action.Condition == nil:
+	case !action.Allowed():
 		return nil, fmt.Errorf("%w: run cannot be canceled: %s", authoring.ErrCommandNotDispatched, action.Reason)
 	}
 	options.WaitMs = new(int(cancellationWait.Milliseconds()))
-	request := protocol.CancelRunRequest{SessionKey: input.SessionKey, RunID: input.RunID, Reason: input.Reason, Condition: action.Condition.Token}
+	request := protocol.CancelRunRequest{SessionKey: input.SessionKey, RunID: input.RunID, Reason: input.Reason, Condition: action.Condition}
 	return r.client.CancelRun(ctx, request, options)
 }
 

@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
-	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const waitingOccurrence = "capture IS NOT NULL AND due_at IS NOT NULL"
@@ -41,7 +41,7 @@ func (s *ScheduleStore) Firing(ctx context.Context, version string) (firing sche
 		state.Run = &schedule.RunReference{SessionID: sessionID.String, RunID: runID.String}
 	}
 	if state.Capture, err = decodeStored[schedule.Capture](capture); err == nil {
-		state.Refusal, err = decodeStored[frame.Refusal](refusal)
+		state.Refusal, err = decodeStored[protocol.FailureData](refusal)
 	}
 	if err == nil {
 		firing, err = schedule.RestoreFiring(state)

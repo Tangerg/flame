@@ -4,6 +4,7 @@ import {
   failureText,
   mutationSettlementIsUnknown,
   OperationFailure,
+  problemText,
   useContextState,
   useRuntimeSnapshot,
   type Translate,
@@ -119,9 +120,14 @@ export function useSchedules(
     if (field) return { text: t(`refused.${field}`), field };
     if (code && REFUSED[code])
       return { text: t(REFUSED[code]), conflict: code === REVISION_CONFLICT };
+    const running = method === METHODS.runNow;
     return {
-      title: t(method === METHODS.runNow ? "run.failed" : "change.failed"),
-      text: failureText(error, t),
+      title: t(running ? "run.failed" : "change.failed"),
+      // The backend passes on what Runtime said about a run that was asked for.
+      text:
+        running && error instanceof OperationFailure
+          ? problemText({ code: error.code, message: error.message }, t)
+          : failureText(error, t),
       unknown: mutationSettlementIsUnknown(error),
     };
   }

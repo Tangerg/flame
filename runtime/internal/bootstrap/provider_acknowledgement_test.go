@@ -25,10 +25,7 @@ func TestProviderConfigurationAndItsReceiptCommitTogether(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.environmentCredential, err = provider.NewEnvironmentCredential(providerID, launchKey, launchEndpoint)
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg.connections = map[string]provider.Connection{providerID: provider.NewConnection(launchEndpoint, launchKey)}
 	host := poMCPOpen(t, cfg)
 	activateModelProviders(host)
 	update := func(path string) protocol.UpdateProviderRequest {
@@ -45,15 +42,11 @@ func TestProviderConfigurationAndItsReceiptCommitTogether(t *testing.T) {
 		}
 		return *entry.BaseURL
 	}
-	host.must(delivery.ProvidersUpdate, update("/original"), "establish-provider-endpoint")
-	clear := protocol.UpdateProviderRequest{Version: providerConfig(host, providerID).Version, Provider: providerID,
-		BaseURL: protocol.Clear[string](),
-	}
-	if result := host.Endpoint().Invoke(t.Context(), delivery.ProvidersUpdate, clear, protocol.CommandOptions{IdempotencyKey: "clear-required-endpoint"}); !errors.Is(result.Failure, protocol.ErrEndpointForbidden) {
-		t.Fatalf("clear the required endpoint = %v, want endpoint_forbidden", result.Failure)
-	}
-	if actual := endpoint(); actual != upstream.URL+"/original" {
-		t.Fatalf("provider endpoint after rejected edit = %q, want the original", actual)
+	requireLaunched := func(entry protocol.Provider) {
+		t.Helper()
+		if entry.BaseURL == nil || *entry.BaseURL != upstream.URL+"/original" || !entry.Credential.Configured || !entry.Configured || entry.ConnectionSource != protocol.ProviderConnectionLaunch {
+			t.Fatalf("connection = %+v, want the one of the launch", entry)
+		}
 	}
 	const key = "replace-provider-endpoint"
 	request := update("/replacement")
@@ -63,9 +56,7 @@ func TestProviderConfigurationAndItsReceiptCommitTogether(t *testing.T) {
 	if refused.Failure == nil {
 		t.Fatal("replaced the endpoint despite a refused receipt")
 	}
-	if actual := endpoint(); actual != upstream.URL+"/original" {
-		t.Fatalf("provider endpoint after a refused receipt = %q, want the original", actual)
-	}
+	requireLaunched(connection())
 	host.must(delivery.ProvidersUpdate, request, key)
 	host.must(delivery.ProvidersUpdate, update("/newer"), fixtureCommandKey("change-provider-again"))
 	original := host.must(delivery.ProvidersUpdate, request, key).(*protocol.Provider)
@@ -93,30 +84,24 @@ func TestProviderConfigurationAndItsReceiptCommitTogether(t *testing.T) {
 		t.Fatalf("probe disabled provider: %+v, %v", probe, err)
 	}
 	host.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: providerID, Version: disabled.Version, Enabled: new(true)}, fixtureCommandKey("enable-provider"))
-	clear.Version = connection().Version
-	clear.Credential = &protocol.SecretEdit{Op: protocol.SecretClear}
+	reset := protocol.UpdateProviderRequest{Provider: providerID, Version: connection().Version,
+		BaseURL: protocol.Clear[string](), Credential: &protocol.SecretEdit{Op: protocol.SecretClear},
+	}
 	const resetKey = "remove-saved-provider-connection"
 	allowReceipt = refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	refusedReset := host.Endpoint().Invoke(t.Context(), delivery.ProvidersUpdate, clear, protocol.CommandOptions{IdempotencyKey: resetKey})
+	refusedReset := host.Endpoint().Invoke(t.Context(), delivery.ProvidersUpdate, reset, protocol.CommandOptions{IdempotencyKey: resetKey})
 	allowReceipt()
 	beforeReset := connection()
 	if refusedReset.Failure == nil || beforeReset.BaseURL == nil || *beforeReset.BaseURL != upstream.URL+"/newer" ||
-		!beforeReset.Credential.Configured || beforeReset.CredentialSource != protocol.ProviderKeySourceStored {
+		!beforeReset.Credential.Configured || beforeReset.ConnectionSource != protocol.ProviderConnectionSaved {
 		t.Fatalf("refused reset changed the connection: %+v, refusal = %v", beforeReset, refusedReset.Failure)
 	}
-	reset := host.must(delivery.ProvidersUpdate, clear, resetKey).(*protocol.Provider)
-	for _, entry := range []protocol.Provider{*reset, connection()} {
-		if entry.BaseURL != nil || entry.Credential.Configured || entry.Configured {
-			t.Fatalf("cleared connection retained a destination or key: %+v", entry)
-		}
-	}
-	configured := host.must(delivery.ProvidersUpdate, update("/original"), "reconnect-to-original-endpoint").(*protocol.Provider)
-	if !configured.Configured || !configured.Credential.Configured || configured.CredentialSource != protocol.ProviderKeySourceEnv {
-		t.Fatalf("reconnecting to the launch endpoint lost its scoped key: %+v", configured)
-	}
-	replayed := host.must(delivery.ProvidersUpdate, clear, resetKey).(*protocol.Provider)
-	if replayed.Configured || replayed.BaseURL != nil || replayed.Credential.Configured || endpoint() != upstream.URL+"/original" {
-		t.Fatalf("replaying the reset modified the new connection: %+v", replayed)
+	requireLaunched(*host.must(delivery.ProvidersUpdate, reset, resetKey).(*protocol.Provider))
+	requireLaunched(connection())
+	host.must(delivery.ProvidersUpdate, update("/again"), fixtureCommandKey("save-another-connection"))
+	requireLaunched(*host.must(delivery.ProvidersUpdate, reset, resetKey).(*protocol.Provider))
+	if endpoint() != upstream.URL+"/again" {
+		t.Fatal("replaying the reset removed the newer connection")
 	}
 }
 

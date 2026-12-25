@@ -19,8 +19,7 @@ export function renderUnitAnchor(messageId: string, unit: MessageRenderUnit): st
   }
   if (unit.kind === "toolGroup") return `${messageId}:g:${unit.tools[0]?.id ?? "0"}`;
   const { block, index } = unit;
-  if (block.kind === "tool") return itemBlockAnchor(messageId, block.itemId);
-  if (block.kind === "reasoning") return `${messageId}:r:${block.itemId}`;
-  if (block.kind === "question" && block.itemId) return itemBlockAnchor(messageId, block.itemId);
+  if (block.kind === "tool" || block.kind === "question")
+    return itemBlockAnchor(messageId, block.itemId);
   return `${messageId}:b:${index}`;
 }

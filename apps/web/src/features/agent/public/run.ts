@@ -12,7 +12,6 @@ export { CurrentRootMaterial } from "@/features/agent/application/run/runReadMod
 export {
   hasRunOutcomeDetails,
   isAgentRunFailure,
-  runFailureProblem,
 } from "@/features/agent/application/view/runOutcome";
 export {
   describeRunFailure,

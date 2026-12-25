@@ -53,7 +53,7 @@ func TestLaterStopOfARunningRootJoinsTheFirst(t *testing.T) {
 	reply, err := stopRun(ctx, host, request, protocol.CommandOptions{IdempotencyKey: activeRootCancelKey, WaitMs: new(50)})
 	requireStopRequested(t, reply, err, started.RunID)
 	stopping, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, started.RunID))
-	if err != nil || !stopping.Run.Stopping || stopping.Run.Actions.Cancel.Allowed {
+	if err != nil || !stopping.Run.Stopping || stopping.Run.Actions.Cancel.Allowed() {
 		t.Fatalf("the Run does not show that it is being stopped: %+v, %v", stopping, err)
 	}
 	waitForSignal(t, modelCanceled, "the stop reaching the model")

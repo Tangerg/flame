@@ -86,7 +86,6 @@ const SCHEDULES: readonly Schedule[] = [
     projectId: "project-reports",
     latestRefusal: {
       code: "model_unavailable",
-      message: "model_unavailable",
       firedAt: "2026-07-31T13:30:00Z",
     },
     nextRunAt: "2026-08-03T13:30:00Z",

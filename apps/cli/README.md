@@ -85,8 +85,10 @@ Read the Run outcome to distinguish cancellation from failure.
 The Workbench keeps observing after a stop request until Runtime reports the
 outcome. A Run that finished before cancellation can still show as completed.
 
-In JSON and NDJSON, `outcome.kind` describes the ending. A tool call with the
-status `unknown` may have taken effect. Run summaries include `stopping` and
+In JSON and NDJSON, `outcome.kind` describes the ending. `output` holds what a
+tool call returned, also when it failed, and `feedback` what the user wrote when
+they denied it. A call with the status `unknown` may have taken effect, and its
+`problem.message` says why nobody knows. Run summaries include `stopping` and
 `recovering`.
 `runs ls --json` omits usage. When detailed usage is present, check
 `usage.completeness` and read token counts and `activeMs` as decimal strings.
@@ -302,10 +304,8 @@ Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
 `Shift+Left` and `Shift+Right` for user turns, `Alt+Left` and `Alt+Right` to
 align the previous or next turn at the top, and `Ctrl+K` and `Ctrl+J` for
 individual lines without changing the selection. `Left` and `Right` fold and
-unfold long prompts, replies, tools and reasoning. A folded reply keeps its
-first line and line count. While reading, `Ctrl+E`
-toggles reasoning blocks and leaves replies as you set them. `Ctrl+O` toggles
-tool details independently.
+unfold long prompts, replies and tools. A folded reply keeps its first line and
+line count. `Ctrl+O` toggles the details of all tools.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
 `Alt+M` for Markdown source and `Alt+C` to copy selected text or the current
 entry. `Alt+Y` copies a command, path or entry IDs. `Alt+Q` inserts a Markdown
@@ -322,14 +322,12 @@ different entry starts, the conversation holds your place. Press
 A sent prompt over six lines starts folded to its first two and last two rows.
 Click the row between them to unfold it. Replies start expanded so you can read
 earlier paragraphs as they arrive. Folding a reply keeps it folded when the Run
-ends. Streaming reasoning shows the latest five rows after wrapping. Expand the
-entry to read from the start.
-Reasoning folds on completion unless you are reading, searching or have
-chosen the fold state. The full reader and copy action include the entire entry.
+ends. The full reader and copy action include the entire entry.
 
 A subagent's work sits one step in, below the call that started it or below
-its task name when several run at once. Its longer replies stream like
-reasoning and then fold to their first line, so the main reply stays in view.
+its task name when several run at once. While a longer reply of it arrives, you
+see the latest five rows. It then folds to its first line, so the main reply
+stays in view. Expand the entry to read from the start.
 
 A goal keeps working after your turn ends. Each turn it starts opens with
 `Goal round`. While it runs, the row under the header shows its objective and
@@ -396,7 +394,7 @@ without clearing the draft or canceling the Run.
 
 `Ctrl+F` or `/find` opens a search bar below the conversation. Type or paste immediately
 after the shortcut to preview matches, including text inside folded prompts
-and reasoning. The same bar works in the reader. Results update as new text
+and replies. The same bar works in the reader. Results update as new text
 arrives. Resizing keeps a visible match in view. If you have scrolled away,
 you stay where you are. You can step through matches while the text reflows.
 
@@ -435,7 +433,7 @@ The footer offers clickable actions. These keys work with either navigation mode
 | Action | Keys |
 | --- | --- |
 | Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
-| Switch between rendered text and Markdown for a reply or reasoning | `r` or `Alt+M` reveals the current match in the new view. |
+| Switch between rendered text and Markdown for a reply | `r` or `Alt+M` reveals the current match in the new view. |
 | Switch between a tool's result or shell output and its recorded details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F` opens the search bar. After `Enter`, use `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |

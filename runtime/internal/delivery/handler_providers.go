@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"time"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
@@ -110,7 +109,6 @@ func (s *Handler) testProvider(ctx context.Context, in protocol.TestProviderRequ
 	if err != nil {
 		return nil, err
 	}
-	start := time.Now()
 	result, err := s.models.TestProvider(ctx, in.Provider, in.Version, in.Model, patch)
 	if err != nil {
 		return nil, providerProblem(err)
@@ -119,10 +117,5 @@ func (s *Handler) testProvider(ctx context.Context, in protocol.TestProviderRequ
 	if !ok {
 		return nil, protocol.ErrInternal
 	}
-	return newProbe(protocol.Ref{Type: "provider", ID: in.Provider}, state, start), nil
-}
-
-func newProbe(target protocol.Ref, state protocol.ProbeState, start time.Time) *protocol.Probe {
-	end := time.Now()
-	return &protocol.Probe{Target: target, State: state, CheckedAt: end.UTC(), LatencyMS: new(end.Sub(start).Milliseconds()), Capabilities: []string{}}
+	return &protocol.Probe{State: state}, nil
 }

@@ -166,7 +166,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				case failedContributor, mismatchedContributor:
 					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerFailed)
 					r.startWorkers()
-					r.mustFail(delivery.RunsRespond, allow, fixtureCommandKey("approve-too-early"), protocol.ErrUnavailable)
+					r.mustFail(delivery.RunsRespond, allow, fixtureCommandKey("approve-too-early"), protocol.ErrPluginUnavailable)
 					source.startupStatus.Store(http.StatusOK)
 					r.respond(allow, fixtureCommandKey("approve"))
 				}

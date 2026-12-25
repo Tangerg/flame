@@ -139,7 +139,7 @@ func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 		if err := r.appendStreamedText(&r.text, e.Text); err != nil {
 			return reduction{}, err
 		}
-		return reduction{preview: &previewText{item: r.text.itemID(), channel: "text", text: e.Text}}, nil
+		return reduction{preview: &previewText{item: r.text.itemID(), channel: PreviewText, text: e.Text}}, nil
 	case ReasoningDelta:
 		if r.modelBoundaryClosed || e.Text == "" {
 			return reduction{}, nil

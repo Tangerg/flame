@@ -49,21 +49,12 @@ func renderSessionMarkdown(archive protocol.Archive) (string, error) {
 			}
 			delete(results, item.ID)
 		case protocol.ItemPlanReview:
-			fmt.Fprintf(&b, "## Plan review\n\n%s\n\n", item.Body.Prompt)
-			if item.Proposal != nil {
-				for _, step := range item.Proposal.Steps {
-					fmt.Fprintf(&b, "- %s\n", step.Description)
-				}
+			if item.Body.Plan == nil {
+				return "", fmt.Errorf("trajectory: missing plan of review %q", item.ID)
 			}
-			b.WriteString("\n")
+			renderPlanReviewMarkdown(&b, *item.Body.Plan, item.Body.Resolution)
 		case protocol.ItemQuestion:
-			b.WriteString("## Question\n\n")
-			for _, field := range item.Fields {
-				fmt.Fprintf(&b, "- %s\n", field.Prompt)
-			}
-			fmt.Fprintf(&b, "\n%s\n\n", contentText(item.Body.Result))
-		case protocol.ItemNotice:
-			fmt.Fprintf(&b, "## Notice\n\n%s\n\n", item.Body.Message)
+			renderQuestionMarkdown(&b, item.Body)
 		case protocol.ItemCompaction:
 			fmt.Fprintf(&b, "## Context compacted\n\n- dropped messages: %d\n\n%s\n\n", item.DroppedMessages, item.Body.Summary)
 		}
@@ -73,6 +64,53 @@ func renderSessionMarkdown(archive protocol.Archive) (string, error) {
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n", nil
 }
+
+func renderPlanReviewMarkdown(b *strings.Builder, plan protocol.Plan, resolution *protocol.Resolution) {
+	b.WriteString("## Plan review\n\n")
+	for _, step := range plan.Steps {
+		mark := " "
+		if step.Status == protocol.PlanStatusCompleted {
+			mark = "x"
+		}
+		fmt.Fprintf(b, "- [%s] %s\n", mark, listed(step.Description, "  "))
+	}
+	verdict := "Not reviewed"
+	if resolution != nil {
+		switch resolution.Decision {
+		case protocol.DecisionApprovePlan:
+			verdict = "Approved"
+		case protocol.DecisionRequestChanges:
+			verdict = "Changes requested"
+		case protocol.DecisionRejectPlan:
+			verdict = "Rejected"
+		}
+		if resolution.Reason != "" {
+			verdict += ": " + resolution.Reason
+		}
+	}
+	fmt.Fprintf(b, "\n%s\n\n", verdict)
+}
+
+func renderQuestionMarkdown(b *strings.Builder, body protocol.ItemBody) {
+	b.WriteString("## Question\n\n")
+	for index, field := range body.Fields {
+		fmt.Fprintf(b, "- %s\n", listed(field.Prompt, "  "))
+		var words []string
+		if resolution := body.Resolution; resolution != nil && index < len(resolution.Values) {
+			words = resolution.Values[index].Words()
+		}
+		if len(words) == 0 {
+			words = []string{"_No answer_"}
+		}
+		for _, word := range words {
+			fmt.Fprintf(b, "  - %s\n", listed(word, "    "))
+		}
+	}
+	b.WriteString("\n")
+}
+
+// listed keeps every line of text inside its list entry.
+func listed(text, indent string) string { return strings.ReplaceAll(text, "\n", "\n"+indent) }
 
 func contentText(blocks []protocol.Block) string {
 	var parts []string
@@ -87,7 +125,7 @@ func contentText(blocks []protocol.Block) string {
 		case protocol.BlockLink:
 			parts = append(parts, block.Label+" · "+block.URL)
 		case protocol.BlockRestricted:
-			parts = append(parts, "["+block.Reason+"]")
+			parts = append(parts, "[source unavailable]")
 		}
 	}
 	return strings.Join(parts, "\n")

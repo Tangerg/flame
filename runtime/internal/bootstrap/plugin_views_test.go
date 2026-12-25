@@ -138,7 +138,7 @@ func TestUsageComponentUsesCanonicalSummaryAndUninstallPreservesUsage(t *testing
 	r.runText(session.ID, "Record zero usage.", fixtureCommandKey("zero"))
 	read.From = new(time.Now().UTC().AddDate(0, 0, -7))
 	recorded := r.must(delivery.UsageReport, read, "").(*protocol.UsageReport)
-	if recorded.Runs != 1 || recorded.Sessions != 1 || recorded.Totals.Tokens.Input != "0" || recorded.Totals.Coverage.Unpriced != recorded.Totals.Coverage.Possible {
+	if recorded.Runs != 1 || recorded.Sessions != 1 || recorded.Totals.Tokens.Input != "0" || recorded.Totals.Coverage.Priced != 0 {
 		t.Fatalf("usage report differs from recorded zero/unpriced usage: %+v", recorded)
 	}
 	invalid := read

@@ -1,7 +1,6 @@
 /* A positioned block in WebKit paints selection across the gaps between
    paragraphs. Keep the inner flow and its collapsing margins intact. */
-[data-slot="message-text"],
-[data-slot="reasoning-text"] {
+[data-slot="message-text"] {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);

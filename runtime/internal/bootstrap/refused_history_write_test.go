@@ -68,10 +68,10 @@ func TestRefusedHistoryWriteEndsTheRunWithItsCause(t *testing.T) {
 		t.Fatalf("model calls = %+v, %v", calls, err)
 	}
 	attempts, err := cold.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", protocol.ListAttemptsRequest{CallID: calls.Data[0].ID})
-	if err != nil || len(attempts.Data) != 1 || attempts.Data[0].State != protocol.AttemptSucceeded {
-		t.Fatalf("answered model call = %+v, %v, want one succeeded attempt", attempts, err)
+	if err != nil || len(attempts.Data) != 1 || attempts.Data[0].State != protocol.ModelInvocationCompleted {
+		t.Fatalf("answered model call = %+v, %v, want one completed attempt", attempts, err)
 	}
-	if current, err := cold.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID}); err != nil || len(current.Current.Unresolved) != 0 || !current.Current.Start.Allowed {
+	if current, err := cold.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID}); err != nil || len(current.Current.Unresolved) != 0 || !current.Current.Start.Allowed() {
 		t.Fatalf("a refused history write holds the session: %+v, %v", current, err)
 	}
 }
