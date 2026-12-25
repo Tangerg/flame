@@ -1897,39 +1897,135 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	quitInteractiveSession(t, session)
 }
 
-func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
-	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.remote)
+// breakableConnection stands between a terminal and its Runtime.
+type breakableConnection struct {
+	server *httptest.Server
+	away   atomic.Bool
+	losing atomic.Pointer[lostRequest]
+}
+
+type lostRequest struct {
+	method string
+	// delivered loses only the answer.
+	delivered bool
+}
+
+func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnection {
+	t.Helper()
 	target, err := url.Parse(hosted.remote.Endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var severed atomic.Bool
 	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if severed.Load() {
+	connection := &breakableConnection{}
+	connection.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lost := connection.losing.Load()
+		if lost != nil && lost.method == r.Header.Get("X-Method") && connection.losing.CompareAndSwap(lost, nil) {
+			if lost.delivered {
+				proxy.ServeHTTP(httptest.NewRecorder(), r)
+			}
+			connection.away.Store(true)
+			go connection.server.CloseClientConnections()
+		}
+		if connection.away.Load() {
 			panic(http.ErrAbortHandler)
 		}
 		proxy.ServeHTTP(w, r)
 	}))
-	t.Cleanup(server.Close)
-	hosted.remote.Endpoint = server.URL
-	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
-	waitForVisibleTerminalText(t, session, "Ask flame")
-	severed.Store(true)
-	server.CloseClientConnections()
-	waitForVisibleTerminalText(t, session, "can't reach the Runtime, trying again")
-	writeTerminalInput(t, session, "review the changes\r")
-	waitForVisibleTerminalText(t, session, "1 queued", "review the changes", "can't reach the Runtime, trying again")
-	severed.Store(false)
-	answered := waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
-	if strings.Contains(strings.Join(answered.Rows(), "\n"), "can't reach the Runtime") {
-		t.Fatal("the terminal still reports the Runtime as lost")
+	t.Cleanup(connection.server.Close)
+	hosted.remote.Endpoint = connection.server.URL
+	return connection
+}
+
+func (b *breakableConnection) sever() {
+	b.away.Store(true)
+	b.server.CloseClientConnections()
+}
+
+func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		lost *lostRequest
+	}{
+		{name: "written while it is away"},
+		{name: "lost before it is ready", lost: &lostRequest{method: "sessions.get"}},
+		{name: "lost on its way", lost: &lostRequest{method: "runs.start"}},
+		{name: "sent without an answer", lost: &lostRequest{method: "runs.start", delivered: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+			connection := observePTYRuntime(t, hosted.remote)
+			link := breakConnection(t, &hosted)
+			session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+			waitForVisibleTerminalText(t, session, "Ask flame")
+			if tt.lost == nil {
+				link.sever()
+				waitForVisibleTerminalText(t, session, "can't reach the Runtime, trying again")
+			} else {
+				link.losing.Store(tt.lost)
+			}
+			writeTerminalInput(t, session, "review the changes\r")
+			waitForVisibleTerminalText(t, session, "review the changes", "can't reach the Runtime, trying again", "Ask flame")
+			link.away.Store(false)
+			answered := waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
+			if screen := strings.Join(answered.Rows(), "\n"); strings.Contains(screen, "can't reach the Runtime") {
+				t.Fatalf("the terminal still reports the Runtime as lost:\n%s", screen)
+			}
+			if prompts := submittedUserTexts(readPTYSession(t, connection)); !slices.Equal(prompts, []string{"review the changes"}) {
+				t.Fatalf("prompts sent after the connection returned = %q", prompts)
+			}
+			quitInteractiveSession(t, session)
+		})
 	}
-	if prompts := submittedUserTexts(readPTYSession(t, connection)); !slices.Equal(prompts, []string{"review the changes"}) {
-		t.Fatalf("prompts sent after the connection returned = %q", prompts)
+}
+
+func TestInteractiveAnswerReachesItsRunAfterALostConnection(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		lost lostRequest
+	}{
+		{"lost on its way", lostRequest{method: "runs.respond"}},
+		{"sent without an answer", lostRequest{method: "runs.respond", delivered: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			hosted := startPTYRuntime(t, runtimefixture.ServeDelegatedApproval)
+			link := breakConnection(t, &hosted)
+			session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+			waitForVisibleTerminalText(t, session, "Ask flame")
+			writeTerminalInput(t, session, runtimefixture.ChildApprovalProbe+"\r")
+			waitForVisibleTerminalText(t, session, "╭─ Approve ", "● 1. Allow once")
+			link.losing.Store(&tt.lost)
+			writeTerminalInput(t, session, "\r")
+			waitForVisibleTerminalText(t, session, "can't reach the Runtime, trying again", "Ask flame")
+			link.away.Store(false)
+			waitForVisibleTerminalText(t, session, "child complete", "completed", "tab read")
+			quitInteractiveSession(t, session)
+		})
 	}
-	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveStopTakesBackAPromptTheRuntimeNeverSaw(t *testing.T) {
+	for _, method := range []string{"sessions.get", "runs.start"} {
+		t.Run(method, func(t *testing.T) {
+			hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+			connection := observePTYRuntime(t, hosted.remote)
+			link := breakConnection(t, &hosted)
+			session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+			waitForVisibleTerminalText(t, session, "Ask flame")
+			link.losing.Store(&lostRequest{method: method})
+			writeTerminalInput(t, session, "review the changes\r")
+			waitForVisibleTerminalText(t, session, "❯ review the changes", "can't reach the Runtime", "Ask flame")
+			writeTerminalInput(t, session, "\x03")
+			link.away.Store(false)
+			waitForVisibleTerminalText(t, session, "❯ review the changes", "enter send")
+			writeTerminalInput(t, session, " again\r")
+			waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
+			if prompts := submittedUserTexts(readPTYSession(t, connection)); !slices.Equal(prompts, []string{"review the changes again"}) {
+				t.Fatalf("prompts after the stop = %q", prompts)
+			}
+			quitInteractiveSession(t, session)
+		})
+	}
 }
 
 func TestInteractiveSessionClosedByAnUnknownResultMovesUnsentPrompts(t *testing.T) {

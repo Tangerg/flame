@@ -35,15 +35,21 @@ needed value. Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    payload, attachments and command identity for delivery.
 3. [Mutation policy](internal/application/mutation) checks replay eligibility.
    The [opening workflow](internal/application/agent/run/opening.go) submits
-   `runs.start` or `runs.respond`. Recover a lost acknowledgement with
-   `commands.get` in the original scope. A receipt can outlive its result.
-4. [Steer](internal/application/agent/run/steering.go) retains the accepted
-   user Item ID. The [receipt view](internal/delivery/terminal/steering_receipts.go)
-   follows its delivery disposition and model observation. A settled Run
-   can still require a separate input lookup.
+   `runs.start` or `runs.respond`, and the
+   [steer workflow](internal/application/agent/run/steering.go) `runs.steer`.
+   Each goes on until the Runtime has decided. A receipt can outlive its
+   result.
+4. A [steer](internal/delivery/terminal/steering.go) is accepted before the
+   model reads it. The terminal shows it until a snapshot or `inputs.get`
+   settles its delivery. What the Run did not read becomes the next prompt, or
+   returns to its writer after a stop.
 
-A connection failure says nothing about whether a command committed. Preserve
-unconfirmed work for recovery. A fresh key could submit the same work twice.
+A connection failure says nothing about whether a command committed.
+[Acceptance](internal/application/agent/run/acceptance.go) asks `commands.get`
+in the original scope and sends the same command again only while the Runtime
+has no record of it. A fresh key could submit the same work twice, so work goes
+back to its writer only after a refusal or after `commands.retire` has closed
+the original key.
 See the [Runtime receipt contract](../../runtime/README.md#run-commands-and-strict-request-identity).
 
 ## Reattaching to a Run
@@ -98,8 +104,6 @@ original and cannot authorize a changed request under that key.
   when typing continues during navigation. A detached Oolong editor retains
   undo and redo for the same draft in this process. Restarting, merging
   different drafts or restoring a stash starts a new undo history.
-  A refused steer returns any missing files to the original editor even
-  during a history preview. Each returned file is an undoable insertion.
   History search also supports inserting just the selected text. It
   checks the original Oolong edit target before replacing the selection.
   [Paste summaries](internal/delivery/terminal/prompt_paste.go) project

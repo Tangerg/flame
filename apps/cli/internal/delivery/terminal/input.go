@@ -3,6 +3,7 @@ package terminal
 import (
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -339,11 +340,11 @@ func (a *app) handleEscape() bool {
 		}
 		return true
 	}
-	if a.runs.conversation().Busy() || a.operations.Active(inputPreparationOperation) {
+	if a.runs.stoppable() {
 		a.confirmation.Reset()
 		stop := formatKeyBindings(a.keys.application, cancelRun, " or ")
 		label := "use " + stop + " to stop"
-		if !a.composer.Controller().Empty() && !a.operations.Active(inputPreparationOperation) {
+		if !a.composer.vacant() && !a.runs.preparingSteer() {
 			label = "use " + stop + " to clear draft, repeat to stop"
 		}
 		a.prompt.flash(label, 2*time.Second)
@@ -383,7 +384,7 @@ func (a *app) handleQuit() {
 }
 
 func (a *app) handleCancelGesture() {
-	if a.operations.Active(inputPreparationOperation) {
+	if a.runs.preparingSteer() {
 		a.runs.cancel()
 		return
 	}
@@ -405,7 +406,7 @@ func (a *app) handleCancelGesture() {
 			return
 		}
 		label := "draft cleared"
-		if a.runs.conversation().Busy() {
+		if a.runs.stoppable() {
 			label += " · repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to stop"
 		}
 		a.flashPrompt(label)
@@ -524,6 +525,16 @@ func (a *app) toggleMultiline() {
 }
 
 func (a *app) steerDraft() {
+	current := a.runs.conversation()
+	if current.Phase() == conversation.Waiting {
+		a.message("the agent is waiting for your answer · " + firstKey(a.keys.application, sendPrompt) + " queues this message")
+		return
+	}
+	if current.SteerCondition() == "" {
+		// Nothing reads it before the next prompt.
+		a.submit()
+		return
+	}
 	message, err := a.composer.message()
 	if err != nil {
 		a.message(err.Error())

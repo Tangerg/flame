@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
+	"sync/atomic"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -74,6 +76,20 @@ func (c *remoteCall) readError(err error) error {
 		return errors.Join(ErrDisconnected, err)
 	}
 	return err
+}
+
+// send reports a connection that ended before any answer as lost. net/http has
+// no exported error for one that the server closed.
+func (r *Client) send(request *http.Request) (*http.Response, error) {
+	var connected, answered atomic.Bool
+	response, err := r.http.Do(request.WithContext(httptrace.WithClientTrace(request.Context(), &httptrace.ClientTrace{
+		GotConn:              func(httptrace.GotConnInfo) { connected.Store(true) },
+		GotFirstResponseByte: func() { answered.Store(true) },
+	})))
+	if err != nil && connected.Load() && !answered.Load() {
+		err = errors.Join(ErrDisconnected, err)
+	}
+	return response, err
 }
 
 func connectionLost(err error) bool {

@@ -397,7 +397,7 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 	p.approvalPane.risk = text.Of(approvalRisk(approval.Risk)+"  ", riskStyle)
 	p.approvalPane.summary = text.Of(format.ApprovalReasons(approval.Reasons), p.theme.Text)
 	detail := []text.Line{append(p.approvalPane.risk.Clone(), p.approvalPane.summary...)}
-	if problem := p.review.SubmissionFailure(); problem != "" {
+	if problem := p.review.submissionFailure; problem != "" {
 		p.approvalPane.summary = text.Of(statusLineText(problem), p.theme.Danger)
 		detail = append(detail, p.approvalPane.summary)
 	}
@@ -415,7 +415,7 @@ func (p *interruptPrompts) approvalSummary() string {
 		}
 	}
 	return strings.Join(nonEmptyStrings([]string{
-		problem, p.review.SubmissionFailure(), format.ApprovalReasons(p.approval.Reasons),
+		problem, p.review.submissionFailure, format.ApprovalReasons(p.approval.Reasons),
 	}), "\n")
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"iter"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
@@ -21,10 +22,7 @@ type CatalogChanges interface {
 }
 
 type Runtime interface {
-	GetCommand(context.Context, protocol.GetCommandRequest) (protocol.CommandLookup, error)
-	PrepareStart(context.Context, authoring.RunStartParameters) (protocol.StartTarget, error)
-	StartRun(context.Context, authoring.StartRun) (protocol.Started, error)
-	RespondRun(context.Context, conversation.RespondRun) (protocol.Responded, error)
+	run.OpeningSource
 	ObserveSession(context.Context, string) (conversation.Observation, error)
 	PreviewApproval(context.Context, conversation.Approval, conversation.ApprovalAnswer) (*protocol.ApprovalPreview, error)
 	RuntimeProfile

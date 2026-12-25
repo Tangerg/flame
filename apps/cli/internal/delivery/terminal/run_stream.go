@@ -8,6 +8,7 @@ import (
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -26,16 +27,6 @@ type activeDurationClock struct {
 	carried          time.Duration
 	segmentStartedAt time.Time
 }
-
-type startRunCallError struct{ err error }
-
-func (s *startRunCallError) Error() string { return s.err.Error() }
-func (s *startRunCallError) Unwrap() error { return s.err }
-
-type resumeRunCallError struct{ err error }
-
-func (r *resumeRunCallError) Error() string { return r.err.Error() }
-func (r *resumeRunCallError) Unwrap() error { return r.err }
 
 func (a *activeDurationClock) start(carried time.Duration, at time.Time) {
 	a.carried = carried
@@ -68,125 +59,160 @@ type preparedStart struct {
 	attachments *workbench.PreparedAttachments
 }
 
+// prepareStart waits for the Runtime, so a prompt written while it is away goes
+// out when it is back.
 func prepareStart(runtime Runtime, store *workbench.Store, draft authoring.RunDraft) func(context.Context) (preparedStart, error) {
 	return func(ctx context.Context) (preparedStart, error) {
-		target, err := runtime.PrepareStart(ctx, draft.RunStartParameters)
+		target, err := retry.UntilReached(func(ctx context.Context) (protocol.StartTarget, error) {
+			return runtime.PrepareStart(ctx, draft.RunStartParameters)
+		})(ctx)
 		if err != nil {
 			return preparedStart{}, err
 		}
-		attachments, err := preparePromptInput(runtime, store, draft.Message)(ctx)
+		attachments, err := retry.UntilReached(preparePromptInput(runtime, store, draft.Message))(ctx)
 		return preparedStart{target: target, attachments: attachments}, err
 	}
 }
 
-func (r *runs) startQueuedRun(pending workbench.PendingRun, status string) bool {
-	if pending.Dispatch != nil {
-		return r.startPreparedRun(pending, preparedStart{}, status)
-	}
-	started := r.tasks.sessionFence(inputPreparationOperation,
+func (r *runs) startQueuedRun(pending workbench.PendingRun) bool {
+	if !r.tasks.sessionFence(inputPreparationOperation,
 		prepareStart(r.runtime, r.workbench, pending.Command),
 		func(prepared preparedStart, err error) {
-			// Whatever follows starts from how the previous turn ended.
-			r.status.Reset()
-			r.settleCurrentRunStatus()
-			if err == nil && r.startPreparedRun(pending, prepared, status) {
-				return
+			if err == nil {
+				err = r.startPreparedRun(pending.Command, prepared)
 			}
-			r.queue.ReleasePreparation(pending.Command.SessionID)
-			r.syncQueue()
 			if err != nil {
-				r.link.message("prompt not sent · " + err.Error())
+				r.keepUnsent(pending, err)
 			}
 		},
-	)
-	if started {
-		r.status.note("preparing input")
-	}
-	return started
-}
-
-func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared preparedStart, status string) bool {
-	if err := r.execution.conversation.Starting(); err != nil {
-		r.fail(err)
+	) {
 		return false
 	}
-	if pending.Dispatch == nil {
-		replay, err := r.replayPolicy.NewGuard()
-		if err != nil {
-			r.fail(errors.Join(err, r.execution.conversation.StopStarting()))
-			return false
-		}
-		command := pending.Command
-		pending, err = r.queue.PrepareDispatch(command.SessionID, command.CommandID, prepared.target, replay, prepared.attachments)
-		if err != nil {
-			r.link.message("prompt not sent · " + err.Error())
-			if rollbackErr := r.execution.conversation.StopStarting(); rollbackErr != nil {
-				r.fail(errors.Join(err, rollbackErr))
-			}
-			return false
-		}
-	}
-	input := pending.Command.RunStartParameters
-
-	r.presentRunStart(status)
-	r.followOpening(input.SessionID, func(ctx context.Context) (runworkflow.Opening, error) {
-		opened, err := runworkflow.OpenPendingStart(ctx, r.runtime, r.workbench, pending, r.replayPolicy)
-		if err != nil {
-			return runworkflow.Opening{}, &startRunCallError{err: err}
-		}
-		return opened, nil
-	}, streamOpeningObserver{
-		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
-			r.acceptStartedRun(input, opened.RootRunID)
-			return followOpenedStream
-		},
-		rejected: func(err error) error {
-			if errors.Is(err, conversation.ErrOpeningRetired) {
-				return errors.Join(err, r.retireQueuedCommand(input.SessionID, input.CommandID))
-			}
-			if mutation.OutcomeUnknown(err) {
-				r.report(workbenchRunOutbox, pendingInputIssue(input.CommandID, err))
-				return err
-			}
-			return errors.Join(err, r.requeueDefinitivelyRefusedStart(input, err))
-		},
-	})
+	r.transcript().echoPrompt(pending.Command.Message)
+	r.transcript().Follow()
+	r.status.beginRun("starting")
 	return true
 }
 
-func (r *runs) presentRunStart(status string) {
-	r.transcript().Follow()
-	r.activity.Reset()
-	r.status.beginRun(status)
-	// The spinner covers dispatch. Runtime active time starts with the Run.
+func (r *runs) startPreparedRun(command authoring.RunDraft, prepared preparedStart) error {
+	if err := r.execution.conversation.Starting(); err != nil {
+		return errors.Join(conversation.ErrSessionBusy, err)
+	}
+	replay, err := r.replayPolicy.NewGuard()
+	if err != nil {
+		return err
+	}
+	pending, err := r.queue.PrepareDispatch(command.SessionID, command.CommandID, prepared.target, replay, prepared.attachments)
+	if err != nil {
+		return err
+	}
+	// Runtime active time starts with the Run.
 	r.execution.clock = activeDurationClock{}
-}
-
-func (r *runs) acceptStartedRun(input authoring.RunStartParameters, runID string) {
-	r.execution.opening = &openingReceipt{SessionID: input.SessionID, RunID: runID, CommandID: input.CommandID}
-	pending, found := r.queue.Head(input.SessionID)
-	if !found || pending.Command.CommandID != input.CommandID {
-		return
-	}
-	cancellation := pending.Cancellation()
-	if cancellation == nil {
-		r.settleQueuedDispatch(input.SessionID, input.CommandID)
-		return
-	}
-	r.status.active(statusCanceling)
-	r.startCancellation(r.openingCancellation(pending, runID))
-}
-
-func (r *runs) requeueDefinitivelyRefusedStart(input authoring.RunStartParameters, failure error) error {
-	_, refused := errors.AsType[*startRunCallError](failure)
-	_, dispatchingPresent := r.queue.Dispatching(input.SessionID)
-	if !refused || !dispatchingPresent {
-		return nil
-	}
-	if err := r.queue.RequeueDispatch(input.SessionID, input.CommandID); err != nil {
-		return fmt.Errorf("requeue refused run: %w", err)
-	}
+	r.followOpening(command.SessionID, func(ctx context.Context) (runworkflow.Opening, error) {
+		return runworkflow.OpenPendingStart(ctx, r.runtime, r.workbench, pending, r.replayPolicy)
+	}, streamOpeningObserver{
+		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
+			r.execution.opening = &openingReceipt{SessionID: command.SessionID, RunID: opened.RootRunID, CommandID: command.CommandID}
+			r.settleQueuedDispatch(command.SessionID, command.CommandID)
+			return followOpenedStream
+		},
+		rejected: func(failure error) error {
+			switch {
+			case errors.Is(failure, conversation.ErrOpeningRetired):
+				return r.forgetStart(command)
+			case mutation.OutcomeUnknown(failure):
+				return failure
+			}
+			r.keepUnsent(pending, failure)
+			return nil
+		},
+	})
 	return nil
+}
+
+// keepUnsent ends an attempt to start a Run without losing its prompt.
+func (r *runs) keepUnsent(pending workbench.PendingRun, failure error) {
+	command := pending.Command
+	// Another client was faster. The prompt waits for what that one has started.
+	overtaken := errors.Is(failure, conversation.ErrSessionBusy) || errors.Is(failure, protocol.ErrConditionStale)
+	returned, err := false, error(nil)
+	if !overtaken && r.queue.WaitingCount(command.SessionID) == 0 {
+		returned, err = r.returnToComposer(command)
+	}
+	switch {
+	case returned:
+	case pending.Dispatch != nil:
+		err = errors.Join(err, r.queue.RequeueDispatch(command.SessionID, command.CommandID))
+	default:
+		r.queue.ReleasePreparation(command.SessionID)
+	}
+	r.syncQueue()
+	if overtaken {
+		r.session.invalidate()
+	}
+	r.withdrawPrompt()
+	if err != nil {
+		r.fail(fmt.Errorf("keep the unsent prompt: %w", err))
+	}
+	if overtaken {
+		return
+	}
+	r.transcript().Append(presentError(r.transcript().theme, "Not sent: "+failure.Error()))
+	r.status.fail(false)
+	r.link.raiseAttention(failureAttention())
+}
+
+// returnToComposer hands a prompt back to its writer, unless the composer holds
+// something else by now.
+func (r *runs) returnToComposer(command authoring.RunDraft) (bool, error) {
+	if !r.composer.vacant() {
+		return false, nil
+	}
+	var message authoring.Message
+	if err := r.composer.commitAuthoring(func() error {
+		var err error
+		message, err = r.queue.ReturnToDraft(command.SessionID, command.CommandID)
+		return err
+	}); err != nil {
+		return false, err
+	}
+	r.composer.replaceDraft(message)
+	return true, nil
+}
+
+// withdrawPrompt takes a prompt that did not become a Run off the page.
+func (r *runs) withdrawPrompt() {
+	if r.starting() {
+		if err := r.execution.conversation.StopStarting(); err != nil {
+			r.fail(err)
+			return
+		}
+	}
+	if r.transcript().echoed {
+		r.sessions.presentRecorded()
+		r.status.Reset()
+		r.settleCurrentRunStatus()
+	}
+	r.syncAnimation()
+	// A change that came in the meantime waited for the Run.
+	if r.session.freshness == sessionStale {
+		r.sessions.refreshInvalidatedSession(refreshAfterChange)
+	}
+}
+
+// forgetStart drops a prompt whose Run has been removed since.
+func (r *runs) forgetStart(command authoring.RunDraft) error {
+	if err := r.retireQueuedCommand(command.SessionID, command.CommandID); err != nil {
+		return err
+	}
+	r.session.invalidate()
+	r.withdrawPrompt()
+	return nil
+}
+
+func (r *runs) starting() bool {
+	current := r.execution.conversation
+	return current.Phase() == conversation.Running && current.RunID() == ""
 }
 
 type streamOpeningDisposition uint8
@@ -217,8 +243,8 @@ func (r *runs) followOpening(
 }
 
 func (r *runs) showRunProgress(active conversation.Run) {
-	if r.cancelPending() || r.queuedDispatchCanceling() {
-		r.status.active(statusCanceling)
+	if r.stopping() {
+		r.status.active(statusStopping)
 		return
 	}
 	r.status.active(runActivity(active, r.transcript().liveActivity()))
@@ -230,26 +256,18 @@ func (r *runs) settleObservedRun() {
 		r.sessions.refreshInvalidatedSession(refreshSettlingRun)
 		return
 	}
-	if r.execution.conversation.Phase() != conversation.Idle || r.execution.conversation.Outcome().Kind == "" {
+	if r.execution.conversation.Phase() != conversation.Idle || r.execution.conversation.Outcome().Kind == "" || r.steering.undecided() {
 		return
 	}
 	if pending := r.execution.pendingCancel; pending != nil && pending.request.RunID == r.conversation().RunID() {
 		r.releaseCancellation(pending)
 	}
-	_, dispatching := r.queue.Dispatching(r.session.current.ID)
-	if !dispatching {
+	if _, dispatching := r.queue.Dispatching(r.session.current.ID); !dispatching {
 		r.execution.opening = nil
-	} else if r.queuedDispatchCanceling() || r.execution.pendingCancel != nil {
-		r.status.note(statusCanceling)
-	} else if r.tasks.operations.Active(pendingRunSettlementOperation) {
-		r.status.note("run complete · retrying local settlement")
-	} else {
-		r.status.note("pending prompt outcome unknown")
+		if r.drainQueue() {
+			return
+		}
 	}
-	if !dispatching && r.drainQueue() {
-		return
-	}
-	r.steering.refreshSteerPresentation()
 	r.link.raiseAttention(outcomeAttention(r.execution.conversation.Outcome()))
 }
 
@@ -273,8 +291,7 @@ func (r *runs) fail(err error) {
 		return
 	}
 	r.prompts.dismiss()
-	if r.execution.conversation.Phase() == conversation.Running &&
-		r.execution.conversation.RunID() == "" && r.execution.opening == nil {
+	if r.starting() && r.execution.opening == nil {
 		err = errors.Join(err, r.execution.conversation.StopStarting())
 	}
 	r.transcript().rejectLivePresentation()

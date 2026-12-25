@@ -117,7 +117,7 @@ waits for your next edit or cursor movement before following it again.
 | Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. Undoing a replacement restores the original selection. |
 | Inspect a large paste | Click the summary or press `Right` to expand it in place. You can also keep editing, undo the entire paste with `Ctrl+_` or send the original text directly. |
 | Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
-| Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the active Run. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
+| Steer the current Run | `Ctrl+Enter` sends the draft to the active Run, which reads it at its next step. Until then it stands above the composer. Without a Run the key sends an ordinary prompt. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Follow the active response or tool | `F9` opens live output. With no active entry it lists retained session shells. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Enter` runs the highlighted command, or completes it when it still needs an argument. The arguments a completed command accepts appear after it. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
@@ -173,8 +173,9 @@ Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.
 During a preview, `Ctrl+S` stashes the original draft. If you started with
 an empty composer, it stashes the preview instead.
-If a running task refuses a steering instruction while you browse history,
-its files return to the unsent draft. Press `Esc` to see them there.
+If a Run ends before it reads a steering instruction, the instruction becomes
+the next prompt, ahead of the queue. If you stop the Run, it returns to an
+empty composer instead, or to the history while you write something else.
 
 Search history and stashes by prompt text or any attachment name.
 The preview follows the match in long drafts. In these lists and other
@@ -198,7 +199,10 @@ A turn that fails, gets canceled or is lost also says so below its own
 messages, with what to do next. Press `Enter` on that line for the diagnostic.
 In the empty composer `Up` brings the prompt back for another try.
 When the Runtime cannot be reached, the status row says so until it is back.
-A prompt written in the meantime waits in the queue and is then sent.
+Prompts, answers and stops go on by themselves once it is. `Ctrl+C` takes a
+prompt back that has not become a Run. A prompt that is refused returns to the
+composer with the reason in the conversation. While another one is queued or
+in the composer, it stays first in the queue and `Enter` sends it again.
 While the result of an earlier action is unknown, the session cannot take
 another message. Press `Ctrl+N` twice to continue in a new session. Your draft
 and queued prompts move into its composer for review.
@@ -653,8 +657,9 @@ a file, restore it and use `Ctrl+Y` in the list to review and retry the
 original prompt. A submitted command reuses its captured files on replay.
 
 The Workbench delivers queued replies after you close the dashboard. If you quit the terminal, accepted Runs
-continue in Runtime. Reopen a session to recover its pending queue. Resolve
-pending decisions and local queued work before leaving the attached session.
+continue in Runtime. Reopen a session to recover its pending queue. An answer that never left opens again in
+its form for you to submit. Resolve pending decisions and local queued work before leaving the attached
+session.
 
 - `/timeline` lists the prompts in the current Session, newest first, with
   subagents below the Run that started them. Type to search. `Enter` opens a
@@ -678,9 +683,8 @@ pending decisions and local queued work before leaving the attached session.
   The journal retains no provider secret or uploaded bytes. Repeating an
   upload requires identical bytes and metadata. A credential update with an
   uncertain outcome must be checked before another credential can be sent.
-- `/retry-input <original-key>` redelivers saved input. `/rollback retry` recovers
-  the original rollback, including opening input returned for draft recovery.
-  Repeat the exact `/fork` or `/mcp-auth <server>` request to recover its receipt.
+- `/rollback retry` recovers the original rollback, including opening input
+  returned for draft recovery. Repeat the exact `/fork` or `/mcp-auth <server>` request to recover its receipt.
   A terminal form holds its captured arguments and command identity until a
   committed acceptance or definite refusal.
 - `/diff` reads every change, `/diff <path>` those of one file. `--base` compares

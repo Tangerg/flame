@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -46,11 +45,14 @@ func (s *streamFollower) run() {
 func (s *streamFollower) follow() {
 	var committed *conversation.SessionSnapshot
 	follow := runworkflow.Follow{Source: s.runs.runtime, SessionID: s.sessionID}
-	follow.Reconnecting = func(attempt int) {
+	follow.Reconnecting = func(int) {
 		_ = s.runs.tasks.deliver(s.ctx, func() {
-			if s.current() {
-				committed = nil
-				s.runs.status.note(fmt.Sprintf("reconnecting · attempt %d", attempt))
+			if !s.current() {
+				return
+			}
+			committed = nil
+			if !s.runs.stopping() {
+				s.runs.status.active("reconnecting")
 			}
 		})
 	}
@@ -61,6 +63,7 @@ func (s *streamFollower) follow() {
 				applyErr = context.Canceled
 				return
 			}
+			s.runs.status.reached()
 			switch {
 			case update.Snapshot != nil:
 				var previews *transcriptView

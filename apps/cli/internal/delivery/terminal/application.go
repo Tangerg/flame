@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
@@ -139,12 +138,11 @@ type appConfig struct {
 	clientVersion string
 	snapshot      conversation.SessionSnapshot
 
-	pluginHost     *extensions.Host
-	pluginIssues   []error
-	attachments    *attachment.Resolver
-	initialDraft   workbench.Draft
-	recoveredSteer runworkflow.SteerResult
-	settings       settings.Config
+	pluginHost   *extensions.Host
+	pluginIssues []error
+	attachments  *attachment.Resolver
+	initialDraft workbench.Draft
+	settings     settings.Config
 
 	options        authoring.RunOptions
 	keyBindings    keyBindings
@@ -237,9 +235,10 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompts, a.queueEditor, a.composer
 	a.buildSessionPicker(appearance.theme, cfg.replayPolicy)
 	a.steering = &steerDesk{
-		runtime: a.runtime, workbench: a.workbench, replayPolicy: cfg.replayPolicy,
-		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks,
-		notify: a.message, report: a.reportWorkbenchIssue, drainQueue: a.runs.drainQueue,
+		runtime: a.runtime, workbench: a.workbench, queue: a.queue, replayPolicy: cfg.replayPolicy,
+		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks, view: a.queueView,
+		options: func() authoring.RunOptions { return a.options },
+		notify:  a.message, report: a.reportWorkbenchIssue,
 	}
 	a.runs.steering = a.steering
 	*a.lifecycle = sessionLifecycle{
@@ -252,9 +251,6 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.sessions = a.lifecycle
 	a.buildScreens(cfg)
 	a.registerCommands()
-	if result := cfg.recoveredSteer; result.Outcome() == mutation.Confirmed {
-		a.steering.receipts.confirm(result)
-	}
 	a.lifecycle.restore(cfg.snapshot)
 	a.runs.restoreSessionOutbox()
 	_ = a.composer.persistDraft()
@@ -469,7 +465,7 @@ func (a *app) submit() {
 		return
 	}
 	if !message.HasInput() {
-		a.sendNextQueuedIfBusy()
+		a.sendNextQueued()
 		return
 	}
 	if name, arg, command := parseSlashCommand(message.Text); command {
@@ -521,8 +517,8 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 	}
 }
 
-func (a *app) sendNextQueuedIfBusy() {
-	if !a.runs.conversation().Busy() || a.prompts.parked() {
+func (a *app) sendNextQueued() {
+	if a.prompts.parked() {
 		return
 	}
 	id, ok := a.queue.Snapshot(a.lifecycle.state.current.ID).Next()

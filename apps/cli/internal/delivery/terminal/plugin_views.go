@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -47,9 +48,9 @@ type openPluginView struct {
 
 func (p *pluginScreens) loadPluginViews() {
 	p.tasks.application(pluginViewsOperation,
-		func(ctx context.Context) (pluginview.ViewCatalog, error) {
+		retry.UntilReached(func(ctx context.Context) (pluginview.ViewCatalog, error) {
 			return pluginview.ReadViews(ctx, p.service)
-		},
+		}),
 		func(result pluginview.ViewCatalog, err error) {
 			if err != nil {
 				p.message(err.Error())

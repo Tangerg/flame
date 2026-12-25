@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -74,7 +75,7 @@ func chosenMark(theme kit.Theme, chosen bool) text.Line {
 }
 
 func (a *app) refreshModels() {
-	a.tasks.application(modelCatalogOperation, a.runtime.ListModels, func(models []protocol.ModelInfo, err error) {
+	a.tasks.application(modelCatalogOperation, retry.UntilReached(a.runtime.ListModels), func(models []protocol.ModelInfo, err error) {
 		if err == nil || len(models) > 0 {
 			a.models = models
 		}

@@ -73,6 +73,30 @@ func (q *Queue) enqueue(command authoring.RunDraft, draft draftDisposition) (aut
 	return pending.entry(), nil
 }
 
+// EnqueueUnread puts a message that the agent did not read in front of the
+// prompts that wait, together with the end of the steer that carried it.
+func (q *Queue) EnqueueUnread(sessionID string, steer authoring.CommandID, message authoring.Message, options authoring.RunOptions) error {
+	q.store.mu.Lock()
+	defer q.store.mu.Unlock()
+	update := q.store.sessionUpdate(sessionID)
+	if update.steer != nil && update.steer.CommandID() == steer {
+		update.steer = nil
+	}
+	id := mutation.NewCommandID()
+	unread := PendingRun{
+		EntryID: authoring.QueueEntryID(id),
+		Command: authoring.RunDraft{
+			RunStartParameters: authoring.RunStartParameters{CommandID: id, SessionID: sessionID, Options: options},
+			Message:            message.Clone(),
+		},
+	}
+	update.runs = slices.Insert(slices.Clone(update.runs), firstWaitingPrompt(update.runs), unread)
+	if err := validatePendingRunSequence(sessionID, update.runs); err != nil {
+		return err
+	}
+	return q.store.commitSessions([]sessionUpdate{update})
+}
+
 // An unconfirmed first prompt may have no Session in the Runtime catalog yet.
 func (q *Queue) PendingOpenings() []PendingRun {
 	q.store.mu.Lock()

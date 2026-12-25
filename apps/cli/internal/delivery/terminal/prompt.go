@@ -116,8 +116,7 @@ func (p *promptView) showEditor(draft promptDraft) {
 	}, scene.GroupItems{Group: p.rows, Items: items}); err != nil {
 		panic(err)
 	}
-	// Edit targets expire on detach. A rejected steer may also have restored
-	// files to the suspended editor while history was visible.
+	// Edit targets expire on detach.
 	p.paste = nil
 	p.hiddenSuggestion = base.EditTarget{}
 	unchanged := draft.revision == c.Controller().Revision()
@@ -242,7 +241,6 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = pendingKeySequenceHint(p.keys, p.pending.Keys())
 		box.Theme.Border = quietFrame(p.theme).Accent
 	}
-	queued := len(p.queue.snapshot.Waiting())
 	showSearch := false
 	switch {
 	case box.Title != "":
@@ -256,8 +254,8 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	case p.composer.recall != nil:
 		offset, total := p.composer.recall.Position()
 		box.Title = fmt.Sprintf("History %d/%d", total-offset+1, total)
-	case queued > 0 && p.queueHidden():
-		box.Title = fmt.Sprintf("%d queued", queued)
+	case p.queue.heading() != "" && p.queueHidden():
+		box.Title = p.queue.heading()
 	case p.composer.popup.Pending():
 		box.Title = "Finding files"
 	}
@@ -823,7 +821,7 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		action(sendPrompt, "queue")
 	case !empty:
 		action(sendPrompt, "send")
-	case actions.deferred && actions.active && !parked:
+	case !parked && !actions.preparing && (actions.active || !actions.deferred):
 		if _, ok := p.queue.snapshot.Next(); ok {
 			action(sendPrompt, "send next")
 		}

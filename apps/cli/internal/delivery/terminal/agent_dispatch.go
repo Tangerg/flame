@@ -153,9 +153,6 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 	delivery := b.deliveries[id]
 	// Runtime owns the ongoing Run even when the dashboard has closed.
 	b.tasks.application(delivery.slot, func(ctx context.Context) (runworkflow.Opening, error) {
-		if !b.replayPolicy.Replayable(pending.Dispatch.Replay) {
-			return runworkflow.RecoverPendingStart(ctx, b.runtime, pending, b.replayPolicy)
-		}
 		return runworkflow.OpenPendingStart(ctx, b.runtime, b.workbench, pending, b.replayPolicy)
 	}, func(opened runworkflow.Opening, err error) {
 		queue := b.workbench.Queue()
@@ -225,13 +222,10 @@ func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 	b := a.sessions
 	request := conversation.CancelRun{SessionKey: session.Key(), RunID: runID, Reason: reason}
 	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (protocol.Cancellation, error) {
-		return a.runs.submitCancellation(ctx, pendingCancellation{request: request})
+		return a.runs.stopRun(ctx, pendingCancellation{request: request})
 	}, func(receipt protocol.Cancellation, err error) {
-		status, _, err := cancellationStatus(receipt, err)
-		if err != nil {
-			b.catalogNotice("could not stop run · " + err.Error())
-		} else {
-			b.catalogNotice(status)
+		if _, err := canceledRunEnded(receipt, err); err != nil {
+			b.catalogNotice("could not stop the run: " + err.Error())
 		}
 		b.refreshOpenCatalog()
 	}) {

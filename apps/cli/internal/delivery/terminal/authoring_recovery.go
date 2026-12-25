@@ -3,52 +3,18 @@ package terminal
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strings"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
-func pendingInputIssue(key authoring.CommandID, err error) error {
-	return fmt.Errorf("unconfirmed · /retry-input %s · %w", key, err)
-}
-
-// Explicit retry keeps the user's original command, target and reviewed answers.
-func (a *app) retryInput(key string) error {
-	key = strings.TrimSpace(key)
-	id := a.runs.session.current.ID
-	if pending, ok := a.workbench.PendingSteer(id); ok && string(pending.CommandID()) == key {
-		if a.steering.deliverPending(pending) {
-			return nil
-		}
-		return steerRunOperation.busy()
-	}
-	if pending, ok := a.workbench.PendingResume(id); ok && string(pending.CommandID) == key {
-		if a.operations.Active(resumeRecoveryOperation) {
-			return resumeRecoveryOperation.busy()
-		}
-		review := answeredReview(pending.Decisions)
-		a.prompts.adopt(review)
-		a.runs.deliverInterruptResume(review, pending)
-		return nil
-	}
-	if pending, ok := a.queue.Head(id); ok && pending.Dispatch != nil && string(pending.Command.CommandID) == key && pending.Cancellation() == nil {
-		if a.operations.Active(pendingRunRecoveryOperation) {
-			return pendingRunRecoveryOperation.busy()
-		}
-		if a.runs.startQueuedRun(pending, "retrying original input") {
-			return nil
-		}
-		return errors.New("original input could not start")
-	}
-	return errors.New("no pending input with that command ID in this session")
-}
-
+// restoreSessionOutbox settles what an earlier visit sent without an answer.
+// The queue goes on after that.
 func (r *runs) restoreSessionOutbox() {
+	r.steering.deliverSaved()
 	r.restorePendingResume()
 	r.restorePendingRuns()
 }
@@ -56,74 +22,55 @@ func (r *runs) restoreSessionOutbox() {
 func (r *runs) restorePendingRuns() {
 	r.syncQueue()
 	head, found := r.queue.Head(r.session.current.ID)
-	if !found {
-		return
-	}
-	if head.Dispatch == nil {
-		if !r.execution.conversation.Busy() {
-			r.drainQueue()
-		}
-		return
-	}
-	if !r.replayPolicy.SameStore(head.Dispatch.Replay) {
-		r.fail(errors.New("recover pending run: command belongs to another runtime"))
-		return
-	}
-	if head.Cancellation() != nil {
+	switch {
+	case !found:
+	case head.Dispatch == nil:
+		r.drainQueue()
+	case head.Cancellation() != nil:
 		r.reconcileCanceledStart(head)
-		return
+	default:
+		r.reconcilePendingRun(head)
 	}
-	r.reconcilePendingRun(head)
 }
 
+func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
+	command := pending.Command
+	r.withdrawStart(pending, func(_ runworkflow.Opening, err error) {
+		switch {
+		case err == nil, errors.Is(err, conversation.ErrOpeningRetired):
+			err = r.retireQueuedCommand(command.SessionID, command.CommandID)
+		case !mutation.OutcomeUnknown(err):
+			// Nobody has seen it refused, so it is sent once more.
+			err = r.queue.RequeueDispatch(command.SessionID, command.CommandID)
+		}
+		if err != nil {
+			r.fail(err)
+			return
+		}
+		r.syncQueue()
+		r.drainQueue()
+	})
+}
+
+// Saved answers never go out by themselves, because the requests may have been
+// waiting for long.
 func (r *runs) restorePendingResume() {
 	pending, ok := r.workbench.PendingResume(r.session.current.ID)
 	if !ok {
 		return
 	}
-	if !r.replayPolicy.SameStore(pending.Replay) {
-		r.fail(errors.New("recover interrupt decisions: command belongs to another runtime"))
-		return
-	}
-	r.reconcilePendingResume(pending)
-}
-
-func (r *runs) reconcilePendingResume(pending workbench.PendingResume) {
-	r.tasks.session(resumeRecoveryOperation, func(ctx context.Context) (runworkflow.Opening, error) {
-		return runworkflow.RecoverPendingResume(ctx, r.runtime, pending, r.replayPolicy)
-	}, func(_ runworkflow.Opening, err error) {
+	r.tasks.session(resumeRecoveryOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Opening, error) {
+		return runworkflow.WithdrawResume(ctx, r.runtime, pending, r.replayPolicy)
+	}), func(_ runworkflow.Opening, err error) {
+		r.settleAcknowledgedResume(pending.CommandID)
 		if err == nil || errors.Is(err, conversation.ErrOpeningRetired) {
-			r.settleAcknowledgedResume(pending.CommandID)
 			return
 		}
-		if mutation.OutcomeUnknown(err) {
-			r.report(workbenchResumeOutbox, pendingInputIssue(pending.CommandID, err))
-			return
-		}
-		err = errors.Join(err, r.workbench.RetirePendingResume(r.session.current.ID, pending.CommandID))
-		r.link.message("reconcile earlier interrupt delivery: " + err.Error())
-	})
-}
-
-func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
-	command := pending.Command
-	r.tasks.session(pendingRunRecoveryOperation, func(ctx context.Context) (runworkflow.Opening, error) {
-		return runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
-	}, func(_ runworkflow.Opening, err error) {
-		if r.link.terminalClosed() || r.session.current.ID != command.SessionID {
-			return
-		}
-		switch {
-		case err == nil || errors.Is(err, conversation.ErrOpeningRetired):
-			err = r.retireQueuedCommand(command.SessionID, command.CommandID)
-		case mutation.OutcomeUnknown(err):
-			r.report(workbenchRunOutbox, pendingInputIssue(command.CommandID, err))
-			return
-		default:
-			err = fmt.Errorf("reconcile pending run: %w", err)
-		}
-		if err != nil {
-			r.link.message(err.Error())
+		current := r.execution.conversation
+		if current.ValidateInterruptReview(pending.RunID, pending.Decisions.Interrupts()) == nil {
+			r.reopenReview(answeredReview(pending.Decisions), "Not sent yet")
+		} else if current.Phase() == conversation.Waiting && r.prompts.review == nil {
+			r.openInterrupts(current.Interrupts())
 		}
 	})
 }

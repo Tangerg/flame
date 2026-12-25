@@ -31,6 +31,9 @@ type toolRow struct {
 	log        *shellLog
 	// awaiting names what the user must give before the tool can go on.
 	awaiting string
+	// answered reports that the user has given it. What comes of that is for
+	// the Runtime to say.
+	answered bool
 	label    string
 	sections []toolSection
 	body     kit.Stack
@@ -342,7 +345,9 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 	switch row.call.Status {
 	case conversation.ToolRunning:
 		status, statusStyle = "running", t.theme.Info
-		if row.awaiting != "" {
+		if row.answered {
+			status, statusStyle = "answered", t.theme.Muted
+		} else if row.awaiting != "" {
 			status, statusStyle = "awaiting "+row.awaiting, t.theme.Warning
 		}
 	case conversation.ToolOK:
@@ -413,7 +418,7 @@ func (t *toolBlock) groupHeader() toolHeader {
 		}
 		switch t.rows[i].call.Status {
 		case conversation.ToolRunning:
-			if t.rows[i].awaiting != "" {
+			if t.rows[i].awaiting != "" && !t.rows[i].answered {
 				waiting++
 			} else {
 				running++

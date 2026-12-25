@@ -8,6 +8,7 @@ import (
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -20,96 +21,86 @@ const (
 )
 
 func (r *runs) cancel() {
-	if r.tasks.operations.Active(inputPreparationOperation) {
-		r.tasks.operations.Cancel(inputPreparationOperation)
-		r.queue.ReleasePreparation(r.session.current.ID)
-		r.syncQueue()
-		r.link.message("input preparation canceled; the prompt remains editable")
+	id := r.session.current.ID
+	steering := r.preparingSteer()
+	if r.tasks.operations.Cancel(inputPreparationOperation) {
+		if head, found := r.queue.Head(id); found && !steering {
+			r.takeBack(head.Command)
+		}
 		return
 	}
-	if r.execution.pendingCancel != nil {
-		r.status.doing = "retrying cancellation"
-		r.startCancellation(*r.execution.pendingCancel)
-		return
-	}
-	if !r.execution.conversation.Busy() {
+	if r.stopping() || !r.execution.conversation.Busy() {
 		return
 	}
 	if runID := r.execution.cancelTarget(); runID != "" {
 		r.prompts.suspend()
-		r.status.doing = statusCanceling
 		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(), RunID: runID, Reason: "canceled by the terminal user"})
 		return
 	}
-	pending, staged, err := r.stageOpeningCancellation()
+	pending, err := r.stageOpeningCancellation()
 	if err != nil {
-		r.link.message("could not preserve cancellation of unconfirmed run: " + err.Error())
-		return
-	}
-	if !staged {
+		r.link.message("could not stop: " + err.Error())
 		return
 	}
 	r.dropStream()
-	if err := r.execution.conversation.StopStarting(); err != nil {
-		r.fail(err)
-		return
-	}
-	r.status.note("stop requested · reconciling runtime delivery")
+	r.status.active(statusStopping)
 	r.syncAnimation()
 	r.reconcileCanceledStart(pending)
 }
 
-func (r *runs) stageOpeningCancellation() (workbench.PendingRun, bool, error) {
-	sessionID := r.session.current.ID
-	head, found := r.queue.Head(sessionID)
-	if !found || head.Dispatch == nil {
-		return workbench.PendingRun{}, false, nil
-	}
-	if head.Cancellation() != nil {
-		return head, true, nil
+func (r *runs) stageOpeningCancellation() (workbench.PendingRun, error) {
+	head, found := r.queue.Head(r.session.current.ID)
+	if !found {
+		return workbench.PendingRun{}, errors.New("the prompt being sent is gone")
 	}
 	replay, err := r.replayPolicy.NewGuard()
 	if err != nil {
-		return workbench.PendingRun{}, false, err
+		return workbench.PendingRun{}, err
 	}
-	pending, err := r.queue.StageCancellation(sessionID, head.Command.CommandID, replay)
-	return pending, err == nil, err
+	return r.queue.StageCancellation(r.session.current.ID, head.Command.CommandID, replay)
+}
+
+// withdrawStart finds out what became of a prompt that was sent without an
+// answer, and keeps it from starting later.
+func (r *runs) withdrawStart(pending workbench.PendingRun, settle func(runworkflow.Opening, error)) {
+	r.tasks.session(pendingRunRecoveryOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Opening, error) {
+		return runworkflow.WithdrawStart(ctx, r.runtime, pending, r.replayPolicy)
+	}), settle)
 }
 
 func (r *runs) reconcileCanceledStart(pending workbench.PendingRun) {
-	r.tasks.session(pendingRunRecoveryOperation, func(ctx context.Context) (runworkflow.Opening, error) {
-		return runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
-	}, func(opened runworkflow.Opening, err error) {
-		if r.link.terminalClosed() || r.session.current.ID != pending.Command.SessionID {
+	r.withdrawStart(pending, func(opened runworkflow.Opening, err error) {
+		switch {
+		case err == nil:
+			r.startCancellation(r.openingCancellation(pending, opened.RootRunID))
+			return
+		case errors.Is(err, conversation.ErrOpeningRetired):
+			err = r.forgetStart(pending.Command)
+		case !mutation.OutcomeUnknown(err):
+			r.takeBack(pending.Command)
 			return
 		}
-		if errors.Is(err, conversation.ErrOpeningRetired) {
-			if err := r.retireCanceledStart(pending); err != nil {
-				r.fail(err)
-			}
-			return
-		}
-		if err != nil {
-			if mutation.OutcomeUnknown(err) {
-				r.fail(fmt.Errorf("reconcile canceled start: %w", err))
-				return
-			}
-			if retireErr := r.retireCanceledStart(pending); retireErr != nil {
-				r.fail(errors.Join(err, retireErr))
-			}
-			return
-		}
-		r.startCancellation(r.openingCancellation(pending, opened.RootRunID))
+		r.fail(err)
 	})
 }
 
-func (r *runs) retireCanceledStart(pending workbench.PendingRun) error {
-	if err := r.retireQueuedCommand(pending.Command.SessionID, pending.Command.CommandID); err != nil {
-		return fmt.Errorf("retire canceled start: %w", err)
+// takeBack returns a prompt that was stopped before it became a Run. The
+// history keeps it when the composer is in use.
+func (r *runs) takeBack(command authoring.RunDraft) {
+	returned, err := r.returnToComposer(command)
+	if err == nil && !returned {
+		err = r.retireQueuedCommand(command.SessionID, command.CommandID)
 	}
-	r.status.note("prompt withdrawn")
+	if err != nil {
+		r.queue.ReleasePreparation(command.SessionID)
+	}
+	r.syncQueue()
+	r.withdrawPrompt()
+	if err != nil {
+		r.fail(fmt.Errorf("take back the prompt: %w", err))
+		return
+	}
 	r.drainQueue()
-	return nil
 }
 
 type pendingCancellation struct {
@@ -132,16 +123,44 @@ func (r *runs) cancelRuntime(target conversation.CancelRun) {
 
 func (r *runs) startCancellation(pending pendingCancellation) {
 	r.execution.pendingCancel = &pending
+	r.status.active(statusStopping)
 	r.tasks.application(cancelRunOperation, func(ctx context.Context) (protocol.Cancellation, error) {
-		return r.submitCancellation(ctx, pending)
+		return r.stopRun(ctx, pending)
 	}, func(receipt protocol.Cancellation, err error) {
 		r.handleRuntimeCancellation(&pending, receipt, err)
 	})
 }
 
+// stopRun asks until the Runtime answers for the Run as it is then. One that
+// moved on meanwhile refuses the request, and the user still wants it stopped.
+func (r *runs) stopRun(ctx context.Context, pending pendingCancellation) (protocol.Cancellation, error) {
+	for refusals := 1; ; refusals++ {
+		receipt, err := retry.UntilReached(func(ctx context.Context) (protocol.Cancellation, error) {
+			return r.submitCancellation(ctx, pending)
+		})(ctx)
+		if !errors.Is(err, protocol.ErrConditionStale) {
+			return receipt, err
+		}
+		// The refusal stays with the key of a saved request.
+		pending.original = nil
+		if err := runtimeRecoveryBackoff.Wait(ctx, refusals); err != nil {
+			return protocol.Cancellation{}, err
+		}
+	}
+}
+
 func (r *runs) submitCancellation(ctx context.Context, pending pendingCancellation) (protocol.Cancellation, error) {
-	ctx, cancel := context.WithTimeout(ctx, runtimeControlTimeout)
+	attempt, cancel := context.WithTimeout(ctx, runtimeControlTimeout)
 	defer cancel()
+	receipt, err := r.sendCancellation(attempt, pending)
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		// Silence decides nothing about the Run.
+		err = fmt.Errorf("%w: no answer within %s", conversation.ErrDisconnected, runtimeControlTimeout)
+	}
+	return receipt, err
+}
+
+func (r *runs) sendCancellation(ctx context.Context, pending pendingCancellation) (protocol.Cancellation, error) {
 	original := pending.original
 	if original == nil {
 		return r.runtime.CancelRun(ctx, pending.request)
@@ -156,22 +175,21 @@ func (r *runs) submitCancellation(ctx context.Context, pending pendingCancellati
 	return r.runtime.CancelOpeningRun(ctx, pending.request, original.CommandID, mode)
 }
 
-func cancellationStatus(receipt protocol.Cancellation, err error) (string, bool, error) {
+// canceledRunEnded tells whether the Run is over, whichever way it ended.
+func canceledRunEnded(receipt protocol.Cancellation, err error) (bool, error) {
 	switch {
-	case errors.Is(err, conversation.ErrRunFinished):
-		return "run already finished", true, nil
+	case errors.Is(err, conversation.ErrRunFinished), errors.Is(err, protocol.ErrRunNotCancellable):
+		return true, nil
 	case errors.Is(err, protocol.ErrRunStopping):
-		return "already stopping", false, nil
+		return false, nil
 	case err != nil:
-		return "", false, err
+		return false, err
 	case receipt.Outcome != nil:
-		return outcomeActivity(conversation.Outcome(*receipt.Outcome)), true, nil
-	case receipt.State == protocol.CancellationRequested:
-		return "stop requested", false, nil
-	case receipt.State == protocol.CancellationAlreadyStopping:
-		return "already stopping", false, nil
+		return true, nil
+	case receipt.State == protocol.CancellationRequested, receipt.State == protocol.CancellationAlreadyStopping:
+		return false, nil
 	default:
-		return "", false, conversation.ErrIncompatibleRuntime
+		return false, conversation.ErrIncompatibleRuntime
 	}
 }
 
@@ -180,44 +198,32 @@ func (r *runs) handleRuntimeCancellation(
 	receipt protocol.Cancellation,
 	err error,
 ) {
-	if r.link.terminalClosed() || r.execution.pendingCancel != pending {
+	if r.link.terminalClosed() || r.execution.pendingCancel != pending || !r.releaseCancellation(pending) {
 		return
 	}
-	status, ended, err := cancellationStatus(receipt, err)
-	if err != nil {
-		r.link.message("could not cancel run: " + err.Error())
-		if !r.following() && pending.request.SessionKey == r.session.current.Key() {
-			r.sessions.refreshInvalidatedSession(refreshSettlingRun)
-		}
-		return
-	}
-	if !r.releaseCancellation(pending) {
-		return
-	}
+	ended, err := canceledRunEnded(receipt, err)
 	current := r.conversation()
-	if active, ok := current.CurrentRun(); ok {
-		if active.ID != pending.request.RunID {
-			return
-		}
-		if active.Status == protocol.RunStatusFinished {
-			// The ordered watch settled the Run before the command replied.
-			r.drainQueue()
-			return
-		}
+	active, observed := current.CurrentRun()
+	if observed && active.ID != pending.request.RunID {
+		return
+	}
+	if observed && active.Status == protocol.RunStatusFinished {
+		// The ordered watch settled the Run before the command replied.
+		r.drainQueue()
+		return
 	}
 	r.execution.opening = nil
-	// Acknowledgement retires the local command. Only the Runtime's outcome
-	// ends observation, including when completion won the cancellation race.
-	if ended {
-		r.dropStream()
-		r.status.note(status)
-	} else {
-		r.status.active(status)
-		if current.RunID() == "" {
-			// An opening without its first observation needs a fresh snapshot
-			// to attach to the stopping Run or discover its final outcome.
-			r.dropStream()
+	if err != nil {
+		r.link.message("could not stop the run: " + err.Error())
+		if observed {
+			r.showRunProgress(active)
 		}
+	}
+	// Only the Runtime's outcome ends observation, including when completion won
+	// the cancellation race. An opening without its first observation needs a
+	// fresh snapshot to attach to the stopping Run or discover its final outcome.
+	if ended || !observed {
+		r.dropStream()
 	}
 	r.syncAnimation()
 	if !r.following() {
@@ -261,28 +267,24 @@ func (r *runs) retireCanceledRuntimeOwnership(runID string, openingCommandID aut
 	return err
 }
 
+// Closing the terminal leaves one attempt to stop what the user has stopped.
 func (r *runs) cancelRuntimeNow(ownerCtx context.Context, pending pendingCancellation) error {
 	receipt, err := r.submitCancellation(context.WithoutCancel(ownerCtx), pending)
-	_, _, err = cancellationStatus(receipt, err)
+	_, err = canceledRunEnded(receipt, err)
 	return err
 }
 
 func (r *runs) cancelOpeningRunNow(ownerCtx context.Context, pending workbench.PendingRun) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ownerCtx), runtimeControlTimeout)
 	defer cancel()
-	opened, err := runworkflow.RecoverPendingStart(ctx, r.runtime, pending, r.replayPolicy)
-	if errors.Is(err, conversation.ErrOpeningRetired) {
-		return r.retireCanceledStart(pending)
-	}
-	if err != nil {
-		if !mutation.OutcomeUnknown(err) {
-			return r.retireCanceledStart(pending)
+	opened, err := runworkflow.WithdrawStart(ctx, r.runtime, pending, r.replayPolicy)
+	switch {
+	case err == nil:
+		if err := r.cancelRuntimeNow(ctx, r.openingCancellation(pending, opened.RootRunID)); err != nil {
+			return err
 		}
-		return fmt.Errorf("reconcile run start during terminal close: %w", err)
+	case mutation.OutcomeUnknown(err):
+		return err
 	}
-	cancelErr := r.cancelRuntimeNow(ctx, r.openingCancellation(pending, opened.RootRunID))
-	if cancelErr != nil {
-		return fmt.Errorf("cancel run opened during terminal close: %w", cancelErr)
-	}
-	return r.retireCanceledStart(pending)
+	return r.retireQueuedCommand(pending.Command.SessionID, pending.Command.CommandID)
 }

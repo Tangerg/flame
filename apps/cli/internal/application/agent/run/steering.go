@@ -2,7 +2,6 @@ package run
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
@@ -12,7 +11,7 @@ import (
 )
 
 type steerRuntime interface {
-	commandReader
+	commandLedger
 	SteerRun(context.Context, authoring.SteerRun) (protocol.Delivery, error)
 }
 
@@ -43,50 +42,11 @@ func StageSteer(
 	return staged, nil
 }
 
-type steerSettlement uint8
-
-const (
-	steerUnknown steerSettlement = iota
-	steerRefused
-	steerAccepted
-	steerRetired
-)
-
-type SteerResult struct {
-	Pending    workbench.PendingSteer
-	settlement steerSettlement
-	userItemID string
-}
-
-func (r SteerResult) Outcome() mutation.Outcome {
-	switch r.settlement {
-	case steerRefused:
-		return mutation.Rejected
-	case steerAccepted, steerRetired:
-		return mutation.Confirmed
-	default:
-		return mutation.Unknown
-	}
-}
-
-func (r SteerResult) UserItemID() string { return r.userItemID }
-
-func (r SteerResult) Retired() bool { return r.settlement == steerRetired }
-
-func (r SteerResult) withAcceptance(receipt admission) (SteerResult, error) {
-	target := r.Pending.Target()
-	if receipt.sessionID != r.Pending.SessionID() || receipt.rootID != target.RunID {
-		return r, fmt.Errorf("%w: steer acceptance does not match the submitted session and root run", authoring.ErrCommandOutcomeUnknown)
-	}
-	if err := protocol.ValidateItemID(receipt.itemID); err != nil {
-		return r, fmt.Errorf("%w: steer acceptance: %w", authoring.ErrCommandOutcomeUnknown, err)
-	}
-	r.settlement = steerAccepted
-	if receipt.retired {
-		r.settlement = steerRetired
-	}
-	r.userItemID = receipt.itemID
-	return r, nil
+// AcceptedSteer names the message that the Run is going to read.
+type AcceptedSteer struct {
+	UserItemID string
+	// Retired reports that the Run has been removed since.
+	Retired bool
 }
 
 func DeliverSteer(
@@ -95,51 +55,27 @@ func DeliverSteer(
 	store *workbench.Store,
 	pending workbench.PendingSteer,
 	policy mutation.ReplayPolicy,
-) (SteerResult, error) {
-	result := SteerResult{Pending: pending}
+) (AcceptedSteer, error) {
 	if store == nil {
-		return result, workbench.ErrUnavailable
+		return AcceptedSteer{}, workbench.ErrUnavailable
 	}
-	if runtime == nil {
-		return result, errors.New("steer runtime is unavailable")
-	}
-	guard := pending.Replay()
-	receipt, err := admit(ctx, runtime, "runs.steer", pending.CommandID(), guard, policy, func(ctx context.Context) (admission, error) {
-		command, err := store.ReplaySteer(pending.SessionID(), pending.CommandID())
+	intent := command{method: "runs.steer", key: pending.CommandID(), guard: pending.Replay()}
+	receipt, err := intent.deliver(ctx, runtime, policy, func(ctx context.Context) (admission, error) {
+		request, err := store.ReplaySteer(pending.SessionID(), pending.CommandID())
 		if err != nil {
 			return admission{}, err
 		}
-		delivery, err := runtime.SteerRun(ctx, command)
-		return admission{sessionID: command.SessionID, rootID: delivery.RootRunID, itemID: delivery.UserItemID}, err
+		delivery, err := runtime.SteerRun(ctx, request)
+		return admission{sessionID: request.SessionID, rootID: delivery.RootRunID, itemID: delivery.UserItemID}, err
 	})
 	if err != nil {
-		if !mutation.OutcomeUnknown(err) {
-			result.settlement = steerRefused
-		}
-		return result, err
+		return AcceptedSteer{}, err
 	}
-	return result.withAcceptance(receipt)
-}
-
-func RecoverSteer(
-	ctx context.Context,
-	runtime steerRuntime,
-	store *workbench.Store,
-	sessionID string,
-	policy mutation.ReplayPolicy,
-) (SteerResult, error) {
-	pending, exists := store.PendingSteer(sessionID)
-	if !exists {
-		return SteerResult{}, nil
+	if receipt.sessionID != pending.SessionID() || receipt.rootID != pending.Target().RunID {
+		return AcceptedSteer{}, fmt.Errorf("%w: steer acceptance does not match the submitted session and root run", authoring.ErrCommandOutcomeUnknown)
 	}
-	result := SteerResult{Pending: pending}
-	receipt, err := readAdmission(ctx, runtime, "runs.steer", pending.CommandID(), pending.Replay(), policy)
-	if err != nil {
-		return result, err
+	if err := protocol.ValidateItemID(receipt.itemID); err != nil {
+		return AcceptedSteer{}, fmt.Errorf("%w: steer acceptance: %w", authoring.ErrCommandOutcomeUnknown, err)
 	}
-	result, err = result.withAcceptance(receipt)
-	if err != nil {
-		return SteerResult{}, err
-	}
-	return result, store.AcknowledgePendingSteer(sessionID, pending.CommandID())
+	return AcceptedSteer{UserItemID: receipt.itemID, Retired: receipt.retired}, nil
 }

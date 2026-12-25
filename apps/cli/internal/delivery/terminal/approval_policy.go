@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -108,7 +109,7 @@ func (p *approvalScreens) changeSession() {
 func (p *approvalScreens) refresh() {
 	sessionID := p.session.current.ID
 	p.tasks.application(approvalModeReadOperation,
-		func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, p.service, sessionID) },
+		retry.UntilReached(func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, p.service, sessionID) }),
 		func(result approvalModes, err error) {
 			previous := p.current
 			p.current = result

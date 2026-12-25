@@ -34,6 +34,8 @@ var errQueuedPromptDispatching = errors.New("queued prompt is already being sent
 type queueView struct {
 	theme    kit.Theme
 	snapshot authoring.QueueSnapshot
+	// steering holds what the current Run has not read yet.
+	steering []authoring.Message
 }
 
 func newQueueView(theme kit.Theme) *queueView {
@@ -44,15 +46,42 @@ func (q *queueView) Set(snapshot authoring.QueueSnapshot) {
 	q.snapshot = snapshot
 }
 
+func (q *queueView) SetSteering(messages []authoring.Message) { q.steering = messages }
+
 func (q *queueView) HeightForWidth(width int) int {
-	waiting := len(q.snapshot.Waiting())
-	switch {
-	case width < queueMinWidth || waiting == 0:
+	if width < queueMinWidth {
 		return 0
-	case waiting == 1:
-		return 1
 	}
-	return min(waiting+1, queueMaxRows)
+	return q.steeringRows() + q.waitingRows()
+}
+
+func (q *queueView) steeringRows() int { return min(len(q.steering), 1) }
+
+func (q *queueView) waitingRows() int {
+	waiting := len(q.snapshot.Waiting())
+	if waiting > 1 {
+		return min(waiting+1, queueMaxRows)
+	}
+	return waiting
+}
+
+// heading counts what waits above the composer.
+func (q *queueView) heading() string {
+	var parts []string
+	if len(q.steering) > 0 {
+		parts = append(parts, q.steeringLabel())
+	}
+	if waiting := len(q.snapshot.Waiting()); waiting > 0 {
+		parts = append(parts, fmt.Sprintf("%d queued", waiting))
+	}
+	return strings.Join(parts, format.Separator)
+}
+
+func (q *queueView) steeringLabel() string {
+	if len(q.steering) > 1 {
+		return fmt.Sprintf("%d steering", len(q.steering))
+	}
+	return "steering"
 }
 
 type queueRow struct {
@@ -93,9 +122,10 @@ func (a *app) queuePanel() scene.Element {
 			if !a.lifecycle.state.context.current(target.session) {
 				return event.Result(true)
 			}
-			if target.entry != "" {
+			switch {
+			case target.entry != "":
 				a.queueEditor.editWaiting(target.entry)
-			} else {
+			case len(a.queueView.snapshot.Waiting()) > 0:
 				a.queueEditor.ShowQueue()
 			}
 			return event.Result(true)
@@ -103,44 +133,61 @@ func (a *app) queuePanel() scene.Element {
 	})
 }
 
-// draw lists the prompts in the order they will be sent. A single row names
-// the next one.
+// draw lists what the agent reads next, in that order. A single row names the
+// first of it.
 func (q *queueView) draw(view grid.View, manage keyHint) []queueRow {
-	width, height := view.Size()
+	full, height := view.Size()
 	waiting := q.snapshot.Waiting()
-	if width < queueMinWidth || height <= 0 || len(waiting) == 0 {
+	if full < queueMinWidth || height <= 0 {
 		return nil
 	}
-	if manage.key != "" {
+	top := min(q.steeringRows(), height-1)
+	width := full
+	if len(waiting) > 0 && manage.key != "" {
 		hint := manage.line(q.theme)
-		hint.Draw(view, width-hint.Width(), 0)
+		hint.Draw(view, width-hint.Width(), top)
 		width -= hint.Width() + controlGap
 	}
-	x := text.Of(fmt.Sprintf("%d queued", len(waiting)), q.theme.Strong).Draw(view, 0, 0)
+	count := text.Of(fmt.Sprintf("%d queued", len(waiting)), q.theme.Strong)
+	if len(q.steering) > 0 {
+		room := full
+		if top == 0 && len(waiting) > 0 {
+			count.Draw(view, width-count.Width(), 0)
+			room = width - count.Width() - controlGap
+		}
+		x := text.Of(q.steeringLabel(), q.theme.Strong).Draw(view, 0, 0) + 2
+		messageLine(q.theme, q.steering[len(q.steering)-1], room-x).Draw(view, x, 0)
+	}
+	if len(waiting) == 0 || top < q.steeringRows() {
+		return nil
+	}
+	x := count.Draw(view, 0, top)
 	var rows []queueRow
 	place := func(entry authoring.QueueEntry, x, y, width int) {
-		label := text.Of(statusLineText(queueEntryLabel(entry)), q.theme.Muted).Truncate(max(width-x, 1), q.theme.Glyphs.Ellipsis)
-		rows = append(rows, queueRow{entry.ID, grid.Area(x, y, label.Draw(view, x, y), 1)})
+		rows = append(rows, queueRow{entry.ID, grid.Area(x, y, messageLine(q.theme, entry.Message, width-x).Draw(view, x, y), 1)})
 	}
-	if height == 1 {
-		place(waiting[0], x+2, 0, width)
+	if height-top == 1 {
+		place(waiting[0], x+2, top, width)
 		return rows
 	}
-	full, _ := view.Size()
-	for index, entry := range waiting[:min(len(waiting), height-1)] {
-		place(entry, 2, index+1, full)
+	for index, entry := range waiting[:min(len(waiting), height-top-1)] {
+		place(entry, 2, top+index+1, full)
 	}
 	return rows
 }
 
-func queueEntryLabel(entry authoring.QueueEntry) string {
-	label := strings.TrimSpace(entry.Message.Text)
+func messageLine(theme kit.Theme, message authoring.Message, width int) text.Line {
+	return text.Of(statusLineText(messageLabel(message)), theme.Muted).Truncate(max(width, 1), theme.Glyphs.Ellipsis)
+}
+
+func messageLabel(message authoring.Message) string {
+	label := strings.TrimSpace(message.Text)
 	if line, _, ok := strings.Cut(label, "\n"); ok {
 		label = strings.TrimSpace(line)
 	}
-	attachments := len(entry.Message.Attachments)
+	attachments := len(message.Attachments)
 	if label == "" && attachments > 0 {
-		label = "@" + entry.Message.Attachments[0].Name
+		label = "@" + message.Attachments[0].Name
 		attachments--
 	}
 	if attachments > 0 {
@@ -192,7 +239,7 @@ func (r *runs) drainQueue() bool {
 		return false
 	}
 	r.syncQueue()
-	if !r.startQueuedRun(pending, "starting") {
+	if !r.startQueuedRun(pending) {
 		r.queue.ReleasePreparation(r.session.current.ID)
 		r.syncQueue()
 		return false
@@ -234,10 +281,6 @@ func (r *runs) settleQueuedDispatch(sessionID string, commandID authoring.Comman
 	if err := r.attemptQueuedDispatchSettlement(sessionID, commandID); err != nil {
 		r.reportQueuedDispatchSettlementFailure(sessionID, commandID, err)
 	}
-}
-
-func (r *runs) queuedDispatchCanceling() bool {
-	return r.queue.DispatchCanceling(r.session.current.ID)
 }
 
 func (r *runs) reportQueuedDispatchSettlementFailure(sessionID string, commandID authoring.CommandID, err error) {

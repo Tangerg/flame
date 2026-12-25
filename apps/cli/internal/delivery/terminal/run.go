@@ -114,7 +114,6 @@ func startApp(
 		settings:    prepared.settings,
 		options:     prepared.options, keyBindings: prepared.keyBindings, queue: prompts,
 		workbench: prepared.workbench, initialDraft: activated.Draft, editor: prepared.editor,
-		recoveredSteer: prepared.opened.steer,
 		localDirectory: cfg.LocalDirectory,
 	})
 	if err != nil {
@@ -132,7 +131,6 @@ func startApp(
 	for _, problem := range prepared.pluginViews.Problems {
 		active.message(problem.Error())
 	}
-	active.reportWorkbenchIssue(workbenchSteerOutbox, prepared.opened.steerIssue)
 	if cfg.Dashboard && !active.stack.hasModal() {
 		active.showDashboard()
 	}

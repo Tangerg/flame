@@ -78,7 +78,7 @@ func (a *app) showDashboard() {
 				return false
 			}
 			return session.ID != d.currentID || a.runs.conversation().RunID() == runID &&
-				a.runs.conversation().Busy() && !a.runs.cancelPending()
+				a.runs.conversation().Busy() && !a.runs.stopping()
 		}
 		if !active() {
 			return

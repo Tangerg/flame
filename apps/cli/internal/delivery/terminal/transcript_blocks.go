@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/oolong/ui/base"
@@ -25,6 +27,19 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 		t.place(t.newEntry(item, entryOrigin{run: block.RunID, block: block.ID, part: part}), settledEntry)
 	}
 	return nil
+}
+
+// echoPrompt shows a prompt from the moment it is sent. The next snapshot
+// replaces it with the Runtime's own record.
+func (t *transcriptView) echoPrompt(message authoring.Message) {
+	block := conversation.Block{Kind: conversation.BlockUser, Text: message.Text, UserPrompt: message.Text, CreatedAt: time.Now()}
+	for _, file := range message.Attachments {
+		block.Attachments = append(block.Attachments, file.Attachment)
+	}
+	if err := t.appendCompleted(block); err != nil {
+		t.Append(presentError(t.theme, err.Error()))
+	}
+	t.echoed = true
 }
 
 func (t *transcriptView) endTurn(run conversation.Run, sealed bool) {
@@ -84,8 +99,18 @@ func (t *transcriptView) sealToolGroup() {
 func (t *transcriptView) showAwaitedDecisions(interrupts []conversation.Interrupt) {
 	for key, live := range t.tools {
 		row := &live.block.rows[live.index]
-		if awaiting := awaitedFromUser(interrupts, live.runID, key, row.call); row.awaiting != awaiting {
-			row.awaiting = awaiting
+		if awaiting := awaitedFromUser(interrupts, live.runID, key, row.call); row.answered || row.awaiting != awaiting {
+			row.awaiting, row.answered = awaiting, false
+			live.block.refresh(row)
+			t.projectEntry(live.id)
+		}
+	}
+}
+
+func (t *transcriptView) showAnswered() {
+	for _, live := range t.tools {
+		if row := &live.block.rows[live.index]; row.awaiting != "" {
+			row.answered = true
 			live.block.refresh(row)
 			t.projectEntry(live.id)
 		}

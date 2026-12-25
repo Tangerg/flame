@@ -101,6 +101,7 @@ func delayTerminalCancellation(t *testing.T, provider string, readSnapshot <-cha
 			proxy.ServeHTTP(w, req)
 		}))
 		t.Cleanup(server.Close)
+		t.Cleanup(server.CloseClientConnections)
 		return server.URL
 	})
 	release := sync.OnceFunc(func() { close(forward) })
@@ -143,11 +144,11 @@ func TestTerminalShowsCompletionWhenItWinsAfterTheCancelPreflight(t *testing.T) 
 			t.Fatalf("expected natural completion before forwarding cancellation, got %+v", detail.Run.Outcome)
 		}
 		forward()
-		host.Shows(t, "completed")
-		host.Hides(t, "canceled")
 		close(readSnapshot)
 		host.Shows(t, "input received")
+		host.Shows(t, "completed")
 		host.Shows(t, "tab read")
+		host.Hides(t, "Canceled")
 		return
 	}
 	t.Fatal("missing completion before cancellation")
@@ -189,7 +190,7 @@ func TestTerminalAcceptsTheNextTurnWhenTheWatchFinishesBeforeTheStopReply(t *tes
 	host.Shows(t, "Reviewing the previous result")
 	forward()
 	host.Shows(t, "tab read")
-	host.Hides(t, "canceled")
+	host.Hides(t, "Canceled")
 }
 
 type deferredWatchClose struct {
@@ -215,7 +216,7 @@ func cancelUnobservedTerminalRun(t *testing.T, ctx context.Context, host *uitest
 	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused the cancel key")
 	}
-	host.Shows(t, "canceled")
+	host.Shows(t, "Canceled")
 	host.Shows(t, "tab read")
 	run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: runID})
 	if err != nil || run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Canceled || run.Run.Outcome.LossReason != "" {

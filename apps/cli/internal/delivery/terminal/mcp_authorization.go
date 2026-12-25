@@ -90,17 +90,9 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 
 func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReference, view *readerQuery, observed string) {
 	started := m.tasks.application(mcpAuthorizationOperation,
-		func(ctx context.Context) (protocol.MCPAuthDetail, error) {
-			for failures := 1; ; failures++ {
-				attempt, err := m.service.WaitForAuthorization(ctx, reference, observed)
-				if err == nil || !retry.IsReconnectable(err) {
-					return attempt, err
-				}
-				if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
-					return protocol.MCPAuthDetail{}, err
-				}
-			}
-		},
+		retry.UntilReached(func(ctx context.Context) (protocol.MCPAuthDetail, error) {
+			return m.service.WaitForAuthorization(ctx, reference, observed)
+		}),
 		func(attempt protocol.MCPAuthDetail, err error) {
 			if err != nil {
 				m.message("observe MCP authorization failed: " + err.Error())

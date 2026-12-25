@@ -255,19 +255,7 @@ func (r *readerSurface) reload() {
 		return
 	}
 	query := r.shown
-	r.load(query, func(ctx context.Context) (readerDocument, error) {
-		failures := 0
-		for {
-			document, err := query.read(ctx)
-			if err == nil || !retry.IsReconnectable(err) {
-				return document, err
-			}
-			failures++
-			if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
-				return readerDocument{}, err
-			}
-		}
-	}, func(document readerDocument) {
+	r.load(query, retry.UntilReached(query.read), func(document readerDocument) {
 		r.update(query, document)
 	})
 }

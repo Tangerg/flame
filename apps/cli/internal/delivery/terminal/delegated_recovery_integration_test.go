@@ -122,17 +122,15 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				SessionID: session.ID, OpenWorkbench: openWorkbench, Settings: settings.Default(),
 			})
 			if pendingAtStartup {
-				host.Shows(t, "/retry-input")
+				host.Shows(t, "Not sent yet")
+				host.Shows(t, "● 1. Allow once")
 				if len(backend.observed) != 0 {
 					t.Fatal("opening the workbench resubmitted the saved decision")
 				}
-				if !host.Type("/retry-input "+string(stagedCommand)) || !host.Press(input.Enter) {
-					t.Fatal("terminal refused the original saved decision")
-				}
 			} else {
 				host.Shows(t, "╭─ Approve ")
-				host.Press(input.Enter)
 			}
+			host.Press(input.Enter)
 			host.Shows(t, "root complete")
 			// The visible text can still be a preview. Wait for the root decision.
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -149,7 +147,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				t.Fatal("resume reached Runtime without its durable decision")
 			}
 			if pending.RunID != root.ID || pending.Decisions[0].Interrupt.Target().RunID != childID ||
-				(pendingAtStartup && pending.CommandID != stagedCommand) {
+				pending.CommandID == stagedCommand {
 				t.Fatalf("dispatched root/member review = %+v", pending)
 			}
 			if len(finished.Runs) != 2 || !slices.ContainsFunc(finished.Runs, func(run conversation.Run) bool {

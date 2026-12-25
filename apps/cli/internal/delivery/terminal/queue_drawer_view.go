@@ -101,7 +101,7 @@ func (q *queueDrawer) drawEntry(view base.RowView, row base.Row[authoring.QueueE
 	left := previewInset(q.theme.Glyphs)
 	left += view.Text(left, 0, number, style.Merge(q.theme.Muted))
 	kit.Split{
-		Start: text.Of(cleanQueueText(queueEntryLabel(row.Item)), style), End: text.Of(queueEntryRest(row.Item), style.Merge(q.theme.Muted)),
+		Start: text.Of(cleanQueueText(messageLabel(row.Item.Message)), style), End: text.Of(queueEntryRest(row.Item), style.Merge(q.theme.Muted)),
 		Gap: 2, Ellipsis: q.theme.Glyphs.Ellipsis,
 	}.Draw(view.Sub(grid.Area(left, 0, max(right-left, 1), 1)))
 }

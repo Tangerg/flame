@@ -41,7 +41,7 @@ func New() *Conversation {
 }
 
 func (c *Conversation) ValidateInterruptReview(rootRunID string, interrupts []Interrupt) error {
-	if c.Phase() != Waiting || c.runID != rootRunID || !InterruptsEqual(c.interrupts, interrupts) {
+	if c.Phase() != Waiting || c.RunID() != rootRunID || !InterruptsEqual(c.interrupts, interrupts) {
 		return errors.New("interrupt review no longer matches the waiting root")
 	}
 	return nil
@@ -64,28 +64,15 @@ func (c *Conversation) PlanItems() []protocol.PlanStep {
 	return append([]protocol.PlanStep{}, c.plan.Steps...)
 }
 
-func (c *Conversation) Usage() Usage {
-	if c.runID == "" {
-		return Usage{}
-	}
-	return c.runs[c.runID].Usage.Clone()
-}
+func (c *Conversation) Usage() Usage { return c.runs[c.RunID()].Usage.Clone() }
 
 func (c *Conversation) Interrupts() []Interrupt { return CloneInterrupts(c.interrupts) }
 
-func (c *Conversation) Outcome() Outcome {
-	if c.runID == "" {
-		return Outcome{}
-	}
-	return c.runs[c.runID].Outcome.Clone()
-}
+func (c *Conversation) Outcome() Outcome { return c.runs[c.RunID()].Outcome.Clone() }
 
 func (c *Conversation) Phase() Phase {
-	if c.runID == "" {
-		if c.starting {
-			return Running
-		}
-		return Idle
+	if c.starting {
+		return Running
 	}
 	switch c.runs[c.runID].Status {
 	case protocol.RunStatusRunning:
@@ -97,25 +84,32 @@ func (c *Conversation) Phase() Phase {
 	}
 }
 
-func (c *Conversation) RunID() string { return c.runID }
+// RunID is empty while a prompt has not become a Run yet.
+func (c *Conversation) RunID() string {
+	if c.starting {
+		return ""
+	}
+	return c.runID
+}
 
 func (c *Conversation) Busy() bool { return c.Phase() != Idle }
 
 func (c *Conversation) CurrentRun() (Run, bool) {
-	if c == nil || c.runID == "" {
+	if c == nil {
 		return Run{}, false
 	}
-	run, exists := c.runs[c.runID]
+	run, exists := c.runs[c.RunID()]
 	return run.Clone(), exists
 }
 
 func (c *Conversation) RunningDescendants() int {
-	if c.runID == "" {
+	rootID := c.RunID()
+	if rootID == "" {
 		return 0
 	}
 	running := 0
 	for id, run := range c.runs {
-		if id != c.runID && run.Lineage.RootRunID() == c.runID && run.Status == protocol.RunStatusRunning {
+		if id != rootID && run.Lineage.RootRunID() == rootID && run.Status == protocol.RunStatusRunning {
 			running++
 		}
 	}
@@ -147,7 +141,7 @@ func (c *Conversation) MatchesSnapshot(snapshot SessionSnapshot) bool {
 	}
 	return equalPlans(c.plan, expected.plan) &&
 		c.Usage().Equal(expected.Usage()) && InterruptsEqual(c.interrupts, expected.interrupts) &&
-		c.Outcome().Equal(expected.Outcome()) && c.Phase() == expected.Phase() && c.runID == expected.runID && slices.EqualFunc(c.Runs(), expected.Runs(), Run.Equal)
+		c.Outcome().Equal(expected.Outcome()) && c.Phase() == expected.Phase() && c.RunID() == expected.RunID() && slices.EqualFunc(c.Runs(), expected.Runs(), Run.Equal)
 }
 
 func (c *Conversation) Starting() error {
@@ -155,13 +149,12 @@ func (c *Conversation) Starting() error {
 		return fmt.Errorf("%w: conversation is already busy", errInvalidTransition)
 	}
 	c.starting = true
-	c.runID = ""
-	c.interrupts = nil
 	return nil
 }
 
+// StopStarting leaves the conversation as it was before the prompt.
 func (c *Conversation) StopStarting() error {
-	if c.runID != "" || !c.starting {
+	if !c.starting {
 		return fmt.Errorf("%w: conversation is not starting", errInvalidTransition)
 	}
 	c.starting = false
@@ -173,7 +166,6 @@ func (c *Conversation) ClearPresentation() {
 	c.plan = nil
 	if c.Phase() == Idle {
 		c.runID = ""
-		c.starting = false
 	}
 }
 
@@ -185,10 +177,10 @@ func actionToken(action protocol.Action) string {
 }
 
 func (c *Conversation) SteerCondition() string {
-	if c.runID == "" || c.Phase() != Running {
+	if c.Phase() != Running {
 		return ""
 	}
-	return actionToken(c.runs[c.runID].Actions.Steer)
+	return actionToken(c.runs[c.RunID()].Actions.Steer)
 }
 
-func (c *Conversation) CancelCondition() string { return actionToken(c.runs[c.runID].Actions.Cancel) }
+func (c *Conversation) CancelCondition() string { return actionToken(c.runs[c.RunID()].Actions.Cancel) }

@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
@@ -82,13 +81,9 @@ func (l *sessionLifecycle) switchSession(id string) {
 			return openTerminalSession(ctx, l.runtime, l.workbench, l.replayPolicy, id, "")
 		},
 		func(opened openedSession) error {
-			if result := opened.steer; result.Outcome() == mutation.Confirmed {
-				l.steering.receipts.confirm(result)
-			}
 			if err := l.installSnapshot(opened.snapshot); err != nil {
 				return err
 			}
-			l.report(workbenchSteerOutbox, opened.steerIssue)
 			for _, notice := range opened.recoveryNotices() {
 				l.root.message(notice)
 			}
@@ -148,26 +143,6 @@ func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session
 	return activated, nil
 }
 
-func readSessionAfterMutation(ctx context.Context, sessionID string, read func(context.Context, string) (conversation.SessionSnapshot, error)) (conversation.SessionSnapshot, error) {
-	for failures := 0; ; {
-		snapshot, err := read(ctx, sessionID)
-		if err == nil {
-			return snapshot, nil
-		}
-		failures++
-		delay, shouldRetry, policyErr := retry.ReconnectDelay(failures, err)
-		if policyErr != nil {
-			return conversation.SessionSnapshot{}, policyErr
-		}
-		if !shouldRetry {
-			return conversation.SessionSnapshot{}, err
-		}
-		if err := retry.Wait(ctx, delay); err != nil {
-			return conversation.SessionSnapshot{}, err
-		}
-	}
-}
-
 func (l *sessionLifecycle) install(s sessionInstallation) {
 	if delivery := l.sessions.deliveries[s.snapshot.Session.ID]; delivery != nil {
 		l.tasks.operations.Cancel(delivery.slot)
@@ -202,6 +177,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	previousTranscript.Close()
 	l.restoreActivity(s.snapshot, previous)
 	l.runs.syncAnimation()
+	l.steering.follow(s.snapshot)
 	l.runs.restoreSessionOutbox()
 	if l.state.current.Workspace != previousWorkspace {
 		l.root.followRuntimeChanges()
@@ -209,7 +185,6 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	if l.runs.conversation().Phase() == conversation.Idle && l.state.freshness == sessionStale {
 		l.refreshInvalidatedSession(refreshAfterChange)
 	}
-	l.steering.restoreSteerReceipts(s.snapshot)
 }
 
 func (l *sessionLifecycle) installSessionDraft(activated workbench.ActivatedSession) {

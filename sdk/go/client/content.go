@@ -57,7 +57,7 @@ func (r *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 		return nil, err
 	}
 	dispatched = true
-	response, err := r.http.Do(request)
+	response, err := r.send(request)
 	if err != nil {
 		return nil, call.readError(err)
 	}
@@ -110,7 +110,7 @@ func (r *Client) ReadContent(ctx context.Context, ref string) ([]byte, error) {
 	if err := r.authorize(request, ""); err != nil {
 		return nil, err
 	}
-	response, err := r.http.Do(request)
+	response, err := r.send(request)
 	if err != nil {
 		return nil, call.readError(err)
 	}

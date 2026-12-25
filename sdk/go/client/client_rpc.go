@@ -107,7 +107,7 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 		return protocol.OperationResult{}, err
 	}
 	dispatched = true
-	response, err := r.http.Do(request)
+	response, err := r.send(request)
 	if err != nil {
 		return protocol.OperationResult{}, call.readError(err)
 	}
@@ -140,7 +140,7 @@ func (r *Client) checkRevision(ctx context.Context) error {
 		return err
 	}
 	request.Header.Set(headerAccept, protocol.RPCDocumentMediaType)
-	response, err := r.http.Do(request)
+	response, err := r.send(request)
 	if err != nil {
 		return err
 	}

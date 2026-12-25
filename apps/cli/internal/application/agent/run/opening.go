@@ -17,7 +17,7 @@ type Opening struct {
 }
 
 type OpeningSource interface {
-	commandReader
+	commandLedger
 	PrepareStart(context.Context, authoring.RunStartParameters) (protocol.StartTarget, error)
 	StartRun(context.Context, authoring.StartRun) (protocol.Started, error)
 	RespondRun(context.Context, conversation.RespondRun) (protocol.Responded, error)
@@ -40,37 +40,48 @@ func OpenPendingStart(ctx context.Context, source OpeningSource, store *workbenc
 	if pending.Dispatch == nil {
 		return Opening{}, fmt.Errorf("queued prompt %q has no dispatch", pending.EntryID)
 	}
-	command, err := store.ReplayStart(pending.Command.QueueKey(), pending.Command.CommandID)
+	request, err := store.ReplayStart(pending.Command.QueueKey(), pending.Command.CommandID)
 	if err != nil {
 		return Opening{}, err
 	}
-	return openStartCommand(ctx, source, command, pending.Dispatch.Replay, policy)
+	return start(ctx, source, request, pending.Dispatch.Replay, policy)
 }
 
-func RecoverPendingStart(ctx context.Context, source OpeningSource, pending workbench.PendingRun, policy mutation.ReplayPolicy) (Opening, error) {
+// WithdrawStart keeps a prompt from starting unless its Run already exists.
+func WithdrawStart(ctx context.Context, source OpeningSource, pending workbench.PendingRun, policy mutation.ReplayPolicy) (Opening, error) {
 	if pending.Dispatch == nil {
 		return Opening{}, fmt.Errorf("queued prompt %q has no dispatch", pending.EntryID)
 	}
-	a, err := readAdmission(ctx, source, "runs.start", pending.Command.CommandID, pending.Dispatch.Replay, policy)
+	a, err := startIntent(pending.Command.CommandID, pending.Dispatch.Replay).withdraw(ctx, source, policy)
 	if err != nil {
 		return Opening{}, err
 	}
 	return a.opening(pending.Command.SessionID, "")
 }
 
-func openStartCommand(ctx context.Context, source OpeningSource, command authoring.StartRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy) (Opening, error) {
-	a, err := admit(ctx, source, "runs.start", command.CommandID, guard, policy, func(ctx context.Context) (admission, error) {
-		value, err := source.StartRun(ctx, command)
+func startIntent(key authoring.CommandID, guard authoring.ReplayGuard) command {
+	return command{method: "runs.start", key: key, guard: guard}
+}
+
+func responseIntent(key authoring.CommandID, guard authoring.ReplayGuard) command {
+	return command{method: "runs.respond", key: key, guard: guard}
+}
+
+func start(ctx context.Context, source OpeningSource, request authoring.StartRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy) (Opening, error) {
+	a, err := startIntent(request.CommandID, guard).deliver(ctx, source, policy, func(ctx context.Context) (admission, error) {
+		value, err := source.StartRun(ctx, request)
 		return admission{sessionID: value.SessionID, rootID: value.RunID, itemID: value.UserItemID}, err
 	})
 	if err != nil {
 		return Opening{}, err
 	}
-	return a.opening(command.Target.SessionID, "")
+	return a.opening(request.Target.SessionID, "")
 }
 
-func RecoverPendingResume(ctx context.Context, source OpeningSource, pending workbench.PendingResume, policy mutation.ReplayPolicy) (Opening, error) {
-	a, err := readAdmission(ctx, source, "runs.respond", pending.CommandID, pending.Replay, policy)
+// WithdrawResume keeps saved answers from reaching the Run unless it already
+// has them.
+func WithdrawResume(ctx context.Context, source OpeningSource, pending workbench.PendingResume, policy mutation.ReplayPolicy) (Opening, error) {
+	a, err := responseIntent(pending.CommandID, pending.Replay).withdraw(ctx, source, policy)
 	if err != nil {
 		return Opening{}, err
 	}
@@ -87,13 +98,13 @@ func OpenPendingResume(ctx context.Context, source OpeningSource, store *workben
 	return respond(ctx, source, pending.Command(), pending.Replay, policy)
 }
 
-func respond(ctx context.Context, source OpeningSource, command conversation.RespondRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy) (Opening, error) {
-	if err := command.Validate(); err != nil {
+func respond(ctx context.Context, source OpeningSource, answer conversation.RespondRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy) (Opening, error) {
+	if err := answer.Validate(); err != nil {
 		return Opening{}, err
 	}
-	target := command.Decisions[0].Interrupt.Target()
-	a, err := admit(ctx, source, "runs.respond", command.CommandID, guard, policy, func(ctx context.Context) (admission, error) {
-		value, err := source.RespondRun(ctx, command)
+	target := answer.Decisions[0].Interrupt.Target()
+	a, err := responseIntent(answer.CommandID, guard).deliver(ctx, source, policy, func(ctx context.Context) (admission, error) {
+		value, err := source.RespondRun(ctx, answer)
 		return admission{sessionID: target.SessionID, rootID: value.RootRunID}, err
 	})
 	if err != nil {

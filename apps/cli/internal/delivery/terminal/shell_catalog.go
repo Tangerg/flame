@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -156,9 +157,9 @@ func (a *app) refreshShells() {
 		return
 	}
 	d := a.shellPicker
-	a.tasks.application(shellCatalogOperation, func(ctx context.Context) ([]protocol.Shell, error) {
+	a.tasks.application(shellCatalogOperation, retry.UntilReached(func(ctx context.Context) ([]protocol.Shell, error) {
 		return a.runtime.ListSessionShells(ctx, sessionID)
-	}, func(shells []protocol.Shell, err error) {
+	}), func(shells []protocol.Shell, err error) {
 		if a.lifecycle.state.current.ID != sessionID {
 			return
 		}

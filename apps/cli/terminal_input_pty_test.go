@@ -1154,12 +1154,31 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "also check tests", "ctrl+enter steer")
 	writeTerminalInput(t, s, "\x1b[13;5u")
-	waitForVisibleTerminalText(t, s, "steer accepted", "Ask flame")
+	waitForVisibleTerminalText(t, s, "steering  also check tests", "Ask flame")
 	close(resume)
 	waitForVisibleTerminalText(t, s, "All clear", "tab read")
 	snapshot := readPTYSession(t, connection)
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].ID != original.ID {
 		t.Fatalf("steering replaced the original run %s: %v", original.ID, snapshot.Runs)
+	}
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveStopReturnsWhatTheAgentDidNotRead(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, make(chan struct{})))
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 102, Rows: 26}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "review now\r")
+	waitForVisibleTerminalText(t, s, "Inspecting", "ctrl+c stop")
+	writeTerminalInput(t, s, "also check tests\x1b[13;5u")
+	waitForVisibleTerminalText(t, s, "steering  also check tests", "Ask flame")
+	writeTerminalInput(t, s, "\x03")
+	stopped := waitForVisibleTerminalText(t, s, "❯ also check tests", "Canceled", "enter send")
+	if strings.Contains(strings.Join(stopped.Rows(), "\n"), "steering") {
+		t.Fatal("the stopped run still appears to receive the message")
+	}
+	if prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote))); !slices.Equal(prompts, []string{"review now"}) {
+		t.Fatalf("prompts after the stop = %q", prompts)
 	}
 	quitInteractiveSession(t, s)
 }

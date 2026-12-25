@@ -230,13 +230,16 @@ func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Cont
 	}
 	reopened := openTestWorkbench(t, s.directory)
 	runtime := &steerRecoveryConnection{Connection: connection}
-	recovered, err := runworkflow.RecoverSteer(ctx, runtime, reopened, sessionID, s.policy)
-	result, accepted := recovered, recovered.Outcome() == mutation.Confirmed
-	if err != nil || !accepted || result.UserItemID() != itemID || result.Retired() != (wantType == "expired") || runtime.dispatches != 0 {
-		t.Fatalf("recovered steer = %+v, %v; want %s Item %q with no dispatch (got %d)", result, err, wantType, itemID, runtime.dispatches)
+	saved, found := reopened.PendingSteer(sessionID)
+	if !found {
+		t.Fatal("unacknowledged steer was not saved")
 	}
-	if _, exists := reopened.PendingSteer(sessionID); exists {
-		t.Fatal("confirmed steer remained pending")
+	accepted, err := runworkflow.DeliverSteer(ctx, runtime, reopened, saved, s.policy)
+	if err != nil || accepted.UserItemID != itemID || accepted.Retired != (wantType == "expired") || runtime.dispatches != 0 {
+		t.Fatalf("recovered steer = %+v, %v; want %s Item %q with no dispatch (got %d)", accepted, err, wantType, itemID, runtime.dispatches)
+	}
+	if err := reopened.AcknowledgePendingSteer(sessionID, saved.CommandID()); err != nil {
+		t.Fatal(err)
 	}
 	if history := reopened.History(); len(history) != 1 || !history[0].Equal(s.pending.Message()) {
 		t.Fatalf("recovered steer history = %+v; want exactly the original instruction", history)

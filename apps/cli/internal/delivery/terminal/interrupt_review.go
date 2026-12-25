@@ -7,8 +7,9 @@ import (
 )
 
 type interruptReview struct {
-	decisions         conversation.InterruptDecisions
-	current           int
+	decisions conversation.InterruptDecisions
+	current   int
+	// submissionFailure says why the answers did not reach the Run.
 	submissionFailure string
 	// A closed form leaves its entries here by item. They need not add up to an
 	// answer yet.
@@ -97,17 +98,6 @@ func (i *interruptReview) Back() bool {
 
 func (i *interruptReview) completed() bool {
 	return i != nil && len(i.decisions) > 0 && i.current == len(i.decisions)
-}
-
-func (i *interruptReview) ReportSubmissionFailure(err error) {
-	if err == nil {
-		return
-	}
-	i.submissionFailure = err.Error()
-}
-
-func (i *interruptReview) SubmissionFailure() string {
-	return i.submissionFailure
 }
 
 func (i *interruptReview) Reviewing() bool {

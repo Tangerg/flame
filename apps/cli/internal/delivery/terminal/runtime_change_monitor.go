@@ -85,7 +85,7 @@ func (a *app) refreshWorkspaceChanges(active workspace.Workspace) {
 		return
 	}
 	a.tasks.application(gitReadOperation,
-		func(ctx context.Context) ([]workspace.Change, error) { return a.runtime.Changes(ctx, active.Path) },
+		retry.UntilReached(func(ctx context.Context) ([]workspace.Change, error) { return a.runtime.Changes(ctx, active.Path) }),
 		func(changes []workspace.Change, err error) {
 			if a.closed || a.lifecycle.state.current.Workspace != active {
 				return

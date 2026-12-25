@@ -243,6 +243,10 @@ func contentMessage(content base.EditContent) (authoring.Message, error) {
 	return message, nil
 }
 
+// vacant reports a composer that can take a prompt back without replacing what
+// the user is writing or reading.
+func (c *promptComposer) vacant() bool { return c.recall == nil && c.Controller().Empty() }
+
 // The history entry has its own editor until an edit or submission commits it.
 // The original editor keeps its selection, inline elements and undo sequence.
 func (c *promptComposer) draftEditor() completedEditor {

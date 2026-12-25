@@ -349,7 +349,7 @@ func (p *interruptPrompts) prepareQuestionField() {
 
 func (p *interruptPrompts) questionContent(review *questionnaire) kit.Stack {
 	var content kit.Stack
-	if failure := p.review.SubmissionFailure(); failure != "" {
+	if failure := p.review.submissionFailure; failure != "" {
 		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger), kit.Gap(1)}
 	}
 	if plan := review.question.Plan; plan != nil {

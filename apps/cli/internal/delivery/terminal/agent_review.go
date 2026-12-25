@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
@@ -38,7 +37,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	if _, pending := b.workbench.PendingResume(b.pane.previewID); pending {
-		b.catalogNotice("open the agent to reconcile its previous answers")
+		b.catalogNotice("open this session to review your saved answers")
 		return
 	}
 	session, selected := b.pane.picker.List().PresentedCurrent()
@@ -106,8 +105,8 @@ func (r *agentReview) submit(ctx context.Context, review *interruptReview) error
 		return fmt.Errorf("save interrupt decisions: %w", err)
 	}
 	_, err = runworkflow.OpenPendingResume(ctx, b.runtime, b.workbench, pending, b.replayPolicy)
-	if mutation.OutcomeUnknown(err) {
-		return fmt.Errorf("open agent %s to reconcile answers: %w", shortIdentity(r.sessionID), err)
+	if errors.Is(err, conversation.ErrOpeningRetired) {
+		err = nil
 	}
 	return errors.Join(err, b.workbench.RetirePendingResume(r.sessionID, pending.CommandID))
 }

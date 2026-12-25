@@ -82,9 +82,7 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source ses
 			return
 		}
 		l.runSessionChangeStep(receipt.summary()+" · opening",
-			func(ctx context.Context) (conversation.SessionSnapshot, error) {
-				return readSessionAfterMutation(ctx, receipt.session.ID, l.runtime.GetSession)
-			},
+			l.sessionReader(receipt.session.ID),
 			func(snapshot conversation.SessionSnapshot, err error) {
 				l.finishSessionOpening(snapshot, err)
 				l.report(workbenchSessionFork, committed.cleanupErr)
@@ -156,7 +154,7 @@ func (l *sessionLifecycle) beginSessionChange(label string, kind sessionChangeKi
 // follow-ups still need the current session's authoring and settlement paths.
 func (r *runs) detachBlocker() error {
 	if r.cancelPending() {
-		return errors.New("wait for runtime cancellation to finish")
+		return errors.New("wait until the run has stopped")
 	}
 	if r.tasks.operations.Active(inputPreparationOperation) || r.execution.opening != nil {
 		return errors.New("wait for the current input to be accepted")

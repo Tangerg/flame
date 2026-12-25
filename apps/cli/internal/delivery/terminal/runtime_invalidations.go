@@ -105,9 +105,7 @@ func (l *sessionLifecycle) supersedeSessionRefresh() {
 func (l *sessionLifecycle) refreshInvalidatedSession(purpose sessionRefresh) {
 	sessionID := l.state.current.ID
 	l.state.freshness = sessionObserved
-	read := func(ctx context.Context) (conversation.SessionSnapshot, error) {
-		return l.readInvalidatedSession(ctx, sessionID)
-	}
+	read := l.sessionReader(sessionID)
 	apply := func(snapshot conversation.SessionSnapshot, err error) {
 		l.applyInvalidatedSessionRefresh(sessionID, purpose, snapshot, err)
 	}
@@ -177,16 +175,8 @@ func (l *sessionLifecycle) installRefreshedSnapshot(snapshot conversation.Sessio
 	return l.installSnapshot(snapshot)
 }
 
-func (l *sessionLifecycle) readInvalidatedSession(ctx context.Context, sessionID string) (conversation.SessionSnapshot, error) {
-	failures := 0
-	for {
-		snapshot, err := l.runtime.GetSession(ctx, sessionID)
-		if err == nil || !retry.IsReconnectable(err) {
-			return snapshot, err
-		}
-		failures++
-		if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
-			return conversation.SessionSnapshot{}, err
-		}
-	}
+func (l *sessionLifecycle) sessionReader(sessionID string) func(context.Context) (conversation.SessionSnapshot, error) {
+	return retry.UntilReached(func(ctx context.Context) (conversation.SessionSnapshot, error) {
+		return l.runtime.GetSession(ctx, sessionID)
+	})
 }

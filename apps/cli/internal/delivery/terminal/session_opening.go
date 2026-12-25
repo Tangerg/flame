@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -14,8 +13,6 @@ import (
 
 type openedSession struct {
 	snapshot      conversation.SessionSnapshot
-	steer         runworkflow.SteerResult
-	steerIssue    error
 	rollbackIssue error
 	deletionIssue error
 }
@@ -32,15 +29,6 @@ func openTerminalSession(
 		if err := session.RecoverDeletion(ctx, runtime, authoring, sessionID, policy); err != nil {
 			opened.deletionIssue = fmt.Errorf("recover session deletion: %w", err)
 		}
-		recovered, err := runworkflow.RecoverSteer(ctx, runtime, authoring, sessionID, policy)
-		if err != nil {
-			failure := fmt.Errorf("recover steer command: %w", err)
-			if !mutation.OutcomeUnknown(err) {
-				return openedSession{}, failure
-			}
-			opened.steerIssue = pendingInputIssue(recovered.Pending.CommandID(), failure)
-		}
-		opened.steer = recovered
 		if pending, ok := authoring.PendingSessionRollback(sessionID); ok && pending.Restoration == nil {
 			_, opened.rollbackIssue = policy.Delivery(pending.Replay, true)
 			if opened.rollbackIssue == nil {
@@ -60,9 +48,6 @@ func (o openedSession) recoveryNotices() []string {
 	var notices []string
 	if o.deletionIssue != nil {
 		notices = append(notices, o.deletionIssue.Error())
-	}
-	if result := o.steer; result.Outcome() == mutation.Confirmed && result.Retired() {
-		notices = append(notices, retiredSteerNotice(result))
 	}
 	if o.rollbackIssue != nil {
 		notices = append(notices, rollbackOutcomeNotice(o.rollbackIssue))

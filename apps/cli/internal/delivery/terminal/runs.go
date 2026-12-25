@@ -23,6 +23,7 @@ type runSession interface {
 	supersedeSessionRefresh()
 	refreshInvalidatedSession(sessionRefresh)
 	reconcileRunSnapshot(snapshot conversation.SessionSnapshot, previews *transcriptView, ended string) error
+	presentRecorded()
 }
 
 type runs struct {
@@ -66,6 +67,22 @@ func (r *runs) restoreSnapshot(snapshot conversation.SessionSnapshot) error {
 func (r *runs) clearPresentation() { r.execution.conversation.ClearPresentation() }
 
 func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
+
+// stopping reports a stop that the Runtime has not confirmed, even for a prompt
+// that is not a Run yet.
+func (r *runs) stopping() bool {
+	return r.cancelPending() || r.queue.DispatchCanceling(r.session.current.ID)
+}
+
+// preparingSteer reports a message whose files are being read. Its text is
+// still in the composer.
+func (r *runs) preparingSteer() bool {
+	return r.tasks.operations.Active(inputPreparationOperation) && !r.transcript().echoed
+}
+
+func (r *runs) stoppable() bool {
+	return r.execution.conversation.Busy() || r.tasks.operations.Active(inputPreparationOperation)
+}
 
 func (r *runs) adoptProjection(conversation *conversation.Conversation) {
 	r.execution.conversation = conversation
@@ -140,14 +157,19 @@ func (r *runs) finishShutdown(ctx context.Context, plan runShutdown) error {
 	switch plan.owes {
 	case shutdownCancelsRun:
 		if err := r.cancelRuntimeNow(ctx, plan.cancellation); err != nil {
-			return err
+			return unconfirmedStop(err)
 		}
 		return r.retireCanceledRuntimeOwnership(plan.cancellation.request.RunID, plan.cancellation.openingCommandID)
 	case shutdownCancelsStart:
-		return r.cancelOpeningRunNow(ctx, plan.pendingStart)
-	default:
-		return nil
+		if err := r.cancelOpeningRunNow(ctx, plan.pendingStart); err != nil {
+			return unconfirmedStop(err)
+		}
 	}
+	return nil
+}
+
+func unconfirmedStop(err error) error {
+	return fmt.Errorf("the run may still be working, its stop is not confirmed: %w", err)
 }
 
 func (r *runs) resumeRestored(snapshot conversation.SessionSnapshot) {
@@ -165,7 +187,7 @@ func (r *runs) resumeRestored(snapshot conversation.SessionSnapshot) {
 			return
 		}
 		r.execution.clock.start(r.execution.conversation.Usage().Duration, time.Now())
-		r.showRecoveredRunStatus("reconnecting", active)
+		r.showRecoveredRunStatus(statusWorking, active)
 		r.followRecoveredSession()
 	case conversation.Idle:
 		if r.execution.conversation.Outcome().Kind != "" {
@@ -183,7 +205,7 @@ func (r *runs) showRecoveredRunStatus(label string, run conversation.Run) {
 
 func runActivity(run conversation.Run, label string) string {
 	if run.Stopping {
-		return "stopping"
+		return statusStopping
 	}
 	if run.Recovering {
 		return "recovering"

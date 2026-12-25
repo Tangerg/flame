@@ -248,6 +248,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 		proxy.ServeHTTP(w, req)
 	}))
 	t.Cleanup(server.Close)
+	t.Cleanup(server.CloseClientConnections)
 	hosted.remote.Endpoint = server.URL
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -262,7 +263,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 	writeTerminalInput(t, session, "校对 e\u0301 ▪️ 🧑‍💻\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "esc deselect")
 	writeTerminalInput(t, session, "\x1b[20~")
-	waitForVisibleTerminalText(t, session, "esc close", "awaiting approval")
+	waitForVisibleTerminalText(t, session, "esc close", "answered")
 	close(resume)
 	if decision == protocol.DecisionDeny {
 		denied := waitForVisibleTerminalText(t, session, "esc close", "denied", "manual review", "r details")

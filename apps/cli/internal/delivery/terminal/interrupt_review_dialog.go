@@ -89,7 +89,7 @@ func (p *interruptPrompts) settleReview(choice questionChoice) error {
 // reviewContent pairs each request with the answer it will receive.
 func (p *interruptPrompts) reviewContent(review *interruptReview) kit.Stack {
 	var content kit.Stack
-	if failure := review.SubmissionFailure(); failure != "" {
+	if failure := review.submissionFailure; failure != "" {
 		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger)}
 	}
 	for _, decision := range review.decisions {

@@ -85,8 +85,8 @@ func (q *Queue) retire(sessionID string, commandID authoring.CommandID) (bool, e
 	if index < 0 {
 		return false, nil
 	}
-	if index != 0 || pending[0].Dispatch == nil {
-		return false, errors.New("only the dispatched queue head can be acknowledged")
+	if index != 0 || !pending[0].dispatching() {
+		return false, errors.New("only the prompt being sent can leave the queue this way")
 	}
 	update.runs = slices.Clone(pending[1:])
 	if err := q.store.recordPromptSettlement(update, pending[0].Command.Message); err != nil {
@@ -105,12 +105,27 @@ func (q *Queue) RequeueDispatch(sessionID string, commandID authoring.CommandID)
 	if current.Dispatch == nil || current.Dispatch.Cancellation != nil {
 		return errors.New("only an active dispatch can be requeued")
 	}
-	if _, err := q.store.startCommand(current); err != nil {
-		return err
-	}
 	current.Command.CommandID = mutation.NewCommandID()
 	current.Dispatch = nil
 	return q.replaceHead(sessionID, current)
+}
+
+// ReturnToDraft gives a prompt that did not become a Run back to its writer.
+// The caller owns the visible draft, which can be ahead of the saved one.
+func (q *Queue) ReturnToDraft(sessionID string, commandID authoring.CommandID) (authoring.Message, error) {
+	q.store.mu.Lock()
+	defer q.store.mu.Unlock()
+	current, err := q.current(sessionID, commandID)
+	if err != nil {
+		return authoring.Message{}, err
+	}
+	update := q.store.sessionUpdate(sessionID)
+	update.runs = slices.Clone(update.runs[1:])
+	update.draft = Draft{Message: current.Command.Message.Clone()}
+	if err := q.store.commitSessions([]sessionUpdate{update}); err != nil {
+		return authoring.Message{}, err
+	}
+	return current.Command.Message.Clone(), nil
 }
 
 func (q *Queue) current(sessionID string, commandID authoring.CommandID) (PendingRun, error) {

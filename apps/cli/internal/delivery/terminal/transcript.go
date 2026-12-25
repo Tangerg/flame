@@ -42,6 +42,8 @@ type transcriptView struct {
 	history         transcriptHistory
 	activeToolGroup *toolEntry
 	media           *transcriptMedia
+	// echoed reports a prompt on the page that is not a Run yet.
+	echoed bool
 }
 
 const (

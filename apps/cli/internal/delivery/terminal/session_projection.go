@@ -12,7 +12,7 @@ import (
 
 const (
 	statusWorking           = "working"
-	statusCanceling         = "canceling"
+	statusStopping          = "stopping"
 	statusWaitingForAnswers = "waiting for your input"
 )
 
@@ -26,7 +26,23 @@ func (l *sessionLifecycle) restore(snapshot conversation.SessionSnapshot) {
 		return
 	}
 	l.restoreActivity(snapshot, nil)
-	l.steering.restoreSteerReceipts(snapshot)
+	l.steering.follow(snapshot)
+}
+
+// presentRecorded shows the conversation without what only this terminal has
+// added to the page.
+func (l *sessionLifecycle) presentRecorded() {
+	current := l.runs.conversation()
+	transcript := l.root.newTranscript()
+	if err := presentSnapshot(transcript, conversation.SessionSnapshot{
+		Session: l.state.current, Transcript: current.Blocks(), Runs: current.Runs(), Interrupts: current.Interrupts(),
+	}); err != nil {
+		transcript.Close()
+		l.root.message(err.Error())
+		return
+	}
+	l.reader.restoreSource(transcript.restoreReading(l.root.currentTranscript(), l.reader.source))
+	l.root.presentTranscript(transcript).Close()
 }
 
 func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot) error {
@@ -146,7 +162,7 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 		r.status.note(statusWaitingForAnswers)
 	}
 	r.link.refreshOpenTimeline()
-	l.steering.restoreSteerReceipts(snapshot)
+	l.steering.follow(snapshot)
 	l.runs.syncAnimation()
 	return nil
 }

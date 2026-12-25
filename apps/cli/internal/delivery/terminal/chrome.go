@@ -459,10 +459,9 @@ func (s *statusView) Reset() {
 // the same key first clears the text, which leaves the stop to a click.
 func (a *app) stopControl(clickable bool) keyHint {
 	key := firstKey(a.keys.application, cancelRun)
-	settled := a.composer.Controller().Empty() && a.composer.recall == nil
 	switch {
-	case a.runs.cancelPending():
-	case key != "" && (settled || a.operations.Active(inputPreparationOperation)):
+	case a.runs.stopping(), a.status.stopping():
+	case key != "" && (a.composer.vacant() || a.runs.preparingSteer()):
 		return keyHint{key: key, label: "stop"}
 	case clickable:
 		return keyHint{label: "[stop]"}
@@ -498,7 +497,7 @@ func (a *app) statusPanel() scene.Element {
 	canStop := func() bool {
 		current := a.runs.conversation()
 		return current.CancelCondition() != "" && (a.runs.following() || current.Phase() == conversation.Waiting) &&
-			!a.runs.cancelPending() && !a.operations.Active(inputPreparationOperation)
+			!a.runs.stopping() && !a.operations.Active(inputPreparationOperation)
 	}
 	return scene.NewElement(scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
@@ -520,7 +519,7 @@ func (a *app) statusPanel() scene.Element {
 				w -= used + controlGap
 			}
 			current := a.runs.conversation()
-			if current.Busy() || a.operations.Active(inputPreparationOperation) {
+			if a.runs.stoppable() {
 				place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.RunID(), condition: current.CancelCondition()})
 				if entry := a.transcript.liveEntry(); entry != nil && !a.prompts.parked() {
 					place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
@@ -598,7 +597,11 @@ func (s *statusView) draw(view grid.View, finding, atEnd bool) (used int, cost i
 	case s.problem != "":
 		used = text.Of("! "+statusLineText(s.problem), s.theme.Danger).Truncate(width, ellipsis).Draw(view, 0, 0)
 	case s.offline:
-		line := append(text.Of("! ", s.theme.Danger), text.Of(conversation.ErrDisconnected.Error()+", trying again", s.theme.Text)...)
+		retrying := ", trying again"
+		if s.stopping() {
+			retrying = ", still trying to stop"
+		}
+		line := append(text.Of("! ", s.theme.Danger), text.Of(conversation.ErrDisconnected.Error()+retrying, s.theme.Text)...)
 		used = line.Truncate(width, ellipsis).Draw(view, 0, 0)
 	case s.phase == statusActive:
 		status := s.status
@@ -795,6 +798,8 @@ func (s *statusView) active(label string) {
 	s.phase = statusActive
 }
 
+func (s *statusView) stopping() bool { return s.phase == statusActive && s.doing == statusStopping }
+
 // note replaces the state of the Run. Anything else the user asked for reports
 // through notify.
 func (s *statusView) note(label string) {
@@ -809,7 +814,7 @@ func (s *statusView) notify(label string) { s.notice = label }
 
 // fail leaves the reason to the conversation.
 func (s *statusView) fail(busy bool) {
-	s.doing, s.notice = "client failed", ""
+	s.doing, s.notice = "failed", ""
 	s.outcome = conversation.Outcome{}
 	s.elapsed = ""
 	s.phase = statusFailed

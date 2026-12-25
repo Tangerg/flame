@@ -78,7 +78,7 @@ var (
 	approvalRuleOperation         = exclusiveSlot("approval operation")
 	cancelRunOperation            = latestSlot()
 	steerRunOperation             = exclusiveSlot("steer operation")
-	steerReceiptReadOperation     = exclusiveSlot("")
+	steerReadOperation            = latestSlot()
 	workspaceQueryOperation       = latestSlot()
 	runtimeChangesOperation       = latestSlot()
 	gitReadOperation              = latestSlot()

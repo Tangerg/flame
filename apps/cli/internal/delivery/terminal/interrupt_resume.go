@@ -35,35 +35,19 @@ func (review *interruptReview) pending(source *conversation.Conversation, runID 
 
 func (r *runs) resumeInterrupts(review *interruptReview) {
 	pending, err := review.pending(r.conversation(), r.conversation().RunID(), r.replayPolicy)
-	if err != nil {
-		review.ReportSubmissionFailure(err)
-		r.fail(err)
-		return
+	if err == nil {
+		err = r.workbench.StagePendingResume(r.session.current.ID, pending)
 	}
-	if err := r.workbench.StagePendingResume(r.session.current.ID, pending); err != nil {
-		failure := fmt.Errorf("resume blocked: save interrupt decisions: %w", err)
-		review.ReportSubmissionFailure(failure)
-		r.link.message(failure.Error())
-		r.status.note("resume blocked · review preserved")
-		if reopenErr := r.prompts.reopenCompletedInterruptReview(review); reopenErr != nil {
-			r.fail(errors.Join(failure, reopenErr))
-		}
+	if err != nil {
+		r.reopenReview(review, "Not sent: "+err.Error())
 		return
 	}
 	r.transcript().Follow()
 	r.prompts.restoreDraftFocus()
-	r.deliverInterruptResume(review, pending)
-}
-
-func (r *runs) deliverInterruptResume(review *interruptReview, pending workbench.PendingResume) {
-	sessionID := r.session.current.ID
-	r.status.active("resuming")
-	r.followOpening(sessionID, func(ctx context.Context) (runworkflow.Opening, error) {
-		opened, err := runworkflow.OpenPendingResume(ctx, r.runtime, r.workbench, pending, r.replayPolicy)
-		if err != nil {
-			return runworkflow.Opening{}, &resumeRunCallError{err: err}
-		}
-		return opened, nil
+	r.transcript().showAnswered()
+	r.status.active(statusWorking)
+	r.followOpening(r.session.current.ID, func(ctx context.Context) (runworkflow.Opening, error) {
+		return runworkflow.OpenPendingResume(ctx, r.runtime, r.workbench, pending, r.replayPolicy)
 	}, streamOpeningObserver{
 		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
 			r.prompts.release()
@@ -75,18 +59,32 @@ func (r *runs) deliverInterruptResume(review *interruptReview, pending workbench
 			return followOpenedStream
 		},
 		rejected: func(failure error) error {
+			r.settleAcknowledgedResume(pending.CommandID)
 			if errors.Is(failure, conversation.ErrOpeningRetired) {
 				r.prompts.release()
-				r.settleAcknowledgedResume(pending.CommandID)
-				return failure
+				r.sessions.refreshInvalidatedSession(refreshAfterChange)
+				return nil
 			}
-			if mutation.OutcomeUnknown(failure) {
-				r.report(workbenchResumeOutbox, pendingInputIssue(pending.CommandID, failure))
-				return failure
-			}
-			return r.restoreRejectedInterruptReview(review, pending, failure)
+			r.reopenReview(review, "Not sent: "+failure.Error())
+			return nil
 		},
 	})
+}
+
+// reopenReview returns answers that did not reach the Run to the user. The
+// requests may have closed meanwhile, which only the Runtime can tell.
+func (r *runs) reopenReview(review *interruptReview, reason string) {
+	review.submissionFailure = reason
+	r.prompts.adopt(review)
+	r.transcript().showAwaitedDecisions(r.execution.conversation.Interrupts())
+	r.observeCurrentRunStatus()
+	r.status.note(statusWaitingForAnswers)
+	r.syncAnimation()
+	if err := r.prompts.reopenCompletedInterruptReview(review); err != nil {
+		r.fail(err)
+		return
+	}
+	r.sessions.refreshInvalidatedSession(refreshAfterChange)
 }
 
 func (r *runs) settleAcknowledgedResume(commandID authoring.CommandID) {
@@ -108,28 +106,6 @@ func (r *runs) retireAcknowledgedResume(commandID authoring.CommandID) error {
 		return nil
 	}
 	return r.workbench.RetirePendingResume(r.session.current.ID, commandID)
-}
-
-func (r *runs) restoreRejectedInterruptReview(review *interruptReview, pending workbench.PendingResume, failure error) error {
-	callFailure, refused := errors.AsType[*resumeRunCallError](failure)
-	if !refused || r.prompts.review != review ||
-		r.execution.conversation.Phase() != conversation.Waiting || r.execution.conversation.RunID() != pending.RunID {
-		return failure
-	}
-	if err := r.workbench.RetirePendingResume(r.session.current.ID, pending.CommandID); err != nil {
-		return errors.Join(failure, fmt.Errorf("release refused interrupt decisions: %w", err))
-	}
-	if r.session.freshness == sessionStale {
-		r.status.note("resume refused · refreshing session")
-		r.sessions.refreshInvalidatedSession(refreshAfterChange)
-		return nil
-	}
-	r.status.note("resume refused · review preserved")
-	review.ReportSubmissionFailure(fmt.Errorf("resume refused: %w", callFailure.err))
-	if err := r.prompts.reopenCompletedInterruptReview(review); err != nil {
-		return errors.Join(failure, err)
-	}
-	return nil
 }
 
 func (r *runs) abortRun(reason string) {

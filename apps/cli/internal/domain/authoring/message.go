@@ -84,6 +84,26 @@ func (m Message) HasInput() bool { return m.HasTextInput() || len(m.Attachments)
 
 func (m Message) IsEmpty() bool { return m.Text == "" && len(m.Attachments) == 0 }
 
+// Join writes messages as one, each in its own paragraph. A file that several
+// of them carry stays with the first.
+func Join(messages ...Message) Message {
+	var joined Message
+	for i, message := range messages {
+		if i > 0 {
+			joined.Text += "\n\n"
+		}
+		for _, file := range message.Attachments {
+			if slices.ContainsFunc(joined.Attachments, func(other PlacedAttachment) bool { return other.SourceKey() == file.SourceKey() }) {
+				continue
+			}
+			file.Offset += len(joined.Text)
+			joined.Attachments = append(joined.Attachments, file)
+		}
+		joined.Text += message.Text
+	}
+	return joined
+}
+
 // WithText replaces the entire plain-text body. An external rewrite or a
 // consumed command provides no correspondence to the old insertion points.
 func (m Message) WithText(value string) Message {

@@ -65,7 +65,7 @@ func (invocation Invocation) once[T any](method string, id authoring.CommandID, 
 		return zero, err
 	}
 	result, err := dispatch(claim.Replay)
-	settled := err == nil || mutation.DefinitelyRejected(err) || errors.Is(err, conversation.ErrOpeningRetired)
+	settled := err == nil || mutation.DefinitelyRejected(err) || errors.Is(err, conversation.ErrOpeningRetired) || errors.Is(err, ErrNotAccepted)
 	if cleanup := claim.Finish(settled); cleanup != nil {
 		err = errors.Join(err, fmt.Errorf("settle %s command %s: %w", method, id, cleanup))
 	}
@@ -122,7 +122,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 		return err
 	}
 	opened, err := invocation.once("runs.start", command.CommandID, func(guard authoring.ReplayGuard) (Opening, error) {
-		return openStartCommand(observationCtx, invocation.Runtime, command, guard, invocation.ReplayPolicy)
+		return start(observationCtx, invocation.Runtime, command, guard, invocation.ReplayPolicy)
 	})
 	if err != nil {
 		if ctx.Err() != nil && !errors.Is(context.Cause(ctx), ErrViewDetached) && mutation.OutcomeUnknown(err) {

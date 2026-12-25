@@ -7,18 +7,20 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
-func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *testing.T) {
+func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	provider, entered, finishModel := openSteeringModel(t)
 	connection, source := openTerminalIntegrationRuntime(t, provider)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
@@ -72,24 +74,12 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	if len(attachments) != 1 || attachments[0].Name != name {
 		t.Fatalf("pending steer attachments = %+v", attachments)
 	}
-	const draft = "draft after a refused steer"
-	database := inspectSessionWorkbench(t, directory)
-	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_intermediate_steer_draft
-		BEFORE INSERT ON authoring_records WHEN new.key GLOB 'session/*'
-		AND json_extract(CAST(new.body AS TEXT), '$.draft.text') = 'draft after a refused steer'
-		AND coalesce(json_array_length(CAST(new.body AS TEXT), '$.draft.attachments'), 0) = 0
-		BEGIN SELECT RAISE(ABORT, 'intermediate steer draft refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	const draft = "draft written after the steer"
 	if !host.Type(draft) {
 		t.Fatal("terminal refused the following draft")
 	}
 	host.Shows(t, draft)
-	host.Shows(t, "workbench: commit workbench state")
-	if !host.Press(input.Home) || !host.Send(input.Key{Code: input.Right, Mods: input.Shift}) {
-		t.Fatal("terminal refused to select the start of the new draft")
-	}
-	host.Shows(t, "esc deselect")
+	host.Shows(t, "steering  keep the rejected input")
 	if !host.Send(input.Key{Code: input.Up, Mods: input.Alt}) {
 		t.Fatal("terminal refused history preview while steering")
 	}
@@ -109,47 +99,39 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	case <-ctx.Done():
 		t.Fatal("Runtime did not answer the original steering request", context.Cause(ctx))
 	}
-	waitForTerminalState(t, ctx, "the refused steer to leave the Workbench journal", func() (bool, error) {
-		_, pending := currentStore().PendingSteer(source.ID)
-		return !pending, nil
+	waitForTerminalState(t, ctx, "the late instruction to become the next prompt", func() (bool, error) {
+		snapshot, err := connection.GetSession(ctx, source.ID)
+		_, active := snapshot.ActiveRun()
+		return len(snapshot.Runs) == 2 && !active, err
 	})
-	saved, _ := currentStore().Draft(source.ID)
-	if saved.Text != draft || saved.Selection == nil || saved.Selection.Cursor.Byte != 1 || saved.Selection.Anchor.Byte != 0 {
-		t.Fatalf("recovery replaced the unsent draft with %q at %+v", saved.Text, saved.Selection)
+	snapshot, err := connection.GetSession(ctx, source.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	host.Shows(t, "esc restore")
+	at := slices.IndexFunc(snapshot.Transcript, func(block conversation.Block) bool {
+		return block.Kind == conversation.BlockUser && block.RunID == snapshot.Runs[1].ID
+	})
+	if at < 0 || snapshot.Transcript[at].UserPrompt != "keep the rejected input" || len(snapshot.Transcript[at].Attachments) != 1 {
+		t.Fatalf("the next run did not start from the late instruction: %+v", snapshot.Transcript)
+	}
 	if !host.Press(input.Esc) {
 		t.Fatal("terminal refused to exit history")
 	}
 	host.Shows(t, draft)
-	host.Shows(t, name)
-	host.Shows(t, "esc deselect")
-	host.Hides(t, "workbench: commit workbench state")
-	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_intermediate_steer_draft"); err != nil {
-		t.Fatal(err)
-	}
-	if !host.Send(input.Key{Code: input.Character, Rune: '_', Mods: input.Ctrl}) {
-		t.Fatal("terminal refused to undo attachment recovery")
-	}
-	host.Hides(t, "alt+x manage")
-	host.Shows(t, draft)
-	if !host.Send(input.Key{Code: input.Character, Rune: 'z', Mods: input.Super | input.Shift}) {
-		t.Fatal("terminal refused to redo attachment recovery")
-	}
-	host.Shows(t, "alt+x manage")
-	host.Shows(t, name)
+	host.Hides(t, "steering  keep")
 	stop()
 	reopened, err := openTestWorkbench(t, directory)
 	if err != nil {
 		t.Fatal(err)
 	}
-	attachments[0].Offset = len(draft)
-	want := authoring.Message{Text: draft, Attachments: attachments}
-	if saved, _ := reopened.Draft(source.ID); !saved.Message.Equal(want) {
-		t.Fatalf("restored draft = %+v, want %+v", saved, want)
+	if saved, _ := reopened.Draft(source.ID); !saved.Message.Equal(authoring.Message{Text: draft}) {
+		t.Fatalf("the late instruction changed the draft to %+v", saved)
 	}
 	if _, pending := reopened.PendingSteer(source.ID); pending {
-		t.Fatal("refused steer survived reopening")
+		t.Fatal("the late instruction is still on its way after it was sent as a prompt")
+	}
+	if _, waiting := reopened.Queue().Head(source.ID); waiting {
+		t.Fatal("the late instruction would be sent twice")
 	}
 }
 
