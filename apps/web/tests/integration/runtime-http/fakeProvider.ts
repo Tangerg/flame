@@ -264,7 +264,7 @@ const SCRIPT: readonly ScriptRule[] = [
       said(turn, "E2E_BACKGROUND_SHELL") && turn.tools.has("shell") && turn.toolResults === 0,
     reply: () =>
       call("shell", {
-        command: "mkfifo stream-gate && printf '中文' && read -r line < stream-gate",
+        command: "printf '中文' && tail -f /dev/null",
         description: "Wait for an explicit stop",
         run_in_background: true,
       }),
