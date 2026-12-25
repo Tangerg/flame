@@ -20,22 +20,20 @@ import {
   SkeletonList,
   SkeletonText,
 } from "@flame/ui";
-import { projectNumber } from "@frame/sdk/json";
 import {
   projectTopics,
   researchTopics,
   runTopics,
   useInboxRead,
 } from "./inboxRead";
-import { useResearchOperations } from "./operations";
+import { useOperations } from "./operations";
 import {
   InboxSessionLink,
   ResearchNoticeRows,
   researchNotices,
 } from "./researchInbox";
 import { readWorkInboxRuns, runAttention } from "./workInboxRuns";
-import { researchTarget } from "./researchTarget";
-import { listWork, readWork } from "./work";
+import { addressText } from "./address";
 
 type InboxProps = { context: WorkbenchContext; t: Translate };
 
@@ -225,22 +223,18 @@ function ProjectReview({
   project,
   t,
 }: InboxProps & { project: string }) {
-  const operations = useResearchOperations(context);
+  const operations = useOperations(context);
   const read = useCallback(
     async (signal: AbortSignal) => {
       const [claims, materials, background, revisions] = await Promise.all([
-        operations.query(
-          "flame.knowledgebase/list-claims.v1",
-          { project },
-          signal,
-        ),
-        operations.query("flame.knowledgebase/list.v1", { project }, signal),
+        operations.ask("claims", { project }, signal),
+        operations.ask("materials", { project }, signal),
         context.runtime.projects.background({ projectId: project }, signal),
-        operations.query(listWork, { project }, signal),
+        operations.ask("works", { project }, signal),
       ]);
       const work = await Promise.all(
         revisions.map(({ id, revision }) =>
-          operations.query(readWork, { project, id, revision }, signal),
+          operations.ask("work", { project, id, revision }, signal),
         ),
       );
       return { claims, materials, background, work };
@@ -259,10 +253,9 @@ function ProjectReview({
       status: t(
         work.state === "current" ? "inboxWorkAccepted" : "inboxWorkRecheck",
       ),
-      target: researchTarget({
-        project,
-        work: work.id,
-        revision: projectNumber(work.revision),
+      target: addressText({
+        projectId: project,
+        opened: { part: "works", id: work.id },
       }),
     });
   }

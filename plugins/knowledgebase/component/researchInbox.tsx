@@ -1,6 +1,4 @@
-import { useCallback } from "react";
 import {
-  failureText,
   useSessionOpener,
   type WorkbenchContext,
   type ComponentSessionOpenOptions,
@@ -8,55 +6,39 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
-  Metadata,
   Notice,
-  PanelSection,
   RecordButton,
   RecordGroup,
   RecordSummary,
 } from "@flame/ui";
-import { projectNumber } from "@frame/sdk/json";
-import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import { researchTarget, researchView } from "./researchTarget";
-import { projectRunTopics, useInboxRead } from "./inboxRead";
-import { runAttention } from "./workInboxRuns";
+import { addressText, RESEARCH_VIEW } from "./address";
+import type { Claim, Material } from "./operations";
 
-type Claims = MethodOutputs["flame.knowledgebase/list-claims.v1"];
-type Materials = MethodOutputs["flame.knowledgebase/list.v1"];
 type ResearchNotice = { target: string; title: string; status?: string };
 
 export function researchNotices(
-  project: string,
-  claims: Claims,
-  materials: Materials,
+  projectId: string,
+  claims: readonly Claim[],
+  materials: readonly Material[],
   t: Translate,
 ): ResearchNotice[] {
   return [
     ...claims
       .filter(({ state }) => state !== "current")
-      .map((claim) => ({
-        target: researchTarget({
-          project,
-          claim: claim.id,
-          revision: projectNumber(claim.revision),
-        }),
-        title: claim.statement ?? claim.id,
-        status: t(claim.state),
+      .map(({ id, statement, state }) => ({
+        target: addressText({ projectId, opened: { part: "claims", id } }),
+        title: statement ?? t("claim.withheld"),
+        status: t(`claim.${state}`),
       })),
-    ...materials.flatMap((material) =>
-      (material.missingPdfPages ?? []).map((value) => {
-        const page = projectNumber(value);
-        return {
-          target: researchTarget({
-            project,
-            material: material.id,
-            revision: projectNumber(material.revision),
-            page,
-          }),
-          title: material.title,
-          status: t("inboxGap", { page }),
-        };
-      }),
+    ...materials.flatMap(({ id, title, missingPdfPages = [] }) =>
+      missingPdfPages.map((page) => ({
+        target: addressText({
+          projectId,
+          opened: { part: "materials", id, page },
+        }),
+        title,
+        status: t("inboxGap", { page }),
+      })),
     ),
   ];
 }
@@ -75,7 +57,7 @@ export function ResearchNoticeRows({
           key={target}
           disabled={!context.views}
           onClick={(event) =>
-            context.views?.open(researchView, target, event.currentTarget)
+            context.views?.open(RESEARCH_VIEW, target, event.currentTarget)
           }
         >
           <RecordSummary title={title} description={status} />
@@ -121,66 +103,5 @@ export function InboxSessionLink({
         <Notice status="warning">{session.failure.text}</Notice>
       )}
     </>
-  );
-}
-
-export function ResearchInbox({
-  context,
-  project,
-  claims,
-  materials,
-  t,
-}: {
-  context: WorkbenchContext;
-  project: string;
-  claims: Claims;
-  materials: Materials;
-  t: Translate;
-}) {
-  const read = useCallback(
-    (signal: AbortSignal) =>
-      context.runtime.projects.background({ projectId: project }, signal),
-    [context.runtime, project],
-  );
-  const { value: activity, error: readError } = useInboxRead(
-    context,
-    projectRunTopics,
-    read,
-  );
-
-  const pending =
-    activity?.recent.items.flatMap((run) => {
-      const state = runAttention(run.status, run.outcome?.kind);
-      return state ? [{ ...run, state }] : [];
-    }) ?? [];
-  const notices = researchNotices(project, claims, materials, t);
-  if (
-    readError === undefined &&
-    !activity?.policy.paused &&
-    !notices.length &&
-    !pending.length
-  )
-    return null;
-
-  return (
-    <PanelSection title={t("inboxTitle")}>
-      {readError !== undefined && (
-        <Metadata role="alert">{failureText(readError, t)}</Metadata>
-      )}
-      {activity?.policy.paused && <Metadata>{t("inboxPaused")}</Metadata>}
-      <ResearchNoticeRows context={context} notices={notices} />
-      <RecordGroup variant="list" hidden={!pending.length}>
-        {pending.map(({ runId, sessionId, title, state }) => (
-          <InboxSessionLink
-            key={runId}
-            context={context}
-            sessionId={sessionId}
-            label={title}
-            description={t(state)}
-            t={t}
-          />
-        ))}
-      </RecordGroup>
-    </PanelSection>
   );
 }

@@ -68,6 +68,7 @@ export const VISUAL_WORKSPACE_SCENARIOS = [
   },
   { id: "project-background", title: { en: "Background work", "zh-CN": "后台工作" } },
   { id: "project-reviews", title: { en: "Pull request reviews", "zh-CN": "PR 复审" } },
+  { id: "project-research", title: { en: "Project research", "zh-CN": "项目研究" } },
   { id: "dock-acp", title: { en: "ACP sessions", "zh-CN": "ACP 会话" } },
   { id: "dock-file-watch", title: { en: "File watch", "zh-CN": "文件跟进" } },
   { id: "dock-worktrees", title: { en: "Task worktrees", "zh-CN": "任务工作树" } },

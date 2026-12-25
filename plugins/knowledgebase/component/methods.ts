@@ -1,0 +1,17 @@
+export const METHODS = {
+  materials: "flame.knowledgebase/list.v1",
+  material: "flame.knowledgebase/read.v2",
+  search: "flame.knowledgebase/search.v2",
+  importText: "flame.knowledgebase/import.v1",
+  importPDF: "flame.knowledgebase/import-pdf.v1",
+  correctPage: "flame.knowledgebase/correct-pdf-page.v1",
+  reindex: "flame.knowledgebase/reindex.v1",
+  move: "flame.knowledgebase/move.v1",
+  remove: "flame.knowledgebase/delete.v1",
+  claims: "flame.knowledgebase/list-claims.v1",
+  claim: "flame.knowledgebase/read-claim.v1",
+  acceptClaim: "flame.knowledgebase/accept-claim.v1",
+  works: "flame.knowledgebase/list-work.v1",
+  work: "flame.knowledgebase/read-work.v1",
+  acceptWork: "flame.knowledgebase/accept-work.v1",
+} as const;

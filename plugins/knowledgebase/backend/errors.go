@@ -12,6 +12,7 @@ import (
 var errHumanRequired = errors.New("knowledge base: a person must submit this change")
 var errReadSelection = errors.New("knowledge base: select either a page or an exact range within one page")
 var errReadLimit = errors.New("knowledge base: the selection is too long for one read")
+var errEmbedding = errors.New("knowledge base: the embedding model did not answer")
 
 var errInvalidProject = errors.New("knowledge base: invalid project id")
 var errInvalidSearch = fmt.Errorf("knowledge base: the query must be 1 to %d characters, not blank, with 1 to %d results", knowledge.MaxQueryRunes, knowledge.MaxResults)
@@ -37,7 +38,7 @@ func classify(err error) (string, bool) {
 		{knowledge.ErrRetired, "retired_document"},
 		{errReadSelection, "invalid_read_selection"}, {errReadLimit, "read_limit"},
 		{knowledge.ErrTableSelection, "invalid_table_selection"},
-		{knowledge.ErrInvalidIndex, "invalid_index"}, {knowledge.ErrEmbeddingSpace, "embedding_space_changed"},
+		{knowledge.ErrInvalidIndex, "invalid_index"}, {knowledge.ErrEmbeddingSpace, "embedding_space_changed"}, {errEmbedding, "embedding_failed"},
 		{errPDFTruncated, "pdf_text_truncated"}, {knowledge.ErrPDFProject, "pdf_project"}, {knowledge.ErrPDFTextRequired, "pdf_text_required"},
 	} {
 		if errors.Is(err, failure.cause) {

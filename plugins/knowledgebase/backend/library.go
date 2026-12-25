@@ -24,6 +24,15 @@ type resolveEmbedding func(context.Context) (embed, error)
 
 const embeddingBatchChunks = 32
 
+// Nothing is published before every vector has arrived, so even a lost answer is
+// a definite end for whoever asked for them.
+func embeddingFailure(err error) error {
+	if refusal, refused := frame.RefusalOf(err); refused {
+		return refusal
+	}
+	return fmt.Errorf("%w: %v", errEmbedding, err)
+}
+
 func hostEmbedding(host frame.Service) resolveEmbedding {
 	return func(context.Context) (embed, error) {
 		if !host.Valid() {
@@ -99,7 +108,7 @@ func (l *library) indexDraft(ctx context.Context, draft knowledge.Draft, expecte
 	for batch := range slices.Chunk(texts, embeddingBatchChunks) {
 		result, err := embedDocument(ctx, batch)
 		if err != nil {
-			return knowledge.IndexedDraft{}, err
+			return knowledge.IndexedDraft{}, embeddingFailure(err)
 		}
 		if space != "" && result.Space != space {
 			return knowledge.IndexedDraft{}, knowledge.ErrEmbeddingSpace
@@ -164,7 +173,7 @@ func (l *library) search(ctx context.Context, input wire.SearchInput) ([]knowled
 	}
 	result, err := embed(ctx, []string{input.Query})
 	if err != nil {
-		return nil, err
+		return nil, embeddingFailure(err)
 	}
 	if len(result.Vectors) != 1 {
 		return nil, knowledge.ErrInvalidIndex

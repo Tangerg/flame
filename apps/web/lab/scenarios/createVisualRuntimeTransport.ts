@@ -72,6 +72,7 @@ import {
   VISUAL_MEMORY_BINDING,
   VISUAL_NATIVE_SESSIONS_BINDING,
   VISUAL_PULL_REQUESTS_BINDING,
+  VISUAL_RESEARCH_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
   VISUAL_PACKAGES,
@@ -94,6 +95,7 @@ import { VisualHooks, type VisualHookState } from "./hookArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
+import { VisualResearch, type VisualResearchState } from "./researchArchive";
 import { VisualNativeSessions, type VisualNativeSessionState } from "./nativeSessionArchive";
 import { visualCheckout, VisualWorktrees } from "./worktreeSnapshot";
 import {
@@ -428,6 +430,7 @@ export function createVisualRuntimeTransport(
     scheduleCommand?: VisualScheduleCommand;
     pullRequests?: VisualPullRequestState;
     nativeSessions?: VisualNativeSessionState;
+    research?: VisualResearchState;
     background?: VisualBackgroundState;
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
@@ -500,6 +503,9 @@ export function createVisualRuntimeTransport(
   const nativeSessions = new VisualNativeSessions(configuration.nativeSessions, () =>
     publish("contribution", VISUAL_NATIVE_SESSIONS_BINDING),
   );
+  const research = new VisualResearch(configuration.research, () =>
+    publish("contribution", VISUAL_RESEARCH_BINDING),
+  );
   const memory = new VisualMemory(configuration.memory ?? {}, () =>
     publish("contribution", VISUAL_MEMORY_BINDING),
   );
@@ -518,6 +524,7 @@ export function createVisualRuntimeTransport(
     [VISUAL_SCHEDULES_BINDING.installationId, schedules],
     [VISUAL_PULL_REQUESTS_BINDING.installationId, pullRequests],
     [VISUAL_NATIVE_SESSIONS_BINDING.installationId, nativeSessions],
+    [VISUAL_RESEARCH_BINDING.installationId, research],
     [VISUAL_USAGE_REPORTS_BINDING.installationId, usageReports],
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
   ]);

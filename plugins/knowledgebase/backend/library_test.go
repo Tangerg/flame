@@ -94,7 +94,7 @@ func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testi
 		t.Fatalf("changed intent = %v", err)
 	}
 	staleCalls := calls.Load()
-	if _, err := imported("stale", input); !isRevisionConflict(err) || calls.Load() != staleCalls {
+	if _, err := imported("stale", input); !refusedAs(err, "revision_conflict") || calls.Load() != staleCalls {
 		t.Fatalf("stale import dispatched embedding: calls=%d %v", calls.Load(), err)
 	}
 	if _, err := imported("stale", input); err == nil || calls.Load() != staleCalls {
@@ -102,8 +102,13 @@ func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testi
 	}
 	input.ExpectedRevision = 1
 	lost.Store(true)
-	if _, err := imported("lost", input); err == nil {
-		t.Fatal("lost embedding became success")
+	if _, err := imported("lost", input); !refusedAs(err, "embedding_failed") {
+		t.Fatalf("lost embedding = %v", err)
+	}
+	if _, err := library.search(t.Context(), wire.SearchInput{Query: "guide", Limit: 1}); err == nil {
+		t.Fatal("a search without its embedding found something")
+	} else if code, refused := classify(err); !refused || code != "embedding_failed" {
+		t.Fatalf("search without its embedding = %v", err)
 	}
 	_, admitted, err := pluginstorage.Receipts(reopened.db).Read(t.Context(), pluginsdk.ReceiptRequest{ID: "lost", Method: contracts.Import.Method().Name(), InputDigest: command("lost", input).Input().Digest()})
 	if err != nil || admitted {
@@ -124,7 +129,7 @@ func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testi
 	}
 }
 
-func isRevisionConflict(err error) bool {
+func refusedAs(err error, code string) bool {
 	refusal, ok := frame.RefusalOf(err)
-	return ok && refusal.Code == "revision_conflict"
+	return ok && refusal.Code == code
 }

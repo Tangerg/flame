@@ -17,6 +17,7 @@ import { isVisualFileWatchState } from "./fileWatchSnapshot";
 import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { isVisualPullRequestState } from "./pullRequestArchive";
+import { isVisualResearchState } from "./researchArchive";
 import { isVisualNativeSessionState } from "./nativeSessionArchive";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { isVisualBackgroundState } from "./backgroundArchive";
@@ -298,6 +299,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualNativeSessionState(requested) ? requested : undefined;
     };
 
+    const requestedResearch = () => {
+      const requested = query.get("research");
+      return isVisualResearchState(requested) ? requested : undefined;
+    };
+
     const requestedBackground = () => {
       const requested = query.get("background");
       return isVisualBackgroundState(requested) ? requested : undefined;
@@ -321,6 +327,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         scheduleCommand: requestedScheduleCommand(),
         pullRequests: requestedPullRequests(),
         nativeSessions: requestedNativeSessions(),
+        research: requestedResearch(),
         background: requestedBackground(),
         modelFacts:
           workspaceState === "dock-schedules-models"

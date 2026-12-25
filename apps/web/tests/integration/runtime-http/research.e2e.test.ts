@@ -1,0 +1,125 @@
+import { expect, it } from "vitest";
+import { passageAt, passageText } from "@flame/ui";
+import { operationBinding } from "@/features/plugins/adapters/packages";
+import { METHODS } from "../../../../../plugins/knowledgebase/component/methods";
+import { bindResearch } from "../../../../../plugins/knowledgebase/component/operations";
+import {
+  citationOf,
+  findAgain,
+  foundAt,
+  quotesOf,
+  type Quote,
+} from "../../../../../plugins/knowledgebase/component/passages";
+import { refusalCode } from "../../../../../plugins/knowledgebase/component/refusals";
+import { useRuntimeFixture } from "./fixture";
+import { providerTarget } from "./observation";
+
+const fixture = useRuntimeFixture("research", { packages: ["knowledgebase", "providers"] });
+
+const NOTICE = "提前 90 天书面通知 🙂";
+const SUPPORT = "Support answers within a day.";
+const AGREEMENT = `# Agreement
+
+价格每年调整一次，${NOTICE}，否则沿用旧价。
+${SUPPORT}
+
+The semantic target marker is in this line.
+`;
+
+it("follows what a conclusion cites into the next version of its material", async () => {
+  const { client } = fixture;
+  await client.providers.update({
+    ...(await providerTarget(client, "openai")),
+    credential: { op: "set", value: "embedding-test-key" },
+    baseUrl: fixture.providerBaseUrl,
+  });
+  await client.models.setRole({
+    ...(await client.models.role({ role: "embedding" })),
+    model: { provider: "openai", model: "e2e-embedding" },
+  });
+
+  const { signal } = new AbortController();
+  const installation = await fixture.packageNamed("flame.knowledgebase");
+  const view = installation.release.components.find(({ id }) => id === "project-research")!;
+  const operations = bindResearch({
+    binding: operationBinding(installation, view),
+    runtime: client,
+    signal,
+    track: (operation) => operation(signal),
+  });
+  const { id: project } = await client.projects.create({ name: "Research" });
+  const content = { id: "agreement", project, title: "Agreement", source: "agreement.md" };
+  await operations.command(METHODS.importText, {
+    content: { ...content, text: AGREEMENT },
+    expectedRevision: 0,
+  });
+
+  const [match] = await operations.ask("search", {
+    project,
+    query: "semantic target marker",
+    limit: 1,
+  });
+  const found = foundAt(match!);
+  const read = await operations.ask("material", { project, id: content.id, page: found.page });
+  expect(passageText(read.text, found.passage)).toBe(match!.text.trim());
+
+  const cite = (text: string, revision: number, words: string): Quote => {
+    const start = text.indexOf(words);
+    return {
+      documentId: content.id,
+      revision,
+      page: 1,
+      ...passageAt(text, start, start + words.length)!,
+      title: content.title,
+      excerpt: words,
+    };
+  };
+  const conclusion = {
+    project,
+    id: "notice",
+    statement: "A new price is announced.",
+    reason: "3.2",
+  };
+  await operations.command(METHODS.acceptClaim, {
+    ...conclusion,
+    expectedRevision: 0,
+    citations: [NOTICE, SUPPORT].map((words) => citationOf(cite(read.text, 1, words))),
+  });
+  const accepted = await operations.ask("claim", { project, id: conclusion.id });
+  expect(accepted.state).toBe("current");
+  expect(quotesOf(accepted).map(({ excerpt, state }) => [excerpt, state])).toEqual([
+    [NOTICE, undefined],
+    [SUPPORT, undefined],
+  ]);
+
+  await operations.command(METHODS.importText, {
+    content: {
+      ...content,
+      text: `Signed in March.\n${AGREEMENT.replace(SUPPORT, "Support answers within a week.")}`,
+    },
+    expectedRevision: 1,
+  });
+  const revised = await operations.ask("claim", { project, id: conclusion.id });
+  expect(revised.state).toBe("recheck");
+  const quotes = await Promise.all(
+    quotesOf(revised).map((quote) => findAgain(operations, project, quote)),
+  );
+  expect(quotes).toMatchObject([
+    { excerpt: NOTICE, state: "moved", revision: 2, firstLine: 4 },
+    { excerpt: SUPPORT, state: "changed", revision: 1, firstLine: 4 },
+  ]);
+
+  const accept = (cited: readonly Quote[]) =>
+    operations.command(METHODS.acceptClaim, {
+      ...conclusion,
+      expectedRevision: 1,
+      citations: cited.map(citationOf),
+    });
+  await expect(accept(quotes)).rejects.toSatisfy(
+    (error) => refusalCode(error) === "revision_conflict",
+  );
+  await accept(quotes.slice(0, 1));
+  await expect(operations.ask("claims", { project })).resolves.toMatchObject([
+    { id: conclusion.id, revision: 2, state: "current" },
+  ]);
+});

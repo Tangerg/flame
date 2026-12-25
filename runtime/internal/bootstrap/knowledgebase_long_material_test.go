@@ -90,19 +90,9 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 		}
 	}
 	request := knowledgebaseRequests(t, installed)
-	invoke := func(method string, input any, key string) protocol.OperationResult {
-		t.Helper()
-		return r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, input), protocol.CommandOptions{
-			IdempotencyKey: key,
-		})
-	}
 	call := func(method string, input any, key string) string {
 		t.Helper()
-		reply, err := invoke(method, input, key).Response[*protocol.PluginOutput](method)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(reply.Output)
+		return string(r.must(delivery.PluginsCall, request(method, input), key).(*protocol.PluginOutput).Output)
 	}
 	read := func(selection map[string]any) testsupport.KnowledgebaseReadV2Output {
 		t.Helper()
@@ -182,9 +172,8 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	}
 	input.ExpectedRevision = overview.Document.Revision
 	input.Content.Text = firstPage + "\f" + strings.Replace(lastPage, clause, refusedClause, 1)
-	rejected := invoke(testsupport.KnowledgebaseImportV1Method, input, "replace-with-refused-batch")
-	if rejected.Failure == nil {
-		t.Fatal("replacement succeeded despite the provider refusing its final batch")
+	if refusal := r.pluginRefusal(request(testsupport.KnowledgebaseImportV1Method, input), "replace-with-refused-batch"); refusal.Code != "embedding_failed" {
+		t.Fatalf("the provider refused the final batch of the replacement: %+v", refusal)
 	}
 	requireWholeIndex(input.Content.Text)
 	if current := read(map[string]any{"page": 2}); current.Document.Revision.String() != "1" || current.Text != lastPage {

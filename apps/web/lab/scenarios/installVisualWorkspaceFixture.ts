@@ -22,6 +22,8 @@ import { ACPSessions } from "../../../../plugins/acp/component/component";
 import acpDeclaration from "../../../../plugins/acp/package/io.github.tangerg.flame/declaration.json";
 import { GitHubReviews } from "../../../../plugins/github/component/component";
 import gitHubDeclaration from "../../../../plugins/github/package/io.github.tangerg.flame/declaration.json";
+import { ProjectResearch } from "../../../../plugins/knowledgebase/component/component";
+import researchDeclaration from "../../../../plugins/knowledgebase/package/io.github.tangerg.flame/declaration.json";
 import fileWatchDeclaration from "../../../../plugins/filewatch/package/io.github.tangerg.flame/declaration.json";
 import { TaskWorktrees } from "../../../../plugins/task-worktrees/component/component";
 import taskWorktreesDeclaration from "../../../../plugins/task-worktrees/package/io.github.tangerg.flame/declaration.json";
@@ -98,6 +100,7 @@ import {
   VISUAL_MEMORY_BINDING,
   VISUAL_NATIVE_SESSIONS_BINDING,
   VISUAL_PULL_REQUESTS_BINDING,
+  VISUAL_RESEARCH_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
 } from "./componentSnapshots";
@@ -145,6 +148,7 @@ const VIEW_BINDINGS: Readonly<Record<string, Source>> = {
   "usage-reports": VISUAL_USAGE_REPORTS_BINDING,
   filewatch: VISUAL_FILE_WATCH_BINDING,
   "github-reviews": VISUAL_PULL_REQUESTS_BINDING,
+  "project-research": VISUAL_RESEARCH_BINDING,
   "acp-sessions": VISUAL_NATIVE_SESSIONS_BINDING,
 };
 
@@ -159,6 +163,7 @@ const viewId = (componentId: string) =>
 const PROJECT_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
   "project-background": viewId("background"),
   "project-reviews": viewId("github-reviews"),
+  "project-research": viewId("project-research"),
 };
 
 const DOCK_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
@@ -654,6 +659,7 @@ function workspaceDataPlugin(
       addView(skillsDeclaration, "skills", () => Skills);
       addView(fileWatchDeclaration, "filewatch", () => FileWatch);
       addView(gitHubDeclaration, "github-reviews", () => GitHubReviews);
+      addView(researchDeclaration, "project-research", () => ProjectResearch);
       addView(acpDeclaration, "acp-sessions", () => ACPSessions);
       addView(backgroundDeclaration, "background", () => ProjectBackground);
       addView(taskWorktreesDeclaration, "tasks", (sources) =>

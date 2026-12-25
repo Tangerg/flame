@@ -10,7 +10,6 @@ type Topics = readonly TopicName[];
 export const runTopics: Topics = ["runs", "sessions", "requests"];
 export const projectTopics: Topics = ["projects"];
 export const researchTopics: Topics = ["contribution", "projects"];
-export const projectRunTopics: Topics = ["runs", "projects"];
 
 export function useInboxRead<T>(
   context: WorkbenchContext,
