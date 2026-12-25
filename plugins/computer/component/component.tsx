@@ -1,9 +1,17 @@
+import { useMemo, useState } from "react";
+import {
+  SnapshotStatus,
+  type PluginComponentProps,
+  useTranslator,
+} from "@flame/component-sdk";
+import { Panel, PanelHeader } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
-import { useMemo, useRef, useState } from "react";
-import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import { handoffFocus, Panel, PanelHeader, PanelSection } from "@flame/ui";
-import { LIMITS } from "../contracts/limits";
-import { ApprovalForm } from "./approval";
+import { ControlState } from "./control";
+import { ControlDetails } from "./details";
+import { History } from "./history";
+import { ManualRun } from "./manual";
+import { PermissionCard } from "./permission";
+import { useCommand } from "./useCommand";
 import { useComputer } from "./useComputer";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -13,134 +21,62 @@ import { ko } from "./locales/ko";
 import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
-import { ConsoleControls, ConsoleFeedback } from "./controls";
-import {
-  LeaseForm,
-  ReceiptNotice,
-  TaskOverview,
-  TechnicalDetails,
-} from "./host";
-import { ManualExecution } from "./execute";
-import { ConsoleHistory } from "./history";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 function Console({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
-  const state = useComputer(context);
-  const [lease, setLease] = useState(String(LIMITS.defaultLeaseSeconds));
-  const [leaseError, setLeaseError] = useState(false);
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const refresh = useRef<HTMLButtonElement>(null);
-  const session = state.snapshot?.session;
-  const active =
-    session !== undefined &&
-    session.state !== "closed" &&
-    session.state !== "faulted";
-  const currentRead =
-    state.read !== undefined &&
-    !state.read.loading &&
-    !state.read.error &&
-    !state.watchError;
-  const ready = currentRead && session?.state === "ready";
-  const dateTime = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        dateStyle: "medium",
-        timeStyle: "medium",
-      }),
-    [locale],
-  );
-
-  function open() {
-    const leaseSeconds = Number(lease);
-    if (
-      !Number.isInteger(leaseSeconds) ||
-      leaseSeconds < LIMITS.minLeaseSeconds ||
-      leaseSeconds > LIMITS.maxLeaseSeconds
-    ) {
-      setLeaseError(true);
-      return;
-    }
-    setLeaseError(false);
-    void state.submit(METHODS.open, { leaseSeconds });
-  }
-
+  const { operations, control, history, pager } = useComputer(context);
+  const view = { context, operations, locale, t };
+  const [code, setCode] = useState("");
+  const snapshot = control.value;
+  const session = snapshot?.session;
+  const opening = useCommand(view, METHODS.open, snapshot);
+  const closing = useCommand(view, METHODS.close, snapshot);
   return (
     <Panel
       label={t("panel.title")}
       header={<PanelHeader title={t("panel.title")} />}
-      controls={
-        <ConsoleControls
-          state={state}
-          session={session}
-          activeSession={active ? session : undefined}
-          refresh={refresh}
-          t={t}
-        />
-      }
     >
-      {state.snapshot && (
-        <TaskOverview
-          snapshot={state.snapshot}
-          active={active}
-          dateTime={dateTime}
-          locale={locale}
-          t={t}
-        />
-      )}
-      {session?.approval && (
-        <PanelSection title={t("approval.title")}>
-          <ApprovalForm
-            key={session.approval.id}
-            approval={session.approval}
-            pending={state.busy(METHODS.reply)}
-            respond={(input) => state.submit(METHODS.reply, input)}
-            beforeRespond={(source) => {
-              if (!handoffFocus(source, editor.current))
-                handoffFocus(source, refresh.current);
-            }}
-            t={t}
+      <SnapshotStatus snapshot={control} failed={t("read.failed")} t={t} />
+      {snapshot && (
+        <>
+          <ControlState
+            snapshot={snapshot}
+            lost={control.lost ?? false}
+            opening={opening}
+            closing={closing}
+            onOpen={(leaseSeconds) => opening.send({ leaseSeconds })}
+            onClose={({ id }) => closing.send({ sessionId: id })}
+            view={view}
+          >
+            {session?.approval && (
+              <PermissionCard
+                key={session.approval.id}
+                approval={session.approval}
+                control={snapshot}
+                view={view}
+              />
+            )}
+          </ControlState>
+          {session?.surfaceDigest && (
+            <ManualRun
+              key={session.id}
+              session={session}
+              control={snapshot}
+              code={code}
+              onCodeChange={setCode}
+              view={view}
+            />
+          )}
+          <History
+            history={history}
+            pager={pager}
+            session={session}
+            view={view}
           />
-        </PanelSection>
-      )}
-      <ConsoleFeedback state={state} t={t} />
-      {state.snapshot && currentRead && (
-        <ReceiptNotice value={state.snapshot.receipts} t={t} />
-      )}
-      {!active && state.snapshot?.configured && (
-        <LeaseForm
-          value={lease}
-          invalid={leaseError}
-          disabled={!currentRead || state.busy(METHODS.open)}
-          onChange={(value) => {
-            setLease(value);
-            setLeaseError(false);
-          }}
-          onOpen={open}
-          t={t}
-        />
-      )}
-      {active && (
-        <ManualExecution
-          surface={state.surface}
-          ready={ready}
-          pending={state.busy(METHODS.execute)}
-          execute={(input) => state.submit(METHODS.execute, input)}
-          editor={editor}
-          fallbackFocus={refresh}
-          t={t}
-        />
-      )}
-      <ConsoleHistory state={state} dateTime={dateTime} t={t} />
-      {state.snapshot && (
-        <TechnicalDetails
-          snapshot={state.snapshot}
-          active={active}
-          dateTime={dateTime}
-          locale={locale}
-          t={t}
-        />
+          <ControlDetails snapshot={snapshot} view={view} />
+        </>
       )}
     </Panel>
   );

@@ -1,172 +1,145 @@
-import { failureText, type Translate } from "@flame/component-sdk";
-import { Refresh } from "@flame/icons/react";
 import {
-  Button,
-  Callout,
+  failureText,
+  PageControls,
+  type CursorPager,
+} from "@flame/component-sdk";
+import {
+  DaySections,
   Disclosure,
   EmptyState,
-  Icon,
-  ListRow,
-  PanelSection,
-  RecordBody,
-  RecordGroup,
+  formatClock,
+  Notice,
   RecordMeta,
   RecordSummary,
-  Toolbar,
-  Tooltip,
   SkeletonList,
-  SkeletonText,
 } from "@flame/ui";
-import { Outcome } from "./result";
-import { type ComputerView, commandLabel } from "./controls";
+import { METHODS } from "../contracts/methods";
+import { isControlled } from "./control";
+import { OperationDetails } from "./result";
+import type { HistoryEntry, HistoryPage, Session, View } from "./types";
 
-export function ConsoleHistory({
-  state,
-  dateTime,
-  t,
+const ACTIONS: Record<string, string> = {
+  js: "action.js",
+  reset: "action.reset",
+  [METHODS.open]: "action.open",
+  [METHODS.close]: "action.close",
+  [METHODS.stop]: "action.stop",
+  [METHODS.reply]: "action.reply",
+  [METHODS.execute]: "action.execute",
+};
+
+/** The newest operations, up to the one that started the control, that a busy control may still finish. */
+function openEnded(
+  session: Session | undefined,
+  entries: readonly HistoryEntry[],
+) {
+  if (!isControlled(session) || session!.state === "ready") return [];
+  const start = entries.findIndex(({ method }) => method === METHODS.open);
+  return entries.slice(0, start < 0 ? undefined : start + 1);
+}
+
+function Operation({
+  entry: { id, method, admittedAt, settled },
+  running,
+  view,
 }: {
-  state: Pick<
-    ComputerView,
-    | "history"
-    | "result"
-    | "loadHistory"
-    | "inspect"
-    | "closeInspection"
-    | "page"
-  >;
-  dateTime: Intl.DateTimeFormat;
-  t: Translate;
+  entry: HistoryEntry;
+  running: boolean;
+  view: View;
 }) {
-  const hasPrevious = Boolean(state.history?.cursors.length);
-  const entries = state.history?.value?.entries ?? [];
+  const { locale, t } = view;
   return (
-    <PanelSection
-      title={t("history.title")}
-      actions={
-        <Tooltip.Button
-          aria-label={t("history.refresh")}
-          disabled={state.history?.loading}
-          onClick={() => void state.loadHistory()}
-          variant="ghost"
-          isIconOnly
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          <RecordSummary
+            title={t(ACTIONS[method] ?? method)}
+            time={
+              <time dateTime={admittedAt}>
+                {formatClock(locale, admittedAt)}
+              </time>
+            }
+            status={
+              !settled && (
+                <RecordMeta tone={running ? "default" : "warning"}>
+                  {t(running ? "history.running" : "history.unknown")}
+                </RecordMeta>
+              )
+            }
+          />
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          <OperationDetails
+            id={id}
+            settled={settled}
+            running={running}
+            view={view}
+          />
+        </Disclosure.Body>
+      </Disclosure.Content>
+    </Disclosure>
+  );
+}
+
+export function History({
+  history,
+  pager,
+  session,
+  view,
+}: {
+  history: ReturnType<CursorPager<HistoryPage>["snapshot"]>;
+  pager: CursorPager<HistoryPage>;
+  session: Session | undefined;
+  view: View;
+}) {
+  const { locale, t } = view;
+  const { value, loading = true, error, cursors = [] } = history ?? {};
+  const entries = value?.entries ?? [];
+  const pending = cursors.length ? [] : openEnded(session, entries);
+  return (
+    <>
+      {error !== undefined ? (
+        <Notice
+          status="danger"
+          title={value ? t("common.outOfDate") : t("history.unread")}
+          action={{
+            label: t("common.retry"),
+            onClick: () => void pager.refresh(),
+          }}
         >
-          <Icon glyph={Refresh} />
-        </Tooltip.Button>
-      }
-    >
-      {state.history?.loading && !state.history.value && (
-        <SkeletonList label={t("common.loading")} />
+          {failureText(error, t)}
+        </Notice>
+      ) : (
+        !value && <SkeletonList label={t("common.loading")} />
       )}
-      {state.history?.error !== undefined && (
-        <div role="alert">
-          <RecordBody>{failureText(state.history.error, t)}</RecordBody>
-        </div>
+      {value && !entries.length && (
+        <EmptyState size="compact" title={t("history.empty")} />
       )}
-      {state.history?.value && !entries.length && (
-        <EmptyState title={t("history.empty")} align="start" />
-      )}
-      <RecordGroup variant="list" hidden={!entries.length}>
-        {entries.map((entry) => {
-          const result =
-            state.result?.id === entry.id ? state.result : undefined;
-          return (
-            <ListRow key={entry.id}>
-              <Disclosure
-                open={result !== undefined}
-                onOpenChange={(open) => {
-                  if (open) void state.inspect(entry.id);
-                  else state.closeInspection();
-                }}
-              >
-                <Disclosure.Heading>
-                  <Disclosure.Trigger>
-                    <RecordSummary
-                      title={commandLabel(entry.method, t)}
-                      description={
-                        <time dateTime={entry.admittedAt}>
-                          {dateTime.format(new Date(entry.admittedAt))}
-                        </time>
-                      }
-                      status={
-                        !entry.settled && (
-                          <RecordMeta tone="warning">
-                            {t("history.unknown")}
-                          </RecordMeta>
-                        )
-                      }
-                    />
-                    <Disclosure.Indicator />
-                  </Disclosure.Trigger>
-                  {result && (
-                    <Tooltip.Button
-                      aria-label={t("result.refresh")}
-                      focusableWhenDisabled
-                      disabled={result.loading}
-                      onClick={() => void state.inspect(entry.id)}
-                      variant="ghost"
-                      isIconOnly
-                    >
-                      <Icon glyph={Refresh} />
-                    </Tooltip.Button>
-                  )}
-                </Disclosure.Heading>
-                <Disclosure.Content>
-                  <Disclosure.Body>
-                    {result && (
-                      <RecordGroup
-                        role="region"
-                        aria-label={t("result.title")}
-                        aria-busy={result.loading}
-                      >
-                        {result.loading && !result.value && (
-                          <SkeletonText label={t("common.loading")} />
-                        )}
-                        {result.error !== undefined && (
-                          <div role="alert">
-                            {result.value && (
-                              <Callout kind="warning">
-                                {t("result.stale")}
-                              </Callout>
-                            )}
-                            <RecordBody>
-                              {failureText(result.error, t)}
-                            </RecordBody>
-                          </div>
-                        )}
-                        {result.value && (
-                          <Outcome
-                            record={result.value}
-                            t={t}
-                            dateTime={dateTime}
-                          />
-                        )}
-                      </RecordGroup>
-                    )}
-                  </Disclosure.Body>
-                </Disclosure.Content>
-              </Disclosure>
-            </ListRow>
-          );
-        })}
-      </RecordGroup>
-      {(hasPrevious || state.history?.value?.next) && (
-        <Toolbar label={t("history.pages")}>
-          <Button
-            disabled={!hasPrevious || state.history?.loading}
-            onClick={() => void state.page("previous")}
-            variant="ghost"
-          >
-            {t("common.previousPage")}
-          </Button>
-          <Button
-            disabled={!state.history?.value?.next || state.history.loading}
-            onClick={() => void state.page("next")}
-            variant="ghost"
-          >
-            {t("common.nextPage")}
-          </Button>
-        </Toolbar>
-      )}
-    </PanelSection>
+      <DaySections
+        records={entries}
+        at={({ admittedAt }) => admittedAt}
+        locale={locale}
+      >
+        {(entry) => (
+          <Operation
+            key={entry.id}
+            entry={entry}
+            running={!entry.settled && pending.includes(entry)}
+            view={view}
+          />
+        )}
+      </DaySections>
+      <PageControls
+        label={t("history.pages")}
+        previous={cursors.length > 0}
+        next={value?.next !== undefined}
+        loading={loading}
+        onMove={(direction) => void pager.move(direction)}
+        t={t}
+      />
+    </>
   );
 }

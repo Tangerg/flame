@@ -37,28 +37,35 @@ official extension and native connector through the application first. The
 plugin checks registration without rewriting profiles. Browser and audio
 features must also be advertised by the engine.
 
-1. Open **Computer use** from the workspace resources. Check the target
-   computer and its current authorization. **Technical details** shows the host
-   platform and recorded evidence budget.
+1. Open **Computer use** from the workspace resources. It names the target
+   computer and says whether the agent can use it. **Technical details** shows
+   the host platform and how much its log has recorded.
 2. Keep the operator console outside the controlled desktop, account and browser
    surface. Use a separate operator device or an isolated target desktop.
-3. Open a time-limited control lease. Only a captured human invocation can open,
-   close, stop or answer permissions. A second open cannot replace a live lease.
+3. Choose how long and press **Allow control**. Only a captured human invocation
+   can open, close, stop or answer permissions. A second open cannot replace a
+   live lease.
 4. The model reads `computer_context`, including the original engine instructions
    and argument schemas, before first using `computer_js` or `computer_reset`.
    Reuse the complete original context while session, worker and surface identities
    remain unchanged. Read it again when an identity changes or the original context
    is no longer available; a summary cannot replace the original constraints.
 5. Answer actual application/site/form/URL permission requests in the console.
-   Only persistence scopes offered by that request are available. Closing or
-   expiring the session cancels outstanding requests.
-6. Stop the current operation or close the lease when finished. Closing the
-   workspace page only stops that page's observations; it does not close an
-   independently authorized lease.
+   Beside allowing once, only persistence scopes offered by that request are
+   available. Closing or expiring the session cancels outstanding requests.
+6. Press **End control** when finished. It also stops the operation that is
+   running. Closing the workspace page only stops that page's observations; it
+   does not close an independently authorized lease.
 
-Use history to inspect the original request, results and media after a lost
-connection. A manual action retains its reviewed target and arguments. Check
-the current surface before acting on an earlier observation.
+The console lists the operations by day. Each one shows what was asked, returned
+and recorded, also after a lost connection. The console restores its connection
+by itself and looks up an answer that got lost instead of sending the command
+again. **Run code manually** uses the engine as the agent does. Check the current
+surface before acting on an earlier observation.
+
+When the end of the engine cannot be confirmed, the console offers no new
+control. Follow [recovery and storage](#recovery-and-storage), then disable and
+enable the plugin.
 
 ## Calls and permissions
 

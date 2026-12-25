@@ -1,37 +1,101 @@
-import { useMemo, useState } from "react";
-import { isJSONObject, parseJSON, stringifyJSON } from "@frame/sdk/json";
-import { imageLabels, codeLabels, type Translate } from "@flame/component-sdk";
+import { useMemo, useState, type ReactNode } from "react";
 import {
-  Callout,
+  codeLabels,
+  imageLabels,
+  SnapshotStatus,
+  useRuntimeSnapshot,
+  type Translate,
+} from "@flame/component-sdk";
+import {
+  formatJSONText,
+  isJSONObject,
+  parseJSON,
+  projectNumber,
+  stringifyJSON,
+  type JSONNumber,
+} from "@frame/sdk/json";
+import {
   CodeBlock,
   Disclosure,
   EvidenceImage,
   Facts,
+  formatMoment,
   ImageNotice,
-  Metadata,
+  imageSizeFromBase64,
+  Link,
+  Notice,
   RecordBody,
   RecordGroup,
-  imageSizeFromBase64,
+  RecordMeta,
 } from "@flame/ui";
-import type { OperationRecord } from "./types";
+import { METHODS } from "../contracts/methods";
+import { formatMinutes } from "./control";
+import { refusalText } from "./refusal";
+import type { OperationRecord, View } from "./types";
 
 export function Source({
   value,
   label,
+  language,
   t,
 }: {
   value: string;
   label: string;
+  language?: string;
   t: Translate;
 }) {
   return (
     <CodeBlock
       label={label}
       caption={label}
-      labels={codeLabels(t, t("source.copy"))}
+      language={language}
+      labels={codeLabels(t, t("copy"))}
     >
       {value}
     </CodeBlock>
+  );
+}
+
+/** Media are shown as what they are. As text they would bury everything else. */
+const MEDIA_TEXT = /"([A-Za-z0-9+/]{48})[A-Za-z0-9+/=]{2000,}"/g;
+
+export function JSONSource({
+  value,
+  ...source
+}: {
+  value: string;
+  label: string;
+  t: Translate;
+}) {
+  const text = useMemo(
+    () => formatJSONText(value.replace(MEDIA_TEXT, '"$1…"')),
+    [value],
+  );
+  return <Source {...source} value={text} language="json" />;
+}
+
+export function TechnicalDetails({
+  open,
+  children,
+  t,
+}: {
+  /** There is nothing else to see. */
+  open?: boolean;
+  children: ReactNode;
+  t: Translate;
+}) {
+  return (
+    <Disclosure defaultOpen={open}>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("common.technicalDetails")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>{children}</Disclosure.Body>
+      </Disclosure.Content>
+    </Disclosure>
   );
 }
 
@@ -50,379 +114,322 @@ export function externalURL(value: string): string | undefined {
   }
 }
 
-function mediaURL(mime: unknown, data: unknown, kind: "image" | "audio") {
-  const allowed =
-    kind === "image"
-      ? ["image/png", "image/jpeg", "image/webp", "image/gif"]
-      : [
-          "audio/wav",
-          "audio/x-wav",
-          "audio/mpeg",
-          "audio/mp3",
-          "audio/ogg",
-          "audio/webm",
-          "audio/mp4",
-          "audio/flac",
-        ];
-  if (
-    typeof mime !== "string" ||
-    !allowed.includes(mime) ||
-    typeof data !== "string" ||
-    data.length === 0 ||
-    data.length % 4 !== 0 ||
-    !/^[A-Za-z0-9+/]*={0,2}$/.test(data)
+const MEDIA = new Map<unknown, "image" | "audio">([
+  ["image/png", "image"],
+  ["image/jpeg", "image"],
+  ["image/webp", "image"],
+  ["image/gif", "image"],
+  ["audio/wav", "audio"],
+  ["audio/x-wav", "audio"],
+  ["audio/mpeg", "audio"],
+  ["audio/mp3", "audio"],
+  ["audio/ogg", "audio"],
+  ["audio/webm", "audio"],
+  ["audio/mp4", "audio"],
+  ["audio/flac", "audio"],
+]);
+
+function mediaOf(mimeType: unknown, encoded: unknown) {
+  const kind = MEDIA.get(mimeType);
+  if (!kind || typeof encoded !== "string") return undefined;
+  const data = encoded.replace(/[\r\n]/g, "");
+  return /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$/.test(
+    data,
   )
-    return undefined;
-  return `data:${mime};base64,${data}`;
+    ? { kind, data, src: `data:${String(mimeType)};base64,${data}` }
+    : undefined;
 }
 
-function CapturedImage({
-  src,
-  data,
-  label,
+function Media({
+  value: { kind, data, src },
   t,
 }: {
-  src: string;
-  data: string;
-  label: string;
+  value: NonNullable<ReturnType<typeof mediaOf>>;
   t: Translate;
 }) {
-  const [failedSource, setFailedSource] = useState<string>();
-  const size = useMemo(() => imageSizeFromBase64(data), [data]);
-  if (failedSource === src)
+  const [failed, setFailed] = useState(false);
+  const size = useMemo(
+    () => (kind === "image" ? imageSizeFromBase64(data) : undefined),
+    [kind, data],
+  );
+  const label = t(`result.${kind}`);
+  if (failed && kind === "audio")
+    return <Notice>{t("result.audioUnavailable")}</Notice>;
+  if (failed)
     return <ImageNotice label={label} detail={t("result.imageUnavailable")} />;
   return (
-    <span onErrorCapture={() => setFailedSource(src)}>
-      <EvidenceImage
-        src={src}
-        width={size?.width}
-        height={size?.height}
-        decoding="async"
-        alt={label}
-        labels={imageLabels(t)}
-      />
+    <span onErrorCapture={() => setFailed(true)}>
+      {kind === "image" ? (
+        <EvidenceImage
+          src={src}
+          width={size?.width}
+          height={size?.height}
+          decoding="async"
+          alt={label}
+          labels={imageLabels(t)}
+        />
+      ) : (
+        <audio
+          controls
+          preload="metadata"
+          src={src}
+          aria-label={label}
+          style={{ maxWidth: "100%" }}
+        />
+      )}
     </span>
   );
 }
 
-type ContentRecord = Record<string, unknown>;
-
-function rawContent(value: unknown, t: Translate) {
-  return (
-    <Source value={stringifyJSON(value)} label={t("result.content")} t={t} />
-  );
-}
-
-function ImageContent({
-  src,
-  data,
-  index,
-  t,
-}: {
-  src: string;
-  data: unknown;
-  index: number;
-  t: Translate;
-}) {
-  return (
-    <figure style={{ minWidth: 0, margin: 0 }}>
-      <CapturedImage
-        src={src}
-        data={String(data)}
-        label={t("result.image", { number: String(index + 1) })}
-        t={t}
-      />
-      <figcaption>
-        <Metadata>{t("result.captured")}</Metadata>
-      </figcaption>
-    </figure>
-  );
-}
-
-function AudioContent({
-  src,
-  index,
-  t,
-}: {
-  src: string;
-  index: number;
-  t: Translate;
-}) {
-  return (
-    <audio
-      controls
-      preload="none"
-      src={src}
-      aria-label={t("result.audio", { number: String(index + 1) })}
-      style={{ maxWidth: "100%" }}
-    />
-  );
-}
-
-// An embedded resource shows its text as source, or its blob as the media it
-// declares; anything else is shown raw.
-function EmbeddedResource({
-  value,
-  resource,
-  index,
-  t,
-}: {
-  value: ContentRecord;
-  resource: ContentRecord;
-  index: number;
-  t: Translate;
-}) {
-  const uri =
-    typeof resource.uri === "string" && resource.uri.trim()
-      ? resource.uri
-      : undefined;
-  if (typeof resource.text === "string")
-    return (
-      <Source t={t} value={resource.text} label={uri ?? t("result.resource")} />
-    );
-  if (typeof resource.mimeType !== "string") return rawContent(value, t);
-  const kind = resource.mimeType.startsWith("image/") ? "image" : "audio";
-  if (!mediaURL(resource.mimeType, resource.blob, kind))
-    return rawContent(value, t);
-  return (
-    <RecordGroup>
-      {uri && <RecordBody>{uri}</RecordBody>}
-      <Content
-        value={{ type: kind, mimeType: resource.mimeType, data: resource.blob }}
-        index={index}
-        t={t}
-      />
-    </RecordGroup>
-  );
-}
+const text = (value: unknown) =>
+  typeof value === "string" && value.trim() ? value : undefined;
 
 function ResourceLink({
-  value,
   uri,
-  t,
+  title = uri,
+  description,
 }: {
-  value: ContentRecord;
   uri: string;
-  t: Translate;
+  title?: string;
+  description?: string;
 }) {
   const href = externalURL(uri);
-  const label =
-    [value.title, value.name, uri].find(
-      (candidate): candidate is string =>
-        typeof candidate === "string" && candidate.trim() !== "",
-    ) ?? t("result.resource");
   return (
-    <RecordGroup data-prose="">
+    <div>
       <RecordBody>
         {href ? (
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            {label}
-          </a>
+          <Link href={href} target="_blank" rel="noopener noreferrer">
+            {title}
+            <Link.Icon />
+          </Link>
         ) : (
-          label
-        )}
-        {uri.trim() !== "" && label !== uri && (
-          <>
-            <br />
-            <span data-slot="link-destination">{uri}</span>
-          </>
+          title
         )}
       </RecordBody>
-      {typeof value.description === "string" && (
-        <RecordBody>{value.description}</RecordBody>
-      )}
-    </RecordGroup>
+      {description && <RecordMeta>{description}</RecordMeta>}
+      {title !== uri && <RecordMeta>{uri}</RecordMeta>}
+    </div>
   );
 }
 
-function Content({
-  value,
-  index,
-  t,
-}: {
-  value: unknown;
-  index: number;
-  t: Translate;
-}) {
-  if (!isJSONObject(value)) return rawContent(value, t);
-  switch (value.type) {
-    case "text":
-      if (typeof value.text === "string")
-        return <RecordBody>{value.text}</RecordBody>;
-      break;
-    case "image": {
-      const src = mediaURL(value.mimeType, value.data, "image");
-      if (src)
-        return <ImageContent src={src} data={value.data} index={index} t={t} />;
-      break;
-    }
-    case "audio": {
-      const src = mediaURL(value.mimeType, value.data, "audio");
-      if (src) return <AudioContent src={src} index={index} t={t} />;
-      break;
-    }
-    case "resource":
-      if (isJSONObject(value.resource))
+/** One thing that an operation gave back, as MCP describes it. */
+function Content({ value, t }: { value: unknown; t: Translate }) {
+  if (isJSONObject(value)) {
+    const { type, uri, resource } = value;
+    if (type === "text" && typeof value.text === "string")
+      return (
+        value.text && (
+          <Source value={value.text} label={t("result.output")} t={t} />
+        )
+      );
+    const media = mediaOf(value.mimeType, value.data);
+    if (media && media.kind === type) return <Media value={media} t={t} />;
+    if (type === "resource_link" && typeof uri === "string")
+      return (
+        <ResourceLink
+          uri={uri}
+          title={text(value.title) ?? text(value.name)}
+          description={text(value.description)}
+        />
+      );
+    if (type === "resource" && isJSONObject(resource)) {
+      const name = text(resource.uri);
+      if (typeof resource.text === "string")
         return (
-          <EmbeddedResource
-            value={value}
-            resource={value.resource}
-            index={index}
+          <Source
+            value={resource.text}
+            label={name ?? t("result.output")}
             t={t}
           />
         );
-      break;
-    case "resource_link":
-      if (typeof value.uri === "string")
-        return <ResourceLink value={value} uri={value.uri} t={t} />;
-      break;
+      const media = mediaOf(resource.mimeType, resource.blob);
+      if (media)
+        return (
+          <div>
+            <Media value={media} t={t} />
+            {name && <RecordMeta>{name}</RecordMeta>}
+          </div>
+        );
+    }
   }
-  return rawContent(value, t);
+  return (
+    <JSONSource value={stringifyJSON(value)} label={t("result.data")} t={t} />
+  );
 }
 
-export function Outcome({
+/** What the plugin records of an operation once it has ended. */
+type Outcome =
+  | { readonly failure: { readonly code: string; readonly message: string } }
+  | { readonly value: unknown };
+
+interface EngineResult {
+  readonly isError?: boolean;
+  readonly content?: readonly unknown[];
+  readonly structuredContent?: unknown;
+}
+
+function engineResultOf({ kind, method }: OperationRecord, value: unknown) {
+  if (kind === "tool") return { result: value as EngineResult };
+  if (method === METHODS.execute)
+    return value as { result: EngineResult; cleanup: string };
+  return undefined;
+}
+
+function parsed(source: unknown): Record<string, unknown> {
+  try {
+    const value = typeof source === "string" ? parseJSON(source) : source;
+    return isJSONObject(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+/** What was asked for, where the name of the operation does not say it all. */
+function requestOf(
+  { method, inputJSON }: OperationRecord,
+  { locale, t }: Pick<View, "locale" | "t">,
+) {
+  const input = parsed(inputJSON);
+  if (method === METHODS.open)
+    return {
+      fact: [
+        t("open.duration"),
+        formatMinutes(locale, projectNumber(input.leaseSeconds as JSONNumber)),
+      ] as const,
+    };
+  if (method === METHODS.reply) {
+    const { action, _meta } = parsed(input.responseJSON);
+    const scope = parsed(_meta).persist;
+    return {
+      fact: [
+        t("approval.answer"),
+        t(`approval.${String(scope ?? action)}`),
+      ] as const,
+    };
+  }
+  // The agent's tool names its arguments; a manual run sends them as text.
+  const { code } = parsed(input.argumentsJSON ?? input.arguments);
+  return typeof code === "string" ? { code } : undefined;
+}
+
+function OperationRecordView({
   record,
-  t,
-  dateTime,
+  running,
+  withoutCode,
+  view,
 }: {
   record: OperationRecord;
-  t: Translate;
-  dateTime: Intl.DateTimeFormat;
+  running?: boolean;
+  withoutCode?: boolean;
+  view: View;
 }) {
-  const outcome = useMemo(() => {
-    if (record.outcomeJSON === undefined) return undefined;
-    const saved = parseJSON(record.outcomeJSON);
-    if (!isJSONObject(saved))
-      throw new Error("computer: invalid saved command outcome");
-    if (isJSONObject(saved.failure)) return { failure: saved.failure };
-    if (record.kind === "tool") return { result: saved.value };
-    if (isJSONObject(saved.value) && isJSONObject(saved.value.result))
-      return { result: saved.value.result, cleanup: saved.value.cleanup };
-    return { value: saved.value };
-  }, [record]);
+  const { locale, t } = view;
+  const { inputJSON, invocationJSON, outcomeJSON } = record;
+  const outcome = useMemo(
+    () =>
+      outcomeJSON === undefined
+        ? undefined
+        : (parseJSON(outcomeJSON) as Outcome),
+    [outcomeJSON],
+  );
+  const refused = outcome && "failure" in outcome ? outcome.failure : undefined;
+  const engine =
+    outcome && "value" in outcome
+      ? engineResultOf(record, outcome.value)
+      : undefined;
+  const result = engine?.result;
+  const request = requestOf(record, view);
+  const unknown = !outcome && !running;
   return (
     <RecordGroup>
-      <Facts
-        values={[
-          [t("history.identity"), record.id],
-          [t("history.method"), record.method],
-          [
-            t("history.time"),
-            <time key="admitted" dateTime={record.admittedAt}>
-              {dateTime.format(new Date(record.admittedAt))}
-            </time>,
-          ],
-          [
-            t("history.dispatch"),
-            t(
-              record.dispatched
-                ? "history.dispatched"
-                : "history.notDispatched",
-            ),
-          ],
-          [
-            t("history.outcome"),
-            t(record.settled ? "history.settled" : "history.unknown"),
-          ],
-        ]}
-      />
-      {!outcome && <Callout kind="warning">{t("result.unknown")}</Callout>}
-      {outcome?.failure && (
-        <Callout kind="caution">
-          <RecordBody>
-            {String(outcome.failure.code)}: {String(outcome.failure.message)}
-          </RecordBody>
-        </Callout>
+      {unknown && <Notice status="warning">{t("result.unknown")}</Notice>}
+      {refused && (
+        <Notice status="danger" title={t("result.refused")}>
+          {refusalText(refused, t)}
+        </Notice>
       )}
-      {outcome?.cleanup === "unconfirmed" && (
-        <Callout kind="warning">{t("result.cleanup")}</Callout>
+      {result?.isError && <Notice status="danger">{t("result.failed")}</Notice>}
+      {engine && "cleanup" in engine && engine.cleanup === "unconfirmed" && (
+        <Notice status="warning">{t("result.cleanup")}</Notice>
       )}
-      {outcome && isJSONObject(outcome.result) && (
-        <RecordGroup aria-label={t("result.content")}>
-          {outcome.result.isError === true && (
-            <Callout kind="caution">{t("result.toolError")}</Callout>
-          )}
-          {Array.isArray(outcome.result.content) &&
-            outcome.result.content.map((item, index) => (
-              <Content key={index} value={item} index={index} t={t} />
-            ))}
-          {outcome.result.structuredContent !== undefined && (
-            <Disclosure>
-              <Disclosure.Heading>
-                <Disclosure.Trigger>
-                  {t("result.structured")}
-                  <Disclosure.Indicator />
-                </Disclosure.Trigger>
-              </Disclosure.Heading>
-              <Disclosure.Content>
-                <Disclosure.Body>
-                  <Source
-                    t={t}
-                    value={stringifyJSON(outcome.result.structuredContent)}
-                    label={t("result.structured")}
-                  />
-                </Disclosure.Body>
-              </Disclosure.Content>
-            </Disclosure>
-          )}
-        </RecordGroup>
-      )}
-      {outcome?.value !== undefined && (
-        <Source
+      {result?.content?.map((item, index) => (
+        <Content key={index} value={item} t={t} />
+      ))}
+      {result?.structuredContent !== undefined && (
+        <JSONSource
+          value={stringifyJSON(result.structuredContent)}
+          label={t("result.data")}
           t={t}
-          value={stringifyJSON(outcome.value)}
-          label={t("result.content")}
         />
       )}
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("result.input")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <Source value={record.inputJSON} label={t("result.input")} t={t} />
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("result.invocation")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <Source
-              value={record.invocationJSON}
-              label={t("result.invocation")}
-              t={t}
-            />
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
-      {record.outcomeJSON !== undefined && (
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("result.original")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>
-              <Source
-                value={record.outcomeJSON}
-                label={t("result.original")}
-                t={t}
-              />
-            </Disclosure.Body>
-          </Disclosure.Content>
-        </Disclosure>
+      {request?.code && !withoutCode && (
+        <Source
+          value={request.code}
+          label={t("code")}
+          language="javascript"
+          t={t}
+        />
       )}
+      {request?.fact && <Facts layout="rows" values={[request.fact]} />}
+      <TechnicalDetails
+        open={!unknown && !refused && !result && !request}
+        t={t}
+      >
+        <Facts
+          layout="rows"
+          values={[
+            [t("tech.operation"), record.id],
+            [t("tech.method"), record.method],
+            [
+              t("tech.time"),
+              <time key="time" dateTime={record.admittedAt}>
+                {formatMoment(locale, record.admittedAt, "second")}
+              </time>,
+            ],
+            [
+              t("tech.dispatched"),
+              t(record.dispatched ? "approval.yes" : "approval.no"),
+            ],
+          ]}
+        />
+        <JSONSource value={inputJSON} label={t("tech.input")} t={t} />
+        <JSONSource value={invocationJSON} label={t("tech.caller")} t={t} />
+        {outcomeJSON !== undefined && (
+          <JSONSource value={outcomeJSON} label={t("tech.outcome")} t={t} />
+        )}
+      </TechnicalDetails>
     </RecordGroup>
+  );
+}
+
+/** What an operation did, read when it is asked for and again once it has ended. */
+export function OperationDetails({
+  id,
+  settled,
+  view,
+  ...shown
+}: {
+  id: string;
+  settled: boolean;
+  /** It may still come to a result. */
+  running?: boolean;
+  /** The code stands beside it already. */
+  withoutCode?: boolean;
+  view: View;
+}) {
+  const { context, operations, t } = view;
+  const record = useRuntimeSnapshot<OperationRecord>(
+    context,
+    [],
+    (signal) => operations.query(METHODS.result, { id }, signal),
+    `${id} ${settled}`,
+  );
+  return (
+    <>
+      <SnapshotStatus snapshot={record} failed={t("result.unread")} t={t} />
+      {record.value && (
+        <OperationRecordView {...shown} record={record.value} view={view} />
+      )}
+    </>
   );
 }

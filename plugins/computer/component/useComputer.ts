@@ -1,250 +1,102 @@
-import { METHODS } from "../contracts/methods";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   bindOperations,
   CursorPager,
+  keepConnected,
+  useContextState,
   type WorkbenchContext,
-  type PageDirection,
 } from "@flame/component-sdk";
+import { useContentVisible } from "@flame/ui";
+import { METHODS } from "../contracts/methods";
 import {
   CAPABILITY_JSON,
   type MethodChunks,
   type MethodInputs,
   type MethodOutputs,
 } from "./methods.generated";
-import type { HistoryPage, OperationRecord, Snapshot, Surface } from "./types";
-import { LIMITS } from "../contracts/limits";
+import type { HistoryPage, Snapshot } from "./types";
 
-import { useComputerCommands } from "./useComputerCommands";
+const HISTORY_PAGE = 20;
 
-type Read<T> = {
-  value?: T;
-  loading: boolean;
-  error?: unknown;
-};
+function bind(context: WorkbenchContext) {
+  if (!context.binding)
+    throw new Error("computer component requires its callable contribution");
+  return bindOperations<MethodInputs, MethodOutputs, MethodChunks>(
+    context,
+    CAPABILITY_JSON,
+    { scope: "installation", reference: context.binding.installationId },
+  );
+}
 
-export function useComputer(context: WorkbenchContext) {
-  const operations = useMemo(() => {
-    if (!context.binding)
-      throw new Error("computer component requires its callable contribution");
-    return bindOperations<MethodInputs, MethodOutputs, MethodChunks>(
-      context,
-      CAPABILITY_JSON,
-      { scope: "installation", reference: context.binding.installationId },
-    );
-  }, [context]);
-  const { signal } = context;
-  const [read, setInspection] = useState<Read<Snapshot>>();
-  const [surface, setSurfaceRead] = useState<Read<Surface>>();
-  const historyPager = useMemo(
-    () =>
-      new CursorPager<HistoryPage>(signal, (before, readSignal) =>
-        operations.query(
-          METHODS.history,
-          { ...(before ? { before } : {}), limit: LIMITS.maxHistoryPage },
-          readSignal,
+export type Operations = ReturnType<typeof bind>;
+
+// Every snapshot is complete, so a connection made again has missed nothing. A
+// hidden view holds none.
+function useControl(context: WorkbenchContext, operations: Operations) {
+  const [state, setState] = useContextState<{
+    readonly value?: Snapshot;
+    readonly loading: boolean;
+    /** The connection broke, so the value may no longer hold. */
+    readonly lost?: true;
+    readonly error?: unknown;
+  }>(context);
+  const [attempt, setAttempt] = useState(0);
+  const visible = useContentVisible();
+  useEffect(() => {
+    if (!visible) return;
+    const watching = new AbortController();
+    const signal = AbortSignal.any([context.signal, watching.signal]);
+    setState((current) => ({ ...current, loading: true }));
+    keepConnected(
+      (live) =>
+        operations.queryStream(
+          METHODS.watch,
+          {},
+          (value) => {
+            if (signal.aborted) return;
+            live();
+            setState({ value, loading: false });
+          },
+          signal,
         ),
-      ),
-    [operations, signal],
-  );
-  const history = useSyncExternalStore(
-    historyPager.subscribe,
-    historyPager.snapshot,
-  );
-  const [result, setResultRead] = useState<
-    Read<OperationRecord> & { id: string }
-  >();
-  const [watchError, setWatchError] = useState<
-    { kind: "ended" } | { kind: "failed"; error: unknown }
-  >();
-  const [watchVersion, setWatchVersion] = useState(0);
-  const [surfaceVersion, setSurfaceVersion] = useState(0);
-  const resultRequest = useRef<AbortController>(undefined);
-  const readRequest = useRef<AbortController>(undefined);
-
-  const snapshot = read?.value;
-
-  const refresh = useCallback(async () => {
-    signal.throwIfAborted();
-    readRequest.current?.abort();
-    const request = new AbortController();
-    readRequest.current = request;
-    const lifetime = AbortSignal.any([signal, request.signal]);
-    setInspection((previous) => ({ value: previous?.value, loading: true }));
-    try {
-      const value = await operations.query(METHODS.read, {}, lifetime);
-      if (!lifetime.aborted) setInspection({ value, loading: false });
-    } catch (error) {
-      if (!lifetime.aborted)
-        setInspection((previous) => ({
-          value: previous?.value,
+      signal,
+      () => setState((current) => ({ ...current, loading: true, lost: true })),
+    ).catch((error: unknown) => {
+      if (!signal.aborted)
+        setState((current) => ({
+          value: current?.value,
           loading: false,
           error,
         }));
-    }
-  }, [operations, setInspection, signal]);
-
-  const inspect = useCallback(
-    async (id: string) => {
-      signal.throwIfAborted();
-      resultRequest.current?.abort();
-      const request = new AbortController();
-      resultRequest.current = request;
-      const lifetime = AbortSignal.any([signal, request.signal]);
-      setResultRead((previous) => ({
-        id,
-        value: previous?.id === id ? previous.value : undefined,
-        loading: true,
-      }));
-      try {
-        const value = await operations.query(METHODS.result, { id }, lifetime);
-        if (!lifetime.aborted) setResultRead({ id, value, loading: false });
-      } catch (error) {
-        if (!lifetime.aborted)
-          setResultRead((previous) => ({
-            id,
-            value: previous?.id === id ? previous.value : undefined,
-            loading: false,
-            error,
-          }));
-      }
-    },
-    [operations, setResultRead, signal],
-  );
-
-  const closeInspection = useCallback(() => {
-    resultRequest.current?.abort();
-    setResultRead(undefined);
-  }, []);
-
-  useEffect(() => {
-    const request = new AbortController();
-    const lifetime = AbortSignal.any([signal, request.signal]);
-    setWatchError(undefined);
-    setInspection((previous) => ({ value: previous?.value, loading: true }));
-    void operations
-      .queryStream(
-        METHODS.watch,
-        {},
-        (value, chunkSignal) => {
-          if (lifetime.aborted || chunkSignal.aborted) return;
-          // A live owner snapshot supersedes an older point read in flight.
-          readRequest.current?.abort();
-          setInspection({ value, loading: false });
-        },
-        lifetime,
-      )
-      .then(() => {
-        if (!lifetime.aborted) setWatchError({ kind: "ended" });
-      })
-      .catch((error: unknown) => {
-        if (!lifetime.aborted) {
-          setWatchError({ kind: "failed", error });
-          setInspection((previous) => ({
-            value: previous?.value,
-            loading: false,
-          }));
-        }
-      });
-    return () => request.abort();
-  }, [operations, setInspection, signal, watchVersion]);
-
-  const session = snapshot?.session;
-  const sessionId = session?.id;
-  const workerId = session?.workerId;
-  const surfaceDigest = session?.surfaceDigest;
-  const canReadSurface =
-    session?.state === "ready" || session?.state === "executing";
-  const currentTarget = {
-    sessionId,
-    workerId,
-    surfaceDigest,
-    operationId: session?.operation?.id,
-    requestId: session?.approval?.id,
-  };
-  useEffect(() => {
-    void historyPager.refresh();
-    return historyPager.stop;
-  }, [historyPager, snapshot]);
-
-  useEffect(() => {
-    if (!canReadSurface || !sessionId || !workerId || !surfaceDigest) {
-      setSurfaceRead(undefined);
-      return;
-    }
-    const request = new AbortController();
-    const lifetime = AbortSignal.any([signal, request.signal]);
-    setSurfaceRead({ loading: true });
-    void operations
-      .query(METHODS.context, {}, lifetime)
-      .then((value) => {
-        if (lifetime.aborted) return;
-        if (
-          value.sessionId !== sessionId ||
-          value.workerId !== workerId ||
-          value.surfaceDigest !== surfaceDigest
-        ) {
-          setSurfaceRead(undefined);
-          void refresh();
-          return;
-        }
-        setSurfaceRead({ value, loading: false });
-      })
-      .catch((error: unknown) => {
-        if (!lifetime.aborted) setSurfaceRead({ loading: false, error });
-      });
-    return () => request.abort();
-  }, [
-    setSurfaceRead,
-    operations,
-    signal,
-    sessionId,
-    workerId,
-    surfaceDigest,
-    canReadSurface,
-    surfaceVersion,
-    refresh,
-  ]);
-
-  const onCommandConfirmed = useCallback(() => {
-    void refresh();
-    void historyPager.refresh();
-  }, [refresh, historyPager]);
-  const commandControls = useComputerCommands(
-    operations,
-    signal,
-    currentTarget,
-    onCommandConfirmed,
-  );
-
+    });
+    return () => watching.abort();
+  }, [context.signal, operations, visible, attempt, setState]);
   return {
-    read,
-    snapshot,
-    surface,
-    history,
-    result,
-    ...commandControls,
-    watchError,
-    refresh: () => {
-      if (!surface?.value || surface.error)
-        setSurfaceVersion((value) => value + 1);
-      return refresh();
-    },
-    reconnect: () => {
-      if (!surface?.value || surface.error)
-        setSurfaceVersion((value) => value + 1);
-      setWatchVersion((value) => value + 1);
-    },
-    loadHistory: historyPager.refresh,
-    inspect,
-    closeInspection,
-    page: (direction: PageDirection) => historyPager.move(direction),
+    loading: true,
+    ...state,
+    reload: () => setAttempt((current) => current + 1),
   };
+}
+
+export function useComputer(context: WorkbenchContext) {
+  const operations = useMemo(() => bind(context), [context]);
+  const control = useControl(context, operations);
+  const pager = useMemo(
+    () =>
+      new CursorPager<HistoryPage>(context.signal, (before, signal) =>
+        operations.query(
+          METHODS.history,
+          { ...(before && { before }), limit: HISTORY_PAGE },
+          signal,
+        ),
+      ),
+    [operations, context.signal],
+  );
+  const history = useSyncExternalStore(pager.subscribe, pager.snapshot);
+  useEffect(() => {
+    void pager.refresh();
+    return pager.stop;
+  }, [pager, control.value]);
+
+  return { operations, control, history, pager };
 }

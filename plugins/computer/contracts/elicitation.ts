@@ -353,6 +353,14 @@ export class PermissionRequest {
     Object.freeze(this);
   }
 
+  /** Why each field that cannot be sent yet is refused, by its name. */
+  refusedFields(content: unknown): ReadonlyMap<string, string> {
+    const issues = this.#content?.safeParse(content).error?.issues ?? [];
+    return new Map(
+      issues.map(({ path, message }) => [String(path[0]), message]),
+    );
+  }
+
   reply(responseJSON: string): ElicitResult {
     const value = boundedJSON(responseJSON);
     if (!isJSONObject(value) || !ElicitResultSchema.safeParse(value).success)
