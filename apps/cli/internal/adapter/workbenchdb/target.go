@@ -26,7 +26,11 @@ func OpenDirectory(directory string) (*workbench.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return workbench.Open(persistence)
+	store, err := workbench.Open(persistence)
+	if err != nil {
+		return nil, unreadable(directory, err)
+	}
+	return store, nil
 }
 
 func directoryDigest(identity string) string {

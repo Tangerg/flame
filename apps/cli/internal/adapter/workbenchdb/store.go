@@ -11,9 +11,11 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const databaseName = "authoring.db"
@@ -30,13 +32,34 @@ type Store struct {
 	identity  os.FileInfo
 }
 
-func Open(directory string) (_ *Store, err error) {
+var errInUse = errors.New("another flame terminal or command is working with this Runtime, finish it first")
+
+func Open(directory string) (*Store, error) {
+	store, err := open(directory)
+	problem, answered := errors.AsType[*sqlite.Error](err)
+	switch {
+	case err == nil, errors.Is(err, errInUse):
+		return store, err
+	case answered && (problem.Code() == sqlite3.SQLITE_NOTADB || problem.Code() == sqlite3.SQLITE_CORRUPT):
+		return nil, unreadable(directory, errors.New("the file is damaged"))
+	default:
+		return nil, fmt.Errorf("could not open the local drafts in %s: %w", directory, localfile.Unusable(err))
+	}
+}
+
+// unreadable tells how to go on without the records that a damaged disk or
+// another version left behind.
+func unreadable(directory string, reason error) error {
+	return fmt.Errorf("could not read the local drafts in %s: %w, move it away to start without them", filepath.Join(directory, databaseName), reason)
+}
+
+func open(directory string) (_ *Store, err error) {
 	directory, err = filesystem.CanonicalPath(directory)
 	if err != nil {
-		return nil, fmt.Errorf("resolve authoring directory: %w", err)
+		return nil, err
 	}
 	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
-		return nil, fmt.Errorf("create authoring directory: %w", err)
+		return nil, err
 	}
 	root, err := os.OpenRoot(directory)
 	if err != nil {
@@ -49,10 +72,10 @@ func Open(directory string) (_ *Store, err error) {
 	}
 	lease, err := filesystem.TryDirectoryLease(directory)
 	if err != nil {
-		return nil, fmt.Errorf("acquire authoring directory: %w", err)
+		return nil, err
 	}
 	if lease == nil {
-		return nil, errors.New("another flame terminal or command is working with this Runtime, finish it first")
+		return nil, errInUse
 	}
 	defer func() {
 		if err != nil {
@@ -64,7 +87,7 @@ func Open(directory string) (_ *Store, err error) {
 		return nil, err
 	}
 	if !os.SameFile(identity, current) {
-		return nil, errors.New("authoring directory changed during acquisition")
+		return nil, filesystem.ErrChanged
 	}
 	if err := prepareDatabaseFile(root); err != nil {
 		return nil, err
@@ -83,7 +106,7 @@ func Open(directory string) (_ *Store, err error) {
 	database := sql.OpenDB(connector)
 	database.SetMaxOpenConns(1)
 	if _, err := database.Exec(createRecords); err != nil {
-		return nil, errors.Join(fmt.Errorf("open authoring database: %w", err), database.Close())
+		return nil, errors.Join(err, database.Close())
 	}
 	return &Store{database: database, lease: lease, directory: directory, identity: identity}, nil
 }
@@ -101,7 +124,7 @@ func prepareDatabaseFile(root *os.Root) error {
 		return err
 	}
 	if !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&^filesystem.PrivateFileMode != 0) {
-		return errors.New("authoring database must be a private regular file")
+		return fmt.Errorf("%s must be a regular file with the mode %o", databaseName, filesystem.PrivateFileMode)
 	}
 	return nil
 }
@@ -113,10 +136,10 @@ func (s *Store) Close() error {
 func (s *Store) verifyDirectory() error {
 	current, err := os.Stat(s.directory)
 	if err != nil {
-		return fmt.Errorf("inspect authoring directory: %w", err)
+		return err
 	}
 	if !os.SameFile(s.identity, current) {
-		return errors.New("authoring directory changed while in use")
+		return errors.New("another folder has taken the place of " + s.directory)
 	}
 	return nil
 }
@@ -174,6 +197,11 @@ func (s *Store) Commit(changes ...workbench.RecordChange) (err error) {
 	if err := s.verifyDirectory(); err != nil {
 		return err
 	}
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("%s: %w", filepath.Join(s.directory, databaseName), err)
+		}
+	}()
 	tx, err := s.database.Begin()
 	if err != nil {
 		return err

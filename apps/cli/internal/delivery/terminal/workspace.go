@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -62,12 +64,34 @@ func (l *sessionLifecycle) chooseWorkspaceChoice(choice workspaceChoice) {
 	l.startSessionInWorkspace(choice.workspace.Path)
 }
 
+// hostPath reads the path of a folder that the user typed while looking at
+// another one. A Runtime elsewhere can use a different path syntax.
+func hostPath(runtime Runtime, folder, typed string) (string, error) {
+	if runtime.OnThisMachine() {
+		expanded, err := localfile.ExpandHome(typed)
+		if err != nil || filepath.IsAbs(expanded) {
+			return expanded, err
+		}
+		return filepath.Join(folder, expanded), nil
+	}
+	slashed := strings.ReplaceAll(typed, "\\", "/")
+	drivePath := len(slashed) >= 3 && slashed[1:3] == ":/"
+	if path.IsAbs(slashed) || drivePath {
+		return typed, nil
+	}
+	return strings.TrimRight(folder, "/\\") + "/" + typed, nil
+}
+
 func (l *sessionLifecycle) chooseWorkspace(argument string) error {
-	if strings.TrimSpace(argument) != "" {
-		l.startSessionInWorkspace(argument)
+	if strings.TrimSpace(argument) == "" {
+		l.loadWorkspaceChoices()
 		return nil
 	}
-	l.loadWorkspaceChoices()
+	location, err := hostPath(l.runtime, l.state.current.Workspace.Path, argument)
+	if err != nil {
+		return err
+	}
+	l.startSessionInWorkspace(location)
 	return nil
 }
 
@@ -78,11 +102,9 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 	}
 	target := d.target
 	root := d.targetWorkspace()
-	// The Runtime can use a different path syntax from the terminal host.
-	slashed := strings.ReplaceAll(location, "\\", "/")
-	drivePath := len(slashed) >= 3 && slashed[1:3] == ":/"
-	if !path.IsAbs(slashed) && !drivePath {
-		location = strings.TrimRight(root, "/\\") + "/" + location
+	location, err := hostPath(a.runtime, root, location)
+	if err != nil {
+		return err
 	}
 	started := a.tasks.session(workspaceQueryOperation, func(ctx context.Context) (workspace.Workspace, error) {
 		return a.runtime.Resolve(ctx, location)
@@ -91,10 +113,12 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 			return
 		}
 		switch {
-		case errors.Is(err, protocol.ErrWorkspaceUnavailable), err == nil && !resolved.IsAvailable():
-			d.notices.warn("the workspace is missing: " + location)
+		case errors.Is(err, protocol.ErrWorkspaceUnavailable):
+			d.notices.warn(err.Error())
 		case err != nil:
 			warnFailed(d.notices, "find the workspace", err)
+		case !resolved.IsAvailable():
+			d.notices.warn("the workspace is missing: " + location)
 		case d.target != target || d.targetWorkspace() != root:
 			d.notices.warn("the chosen agent has changed, choose the workspace again")
 		default:
@@ -180,8 +204,12 @@ func mergeWorkspaceChoices(
 	return choices
 }
 
-func (l *sessionLifecycle) RelocateSession(path string) error {
+func (l *sessionLifecycle) RelocateSession(typed string) error {
 	if err := l.root.requireRuntimeFeature(protocol.FeatureRelocate); err != nil {
+		return err
+	}
+	path, err := hostPath(l.runtime, l.state.current.Workspace.Path, typed)
+	if err != nil {
 		return err
 	}
 	if path == l.state.current.Workspace.Path {

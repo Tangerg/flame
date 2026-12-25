@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
+	"syscall"
 
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -37,6 +40,51 @@ func (p projectedError) Unwrap() []error {
 		return []error{p.source}
 	}
 	return []error{p.kind, p.source}
+}
+
+// startError tells the user what to do about a Runtime that cannot be used.
+type startError struct {
+	said  string
+	cause error
+}
+
+func (e startError) Error() string { return e.said }
+func (e startError) Unwrap() error { return e.cause }
+
+func refusedStart(endpoint, tokenSource string, err error) error {
+	const tokenFile = " the content of its token file (it prints the path when it starts)"
+	refusal, answered := errors.AsType[*runtimeclient.TransportError](err)
+	switch {
+	case errors.Is(err, conversation.ErrDisconnected):
+		return startError{fmt.Sprintf("%v at %s (%v), start it or name another one with --runtime-url",
+			conversation.ErrDisconnected, endpoint, unreachable(err)), err}
+	case errors.Is(err, runtimeclient.ErrInsecureEndpoint):
+		return startError{"the token in " + tokenSource + " is only sent over HTTPS or to this machine, not to " + endpoint, err}
+	case errors.Is(err, protocol.ErrUnauthenticated) && tokenSource == "":
+		return startError{"the Runtime at " + endpoint + " needs a token, set " + TokenVariable + " to" + tokenFile, err}
+	case errors.Is(err, protocol.ErrUnauthenticated):
+		next := ", use"
+		if tokenSource != TokenVariable {
+			next = ", set " + TokenVariable + " to"
+		}
+		return startError{"the Runtime at " + endpoint + " did not accept the token in " + tokenSource + next + tokenFile, err}
+	case answered && refusal.Problem == nil, errors.Is(err, protocol.ErrInvalidResponse):
+		return startError{endpoint + " does not answer like a Flame Runtime, check --runtime-url", err}
+	}
+	return err
+}
+
+func unreachable(err error) string {
+	if refused, ok := errors.AsType[syscall.Errno](err); ok {
+		return refused.Error()
+	}
+	if lookup, ok := errors.AsType[*net.DNSError](err); ok {
+		return lookup.Err
+	}
+	if request, ok := errors.AsType[*url.Error](err); ok {
+		return request.Err.Error()
+	}
+	return err.Error()
 }
 
 func runtimeContractViolation(format string, arguments ...any) error {

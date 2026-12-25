@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"slices"
 	"sync"
@@ -18,8 +17,10 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/scope/httpguard"
 )
+
+// TokenVariable is the environment variable with the token of the Runtime.
+const TokenVariable = "FLAME_RUNTIME_TOKEN"
 
 type Config struct {
 	OpenWorkbench func(settings.Runtime, string) (*workbench.Store, error)
@@ -27,9 +28,33 @@ type Config struct {
 	RemoteToken   string
 }
 
+// token also names where the token comes from. Without one the Runtime decides.
+func (c Config) token(endpoint string) (value, source string, err error) {
+	switch {
+	case c.RemoteToken != "":
+		return c.RemoteToken, TokenVariable, nil
+	case endpoint != localruntime.DefaultOrigin:
+		return "", "", nil
+	}
+	data, err := localruntime.DataDirectoryUnder(c.ProductRoot)
+	if err != nil {
+		return "", "", err
+	}
+	path := data.LocalTokenPath()
+	local, err := localruntime.ReadToken(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "", "", nil
+	case err != nil:
+		return "", "", fmt.Errorf("could not use the token in %s: %w", path, err)
+	default:
+		return local.Value(), path, nil
+	}
+}
+
 type Connection struct {
 	client        *runtimeclient.Client
-	loopback      bool
+	target        settings.Runtime
 	discovery     protocol.DiscoverResponse
 	policy        mutation.ReplayPolicy
 	mu            sync.Mutex
@@ -41,36 +66,22 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 	if err := target.Validate(); err != nil {
 		return nil, err
 	}
-	token := cfg.RemoteToken
-	if token == "" && target.Endpoint == localruntime.DefaultOrigin {
-		data, err := localruntime.DataDirectoryUnder(cfg.ProductRoot)
-		if err != nil {
-			return nil, err
-		}
-		local, err := localruntime.ReadToken(data.LocalTokenPath())
-		switch {
-		case err == nil:
-			token = local.Value()
-		case !errors.Is(err, os.ErrNotExist):
-			return nil, fmt.Errorf("read local Runtime token: %w", err)
-		}
+	token, tokenSource, err := cfg.token(target.Endpoint)
+	if err != nil {
+		return nil, err
 	}
 	binding, err := runtimeclient.Connect(ctx, runtimeclient.RemoteConfig{Endpoint: target.Endpoint, Token: token})
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, refusedStart(target.Endpoint, tokenSource, classifyError(err))
 	}
 
-	endpoint, err := httpguard.ParseEndpoint(target.Endpoint)
-	if err != nil {
-		return nil, errors.Join(err, binding.Close())
-	}
-	connection := &Connection{client: binding, loopback: endpoint.Loopback()}
+	connection := &Connection{client: binding, target: target}
 	discovery, err := connection.client.Discover(ctx)
 	if err == nil {
 		err = validateDiscovery(discovery)
 	}
 	if err != nil {
-		return nil, errors.Join(classifyError(err), binding.Close())
+		return nil, errors.Join(refusedStart(target.Endpoint, tokenSource, classifyError(err)), binding.Close())
 	}
 	if cfg.OpenWorkbench == nil {
 		return nil, errors.Join(errors.New("runtime workbench is not configured"), binding.Close())
@@ -136,7 +147,6 @@ type Owner struct {
 	mu         sync.Mutex
 	config     Config
 	connection *Connection
-	target     settings.Runtime
 	closing    bool
 }
 
@@ -151,29 +161,16 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 		return nil, conversation.ErrDisconnected
 	}
 	if o.connection != nil {
-		if target != o.target {
+		if target != o.connection.target {
 			return nil, errors.New("runtime target cannot change during a CLI process")
 		}
 		return o.connection, nil
 	}
 	opened, err := openConnection(ctx, o.config, target)
-	if errors.Is(err, conversation.ErrDisconnected) {
-		reason := err
-		if request, ok := errors.AsType[*url.Error](err); ok {
-			reason = request.Err
-		}
-		return nil, fmt.Errorf("%w at %s, check that it is running and verify --runtime-url: %w",
-			conversation.ErrDisconnected, target.Endpoint, reason)
-	}
-	refusal, refused := errors.AsType[*runtimeclient.TransportError](err)
-	if refused && refusal.Problem == nil || errors.Is(err, protocol.ErrInvalidResponse) {
-		return nil, fmt.Errorf("%s does not answer like a Flame Runtime, verify --runtime-url: %w", target.Endpoint, err)
-	}
 	if err != nil {
 		return nil, err
 	}
 	o.connection = opened
-	o.target = target
 	return opened, nil
 }
 

@@ -201,18 +201,11 @@ func readFolder(root *os.Root, name string, limit int) (_ []fs.DirEntry, more bo
 }
 
 func (r *Resolver) canonicalPath(input string) (string, error) {
-	if input == "~" || strings.HasPrefix(input, "~/") {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		if input == "~" {
-			input = home
-		} else {
-			input = home + string(filepath.Separator) + strings.TrimPrefix(input, "~/")
-		}
+	expanded, err := localfile.ExpandHome(input)
+	if err != nil {
+		return "", err
 	}
-	return filesystem.ResolvePath(r.root, input)
+	return filesystem.ResolvePath(r.root, expanded)
 }
 
 func (r *Resolver) relative(path string) (string, bool) {

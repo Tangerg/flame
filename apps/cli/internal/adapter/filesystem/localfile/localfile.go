@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"strings"
 
 	"github.com/dustin/go-humanize"
 
@@ -68,4 +69,14 @@ func Unusable(err error) error {
 		}
 		err = located.Err
 	}
+}
+
+// ExpandHome reads a leading ~ the way a shell does.
+func ExpandHome(path string) (string, error) {
+	rest, ok := strings.CutPrefix(path, "~")
+	if !ok || rest != "" && rest[0] != '/' {
+		return path, nil
+	}
+	home, err := os.UserHomeDir()
+	return home + rest, err
 }

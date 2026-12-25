@@ -15,7 +15,7 @@ type PageSize struct{ rows int }
 
 func NewPageSize(rows int) (PageSize, error) {
 	if rows < 1 || rows > MaximumPageRows {
-		return PageSize{}, fmt.Errorf("catalog page size is invalid: rows must be between 1 and %d", MaximumPageRows)
+		return PageSize{}, fmt.Errorf("must be between 1 and %d", MaximumPageRows)
 	}
 	return PageSize{rows: rows}, nil
 }

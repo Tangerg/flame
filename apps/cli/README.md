@@ -31,9 +31,11 @@ flame --runtime-url https://agent.example/flame -C ./local-context \
   run --workspace /srv/project --file notes.md "review these notes"
 ```
 
-`--workspace` names a location on the Runtime host. The CLI resolves the
-directory through Runtime and sends its ID. Use `--version` for Session metadata,
-`--preferences-version` for favorites and `--defaults-version` for defaults.
+`--workspace` names a folder on the Runtime host. With a Runtime on this
+machine, a relative path starts from the folder of `-C` or the current one. Any
+other Runtime needs an absolute path. The CLI resolves the folder through Runtime
+and sends its ID. Use `--version` for Session metadata, `--preferences-version`
+for favorites and `--defaults-version` for defaults.
 Keep the full opaque value for each edit. A new Session uses the
 Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
 local configuration and the folder that attachments, imports and exports start
@@ -47,8 +49,10 @@ never starts a Runtime or opens its database.
 The CLI loads one preference file. An explicit `--config` takes precedence over
 a workspace `.flame.yaml` in the selected local directory and the default file
 in the user's OS configuration directory. Flags and `FLAME_CLI_*` environment
-values override file values. Automatically discovered workspace configuration
-cannot choose the Runtime endpoint or executable plugin roots.
+values override file values. A key that is not a setting or a value that cannot
+be used stops the CLI, which names the flag, the variable or the file.
+Automatically discovered workspace configuration cannot choose the Runtime
+endpoint, executable plugin roots or the voice key.
 
 `FLAME_HOME` selects an absolute product root shared with other local clients.
 Runtime process settings, model credentials, and its data directory belong to
@@ -65,7 +69,8 @@ flame sessions defaults ses_example --model "$provider/$model" --max-model-calls
 ```
 
 `flame run` joins multi-argument input with spaces and appends nonempty piped
-stdin after two line breaks. Without `--session`, the original acceptance
+stdin after two line breaks. It waits until that input ends, so a program that
+leaves it open has to pass `/dev/null`. Without `--session`, the original acceptance
 commits the new Session and first Run together. The model-call budget covers
 that Run and its delegates and carries through resume.
 

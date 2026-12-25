@@ -28,6 +28,9 @@ var ErrSessionGap = errors.New("runtime: session change does not continue the ac
 // replaying an uncertain command.
 var ErrDisconnected = errors.New("runtime: disconnected")
 
+// ErrInsecureEndpoint refuses to send a token in the clear to another machine.
+var ErrInsecureEndpoint = errors.New("runtime: bearer credentials require HTTPS outside loopback")
+
 type RemoteConfig struct {
 	Endpoint        string
 	Token           string
@@ -75,7 +78,7 @@ func connect(ctx context.Context, cfg RemoteConfig, transport *http.Transport) (
 		return nil, errors.New("runtime: endpoint must be an absolute http or https base url without credentials, query, or fragment")
 	}
 	if cfg.Token != "" && !endpoint.Secure() && !endpoint.Loopback() {
-		return nil, errors.New("runtime: bearer credentials require HTTPS outside loopback")
+		return nil, ErrInsecureEndpoint
 	}
 	if err := validateHeaderValue(headerAuthorization, cfg.Token); err != nil {
 		return nil, err

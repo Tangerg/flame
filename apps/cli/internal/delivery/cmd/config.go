@@ -8,12 +8,14 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/keybinding"
 
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -31,10 +33,6 @@ const (
 
 func configureRoot(v *viper.Viper, root *cobra.Command) {
 	defaults := settings.Default()
-	v.SetEnvPrefix("FLAME_CLI")
-	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
-	v.AutomaticEnv()
-
 	flags := root.PersistentFlags()
 	flags.String(configFlag, "", "YAML configuration file (default: <workspace>/.flame.yaml or the user config directory)")
 	preference(v, flags, flags.String, runtimeEndpointKey, "runtime-url", defaults.Runtime.Endpoint, "Runtime base URL")
@@ -46,18 +44,30 @@ func configureRoot(v *viper.Viper, root *cobra.Command) {
 	preference(v, flags, flags.Bool, "ui.vim-mode", "vim-mode", defaults.UI.VimMode, "Use Vim navigation in the terminal transcript")
 	preference(v, flags, flags.Int, "ui.transcript-retain", "transcript-retain", defaults.UI.TranscriptRetain, "Finished blocks retained in the live terminal viewport")
 	preference(v, flags, flags.StringSlice, pluginDirectoriesKey, "plugin-dir", defaults.Plugins.Directories, "Trusted directory containing local command packages (repeatable)")
-	v.SetDefault("approval.remember", defaults.Approval.Remember)
+	declare(v, "approval.remember", defaults.Approval.Remember)
 	for _, action := range slices.Sorted(maps.Keys(defaults.Keys)) {
-		v.SetDefault("keys."+string(action), defaults.Keys[action])
+		declare(v, "keys."+string(action), defaults.Keys[action])
 	}
 }
 
+func declare(v *viper.Viper, setting string, value any) {
+	v.SetDefault(setting, value)
+	v.MustBindEnv(setting, environmentVariable(setting))
+}
+
+func environmentVariable(setting string) string {
+	return "FLAME_CLI_" + strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(setting))
+}
+
+// settingAnnotation holds the setting that a flag overrides.
+const settingAnnotation = "flame/setting"
+
 // Binding the root's own persistent flag keeps a subcommand's same-named local flag (sessions update
 // --model is a provider/model patch) from feeding CLI settings.
-func preference[T any](v *viper.Viper, flags *pflag.FlagSet, define func(name string, value T, usage string) *T, key, flag string, value T, usage string) {
+func preference[T any](v *viper.Viper, flags *pflag.FlagSet, define func(name string, value T, usage string) *T, setting, flag string, value T, usage string) {
 	define(flag, value, usage)
-	v.SetDefault(key, value)
-	if err := v.BindPFlag(key, flags.Lookup(flag)); err != nil {
+	declare(v, setting, value)
+	if err := errors.Join(v.BindPFlag(setting, flags.Lookup(flag)), flags.SetAnnotation(flag, settingAnnotation, []string{setting})); err != nil {
 		panic(err)
 	}
 }
@@ -84,6 +94,7 @@ func loadConfig(v *viper.Viper, cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
+	known := v.AllKeys()
 	if source != nil {
 		content, err := readConfigFile(source.path)
 		if err != nil {
@@ -92,22 +103,111 @@ func loadConfig(v *viper.Viper, cmd *cobra.Command) error {
 		v.SetConfigType("yaml")
 		v.SetConfigFile(source.path)
 		if err := v.ReadConfig(bytes.NewReader(content)); err != nil {
-			return fmt.Errorf("could not read the configuration %s: %w", source.path, err)
+			return fmt.Errorf("could not read the configuration %s: %w", source.path, misformatted(err))
 		}
 		// Workspace preferences cannot select executables, reroute a bearer or turn typing into microphone access.
 		// Validate the already-read bytes, not a second read of a mutable file.
-		if source.authority == workspaceConfigAuthority && v.InConfig(pluginDirectoriesKey) {
-			return errors.New("workspace configuration cannot select executable plugin directories; use --plugin-dir, user configuration, or an explicit --config")
-		}
-		if source.authority == workspaceConfigAuthority && v.InConfig(runtimeEndpointKey) {
-			return errors.New("workspace configuration cannot select a runtime endpoint; use --runtime-url, FLAME_CLI_RUNTIME_ENDPOINT, user configuration, or an explicit --config")
-		}
-		if source.authority == workspaceConfigAuthority && v.InConfig("keys."+string(settings.ActionVoice)) {
-			return errors.New("workspace configuration cannot bind voice input, use user configuration or an explicit --config")
+		if source.authority == workspaceConfigAuthority {
+			for _, setting := range []string{pluginDirectoriesKey, runtimeEndpointKey, "keys." + string(settings.ActionVoice)} {
+				if v.InConfig(setting) {
+					return fmt.Errorf("%s: %w", source.path, settings.Unusable(setting, "cannot be set by a project, use your own configuration or --config"))
+				}
+			}
 		}
 	}
-	_, err = readSettings(v)
+	var unknown []error
+	for _, setting := range slices.Sorted(slices.Values(v.AllKeys())) {
+		group := func(known string) bool { return strings.HasPrefix(known, setting+".") }
+		switch _, defaults := v.Get(setting).(map[string]any); {
+		case slices.Contains(known, setting):
+		case !slices.ContainsFunc(known, group):
+			unknown = append(unknown, settings.Unusable(setting, "is not a setting"))
+		case !defaults: // They show through a group that is there but empty.
+			unknown = append(unknown, settings.Unusable(setting, "must be a group of settings"))
+		}
+	}
+	err = errors.Join(unknown...)
+	if err == nil {
+		_, err = readSettings(v)
+	}
+	return reworded(err, func(problem error) error { return located(v, cmd.Flags(), problem) })
+}
+
+// misformatted leaves out the names of the parsers.
+func misformatted(err error) error {
+	if parsing, ok := errors.AsType[viper.ConfigParseError](err); ok {
+		return errors.New(strings.TrimPrefix(parsing.Unwrap().Error(), "yaml: "))
+	}
 	return err
+}
+
+// reworded applies to every one of the joined errors.
+func reworded(err error, reword func(error) error) error {
+	type joined interface {
+		error
+		Unwrap() []error
+	}
+	several, ok := errors.AsType[joined](err)
+	if !ok {
+		return reword(err)
+	}
+	var problems []error
+	for _, problem := range several.Unwrap() {
+		problems = append(problems, reworded(problem, reword))
+	}
+	return errors.Join(problems...)
+}
+
+// located names a setting by the flag or the environment variable that set it,
+// or together with the file.
+func located(v *viper.Viper, flags *pflag.FlagSet, err error) error {
+	problem, ok := errors.AsType[settings.Problem](err)
+	if !ok {
+		return err
+	}
+	overriding := make(map[string]string)
+	flags.Visit(func(flag *pflag.Flag) {
+		for _, setting := range flag.Annotations[settingAnnotation] {
+			overriding[setting] = "--" + flag.Name
+		}
+	})
+	inFile := false
+	named := settings.Problem{Reason: problem.Reason}
+	for _, setting := range problem.Settings {
+		variable := environmentVariable(setting)
+		switch {
+		case overriding[setting] != "":
+			setting = overriding[setting]
+		case os.Getenv(variable) != "":
+			setting = variable
+		default:
+			inFile = inFile || v.InConfig(setting)
+		}
+		named.Settings = append(named.Settings, setting)
+	}
+	if inFile {
+		return fmt.Errorf("%s: %w", v.ConfigFileUsed(), named)
+	}
+	return named
+}
+
+// mistyped says what the value of a setting has to be.
+func mistyped(err error) error {
+	setting, ok := errors.AsType[*mapstructure.DecodeError](err)
+	if !ok {
+		return err
+	}
+	var expected reflect.Value
+	if parsing, ok := errors.AsType[*mapstructure.ParseError](setting); ok {
+		expected = parsing.Expected
+	} else if converting, ok := errors.AsType[*mapstructure.UnconvertibleTypeError](setting); ok {
+		expected = converting.Expected
+	}
+	kinds := map[reflect.Kind]string{reflect.Bool: "true or false", reflect.Int: "a whole number", reflect.String: "text", reflect.Slice: "a list"}
+	if kind := kinds[expected.Kind()]; kind != "" {
+		return settings.Unusable(setting.Name(), "must be "+kind)
+	}
+	return settings.Unusable(setting.Name(), setting.Unwrap().Error())
 }
 
 func selectConfigSource(cmd *cobra.Command, explicitPath string) (*selectedConfigSource, error) {
@@ -173,7 +273,7 @@ func readConfigFile(path string) ([]byte, error) {
 func readSettings(v *viper.Viper) (settings.Config, error) {
 	var config settings.Config
 	if err := v.UnmarshalExact(&config); err != nil {
-		return settings.Config{}, fmt.Errorf("decode configuration: %w", err)
+		return settings.Config{}, reworded(err, mistyped)
 	}
 	if len(config.Plugins.Directories) == 0 {
 		home, err := os.UserHomeDir()
@@ -183,7 +283,7 @@ func readSettings(v *viper.Viper) (settings.Config, error) {
 		config.Plugins.Directories = []string{settings.DefaultPluginDirectory(home)}
 	}
 	if err := config.Validate(); err != nil {
-		return settings.Config{}, fmt.Errorf("validate configuration: %w", err)
+		return settings.Config{}, err
 	}
 	if _, err := keybinding.Parse(config.Keys); err != nil {
 		return settings.Config{}, err

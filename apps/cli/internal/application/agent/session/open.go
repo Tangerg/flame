@@ -15,22 +15,22 @@ type runtime interface {
 func Open(ctx context.Context, rt runtime, id, workspace string) (conversation.SessionSnapshot, error) {
 	if id != "" {
 		snapshot, err := rt.GetSession(ctx, id)
-		if err != nil {
-			return conversation.SessionSnapshot{}, fmt.Errorf("open session: %w", err)
+		if err == nil {
+			err = snapshot.Validate()
 		}
-		if err := snapshot.Validate(); err != nil {
-			return conversation.SessionSnapshot{}, fmt.Errorf("open session: %w", err)
+		if err != nil {
+			return conversation.SessionSnapshot{}, fmt.Errorf("could not open the session %s: %w", id, err)
 		}
 		return snapshot, nil
 	}
 
 	created, err := rt.CreateSession(ctx, workspace)
-	if err != nil {
-		return conversation.SessionSnapshot{}, fmt.Errorf("create session: %w", err)
-	}
 	snapshot := conversation.SessionSnapshot{Session: created}
-	if err := snapshot.Validate(); err != nil {
-		return conversation.SessionSnapshot{}, fmt.Errorf("create session: %w", err)
+	if err == nil {
+		err = snapshot.Validate()
+	}
+	if err != nil {
+		return conversation.SessionSnapshot{}, fmt.Errorf("could not start a session: %w", err)
 	}
 	return snapshot, nil
 }

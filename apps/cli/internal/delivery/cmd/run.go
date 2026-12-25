@@ -47,7 +47,6 @@ type runFlags struct {
 	asJSON        bool
 	approveAll    bool
 	sessionID     string
-	workspace     string
 	files         []string
 	maxModelCalls int64
 }
@@ -59,7 +58,7 @@ func (r *runFlags) register(cmd *cobra.Command) {
 	cmd.Flags().StringVarP(&r.sessionID, sessionFlag, "s", "", "Run inside an existing session instead of a new one")
 	cmd.Flags().StringArrayVarP(&r.files, fileFlag, "f", nil, "Attach a local file (repeatable)")
 	cmd.Flags().Int64Var(&r.maxModelCalls, "max-model-calls", 0, "Limit model calls across this run and its descendants")
-	cmd.Flags().StringVar(&r.workspace, workspaceFlag, "", "Workspace path on the selected Runtime (defaults to its workspace)")
+	cmd.Flags().String(workspaceFlag, "", "Workspace path on the selected Runtime (defaults to its workspace)")
 	cmd.MarkFlagsMutuallyExclusive(sessionFlag, workspaceFlag)
 }
 
@@ -80,7 +79,11 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 		return errors.New("--max-model-calls must be positive")
 	}
 	runOptions.MaxModelCalls = r.maxModelCalls
-	draft, err := r.readStart(cmd, args)
+	workspace, err := hostWorkspace(cmd, config.Runtime)
+	if err != nil {
+		return err
+	}
+	draft, err := r.readStart(cmd, args, workspace)
 	if err != nil {
 		return err
 	}
@@ -119,7 +122,7 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	}
 }
 
-func (r *runFlags) readStart(cmd *cobra.Command, args []string) (authoring.RunDraft, error) {
+func (r *runFlags) readStart(cmd *cobra.Command, args []string, workspace string) (authoring.RunDraft, error) {
 	text, err := readPrompt(cmd, args)
 	if err != nil {
 		return authoring.RunDraft{}, err
@@ -141,7 +144,7 @@ func (r *runFlags) readStart(cmd *cobra.Command, args []string) (authoring.RunDr
 	}
 	start := authoring.RunStartParameters{SessionID: r.sessionID}
 	if r.sessionID == "" {
-		start.Opening = &authoring.SessionOpening{DraftID: mutation.NewCommandID(), Workspace: r.workspace}
+		start.Opening = &authoring.SessionOpening{DraftID: mutation.NewCommandID(), Workspace: workspace}
 	}
 	return authoring.RunDraft{RunStartParameters: start, Message: message}, nil
 }
@@ -238,7 +241,7 @@ func readPrompt(cmd *cobra.Command, args []string) (string, error) {
 	if given := strings.Join(args, " "); given != "" {
 		parts = append(parts, given)
 	}
-	piped, err := readPipedPrompt(cmd.Context(), cmd.InOrStdin())
+	piped, err := readPipedPrompt(cmd.Context(), cmd.InOrStdin(), cmd.ErrOrStderr())
 	if err != nil {
 		return "", err
 	}
@@ -252,11 +255,19 @@ func readPrompt(cmd *cobra.Command, args []string) (string, error) {
 	return authoredPrompt, nil
 }
 
-func readPipedPrompt(ctx context.Context, in io.Reader) (_ string, err error) {
+// Whoever starts flame from a program can leave its input open without meaning
+// to. Silence would look like a run that does nothing.
+const patienceWithInput = 2 * time.Second
+
+func readPipedPrompt(ctx context.Context, in io.Reader, notices io.Writer) (_ string, err error) {
 	source, piped, err := pipedPromptSource(ctx, in)
 	if err != nil || !piped {
 		return "", err
 	}
+	waiting := time.AfterFunc(patienceWithInput, func() {
+		_, _ = fmt.Fprintln(notices, "waiting for the end of the piped input, pass </dev/null if there is none")
+	})
+	defer waiting.Stop()
 	defer func() {
 		err = errors.Join(err, source.close())
 		if cause := context.Cause(ctx); cause != nil && !errors.Is(err, cause) {

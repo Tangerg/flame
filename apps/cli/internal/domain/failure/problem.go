@@ -63,6 +63,7 @@ func Diagnostic(problem *protocol.FailureData) string {
 // decided words the codes whose message speaks of the protocol or repeats a
 // provider, neither of which helps the user.
 var decided = map[string]string{
+	string(protocol.ErrUnauthenticated):   "the Runtime did not accept this terminal's token",
 	string(protocol.ErrMethodNotFound):    "the connected Runtime does not offer this",
 	string(protocol.ErrRevisionMismatch):  "the CLI and the Runtime are different versions, update both",
 	string(protocol.ErrScopeMismatch):     "it belongs to another Runtime or data directory",
@@ -88,7 +89,6 @@ var decided = map[string]string{
 // implied words the codes that often come without a message. Any other code
 // reads well enough by itself.
 var implied = map[string]string{
-	string(protocol.ErrUnauthenticated):       "the Runtime did not accept this terminal's token",
 	string(protocol.ErrForbidden):             "this is not allowed here",
 	string(protocol.ErrInternal):              "the Runtime hit an internal error",
 	string(protocol.ErrNotFound):              "not found",

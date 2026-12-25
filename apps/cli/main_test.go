@@ -86,7 +86,7 @@ func TestWorkspaceCannotTurnTypingIntoDictation(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), binary, "config", "show")
 	cmd.Dir = workspace
 	cmd.Env = terminalTestEnvironment(t, nil)
-	if output, err := cmd.CombinedOutput(); err == nil || !bytes.Contains(output, []byte("workspace configuration cannot bind voice input")) {
+	if output, err := cmd.CombinedOutput(); err == nil || !bytes.Contains(output, []byte("keys.voice cannot be set by a project")) {
 		t.Fatalf("workspace could bind a typing key to voice input: %s, %v", output, err)
 	}
 	output := runTestBinary(t, binary, cmd.Env, "--config", config, "config", "show")
@@ -148,7 +148,7 @@ func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 			command.Env = environment
 			output, err := command.CombinedOutput()
 			exit, ok := errors.AsType[*exec.ExitError](err)
-			if !ok || exit.ExitCode() != 1 || !bytes.Contains(output, []byte("rows must be between 1 and 100")) {
+			if !ok || exit.ExitCode() != 1 || !bytes.Contains(output, []byte("--limit must be between 1 and 100")) {
 				t.Fatalf("%s accepted or misreported an explicit zero limit: %v\n%s", catalog, err, output)
 			}
 		}

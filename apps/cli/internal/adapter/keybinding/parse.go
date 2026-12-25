@@ -22,11 +22,14 @@ func Parse(actions map[settings.Action][]string) ([]Binding, error) {
 		for _, encoded := range actions[action] {
 			sequence, ok := input.ParseKeys(encoded)
 			if !ok {
-				return nil, fmt.Errorf("session settings: keys.%s contains invalid binding %q", action, encoded)
+				return nil, settings.Unusable("keys."+string(action), fmt.Sprintf("has %q, which is not a key", encoded))
 			}
 			identity := sequence.String()
 			if owner, exists := owners[identity]; exists && owner != action {
-				return nil, fmt.Errorf("session settings: key %q is bound to both %s and %s", identity, owner, action)
+				return nil, settings.Problem{
+					Settings: []string{"keys." + string(owner), "keys." + string(action)},
+					Reason:   "both have " + identity,
+				}
 			}
 			owners[identity] = action
 			binding.Sequences = append(binding.Sequences, sequence)

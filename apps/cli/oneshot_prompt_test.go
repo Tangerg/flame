@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"io"
@@ -37,16 +38,38 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 	const piped = "    first()\n    second()\n\n"
 	command := exec.CommandContext(t.Context(), binary, "run", "--json", argument)
 	command.Env = environment
-	command.Stdin = strings.NewReader(piped)
-	var diagnostics bytes.Buffer
-	command.Stderr = &diagnostics
-	out, err := command.Output()
+	var out bytes.Buffer
+	command.Stdout = &out
+	input, err := command.StdinPipe()
 	if err != nil {
-		t.Fatalf("run with piped input: %v\n%s", err, diagnostics.Bytes())
+		t.Fatal(err)
+	}
+	notices, err := command.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// Input that is late is still input, so the run waits for it and says so.
+	diagnostics := bufio.NewReader(notices)
+	notice, err := diagnostics.ReadString('\n')
+	if err != nil || !strings.Contains(notice, "waiting for the end of the piped input") {
+		t.Errorf("run with late input said %q, %v", notice, err)
+	}
+	if _, err := io.WriteString(input, piped); err != nil {
+		t.Fatal(err)
+	}
+	if err := input.Close(); err != nil {
+		t.Fatal(err)
+	}
+	rest, readErr := io.ReadAll(diagnostics)
+	if err := errors.Join(readErr, command.Wait()); err != nil {
+		t.Fatalf("run with piped input: %v\n%s", err, rest)
 	}
 	result := decodeCommandJSON[struct {
 		SessionID string `json:"sessionId"`
-	}](t, out, "run result")
+	}](t, out.Bytes(), "run result")
 	local := t.TempDir()
 	const filename = "source.txt"
 	if err := os.WriteFile(filepath.Join(local, filename), []byte(piped), 0o600); err != nil {
@@ -85,22 +108,34 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 	}
 }
 
-func TestScriptLearnsOfAFailedRunAndAMistypedCommand(t *testing.T) {
+func TestScriptLearnsWhyACommandFailed(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	t.Cleanup(provider.Close)
 	hosted := startTestRuntime(t, provider.URL)
 	environment := append(terminalTestEnvironment(t, nil), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN="+hosted.remote.Token)
+	misspelled := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(misspelled, []byte("ui:\nkeys:\n  sesions: [ctrl+r]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for _, script := range []struct {
+		variable  string
 		arguments []string
 		reason    string
 	}{
-		{[]string{"--workspace", hosted.workspace, "run", "inspect"}, "the API key was rejected"},
-		{[]string{"sessions", "delte", "ses_1"}, `unknown command "delte"`},
+		{"", []string{"--workspace", ".", "run", "inspect"}, "the API key was rejected"},
+		{"", []string{"--workspace", "missing", "run", "inspect"}, "missing: the folder does not exist"},
+		{"", []string{"--config", misspelled, "sessions", "ls"}, misspelled + ": keys.sesions is not a setting"},
+		{"", []string{"--transcript-retain", "2", "sessions", "ls"}, "--transcript-retain must be between 4 and 500"},
+		{"FLAME_CLI_UI_MOUSE=maybe", []string{"sessions", "ls"}, "FLAME_CLI_UI_MOUSE must be true or false"},
+		{"FLAME_RUNTIME_TOKEN=wrong", []string{"sessions", "ls"}, "did not accept the token in FLAME_RUNTIME_TOKEN"},
+		{"", []string{"sessions", "show"}, "usage: flame sessions show <session-id>"},
+		{"", []string{"sessions", "delte", "ses_1"}, `unknown command "delte"`},
 	} {
 		command := exec.CommandContext(t.Context(), standaloneBinary(t), script.arguments...)
-		command.Env = environment
+		command.Dir = hosted.workspace
+		command.Env = append(environment, script.variable)
 		output, err := command.Output()
 		exit, failed := errors.AsType[*exec.ExitError](err)
 		if !failed || exit.ExitCode() != 1 || strings.Count(string(exit.Stderr), script.reason) != 1 {

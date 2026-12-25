@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -26,6 +27,9 @@ func (r *Connection) Resolve(ctx context.Context, path string) (workspace.Worksp
 		locator = protocol.Locator{Kind: protocol.LocatorHostPath, Path: path}
 	}
 	resolved, err := r.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: locator})
+	if path != "" && errors.Is(err, protocol.ErrWorkspaceUnavailable) {
+		return workspace.Workspace{}, fmt.Errorf("workspace %s: %w", path, classifyError(err))
+	}
 	if err != nil {
 		return workspace.Workspace{}, classifyError(err)
 	}

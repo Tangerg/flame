@@ -120,10 +120,7 @@ func newSessionsDefaultsCommand(provider runtimeProvider) *cobra.Command {
 }
 
 func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
-	var (
-		title, workspace string
-		version          string
-	)
+	var title, version string
 	cmd := &cobra.Command{
 		Use:          "update <session-id>",
 		Short:        "Update session metadata or workspace",
@@ -135,6 +132,10 @@ func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 				update.Title = &title
 			}
 			if cmd.Flags().Changed(workspaceFlag) {
+				workspace, err := provider.workspace(cmd)
+				if err != nil {
+					return err
+				}
 				update.Workspace = &workspace
 			}
 			if err := update.Validate(); err != nil {
@@ -155,7 +156,7 @@ func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&title, titleFlag, "", "Replace the session title")
-	cmd.Flags().StringVar(&workspace, workspaceFlag, "", "Relocate the session to this workspace")
+	cmd.Flags().String(workspaceFlag, "", "Relocate the session to this workspace")
 	addSessionVersionFlag(cmd, &version)
 	cmd.ValidArgsFunction = completeFirstSessionArgument(provider)
 	return cmd
@@ -174,11 +175,15 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			pageSize, err := conversation.NewPageSize(limitRows)
+			var err error
+			query.PageSize, err = pageSize(limitRows)
 			if err != nil {
 				return err
 			}
-			query.PageSize = pageSize
+			query.Workspace, err = provider.workspace(cmd)
+			if err != nil {
+				return err
+			}
 			runtime, err := provider.Open(cmd)
 			if err != nil {
 				return err
@@ -212,7 +217,7 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 	addPageSizeFlag(cmd, &limitRows, "sessions")
 	cmd.Flags().StringVar(&query.Cursor, cursorFlag, "", "Opaque cursor returned by the previous page")
 	cmd.Flags().StringVarP(&query.Search, "search", "q", "", "Search session titles and workspaces")
-	cmd.Flags().StringVar(&query.Workspace, workspaceFlag, "", "Only sessions in this exact workspace")
+	cmd.Flags().String(workspaceFlag, "", "Only sessions in this exact workspace")
 	cmd.Flags().BoolVar(&asJSON, jsonFlag, false, "Write the page as JSON")
 	return cmd
 }

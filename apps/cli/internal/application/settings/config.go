@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -70,10 +71,17 @@ type Runtime struct {
 	Endpoint string `json:"endpoint" mapstructure:"endpoint"`
 }
 
+// OnThisMachine reports that a path means the same folder to the Runtime and to
+// this process.
+func (r Runtime) OnThisMachine() bool {
+	endpoint, err := httpguard.ParseEndpoint(r.Endpoint)
+	return err == nil && endpoint.Loopback()
+}
+
 func (r Runtime) Validate() error {
 	endpoint, err := httpguard.ParseEndpoint(r.Endpoint)
 	if err != nil || endpoint.HasQuery() || endpoint.HasFragment() {
-		return errors.New("runtime.endpoint must be an HTTP or HTTPS URL without credentials, query, or fragment")
+		return Unusable("runtime.endpoint", "must be an address such as "+localruntime.DefaultOrigin+", without credentials, query or fragment")
 	}
 	return nil
 }
@@ -154,12 +162,21 @@ func Default() Config {
 	}
 }
 
+// Problem is a value that one setting cannot have, or several together.
+type Problem struct {
+	Settings []string
+	Reason   string
+}
+
+func (p Problem) Error() string { return strings.Join(p.Settings, " and ") + " " + p.Reason }
+
+func Unusable(setting, reason string) Problem {
+	return Problem{Settings: []string{setting}, Reason: reason}
+}
+
 func (c Config) Validate() error {
 	var problems []error
-	problems = append(problems, c.Runtime.Validate())
-	if _, err := c.RunOptions(); err != nil {
-		problems = append(problems, err)
-	}
+	problems = append(problems, c.Runtime.Validate(), c.validateModel())
 	problems = append(problems, validateApproval(c.Approval)...)
 	problems = append(problems, validateUI(c.UI)...)
 	problems = append(problems, validatePluginDirectories(c.Plugins.Directories)...)
@@ -167,9 +184,25 @@ func (c Config) Validate() error {
 	return errors.Join(problems...)
 }
 
+func (c Config) validateModel() error {
+	_, err := c.RunOptions()
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, model.ErrIncomplete) && c.Model == "":
+		return Unusable("provider", "needs a model too")
+	case errors.Is(err, model.ErrIncomplete):
+		return Unusable("model", "needs a provider too")
+	case errors.Is(err, model.ErrProviderIdentity):
+		return Unusable("provider", "must be a name without spaces")
+	default:
+		return Unusable("model", "must be a name without spaces")
+	}
+}
+
 func validateApproval(approval Approval) []error {
 	if !slices.Contains([]RememberPreference{RememberNone, RememberSession, RememberWorkspace, RememberGlobal}, approval.Remember) {
-		return []error{fmt.Errorf("approval remember scope %q is invalid", approval.Remember)}
+		return []error{Unusable("approval.remember", fmt.Sprintf("must be none, session, workspace or global, not %q", approval.Remember))}
 	}
 	return nil
 }
@@ -177,7 +210,7 @@ func validateApproval(approval Approval) []error {
 func validateUI(ui UI) []error {
 	var problems []error
 	if ui.TranscriptRetain < 4 || ui.TranscriptRetain > 500 {
-		problems = append(problems, fmt.Errorf("ui.transcript-retain must be between 4 and 500, got %d", ui.TranscriptRetain))
+		problems = append(problems, Unusable("ui.transcript-retain", fmt.Sprintf("must be between 4 and 500, not %d", ui.TranscriptRetain)))
 	}
 	return problems
 }
@@ -187,11 +220,11 @@ func validatePluginDirectories(directories []string) []error {
 	seen := make(map[string]struct{}, len(directories))
 	for _, directory := range directories {
 		if strings.TrimSpace(directory) == "" {
-			problems = append(problems, errors.New("plugins.directories contains an empty path"))
+			problems = append(problems, Unusable("plugins.directories", "contains an empty path"))
 			continue
 		}
 		if _, duplicate := seen[directory]; duplicate {
-			problems = append(problems, fmt.Errorf("plugins.directories repeats %q", directory))
+			problems = append(problems, Unusable("plugins.directories", fmt.Sprintf("repeats %q", directory)))
 		}
 		seen[directory] = struct{}{}
 	}
@@ -203,20 +236,20 @@ func validateKeys(keys map[Action][]string) []error {
 	var problems []error
 	for _, action := range slices.Sorted(maps.Keys(known)) {
 		if _, ok := keys[action]; !ok {
-			problems = append(problems, fmt.Errorf("keys.%s is missing", action))
+			problems = append(problems, Unusable("keys."+string(action), "is missing"))
 		}
 	}
 	for _, action := range slices.Sorted(maps.Keys(keys)) {
 		bindings := keys[action]
 		if _, ok := known[action]; !ok {
-			problems = append(problems, fmt.Errorf("keys.%s is not a known action", action))
+			problems = append(problems, Unusable("keys."+string(action), "is not an action"))
 		}
 		if len(bindings) == 0 {
-			problems = append(problems, fmt.Errorf("keys.%s has no bindings", action))
+			problems = append(problems, Unusable("keys."+string(action), "has no keys"))
 		}
 		for _, binding := range bindings {
 			if strings.TrimSpace(binding) == "" {
-				problems = append(problems, fmt.Errorf("keys.%s contains an empty binding", action))
+				problems = append(problems, Unusable("keys."+string(action), "contains an empty key"))
 			}
 		}
 	}

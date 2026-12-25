@@ -171,7 +171,7 @@ func prepareSession(ctx context.Context, cfg Config) (preparedSession, error) {
 	}
 	authoring, err := cfg.OpenWorkbench()
 	if err != nil {
-		return preparedSession{}, fmt.Errorf("open CLI workbench: %w", err)
+		return preparedSession{}, err
 	}
 	if authoring == nil {
 		return preparedSession{}, errors.New("session: workbench factory returned no authoring store")
@@ -189,7 +189,7 @@ func validatedSessionConfig(cfg Config) (settings.Config, keyBindings, error) {
 	}
 	configured := cfg.Settings.Clone()
 	if err := configured.Validate(); err != nil {
-		return settings.Config{}, keyBindings{}, fmt.Errorf("session settings: %w", err)
+		return settings.Config{}, keyBindings{}, err
 	}
 	bindings, err := configuredKeyBindings(configured)
 	if err != nil {

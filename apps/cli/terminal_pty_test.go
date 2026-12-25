@@ -1432,7 +1432,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	source := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "\x0e/cd missing\r")
-	waitForVisibleTerminalText(t, session, "the workspace is missing", "New agent in ")
+	waitForVisibleTerminalText(t, session, "/missing:", "does not exist", "New agent in ")
 	writeTerminalInput(t, session, "/cd mobile\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
 	writeTerminalInput(t, session, "/read @pl")

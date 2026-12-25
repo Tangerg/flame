@@ -72,6 +72,14 @@ func (r runtimeProvider) Open(cmd *cobra.Command) (Runtime, error) {
 	return r.open(cmd.Context(), configured.Runtime)
 }
 
+func (r runtimeProvider) workspace(cmd *cobra.Command) (string, error) {
+	configured, err := readSettings(r.configuration)
+	if err != nil {
+		return "", err
+	}
+	return hostWorkspace(cmd, configured.Runtime)
+}
+
 const (
 	dashboardCommand = "dashboard"
 	groupWork        = "work"
@@ -195,6 +203,21 @@ func addRootCommands(root *cobra.Command, provider runtimeProvider, v *viper.Vip
 		if command.HasSubCommands() {
 			refuseUnknownSubcommands(command)
 		}
+		for _, child := range append(command.Commands(), command) {
+			if child.Args != nil && strings.Contains(child.Use, " ") {
+				child.Args = orUsage(child.Args)
+			}
+		}
+	}
+}
+
+// orUsage answers missing or surplus arguments with the form of the command.
+func orUsage(check cobra.PositionalArgs) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if check(cmd, args) != nil {
+			return errors.New("usage: " + cmd.UseLine())
+		}
+		return nil
 	}
 }
 
@@ -221,7 +244,7 @@ func runInteractive(
 	startTerminal func(context.Context, TerminalRequest) error,
 	config settings.Config,
 ) error {
-	workspacePath, err := cmd.Flags().GetString(workspaceFlag)
+	workspacePath, err := hostWorkspace(cmd, config.Runtime)
 	if err != nil {
 		return err
 	}
@@ -249,6 +272,17 @@ func runInteractive(
 		return errors.New("no terminal to draw on; use `flame run` for a one-shot run")
 	}
 	return err
+}
+
+// hostWorkspace reads --workspace the way the shell does. Only a Runtime on this
+// machine has the folders of the shell.
+func hostWorkspace(cmd *cobra.Command, runtime settings.Runtime) (string, error) {
+	path, err := cmd.Flags().GetString(workspaceFlag)
+	if err != nil || path == "" || filepath.IsAbs(path) || !runtime.OnThisMachine() {
+		return path, err
+	}
+	local, err := resolveLocalDirectory(cmd)
+	return filepath.Join(local, path), err
 }
 
 func resolveLocalDirectory(cmd *cobra.Command) (string, error) {

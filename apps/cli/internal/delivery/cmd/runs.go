@@ -67,13 +67,13 @@ func (r *runsListFlags) execute(cmd *cobra.Command, provider runtimeProvider) er
 	if err != nil {
 		return err
 	}
-	pageSize, err := conversation.NewPageSize(r.limit)
+	size, err := pageSize(r.limit)
 	if err != nil {
 		return err
 	}
 	query := conversation.RunQuery{
 		SessionID: r.sessionID, Statuses: statuses, IncludeDescendants: r.includeDescendants,
-		Cursor: r.cursor, PageSize: pageSize,
+		Cursor: r.cursor, PageSize: size,
 	}
 	if err := query.Validate(); err != nil {
 		return err

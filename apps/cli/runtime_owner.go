@@ -16,7 +16,7 @@ func newRuntimeOwnerAt(flameHome string) *runtimebinding.Owner {
 	return runtimebinding.NewOwner(runtimebinding.Config{
 		ProductRoot:   flameHome,
 		OpenWorkbench: workbenchdb.ForTargets(filepath.Join(flameHome, "cli")),
-		RemoteToken:   os.Getenv("FLAME_RUNTIME_TOKEN"),
+		RemoteToken:   os.Getenv(runtimebinding.TokenVariable),
 	})
 }
 
