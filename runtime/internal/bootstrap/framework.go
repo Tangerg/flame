@@ -35,6 +35,7 @@ import (
 
 const (
 	pluginProcessCloseTimeout = 10 * time.Second
+	windowExitTimeout         = 3 * time.Second
 	browserRealmCapacity      = 64
 	browserPendingCapacity    = 4096
 	browserMessageBytes       = 4 << 20
@@ -64,7 +65,9 @@ func (f *frameworkComposition) close(ctx context.Context) error {
 	// The first Host observation can still be waiting for consumer exit proofs.
 	observation, hostErr := f.host.Close(ctx)
 	_, hostFailure := observation.ResourceState(hostErr)
-	_, releaseErr := f.owner.BeginClose(frame.ErrClosed).WaitReleased(ctx)
+	closing := f.owner.BeginClose(frame.ErrClosed)
+	windowsErr := f.awaitWindows(ctx, closing)
+	_, releaseErr := closing.WaitReleased(ctx)
 	var backendsErr, poolErr error
 	if f.backends != nil {
 		backendsErr = f.backends.Shutdown(ctx)
@@ -72,7 +75,21 @@ func (f *frameworkComposition) close(ctx context.Context) error {
 	if f.pool != nil {
 		poolErr = f.pool.Shutdown(ctx)
 	}
-	return errors.Join(hostFailure, releaseErr, backendsErr, poolErr)
+	return errors.Join(hostFailure, windowsErr, releaseErr, backendsErr, poolErr)
+}
+
+// awaitWindows lets open windows prove their exits. One that stays silent is
+// gone or asleep, and after this stop a sleeping window has to load again anyway.
+func (f *frameworkComposition) awaitWindows(ctx context.Context, closing frame.Close) error {
+	if f.browser == nil {
+		return nil
+	}
+	exits, cancel := context.WithTimeout(ctx, windowExitTimeout)
+	defer cancel()
+	if _, err := closing.WaitReleased(exits); exits.Err() == nil {
+		return err
+	}
+	return f.browser.EndDocuments(ctx)
 }
 
 func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime, publish invalidation.Publish) (*pluginpackage.Releases, error) {

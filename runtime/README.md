@@ -754,20 +754,22 @@ does not advertise external form support, convert a remote form into a Run
 prompt or repeat the call on the server's request for load shedding.
 
 Use separate command keys for `host.openRealm`, `host.acquire` and
-`host.seal`. Keep the issued realm credential private. Frame control calls to
-`POST /frame` use that credential as a bearer token and name the `protocol`
-that `host.openRealm` returned. A client built from another Frame release is
-refused. Delegated component requests carry `Flame-Realm-Credential` and the
-acquired `Flame-Use`. Resolve a lost reply of `host.openRealm` or `host.seal`
-with its original key. `host.acquire` names the `command` that the page's
-Frame Runtime issued for it. Do not repeat an acquisition that failed: Frame
-withdraws its command, and with it a Use whose reply was lost. Sealing ends
-access to that realm. A sealed page still proves each exit itself. Set
-`documentDestroyed` only while the browser discards the document, which ends
-everything it ran at once. An acquired component cannot retarget its captured
-source. `host.acquire` returns the Use and its effective context after parent
-restrictions. Observe `runtime.describe` on that Use to discover its method
-set.
+`host.seal`. Keep the issued realm credential private. Frame control calls
+to `POST /frame` use that credential as a bearer token and name the
+`protocol` that `host.openRealm` returned. A client built from another Frame
+release is refused. Delegated component requests carry
+`Flame-Realm-Credential` and the acquired `Flame-Use`. Resolve a lost reply
+of `host.openRealm` or `host.seal` with its original key. `host.acquire`
+names the `command` that the page's Frame Runtime issued for it. Do not
+repeat an acquisition that failed: Frame withdraws its command, and with it
+a Use whose reply was lost. Sealing ends access to that realm. A sealed page
+still proves each exit itself. Set `documentDestroyed` only while the
+browser discards the document, which ends everything it ran at once. A
+stopping Runtime waits a few seconds for the exits of open pages. A page
+that stays silent counts as destroyed. An acquired component cannot retarget
+its captured source. `host.acquire` returns the Use and its effective
+context after parent restrictions. Observe `runtime.describe` on that Use to
+discover its method set.
 Workspace resources are combined at declaration time and authorized from
 the installed release. An acquisition cannot request additional grants.
 See [component scopes and resources](../sdk/typescript/component/README.md#choose-a-placement).

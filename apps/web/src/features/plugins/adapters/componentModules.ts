@@ -157,6 +157,7 @@ export class ComponentModules {
   #retiring?: Promise<void>;
   #left?: Promise<void>;
   #phase: DocumentPhase = "active";
+  #ended = false;
   readonly #reloadListeners = new Set<() => void>();
 
   constructor(
@@ -232,7 +233,7 @@ export class ComponentModules {
   // The Runtime these components came from is gone, whoever answers now.
   readonly orphaned = (): boolean =>
     this.#phase !== "retiring" &&
-    (this.#runtime?.connection === "cleanupOnly" || this.#storeChanged());
+    (this.#ended || this.#runtime?.connection === "cleanupOnly" || this.#storeChanged());
 
   #changePhase(phase: DocumentPhase): void {
     const previous = this.reloadRequired();
@@ -264,7 +265,7 @@ export class ComponentModules {
       );
     if (this.#phase === "retiring" && !this.#session)
       throw new RealmError("closed", "this document is retiring its browser Realm");
-    if (this.#attachedGeneration === generation) return;
+    if (this.#attachedGeneration === generation || this.#ended) return;
     this.#connection = this.#bootstrap
       .run(async (signal) => {
         let rpc = preceding;
@@ -360,10 +361,21 @@ export class ComponentModules {
         }
         this.#attachedGeneration = generation;
       })
+      .catch((error: unknown) => {
+        if (!this.#session || !isErrorType(error, "realm_invalid")) throw error;
+        this.#endWithoutProof();
+      })
       .finally(() => {
         this.#connection = undefined;
       });
     await this.#connection;
+  }
+
+  // A window that slept while the Runtime stopped was settled without its answer.
+  #endWithoutProof(): void {
+    this.#ended = true;
+    void this.#runtime?.close().catch(() => {});
+    if (this.#phase === "active") this.#changePhase("reloadRequired");
   }
 
   #openRealm(rpc: RealmRPC, signal?: AbortSignal): Promise<RealmOpened> {
@@ -681,7 +693,7 @@ export class ComponentModules {
   async #seal(): Promise<void> {
     const rpc = this.#rpc!;
     const { realm: session, credential } = this.#session!;
-    if (this.#addressDisplaced(rpc.generation)) return;
+    if (this.#ended || this.#addressDisplaced(rpc.generation)) return;
     await rpc.client.host.seal(
       { realmId: session.id },
       { credential, idempotencyKey: this.#sealKey },
@@ -692,7 +704,7 @@ export class ComponentModules {
     // Closing this client now would take the goodbye back.
     if (this.#left) return this.#left;
     if (this.#connection) await this.#connection;
-    await this.#runtime?.close();
+    if (!this.#ended) await this.#runtime?.close();
     const outcome = await this.#bootstrap.close();
     if (outcome.status !== "released")
       throw new RealmError("close_unconfirmed", "browser control transport has not released");

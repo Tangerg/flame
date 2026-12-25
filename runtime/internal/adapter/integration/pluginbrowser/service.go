@@ -183,6 +183,23 @@ func (s *Service) DocumentDestroyed(ctx context.Context, realm framehost.RealmID
 	return s.outstanding(ctx, realm)
 }
 
+// EndDocuments ends every document that still owes an exit.
+func (s *Service) EndDocuments(ctx context.Context) error {
+	rows, err := s.config.Bridge.Retained(ctx)
+	if err != nil {
+		return err
+	}
+	owing := make(map[framehost.RealmID]struct{}, len(rows))
+	for _, row := range rows {
+		owing[row.Realm] = struct{}{}
+	}
+	var failures []error
+	for realm := range owing {
+		failures = append(failures, s.config.Bridge.DocumentDestroyed(ctx, realm))
+	}
+	return errors.Join(failures...)
+}
+
 func (s *Service) outstanding(ctx context.Context, realm framehost.RealmID) (int, error) {
 	s.changed()
 	rows, err := s.config.Bridge.Retained(ctx)

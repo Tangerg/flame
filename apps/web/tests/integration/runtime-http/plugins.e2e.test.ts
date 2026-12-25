@@ -1507,6 +1507,29 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     });
   }, 60_000);
 
+  it("stops with a window that never said goodbye and settles what it owed", async () => {
+    const usage = await fixture.packageNamed("flame.usage");
+    const entry = usage.release.components.find(({ id }) => id === "usage")!;
+    const window = await openComponentRealm(
+      fixture,
+      {
+        installationId: usage.id,
+        release: usage.selected.digest,
+        componentId: entry.id,
+        path: entry.entry,
+      },
+      { scope: "installation", installationId: usage.id },
+    );
+    const owed = () =>
+      fixture.client.plugins.retention({ realmId: window.session.id }).autoPagingToArray();
+    await window.vanish();
+    expect(await owed()).not.toEqual([]);
+    await fixture.client.close();
+    await fixture.stopRuntimeProcess();
+    await fixture.startRuntimeProcess();
+    expect(await owed()).toEqual([]);
+  }, 30_000);
+
   it("rejects host invalidation outside the backend grant before reserving a command key", async () => {
     const send = async (
       method: "host.invalidate" | "sessions.create",
