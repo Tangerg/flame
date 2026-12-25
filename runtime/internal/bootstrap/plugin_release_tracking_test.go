@@ -81,9 +81,9 @@ func TestPluginTrackingStagesOnlyFromTheAuthorizedCatalog(t *testing.T) {
 	watch(installed.ID, installed.Selected.Digest, update.entry.Digest.String(), followed.FollowCatalogID)
 
 	chosen := r.must(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), "select-reviewed-update").(*protocol.PluginInstallation)
-	request.ReleaseID = selectedRelease(chosen)
-	request.Version = chosen.Version
-	r.must(delivery.PluginsSetReleaseTracking, request, "follow-reviewed-release")
+	if chosen.Selected.Digest != update.entry.Digest.String() || chosen.FollowCatalogID != followed.FollowCatalogID {
+		t.Fatalf("accepting an update of the followed catalog ended following: %+v", chosen)
+	}
 
 	publish(major, preview, mismatch, next)
 	// A valid but older entry is never chosen as a fallback when the newest
@@ -106,7 +106,7 @@ func TestPluginTrackingStagesOnlyFromTheAuthorizedCatalog(t *testing.T) {
 	r.must(delivery.PluginsSelect, selectStaged(staged), fixtureCommandKey("pin-manual-release"))
 	r = reopenPluginRuntime(t, r, &cfg)
 	startTrackedRuntime(t, r)
-	r.must(delivery.PluginsSetReleaseTracking, request, "follow-reviewed-release")
+	r.must(delivery.PluginsSetReleaseTracking, request, "follow-original-catalog")
 	if current := r.pluginInstallation(installed.ID); current.Selected.Digest != pinned.entry.Digest.String() ||
 		current.Staged != nil || current.FollowCatalogID != "" {
 		t.Fatalf("manual selection or receipt replay changed tracking: %+v", current)

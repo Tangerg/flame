@@ -28,7 +28,7 @@ func systemInvariants() []invariantEntry {
 		Boundaries: []string{"sessions.watch", "items.list", "trajectory.list", "feedback.record"},
 	}, {
 		Key:        "distribution_management_is_installation_scoped",
-		Why:        "Startup reconciles enrolled installations against the local distribution without resetting enablement, manual pins, staged releases, removals or binding choices. Explicit release selection pins the installation. Management changes apply on the next startup.",
+		Why:        "Startup reconciles enrolled installations against the local distribution without resetting enablement, manual pins, staged releases, removals or binding choices. Selecting a release from a source the installation does not follow pins it. Management changes apply on the next startup.",
 		Boundaries: []string{"plugins.list", "plugins.setManagement", "plugins.select", "plugins.stage", "plugins.track", "plugins.uninstall"},
 	}, {
 		Key:        "binding_choices_outlive_releases",

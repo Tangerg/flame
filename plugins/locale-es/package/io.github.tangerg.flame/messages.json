@@ -947,7 +947,7 @@
   "rpcError.offset_invalid": "Revisa la posición en bytes.",
   "rpcError.operation_unknown": "El complemento no declara esta operación.",
   "rpcError.output_released": "Ya no se conserva la salida del proceso.",
-  "rpcError.package_invalid": "Revisa el paquete y el manifiesto del complemento.",
+  "rpcError.package_invalid": "Este paquete de complemento no se puede usar.",
   "rpcError.plugin_refused": "El complemento rechazó la operación.",
   "rpcError.policy_invalid": "Revisa la política y los límites del proyecto.",
   "rpcError.proposal_changed": "La propuesta cambió. Revísala de nuevo.",

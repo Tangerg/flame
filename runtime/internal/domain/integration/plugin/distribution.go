@@ -34,6 +34,26 @@ func (s Snapshot) CheckManagement(mode Management) error {
 	}
 }
 
+// SelectStaged accepts the candidate. A release of the source that the
+// installation follows is what the policy asked for. Any other release is a pin.
+func (s Snapshot) SelectStaged() (Snapshot, error) {
+	if s.Staged == nil {
+		return Snapshot{}, ErrUnavailable
+	}
+	installation, err := s.Installation.Select(s.Selected, *s.Staged)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	next := Snapshot{Installation: installation, Selected: *s.Staged, Management: Manual}
+	switch {
+	case s.Management == Distribution && installation.DistributionEntry() == next.Selected.Name():
+		next.Management = Distribution
+	case installation.record.Source.CatalogID == s.FollowCatalog && releasecatalog.Stable(next.Selected.Version()):
+		next.FollowCatalog = s.FollowCatalog
+	}
+	return next, nil
+}
+
 // A distribution must not take over a staged slot or discard user settings.
 // A manual selection can explicitly authorize a different configuration.
 func (s Snapshot) Upgrade(target PackageSource, candidate Release) (Installation, error) {

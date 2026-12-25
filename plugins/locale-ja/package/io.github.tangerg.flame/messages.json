@@ -929,7 +929,7 @@
   "rpcError.offset_invalid": "バイト位置を確認してください。",
   "rpcError.operation_unknown": "プラグインにこの操作の宣言がありません。",
   "rpcError.output_released": "このプロセスの出力は保持されていません。",
-  "rpcError.package_invalid": "プラグインのパッケージとマニフェストを確認してください。",
+  "rpcError.package_invalid": "このプラグインパッケージは使用できません。",
   "rpcError.plugin_refused": "プラグインがこの操作を拒否しました。",
   "rpcError.policy_invalid": "プロジェクトのポリシーと制限を確認してください。",
   "rpcError.proposal_changed": "提案が変更されました。再確認してください。",

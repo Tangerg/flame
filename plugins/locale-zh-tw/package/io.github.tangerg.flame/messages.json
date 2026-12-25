@@ -929,7 +929,7 @@
   "rpcError.offset_invalid": "請檢查位元組位移量。",
   "rpcError.operation_unknown": "外掛未宣告此操作。",
   "rpcError.output_released": "此程序的輸出已釋放。",
-  "rpcError.package_invalid": "請檢查外掛套件和資訊清單。",
+  "rpcError.package_invalid": "無法使用這個外掛套件。",
   "rpcError.plugin_refused": "外掛拒絕了此操作。",
   "rpcError.policy_invalid": "請檢查專案原則和限額。",
   "rpcError.proposal_changed": "提議已變更，請重新審閱。",

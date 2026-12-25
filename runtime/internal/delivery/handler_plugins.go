@@ -3,14 +3,18 @@ package delivery
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
+	"github.com/Tangerg/frame/runtime/distribution"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -175,7 +179,7 @@ func (o atomicOutcome) installationError(err error) error {
 	case errors.Is(err, plugin.ErrIsolation):
 		err = protocol.ErrIsolationUnavailable
 	case errors.Is(err, plugin.ErrPackage):
-		err = protocol.ErrPackageInvalid
+		err = packageProblem(err)
 	case errors.Is(err, plugin.ErrNotFound):
 		err = protocol.ErrNotFound
 	case errors.Is(err, plugin.ErrInUse):
@@ -200,7 +204,7 @@ func (o atomicOutcome) installationError(err error) error {
 		case PluginsConfigure, PluginsSetEnablement:
 			err = protocol.ErrConfigInvalid
 		case PluginsStage, PluginsInstall:
-			err = protocol.ErrPackageInvalid
+			err = packageProblem(err)
 		case PluginsSelect:
 			err = protocol.ErrContractInvalid
 		default:
@@ -208,6 +212,16 @@ func (o atomicOutcome) installationError(err error) error {
 		}
 	}
 	return err
+}
+
+// packageProblem tells the author why the package was refused. The categories
+// in front of the reason only repeat the code.
+func packageProblem(err error) error {
+	reason := rundomain.Diagnostic(err)
+	for _, category := range []error{plugin.ErrPackage, plugin.ErrInvalid, distribution.ErrIntegrity, frame.ErrInvalid} {
+		reason = strings.TrimLeft(strings.TrimPrefix(reason, category.Error()), ": \n")
+	}
+	return protocol.NewFailure(protocol.ErrPackageInvalid, reason, err)
 }
 
 func (s *Handler) commitPluginInstall(ctx context.Context, in protocol.InstallPluginRequest, o atomicOutcome) error {

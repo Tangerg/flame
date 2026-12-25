@@ -9,7 +9,7 @@ const words = (t: Translate, code: string) => {
 };
 
 /** Codes whose own sentence names what the person has to correct. */
-const EXPLAINED = ["invalid_params", "hooks_invalid"];
+const EXPLAINED = ["invalid_params", "hooks_invalid", "package_invalid"];
 
 /** What a problem that the Runtime reports or has recorded means to the person. */
 export function problemText(problem: FailureData, t: Translate): string {

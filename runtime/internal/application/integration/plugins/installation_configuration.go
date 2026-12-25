@@ -14,12 +14,13 @@ func (c *Coordinator) Configure(ctx context.Context, target InstallationTarget, 
 	if err != nil {
 		return err
 	}
-	installation, err := before.Installation.Configure(before.Selected, configuration)
+	next := before
+	next.Installation, err = before.Installation.Configure(before.Selected, configuration)
 	if err != nil {
 		return err
 	}
-	if before.Installation.SameConfiguration(installation) {
+	if before.Installation.SameConfiguration(next.Installation) {
 		return c.unchanged(ctx, before, reply)
 	}
-	return c.commitReleaseChange(ctx, before, installation, before.Selected, reply)
+	return c.commitReleaseChange(ctx, before, next, reply)
 }

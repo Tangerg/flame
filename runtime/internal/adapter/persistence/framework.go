@@ -124,7 +124,7 @@ func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, execut
 	if change.Before != nil {
 		selectedBefore = &change.Before.Release
 	}
-	if err := o.installations.projectRecord(ctx, record, selectedBefore, intent.ExpectedVersion, intent.Management); err != nil {
+	if err := o.installations.projectRecord(ctx, record, selectedBefore, intent); err != nil {
 		return nil, err
 	}
 	if selectedBefore != nil && *selectedBefore != record.Selected {

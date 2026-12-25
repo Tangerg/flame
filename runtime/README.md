@@ -92,13 +92,17 @@ resumes from committed installations. Unchanged entries retain their versions.
 Pending commands, checkpoints and unfinished Run maintenance keep their
 original releases. Retirement retains bytes until their last use ends.
 
-Explicit installation and selection set `management: "manual"`.
-`plugins.setManagement` takes `installationId`, `release`, `version` and
-`management`. Pinning or enrolling changes the policy alone. Enrollment
-requires verified distribution provenance, a present catalog entry and no
-staged candidate or catalog subscription. A package name alone grants no
-authority. `plugins.track` stages releases for review on manual installations.
-Explicit selection consumes the stage and ends tracking.
+Installing sets `management: "manual"`. `plugins.setManagement` takes
+`installationId`, `release`, `version` and `management`. Pinning or enrolling
+changes the policy alone. Enrollment requires verified distribution
+provenance, a present catalog entry and no staged candidate or catalog
+subscription. A package name alone grants no authority. `plugins.track`
+stages releases for review on manual installations.
+
+`plugins.select` takes the staged release, or the current one to drop the
+candidate. Either way nothing stays staged. A release from the distribution
+or catalog that the installation follows keeps it following. Any other release
+sets `management: "manual"` and ends tracking.
 
 To remove an enabled installation, call `plugins.setEnabled` with `enabled: false`
 and use the returned installation ID and version for `plugins.uninstall`.

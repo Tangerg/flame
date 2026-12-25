@@ -981,7 +981,7 @@ export const en = {
   "rpcError.offset_invalid": "Check the byte offset.",
   "rpcError.operation_unknown": "The plugin does not declare this operation.",
   "rpcError.output_released": "This process output is no longer retained.",
-  "rpcError.package_invalid": "Check the plugin package and manifest.",
+  "rpcError.package_invalid": "This plugin package can’t be used.",
   "rpcError.plugin_refused": "The plugin declined this operation.",
   "rpcError.policy_invalid": "Check the project policy and its limits.",
   "rpcError.proposal_changed": "The proposal changed. Review it again.",

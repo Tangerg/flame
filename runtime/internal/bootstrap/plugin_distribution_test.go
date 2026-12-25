@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -265,5 +266,12 @@ func TestDistributionDoesNotRedirectAnInstalledFileRenderer(t *testing.T) {
 	current := r.installation(original.ID)
 	if current.Selected != original.Selected || current.Version != original.Version || current.DistributionDigest != target || target == original.Selected.Digest {
 		t.Fatal("a renderer cannot gain access to a new file type on automatic update")
+	}
+	staged := r.must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: current.ID, Version: current.Version, Source: protocol.PackageSource{
+		Kind: protocol.PackageCatalog, CatalogID: releasecatalog.Distribution, EntryID: current.Selected.Name, SHA256: target,
+	}}, fixtureCommandKey("stage-reviewed-renderer")).(*protocol.PluginInstallation)
+	accepted := r.must(delivery.PluginsSelect, selectStaged(staged), fixtureCommandKey("accept-reviewed-renderer")).(*protocol.PluginInstallation)
+	if accepted.Selected.Digest != target || accepted.Management != protocol.PluginDistribution {
+		t.Fatalf("accepting a reviewed distribution update ended automatic updates: %+v", accepted)
 	}
 }

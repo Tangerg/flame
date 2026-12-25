@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
@@ -71,7 +72,8 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 		ctx := t.Context()
 		refused, digest := buildContentRelease(t, "test.other-package", "refused")
 		stage := protocol.StagePluginRequest{InstallationID: first.ID, Version: first.Version, Source: source(refused)}
-		if _, err := binding.StagePlugin(ctx, stage, options()); !errors.Is(err, protocol.ErrPackageInvalid) {
+		_, err := binding.StagePlugin(ctx, stage, options())
+		if !errors.Is(err, protocol.ErrPackageInvalid) || !strings.Contains(protocol.ProjectError(err).Problem().Message, "test.other-package") {
 			t.Fatalf("stage an unrelated package = %v", err)
 		}
 		requireReleaseContent(t, content, digest, false)
@@ -121,6 +123,17 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	}
 	requireReleaseContent(t, content, initialDigest, false)
 	requireReleaseContent(t, content, siblingStage.Staged.Digest, false)
+	declined := stage(first, "declined stage")
+	kept, err := binding.SelectPlugin(ctx, protocol.SelectPluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: first.ID, Release: first.Selected.Digest}, Version: first.Version}, options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.Staged != nil || kept.Selected != first.Selected {
+		t.Fatalf("keeping the current release left %+v", kept)
+	}
+	requireReleaseContent(t, content, declined.Staged.Digest, false)
+	requireReleaseContent(t, content, kept.Selected.Digest, true)
+	first = kept
 	staged := stage(first, "removed stage")
 	first, err = binding.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{ReleaseID: protocol.ReleaseID{InstallationID: first.ID, Release: first.Selected.Digest}, Version: first.Version, Enabled: false}, options())
 	if err != nil {

@@ -947,7 +947,7 @@
   "rpcError.offset_invalid": "Vérifiez la position en octets.",
   "rpcError.operation_unknown": "Le module ne déclare pas cette opération.",
   "rpcError.output_released": "La sortie de ce processus n’est plus conservée.",
-  "rpcError.package_invalid": "Vérifiez le paquet et le manifeste du module.",
+  "rpcError.package_invalid": "Ce paquet de module ne peut pas être utilisé.",
   "rpcError.plugin_refused": "Le module a refusé cette opération.",
   "rpcError.policy_invalid": "Vérifiez la politique et les limites du projet.",
   "rpcError.proposal_changed": "La proposition a changé. Vérifiez-la à nouveau.",

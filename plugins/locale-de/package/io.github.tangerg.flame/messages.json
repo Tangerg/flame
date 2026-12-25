@@ -938,7 +938,7 @@
   "rpcError.offset_invalid": "Byte-Offset prüfen.",
   "rpcError.operation_unknown": "Vorgang vom Plugin nicht deklariert.",
   "rpcError.output_released": "Prozessausgabe nicht mehr gespeichert.",
-  "rpcError.package_invalid": "Plugin-Paket und Manifest prüfen.",
+  "rpcError.package_invalid": "Dieses Plugin-Paket kann nicht verwendet werden.",
   "rpcError.plugin_refused": "Plugin hat den Vorgang abgelehnt.",
   "rpcError.policy_invalid": "Projektrichtlinie und Grenzwerte prüfen.",
   "rpcError.proposal_changed": "Vorschlag geändert. Erneut prüfen.",

@@ -929,7 +929,7 @@
   "rpcError.offset_invalid": "바이트 오프셋을 확인하세요.",
   "rpcError.operation_unknown": "플러그인이 이 작업을 선언하지 않았습니다.",
   "rpcError.output_released": "이 프로세스의 출력은 더 이상 보관되지 않습니다.",
-  "rpcError.package_invalid": "플러그인 패키지와 매니페스트를 확인하세요.",
+  "rpcError.package_invalid": "이 플러그인 패키지는 사용할 수 없습니다.",
   "rpcError.plugin_refused": "플러그인이 이 작업을 거부했습니다.",
   "rpcError.policy_invalid": "프로젝트 정책과 한도를 확인하세요.",
   "rpcError.proposal_changed": "제안이 변경되었습니다. 다시 검토하세요.",

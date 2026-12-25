@@ -50,7 +50,7 @@ type connections interface {
 type installationStore interface {
 	UnresolvedEffects(context.Context, identity.InstallationID) (bool, error)
 	Store
-	Stage(context.Context, string, plugin.StagedRelease) error
+	SaveStaged(context.Context, identity.InstallationID, string, *plugin.StagedRelease) error
 	SaveReleaseTracking(context.Context, identity.InstallationID, string, string) error
 	SaveManagement(context.Context, identity.InstallationID, string, plugin.Management) error
 }

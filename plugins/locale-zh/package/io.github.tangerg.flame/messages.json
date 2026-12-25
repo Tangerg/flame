@@ -929,7 +929,7 @@
   "rpcError.offset_invalid": "请检查字节偏移量。",
   "rpcError.operation_unknown": "插件未声明此操作。",
   "rpcError.output_released": "此进程的输出已回收。",
-  "rpcError.package_invalid": "请检查插件包和清单。",
+  "rpcError.package_invalid": "这个插件包不能使用。",
   "rpcError.plugin_refused": "插件拒绝了此操作。",
   "rpcError.policy_invalid": "请检查项目策略和限额。",
   "rpcError.proposal_changed": "提议已变化，请重新审阅。",

@@ -21,6 +21,7 @@ import (
 // in the transaction that commits the change.
 type InstallationIntent struct {
 	Management      plugin.Management
+	FollowCatalog   string
 	ExpectedVersion string
 	release         plugin.Release
 	settle          func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
@@ -51,16 +52,16 @@ func (c *Coordinator) SetEnablement(ctx context.Context, target InstallationTarg
 	if before.Installation.Enabled() == enabled {
 		return c.unchanged(ctx, before, reply)
 	}
-	installation := before.Installation
+	next := before
 	if enabled {
-		installation, err = installation.Enable(before.Selected)
+		next.Installation, err = before.Installation.Enable(before.Selected)
 		if err != nil {
 			return err
 		}
 	} else {
-		installation = installation.Disable()
+		next.Installation = before.Installation.Disable()
 	}
-	return c.commitReleaseChange(ctx, before, installation, before.Selected, reply)
+	return c.commitReleaseChange(ctx, before, next, reply)
 }
 
 func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, reply operation.Reply[struct{}]) error {

@@ -196,21 +196,19 @@ func (i Installation) bound(release Release) error {
 }
 
 type StagedRelease struct {
-	source       PackageSource
-	installation identity.InstallationID
-	release      Release
+	source  PackageSource
+	release Release
 }
 
-func (s StagedRelease) InstallationID() identity.InstallationID { return s.installation }
-func (s StagedRelease) Digest() framevalue.Digest               { return s.release.Digest() }
-func (s StagedRelease) Release() Release                        { return s.release }
+func (s StagedRelease) Digest() framevalue.Digest { return s.release.Digest() }
+func (s StagedRelease) Release() Release          { return s.release }
+func (s StagedRelease) Source() PackageSource     { return s.source }
 
-func (s StagedRelease) Source() PackageSource { return s.source }
 func (i Installation) Stage(selected, candidate Release, source PackageSource) (StagedRelease, error) {
 	if err := i.checkReplacement(selected, candidate, source); err != nil {
 		return StagedRelease{}, err
 	}
-	return StagedRelease{installation: i.ID(), release: candidate, source: source}, nil
+	return StagedRelease{release: candidate, source: source}, nil
 }
 
 func (i Installation) checkReplacement(selected, candidate Release, source PackageSource) error {
@@ -225,13 +223,13 @@ func (i Installation) checkReplacement(selected, candidate Release, source Packa
 
 func validateStaged(selected, candidate Release) error {
 	if candidate.declaration.Isolated != selected.declaration.Isolated {
-		return fmt.Errorf("%w: staged release changes the installation's isolation profile", ErrInvalid)
+		return fmt.Errorf("%w: this release changes the installation's isolation profile", ErrInvalid)
 	}
 	if candidate.Name() != selected.Name() {
-		return fmt.Errorf("%w: staged package identity", ErrInvalid)
+		return fmt.Errorf("%w: this is a release of %s, not of %s", ErrInvalid, candidate.Name(), selected.Name())
 	}
 	if candidate.Digest() == selected.Digest() {
-		return fmt.Errorf("%w: release is already selected", ErrStale)
+		return fmt.Errorf("%w: this release is already in use", ErrInvalid)
 	}
 	return nil
 }
