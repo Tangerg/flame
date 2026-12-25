@@ -12,6 +12,7 @@ import {
   FilterBar,
   Notice,
   PanelHeader,
+  RecordActions,
   RecordMeta,
   RecordPanel,
   SearchField,
@@ -120,25 +121,26 @@ export function Skills({ context, locale }: PluginComponentProps) {
           title: opened.record.name,
           backLabel: t("document.back"),
           onBack: skills.close,
-          actions:
-            opened.kind === "proposal" &&
-            !opened.left &&
-            (["reject", "approve"] as const).map((decision) => (
-              <Button
-                key={decision}
-                variant={decision === "approve" ? "primary" : "tertiary"}
-                disabled={skills.busy}
-                focusableWhenDisabled
-                isPending={
-                  sent?.phase === "running" && sent.decision === decision
-                }
-                onClick={() => skills.review(opened.record, decision)}
-              >
-                {t(decision)}
-              </Button>
-            )),
           children: (
             <>
+              {opened.kind === "proposal" && !opened.left && (
+                <RecordActions>
+                  {(["reject", "approve"] as const).map((decision) => (
+                    <Button
+                      key={decision}
+                      variant={decision === "approve" ? "primary" : "tertiary"}
+                      disabled={skills.busy}
+                      focusableWhenDisabled
+                      isPending={
+                        sent?.phase === "running" && sent.decision === decision
+                      }
+                      onClick={() => skills.review(opened.record, decision)}
+                    >
+                      {t(decision)}
+                    </Button>
+                  ))}
+                </RecordActions>
+              )}
               {opened.left && (
                 <Notice status="warning">{t(`left.${opened.kind}`)}</Notice>
               )}

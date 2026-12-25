@@ -129,8 +129,9 @@ button, so Enter saves. A view has one `primary` action. Its others are
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
-top of the dialog, beside the row or above the list. Its `status` decides how
-it is announced. Give it a title only when the text explains it further, and
+top of the dialog, beside the row, or above the list in a `PanelFeedback`, which
+stays in view however far the page is scrolled. The `status` of a notice decides
+how it is announced. Give it a title only when the text explains it further, and
 the way forward as its `action`: a command, or an `href` that opens in the
 browser. Keep what was entered. A success the view already shows needs no
 notice; read it out with an `Announcement`.
@@ -175,13 +176,15 @@ opens or leads somewhere. Its commands sit in one menu at its end, with a
 record goes. A `ListRow` that leaves with the focus in it hands the focus to the
 next record. The ref `bequeathFocus` does so for a card or a command that gives
 way to another; without records around it, the closest region with a `tabIndex`
-takes over.
+takes over. An `EmptyState` gives way like that to what its command brings.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
 It keeps the list behind the record, shows the record's name, its commands and
-the way back in one bar, and returns the focus to the row. Put notices that
-concern both into `feedback`. When the record leaves its list while it is read,
-keep showing it, say so, and take its commands away.
+the way back in one bar, and returns the focus to the row. The commands go in
+`RecordActions`, inside whichever part of the record knows them. Put notices
+that concern both into `feedback`. When the record leaves its list while it is
+read, keep showing it, say so, and take its commands away. Name each part of a
+record that has several with the `view` of what is `opened`.
 
 In a history, `DaySections` lists the records under the days they happened on.
 A `RecordSummary` takes the `time` and shows it at the end of the title's line;
@@ -191,8 +194,8 @@ it took with `formatDuration`. When a row with an `icon` opens in place, wrap
 what it opens in `<RecordGroup underTitle>`. The icons then mark where each
 record starts.
 
-A `Disclosure` among the content of another reads as a detail of it, so what is
-rarely needed can wait there.
+A `Disclosure` among the content of another, or below the text of a record,
+reads as a detail of it, so what is rarely needed can wait there.
 
 ## Tables
 
@@ -258,6 +261,8 @@ left and a new one starts at its top. While the next section is still being
 read, keep the name of the one on screen.
 Set `edgeToEdge` for content that scrolls itself and fills to the edge, such as
 a review. Its text starts at `layout.edgeGutter`, in line with other panels.
+Where such content alternates with a page, give the page
+`edgeToEdge="controls"`, so that the controls keep their place.
 
 [ReadingList](src/reading-list.tsx) delegates virtualization, anchor correction
 and end following to Legend. Use its handle for navigation. Stable keys let

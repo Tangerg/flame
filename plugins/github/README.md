@@ -30,26 +30,30 @@ An access or transport error cannot serve a cached body.
 
 ## Pull request reviews
 
-1. Open **Pull request reviews** from Project Home. Enter a reference such
-   as `owner/repo#42`. Saving a reference only saves the link. Inspect the
-   PR to retain the base and head commits.
-2. Inspect findings on the captured commit, file, side and line. Record a
-   reason to accept, defer or resolve each finding. A new head carries
-   unresolved findings forward for recheck. Earlier decisions remain
-   available at their original revision.
-3. Choose **Follow new commits** to reconcile on activation and every two
+1. Open **Pull request reviews** from Project Home and add a pull request by
+   its reference, such as `owner/repo#42`, or its address on GitHub. This only
+   saves the link. **Start review** retains the base and head commits, the
+   checks and the discussion as a version of the review.
+2. **Changes** shows the files of the newest version. Press **+** beside a line
+   to record a finding on it. **Overview** also takes one by its path and line.
+   Give a reason to accept, defer or resolve a finding. A new version carries
+   unresolved findings forward for recheck. Earlier decisions remain available
+   at their original version.
+3. Turn on **Follow new commits** to reconcile on activation and every two
    minutes while running. Verification checks the captured SHA in a private
    detached worktree. Pending work resumes at that SHA after restart.
-4. Review check runs and commit statuses separately. Inspect unfinished
-   checks, incomplete pages and SHA mismatches. Empty results cannot prove
-   branch protection passed. **Continue from this comment** adds the
-   captured discussion to the Composer.
-5. **Publish comment to GitHub** is a separate write. The backend checks
-   the current head before submitting the inspected SHA. A concurrent head
-   change during submission can leave the review on the earlier commit.
+4. **Checks** lists the project's checks together with the check runs and commit
+   statuses on GitHub, problems first. Unfinished checks and further pages on
+   GitHub are named. Empty results cannot prove branch protection passed.
+5. **Quote in message** adds a finding or a comment, with the commit it is
+   about, to the Composer.
+6. **Publish comment** is a separate write to GitHub. The backend checks the
+   current head before submitting the inspected SHA. A concurrent head change
+   during submission can leave the review on the earlier commit. When GitHub
+   does not confirm the comment, look for it there before publishing it again.
 
 Task Overview shows a saved PR only for a unique match on head repository,
-branch and commit. The inspector reads current access before serving retained
+branch and commit. The review reads current access before serving retained
 work. A missing file patch can mean GitHub omitted it. Use the inspected
 base and head SHAs for exact content. Check `limitReached` on file lists.
 
@@ -110,8 +114,8 @@ The [write path](backend/mutations.go) records the command and original input
 before its only remote dispatch. After a disconnect, timeout, redirect, server
 error, malformed acknowledgement or failed local commit, read the original
 receipt. An absent receipt leaves the outcome unconfirmed. A similar issue
-or comment cannot prove which command produced it. Retiring the local command
-abandons recovery without undoing any GitHub action.
+or comment cannot prove which command produced it. The Runtime keeps such a
+command and does not uninstall the plugin while one is unresolved.
 
 ## Development
 

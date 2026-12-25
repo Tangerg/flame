@@ -8,6 +8,7 @@ import { isCancelledError, type Query } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import webPackageContent from "../../package.json?raw";
 import { type NotificationLevel } from "@/features/notifications/public/types";
+import { packageScopedId } from "@/features/plugins/adapters/packages";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
 import { InstalledCustomThemeEditor } from "@/features/plugins/ui/InstalledCustomThemeEditor";
 import { FileBrowser } from "../../../../plugins/file-browser/component/component";
@@ -15,6 +16,8 @@ import fileBrowserDeclaration from "../../../../plugins/file-browser/package/io.
 import { WorkspaceChangesAction } from "@/features/plugins/ui/WorkspaceChangesAction";
 import { Schedules } from "../../../../plugins/schedules/component/component";
 import { FileWatch } from "../../../../plugins/filewatch/component/component";
+import { GitHubReviews } from "../../../../plugins/github/component/component";
+import gitHubDeclaration from "../../../../plugins/github/package/io.github.tangerg.flame/declaration.json";
 import fileWatchDeclaration from "../../../../plugins/filewatch/package/io.github.tangerg.flame/declaration.json";
 import { TaskWorktrees } from "../../../../plugins/task-worktrees/component/component";
 import taskWorktreesDeclaration from "../../../../plugins/task-worktrees/package/io.github.tangerg.flame/declaration.json";
@@ -82,12 +85,14 @@ import {
 } from "./diffSnapshot";
 import {
   VISUAL_CAPABILITIES,
+  VISUAL_COMPONENT_INSTALLATION,
   VISUAL_WORKSPACE_ID,
   VISUAL_WORKSPACE_PATH,
 } from "./agentFixtureFacts";
 import {
   VISUAL_FILE_WATCH_BINDING,
   VISUAL_MEMORY_BINDING,
+  VISUAL_PULL_REQUESTS_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
 } from "./componentSnapshots";
@@ -117,17 +122,69 @@ import {
   VISUAL_SESSION_ID,
 } from "./agentSessionSnapshots";
 import { installVisualAgentFixture } from "./installVisualAgentFixture";
+import { VISUAL_PROJECTS } from "./scheduleSnapshot";
 import { loadPluginsForTest } from "@/test/kernel";
 import {
   VISUAL_DOCK_WIDTH_RATIO,
   VISUAL_REVIEW_DOCK_WIDTH_RATIO,
   type VisualWorkspaceState,
   type VisualSettingsPane,
-  DOCK_VIEW_BY_STATE,
   VISUAL_DIRECTORY_PATH,
   VISUAL_DIRECTORY_CHANGED_EVENT,
   type VisualDirectoryState,
 } from "./workspaceFixtureStates";
+
+const VIEW_BINDINGS: Readonly<Record<string, Source>> = {
+  memory: VISUAL_MEMORY_BINDING,
+  schedules: VISUAL_SCHEDULES_BINDING,
+  "usage-reports": VISUAL_USAGE_REPORTS_BINDING,
+  filewatch: VISUAL_FILE_WATCH_BINDING,
+  "github-reviews": VISUAL_PULL_REQUESTS_BINDING,
+};
+
+// A view finds its own target under the ID the product would give it.
+const viewId = (componentId: string) =>
+  packageScopedId(
+    VIEW_BINDINGS[componentId]?.installationId ?? VISUAL_COMPONENT_INSTALLATION,
+    componentId,
+  );
+
+// A view of a Project takes the main column and says which Project it shows.
+const PROJECT_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
+  "project-reviews": viewId("github-reviews"),
+};
+
+const DOCK_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
+  "dock-light": "file",
+  "dock-review": viewId("diff"),
+  "dock-diff-evidence": viewId("diff"),
+  "dock-diff-conflict": viewId("diff"),
+  "dock-diff-large": viewId("diff"),
+  "dock-empty": viewId("diff"),
+  "dock-loading": viewId("diff"),
+  "dock-error": viewId("diff"),
+  "dock-trajectory": viewId("trajectory"),
+  "dock-runs": viewId("trajectory"),
+  "dock-subagents": "subagents",
+  "dock-diagnostics": viewId("diagnostics"),
+  "dock-diagnostics-recorded": viewId("diagnostics"),
+  "dock-files": viewId("files"),
+  "dock-skills": viewId("skills"),
+  "dock-skills-catalog": viewId("skills"),
+  "dock-agent-memory": viewId("memory"),
+  "dock-agent-memory-recorded": viewId("memory"),
+  "dock-schedules": viewId("schedules"),
+  "dock-schedules-models": viewId("schedules"),
+  "dock-file-watch": viewId("filewatch"),
+  "dock-worktrees": viewId("tasks"),
+  "dock-usage": viewId("usage"),
+  "dock-usage-reports": viewId("usage-reports"),
+  "dock-feature-off": viewId("skills"),
+  "dock-file": "file",
+  "dock-file-error": "file",
+  "dock-file-unsupported": "file",
+};
+
 const Brand = Object.values(
   import.meta.glob<{ Brand: PluginComponent }>(
     "../../../../plugins/brand/package/io.github.tangerg.flame/components/component.js",
@@ -512,18 +569,17 @@ function workspaceDataPlugin(
         declaration: Parameters<typeof publishedComponent>[0],
         id: string,
         create: (sources: ReturnType<typeof visualComponentProps>) => PluginComponent,
-        binding?: Source,
       ) {
         const view = publishedComponent(declaration, id);
         const scope = WIRE_ENUMS.ComponentScope.find((value) => value === view.scope);
-        if (!scope || view.placement !== "workspaceView")
+        const placement = WIRE_ENUMS.ComponentPlacement.find((value) => value === view.placement);
+        if (!scope || (placement !== "workspaceView" && placement !== "projectView"))
           throw new Error(`Invalid workspace fixture view: ${id}`);
         const lifetime = ctx.contributions.child(`visual-${id}`);
-        const sources = visualComponentProps(runtimeClient(), lifetime, id, binding);
+        const sources = visualComponentProps(runtimeClient(), lifetime, id, VIEW_BINDINGS[id]);
         const entry = create(sources);
-        const placement = view.placement;
         lifetime.add(WORKSPACE_VIEW, {
-          id: `package:visual:${id}`,
+          id: viewId(id),
           title: { text: view.title },
           localizedTitles: view.localizedTitles,
           ...workspaceViewDestination({ placement, scope, material: view.material }),
@@ -544,7 +600,7 @@ function workspaceDataPlugin(
       );
       const action = publishedComponent(diffDeclaration, "worktree-changes");
       if (!action.targetView) throw new Error("The changes action requires its workspace view");
-      const targetView = `package:visual:${action.targetView}`;
+      const targetView = viewId(action.targetView);
       const worktreeSources = visualComponentProps(runtimeClient(), diffLifetime, action.id);
       const ChangesAction = visualWorkspaceEntry(visualEntry(WorktreeChanges, worktreeSources));
       contributeLayout(diffLifetime, "chat.header.meta", {
@@ -557,16 +613,12 @@ function workspaceDataPlugin(
           }),
       });
       addView(usageDeclaration, "usage", () => Usage);
-      addView(
-        usageReportsDeclaration,
-        "usage-reports",
-        () => UsageReports,
-        VISUAL_USAGE_REPORTS_BINDING,
-      );
-      addView(memoryDeclaration, "memory", () => Memory, VISUAL_MEMORY_BINDING);
-      addView(schedulesDeclaration, "schedules", () => Schedules, VISUAL_SCHEDULES_BINDING);
+      addView(usageReportsDeclaration, "usage-reports", () => UsageReports);
+      addView(memoryDeclaration, "memory", () => Memory);
+      addView(schedulesDeclaration, "schedules", () => Schedules);
       addView(skillsDeclaration, "skills", () => Skills);
-      addView(fileWatchDeclaration, "filewatch", () => FileWatch, VISUAL_FILE_WATCH_BINDING);
+      addView(fileWatchDeclaration, "filewatch", () => FileWatch);
+      addView(gitHubDeclaration, "github-reviews", () => GitHubReviews);
       addView(taskWorktreesDeclaration, "tasks", (sources) =>
         visualTaskEntry(visualEntry(TaskWorktrees, sources)),
       );
@@ -718,14 +770,14 @@ async function loadVisualPlugins(plugins: readonly AnyPlugin[]): Promise<void> {
 
 const OPENED_BY_ITS_OWN_STATE = new Set([
   "subagents",
-  "package:visual:diagnostics",
-  "package:visual:memory",
-  "package:visual:usage",
-  "package:visual:usage-reports",
-  "package:visual:schedules",
-  "package:visual:skills",
-  "package:visual:tasks",
-  "package:visual:filewatch",
+  viewId("diagnostics"),
+  viewId("memory"),
+  viewId("usage"),
+  viewId("usage-reports"),
+  viewId("schedules"),
+  viewId("skills"),
+  viewId("tasks"),
+  viewId("filewatch"),
 ]);
 
 const FULL_VIEW_ID = "file";
@@ -734,6 +786,8 @@ export interface VisualWorkspaceConfig {
   sidebarOpen: boolean;
   pane?: VisualSettingsPane;
   fullViewId?: string;
+  /** What the view of a Project shows. */
+  target?: string;
   directoryState?: VisualDirectoryState;
 }
 
@@ -801,6 +855,7 @@ export async function installVisualWorkspaceFixture(
     sidebarOpen,
     pane = "appearance",
     fullViewId = FULL_VIEW_ID,
+    target = VISUAL_PROJECTS[0]!.id,
     directoryState,
   }: VisualWorkspaceConfig,
 ): Promise<void> {
@@ -825,7 +880,7 @@ export async function installVisualWorkspaceFixture(
   const dockViewId =
     state === "dock-launcher"
       ? WORKSPACE_DOCK_LAUNCHER
-      : (DOCK_VIEW_BY_STATE[state] ?? "package:visual:diff");
+      : (DOCK_VIEW_BY_STATE[state] ?? viewId("diff"));
   const fileViewer = visualFileViewer(state);
   visual.workspace.dock.store.setState({
     activeSessionScopeId: VISUAL_SESSION_ID,
@@ -835,10 +890,10 @@ export async function installVisualWorkspaceFixture(
         ? []
         : [
             ...(OPENED_BY_ITS_OWN_STATE.has(dockViewId) ? [dockViewId] : []),
-            "package:visual:files",
+            viewId("files"),
             ...(fileViewer ? ["file"] : []),
-            "package:visual:diff",
-            "package:visual:trajectory",
+            viewId("diff"),
+            viewId("trajectory"),
           ].map((viewId) => ({ viewId })),
     lastViewId: state === "dock-launcher" ? null : dockViewId,
     fileFocus: WorkspaceFileFocus.empty().moveTo(ACTIVE_DIFF_FILE),
@@ -850,10 +905,14 @@ export async function installVisualWorkspaceFixture(
   visual.workspace.dock.store
     .getState()
     .setFileViewer("file", fileViewer && { intent: fileViewer, place: {} });
+  const projectView = PROJECT_VIEW_BY_STATE[state];
   visual.navigation.go({
     session: VISUAL_SESSION_ID,
-    dock: dockViewId,
-    view: state === "settings" ? "settings" : state === "full-view" ? fullViewId : null,
+    dock: projectView ? null : dockViewId,
+    view:
+      projectView ??
+      (state === "settings" ? "settings" : state === "full-view" ? fullViewId : null),
+    target: projectView && target,
     settings: state === "settings" ? pane : null,
   });
   visual.theme.store.setState({ theme, visualStyle: "flame" });

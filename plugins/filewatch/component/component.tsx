@@ -12,6 +12,7 @@ import {
   EmptyState,
   Notice,
   Panel,
+  PanelFeedback,
   PanelHeader,
 } from "@flame/ui";
 import { RuleEditor } from "./editor";
@@ -88,9 +89,11 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
 
   return (
     <Panel label={t("title")} header={<PanelHeader title={t("title")} />}>
-      <Announcement>{watch.said}</Announcement>
-      <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
-      {!task && feedback}
+      <PanelFeedback>
+        <Announcement>{watch.said}</Announcement>
+        <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
+        {!task && feedback}
+      </PanelFeedback>
       {read &&
         (trigger ? (
           <Rule

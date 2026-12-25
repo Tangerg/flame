@@ -14,6 +14,7 @@ import {
   Icon,
   Notice,
   PanelHeader,
+  RecordActions,
   RecordPanel,
   SegmentedControl,
   Toolbar,
@@ -131,32 +132,34 @@ function Archive({
           id: opened.id,
           row,
           title: t(`report.${opened.period}`),
-          actions: (
-            <Tooltip.Button
-              aria-label={t("report.remove")}
-              variant="ghost"
-              isIconOnly
-              disabled={busy}
-              focusableWhenDisabled
-              onClick={(event) => {
-                openedFrom(event.currentTarget, row);
-                archive.askToRemove(opened);
-              }}
-            >
-              <Icon glyph={Trash} />
-            </Tooltip.Button>
-          ),
           backLabel: t("report.back"),
           onBack: archive.close,
           children: (
-            <SavedReport
-              context={context}
-              operations={archive.operations}
-              header={opened}
-              name={nameOf(opened)}
-              t={t}
-              fmt={fmt}
-            />
+            <>
+              <RecordActions>
+                <Tooltip.Button
+                  aria-label={t("report.remove")}
+                  variant="ghost"
+                  isIconOnly
+                  disabled={busy}
+                  focusableWhenDisabled
+                  onClick={(event) => {
+                    openedFrom(event.currentTarget, row);
+                    archive.askToRemove(opened);
+                  }}
+                >
+                  <Icon glyph={Trash} />
+                </Tooltip.Button>
+              </RecordActions>
+              <SavedReport
+                context={context}
+                operations={archive.operations}
+                header={opened}
+                name={nameOf(opened)}
+                t={t}
+                fmt={fmt}
+              />
+            </>
           ),
         }
       }

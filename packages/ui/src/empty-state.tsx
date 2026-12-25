@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { CSSProperties, ReactNode } from "react";
 import { color, leading, layout, space, type, weight } from "./tokens.stylex";
+import { bequeathFocus } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
 import { IconMark } from "./icon-mark";
 import type { Tone } from "./tone";
@@ -113,7 +114,7 @@ export function EmptyState({
   );
   if (!centered) {
     return (
-      <div {...stylex.props(styles.inline)} style={style}>
+      <div ref={bequeathFocus} {...stylex.props(styles.inline)} style={style}>
         {icon && (
           // Shares the title's type step so its 1lh box centres the glyph on the title line.
           <span
@@ -132,7 +133,11 @@ export function EmptyState({
     );
   }
   return (
-    <div {...stylex.props(styles.root, ROOT[size])} style={style}>
+    <div
+      ref={bequeathFocus}
+      {...stylex.props(styles.root, ROOT[size])}
+      style={style}
+    >
       {icon && (
         <IconMark
           size={size === "compact" ? "sm" : "lg"}

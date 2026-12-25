@@ -372,15 +372,17 @@ export function ChangesView({
         <ReviewNote
           key={id}
           detail={noteDetail(place)}
-          removeLabel={t("comment.remove")}
+          removal={{
+            label: t("comment.remove"),
+            remove() {
+              keepComments(comments.filter((comment) => comment !== kept));
+              reader.current?.focus();
+            },
+          }}
           takesFocus={takesFocus}
           onEdit={() => {
             const { text, ...subject } = kept;
             edit(subject, text);
-          }}
-          onRemove={() => {
-            keepComments(comments.filter((comment) => comment !== kept));
-            reader.current?.focus();
           }}
         >
           {kept.text}

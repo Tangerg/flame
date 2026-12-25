@@ -8,6 +8,7 @@ import {
   Hang,
   Icon,
   Panel,
+  PanelFeedback,
   PanelHeader,
   RecordButton,
   RecordGroup,
@@ -93,12 +94,14 @@ export function WorktreeList({
         )
       }
     >
-      {feedback}
-      <SnapshotStatus
-        snapshot={{ ...reading, value: worktrees }}
-        failed={t("read.failed")}
-        t={t}
-      />
+      <PanelFeedback>
+        {feedback}
+        <SnapshotStatus
+          snapshot={{ ...reading, value: worktrees }}
+          failed={t("read.failed")}
+          t={t}
+        />
+      </PanelFeedback>
       {none ? (
         <EmptyState
           icon={GitBranch}

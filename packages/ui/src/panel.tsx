@@ -99,6 +99,16 @@ const styles = stylex.create({
     "--toolbar-end": "calc((1rem - var(--control-height-sm)) / 2)",
   },
   edgeBody: { flex: 1, minHeight: 0, gap: 0 },
+  // The scroller reaches the edges and keeps the page's measure inside. Where the
+  // page fills the pane, its text starts in line with the controls.
+  edgePage: {
+    marginInline: 0,
+    marginBlockStart: 0,
+    paddingInline: `max(${layout.edgeGutter}, calc((100% - ${layout.pageWidth}) / 2 + ${layout.pageGutter}))`,
+    "--panel-lead": layout.contentGap,
+    paddingBlockEnd: layout.pageBlock,
+    borderRadius: 0,
+  },
   header: {
     display: "grid",
     gap: layout.controlGap,
@@ -133,10 +143,36 @@ const styles = stylex.create({
     marginInline: `calc(-1 * ${space.s3})`,
     paddingInline: space.s3,
     marginBlockStart: `calc(-1 * ${space.s1})`,
-    paddingBlockStart: space.s1,
+    "--panel-lead": space.s1,
+    paddingBlockStart: "var(--panel-lead)",
     // Its last line runs out under the panel's edge and rests above it.
     paddingBlockEnd: "var(--panel-block)",
     borderRadius: radius.row,
+  },
+  feedback: {
+    // Without a notice it takes no room.
+    display: {
+      default: "contents",
+      ":has(> [data-slot='notice'])": "grid",
+    },
+    position: "sticky",
+    // A sticky box stops at the padding of its scroller, where the text would show
+    // above it. This one covers that padding and keeps its place.
+    insetBlockStart: "calc(-1 * var(--panel-lead, 0px))",
+    // Over the headings of a table.
+    zIndex: 4,
+    gap: space.s2,
+    marginInline: `calc(-1 * ${space.s3})`,
+    paddingInline: space.s3,
+    marginBlockStart: `calc(-1 * var(--panel-lead, ${space.s2}))`,
+    paddingBlockStart: `var(--panel-lead, ${space.s2})`,
+    marginBlockEnd: `calc(-1 * ${space.s2})`,
+    paddingBlockEnd: space.s2,
+    backgroundColor: surface.canvas,
+    backgroundImage: {
+      default: null,
+      ":is([data-paper-texture] *)": surface.texture,
+    },
   },
   actions: {
     display: "flex",
@@ -591,8 +627,11 @@ export interface PanelProps extends Omit<
   bodyViewportLabelledBy?: string;
   // A stable reading identity allows the body to follow its position through width changes.
   bodyScrollKey?: object;
-  /** The body fills the panel up to its edges and scrolls by itself. */
-  edgeToEdge?: boolean;
+  /**
+   * The body fills the panel up to its edges and scrolls by itself. With
+   * `controls` only they reach the edges, over a body of the page's measure.
+   */
+  edgeToEdge?: boolean | "controls";
 }
 
 export function Panel({
@@ -609,13 +648,15 @@ export function Panel({
   className,
   ...props
 }: PanelProps) {
-  const bounded = bodyViewportRef != null || view !== undefined;
+  const bounded =
+    bodyViewportRef != null || view !== undefined || edgeToEdge === "controls";
+  const filled = edgeToEdge === true;
   const namedBody = bounded && bodyViewportLabelledBy != null;
   const styled = stylex.props(
     styles.panel,
     type.uiMd,
-    (bounded || edgeToEdge) && styles.viewportPanel,
-    edgeToEdge && styles.edgePanel,
+    (bounded || filled) && styles.viewportPanel,
+    Boolean(edgeToEdge) && styles.edgePanel,
   );
   const compact = useContext(PanelHostContext) === "compact";
   const visible = useContentVisible();
@@ -638,7 +679,7 @@ export function Panel({
           styles.content,
           bounded && styles.viewportContent,
           compact && styles.compactContent,
-          edgeToEdge && styles.edgeContent,
+          Boolean(edgeToEdge) && styles.edgeContent,
         )}
       >
         {edgeToEdge && header ? (
@@ -653,7 +694,7 @@ export function Panel({
               {...stylex.props(
                 styles.controls,
                 compact && styles.compactControls,
-                edgeToEdge && styles.edgeControls,
+                Boolean(edgeToEdge) && styles.edgeControls,
               )}
             >
               <SurfaceContext value>{controls}</SurfaceContext>
@@ -670,12 +711,13 @@ export function Panel({
               data-slot="panel-body"
               role={namedBody ? "region" : undefined}
               aria-labelledby={namedBody ? bodyViewportLabelledBy : undefined}
-              tabIndex={bounded ? (namedBody ? 0 : -1) : undefined}
+              tabIndex={bounded ? (namedBody && !filled ? 0 : -1) : undefined}
               onScroll={onScroll}
               {...stylex.props(
                 styles.body,
-                bounded && styles.bodyViewport,
-                edgeToEdge && styles.edgeBody,
+                bounded && !filled && styles.bodyViewport,
+                filled && styles.edgeBody,
+                edgeToEdge === "controls" && styles.edgePage,
               )}
             >
               <ViewsContext value={views}>{children}</ViewsContext>
@@ -684,6 +726,18 @@ export function Panel({
         </HeadingLevel>
       </div>
     </section>
+  );
+}
+
+/**
+ * What became of the commands given in a panel, at the top of its body. It stays
+ * in view, because its reader may have scrolled on before the answer comes.
+ */
+export function PanelFeedback({ children }: { children: ReactNode }) {
+  return (
+    <div data-slot="panel-feedback" {...stylex.props(styles.feedback)}>
+      {children}
+    </div>
   );
 }
 

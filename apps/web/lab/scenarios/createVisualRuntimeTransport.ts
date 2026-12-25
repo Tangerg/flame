@@ -68,6 +68,7 @@ import {
 import {
   VISUAL_FILE_WATCH_BINDING,
   VISUAL_MEMORY_BINDING,
+  VISUAL_PULL_REQUESTS_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
   VISUAL_PACKAGES,
@@ -88,6 +89,7 @@ import {
 import { VisualHooks, type VisualHookState } from "./hookArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
+import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
 import { VisualWorktrees } from "./worktreeSnapshot";
 import {
   VISUAL_FOLLOWED_SESSION,
@@ -413,6 +415,7 @@ export function createVisualRuntimeTransport(
     fileWatch?: VisualFileWatchState;
     usageReports?: VisualArchiveState;
     scheduleCommand?: VisualScheduleCommand;
+    pullRequests?: VisualPullRequestState;
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
@@ -477,6 +480,9 @@ export function createVisualRuntimeTransport(
   const schedules = new VisualSchedules(configuration.scheduleCommand, () =>
     publish("contribution", VISUAL_SCHEDULES_BINDING),
   );
+  const pullRequests = new VisualPullRequests(configuration.pullRequests, () =>
+    publish("contribution", VISUAL_PULL_REQUESTS_BINDING),
+  );
   const memory = new VisualMemory(configuration.memory ?? {}, () =>
     publish("contribution", VISUAL_MEMORY_BINDING),
   );
@@ -492,6 +498,7 @@ export function createVisualRuntimeTransport(
   const backends = new Map<string, { call(request: CallPluginRequest): unknown }>([
     [VISUAL_MEMORY_BINDING.installationId, memory],
     [VISUAL_SCHEDULES_BINDING.installationId, schedules],
+    [VISUAL_PULL_REQUESTS_BINDING.installationId, pullRequests],
     [VISUAL_USAGE_REPORTS_BINDING.installationId, usageReports],
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
   ]);
@@ -578,9 +585,13 @@ export function createVisualRuntimeTransport(
             key,
             state: "accepted",
             receipt,
-            outcome: "done",
-            body: { state: "included", refs: [] },
-            decision: { state: "done", receipt, value: error.value },
+            ...(error.value === undefined
+              ? { outcome: "unconfirmed", body: { state: "redacted", refs: [] } }
+              : {
+                  outcome: "done",
+                  body: { state: "included", refs: [] },
+                  decision: { state: "done", receipt, value: error.value },
+                }),
           });
           error = new VisualRefusal("internal", error.message);
         }

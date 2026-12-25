@@ -16,6 +16,7 @@ import { createVisualRuntimeTransport } from "./createVisualRuntimeTransport";
 import { isVisualFileWatchState } from "./fileWatchSnapshot";
 import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
+import { isVisualPullRequestState } from "./pullRequestArchive";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { isVisualHookState } from "./hookArchive";
 import { isVisualMcpState } from "./mcpArchive";
@@ -284,6 +285,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualScheduleCommand(requested) ? requested : undefined;
     };
 
+    const requestedPullRequests = () => {
+      const requested = query.get("reviews");
+      return isVisualPullRequestState(requested) ? requested : undefined;
+    };
+
     async function installVisualRuntimeClient(
       snapshot: RuntimeAgentSessionSnapshot,
       capabilities: ServerCapabilities,
@@ -300,6 +306,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         fileWatch: workspaceState === "dock-file-watch" ? requestedFileWatch() : undefined,
         usageReports: requestedUsageReports(),
         scheduleCommand: requestedScheduleCommand(),
+        pullRequests: requestedPullRequests(),
         modelFacts:
           workspaceState === "dock-schedules-models"
             ? SCROLLING_MODEL_FACTS
@@ -422,6 +429,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             sidebarOpen,
             pane: settingsPane,
             fullViewId: requestedFullView,
+            target: query.get("target") ?? undefined,
             directoryState,
           },
         );

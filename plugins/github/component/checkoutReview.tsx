@@ -1,38 +1,37 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
-  bindOperations,
-  failureText,
-  useContextState,
   contributionTopic,
-  watchRuntimeTopics,
-  type WorkbenchContext,
+  useRuntimeSnapshot,
   type SessionSummaryInput,
-  type useTranslator,
+  type Translate,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
+  Button,
   Disclosure,
+  ListRow,
   Metadata,
   PanelSection,
-  RecordBody,
   RecordGroup,
-  ListRow,
+  RecordSummary,
   SkeletonList,
 } from "@flame/ui";
+import { CheckList, ExternalLink, githubChecks } from "./checks";
+import { METHODS } from "./methods";
 import {
-  CAPABILITY_JSON,
-  type MethodInputs,
-  type MethodOutputs,
-} from "../package/io.github.tangerg.flame/contracts/methods.generated";
+  useOperations,
+  type CheckoutTarget,
+  type Operations,
+} from "./operations";
+import {
+  addressText,
+  pullAddress,
+  pullName,
+  type Reference,
+} from "./references";
+import { refusalText } from "./refusals";
 
-const read = "flame.github/checkout-review.v1";
-const checks = "flame.github/list-check-runs.v1";
-type Target = MethodInputs[typeof read];
-type Match = NonNullable<MethodOutputs[typeof read]["review"]>;
-type CheckPage = MethodOutputs[typeof checks];
-type Operations = ReturnType<
-  typeof bindOperations<MethodInputs, MethodOutputs>
->;
-type Translation = ReturnType<typeof useTranslator>;
+const MAX_CHECKS = 32;
 
 function githubRepository(address: string | undefined): string | undefined {
   if (!address) return;
@@ -43,6 +42,7 @@ function githubRepository(address: string | undefined): string | undefined {
   if (/^\/[\w.-]+\/[\w.-]+$/u.test(path)) return path.slice(1);
 }
 
+/** The saved pull request that the task's checkout belongs to. */
 export function CheckoutReview({
   context,
   checkout,
@@ -50,20 +50,15 @@ export function CheckoutReview({
 }: {
   context: WorkbenchContext;
   checkout: SessionSummaryInput["checkout"];
-  t: Translation;
+  t: Translate;
 }) {
   const projectId = context.project?.id;
   const repository = githubRepository(checkout?.upstreamUrl);
   const branch = checkout?.upstreamBranch;
   const head = checkout?.head;
-  const target = useMemo(
-    () =>
-      projectId && repository && branch && head
-        ? { projectId, repository, branch, head }
-        : undefined,
-    [projectId, repository, branch, head],
-  );
-  if (!context.sessionId || !target) return null;
+  if (!context.sessionId || !projectId || !repository || !branch || !head)
+    return null;
+  const target = { projectId, repository, branch, head };
   return (
     <MatchedReview
       key={JSON.stringify(target)}
@@ -80,82 +75,63 @@ function MatchedReview({
   t,
 }: {
   context: WorkbenchContext;
-  target: Target;
-  t: Translation;
+  target: CheckoutTarget;
+  t: Translate;
 }) {
-  const operations = useMemo(() => {
-    if (!context.binding)
-      throw new Error("Checkout reviews require their own contribution");
-    return bindOperations<MethodInputs, MethodOutputs>(
-      context,
-      CAPABILITY_JSON,
-      { scope: "installation", reference: context.binding.installationId },
-    );
-  }, [context]);
-  const [review, setReview] = useContextState<Match>(context);
-  useEffect(() => {
-    const watching = new AbortController();
-    let reading: AbortController | undefined;
-    const refresh = () => {
-      reading?.abort();
-      reading = new AbortController();
-      const signal = AbortSignal.any([reading.signal, context.signal]);
-      void operations.query(read, target, signal).then(
-        (result) => {
-          if (!signal.aborted) setReview(result.review);
-        },
-        () => {
-          if (!signal.aborted) setReview(undefined);
-        },
-      );
-    };
-    void context
-      .track((signal) =>
-        watchRuntimeTopics(
-          context.runtime,
-          { topics: [contributionTopic(context)] },
-          AbortSignal.any([signal, watching.signal]),
-          refresh,
-        ),
-      )
-      .catch(() => {
-        if (!watching.signal.aborted) setReview(undefined);
-      });
-    return () => {
-      watching.abort();
-      reading?.abort();
-    };
-  }, [context, operations, setReview, target]);
-
+  const operations = useOperations(context);
+  const { value, error } = useRuntimeSnapshot(
+    context,
+    [contributionTopic(context)],
+    (signal) => operations.query(METHODS.checkout, target, signal),
+  );
+  // A summary only adds what is certain.
+  const review = error === undefined ? value?.review : undefined;
   if (!review) return null;
-  const reference = `${review.repository} #${review.number}`;
+  const { projectId, head } = target;
+  const { views } = context;
   return (
-    <PanelSection title={t("taskReview")}>
+    <PanelSection title={t("task")}>
       <RecordGroup variant="list">
         <ListRow>
           <Disclosure>
             <Disclosure.Heading>
               <Disclosure.Trigger>
-                {`#${review.number} ${review.title}`}
+                <RecordSummary
+                  title={review.title}
+                  description={pullName(review)}
+                />
                 <Disclosure.Indicator />
               </Disclosure.Trigger>
+              {views && (
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  onClick={(event) =>
+                    views.open(
+                      "github-reviews",
+                      addressText({ projectId, opened: review }),
+                      event.currentTarget,
+                    )
+                  }
+                >
+                  {t("task.open")}
+                </Button>
+              )}
             </Disclosure.Heading>
             <Disclosure.Content>
               <Disclosure.Body>
-                <Metadata>
-                  <a
-                    className="underline"
-                    href={`https://github.com/${review.repository}/pull/${review.number}`}
-                  >
-                    {reference}
-                  </a>
-                </Metadata>
                 <CheckoutChecks
+                  context={context}
                   operations={operations}
                   review={review}
-                  head={target.head}
+                  head={head}
                   t={t}
                 />
+                <Metadata>
+                  <ExternalLink href={pullAddress(review)}>
+                    {t("github.open")}
+                  </ExternalLink>
+                </Metadata>
               </Disclosure.Body>
             </Disclosure.Content>
           </Disclosure>
@@ -166,55 +142,47 @@ function MatchedReview({
 }
 
 function CheckoutChecks({
+  context,
   operations,
-  review,
+  review: { repository },
   head,
   t,
 }: {
+  context: WorkbenchContext;
   operations: Operations;
-  review: Match;
+  review: Reference;
   head: string;
-  t: Translation;
+  t: Translate;
 }) {
-  const [page, setPage] = useState<CheckPage>();
-  const [error, setError] = useState<unknown>();
-  const { repository } = review;
-  useEffect(() => {
-    const request = new AbortController();
-    const signal = request.signal;
-    void operations
-      .query(checks, { repository, ref: head, page: 1, limit: 32 }, signal)
-      .then(
-        (result) => {
-          if (!signal.aborted) setPage(result);
-        },
-        (cause) => {
-          if (!signal.aborted) setError(cause);
-        },
-      );
-    return () => request.abort();
-  }, [head, operations, repository]);
-
+  const { value, error } = useRuntimeSnapshot(context, [], (signal) =>
+    operations.query(
+      METHODS.checkRuns,
+      { repository, ref: head, page: 1, limit: MAX_CHECKS },
+      signal,
+    ),
+  );
+  const checks = useMemo(
+    () =>
+      githubChecks(
+        value?.checkRuns.filter(({ headSha }) => headSha === head) ?? [],
+        t,
+      ),
+    [head, t, value],
+  );
   if (error !== undefined)
-    return <Metadata role="status">{failureText(error, t)}</Metadata>;
-  if (!page)
+    return <Metadata role="status">{refusalText(error, t)}</Metadata>;
+  if (!value)
     return <SkeletonList variant="label" label={t("common.loading")} />;
-  const rows = page.checkRuns.filter((check) => check.headSha === head);
-  const partial =
-    page.nextPage !== undefined || rows.length !== page.checkRuns.length;
+  const isPartial =
+    value.nextPage !== undefined || checks.length !== value.checkRuns.length;
   return (
     <>
-      {rows.length > 0 && (
-        <RecordGroup aria-label={t("checks")}>
-          {rows.map((check) => (
-            <RecordBody key={String(check.id)}>
-              {check.name} · {check.conclusion ?? check.status}
-            </RecordBody>
-          ))}
-        </RecordGroup>
+      {checks.length > 0 && <CheckList checks={checks} t={t} />}
+      {isPartial ? (
+        <Metadata>{t("checks.partial")}</Metadata>
+      ) : (
+        checks.length === 0 && <Metadata>{t("checks.empty")}</Metadata>
       )}
-      {partial && <Metadata>{t("checksPartial")}</Metadata>}
-      {!partial && rows.length === 0 && <Metadata>{t("checksEmpty")}</Metadata>}
     </>
   );
 }

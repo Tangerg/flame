@@ -66,6 +66,7 @@ export const VISUAL_WORKSPACE_SCENARIOS = [
     id: "dock-schedules-models",
     title: { en: "Schedules · model choices", "zh-CN": "计划任务 · 模型选择" },
   },
+  { id: "project-reviews", title: { en: "Pull request reviews", "zh-CN": "PR 复审" } },
   { id: "dock-file-watch", title: { en: "File watch", "zh-CN": "文件跟进" } },
   { id: "dock-worktrees", title: { en: "Task worktrees", "zh-CN": "任务工作树" } },
   { id: "dock-usage", title: { en: "Usage", "zh-CN": "用量" } },
@@ -87,34 +88,3 @@ export type VisualWorkspaceState = (typeof VISUAL_WORKSPACE_SCENARIOS)[number]["
 export function isVisualWorkspaceState(value: string | null): value is VisualWorkspaceState {
   return VISUAL_WORKSPACE_SCENARIOS.some(({ id }) => id === value);
 }
-
-export const DOCK_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
-  "dock-light": "file",
-  "dock-review": "package:visual:diff",
-  "dock-diff-evidence": "package:visual:diff",
-  "dock-diff-conflict": "package:visual:diff",
-  "dock-diff-large": "package:visual:diff",
-  "dock-empty": "package:visual:diff",
-  "dock-loading": "package:visual:diff",
-  "dock-error": "package:visual:diff",
-  "dock-trajectory": "package:visual:trajectory",
-  "dock-runs": "package:visual:trajectory",
-  "dock-subagents": "subagents",
-  "dock-diagnostics": "package:visual:diagnostics",
-  "dock-diagnostics-recorded": "package:visual:diagnostics",
-  "dock-files": "package:visual:files",
-  "dock-skills": "package:visual:skills",
-  "dock-skills-catalog": "package:visual:skills",
-  "dock-agent-memory": "package:visual:memory",
-  "dock-agent-memory-recorded": "package:visual:memory",
-  "dock-schedules": "package:visual:schedules",
-  "dock-schedules-models": "package:visual:schedules",
-  "dock-file-watch": "package:visual:filewatch",
-  "dock-worktrees": "package:visual:tasks",
-  "dock-usage": "package:visual:usage",
-  "dock-usage-reports": "package:visual:usage-reports",
-  "dock-feature-off": "package:visual:skills",
-  "dock-file": "file",
-  "dock-file-error": "file",
-  "dock-file-unsupported": "file",
-};

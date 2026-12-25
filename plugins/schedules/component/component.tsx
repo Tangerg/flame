@@ -12,6 +12,7 @@ import {
   DialogPresence,
   Notice,
   Panel,
+  PanelFeedback,
   PanelHeader,
   useFocusReturn,
 } from "@flame/ui";
@@ -145,9 +146,11 @@ function SchedulesPanel({
         <Controls filters={filters} disabled={unanswered} onAdd={add} t={t} />
       }
     >
-      <Announcement>{schedules.said}</Announcement>
-      <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
-      {!inDialog && !beside && notice}
+      <PanelFeedback>
+        <Announcement>{schedules.said}</Announcement>
+        <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
+        {!inDialog && !beside && notice}
+      </PanelFeedback>
       {items && shown && (
         <ScheduleList
           items={items}

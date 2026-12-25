@@ -8,6 +8,7 @@ import {
   DialogPresence,
   Notice,
   Panel,
+  PanelFeedback,
   PanelHeader,
   useFocusReturn,
 } from "@flame/ui";
@@ -81,13 +82,15 @@ export function Memory({ context, locale }: PluginComponentProps) {
         />
       }
     >
-      <Announcement>{memory.said}</Announcement>
-      <SnapshotStatus
-        snapshot={{ ...reading, value: items }}
-        failed={t("read.failed")}
-        t={t}
-      />
-      {!task && !beside && notice}
+      <PanelFeedback>
+        <Announcement>{memory.said}</Announcement>
+        <SnapshotStatus
+          snapshot={{ ...reading, value: items }}
+          failed={t("read.failed")}
+          t={t}
+        />
+        {!task && !beside && notice}
+      </PanelFeedback>
       {items && shown && (
         <MemoryList
           items={items}

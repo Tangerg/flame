@@ -7,6 +7,7 @@ import {
   type Release,
 } from "@flame/runtime-client/wire";
 import { CAPABILITY as FILE_WATCH_CAPABILITY } from "../../../../plugins/filewatch/package/io.github.tangerg.flame/contracts/methods.generated";
+import { CAPABILITY as PULL_REQUESTS_CAPABILITY } from "../../../../plugins/github/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as MEMORY_CAPABILITY } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as SCHEDULES_CAPABILITY } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as USAGE_REPORTS_CAPABILITY } from "../../../../plugins/usagereports/component/methods.generated";
@@ -36,6 +37,14 @@ export const VISUAL_FILE_WATCH_BINDING: Source = {
   contributionId: "filewatch-operations",
   contract: FILE_WATCH_CAPABILITY.reference,
   contractDigest: FILE_WATCH_CAPABILITY.contract,
+};
+
+export const VISUAL_PULL_REQUESTS_BINDING: Source = {
+  installationId: "66666666-6666-4666-8666-666666666666",
+  release: VISUAL_PLUGIN_DIGEST,
+  contributionId: "github-operations",
+  contract: PULL_REQUESTS_CAPABILITY.reference,
+  contractDigest: PULL_REQUESTS_CAPABILITY.contract,
 };
 
 export const VISUAL_USAGE_REPORTS_BINDING: Source = {
@@ -203,6 +212,7 @@ const sources = [
   [VISUAL_SCHEDULES_BINDING, "schedules", SCHEDULES_CAPABILITY],
   [VISUAL_USAGE_REPORTS_BINDING, "usagereports", USAGE_REPORTS_CAPABILITY],
   [VISUAL_FILE_WATCH_BINDING, "filewatch", FILE_WATCH_CAPABILITY],
+  [VISUAL_PULL_REQUESTS_BINDING, "github", PULL_REQUESTS_CAPABILITY],
 ] as const;
 
 export const VISUAL_PACKAGES = sources.map(([source, server, contract]) =>

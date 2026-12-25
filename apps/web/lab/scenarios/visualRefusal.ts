@@ -21,8 +21,9 @@ export const visualPluginRefusal =
   };
 
 // The command took effect, but the client never hears of it until it looks the command up.
+// Without a value the lookup cannot tell either what became of it.
 export class VisualLostReply extends Error {
-  constructor(readonly value: unknown) {
+  constructor(readonly value?: unknown) {
     super("The connection closed before the command was answered.");
   }
 }

@@ -6,6 +6,7 @@ import type { Translate } from "./translate";
 export function SnapshotStatus({
   snapshot: { value, error, loading, reload },
   failed,
+  explain = failureText,
   t,
 }: {
   snapshot: {
@@ -16,6 +17,8 @@ export function SnapshotStatus({
   };
   /** The heading while there is no answer at all. */
   failed: string;
+  /** Says why in the words of a provider whose refusals are known. */
+  explain?(error: unknown, t: Translate): string;
   t: Translate;
 }) {
   if (error === undefined)
@@ -30,7 +33,7 @@ export function SnapshotStatus({
         isPending: loading,
       }}
     >
-      {failureText(error, t)}
+      {explain(error, t)}
     </Notice>
   );
 }

@@ -1,16 +1,26 @@
 import * as stylex from "@stylexjs/stylex";
 import {
-  Fragment,
-  useCallback,
+  createContext,
+  useContext,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
+  useState,
   type ReactNode,
+  type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { BackButton } from "./back-button";
 import { handoffFocus, useFocusReturn } from "./focus";
 import { isImeKey } from "./keyboard";
-import { Panel, PanelTitle, Toolbar, type PanelProps } from "./panel";
+import {
+  Panel,
+  PanelFeedback,
+  PanelTitle,
+  Toolbar,
+  type PanelProps,
+} from "./panel";
 import { layout } from "./tokens.stylex";
 
 const styles = stylex.create({
@@ -24,13 +34,40 @@ const styles = stylex.create({
   actions: { display: "contents" },
 });
 
+interface Opened {
+  /** Where the bar over the record has room for its commands. */
+  bar: HTMLElement | null;
+  body: RefObject<HTMLElement | null>;
+}
+
+const OpenedContext = createContext<Opened>({
+  bar: null,
+  body: { current: null },
+});
+
+/**
+ * What can be done with the opened record, beside its name. Whichever part of the
+ * record knows it says so. The commands may go while the record stays: whoever
+ * was at them goes on in the record.
+ */
+export function RecordActions({ children }: { children: ReactNode }) {
+  const { bar, body } = useContext(OpenedContext);
+  useLayoutEffect(() => {
+    if (bar) return () => void handoffFocus(bar, body.current);
+  }, [bar, body]);
+  return bar && createPortal(children, bar);
+}
+
 export interface OpenedRecord {
   id: string;
-  /** The row it was opened from, which takes the focus back. */
-  row: HTMLElement;
+  /**
+   * The row it was opened from, which takes the focus back. The list does when a
+   * link opened the record.
+   */
+  row?: HTMLElement;
   title: string;
-  /** What can be done with the record. */
-  actions?: ReactNode;
+  /** Names the part of the record that is shown, as `view` does for the list. */
+  view?: string;
   backLabel: string;
   onBack(): void;
   children: ReactNode;
@@ -64,16 +101,21 @@ export function RecordPanel({
 }: RecordPanelProps) {
   const title = useId();
   const body = useRef<HTMLDivElement>(null);
-  const reading = useRef(false);
+  const shown = useRef<{ id: string | undefined }>(undefined);
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const context = useMemo(() => ({ bar, body }), [bar]);
   const { openedFrom, finalFocus } = useFocusReturn();
   const id = opened?.id;
   useLayoutEffect(() => {
     const region = body.current;
     if (!region) return;
+    const before = shown.current;
+    shown.current = { id };
     if (opened) {
-      openedFrom(opened.row);
-      region.focus({ preventScroll: true });
-    } else if (reading.current) {
+      openedFrom(opened.row ?? region);
+      // Whoever opened the panel with the record decides where the focus goes.
+      if (before) region.focus({ preventScroll: true });
+    } else if (before?.id !== undefined) {
       // An answer can close the record after its reader has gone elsewhere.
       const { activeElement, body: page } = region.ownerDocument;
       if (activeElement === page || region.contains(activeElement)) {
@@ -81,16 +123,13 @@ export function RecordPanel({
         if (place) place.focus({ preventScroll: true });
       }
     }
-    reading.current = opened !== undefined;
   }, [id]);
-  // What can be done with a record may go while it stays: its reader stays too.
-  const leaveToBody = useCallback((actions: HTMLElement | null) => {
-    if (actions) return () => void handoffFocus(actions, body.current);
-  }, []);
   return (
     <Panel
       {...panel}
-      view={opened ? `record ${opened.id}` : `list ${view}`}
+      view={
+        opened ? `record ${opened.id} ${opened.view ?? ""}` : `list ${view}`
+      }
       bodyViewportRef={body}
       bodyViewportLabelledBy={opened ? title : undefined}
       onKeyDown={(event) => {
@@ -112,13 +151,7 @@ export function RecordPanel({
         opened ? (
           <Toolbar
             label={opened.title}
-            actions={
-              opened.actions && (
-                <div ref={leaveToBody} {...stylex.props(styles.actions)}>
-                  {opened.actions}
-                </div>
-              )
-            }
+            actions={<div ref={setBar} {...stylex.props(styles.actions)} />}
           >
             <BackButton label={opened.backLabel} onClick={opened.onBack} />
             <PanelTitle
@@ -136,8 +169,12 @@ export function RecordPanel({
         )
       }
     >
-      {feedback}
-      {opened && <Fragment key={opened.id}>{opened.children}</Fragment>}
+      <PanelFeedback>{feedback}</PanelFeedback>
+      {opened && (
+        <OpenedContext key={opened.id} value={context}>
+          {opened.children}
+        </OpenedContext>
+      )}
       <div {...stylex.props(styles.list, Boolean(opened) && styles.behind)}>
         {children}
       </div>

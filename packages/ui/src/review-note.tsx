@@ -126,19 +126,18 @@ const styles = stylex.create({
 /** A note under the lines it is about. Pressing it takes the note up again. */
 export function ReviewNote({
   detail,
-  removeLabel,
+  removal,
   takesFocus,
   onEdit,
-  onRemove,
   children,
 }: {
   /** What the note is about, when its place does not say so. */
   detail?: ReactNode;
-  removeLabel: string;
+  /** For a note that its reader may take away. */
+  removal?: { label: string; remove(): void };
   /** Asked when the note appears, which may be the reader scrolling back to it. */
   takesFocus(): boolean;
-  onEdit(): void;
-  onRemove(): void;
+  onEdit(note: HTMLElement): void;
   children: string;
 }) {
   const note = useRef<HTMLButtonElement>(null);
@@ -152,7 +151,7 @@ export function ReviewNote({
       <div {...stylex.props(styles.card)}>
         <ButtonPrimitive
           ref={note}
-          onClick={onEdit}
+          onClick={(event) => onEdit(event.currentTarget)}
           {...stylex.props(styles.text)}
         >
           {detail && (
@@ -160,17 +159,19 @@ export function ReviewNote({
           )}
           <span {...stylex.props(styles.written)}>{children}</span>
         </ButtonPrimitive>
-        <span {...stylex.props(styles.remove)}>
-          <Tooltip.Button
-            aria-label={removeLabel}
-            variant="ghost"
-            size="sm"
-            isIconOnly
-            onClick={onRemove}
-          >
-            <Icon glyph={Trash} />
-          </Tooltip.Button>
-        </span>
+        {removal && (
+          <span {...stylex.props(styles.remove)}>
+            <Tooltip.Button
+              aria-label={removal.label}
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              onClick={removal.remove}
+            >
+              <Icon glyph={Trash} />
+            </Tooltip.Button>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -181,6 +182,8 @@ export function ReviewNoteEditor({
   detail,
   text,
   labels,
+  isPending = false,
+  disabled = false,
   takesFocus,
   onTextChange,
   onSave,
@@ -190,6 +193,10 @@ export function ReviewNoteEditor({
   /** What the field starts with. The field then owns what is written in it. */
   text: string;
   labels: { field: string; placeholder: string; save: string; cancel: string };
+  /** The note is being saved. The editor stays for the answer. */
+  isPending?: boolean;
+  /** It cannot be saved yet, though more can be written. */
+  disabled?: boolean;
   /** Asked when the editor appears, as for a note. */
   takesFocus(): boolean;
   onTextChange(text: string): void;
@@ -202,7 +209,7 @@ export function ReviewNoteEditor({
   const field = useRef<HTMLTextAreaElement>(null);
   const appears = useRef(takesFocus);
   const id = useId();
-  const blank = !written.trim();
+  const unsavable = disabled || isPending || !written.trim();
 
   useLayoutEffect(() => {
     if (!appears.current()) return;
@@ -217,7 +224,7 @@ export function ReviewNoteEditor({
   }, []);
 
   function save() {
-    if (!blank) onSave(written.trim());
+    if (!unsavable) onSave(written.trim());
   }
 
   return (
@@ -231,7 +238,8 @@ export function ReviewNoteEditor({
         onKeyDown={(event) => {
           if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
           // Nothing written is lost to a key: only an untouched note closes on Escape.
-          const closes = event.key === "Escape" && written === started;
+          const closes =
+            event.key === "Escape" && written === started && !isPending;
           const saves =
             event.key === "Enter" && (event.metaKey || event.ctrlKey);
           event.stopPropagation();
@@ -249,6 +257,7 @@ export function ReviewNoteEditor({
           rows={2}
           aria-label={labels.field}
           placeholder={labels.placeholder}
+          disabled={isPending}
           value={written}
           onChange={(event) => {
             setWritten(event.target.value);
@@ -258,10 +267,22 @@ export function ReviewNoteEditor({
         />
         <div {...stylex.props(styles.footer)}>
           <span {...stylex.props(styles.about, type.uiSm)}>{detail}</span>
-          <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={isPending}
+            onClick={onCancel}
+          >
             {labels.cancel}
           </Button>
-          <Button type="submit" size="sm" variant="primary" disabled={blank}>
+          <Button
+            type="submit"
+            size="sm"
+            variant="primary"
+            disabled={unsavable && !isPending}
+            isPending={isPending}
+          >
             {labels.save}
           </Button>
         </div>

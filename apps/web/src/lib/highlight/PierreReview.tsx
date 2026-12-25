@@ -142,19 +142,24 @@ class ReviewItems {
         )
           return [file.path, { file, item: previous.item }];
         const fileDiff = samePatch ? previous.item.fileDiff : parsePatch(file.path, file.patch);
+        const collapsed = file.collapsed || fileDiff.hunks.length === 0;
         const item: Item = {
           id: file.path,
           type: "diff",
           version: ++this.version,
           fileDiff,
-          collapsed: file.collapsed || fileDiff.hunks.length === 0,
-          annotations: file.notes?.map(({ id, lines }) => ({
-            side: (lines ? lines.side === "before" : fileDiff.type === "deleted")
-              ? "deletions"
-              : "additions",
-            lineNumber: lines?.end ?? 0,
-            metadata: id,
-          })),
+          collapsed,
+          // The view would render the notes of a folded file where nobody sees them,
+          // and one that is to take the focus cannot do so there.
+          annotations: collapsed
+            ? undefined
+            : file.notes?.map(({ id, lines }) => ({
+                side: (lines ? lines.side === "before" : fileDiff.type === "deleted")
+                  ? "deletions"
+                  : "additions",
+                lineNumber: lines?.end ?? 0,
+                metadata: id,
+              })),
         };
         return [file.path, { file, item }];
       }),
@@ -276,13 +281,19 @@ export function PierreReview({
   useImperativeHandle(
     ref,
     () => ({
-      reveal(path) {
-        viewer.current?.scrollTo({
-          type: "item",
-          id: path,
-          align: "start",
-          behavior: "smooth-auto",
-        });
+      reveal(path, lines) {
+        viewer.current?.scrollTo(
+          lines
+            ? {
+                type: "line",
+                id: path,
+                lineNumber: lines.end,
+                side: lines.side === "before" ? "deletions" : "additions",
+                align: "center",
+                behavior: "smooth-auto",
+              }
+            : { type: "item", id: path, align: "start", behavior: "smooth-auto" },
+        );
       },
       showStart(path) {
         const view = viewer.current?.getInstance();

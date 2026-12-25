@@ -146,6 +146,7 @@ export {
 } from "./empty-state";
 export { HeadingLevel } from "./heading-level";
 export {
+  PanelFeedback,
   PanelHost,
   Panel,
   PanelHeader,
@@ -160,6 +161,7 @@ export {
   closestPanelBody,
 } from "./panel";
 export {
+  RecordActions,
   RecordPanel,
   type OpenedRecord,
   type RecordPanelProps,

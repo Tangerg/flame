@@ -59,8 +59,8 @@ export interface ReviewPosition {
 }
 
 export interface ReviewReader {
-  /** Brings a file to the top edge. */
-  reveal(path: string): void;
+  /** Brings a file to the top edge, or lines of it into the middle. */
+  reveal(path: string, lines?: DiffLineRange): void;
   /** Goes to where a file starts at once, unless that is in view. */
   showStart(path: string): void;
   focus(): void;

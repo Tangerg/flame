@@ -16,6 +16,11 @@ import { color, fontSize, layout, space, weight } from "./tokens.stylex";
 
 const slots = disclosureVariants();
 
+// One among the content of another, or below the text of a record, is a detail
+// of it, not its equal.
+const DETAIL =
+  ":is([data-slot='disclosure-body'] *, [data-slot='record-list'] > * > :not(:first-child) > *)";
+
 // HeroUI leaves the heading and trigger unstyled for a Button to fill; its end-aligned indicator
 // implies the row these lay out, with any heading actions after the trigger.
 const styles = stylex.create({
@@ -33,20 +38,10 @@ const styles = stylex.create({
     gap: layout.controlGap,
     minWidth: 0,
     margin: 0,
-    // One among the content of another is a detail of it, not its equal.
-    fontSize: {
-      default: "inherit",
-      ":is([data-slot='disclosure-body'] *)": fontSize.uiSm,
-    },
+    fontSize: { default: "inherit", [DETAIL]: fontSize.uiSm },
     lineHeight: "inherit",
-    color: {
-      default: null,
-      ":is([data-slot='disclosure-body'] *)": color.muted,
-    },
-    fontWeight: {
-      default: weight.medium,
-      ":is([data-slot='disclosure-body'] *)": weight.regular,
-    },
+    color: { default: null, [DETAIL]: color.muted },
+    fontWeight: { default: weight.medium, [DETAIL]: weight.regular },
   },
   trigger: {
     display: "flex",
