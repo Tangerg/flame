@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -174,5 +175,68 @@ func TestWorkspaceDirectoryCursorRejectsInPlaceChanges(t *testing.T) {
 	req.Cursor = first.NextCursor
 	if _, err := r.api.query[*protocol.Files](ctx, "files.list", req); !errors.Is(err, protocol.ErrWorkspaceChanged) {
 		t.Fatalf("mixed directory versions: %v", err)
+	}
+}
+
+func TestWorkspaceFilePathsNameWhatCanBeRead(t *testing.T) {
+	repository, git := taskWorktreeTestRepository(t)
+	folder, outside := t.TempDir(), t.TempDir()
+	for path, content := range map[string]string{
+		filepath.Join(repository, ".gitignore"):          "ignored.txt\n",
+		filepath.Join(repository, "ignored.txt"):         "ignored\n",
+		filepath.Join(repository, "docs", "guide.md"):    "guide\n",
+		filepath.Join(repository, "deleted.txt"):         "deleted\n",
+		filepath.Join(repository, "nested", "inside.go"): "package inside\n",
+		filepath.Join(folder, "notes.txt"):               "notes\n",
+		filepath.Join(folder, "closed", "secret.txt"):    "secret\n",
+		filepath.Join(folder, "project", ".gitignore"):   "ignored.txt\n",
+		filepath.Join(folder, "project", "ignored.txt"):  "ignored\n",
+		filepath.Join(folder, "project", "main.go"):      "package main\n",
+		filepath.Join(outside, "outside.txt"):            "outside\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("add", "--", ".gitignore", "deleted.txt")
+	git("-C", filepath.Join(repository, "nested"), "init", "--quiet", "--template=")
+	git("-C", filepath.Join(folder, "project"), "init", "--quiet", "--template=")
+	for name, target := range map[string]string{
+		"guide-link.md": "docs/guide.md", "docs-link": "docs", "broken-link": "missing.txt",
+		"outside-link.txt": filepath.Join(outside, "outside.txt"),
+	} {
+		if err := os.Symlink(target, filepath.Join(repository, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Remove(filepath.Join(repository, "deleted.txt")); err != nil {
+		t.Fatal(err)
+	}
+	closed := filepath.Join(folder, "closed")
+	if err := os.Chmod(closed, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	for _, test := range []struct {
+		root, directory string
+		want            []string
+	}{
+		{repository, "", []string{".gitignore", "docs/guide.md", "guide-link.md", "nested/inside.go"}},
+		{repository, "docs", []string{"docs/guide.md"}},
+		{folder, "", []string{"notes.txt", "project/.gitignore", "project/main.go"}},
+	} {
+		named, err := r.api.query[*protocol.FilePaths](t.Context(), "files.paths", protocol.ListFilePathsRequest{
+			WorkspaceID: testWorkspaceID(t, r.api, test.root), Directory: test.directory,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if named.Truncated || !slices.Equal(named.Paths, test.want) {
+			t.Errorf("paths below %q of %s = %+v; want %q", test.directory, filepath.Base(test.root), named, test.want)
+		}
 	}
 }

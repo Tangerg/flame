@@ -18,7 +18,7 @@ func (m MethodMeta) checkAudience(ctx context.Context) error {
 	}
 	if operation.GrantFrom(ctx) != nil {
 		switch m.Name {
-		case RuntimeDescribe, WorkspacesResolve, workspacesList, workspaceFilesList, workspaceFilesSearch, workspaceFilesRead:
+		case RuntimeDescribe, WorkspacesResolve, workspacesList, workspaceFilesList, workspaceFilesPaths, workspaceFilesSearch, workspaceFilesRead:
 			return nil
 		default:
 			return protocol.ErrAudienceForbidden

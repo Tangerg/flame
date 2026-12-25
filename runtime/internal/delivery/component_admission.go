@@ -163,7 +163,7 @@ func componentMethod(binding pluginbrowser.Binding, name Name) bool {
 		return scope == extension.ComponentScopeSession
 	case WorkspaceChangesList, WorkspaceDiffGet:
 		return binding.Has(extension.ResourceChanges)
-	case workspaceFilesSearch, workspaceFilesList, workspaceFilesRead:
+	case workspaceFilesSearch, workspaceFilesList, workspaceFilesPaths, workspaceFilesRead:
 		return binding.Has(extension.ResourceFiles)
 	case WorkspacesResolve, workspacesList, WorkspaceCheckoutGet:
 		return binding.Has(extension.ResourceRepositories)
@@ -237,7 +237,7 @@ func (s *Handler) checkComponentTarget(ctx context.Context, name Name, members p
 		return protocol.ErrAudienceForbidden
 	}
 	switch name {
-	case WorkspaceChangesList, WorkspaceDiffGet, workspaceFilesSearch, workspaceFilesList, workspaceFilesRead:
+	case WorkspaceChangesList, WorkspaceDiffGet, workspaceFilesSearch, workspaceFilesList, workspaceFilesPaths, workspaceFilesRead:
 		if target.Scope == extension.ComponentScopeFile && (!members.StringEquals("/path", target.Path) || !members.StringEquals("/version", target.Version)) {
 			return protocol.ErrPathForbidden
 		}

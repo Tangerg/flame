@@ -12,6 +12,7 @@ const (
 	WorkspaceDiffGet     Name = "changes.diff"
 	workspaceFilesSearch Name = "files.search"
 	workspaceFilesList   Name = "files.list"
+	workspaceFilesPaths  Name = "files.paths"
 	workspaceFilesRead   Name = "files.read"
 )
 
@@ -38,5 +39,6 @@ func registerWorkspace(registry *Registry) {
 	fileErrors := []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrWorkspaceUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrPathForbidden}
 	registry.query(MethodMeta{Name: workspaceFilesSearch, GoName: "SearchFiles", Errors: fileErrors}, (*Handler).SearchFiles)
 	registry.query(MethodMeta{Name: workspaceFilesList, GoName: "ListFiles", Errors: fileErrors}, (*Handler).ListFiles)
+	registry.query(MethodMeta{Name: workspaceFilesPaths, GoName: "ListFilePaths", Errors: fileErrors}, (*Handler).ListFilePaths)
 	registry.query(MethodMeta{Name: workspaceFilesRead, GoName: "ReadFile", Errors: append(fileErrors, protocol.ErrMediaUnsupported)}, (*Handler).ReadFile)
 }

@@ -90,6 +90,7 @@ import type {
   RestorePreview,
   Restored,
   FeedbackRequest,
+  FilePaths,
   FileRead,
   Files,
   SearchFilesRequest,
@@ -110,6 +111,7 @@ import type {
   Rule,
   RuleSet,
   ListRulesRequest,
+  ListFilePathsRequest,
   ListFilesRequest,
   ListItemsRequest,
   ListResultsRequest,
@@ -413,6 +415,7 @@ export interface Methods {
   };
   files: {
     list: (request: ListFilesRequest, signal?: AbortSignal) => AutoPagingPromise<Files>;
+    paths: (request: ListFilePathsRequest, signal?: AbortSignal) => Promise<FilePaths>;
     search: (request: SearchFilesRequest, signal?: AbortSignal) => AutoPagingPromise<Search>;
     read: (request: ReadFileRequest, signal?: AbortSignal) => Promise<FileRead>;
   };
@@ -781,6 +784,7 @@ export function createMethods(
     },
     files: {
       list: (request, signal) => call("files.list", request, { signal }),
+      paths: (request, signal) => call("files.paths", request, { signal }),
       search: (request, signal) => call("files.search", request, { signal }),
       read: (request, signal) => call("files.read", request, { signal }),
     },

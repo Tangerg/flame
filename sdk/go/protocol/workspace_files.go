@@ -47,6 +47,11 @@ type ListFilesRequest struct {
 	NameQuery      string `json:"nameQuery,omitempty"`
 }
 
+type ListFilePathsRequest struct {
+	WorkspaceID string `json:"workspaceId"`
+	Directory   string `json:"directory,omitempty"`
+}
+
 type ReadFileRequest struct {
 	WorkspaceID string   `json:"workspaceId"`
 	Path        string   `json:"path"`
@@ -87,6 +92,13 @@ type Files struct {
 	Scanned         int    `json:"scanned"`
 	Excluded        int    `json:"excluded"`
 	BudgetExhausted bool   `json:"budgetExhausted"`
+}
+
+// FilePaths names the files below a directory, for a client that searches them
+// while people type. When Truncated, those deepest in it are missing.
+type FilePaths struct {
+	Paths     []string `json:"paths"`
+	Truncated bool     `json:"truncated"`
 }
 
 type Range struct {

@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.086359538fc29b266eba5ee694643fdb11e8db65537b008aef876575567ab965",
+    "version": "flame.rpc.4e579cabced66fc5219b79b2a12bc559bd19c17ed3e772c88cf0a3f4f478dd80",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -6986,6 +6986,72 @@
         "unevaluatedProperties": false,
         "required": [
           "directory",
+          "workspaceId"
+        ]
+      }
+    },
+    {
+      "name": "files.paths",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "workspaceId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "directory",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "schema.json#/$defs/FilePaths"
+        }
+      },
+      "errors": [
+        {
+          "code": -32001,
+          "message": "not_found",
+          "x-flame-recovery": "refresh"
+        },
+        {
+          "code": -32010,
+          "message": "workspace_unavailable",
+          "x-flame-recovery": "review"
+        },
+        {
+          "code": -32010,
+          "message": "workspace_changed",
+          "x-flame-recovery": "refresh"
+        },
+        {
+          "code": -32010,
+          "message": "path_forbidden",
+          "x-flame-recovery": "reauthorize"
+        }
+      ],
+      "x-flame-kind": "unary",
+      "x-flame-operation": "query",
+      "x-flame-idempotency": "none",
+      "x-flame-pagination": "none",
+      "x-flame-requestFrame": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "unevaluatedProperties": false,
+        "required": [
           "workspaceId"
         ]
       }

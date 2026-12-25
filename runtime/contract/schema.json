@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.086359538fc29b266eba5ee694643fdb11e8db65537b008aef876575567ab965",
+  "protocolVersion": "flame.rpc.4e579cabced66fc5219b79b2a12bc559bd19c17ed3e772c88cf0a3f4f478dd80",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -3831,6 +3831,25 @@
         "symlink"
       ]
     },
+    "FilePaths": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "paths",
+        "truncated"
+      ]
+    },
     "FileRead": {
       "type": "object",
       "properties": {
@@ -6259,6 +6278,21 @@
         }
       },
       "unevaluatedProperties": false
+    },
+    "ListFilePathsRequest": {
+      "type": "object",
+      "properties": {
+        "directory": {
+          "type": "string"
+        },
+        "workspaceId": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "workspaceId"
+      ]
     },
     "ListFilesRequest": {
       "type": "object",

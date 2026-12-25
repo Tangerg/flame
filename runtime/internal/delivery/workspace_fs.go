@@ -6,8 +6,10 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -80,6 +82,20 @@ func (s *Handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (
 		entries[i] = value
 	}
 	return &protocol.Files{Page: *protocol.NewPageWithCursor(entries, s.pageCursor(ctx, page.NextCursor)), Revision: page.Revision, Directory: in.Directory, Scanned: page.ScannedEntries, Excluded: page.ExcludedEntries, BudgetExhausted: page.BudgetExhausted}, nil
+}
+
+func (s *Handler) ListFilePaths(ctx context.Context, in protocol.ListFilePathsRequest) (*protocol.FilePaths, error) {
+	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Directory)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.workspaceFiles.Names(ctx, root, in.Directory)
+	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
+		return nil, err
+	}
+	// JSON cannot carry a name in another encoding, and no request could ask for it.
+	paths := slices.DeleteFunc(names.Paths, func(name string) bool { return !utf8.ValidString(name) })
+	return &protocol.FilePaths{Paths: paths, Truncated: names.Truncated}, nil
 }
 
 func (s *Handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*protocol.FileRead, error) {

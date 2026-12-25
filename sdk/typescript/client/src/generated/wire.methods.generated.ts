@@ -43,6 +43,7 @@ import type {
   ExportHistoryRequest,
   Exported,
   FeedbackRequest,
+  FilePaths,
   FileRead,
   Files,
   Forked,
@@ -76,6 +77,7 @@ import type {
   ListAttemptsRequest,
   ListChangesRequest,
   ListCompositionsRequest,
+  ListFilePathsRequest,
   ListFilesRequest,
   ListGuidanceRequest,
   ListInputsRequest,
@@ -328,6 +330,7 @@ const METHOD_NAMES = [
   "changes.diff",
   "files.search",
   "files.list",
+  "files.paths",
   "files.read",
   "runtime.watch",
   "skills.discover",
@@ -486,6 +489,7 @@ const VALUE_METHOD_NAMES = [
   "changes.diff",
   "files.search",
   "files.list",
+  "files.paths",
   "files.read",
   "runtime.watch",
   "skills.discover",
@@ -1015,6 +1019,13 @@ export const WIRE_METHOD_POLICY = {
     idempotency: "none",
     returnsDecision: false,
     pagination: "cursor",
+  },
+  "files.paths": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
   },
   "files.read": {
     operation: "query",
@@ -1908,6 +1919,7 @@ export interface WireShapes {
   "changes.diff": { params: GetDiffRequest; result: Diff };
   "files.search": { params: SearchFilesRequest; result: Search };
   "files.list": { params: ListFilesRequest; result: Files };
+  "files.paths": { params: ListFilePathsRequest; result: FilePaths };
   "files.read": { params: ReadFileRequest; result: FileRead };
   "runtime.watch": { params: WatchRuntimeRequest; result: CatalogStart };
   "skills.discover": { params: DiscoverSkillsRequest; result: Discovered };

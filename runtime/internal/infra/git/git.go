@@ -69,7 +69,7 @@ func gitExitError(args []string, exitCode int, diagnostic string) error {
 	return fmt.Errorf("git %s: exit code %d", command, exitCode)
 }
 
-func (w Workspace) ListFiles(ctx context.Context, dir, relPath string, maxFiles int) ([]string, error) {
+func (w Workspace) ListFiles(ctx context.Context, dir, relPath string) ([]string, error) {
 	repository, err := w.IsRepo(ctx, dir)
 	if err != nil {
 		return nil, err
@@ -90,9 +90,6 @@ func (w Workspace) ListFiles(ctx context.Context, dir, relPath string, maxFiles 
 	var files []string
 	for path := range bytes.SplitSeq(out, []byte{0}) {
 		if len(path) != 0 {
-			if maxFiles <= 0 || len(files) >= maxFiles {
-				return nil, fmt.Errorf("%w: more than %d workspace files", ErrResultTooLarge, maxFiles)
-			}
 			files = append(files, string(path))
 		}
 	}

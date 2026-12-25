@@ -132,6 +132,7 @@ export type WireTypeName =
   | "FileChange"
   | "FileEntry"
   | "FileKind"
+  | "FilePaths"
   | "FileRead"
   | "Files"
   | "Forked"
@@ -198,6 +199,7 @@ export type WireTypeName =
   | "ListAttemptsRequest"
   | "ListChangesRequest"
   | "ListCompositionsRequest"
+  | "ListFilePathsRequest"
   | "ListFilesRequest"
   | "ListGuidanceRequest"
   | "ListInputsRequest"
@@ -1657,6 +1659,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
   }, ["ignored", "kind", "path", "version"]),
   FileKind: enumOf(["file", "directory", "symlink"]),
+  FilePaths: object({
+    paths: array(text()),
+    truncated: flag(),
+  }, ["paths", "truncated"]),
   FileRead: allOf([
     object({
       bytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
@@ -2490,6 +2496,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
   }, []),
+  ListFilePathsRequest: object({
+    directory: text(),
+    workspaceId: text(),
+  }, ["workspaceId"]),
   ListFilesRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     directory: text(),
@@ -5537,6 +5547,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "changes.diff": ref(() => CHECKS.GetDiffRequest),
   "files.search": ref(() => CHECKS.SearchFilesRequest),
   "files.list": ref(() => CHECKS.ListFilesRequest),
+  "files.paths": ref(() => CHECKS.ListFilePathsRequest),
   "files.read": ref(() => CHECKS.ReadFileRequest),
   "runtime.watch": ref(() => CHECKS.WatchRuntimeRequest),
   "skills.discover": ref(() => CHECKS.DiscoverSkillsRequest),
@@ -5682,6 +5693,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "changes.diff": ref(() => CHECKS.Diff),
   "files.search": ref(() => CHECKS.Search),
   "files.list": ref(() => CHECKS.Files),
+  "files.paths": ref(() => CHECKS.FilePaths),
   "files.read": ref(() => CHECKS.FileRead),
   "runtime.watch": ref(() => CHECKS.CatalogStart),
   "skills.discover": ref(() => CHECKS.Discovered),

@@ -69,6 +69,7 @@ var methodMetadata = map[string]methodMeta{
 	"changes.diff":                {Name: "changes.diff", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Diff](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"files.search":                {Name: "files.search", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Search](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"files.list":                  {Name: "files.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Files](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"files.paths":                 {Name: "files.paths", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.FilePaths](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"files.read":                  {Name: "files.read", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.FileRead](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"runtime.watch":               {Name: "runtime.watch", Kind: streamMethod, Operation: subscriptionOperation, Result: reflect.TypeFor[*protocol.CatalogStart](), Event: reflect.TypeFor[protocol.CatalogEvent](), ResultNullable: false, ReturnsDecision: false},
 	"skills.discover":             {Name: "skills.discover", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Discovered](), Event: nil, ResultNullable: false, ReturnsDecision: false},

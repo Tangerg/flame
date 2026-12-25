@@ -58,6 +58,7 @@ type FileCatalogSelection struct {
 type fileBrowser interface {
 	ListCatalog(ctx context.Context, root session.Workspace, plan FileCatalogPlan) (FilePage, error)
 	ListDirectory(ctx context.Context, root session.Workspace, plan DirectoryListPlan) (DirectoryPage, error)
+	ListPaths(ctx context.Context, root session.Workspace, directory string) (FileNames, error)
 	Read(ctx context.Context, root session.Workspace, plan FileReadPlan) (FileReadResult, error)
 	Grep(ctx context.Context, root session.Workspace, input GrepPlan) (GrepResult, error)
 }
@@ -256,6 +257,18 @@ func (f *Files) List(ctx context.Context, root session.Workspace, input FileList
 		return FilePage{}, err
 	}
 	return f.files.ListCatalog(ctx, root, plan)
+}
+
+// FileNames are the paths of files that people look for by name. The files
+// nearest to the directory are there when Truncated.
+type FileNames struct {
+	Paths     []string
+	Truncated bool
+}
+
+// Names leaves out the files that are ignored.
+func (f *Files) Names(ctx context.Context, root session.Workspace, directory string) (FileNames, error) {
+	return f.files.ListPaths(ctx, root, directory)
 }
 
 func (f *Files) Read(ctx context.Context, root session.Workspace, input FileReadPlan) (FileReadResult, error) {

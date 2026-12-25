@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.086359538fc29b266eba5ee694643fdb11e8db65537b008aef876575567ab965` · 135 methods
+Protocol `flame.rpc.4e579cabced66fc5219b79b2a12bc559bd19c17ed3e772c88cf0a3f4f478dd80` · 136 methods
 
 ## Methods
 
@@ -74,6 +74,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `changes.diff` | query | unary | none | none | — | `git` | `vcs_unavailable`, `workspace_changed`, `change_invalid`, `capability_unavailable` |
 | `files.search` | query | unary | none | cursor | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `files.list` | query | unary | none | cursor | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `files.paths` | query | unary | none | none | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden` |
 | `files.read` | query | unary | none | none | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `media_unsupported` |
 | `runtime.watch` | subscription | stream | none | none | — | — | `topic_invalid`, `path_forbidden` |
 | `skills.discover` | query | unary | none | cursor | — | `skills` | `workspace_unavailable`, `workflow_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |

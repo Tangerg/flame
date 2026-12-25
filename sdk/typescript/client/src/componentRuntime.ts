@@ -102,7 +102,7 @@ export type SessionRuntime = ReturnType<typeof sessionRuntime>;
 function workspaceServices(client: FlameClient, has: (...methods: WireMethodName[]) => boolean) {
   return {
     ...(has("changes.list", "changes.diff") && { changes: client.changes }),
-    ...(has("files.read", "files.list", "files.search") && { files: client.files }),
+    ...(has("files.read", "files.list", "files.paths", "files.search") && { files: client.files }),
     ...(has("workspaces.checkout", "workspaces.resolve", "workspaces.list") && {
       workspaces: client.workspaces,
     }),

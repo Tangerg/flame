@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.086359538fc29b266eba5ee694643fdb11e8db65537b008aef876575567ab965";
+export const PROTOCOL_VERSION = "flame.rpc.4e579cabced66fc5219b79b2a12bc559bd19c17ed3e772c88cf0a3f4f478dd80";
 
 export const ARCHIVE_REVISION = "flame.archive.4";
 export const TRAJECTORY_REVISION = "flame.trajectory.4";
@@ -1195,6 +1195,11 @@ export interface FileEntry {
 
 export type FileKind = "file" | "directory" | "symlink";
 
+export interface FilePaths {
+  paths: string[];
+  truncated: boolean;
+}
+
 export interface FileRead {
   bytes: string;
   file?: Content;
@@ -1591,6 +1596,11 @@ export interface ListCompositionsRequest {
   contract?: string;
   cursor?: string;
   limit?: number;
+}
+
+export interface ListFilePathsRequest {
+  directory?: string;
+  workspaceId: string;
 }
 
 export interface ListFilesRequest {

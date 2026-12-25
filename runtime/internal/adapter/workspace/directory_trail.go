@@ -81,20 +81,21 @@ func (d *directoryTrail) Close() error {
 	return errors.Join(d.leave(0), d.root.Close())
 }
 
-func (d *directoryTrail) read(directory string, limit int) (_ []fs.DirEntry, err error) {
+// read returns at most limit entries and whether there are more.
+func (d *directoryTrail) read(directory string, limit int) (_ []fs.DirEntry, more bool, err error) {
 	if limit < 0 {
-		return nil, errors.New("workspace: directory entry limit must not be negative")
+		return nil, false, errors.New("workspace: directory entry limit must not be negative")
 	}
 	handle, exists, err := d.enter(directory)
 	if err != nil {
-		return nil, fmt.Errorf("list %q: %w", directory, err)
+		return nil, false, fmt.Errorf("list %q: %w", directory, err)
 	}
 	if !exists {
-		return nil, fmt.Errorf("%w: directory %q is gone", workspaceapp.ErrWorkspaceChanged, directory)
+		return nil, false, fmt.Errorf("%w: directory %q is gone", workspaceapp.ErrWorkspaceChanged, directory)
 	}
 	source, err := handle.Open(".")
 	if err != nil {
-		return nil, fmt.Errorf("list %q: %w", directory, err)
+		return nil, false, fmt.Errorf("list %q: %w", directory, err)
 	}
 	defer func() {
 		if closeErr := source.Close(); closeErr != nil {
@@ -107,10 +108,8 @@ func (d *directoryTrail) read(directory string, limit int) (_ []fs.DirEntry, err
 	// chance to reject it.
 	children, err := source.ReadDir(limit + 1)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("list %q: %w", directory, err)
+		return nil, false, fmt.Errorf("list %q: %w", directory, err)
 	}
-	if len(children) > limit {
-		return nil, workspaceapp.ErrFileListTooLarge
-	}
-	return children, nil
+	shown := min(len(children), limit)
+	return children[:shown], shown < len(children), nil
 }

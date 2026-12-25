@@ -68,6 +68,7 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[GetDiffRequest, *Diff]("changes.diff", frame.Query),
 	unaryRuntimeMethod[SearchFilesRequest, *Search]("files.search", frame.Query),
 	unaryRuntimeMethod[ListFilesRequest, *Files]("files.list", frame.Query),
+	unaryRuntimeMethod[ListFilePathsRequest, *FilePaths]("files.paths", frame.Query),
 	unaryRuntimeMethod[ReadFileRequest, *FileRead]("files.read", frame.Query),
 	streamingRuntimeMethod[WatchRuntimeRequest, *CatalogStart, CatalogEvent]("runtime.watch", frame.Query),
 	unaryRuntimeMethod[DiscoverSkillsRequest, *Discovered]("skills.discover", frame.Query),

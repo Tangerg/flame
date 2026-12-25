@@ -194,6 +194,9 @@ func (r *Runtime) SearchFiles(ctx context.Context, request protocol.SearchFilesR
 func (r *Runtime) ListFiles(ctx context.Context, request protocol.ListFilesRequest) (*protocol.Files, error) {
 	return r.invoke[protocol.ListFilesRequest, *protocol.Files](ctx, delivery.Name("files.list"), request, protocol.CommandOptions{})
 }
+func (r *Runtime) ListFilePaths(ctx context.Context, request protocol.ListFilePathsRequest) (*protocol.FilePaths, error) {
+	return r.invoke[protocol.ListFilePathsRequest, *protocol.FilePaths](ctx, delivery.Name("files.paths"), request, protocol.CommandOptions{})
+}
 func (r *Runtime) ReadFile(ctx context.Context, request protocol.ReadFileRequest) (*protocol.FileRead, error) {
 	return r.invoke[protocol.ReadFileRequest, *protocol.FileRead](ctx, delivery.Name("files.read"), request, protocol.CommandOptions{})
 }

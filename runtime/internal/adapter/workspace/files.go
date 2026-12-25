@@ -20,7 +20,7 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 )
 
-const maxListEntries = 20000
+const maxListEntries = 100_000
 
 func insideGitMetadata(physical string) bool {
 	return slices.Contains(strings.Split(physical, "/"), git.MetadataDirectory)
@@ -90,6 +90,9 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 	if err != nil {
 		return fileCatalog{}, err
 	}
+	if len(paths) > maxListEntries {
+		return fileCatalog{}, workspaceapp.ErrFileListTooLarge
+	}
 	if !tracked {
 		switch {
 		case !includeIgnored && scope.backstopExcluded():
@@ -127,7 +130,7 @@ func (scope fileSelection) trackedFiles(ctx context.Context, backend git.Workspa
 	if !scope.directory {
 		directory, selectedFile = filepath.Split(directory)
 	}
-	files, err := backend.ListFiles(ctx, directory, selectedFile, maxListEntries)
+	files, err := backend.ListFiles(ctx, directory, selectedFile)
 	switch {
 	case errors.Is(err, git.ErrNotRepo), errors.Is(err, git.ErrUnavailable):
 		return nil, false, nil
@@ -295,9 +298,12 @@ func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, ma
 		directory := pendingDirectories[0]
 		pendingDirectories[0] = ""
 		pendingDirectories = pendingDirectories[1:]
-		children, err := scope.directories.read(directory, maximumEntries-visitedEntries)
+		children, more, err := scope.directories.read(directory, maximumEntries-visitedEntries)
 		if err != nil {
 			return nil, err
+		}
+		if more {
+			return nil, workspaceapp.ErrFileListTooLarge
 		}
 		visitedEntries += len(children)
 		for _, child := range children {
