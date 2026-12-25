@@ -23,6 +23,10 @@ func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Can
 	painter := candidateRow{theme: c.theme}
 	if name, command := strings.CutPrefix(row.Item.DisplayLabel(), commandPrefix); command {
 		painter.column, painter.aside = commandDetailColumn, text.Line{{Text: c.commands.shortcut(name)}}
+		// A Run can start or end while the suggestions are open.
+		if detail := c.detail(name); detail != row.Item.Detail {
+			row.Item.Detail, row.Item.DetailMatches = detail, nil
+		}
 	}
 	painter.paint(view, row)
 }
@@ -51,6 +55,7 @@ type promptCompletionConfig struct {
 	theme    kit.Theme
 	notify   func(string)
 	search   func(query string) commandMatches
+	detail   func(name string) string
 }
 
 // The lookup captures its file root on the UI thread. Only the query runs

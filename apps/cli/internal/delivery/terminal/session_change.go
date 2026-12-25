@@ -148,8 +148,9 @@ func (l *sessionLifecycle) beginSessionChange(label string, kind sessionChangeKi
 	return true
 }
 
-// Only the observation can move. Starts, cancellations, decisions and local
-// follow-ups still need the current session's authoring and settlement paths.
+// Only the observation and the queue behind the Run can move. Starts,
+// cancellations and decisions still need the current session's authoring and
+// settlement paths.
 func (r *runs) detachBlocker() error {
 	if r.cancelPending() {
 		return errors.New("wait until the run has stopped")
@@ -166,9 +167,6 @@ func (r *runs) detachBlocker() error {
 	if phase == conversation.Idle || deciding || r.conversation().RunID() == "" ||
 		r.tasks.operations.BlocksRunAdmission() || r.tasks.operations.Active(steerRunOperation) {
 		return errors.New("wait for the current run action to finish")
-	}
-	if _, pending := r.queue.Head(r.session.current.ID); pending {
-		return errors.New("wait for queued prompts or remove them before switching sessions")
 	}
 	return nil
 }

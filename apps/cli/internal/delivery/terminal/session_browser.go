@@ -59,6 +59,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	}
 	pane := &sessionCenterPane{
 		theme: b.theme, keys: sessionKeys(), currentID: b.session.current.ID, dashboard: dashboard,
+		queue: b.workbench.Queue(), queueRests: b.queueRests,
 		untouched: b.untouched, rowsChanged: b.refreshPreview, dismiss: b.dismissCatalog,
 		loadMore: b.loadMoreSessions, toggleFavorite: b.toggleSessionFavorite, rename: b.openSessionRename, delete: b.openSessionDelete,
 	}

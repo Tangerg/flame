@@ -79,7 +79,7 @@ func (r *agentReview) resumeInterrupts(review *interruptReview) {
 		if err != nil {
 			r.message("agent review · " + err.Error())
 		} else {
-			r.message("decisions submitted")
+			r.message("")
 		}
 		b.refreshOpenCatalog()
 	}) {

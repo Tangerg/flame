@@ -326,6 +326,7 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 		tasks: a.tasks, commands: &a.commands, theme: appearance.theme,
 		notify: a.message,
 		search: func(query string) commandMatches { return a.commands.search(query, a, commandDetail) },
+		detail: func(name string) string { return a.commands.detail(name, a) },
 	})
 }
 
@@ -342,7 +343,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompt = newPromptView(theme, &a.keys, a.composer, a.displayOptions())
 	a.prompt.mouse = a.settings.UI.Mouse
 	a.prompt.actions = a.runs.promptActions
-	a.prompt.awaySessions = func() int { return a.sessions.away.waiting() }
+	a.prompt.waitingBehind = func() int { return a.sessions.waitingBehind() }
 	a.prompt.newEditor = a.newPromptEditor
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
@@ -466,7 +467,7 @@ func (a *app) submit() {
 	}
 	if !message.HasInput() {
 		if a.lifecycle.state.current.Held() {
-			a.lifecycle.continueHeld(func() { a.runs.drainQueue() })
+			a.lifecycle.continueHeld(a.sendNextQueued)
 			return
 		}
 		a.sendNextQueued()
@@ -500,8 +501,9 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 	}
 	commandID := mutation.NewCommandID()
 	sessionID, options := a.lifecycle.state.current.ID, a.options
+	place := a.runs.nextPlace()
 	if err := a.composer.commitAuthoring(func() error {
-		_, err := a.queue.EnqueueCommand(commandID, sessionID, message, options)
+		_, err := a.queue.EnqueueCommand(commandID, sessionID, message, options, place)
 		return err
 	}); err != nil {
 		a.reportWorkbenchIssue(workbenchRunOutbox, err)
@@ -509,6 +511,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		return
 	}
 	a.reportWorkbenchIssue(workbenchRunOutbox, nil)
+	a.runs.callForPrompt()
 	if a.runs.runAdmissionBlocked() {
 		a.runs.enqueueDeferredPrompt()
 		return

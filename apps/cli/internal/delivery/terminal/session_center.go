@@ -3,9 +3,11 @@ package terminal
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -25,8 +27,11 @@ type sessionCenterPane struct {
 	theme     kit.Theme
 	keys      *keymap.Map
 	currentID string
-	picker    *picker[conversation.Session]
-	catalog   sessionCatalog
+	queue     *workbench.Queue
+	// queueRests is asked about settled sessions.
+	queueRests func(id string) bool
+	picker     *picker[conversation.Session]
+	catalog    sessionCatalog
 	// untouched reports a session with nothing to return to.
 	untouched      func(conversation.Session) bool
 	previewID      string
@@ -106,7 +111,11 @@ func (s *sessionCenterPane) detail(session conversation.Session) string {
 	if session.ID == s.currentID {
 		when = "current"
 	}
-	return joinStatusLabels(notableState(session), place, when)
+	queued := ""
+	if count := s.queue.WaitingCount(session.ID); count > 0 {
+		queued = fmt.Sprintf("%d queued", count)
+	}
+	return joinStatusLabels(notableState(session), queued, place, when)
 }
 
 func (s *sessionCenterPane) spansWorkspaces() bool {
@@ -128,9 +137,6 @@ func (s *sessionCenterPane) indicator(session conversation.Session) text.Line {
 		case runoutcome.Canceled, runoutcome.TimedOut, "":
 			dot = s.theme.Glyphs.Free
 		}
-	}
-	if s.dashboard != nil {
-		dot += s.dashboard.waitingReplies(session)
 	}
 	return text.Of(dot+" ", style)
 }
@@ -200,7 +206,7 @@ func (s *sessionCenterPane) matches(query string) ([]conversation.Session, strin
 		})
 	}
 	if d := s.dashboard; d != nil {
-		d.sortSessions(rows)
+		s.sortAgents(rows)
 		if s.grouped = d.byWorkspace && len(pattern) == 0; s.grouped {
 			rows = underWorkspaces(rows)
 		}
@@ -238,7 +244,7 @@ func (s *sessionCenterPane) matchesFilter(session conversation.Session, filter s
 		}
 		return contains(session.Title)
 	case "s":
-		return strings.HasPrefix(strings.ToLower(agentState(session)), filter.value) || strings.HasPrefix(string(session.Status), filter.value) ||
+		return strings.HasPrefix(strings.ToLower(agentState(session)), filter.value) || strings.HasPrefix(string(s.standing(session)), filter.value) ||
 			session.Favorite && strings.HasPrefix("favorite", filter.value)
 	case "w":
 		return contains(displayWorkspace(session.Workspace))
@@ -287,6 +293,15 @@ func (s *sessionCenterPane) hints() []keyHint {
 		hints = append(hints, hint(agentMore, "more"))
 	}
 	return hints
+}
+
+// standing is what a session means to the user. One whose queue rests waits for
+// them as much as one with a question.
+func (s *sessionCenterPane) standing(session conversation.Session) protocol.SessionStatus {
+	if session.Status == protocol.SessionStatusIdle && s.queueRests(session.ID) {
+		return protocol.SessionStatusWaiting
+	}
+	return session.Status
 }
 
 func agentState(session conversation.Session) string {

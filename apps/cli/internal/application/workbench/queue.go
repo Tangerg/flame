@@ -26,16 +26,23 @@ func (q *Queue) Head(sessionID string) (PendingRun, bool) {
 	return pending[0].clone(), true
 }
 
-func (q *Queue) EnqueueCommand(commandID authoring.CommandID, sessionID string, message authoring.Message, options authoring.RunOptions) (authoring.QueueEntry, error) {
+type QueuePlace uint8
+
+const (
+	BehindWaiting QueuePlace = iota
+	AheadOfWaiting
+)
+
+func (q *Queue) EnqueueCommand(commandID authoring.CommandID, sessionID string, message authoring.Message, options authoring.RunOptions, place QueuePlace) (authoring.QueueEntry, error) {
 	return q.enqueue(authoring.RunDraft{
 		RunStartParameters: authoring.RunStartParameters{CommandID: commandID, SessionID: sessionID, Options: options},
 		Message:            message,
-	}, transferDraft)
+	}, transferDraft, place)
 }
 
 // A prompt written outside the session editor must leave its saved draft intact.
-func (q *Queue) EnqueueIndependent(command authoring.RunDraft) error {
-	_, err := q.enqueue(command, preserveDraft)
+func (q *Queue) EnqueueIndependent(command authoring.RunDraft, place QueuePlace) error {
+	_, err := q.enqueue(command, preserveDraft, place)
 	return err
 }
 
@@ -46,7 +53,7 @@ const (
 	preserveDraft
 )
 
-func (q *Queue) enqueue(command authoring.RunDraft, draft draftDisposition) (authoring.QueueEntry, error) {
+func (q *Queue) enqueue(command authoring.RunDraft, draft draftDisposition, place QueuePlace) (authoring.QueueEntry, error) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
 	pending := PendingRun{
@@ -60,7 +67,11 @@ func (q *Queue) enqueue(command authoring.RunDraft, draft draftDisposition) (aut
 			return authoring.QueueEntry{}, errors.New("resolve pending session commands before sending a separate prompt")
 		}
 	}
-	update.runs = append(slices.Clone(update.runs), pending)
+	at := len(update.runs)
+	if place == AheadOfWaiting {
+		at = firstWaitingPrompt(update.runs)
+	}
+	update.runs = slices.Insert(slices.Clone(update.runs), at, pending)
 	if err := validatePendingRunSequence(command.QueueKey(), update.runs); err != nil {
 		return authoring.QueueEntry{}, err
 	}

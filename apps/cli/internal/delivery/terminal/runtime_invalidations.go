@@ -59,7 +59,7 @@ func goalInvalidationAffectsSession(event protocol.CatalogEvent, sessionID strin
 
 func (l *sessionLifecycle) invalidateCurrentSession() {
 	if !l.state.invalidate() || l.runs.conversation().Phase() == conversation.Running || l.runs.following() || l.runs.cancelPending() ||
-		l.tasks.operations.Active(sessionChangeOperation) {
+		l.tasks.operations.Active(inputPreparationOperation) || l.tasks.operations.Active(sessionChangeOperation) {
 		return
 	}
 	l.refreshInvalidatedSession(refreshAfterChange)
@@ -109,12 +109,13 @@ func (l *sessionLifecycle) refreshInvalidatedSession(purpose sessionRefresh) {
 	apply := func(snapshot conversation.SessionSnapshot, err error) {
 		l.applyInvalidatedSessionRefresh(sessionID, purpose, snapshot, err)
 	}
-	slot := sessionInvalidationOperation
+	// The next prompt depends on how a Run has ended, and on no other change. Its
+	// Run brings the whole Session.
+	slot, refresh := sessionInvalidationOperation, l.tasks.session[conversation.SessionSnapshot]
 	if purpose.settles() {
-		slot = slot.superseding()
+		slot, refresh = slot.superseding(), l.tasks.sessionFence[conversation.SessionSnapshot]
 	}
-	started := l.tasks.sessionFence(slot, read, apply)
-	if !started {
+	if !refresh(slot, read, apply) {
 		l.state.invalidate()
 	}
 }

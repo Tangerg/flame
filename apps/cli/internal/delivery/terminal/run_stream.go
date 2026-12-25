@@ -88,6 +88,7 @@ func (r *runs) startQueuedRun(pending workbench.PendingRun) bool {
 	) {
 		return false
 	}
+	r.sessions.supersedeSessionRefresh()
 	r.transcript().echoPrompt(pending.Command.Message)
 	r.transcript().Follow()
 	r.status.beginRun("starting")
@@ -148,6 +149,7 @@ func (r *runs) keepUnsent(pending workbench.PendingRun, failure error) {
 	}
 	r.syncQueue()
 	if overtaken {
+		r.execution.queue.called = true
 		r.session.invalidate()
 	}
 	r.withdrawPrompt()

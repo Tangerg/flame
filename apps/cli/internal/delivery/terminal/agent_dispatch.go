@@ -15,11 +15,16 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-// Only queues submitted from this terminal are eligible to advance without
-// attaching. A saved queue from an earlier visit still needs its usual review.
+// agentDelivery keeps the queue of a session going that is not open. A queue at
+// rest has none until the user writes to it.
 type agentDelivery struct {
 	slot   operationSlot
 	attach *agentDashboard
+	queue  queueProgress
+}
+
+func newAgentDelivery(queue queueProgress) *agentDelivery {
+	return &agentDelivery{slot: exclusiveSlot("agent dispatch"), queue: queue}
 }
 
 func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, attach bool) error {
@@ -44,23 +49,24 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	if current && b.session.freshness == sessionMissing {
 		return errSessionRequiredForPrompt
 	}
-	if !current && b.deliveries[id] == nil {
-		if _, found := a.queue.Head(id); found {
-			return errors.New("open this session to review its pending input first")
+	place := workbench.BehindWaiting
+	if current {
+		place = a.runs.nextPlace()
+	} else if b.deliveries[id] == nil {
+		if _, unsettled := a.queue.Dispatching(id); unsettled {
+			return errors.New("open this session first, its last prompt may not have been sent")
 		}
+		place = workbench.AheadOfWaiting
 	}
 	if err := a.queue.EnqueueIndependent(authoring.RunDraft{
 		RunStartParameters: params, Message: message,
-	}); err != nil {
+	}, place); err != nil {
 		return err
 	}
 	if current {
+		a.runs.callForPrompt()
 		a.runs.syncQueue()
-		if a.runs.drainQueue() {
-			b.catalogNotice("starting reply")
-		} else {
-			b.catalogNotice("reply queued")
-		}
+		a.runs.drainQueue()
 		if attach {
 			b.dismissCatalog()
 		}
@@ -68,7 +74,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	}
 	delivery := b.deliveries[id]
 	if delivery == nil {
-		delivery = &agentDelivery{slot: exclusiveSlot("agent dispatch")}
+		delivery = newAgentDelivery(queueProgress{called: true})
 		b.deliveries[id] = delivery
 	}
 	if attach {
@@ -78,10 +84,17 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 		b.catalogNotice("dispatching new agent")
 		b.startAgentTurn(id)
 	} else {
-		b.catalogNotice("reply queued")
 		b.checkAgentQueue(id)
 	}
 	return nil
+}
+
+// goOnBehind keeps a queue going when the user leaves its session during a Run.
+func (b *sessionBrowser) goOnBehind(id string, queue queueProgress) {
+	if b.workbench.Queue().WaitingCount(id) != 0 {
+		b.deliveries[id] = newAgentDelivery(queue)
+		b.checkAgentQueue(id)
+	}
 }
 
 func (b *sessionBrowser) advanceAgentQueues(event protocol.CatalogEvent) {
@@ -106,11 +119,17 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 			b.pauseDelivery(id, err)
 			return
 		}
-		if snapshot.Session.Status == protocol.SessionStatusIdle {
+		latest, _ := snapshot.LatestRun()
+		switch {
+		case snapshot.Session.Status != protocol.SessionStatusIdle:
+			delivery.queue.called = false
+			b.attachAfterSend(id, delivery)
+		case delivery.queue.due(latest):
 			b.startAgentTurn(id)
-			return
+		default:
+			b.restQueue(id)
+			b.awaited([]conversation.Session{snapshot.Session})
 		}
-		b.attachAfterSend(id, delivery)
 	})
 }
 
@@ -173,17 +192,16 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 			b.pauseDelivery(id, err)
 			return
 		}
-		label := "reply sent"
 		if command.Opening != nil {
-			label = "agent dispatched"
 			if b.dashboardOpen() {
 				b.pane.showOpening(opened.SessionID, command.Message)
 			}
+			b.catalogNotice("agent dispatched")
 		}
-		b.catalogNotice(label)
 		b.refreshOpenCatalog()
 		b.leave(opened.SessionID)
 		if _, more := queue.Head(id); more {
+			delivery.queue = queueProgress{}
 			b.checkAgentQueue(id)
 		} else {
 			delete(b.deliveries, id)
@@ -200,8 +218,14 @@ func (b *sessionBrowser) attachAfterSend(id string, delivery *agentDelivery) {
 	delivery.attach = nil
 }
 
-func (b *sessionBrowser) pauseDelivery(id string, err error) {
+// restQueue leaves what waits in a session to the user.
+func (b *sessionBrowser) restQueue(id string) {
 	delete(b.deliveries, id)
+	b.refreshOpenCatalog()
+}
+
+func (b *sessionBrowser) pauseDelivery(id string, err error) {
+	b.restQueue(id)
 	notice := "could not send the reply, open the session to review: %v"
 	if head, found := b.workbench.Queue().Head(id); found && head.Command.Opening != nil {
 		notice = "could not start the agent, ctrl+y to review: %v"
@@ -269,7 +293,7 @@ func (a *app) reviewAgentOpenings() {
 						b.catalogNotice("pending agent changed")
 						return
 					}
-					b.deliveries[id] = &agentDelivery{slot: exclusiveSlot("agent dispatch")}
+					b.deliveries[id] = newAgentDelivery(queueProgress{called: true})
 					if current.Dispatch != nil {
 						b.deliverAgentTurn(current)
 					} else {

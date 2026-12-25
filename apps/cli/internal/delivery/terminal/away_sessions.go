@@ -8,18 +8,24 @@ import (
 )
 
 // awaySessions are the ones that this terminal has left or given work, and
-// whether each waits for the user. One that only another client uses does not
-// belong here.
+// whether each asks the user for an answer. One that only another client uses
+// does not belong here.
 type awaySessions map[string]bool
 
-func (s awaySessions) waiting() int {
+// waitingBehind counts the away sessions that need the user.
+func (b *sessionBrowser) waitingBehind() int {
 	count := 0
-	for _, waits := range s {
-		if waits {
+	for id, asks := range b.away {
+		if asks || b.queueRests(id) {
 			count++
 		}
 	}
 	return count
+}
+
+// queueRests reports prompts of a settled session that only the user can send on.
+func (b *sessionBrowser) queueRests(id string) bool {
+	return b.deliveries[id] == nil && b.workbench.Queue().WaitingCount(id) > 0
 }
 
 func (b *sessionBrowser) leave(id string) {

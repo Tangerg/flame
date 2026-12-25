@@ -96,7 +96,7 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	x := view.Text(0, 0, dashboardTitle, s.theme.Strong) + controlGap
 	counts := make(map[protocol.SessionStatus]int)
 	for _, session := range s.listed() {
-		counts[session.Status]++
+		counts[s.standing(session)]++
 	}
 	for _, state := range []struct {
 		status protocol.SessionStatus
@@ -202,9 +202,6 @@ func (s *sessionCenterPane) inputTitle() (title, footer string) {
 		return "", ""
 	}
 	footer = session.Model
-	if n := d.queue.WaitingCount(session.ID); n > 0 {
-		footer = joinStatusLabels(fmt.Sprintf("%d queued", n), footer)
-	}
 	switch session.Status {
 	case protocol.SessionStatusWaiting:
 		return "Waiting for you", footer

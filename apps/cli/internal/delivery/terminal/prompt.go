@@ -58,10 +58,10 @@ type promptView struct {
 	queue      *queueView
 	// The panel above the composer carries the queue whenever it has room.
 	queueHidden func() bool
-	// awaySessions counts those behind this one that wait for the user.
-	awaySessions func() int
-	notice       string
-	stopNotice   func()
+	// waitingBehind counts the sessions behind this one that wait for the user.
+	waitingBehind func() int
+	notice        string
+	stopNotice    func()
 
 	suggestion       scene.Snapshot[shownSuggestion]
 	draftPreview     scene.Snapshot[base.EditTarget]
@@ -649,7 +649,7 @@ func (p *promptView) drawHints(view grid.View) promptHints {
 	var shown promptHints
 	var guide keyHint
 	hints, guided := p.contextHints()
-	if waiting := p.awaySessions(); guided && waiting > 0 {
+	if waiting := p.waitingBehind(); guided && waiting > 0 {
 		guide = keyHint{key: firstKey(p.keys, showDashboard), label: countedNoun(waiting, "session") + " waiting", action: showDashboard, awaits: true}
 	} else if key := firstKey(p.keys, showShortcuts); guided && key != "" {
 		guide = keyHint{key: key, label: "shortcuts", action: showShortcuts}
@@ -821,9 +821,9 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		action(sendPrompt, "queue")
 	case !empty:
 		action(sendPrompt, "send")
-	case !parked && !actions.preparing && (actions.active || !actions.deferred):
+	case !parked && !actions.preparing:
 		if _, ok := p.queue.snapshot.Next(); ok {
-			action(sendPrompt, "send next")
+			action(sendPrompt, "send now")
 		}
 	}
 	if p.pasteCollapsed() {

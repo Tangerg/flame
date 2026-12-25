@@ -170,6 +170,11 @@ func commandDetail(command base.Command, availability extensions.CommandAvailabi
 	return command.Title
 }
 
+func (c *commandCatalog) detail(name string, host *app) string {
+	command, registered, _ := c.index.Lookup(name)
+	return commandDetail(command, registered.availability(host))
+}
+
 func (c *commandCatalog) availability(name string, host *app) extensions.CommandAvailability {
 	_, command, found := c.index.Lookup(name)
 	if !found {

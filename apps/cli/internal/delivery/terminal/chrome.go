@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -701,16 +702,20 @@ func runningDescendantsLabel(count int) string {
 	return countedNoun(count, "subagent") + " active"
 }
 
+const statusLabelGap = "  "
+
 func joinStatusLabels(labels ...string) string {
-	var joined string
-	for _, label := range labels {
-		if label == "" {
-			continue
+	return strings.Join(slices.DeleteFunc(labels, func(label string) bool { return label == "" }), statusLabelGap)
+}
+
+// fitStatusLabels leaves out the last labels rather than cut into one.
+func fitStatusLabels(joined string, width int) string {
+	for text.Width(joined) > width {
+		end := strings.LastIndex(joined, statusLabelGap)
+		if end < 0 {
+			break
 		}
-		if joined != "" {
-			joined += "  "
-		}
-		joined += label
+		joined = joined[:end]
 	}
 	return joined
 }

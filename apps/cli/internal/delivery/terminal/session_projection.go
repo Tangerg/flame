@@ -21,6 +21,7 @@ func (l *sessionLifecycle) restore(snapshot conversation.SessionSnapshot) {
 		l.runs.fail(err)
 		return
 	}
+	l.runs.execution.restQueue()
 	if err := presentSnapshot(l.root.currentTranscript(), snapshot); err != nil {
 		l.runs.fail(err)
 		return

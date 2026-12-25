@@ -162,17 +162,22 @@ func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session
 }
 
 func (l *sessionLifecycle) install(s sessionInstallation) {
-	if delivery := l.sessions.deliveries[s.snapshot.Session.ID]; delivery != nil {
+	delivery := l.sessions.deliveries[s.snapshot.Session.ID]
+	if delivery != nil {
 		l.tasks.operations.Cancel(delivery.slot)
 		delete(l.sessions.deliveries, s.snapshot.Session.ID)
 	}
 	previousSessionID := l.state.current.ID
+	opened := l.state.current.Key() != s.snapshot.Session.Key()
 	previousWorkspace := l.state.current.Workspace
 	previous := l.runs.conversation()
 	if previousSessionID != "" && previousSessionID != s.snapshot.Session.ID && l.state.freshness != sessionMissing {
 		// An empty editor can still undo a deletion or redo an insertion.
 		l.sessions.promptDrafts[previousSessionID] = l.prompt.currentDraft()
 		l.sessions.leave(previousSessionID)
+		if previous.Busy() {
+			l.sessions.goOnBehind(previousSessionID, l.runs.execution.queue)
+		}
 	}
 	delete(l.sessions.away, s.snapshot.Session.ID)
 	if previousSessionID != s.snapshot.Session.ID || l.state.freshness == sessionMissing {
@@ -184,6 +189,12 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	l.setActiveSession(s.snapshot.Session)
 	l.queue.ReleasePreparation(previousSessionID)
 	l.runs.switchProjection(s.projection.conversation)
+	switch {
+	case delivery != nil:
+		l.runs.execution.queue = delivery.queue
+	case opened:
+		l.runs.execution.restQueue()
+	}
 	l.composer.attachments = s.attachments
 	previousTranscript := l.root.presentTranscript(s.projection.transcript)
 	// Refreshing the same session saved this editor's draft immediately before

@@ -232,7 +232,8 @@ func (r *runs) drainQueue() bool {
 			return false
 		}
 	}
-	if r.runAdmissionBlocked() || r.session.current.Held() || r.tasks.operations.Active(pendingRunRecoveryOperation) {
+	if !r.execution.nextPromptDue() || r.runAdmissionBlocked() || r.session.current.Held() ||
+		r.tasks.operations.Active(pendingRunRecoveryOperation) {
 		return false
 	}
 	pending, ok := r.queue.BeginDispatch(r.session.current.ID)
@@ -245,7 +246,30 @@ func (r *runs) drainQueue() bool {
 		r.syncQueue()
 		return false
 	}
+	r.execution.advanceQueue()
 	return true
+}
+
+// nextPlace puts a prompt ahead of a queue that waits for the user.
+func (r *runs) nextPlace() workbench.QueuePlace {
+	if r.occupied() || r.execution.nextPromptDue() {
+		return workbench.BehindWaiting
+	}
+	return workbench.AheadOfWaiting
+}
+
+// callForPrompt lets the next prompt go out as soon as the session is free. One
+// that is written during a Run waits to see how that ends.
+func (r *runs) callForPrompt() {
+	if !r.occupied() {
+		r.execution.queue.called = true
+	}
+}
+
+// occupied reports a Run that is active or on its way.
+func (r *runs) occupied() bool {
+	_, starting := r.queue.Dispatching(r.session.current.ID)
+	return starting || r.blocksAdmission()
 }
 
 func (r *runs) attemptQueuedDispatchSettlement(sessionID string, commandID authoring.CommandID) error {
@@ -369,21 +393,18 @@ func (r *runs) queueSendBlocked() error {
 	if r.session.current.Held() {
 		return conversation.ErrSessionHeld
 	}
-	if !r.blocksAdmission() && r.runtimeChangeBlocksRunAdmission() {
-		return errors.New("the session is still updating · try again in a moment")
-	}
 	return nil
 }
 
-func (r *runs) dispatchPromoted() error {
+// dispatchPromoted calls for the prompt at the head. An active Run makes room for
+// it, and a session that is still updating sends it right afterwards.
+func (r *runs) dispatchPromoted() {
+	r.execution.queue.called = true
 	if r.blocksAdmission() {
 		r.cancel()
-		return nil
+		return
 	}
-	if !r.drainQueue() {
-		return errors.New("queued prompt could not be dispatched")
-	}
-	return nil
+	r.drainQueue()
 }
 
 func (r *runs) syncQueue() { r.queueEditor.sync() }

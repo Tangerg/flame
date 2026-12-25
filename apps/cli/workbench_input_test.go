@@ -51,7 +51,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	stage := func(sessionID string) authoring.CommandID {
 		t.Helper()
 		commandID := mutation.NewCommandID()
-		if _, err := queue.EnqueueCommand(commandID, sessionID, message, authoring.RunOptions{}); err != nil {
+		if _, err := queue.EnqueueCommand(commandID, sessionID, message, authoring.RunOptions{}, workbench.BehindWaiting); err != nil {
 			t.Fatal(err)
 		}
 		if _, claimed := queue.BeginDispatch(sessionID); !claimed {

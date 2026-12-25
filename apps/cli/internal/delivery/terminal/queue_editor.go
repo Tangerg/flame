@@ -14,7 +14,7 @@ import (
 type queueRun interface {
 	drainQueue() bool
 	queueSendBlocked() error
-	dispatchPromoted() error
+	dispatchPromoted()
 	message(label string)
 }
 
@@ -84,9 +84,7 @@ func (q *queueEditor) sync() authoring.QueueSnapshot {
 	q.view.Set(snapshot)
 	q.drawer.Set(snapshot)
 	count := len(snapshot.Waiting())
-	label := countedNoun(count, promptNoun)
-	q.dialog.SetTitle("Queue · " + label)
-	q.dialog.SetDescription("Manage " + label + " waiting behind the current turn")
+	q.dialog.SetTitle("Queue · " + countedNoun(count, promptNoun))
 	if count == 0 && q.dialog.Open() {
 		q.dialog.Dismiss()
 	}
@@ -206,5 +204,6 @@ func (q *queueEditor) sendQueuedNow(id authoring.QueueEntryID) error {
 		return err
 	}
 	q.sync()
-	return q.run.dispatchPromoted()
+	q.run.dispatchPromoted()
+	return nil
 }

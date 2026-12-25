@@ -51,11 +51,11 @@ func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 	}
 	queue := store.Queue()
 	message := prompt(retainedPrompts)
-	first, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, message, authoring.RunOptions{})
+	first, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, message, authoring.RunOptions{}, workbench.BehindWaiting)
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "next prompt"}, authoring.RunOptions{})
+	next, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "next prompt"}, authoring.RunOptions{}, workbench.BehindWaiting)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,11 +122,11 @@ func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 		return store, store.Queue()
 	}
 	store, queue := openQueue()
-	first, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "first"}, authoring.RunOptions{})
+	first, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "first"}, authoring.RunOptions{}, workbench.BehindWaiting)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "second"}, authoring.RunOptions{})
+	second, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "second"}, authoring.RunOptions{}, workbench.BehindWaiting)
 	if err != nil {
 		t.Fatal(err)
 	}

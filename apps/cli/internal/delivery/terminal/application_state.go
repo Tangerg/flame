@@ -3,6 +3,7 @@ package terminal
 import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type sessionState struct {
@@ -40,6 +41,40 @@ type executionState struct {
 	pendingCancel *pendingCancellation
 	stopClock     func()
 	clock         activeDurationClock
+	queue         queueProgress
+}
+
+// queueProgress decides when the next prompt goes out by itself: once after a
+// Run that completed. After any other end, and in a session that was at rest
+// when it was opened, the queue waits for the user.
+type queueProgress struct {
+	// passed is the last Run that the queue has already gone on from.
+	passed string
+	// called reports that the user asked for the next prompt.
+	called bool
+}
+
+func (q queueProgress) due(latest conversation.Run) bool {
+	return q.called || latest.Outcome.Kind == runoutcome.Completed && latest.ID != q.passed
+}
+
+func (e *executionState) nextPromptDue() bool {
+	latest, _ := e.conversation.CurrentRun()
+	return e.queue.due(latest)
+}
+
+func (e *executionState) advanceQueue() {
+	latest, _ := e.conversation.CurrentRun()
+	e.queue = queueProgress{passed: latest.ID}
+}
+
+// restQueue starts a visit. The prompts behind a Run that is still active go on
+// after it.
+func (e *executionState) restQueue() {
+	e.queue = queueProgress{}
+	if !e.conversation.Busy() {
+		e.advanceQueue()
+	}
 }
 
 func (e *executionState) cancelTarget() string {
@@ -75,5 +110,5 @@ func (r *runs) runAdmissionBlocked() bool {
 }
 
 func (r *runs) runtimeChangeBlocksRunAdmission() bool {
-	return r.session.freshness != sessionObserved || r.tasks.operations.BlocksRunAdmission()
+	return r.session.freshness == sessionMissing || r.tasks.operations.BlocksRunAdmission()
 }

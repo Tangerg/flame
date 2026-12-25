@@ -59,19 +59,21 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		right -= aside + columnGap
 	}
 	label := text.Highlight(item.DisplayLabel(), item.LabelMatches, band, marked)
-	detail := text.Highlight(item.Detail, item.DetailMatches, muted, marked)
+	detail := func(width int) text.Line {
+		return text.Highlight(fitStatusLabels(item.Detail, width), item.DetailMatches, muted, marked).Truncate(width, look.Ellipsis)
+	}
 	room := right - left
 	if r.column > 0 {
 		used := label.Truncate(room, look.Ellipsis).Draw(view.View, left, 0)
 		column := left + max(used+columnGap, min(r.column, width/3))
-		detail.Truncate(right-column, look.Ellipsis).Draw(view.View, column, 0)
+		detail(right-column).Draw(view.View, column, 0)
 		return
 	}
-	if detail.Width() > 0 {
+	if item.Detail != "" {
 		// A short detail such as an age stays in view beside a long label.
-		detail = detail.Truncate(max(room-label.Width()-columnGap, room/2), look.Ellipsis)
-		detail.Draw(view.View, right-detail.Width(), 0)
-		room -= detail.Width() + columnGap
+		shown := detail(max(room-label.Width()-columnGap, room/2))
+		shown.Draw(view.View, right-shown.Width(), 0)
+		room -= shown.Width() + columnGap
 	}
 	label.Truncate(room, look.Ellipsis).Draw(view.View, left, 0)
 }

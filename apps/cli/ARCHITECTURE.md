@@ -80,12 +80,16 @@ original and cannot authorize a changed request under that key.
   session preview. Only attaching changes the active Session.
   [Away sessions](internal/delivery/terminal/away_sessions.go) are the ones
   this terminal has left or given work. Runtime's catalog says which of them
-  wait for the user. The dashboard can observe other Sessions and submit to
-  their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
-  advances queues submitted in this terminal. Runtime waits for the previous
-  execution to release its Session. If a competing Run wins admission, the
-  dashboard observes that Run before dispatching again. Other refusals keep
-  the prompt for review, as do saved queues from earlier visits.
+  ask the user for something. The dashboard can observe other Sessions and
+  submit to their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
+  advances queues that the user wrote to from the dashboard or left behind a
+  Run. Runtime waits for the previous execution to release its Session. If a
+  competing Run wins admission, the dashboard observes that Run before
+  dispatching again. Other refusals keep the prompt for review.
+- A queue goes on once after each Run that completed, or when the user asks.
+  [Queue progress](internal/delivery/terminal/application_state.go) holds both
+  facts and moves with the queue between the attached Session and background
+  dispatch. Everything else that tries to send the next prompt only retries.
 - Oolong owns editor elements, completion tokens, undo, reading anchors and
   transcript selection. The [composer](internal/delivery/terminal/composer.go)
   translates edits to authoring values. A completion belongs to its original

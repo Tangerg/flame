@@ -160,7 +160,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		}},
 		{extensions.CommandDescriptor{Name: "queue", Title: "inspect the selected agent's waiting replies"}, func(session conversation.Session, _ string) error {
 			var rows []string
-			for i, entry := range d.queue.Snapshot(session.ID).Waiting() {
+			for i, entry := range a.queue.Snapshot(session.ID).Waiting() {
 				rows = append(rows, fmt.Sprintf("%d. %s", i+1, entry.Message.Text))
 				rows = append(rows, attachmentLines(entry.Message)...)
 			}

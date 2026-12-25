@@ -2,11 +2,9 @@ package terminal
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -32,7 +30,6 @@ type agentDashboard struct {
 	target          agentTarget
 	drafts          map[agentTarget]base.EditorSnapshot
 	openingLabels   map[string]string
-	queue           *workbench.Queue
 	send            func(agentTarget, authoring.Message, bool) error
 	runCommand      func(string, string, func())
 	inputDialog     modal
@@ -58,7 +55,7 @@ func (a *app) showDashboard() {
 		theme: b.theme, currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: modelLabel(a.options),
 		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
 		openingLabels: make(map[string]string), waitingRuns: newTranscriptHistory(),
-		queue: a.queue, send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
+		send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
 		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities},
 	}
@@ -141,13 +138,13 @@ func dashboardPriority(status protocol.SessionStatus) int {
 	}
 }
 
-func (d *agentDashboard) sortSessions(rows []conversation.Session) {
+func (s *sessionCenterPane) sortAgents(rows []conversation.Session) {
 	slices.SortStableFunc(rows, func(a, b conversation.Session) int {
-		if d.byWorkspace && a.Workspace.Path != b.Workspace.Path {
+		if s.dashboard.byWorkspace && a.Workspace.Path != b.Workspace.Path {
 			return strings.Compare(a.Workspace.Path, b.Workspace.Path)
 		}
-		if a.Status != b.Status {
-			return cmp.Compare(dashboardPriority(a.Status), dashboardPriority(b.Status))
+		if left, right := s.standing(a), s.standing(b); left != right {
+			return cmp.Compare(dashboardPriority(left), dashboardPriority(right))
 		}
 		if a.Favorite != b.Favorite {
 			if a.Favorite {
@@ -173,12 +170,4 @@ func (d *agentDashboard) title(session conversation.Session) string {
 		return title
 	}
 	return cmp.Or(d.openingLabels[session.ID], untitledSession(session))
-}
-
-// waitingReplies counts the replies that follow the current turn.
-func (d *agentDashboard) waitingReplies(session conversation.Session) string {
-	if count := d.queue.WaitingCount(session.ID); count > 0 {
-		return fmt.Sprintf(" +%d", count)
-	}
-	return ""
 }

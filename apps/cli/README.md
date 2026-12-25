@@ -180,6 +180,12 @@ Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.
 During a preview, `Ctrl+S` stashes the original draft. If you started with
 an empty composer, it stashes the preview instead.
+
+The queue goes on by itself after a Run that completed. When a Run fails, when
+you stop it and when you come back to a session after leaving the terminal, it
+waits for you. `Enter` in the empty composer then sends the next prompt, and
+whatever you write instead goes first.
+
 If a Run ends before it reads a steering instruction, the instruction becomes
 the next prompt, ahead of the queue. If you stop the Run, it returns to an
 empty composer instead, or to the history while you write something else.
@@ -582,12 +588,14 @@ first. The preview shows the selected session's goal and pending decisions,
 then its latest prompt and reply as the conversation shows them. `Alt+R`,
 `Alt+F` and `Alt+D` rename, favorite and delete it. `Esc` returns to the draft.
 You can browse while a Run is active. Switching sessions leaves accepted work
-running in Runtime and a pending decision waiting there. Wait for queued
-prompts or remove them before switching away from an active Run.
+running in Runtime and a pending decision waiting there. Prompts queued behind
+that Run follow it while the terminal is open.
 
 When a session you have left or an agent you have dispatched needs a decision,
-the row below the composer says so with the key for the dashboard, as in
+or its queue waits after a Run that did not complete, the row below the
+composer says so with the key for the dashboard, as in
 `ctrl+\ 1 session waiting`. An unfocused terminal also sends a notification.
+The dashboard counts both as waiting and lists them first.
 
 Sessions that were opened and left without a message are not listed, here or
 in the dashboard. A search with `id:` finds them too.
@@ -610,7 +618,7 @@ actions. Press `?` in the list for every shortcut.
 | Dispatch several agents in parallel | `Ctrl+N`, type a task and press `Enter`. The box stays ready for the next task. |
 | Choose a Runtime workspace for new agents | `Ctrl+L`. The attached session keeps its workspace. |
 | Isolate a task in Git | Press `Ctrl+W` with an empty input to choose a task worktree, return to the source checkout or confirm a new detached checkout from `HEAD`. |
-| Reply to the selected agent | `Tab`, type a message and press `Enter`. Busy agents take replies in order after the current Run. |
+| Reply to the selected agent | `Tab`, type a message and press `Enter`. Busy agents take replies in order after the current Run. A reply goes ahead of a queue that waits for you, and the queue follows it. |
 | Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard and keeps your entries. |
 | Send and open the agent | `Ctrl+S` in the dispatch or reply box |
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
@@ -660,10 +668,9 @@ Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
 original prompt. A submitted command reuses its captured files on replay.
 
-The Workbench delivers queued replies after you close the dashboard. If you quit the terminal, accepted Runs
-continue in Runtime. Reopen a session to recover its pending queue. An answer that never left opens again in
-its form for you to submit. Resolve pending decisions and local queued work before leaving the attached
-session.
+The Workbench delivers queued replies after you close the dashboard. If you
+quit the terminal, accepted Runs continue in Runtime and the queue stays in its
+session. An answer that never left opens again in its form for you to submit.
 
 - `/timeline` lists the prompts in the current Session, newest first, with
   subagents below the Run that started them. Type to search. `Enter` opens a
