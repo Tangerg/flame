@@ -105,7 +105,7 @@ type queryFailure struct {
 
 func (f *queryFailure) Error() string {
 	if _, answered := errors.AsType[*wire.Problem](f.cause); answered {
-		return f.name + " could not answer; the log of its plugin has the reason"
+		return f.name + " could not answer; plugins.log has the reason"
 	}
 	return f.name + " could not answer: " + f.cause.Error()
 }

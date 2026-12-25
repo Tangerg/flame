@@ -102,15 +102,19 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 	if err := seedModelSettings(ctx, stores, settings); err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}
-	processRunner, err := managed.NewDaemon(deployment.RunnerExecutable(), filepath.Join(cfg.DataDirectory, "runner"), runnerStartTimeout, nil)
+	pluginLog, err := openPluginLog(cfg.DataDirectory)
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err
+	}
+	processRunner, err := managed.NewDaemon(deployment.RunnerExecutable(), filepath.Join(cfg.DataDirectory, "runner"), runnerStartTimeout, pluginLog)
+	if err != nil {
+		return assemblyConfig{}, config.Settings{}, errors.Join(err, pluginLog.Close())
 	}
 	assembly.processRunner = processRunner
 	assembly.closeProcessRunner = processRunner.Close
 	assembly.initializeDistribution = true
 	// Persistence and its Frame resources can finish only while this directory is leased.
-	assembly.resources = append([]io.Closer{directory}, assembly.resources...)
+	assembly.resources = append([]io.Closer{directory, pluginLog}, assembly.resources...)
 	assembly.userHome = cfg.UserHome
 	assembly.defaultWorkspacePath = cfg.DefaultWorkspacePath
 	return assembly, settings, nil

@@ -46,6 +46,8 @@ identity from the declaration when forming a source. Visibility of a signature
 does not authorize execution. Methods reserved for the host are rejected at
 the same boundary that supplies their audience to discovery.
 
+A backend's standard error goes to [`plugins.log`](../runtime/README.md#run-the-server).
+
 Use `onDemandServers` for backends that serve explicit operations and stay
 disconnected until first use or reconnect. Background contributors and Tool
 discovery require eager servers.

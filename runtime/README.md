@@ -23,6 +23,10 @@ Runtime reports its bound address and local token file path on startup. The
 default origin is `http://127.0.0.1:17171`. Follow the
 [client setup](../README.md#connect-to-a-runtime) to attach.
 
+Runtime logs to its standard error. Plugins log to `plugins.log` in the data
+directory, also why one of them did not start. A start of Runtime empties that
+file once it holds more than 8 MiB.
+
 `FLAME_HOME` selects an absolute product root. The default is `~/.flame`.
 Runtime state lives beneath its `runtime/` directory. One serving Runtime owns
 that physical directory until shutdown completes. Use a fresh absolute

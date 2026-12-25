@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -14,11 +15,13 @@ import (
 )
 
 func Main(name string, serve func(ctx context.Context, dataDirectory string) error) {
+	// All backends of a Runtime write to one log.
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)).With("backend", name))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, name, serve)
 	stop()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		slog.Error("the backend stopped", "error", err)
 		os.Exit(1)
 	}
 }
