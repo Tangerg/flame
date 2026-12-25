@@ -61,5 +61,9 @@
     "mode": "hostOwner",
     "roots": [],
     "defaultWorkspaceId": "workspace_project"
+  },
+  "defaultModel": {
+    "provider": "anthropic",
+    "model": "claude-opus-4-8"
   }
 }
